@@ -3,11 +3,13 @@
 Both were #NAME?. They count and walk working days over a weekend other than Saturday and Sunday.
 
 - `date-calendar.ts`: `addWorkdays` and `countWorkdays` take the weekend as a set of days off,
-  Saturday and Sunday by default; a week with no working day is #NUM! for the walk, which would
-  otherwise never end. NETWORKDAYS and WORKDAY call them as before.
+  Saturday and Sunday by default. Following Microsoft's pages, a week with no working day
+  ("1111111") counts 0 working days and makes the walk #VALUE!, and the walk (WORKDAY and
+  WORKDAY.INTL) is #NUM! for a holiday outside Excel's dates. NETWORKDAYS and WORKDAY otherwise
+  answer as before.
 - `weekendArgument.ts` (pure): `weekendOf` reads the weekend argument — a number (1–7 pairs from
   Saturday-Sunday, 11–17 single days from Sunday; another is #NUM!) or seven 0s and 1s from Monday
-  (malformed, or every day off, is #VALUE!); a blank is the default.
+  (a malformed one is #VALUE!); a blank is the default.
 - `functions/calendar.ts`: the two functions share NETWORKDAYS / WORKDAY's handler, which reads
   a weekend before the holidays when told to. `dateDisplay.ts` shows WORKDAY.INTL's answer as a
   date, as it does WORKDAY's.
