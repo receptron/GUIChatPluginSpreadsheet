@@ -164,7 +164,7 @@ An error can be written in a formula as it is shown, in any case: `=IF(A1="",#N/
 `ANOVA.TEST(range1, range2, …)`, `MANNWHITNEY.TEST(range1, range2)`, `WILCOXON.TEST(range)` or `WILCOXON.TEST(range1, range2)` (paired), `KS.TEST(range1, range2)` and `SHAPIRO.TEST(range)` are not Excel functions: each returns a two-sided p value, choosing an exact or a normal null distribution as scipy.stats does by default.
 
 ### Financial
-`CUMIPMT`, `CUMPRINC`, `FV`, `IPMT`, `IRR`, `MIRR`, `NPER`, `NPV`, `PMT`, `PPMT`, `PV`, `RATE`, `XIRR`, `XNPV`
+`CUMIPMT`, `CUMPRINC`, `DB`, `DDB`, `EFFECT`, `FV`, `IPMT`, `IRR`, `MIRR`, `NOMINAL`, `NPER`, `NPV`, `PMT`, `PPMT`, `PV`, `RATE`, `SLN`, `SYD`, `XIRR`, `XNPV`
 
 ## Formulas that answer a table
 
