@@ -10,6 +10,6 @@
 
 Verification: `tests/engine/test_bracketedGroups.ts`. Old and new engines over generated formulas
 nesting brackets, references (text, number, blank, error), ranges, literals with `:`, operators
-and functions (seeded): every difference is one of the two cases above now calculated — no
-formula that answered a value before answers a different value except where its old answer
-came from the quoted text or the uncalculated part.
+and functions (seeded): every formula whose answer changed holds a bracketed lone reference or
+range, or a literal with `:`. The changes looked at are the old quoted text or uncalculated part
+now calculated (`=("C:")*2` is #VALUE!, `=COUNTA((A1))` over an error cell is 1).
