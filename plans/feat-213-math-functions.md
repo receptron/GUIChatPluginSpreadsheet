@@ -6,8 +6,10 @@ were missing (#NAME?).
 
 - `integer-math.ts` / `trigonometry-math.ts` (pure): each rule with Excel's domain — arguments
   truncated where Excel truncates, #NUM! outside the domain, #DIV/0! for a zero divisor and
-  ATAN2(0,0). Quotients go through 15 significant digits first, as `toMultiple` does for FLOOR,
-  so `MROUND(1.3,0.2)` is 1.4 and `QUOTIENT(0.3,0.1)` is 3.
+  ATAN2(0,0). QUOTIENT's quotient goes through 15 significant digits first, as `toMultiple` does
+  for FLOOR, so `QUOTIENT(0.3,0.1)` is 3; MROUND rounds the quotient as computed, matching
+  Microsoft's own examples (`MROUND(6.05,0.1)` is 6.0, `MROUND(1.3,0.2)` 1.4), and only the
+  product goes to 15 digits.
 - `more-mathematical.ts`: PRODUCT / SUMSQ / GCD / LCM read their arguments as SUM does
   (`overNumbers`); the others read each argument as a number (`numberArg`), the first error
   answering.
