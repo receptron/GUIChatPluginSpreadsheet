@@ -129,7 +129,7 @@ A date format code is read as Excel reads it, for a cell's display and for TEXT 
 
 Dates are serial numbers on the real calendar, as in LibreOffice and Google Sheets. Excel counts a 1900-02-29 that never existed, so a serial before 61 (1900-03-01) is one day earlier here than in Excel; from 61 on they are the same.
 
-DATEVALUE and TIMEVALUE take text, as in Excel: a date is read as a cell's text is (a time after it left out), a time as `h:mm`, `h:mm:ss` or `h AM`/`h PM` (a date before it left out); a number, such as a cell already holding a date, is `#VALUE!`.
+DATEVALUE and TIMEVALUE take text, as in Excel: a date through 9999-12-31 with its month as a number or a name, the year left out meaning the current one (`5-JUL`), or any text a cell reads as a date (a time after it left out); a time as `h:mm`, `h:mm:ss` or `h AM`/`h PM` (a date before it left out); a number, such as a cell already holding a date, is `#VALUE!`.
 
 ### Logical
 `AND`, `BYCOL`, `BYROW`, `FALSE`, `IF`, `IFERROR`, `IFNA`, `IFS`, `LAMBDA`, `LET`, `MAP`, `NOT`, `OR`, `REDUCE`, `SWITCH`, `TRUE`, `XOR`
