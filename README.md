@@ -109,11 +109,13 @@ A host whose own guidance lists the functions a formula may call can check that 
 ## Supported Functions
 
 ### Mathematical
-`ABS`, `ACOS`, `ACOSH`, `ASIN`, `ASINH`, `ATAN`, `ATAN2`, `ATANH`, `CEILING`, `COMBIN`, `COS`, `COSH`, `DEGREES`, `EVEN`, `EXP`, `FACT`, `FACTDOUBLE`, `FLOOR`, `GCD`, `INT`, `LCM`, `LN`, `LOG`, `LOG10`, `MDETERM`, `MINVERSE`, `MMULT`, `MOD`, `MROUND`, `MUNIT`, `ODD`, `PERMUT`, `PI`, `POWER`, `PRODUCT`, `QUOTIENT`, `RADIANS`, `RAND`, `RANDARRAY`, `RANDBETWEEN`, `ROUND`, `ROUNDDOWN`, `ROUNDUP`, `SEQUENCE`, `SIGN`, `SIN`, `SINH`, `SQRT`, `SQRTPI`, `SUBTOTAL`, `SUMPRODUCT`, `SUMSQ`, `TAN`, `TANH`, `TRUNC`
+`ABS`, `ACOS`, `ACOSH`, `AGGREGATE`, `ASIN`, `ASINH`, `ATAN`, `ATAN2`, `ATANH`, `CEILING`, `COMBIN`, `COS`, `COSH`, `DEGREES`, `EVEN`, `EXP`, `FACT`, `FACTDOUBLE`, `FLOOR`, `GCD`, `INT`, `LCM`, `LN`, `LOG`, `LOG10`, `MDETERM`, `MINVERSE`, `MMULT`, `MOD`, `MROUND`, `MUNIT`, `ODD`, `PERMUT`, `PI`, `POWER`, `PRODUCT`, `QUOTIENT`, `RADIANS`, `RAND`, `RANDARRAY`, `RANDBETWEEN`, `ROUND`, `ROUNDDOWN`, `ROUNDUP`, `SEQUENCE`, `SIGN`, `SIN`, `SINH`, `SQRT`, `SQRTPI`, `SUBTOTAL`, `SUMPRODUCT`, `SUMSQ`, `TAN`, `TANH`, `TRUNC`
 
 Angles are in radians (`=SIN(RADIANS(30))`). `ATAN2(x, y)` takes x first, as in Excel.
 
 SUBTOTAL runs function 1 AVERAGE, 2 COUNT, 3 COUNTA, 4 MAX, 5 MIN, 6 PRODUCT, 7 STDEV, 8 STDEVP, 9 SUM, 10 VAR or 11 VARP over its references and leaves out the cells that hold another SUBTOTAL, so a grand total over a table with subtotals counts each value once. 101–111 are the same functions; Excel uses them to leave hidden rows out, and no row is hidden here.
+
+AGGREGATE runs one of nineteen functions: 1–13 over references as SUBTOTAL's (7 STDEV.S, 10 VAR.S, 12 MEDIAN, 13 MODE.SNGL among them), 14–19 over an array with k (LARGE, SMALL, PERCENTILE.INC, QUARTILE.INC, PERCENTILE.EXC, QUARTILE.EXC). Its options leave out nested SUBTOTAL and AGGREGATE cells (0–3) and error values (2, 3, 6, 7): `=AGGREGATE(9,6,B2:B10)` sums a column past its `#N/A`s.
 
 ### Text
 `CHAR`, `CLEAN`, `CODE`, `CONCAT`, `CONCATENATE`, `EXACT`, `FIND`, `LEFT`, `LEN`, `LOWER`, `MID`, `PROPER`, `REPLACE`, `REPT`, `RIGHT`, `SEARCH`, `SUBSTITUTE`, `TEXT`, `TEXTAFTER`, `TEXTBEFORE`, `TEXTJOIN`, `TRIM`, `UNICHAR`, `UNICODE`, `UPPER`, `VALUE`
