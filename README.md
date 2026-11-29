@@ -129,6 +129,8 @@ A date format code is read as Excel reads it, for a cell's display and for TEXT 
 
 Dates are serial numbers on the real calendar, as in LibreOffice and Google Sheets. Excel counts a 1900-02-29 that never existed, so a serial before 61 (1900-03-01) is one day earlier here than in Excel; from 61 on they are the same.
 
+DATE and TIME read their parts as Excel does: each part is truncated to a whole number, a year from 0 through 1899 has 1900 added (`=DATE(100,1,1)` is 2000-01-01), and a year below 0 or from 10000 on, or a date that rolls over past 9999-12-31 or before serial 0, is `#NUM!`; a TIME part above 32767, or a time adding up to less than 0, is `#NUM!`.
+
 DATEVALUE and TIMEVALUE take text, as in Excel: a date through 9999-12-31 with its month as a number or a name, the year left out meaning the current one (`5-JUL`), or any text a cell reads as a date (a time after it left out); a time as `h:mm`, `h:mm:ss` or `h AM`/`h PM` (a date before it left out); a number, such as a cell already holding a date, is `#VALUE!`.
 
 ### Logical
