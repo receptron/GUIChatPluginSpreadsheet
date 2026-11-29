@@ -6,10 +6,10 @@ XLOOKUP/XMATCH match modes -1 / 1 only took numbers as candidates, so a text nev
 found its next smaller or larger neighbour.
 
 - `compareLookupValues` (lookup-math.ts): numbers as numbers, two texts with
-  `compareText` (case ignored), mixed types by their text as before.
+  `compareText` (case ignored), FALSE before TRUE, mixed types by their text as before.
 - `isNearerOnSide` (lookup-math.ts): whether an item is on the asked side of the
-  target and nearer than the best found so far. Candidates are a number beside a
-  number or a text beside a text; a tie keeps the first found, as the old
+  target and nearer than the best found so far. Candidates are a value beside one of its own
+  kind (number, text or logical); a tie keeps the first found, as the old
   `bestDiff` loop did.
 
 Mixed types are deliberately left as they were (Excel orders numbers < text <
