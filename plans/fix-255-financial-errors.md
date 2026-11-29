@@ -6,7 +6,7 @@ argument as a zero cash flow; and an argument's error or non-numeric text was re
 
 - `annuityChecks.ts` (pure): `paymentTiming` (any type but 0 is 1), `periodInRange`
   (1…nper), `annuityAnswer` (a finite value; else #DIV/0! where the formula divides by zero —
-  a rate of -1, or NPER with no rate and no payment — and #NUM! otherwise).
+  a rate of -1, NPER with no rate and no payment, PMT over no periods — and #NUM! otherwise).
 - `functions/financial.ts`: arguments are read with `toScalarNumber`, so an error is the answer
   and non-numeric text #VALUE!; FV, PV, PMT and NPER share `annuityHandler`; IPMT / PPMT check
   the period; NPV keeps only numbers among the values written directly, as Microsoft's page says
