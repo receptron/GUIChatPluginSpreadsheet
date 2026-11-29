@@ -1,0 +1,20 @@
+# fix: lookup approximate text ordering ignores case (#199)
+
+`findMatchIndex` used `localeCompare` for approximate lookup ordering, so the
+case-sensitive order disagreed with exact lookup matching (#167) and Excel. And
+XLOOKUP/XMATCH match modes -1 / 1 only took numbers as candidates, so a text never
+found its next smaller or larger neighbour.
+
+- `compareLookupValues` (lookup-math.ts): numbers as numbers, two texts with
+  `compareText` (case ignored), mixed types by their text as before.
+- `isNearerOnSide` (lookup-math.ts): whether an item is on the asked side of the
+  target and nearer than the best found so far. Candidates are a number beside a
+  number or a text beside a text; a tie keeps the first found, as the old
+  `bestDiff` loop did.
+
+Mixed types are deliberately left as they were (Excel orders numbers < text <
+booleans); that is a separate question.
+
+Verification: `tests/engine/test_lookupTextOrder.ts` (fails on main). The XLOOKUP
+loop was run old vs new over 200,000 generated number/boolean lists (seeded), with
+no difference.
