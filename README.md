@@ -130,7 +130,7 @@ Dates are serial numbers on the real calendar, as in LibreOffice and Google Shee
 ### Logical
 `AND`, `BYCOL`, `BYROW`, `FALSE`, `IF`, `IFERROR`, `IFNA`, `IFS`, `LAMBDA`, `LET`, `MAP`, `NOT`, `OR`, `REDUCE`, `SWITCH`, `TRUE`, `XOR`
 
-A value IF, NOT, AND, OR or XOR is given directly is read as a logical value: a number is TRUE unless 0, and text reads only when it is `TRUE` or `FALSE` (in any case), a number, or empty; other text is `#VALUE!` (`=IF("hello",1,2)`). AND, OR and XOR skip the text and blanks of a reference, a single cell as much as a range, and are `#VALUE!` when nothing is left to read.
+A value IF, NOT, AND, OR or XOR is given directly is read as a logical value: a number is TRUE unless 0, and text reads only when it is TRUE or FALSE (in any case), a number, or empty; other text is `#VALUE!` (`=IF("hello",1,2)`). AND, OR and XOR skip the text and blanks of a reference, a single cell as much as a range, and are `#VALUE!` when nothing is left to read.
 
 ### Lookup & Reference
 `CHOOSE`, `CHOOSECOLS`, `CHOOSEROWS`, `COLUMN`, `COLUMNS`, `DROP`, `FILTER`, `GROUPBY`, `HLOOKUP`, `HSTACK`, `INDEX`, `MATCH`, `PIVOTBY`, `ROW`, `ROWS`, `SORT`, `SORTBY`, `TAKE`, `TRANSPOSE`, `UNIQUE`, `VLOOKUP`, `VSTACK`, `XLOOKUP`, `XMATCH`
