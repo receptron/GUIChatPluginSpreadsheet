@@ -121,7 +121,7 @@ CHAR and CODE number characters by Windows-1252, as Excel for Windows does (`=CH
 Text in a formula is written in double quotes, a quote inside it as two (`="say ""hi"""` is say "hi"); a backslash is an ordinary character (`="C:\"&A1`).
 
 ### Date & Time
-`DATE`, `DATEDIF`, `DATEVALUE`, `DAY`, `DAYS`, `EDATE`, `EOMONTH`, `HOUR`, `ISOWEEKNUM`, `MINUTE`, `MONTH`, `NETWORKDAYS`, `NETWORKDAYS.INTL`, `NOW`, `SECOND`, `TIME`, `TIMEVALUE`, `TODAY`, `WEEKDAY`, `WEEKNUM`, `WORKDAY`, `WORKDAY.INTL`, `YEAR`
+`DATE`, `DATEDIF`, `DATEVALUE`, `DAY`, `DAYS`, `DAYS360`, `EDATE`, `EOMONTH`, `HOUR`, `ISOWEEKNUM`, `MINUTE`, `MONTH`, `NETWORKDAYS`, `NETWORKDAYS.INTL`, `NOW`, `SECOND`, `TIME`, `TIMEVALUE`, `TODAY`, `WEEKDAY`, `WEEKNUM`, `WORKDAY`, `WORKDAY.INTL`, `YEAR`, `YEARFRAC`
 
 A formula without a format code shows its number as a date only when the number is a date by origin: the formula starts with DATE, TODAY, EDATE, EOMONTH, WORKDAY or WORKDAY.INTL, or its first reference is a date (a cell with a date format, typed as a date, or itself such a formula, on any sheet). A total that lands on 52,345 stays a number. Give a formula a format code to choose its display yourself.
 
@@ -134,6 +134,8 @@ DATE and TIME read their parts as Excel does: each part is truncated to a whole 
 DATEVALUE and TIMEVALUE take text, as in Excel: a date through 9999-12-31 with its month as a number or a name, the year left out meaning the current one (`5-JUL`), or any text a cell reads as a date (a time after it left out); a time as `h:mm`, `h:mm:ss` or `h AM`/`h PM` (a date before it left out); a number, such as a cell already holding a date, is `#VALUE!`.
 
 NETWORKDAYS.INTL and WORKDAY.INTL take the weekend as a number (1 or left out Saturday and Sunday, 2 Sunday and Monday … 7 Friday and Saturday, 11 Sunday alone … 17 Saturday alone) or as seven 0s and 1s from Monday, 1 for a day off (`"0000011"`); another number is `#NUM!` and a malformed string `#VALUE!`. With every day off (`"1111111"`) NETWORKDAYS.INTL counts 0 and WORKDAY.INTL is `#VALUE!`. WORKDAY and WORKDAY.INTL are `#NUM!` for a holiday outside Excel's dates, as Microsoft documents.
+
+DAYS360 counts every month as 30 days, by the US method (a start on a month's last day is the 30th; an end on the 31st is the 30th only after a start on the 30th) or, with TRUE, the European one (a 31st is the 30th). YEARFRAC's basis is 0 US 30/360 (left out), 1 actual/actual, 2 actual/360, 3 actual/365 or 4 European 30/360; another basis is `#NUM!`, and the dates may come in either order.
 
 ### Logical
 `AND`, `BYCOL`, `BYROW`, `FALSE`, `IF`, `IFERROR`, `IFNA`, `IFS`, `LAMBDA`, `LET`, `MAP`, `NOT`, `OR`, `REDUCE`, `SWITCH`, `TRUE`, `XOR`
