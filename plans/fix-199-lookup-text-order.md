@@ -16,5 +16,5 @@ Mixed types are deliberately left as they were (Excel orders numbers < text <
 booleans); that is a separate question.
 
 Verification: `tests/engine/test_lookupTextOrder.ts` (fails on main). The XLOOKUP
-loop was run old vs new over 200,000 generated number/boolean lists (seeded), with
-no difference.
+loop was run old vs new over generated number/boolean lists (seeded): no difference for a
+number target; a logical target now finds its next FALSE / TRUE, which it never did.
