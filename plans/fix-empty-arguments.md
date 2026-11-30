@@ -1,27 +1,38 @@
-# fix: an argument written empty (#263)
+# fix: an argument written empty at the end of a call (#263)
 
 ## Problem
 
-`parseFunctionArgs("1,2,")` dropped the trailing empty argument, so it read as left out:
-`=VLOOKUP(x,r,2,)` (Excel's exact-match idiom) was an approximate match, `=MATCH(x,r,)` likewise,
+`parseFunctionArgs("1,2,")` dropped the trailing empty argument, so every function read it as left
+out: `=VLOOKUP(x,r,2,)` (Excel's exact-match idiom) was an approximate match, `=MATCH(x,r,)` too,
 `=DB(1000,100,10,1,)` took month 12, and `=ROUND(1.5,)`, `=IF(FALSE,1,)`, `=IFERROR(1/0,)` were
 `#ERROR!`.
 
 ## Change
 
-- `expressionText.ts`: a trailing empty argument is kept; only empty brackets give no argument.
+- `expressionText.ts`: `parseFunctionArgs` keeps a trailing empty argument; only empty brackets
+  give none.
 - `registry.ts`
-  - `answerArgument`: an argument a function answers with is 0 when written empty. IF, IFERROR,
-    IFNA, IFS, CHOOSE and SWITCH use it.
-  - `isGiven`: an empty optional argument takes the default, used where the trailing empty argument
-    would otherwise turn a value into `#VALUE!`: RANK / RANK.AVG / RANK.EQ order, INDEX column,
-    YEARFRAC basis, WORKDAY / NETWORKDAYS (.INTL) holidays, WEEKDAY / WEEKNUM type, SUMIF / AVERAGEIF
-    sum range, XLOOKUP's optional arguments, Z.TEST sigma, PERCENTRANK significance, XIRR guess.
+  - `readsTrailingEmpty` on a function definition, and `handedArguments`, which drops a last empty
+    argument for every function without the flag. So a function hears it only where Excel's reading
+    is settled: VLOOKUP, HLOOKUP, MATCH (exact), DB, DDB (0), ROUND, ROUNDUP, ROUNDDOWN (0 digits),
+    IF, IFERROR, IFNA, IFS, CHOOSE, SWITCH.
+  - `answerArgument`: an argument a function answers with is 0 when written empty, at the end or in
+    the middle. IF, IFERROR, IFNA, IFS, CHOOSE and SWITCH use it.
+- Every other function answers exactly as on main.
+
+## Why the allow-list
+
+A first version handed the empty argument to every function and patched each handler that misread
+it. Each review round found another function (BETA bounds, XMATCH modes, PROB, HSTACK, LOG,
+SUBSTITUTE), because each handler reads an empty argument its own way, and Excel's reading is not
+documented for most of them. The allow-list keeps the change to what is settled. A central "empty
+argument" value that every reader understands would make the rest possible later.
 
 ## Verification
 
-- A sweep over every registered function's examples, old against new: unchanged without a trailing
-  comma. With one added, each change was classified by hand (see the PR).
+- A generated sweep over every registered function (numeric, range and text arguments from the
+  minimum count, each with a trailing empty argument) against main: only the flagged functions
+  change.
 - `tests/engine/test_emptyArguments.ts`.
 
 ## Out of scope
