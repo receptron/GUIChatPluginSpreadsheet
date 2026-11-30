@@ -167,7 +167,7 @@ A value IF, NOT, AND, OR or XOR is given directly is read as a logical value: a 
 
 OFFSET and INDIRECT answer a reference, which every function reads as it reads one written out: `=SUM(OFFSET(A1,1,0,3,1))` sums A2:A4, `=ROW(INDIRECT("B3"))` is 3, and `=OFFSET(A1,0,0,2,2)` alone spills. INDIRECT reads A1 text, R1C1 text (`=INDIRECT("R2C3",FALSE)`, relative parts counted from the formula's cell) and other sheets, whole columns and rows included (`=SUM(INDIRECT("A:A"))`, `=SUM(INDIRECT("C2",FALSE))` for column B), each read as the same reference written out.
 
-A range is written `A1:C10`, `Data!A1:C10` or `'My Sheet'!A1:C10`. A whole column (`A:A`, `B:D`) or a whole row (`1:1`) covers its sheet as far as the data reaches, which gives the same answers, since everything past the data is blank. `ROW()` and `COLUMN()` give the number of the cell the formula is in; given a range, they answer for its first cell.
+A range is written `A1:C10`, `Data!A1:C10` or `'My Sheet'!A1:C10`. A whole column (`A:A`, `B:D`) or a whole row (`1:1`) covers its sheet as far as the data reaches, which gives the same answers, since everything past the data is blank. `ROW()` and `COLUMN()` give the number of the cell the formula is in. Given a range of several rows, ROW answers each row number, a column that spills (`=ROW(A2:A4)` is `{2;3;4}`, `=SUMPRODUCT(ROW(A1:A3))` is 6), and COLUMN of several columns each column number, in a row.
 
 ### Information
 `ERROR.TYPE`, `ISBLANK`, `ISERR`, `ISERROR`, `ISEVEN`, `ISLOGICAL`, `ISNA`, `ISNONTEXT`, `ISNUMBER`, `ISODD`, `ISTEXT`, `N`, `NA`, `T`, `TYPE`
