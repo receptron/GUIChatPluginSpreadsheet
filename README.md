@@ -160,6 +160,8 @@ A range is written `A1:C10`, `Data!A1:C10` or `'My Sheet'!A1:C10`. A whole colum
 ### Information
 `ERROR.TYPE`, `ISBLANK`, `ISERR`, `ISERROR`, `ISEVEN`, `ISLOGICAL`, `ISNA`, `ISNONTEXT`, `ISNUMBER`, `ISODD`, `ISTEXT`, `N`, `NA`, `T`, `TYPE`
 
+An argument written empty is an argument, as in Excel: `=VLOOKUP(A1,B:C,2,)` and `=MATCH(A1,B:B,)` match exactly (the empty argument is FALSE or 0), and `=IF(FALSE,1,)`, `=IFERROR(1/0,)` and `=CHOOSE(2,1,)` answer 0. Where a function's default is what Excel reads an empty argument as (RANK's order, YEARFRAC's basis, the holidays of WORKDAY), an empty one takes the default.
+
 A blank cell is neither a number nor text, though a formula reads it as 0: `=ISNUMBER(A1)` and `=ISTEXT(A1)` are FALSE for a blank A1, `=ISBLANK(A1)` TRUE. The IS functions, TYPE and ERROR.TYPE answer about an error rather than with it: `=ISERROR(1/0)` is TRUE.
 
 An error can be written in a formula as it is shown, in any case: `=IF(A1="",#N/A,A1)`, `=IFERROR(#N/A,0)`. Written among the operands, it is the answer (`=#DIV/0!+1` is `#DIV/0!`); in double quotes it is text.
