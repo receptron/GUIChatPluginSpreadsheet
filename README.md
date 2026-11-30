@@ -118,7 +118,7 @@ SUBTOTAL runs function 1 AVERAGE, 2 COUNT, 3 COUNTA, 4 MAX, 5 MIN, 6 PRODUCT, 7 
 AGGREGATE runs one of nineteen functions: 1–13 over references as SUBTOTAL's (7 STDEV.S, 10 VAR.S, 12 MEDIAN, 13 MODE.SNGL among them), 14–19 over an array with k (LARGE, SMALL, PERCENTILE.INC, QUARTILE.INC, PERCENTILE.EXC, QUARTILE.EXC). Its options leave out nested SUBTOTAL and AGGREGATE cells (0–3) and error values (2, 3, 6, 7): `=AGGREGATE(9,6,B2:B10)` sums a column past its `#N/A`s.
 
 ### Text
-`CHAR`, `CLEAN`, `CODE`, `CONCAT`, `CONCATENATE`, `DOLLAR`, `EXACT`, `FIND`, `FIXED`, `LEFT`, `LEN`, `LOWER`, `MID`, `NUMBERVALUE`, `PROPER`, `REPLACE`, `REPT`, `RIGHT`, `SEARCH`, `SUBSTITUTE`, `TEXT`, `TEXTAFTER`, `TEXTBEFORE`, `TEXTJOIN`, `TRIM`, `UNICHAR`, `UNICODE`, `UPPER`, `VALUE`
+`CHAR`, `CLEAN`, `CODE`, `CONCAT`, `CONCATENATE`, `DOLLAR`, `EXACT`, `FIND`, `FIXED`, `LEFT`, `LEN`, `LOWER`, `MID`, `NUMBERVALUE`, `PROPER`, `REPLACE`, `REPT`, `RIGHT`, `SEARCH`, `SUBSTITUTE`, `TEXT`, `TEXTAFTER`, `TEXTBEFORE`, `TEXTJOIN`, `TEXTSPLIT`, `TRIM`, `UNICHAR`, `UNICODE`, `UPPER`, `VALUE`
 
 CHAR and CODE number characters by Windows-1252, as Excel for Windows does (`=CHAR(128)` is €); UNICHAR and UNICODE by Unicode.
 
