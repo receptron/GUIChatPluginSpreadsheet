@@ -111,7 +111,7 @@ A host whose own guidance lists the functions a formula may call can check that 
 ### Mathematical
 `ABS`, `ACOS`, `ACOSH`, `AGGREGATE`, `ASIN`, `ASINH`, `ATAN`, `ATAN2`, `ATANH`, `CEILING`, `COMBIN`, `COS`, `COSH`, `DEGREES`, `EVEN`, `EXP`, `FACT`, `FACTDOUBLE`, `FLOOR`, `GCD`, `INT`, `LCM`, `LN`, `LOG`, `LOG10`, `MDETERM`, `MINVERSE`, `MMULT`, `MOD`, `MROUND`, `MUNIT`, `ODD`, `PERMUT`, `PI`, `POWER`, `PRODUCT`, `QUOTIENT`, `RADIANS`, `RAND`, `RANDARRAY`, `RANDBETWEEN`, `ROUND`, `ROUNDDOWN`, `ROUNDUP`, `SEQUENCE`, `SIGN`, `SIN`, `SINH`, `SQRT`, `SQRTPI`, `SUBTOTAL`, `SUMPRODUCT`, `SUMSQ`, `TAN`, `TANH`, `TRUNC`
 
-Angles are in radians (`=SIN(RADIANS(30))`). `ATAN2(x, y)` takes x first, as in Excel.
+Angles are in radians (`=SIN(RADIANS(30))`). `ATAN2(x, y)` takes x first, as in Excel. ROUND, ROUNDUP, ROUNDDOWN, FLOOR, CEILING, POWER, SQRT, MOD, INT, TRUNC, EXP, LN, LOG and LOG10 read an argument as Excel does: an error is the answer, text that is a number is that number (`"12.5"`, `"50%"`), TRUE and FALSE are 1 and 0, a blank cell or an empty argument is 0, and any other text is `#VALUE!` (`=ROUND("a",1)`).
 
 SUBTOTAL runs function 1 AVERAGE, 2 COUNT, 3 COUNTA, 4 MAX, 5 MIN, 6 PRODUCT, 7 STDEV, 8 STDEVP, 9 SUM, 10 VAR or 11 VARP over its references and leaves out the cells that hold another SUBTOTAL, so a grand total over a table with subtotals counts each value once. 101–111 are the same functions; Excel uses them to leave hidden rows out, and no row is hidden here.
 
@@ -144,6 +144,8 @@ DATE and TIME read their parts as Excel does: each part is truncated to a whole 
 YEAR, MONTH, DAY, HOUR, MINUTE and SECOND read a serial's time rounded to the second, so `=HOUR(0.9999999)` is 0 (the next midnight), and a serial no date has (below 0, or past 9999-12-31) is `#NUM!`.
 
 DATEVALUE and TIMEVALUE take text, as in Excel: a date through 9999-12-31 with its month as a number or a name, the year left out meaning the current one (`5-JUL`), or any text a cell reads as a date (a time after it left out); a time as `h:mm`, `h:mm:ss` or `h AM`/`h PM` (a date before it left out); a number, such as a cell already holding a date, is `#VALUE!`.
+
+Every other date and time function reads a date written as text as that date, and a time written as text, alone or after a date, as that serial: `=HOUR("7/18/2011 7:45")` is 7, `=MINUTE("12:45:00 PM")` is 45, and a cell holding the text `12:45` reads as a quarter to one.
 
 NETWORKDAYS.INTL and WORKDAY.INTL take the weekend as a number (1 or left out Saturday and Sunday, 2 Sunday and Monday … 7 Friday and Saturday, 11 Sunday alone … 17 Saturday alone) or as seven 0s and 1s from Monday, 1 for a day off (`"0000011"`); another number is `#NUM!` and a malformed string `#VALUE!`. With every day off (`"1111111"`) NETWORKDAYS.INTL counts 0 and WORKDAY.INTL is `#VALUE!`. WORKDAY and WORKDAY.INTL are `#NUM!` for a holiday outside Excel's dates, as Microsoft documents.
 
