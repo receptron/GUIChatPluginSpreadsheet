@@ -122,6 +122,8 @@ AGGREGATE runs one of nineteen functions: 1–13 over references as SUBTOTAL's (
 
 CHAR and CODE number characters by Windows-1252, as Excel for Windows does (`=CHAR(128)` is €); UNICHAR and UNICODE by Unicode.
 
+TEXT reads a format code's `;` sections (positive;negative;zero;text), quoted and `\`-escaped text, `_x` as one space, `[$€-407]` as its symbol, the word General, and the `@` of the text section, which writes the text itself (`=TEXT("abc","""Name: ""@")` is `Name: abc`). A colour (`[Red]`, `[Color10]`) writes nothing, since TEXT's answer carries no colour. So `=TEXT(-1234.5,"#,##0.00_);(#,##0.00)")` is `(1,234.50)`, and `=TEXT(43832,"yyyy-mm-dd;@")` is `2020-01-02`. Text without a text section comes back unchanged.
+
 Text in a formula is written in double quotes, a quote inside it as two (`="say ""hi"""` is say "hi"); a backslash is an ordinary character (`="C:\"&A1`).
 
 ### Date & Time
