@@ -16,8 +16,12 @@ nothing).
 
 - `registry.ts`: `numberOrError(value)`, pure: an error stays an error, and anything else is read as
   `toNumber` reads it, so text, blanks and logical values read as before.
-- `functions/mathematical.ts`: these functions read every argument through `numberArgument`, which
-  raises the first error, left to right (`=POWER(#N/A,1/0)` is `#N/A`).
+- `registry.ts`: `numberArgument(arg, context)` raises the first error, left to right
+  (`=POWER(#N/A,1/0)` is `#N/A`).
+- `functions/mathematical.ts` reads every argument of these functions through it, and so do the
+  numeric arguments of VLOOKUP, HLOOKUP, MATCH, XLOOKUP, XMATCH (`lookup.ts`) and IRR's guess
+  (`financial.ts`), which used the same `toNumber(context.evaluateFormula(...))` pattern (found in
+  review). No `toNumber(context.evaluateFormula(` is left in `functions/`.
 
 ## Verification
 
