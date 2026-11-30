@@ -160,7 +160,7 @@ A range is written `A1:C10`, `Data!A1:C10` or `'My Sheet'!A1:C10`. A whole colum
 ### Information
 `ERROR.TYPE`, `ISBLANK`, `ISERR`, `ISERROR`, `ISEVEN`, `ISLOGICAL`, `ISNA`, `ISNONTEXT`, `ISNUMBER`, `ISODD`, `ISTEXT`, `N`, `NA`, `T`, `TYPE`
 
-An argument written empty at the end of a call is read as Excel reads it where that is settled: `=VLOOKUP(A1,B:C,2,)`, `=HLOOKUP(…,)` and `=MATCH(A1,B:B,)` match exactly, `=ROUND(1.5,)` rounds to 0 digits, the month of `=DB(…,)` and the factor of `=DDB(…,)` are 0, and IF, IFERROR, IFNA, IFS, CHOOSE and SWITCH answer 0 for an empty argument they answer with (`=IF(FALSE,1,)`). Any other function reads a call ending in an empty argument as the call without it.
+An argument written empty at the end of a call is read as Excel reads it where that is settled: `=VLOOKUP(A1,B:C,2,)`, `=HLOOKUP(…,)` and `=MATCH(A1,B:B,)` match exactly, `=ROUND(1.5,)` rounds to 0 digits, the month of `=DB(…,)` and the factor of `=DDB(…,)` are 0, and IF, IFERROR, IFNA, IFS, CHOOSE and SWITCH answer 0 for an empty argument they answer with (`=IF(FALSE,1,)`). IF's value_if_false may be left out: `=IF(A1>10,"High")` answers FALSE when A1 is 10 or less. Any other function reads a call ending in an empty argument as the call without it.
 
 A blank cell is neither a number nor text, though a formula reads it as 0: `=ISNUMBER(A1)` and `=ISTEXT(A1)` are FALSE for a blank A1, `=ISBLANK(A1)` TRUE. The IS functions, TYPE and ERROR.TYPE answer about an error rather than with it: `=ISERROR(1/0)` is TRUE.
 
