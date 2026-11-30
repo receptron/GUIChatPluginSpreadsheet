@@ -163,7 +163,9 @@ DAYS360 counts every month as 30 days, by the US method (a start on a month's la
 A value IF, NOT, AND, OR or XOR is given directly is read as a logical value: a number is TRUE unless 0, and text reads only when it is TRUE or FALSE (in any case), a number, or empty; other text is `#VALUE!` (`=IF("hello",1,2)`). AND, OR and XOR skip the text and blanks of a reference, a single cell as much as a range, and are `#VALUE!` when nothing is left to read.
 
 ### Lookup & Reference
-`ADDRESS`, `CHOOSE`, `CHOOSECOLS`, `CHOOSEROWS`, `COLUMN`, `COLUMNS`, `DROP`, `EXPAND`, `FILTER`, `GROUPBY`, `HLOOKUP`, `HSTACK`, `INDEX`, `LOOKUP`, `MATCH`, `PIVOTBY`, `ROW`, `ROWS`, `SORT`, `SORTBY`, `TAKE`, `TOCOL`, `TOROW`, `TRANSPOSE`, `UNIQUE`, `VLOOKUP`, `VSTACK`, `WRAPCOLS`, `WRAPROWS`, `XLOOKUP`, `XMATCH`
+`ADDRESS`, `CHOOSE`, `CHOOSECOLS`, `CHOOSEROWS`, `COLUMN`, `COLUMNS`, `DROP`, `EXPAND`, `FILTER`, `GROUPBY`, `HLOOKUP`, `HSTACK`, `INDEX`, `INDIRECT`, `LOOKUP`, `MATCH`, `OFFSET`, `PIVOTBY`, `ROW`, `ROWS`, `SORT`, `SORTBY`, `TAKE`, `TOCOL`, `TOROW`, `TRANSPOSE`, `UNIQUE`, `VLOOKUP`, `VSTACK`, `WRAPCOLS`, `WRAPROWS`, `XLOOKUP`, `XMATCH`
+
+OFFSET and INDIRECT answer a reference, which every function reads as it reads one written out: `=SUM(OFFSET(A1,1,0,3,1))` sums A2:A4, `=ROW(INDIRECT("B3"))` is 3, and `=OFFSET(A1,0,0,2,2)` alone spills. INDIRECT reads A1 text, R1C1 text (`=INDIRECT("R2C3",FALSE)`, relative parts counted from the formula's cell) and other sheets; a whole column or row written as text (`"A:A"`) is not read yet and is `#REF!`.
 
 A range is written `A1:C10`, `Data!A1:C10` or `'My Sheet'!A1:C10`. A whole column (`A:A`, `B:D`) or a whole row (`1:1`) covers its sheet as far as the data reaches, which gives the same answers, since everything past the data is blank. `ROW()` and `COLUMN()` give the number of the cell the formula is in; given a range, they answer for its first cell.
 
