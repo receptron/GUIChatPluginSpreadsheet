@@ -143,6 +143,8 @@ DATE and TIME read their parts as Excel does: each part is truncated to a whole 
 
 DATEVALUE and TIMEVALUE take text, as in Excel: a date through 9999-12-31 with its month as a number or a name, the year left out meaning the current one (`5-JUL`), or any text a cell reads as a date (a time after it left out); a time as `h:mm`, `h:mm:ss` or `h AM`/`h PM` (a date before it left out); a number, such as a cell already holding a date, is `#VALUE!`.
 
+Every other date and time function reads a date written as text as that date, and a time written as text, alone or after a date, as that serial: `=HOUR("7/18/2011 7:45")` is 7, `=MINUTE("12:45:00 PM")` is 45, and a cell holding the text `12:45` reads as a quarter to one.
+
 NETWORKDAYS.INTL and WORKDAY.INTL take the weekend as a number (1 or left out Saturday and Sunday, 2 Sunday and Monday … 7 Friday and Saturday, 11 Sunday alone … 17 Saturday alone) or as seven 0s and 1s from Monday, 1 for a day off (`"0000011"`); another number is `#NUM!` and a malformed string `#VALUE!`. With every day off (`"1111111"`) NETWORKDAYS.INTL counts 0 and WORKDAY.INTL is `#VALUE!`. WORKDAY and WORKDAY.INTL are `#NUM!` for a holiday outside Excel's dates, as Microsoft documents.
 
 DAYS360 counts every month as 30 days, by the US method (a start on a month's last day is the 30th; an end on the 31st is the 30th only after a start on the 30th) or, with TRUE, the European one (a 31st is the 30th). YEARFRAC's basis is 0 US 30/360 (left out), 1 actual/actual, 2 actual/360, 3 actual/365 or 4 European 30/360; another basis is `#NUM!`, and the dates may come in either order.
