@@ -135,6 +135,8 @@ A formula without a format code shows its number as a date only when the number 
 
 A date format code is read as Excel reads it, for a cell's display and for TEXT alike: letters in any case (yyyy-mm-dd or YYYY-MM-DD), and m or mm as minutes when the part before it is an hour or the part after it a second (h:mm, h"時"mm"分"), the month otherwise.
 
+A cell's display format with sections, a colour, `_x`, `[$…]` or quoted text is read as TEXT reads it (see Text), so Excel's own codes show as Excel shows them: `#,##0.00_);[Red](#,##0.00)` shows -1234.5 as `(1,234.50)`, and `yyyy-mm-dd;@` shows a date without the `;@`. A colour sets no colour yet; it only no longer shows as text. A plain one-section code keeps the display's own defaults (`0%` shows 0.5 as `50.00%`).
+
 Dates are serial numbers on the real calendar, as in LibreOffice and Google Sheets. Excel counts a 1900-02-29 that never existed, so a serial before 61 (1900-03-01) is one day earlier here than in Excel; from 61 on they are the same.
 
 DATE and TIME read their parts as Excel does: each part is truncated to a whole number, a year from 0 through 1899 has 1900 added (`=DATE(100,1,1)` is 2000-01-01), and a year below 0 or from 10000 on, or a date that rolls over past 9999-12-31 or before serial 0, is `#NUM!`; a TIME part above 32767, or a time adding up to less than 0, is `#NUM!`.
