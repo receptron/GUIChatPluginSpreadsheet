@@ -7,6 +7,7 @@ import { calculateWith, NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../e
 import { isRecord } from "../engine/guards";
 import { seek, type SeekLimits, type SeekStop } from "./goalSeek";
 import { cellName } from "./explainText";
+import { EXCEL_SHEET } from "./errorOrigins";
 import { calculatedWorkbook, formulaIn, isBlankStored, locateCell, storedValue, type NamedCell, type Workbook } from "./workbookCells";
 import type { SpreadsheetSheet } from "./types";
 
@@ -56,6 +57,7 @@ function goalFunction(workbook: Workbook, goal: NamedCell, changing: NamedCell):
 /** Why a request cannot be run, or null when it can. */
 function refusal(workbook: Workbook, goal: NamedCell, changing: NamedCell): string | null {
   const [goalName, changingName] = [fullName(workbook, goal), fullName(workbook, changing)];
+  if (changing.row >= EXCEL_SHEET.rows || changing.col >= EXCEL_SHEET.columns) return `${changingName} is outside the sheet`;
   if (goal.sheet === changing.sheet && goal.row === changing.row && goal.col === changing.col)
     return `the goal cell and the changing cell are both ${goalName}`;
   if (formulaIn(workbook.sheets[goal.sheet]?.data[goal.row]?.[goal.col]) === null)

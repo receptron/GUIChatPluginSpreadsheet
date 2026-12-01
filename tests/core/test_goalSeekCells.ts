@@ -96,6 +96,11 @@ describe("a goal seek that cannot run", () => {
     assert.equal(seekOne([sheet("S", [[true, "=A1*1"]])], "B1", 2, "A1"), "Goal seek not run: S!A1 holds a value that is not a number, not a number.");
   });
 
+  it("says so for a changing cell outside the sheet", () => {
+    assert.equal(seekOne([sheet("S", [[1, "=A1*2"]])], "B1", 2, "A4294967296"), "Goal seek not run: S!A4294967296 is outside the sheet.");
+    assert.equal(seekOne([sheet("S", [[1, "=A1*2"]])], "B1", 2, "XFE1"), "Goal seek not run: S!XFE1 is outside the sheet.");
+  });
+
   it("says so for a cell that is not there", () => {
     assert.equal(seekOne(WORKBOOK, "Nope!A1", 1, "Inputs!B1"), 'Goal seek: Nope!A1: the workbook has no sheet named "Nope".');
     assert.equal(seekOne(WORKBOOK, "Model!A1", 1, "B1:B2"), 'Goal seek: "B1:B2" is not one cell such as Summary!B4.');

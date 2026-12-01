@@ -33,7 +33,11 @@ const WIDENINGS = 60;
 const FIRST_STEP_SHARE = 0.01;
 /** After this many calculations with every value the same, f is taken not to depend on x. */
 const FLAT_AFTER = 40;
-/** A bracket narrower than this, relative to its ends, holds a jump, not a root. */
+/** Ends of a bracket that no number lies between, whose values differ by at most this share of the
+ *  target, are one steep but continuous crossing: the numbers cannot get closer, and the nearer end
+ *  is the answer. Ends further apart in value are a jump. */
+const CONTINUOUS_CROSSING = 1e-6;
+/** A bracket narrower than this, relative to its ends, has no number left between them. */
 const NARROWEST_BRACKET = 1e-15;
 
 interface Search {
@@ -115,13 +119,20 @@ function illinois(low: SeekPoint, high: SeekPoint): number {
   return Number.isFinite(x) && x > Math.min(low.x, high.x) && x < Math.max(low.x, high.x) ? x : (low.x + high.x) / 2;
 }
 
+/** A bracket with no number left between its ends: the nearer end when the crossing is continuous, a jump otherwise. */
+function collapse(search: Search, low: SeekPoint, high: SeekPoint): void {
+  const actual = (end: SeekPoint): SeekPoint => ({ ...end, gap: end.y - search.target });
+  if (Math.abs(high.y - low.y) <= CONTINUOUS_CROSSING * Math.max(1, Math.abs(search.target))) search.hit = closer(actual(low), actual(high));
+  else search.stop = "jump";
+}
+
 /** Narrows a bracket until a hit, a jump (no room left between the ends, or no number between
  *  them), or a limit. `replaced` is the end the last step replaced: an end kept twice running has
  *  its gap halved, the Illinois correction. */
 function narrow(search: Search, low: SeekPoint, high: SeekPoint, replaced: "low" | "high" | null): void {
   if (search.hit !== null || search.stop !== null) return;
   if (Math.abs(high.x - low.x) <= NARROWEST_BRACKET * Math.max(1, Math.abs(low.x), Math.abs(high.x))) {
-    search.stop = "jump";
+    collapse(search, low, high);
     return;
   }
   const point = evaluate(search, illinois(low, high));

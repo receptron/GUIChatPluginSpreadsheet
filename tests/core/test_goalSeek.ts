@@ -53,6 +53,14 @@ describe("seek finds", () => {
     assert.equal(point.x, 0.25);
   });
 
+  it("a steep continuous crossing the numbers cannot resolve finer, at the nearer of two neighbouring values", () => {
+    const root = 750831.682181094;
+    const f = (x: number): number => Math.sign(x - root) * Math.abs(x - root) ** 1.106634975911395 * 731.6717476096004;
+    const point = found(seek(f, 0, 750831.68067392, LIMITS, still));
+    assert.ok(Math.abs(point.x - root) < 1e-9, String(point.x));
+    assert.ok(Math.abs(point.y) < 1e-6, String(point.y));
+  });
+
   it("the start itself when it already gives the target", () => {
     const result = seek((x) => x * 2, 10, 5, LIMITS, still);
     assert.equal(found(result).x, 5);
