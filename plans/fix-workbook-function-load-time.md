@@ -14,7 +14,9 @@ function is dropped.
   number of QuickJS interrupt checks. QuickJS checks after a fixed count of executed instructions,
   so the bound is the same on every machine.
 - Loading uses `afterSteps(LOAD_STEP_LIMIT)` in place of the deadline. A body that only defines its
-  function triggers no check; a body that closes its function early and loops is still stopped.
+  function triggers no check; a body that closes its function early and loops, sorts a huge array or
+  runs a backtracking regular expression is still stopped (QuickJS checks inside its regex engine too),
+  after the same bounded work however large its input.
 - An interrupted load says why: "it runs code that does not finish while loading".
 
 ## Not changed
