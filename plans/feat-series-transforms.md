@@ -10,7 +10,9 @@ AUTOCORREL, EMA and DECOMPOSE.
 - `src/engine/functions/series-transforms.ts`: the handlers. The series is read by `seriesArg` from
   time-series.ts (a blank or text is `#VALUE!`, an error passes on) and answered along it. ROLLING's
   function is read by `aggregatorFor`, as GROUPBY reads it, and given each window as a column.
-- NaN is `#N/A`; pct_change's inf is `#DIV/0!`.
+- Where pandas writes NaN because there is no point at the distance or the window is too short, the
+  answer is `#N/A`. A change from 0 divides by 0 and is `#DIV/0!`, as `=0/0` is in a spreadsheet: pandas'
+  inf, and its NaN from 0 to 0, alike.
 
 Tests: `tests/engine/test_seriesTransforms.ts`, pinned to pandas 3.0's numbers, the errors, and generated
 properties (differences rebuild the series, a change is the difference over the earlier point, a rolling
