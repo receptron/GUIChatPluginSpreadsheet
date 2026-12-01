@@ -12,6 +12,7 @@ import { artifactsFileOps, executeSpreadsheetDispatch, isSpreadsheetDispatchArgs
 import { spreadsheetArtifactPath } from "./paths";
 import { loadCustomFunctions } from "../engine/customFunctions";
 import { calculationErrors, calculationErrorsNote, ERROR_SAMPLES } from "./calculationErrors";
+import { explainCells, explainCellsNote } from "./explainCells";
 
 // Re-export for convenience
 export { TOOL_NAME, TOOL_DEFINITION, SYSTEM_PROMPT } from "./definition";
@@ -45,10 +46,13 @@ function validateSheets(sheets: SpreadsheetSheet[]): void {
   });
 }
 
+/** The cells to explain, read leniently: anything but a list of texts asks for none. */
+const explainList = (explain: unknown): string[] => (Array.isArray(explain) ? explain.filter((cell): cell is string => typeof cell === "string") : []);
+
 /** What the agent is told about the workbook it made, so it can fix it before the user sees it:
  *  functions it defined that cannot be used (their calls show #NAME?), and formula cells that
- *  calculate to an error. The workbook holds formulas, not results, so there is no other way to know. */
-async function workbookNotes(sheets: SpreadsheetSheet[]): Promise<string> {
+ *  calculate to an error, and why the cells it asked about have their values. The workbook holds formulas, not results, so there is no other way to know. */
+async function workbookNotes(sheets: SpreadsheetSheet[], explain: string[]): Promise<string> {
   const functions = await loadCustomFunctions(sheets);
   try {
     const problems =
@@ -58,7 +62,7 @@ async function workbookNotes(sheets: SpreadsheetSheet[]): Promise<string> {
             .slice(0, ERROR_SAMPLES)
             .map(({ name, reason }) => `${name} (${reason})`)
             .join("; ")}.`;
-    return problems + calculationErrorsNote(calculationErrors(sheets, functions));
+    return problems + calculationErrorsNote(calculationErrors(sheets, functions)) + explainCellsNote(explainCells(sheets, explain, functions));
   } finally {
     functions.dispose();
   }
@@ -74,7 +78,7 @@ export const executeSpreadsheet = async (context: ToolContext, args: Spreadsheet
   validateSheets(sheets);
 
   const instructions = "Acknowledge that the spreadsheet has been created and is displayed to the user.";
-  const functionNote = await workbookNotes(sheets);
+  const functionNote = await workbookNotes(sheets, explainList(args.explain));
   const artifacts = artifactsFileOps(context);
   if (!artifacts) {
     return { message: `Created spreadsheet: ${title}${functionNote}`, title, data: { sheets }, instructions };

@@ -76,6 +76,12 @@ export const TOOL_DEFINITION: ToolDefinition = {
           required: ["name", "data"],
         },
       },
+      explain: {
+        type: "array",
+        items: { type: "string" },
+        description:
+          'Optional. Cells whose value the reply should explain, e.g. ["Summary!B4"] (a cell without a sheet name is on the first sheet; at most 5). For each one the reply gives its value and formula, the cells and ranges the formula reads with their values, and what the formula\'s parts come to. Use it to check a result before reporting it, or to find why a cell is an error.',
+      },
     },
     required: ["title", "sheets"],
   },
