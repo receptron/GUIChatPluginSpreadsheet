@@ -82,6 +82,12 @@ export const TOOL_DEFINITION: ToolDefinition = {
         description:
           'Optional. Cells whose value the reply should explain, e.g. ["Summary!B4"] (a cell without a sheet name is on the first sheet; at most 5). For each one the reply gives its value and formula, the cells and ranges the formula reads with their values, and what the formula\'s parts come to. Use it to check a result before reporting it, or to find why a cell is an error.',
       },
+      dependents: {
+        type: "array",
+        items: { type: "string" },
+        description:
+          'Optional. Cells whose dependents the reply should list, e.g. ["Data!B2"] (at most 5): the formula cells that read each one, directly or through other formula cells, with their values and formulas. Use it before changing an input, to know which results it moves.',
+      },
     },
     required: ["title", "sheets"],
   },
