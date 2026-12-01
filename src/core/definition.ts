@@ -88,6 +88,20 @@ export const TOOL_DEFINITION: ToolDefinition = {
         description:
           'Optional. Cells whose dependents the reply should list, e.g. ["Data!B2"] (at most 5): the formula cells that read each one, directly or through other formula cells, with their values and formulas. Use it before changing an input, to know which results it moves.',
       },
+      goalSeek: {
+        type: "array",
+        description:
+          'Optional. Goal seeks, at most 3: for each, which value of the cell "changing" (one holding a number) makes the formula cell "cell" equal "value", e.g. [{"cell": "Model!C1", "value": 100, "changing": "Inputs!B1"}]. The reply gives the value found, or says no value was found, with the closest one tried and why the search stopped. The workbook is not changed: write the value yourself if you want it.',
+        items: {
+          type: "object",
+          properties: {
+            cell: { type: "string", description: "The formula cell to reach the value, e.g. Model!C1." },
+            value: { type: "number", description: "The value it should equal." },
+            changing: { type: "string", description: "The cell to change, holding a number or blank, e.g. Inputs!B1." },
+          },
+          required: ["cell", "value", "changing"],
+        },
+      },
     },
     required: ["title", "sheets"],
   },
