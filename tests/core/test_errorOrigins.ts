@@ -8,6 +8,8 @@ import { calculationErrors, calculationErrorsNote, ERROR_SAMPLES } from "../../s
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { seededRandom } from "../engine/seededRandom.js";
 
+// Far above the time taken, so only a pass over the sheet for every cell (seconds) fails it.
+const QUICK_MS = 2000;
 const cell = (sheet: string, row: number, col: number, formula: string, code = "#N/A"): ErrorCell => ({ sheet, row, col, code, formula });
 const place = ({ sheet, row, col }: ErrorCell): string => `${sheet}!${row},${col}`;
 const originsOf = (cells: ErrorCell[]): [string, number][] => errorOrigins(cells).map(({ cell: origin, dependents }) => [place(origin), dependents]);
@@ -31,7 +33,8 @@ describe("referencedAreas", () => {
   });
 
   it("leaves out text, names, numbers and function names that only look like references", () => {
-    assert.deepEqual(referencedAreas('=LOG10(2)+1E3+"A1"&ABCD1&a1', "S"), []);
+    assert.deepEqual(referencedAreas('=LOG10(2)+1E3+"A1"&ABCD1&log10(1)', "S"), []);
+    assert.deepEqual(referencedAreas("=sum(b1:a$2)", "S"), [{ sheet: "S", top: 0, bottom: 1, left: 0, right: 1 }]);
     assert.deepEqual(referencedAreas('=IF(A1="B2:C3",1,0)', "S").length, 1);
     assert.deepEqual(referencedAreas("=A0+ATAN2(1,1)", "S"), []);
   });
@@ -72,6 +75,14 @@ describe("errorOrigins", () => {
     const origins = errorOrigins(cells);
     assert.equal(origins.length, 1);
     assert.equal(origins[0]?.dependents, 2);
+  });
+
+  it("stays quick over a long chain and a sheet full of errors", () => {
+    const length = 20_000;
+    const chain = Array.from({ length }, (_, row) => cell("S", row, 0, row === 0 ? "=NA()" : `=A${row}+1`));
+    const started = performance.now();
+    assert.deepEqual(originsOf(chain), [["S!0,0", length - 1]]);
+    assert.ok(performance.now() - started < QUICK_MS, `took ${performance.now() - started} ms`);
   });
 
   it("does not follow a cell into itself, or a sheet that only shares a cell's place", () => {

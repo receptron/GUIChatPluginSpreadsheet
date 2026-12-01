@@ -33,7 +33,8 @@ export interface ErrorOrigin {
 const EXCEL_SHEET = { rows: 1_048_576, columns: 16_384 };
 
 const SHEET_PREFIX = String.raw`(?:'((?:[^']|'')+)'|(${UNQUOTED_SHEET_NAME}))!`;
-const CELL = String.raw`\$?([A-Z]{1,3})\$?([1-9]\d*)`;
+// Either case, as the engine reads `=SUM(a1:b2)`.
+const CELL = String.raw`\$?([A-Za-z]{1,3})\$?([1-9]\d*)`;
 // Not inside a longer name or number (`LOG10(`, `1E3`, `ABCD1`), nor the cell part of a sheet-qualified one.
 const REFERENCE = new RegExp(String.raw`(?<![\p{L}\p{N}_.$'!])(?:${SHEET_PREFIX})?${CELL}(?::${CELL})?(?![\p{L}\p{N}_(!])`, "gu");
 
@@ -41,7 +42,7 @@ const REFERENCE = new RegExp(String.raw`(?<![\p{L}\p{N}_.$'!])(?:${SHEET_PREFIX}
 function areaOf(match: RegExpMatchArray, ownSheet: string): CellArea {
   const [, quotedSheet, plainSheet, firstColumn = "A", firstRow = "1", lastColumn = firstColumn, lastRow = firstRow] = match;
   const [rowA, rowB] = [Number(firstRow) - 1, Number(lastRow) - 1];
-  const [colA, colB] = [columnToIndex(firstColumn), columnToIndex(lastColumn)];
+  const [colA, colB] = [columnToIndex(firstColumn.toUpperCase()), columnToIndex(lastColumn.toUpperCase())];
   const sheet = quotedSheet?.replace(/''/g, "'") ?? plainSheet ?? ownSheet;
   return { sheet, top: Math.min(rowA, rowB), bottom: Math.max(rowA, rowB), left: Math.min(colA, colB), right: Math.max(colA, colB) };
 }
@@ -56,15 +57,36 @@ export function referencedAreas(formula: string, ownSheet: string): CellArea[] {
 const inside = (area: CellArea, cell: ErrorCell): boolean =>
   area.sheet === cell.sheet && cell.row >= area.top && cell.row <= area.bottom && cell.col >= area.left && cell.col <= area.right;
 
-/** The cells of each sheet, in the order given. */
-function cellsBySheet(cells: ErrorCell[]): Map<string, ErrorCell[]> {
-  const bySheet = new Map<string, ErrorCell[]>();
+const placeKey = (row: number, col: number): string => `${row},${col}`;
+
+/** The erroring cells of one sheet: in the order given, and by place. */
+interface SheetCells {
+  inOrder: ErrorCell[];
+  byPlace: Map<string, ErrorCell>;
+}
+
+function cellsBySheet(cells: ErrorCell[]): Map<string, SheetCells> {
+  const bySheet = new Map<string, SheetCells>();
   cells.forEach((cell) => {
-    const sheetCells = bySheet.get(cell.sheet);
-    if (sheetCells) sheetCells.push(cell);
-    else bySheet.set(cell.sheet, [cell]);
+    const sheetCells = bySheet.get(cell.sheet) ?? { inOrder: [], byPlace: new Map<string, ErrorCell>() };
+    sheetCells.inOrder.push(cell);
+    sheetCells.byPlace.set(placeKey(cell.row, cell.col), cell);
+    bySheet.set(cell.sheet, sheetCells);
   });
   return bySheet;
+}
+
+/** The erroring cells inside an area: looked up place by place when the area is the smaller,
+ *  so a chain of `=A1+1` cells costs one lookup a step, not a pass over the sheet. */
+function cellsInside(area: CellArea, sheetCells: SheetCells | undefined): ErrorCell[] {
+  if (!sheetCells) return [];
+  const [height, width] = [area.bottom - area.top + 1, area.right - area.left + 1];
+  if (height * width > sheetCells.inOrder.length) return sheetCells.inOrder.filter((cell) => inside(area, cell));
+  return Array.from({ length: height }, (_, row) =>
+    Array.from({ length: width }, (_, col) => sheetCells.byPlace.get(placeKey(area.top + row, area.left + col))),
+  )
+    .flat()
+    .filter((cell): cell is ErrorCell => cell !== undefined);
 }
 
 /** Each cell's next steps toward its origin: the erroring cells it names that hold its error. */
@@ -72,10 +94,8 @@ function nextSteps(cells: ErrorCell[]): Map<ErrorCell, ErrorCell[]> {
   const bySheet = cellsBySheet(cells);
   return new Map(
     cells.map((cell) => {
-      const areas = referencedAreas(cell.formula, cell.sheet);
-      const sheets = new Set(areas.map((area) => area.sheet));
-      const candidates = [...sheets].flatMap((sheet) => bySheet.get(sheet) ?? []);
-      return [cell, candidates.filter((other) => other !== cell && other.code === cell.code && areas.some((area) => inside(area, other)))];
+      const named = referencedAreas(cell.formula, cell.sheet).flatMap((area) => cellsInside(area, bySheet.get(area.sheet)));
+      return [cell, [...new Set(named)].filter((other) => other !== cell && other.code === cell.code)];
     }),
   );
 }
