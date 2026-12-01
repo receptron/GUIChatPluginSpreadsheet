@@ -38,6 +38,8 @@ export interface SpreadsheetToolData {
 export interface SpreadsheetArgs {
   title: string;
   sheets: SpreadsheetSheet[];
+  /** Cells whose value the reply explains: `Summary!B4`, or `B4` on the first sheet. */
+  explain?: string[];
 }
 
 /** What the View sends through `useRuntime().dispatch`. A save with `baseVersion` is written
