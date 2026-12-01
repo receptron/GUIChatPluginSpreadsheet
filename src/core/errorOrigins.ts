@@ -89,7 +89,8 @@ function cellsInside(area: CellArea, sheetCells: SheetCells | undefined): ErrorC
     .filter((cell): cell is ErrorCell => cell !== undefined);
 }
 
-/** Each cell's next steps toward its origin: the erroring cells it names that hold its error. */
+/** Each cell's next steps toward its origin: the erroring cells it names that hold its error, in the
+ *  order it names them, as an operator answers its left operand's error first (`=B1+A1` is B1's). */
 function nextSteps(cells: ErrorCell[]): Map<ErrorCell, ErrorCell[]> {
   const bySheet = cellsBySheet(cells);
   return new Map(
