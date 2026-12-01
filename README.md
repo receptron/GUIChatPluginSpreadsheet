@@ -160,7 +160,7 @@ NETWORKDAYS.INTL and WORKDAY.INTL take the weekend as a number (1 or left out Sa
 DAYS360 counts every month as 30 days, by the US method (a start on a month's last day is the 30th; an end on the 31st is the 30th only after a start on the 30th) or, with TRUE, the European one (a 31st is the 30th). YEARFRAC's basis is 0 US 30/360 (left out), 1 actual/actual, 2 actual/360, 3 actual/365 or 4 European 30/360; another basis is `#NUM!`, and the dates may come in either order.
 
 ### Logical
-`AND`, `BYCOL`, `BYROW`, `FALSE`, `IF`, `IFERROR`, `IFNA`, `IFS`, `LAMBDA`, `LET`, `MAP`, `NOT`, `OR`, `REDUCE`, `SWITCH`, `TRUE`, `XOR`
+`AND`, `BYCOL`, `BYROW`, `FALSE`, `IF`, `IFERROR`, `IFNA`, `IFS`, `LAMBDA`, `LET`, `MAKEARRAY`, `MAP`, `NOT`, `OR`, `REDUCE`, `SCAN`, `SWITCH`, `TRUE`, `XOR`
 
 A value IF, NOT, AND, OR or XOR is given directly is read as a logical value: a number is TRUE unless 0, and text reads only when it is TRUE or FALSE (in any case), a number, or empty; other text is `#VALUE!` (`=IF("hello",1,2)`). AND, OR and XOR skip the text and blanks of a reference, a single cell as much as a range, and are `#VALUE!` when nothing is left to read.
 
@@ -228,15 +228,17 @@ A function that takes one value does not yet calculate over an array (`=ABS(A2:A
 
 ## Names and LAMBDA
 
-`LET` gives names to values for one formula: `=LET(total, SUM(A2:A9), total / COUNT(A2:A9))`. A value may use the names before it, and a name bound to a range stays that range, so `=LET(x, A2:A9, SUM(x * 2))` reads its cells as a reference does. A name is letters, digits, `_` and `.`, starting with a letter or `_`; one that looks like a cell (`A1`), a logical value, or R or C is `#NAME?`.
+`LET` gives names to values for one formula: `=LET(total, SUM(A2:A9), total / COUNT(A2:A9))`. A value may use the names before it, and a name bound to a range stays that range, so `=LET(x, A2:A9, SUM(x * 2))` reads its cells as a reference does. A name is letters, digits, `_` and `.`, starting with a letter or `_`; one that looks like a cell (`A1`), a logical value, or R or C is `#NAME?` (so `MAKEARRAY`'s LAMBDA names its parameters `row, col`, not `r, c`).
 
 `LAMBDA(param1, …, calculation)` is a calculation over named parameters. It is called where it is written (`=LAMBDA(x, x * 2)(3)` is 6), through a name (`=LET(f, LAMBDA(x, x * 2), f(3))`), or by:
 
 - `MAP(array1, [array2, …], lambda)`: the LAMBDA at each element, the arrays lined up as in `A1:A3+B1:B3`, answering a table;
 - `BYROW(array, lambda)` and `BYCOL(array, lambda)`: the LAMBDA at each row (a column of answers) or each column (a row of answers); a row given from a range is that row's range, so `=BYROW(A2:C9, LAMBDA(row, MAX(row)))` works as `MAX(A2:C2)` does;
 - `REDUCE([initial], array, lambda(accumulator, value))`: the LAMBDA over every element in reading order, carrying its answer forward. An initial value left out is 0.
+- `SCAN([initial], array, lambda(accumulator, value))`: as `REDUCE`, answering the accumulator after each element, in the array's shape: `=SCAN(0, A2:A9, LAMBDA(total, x, total + x))` is a running total;
+- `MAKEARRAY(rows, columns, lambda(row, column))`: a table whose cells are the LAMBDA at each position, counted from 1. A size below 1 is `#VALUE!`.
 
-A LAMBDA given the wrong number of arguments is `#VALUE!`, and one written but never called is `#CALC!`. Where one value is wanted (each element of `MAP`, each line of `BYROW` and `BYCOL`), an answer that is a table is `#CALC!`.
+A LAMBDA given the wrong number of arguments is `#VALUE!`, and one written but never called is `#CALC!`. Where one value is wanted (each element of `MAP`, `SCAN` and `MAKEARRAY`, each line of `BYROW` and `BYCOL`), an answer that is a table is `#CALC!`.
 
 ## Random numbers
 
