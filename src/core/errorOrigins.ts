@@ -102,17 +102,19 @@ function firstInColumn(column: ErrorCell[], area: CellArea, accepts: (cell: Erro
   return undefined;
 }
 
-/** The first cell inside an area, column by column and down each, that `accepts` takes. Only the
- *  columns holding such cells are visited, so a whole column costs no more than its errors. */
+const readsEarlier = (a: ErrorCell, b: ErrorCell | undefined): boolean => b === undefined || a.row < b.row || (a.row === b.row && a.col < b.col);
+
+/** The first cell inside an area, in the engine's reading order (along each row, then down), that
+ *  `accepts` takes. Only the columns holding such cells are visited, each from the area's first row,
+ *  so a whole column costs no more than its errors. */
 function firstInside(area: CellArea, entry: CodeColumns | undefined, accepts: (cell: ErrorCell) => boolean): ErrorCell | undefined {
   if (!entry) return undefined;
-  for (let position = firstAtLeast(entry.columns, area.left, (col) => col); position < entry.columns.length; position += 1) {
-    const col = entry.columns[position];
-    if (col === undefined || col > area.right) return undefined;
+  const firstColumn = firstAtLeast(entry.columns, area.left, (col) => col);
+  const columns = entry.columns.slice(firstColumn).filter((col) => col <= area.right);
+  return columns.reduce<ErrorCell | undefined>((earliest, col) => {
     const found = firstInColumn(entry.byColumn.get(col) ?? [], area, accepts);
-    if (found) return found;
-  }
-  return undefined;
+    return found && readsEarlier(found, earliest) ? found : earliest;
+  }, undefined);
 }
 
 /** A cell's next step toward its origin: the first erroring cell it names that holds its error and

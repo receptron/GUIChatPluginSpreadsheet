@@ -63,6 +63,14 @@ describe("errorOrigins", () => {
     ]);
   });
 
+  it("steps into a range's cells in the engine's reading order, along each row first", () => {
+    const cells = [cell("S", 0, 1, "=NA()"), cell("S", 1, 0, "=NA()"), cell("S", 5, 5, "=SUM(A1:B2)")];
+    assert.deepEqual(originsOf(cells), [
+      ["S!0,1", 1],
+      ["S!1,0", 0],
+    ]);
+  });
+
   it("stops where the code changes", () => {
     const cells = [cell("S", 0, 0, "=1/0", "#DIV/0!"), cell("S", 0, 1, "=IF(ISERROR(A1),NA(),1)"), cell("S", 0, 2, "=B1")];
     assert.deepEqual(originsOf(cells), [
