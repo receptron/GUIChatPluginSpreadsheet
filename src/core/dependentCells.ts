@@ -47,26 +47,47 @@ function formulaCells(workbook: Workbook): FormulaCell[] {
 
 const keyOf = ({ sheet, row, col }: Place): string => `${sheet}:${row}:${col}`;
 
-/** Who reads what: the formulas naming each single cell, by that cell's key, and every range a formula names. */
+/** A range a formula names, with that formula. */
+interface RangeReader {
+  cell: FormulaCell;
+  area: CellArea;
+}
+
+/** Who reads what, each list in reading order: the formulas naming a single cell, by its key; the
+ *  ranges up to RANGE_BUCKET_WIDTH columns wide, by each column they cover; wider ranges, by sheet.
+ *  A lookup then looks only at the ranges that could hold the cell. */
 interface ReaderIndex {
   singles: Map<string, FormulaCell[]>;
-  ranges: { cell: FormulaCell; sheet: number; area: CellArea }[];
+  narrow: Map<string, RangeReader[]>;
+  wide: Map<number, RangeReader[]>;
+}
+
+/** Ranges at most this many columns wide are listed under each column; a whole row is wider. */
+const RANGE_BUCKET_WIDTH = 64;
+
+const columnKey = (sheet: number, col: number): string => `${sheet}:${col}`;
+
+function addTo<K, V>(map: Map<K, V[]>, key: K, value: V): void {
+  const list = map.get(key) ?? [];
+  list.push(value);
+  map.set(key, list);
+}
+
+function addRange(index: ReaderIndex, sheet: number, reader: RangeReader): void {
+  const { left, right } = reader.area;
+  if (right - left + 1 > RANGE_BUCKET_WIDTH) addTo(index.wide, sheet, reader);
+  else Array.from({ length: right - left + 1 }, (_, offset) => addTo(index.narrow, columnKey(sheet, left + offset), reader));
 }
 
 /** The index of the formula cells' areas, each area on the sheet it names (an area on no sheet is dropped). */
 function readerIndex(workbook: Workbook, cells: FormulaCell[]): ReaderIndex {
-  const index: ReaderIndex = { singles: new Map(), ranges: [] };
+  const index: ReaderIndex = { singles: new Map(), narrow: new Map(), wide: new Map() };
   cells.forEach((cell) =>
     cell.areas.forEach((area) => {
       const sheet = workbook.sheets.findIndex((each) => each.name === area.sheet);
       if (sheet < 0) return;
-      if (area.top !== area.bottom || area.left !== area.right) index.ranges.push({ cell, sheet, area });
-      else {
-        const key = keyOf({ sheet, row: area.top, col: area.left });
-        const readers = index.singles.get(key) ?? [];
-        readers.push(cell);
-        index.singles.set(key, readers);
-      }
+      if (area.top !== area.bottom || area.left !== area.right) addRange(index, sheet, { cell, area });
+      else addTo(index.singles, keyOf({ sheet, row: area.top, col: area.left }), cell);
     }),
   );
   return index;
@@ -92,12 +113,15 @@ function merged(first: FormulaCell[], second: FormulaCell[]): FormulaCell[] {
   return out;
 }
 
-/** The formula cells that name the place, alone or inside a range, in reading order: both lists of
- *  the index are built in that order, so a bounded level keeps the earliest readers. */
+const holding = (readers: RangeReader[] | undefined, place: Place): FormulaCell[] =>
+  (readers ?? []).filter((reader) => inside(reader.area, place)).map((reader) => reader.cell);
+
+/** The formula cells that name the place, alone or inside a range, in reading order: every list of
+ *  the index is built in that order, so a bounded level keeps the earliest readers. */
 const readersOf = (index: ReaderIndex, place: Place): FormulaCell[] =>
   merged(
-    index.singles.get(keyOf(place)) ?? [],
-    index.ranges.filter((range) => range.sheet === place.sheet && inside(range.area, place)).map((range) => range.cell),
+    merged(index.singles.get(keyOf(place)) ?? [], holding(index.narrow.get(columnKey(place.sheet, place.col)), place)),
+    holding(index.wide.get(place.sheet), place),
   );
 
 /** The next level out: the formula cells not yet found that read a cell of `level`, each with the
