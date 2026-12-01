@@ -1,5 +1,52 @@
 # ChangeLog
 
+## @gui-chat-plugin/spreadsheet@5.1.0 — 2026-12-01
+
+Many more Excel functions, Google Sheets' QUERY, regular expressions and pandas-style series functions, and formulas that answer as Excel does where they used to give a wrong value or an error. Several answers change: *Changed behaviour* lists what a workbook can notice.
+
+### Added
+
+- **QUERY** (#395), as Google Sheets has it: `select` (with `sum` / `avg` / `count` / `max` / `min`), `where`, `group by`, `pivot` on one column, `order by`, `limit`, `offset` and `label`, over a range or a calculated table, spilling its answer. A malformed query is `#VALUE!`.
+- **Regular expressions** (#390, #397): `REGEXTEST`, `REGEXEXTRACT` and `REGEXREPLACE`, on JavaScript's regular expressions with common PCRE2 forms written in (`(?i)`, `(?P<name>`, `\A`, `\z`, `\x{..}`). A pattern that does not compile, or that can backtrack without end (`^(a+)+$`), is `#VALUE!`.
+- **Series functions, as pandas computes them** (#399, #401): `DIFF`, `PCTCHANGE`, `ROLLING` (any aggregate or one-parameter LAMBDA over each window), `ZSCORE` and `OUTLIERS` (interquartile or z-score rule). Neither Excel nor Google Sheets has them.
+- **LAMBDA helpers** (#386): `SCAN` and `MAKEARRAY`.
+- **Text** (#217, #272, #314, #375): `CHAR`, `CODE`, `UNICHAR`, `UNICODE`, `CLEAN`, `REPT`, `TEXTJOIN`, `TEXTBEFORE`, `TEXTAFTER`, `TEXTSPLIT`, `FIXED`, `DOLLAR`, `NUMBERVALUE`; `CONCAT` joins ranges; `VALUE` reads a time.
+- **Information and logic** (#212, #223, #226): `ISNUMBER`, `ISTEXT`, `ISNONTEXT`, `ISLOGICAL`, `ISBLANK`, `ISERROR`, `ISERR`, `ISNA`, `ISEVEN`, `ISODD`, `NA`, `N`, `T`, `TYPE`, `ERROR.TYPE`; `CHOOSE`, `SWITCH`, `XOR`.
+- **Math** (#214, #327, #333, #336, #337, #342, #347, #353): `PRODUCT`, `SUMSQ`, `QUOTIENT`, `MROUND`, `FACT`, `COMBIN`, `GCD`, `LCM`, trigonometry with the reciprocals (`COT`, `CSC`, `SEC`, `COTH`, `CSCH`, `SECH`, `ACOT`, `ACOTH`), `CEILING.MATH`, `FLOOR.MATH`, `CEILING.PRECISE`, `FLOOR.PRECISE`, `ISO.CEILING`, `ROMAN`, `ARABIC`, `BASE`, `DECIMAL`, `GAMMA`, `PERMUTATIONA`, `COMBINA`, `MULTINOMIAL`, `SUMX2MY2`, `SUMX2PY2`, `SUMXMY2`, `SERIESSUM`.
+- **Statistics** (#261, #328, #332, #337): `MODE.MULT`, `VARA`, `VARPA`, `STDEVA`, `STDEVPA`, `BINOM.DIST.RANGE`, and the compatibility names (`NORMDIST`, `NORMSDIST`, `NORMINV`, `NORMSINV`, `TDIST`, `TINV`, `CONFIDENCE`, `COVAR`, `LOGNORMDIST`, `BETADIST`, `NEGBINOMDIST`, `HYPGEOMDIST`).
+- **Date and time** (#242, #244, #246, #248): `DATEVALUE`, `TIMEVALUE`, `WEEKNUM`, `ISOWEEKNUM`, `DAYS360`, `YEARFRAC`, `NETWORKDAYS.INTL`, `WORKDAY.INTL`.
+- **Financial** (#258, #266): `SLN`, `SYD`, `DB`, `DDB`, `EFFECT`, `NOMINAL`, `CUMIPMT`, `CUMPRINC`, `MIRR`, `XNPV`, `XIRR`.
+- **Reference and tables** (#252, #254, #268, #307, #317, #323, #362, #364): `SUBTOTAL`, `AGGREGATE`, `TOCOL`, `TOROW`, `WRAPROWS`, `WRAPCOLS`, `EXPAND`, `LOOKUP`, `ADDRESS`, `OFFSET`, `INDIRECT` (whole columns and rows, A1 and R1C1), `AREAS`.
+- **Format codes** (#277, #280, #281, #283, #287, #301): `TEXT` and the cell display read `_x`, colours, `[$sym-locale]`, the `@` section, `General`, digit placeholders across text, `?`, scaling commas, exponent form, elapsed time (`[h]`, `[mm]`, `[ss]`), fractions and conditions (`[>=1000]#,##0,"K";0` shows `2K` for 1500).
+- **Where errors start, in the reply to an agent** (#393): `presentSpreadsheet` names the cells the errors start from and how many other cells take their error from each. When every error starts on its own, the reply is as before.
+
+### Changed behaviour
+
+- **Element by element over arrays** (#293, #314, #336, #359, #369, #371, #379): a function that takes one value in an argument, given a range or an array there, answers each element and spills, as in Excel 365. `=IF(A1:A3>0,"Y","N")` and `=LEN(C1:C3)` were `#VALUE!`; `=ROUND(A1:A3/3,1)` answered only its first element. A lookup value or criteria given an array answers once per element, and `ROW` / `COLUMN` of a range answer each row or column.
+- **IF, IFERROR and IFNA** (#290, #329): `IF` takes two arguments, and a left-out value_if_false is `FALSE`. When the first argument is one value, the chosen argument is answered whole and the other is not calculated (`=IF(FALSE,SORT(A1:A2),1)` was `#SPILL!`).
+- **An argument written empty** (#288): a trailing empty argument counts where Excel's reading is settled: `=VLOOKUP("a",A1:B3,2,)` and `=MATCH("a",A1:A3,)` match exactly, `=ROUND(1.5,)` is `2`, `=IF(FALSE,1,)` and `=IFERROR(1/0,)` are `0`.
+- **Numbers read strictly** (#296, #303, #310): text that is no number, given where a math function reads a number, is `#VALUE!` (it was 0), `TRUE` is 1, and an error given to a math function is its answer.
+- **Errors** (#209, #221, #231, #232, #294, #387, #389, #391, #403): an error among the values of `IF`, `AND`, `OR`, `NOT` and the text functions is their answer; text that is no logical value is `#VALUE!` in `IF`, `NOT`, `AND`, `OR` and `XOR`; an error written in a formula is that error; `=#NUM!%` is `#NUM!`; `HSTACK`, `VSTACK` and `EXPAND` keep a failed calculation as one cell; an operator over two errors answers the left one (`=1/0+NA()` is `#DIV/0!`); text on the left of arithmetic fails first (`="a"-NA()` is `#VALUE!`).
+- **Unknown names** (#345, #358): a bare undefined name (`=foo`, `=A1+foo`) is `#NAME?`, where it answered the formula's text; an unknown function name with digits (`=FOO1(1)`) is `#NAME?`, not a cell reference.
+- **Cell display** (#281, #285, #365): a cell's number format follows Excel's sections, colours and literals (`#,##0.00_);(#,##0.00)` shows `(1,234.50)`); a number no date can show is `#####`; the fill `*x` is written once, so Excel's accounting format shows ` $ 1,234.50` / ` $ (1,234.50)` where it showed `$1,234.50` / `-$1,234.50`.
+- **Lookups** (#204, #295, #373, #381): approximate matches order text without case and look only at values of the lookup value's kind; an index before the first (`VLOOKUP` column 0, `INDEX` -1) is `#VALUE!` where it was `#REF!`; INDEX beside `:` names its cell (`=SUM(A1:INDEX(A1:A3,3))` was 0).
+- **Criteria** (#250, #367): `SUMIF` / `AVERAGEIF` read a value range of another size as Excel does; an ordering against text (`">a"`) matches text cells.
+
+### Fixed
+
+- **Parsing** (#202, #203, #219, #234, #236, #274, #319): `1E3` is a number; the postfix `%` operator; a line break in text joined into an expression; string literals as Excel writes them; a bracketed part answers as it does unbracketed; a `)` inside a string argument; a range written from its far corner.
+- **Dates and times** (#240, #300, #304, #322): `DATE` and `TIME` follow Excel's rules for their parts; a time written as text is read; `YEAR`..`SECOND` are `#NUM!` outside the calendar and `HOUR` is never 24; a serial's time no longer depends on the machine's time zone.
+- **Math** (#207, #230, #264, #348, #352, #354, #356): `FLOOR` / `CEILING` of a negative number over a positive significance; `^` answers `POWER`'s errors; `MAX` / `MIN` over a large range; `=LOG(10,1)` is `#DIV/0!`; `GCD` / `LCM` refuse values from 2^53 up; the binomial family is never `NaN` and keeps its digits at huge trial counts; `GAMMALN` close to 0.
+- **Text and values** (#205, #308, #313, #321, #373): `TEXT` codes with literal text and `;` sections; `SEARCH` reads wildcards; `VALUE` reads `(5)` as negative and separators and currency as a cell does; `REPLACE` checks its positions.
+- **Tables and references** (#228, #270, #377): `INDEX` with 0 answers a whole row or column; `SEQUENCE` reads an empty rows argument as 1; `SORT` takes several keys.
+- **Financial** (#256): the annuity functions and `NPV` check what Excel checks.
+
+### Tooling
+
+- Dependencies updated (#196); the generated LAMBDA test no longer expects -0 (#238).
+
+npm: [`@gui-chat-plugin/spreadsheet@5.1.0`](https://www.npmjs.com/package/@gui-chat-plugin/spreadsheet/v/5.1.0)
+
 ## @gui-chat-plugin/spreadsheet@5.0.1 / 4.3.1 — 2026-10-22
 
 ### Fixed
