@@ -1,6 +1,6 @@
 # ChangeLog
 
-## @gui-chat-plugin/spreadsheet@5.1.0 — 2026-12-01
+## @gui-chat-plugin/spreadsheet@5.1.0 — 2026-12-02
 
 Many more Excel functions, Google Sheets' QUERY, regular expressions and pandas-style series functions, and formulas that answer as Excel does where they used to give a wrong value or an error. Several answers change: *Changed behaviour* lists what a workbook can notice.
 
@@ -27,7 +27,7 @@ Many more Excel functions, Google Sheets' QUERY, regular expressions and pandas-
 - **An argument written empty** (#288): a trailing empty argument counts where Excel's reading is settled: `=VLOOKUP("a",A1:B3,2,)` and `=MATCH("a",A1:A3,)` match exactly, `=ROUND(1.5,)` is `2`, `=IF(FALSE,1,)` and `=IFERROR(1/0,)` are `0`.
 - **Numbers read strictly** (#296, #303, #310): text that is no number, given where a math function reads a number, is `#VALUE!` (it was 0), `TRUE` is 1, and an error given to a math function is its answer.
 - **Errors** (#209, #221, #231, #232, #294, #387, #389, #391, #403): an error among the values of `IF`, `AND`, `OR`, `NOT` and the text functions is their answer; text that is no logical value is `#VALUE!` in `IF`, `NOT`, `AND`, `OR` and `XOR`; an error written in a formula is that error; `=#NUM!%` is `#NUM!`; `HSTACK`, `VSTACK` and `EXPAND` keep a failed calculation as one cell; an operator over two errors answers the left one (`=1/0+NA()` is `#DIV/0!`); text on the left of arithmetic fails first (`="a"-NA()` is `#VALUE!`).
-- **Unknown names** (#345, #358): a bare undefined name (`=foo`, `=A1+foo`) is `#NAME?`, where it answered the formula's text; an unknown function name with digits (`=FOO1(1)`) is `#NAME?`, not a cell reference.
+- **Names and references** (#345, #358, #405): a bare undefined name (`=foo`, `=A1+foo`) is `#NAME?`, where it answered the formula's text; a cell reference written in lower case (`=a1+b2`, `=sum(a1:b2)`) is read as a reference, as in Excel; an unknown function name with digits (`=FOO1(1)`) is `#NAME?`, not a cell reference.
 - **Cell display** (#281, #285, #365): a cell's number format follows Excel's sections, colours and literals (`#,##0.00_);(#,##0.00)` shows `(1,234.50)`); a number no date can show is `#####`; the fill `*x` is written once, so Excel's accounting format shows ` $ 1,234.50` / ` $ (1,234.50)` where it showed `$1,234.50` / `-$1,234.50`.
 - **Lookups** (#204, #295, #373, #381): approximate matches order text without case and look only at values of the lookup value's kind; an index before the first (`VLOOKUP` column 0, `INDEX` -1) is `#VALUE!` where it was `#REF!`; INDEX beside `:` names its cell (`=SUM(A1:INDEX(A1:A3,3))` was 0).
 - **Criteria** (#250, #367): `SUMIF` / `AVERAGEIF` read a value range of another size as Excel does; an ordering against text (`">a"`) matches text cells.
