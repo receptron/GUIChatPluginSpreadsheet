@@ -7,6 +7,7 @@ When the second shape b is tiny and x is near 1, `I_x(a, b)` is small, and `regu
 ## Fix
 
 `src/engine/functions/tinyShapeBeta.ts` (pure):
+
 - `tinyShapeTail` expands `ln I_y(b, a)` in b to second order and answers `−expm1` of it, so nothing cancels. This is TOMS 708's `apser` with one more order.
 - It needs ψ and ψ′, so `digamma` and `trigamma` are added, each by recurrence and then the asymptotic series.
 - It is used where the cancelling branch would run and `a·y ≤ 1`, while b times the expansion's size stays within a reach. Past the reach, the usual evaluation is the more accurate. The reach was chosen by measuring both against mpmath.
@@ -19,5 +20,6 @@ When the second shape b is tiny and x is near 1, `I_x(a, b)` is small, and `regu
 ## Tests
 
 `tests/engine/test_tinyShapeBeta.ts`:
+
 - ψ and ψ′, and the issue's rows, against mpmath at 50 digits;
 - a generated check against the closed forms for a = 1 and a = 2.
