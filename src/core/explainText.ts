@@ -65,8 +65,11 @@ export function firstValues(values: unknown[]): string {
   return values.length > EXPLAIN_RANGE_VALUES ? `${shown.join(", ")}, …` : shown.join(", ");
 }
 
-/** A table's value: `a 3×2 table: 1, 2, 3, …`, read along each row. */
+/** A table's value: `a 3×2 table: 1, 2, 3, …`, read along each row. Only the rows that hold the
+ *  values shown (and one more, to know there are more) are read, whatever the table's size. */
 export function tableText(rows: unknown[][]): string {
   const width = rows.reduce((widest, row) => Math.max(widest, row.length), 0);
-  return `a ${rows.length}×${width} table: ${firstValues(rows.flat())}`;
+  const shownAndOneMore = EXPLAIN_RANGE_VALUES + 1;
+  const leading = rows.slice(0, shownAndOneMore).flat().slice(0, shownAndOneMore);
+  return `a ${rows.length}×${width} table: ${firstValues(leading)}`;
 }

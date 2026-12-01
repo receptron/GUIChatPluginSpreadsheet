@@ -4,7 +4,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { EXPLAIN_CELLS, EXPLAIN_PARTS, EXPLAIN_RANGE_COUNTED, EXPLAIN_READS, explainCells, explainCellsNote } from "../../src/core/explainCells.js";
-import { EXPLAIN_QUOTE_LIMIT, EXPLAIN_RANGE_VALUES } from "../../src/core/explainText.js";
+import { EXPLAIN_QUOTE_LIMIT, EXPLAIN_RANGE_VALUES, tableText } from "../../src/core/explainText.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
 import { recordingName } from "../../src/core/partValues.js";
 import { loadCustomFunctions } from "../../src/engine/customFunctions.js";
@@ -59,6 +59,13 @@ describe("a formula cell", () => {
     assert.match(explainOne(sheets, "D1"), /Its parts: SUM\(SEQUENCE\(3,4\)\) = 78; ROWS\(A1:C1\) = 1\.$/);
     const table = [sheet("S", [[1, 2, 3, "=IFERROR(SEQUENCE(2,3)*A1,0)"]])];
     assert.match(explainOne(table, "D1"), /Its parts: SEQUENCE\(2,3\)\*A1 = a 2×3 table: 1, 2, 3, 4, 5, …\.$/);
+  });
+
+  it("shows a large table's size and first values, and a table of exactly as many values without `…`", () => {
+    assert.equal(tableText(Array.from({ length: 10_000 }, (_, row) => [row * 2 + 1, row * 2 + 2])), "a 10000×2 table: 1, 2, 3, 4, 5, …");
+    const exactly = Array.from({ length: EXPLAIN_RANGE_VALUES }, (_, index) => index);
+    assert.equal(tableText([exactly]), `a 1×${EXPLAIN_RANGE_VALUES} table: ${exactly.join(", ")}`);
+    assert.equal(tableText([[1], [2, 3]]), "a 2×2 table: 1, 2, 3");
   });
 
   it("names the sheet of a cell on another sheet, quoted where its name needs it", () => {
