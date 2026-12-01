@@ -148,7 +148,7 @@ describe("the limits", () => {
     assert.match(
       text,
       new RegExp(
-        `It reads A1:A${rows.length} \\(${rows.length} cells; of the first ${EXPLAIN_RANGE_COUNTED}: ${EXPLAIN_RANGE_COUNTED} number\\): 1, 2, 3, 4, 5, …\\.`,
+        `It reads A1:A${rows.length} \\(${rows.length} cells; only the first ${EXPLAIN_RANGE_COUNTED} looked at, the rest unchecked: ${EXPLAIN_RANGE_COUNTED} number\\): 1, 2, 3, 4, 5, …\\.`,
       ),
     );
   });

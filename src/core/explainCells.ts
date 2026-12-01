@@ -94,7 +94,7 @@ function rangeRead(workbook: Workbook, sheet: number, area: CellArea, ownSheet: 
     ? `, the first error ${valueText(valueAt(firstError))} at ${cellName(area.sheet, firstError.row, firstError.col, ownSheet)}`
     : "";
   const filled = places.filter((_, index) => kinds[index] !== "blank").map(valueAt);
-  const counted = places.length < cellCount(area) ? `; of the first ${places.length}` : "";
+  const counted = places.length < cellCount(area) ? `; only the first ${places.length} looked at, the rest unchecked` : "";
   return `${areaName(area, ownSheet)} (${cellCount(area)} cells${counted}: ${kindCounts(kinds)}${errorNote}): ${filled.length === 0 ? "nothing" : firstValues(filled)}`;
 }
 
