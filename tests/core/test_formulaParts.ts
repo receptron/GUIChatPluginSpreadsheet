@@ -39,6 +39,12 @@ describe("formulaParts", () => {
     assert.deepEqual(formulaParts(`=CHOOSE(1,${literals.join(",")})`), []);
   });
 
+  it("leaves out a bare name: a function handed to another, or a name bound elsewhere", () => {
+    assert.deepEqual(formulaParts("=GROUPBY(A2:A9,B2:B9,SUM)"), []);
+    assert.deepEqual(formulaParts("=ROLLING(B2:B9,3,AVERAGE)+MAX(B2:B9)"), ["ROLLING(B2:B9,3,AVERAGE)", "MAX(B2:B9)"]);
+    assert.deepEqual(formulaParts("=IFERROR(Total_2,SUM(A1:A3))"), ["SUM(A1:A3)"]);
+  });
+
   it("never gives the whole formula, whose value is the cell's", () => {
     assert.deepEqual(formulaParts("=VLOOKUP(A2,Data!A:B,2,FALSE)"), []);
     assert.deepEqual(formulaParts("=TODAY()"), []);

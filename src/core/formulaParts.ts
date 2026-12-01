@@ -12,13 +12,15 @@ const ANY_CALL: CallNames = { isCall: isCallableName, answersTable: () => true }
 const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?%?$/i;
 const STRING = /^"(?:[^"]|"")*"$/;
 const LOGICAL_OR_ERROR = /^(?:TRUE|FALSE|#[A-Z0-9/]+[!?]?|#N\/A)$/i;
+// A bare name is a function handed to another (`GROUPBY(…,SUM)`) or a name bound elsewhere: alone it is #NAME?.
+const BARE_NAME = /^[\p{L}_][\p{L}\p{N}_.]*$/u;
 // A name LET or LAMBDA binds means nothing outside them, so nothing inside them is evaluated alone.
 const BINDS_NAMES = /(?<![\p{L}\p{N}_.])(?:LET|LAMBDA)\s*\(/iu;
 
-/** Whether an argument is worth a value of its own: not a literal, a sole reference or an array constant. */
+/** Whether an argument is worth a value of its own: not a literal, a sole reference, a bare name or an array constant. */
 function isCalculation(argument: string): boolean {
   if (argument === "" || argument.startsWith("{")) return false;
-  return !(NUMBER.test(argument) || STRING.test(argument) || LOGICAL_OR_ERROR.test(argument) || isSoleReference(argument));
+  return ![NUMBER, STRING, LOGICAL_OR_ERROR, BARE_NAME].some((pattern) => pattern.test(argument)) && !isSoleReference(argument);
 }
 
 /** The calls written outside every other call's arguments, in the order written. */
