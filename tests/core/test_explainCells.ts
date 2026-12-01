@@ -3,7 +3,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { EXPLAIN_CELLS, EXPLAIN_PARTS, EXPLAIN_READS, explainCells, explainCellsNote } from "../../src/core/explainCells.js";
+import { EXPLAIN_CELLS, EXPLAIN_PARTS, EXPLAIN_RANGE_COUNTED, EXPLAIN_READS, explainCells, explainCellsNote } from "../../src/core/explainCells.js";
 import { EXPLAIN_QUOTE_LIMIT, EXPLAIN_RANGE_VALUES } from "../../src/core/explainText.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
 import { recordingName } from "../../src/core/partValues.js";
@@ -125,6 +125,18 @@ describe("the limits", () => {
     const text = explainOne([sheet("S", [row])], `${String.fromCharCode(65 + many)}1`);
     assert.match(text, new RegExp(`; and ${many - EXPLAIN_READS} more\\.`));
     assert.equal(text.split("Its parts: ")[1]?.split("; ").length, EXPLAIN_PARTS);
+  });
+
+  it("count at most EXPLAIN_RANGE_COUNTED cells of a range", () => {
+    const rows: Written[][] = Array.from({ length: EXPLAIN_RANGE_COUNTED + 5 }, (_, index) => [index === EXPLAIN_RANGE_COUNTED + 1 ? "=1/0" : index + 1]);
+    rows[0]?.push("=SUM(A:A)");
+    const text = explainOne([sheet("S", rows)], "B1");
+    assert.match(
+      text,
+      new RegExp(
+        `It reads A1:A${rows.length} \\(${rows.length} cells; of the first ${EXPLAIN_RANGE_COUNTED}: ${EXPLAIN_RANGE_COUNTED} number\\): 1, 2, 3, 4, 5, …\\.`,
+      ),
+    );
   });
 
   it("show at most EXPLAIN_RANGE_VALUES of a range and cut long text", () => {

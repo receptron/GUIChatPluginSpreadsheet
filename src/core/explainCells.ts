@@ -17,6 +17,8 @@ export const EXPLAIN_CELLS = 5;
 /** How many of a formula's references, and of its parts, one explanation names. */
 export const EXPLAIN_READS = 8;
 export const EXPLAIN_PARTS = 6;
+/** A range's cells are counted up to this many, so a reply costs no more for a whole column of a long sheet. */
+export const EXPLAIN_RANGE_COUNTED = 10_000;
 
 interface Workbook {
   sheets: SpreadsheetSheet[];
@@ -68,11 +70,16 @@ function clippedArea(workbook: Workbook, sheet: number, area: CellArea): CellAre
   return { ...area, bottom: Math.min(area.bottom, Math.max(rows.length - 1, area.top)), right: Math.min(area.right, Math.max(width - 1, area.left)) };
 }
 
-/** The places of an area, along each row and then down. */
-const placesOf = (area: CellArea): { row: number; col: number }[] =>
-  Array.from({ length: area.bottom - area.top + 1 }, (_, rowOffset) =>
-    Array.from({ length: area.right - area.left + 1 }, (_, colOffset) => ({ row: area.top + rowOffset, col: area.left + colOffset })),
-  ).flat();
+const cellCount = (area: CellArea): number => (area.bottom - area.top + 1) * (area.right - area.left + 1);
+
+/** The first EXPLAIN_RANGE_COUNTED places of an area, along each row and then down. */
+function placesOf(area: CellArea): { row: number; col: number }[] {
+  const width = area.right - area.left + 1;
+  return Array.from({ length: Math.min(cellCount(area), EXPLAIN_RANGE_COUNTED) }, (_, index) => ({
+    row: area.top + Math.floor(index / width),
+    col: area.left + (index % width),
+  }));
+}
 
 /** A range as a formula reads it: its size, its kinds of cells, its first error and its first values. */
 function rangeRead(workbook: Workbook, sheet: number, area: CellArea, ownSheet: string): string {
@@ -84,7 +91,8 @@ function rangeRead(workbook: Workbook, sheet: number, area: CellArea, ownSheet: 
     ? `, the first error ${valueText(valueAt(firstError))} at ${cellName(area.sheet, firstError.row, firstError.col, ownSheet)}`
     : "";
   const filled = places.filter((_, index) => kinds[index] !== "blank").map(valueAt);
-  return `${areaName(area, ownSheet)} (${places.length} cells: ${kindCounts(kinds)}${errorNote}): ${filled.length === 0 ? "nothing" : firstValues(filled)}`;
+  const counted = places.length < cellCount(area) ? `; of the first ${places.length}` : "";
+  return `${areaName(area, ownSheet)} (${cellCount(area)} cells${counted}: ${kindCounts(kinds)}${errorNote}): ${filled.length === 0 ? "nothing" : firstValues(filled)}`;
 }
 
 function areaRead(workbook: Workbook, area: CellArea, ownSheet: string): string {
