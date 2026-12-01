@@ -42,6 +42,8 @@ export interface SpreadsheetArgs {
   explain?: string[];
   /** Cells whose dependents the reply lists: the formula cells that read them, directly or through others. */
   dependents?: string[];
+  /** Goal seeks: which value of `changing` makes the formula cell `cell` equal `value`. */
+  goalSeek?: { cell: string; value: number; changing: string }[];
 }
 
 /** What the View sends through `useRuntime().dispatch`. A save with `baseVersion` is written
