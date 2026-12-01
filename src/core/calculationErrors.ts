@@ -35,22 +35,26 @@ const formulaOf = (cell: unknown): string | null => {
   return typeof value === "string" && value.startsWith("=") ? value : null;
 };
 
+/** The formula cells of a calculated workbook whose value is an error, sheet by sheet in reading order. */
+function erroringCells(sheets: SpreadsheetSheet[], calculated: { data: unknown[][] }[]): ErrorCell[] {
+  return calculated.flatMap((result, index) =>
+    result.data.flatMap((row, rowIndex) =>
+      row.flatMap((value: unknown, colIndex) => {
+        const formula = formulaOf(sheets[index]?.data[rowIndex]?.[colIndex]);
+        if (formula === null || !isSpreadsheetErrorValue(value)) return [];
+        return [{ sheet: sheets[index]?.name ?? "", row: rowIndex, col: colIndex, code: value.code, formula }];
+      }),
+    ),
+  );
+}
+
 /** Every formula cell whose calculated value is an error, with `functions` visible. Read from the
  *  calculation before display formatting, where an error is an error VALUE: a formula that returns
  *  the text "#N/A" is not one. */
 export function calculationErrors(sheets: SpreadsheetSheet[], functions: CustomFunctionSet = NO_CUSTOM_FUNCTIONS): CalculationErrors {
   const engineSheets: SheetData[] = sheets.map((sheet) => ({ name: sheet.name, data: normalizeData(sheet.data) }));
   const calculated = calculateWith(functions, () => engineSheets.map((sheet) => calculateSheet(sheet, engineSheets, { skipFormatting: true })));
-  const found: ErrorCell[] = calculated.flatMap((result, index) =>
-    result.data.flatMap((row, rowIndex) =>
-      row.flatMap((value: unknown, colIndex) => {
-        const sheet = sheets[index]?.name ?? "";
-        const formula = formulaOf(sheets[index]?.data[rowIndex]?.[colIndex]);
-        if (formula === null || !isSpreadsheetErrorValue(value)) return [];
-        return [{ sheet, row: rowIndex, col: colIndex, code: value.code, formula }];
-      }),
-    ),
-  );
+  const found = erroringCells(sheets, calculated);
   const origins = errorOrigins(found);
   return {
     count: found.length,
