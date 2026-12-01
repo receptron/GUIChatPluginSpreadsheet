@@ -16,7 +16,7 @@ const sheet = (rows: (string | number)[][], name = "S"): SpreadsheetSheet => ({ 
 describe("calculationErrors", () => {
   it("is empty for a workbook that calculates", () => {
     const result = calculationErrors([sheet([[1, "=A1*2"]])]);
-    assert.deepEqual(result, { count: 0, samples: [] });
+    assert.deepEqual(result, { count: 0, samples: [], originCount: 0, origins: [] });
     assert.equal(calculationErrorsNote(result), "");
   });
 

@@ -1,0 +1,24 @@
+# feat: name the cells errors start from (#392)
+
+## Goal
+
+`presentSpreadsheet`'s reply names the formula cells an error starts from, each with how many other erroring cells take their error from it, instead of the first few erroring cells in reading order.
+
+## Design
+
+- `src/core/errorOrigins.ts`, pure:
+  - `referencedAreas(formula, ownSheet)`: the rectangles a formula's text names. Whole columns and rows go through `boundWholeReferences` with the sheet's largest size, then each `A1`/`A1:B2` with an optional sheet prefix, outside string literals.
+  - `errorOrigins(cells)`: given every calculated cell holding an error (sheet, place, code, formula or null), each formula cell's origin. A cell's next step is the first formula cell, in reading order, inside its areas holding the same code. Walk until a cell has no such step, or the next step is already on the walk (a cycle). Results are remembered, so each cell is walked once.
+  - The origins are ordered by how many cells they cause, then reading order.
+- `calculationErrors.ts`: collects the error cells (spilled ones included, as dead ends), keeps `count` and `samples`, and adds `origins`. `calculationErrorsNote` keeps today's text when no origin causes another cell's error; otherwise it names the origins first.
+
+## Left out
+
+- References built while calculating (`INDIRECT`, `OFFSET`): not followed.
+- A cell erroring because of a spilled error: the spill is a dead end, so that cell is its own origin.
+- A different error code in a referenced cell is not followed (the code changed there, so that cell is where this error starts).
+
+## Tests
+
+- `tests/core/test_errorOrigins.ts`: chains, fan-in, other sheets, ranges and whole columns, cycles, a different code, string literals, dead ends; generated chains whose origin is known.
+- Differential run against main's `calculationErrorsNote` over generated workbooks with no shared origins: identical text.
