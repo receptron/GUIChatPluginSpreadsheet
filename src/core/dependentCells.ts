@@ -54,18 +54,22 @@ interface RangeReader {
 }
 
 /** Who reads what, each list in reading order: the formulas naming a single cell, by its key; the
- *  ranges up to RANGE_BUCKET_WIDTH columns wide, by each column they cover; wider ranges, by sheet.
- *  A lookup then looks only at the ranges that could hold the cell. */
+ *  ranges at most RANGE_BUCKET_SPAN columns wide, by each column they cover (a whole column among
+ *  them); other ranges at most that many rows tall, by each row (a whole row among them); and the
+ *  rest, large blocks both ways, by sheet. A lookup looks only at the ranges that could hold the cell. */
 interface ReaderIndex {
   singles: Map<string, FormulaCell[]>;
-  narrow: Map<string, RangeReader[]>;
-  wide: Map<number, RangeReader[]>;
+  byColumn: Map<string, RangeReader[]>;
+  byRow: Map<string, RangeReader[]>;
+  blocks: Map<number, RangeReader[]>;
 }
 
-/** Ranges at most this many columns wide are listed under each column; a whole row is wider. */
-const RANGE_BUCKET_WIDTH = 64;
+/** A range at most this many columns wide, or rows tall, is listed under each of them. */
+const RANGE_BUCKET_SPAN = 64;
 
-const columnKey = (sheet: number, col: number): string => `${sheet}:${col}`;
+const lineKey = (sheet: number, line: number): string => `${sheet}:${line}`;
+
+const linesOf = (first: number, last: number): number[] => Array.from({ length: last - first + 1 }, (_, offset) => first + offset);
 
 function addTo<K, V>(map: Map<K, V[]>, key: K, value: V): void {
   const list = map.get(key) ?? [];
@@ -74,14 +78,15 @@ function addTo<K, V>(map: Map<K, V[]>, key: K, value: V): void {
 }
 
 function addRange(index: ReaderIndex, sheet: number, reader: RangeReader): void {
-  const { left, right } = reader.area;
-  if (right - left + 1 > RANGE_BUCKET_WIDTH) addTo(index.wide, sheet, reader);
-  else Array.from({ length: right - left + 1 }, (_, offset) => addTo(index.narrow, columnKey(sheet, left + offset), reader));
+  const { top, bottom, left, right } = reader.area;
+  if (right - left < RANGE_BUCKET_SPAN) linesOf(left, right).forEach((col) => addTo(index.byColumn, lineKey(sheet, col), reader));
+  else if (bottom - top < RANGE_BUCKET_SPAN) linesOf(top, bottom).forEach((row) => addTo(index.byRow, lineKey(sheet, row), reader));
+  else addTo(index.blocks, sheet, reader);
 }
 
 /** The index of the formula cells' areas, each area on the sheet it names (an area on no sheet is dropped). */
 function readerIndex(workbook: Workbook, cells: FormulaCell[]): ReaderIndex {
-  const index: ReaderIndex = { singles: new Map(), narrow: new Map(), wide: new Map() };
+  const index: ReaderIndex = { singles: new Map(), byColumn: new Map(), byRow: new Map(), blocks: new Map() };
   cells.forEach((cell) =>
     cell.areas.forEach((area) => {
       const sheet = workbook.sheets.findIndex((each) => each.name === area.sheet);
@@ -119,10 +124,11 @@ const holding = (readers: RangeReader[] | undefined, place: Place): FormulaCell[
 /** The formula cells that name the place, alone or inside a range, in reading order: every list of
  *  the index is built in that order, so a bounded level keeps the earliest readers. */
 const readersOf = (index: ReaderIndex, place: Place): FormulaCell[] =>
-  merged(
-    merged(index.singles.get(keyOf(place)) ?? [], holding(index.narrow.get(columnKey(place.sheet, place.col)), place)),
-    holding(index.wide.get(place.sheet), place),
-  );
+  [
+    holding(index.byColumn.get(lineKey(place.sheet, place.col)), place),
+    holding(index.byRow.get(lineKey(place.sheet, place.row)), place),
+    holding(index.blocks.get(place.sheet), place),
+  ].reduce(merged, index.singles.get(keyOf(place)) ?? []);
 
 /** The next level out: the formula cells not yet found that read a cell of `level`, each with the
  *  first cell of `level` it reads, in reading order. `found` gains them. It stops one past `room`,
