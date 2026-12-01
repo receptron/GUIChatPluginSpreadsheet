@@ -35,8 +35,8 @@ const EXCEL_SHEET = { rows: 1_048_576, columns: 16_384 };
 const SHEET_PREFIX = String.raw`(?:'((?:[^']|'')+)'|(${UNQUOTED_SHEET_NAME}))!`;
 // Either case, as the engine reads `=SUM(a1:b2)`.
 const CELL = String.raw`\$?([A-Za-z]{1,3})\$?([1-9]\d*)`;
-// Not inside a longer name or number (`LOG10(`, `1E3`, `ABCD1`), nor the cell part of a sheet-qualified one.
-const REFERENCE = new RegExp(String.raw`(?<![\p{L}\p{N}_.$'!])(?:${SHEET_PREFIX})?${CELL}(?::${CELL})?(?![\p{L}\p{N}_(!])`, "gu");
+// Not inside a longer name or number (`LOG10(`, `1E3`, `ABCD1`, a `A1.x` name), nor the cell part of a sheet-qualified one.
+const REFERENCE = new RegExp(String.raw`(?<![\p{L}\p{N}_.$'!])(?:${SHEET_PREFIX})?${CELL}(?::${CELL})?(?![\p{L}\p{N}_.(!])`, "gu");
 
 /** The area one matched reference names. */
 function areaOf(match: RegExpMatchArray, ownSheet: string): CellArea {

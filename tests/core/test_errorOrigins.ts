@@ -37,6 +37,7 @@ describe("referencedAreas", () => {
     assert.deepEqual(referencedAreas("=sum(b1:a$2)", "S"), [{ sheet: "S", top: 0, bottom: 1, left: 0, right: 1 }]);
     assert.deepEqual(referencedAreas('=IF(A1="B2:C3",1,0)', "S").length, 1);
     assert.deepEqual(referencedAreas("=A0+ATAN2(1,1)", "S"), []);
+    assert.deepEqual(referencedAreas("=LET(A1.x,NA(),A1.x)", "S"), []);
   });
 });
 
