@@ -19,7 +19,7 @@ export interface SeekLimits {
   tolerance: number;
 }
 
-export type SeekStop = "limit" | "time" | "no bracket" | "jump" | "not a number" | "flat";
+export type SeekStop = "limit" | "time" | "no bracket" | "jump" | "not a number" | "flat" | "not finite";
 
 export type SeekResult =
   | { kind: "found"; point: SeekPoint; evaluations: number }
@@ -134,31 +134,41 @@ function narrow(search: Search, low: SeekPoint, high: SeekPoint, replaced: "low"
   else narrow(search, replaced === "high" ? halved(low) : low, point, "high");
 }
 
-/** The x near `start` that makes f(x) equal `target`, or the closest point and why the search stopped. */
+/** A search not yet begun. */
+const newSearch = (f: (x: number) => number | null, target: number, limits: SeekLimits, now: () => number): Search => ({
+  f,
+  target,
+  limits,
+  now,
+  startedAt: now(),
+  evaluations: 0,
+  best: null,
+  below: null,
+  above: null,
+  hit: null,
+  stop: null,
+  reach: 0,
+  firstY: null,
+  varied: false,
+});
+
+/** What a finished search found, or the closest point and why it stopped. */
+function resultOf(search: Search): SeekResult {
+  if (search.hit !== null) return { kind: "found", point: search.hit, evaluations: search.evaluations };
+  const stop = search.best === null ? "not a number" : (search.stop ?? "no bracket");
+  return { kind: "not found", closest: search.best, evaluations: search.evaluations, stop, reach: search.reach };
+}
+
+/** The x near `start` that makes f(x) equal `target`, or the closest point and why the search stopped.
+ *  A target or start that is no finite number is refused before anything is calculated. */
 export function seek(f: (x: number) => number | null, target: number, start: number, limits: SeekLimits, now: () => number): SeekResult {
-  const search: Search = {
-    f,
-    target,
-    limits,
-    now,
-    startedAt: now(),
-    evaluations: 0,
-    best: null,
-    below: null,
-    above: null,
-    hit: null,
-    stop: null,
-    reach: 0,
-    firstY: null,
-    varied: false,
-  };
+  if (!Number.isFinite(target) || !Number.isFinite(start)) return { kind: "not found", closest: null, evaluations: 0, stop: "not finite", reach: 0 };
+  const search = newSearch(f, target, limits, now);
   const step = start === 0 ? 1 : Math.abs(start) * FIRST_STEP_SHARE;
   const first = evaluate(search, start);
   const second = evaluate(search, start + step);
   if (first !== null && second !== null) secant(search, first, second, SECANT_STEPS);
   widen(search, start, step, 2, WIDENINGS);
   if (search.below !== null && search.above !== null) narrow(search, search.below, search.above, null);
-  if (search.hit !== null) return { kind: "found", point: search.hit, evaluations: search.evaluations };
-  const stop = search.best === null ? "not a number" : (search.stop ?? "no bracket");
-  return { kind: "not found", closest: search.best, evaluations: search.evaluations, stop, reach: search.reach };
+  return resultOf(search);
 }

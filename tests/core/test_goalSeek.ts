@@ -103,6 +103,30 @@ describe("seek says honestly that it found nothing", () => {
     assert.ok(result.evaluations <= LIMITS.timeMs / 500 + 1);
   });
 
+  it("for a target or start that is no finite number, before calculating anything", () => {
+    [
+      [Number.POSITIVE_INFINITY, 0],
+      [Number.NaN, 0],
+      [1, Number.NEGATIVE_INFINITY],
+    ].forEach(([target = 0, start = 0]) => {
+      const calls = { count: 0 };
+      const result = notFound(
+        seek(
+          (x) => {
+            calls.count += 1;
+            return x;
+          },
+          target,
+          start,
+          LIMITS,
+          still,
+        ),
+      );
+      assert.equal(result.stop, "not finite");
+      assert.equal(calls.count, 0);
+    });
+  });
+
   it("never past the calculation limit, whatever f does", () => {
     const calls = { count: 0 };
     seek(

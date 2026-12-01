@@ -5,7 +5,7 @@
 import { calculateSheet, type SheetData } from "../engine";
 import { calculateWith, NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
 import { isRecord } from "../engine/guards";
-import { seek, type SeekLimits, type SeekResult } from "./goalSeek";
+import { seek, type SeekLimits, type SeekStop } from "./goalSeek";
 import { cellName } from "./explainText";
 import { calculatedWorkbook, formulaIn, isBlankStored, locateCell, storedValue, type NamedCell, type Workbook } from "./workbookCells";
 import type { SpreadsheetSheet } from "./types";
@@ -67,23 +67,24 @@ function refusal(workbook: Workbook, goal: NamedCell, changing: NamedCell): stri
     : `${changingName} holds ${typeof storedValue(stored) === "string" ? "text" : "a value that is not a number"}, not a number`;
 }
 
-/** Why a search found nothing, as a clause. */
-function stopText(result: Extract<SeekResult, { kind: "not found" }>, value: number, start: number): string {
-  switch (result.stop) {
-    case "limit":
-      return `the search stopped at its limit of ${GOAL_SEEK_LIMITS.evaluations} calculations`;
-    case "time":
-      return `the search stopped at its time limit of ${GOAL_SEEK_LIMITS.timeMs} ms`;
-    case "jump":
-      return `the formula jumps across ${value} without reaching it`;
-    case "not a number":
-      return "the goal cell was not a number at any value tried";
-    case "flat":
-      return `the goal cell kept one value at every value tried, out to ${result.reach} either side of ${start}, so it may not depend on the changing cell`;
-    case "no bracket":
-      return `no value tried, out to ${result.reach} either side of ${start}, gave a result on the other side of ${value}`;
-  }
+/** What a not-found search is told with: the value sought, where it started, and how far it looked. */
+interface StopContext {
+  value: number;
+  start: number;
+  reach: number;
 }
+
+/** Why a search found nothing, as a clause, by the reason it stopped. */
+const STOP_TEXT: Record<SeekStop, (context: StopContext) => string> = {
+  limit: () => `the search stopped at its limit of ${GOAL_SEEK_LIMITS.evaluations} calculations`,
+  time: () => `the search stopped at its time limit of ${GOAL_SEEK_LIMITS.timeMs} ms`,
+  jump: ({ value }) => `the formula jumps across ${value} without reaching it`,
+  "not a number": () => "the goal cell was not a number at any value tried",
+  "not finite": ({ value, start }) => `the value ${value} or the start ${start} is not a finite number`,
+  flat: ({ start, reach }) =>
+    `the goal cell kept one value at every value tried, out to ${reach} either side of ${start}, so it may not depend on the changing cell`,
+  "no bracket": ({ value, start, reach }) => `no value tried, out to ${reach} either side of ${start}, gave a result on the other side of ${value}`,
+};
 
 /** One goal seek's sentence. */
 function seekOne(workbook: Workbook, request: GoalSeekRequest, now: () => number): string {
@@ -101,7 +102,7 @@ function seekOne(workbook: Workbook, request: GoalSeekRequest, now: () => number
     return `Goal seek: ${goalName} = ${request.value} when ${changingName} = ${result.point.x} (${goalName} is then ${result.point.y}; ${result.evaluations} calculations). The workbook is unchanged.`;
   }
   const closest = result.closest === null ? "" : ` Closest: ${changingName} = ${result.closest.x} gives ${goalName} = ${result.closest.y}.`;
-  return `Goal seek: no value of ${changingName} found that makes ${goalName} = ${request.value}, after ${result.evaluations} calculations; ${stopText(result, request.value, start)}.${closest}`;
+  return `Goal seek: no value of ${changingName} found that makes ${goalName} = ${request.value}, after ${result.evaluations} calculations; ${STOP_TEXT[result.stop]({ value: request.value, start, reach: result.reach })}.${closest}`;
 }
 
 /** Each goal seek asked for, at most GOAL_SEEK_REQUESTS of them. `now` is the clock the time limit reads. */
