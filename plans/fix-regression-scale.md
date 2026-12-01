@@ -23,7 +23,7 @@ The regression and correlation functions square their data in their sums. Near 1
   - r², F and the degrees of freedom not at all;
   - the sums of squares by y².
 
-  A prediction at new x takes the new x at the data's scale.
+  A prediction is made from the fit given back at the data's own scale, with the new x as written (scaling a new x with the data could overflow where the value is finite). FORECAST and TREND at one x do the same with their line's center and slope.
 
 - A sum of squares truly past the largest number (6E600) stays `#NUM!`.
 
