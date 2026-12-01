@@ -3,6 +3,7 @@
 // no other way to see why `=VLOOKUP(A2,…)` is #N/A when A2 holds "Widget " with a trailing space.
 
 import { calculateSheet, normalizeData, type SheetData } from "../engine";
+import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
 import { calculateWith, NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
 import { parseRange } from "./rangeValues";
 import { referencedAreas, type CellArea } from "./errorOrigins";
@@ -25,7 +26,11 @@ interface Workbook {
   functions: CustomFunctionSet;
 }
 
-const storedValue = (cell: unknown): unknown => (typeof cell === "object" && cell !== null && "v" in cell ? cell.v : cell);
+/** What is written in a cell: its `v`, or the cell itself when it is written as a bare value. */
+const storedValue = (cell: unknown): unknown => {
+  if (typeof cell !== "object" || cell === null) return cell;
+  return "v" in cell ? cell.v : undefined;
+};
 const isBlankStored = (cell: unknown): boolean => {
   const value = storedValue(cell);
   return value === undefined || value === null || value === "";
@@ -37,11 +42,13 @@ const formulaIn = (cell: unknown): string | null => {
 
 const calculatedAt = (workbook: Workbook, sheet: number, row: number, col: number): unknown => workbook.calculated[sheet]?.[row]?.[col];
 
+/** Whether a calculated value is something: a number, a logical, an error, or text that is not empty. */
+const isSomething = (value: unknown): boolean =>
+  typeof value === "number" || typeof value === "boolean" || isSpreadsheetErrorValue(value) || (typeof value === "string" && value !== "");
+
 /** Nothing written there and nothing spilled into it. */
-const isBlankAt = (workbook: Workbook, sheet: number, row: number, col: number): boolean => {
-  const value = calculatedAt(workbook, sheet, row, col);
-  return isBlankStored(workbook.sheets[sheet]?.data[row]?.[col]) && (value === undefined || value === "");
-};
+const isBlankAt = (workbook: Workbook, sheet: number, row: number, col: number): boolean =>
+  isBlankStored(workbook.sheets[sheet]?.data[row]?.[col]) && !isSomething(calculatedAt(workbook, sheet, row, col));
 
 const sheetIndex = (workbook: Workbook, name: string): number => workbook.sheets.findIndex((sheet) => sheet.name === name);
 

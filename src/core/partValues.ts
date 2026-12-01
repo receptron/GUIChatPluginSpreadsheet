@@ -9,12 +9,20 @@ import { classifyThrownError } from "../engine/formulaError";
 import { spreadsheetError } from "../engine/spreadsheet-errors";
 import type { CellCoordinates } from "../engine/registry";
 
-/** Written by this file alone; a workbook function of the same name is out of sight while it runs. */
-const RECORDING_FUNCTION = "Z.EXPLAIN.PARTS";
+const RECORDING_NAME = "Z.EXPLAIN.PARTS";
 
-function recordingFunction(recorded: FormulaValue[][]): FunctionDefinition {
+/** A name for the recording call that no function of the workbook has, so none is hidden by it. */
+export function recordingName(taken: ReadonlyMap<string, unknown>): string {
+  const free = (suffix: number): string => {
+    const name = suffix === 0 ? RECORDING_NAME : `${RECORDING_NAME}.${suffix}`;
+    return taken.has(name) ? free(suffix + 1) : name;
+  };
+  return free(0);
+}
+
+function recordingFunction(name: string, recorded: FormulaValue[][]): FunctionDefinition {
   return {
-    name: RECORDING_FUNCTION,
+    name,
     internal: true,
     handler: (args, context) => {
       // Recorded once: a cell reading the explained one does not calculate it again.
@@ -35,12 +43,12 @@ function recordingFunction(recorded: FormulaValue[][]): FunctionDefinition {
 }
 
 /** The sheets with the one cell's formula replaced by the recording call over `parts`. */
-function withRecordingCell(sheets: SheetData[], sheet: number, at: CellCoordinates, parts: string[]): SheetData[] {
+function withRecordingCell(sheets: SheetData[], sheet: number, at: CellCoordinates, call: string): SheetData[] {
   return sheets.map((each, index) => {
     if (index !== sheet) return each;
     const data = each.data.map((row) => [...row]);
     const row = data[at.row] ?? [];
-    row[at.col] = { ...row[at.col], v: `=${RECORDING_FUNCTION}(${parts.join(",")})` };
+    row[at.col] = { ...row[at.col], v: call };
     data[at.row] = row;
     return { ...each, data };
   });
@@ -49,9 +57,10 @@ function withRecordingCell(sheets: SheetData[], sheet: number, at: CellCoordinat
 /** What each part of the formula at `at` on sheet `sheet` comes to, a table as its rows. */
 export function partValues(sheets: SheetData[], sheet: number, at: CellCoordinates, parts: string[], functions: CustomFunctionSet): FormulaValue[] {
   const recorded: FormulaValue[][] = [];
+  const name = recordingName(functions.definitions);
   const definitions = new Map(functions.definitions);
-  definitions.set(RECORDING_FUNCTION, recordingFunction(recorded));
-  const changed = withRecordingCell(sheets, sheet, at, parts);
+  definitions.set(name, recordingFunction(name, recorded));
+  const changed = withRecordingCell(sheets, sheet, at, `=${name}(${parts.join(",")})`);
   const target = changed[sheet];
   if (!target) return [];
   calculateWith({ ...functions, definitions }, () => calculateSheet(target, changed, { skipFormatting: true }));

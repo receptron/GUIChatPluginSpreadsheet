@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { EXPLAIN_CELLS, EXPLAIN_PARTS, EXPLAIN_READS, explainCells, explainCellsNote } from "../../src/core/explainCells.js";
 import { EXPLAIN_QUOTE_LIMIT, EXPLAIN_RANGE_VALUES } from "../../src/core/explainText.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
+import { recordingName } from "../../src/core/partValues.js";
 import { loadCustomFunctions } from "../../src/engine/customFunctions.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { seededRandom } from "../engine/seededRandom.js";
@@ -82,6 +83,17 @@ describe("a cell that is not a formula", () => {
   });
 });
 
+describe("a cell written empty", () => {
+  it("is blank whether its value is left out, null or empty text; a space is text, as ISBLANK reads it", () => {
+    const sheets: SpreadsheetSheet[] = [{ name: "S", data: [[{ v: null }, { v: "" }, {}, { v: " " }, { v: "=A1&B1&C1" }]] }];
+    assert.equal(explainOne(sheets, "A1"), "S!A1 is blank.");
+    assert.equal(explainOne(sheets, "B1"), "S!B1 is blank.");
+    assert.equal(explainOne(sheets, "C1"), "S!C1 is blank.");
+    assert.equal(explainOne(sheets, "D1"), 'S!D1 = " ", a value, not a formula.');
+    assert.equal(explainOne(sheets, "E1"), 'S!E1 = "", from =A1&B1&C1. It reads A1 is blank; B1 is blank; C1 is blank.');
+  });
+});
+
 describe("a cell asked about wrongly", () => {
   it("is said to be so", () => {
     assert.equal(explainOne(WORKBOOK, "A1:B2"), '"A1:B2" is not one cell such as Summary!B4.');
@@ -136,6 +148,28 @@ describe("the reply", () => {
     assert.deepEqual(sheets, WORKBOOK);
     const plain = await executeSpreadsheet({}, { title: "T", sheets: structuredClone(WORKBOOK) });
     assert.doesNotMatch(plain.message, /cells asked about/);
+  });
+
+  it("records the parts under a name none of the workbook's functions has", async () => {
+    assert.equal(recordingName(new Map()), "Z.EXPLAIN.PARTS");
+    assert.equal(
+      recordingName(
+        new Map([
+          ["Z.EXPLAIN.PARTS", 0],
+          ["Z.EXPLAIN.PARTS.1", 0],
+        ]),
+      ),
+      "Z.EXPLAIN.PARTS.2",
+    );
+    const sheets: SpreadsheetSheet[] = [
+      { ...sheet("S", [[5, "=Z.EXPLAIN.PARTS(A1)+1"]]), functions: [{ name: "z.explain.parts", params: ["x"], body: "return x * 2;" }] },
+    ];
+    const functions = await loadCustomFunctions(sheets);
+    try {
+      assert.match(explainCells(sheets, ["B1"], functions)[0] ?? "", /^S!B1 = 11, .* Its parts: Z\.EXPLAIN\.PARTS\(A1\) = 10\.$/);
+    } finally {
+      functions.dispose();
+    }
   });
 
   it("evaluates parts with the workbook's own functions in sight", async () => {
