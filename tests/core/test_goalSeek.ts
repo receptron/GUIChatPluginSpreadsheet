@@ -103,6 +103,16 @@ describe("seek says honestly that it found nothing", () => {
     assert.ok(result.evaluations <= LIMITS.timeMs / 500 + 1);
   });
 
+  it("names the limit, not the lack of a number, when a limit cut the search short", () => {
+    assert.equal(notFound(seek(() => null, 1, 0, { ...LIMITS, evaluations: 1 }, still)).stop, "limit");
+    const clock = { now: 0 };
+    const late = (): number => {
+      clock.now += LIMITS.timeMs + 1;
+      return clock.now;
+    };
+    assert.equal(notFound(seek(() => null, 1, 0, LIMITS, late)).stop, "time");
+  });
+
   it("for a target or start that is no finite number, before calculating anything", () => {
     [
       [Number.POSITIVE_INFINITY, 0],

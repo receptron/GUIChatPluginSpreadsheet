@@ -155,7 +155,9 @@ const newSearch = (f: (x: number) => number | null, target: number, limits: Seek
 /** What a finished search found, or the closest point and why it stopped. */
 function resultOf(search: Search): SeekResult {
   if (search.hit !== null) return { kind: "found", point: search.hit, evaluations: search.evaluations };
-  const stop = search.best === null ? "not a number" : (search.stop ?? "no bracket");
+  // A limit that cut the search short is the reason, even when nothing was a number before it.
+  const cutShort = search.stop === "limit" || search.stop === "time";
+  const stop = search.best === null && !cutShort ? "not a number" : (search.stop ?? "no bracket");
   return { kind: "not found", closest: search.best, evaluations: search.evaluations, stop, reach: search.reach };
 }
 
