@@ -70,6 +70,13 @@ describe("a formula cell", () => {
     assert.match(explainOne([sheet("S", [["=Nope!A1"]])], "A1"), /It reads Nope!A1: the workbook has no sheet named "Nope"\.$/);
   });
 
+  it("reads a range as written, its blank and spilled cells included; a whole column as far as the calculation reaches", () => {
+    assert.equal(explainOne([sheet("S", [[1, "=SUM(A1:A3)"]])], "B1"), "S!B1 = 1, from =SUM(A1:A3). It reads A1:A3 (3 cells: 1 number, 2 blank): 1.");
+    const spilled = [sheet("S", [["=SEQUENCE(3)", "=SUM(A1:A3)", "=SUM(A:A)"]])];
+    assert.match(explainOne(spilled, "B1"), /It reads A1:A3 \(3 cells: 3 number\): 1, 2, 3\.$/);
+    assert.match(explainOne(spilled, "C1"), /It reads A1:A3 \(3 cells: 3 number\): 1, 2, 3\.$/);
+  });
+
   it("names a reference once, however often the formula reads it", () => {
     assert.equal(explainOne([sheet("S", [[2, "=A1*A1+A1"]])], "B1"), "S!B1 = 6, from =A1*A1+A1. It reads A1 = 2.");
   });

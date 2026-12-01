@@ -6,7 +6,7 @@ import { calculateSheet, normalizeData, type SheetData } from "../engine";
 import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
 import { calculateWith, NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
 import { parseRange } from "./rangeValues";
-import { referencedAreas, type CellArea } from "./errorOrigins";
+import { EXCEL_SHEET, referencedAreas, type CellArea } from "./errorOrigins";
 import { formulaParts } from "./formulaParts";
 import { partValues } from "./partValues";
 import { areaName, cellName, cut, firstValues, kindCounts, kindOf, tableText, valueText } from "./explainText";
@@ -63,11 +63,14 @@ function cellRead(workbook: Workbook, sheet: number, row: number, col: number, o
   return formula === null ? `${name} = ${value}` : `${name} = ${value}, from ${cut(formula)}`;
 }
 
-/** The area cut to the cells its sheet has: a whole column reaches only as far as the data. */
+/** A whole column or row (`A:A`, `2:2`) cut to the cells its sheet's calculation reaches, spilled
+ *  tables included; any other area stays as written, blank cells and all. */
 function clippedArea(workbook: Workbook, sheet: number, area: CellArea): CellArea {
-  const rows = workbook.engineSheets[sheet]?.data ?? [];
+  const rows = workbook.calculated[sheet] ?? [];
   const width = rows.reduce((widest, row) => Math.max(widest, row.length), 0);
-  return { ...area, bottom: Math.min(area.bottom, Math.max(rows.length - 1, area.top)), right: Math.min(area.right, Math.max(width - 1, area.left)) };
+  const bottom = area.bottom === EXCEL_SHEET.rows - 1 ? Math.max(rows.length - 1, area.top) : area.bottom;
+  const right = area.right === EXCEL_SHEET.columns - 1 ? Math.max(width - 1, area.left) : area.right;
+  return { ...area, bottom, right };
 }
 
 const cellCount = (area: CellArea): number => (area.bottom - area.top + 1) * (area.right - area.left + 1);
