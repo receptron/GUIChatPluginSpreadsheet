@@ -54,62 +54,87 @@ export function referencedAreas(formula: string, ownSheet: string): CellArea[] {
   return parts.flatMap((part, index) => (index % 2 === 1 ? [] : [...part.matchAll(REFERENCE)].map((match) => areaOf(match, ownSheet))));
 }
 
-const inside = (area: CellArea, cell: ErrorCell): boolean =>
-  area.sheet === cell.sheet && cell.row >= area.top && cell.row <= area.bottom && cell.col >= area.left && cell.col <= area.right;
-
-const placeKey = (row: number, col: number): string => `${row},${col}`;
-
-/** The erroring cells of one sheet: in the order given, and by place. */
-interface SheetCells {
-  inOrder: ErrorCell[];
-  byPlace: Map<string, ErrorCell>;
+/** The erroring cells of one sheet holding one code, column by column, each column's ordered by row. */
+interface CodeColumns {
+  columns: number[];
+  byColumn: Map<number, ErrorCell[]>;
 }
 
-function cellsBySheet(cells: ErrorCell[]): Map<string, SheetCells> {
-  const bySheet = new Map<string, SheetCells>();
+const indexKey = (sheet: string, code: string): string => JSON.stringify([sheet, code]);
+
+/** The given cells, indexed by sheet and code: a lookup reaches only cells that could be a step. */
+function indexCells(cells: ErrorCell[]): Map<string, CodeColumns> {
+  const index = new Map<string, CodeColumns>();
   cells.forEach((cell) => {
-    const sheetCells = bySheet.get(cell.sheet) ?? { inOrder: [], byPlace: new Map<string, ErrorCell>() };
-    sheetCells.inOrder.push(cell);
-    sheetCells.byPlace.set(placeKey(cell.row, cell.col), cell);
-    bySheet.set(cell.sheet, sheetCells);
+    const key = indexKey(cell.sheet, cell.code);
+    const entry = index.get(key) ?? { columns: [], byColumn: new Map<number, ErrorCell[]>() };
+    const column = entry.byColumn.get(cell.col) ?? [];
+    column.push(cell);
+    entry.byColumn.set(cell.col, column);
+    index.set(key, entry);
   });
-  return bySheet;
+  index.forEach((entry) => {
+    entry.columns = [...entry.byColumn.keys()].sort((a, b) => a - b);
+    entry.byColumn.forEach((column) => column.sort((a, b) => a.row - b.row));
+  });
+  return index;
 }
 
-/** The erroring cells inside an area: looked up place by place when the area is the smaller,
- *  so a chain of `=A1+1` cells costs one lookup a step, not a pass over the sheet. */
-function cellsInside(area: CellArea, sheetCells: SheetCells | undefined): ErrorCell[] {
-  if (!sheetCells) return [];
-  const [height, width] = [area.bottom - area.top + 1, area.right - area.left + 1];
-  if (height * width > sheetCells.inOrder.length) return sheetCells.inOrder.filter((cell) => inside(area, cell));
-  return Array.from({ length: height }, (_, row) =>
-    Array.from({ length: width }, (_, col) => sheetCells.byPlace.get(placeKey(area.top + row, area.left + col))),
-  )
-    .flat()
-    .filter((cell): cell is ErrorCell => cell !== undefined);
+/** The first position in an ascending list whose value is at least `least`. */
+function firstAtLeast<T>(list: T[], least: number, valueOf: (item: T) => number): number {
+  const search = (low: number, high: number): number => {
+    if (low >= high) return low;
+    const middle = Math.floor((low + high) / 2);
+    const item = list[middle];
+    return item !== undefined && valueOf(item) < least ? search(middle + 1, high) : search(low, middle);
+  };
+  return search(0, list.length);
 }
 
-/** Each cell's next steps toward its origin: the erroring cells it names that hold its error, in the
- *  order it names them, as an operator answers its left operand's error first (`=B1+A1` is B1's). */
-function nextSteps(cells: ErrorCell[]): Map<ErrorCell, ErrorCell[]> {
-  const bySheet = cellsBySheet(cells);
-  return new Map(
-    cells.map((cell) => {
-      const named = referencedAreas(cell.formula, cell.sheet).flatMap((area) => cellsInside(area, bySheet.get(area.sheet)));
-      return [cell, [...new Set(named)].filter((other) => other !== cell && other.code === cell.code)];
-    }),
+/** The first cell of an ordered column within the area's rows that `accepts` takes. A loop, not a
+ *  slice, so a lookup that ends early costs no more than the rows it read. */
+function firstInColumn(column: ErrorCell[], area: CellArea, accepts: (cell: ErrorCell) => boolean): ErrorCell | undefined {
+  for (let position = firstAtLeast(column, area.top, (cell) => cell.row); position < column.length; position += 1) {
+    const cell = column[position];
+    if (cell === undefined || cell.row > area.bottom) return undefined;
+    if (accepts(cell)) return cell;
+  }
+  return undefined;
+}
+
+/** The first cell inside an area, column by column and down each, that `accepts` takes. Only the
+ *  columns holding such cells are visited, so a whole column costs no more than its errors. */
+function firstInside(area: CellArea, entry: CodeColumns | undefined, accepts: (cell: ErrorCell) => boolean): ErrorCell | undefined {
+  if (!entry) return undefined;
+  for (let position = firstAtLeast(entry.columns, area.left, (col) => col); position < entry.columns.length; position += 1) {
+    const col = entry.columns[position];
+    if (col === undefined || col > area.right) return undefined;
+    const found = firstInColumn(entry.byColumn.get(col) ?? [], area, accepts);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/** A cell's next step toward its origin: the first erroring cell it names that holds its error and
+ *  is not already on the walk, in the order it names them, as an operator answers its left operand's
+ *  error first (`=B1+A1` is B1's). */
+function nextStep(cell: ErrorCell, index: Map<string, CodeColumns>, path: Set<ErrorCell>): ErrorCell | undefined {
+  const accepts = (other: ErrorCell): boolean => other !== cell && !path.has(other);
+  return referencedAreas(cell.formula, cell.sheet).reduce<ErrorCell | undefined>(
+    (found, area) => found ?? firstInside(area, index.get(indexKey(area.sheet, cell.code)), accepts),
+    undefined,
   );
 }
 
-/** Walks from `start` to the cell its error starts from, remembering the answer for every cell passed. */
-function walkToOrigin(start: ErrorCell, steps: Map<ErrorCell, ErrorCell[]>, originOf: Map<ErrorCell, ErrorCell>): void {
+/** Walks from `start` to the cell its error starts from, remembering the answer for every cell passed.
+ *  A step already on the walk would close a cycle, so it is never taken. */
+function walkToOrigin(start: ErrorCell, index: Map<string, CodeColumns>, originOf: Map<ErrorCell, ErrorCell>): void {
   const path = new Set<ErrorCell>();
   let current = start;
   let origin = originOf.get(current);
   while (origin === undefined) {
     path.add(current);
-    // A step already on the walk is a cycle: the walk stops where it would close.
-    const next = (steps.get(current) ?? []).find((step) => !path.has(step));
+    const next = nextStep(current, index, path);
     if (next === undefined) origin = current;
     else [current, origin] = [next, originOf.get(next)];
   }
@@ -122,9 +147,9 @@ function walkToOrigin(start: ErrorCell, steps: Map<ErrorCell, ErrorCell[]>, orig
  * error: where the code changes, the error starts there.
  */
 export function errorOrigins(cells: ErrorCell[]): ErrorOrigin[] {
-  const steps = nextSteps(cells);
+  const index = indexCells(cells);
   const originOf = new Map<ErrorCell, ErrorCell>();
-  cells.forEach((cell) => walkToOrigin(cell, steps, originOf));
+  cells.forEach((cell) => walkToOrigin(cell, index, originOf));
   const counts = new Map<ErrorCell, number>();
   cells.forEach((cell) => {
     const origin = originOf.get(cell) ?? cell;
