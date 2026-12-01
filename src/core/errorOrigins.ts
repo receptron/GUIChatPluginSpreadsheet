@@ -30,7 +30,7 @@ export interface ErrorOrigin {
 }
 
 // A whole column or row is bounded to Excel's sheet size: the cells past any data are not errors.
-const EXCEL_SHEET = { rows: 1_048_576, columns: 16_384 };
+export const EXCEL_SHEET = { rows: 1_048_576, columns: 16_384 };
 
 const SHEET_PREFIX = String.raw`(?:'((?:[^']|'')+)'|(${UNQUOTED_SHEET_NAME}))!`;
 // Either case, as the engine reads `=SUM(a1:b2)`.

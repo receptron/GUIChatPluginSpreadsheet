@@ -1,0 +1,69 @@
+// A workbook calculated once, and its cells as written and as calculated: what an explanation of a
+// cell and the list of cells that read one both look at.
+
+import { calculateSheet, normalizeData, type SheetData } from "../engine";
+import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
+import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
+import { parseRange } from "./rangeValues";
+import { cut } from "./explainText";
+import type { SpreadsheetSheet } from "./types";
+
+export interface Workbook {
+  sheets: SpreadsheetSheet[];
+  engineSheets: SheetData[];
+  /** Each sheet's calculated values, errors as error values. */
+  calculated: unknown[][][];
+  functions: CustomFunctionSet;
+}
+
+/** What is written in a cell: its `v`, or the cell itself when it is written as a bare value. */
+export const storedValue = (cell: unknown): unknown => {
+  if (typeof cell !== "object" || cell === null) return cell;
+  return "v" in cell ? cell.v : undefined;
+};
+export const isBlankStored = (cell: unknown): boolean => {
+  const value = storedValue(cell);
+  return value === undefined || value === null || value === "";
+};
+export const formulaIn = (cell: unknown): string | null => {
+  const value = storedValue(cell);
+  return typeof value === "string" && value.startsWith("=") ? value : null;
+};
+
+export const calculatedAt = (workbook: Workbook, sheet: number, row: number, col: number): unknown => workbook.calculated[sheet]?.[row]?.[col];
+
+/** Whether a calculated value is something: a number, a logical, an error, or text that is not empty. */
+const isSomething = (value: unknown): boolean =>
+  typeof value === "number" || typeof value === "boolean" || isSpreadsheetErrorValue(value) || (typeof value === "string" && value !== "");
+
+/** Nothing written there and nothing spilled into it. */
+export const isBlankAt = (workbook: Workbook, sheet: number, row: number, col: number): boolean =>
+  isBlankStored(workbook.sheets[sheet]?.data[row]?.[col]) && !isSomething(calculatedAt(workbook, sheet, row, col));
+
+export const sheetIndex = (workbook: Workbook, name: string): number => workbook.sheets.findIndex((sheet) => sheet.name === name);
+
+/** The workbook calculated once, before display formatting, where an error is an error value. */
+export function calculatedWorkbook(sheets: SpreadsheetSheet[], functions: CustomFunctionSet): Workbook {
+  const engineSheets: SheetData[] = sheets.map((sheet) => ({ name: sheet.name, data: normalizeData(sheet.data) }));
+  const calculated = calculateWith(functions, () => engineSheets.map((sheet) => calculateSheet(sheet, engineSheets, { skipFormatting: true }).data));
+  return { sheets, engineSheets, calculated, functions };
+}
+
+/** A cell an agent named, found in the workbook. */
+export interface NamedCell {
+  sheet: number;
+  row: number;
+  col: number;
+  ownSheet: string;
+}
+
+/** The cell `written` names (`Summary!B4`, or `B4` on the first sheet), or the sentence saying why there is none. */
+export function locateCell(workbook: Workbook, written: string): NamedCell | string {
+  const place = parseRange(written.trim());
+  const single = place !== null && place.startRow === place.endRow && place.startCol === place.endCol;
+  if (!place || !single) return `"${cut(written)}" is not one cell such as Summary!B4.`;
+  const sheet = place.sheetName === null ? 0 : sheetIndex(workbook, place.sheetName);
+  const ownSheet = workbook.sheets[sheet]?.name;
+  if (sheet < 0 || ownSheet === undefined) return `${cut(written)}: the workbook has no sheet named "${place.sheetName ?? ""}".`;
+  return { sheet, row: place.startRow, col: place.startCol, ownSheet };
+}
