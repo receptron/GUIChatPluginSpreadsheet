@@ -160,7 +160,7 @@ NETWORKDAYS.INTL and WORKDAY.INTL take the weekend as a number (1 or left out Sa
 DAYS360 counts every month as 30 days, by the US method (a start on a month's last day is the 30th; an end on the 31st is the 30th only after a start on the 30th) or, with TRUE, the European one (a 31st is the 30th). YEARFRAC's basis is 0 US 30/360 (left out), 1 actual/actual, 2 actual/360, 3 actual/365 or 4 European 30/360; another basis is `#NUM!`, and the dates may come in either order.
 
 ### Logical
-`AND`, `BYCOL`, `BYROW`, `FALSE`, `IF`, `IFERROR`, `IFNA`, `IFS`, `LAMBDA`, `LET`, `MAKEARRAY`, `MAP`, `NOT`, `OR`, `REDUCE`, `SCAN`, `SWITCH`, `TRUE`, `XOR`
+`AND`, `BYCOL`, `BYROW`, `FALSE`, `IF`, `IFERROR`, `IFNA`, `IFS`, `ISOMITTED`, `LAMBDA`, `LET`, `MAKEARRAY`, `MAP`, `NOT`, `OR`, `REDUCE`, `SCAN`, `SWITCH`, `TRUE`, `XOR`
 
 A value IF, NOT, AND, OR or XOR is given directly is read as a logical value: a number is TRUE unless 0, and text reads only when it is TRUE or FALSE (in any case), a number, or empty; other text is `#VALUE!` (`=IF("hello",1,2)`). AND, OR and XOR skip the text and blanks of a reference, a single cell as much as a range, and are `#VALUE!` when nothing is left to read.
 
@@ -250,6 +250,8 @@ A function that takes one value does not yet calculate over an array (`=ABS(A2:A
 - `REDUCE([initial], array, lambda(accumulator, value))`: the LAMBDA over every element in reading order, carrying its answer forward. An initial value left out is 0.
 - `SCAN([initial], array, lambda(accumulator, value))`: as `REDUCE`, answering the accumulator after each element, in the array's shape: `=SCAN(0, A2:A9, LAMBDA(total, x, total + x))` is a running total;
 - `MAKEARRAY(rows, columns, lambda(row, column))`: a table whose cells are the LAMBDA at each position, counted from 1. A size below 1 is `#VALUE!`.
+
+An argument written empty in a call (`f(1,)`) leaves its parameter out: `ISOMITTED(b)` is TRUE for it, so `=LET(f, LAMBDA(a, b, IF(ISOMITTED(b), a, a + b)), f(1,))` is 1, and a left-out parameter used as a value reads as 0. A call with fewer arguments than parameters is `#VALUE!`.
 
 A LAMBDA given the wrong number of arguments is `#VALUE!`, and one written but never called is `#CALC!`. Where one value is wanted (each element of `MAP`, `SCAN` and `MAKEARRAY`, each line of `BYROW` and `BYCOL`), an answer that is a table is `#CALC!`.
 
