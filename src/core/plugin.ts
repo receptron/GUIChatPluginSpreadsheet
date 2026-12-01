@@ -14,6 +14,7 @@ import { loadCustomFunctions } from "../engine/customFunctions";
 import { calculationErrors, calculationErrorsNote, ERROR_SAMPLES } from "./calculationErrors";
 import { explainCells, explainCellsNote } from "./explainCells";
 import { dependentCells, dependentCellsNote } from "./dependentCells";
+import { goalSeekCells, goalSeekCellsNote, goalSeekRequests, type GoalSeekRequest } from "./goalSeekCells";
 
 // Re-export for convenience
 export { TOOL_NAME, TOOL_DEFINITION, SYSTEM_PROMPT } from "./definition";
@@ -50,16 +51,17 @@ function validateSheets(sheets: SpreadsheetSheet[]): void {
 /** Cells an agent asked about, read leniently: anything but a list of texts asks for none. */
 const cellList = (cells: unknown): string[] => (Array.isArray(cells) ? cells.filter((cell): cell is string => typeof cell === "string") : []);
 
-/** The cells an agent asked about: to explain, and to list the dependents of. */
+/** What an agent asked about: cells to explain, cells to list the dependents of, and goal seeks. */
 interface AskedCells {
   explain: string[];
   dependents: string[];
+  goalSeek: GoalSeekRequest[];
 }
 
 /** What the agent is told about the workbook it made, so it can fix it before the user sees it:
  *  functions it defined that cannot be used (their calls show #NAME?), and formula cells that
- *  calculate to an error; and, for the cells it asked about, why they have their values and which
- *  cells read them. The workbook holds formulas, not results, so there is no other way to know. */
+ *  calculate to an error; for the cells it asked about, why they have their values and which
+ *  cells read them; and the values its goal seeks found. The workbook holds formulas, not results, so there is no other way to know. */
 async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Promise<string> {
   const functions = await loadCustomFunctions(sheets);
   try {
@@ -72,7 +74,8 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
             .join("; ")}.`;
     const errors = calculationErrorsNote(calculationErrors(sheets, functions));
     const explained = explainCellsNote(explainCells(sheets, asked.explain, functions));
-    return problems + errors + explained + dependentCellsNote(dependentCells(sheets, asked.dependents, functions));
+    const dependents = dependentCellsNote(dependentCells(sheets, asked.dependents, functions));
+    return problems + errors + explained + dependents + goalSeekCellsNote(goalSeekCells(sheets, asked.goalSeek, functions));
   } finally {
     functions.dispose();
   }
@@ -88,7 +91,11 @@ export const executeSpreadsheet = async (context: ToolContext, args: Spreadsheet
   validateSheets(sheets);
 
   const instructions = "Acknowledge that the spreadsheet has been created and is displayed to the user.";
-  const functionNote = await workbookNotes(sheets, { explain: cellList(args.explain), dependents: cellList(args.dependents) });
+  const functionNote = await workbookNotes(sheets, {
+    explain: cellList(args.explain),
+    dependents: cellList(args.dependents),
+    goalSeek: goalSeekRequests(args.goalSeek),
+  });
   const artifacts = artifactsFileOps(context);
   if (!artifacts) {
     return { message: `Created spreadsheet: ${title}${functionNote}`, title, data: { sheets }, instructions };

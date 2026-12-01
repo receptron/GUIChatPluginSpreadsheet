@@ -56,7 +56,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
             functions: {
               type: "array",
               description:
-                "Optional. Functions this workbook defines, for an analysis no built-in function does (a moving average, a custom score). A formula on any sheet calls one by name, e.g. =MOVING.AVG(B2:B100, 7), and it recalculates like any formula. Each is a JavaScript function body run in a sandbox with no network, files, DOM or timers, at most 50 ms per call. A range argument arrives as rows of cells (an array of arrays; a blank cell is null); a single cell and any other argument as its value. A whole column (A:A) arrives as the rows its sheet's data reaches. Return a number, text or true/false, or a table as an array of rows ([[1, 2], [3, 4]]; a flat array is one column), which spills from the cell; anything else, a thrown error or a time-out shows as an error in the cell.",
+                "Optional. Functions this workbook defines, for an analysis no built-in function does (a moving average, a custom score). A formula on any sheet calls one by name, e.g. =MOVING.AVG(B2:B100, 7), and it recalculates like any formula. Each is a JavaScript function body (at most 20,000 characters) run in a sandbox with no network, files, DOM or timers, at most 50 ms per call. A range argument arrives as rows of cells (an array of arrays; a blank cell is null); a single cell and any other argument as its value. A whole column (A:A) arrives as the rows its sheet's data reaches. Return a number, text or true/false, or a table as an array of rows ([[1, 2], [3, 4]]; a flat array is one column), which spills from the cell; anything else, a thrown error or a time-out shows as an error in the cell.",
               items: {
                 type: "object",
                 properties: {
@@ -87,6 +87,20 @@ export const TOOL_DEFINITION: ToolDefinition = {
         items: { type: "string" },
         description:
           'Optional. Cells whose dependents the reply should list, e.g. ["Data!B2"] (at most 5): the formula cells that read each one, directly or through other formula cells, with their values and formulas. Use it before changing an input, to know which results it moves.',
+      },
+      goalSeek: {
+        type: "array",
+        description:
+          'Optional. Goal seeks, at most 3: for each, which value of the cell "changing" (one holding a number) makes the formula cell "cell" equal "value", e.g. [{"cell": "Model!C1", "value": 100, "changing": "Inputs!B1"}]. The reply gives the value found, or says no value was found, with the closest one tried and why the search stopped. The workbook is not changed: write the value yourself if you want it.',
+        items: {
+          type: "object",
+          properties: {
+            cell: { type: "string", description: "The formula cell to reach the value, e.g. Model!C1." },
+            value: { type: "number", description: "The value it should equal." },
+            changing: { type: "string", description: "The cell to change, holding a number or blank, e.g. Inputs!B1." },
+          },
+          required: ["cell", "value", "changing"],
+        },
       },
     },
     required: ["title", "sheets"],
