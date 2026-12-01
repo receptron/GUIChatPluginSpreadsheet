@@ -85,6 +85,13 @@ describe("the limits", () => {
     );
   });
 
+  it("stop a level that thousands of formulas share, without collecting all of them", () => {
+    const readers = DEPENDENTS_TRACED * 200;
+    const rows: Written[][] = Array.from({ length: readers + 1 }, (_, index) => [index === 0 ? 1 : "=A$1"]);
+    const text = dependentsOf([sheet("S", rows)], "A1");
+    assert.match(text, new RegExp(`^Cells that read S!A1 \\(more than ${DEPENDENTS_TRACED}; the walk stopped there\\): A2 = 1, from =A\\$1; A3 = 1, `));
+  });
+
   it("count a walk that ends at exactly DEPENDENTS_TRACED as all of them", () => {
     const rows: Written[][] = Array.from({ length: DEPENDENTS_TRACED + 1 }, (_, index) => [index === 0 ? 1 : `=A${index}+1`]);
     assert.match(dependentsOf([sheet("S", rows)], "A1"), new RegExp(`^Cells that read S!A1 \\(${DEPENDENTS_TRACED} in all\\): `));

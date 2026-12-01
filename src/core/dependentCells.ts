@@ -83,25 +83,28 @@ const readersOf = (index: ReaderIndex, place: Place): FormulaCell[] => [
 const readingOrder = (a: Place, b: Place): number => a.sheet - b.sheet || a.row - b.row || a.col - b.col;
 
 /** The next level out: the formula cells not yet found that read a cell of `level`, each with the
- *  first cell of `level` it reads, in reading order. `found` gains them. */
-function nextLevel(index: ReaderIndex, level: (FormulaCell | Place)[], found: Set<string>): Dependent[] {
-  const next = level.flatMap((place) =>
-    readersOf(index, place).flatMap((cell) => {
-      if (found.has(keyOf(cell))) return [];
+ *  first cell of `level` it reads, in reading order. `found` gains them. It stops one past `room`,
+ *  so a cell thousands of formulas read costs no more than the bound. */
+function nextLevel(index: ReaderIndex, level: (FormulaCell | Place)[], found: Set<string>, room: number): Dependent[] {
+  const next: Dependent[] = [];
+  level.some((place) =>
+    readersOf(index, place).some((cell) => {
+      if (found.has(keyOf(cell))) return false;
       found.add(keyOf(cell));
-      return [{ cell, through: "formula" in place ? place : null }];
+      next.push({ cell, through: "formula" in place ? place : null });
+      return next.length > room;
     }),
   );
   return next.sort((a, b) => readingOrder(a.cell, b.cell));
 }
 
 /** Adds each level's dependents to `dependents`, out from `level`, until a level finds none or
- *  DEPENDENTS_TRACED are found; whether more were left when it stopped at that bound. */
+ *  more than DEPENDENTS_TRACED are found; whether it stopped with more left. */
 function walk(index: ReaderIndex, level: (FormulaCell | Place)[], found: Set<string>, dependents: Dependent[]): boolean {
   if (level.length === 0) return false;
-  if (dependents.length >= DEPENDENTS_TRACED) return dependents.length > DEPENDENTS_TRACED || nextLevel(index, level, found).length > 0;
-  const next = nextLevel(index, level, found);
-  dependents.push(...next);
+  if (dependents.length > DEPENDENTS_TRACED) return true;
+  const next = nextLevel(index, level, found, DEPENDENTS_TRACED - dependents.length);
+  next.forEach((dependent) => dependents.push(dependent));
   return walk(
     index,
     next.map((dependent) => dependent.cell),
