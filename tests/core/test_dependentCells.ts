@@ -79,8 +79,17 @@ describe("the limits", () => {
     const text = dependentsOf([sheet("S", rows)], "A1");
     assert.match(
       text,
-      new RegExp(`^Cells that read S!A1 \\(at least ${DEPENDENTS_TRACED}; the walk stopped there\\): A2 = 2, from =A1\\+1; A3 = 3, from =A2\\+1, through A2; `),
+      new RegExp(
+        `^Cells that read S!A1 \\(more than ${DEPENDENTS_TRACED}; the walk stopped there\\): A2 = 2, from =A1\\+1; A3 = 3, from =A2\\+1, through A2; `,
+      ),
     );
+  });
+
+  it("count a walk that ends at exactly DEPENDENTS_TRACED as all of them", () => {
+    const rows: Written[][] = Array.from({ length: DEPENDENTS_TRACED + 1 }, (_, index) => [index === 0 ? 1 : `=A${index}+1`]);
+    assert.match(dependentsOf([sheet("S", rows)], "A1"), new RegExp(`^Cells that read S!A1 \\(${DEPENDENTS_TRACED} in all\\): `));
+    const wide: Written[][] = [[1, ...Array.from({ length: DEPENDENTS_TRACED }, () => "=A1")]];
+    assert.match(dependentsOf([sheet("S", wide)], "A1"), new RegExp(`^Cells that read S!A1 \\(${DEPENDENTS_TRACED} in all\\): `));
   });
 
   it("look at most DEPENDENTS_CELLS cells and count the rest", () => {

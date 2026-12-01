@@ -96,10 +96,10 @@ function nextLevel(index: ReaderIndex, level: (FormulaCell | Place)[], found: Se
 }
 
 /** Adds each level's dependents to `dependents`, out from `level`, until a level finds none or
- *  DEPENDENTS_TRACED are found; whether it stopped at that bound. */
+ *  DEPENDENTS_TRACED are found; whether more were left when it stopped at that bound. */
 function walk(index: ReaderIndex, level: (FormulaCell | Place)[], found: Set<string>, dependents: Dependent[]): boolean {
   if (level.length === 0) return false;
-  if (dependents.length >= DEPENDENTS_TRACED) return true;
+  if (dependents.length >= DEPENDENTS_TRACED) return dependents.length > DEPENDENTS_TRACED || nextLevel(index, level, found).length > 0;
   const next = nextLevel(index, level, found);
   dependents.push(...next);
   return walk(
@@ -132,7 +132,7 @@ function dependentsSentence(workbook: Workbook, written: string): string {
   const asked = cellName(place.ownSheet, place.row, place.col, "");
   const { dependents, stopped } = dependentsOf(workbook, place);
   if (dependents.length === 0) return `No formula cell reads ${asked}.`;
-  const count = stopped ? `at least ${DEPENDENTS_TRACED}; the walk stopped there` : `${dependents.length} in all`;
+  const count = stopped ? `more than ${DEPENDENTS_TRACED}; the walk stopped there` : `${dependents.length} in all`;
   const listed = dependents.slice(0, DEPENDENTS_LISTED).map((dependent) => dependentText(workbook, dependent, place.ownSheet));
   const more = dependents.length > DEPENDENTS_LISTED ? `; and ${dependents.length - DEPENDENTS_LISTED} more` : "";
   return `Cells that read ${asked} (${count}): ${listed.join("; ")}${more}.`;
