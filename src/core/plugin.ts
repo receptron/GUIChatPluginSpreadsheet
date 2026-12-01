@@ -13,6 +13,7 @@ import { spreadsheetArtifactPath } from "./paths";
 import { loadCustomFunctions } from "../engine/customFunctions";
 import { calculationErrors, calculationErrorsNote, ERROR_SAMPLES } from "./calculationErrors";
 import { explainCells, explainCellsNote } from "./explainCells";
+import { dependentCells, dependentCellsNote } from "./dependentCells";
 
 // Re-export for convenience
 export { TOOL_NAME, TOOL_DEFINITION, SYSTEM_PROMPT } from "./definition";
@@ -46,13 +47,20 @@ function validateSheets(sheets: SpreadsheetSheet[]): void {
   });
 }
 
-/** The cells to explain, read leniently: anything but a list of texts asks for none. */
-const explainList = (explain: unknown): string[] => (Array.isArray(explain) ? explain.filter((cell): cell is string => typeof cell === "string") : []);
+/** Cells an agent asked about, read leniently: anything but a list of texts asks for none. */
+const cellList = (cells: unknown): string[] => (Array.isArray(cells) ? cells.filter((cell): cell is string => typeof cell === "string") : []);
+
+/** The cells an agent asked about: to explain, and to list the dependents of. */
+interface AskedCells {
+  explain: string[];
+  dependents: string[];
+}
 
 /** What the agent is told about the workbook it made, so it can fix it before the user sees it:
  *  functions it defined that cannot be used (their calls show #NAME?), and formula cells that
- *  calculate to an error, and why the cells it asked about have their values. The workbook holds formulas, not results, so there is no other way to know. */
-async function workbookNotes(sheets: SpreadsheetSheet[], explain: string[]): Promise<string> {
+ *  calculate to an error; and, for the cells it asked about, why they have their values and which
+ *  cells read them. The workbook holds formulas, not results, so there is no other way to know. */
+async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Promise<string> {
   const functions = await loadCustomFunctions(sheets);
   try {
     const problems =
@@ -62,7 +70,9 @@ async function workbookNotes(sheets: SpreadsheetSheet[], explain: string[]): Pro
             .slice(0, ERROR_SAMPLES)
             .map(({ name, reason }) => `${name} (${reason})`)
             .join("; ")}.`;
-    return problems + calculationErrorsNote(calculationErrors(sheets, functions)) + explainCellsNote(explainCells(sheets, explain, functions));
+    const errors = calculationErrorsNote(calculationErrors(sheets, functions));
+    const explained = explainCellsNote(explainCells(sheets, asked.explain, functions));
+    return problems + errors + explained + dependentCellsNote(dependentCells(sheets, asked.dependents, functions));
   } finally {
     functions.dispose();
   }
@@ -78,7 +88,7 @@ export const executeSpreadsheet = async (context: ToolContext, args: Spreadsheet
   validateSheets(sheets);
 
   const instructions = "Acknowledge that the spreadsheet has been created and is displayed to the user.";
-  const functionNote = await workbookNotes(sheets, explainList(args.explain));
+  const functionNote = await workbookNotes(sheets, { explain: cellList(args.explain), dependents: cellList(args.dependents) });
   const artifacts = artifactsFileOps(context);
   if (!artifacts) {
     return { message: `Created spreadsheet: ${title}${functionNote}`, title, data: { sheets }, instructions };
