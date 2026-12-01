@@ -15,7 +15,8 @@ A static check before compiling, `backtracksWithoutEnd` in `src/engine/functions
   of that atom alone matches, with the pattern's case flag.
 - Walk every node with what can follow it. Inside a group matched more than once, a node of varying
   length that can take what follows it — the next repeat's start included — splits matches in more than
-  one way; so do alternatives starting with the same character.
+  one way; so do alternatives starting with the same character. Outside a repeat, each such piece
+  multiplies the work by the text's length, so more than a few are refused too.
 - `compiledPattern` returns null for such a pattern, which the functions answer as `#VALUE!`.
 
 Rejected: running the match in QuickJS with its interrupt (the engine is synchronous and QuickJS loads
