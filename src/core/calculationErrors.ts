@@ -5,6 +5,7 @@
 import { calculateSheet, isSpreadsheetErrorValue, normalizeData, type SheetData } from "../engine";
 import { calculateWith, NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
 import { indexToColumn } from "../engine/parser";
+import { errorOrigins, type ErrorCell, type ErrorOrigin } from "./errorOrigins";
 import type { SpreadsheetSheet } from "./types";
 
 /** How many erroring cells a reply names; the rest are counted. */
@@ -18,12 +19,34 @@ export interface CalculationErrors {
   count: number;
   /** `Summary!B4 = #N/A (=FORECAST.LINEAR(B3,Data!H2:H37,Data!D2:D37))` */
   samples: string[];
+  /** How many cells the errors start from: below `count` when some cells take their error from another. */
+  originCount: number;
+  /** The cells errors start from, the one most others take their error from first, each with that count. */
+  origins: string[];
 }
+
+const cellDescription = (cell: ErrorCell): string => `${cell.sheet}!${indexToColumn(cell.col)}${cell.row + 1} = ${cell.code} (${quoted(cell.formula)})`;
+
+const describeOrigin = ({ cell, dependents }: ErrorOrigin): string =>
+  dependents === 0 ? cellDescription(cell) : `${cellDescription(cell)}, which ${dependents} other formula cell(s) take their error from`;
 
 const formulaOf = (cell: unknown): string | null => {
   const value = typeof cell === "object" && cell !== null && "v" in cell ? cell.v : cell;
   return typeof value === "string" && value.startsWith("=") ? value : null;
 };
+
+/** The formula cells of a calculated workbook whose value is an error, sheet by sheet in reading order. */
+function erroringCells(sheets: SpreadsheetSheet[], calculated: { data: unknown[][] }[]): ErrorCell[] {
+  return calculated.flatMap((result, index) =>
+    result.data.flatMap((row, rowIndex) =>
+      row.flatMap((value: unknown, colIndex) => {
+        const formula = formulaOf(sheets[index]?.data[rowIndex]?.[colIndex]);
+        if (formula === null || !isSpreadsheetErrorValue(value)) return [];
+        return [{ sheet: sheets[index]?.name ?? "", row: rowIndex, col: colIndex, code: value.code, formula }];
+      }),
+    ),
+  );
+}
 
 /** Every formula cell whose calculated value is an error, with `functions` visible. Read from the
  *  calculation before display formatting, where an error is an error VALUE: a formula that returns
@@ -31,21 +54,25 @@ const formulaOf = (cell: unknown): string | null => {
 export function calculationErrors(sheets: SpreadsheetSheet[], functions: CustomFunctionSet = NO_CUSTOM_FUNCTIONS): CalculationErrors {
   const engineSheets: SheetData[] = sheets.map((sheet) => ({ name: sheet.name, data: normalizeData(sheet.data) }));
   const calculated = calculateWith(functions, () => engineSheets.map((sheet) => calculateSheet(sheet, engineSheets, { skipFormatting: true })));
-  const found = calculated.flatMap((result, index) =>
-    result.data.flatMap((row, rowIndex) =>
-      row.flatMap((value: unknown, colIndex) => {
-        const formula = formulaOf(sheets[index]?.data[rowIndex]?.[colIndex]);
-        if (formula === null || !isSpreadsheetErrorValue(value)) return [];
-        return [`${sheets[index]?.name ?? ""}!${indexToColumn(colIndex)}${rowIndex + 1} = ${value.code} (${quoted(formula)})`];
-      }),
-    ),
-  );
-  return { count: found.length, samples: found.slice(0, ERROR_SAMPLES) };
+  const found = erroringCells(sheets, calculated);
+  const origins = errorOrigins(found);
+  return {
+    count: found.length,
+    samples: found.slice(0, ERROR_SAMPLES).map(cellDescription),
+    originCount: origins.length,
+    origins: origins.slice(0, ERROR_SAMPLES).map(describeOrigin),
+  };
 }
 
-/** The sentence a reply carries about them, or "" when there are none. */
-export function calculationErrorsNote({ count, samples }: CalculationErrors): string {
+/** The sentence a reply carries about them, or "" when there are none. When some cells take their
+ *  error from another, it names the cells the errors start from instead of the first few. */
+export function calculationErrorsNote({ count, samples, originCount, origins }: CalculationErrors): string {
   if (count === 0) return "";
-  const more = count > samples.length ? `, and ${count - samples.length} more` : "";
-  return ` ${count} formula cell(s) calculate to an error; fix any that are not meant to be errors before telling the user the spreadsheet is ready: ${samples.join("; ")}${more}.`;
+  const lead = `${count} formula cell(s) calculate to an error; fix any that are not meant to be errors before telling the user the spreadsheet is ready`;
+  if (originCount === count) {
+    const more = count > samples.length ? `, and ${count - samples.length} more` : "";
+    return ` ${lead}: ${samples.join("; ")}${more}.`;
+  }
+  const more = originCount > origins.length ? `, and ${originCount - origins.length} more` : "";
+  return ` ${lead}. The errors start in ${originCount} cell(s): ${origins.join("; ")}${more}.`;
 }
