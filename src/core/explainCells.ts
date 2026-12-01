@@ -2,14 +2,12 @@
 // formula reads and what its parts come to. A workbook holds formulas, not results, so an agent has
 // no other way to see why `=VLOOKUP(A2,…)` is #N/A when A2 holds "Widget " with a trailing space.
 
-import { calculateSheet, normalizeData, type SheetData } from "../engine";
-import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
-import { calculateWith, NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
-import { parseRange } from "./rangeValues";
+import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
 import { EXCEL_SHEET, referencedAreas, type CellArea } from "./errorOrigins";
 import { formulaParts } from "./formulaParts";
 import { partValues } from "./partValues";
 import { areaName, cellName, cut, firstValues, kindCounts, kindOf, tableText, valueText } from "./explainText";
+import { calculatedAt, calculatedWorkbook, formulaIn, isBlankAt, isBlankStored, locateCell, sheetIndex, type Workbook } from "./workbookCells";
 import type { SpreadsheetSheet } from "./types";
 
 /** How many cells one reply explains; the rest are counted. */
@@ -19,40 +17,6 @@ export const EXPLAIN_READS = 8;
 export const EXPLAIN_PARTS = 6;
 /** A range's cells are counted up to this many, so a reply costs no more for a whole column of a long sheet. */
 export const EXPLAIN_RANGE_COUNTED = 10_000;
-
-interface Workbook {
-  sheets: SpreadsheetSheet[];
-  engineSheets: SheetData[];
-  /** Each sheet's calculated values, errors as error values. */
-  calculated: unknown[][][];
-  functions: CustomFunctionSet;
-}
-
-/** What is written in a cell: its `v`, or the cell itself when it is written as a bare value. */
-const storedValue = (cell: unknown): unknown => {
-  if (typeof cell !== "object" || cell === null) return cell;
-  return "v" in cell ? cell.v : undefined;
-};
-const isBlankStored = (cell: unknown): boolean => {
-  const value = storedValue(cell);
-  return value === undefined || value === null || value === "";
-};
-const formulaIn = (cell: unknown): string | null => {
-  const value = storedValue(cell);
-  return typeof value === "string" && value.startsWith("=") ? value : null;
-};
-
-const calculatedAt = (workbook: Workbook, sheet: number, row: number, col: number): unknown => workbook.calculated[sheet]?.[row]?.[col];
-
-/** Whether a calculated value is something: a number, a logical, an error, or text that is not empty. */
-const isSomething = (value: unknown): boolean =>
-  typeof value === "number" || typeof value === "boolean" || isSpreadsheetErrorValue(value) || (typeof value === "string" && value !== "");
-
-/** Nothing written there and nothing spilled into it. */
-const isBlankAt = (workbook: Workbook, sheet: number, row: number, col: number): boolean =>
-  isBlankStored(workbook.sheets[sheet]?.data[row]?.[col]) && !isSomething(calculatedAt(workbook, sheet, row, col));
-
-const sheetIndex = (workbook: Workbook, name: string): number => workbook.sheets.findIndex((sheet) => sheet.name === name);
 
 /** One cell as a formula reads it: `A2 = "Widget "`, `B2 = 10, from =A2*2`, `A9 is blank`. */
 function cellRead(workbook: Workbook, sheet: number, row: number, col: number, ownSheet: string): string {
@@ -130,13 +94,7 @@ function partsOf(workbook: Workbook, sheet: number, row: number, col: number, fo
 }
 
 /** A cell holding no formula: blank, a value written there, or a value a formula's table spilled into it. */
-function valueCellText(
-  workbook: Workbook,
-  sheet: number,
-  { startRow: row, startCol: col }: { startRow: number; startCol: number },
-  name: string,
-  value: string,
-): string {
+function valueCellText(workbook: Workbook, sheet: number, row: number, col: number, name: string, value: string): string {
   if (isBlankAt(workbook, sheet, row, col)) return `${name} is blank.`;
   const spilled = isBlankStored(workbook.sheets[sheet]?.data[row]?.[col]);
   return spilled ? `${name} = ${value}, part of a table a formula above or to the left spilled.` : `${name} = ${value}, a value, not a formula.`;
@@ -144,25 +102,14 @@ function valueCellText(
 
 /** One cell explained, named as the agent wrote it. */
 function explainOne(workbook: Workbook, written: string): string {
-  const place = parseRange(written.trim());
-  const single = place !== null && place.startRow === place.endRow && place.startCol === place.endCol;
-  if (!place || !single) return `"${cut(written)}" is not one cell such as Summary!B4.`;
-  const sheet = place.sheetName === null ? 0 : sheetIndex(workbook, place.sheetName);
-  const ownSheet = workbook.sheets[sheet]?.name;
-  if (sheet < 0 || ownSheet === undefined) return `${cut(written)}: the workbook has no sheet named "${place.sheetName ?? ""}".`;
-  const { startRow: row, startCol: col } = place;
+  const place = locateCell(workbook, written);
+  if (typeof place === "string") return place;
+  const { sheet, row, col, ownSheet } = place;
   const name = cellName(ownSheet, row, col, "");
   const formula = formulaIn(workbook.sheets[sheet]?.data[row]?.[col]);
   const value = valueText(calculatedAt(workbook, sheet, row, col));
-  if (formula === null) return valueCellText(workbook, sheet, place, name, value);
+  if (formula === null) return valueCellText(workbook, sheet, row, col, name, value);
   return `${name} = ${value}, from ${cut(formula)}.${readsOf(workbook, formula, ownSheet)}${partsOf(workbook, sheet, row, col, formula)}`;
-}
-
-/** The workbook calculated once, before display formatting, where an error is an error value. */
-function calculatedWorkbook(sheets: SpreadsheetSheet[], functions: CustomFunctionSet): Workbook {
-  const engineSheets: SheetData[] = sheets.map((sheet) => ({ name: sheet.name, data: normalizeData(sheet.data) }));
-  const calculated = calculateWith(functions, () => engineSheets.map((sheet) => calculateSheet(sheet, engineSheets, { skipFormatting: true }).data));
-  return { sheets, engineSheets, calculated, functions };
 }
 
 /** Each cell asked about explained, at most EXPLAIN_CELLS of them. */
