@@ -74,13 +74,31 @@ function readerIndex(workbook: Workbook, cells: FormulaCell[]): ReaderIndex {
 
 const inside = (area: CellArea, { row, col }: Place): boolean => area.top <= row && row <= area.bottom && area.left <= col && col <= area.right;
 
-/** The formula cells that name the place, alone or inside a range. */
-const readersOf = (index: ReaderIndex, place: Place): FormulaCell[] => [
-  ...(index.singles.get(keyOf(place)) ?? []),
-  ...index.ranges.filter((range) => range.sheet === place.sheet && inside(range.area, place)).map((range) => range.cell),
-];
-
 const readingOrder = (a: Place, b: Place): number => a.sheet - b.sheet || a.row - b.row || a.col - b.col;
+
+/** Two lists already in reading order, merged into one in reading order. */
+function merged(first: FormulaCell[], second: FormulaCell[]): FormulaCell[] {
+  const out: FormulaCell[] = [];
+  const at = { first: 0, second: 0 };
+  while (at.first < first.length || at.second < second.length) {
+    const a = first[at.first];
+    const b = second[at.second];
+    const takeFirst = b === undefined || (a !== undefined && readingOrder(a, b) <= 0);
+    const next = takeFirst ? a : b;
+    if (next !== undefined) out.push(next);
+    if (takeFirst) at.first += 1;
+    else at.second += 1;
+  }
+  return out;
+}
+
+/** The formula cells that name the place, alone or inside a range, in reading order: both lists of
+ *  the index are built in that order, so a bounded level keeps the earliest readers. */
+const readersOf = (index: ReaderIndex, place: Place): FormulaCell[] =>
+  merged(
+    index.singles.get(keyOf(place)) ?? [],
+    index.ranges.filter((range) => range.sheet === place.sheet && inside(range.area, place)).map((range) => range.cell),
+  );
 
 /** The next level out: the formula cells not yet found that read a cell of `level`, each with the
  *  first cell of `level` it reads, in reading order. `found` gains them. It stops one past `room`,

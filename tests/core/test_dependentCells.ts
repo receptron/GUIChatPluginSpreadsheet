@@ -92,6 +92,11 @@ describe("the limits", () => {
     assert.match(text, new RegExp(`^Cells that read S!A1 \\(more than ${DEPENDENTS_TRACED}; the walk stopped there\\): A2 = 1, from =A\\$1; A3 = 1, `));
   });
 
+  it("keep the earliest readers of a cell when its level is cut, whether they read it alone or in a range", () => {
+    const row: Written[] = [1, "=SUM(A1:A2)", ...Array.from({ length: DEPENDENTS_TRACED + 1 }, () => "=A1")];
+    assert.match(dependentsOf([sheet("S", [row])], "A1"), /\(more than \d+; the walk stopped there\): B1 = 1, from =SUM\(A1:A2\); C1 = 1, from =A1; D1 = 1, /);
+  });
+
   it("count a walk that ends at exactly DEPENDENTS_TRACED as all of them", () => {
     const rows: Written[][] = Array.from({ length: DEPENDENTS_TRACED + 1 }, (_, index) => [index === 0 ? 1 : `=A${index}+1`]);
     assert.match(dependentsOf([sheet("S", rows)], "A1"), new RegExp(`^Cells that read S!A1 \\(${DEPENDENTS_TRACED} in all\\): `));
