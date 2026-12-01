@@ -251,7 +251,7 @@ A function that takes one value does not yet calculate over an array (`=ABS(A2:A
 - `SCAN([initial], array, lambda(accumulator, value))`: as `REDUCE`, answering the accumulator after each element, in the array's shape: `=SCAN(0, A2:A9, LAMBDA(total, x, total + x))` is a running total;
 - `MAKEARRAY(rows, columns, lambda(row, column))`: a table whose cells are the LAMBDA at each position, counted from 1. A size below 1 is `#VALUE!`.
 
-A LAMBDA given the wrong number of arguments is `#VALUE!`, and one written but never called is `#CALC!`. Where one value is wanted (each element of `MAP`, `SCAN` and `MAKEARRAY`, each line of `BYROW` and `BYCOL`), an answer that is a table is `#CALC!`.
+In place of a LAMBDA, each of these takes a function's name, as Excel's eta-reduced LAMBDA: `=BYROW(A2:C9, MAX)` is `=BYROW(A2:C9, LAMBDA(row, MAX(row)))`, and `=REDUCE(0, A2:A9, SUM)` adds them up. A name whose function cannot take that many arguments (`=MAP(A2:A9, IF)`) is `#VALUE!`, as it is for `GROUPBY`, `PIVOTBY` and `ROLLING`. A LAMBDA given the wrong number of arguments is `#VALUE!`, and one written but never called is `#CALC!`. Where one value is wanted (each element of `MAP`, `SCAN` and `MAKEARRAY`, each line of `BYROW` and `BYCOL`), an answer that is a table is `#CALC!`.
 
 ## Random numbers
 
