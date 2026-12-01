@@ -12,7 +12,8 @@ AUTOCORREL, EMA and DECOMPOSE.
   function is read by `aggregatorFor`, as GROUPBY reads it, and given each window as a column.
 - Where pandas writes NaN because there is no point at the distance or the window is too short, the
   answer is `#N/A`. A change from 0 divides by 0 and is `#DIV/0!`, as `=0/0` is in a spreadsheet: pandas'
-  inf, and its NaN from 0 to 0, alike.
+  inf, and its NaN from 0 to 0, alike. A result past the largest number (pandas' inf from an
+  overflow) is `#NUM!`, as Excel answers an overflow; ROLLING applies the same to the function's answer.
 
 Tests: `tests/engine/test_seriesTransforms.ts`, pinned to pandas 3.0's numbers, the errors, and generated
 properties (differences rebuild the series, a change is the difference over the earlier point, a rolling
