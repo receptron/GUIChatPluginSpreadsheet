@@ -26,7 +26,7 @@ The two readings know choosing calls only:
 - `unionCalls.ts`: `letWrittenInPlace(text, evaluate, writing)`, the LET call's calculation with its names written in place. It reuses `letCalculation` with in-place rules; the union reading keeps its own rules unchanged.
   - A reference is written as LET itself writes it, without brackets.
   - A choosing call bound is written as the argument it picks (`LET(x,IF(TRUE,B1),x)` → `B1`).
-  - A value is written only when its text cannot answer a table, because a table of one cell evaluates to its one value, which reads otherwise (`SUM({TRUE})` is 0, `SUM(TRUE)` is 1).
+  - A value (a number, logical value or text, as #461 writes it) is written only when its text cannot answer a table, because a table of one cell evaluates to its one value, which reads otherwise (`SUM({TRUE})` is 0, `SUM(TRUE)` is 1).
 - `blankChoice.ts`: a LET call is read through its calculation written in place, so an empty cell it answers reads as empty.
   - The cheap test for whether a call may answer an empty cell writes the calculation with a stand-in number for every value, so nothing is evaluated unless an empty cell can be reached.
   - The rule that a call holding RAND, NOW or a workbook function is never evaluated ahead (#455) applies unchanged.
@@ -41,7 +41,7 @@ The two readings know choosing calls only:
 - A LAMBDA called through a LET name is covered: the name is inlined.
 - A LAMBDA called where it is written was already inlined before evaluation.
 - Left as on main:
-  - a name bound to IFERROR or IFNA, or to text or an error;
+  - a name bound to IFERROR or IFNA, or to an error;
   - COUNTA, which reads its arguments its own way;
   - ROWS of a single value;
   - a range picked through IF inside the calculation;
