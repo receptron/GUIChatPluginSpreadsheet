@@ -193,7 +193,7 @@ The base conversions follow Excel's fixed widths: 10 characters of binary (10 bi
 `ANOVA.TEST(range1, range2, …)`, `MANNWHITNEY.TEST(range1, range2)`, `WILCOXON.TEST(range)` or `WILCOXON.TEST(range1, range2)` (paired), `KS.TEST(range1, range2)` and `SHAPIRO.TEST(range)` are not Excel functions: each returns a two-sided p value, choosing an exact or a normal null distribution as scipy.stats does by default.
 
 ### Financial
-`CUMIPMT`, `CUMPRINC`, `DB`, `DDB`, `EFFECT`, `FV`, `IPMT`, `IRR`, `MIRR`, `NOMINAL`, `NPER`, `NPV`, `PMT`, `PPMT`, `PV`, `RATE`, `SLN`, `SYD`, `XIRR`, `XNPV`
+`CUMIPMT`, `CUMPRINC`, `DB`, `DDB`, `DOLLARDE`, `DOLLARFR`, `EFFECT`, `FV`, `FVSCHEDULE`, `IPMT`, `IRR`, `ISPMT`, `MIRR`, `NOMINAL`, `NPER`, `NPV`, `PDURATION`, `PMT`, `PPMT`, `PV`, `RATE`, `RRI`, `SLN`, `SYD`, `VDB`, `XIRR`, `XNPV`
 
 ## Formulas that answer a table
 
