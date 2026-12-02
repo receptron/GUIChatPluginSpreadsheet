@@ -8,7 +8,7 @@ A LET name whose value is a call answering a reference (INDEX, OFFSET, INDIRECT,
 
 1. `chosenArgument.ts`: the walk moves here as `referenceNamedBy(arg, context)`, null when the argument names no reference, so `chosenOf` can bind a LET's names with it; `namedReference` (reference-calls.ts) answers it or the argument as written.
 2. LET's handler (`let-lambda.ts`): before holding a value, a bound call that names a single reference binds the name to it. Only for a call that answers alike when evaluated again (`evaluatesAlike`), so a volatile condition is never decided twice.
-3. LET read in place (`unionCalls.ts`, `InPlaceWriting`): an injected `referenceOf` binds a name the same way, so `ROW(LET(x,INDEX(A1:A5,3),x))` and an aggregate over a LET read the reference. `chosenOf` always passes the walk. A name bound to a nested LET is that LET's calculation written in place, so an empty cell it answers reads as empty.
+3. LET read in place (`unionCalls.ts`, `InPlaceWriting`): an injected `referenceOf` binds a name the same way, so `ROW(LET(x,INDEX(A1:A5,3),x))` and an aggregate over a LET read the reference. `chosenOf` always passes the walk, and the evaluator's readings of an empty cell or a range a LET answers (`LET(x,INDEX(C1:C5,2),x)&"!"`) pass `alikeReferenceOf`, the walk for a call that answers alike when evaluated again. A name bound to a nested LET is that LET's calculation written in place, so an empty cell it answers reads as empty.
 
 ## Left out
 
