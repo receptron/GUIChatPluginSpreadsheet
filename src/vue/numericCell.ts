@@ -6,7 +6,8 @@
 
 const PREFIX_CURRENCY = "[$€£¥₩]";
 const SUFFIX = "(?:%|[kKmMbB]|[€£¥₩円])";
-const DIGITS = String.raw`\d[\d,]*(?:\.\d+)?(?:[eE][-+]?\d+)?`;
+// Thousands separators only where they belong ("1,234,567"); "1,2" or "12,34" is not a number.
+const DIGITS = String.raw`(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][-+]?\d+)?`;
 const SIGNED_AMOUNT = new RegExp(String.raw`^[-+−]?\s*(?:${PREFIX_CURRENCY}\s*)?${DIGITS}\s*${SUFFIX}?$`);
 const OUTER_CURRENCY = new RegExp(String.raw`^${PREFIX_CURRENCY}\s*`);
 

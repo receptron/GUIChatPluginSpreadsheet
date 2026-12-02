@@ -3,7 +3,9 @@
 
 /* The card's colours. Light by default; dark when the host page says so (View.vue puts the host's
    `data-appearance` on the root). The dark set takes the host theme's own variables when it has them,
-   so the card matches the page around it, and falls back to a neutral dark palette when it does not. */
+   so the card matches the page around it, and falls back to a neutral dark palette when it does not.
+   Translucent colours are plain rgba rather than color-mix, so a build that lowers color-mix cannot
+   turn them opaque. */
 .ss-root {
   --ss-bg: #ffffff;
   --ss-bg-subtle: #f6f7f9;
@@ -23,7 +25,7 @@
   --ss-on-accent: #ffffff;
   --ss-tab-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
   --ss-focus: #2f6feb;
-  --ss-editing-bg: color-mix(in srgb, var(--ss-accent) 14%, transparent);
+  --ss-editing-bg: rgba(26, 127, 75, 0.14);
   --ss-referenced-bg: #fff4e0;
   --ss-referenced: #e8890c;
   --ss-notice-bg: #fff8e1;
@@ -38,9 +40,9 @@
   --ss-bg-subtle: var(--bg-elevated, #1c2128);
   --ss-bg-header: var(--bg-subtle, #21262d);
   --ss-bg-hover: var(--bg-hover, #263042);
-  --ss-bg-zebra: color-mix(in srgb, var(--text, #e6edf3) 3%, transparent);
+  --ss-bg-zebra: rgba(255, 255, 255, 0.03);
   --ss-border: var(--border, #30363d);
-  --ss-grid: color-mix(in srgb, var(--text, #e6edf3) 10%, transparent);
+  --ss-grid: rgba(255, 255, 255, 0.09);
   --ss-text: var(--text, #e6edf3);
   --ss-text-2: var(--text-secondary, #c9d1d9);
   --ss-muted: var(--text-muted, #8b949e);
@@ -51,11 +53,11 @@
   --ss-on-accent: var(--on-accent, #ffffff);
   --ss-tab-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   --ss-focus: var(--accent, #4a8cff);
-  --ss-editing-bg: color-mix(in srgb, var(--ss-accent) 22%, transparent);
-  --ss-referenced-bg: color-mix(in srgb, #e8890c 22%, transparent);
+  --ss-editing-bg: rgba(88, 166, 255, 0.2);
+  --ss-referenced-bg: rgba(232, 137, 12, 0.22);
   --ss-referenced: #f0a33a;
-  --ss-notice-bg: color-mix(in srgb, #e8890c 16%, transparent);
+  --ss-notice-bg: rgba(232, 137, 12, 0.16);
   --ss-notice-text: #f2c27b;
-  --ss-error-bg: color-mix(in srgb, #f85149 16%, transparent);
+  --ss-error-bg: rgba(248, 81, 73, 0.16);
   --ss-error-text: #ff9a94;
 }

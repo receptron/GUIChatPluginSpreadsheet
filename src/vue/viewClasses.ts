@@ -1,7 +1,7 @@
 // Tailwind classes for View.vue that are repeated or too long to read inline. The values are the ones
 // its scoped stylesheet had, so the look does not change.
 
-const FOCUS_RING = "focus:outline-none focus:border-[var(--ss-focus)] focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--ss-focus)_25%,transparent)]";
+const FOCUS_RING = "focus:outline-2 focus:outline-offset-0 focus:outline-[var(--ss-focus)] focus:border-[var(--ss-focus)]";
 const MONOSPACE = "font-[family-name:ui-monospace,SFMono-Regular,Consolas,'BIZ_UDGothic',monospace]";
 
 /** The table XLSX renders into the container: its cells, the header row, alternate rows, hover, number

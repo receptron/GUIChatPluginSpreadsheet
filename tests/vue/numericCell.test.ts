@@ -6,6 +6,7 @@ describe("looksNumeric", () => {
     "0",
     "1200",
     "1,200",
+    "1,234,567.89",
     "-3.5",
     "+4",
     "−7",
@@ -47,6 +48,11 @@ describe("looksNumeric", () => {
     "(1,000",
     "((1))",
     "1e",
+    "1,2",
+    "12,34",
+    "1,2,3",
+    "1,23.4",
+    "1234,567",
   ])("reads %j as text", (text) => {
     expect(looksNumeric(text)).toBe(false);
   });
