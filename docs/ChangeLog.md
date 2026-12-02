@@ -1,5 +1,40 @@
 # ChangeLog
 
+## @gui-chat-plugin/spreadsheet@5.2.0 — 2026-12-02
+
+An agent can now ask why a cell has its value, which cells read a cell, and which input reaches a target. Union references, optional LAMBDA parameters and function names as LAMBDA arguments work as in Excel. Answers near the largest and smallest numbers, and distributions with huge shapes, keep their value where they overflowed or lost their digits. *Changed behaviour* lists what a workbook can notice.
+
+### Added
+
+- **Explain a cell, for an agent** (#417): `presentSpreadsheet` takes an optional `explain` list of cells. The reply says why each has its value: its formula, the cells it reads with their values, and the value of each top-level part. Without the option the reply is as before.
+- **The cells that read a cell** (#421): an optional `dependents` list. The reply names the formula cells that read each one, directly and through other formula cells, each with its value, its formula and the cell it is reached through.
+- **Goal seek, for an agent** (#431): an optional `goalSeek` list of `{ cell, value, changing }`. The reply gives the value of the changing cell that makes the formula cell equal the value, as Excel's Goal Seek does, or the closest value found. The workbook is unchanged.
+- **ISOMITTED** (#415): an argument written empty in a LAMBDA call leaves its parameter out, and `ISOMITTED` tells it apart (`=LAMBDA(a,b,IF(ISOMITTED(b),a,a+b))(1,)` is `1`).
+- **A function's name as a LAMBDA argument** (#409): `=BYROW({1,2;3,4},SUM)`, `=MAP({1,-2},ABS)` and `=REDUCE(0,{1,2,3},SUM)` take the name as Excel's eta-reduced LAMBDA, in MAP, BYROW, BYCOL, REDUCE, SCAN, MAKEARRAY, GROUPBY, PIVOTBY and ROLLING. A name whose function cannot take the arguments is `#VALUE!`.
+- **Union references** (#419, #424): `(A1:A2,B1)` is read area by area by SUM, COUNT, AVERAGE, MAX, MIN and the like, and by INDEX's area_num. A union a LET, IF, IFS, CHOOSE or SWITCH call answers is read the same way.
+
+### Changed behaviour
+
+- **Overflow is `#NUM!`** (#411, #416): a function or an arithmetic operator whose answer is past the largest number answers `#NUM!`, where it gave `Infinity` or `#DIV/0!` (`=EXP(1000)`, `=1E300*1E300`). Arithmetic fails operator by operator, the left operand's error first (`=1/0+(-1)^0.5` is `#DIV/0!`).
+- **Unions where nothing reads their areas** (#424): `=ROWS((A1:A2,B1))` and `=COLUMNS(...)` are `#REF!`; a formula that is only a union, or a union given to a function that reads one value (`SUMPRODUCT`), is `#VALUE!`.
+- **LAMBDA argument count** (#426): a LAMBDA called with the wrong number of arguments is `#VALUE!` where the call is written, so `IFERROR` catches it. Through a name it was `#NAME?`.
+- **IFS** (#433): each condition is read as IF reads it. An error there is the answer (`=IFS(NA(),1)` is `#N/A`), text is `#VALUE!`, and a condition with a function call (`AND(...)`) works.
+- **Error order over arrays** (#436): an error answered by LET, LAMBDA, MAP, XLOOKUP and other calls read as array operands comes after an error to its left (`=1/0+LET(x,1,NA())` is `#DIV/0!`).
+- **Workbook functions** (#440, #443): a body has a length limit, and regular expressions are not available in a workbook function. A literal is reported when the workbook loads, and a pattern built while the function runs is `#VALUE!`. Use `REGEXTEST`, `REGEXEXTRACT` or `REGEXREPLACE` in a formula instead.
+
+### Fixed
+
+- **Statistics near the largest and smallest numbers** (#422, #438, #442): means, medians, deviations, variances, skewness and kurtosis, Z.TEST, and the regression and correlation functions (LINEST, SLOPE, RSQ, CORREL, PEARSON, STEYX and the like) answer their finite value where their own arithmetic overflowed or underflowed (`=AVERAGE(1E308,1E308)` is `1E+308`).
+- **Normal and t tails** (#423): near the largest number they answer their limit (`=NORMSDIST(1E308)` is `1`), and the t tail for a huge df follows the normal one.
+- **Incomplete gamma and beta** (#418, #435, #446): a tiny second beta shape keeps its small answer; large shapes near the mean answer correctly in BINOM.DIST, GAMMA.DIST, POISSON.DIST, CHISQ.DIST, BETA.DIST and F.DIST (`=POISSON.DIST(1E12,1E12,TRUE)` was `0.9992`); shapes near the largest number answer in BETA.DIST, BETADIST and BETA.INV.
+- **Workbook function loading** (#428): a function that is fine is no longer reported as broken on a slow machine, since its load is bounded by work done instead of the clock.
+
+### Tooling
+
+- `cross-spawn` updated (#407).
+
+npm: [`@gui-chat-plugin/spreadsheet@5.2.0`](https://www.npmjs.com/package/@gui-chat-plugin/spreadsheet/v/5.2.0)
+
 ## @gui-chat-plugin/spreadsheet@5.1.0 — 2026-12-02
 
 Many more Excel functions, Google Sheets' QUERY, regular expressions and pandas-style series functions, and formulas that answer as Excel does where they used to give a wrong value or an error. Several answers change: *Changed behaviour* lists what a workbook can notice.
