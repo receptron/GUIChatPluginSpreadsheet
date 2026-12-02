@@ -23,18 +23,29 @@ The two readings know choosing calls only:
 
 ## Fix
 
-- `unionCalls.ts`: export `letWrittenInPlace(text, evaluate)`, the LET call's calculation with its names written in, or null.
-- `blankChoice.ts`: a LET call is read through its calculation written in place.
-  - The cheap test for whether a call may answer an empty cell writes the calculation with a stand-in number for every value, so no evaluation happens unless an empty cell can be reached.
+- `unionCalls.ts`: `letWrittenInPlace(text, evaluate, writing)`, the LET call's calculation with its names written in place. It reuses `letCalculation` with in-place rules; the union reading keeps its own rules unchanged.
+  - A reference is written as LET itself writes it, without brackets.
+  - A choosing call bound is written as the argument it picks (`LET(x,IF(TRUE,B1),x)` → `B1`).
+  - A value is written only when its text cannot answer a table, because a table of one cell evaluates to its one value, which reads otherwise (`SUM({TRUE})` is 0, `SUM(TRUE)` is 1).
+- `blankChoice.ts`: a LET call is read through its calculation written in place, so an empty cell it answers reads as empty.
+  - The cheap test for whether a call may answer an empty cell writes the calculation with a stand-in number for every value, so nothing is evaluated unless an empty cell can be reached.
   - The rule that a call holding RAND, NOW or a workbook function is never evaluated ahead (#455) applies unchanged.
-- `chosenArgument.ts` (`chosenOf`, used by the aggregates and AND/OR/XOR): a LET call is read as its calculation written in place. When that cannot be written (a text, error or table value is bound), it is read as the one value the call answers; a table answer is still read as a range.
-  - Both only when the LET evaluates alike when evaluated again, the rule #455 uses. Otherwise it is read as on main.
+- `evaluator.ts`:
+  - A call among an expression's array operands, or a lifted function's, that answers such a reference is written as the reference before the element-by-element evaluation. The reference is an empty cell (choosing call or LET), or a range a LET answers (`LET(x,A1:C1,x)&"!"` spills as `A1:C1&"!"`).
+  - A call that is the whole formula stays, so the cell shows 0 for an empty cell, as in Excel.
+- `chosenArgument.ts` (`chosenOf`, used by the aggregates and AND/OR/XOR): a LET call is read as its calculation written in place. When that cannot be written, it is read as the one value it answers, only where `letAnswersOneValue` (#233) says the LET answers one value. Otherwise it is read as on main.
+  - All of this only when the LET answers alike when evaluated again, its own LAMBDA names allowed.
 
 ## Scope
 
 - A LAMBDA called through a LET name is covered: the name is inlined.
-- A LAMBDA called where it is written is already inlined before evaluation (`=LAMBDA(y,y)(B1)&"!"` is `!` on main).
-- Left out: a name bound to a calculation that answers a reference, such as `INDEX` or `IF`. LET holds its value, so `=LET(x,IF(TRUE,B1),x)&"!"` is unchanged. Also left out: a LET holding RAND, NOW or a workbook function.
+- A LAMBDA called where it is written was already inlined before evaluation.
+- Left as on main:
+  - a name bound to IFERROR or IFNA, or to text or an error;
+  - COUNTA, which reads its arguments its own way;
+  - ROWS of a single value;
+  - a range picked through IF inside the calculation;
+  - a LET holding RAND, NOW or a workbook function.
 
 ## Tests
 
