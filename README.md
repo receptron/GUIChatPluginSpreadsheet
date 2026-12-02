@@ -183,9 +183,15 @@ A blank cell is neither a number nor text, though a formula reads it as 0: `=ISN
 An error can be written in a formula as it is shown, in any case: `=IF(A1="",#N/A,A1)`, `=IFERROR(#N/A,0)`. Written among the operands, it is the answer (`=#DIV/0!+1` is `#DIV/0!`); in double quotes it is text.
 
 ### Engineering
-`BIN2DEC`, `BIN2HEX`, `BIN2OCT`, `BITAND`, `BITLSHIFT`, `BITOR`, `BITRSHIFT`, `BITXOR`, `DEC2BIN`, `DEC2HEX`, `DEC2OCT`, `DELTA`, `ERF`, `ERF.PRECISE`, `ERFC`, `ERFC.PRECISE`, `GESTEP`, `HEX2BIN`, `HEX2DEC`, `HEX2OCT`, `OCT2BIN`, `OCT2DEC`, `OCT2HEX`
+`BESSELI`, `BESSELJ`, `BESSELK`, `BESSELY`, `BIN2DEC`, `BIN2HEX`, `BIN2OCT`, `BITAND`, `BITLSHIFT`, `BITOR`, `BITRSHIFT`, `BITXOR`, `DEC2BIN`, `DEC2HEX`, `DEC2OCT`, `DELTA`, `ERF`, `ERF.PRECISE`, `ERFC`, `ERFC.PRECISE`, `GESTEP`, `HEX2BIN`, `HEX2DEC`, `HEX2OCT`, `OCT2BIN`, `OCT2DEC`, `OCT2HEX`
 
 The base conversions follow Excel's fixed widths: 10 characters of binary (10 bits), octal (30 bits) or hexadecimal (40 bits), a negative number in two's complement.
+
+The Bessel functions take an integer order (a fraction is truncated) and answer to the last few digits, for a large x and a large order too; Excel's own values differ from the exact ones in the eighth digit or so.
+
+**Complex numbers:** `COMPLEX`, `IMABS`, `IMAGINARY`, `IMARGUMENT`, `IMCONJUGATE`, `IMCOS`, `IMCOSH`, `IMCOT`, `IMCSC`, `IMCSCH`, `IMDIV`, `IMEXP`, `IMLN`, `IMLOG10`, `IMLOG2`, `IMPOWER`, `IMPRODUCT`, `IMREAL`, `IMSEC`, `IMSECH`, `IMSIN`, `IMSINH`, `IMSQRT`, `IMSUB`, `IMSUM`, `IMTAN`
+
+A complex number is text, as in Excel: "3+4i", "3-4j", "4i", "i", "-2.5". Each part is written as General writes a number, and the answer keeps the inputs' suffix (i or j; mixing them is `#VALUE!`). IMSUM and IMPRODUCT take ranges and arrays.
 
 ### Database
 `DAVERAGE`, `DCOUNT`, `DCOUNTA`, `DGET`, `DMAX`, `DMIN`, `DPRODUCT`, `DSTDEV`, `DSTDEVP`, `DSUM`, `DVAR`, `DVARP`
