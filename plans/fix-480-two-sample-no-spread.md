@@ -6,18 +6,19 @@
 
 ## Which side is wrong
 
-The engine. Microsoft's F.TEST page: "If the variance of array1 or array2 is zero, F.TEST returns the #DIV/0! error value." Measured on main:
+Both.
 
-- F.TEST: `#DIV/0!` when either sample has no spread.
-- ANOVA.TEST and T.TEST type 2: `#DIV/0!` when both have no spread (the pooled variance is zero).
-- MANNWHITNEY.TEST: `#DIV/0!` only when every value of both samples is the same.
-- KS.TEST: always a probability.
+- **The property.** Microsoft's F.TEST page: "If the variance of array1 or array2 is zero, F.TEST returns the #DIV/0! error value." The seed in the issue (two values of 32.5) is that case, answered rightly; the property cannot compare two equal errors.
+- **The engine.** A flat sample whose sum does not divide back exactly is not seen as flat: the mean of five 28.67s is a few units off in its last digit, so VAR.S is about 1.6E-29, F.TEST is a probability near 0 where it is `#DIV/0!`, and CORREL, SLOPE, SKEW and the like answer from rounding. The same sample of 7s, whose mean is exact, already answers rightly.
 
-So only the property changes.
+Measured on main with an exact flat sample: F.TEST is `#DIV/0!` when either sample is flat; ANOVA.TEST and T.TEST type 2 when both are; MANNWHITNEY.TEST when every value of both is the same; KS.TEST always answers.
 
 ## Change
 
-- Compare two answers as equal when both are the same error, and as numbers otherwise.
-- State, from the samples, which answers are `#DIV/0!` (the rules above), and require a probability for every other answer. No case is skipped.
-- Draw a flat sample in a share of the generated cases, so the rule is exercised on every run rather than by chance.
-- Pin seed 778418's samples, and samples that are flat and equal, as fixed tests.
+- `src/engine/functions/sampleMean.ts` (new, pure): the mean of a sample whose values are all the same is that value (0 for -0); any other sample is summed and divided by the same expression as before. Every plain sample mean in the statistics code goes through it: `statistical-math.ts`, `analysis-math.ts`, `shape-math.ts`, `time-series-math.ts`, `outliers-math.ts`, `linest-math.ts`, `distribution-math.ts` (`summarize`) and `hypothesis-tests-math.ts` (ANOVA). Means of weights and of day counts are not sample means and are left.
+- The property compares two answers as equal when both are the same error, states from the samples which answers are `#DIV/0!` (the rules above) and requires a probability for every other answer. No case is skipped. A share of the generated samples are flat, so the rule is exercised on every run.
+- Fixed tests: seed 778418's samples, five 28.67s, and flat samples apart and equal. `tests/engine/test_sampleMean.ts` covers the function itself.
+
+## Verification
+
+- A differential of main against the branch over generated formulas (means, variances, deviations, shape, regression, correlation, hypothesis and series functions, with flat and varied samples): every changed answer has a flat sample, and each moves from a rounding artefact to the flat sample's answer.
