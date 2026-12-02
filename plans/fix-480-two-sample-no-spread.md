@@ -15,7 +15,7 @@ Measured on main with an exact flat sample: F.TEST is `#DIV/0!` when either samp
 
 ## Change
 
-- `src/engine/functions/sampleMean.ts` (new, pure): the mean of a sample whose values are all the same is that value (0 for -0); any other sample is summed and divided by the same expression as before. Every plain sample mean in the statistics code goes through it: `statistical-math.ts`, `analysis-math.ts`, `shape-math.ts`, `time-series-math.ts`, `outliers-math.ts`, `linest-math.ts`, `distribution-math.ts` (`summarize`) and `hypothesis-tests-math.ts` (ANOVA). Means of weights and of day counts are not sample means and are left.
+- `src/engine/functions/sampleMean.ts` (new, pure): the mean of a sample whose values are all the same is that value (0 for -0); any other sample is summed and divided by the same expression as before. Every plain sample mean in the statistics code goes through it: `statistical-math.ts`, `analysis-math.ts`, `shape-math.ts`, `time-series-math.ts`, `outliers-math.ts`, `linest-math.ts`, `distribution-math.ts` (`summarize`), `hypothesis-tests-math.ts` (ANOVA), `forecast-ets-math.ts` and AVERAGEIF in `statistical.ts`. Means of weights and of day counts are not sample means and are left.
 - The property compares two answers as equal when both are the same error, states from the samples which answers are `#DIV/0!` (the rules above) and requires a probability for every other answer. No case is skipped. A share of the generated samples are flat, so the rule is exercised on every run.
 - Fixed tests: seed 778418's samples, five 28.67s, and flat samples apart and equal. `tests/engine/test_sampleMean.ts` covers the function itself.
 
