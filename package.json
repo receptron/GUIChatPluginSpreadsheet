@@ -1,6 +1,6 @@
 {
   "name": "@gui-chat-plugin/spreadsheet",
-  "version": "5.2.0",
+  "version": "5.3.0",
   "description": "Spreadsheet plugin for GUIChat",
   "type": "module",
   "main": "./dist/index.cjs",
