@@ -28,7 +28,7 @@ Every place a written sheet name is turned into a sheet:
 - `engine/sheetPreparation.ts`: the date-format source.
 - `core/workbookCells.ts` (`sheetIndex`: explain, goal seek, dependents' asked cells),
   `core/dependentCells.ts`, `core/rangeValues.ts`, `core/errorOrigins.ts` and the cell names the
-  explanation writes (`core/explainText.ts`).
+  explanation writes, which spell the sheet as the workbook does (`core/explainCells.ts`).
 
 Circular-loop detection keys cells by the sheet actually opened, so it follows once the
 reference reaches the sheet.

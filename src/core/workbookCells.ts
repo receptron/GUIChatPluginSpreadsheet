@@ -6,6 +6,7 @@ import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
 import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
 import { parseRange } from "./rangeValues";
 import { cut } from "./explainText";
+import { sheetIndexMatching } from "../engine/sheetNames";
 import type { SpreadsheetSheet } from "./types";
 
 export interface Workbook {
@@ -40,7 +41,11 @@ const isSomething = (value: unknown): boolean =>
 export const isBlankAt = (workbook: Workbook, sheet: number, row: number, col: number): boolean =>
   isBlankStored(workbook.sheets[sheet]?.data[row]?.[col]) && !isSomething(calculatedAt(workbook, sheet, row, col));
 
-export const sheetIndex = (workbook: Workbook, name: string): number => workbook.sheets.findIndex((sheet) => sheet.name === name);
+export const sheetIndex = (workbook: Workbook, name: string): number =>
+  sheetIndexMatching(
+    workbook.sheets.map((sheet) => sheet.name),
+    name,
+  );
 
 /** The workbook calculated once, before display formatting, where an error is an error value. */
 export function calculatedWorkbook(sheets: SpreadsheetSheet[], functions: CustomFunctionSet): Workbook {
