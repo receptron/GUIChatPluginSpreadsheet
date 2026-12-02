@@ -176,7 +176,9 @@ OFFSET and INDIRECT answer a reference, which every function reads as it reads o
 A range is written `A1:C10`, `Data!A1:C10` or `'My Sheet'!A1:C10`. A whole column (`A:A`, `B:D`) or a whole row (`1:1`) covers its sheet as far as the data reaches, which gives the same answers, since everything past the data is blank. `ROW()` and `COLUMN()` give the number of the cell the formula is in. Given a range of several rows, ROW answers each row number, a column that spills (`=ROW(A2:A4)` is `{2;3;4}`, `=SUMPRODUCT(ROW(A1:A3))` is 6), and COLUMN of several columns each column number, in a row.
 
 ### Information
-`ERROR.TYPE`, `FORMULATEXT`, `ISBLANK`, `ISERR`, `ISERROR`, `ISEVEN`, `ISFORMULA`, `ISLOGICAL`, `ISNA`, `ISNONTEXT`, `ISNUMBER`, `ISODD`, `ISREF`, `ISTEXT`, `N`, `NA`, `SHEET`, `SHEETS`, `T`, `TYPE`
+`CELL`, `ERROR.TYPE`, `FORMULATEXT`, `INFO`, `ISBLANK`, `ISERR`, `ISERROR`, `ISEVEN`, `ISFORMULA`, `ISLOGICAL`, `ISNA`, `ISNONTEXT`, `ISNUMBER`, `ISODD`, `ISREF`, `ISTEXT`, `N`, `NA`, `SHEET`, `SHEETS`, `T`, `TYPE`
+
+CELL answers what this workbook holds about a cell: `address` (`$B$2`, with the sheet when it is another one), `col`, `row`, `contents`, `type` (`b`, `l` or `v`), `prefix`, `filename` (always empty text) and the number-format codes `format` (`F2`, `,0`, `C2-`, `P0`, `D1` as Microsoft lists them), `color` and `parentheses`. Left out, the reference is the formula's own cell. `width` and `protect` are `#N/A`, as are INFO's `directory`, `origin`, `osversion`, `release` and `system`; INFO answers `numfile` (the number of sheets) and `recalc` (`Automatic`).
 
 An argument written empty at the end of a call is read as Excel reads it where that is settled: `=VLOOKUP(A1,B:C,2,)`, `=HLOOKUP(…,)` and `=MATCH(A1,B:B,)` match exactly, `=ROUND(1.5,)` rounds to 0 digits, the month of `=DB(…,)` and the factor of `=DDB(…,)` are 0, and IF, IFERROR, IFNA, IFS, CHOOSE and SWITCH answer 0 for an empty argument they answer with (`=IF(FALSE,1,)`). IF's value_if_false may be left out: `=IF(A1>10,"High")` answers FALSE when A1 is 10 or less. Any other function reads a call ending in an empty argument as the call without it.
 
