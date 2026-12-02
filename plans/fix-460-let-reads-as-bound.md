@@ -41,7 +41,7 @@ The two readings know choosing calls only:
 - A LAMBDA called through a LET name is covered: the name is inlined.
 - A LAMBDA called where it is written was already inlined before evaluation.
 - Left as on main:
-  - a name bound to IFERROR or IFNA, or to an error;
+  - the reference an IFERROR or IFNA bound to a name picks (it is read by its value, as IFERROR written directly reads in an aggregate), and a name bound to an error;
   - COUNTA, which reads its arguments its own way;
   - ROWS of a single value;
   - a range picked through IF inside the calculation;
