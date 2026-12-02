@@ -3,6 +3,7 @@
 
 import { columnToIndex } from "../engine/parser";
 import { UNQUOTED_SHEET_NAME } from "../engine/sheetReference";
+import { sheetNameMatching } from "../engine/sheetNames";
 import { boundWholeReferences } from "../engine/wholeReferences";
 
 /** A rectangle of one sheet, rows and columns 0-based and inclusive. */
@@ -63,7 +64,17 @@ interface CodeColumns {
 const indexKey = (sheet: string, code: string): string => JSON.stringify([sheet, code]);
 
 /** The given cells, indexed by sheet and code: a lookup reaches only cells that could be a step. */
-function indexCells(cells: ErrorCell[]): Map<string, CodeColumns> {
+interface ErrorIndex {
+  byKey: Map<string, CodeColumns>;
+  /** The sheets the cells are on, so a name written in another case finds its sheet. */
+  sheets: string[];
+}
+
+function indexCells(cells: ErrorCell[]): ErrorIndex {
+  return { byKey: indexByKey(cells), sheets: [...new Set(cells.map((cell) => cell.sheet))] };
+}
+
+function indexByKey(cells: ErrorCell[]): Map<string, CodeColumns> {
   const index = new Map<string, CodeColumns>();
   cells.forEach((cell) => {
     const key = indexKey(cell.sheet, cell.code);
@@ -120,17 +131,21 @@ function firstInside(area: CellArea, entry: CodeColumns | undefined, accepts: (c
 /** A cell's next step toward its origin: the first erroring cell it names that holds its error and
  *  is not already on the walk, in the order it names them, as an operator answers its left operand's
  *  error first (`=B1+A1` is B1's). */
-function nextStep(cell: ErrorCell, index: Map<string, CodeColumns>, path: Set<ErrorCell>): ErrorCell | undefined {
+function nextStep(cell: ErrorCell, index: ErrorIndex, path: Set<ErrorCell>): ErrorCell | undefined {
   const accepts = (other: ErrorCell): boolean => other !== cell && !path.has(other);
+  const entryFor = (area: CellArea): CodeColumns | undefined => {
+    const sheet = sheetNameMatching(index.sheets, area.sheet);
+    return sheet === null ? undefined : index.byKey.get(indexKey(sheet, cell.code));
+  };
   return referencedAreas(cell.formula, cell.sheet).reduce<ErrorCell | undefined>(
-    (found, area) => found ?? firstInside(area, index.get(indexKey(area.sheet, cell.code)), accepts),
+    (found, area) => found ?? firstInside(area, entryFor(area), accepts),
     undefined,
   );
 }
 
 /** Walks from `start` to the cell its error starts from, remembering the answer for every cell passed.
  *  A step already on the walk would close a cycle, so it is never taken. */
-function walkToOrigin(start: ErrorCell, index: Map<string, CodeColumns>, originOf: Map<ErrorCell, ErrorCell>): void {
+function walkToOrigin(start: ErrorCell, index: ErrorIndex, originOf: Map<ErrorCell, ErrorCell>): void {
   const path = new Set<ErrorCell>();
   let current = start;
   let origin = originOf.get(current);

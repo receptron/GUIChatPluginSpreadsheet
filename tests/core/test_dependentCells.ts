@@ -45,9 +45,9 @@ describe("the cells that read a cell", () => {
     assert.match(dependentsOf(sheets, "A2"), /^Cells that read S!A2 \(2 in all\): D1 = 2, from =COUNT\(A:A\); E1 = 3, from =SUM\(2:2\)\.$/);
   });
 
-  it("read a lowercase reference as the engine does, and a sheet name only as written, as the engine does", () => {
+  it("read a lowercase reference, and a sheet name in another case, as the engine does", () => {
     const sheets = [sheet("Data", [[5]]), sheet("S", [["=Data!a1*2", "=data!A1*2"]])];
-    assert.equal(dependentsOf(sheets, "Data!A1"), "Cells that read Data!A1 (1 in all): S!A1 = 10, from =Data!a1*2.");
+    assert.equal(dependentsOf(sheets, "Data!A1"), "Cells that read Data!A1 (2 in all): S!A1 = 10, from =Data!a1*2; S!B1 = 10, from =data!A1*2.");
     assert.equal(dependentsOf(sheets, "S!B1"), "No formula cell reads S!B1.");
   });
 
