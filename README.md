@@ -218,7 +218,7 @@ A function can answer a table too: `XLOOKUP` (a whole row or column; see below),
 
 An approximate match (`MATCH` with 1 or -1, `VLOOKUP` and `HLOOKUP` with TRUE or left out) looks only at values of the lookup value's kind — numbers, text or logicals — and passes over the others and errors, as Excel does: `=MATCH(9.99E+307,A:A)` finds the last number in a column that also holds text.
 
-When `XLOOKUP`'s return range has several rows and several columns, the answer is the whole matching row (the lookup ran down a column) or the whole matching column (it ran along a row), and it spills: `=XLOOKUP("b", A2:A9, B2:D9)` gives the three cells of B, C and D on the row where A holds "b". A return range of one row or one column gives one cell, as before.
+When `XLOOKUP`'s return range has several rows and several columns, the answer is the whole matching row (the lookup ran down a column) or the whole matching column (it ran along a row), and it spills: `=XLOOKUP("b", A2:A9, B2:D9)` gives the three cells of B, C and D on the row where A holds "b". A return range of one row or one column gives one cell, as before. The return range has as many rows as a column lookup range, or as many columns as a row one, and the lookup range is one row or one column; otherwise the answer is `#VALUE!`, as in Excel.
 
 ### QUERY, from Google Sheets
 
