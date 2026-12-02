@@ -2,7 +2,7 @@
 
 These seven financial functions need no bond day-count conventions, yet answer `#NAME?` today.
 
-## Rules (pure, `src/engine/moreFinancialMath.ts`)
+## Rules (pure: VDB in `src/engine/variableDepreciation.ts`, the rest in `src/engine/moreFinancialMath.ts`)
 
 - **VDB(cost, salvage, life, start, end, [factor], [no_switch])**: declining balance between two periods, possibly fractional.
   - It switches to straight line when straight line is larger, unless `no_switch` is TRUE.
