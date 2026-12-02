@@ -6,14 +6,16 @@ A LET name whose value is a call answering a reference (INDEX, OFFSET, INDIRECT,
 
 ## Steps
 
-1. `reference-calls.ts`: export the walk as `referenceNamedBy(arg, context)`, null when the argument names no reference; `namedReference` keeps answering the argument as written then.
+1. `chosenArgument.ts`: the walk moves here as `referenceNamedBy(arg, context)`, null when the argument names no reference, so `chosenOf` can bind a LET's names with it; `namedReference` (reference-calls.ts) answers it or the argument as written.
 2. LET's handler (`let-lambda.ts`): before holding a value, a bound call that names a single reference binds the name to it. Only for a call that answers alike when evaluated again (`evaluatesAlike`), so a volatile condition is never decided twice.
-3. LET read in place (`unionCalls.ts`, `InPlaceWriting`): an injected `referenceOf` binds a name the same way, so `ROW(LET(x,INDEX(A1:A5,3),x))` reads the reference. `chosenOf` passes the walk when `namedReference` asks.
-4. The range operator: a LET call beside `:` is replaced by its reference as a choosing call there is (`choiceRanges.ts`).
+3. LET read in place (`unionCalls.ts`, `InPlaceWriting`): an injected `referenceOf` binds a name the same way, so `ROW(LET(x,INDEX(A1:A5,3),x))` and an aggregate over a LET read the reference. `chosenOf` always passes the walk. A name bound to a nested LET is that LET's calculation written in place, so an empty cell it answers reads as empty.
 
 ## Left out
 
-IFERROR and IFNA (Microsoft's pages say nothing of a reference through them), and a binding that names an error code or a union (a union is bound as written already).
+- IFERROR and IFNA: Microsoft's pages say nothing of a reference through them.
+- A LET call at a range end (`SUM(LET(x,A3,x):A5)`): 0 on main for a written reference too, so a separate gap.
+- A binding that names an error code (held as the error it is) or a union (bound as written already).
+- A bound call holding a draw or a workbook function: it stays a value, so its condition is decided once.
 
 ## Tests
 
