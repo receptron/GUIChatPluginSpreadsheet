@@ -16,7 +16,7 @@ const sheet = (rows: (string | number)[][], name = "S"): SpreadsheetSheet => ({ 
 describe("calculationErrors", () => {
   it("is empty for a workbook that calculates", () => {
     const result = calculationErrors([sheet([[1, "=A1*2"]])]);
-    assert.deepEqual(result, { count: 0, samples: [], originCount: 0, origins: [] });
+    assert.deepEqual(result, { count: 0, samples: [], originCount: 0, origins: [], loopCount: 0, loops: [] });
     assert.equal(calculationErrorsNote(result), "");
   });
 
@@ -99,5 +99,43 @@ describe("a workbook that ran QuickJS out of time", () => {
     const fresh = await loadCustomFunctions([{ functions: [{ name: "AFTER", params: [], body: "return 7;" }] }]);
     assert.equal(fresh.definitions.has("AFTER"), true);
     fresh.dispose();
+  });
+});
+
+describe("a circular reference in the reply (#467)", () => {
+  const looping = [
+    {
+      name: "Loop",
+      data: [
+        [{ v: "=B1+1" }, { v: "=A1+1" }, { v: "=A1*2" }],
+        [{ v: "=A2" }, { v: 3 }],
+      ],
+    },
+  ];
+
+  it("names each loop's cells, after the cells in error", () => {
+    const errors = calculationErrors(looping);
+    assert.deepEqual([errors.loopCount, errors.loops], [2, ["Loop!A1, Loop!B1", "Loop!A2"]]);
+    assert.match(
+      calculationErrorsNote(errors),
+      / 2 circular reference\(s\), cells that read each other round in a loop, show #REF!; break each loop: Loop!A1, Loop!B1; Loop!A2\.$/,
+    );
+  });
+
+  it("names each loop once though several sheets meet it", () => {
+    const sheets = [
+      { name: "A", data: [[{ v: "=B!A1" }]] },
+      { name: "B", data: [[{ v: "=A!A1" }]] },
+    ];
+    assert.deepEqual(calculationErrors(sheets).loops, ["A!A1, B!A1"]);
+  });
+
+  it("adds nothing when there is no loop", () => {
+    const errors = calculationErrors([{ name: "S", data: [[{ v: "=1/0" }]] }]);
+    assert.equal(errors.loopCount, 0);
+    assert.equal(
+      calculationErrorsNote(errors),
+      " 1 formula cell(s) calculate to an error; fix any that are not meant to be errors before telling the user the spreadsheet is ready: S!A1 = #DIV/0! (=1/0).",
+    );
   });
 });
