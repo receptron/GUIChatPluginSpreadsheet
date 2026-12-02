@@ -25,7 +25,7 @@ Where INDEX ends a range (`A1:INDEX(…)`), nothing changes: only a one-cell pic
 
 `INDEX(A3,0,0)&"!"` and `INDEX(A1:A3,3)&"!"` with A3 empty give `0!`, and `ISBLANK(INDEX(A1:A3,3))` is FALSE.
 
-That is an empty cell picked by INDEX read as its value 0, for every INDEX pick, not only for one with a 0. It is filed on its own.
+That is an empty cell picked by INDEX read as its value 0, for every INDEX pick, not only for one with a 0: #507.
 
 ## Tests
 
