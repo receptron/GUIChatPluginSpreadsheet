@@ -4,7 +4,7 @@
 import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
 import { referencedAreas, type CellArea } from "./errorOrigins";
 import { cellName, cut, valueText } from "./explainText";
-import { calculatedAt, calculatedWorkbook, formulaIn, locateCell, type Workbook } from "./workbookCells";
+import { calculatedAt, calculatedWorkbook, formulaIn, locateCell, sheetIndex, type Workbook } from "./workbookCells";
 import type { SpreadsheetSheet } from "./types";
 
 /** How many cells one reply lists the dependents of; the rest are counted. */
@@ -89,7 +89,7 @@ function readerIndex(workbook: Workbook, cells: FormulaCell[]): ReaderIndex {
   const index: ReaderIndex = { singles: new Map(), byColumn: new Map(), byRow: new Map(), blocks: new Map() };
   cells.forEach((cell) =>
     cell.areas.forEach((area) => {
-      const sheet = workbook.sheets.findIndex((each) => each.name === area.sheet);
+      const sheet = sheetIndex(workbook, area.sheet);
       if (sheet < 0) return;
       if (area.top !== area.bottom || area.left !== area.right) addRange(index, sheet, { cell, area });
       else addTo(index.singles, keyOf({ sheet, row: area.top, col: area.left }), cell);

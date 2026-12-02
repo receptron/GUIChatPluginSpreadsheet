@@ -10,6 +10,7 @@ import { calculateSheet, normalizeData, parseRangeBounds, parseSingleCellRef, ty
 import { calculateWith, loadCustomFunctions, NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
 import { isSpreadsheetArtifactPath, toArtifactsRelative } from "./paths";
 import { readSheets } from "./sheetGuards";
+import { sheetIndexMatching } from "../engine/sheetNames";
 import type { SpreadsheetSheet } from "./types";
 
 /** One cell as a chart reads it: a number to plot, a label, or nothing. */
@@ -83,7 +84,13 @@ export function calculatedRange(sheets: SpreadsheetSheet[], range: string, funct
   if (!rectangle) throw new Error(`"${range}" is not a range such as Data!A1:C13`);
   const cellCount = (rectangle.endRow - rectangle.startRow + 1) * (rectangle.endCol - rectangle.startCol + 1);
   if (cellCount > MAX_RANGE_CELLS) throw new Error(`"${range}" has ${cellCount} cells; the limit is ${MAX_RANGE_CELLS}`);
-  const index = rectangle.sheetName === null ? 0 : sheets.findIndex((sheet) => sheet.name === rectangle.sheetName);
+  const index =
+    rectangle.sheetName === null
+      ? 0
+      : sheetIndexMatching(
+          sheets.map((sheet) => sheet.name),
+          rectangle.sheetName,
+        );
   const sheet = sheets[index];
   if (index < 0 || !sheet) throw new Error(`the spreadsheet has no sheet named "${rectangle.sheetName ?? ""}"`);
   const engineSheets = sheets.map(toEngineSheet);

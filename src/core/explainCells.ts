@@ -70,13 +70,21 @@ function areaRead(workbook: Workbook, area: CellArea, ownSheet: string): string 
   return single ? cellRead(workbook, sheet, clipped.top, clipped.left, ownSheet) : rangeRead(workbook, sheet, clipped, ownSheet);
 }
 
+/** An area with its sheet spelled as the workbook spells it, when a sheet is named in another case. */
+function spelledArea(workbook: Workbook, area: CellArea): CellArea {
+  const name = workbook.sheets[sheetIndex(workbook, area.sheet)]?.name;
+  return name === undefined ? area : { ...area, sheet: name };
+}
+
 /** What the formula names, each area once, at most EXPLAIN_READS of them. */
 function readsOf(workbook: Workbook, formula: string, ownSheet: string): string {
   const seen = new Set<string>();
-  const areas = referencedAreas(formula, ownSheet).filter((area) => {
-    const key = JSON.stringify(area);
-    return seen.has(key) ? false : Boolean(seen.add(key));
-  });
+  const areas = referencedAreas(formula, ownSheet)
+    .map((area) => spelledArea(workbook, area))
+    .filter((area) => {
+      const key = JSON.stringify(area);
+      return seen.has(key) ? false : Boolean(seen.add(key));
+    });
   const reads = areas.slice(0, EXPLAIN_READS).map((area) => areaRead(workbook, area, ownSheet));
   const more = areas.length > EXPLAIN_READS ? `; and ${areas.length - EXPLAIN_READS} more` : "";
   return reads.length === 0 ? "" : ` It reads ${reads.join("; ")}${more}.`;
