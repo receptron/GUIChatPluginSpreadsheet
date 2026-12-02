@@ -1,17 +1,44 @@
 // Which rendered cells hold a number, so a column of amounts lines up on its right edge. The table is
-// rendered from formatted text, so the decision is made on what the cell shows: an optional sign or
-// currency, digits with thousands separators and a decimal part, then an optional percent or unit
-// suffix. Dates and text stay left-aligned.
+// rendered from formatted text, so the decision is made on what the cell shows. A number is an
+// optional sign, an optional currency before it, digits (thousands separators, a decimal part, an
+// exponent), then an optional percent, k/M/B or currency after it; accounting notation wraps it in
+// balanced parentheses, with the currency inside or out. Dates, times and text stay left-aligned.
 
-const NUMERIC_DISPLAY = /^[-+−(]?\s*[$€£¥₩]?\s*\d[\d,]*(\.\d+)?\s*(%|[kKmMbB])?\)?$/;
+const PREFIX_CURRENCY = "[$€£¥₩]";
+const SUFFIX = "(?:%|[kKmMbB]|[€£¥₩円])";
+const DIGITS = String.raw`\d[\d,]*(?:\.\d+)?(?:[eE][-+]?\d+)?`;
+const SIGNED_AMOUNT = new RegExp(String.raw`^[-+−]?\s*(?:${PREFIX_CURRENCY}\s*)?${DIGITS}\s*${SUFFIX}?$`);
+const OUTER_CURRENCY = new RegExp(String.raw`^${PREFIX_CURRENCY}\s*`);
 
-export const looksNumeric = (text: string): boolean => NUMERIC_DISPLAY.test(text.trim());
+/** The amount inside accounting parentheses, `$ (1,234.50)` or `(1,200)`; the text itself when it
+ *  has none; null when its parentheses do not pair up. */
+function unwrapParentheses(text: string): string | null {
+  const inner = text.replace(OUTER_CURRENCY, "");
+  const opens = inner.startsWith("(");
+  if (opens !== inner.endsWith(")")) return text.includes("(") || text.includes(")") ? null : text;
+  return opens ? inner.slice(1, -1).trim() : text;
+}
 
-/** Mark every body cell of `table` whose text looks numeric with `className`. */
-export function markNumericCells(table: ParentNode | null, className = "ss-num"): void {
+export function looksNumeric(text: string): boolean {
+  const amount = unwrapParentheses(text.trim());
+  return amount !== null && !amount.includes("(") && !amount.includes(")") && SIGNED_AMOUNT.test(amount);
+}
+
+/** The DOM a marking pass needs, so it can be tested without a browser. */
+export interface MarkableCell {
+  textContent: string | null;
+  classList: { add: (name: string) => void; remove: (name: string) => void };
+}
+export interface MarkableTable {
+  querySelectorAll: (selector: "td") => ArrayLike<MarkableCell> & Iterable<MarkableCell>;
+}
+
+/** Mark every body cell of `table` whose text looks numeric with `className`, and unmark the rest.
+ *  Only that one class is touched, so the editor's highlight classes on a cell are left alone. */
+export function markNumericCells(table: MarkableTable | null, className = "ss-num"): void {
   if (!table) return;
-  table.querySelectorAll("td").forEach((cell) => {
+  for (const cell of table.querySelectorAll("td")) {
     if (looksNumeric(cell.textContent ?? "")) cell.classList.add(className);
     else cell.classList.remove(className);
-  });
+  }
 }

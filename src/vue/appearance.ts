@@ -6,17 +6,41 @@ export type Appearance = "light" | "dark";
 
 export const appearanceOf = (attribute: string | null): Appearance => (attribute === "dark" ? "dark" : "light");
 
-const readAppearance = (): Appearance => (typeof document === "undefined" ? "light" : appearanceOf(document.documentElement.getAttribute("data-appearance")));
+/** What watching the host needs: the element that carries the attribute, and a way to observe it. */
+export interface AppearanceHost {
+  root: { getAttribute: (name: string) => string | null };
+  observe: (onChange: () => void) => () => void;
+}
 
-/** The host's appearance, kept up to date while the view is mounted. */
+/** Report the host's appearance now and on every change; the returned function stops watching. */
+export function watchAppearance(host: AppearanceHost, report: (appearance: Appearance) => void): () => void {
+  const read = (): void => report(appearanceOf(host.root.getAttribute("data-appearance")));
+  read();
+  return host.observe(read);
+}
+
+function documentHost(): AppearanceHost | null {
+  if (typeof document === "undefined" || typeof MutationObserver === "undefined") return null;
+  const root = document.documentElement;
+  return {
+    root,
+    observe: (onChange) => {
+      const observer = new MutationObserver(onChange);
+      observer.observe(root, { attributes: true, attributeFilter: ["data-appearance"] });
+      return () => observer.disconnect();
+    },
+  };
+}
+
+/** The host page's appearance, kept up to date while the view is mounted; light where there is no page. */
 export function useAppearance(): Ref<Appearance> {
-  const appearance = ref<Appearance>(readAppearance());
-  let observer: MutationObserver | null = null;
+  const appearance = ref<Appearance>("light");
+  const host = documentHost();
+  if (host) appearance.value = appearanceOf(host.root.getAttribute("data-appearance"));
+  let stop: (() => void) | null = null;
   onMounted(() => {
-    appearance.value = readAppearance();
-    observer = new MutationObserver(() => (appearance.value = readAppearance()));
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-appearance"] });
+    if (host) stop = watchAppearance(host, (next) => (appearance.value = next));
   });
-  onUnmounted(() => observer?.disconnect());
+  onUnmounted(() => stop?.());
   return appearance;
 }

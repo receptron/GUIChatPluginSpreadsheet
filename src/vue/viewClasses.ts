@@ -26,7 +26,7 @@ const SHEET_TAB = "h-7 px-3 rounded-md cursor-pointer text-[13px] font-medium tr
 /** A sheet tab in the segmented control above the table. */
 export const sheetTabClasses = (active: boolean): string =>
   active
-    ? `${SHEET_TAB} bg-[var(--ss-bg)] text-[var(--ss-text)] shadow-[0_1px_2px_rgba(0,0,0,0.12),0_0_0_1px_var(--ss-border)]`
+    ? `${SHEET_TAB} bg-[var(--ss-bg)] text-[var(--ss-text)] shadow-[var(--ss-tab-shadow),0_0_0_1px_var(--ss-border)]`
     : `${SHEET_TAB} bg-transparent text-[var(--ss-muted)] hover:text-[var(--ss-text)]`;
 
 export const SOURCE_CLASSES = `group shrink-0 border-t border-t-[var(--ss-border)] bg-[var(--ss-bg-subtle)] px-3 py-2 text-[13px]`;
@@ -37,7 +37,7 @@ export const SOURCE_SUMMARY_CLASSES =
 export const EDITOR_CLASSES = `w-full h-[40vh] p-3 bg-[var(--ss-bg)] border border-[var(--ss-border)] rounded-lg text-[var(--ss-text)] ${MONOSPACE} text-[12.5px] resize-y mb-2 leading-normal ${FOCUS_RING}`;
 
 export const APPLY_BUTTON_CLASSES =
-  "h-8 px-4 border-none bg-[var(--ss-accent)] text-[var(--ss-on-accent)] rounded-md cursor-pointer text-[13px] font-semibold transition-colors duration-150 hover:bg-[var(--ss-accent-hover)] disabled:cursor-not-allowed disabled:opacity-45";
+  "h-8 px-4 border-none bg-[var(--ss-button-bg)] text-[var(--ss-on-accent)] rounded-md cursor-pointer text-[13px] font-semibold transition-colors duration-150 hover:bg-[var(--ss-button-bg-hover)] disabled:cursor-not-allowed disabled:opacity-45";
 
 export const CELL_REF_CLASSES = `${MONOSPACE} font-semibold text-[var(--ss-accent)] text-[13px] min-w-8`;
 
@@ -49,6 +49,6 @@ export const FORM_INPUT_CLASSES = `flex-1 min-w-[120px] h-8 px-2.5 border border
 
 const MINI_BUTTON = "border-none rounded-md cursor-pointer font-medium transition-colors duration-150";
 
-export const SAVE_BUTTON_CLASSES = `${MINI_BUTTON} h-8 px-3 text-[13px] bg-[var(--ss-accent)] text-[var(--ss-on-accent)] hover:bg-[var(--ss-accent-hover)]`;
+export const SAVE_BUTTON_CLASSES = `${MINI_BUTTON} h-8 px-3 text-[13px] bg-[var(--ss-button-bg)] text-[var(--ss-on-accent)] hover:bg-[var(--ss-button-bg-hover)]`;
 
 export const CANCEL_BUTTON_CLASSES = `${MINI_BUTTON} h-8 w-8 text-[1.1rem] leading-none bg-transparent text-[var(--ss-muted)] hover:text-[var(--ss-text)] hover:bg-[var(--ss-bg-hover)]`;

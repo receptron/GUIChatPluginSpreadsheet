@@ -15,11 +15,15 @@
   --ss-text: #1f2328;
   --ss-text-2: #424a53;
   --ss-muted: #6e7781;
+  /* Text and outlines in the accent colour. */
   --ss-accent: #1a7f4b;
-  --ss-accent-hover: #166b3f;
+  /* A filled button: white on it is about 5:1. */
+  --ss-button-bg: #1a7f4b;
+  --ss-button-bg-hover: #145f39;
   --ss-on-accent: #ffffff;
+  --ss-tab-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
   --ss-focus: #2f6feb;
-  --ss-editing-bg: #e6f4ea;
+  --ss-editing-bg: color-mix(in srgb, var(--ss-accent) 14%, transparent);
   --ss-referenced-bg: #fff4e0;
   --ss-referenced: #e8890c;
   --ss-notice-bg: #fff8e1;
@@ -40,11 +44,14 @@
   --ss-text: var(--text, #e6edf3);
   --ss-text-2: var(--text-secondary, #c9d1d9);
   --ss-muted: var(--text-muted, #8b949e);
-  --ss-accent: #2ea063;
-  --ss-accent-hover: #3cb371;
-  --ss-on-accent: #ffffff;
+  /* The host theme's own accent pair, chosen there to keep text on it readable. */
+  --ss-accent: var(--accent, #58a6ff);
+  --ss-button-bg: var(--accent-bg, #2f5bd0);
+  --ss-button-bg-hover: var(--accent-bg-hover, #3a6be0);
+  --ss-on-accent: var(--on-accent, #ffffff);
+  --ss-tab-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   --ss-focus: var(--accent, #4a8cff);
-  --ss-editing-bg: color-mix(in srgb, #2ea063 22%, transparent);
+  --ss-editing-bg: color-mix(in srgb, var(--ss-accent) 22%, transparent);
   --ss-referenced-bg: color-mix(in srgb, #e8890c 22%, transparent);
   --ss-referenced: #f0a33a;
   --ss-notice-bg: color-mix(in srgb, #e8890c 16%, transparent);

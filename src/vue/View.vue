@@ -39,7 +39,10 @@
             >
               {{ t.useFileVersion }}
             </button>
-            <button class="h-7 rounded-md bg-[var(--ss-accent)] px-2 text-[var(--ss-on-accent)] hover:bg-[var(--ss-accent-hover)]" @click="overwriteWithMine">
+            <button
+              class="h-7 rounded-md bg-[var(--ss-button-bg)] px-2 text-[var(--ss-on-accent)] hover:bg-[var(--ss-button-bg-hover)]"
+              @click="overwriteWithMine"
+            >
               {{ t.overwriteWithMine }}
             </button>
           </div>
