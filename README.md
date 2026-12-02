@@ -208,7 +208,9 @@ Each is `D…(database, field, criteria)`. The field is a label or a 1-based col
 `ANOVA.TEST(range1, range2, …)`, `MANNWHITNEY.TEST(range1, range2)`, `WILCOXON.TEST(range)` or `WILCOXON.TEST(range1, range2)` (paired), `KS.TEST(range1, range2)` and `SHAPIRO.TEST(range)` are not Excel functions: each returns a two-sided p value, choosing an exact or a normal null distribution as scipy.stats does by default.
 
 ### Financial
-`CUMIPMT`, `CUMPRINC`, `DB`, `DDB`, `DOLLARDE`, `DOLLARFR`, `EFFECT`, `FV`, `FVSCHEDULE`, `IPMT`, `IRR`, `ISPMT`, `MIRR`, `NOMINAL`, `NPER`, `NPV`, `PDURATION`, `PMT`, `PPMT`, `PV`, `RATE`, `RRI`, `SLN`, `SYD`, `VDB`, `XIRR`, `XNPV`
+`ACCRINT`, `ACCRINTM`, `COUPDAYBS`, `COUPDAYS`, `COUPDAYSNC`, `COUPNCD`, `COUPNUM`, `COUPPCD`, `CUMIPMT`, `CUMPRINC`, `DB`, `DDB`, `DISC`, `DOLLARDE`, `DOLLARFR`, `DURATION`, `EFFECT`, `FV`, `FVSCHEDULE`, `INTRATE`, `IPMT`, `IRR`, `ISPMT`, `MDURATION`, `MIRR`, `NOMINAL`, `NPER`, `NPV`, `PDURATION`, `PMT`, `PPMT`, `PRICE`, `PRICEDISC`, `PRICEMAT`, `PV`, `RATE`, `RECEIVED`, `RRI`, `SLN`, `SYD`, `TBILLEQ`, `TBILLPRICE`, `TBILLYIELD`, `VDB`, `XIRR`, `XNPV`, `YIELD`, `YIELDDISC`, `YIELDMAT`
+
+The bond and security functions (the COUP functions, PRICE, YIELD, DURATION, MDURATION, ACCRINT, ACCRINTM, PRICEMAT, YIELDMAT, the discount functions DISC, INTRATE, RECEIVED, PRICEDISC and YIELDDISC, and the Treasury bill functions) take dates as the date functions do and a basis as YEARFRAC does: 0 US 30/360 (left out), 1 actual/actual, 2 actual/360, 3 actual/365, 4 European 30/360. Coupon dates step back from maturity by 12 / frequency months, staying on a month's last day when maturity is one. A date that is no date is `#VALUE!`; settlement on or after maturity, a frequency other than 1, 2 or 4, or a basis outside 0–4 is `#NUM!`. ODDFPRICE, ODDFYIELD, ODDLPRICE, ODDLYIELD, AMORDEGRC and AMORLINC are not included.
 
 ## Formulas that answer a table
 
