@@ -11,7 +11,7 @@ These seven financial functions need no bond day-count conventions, yet answer `
     - the schedule up to `start` is spent, then the schedule over what is left runs for `end − start` periods, the last one in part;
     - a fractional start past half the life, with factor above 1, moves back to the half (and the span with it), the straight line spread over one more period.
     - So with the switch, VDB does not add up over fractional spans, as in Excel. LibreOffice changed this in 5.3 (bug 101204) and differs from Excel there.
-  - `#NUM!` when cost or salvage is negative, salvage is above cost, life is not positive, start is negative, end is before start or past life, or factor is not positive.
+  - `#NUM!` when cost is not positive (as DDB refuses it), salvage is negative or above cost, life is not positive, start is negative, end is before start or past life, or factor is not positive.
 - **FVSCHEDULE(principal, schedule)**: principal times the product of (1 + rate).
   - The schedule is a range, an array or one value.
   - A blank cell is 0. An error is the answer. Anything else that is not a number is `#VALUE!` (Microsoft's page).
