@@ -120,9 +120,11 @@ AGGREGATE runs one of nineteen functions: 1–13 over references as SUBTOTAL's (
 An aggregate such as SUM, COUNT, AVERAGE, MAX, MIN, PRODUCT, MEDIAN, the STDEV and VAR families, NPV, the values of SUMIF, SUMIFS, AVERAGEIF, AVERAGEIFS, MAXIFS and MINIFS, and the pairs of CORREL, SLOPE, SUMX2MY2 and the like skips text inside a reference or an array, numeric text included, as Excel does: `=SUM({"100",100})` is 100, and a cell whose formula answers `="5"` is not counted. Text written directly as an argument is read as its number (`=SUM("100",1)` is 101), except by NPV, which leaves out every value written directly that is not a number, as Microsoft documents; and a number typed into a cell is a number, whether it was written as `100` or `"1,200"`. The A-variants (COUNTA, AVERAGEA, MAXA and the like) read text as Excel does. An IF, IFS, CHOOSE or SWITCH that one value decides is read as the argument it chooses, written in its place, and an IFERROR or IFNA as its value or its fallback: `=SUM(CHOOSE(2,B1:B3,TRUE))` is 1, as `=SUM(TRUE)` is; AND, OR and XOR read them the same way. A LET is read as its calculation with its names written in: `=SUM(LET(x,TRUE,x))` is 1.
 
 ### Text
-`CHAR`, `CLEAN`, `CODE`, `CONCAT`, `CONCATENATE`, `DOLLAR`, `EXACT`, `FIND`, `FIXED`, `LEFT`, `LEN`, `LOWER`, `MID`, `NUMBERVALUE`, `PROPER`, `REGEXEXTRACT`, `REGEXREPLACE`, `REGEXTEST`, `REPLACE`, `REPT`, `RIGHT`, `SEARCH`, `SUBSTITUTE`, `TEXT`, `TEXTAFTER`, `TEXTBEFORE`, `TEXTJOIN`, `TEXTSPLIT`, `TRIM`, `UNICHAR`, `UNICODE`, `UPPER`, `VALUE`
+`ARRAYTOTEXT`, `CHAR`, `CLEAN`, `CODE`, `CONCAT`, `CONCATENATE`, `DOLLAR`, `ENCODEURL`, `EXACT`, `FIND`, `FIXED`, `LEFT`, `LEN`, `LOWER`, `MID`, `NUMBERVALUE`, `PROPER`, `REGEXEXTRACT`, `REGEXREPLACE`, `REGEXTEST`, `REPLACE`, `REPT`, `RIGHT`, `SEARCH`, `SUBSTITUTE`, `TEXT`, `TEXTAFTER`, `TEXTBEFORE`, `TEXTJOIN`, `TEXTSPLIT`, `TRIM`, `UNICHAR`, `UNICODE`, `UPPER`, `VALUE`, `VALUETOTEXT`
 
 CHAR and CODE number characters by Windows-1252, as Excel for Windows does (`=CHAR(128)` is €); UNICHAR and UNICODE by Unicode.
+
+VALUETOTEXT writes a value as text: a number as General writes it, TRUE or FALSE, an error as its code, and text as it is, or with format 1 in quotes, a quote inside written twice (`=VALUETOTEXT("a""b",1)` is `"a""b"`). ARRAYTOTEXT writes a range or array the same way: every element joined by a comma and a space, or with format 1 as an array constant (`{1,"x";TRUE,2}`), a blank cell as empty text. A format other than 0 or 1 is `#VALUE!`. ENCODEURL percent-encodes the UTF-8 bytes of every character but the letters A to Z and a to z, the digits, `-`, `_`, `.` and `~`.
 
 CONCAT joins every cell of a range or table it is given, a blank one as nothing, as TEXTJOIN with no delimiter does: `=CONCAT(A1:A3,"x")`. CONCATENATE takes one value in each argument and answers element by element over a range.
 
@@ -174,11 +176,13 @@ OFFSET and INDIRECT answer a reference, which every function reads as it reads o
 A range is written `A1:C10`, `Data!A1:C10` or `'My Sheet'!A1:C10`. A whole column (`A:A`, `B:D`) or a whole row (`1:1`) covers its sheet as far as the data reaches, which gives the same answers, since everything past the data is blank. `ROW()` and `COLUMN()` give the number of the cell the formula is in. Given a range of several rows, ROW answers each row number, a column that spills (`=ROW(A2:A4)` is `{2;3;4}`, `=SUMPRODUCT(ROW(A1:A3))` is 6), and COLUMN of several columns each column number, in a row.
 
 ### Information
-`ERROR.TYPE`, `ISBLANK`, `ISERR`, `ISERROR`, `ISEVEN`, `ISLOGICAL`, `ISNA`, `ISNONTEXT`, `ISNUMBER`, `ISODD`, `ISTEXT`, `N`, `NA`, `T`, `TYPE`
+`ERROR.TYPE`, `FORMULATEXT`, `ISBLANK`, `ISERR`, `ISERROR`, `ISEVEN`, `ISFORMULA`, `ISLOGICAL`, `ISNA`, `ISNONTEXT`, `ISNUMBER`, `ISODD`, `ISREF`, `ISTEXT`, `N`, `NA`, `SHEET`, `SHEETS`, `T`, `TYPE`
 
 An argument written empty at the end of a call is read as Excel reads it where that is settled: `=VLOOKUP(A1,B:C,2,)`, `=HLOOKUP(…,)` and `=MATCH(A1,B:B,)` match exactly, `=ROUND(1.5,)` rounds to 0 digits, the month of `=DB(…,)` and the factor of `=DDB(…,)` are 0, and IF, IFERROR, IFNA, IFS, CHOOSE and SWITCH answer 0 for an empty argument they answer with (`=IF(FALSE,1,)`). IF's value_if_false may be left out: `=IF(A1>10,"High")` answers FALSE when A1 is 10 or less. Any other function reads a call ending in an empty argument as the call without it.
 
 A blank cell is neither a number nor text, though a formula reads it as 0: `=ISNUMBER(A1)` and `=ISTEXT(A1)` are FALSE for a blank A1, `=ISBLANK(A1)` TRUE. The IS functions, TYPE and ERROR.TYPE answer about an error rather than with it: `=ISERROR(1/0)` is TRUE.
+
+FORMULATEXT, ISFORMULA, ISREF, SHEET and SHEETS read a reference without calculating its cells, so `=FORMULATEXT(A1)` in A1 is no loop. FORMULATEXT gives the formula the upper-left cell holds, as written, and `#N/A` for a cell with none or a formula longer than 8192 characters; it and ISFORMULA are `#VALUE!` for an argument that is no reference, or a union. ISREF is TRUE for any reference, an OFFSET or INDIRECT call's included. SHEET numbers sheets in workbook order: this one with no argument, a reference's, or one named by text (`#N/A` for no such sheet); SHEETS counts the workbook's sheets, or the sheets a reference spans. A reference to a sheet that does not exist is `#REF!`.
 
 An error can be written in a formula as it is shown, in any case: `=IF(A1="",#N/A,A1)`, `=IFERROR(#N/A,0)`. Written among the operands, it is the answer (`=#DIV/0!+1` is `#DIV/0!`); in double quotes it is text.
 
