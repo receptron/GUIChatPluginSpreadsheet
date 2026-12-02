@@ -26,7 +26,7 @@ An agent can now ask why a cell has its value, which cells read a cell, and whic
 
 - **Statistics near the largest and smallest numbers** (#422, #438, #442): means, medians, deviations, variances, skewness and kurtosis, Z.TEST, and the regression and correlation functions (LINEST, SLOPE, RSQ, CORREL, PEARSON, STEYX and the like) answer their finite value where their own arithmetic overflowed or underflowed (`=AVERAGE(1E308,1E308)` is `1E+308`).
 - **Normal and t tails** (#423): near the largest number they answer their limit (`=NORMSDIST(1E308)` is `1`), and the t tail for a huge df follows the normal one.
-- **Incomplete gamma and beta** (#418, #435, #446): a tiny second beta shape keeps its small answer; large shapes near the mean answer correctly in BINOM.DIST, GAMMA.DIST, POISSON.DIST, CHISQ.DIST, BETA.DIST and F.DIST (`=POISSON.DIST(1E12,1E12,TRUE)` was `0.9992`); shapes near the largest number answer in BETA.DIST, BETADIST and BETA.INV.
+- **Incomplete gamma and beta** (#418, #435, #446): a tiny second beta shape keeps its small answer; large shapes near the mean answer correctly in BINOM.DIST, GAMMA.DIST, POISSON.DIST, CHISQ.DIST, BETA.DIST and F.DIST (`=POISSON.DIST(1E12,1E12,TRUE)` was `0.9992`); shapes near the largest number answer in BETA.DIST, BETADIST and BETA.INV, and so does BINOM.DIST with a trial count near it.
 - **Workbook function loading** (#428): a function that is fine is no longer reported as broken on a slow machine, since its load is bounded by work done instead of the clock.
 
 ### Tooling
