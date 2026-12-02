@@ -10,21 +10,23 @@ that argument as if it were written there.
 
 ## Fix
 
-- `collectArgumentValues` (statistical.ts), the one place the aggregates read their arguments, asks
-  first whether an argument is a choosing call (IF, IFS, CHOOSE, SWITCH, IFERROR, IFNA) whose
-  deciding arguments hold no array.
-  - The chosen argument is then read in its place, as written: a range as a range, a value as a value.
-  - IFERROR and IFNA answer their first argument's value when it is not the error they catch; that
-    value is read as a value written directly.
-  - A branch left out, an empty one, or a failed condition: the call's own answer, one value.
-- The choosers are the ones `unionCalls.ts` already uses to find a union a call answers.
-- A call whose deciding argument is an array is read as before: a table, element by element.
+- `choiceOutcome.ts` (pure) decides, for IF, IFS, CHOOSE, SWITCH, IFERROR and IFNA, the argument the
+  call answers with, or the one value it answers instead (an error, #N/A, FALSE for a left-out
+  branch, IFERROR's or IFNA's value), each deciding argument evaluated once.
+  - The functions' handlers answer from it (`functions/choosingHandler.ts`).
+  - The aggregate reading uses the same outcome, so the two cannot disagree, and the call is
+    never evaluated a second time (a volatile index draws once).
+- `chosenReading.ts` reads a choosing call that one value decides as its chosen argument written in
+  its place (a reference as a reference, a value as a value), or as its one value. A call an array
+  decides is read as before: a table, element by element.
+- `collectArgumentValues` (statistical.ts, every aggregate reading its arguments through it) and
+  AND / OR / XOR's `argValues` use it.
 
 ## Scope
 
-- Every function reading its arguments through `collectArgumentValues`.
-- Left out: LET (its own rule, `letAnswersOneValue`), and readers that do not go through
-  `collectArgumentValues`; listed in the PR.
+- Left out: COUNTA (its own reader; its reading of `""` written directly needs checking against
+  Excel first), LET, and readers taking a table argument (CONCAT, TEXTJOIN, SUMPRODUCT, lookups).
+- `unionCalls.ts` keeps its own choosers for unions; it could read `choiceOutcome.ts` too.
 
 ## Tests
 
