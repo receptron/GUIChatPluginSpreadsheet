@@ -7,8 +7,11 @@ These seven financial functions need no bond day-count conventions, yet answer `
 - **VDB(cost, salvage, life, start, end, [factor], [no_switch])**: declining balance between two periods, possibly fractional.
   - It switches to straight line when straight line is larger, unless `no_switch` is TRUE.
   - Without the switch, it is the sum of each period's DDB, with the first and last periods taken in part.
-  - With the switch, it is the switched schedule's depreciation up to `end` minus that up to `start`. A fractional bound takes its period in part.
-  - `#NUM!` when cost or salvage is negative, life is not positive, start is negative, end is before start or past life, or factor is not positive.
+  - With the switch, it follows the original OpenOffice rule that Excel, Gnumeric and Google Sheets share:
+    - the schedule up to `start` is spent, then the schedule over what is left runs for `end − start` periods, the last one in part;
+    - a fractional start past half the life, with factor above 1, moves back to the half (and the span with it), the straight line spread over one more period.
+    - So with the switch, VDB does not add up over fractional spans, as in Excel. LibreOffice changed this in 5.3 (bug 101204) and differs from Excel there.
+  - `#NUM!` when cost or salvage is negative, salvage is above cost, life is not positive, start is negative, end is before start or past life, or factor is not positive.
 - **FVSCHEDULE(principal, schedule)**: principal times the product of (1 + rate).
   - The schedule is a range, an array or one value.
   - A blank cell is 0. An error is the answer. Anything else that is not a number is `#VALUE!` (Microsoft's page).
@@ -29,7 +32,7 @@ These seven financial functions need no bond day-count conventions, yet answer `
 - Microsoft's worked examples for each function.
 - Each documented error.
 - Generated properties:
-  - VDB over periods 0..k, summed, equals VDB(0, k). Over 0..life, with switching, it equals cost − salvage when life is a whole number and salvage ≤ cost.
+  - VDB over 0…a plus a…b equals VDB over 0…b: at any bounds without the switch, at whole periods with it. Over 0…life with the switch, it equals cost − salvage.
   - PDURATION(RRI(n, pv, fv), pv, fv) = n.
   - DOLLARDE(DOLLARFR(x, f), f) = x.
 
