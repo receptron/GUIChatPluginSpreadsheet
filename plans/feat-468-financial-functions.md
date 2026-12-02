@@ -15,6 +15,7 @@ These seven financial functions need no bond day-count conventions, yet answer `
 - **FVSCHEDULE(principal, schedule)**: principal times the product of (1 + rate).
   - The schedule is a range, an array or one value.
   - A blank cell is 0. An error is the answer. Anything else that is not a number is `#VALUE!` (Microsoft's page).
+  - Empty text `""` is blank only when the schedule is a reference: a blank cell reaches the handler as `""`. In an array or a calculation, `""` is text and so `#VALUE!`. A cell whose formula answers `""` reads as blank, since the engine can't tell the two apart.
 - **PDURATION(rate, pv, fv)**: (ln fv − ln pv) / ln(1 + rate). `#NUM!` unless all three are positive.
 - **RRI(nper, pv, fv)**: (fv / pv)^(1 / nper) − 1. `#NUM!` when nper is not positive, pv is 0, or the ratio is negative.
 - **ISPMT(rate, per, nper, pv)**: pv × rate × (per / nper − 1). `#DIV/0!` when nper is 0. No range check on per, as in Excel.
