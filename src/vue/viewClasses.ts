@@ -1,49 +1,54 @@
 // Tailwind classes for View.vue that are repeated or too long to read inline. The values are the ones
 // its scoped stylesheet had, so the look does not change.
 
-const FOCUS_RING = "focus:outline-none focus:border-[#217346] focus:shadow-[0_0_0_2px_rgba(33,115,70,0.1)]";
-const MONOSPACE = "font-[family-name:Consolas,'MS_Gothic','BIZ_UDGothic',monospace]";
+const FOCUS_RING = "focus:outline-2 focus:outline-offset-0 focus:outline-[var(--ss-focus)] focus:border-[var(--ss-focus)]";
+const MONOSPACE = "font-[family-name:ui-monospace,SFMono-Regular,Consolas,'BIZ_UDGothic',monospace]";
 
-/** The table XLSX renders into the container: its cells, alternate rows, hover, and the editing and
- *  referenced highlights cellHighlights.ts puts on a cell. */
+/** The table XLSX renders into the container: its cells, the header row, alternate rows, hover, number
+ *  alignment (numericCell.ts marks `.ss-num`), and the editing and referenced highlights
+ *  cellHighlights.ts puts on a cell. The first row is the sheet's header and stays in view while the
+ *  table scrolls. */
 export const TABLE_CLASSES = [
-  "overflow-x-auto bg-white",
-  "[&_table]:w-full [&_table]:border-collapse [&_table]:font-[family-name:'Segoe_UI',Arial,sans-serif] [&_table]:text-[0.9em]",
-  "[&_td]:border [&_td]:border-[#d0d0d0] [&_td]:px-[0.75em] [&_td]:py-[0.5em] [&_td]:text-left",
-  "[&_th]:border [&_th]:border-[#d0d0d0] [&_th]:px-[0.75em] [&_th]:py-[0.5em] [&_th]:text-left [&_th]:bg-[#f5f5f5] [&_th]:font-semibold [&_th]:text-[#333]",
+  "overflow-auto max-h-[70vh] rounded-lg border border-[var(--ss-border)] bg-[var(--ss-bg)]",
+  "[&_table]:w-full [&_table]:border-separate [&_table]:border-spacing-0 [&_table]:text-[13px] [&_table]:leading-5",
+  "[&_td]:border-b [&_td]:border-r [&_td]:border-[var(--ss-grid)] [&_td]:px-3 [&_td]:py-1.5 [&_td]:text-left [&_td]:whitespace-nowrap [&_td]:text-[var(--ss-text-2)]",
+  "[&_td:last-child]:border-r-0 [&_tr:last-child_td]:border-b-0",
+  "[&_tr:first-child_td]:sticky [&_tr:first-child_td]:top-0 [&_tr:first-child_td]:z-[1] [&_tr:first-child_td]:bg-[var(--ss-bg-header)] [&_tr:first-child_td]:font-semibold [&_tr:first-child_td]:text-[var(--ss-text)] [&_tr:first-child_td]:border-b-[var(--ss-border)]",
+  "[&_td.ss-num]:text-right [&_td.ss-num]:tabular-nums",
   // Hover is marked important so it wins over the alternate-row colour whichever Tailwind emits first.
-  "[&_tr:nth-child(even)]:bg-[#fafafa] [&_tr:hover]:bg-[#f0f0f0]!",
-  "[&_.cell-editing]:bg-[#e8f5e9]! [&_.cell-editing]:outline-2! [&_.cell-editing]:outline-[#217346]! [&_.cell-editing]:-outline-offset-2",
-  "[&_.cell-referenced]:bg-[#fff3e0]! [&_.cell-referenced]:outline-2! [&_.cell-referenced]:outline-[#ff9800]! [&_.cell-referenced]:-outline-offset-2",
+  "[&_tr:nth-child(odd):not(:first-child)]:bg-[var(--ss-bg-zebra)] [&_tr:not(:first-child):hover]:bg-[var(--ss-bg-hover)]!",
+  "[&_.cell-editing]:bg-[var(--ss-editing-bg)]! [&_.cell-editing]:outline-2! [&_.cell-editing]:outline-[var(--ss-accent)]! [&_.cell-editing]:-outline-offset-2",
+  "[&_.cell-referenced]:bg-[var(--ss-referenced-bg)]! [&_.cell-referenced]:outline-2! [&_.cell-referenced]:outline-[var(--ss-referenced)]! [&_.cell-referenced]:-outline-offset-2",
 ].join(" ");
 
-const SHEET_TAB = "px-[1em] py-[0.5em] rounded-t cursor-pointer text-[0.9em] transition-[background-color] duration-200";
+const SHEET_TAB = "h-7 px-3 rounded-md cursor-pointer text-[13px] font-medium transition-colors duration-150 border-none";
 
-/** A sheet tab, the active one joined to the table below it. */
+/** A sheet tab in the segmented control above the table. */
 export const sheetTabClasses = (active: boolean): string =>
   active
-    ? `${SHEET_TAB} border-none border-b-2 [border-bottom-style:solid] border-b-white bg-white text-[#333] font-medium -mb-[2px]`
-    : `${SHEET_TAB} border-none bg-[#f5f5f5] text-[#666] hover:bg-[#e8e8e8]`;
+    ? `${SHEET_TAB} bg-[var(--ss-bg)] text-[var(--ss-text)] shadow-[var(--ss-tab-shadow),0_0_0_1px_var(--ss-border)]`
+    : `${SHEET_TAB} bg-transparent text-[var(--ss-muted)] hover:text-[var(--ss-text)]`;
 
-export const SOURCE_CLASSES = `group p-2 bg-[#f5f5f5] border-t border-t-[#e0e0e0] ${MONOSPACE} text-[0.85rem] shrink-0`;
+export const SOURCE_CLASSES = `group shrink-0 border-t border-t-[var(--ss-border)] bg-[var(--ss-bg-subtle)] px-3 py-2 text-[13px]`;
 
-export const SOURCE_SUMMARY_CLASSES = "cursor-pointer select-none p-2 bg-[#e8e8e8] rounded font-medium text-[#333] hover:bg-[#d8d8d8] group-open:mb-2";
+export const SOURCE_SUMMARY_CLASSES =
+  "flex cursor-pointer select-none items-center gap-2 rounded-md px-2 py-1 font-medium text-[var(--ss-muted)] hover:bg-[var(--ss-bg-hover)] hover:text-[var(--ss-text)] group-open:mb-2";
 
-export const EDITOR_CLASSES = `w-full h-[40vh] p-4 bg-white border border-[#ccc] rounded text-[#333] font-[family-name:'Courier_New','MS_Gothic','BIZ_UDGothic',monospace] text-[0.9rem] resize-y mb-2 leading-normal ${FOCUS_RING}`;
+export const EDITOR_CLASSES = `w-full h-[40vh] p-3 bg-[var(--ss-bg)] border border-[var(--ss-border)] rounded-lg text-[var(--ss-text)] ${MONOSPACE} text-[12.5px] resize-y mb-2 leading-normal ${FOCUS_RING}`;
 
 export const APPLY_BUTTON_CLASSES =
-  "px-4 py-2 border-none bg-[#217346] text-white rounded cursor-pointer text-[0.9rem] font-medium transition-[background] duration-200 hover:bg-[#1e6a3f] active:bg-[#1a5c36] disabled:bg-[#cccccc] disabled:text-[#666666] disabled:cursor-not-allowed disabled:opacity-60";
+  "h-8 px-4 border-none bg-[var(--ss-button-bg)] text-[var(--ss-on-accent)] rounded-md cursor-pointer text-[13px] font-semibold transition-colors duration-150 hover:bg-[var(--ss-button-bg-hover)] disabled:cursor-not-allowed disabled:opacity-45";
 
-export const CELL_REF_CLASSES = `${MONOSPACE} font-semibold text-[#217346] text-[0.85rem] min-w-8`;
+export const CELL_REF_CLASSES = `${MONOSPACE} font-semibold text-[var(--ss-accent)] text-[13px] min-w-8`;
 
-export const RADIO_OPTION_CLASSES = "flex items-center gap-1 cursor-pointer text-[0.85rem] text-[#555]";
+export const RADIO_OPTION_CLASSES = "flex items-center gap-1 cursor-pointer text-[13px] text-[var(--ss-text-2)]";
 
-export const RADIO_INPUT_CLASSES = "cursor-pointer w-[0.9rem] h-[0.9rem]";
+export const RADIO_INPUT_CLASSES = "cursor-pointer w-[0.9rem] h-[0.9rem] accent-[var(--ss-accent)]";
 
-export const FORM_INPUT_CLASSES = `flex-1 min-w-[120px] px-[0.6rem] py-[0.4rem] border border-[#ccc] rounded-[3px] text-[0.85rem] transition-[border-color] duration-200 placeholder:text-[#999] placeholder:text-[0.8rem] ${FOCUS_RING}`;
+export const FORM_INPUT_CLASSES = `flex-1 min-w-[120px] h-8 px-2.5 border border-[var(--ss-border)] rounded-md bg-[var(--ss-bg)] text-[var(--ss-text)] text-[13px] transition-[border-color] duration-150 placeholder:text-[var(--ss-muted)] ${FOCUS_RING}`;
 
-const MINI_BUTTON = "border-none rounded-[3px] cursor-pointer font-medium transition-[background] duration-200";
+const MINI_BUTTON = "border-none rounded-md cursor-pointer font-medium transition-colors duration-150";
 
-export const SAVE_BUTTON_CLASSES = `${MINI_BUTTON} px-[0.8rem] py-[0.4rem] text-[0.85rem] bg-[#217346] text-white hover:bg-[#1e6a3f]`;
+export const SAVE_BUTTON_CLASSES = `${MINI_BUTTON} h-8 px-3 text-[13px] bg-[var(--ss-button-bg)] text-[var(--ss-on-accent)] hover:bg-[var(--ss-button-bg-hover)]`;
 
-export const CANCEL_BUTTON_CLASSES = `${MINI_BUTTON} p-[0.4rem] text-[1.2rem] leading-none bg-transparent text-[#666] hover:text-[#333] hover:bg-[#e0e0e0]`;
+export const CANCEL_BUTTON_CLASSES = `${MINI_BUTTON} h-8 w-8 text-[1.1rem] leading-none bg-transparent text-[var(--ss-muted)] hover:text-[var(--ss-text)] hover:bg-[var(--ss-bg-hover)]`;
