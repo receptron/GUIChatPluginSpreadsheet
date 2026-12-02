@@ -29,3 +29,7 @@ too long is `#NUM!` by design. On a very slow machine a call can therefore still
 - `tests/engine/test_stepBudget.ts`: the handler's counting, and that it never reads the clock.
 - `tests/engine/test_customFunctions.ts`: loading under a clock that jumps a second per read keeps
   every sound function; a body looping while it loads is reported with the cause.
+
+## Later
+
+#439 turned regular expressions off inside workbook functions (`plans/fix-no-regex-in-workbook-functions.md`). The regex cases above no longer arise: a literal does not load, and a pattern built at run time fails its call.
