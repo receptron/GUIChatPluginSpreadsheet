@@ -3,6 +3,7 @@
 // learn it came out #N/A — in a stress test one handed over a workbook with 82 such cells, unaware.
 
 import { calculateSheet, isSpreadsheetErrorValue, normalizeData, type SheetData } from "../engine";
+import type { CalculatedSheet, CircularCell } from "../engine/types";
 import { calculateWith, NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
 import { indexToColumn } from "../engine/parser";
 import { errorOrigins, type ErrorCell, type ErrorOrigin } from "./errorOrigins";
@@ -23,6 +24,10 @@ export interface CalculationErrors {
   originCount: number;
   /** The cells errors start from, the one most others take their error from first, each with that count. */
   origins: string[];
+  /** How many circular references there are: loops of cells that read each other, which show #REF!. */
+  loopCount: number;
+  /** The first loops, each its cells: `S!A1, S!B1`. */
+  loops: string[];
 }
 
 const cellDescription = (cell: ErrorCell): string => `${cell.sheet}!${indexToColumn(cell.col)}${cell.row + 1} = ${cell.code} (${quoted(cell.formula)})`;
@@ -48,6 +53,21 @@ function erroringCells(sheets: SpreadsheetSheet[], calculated: { data: unknown[]
   );
 }
 
+const cellName = (cell: CircularCell): string => `${cell.sheet}!${indexToColumn(cell.col)}${cell.row + 1}`;
+
+const describeLoop = (cells: CircularCell[]): string => {
+  const more = cells.length > ERROR_SAMPLES ? `, and ${cells.length - ERROR_SAMPLES} more` : "";
+  return cells.slice(0, ERROR_SAMPLES).map(cellName).join(", ") + more;
+};
+
+/** The circular references the sheets' calculations met, each once: a sheet that reads another
+ *  meets that sheet's loops too. */
+function distinctLoops(calculated: CalculatedSheet[]): CircularCell[][] {
+  const byCells = new Map<string, CircularCell[]>();
+  calculated.forEach((sheet) => sheet.circularLoops?.forEach((cells) => byCells.set(JSON.stringify(cells), cells)));
+  return [...byCells.values()];
+}
+
 /** Every formula cell whose calculated value is an error, with `functions` visible. Read from the
  *  calculation before display formatting, where an error is an error VALUE: a formula that returns
  *  the text "#N/A" is not one. */
@@ -56,17 +76,32 @@ export function calculationErrors(sheets: SpreadsheetSheet[], functions: CustomF
   const calculated = calculateWith(functions, () => engineSheets.map((sheet) => calculateSheet(sheet, engineSheets, { skipFormatting: true })));
   const found = erroringCells(sheets, calculated);
   const origins = errorOrigins(found);
+  const loops = distinctLoops(calculated);
   return {
     count: found.length,
     samples: found.slice(0, ERROR_SAMPLES).map(cellDescription),
     originCount: origins.length,
     origins: origins.slice(0, ERROR_SAMPLES).map(describeOrigin),
+    loopCount: loops.length,
+    loops: loops.slice(0, ERROR_SAMPLES).map(describeLoop),
   };
 }
 
-/** The sentence a reply carries about them, or "" when there are none. When some cells take their
- *  error from another, it names the cells the errors start from instead of the first few. */
-export function calculationErrorsNote({ count, samples, originCount, origins }: CalculationErrors): string {
+/** The sentence about circular references, or "" when there is none. */
+function circularNote({ loopCount, loops }: CalculationErrors): string {
+  if (loopCount === 0) return "";
+  const more = loopCount > loops.length ? `, and ${loopCount - loops.length} more` : "";
+  return ` ${loopCount} circular reference(s), cells that read each other round in a loop, show #REF!; break each loop: ${loops.join("; ")}${more}.`;
+}
+
+/** The sentences a reply carries about them, or "" when there are none. When some cells take their
+ *  error from another, it names the cells the errors start from instead of the first few; each
+ *  circular reference is named with its cells. */
+export function calculationErrorsNote(errors: CalculationErrors): string {
+  return errorCellsNote(errors) + circularNote(errors);
+}
+
+function errorCellsNote({ count, samples, originCount, origins }: CalculationErrors): string {
   if (count === 0) return "";
   const lead = `${count} formula cell(s) calculate to an error; fix any that are not meant to be errors before telling the user the spreadsheet is ready`;
   if (originCount === count) {
