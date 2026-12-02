@@ -1,5 +1,41 @@
 # ChangeLog
 
+## @gui-chat-plugin/spreadsheet@5.3.0 — 2026-12-02
+
+The card follows the host's light or dark appearance and reads as a finished product. Engineering, database, financial and workbook-reading functions that were `#NAME?` now work. A circular reference shows `#REF!` across its loop and the reply names it, and several answers now match Excel where they did not. *Changed behaviour* lists what a workbook can notice.
+
+### Added
+
+- **Light and dark appearance** (#484): the card follows the host's `data-appearance` and changes with it, using the host theme's colours where it has them. The first row is a sticky header, numeric cells are right-aligned with tabular figures, the sheet tabs are a segmented control, and the source and mini editors match the theme.
+- **Engineering functions** (#476): `BIN2DEC` … `OCT2HEX` (two's complement, 10 characters), `BITAND`, `BITOR`, `BITXOR`, `BITLSHIFT`, `BITRSHIFT`, `DELTA`, `GESTEP`, `ERF`, `ERF.PRECISE`, `ERFC` and `ERFC.PRECISE`.
+- **Database functions** (#477): `DAVERAGE`, `DCOUNT`, `DCOUNTA`, `DGET`, `DMAX`, `DMIN`, `DPRODUCT`, `DSTDEV`, `DSTDEVP`, `DSUM`, `DVAR` and `DVARP`, with criteria rows as alternatives and computed criteria.
+- **Financial functions** (#475): `VDB`, `FVSCHEDULE`, `PDURATION`, `RRI`, `ISPMT`, `DOLLARDE` and `DOLLARFR`.
+- **Functions that help an agent read a workbook** (#483): `FORMULATEXT`, `ISFORMULA`, `ISREF`, `SHEET`, `SHEETS`, `VALUETOTEXT`, `ARRAYTOTEXT` and `ENCODEURL`.
+- **Circular references in the reply** (#471): `presentSpreadsheet` names the cells of each loop.
+
+### Changed behaviour
+
+- **Circular references are `#REF!`** (#471): every cell of a loop shows `#REF!`, as Google Sheets does. Before, the cell closing the loop read 0 and the rest calculated from it (`A1 =B1+1`, `B1 =A1+1` gave 2 and 1).
+- **Numbers written as text** (#472): a number turned into text is written as Excel's General writes it, at most 15 significant digits and `1E+21` form (`=0.1+0.2&""` is `0.3`, `=LEN(0.1+0.2)` is 3).
+- **Aggregates skip text inside an array or a range** (#449), numeric text included, as Excel does (`=SUM({"100",100})` is `100`). Text written directly as an argument is still read as its number.
+- **TRIM removes only the space character** (#473): the non-breaking space, tabs, the full-width space and line breaks are kept.
+- **XLOOKUP checks its arrays' shapes** (#469): arrays whose shapes do not fit are `#VALUE!` (`=XLOOKUP(5,A1:A5,A1:A4)`), where it answered from them.
+- **What a choosing call answers** (#455, #456, #462): an empty cell chosen by IF, IFS, IFERROR, IFNA, CHOOSE, SWITCH or LET reads as empty, as the cell written directly (`=IF(TRUE,B1)&"!"` is `!`). An aggregate over IF or IFERROR reads the chosen argument as written there (`=SUM(IF(FALSE,B1:B3,TRUE))` is 1), and LET reads as its calculation with its names written in (`=SUM(LET(x,"x",x))` is `#VALUE!`).
+- **No spread in a sample of equal values** (#481): `VAR.S`, `F.TEST`, `CORREL`, `SKEW` and the like see no spread when every value is the same, whatever the sum rounds to (`F.TEST` and `CORREL` are `#DIV/0!` there).
+
+### Fixed
+
+- **Arrays in IFS, CHOOSE and SWITCH** (#448, #452, #461): IFS goes element by element over an array in any condition; CHOOSE and SWITCH go element by element over an array index, expression or case value (`=CHOOSE({1,2},B1:B3,A1:A3)` builds the two columns, for a lookup to the left). CHOOSE reads a union with the index it takes (`"2"`, TRUE).
+- **Fractions of a second** (#470): date and time codes such as `h:mm:ss.000` and `[h]:mm:ss.00` show them in TEXT and in a cell's display.
+- **Sheet names without case** (#486): `=data!A1` reads a sheet named `Data`, in references, ranges and `INDIRECT`.
+
+### Tooling
+
+- One place decides what a choosing function picks (#459); no answer changes.
+- A generated date-format property no longer fails on a rounding that carries into the next day (#479).
+
+npm: [`@gui-chat-plugin/spreadsheet@5.3.0`](https://www.npmjs.com/package/@gui-chat-plugin/spreadsheet/v/5.3.0)
+
 ## @gui-chat-plugin/spreadsheet@5.2.0 — 2026-12-02
 
 An agent can now ask why a cell has its value, which cells read a cell, and which input reaches a target. Union references, optional LAMBDA parameters and function names as LAMBDA arguments work as in Excel. Answers near the largest and smallest numbers, and distributions with huge shapes, keep their value where they overflowed or lost their digits. *Changed behaviour* lists what a workbook can notice.
