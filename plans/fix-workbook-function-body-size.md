@@ -27,3 +27,7 @@ regular expressions off inside workbook functions, or run QuickJS in a terminabl
 - the limit exactly, and one character past it;
 - a long alternation literal refused, with the other functions still loaded;
 - the longest allowed body, written as the worst literal, still loads.
+
+## Later
+
+#439 turned regular expressions off inside workbook functions (`plans/fix-no-regex-in-workbook-functions.md`). The regex cases above no longer arise: a literal does not load, and a pattern built at run time fails its call.
