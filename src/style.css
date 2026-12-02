@@ -1,2 +1,54 @@
 /* Spreadsheet Plugin Styles */
 @import "tailwindcss";
+
+/* The card's colours. Light by default; dark when the host page says so (View.vue puts the host's
+   `data-appearance` on the root). The dark set takes the host theme's own variables when it has them,
+   so the card matches the page around it, and falls back to a neutral dark palette when it does not. */
+.ss-root {
+  --ss-bg: #ffffff;
+  --ss-bg-subtle: #f6f7f9;
+  --ss-bg-header: #f1f3f5;
+  --ss-bg-hover: #eef4ff;
+  --ss-bg-zebra: #fafbfc;
+  --ss-border: #e3e6ea;
+  --ss-grid: #e9ecef;
+  --ss-text: #1f2328;
+  --ss-text-2: #424a53;
+  --ss-muted: #6e7781;
+  --ss-accent: #1a7f4b;
+  --ss-accent-hover: #166b3f;
+  --ss-on-accent: #ffffff;
+  --ss-focus: #2f6feb;
+  --ss-editing-bg: #e6f4ea;
+  --ss-referenced-bg: #fff4e0;
+  --ss-referenced: #e8890c;
+  --ss-notice-bg: #fff8e1;
+  --ss-notice-text: #7a4f01;
+  --ss-error-bg: #ffebee;
+  --ss-error-text: #b42318;
+  background: var(--ss-bg);
+  color: var(--ss-text);
+}
+.ss-root[data-appearance="dark"] {
+  --ss-bg: var(--bg-panel, #161b22);
+  --ss-bg-subtle: var(--bg-elevated, #1c2128);
+  --ss-bg-header: var(--bg-subtle, #21262d);
+  --ss-bg-hover: var(--bg-hover, #263042);
+  --ss-bg-zebra: color-mix(in srgb, var(--text, #e6edf3) 3%, transparent);
+  --ss-border: var(--border, #30363d);
+  --ss-grid: color-mix(in srgb, var(--text, #e6edf3) 10%, transparent);
+  --ss-text: var(--text, #e6edf3);
+  --ss-text-2: var(--text-secondary, #c9d1d9);
+  --ss-muted: var(--text-muted, #8b949e);
+  --ss-accent: #2ea063;
+  --ss-accent-hover: #3cb371;
+  --ss-on-accent: #ffffff;
+  --ss-focus: var(--accent, #4a8cff);
+  --ss-editing-bg: color-mix(in srgb, #2ea063 22%, transparent);
+  --ss-referenced-bg: color-mix(in srgb, #e8890c 22%, transparent);
+  --ss-referenced: #f0a33a;
+  --ss-notice-bg: color-mix(in srgb, #e8890c 16%, transparent);
+  --ss-notice-text: #f2c27b;
+  --ss-error-bg: color-mix(in srgb, #f85149 16%, transparent);
+  --ss-error-text: #ff9a94;
+}

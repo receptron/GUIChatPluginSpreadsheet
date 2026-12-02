@@ -1,42 +1,56 @@
 <template>
-  <div class="w-full h-full flex flex-col bg-white">
+  <div class="ss-root w-full h-full flex flex-col" :data-appearance="appearance">
     <div v-if="loading" class="min-h-full p-8 flex items-center justify-center">
-      <div class="text-gray-500">{{ t.loading }}</div>
+      <div class="text-[var(--ss-muted)]">{{ t.loading }}</div>
     </div>
     <div v-else-if="errorMessage" class="min-h-full p-8 flex items-center justify-center">
-      <div class="p-[1em] my-[1em] rounded bg-[#ffebee] text-[#c62828]">{{ errorMessage }}</div>
+      <div class="my-4 rounded-lg bg-[var(--ss-error-bg)] p-4 text-[var(--ss-error-text)]">{{ errorMessage }}</div>
     </div>
     <div v-else-if="!resolvedSheets || resolvedSheets.length === 0" class="min-h-full p-8 flex items-center justify-center">
-      <div class="text-gray-500">{{ t.noData }}</div>
+      <div class="text-[var(--ss-muted)]">{{ t.noData }}</div>
     </div>
     <template v-else>
       <div class="flex-1 min-h-0 overflow-y-auto">
         <div class="p-4">
-          <div class="flex items-center justify-between mb-[1em]">
-            <h1 class="m-0 text-[2em] font-bold">
+          <div class="mb-3 flex items-center justify-between gap-3">
+            <h1 class="m-0 min-w-0 truncate text-[17px] font-semibold tracking-[-0.01em]">
               {{ selectedResult.title || t.untitled }}
             </h1>
             <button
-              class="download-btn h-8 px-2.5 flex items-center gap-1 rounded bg-[#217346] hover:bg-[#1e6a3f] active:bg-[#1a5c36] text-white text-sm transition-colors"
+              class="download-btn flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-[var(--ss-border)] bg-[var(--ss-bg-subtle)] px-3 text-[13px] font-medium text-[var(--ss-text)] transition-colors hover:border-[var(--ss-accent)] hover:text-[var(--ss-accent)]"
               @click="downloadExcel"
             >
-              <span class="material-icons text-base">download</span>
+              <span class="material-icons text-[16px]" aria-hidden="true">download</span>
               {{ t.excel }}
             </button>
           </div>
 
-          <div v-if="fileChangedNotice" class="mb-2 rounded bg-amber-50 px-3 py-2 text-sm text-amber-800">{{ fileChangedNotice }}</div>
-          <div v-if="saveConflict" class="mb-2 flex flex-wrap items-center gap-2 rounded bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          <div v-if="fileChangedNotice" class="mb-2 rounded-md bg-[var(--ss-notice-bg)] px-3 py-2 text-[13px] text-[var(--ss-notice-text)]">
+            {{ fileChangedNotice }}
+          </div>
+          <div
+            v-if="saveConflict"
+            class="mb-2 flex flex-wrap items-center gap-2 rounded-md bg-[var(--ss-notice-bg)] px-3 py-2 text-[13px] text-[var(--ss-notice-text)]"
+          >
             <span class="min-w-0 flex-1">{{ t.saveConflict }}</span>
-            <button class="rounded border border-amber-300 bg-white px-2 py-1 hover:bg-amber-100" @click="useFileVersion">{{ t.useFileVersion }}</button>
-            <button class="rounded bg-amber-700 px-2 py-1 text-white hover:bg-amber-800" @click="overwriteWithMine">{{ t.overwriteWithMine }}</button>
+            <button
+              class="h-7 rounded-md border border-[var(--ss-border)] bg-[var(--ss-bg)] px-2 text-[var(--ss-text)] hover:bg-[var(--ss-bg-hover)]"
+              @click="useFileVersion"
+            >
+              {{ t.useFileVersion }}
+            </button>
+            <button class="h-7 rounded-md bg-[var(--ss-accent)] px-2 text-[var(--ss-on-accent)] hover:bg-[var(--ss-accent-hover)]" @click="overwriteWithMine">
+              {{ t.overwriteWithMine }}
+            </button>
           </div>
 
           <!-- Sheet tabs (if multiple sheets) -->
-          <div v-if="resolvedSheets.length > 1" class="flex gap-[0.25em] mb-[1em] border-b-2 border-b-[#e0e0e0]">
+          <div v-if="resolvedSheets.length > 1" class="mb-3 inline-flex gap-0.5 rounded-lg bg-[var(--ss-bg-header)] p-0.5" role="tablist">
             <button
               v-for="(sheet, index) in resolvedSheets"
               :key="index"
+              role="tab"
+              :aria-selected="activeSheetIndex === index"
               :class="sheetTabClasses(activeSheetIndex === index)"
               @click="activeSheetIndex = index"
             >
@@ -57,12 +71,12 @@
       </details>
 
       <!-- Mini Editor at Bottom -->
-      <div v-if="miniEditorOpen" class="bg-[#f8f8f8] border-t border-t-[#d0d0d0] shrink-0">
+      <div v-if="miniEditorOpen" class="shrink-0 border-t border-t-[var(--ss-border)] bg-[var(--ss-bg-subtle)]">
         <div class="flex items-center gap-2 px-4 py-2">
           <span v-if="miniEditorCell" :class="CELL_REF_CLASSES"> {{ indexToCol(miniEditorCell.col) }}{{ miniEditorCell.row + 1 }} </span>
 
           <!-- Type Selector -->
-          <div class="flex gap-3 pr-3 border-r border-r-[#d0d0d0]">
+          <div class="flex gap-3 border-r border-r-[var(--ss-border)] pr-3">
             <label :class="RADIO_OPTION_CLASSES">
               <input v-model="miniEditorType" type="radio" value="string" :class="RADIO_INPUT_CLASSES" />
               {{ t.stringType }}
@@ -111,6 +125,8 @@ import { isSpreadsheetArtifactPath } from "../core/paths";
 import { indexToColumn } from "../engine";
 import { errorMessage as formatErrorMessage } from "../engine/guards";
 import { applyCellHighlights, clearCellHighlights } from "./cellHighlights";
+import { useAppearance } from "./appearance";
+import { markNumericCells } from "./numericCell";
 import {
   APPLY_BUTTON_CLASSES,
   CANCEL_BUTTON_CLASSES,
@@ -472,6 +488,12 @@ watch(
   },
   { flush: "post" },
 );
+
+// The host's light or dark page, so the card is drawn to match it (style.css).
+const appearance = useAppearance();
+
+// Numbers line up on the right; the table is re-rendered as HTML, so they are found after each render.
+watch(renderedHtml, () => markNumericCells(tableContainer.value), { flush: "post", immediate: true });
 
 // Add keyboard event listener on mount
 onMounted(() => {
