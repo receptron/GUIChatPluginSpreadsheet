@@ -9,7 +9,7 @@ ODDFPRICE, ODDFYIELD, ODDLPRICE, ODDLYIELD, AMORDEGRC and AMORLINC answer `#NAME
   - ODDLYIELD is Microsoft's closed form.
 - **French depreciation (`src/engine/frenchDepreciation.ts`, pure):** AMORLINC is straight-line with a prorated first period; AMORDEGRC applies the coefficient for the asset's life (1/rate) and rounds each answer to a whole number, as Excel does.
 - **Errors:**
-  - ODD functions: Microsoft's list. A date that is no date is `#VALUE!`. `#NUM!` for: the date order broken (maturity > first_coupon > settlement > issue, or maturity > settlement > last_interest), rate below 0, yld below 0, pr not above 0, a frequency other than 1, 2 or 4, a basis outside 0–4.
+  - ODD functions: Microsoft's list. A date that is no date is `#VALUE!`. `#NUM!` for: the date order broken (maturity > first_coupon > settlement > issue, or maturity > settlement > last_interest), rate below 0, yld below 0, pr or redemption not above 0 (as PRICE and YIELD), a frequency other than 1, 2 or 4, a basis outside 0–4.
   - ODDFPRICE and ODDFYIELD also need first_coupon on maturity's coupon schedule. Microsoft's page does not say this; the library does, and it is listed in the PR for checking.
   - AMORLINC and AMORDEGRC: Microsoft's pages list only the lives AMORDEGRC refuses. The library's checks (cost and salvage at least 0, salvage below cost, period and rate at least 0, purchase before the first period's end, basis 2 refused) are used and listed in the PR for checking.
 - Dates, frequency and basis are read and truncated as the bond functions read them.
