@@ -10,12 +10,19 @@ import { executeSpreadsheet } from "../../src/core/plugin.js";
 import type { SpreadsheetArgs } from "../../src/core/types.js";
 import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
 
+/** `items` with a hole at `index`: a sparse array, as only a JavaScript caller can send. */
+const withHoleAt = (items: unknown[], index: number): unknown[] => {
+  const holed = [...items];
+  delete holed[index];
+  return holed;
+};
+
 describe("sheetProblem accepts", () => {
   const accepted: [string, unknown][] = [
     ["cells of every stored form", { name: "S", data: [[{ v: 1 }, { v: "=A1+1", f: "0.0" }, {}, { v: null }, "bare", 2, true, null]] }],
     ["an empty row", { name: "S", data: [[{ v: 1 }], [], [{ v: 2 }]] }],
     ["extra keys on a sheet", { name: "S", data: [[1]], functions: [] }],
-    ["a hole in a row, which JSON saves as a null cell", { name: "S", data: [[1, , 2]] }],
+    ["a hole in a row, which JSON saves as a null cell", { name: "S", data: [withHoleAt([1, 0, 2], 1)] }],
   ];
   accepted.forEach(([label, sheet]) => it(label, () => assert.equal(sheetProblem(sheet, 0), null)));
 });
@@ -40,7 +47,7 @@ describe("sheetProblem names", () => {
     ["a numeric format", { name: "S", data: [[{ v: 1, f: 2 }]] }, 'sheet "S": cell A1 is an object, not { v: value }, a value or null'],
     [
       "a hole in data, which JSON saves as a null row",
-      { name: "S", data: [[1], , [2]] },
+      { name: "S", data: withHoleAt([[1], [], [2]], 1) },
       'sheet "S": row 2 is null, not an array of cells (write an empty row as [])',
     ],
     ["a function cell", { name: "S", data: [[() => 1]] }, 'sheet "S": cell A1 is a function, not { v: value }, a value or null'],
