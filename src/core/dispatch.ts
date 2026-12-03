@@ -6,7 +6,7 @@
 import { createSerialLock, type FileOps, type SerialLock, type ToolResult } from "gui-chat-protocol";
 import { isRecord } from "../engine/guards";
 import { isSpreadsheetArtifactPath, toArtifactsRelative } from "./paths";
-import { isSheet, readSheets } from "./sheetGuards";
+import { readSheets } from "./sheetGuards";
 import { contentVersion, isStaleBase } from "./contentVersion";
 import type { SpreadsheetDispatchArgs, SpreadsheetFileData, SpreadsheetSheet } from "./types";
 
@@ -14,12 +14,7 @@ export function isSpreadsheetDispatchArgs(value: unknown): value is SpreadsheetD
   if (!isRecord(value) || typeof value["path"] !== "string") return false;
   if (value["kind"] === "loadSpreadsheet") return true;
   const baseVersion = value["baseVersion"];
-  return (
-    value["kind"] === "saveSpreadsheet" &&
-    Array.isArray(value["sheets"]) &&
-    value["sheets"].every(isSheet) &&
-    (baseVersion === undefined || typeof baseVersion === "string")
-  );
+  return value["kind"] === "saveSpreadsheet" && readSheets(value["sheets"]) !== null && (baseVersion === undefined || typeof baseVersion === "string");
 }
 
 const isFileOps = (value: unknown): value is FileOps => isRecord(value) && typeof value["read"] === "function" && typeof value["write"] === "function";

@@ -13,6 +13,8 @@ import { spreadsheetArtifactPath } from "./paths";
 import { loadCustomFunctions } from "../engine/customFunctions";
 import { calculationErrors, calculationErrorsNote, ERROR_SAMPLES } from "./calculationErrors";
 import { sheetNameNote, sheetNameProblems } from "./sheetNameRules";
+import { sheetProblem } from "./sheetProblems";
+import { withHolesAsNull } from "./sheetGuards";
 import { explainCells, explainCellsNote } from "./explainCells";
 import { dependentCells, dependentCellsNote } from "./dependentCells";
 import { goalSeekCells, goalSeekCellsNote, type GoalSeekRequest } from "./goalSeekCells";
@@ -39,15 +41,16 @@ function parseSheets(sheets: SpreadsheetArgs["sheets"] | string): SpreadsheetShe
   }
 }
 
-function validateSheets(sheets: SpreadsheetSheet[]): void {
+function validateSheets(sheets: unknown): void {
   if (!Array.isArray(sheets) || sheets.length === 0) {
     throw new Error("At least one sheet is required. Sheets must be an array of sheet objects.");
   }
-  sheets.forEach((sheet) => {
-    if (!sheet.name || !sheet.data || sheet.data.length === 0) {
-      throw new Error(`Invalid sheet: ${sheet.name || "unnamed"}. Each sheet must have a name and data array.`);
-    }
-  });
+  const problems = withHolesAsNull(sheets)
+    .map(sheetProblem)
+    .filter((problem): problem is string => problem !== null);
+  if (problems.length > 0) {
+    throw new Error(`Invalid sheets: ${problems.join("; ")}. Each sheet is { name, data }, where data is an array of rows and each row an array of cells.`);
+  }
 }
 
 /** What an agent asked about: cells to explain, cells to list the dependents of, and goal seeks. */
