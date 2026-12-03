@@ -5,6 +5,7 @@ import { arrayOperands, type CallNames } from "../engine/arrayExpression";
 import { maskStringLiterals, parseFunctionArgs } from "../engine/expressionText";
 import { isCallableName } from "../engine/registry";
 import { isSoleReference } from "../engine/spillCandidate";
+import { withSheetNamedOnceAtEnds } from "../engine/sheetRangeEnds";
 
 /** Every call counts here, whether or not it answers a table. */
 const ANY_CALL: CallNames = { isCall: isCallableName, answersTable: () => true };
@@ -42,7 +43,7 @@ function argumentsOf(call: string): string[] {
  * is the cell's, and nothing at all in a formula that binds names with LET or LAMBDA.
  */
 export function formulaParts(formula: string): string[] {
-  const body = formula.replace(/^=/, "").trim();
+  const body = withSheetNamedOnceAtEnds(formula.replace(/^=/, "").trim());
   if (body === "" || BINDS_NAMES.test(maskStringLiterals(body))) return [];
   const calls = topLevelCalls(body);
   const parts = calls.length === 1 && calls[0] === body ? argumentsOf(body).filter(isCalculation) : calls;
