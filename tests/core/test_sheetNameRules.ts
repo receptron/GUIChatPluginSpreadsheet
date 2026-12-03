@@ -14,7 +14,7 @@ const problemsOf = (...names: string[]): string[] => sheetNameProblems(names);
 
 describe("sheetNameProblems", () => {
   it("accepts the names Excel allows", () => {
-    assert.deepEqual(problemsOf("Sheet1", "Q1 Q2", "Revenue 2024", "a".repeat(SHEET_NAME_MAX_LENGTH), "It's", "売上", "Data.v2", "#1"), []);
+    assert.deepEqual(problemsOf("Sheet1", "Q1 Q2", "Revenue 2024", "a".repeat(SHEET_NAME_MAX_LENGTH), "It's", "売上", "Data.v2", "#1", " "), []);
   });
 
   it("names the rule each name breaks", () => {
@@ -27,7 +27,6 @@ describe("sheetNameProblems", () => {
     assert.deepEqual(problemsOf("'Notes"), [`"'Notes" begins or ends with an apostrophe`]);
     assert.deepEqual(problemsOf("Notes'"), [`"Notes'" begins or ends with an apostrophe`]);
     assert.deepEqual(problemsOf(""), ['"" is blank']);
-    assert.deepEqual(problemsOf("  "), ['"  " is blank']);
     assert.deepEqual(problemsOf("history"), ['"history" is a name Excel keeps for itself']);
   });
 

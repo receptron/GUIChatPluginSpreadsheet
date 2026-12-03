@@ -14,7 +14,7 @@ const quoted = (name: string): string => JSON.stringify(name);
 
 /** Why Excel does not allow `name` on its own, or null when it does. */
 function ownProblem(name: string): string | null {
-  if (name.trim() === "") return "is blank";
+  if (name === "") return "is blank";
   if (name.length > SHEET_NAME_MAX_LENGTH) return `is longer than ${SHEET_NAME_MAX_LENGTH} characters`;
   const forbidden = SHEET_NAME_FORBIDDEN.filter((character) => name.includes(character));
   if (forbidden.length > 0) return `holds ${forbidden.join(" ")}`;
