@@ -11,7 +11,7 @@ const isCellValue = (value: unknown): value is SpreadsheetCellValue => typeof va
 // `{ v: null }`, a bare value, and a `null` gap — because `normalizeData`
 // folds all four and a reader that took only `{ v }` would reject workbooks
 // the app renders today.
-const isStorableCell = (value: unknown): value is StorableCell =>
+export const isStorableCell = (value: unknown): value is StorableCell =>
   value === null ||
   isCellValue(value) ||
   (isRecord(value) &&
