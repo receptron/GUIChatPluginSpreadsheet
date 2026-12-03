@@ -12,6 +12,7 @@ import { artifactsFileOps, executeSpreadsheetDispatch, isSpreadsheetDispatchArgs
 import { spreadsheetArtifactPath } from "./paths";
 import { loadCustomFunctions } from "../engine/customFunctions";
 import { calculationErrors, calculationErrorsNote, ERROR_SAMPLES } from "./calculationErrors";
+import { sheetNameNote, sheetNameProblems } from "./sheetNameRules";
 import { explainCells, explainCellsNote } from "./explainCells";
 import { dependentCells, dependentCellsNote } from "./dependentCells";
 import { goalSeekCells, goalSeekCellsNote, goalSeekRequests, type GoalSeekRequest } from "./goalSeekCells";
@@ -72,10 +73,11 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
             .slice(0, ERROR_SAMPLES)
             .map(({ name, reason }) => `${name} (${reason})`)
             .join("; ")}.`;
+    const sheetNames = sheetNameNote(sheetNameProblems(sheets.map((sheet) => sheet.name)));
     const errors = calculationErrorsNote(calculationErrors(sheets, functions));
     const explained = explainCellsNote(explainCells(sheets, asked.explain, functions));
     const dependents = dependentCellsNote(dependentCells(sheets, asked.dependents, functions));
-    return problems + errors + explained + dependents + goalSeekCellsNote(goalSeekCells(sheets, asked.goalSeek, functions));
+    return sheetNames + problems + errors + explained + dependents + goalSeekCellsNote(goalSeekCells(sheets, asked.goalSeek, functions));
   } finally {
     functions.dispose();
   }
