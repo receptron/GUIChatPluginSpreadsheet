@@ -39,6 +39,10 @@ describe("sheetProblem names", () => {
     ["a nested cell value", { name: "S", data: [[1, { v: { x: 1 } }]] }, 'sheet "S": cell B1 is an object, not { v: value }, a value or null'],
     ["an array cell", { name: "S", data: [[1], [2, 3, [4]]] }, 'sheet "S": cell C2 is an array, not { v: value }, a value or null'],
     ["a numeric format", { name: "S", data: [[{ v: 1, f: 2 }]] }, 'sheet "S": cell A1 is an object, not { v: value }, a value or null'],
+    ["a function cell", { name: "S", data: [[() => 1]] }, 'sheet "S": cell A1 is a function, not { v: value }, a value or null'],
+    ["a symbol row", { name: "S", data: [Symbol("x")] }, 'sheet "S": row 1 is a symbol, not an array of cells (write an empty row as [])'],
+    ["a bigint sheet", BigInt(1), "sheet 2 is a bigint, not { name, data }"],
+    ["a NaN row", { name: "S", data: [Number.NaN] }, 'sheet "S": row 1 is number NaN, not an array of cells (write an empty row as [])'],
     [
       "a long text row",
       { name: "S", data: ["x".repeat(100)] },

@@ -8,8 +8,8 @@ import { isStorableCell } from "./sheetGuards";
 
 const MAX_SHOWN_CHARACTERS = 40;
 
-const shown = (value: unknown): string => {
-  const text = JSON.stringify(value);
+const shown = (value: string | number | boolean): string => {
+  const text = typeof value === "string" ? JSON.stringify(value) : String(value);
   return text.length > MAX_SHOWN_CHARACTERS ? `${text.slice(0, MAX_SHOWN_CHARACTERS)}…` : text;
 };
 
@@ -18,7 +18,8 @@ const kindOf = (value: unknown): string => {
   if (value === undefined) return "missing";
   if (Array.isArray(value)) return "an array";
   if (isRecord(value)) return "an object";
-  return `${typeof value} ${shown(value)}`;
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return `${typeof value} ${shown(value)}`;
+  return `a ${typeof value}`;
 };
 
 const rowProblem = (row: unknown, rowIndex: number): string | null => {
