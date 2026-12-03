@@ -2,7 +2,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { GOAL_SEEK_LIMITS, GOAL_SEEK_REQUESTS, goalSeekCells, goalSeekCellsNote, goalSeekRequests } from "../../src/core/goalSeekCells.js";
+import { GOAL_SEEK_LIMITS, GOAL_SEEK_REQUESTS, goalSeekCells, goalSeekCellsNote } from "../../src/core/goalSeekCells.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
 import { loadCustomFunctions } from "../../src/engine/customFunctions.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
@@ -96,9 +96,12 @@ describe("a goal seek that cannot run", () => {
     assert.equal(seekOne([sheet("S", [[true, "=A1*1"]])], "B1", 2, "A1"), "Goal seek not run: S!A1 holds a value that is not a number, not a number.");
   });
 
-  it("says so for a changing cell outside the sheet", () => {
-    assert.equal(seekOne([sheet("S", [[1, "=A1*2"]])], "B1", 2, "A4294967296"), "Goal seek not run: S!A4294967296 is outside the sheet.");
-    assert.equal(seekOne([sheet("S", [[1, "=A1*2"]])], "B1", 2, "XFE1"), "Goal seek not run: S!XFE1 is outside the sheet.");
+  it("says so for a goal or changing cell outside the sheet", () => {
+    const outside = (place: string): string => `Goal seek: "${place}" is not a cell: Excel's rows run 1 to 1048576 and its columns A to XFD.`;
+    assert.equal(seekOne([sheet("S", [[1, "=A1*2"]])], "B1", 2, "A4294967296"), outside("A4294967296"));
+    assert.equal(seekOne([sheet("S", [[1, "=A1*2"]])], "B1", 2, "XFE1"), outside("XFE1"));
+    assert.equal(seekOne([sheet("S", [[1, "=A1*2"]])], "B1", 2, "A0"), outside("A0"));
+    assert.equal(seekOne([sheet("S", [[1, "=A1*2"]])], "A1048577", 2, "A1"), outside("A1048577"));
   });
 
   it("says so for a cell that is not there", () => {
@@ -108,16 +111,6 @@ describe("a goal seek that cannot run", () => {
 });
 
 describe("the requests", () => {
-  it("are read leniently: anything malformed is left out", () => {
-    assert.deepEqual(goalSeekRequests(undefined), []);
-    assert.deepEqual(goalSeekRequests("x"), []);
-    assert.deepEqual(
-      goalSeekRequests([{ cell: "A1", value: "1", changing: "B1" }, { cell: "A1", value: Number.NaN, changing: "B1" }, { cell: "A1", changing: "B1" }, null]),
-      [],
-    );
-    assert.deepEqual(goalSeekRequests([{ cell: "A1", value: 1, changing: "B1", extra: true }]), [{ cell: "A1", value: 1, changing: "B1", extra: true }]);
-  });
-
   it("are run at most GOAL_SEEK_REQUESTS a reply", () => {
     const lines = goalSeekCells(
       WORKBOOK,
