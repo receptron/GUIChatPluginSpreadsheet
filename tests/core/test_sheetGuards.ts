@@ -26,6 +26,8 @@ describe("isSheet", () => {
     ["numeric format", { name: "S", data: [[{ v: 1, f: 2 }]] }],
     ["undefined cell", { name: "S", data: [[undefined]] }],
     ["nested array cell", { name: "S", data: [[[1]]] }],
+    ["a hole in a row", { name: "S", data: [[1, , 2]] }],
+    ["a hole in data", { name: "S", data: [[1], , [2]] }],
   ];
   rejected.forEach(([label, value]) => {
     it(`rejects ${label}`, () => assert.equal(isSheet(value), false));
@@ -45,6 +47,10 @@ describe("readSheets", () => {
 
   it("rejects the whole workbook when one sheet is invalid", () => {
     assert.equal(readSheets([good, { name: "B" }]), null);
+  });
+
+  it("rejects a workbook with a hole where a sheet should be", () => {
+    assert.equal(readSheets([good, , good]), null);
   });
 
   it("rejects non-arrays", () => {

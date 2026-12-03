@@ -15,8 +15,6 @@ describe("sheetProblem accepts", () => {
     ["cells of every stored form", { name: "S", data: [[{ v: 1 }, { v: "=A1+1", f: "0.0" }, {}, { v: null }, "bare", 2, true, null]] }],
     ["an empty row", { name: "S", data: [[{ v: 1 }], [], [{ v: 2 }]] }],
     ["extra keys on a sheet", { name: "S", data: [[1]], functions: [] }],
-    ["a row with a hole, which isSheet skips", { name: "S", data: [[1, , 2]] }],
-    ["data with a hole", { name: "S", data: [[1], , [2]] }],
   ];
   accepted.forEach(([label, sheet]) => it(label, () => assert.equal(sheetProblem(sheet, 0), null)));
 });
@@ -39,6 +37,8 @@ describe("sheetProblem names", () => {
     ["a nested cell value", { name: "S", data: [[1, { v: { x: 1 } }]] }, 'sheet "S": cell B1 is an object, not { v: value }, a value or null'],
     ["an array cell", { name: "S", data: [[1], [2, 3, [4]]] }, 'sheet "S": cell C2 is an array, not { v: value }, a value or null'],
     ["a numeric format", { name: "S", data: [[{ v: 1, f: 2 }]] }, 'sheet "S": cell A1 is an object, not { v: value }, a value or null'],
+    ["a hole in a row", { name: "S", data: [[1, , 2]] }, 'sheet "S": cell B1 is missing, not { v: value }, a value or null'],
+    ["a hole in data", { name: "S", data: [[1], , [2]] }, 'sheet "S": row 2 is missing, not an array of cells (write an empty row as [])'],
     ["a function cell", { name: "S", data: [[() => 1]] }, 'sheet "S": cell A1 is a function, not { v: value }, a value or null'],
     ["a symbol row", { name: "S", data: [Symbol("x")] }, 'sheet "S": row 1 is a symbol, not an array of cells (write an empty row as [])'],
     ["a bigint sheet", BigInt(1), "sheet 2 is a bigint, not { name, data }"],
@@ -69,7 +69,13 @@ const generatedRow = (random: Random): unknown =>
       );
 
 const generatedSheet = (random: Random): unknown => {
-  const data = random() < 0.1 ? anyValue(random) : Array.from({ length: Math.floor(random() * MAX_ROWS) }, () => generatedRow(random));
+  const data =
+    random() < 0.1
+      ? anyValue(random)
+      : withHole(
+          random,
+          Array.from({ length: Math.floor(random() * MAX_ROWS) }, () => generatedRow(random)),
+        );
   if (random() < 0.1) return anyValue(random);
   const sheet = random() < 0.1 ? { name: "S" } : { name: "S", data };
   return random() < 0.2 ? { ...sheet, name: pick(random, ["", 1, null]) } : sheet;
@@ -106,6 +112,12 @@ describe("a tool call with a sheet the View cannot show", () => {
     await assert.rejects(call('[{"name":"S","data":[[1],null,["=A1+1"]]}]'), /^Error: Invalid sheets: sheet "S": row 2 is null/);
     await assert.rejects(call('[{"name":"S","data":[null,[1,"=A2"]]}]'), /row 1 is null/);
     await assert.rejects(call("[null]"), /sheet 1 is null/);
+  });
+
+  it("names a hole in the list of sheets", async () => {
+    const sheets: SpreadsheetArgs["sheets"] = [];
+    sheets[1] = { name: "S", data: [[1]] };
+    await assert.rejects(executeSpreadsheet(context, { title: "t", sheets }), /sheet 1 is missing/);
   });
 
   it("names every sheet that has a problem", async () => {

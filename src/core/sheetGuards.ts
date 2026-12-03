@@ -18,13 +18,17 @@ export const isStorableCell = (value: unknown): value is StorableCell =>
     (value["v"] === undefined || value["v"] === null || isCellValue(value["v"])) &&
     (value["f"] === undefined || typeof value["f"] === "string"));
 
-const isCellRow = (value: unknown): value is StorableCell[] => Array.isArray(value) && value.every(isStorableCell);
+// `every` skips the holes of a sparse array; reading through `Array.from` sees each as
+// `undefined`, which no predicate here accepts, so a hole is refused like a missing value.
+const everyItem = (items: unknown[], accepts: (item: unknown) => boolean): boolean => Array.from(items).every(accepts);
+
+const isCellRow = (value: unknown): value is StorableCell[] => Array.isArray(value) && everyItem(value, isStorableCell);
 
 export const isSheet = (value: unknown): value is SpreadsheetSheet =>
-  isRecord(value) && typeof value["name"] === "string" && Array.isArray(value["data"]) && value["data"].every(isCellRow);
+  isRecord(value) && typeof value["name"] === "string" && Array.isArray(value["data"]) && everyItem(value["data"], isCellRow);
 
 /** Taken whole or rejected whole — dropping the unreadable half of a workbook
  *  would hide part of a user's file behind cells that merely look empty. */
 export function readSheets(value: unknown): SpreadsheetSheet[] | null {
-  return Array.isArray(value) && value.every(isSheet) ? value : null;
+  return Array.isArray(value) && everyItem(value, isSheet) ? value : null;
 }

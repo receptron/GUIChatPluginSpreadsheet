@@ -24,7 +24,7 @@ const kindOf = (value: unknown): string => {
 
 const rowProblem = (row: unknown, rowIndex: number): string | null => {
   if (!Array.isArray(row)) return `row ${rowIndex + 1} is ${kindOf(row)}, not an array of cells (write an empty row as [])`;
-  const cellIndex = row.findIndex((cell, index) => index in row && !isStorableCell(cell));
+  const cellIndex = Array.from(row).findIndex((cell) => !isStorableCell(cell));
   if (cellIndex < 0) return null;
   return `cell ${indexToColumn(cellIndex)}${rowIndex + 1} is ${kindOf(row[cellIndex])}, not { v: value }, a value or null`;
 };
@@ -32,7 +32,7 @@ const rowProblem = (row: unknown, rowIndex: number): string | null => {
 const dataProblem = (data: unknown): string | null => {
   if (!Array.isArray(data)) return `data is ${kindOf(data)}, not an array of rows`;
   if (data.length === 0) return "data has no rows";
-  return data.reduce<string | null>((found, row, rowIndex) => found ?? rowProblem(row, rowIndex), null);
+  return Array.from(data).reduce<string | null>((found, row, rowIndex) => found ?? rowProblem(row, rowIndex), null);
 };
 
 /** The first thing wrong with the sheet at `position` (0-based) of a tool call, or null. */
