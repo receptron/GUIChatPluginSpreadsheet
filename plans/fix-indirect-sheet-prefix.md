@@ -13,18 +13,27 @@ error value."
 
 ## Rule
 
-The sheet part of INDIRECT's text is one of: none; a quoted name (`'My Sheet'!`, `''` inside); a
-name Excel lets you write without quotes (`UNQUOTED_SHEET_NAME`). Any other sheet part is `#REF!`.
+- A range naming its sheet at both ends is read with the sheet named once first, as a written one is
+  (#506): `Jan!A1:Jan!A2` is `Jan!A1:A2`, and two different sheets are `#REF!`.
+- The sheet part of INDIRECT's text is then one of: none; a quoted name (`'My Sheet'!`, `''`
+  inside); a name Excel lets you write without quotes (`UNQUOTED_SHEET_NAME`). Any other sheet part
+  is `#REF!`: a span of sheets, a reference, a name with a space written without quotes
+  (`My Sheet!A1`), an empty name.
+- Whole columns or rows on a sheet that does not exist (`Nope!A:A`) are `#REF!`, as one cell there is.
 
 ## Where
 
 - `src/engine/sheetReference.ts`: `isWrittenSheetPrefix(prefix)`, pure.
 - `src/engine/referenceArithmetic.ts`: `indirectBounds` and `indirectWholeText` answer null
   (`#REF!`) for any other prefix.
+- `src/engine/referenceCalls.ts`: INDIRECT's text goes through `withSheetNamedOnceAtEnds` before it
+  is read; whole columns or rows left unbounded (no such sheet) are `#REF!`.
 
 ## Left out
 
 - References across several sheets through INDIRECT stay `#REF!` (#520 does not follow them).
+- A range on a sheet that does not exist reads as empty (`=SUM(Nope!A1:A2)` is 0, through INDIRECT
+  too). That is the written reference's own reading, filed separately.
 
 ## Verification
 
