@@ -8,6 +8,10 @@ describe("isSheet", () => {
     assert.equal(isSheet({ name: "S", data }), true);
   });
 
+  it("accepts a hole in a row, which JSON saves as a null cell", () => {
+    assert.equal(isSheet({ name: "S", data: [[1, , 2]] }), true);
+  });
+
   it("accepts an empty grid and empty rows", () => {
     assert.equal(isSheet({ name: "S", data: [] }), true);
     assert.equal(isSheet({ name: "S", data: [[]] }), true);
@@ -26,7 +30,6 @@ describe("isSheet", () => {
     ["numeric format", { name: "S", data: [[{ v: 1, f: 2 }]] }],
     ["undefined cell", { name: "S", data: [[undefined]] }],
     ["nested array cell", { name: "S", data: [[[1]]] }],
-    ["a hole in a row", { name: "S", data: [[1, , 2]] }],
     ["a hole in data", { name: "S", data: [[1], , [2]] }],
   ];
   rejected.forEach(([label, value]) => {

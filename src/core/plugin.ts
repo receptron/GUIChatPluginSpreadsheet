@@ -14,6 +14,7 @@ import { loadCustomFunctions } from "../engine/customFunctions";
 import { calculationErrors, calculationErrorsNote, ERROR_SAMPLES } from "./calculationErrors";
 import { sheetNameNote, sheetNameProblems } from "./sheetNameRules";
 import { sheetProblem } from "./sheetProblems";
+import { withHolesAsNull } from "./sheetGuards";
 import { explainCells, explainCellsNote } from "./explainCells";
 import { dependentCells, dependentCellsNote } from "./dependentCells";
 import { goalSeekCells, goalSeekCellsNote, goalSeekRequests, type GoalSeekRequest } from "./goalSeekCells";
@@ -43,7 +44,7 @@ function validateSheets(sheets: unknown): void {
   if (!Array.isArray(sheets) || sheets.length === 0) {
     throw new Error("At least one sheet is required. Sheets must be an array of sheet objects.");
   }
-  const problems = Array.from(sheets)
+  const problems = withHolesAsNull(sheets)
     .map(sheetProblem)
     .filter((problem): problem is string => problem !== null);
   if (problems.length > 0) {

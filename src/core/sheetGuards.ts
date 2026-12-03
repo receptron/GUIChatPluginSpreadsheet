@@ -18,9 +18,12 @@ export const isStorableCell = (value: unknown): value is StorableCell =>
     (value["v"] === undefined || value["v"] === null || isCellValue(value["v"])) &&
     (value["f"] === undefined || typeof value["f"] === "string"));
 
-// `every` skips the holes of a sparse array; reading through `Array.from` sees each as
-// `undefined`, which no predicate here accepts, so a hole is refused like a missing value.
-const everyItem = (items: unknown[], accepts: (item: unknown) => boolean): boolean => Array.from(items).every(accepts);
+// A workbook is saved as JSON, which writes a hole in a sparse array as `null`. Reading a
+// hole as `null` here makes a workbook pass exactly when its saved file will: a hole among
+// cells is a blank cell, a hole among rows or sheets is refused. `every` would skip it.
+export const withHolesAsNull = (items: unknown[]): unknown[] => Array.from({ length: items.length }, (_, index) => (index in items ? items[index] : null));
+
+const everyItem = (items: unknown[], accepts: (item: unknown) => boolean): boolean => withHolesAsNull(items).every(accepts);
 
 const isCellRow = (value: unknown): value is StorableCell[] => Array.isArray(value) && everyItem(value, isStorableCell);
 
