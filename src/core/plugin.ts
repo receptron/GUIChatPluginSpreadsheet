@@ -15,7 +15,8 @@ import { calculationErrors, calculationErrorsNote, ERROR_SAMPLES } from "./calcu
 import { sheetNameNote, sheetNameProblems } from "./sheetNameRules";
 import { explainCells, explainCellsNote } from "./explainCells";
 import { dependentCells, dependentCellsNote } from "./dependentCells";
-import { goalSeekCells, goalSeekCellsNote, goalSeekRequests, type GoalSeekRequest } from "./goalSeekCells";
+import { goalSeekCells, goalSeekCellsNote, type GoalSeekRequest } from "./goalSeekCells";
+import { askedCells, askedGoalSeeks, askedProblemsNote } from "./askedRequests";
 
 // Re-export for convenience
 export { TOOL_NAME, TOOL_DEFINITION, SYSTEM_PROMPT } from "./definition";
@@ -49,14 +50,20 @@ function validateSheets(sheets: SpreadsheetSheet[]): void {
   });
 }
 
-/** Cells an agent asked about, read leniently: anything but a list of texts asks for none. */
-const cellList = (cells: unknown): string[] => (Array.isArray(cells) ? cells.filter((cell): cell is string => typeof cell === "string") : []);
-
 /** What an agent asked about: cells to explain, cells to list the dependents of, and goal seeks. */
 interface AskedCells {
   explain: string[];
   dependents: string[];
   goalSeek: GoalSeekRequest[];
+  /** A line for each part of what was asked that could not be read. */
+  problems: string[];
+}
+
+/** What an agent asked about, with a line for each part that could not be read. */
+function askedOf(args: SpreadsheetArgs): AskedCells {
+  const [explain, dependents, goalSeek] = [askedCells("explain", args.explain), askedCells("dependents", args.dependents), askedGoalSeeks(args.goalSeek)];
+  const problems = [...explain.problems, ...dependents.problems, ...goalSeek.problems];
+  return { explain: explain.requests, dependents: dependents.requests, goalSeek: goalSeek.requests, problems };
 }
 
 /** What the agent is told about the workbook it made, so it can fix it before the user sees it:
@@ -77,7 +84,8 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
     const errors = calculationErrorsNote(calculationErrors(sheets, functions));
     const explained = explainCellsNote(explainCells(sheets, asked.explain, functions));
     const dependents = dependentCellsNote(dependentCells(sheets, asked.dependents, functions));
-    return sheetNames + problems + errors + explained + dependents + goalSeekCellsNote(goalSeekCells(sheets, asked.goalSeek, functions));
+    const unread = askedProblemsNote(asked.problems);
+    return sheetNames + problems + errors + unread + explained + dependents + goalSeekCellsNote(goalSeekCells(sheets, asked.goalSeek, functions));
   } finally {
     functions.dispose();
   }
@@ -93,11 +101,7 @@ export const executeSpreadsheet = async (context: ToolContext, args: Spreadsheet
   validateSheets(sheets);
 
   const instructions = "Acknowledge that the spreadsheet has been created and is displayed to the user.";
-  const functionNote = await workbookNotes(sheets, {
-    explain: cellList(args.explain),
-    dependents: cellList(args.dependents),
-    goalSeek: goalSeekRequests(args.goalSeek),
-  });
+  const functionNote = await workbookNotes(sheets, askedOf(args));
   const artifacts = artifactsFileOps(context);
   if (!artifacts) {
     return { message: `Created spreadsheet: ${title}${functionNote}`, title, data: { sheets }, instructions };
