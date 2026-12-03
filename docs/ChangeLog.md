@@ -1,5 +1,37 @@
 # ChangeLog
 
+## @gui-chat-plugin/spreadsheet@5.5.0 — 2026-12-04
+
+CONVERT and BAHTTEXT now answer where they were `#NAME?`, and a reference across several sheets (`Jan:Mar!A1`) reads every sheet in it for the functions Excel lists. An error, or a sheet that does not exist, where a function reads a range is now the call's answer rather than a silent 0. A tool call or request the agent got wrong is answered with what was wrong rather than crashing or being dropped. It also fixes a regression in 5.4.0 where `ISERROR(IF(A1>0,B1,C1))` answered the error. *Changed behaviour* lists what a workbook can notice.
+
+### Added
+
+- **CONVERT** (#513): every unit on Microsoft's CONVERT page, with decimal and binary prefixes, checked against answers Excel recorded.
+- **BAHTTEXT** (#517): a number written in Thai as baht and satang.
+- **References across several sheets** (#520): `=SUM(Jan:Mar!A1)` and the other functions Microsoft lists read the area on every sheet from the first named to the last, in tab order. A sheet at either end that does not exist is `#REF!`; other functions answer `#VALUE!`.
+- **Sheet names Excel does not allow** (#541): the reply names each one (`Q1/Q2`, over 31 characters, `Data` beside `data`, …) and the rule it breaks, since Download to Excel fails until they are renamed.
+- **Malformed explain, dependents and goalSeek requests** (#542): the reply names the field, the entry and what was expected, and the well-formed entries beside it still run. `A0`, `XFE1` and `A1048577` are answered as not cells.
+
+### Changed behaviour
+
+- **An error where a range is read** (#522, #529): `=COUNTIF(#VALUE!,1)`, `=COUNTIF(NA(),1)` and `=VLOOKUP(1,1/0,1,0)` answer that error, where they were 0 or `#ERROR!`.
+- **A range on a sheet that does not exist** (#530): `=SUM(Nope!A1:A2)` is `#REF!`, where it was 0.
+- **INDIRECT text whose sheet part is no sheet name** (#526): `=INDIRECT("Jan:Feb!A1")` is `#REF!`, where it was `#ERROR!`.
+- **A LET name or LAMBDA parameter that is not allowed** (#534): `r`, `c`, `R1C1`, `A1` and the like answer `#NAME?` wherever they are bound.
+- **A cell written as a bare value** (#545): `"=A1+1"` written without `{ v }` calculates, and `"2025-01-03"` reads as a date, as the `{ v }` cell does (so `=ISTEXT` of a bare date text is now FALSE).
+- **GCD, LCM and MULTINOMIAL** (#451): text that is not a number, empty text, TRUE and FALSE answer `#VALUE!`, and a blank cell inside a range counts as 0, as Excel's recorded answers show.
+- **Sheets the View cannot show** (#537): a sheet whose `data` is not an array of rows, or a row or cell of the wrong shape, is refused with the sheet and the first wrong row or cell named, where it crashed the call or showed an empty sheet. A flat list of cells in place of rows is refused too.
+
+### Fixed
+
+- **A choosing call decided by an error** (#540): `=ISERROR(IF(A1>0,B1,C1))` with A1 an error is TRUE again, as in 5.3.0; ISNA, ERROR.TYPE and ISREF likewise.
+- **A loop through a table that spills** (#515, #519): found across sheets and while the table is being calculated, and a formula calculated early no longer keeps an answer from before a table spilled.
+- **explain** (#528): a union or a reference across sheets is no longer listed among a formula's parts as `#VALUE!`.
+- **CORREL, PEARSON and RSQ of very small data** (#533) keep their value instead of `#DIV/0!`.
+- **ODDLYIELD** (#518) is `#NUM!` where no counted day is left before maturity.
+
+npm: [`@gui-chat-plugin/spreadsheet@5.5.0`](https://www.npmjs.com/package/@gui-chat-plugin/spreadsheet/v/5.5.0)
+
 ## @gui-chat-plugin/spreadsheet@5.4.0 — 2026-12-03
 
 The rest of Excel's engineering, bond, byte-text and information functions now answer where they were `#NAME?`. A reference that IF, CHOOSE, LET, INDEX or brackets hand on is read as that reference, as in Excel, so ROW, ISREF, COUNTIF, MATCH, the range operator and the like answer as they do for the reference written. *Changed behaviour* lists what a workbook can notice.
