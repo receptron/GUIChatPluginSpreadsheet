@@ -63,6 +63,9 @@ describe("the cells that read a cell", () => {
   it("are said to be wrongly asked for, as an explanation is", () => {
     assert.equal(dependentsOf(WORKBOOK, "A1:B2"), '"A1:B2" is not one cell such as Summary!B4.');
     assert.equal(dependentsOf(WORKBOOK, "Nope!A1"), 'Nope!A1: the workbook has no sheet named "Nope".');
+    ["A0", "XFE1", "A1048577"].forEach((place) =>
+      assert.equal(dependentsOf(WORKBOOK, place), `"${place}" is not a cell: Excel's rows run 1 to 1048576 and its columns A to XFD.`),
+    );
   });
 });
 

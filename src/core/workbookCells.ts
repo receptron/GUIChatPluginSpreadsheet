@@ -5,6 +5,7 @@ import { calculateSheet, normalizeData, type SheetData } from "../engine";
 import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
 import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
 import { parseRange } from "./rangeValues";
+import { EXCEL_SHEET } from "./errorOrigins";
 import { cut } from "./explainText";
 import { sheetIndexMatching } from "../engine/sheetNames";
 import type { SpreadsheetSheet } from "./types";
@@ -62,11 +63,18 @@ export interface NamedCell {
   ownSheet: string;
 }
 
+/** Excel's rows and columns, as the reply names them. */
+const EXCEL_SHEET_TEXT = `Excel's rows run 1 to ${EXCEL_SHEET.rows} and its columns A to XFD`;
+
+/** Whether a zero-based place is one of Excel's cells. */
+export const isOnExcelSheet = (row: number, col: number): boolean => row >= 0 && col >= 0 && row < EXCEL_SHEET.rows && col < EXCEL_SHEET.columns;
+
 /** The cell `written` names (`Summary!B4`, or `B4` on the first sheet), or the sentence saying why there is none. */
 export function locateCell(workbook: Workbook, written: string): NamedCell | string {
   const place = parseRange(written.trim());
   const single = place !== null && place.startRow === place.endRow && place.startCol === place.endCol;
   if (!place || !single) return `"${cut(written)}" is not one cell such as Summary!B4.`;
+  if (!isOnExcelSheet(place.startRow, place.startCol)) return `"${cut(written)}" is not a cell: ${EXCEL_SHEET_TEXT}.`;
   const sheet = place.sheetName === null ? 0 : sheetIndex(workbook, place.sheetName);
   const ownSheet = workbook.sheets[sheet]?.name;
   if (sheet < 0 || ownSheet === undefined) return `${cut(written)}: the workbook has no sheet named "${place.sheetName ?? ""}".`;
