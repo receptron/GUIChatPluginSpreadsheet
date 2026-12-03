@@ -6,6 +6,7 @@ import { UNQUOTED_SHEET_NAME } from "../engine/sheetReference";
 import { sheetNameMatching } from "../engine/sheetNames";
 import { boundWholeReferences } from "../engine/wholeReferences";
 import { withSheetNamedOnceAtEnds } from "../engine/sheetRangeEnds";
+import { withSheetSpansWritten } from "../engine/threeDReferences";
 
 /** A rectangle of one sheet, rows and columns 0-based and inclusive. */
 export interface CellArea {
@@ -49,9 +50,10 @@ function areaOf(match: RegExpMatchArray, ownSheet: string): CellArea {
   return { sheet, top: Math.min(rowA, rowB), bottom: Math.max(rowA, rowB), left: Math.min(colA, colB), right: Math.max(colA, colB) };
 }
 
-/** The cells and ranges a formula's text names, string literals left out. */
-export function referencedAreas(formula: string, ownSheet: string): CellArea[] {
-  const bounded = boundWholeReferences(withSheetNamedOnceAtEnds(formula), () => EXCEL_SHEET);
+/** The cells and ranges a formula's text names, string literals left out; a reference across several of
+ *  `sheetNames` (the workbook's tabs, in order) names its area on each of them. */
+export function referencedAreas(formula: string, ownSheet: string, sheetNames: readonly string[] = [ownSheet]): CellArea[] {
+  const bounded = boundWholeReferences(withSheetSpansWritten(withSheetNamedOnceAtEnds(formula), sheetNames), () => EXCEL_SHEET);
   const parts = bounded.split(/("(?:[^"]|"")*(?:"|$))/);
   return parts.flatMap((part, index) => (index % 2 === 1 ? [] : [...part.matchAll(REFERENCE)].map((match) => areaOf(match, ownSheet))));
 }
@@ -69,10 +71,12 @@ interface ErrorIndex {
   byKey: Map<string, CodeColumns>;
   /** The sheets the cells are on, so a name written in another case finds its sheet. */
   sheets: string[];
+  /** The workbook's sheets in tab order, which a reference across several sheets spans. */
+  workbookSheets: readonly string[];
 }
 
-function indexCells(cells: ErrorCell[]): ErrorIndex {
-  return { byKey: indexByKey(cells), sheets: [...new Set(cells.map((cell) => cell.sheet))] };
+function indexCells(cells: ErrorCell[], workbookSheets: readonly string[]): ErrorIndex {
+  return { byKey: indexByKey(cells), sheets: [...new Set(cells.map((cell) => cell.sheet))], workbookSheets };
 }
 
 function indexByKey(cells: ErrorCell[]): Map<string, CodeColumns> {
@@ -138,7 +142,7 @@ function nextStep(cell: ErrorCell, index: ErrorIndex, path: Set<ErrorCell>): Err
     const sheet = sheetNameMatching(index.sheets, area.sheet);
     return sheet === null ? undefined : index.byKey.get(indexKey(sheet, cell.code));
   };
-  return referencedAreas(cell.formula, cell.sheet).reduce<ErrorCell | undefined>(
+  return referencedAreas(cell.formula, cell.sheet, index.workbookSheets).reduce<ErrorCell | undefined>(
     (found, area) => found ?? firstInside(area, entryFor(area), accepts),
     undefined,
   );
@@ -164,8 +168,8 @@ function walkToOrigin(start: ErrorCell, index: ErrorIndex, originOf: Map<ErrorCe
  * order given. A cell's error is followed into a cell it names only when that cell holds the same
  * error: where the code changes, the error starts there.
  */
-export function errorOrigins(cells: ErrorCell[]): ErrorOrigin[] {
-  const index = indexCells(cells);
+export function errorOrigins(cells: ErrorCell[], workbookSheets: readonly string[] = []): ErrorOrigin[] {
+  const index = indexCells(cells, workbookSheets);
   const originOf = new Map<ErrorCell, ErrorCell>();
   cells.forEach((cell) => walkToOrigin(cell, index, originOf));
   const counts = new Map<ErrorCell, number>();

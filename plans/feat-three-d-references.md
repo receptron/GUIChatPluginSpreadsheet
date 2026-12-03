@@ -36,9 +36,10 @@ the first named to the last, both included.
 - A union is already read area by area by SUM, COUNT, AVERAGE and the like (#419). LARGE, SMALL, PERCENTILE,
   QUARTILE, PERCENTRANK, RANK and TRIMMEAN read one array argument, and a union there is `#VALUE!` on main;
   `collectNumbersOrError` reads a union argument's areas, so they read it too (Excel accepts a union there).
-- Where it runs, like `withSheetNamedOnceAtEnds` (#506): where formula text enters a reader with the sheet names
-  at hand — the calculator before whole columns are bounded, `evaluateFormula` (context.sheetNames), and
-  `referencedAreas` (dependents, explanations, error origins), which takes the workbook's sheet names.
+- Where it runs: where formula text enters a reader with the sheet names at hand — the calculator, before whole
+  columns are bounded, so each sheet's column is bounded by its own extent, and `referencedAreas` (dependents,
+  explanations, error origins), which takes the workbook's sheet names. Every part an explanation shows is
+  calculated through the calculator, so `evaluateFormula` needs no copy of the rewrite.
 
 ## Verification
 
