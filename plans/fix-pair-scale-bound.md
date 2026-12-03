@@ -15,15 +15,20 @@ generated test drew exponents only past 452, so it met this band only at its edg
 
 ## Fix
 
-- `SAFE_EXPONENT` becomes the bound for a product of two sums of squares: within it that product stays a
-  normal number, with a million values on each side. Data past it is scaled as before; scaling by a power of
-  two is exact, so data in the band now scaled answers bit for bit as before wherever it did not underflow.
-- The test's generator draws exponents from well inside the old band, `scaleExponent`'s tests follow the new
-  bound, and the failing seed's data is a fixed case.
+Two layers, because there are two ways the two sums get small:
+
+- **Small data** (near 2^-450): `SAFE_EXPONENT` becomes the bound for a product of two sums of squares, so
+  data past it is scaled near 1 by an exact power of two and keeps the exact path (the generated property
+  holds answers identical under scaling).
+- **Nearly constant data**: its sums are far below its magnitude, which no scaling by magnitude lifts.
+  `rootOfProduct` (analysis-math.ts) takes the root of the product while that product is a normal number,
+  as before, else the product of the roots, so the correlation keeps its value within a few roundings.
+- The test's generator draws exponents from below the bound as well as past it, `scaleExponent`'s tests
+  follow the new bound, and the failing seed's data and a nearly constant case are fixed cases.
 
 ## Verification
 
 - Counted with the property's generator widened to the old band: failures on main, none on the branch.
 - Differential main vs branch over data spread across the band, every pair statistic: every changed answer
   was wrong on main (not the unscaled answer) and is the unscaled answer on the branch.
-- With the old bound put back, the new tests fail.
+- With the old bound put back, or the fallback taken out, the new tests fail.
