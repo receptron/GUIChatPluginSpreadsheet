@@ -14,7 +14,8 @@ error value."
 ## Rule
 
 - A range naming its sheet at both ends is read with the sheet named once first, as a written one is
-  (#506): `Jan!A1:Jan!A2` is `Jan!A1:A2`, and two different sheets are `#REF!`.
+  (#506): `Jan!A1:Jan!A2` is `Jan!A1:A2`, and two different sheets are `#REF!`. In R1C1 style the
+  same: `Jan!R1C1:Jan!R2C1` is `Jan!R1C1:R2C1`.
 - The sheet part of INDIRECT's text is then one of: none; a quoted name (`'My Sheet'!`, `''`
   inside); a name Excel lets you write without quotes (`UNQUOTED_SHEET_NAME`). Any other sheet part
   is `#REF!`: a span of sheets, a reference, a name with a space written without quotes
@@ -26,8 +27,9 @@ error value."
 - `src/engine/sheetReference.ts`: `isWrittenSheetPrefix(prefix)`, pure.
 - `src/engine/referenceArithmetic.ts`: `indirectBounds` and `indirectWholeText` answer null
   (`#REF!`) for any other prefix.
-- `src/engine/referenceCalls.ts`: INDIRECT's text goes through `withSheetNamedOnceAtEnds` before it
-  is read; whole columns or rows left unbounded (no such sheet) are `#REF!`.
+- `src/engine/referenceCalls.ts`: INDIRECT's text goes through `withSheetNamedOnceAtEnds` (A1 style)
+  or `withSheetNamedOnceInR1C1` (R1C1 style, new in `sheetRangeEnds.ts`) before it is read; whole
+  columns or rows left unbounded (no such sheet) are `#REF!`.
 
 ## Left out
 
