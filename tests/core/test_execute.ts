@@ -106,6 +106,13 @@ describe("executeSpreadsheet with files.artifacts", () => {
   });
 });
 
+/** The sheets with a hole before them: a sparse array, as only a JavaScript caller can send. */
+const sheetsWithHole = (): unknown[] => {
+  const holed: unknown[] = [undefined, ...sheets];
+  delete holed[0];
+  return holed;
+};
+
 describe("isSpreadsheetDispatchArgs", () => {
   it("accepts load and save", () => {
     assert.equal(isSpreadsheetDispatchArgs({ kind: "loadSpreadsheet", path: savedPath }), true);
@@ -118,6 +125,7 @@ describe("isSpreadsheetDispatchArgs", () => {
     ["missing path", { kind: "loadSpreadsheet" }],
     ["save without sheets", { kind: "saveSpreadsheet", path: savedPath }],
     ["save with malformed sheets", { kind: "saveSpreadsheet", path: savedPath, sheets: [{ name: "S" }] }],
+    ["save with a hole where a sheet should be, which JSON would save as null", { kind: "saveSpreadsheet", path: savedPath, sheets: sheetsWithHole() }],
   ];
   rejected.forEach(([label, value]) => {
     it(`rejects ${label}`, () => assert.equal(isSpreadsheetDispatchArgs(value), false));
