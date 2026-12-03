@@ -75,7 +75,8 @@ export function calculationErrors(sheets: SpreadsheetSheet[], functions: CustomF
   const engineSheets: SheetData[] = sheets.map((sheet) => ({ name: sheet.name, data: normalizeData(sheet.data) }));
   const calculated = calculateWith(functions, () => engineSheets.map((sheet) => calculateSheet(sheet, engineSheets, { skipFormatting: true })));
   const found = erroringCells(sheets, calculated);
-  const origins = errorOrigins(found);
+  const sheetNames = sheets.map((sheet) => sheet.name);
+  const origins = errorOrigins(found, sheetNames);
   const loops = distinctLoops(calculated);
   return {
     count: found.length,

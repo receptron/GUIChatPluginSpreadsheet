@@ -79,7 +79,8 @@ function spelledArea(workbook: Workbook, area: CellArea): CellArea {
 /** What the formula names, each area once, at most EXPLAIN_READS of them. */
 function readsOf(workbook: Workbook, formula: string, ownSheet: string): string {
   const seen = new Set<string>();
-  const areas = referencedAreas(formula, ownSheet)
+  const sheetNames = workbook.sheets.map((sheet) => sheet.name);
+  const areas = referencedAreas(formula, ownSheet, sheetNames)
     .map((area) => spelledArea(workbook, area))
     .filter((area) => {
       const key = JSON.stringify(area);
