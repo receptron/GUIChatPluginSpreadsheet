@@ -35,11 +35,12 @@ interface Dependent {
 
 /** Every formula cell of the workbook, sheet by sheet in reading order. */
 function formulaCells(workbook: Workbook): FormulaCell[] {
+  const sheetNames = workbook.sheets.map((sheet) => sheet.name);
   return workbook.sheets.flatMap((sheet, index) =>
     sheet.data.flatMap((row, rowIndex) =>
       row.flatMap((cell, colIndex) => {
         const formula = formulaIn(cell);
-        return formula === null ? [] : [{ sheet: index, row: rowIndex, col: colIndex, formula, areas: referencedAreas(formula, sheet.name) }];
+        return formula === null ? [] : [{ sheet: index, row: rowIndex, col: colIndex, formula, areas: referencedAreas(formula, sheet.name, sheetNames) }];
       }),
     ),
   );
