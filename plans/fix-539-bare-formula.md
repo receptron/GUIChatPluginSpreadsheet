@@ -10,8 +10,8 @@ Before calculation, every bare value is read as `{ v: value }`. A `null` gap and
 
 ## Change
 
-- `src/engine/bareCells.ts` (new, pure): `bareCellsAsObjects(rows)`.
-- `src/engine/calculator.ts`: `openSheet` applies it to the sheet and to every other sheet before date preparation. This is the one path every calculation (the View, the reply, explain) takes.
+- `src/engine/bareCells.ts` (new, pure): `bareCellAsObject(cell)`.
+- `src/engine/sheetPreparation.ts`: `preprocessDates` reads each cell through it, in the pass it already makes over every cell of every sheet before calculation. This is the one path every calculation (the View, the reply, explain) takes.
 
 ## Tests
 
