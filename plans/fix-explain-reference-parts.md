@@ -26,8 +26,9 @@ cell or range, the same in brackets (`(A1)`), a union (`(A1:A2,B1)`), a referenc
 
 ## Verification
 
-- `tests/core/…` or `tests/engine/…` next to the existing formulaParts tests: the issue's lines, each
-  reference form left out, calculations around them still shown (`SUM(Jan:Feb!A1)*2` at the top level,
-  `IF(A1>0,(A1,A2))`).
+- `tests/core/test_formulaParts.ts`: each reference form left out, calculations around them still
+  shown (`SUM(Jan:Feb!A1)*2` at the top level, `IF(A1>0,(A1,A2),(A1)+1)`), `isSheetSpanReference`
+  both ways, and a generated check that the parts do not depend on the form a reference argument is
+  written in (`PARTS_SEED`).
 - Main against the branch over generated formulas: only arguments that are references in one of
   these forms stop being listed.
