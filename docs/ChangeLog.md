@@ -1,5 +1,33 @@
 # ChangeLog
 
+## @gui-chat-plugin/spreadsheet@5.4.0 — 2026-12-03
+
+The rest of Excel's engineering, bond, byte-text and information functions now answer where they were `#NAME?`. A reference that IF, CHOOSE, LET, INDEX or brackets hand on is read as that reference, as in Excel, so ROW, ISREF, COUNTIF, MATCH, the range operator and the like answer as they do for the reference written. *Changed behaviour* lists what a workbook can notice.
+
+### Added
+
+- **Bessel and complex-number functions** (#487): `BESSELI`, `BESSELJ`, `BESSELK`, `BESSELY`, `COMPLEX` and every `IM*` function on Microsoft's list.
+- **Bond and security functions** (#491): the `COUP*` dates, `PRICE`, `YIELD`, `DURATION`, `MDURATION`, `ACCRINT`, `PRICEMAT`, `YIELDMAT`, `ACCRINTM`, `DISC`, `INTRATE`, `RECEIVED`, `PRICEDISC`, `YIELDDISC`, `TBILLEQ`, `TBILLPRICE` and `TBILLYIELD`, checked against answers Excel recorded.
+- **Odd periods and French depreciation** (#494): `ODDFPRICE`, `ODDFYIELD`, `ODDLPRICE`, `ODDLYIELD`, `AMORLINC` and `AMORDEGRC`.
+- **Byte-text functions** (#496): `LENB`, `LEFTB`, `RIGHTB`, `MIDB`, `FINDB`, `SEARCHB`, `REPLACEB`, `ASC`, `DBCS`, `JIS` and `PHONETIC`. A character counts two bytes as Excel counts it with Japanese as the default language (`LENB("熊本")` is 4); other text answers as the function without B.
+- **CELL and INFO** (#498): `CELL` answers `address`, `col`, `row`, `contents`, `type`, `prefix`, `filename`, `format`, `color` and `parentheses`; `INFO` answers `numfile` and `recalc`. Types nothing here keeps are `#N/A`.
+
+### Changed behaviour
+
+- **A reference handed on by a choosing call** (#493, #511): IF, IFS, CHOOSE, SWITCH and LET answer the reference they choose. `=ROW(IF(TRUE,A5))` is 5, `=SUM(A1:CHOOSE(2,A2,A3))` adds the range, `=COUNTIF(IF(TRUE,A1),">0")` and `=MATCH(3,IF(TRUE,A1),0)` read A1 as written, and `=COUNTA(IF(TRUE,A2:B3))` skips the empty cells.
+- **A LET name bound to a reference call** (#497): a name bound to INDEX, OFFSET, INDIRECT, a choosing call or a LET stands for that reference (`=LET(x,INDEX(A1:A5,3),ROW(x))` is 3).
+- **INDEX with a row or column of 0** (#508) gives the whole column, row or range to ROW, COLUMN, ISREF, CELL and the like (`=ISREF(INDEX(B2:B4,0,0))` is TRUE).
+- **An empty cell INDEX, OFFSET or INDIRECT picks reads as empty** (#510): `=INDEX(A1:A3,3)&"!"` is `!` and ISBLANK is TRUE when A3 is empty; the whole formula still shows 0.
+- **A reference in brackets** (#509): `(A3)` is read as A3 written, so `=AVERAGE((A3))` with A3 empty is `#DIV/0!` and `=COUNT((A3),1)` is 1.
+- **A range naming its sheet at both ends** (#506): `=SUM(Data!A1:Data!A2)` reads Data's range, with any case and quoting; two different sheets at the ends are `#REF!`. Ranges across several sheets (`Sheet1:Sheet2!A1`) answer as before.
+
+### Fixed
+
+- **A formula between a chain of formulas** (#504): INDEX, OFFSET, LET, INDIRECT or XLOOKUP between formula cells could answer 0 and report a circular reference where there was none.
+- **ERF and ERFC near 1** (#490): `ERF(x) + ERFC(x)` is 1 to the last digits.
+
+npm: [`@gui-chat-plugin/spreadsheet@5.4.0`](https://www.npmjs.com/package/@gui-chat-plugin/spreadsheet/v/5.4.0)
+
 ## @gui-chat-plugin/spreadsheet@5.3.0 — 2026-12-02
 
 The card follows the host's light or dark appearance and reads as a finished product. Engineering, database, financial and workbook-reading functions that were `#NAME?` now work. A circular reference shows `#REF!` across its loop and the reply names it, and several answers now match Excel where they did not. *Changed behaviour* lists what a workbook can notice.
