@@ -5,6 +5,7 @@ import { columnToIndex } from "../engine/parser";
 import { UNQUOTED_SHEET_NAME } from "../engine/sheetReference";
 import { sheetNameMatching } from "../engine/sheetNames";
 import { boundWholeReferences } from "../engine/wholeReferences";
+import { withSheetNamedOnceAtEnds } from "../engine/sheetRangeEnds";
 
 /** A rectangle of one sheet, rows and columns 0-based and inclusive. */
 export interface CellArea {
@@ -50,7 +51,7 @@ function areaOf(match: RegExpMatchArray, ownSheet: string): CellArea {
 
 /** The cells and ranges a formula's text names, string literals left out. */
 export function referencedAreas(formula: string, ownSheet: string): CellArea[] {
-  const bounded = boundWholeReferences(formula, () => EXCEL_SHEET);
+  const bounded = boundWholeReferences(withSheetNamedOnceAtEnds(formula), () => EXCEL_SHEET);
   const parts = bounded.split(/("(?:[^"]|"")*(?:"|$))/);
   return parts.flatMap((part, index) => (index % 2 === 1 ? [] : [...part.matchAll(REFERENCE)].map((match) => areaOf(match, ownSheet))));
 }
