@@ -4,7 +4,8 @@
 import { arrayOperands, type CallNames } from "../engine/arrayExpression";
 import { maskStringLiterals, parseFunctionArgs } from "../engine/expressionText";
 import { isCallableName } from "../engine/registry";
-import { isSoleReference } from "../engine/spillCandidate";
+import { unionPieces } from "../engine/referenceAreas";
+import { isSheetSpanReference } from "../engine/threeDReferences";
 import { withSheetNamedOnceAtEnds } from "../engine/sheetRangeEnds";
 
 /** Every call counts here, whether or not it answers a table. */
@@ -18,10 +19,14 @@ const BARE_NAME = /^[\p{L}_][\p{L}\p{N}_.]*$/u;
 // A name LET or LAMBDA binds means nothing outside them, so nothing inside them is evaluated alone.
 const BINDS_NAMES = /(?<![\p{L}\p{N}_.])(?:LET|LAMBDA)\s*\(/iu;
 
-/** Whether an argument is worth a value of its own: not a literal, a sole reference, a bare name or an array constant. */
+/** Whether an argument is only a reference: a cell or range, in brackets or not, a union, or one across sheets.
+ *  Its cells are listed as what the formula reads; alone it is #VALUE! where it is a union or across sheets. */
+const isReferenceOnly = (argument: string): boolean => unionPieces(argument) !== null || isSheetSpanReference(argument);
+
+/** Whether an argument is worth a value of its own: not a literal, a reference, a bare name or an array constant. */
 function isCalculation(argument: string): boolean {
   if (argument === "" || argument.startsWith("{")) return false;
-  return ![NUMBER, STRING, LOGICAL_OR_ERROR, BARE_NAME].some((pattern) => pattern.test(argument)) && !isSoleReference(argument);
+  return ![NUMBER, STRING, LOGICAL_OR_ERROR, BARE_NAME].some((pattern) => pattern.test(argument)) && !isReferenceOnly(argument);
 }
 
 /** The calls written outside every other call's arguments, in the order written. */

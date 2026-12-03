@@ -3,6 +3,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { formulaParts } from "../../src/core/formulaParts.js";
+import { isSheetSpanReference } from "../../src/engine/threeDReferences.js";
+import { pick, seededRandom } from "../engine/seededRandom.js";
 
 describe("formulaParts", () => {
   it("is the calls written at the top of a formula", () => {
@@ -39,6 +41,19 @@ describe("formulaParts", () => {
     assert.deepEqual(formulaParts(`=CHOOSE(1,${literals.join(",")})`), []);
   });
 
+  it("leaves out a reference in any form: in brackets, a union, or across sheets (#525)", () => {
+    const references = ["(A1)", "((B2:C3))", "(A1:A2,B1)", "(Jan!A1,'Q 1'!B2:B3)", "Jan:Feb!A1", "'Jan:Feb'!A1:B2", "jan:FEB!A:A", "Jan:Feb!1:2"];
+    assert.deepEqual(formulaParts(`=SUM(${references.join(",")})`), []);
+    assert.deepEqual(formulaParts("=SUM(Jan:Feb!A1)"), []);
+    assert.deepEqual(formulaParts("=SUM((Jan!A1,Jan!A2))"), []);
+  });
+
+  it("still shows the calculations around such a reference", () => {
+    assert.deepEqual(formulaParts("=SUM(Jan:Feb!A1)*2"), ["SUM(Jan:Feb!A1)"]);
+    assert.deepEqual(formulaParts("=IF(A1>0,(A1,A2),(A1)+1)"), ["A1>0", "(A1)+1"]);
+    assert.deepEqual(formulaParts("=SUM(Jan:Feb!A1*2,(A1,A2))"), ["Jan:Feb!A1*2"]);
+  });
+
   it("leaves out a bare name: a function handed to another, or a name bound elsewhere", () => {
     assert.deepEqual(formulaParts("=GROUPBY(A2:A9,B2:B9,SUM)"), []);
     assert.deepEqual(formulaParts("=ROLLING(B2:B9,3,AVERAGE)+MAX(B2:B9)"), ["ROLLING(B2:B9,3,AVERAGE)", "MAX(B2:B9)"]);
@@ -68,5 +83,49 @@ describe("formulaParts", () => {
     assert.deepEqual(formulaParts("="), []);
     assert.deepEqual(formulaParts(""), []);
     assert.deepEqual(formulaParts("=SUM(A1"), []);
+  });
+});
+
+describe("isSheetSpanReference", () => {
+  it("is a whole reference across sheets, quoted or not, in any case", () => {
+    ["Jan:Feb!A1", "'Jan:Feb'!A1:B2", "'My Jan':'My Feb'!A1", "jan:FEB!A:A", "Jan:Feb!1:2", " Jan:Feb!$A$1 "].forEach((text) =>
+      assert.equal(isSheetSpanReference(text), true, text),
+    );
+  });
+
+  it("is not a reference on one sheet, a calculation, a range of cells or text holding a span", () => {
+    ["Jan!A1", "A1:B2", "Jan:Feb!A1*2", "SUM(Jan:Feb!A1)", "A1:B2!C3", '"Jan:Feb!A1"', "Jan:Feb", ""].forEach((text) =>
+      assert.equal(isSheetSpanReference(text), false, text),
+    );
+  });
+});
+
+// The parts of a formula do not depend on how a reference argument is written. Rerun with PARTS_SEED=<seed>.
+const baseSeed = Number(process.env.PARTS_SEED ?? Date.now() % 1_000_000);
+const CALLS = ["SUM", "MAX", "IF", "CHOOSE", "COUNT", "AVERAGE"];
+const CALCULATIONS = ["A1*2", "SUM(B1:B3)", 'C1&"x"', "D1>0", "ABS(E1)"];
+const AREAS = ["A1", "B2:C3", "$D$4", "A:A", "2:3"];
+const FORMS: ((area: string) => string)[] = [
+  (area) => area,
+  (area) => `(${area})`,
+  (area) => `((${area}))`,
+  (area) => `(${area},Z9)`,
+  (area) => `Jan:Feb!${area}`,
+  (area) => `'Jan:Feb'!${area}`,
+];
+const CASES = 300;
+
+describe(`formulaParts over generated calls (seed ${baseSeed})`, () => {
+  it("gives the same parts whichever form each reference argument is written in", () => {
+    const random = seededRandom(baseSeed);
+    Array.from({ length: CASES }).forEach(() => {
+      const slots = Array.from({ length: 1 + Math.floor(random() * 4) }, () =>
+        random() < 0.5 ? { area: pick(random, AREAS) } : { calculation: pick(random, CALCULATIONS) },
+      );
+      const written = (form: (area: string) => string): string =>
+        `=${pick(seededRandom(slots.length), CALLS)}(${slots.map((slot) => ("area" in slot ? form(slot.area) : slot.calculation)).join(",")})`;
+      const plain = formulaParts(written(FORMS[0] ?? ((area) => area)));
+      FORMS.forEach((form) => assert.deepEqual(formulaParts(written(form)), plain, `seed ${baseSeed}: ${written(form)}`));
+    });
   });
 });
