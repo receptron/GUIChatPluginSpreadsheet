@@ -20,7 +20,7 @@ An agent that writes `r` or `c` (common names for a row and a column) gets no hi
 
 One pure function, `isValidName` in `src/engine/boundNames.ts`, decides whether a name may be bound. Every binder routes through it: LET, a LAMBDA called directly, a LAMBDA bound to a LET name, and a LAMBDA given to MAP, BYROW, BYCOL, REDUCE, SCAN, MAKEARRAY, GROUPBY, PIVOTBY and the other functions that take one.
 
-A LAMBDA with a parameter that is not allowed is `#NAME?` wherever it is written, before its argument count is checked.
+A LAMBDA with a parameter that is not allowed is `#NAME?` wherever it is evaluated, before its argument count is checked. A LET that binds such a LAMBDA to a name is `#NAME?`, as a LET with a name that is not allowed is. `LAMBDA` given by name (`MAKEARRAY(2,2,LAMBDA)`) is given values as its parameters, so it is `#NAME?` too (it was `#CALC!`).
 
 What the rule rejects:
 
