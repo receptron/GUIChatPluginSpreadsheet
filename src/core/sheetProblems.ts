@@ -23,7 +23,7 @@ const kindOf = (value: unknown): string => {
 
 const rowProblem = (row: unknown, rowIndex: number): string | null => {
   if (!Array.isArray(row)) return `row ${rowIndex + 1} is ${kindOf(row)}, not an array of cells (write an empty row as [])`;
-  const cellIndex = row.findIndex((cell) => !isStorableCell(cell));
+  const cellIndex = row.findIndex((cell, index) => index in row && !isStorableCell(cell));
   if (cellIndex < 0) return null;
   return `cell ${indexToColumn(cellIndex)}${rowIndex + 1} is ${kindOf(row[cellIndex])}, not { v: value }, a value or null`;
 };

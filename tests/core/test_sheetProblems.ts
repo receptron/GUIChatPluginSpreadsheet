@@ -15,6 +15,8 @@ describe("sheetProblem accepts", () => {
     ["cells of every stored form", { name: "S", data: [[{ v: 1 }, { v: "=A1+1", f: "0.0" }, {}, { v: null }, "bare", 2, true, null]] }],
     ["an empty row", { name: "S", data: [[{ v: 1 }], [], [{ v: 2 }]] }],
     ["extra keys on a sheet", { name: "S", data: [[1]], functions: [] }],
+    ["a row with a hole, which isSheet skips", { name: "S", data: [[1, , 2]] }],
+    ["data with a hole", { name: "S", data: [[1], , [2]] }],
   ];
   accepted.forEach(([label, sheet]) => it(label, () => assert.equal(sheetProblem(sheet, 0), null)));
 });
@@ -55,13 +57,27 @@ const anyValue = (random: Random): unknown =>
   pick(random, [null, 0, 1, "", "x", "=A1", true, {}, [], { v: 1 }, { v: null }, { v: [1] }, { f: "0" }, { f: 1 }, { v: "a", f: "0" }]);
 
 const generatedRow = (random: Random): unknown =>
-  random() < 0.2 ? anyValue(random) : Array.from({ length: Math.floor(random() * MAX_CELLS) }, () => anyValue(random));
+  random() < 0.2
+    ? anyValue(random)
+    : withHole(
+        random,
+        Array.from({ length: Math.floor(random() * MAX_CELLS) }, () => anyValue(random)),
+      );
 
 const generatedSheet = (random: Random): unknown => {
   const data = random() < 0.1 ? anyValue(random) : Array.from({ length: Math.floor(random() * MAX_ROWS) }, () => generatedRow(random));
   if (random() < 0.1) return anyValue(random);
   const sheet = random() < 0.1 ? { name: "S" } : { name: "S", data };
   return random() < 0.2 ? { ...sheet, name: pick(random, ["", 1, null]) } : sheet;
+};
+
+const HOLE_SHARE = 0.1;
+
+const withHole = (random: Random, cells: unknown[]): unknown[] => {
+  if (cells.length === 0 || random() >= HOLE_SHARE) return cells;
+  const holed = [...cells];
+  delete holed[Math.floor(random() * holed.length)];
+  return holed;
 };
 
 const hasRows = (sheet: unknown): boolean => isSheet(sheet) && sheet.name !== "" && sheet.data.length > 0;
