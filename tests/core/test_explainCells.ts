@@ -116,6 +116,13 @@ describe("a cell asked about wrongly", () => {
     assert.equal(explainOne(WORKBOOK, "Nope!A1"), 'Nope!A1: the workbook has no sheet named "Nope".');
   });
 
+  it("is not a cell outside Excel's rows and columns, and the last cell still is", () => {
+    ["A0", "XFE1", "A1048577", "Summary!A0", "$A$0"].forEach((place) =>
+      assert.equal(explainOne(WORKBOOK, place), `"${place}" is not a cell: Excel's rows run 1 to 1048576 and its columns A to XFD.`),
+    );
+    assert.equal(explainOne(WORKBOOK, "XFD1048576"), "Summary!XFD1048576 is blank.");
+  });
+
   it("is quoted only in part", () => {
     const long = "x".repeat(EXPLAIN_QUOTE_LIMIT * 2);
     assert.equal(explainOne(WORKBOOK, long), `"${"x".repeat(EXPLAIN_QUOTE_LIMIT)}…" is not one cell such as Summary!B4.`);

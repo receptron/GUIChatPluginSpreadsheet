@@ -1,0 +1,159 @@
+// What an agent asked about in explain, dependents and goalSeek, as presentSpreadsheet reads it.
+
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { ASKED_PROBLEMS_LISTED, askedCells, askedGoalSeeks, askedProblemsNote, describeValue } from "../../src/core/askedRequests.js";
+import { executeSpreadsheet } from "../../src/core/plugin.js";
+import { EXPLAIN_QUOTE_LIMIT } from "../../src/core/explainText.js";
+import type { SpreadsheetArgs, SpreadsheetSheet } from "../../src/core/types.js";
+
+const NOTHING = { requests: [], problems: [] };
+const GOAL_SEEK_SHAPE = '{ "cell": "Model!C1", "value": 100, "changing": "Inputs!B1" }';
+
+describe("describeValue", () => {
+  it("names each kind of value", () => {
+    assert.equal(describeValue(undefined), "missing");
+    assert.equal(describeValue(null), "null");
+    assert.equal(describeValue("B1"), 'the text "B1"');
+    assert.equal(describeValue(5), "the number 5");
+    assert.equal(describeValue(Number.NaN), "the number NaN");
+    assert.equal(describeValue(true), "true");
+    assert.equal(describeValue([1]), "a list");
+    assert.equal(describeValue({ a: 1 }), "an object");
+  });
+
+  it("quotes long text only in part", () => {
+    assert.equal(describeValue("x".repeat(EXPLAIN_QUOTE_LIMIT * 2)), `the text "${"x".repeat(EXPLAIN_QUOTE_LIMIT)}…"`);
+  });
+});
+
+describe("askedCells", () => {
+  it("asks for nothing when the field is absent or null", () => {
+    assert.deepEqual(askedCells("explain", undefined), NOTHING);
+    assert.deepEqual(askedCells("explain", null), NOTHING);
+    assert.deepEqual(askedCells("explain", []), NOTHING);
+  });
+
+  it("reads a list of texts, a malformed cell name included (its own line says what is wrong with it)", () => {
+    assert.deepEqual(askedCells("explain", ["A1", "S!B2", "", "A0"]), { requests: ["A1", "S!B2", "", "A0"], problems: [] });
+  });
+
+  it("says what was wrong with a field that is not a list", () => {
+    const expected = (what: string): string => `dependents must be a list of cells such as ["Summary!B4"], not ${what}.`;
+    assert.deepEqual(askedCells("dependents", "A1"), { requests: [], problems: [expected('the text "A1"')] });
+    assert.deepEqual(askedCells("dependents", { cell: "A1" }), { requests: [], problems: [expected("an object")] });
+    assert.deepEqual(askedCells("dependents", 3), { requests: [], problems: [expected("the number 3")] });
+    assert.deepEqual(askedCells("dependents", false), { requests: [], problems: [expected("false")] });
+  });
+
+  it("keeps the texts of a list and names each entry that is not one, by its place", () => {
+    assert.deepEqual(askedCells("explain", ["A1", 5, null, ["B1"], "C1"]), {
+      requests: ["A1", "C1"],
+      problems: [
+        'explain entry 2 is the number 5, not a cell such as "Summary!B4".',
+        'explain entry 3 is null, not a cell such as "Summary!B4".',
+        'explain entry 4 is a list, not a cell such as "Summary!B4".',
+      ],
+    });
+  });
+});
+
+describe("askedGoalSeeks", () => {
+  it("asks for nothing when the field is absent or null", () => {
+    assert.deepEqual(askedGoalSeeks(undefined), NOTHING);
+    assert.deepEqual(askedGoalSeeks(null), NOTHING);
+  });
+
+  it("reads well-formed entries, extra keys kept", () => {
+    const request = { cell: "B1", value: 3, changing: "A1", extra: true };
+    assert.deepEqual(askedGoalSeeks([request, { cell: "B1", value: -0.5, changing: "A1" }]), {
+      requests: [request, { cell: "B1", value: -0.5, changing: "A1" }],
+      problems: [],
+    });
+  });
+
+  it("says what was wrong with a field that is not a list", () => {
+    const expected = (what: string): string => `goalSeek must be a list such as [${GOAL_SEEK_SHAPE}], not ${what}.`;
+    assert.deepEqual(askedGoalSeeks({ cell: "B1", value: 3, changing: "A1" }), { requests: [], problems: [expected("an object")] });
+    assert.deepEqual(askedGoalSeeks("B1"), { requests: [], problems: [expected('the text "B1"')] });
+  });
+
+  it("names each entry that is not an object", () => {
+    assert.deepEqual(askedGoalSeeks([null, "B1", [1]]).problems, [
+      `goalSeek entry 1 is null, not an object such as ${GOAL_SEEK_SHAPE}.`,
+      `goalSeek entry 2 is the text "B1", not an object such as ${GOAL_SEEK_SHAPE}.`,
+      `goalSeek entry 3 is a list, not an object such as ${GOAL_SEEK_SHAPE}.`,
+    ]);
+  });
+
+  it("names every field of an entry that is wrong, and runs none of it", () => {
+    const asked = askedGoalSeeks([
+      { cell: "B1", value: "100", changing: "A1" },
+      { cell: "B1", value: Number.POSITIVE_INFINITY, changing: "A1" },
+      { value: 1 },
+      { cell: 3, value: Number.NaN, changing: null },
+    ]);
+    assert.deepEqual(asked.requests, []);
+    assert.deepEqual(asked.problems, [
+      'goalSeek entry 1: "value" is the text "100", not a finite number.',
+      'goalSeek entry 2: "value" is the number Infinity, not a finite number.',
+      'goalSeek entry 3: "cell" is missing, not a cell name; "changing" is missing, not a cell name.',
+      'goalSeek entry 4: "cell" is the number 3, not a cell name; "value" is the number NaN, not a finite number; "changing" is null, not a cell name.',
+    ]);
+  });
+
+  it("runs the well-formed entries beside malformed ones", () => {
+    const asked = askedGoalSeeks([{ cell: "B1" }, { cell: "B1", value: 2, changing: "A1" }]);
+    assert.deepEqual(asked.requests, [{ cell: "B1", value: 2, changing: "A1" }]);
+    assert.equal(asked.problems.length, 1);
+  });
+});
+
+describe("askedProblemsNote", () => {
+  it("is empty when everything was read", () => {
+    assert.equal(askedProblemsNote([]), "");
+  });
+
+  it("lists at most ASKED_PROBLEMS_LISTED lines and counts the rest", () => {
+    const lines = Array.from({ length: ASKED_PROBLEMS_LISTED + 2 }, (_, index) => `line ${index + 1}`);
+    const note = askedProblemsNote(lines);
+    assert.ok(note.startsWith("\nWhat was asked that could not be read, so it is not answered below:\n- line 1\n"));
+    assert.ok(note.includes(`- line ${ASKED_PROBLEMS_LISTED}\n- and 2 more.`));
+    assert.ok(!note.includes(`line ${ASKED_PROBLEMS_LISTED + 1}`));
+  });
+
+  it("lists exactly ASKED_PROBLEMS_LISTED lines without a count", () => {
+    const note = askedProblemsNote(Array.from({ length: ASKED_PROBLEMS_LISTED }, () => "x"));
+    assert.ok(!note.includes("more."));
+  });
+});
+
+describe("the reply", () => {
+  const sheets: SpreadsheetSheet[] = [{ name: "S", data: [[{ v: 1 }, { v: "=A1*2" }]] }];
+  const reply = async (asked: Record<string, unknown>): Promise<string> => {
+    const args: SpreadsheetArgs = { title: "T", sheets, ...asked };
+    return (await executeSpreadsheet({}, args)).message;
+  };
+
+  it("says what could not be read, ahead of the answers", async () => {
+    const message = await reply({ explain: "A1", goalSeek: { cell: "B1", value: 3, changing: "A1" }, dependents: ["A1"] });
+    assert.ok(message.includes('- explain must be a list of cells such as ["Summary!B4"], not the text "A1".'));
+    assert.ok(message.includes(`- goalSeek must be a list such as [${GOAL_SEEK_SHAPE}], not an object.`));
+    assert.ok(message.indexOf("could not be read") < message.indexOf("The cells that read the cells asked about"));
+  });
+
+  it("answers a place outside the sheet as not a cell", async () => {
+    const message = await reply({ explain: ["A0", "XFE1"], dependents: ["A1048577"] });
+    assert.ok(message.includes(`- "A0" is not a cell: Excel's rows run 1 to 1048576 and its columns A to XFD.`));
+    assert.ok(message.includes(`- "XFE1" is not a cell`));
+    assert.ok(message.includes(`- "A1048577" is not a cell`));
+    assert.ok(!message.includes("is blank"));
+  });
+
+  it("says nothing extra for well-formed requests", async () => {
+    const message = await reply({ explain: ["B1"], goalSeek: [{ cell: "B1", value: 4, changing: "A1" }] });
+    assert.ok(!message.includes("could not be read"));
+    assert.ok(message.includes("S!B1 = 2, from =A1*2."));
+    assert.ok(message.includes("Goal seek: S!B1 = 4 when S!A1 = 2"));
+  });
+});
