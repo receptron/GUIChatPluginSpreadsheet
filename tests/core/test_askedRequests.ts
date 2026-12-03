@@ -58,6 +58,20 @@ describe("askedCells", () => {
   });
 });
 
+describe("a list with holes", () => {
+  it("names each hole as a missing entry, and runs the entries present", () => {
+    const cells: unknown[] = ["A1"];
+    cells[2] = "B1";
+    assert.deepEqual(askedCells("explain", cells), { requests: ["A1", "B1"], problems: ['explain entry 2 is missing, not a cell such as "Summary!B4".'] });
+    const seeks: unknown[] = [];
+    seeks[1] = { cell: "B1", value: 2, changing: "A1" };
+    assert.deepEqual(askedGoalSeeks(seeks), {
+      requests: [{ cell: "B1", value: 2, changing: "A1" }],
+      problems: [`goalSeek entry 1 is missing, not an object such as ${GOAL_SEEK_SHAPE}.`],
+    });
+  });
+});
+
 describe("askedGoalSeeks", () => {
   it("asks for nothing when the field is absent or null", () => {
     assert.deepEqual(askedGoalSeeks(undefined), NOTHING);

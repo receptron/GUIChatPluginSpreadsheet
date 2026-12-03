@@ -25,16 +25,20 @@ export function describeValue(value: unknown): string {
   return Array.isArray(value) ? "a list" : "an object";
 }
 
+/** A list's entries with every hole read as missing, since flatMap and filter skip holes. */
+const entriesOf = (list: unknown[]): unknown[] => Array.from(list);
+
 const isAbsent = (raw: unknown): boolean => raw === undefined || raw === null;
 
 /** The cells asked for in `field`: a list of texts such as ["Summary!B4"]. */
 export function askedCells(field: string, raw: unknown): Asked<string> {
   if (isAbsent(raw)) return { requests: [], problems: [] };
   if (!Array.isArray(raw)) return { requests: [], problems: [`${field} must be a list of cells such as ["Summary!B4"], not ${describeValue(raw)}.`] };
-  const problems = raw.flatMap((entry, index) =>
+  const entries = entriesOf(raw);
+  const problems = entries.flatMap((entry, index) =>
     typeof entry === "string" ? [] : [`${field} entry ${index + 1} is ${describeValue(entry)}, not a cell such as "Summary!B4".`],
   );
-  return { requests: raw.filter((entry): entry is string => typeof entry === "string"), problems };
+  return { requests: entries.filter((entry): entry is string => typeof entry === "string"), problems };
 }
 
 /** What is wrong with each field of one goal seek entry; none when it can be run. */
@@ -58,8 +62,9 @@ const isGoalSeekRequest = (entry: unknown): entry is GoalSeekRequest => isRecord
 export function askedGoalSeeks(raw: unknown): Asked<GoalSeekRequest> {
   if (isAbsent(raw)) return { requests: [], problems: [] };
   if (!Array.isArray(raw)) return { requests: [], problems: [`goalSeek must be a list such as [${GOAL_SEEK_SHAPE}], not ${describeValue(raw)}.`] };
-  const problems = raw.flatMap((entry, index) => goalSeekEntryProblem(entry, index) ?? []);
-  return { requests: raw.filter(isGoalSeekRequest), problems };
+  const entries = entriesOf(raw);
+  const problems = entries.flatMap((entry, index) => goalSeekEntryProblem(entry, index) ?? []);
+  return { requests: entries.filter(isGoalSeekRequest), problems };
 }
 
 /** The text a reply carries about the requests it could not read, or "" when there are none. */
