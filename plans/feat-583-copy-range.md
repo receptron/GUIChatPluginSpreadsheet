@@ -13,7 +13,7 @@ The card offered no way to take a block of cells elsewhere. A person who wanted 
   - `rangeAsTsv` writes the range as one line per row, cells split by tabs. A cell past the data is empty, so the block keeps its shape.
   - `displayTexts` gives each calculated cell the text the table shows, using SheetJS's own cell formatter. The table is drawn by SheetJS from the same values.
 - `src/vue/useCellSelection.ts`: `copyText` calculates the sheet with display formatting at copy time and returns the selection's text. It returns null when nothing is selected.
-- `src/vue/editableTarget.ts` (new): `isEditableTarget`, so a copy from a text field is left to the browser. `useMiniEditor.ts` still holds its own copy of the same check. Moving that one here touches the lines open PR #570 changes, so it waits for #570.
+- `src/vue/editableTarget.ts` (new): `isEditableTarget`, moved out of `useMiniEditor.ts` with its body unchanged, so the editor's arrow keys and the copy listener share one check.
 - `src/vue/View.vue`: a `copy` listener on the document. With a selection shown and the focus outside a text field, it puts the text on the clipboard. Otherwise the browser copies as before.
 
 ## Tests
