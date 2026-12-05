@@ -74,7 +74,11 @@
           </div>
 
           <!-- Spreadsheet table -->
-          <div ref="tableContainer" :class="TABLE_CLASSES" @mousedown="handleTableMouseDown" @click="handleTableClick" v-html="renderedHtml"></div>
+          <div v-if="sortState" :class="SORT_NOTICE_CLASSES" role="status">
+            <span class="min-w-0 flex-1">{{ t.sortedNotice(indexToCol(sortState.col), sortState.direction) }}</span>
+            <button :class="SORT_RESET_CLASSES" @click="sortState = null">{{ t.showStoredOrder }}</button>
+          </div>
+          <div ref="tableContainer" :class="TABLE_CLASSES" @mousedown="handleTableMouseDown" @click="handleTableClick" v-html="shownHtml"></div>
           <div v-if="selectionSummaryItems.length > 0" :class="SELECTION_STATUS_CLASSES" role="status">
             <span v-for="item in selectionSummaryItems" :key="item.label">
               {{ item.label }}: <span :class="SELECTION_VALUE_CLASSES">{{ item.value }}</span>
@@ -163,6 +167,8 @@ import {
   SELECTION_VALUE_CLASSES,
   SOURCE_CLASSES,
   SOURCE_SUMMARY_CLASSES,
+  SORT_NOTICE_CLASSES,
+  SORT_RESET_CLASSES,
   TABLE_CLASSES,
   sheetTabClasses,
 } from "./viewClasses";
@@ -180,7 +186,8 @@ import { useCellSelection } from "./useCellSelection";
 import { useActiveCalculation } from "./useActiveCalculation";
 import { useFind } from "./useFind";
 import { isEditableTarget } from "./editableTarget";
-import { cellAddressFromId, cellIdOf, type CellCoord } from "./sheetHeadings";
+import { cellAddressFromId, cellIdOf, columnFromHeadingId, type CellCoord } from "./sheetHeadings";
+import { nextSort, sortedRowOrder, withRowOrder, withSortMark, type SortState } from "./sortView";
 import { revealDelta, visibleSpan, type Span } from "./revealCell";
 
 // Import all spreadsheet functions to populate the function registry
@@ -423,6 +430,12 @@ const indexToCol = indexToColumn;
 // Render the active sheet as HTML table
 const renderedHtml = useRenderedTable({ resolvedSheets, activeSheetIndex, customFunctions, locale, messages: t });
 
+// A click on a column letter sorts the shown rows; only their order on screen changes (sortView.ts).
+const sortState = ref<SortState | null>(null);
+watch(activeSheetIndex, () => {
+  sortState.value = null;
+});
+
 const { values, texts, storedData } = useActiveCalculation({ resolvedSheets, activeSheetIndex, customFunctions, locale });
 
 const {
@@ -432,6 +445,12 @@ const {
   clear: clearSelection,
   copyText: selectionCopyText,
 } = useCellSelection({ values, texts, activeSheetIndex, locale, messages: t, editingCell: miniEditorCell, editorOpen: miniEditorOpen });
+
+const shownHtml = computed(() => {
+  const sort = sortState.value;
+  if (!sort) return renderedHtml.value;
+  return withSortMark(withRowOrder(renderedHtml.value, sortedRowOrder(values.value, sort, locale.value)), sort);
+});
 
 const {
   query: findQuery,
@@ -481,8 +500,16 @@ function handleSelectionCopy(event: ClipboardEvent) {
   event.preventDefault();
 }
 
+function handleHeadingClick(target: EventTarget | null): boolean {
+  const heading = target instanceof Element ? target.closest("th") : null;
+  const col = heading ? columnFromHeadingId(heading.id) : null;
+  if (col === null) return false;
+  sortState.value = nextSort(sortState.value, col);
+  return true;
+}
+
 function handleTableClick(event: MouseEvent) {
-  if (handleExternalLinkClick(event)) return;
+  if (handleExternalLinkClick(event) || handleHeadingClick(event.target)) return;
   const cell = event.target instanceof Element ? event.target.closest("td") : null;
   // Only data cells carry an address; the column letters and row numbers are <th>.
   const address = cell ? cellAddressFromId(cell.id) : null;
@@ -552,7 +579,7 @@ watch(
 // callback stays trivial and the complexity lands on the helpers,
 // each of which is linear.
 watch(
-  [miniEditorOpen, miniEditorCell, referencedCells, renderedHtml, selectedRange, foundCells, currentFound],
+  [miniEditorOpen, miniEditorCell, referencedCells, shownHtml, selectedRange, foundCells, currentFound],
   () => {
     clearCellHighlights(tableContainer.value);
     highlightFound(tableContainer.value, foundCells.value, currentFound.value);
@@ -595,7 +622,7 @@ watch(
 const appearance = useAppearance();
 
 // Numbers line up on the right; the table is re-rendered as HTML, so they are found after each render.
-watch(renderedHtml, () => markNumericCells(tableContainer.value), { flush: "post", immediate: true });
+watch(shownHtml, () => markNumericCells(tableContainer.value), { flush: "post", immediate: true });
 
 // Add keyboard event listener on mount
 onMounted(() => {

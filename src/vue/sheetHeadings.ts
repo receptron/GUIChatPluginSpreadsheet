@@ -35,6 +35,14 @@ export function cellAddressFromId(id: string): CellCoord | null {
   return { row: Number(match[2]) - 1, col: columnToIndex(match[1]) };
 }
 
+const COLUMN_HEADING_ID = new RegExp(`^${CELL_ID_PREFIX}col-([A-Z]+)$`);
+
+/** The column a column letter's id names, or null for any other id. */
+export function columnFromHeadingId(id: string): number | null {
+  const letters = COLUMN_HEADING_ID.exec(id)?.[1];
+  return letters ? columnToIndex(letters) : null;
+}
+
 /** The cells a row's markup holds, in order, read from their ids. */
 const cellsOf = (rowHtml: string): CellCoord[] =>
   [...rowHtml.matchAll(CELL_ID)].flatMap((match) => (match[1] && match[2] ? [{ row: Number(match[2]) - 1, col: columnToIndex(match[1]) }] : []));

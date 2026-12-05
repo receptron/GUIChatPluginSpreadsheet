@@ -42,6 +42,9 @@ const fr: Messages = {
   find: "Rechercher dans la feuille",
   findPosition: (current, total) => `${current} sur ${total}`,
   findNoMatch: "Aucun résultat",
+  sortedNotice: (column, direction) =>
+    `Trié par la colonne ${column}, ordre ${direction === "ascending" ? "croissant" : "décroissant"}. Affichage seulement : les données sont inchangées.`,
+  showStoredOrder: "Ordre enregistré",
 };
 
 export default fr;

@@ -19,6 +19,8 @@ export const TABLE_CLASSES = [
   "[&_thead_th]:top-0 [&_thead_th]:z-[3] [&_thead_th]:h-6 [&_thead_th]:border-b [&_thead_th]:border-r [&_thead_th]:border-b-[var(--ss-border)]",
   "[&_tbody_th]:left-0 [&_tbody_th]:z-[2] [&_tbody_tr:first-child_th]:top-6 [&_tbody_tr:first-child_th]:z-[3] [&_tbody_th]:w-px [&_tbody_th]:min-w-9 [&_tbody_th]:px-2 [&_tbody_th]:border-b [&_tbody_th]:border-r [&_tbody_th]:border-r-[var(--ss-border)] [&_tbody_tr:last-child_th]:border-b-0",
   "[&_th.ss-corner]:left-0 [&_th.ss-corner]:z-[4] [&_th.ss-corner]:w-px [&_th.ss-corner]:min-w-9 [&_th:last-child]:border-r-0",
+  // A column letter sorts the view on click (sortView.ts); the sorted one shows its direction.
+  "[&_thead_th[id]]:cursor-pointer [&_thead_th[id]:hover]:text-[var(--ss-text)] [&_th.ss-sorted]:text-[var(--ss-accent)] [&_th.ss-sorted]:font-semibold [&_th.ss-sorted-ascending]:after:content-['_▲'] [&_th.ss-sorted-descending]:after:content-['_▼']",
   "[&_th.heading-active]:font-semibold [&_th.heading-active]:text-[var(--ss-accent)] [&_thead_th.heading-active]:shadow-[inset_0_-2px_0_var(--ss-accent)] [&_tbody_th.heading-active]:shadow-[inset_-2px_0_0_var(--ss-accent)]",
   "[&_td.ss-num]:text-right [&_td.ss-num]:tabular-nums",
   // An error value (errorCells.ts) reads as one, with its reason on hover; the editing and referenced highlights still win.
@@ -44,6 +46,12 @@ export const FIND_CLASSES = "ml-auto flex shrink items-center gap-2 min-w-0";
 export const FIND_INPUT_CLASSES = `h-8 w-44 min-w-0 px-2.5 border border-[var(--ss-border)] rounded-md bg-[var(--ss-bg)] text-[var(--ss-text)] text-[13px] placeholder:text-[var(--ss-muted)] ${FOCUS_RING}`;
 
 export const FIND_COUNT_CLASSES = "shrink-0 text-[12px] tabular-nums text-[var(--ss-muted)]";
+
+/** The notice over a sorted view, with its button back to the stored order. */
+export const SORT_NOTICE_CLASSES =
+  "mb-2 flex flex-wrap items-center gap-2 rounded-md bg-[var(--ss-notice-bg)] px-3 py-2 text-[13px] text-[var(--ss-notice-text)]";
+
+export const SORT_RESET_CLASSES = "h-7 rounded-md border border-[var(--ss-border)] bg-[var(--ss-bg)] px-2 text-[var(--ss-text)] hover:bg-[var(--ss-bg-hover)]";
 
 const SHEET_TAB = "h-7 px-3 rounded-md cursor-pointer text-[13px] font-medium transition-colors duration-150 border-none";
 

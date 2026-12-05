@@ -43,6 +43,9 @@ const es: Messages = {
   find: "Buscar en la hoja",
   findPosition: (current, total) => `${current} de ${total}`,
   findNoMatch: "Sin coincidencias",
+  sortedNotice: (column, direction) =>
+    `Ordenado por la columna ${column}, ${direction === "ascending" ? "ascendente" : "descendente"}. Solo la vista: los datos no cambian.`,
+  showStoredOrder: "Orden guardado",
 };
 
 export default es;
