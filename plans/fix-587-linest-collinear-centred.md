@@ -23,7 +23,16 @@ spread) was left out, and LINEST answered slope 0 where SLOPE answers 0.8.
 - A column the old rule kept and the new rule leaves out: only in a design with at least as many
   columns as rows, where an earlier column is now kept and the row limit is reached sooner.
 - A column the old rule left out and the new rule keeps: a column far from 0 against its spread.
-- Where the kept columns are the same, every answer is identical.
+- Where the kept columns are the same, the answers differ only in their last digits, from the
+  second projection pass below.
+
+## Second projection pass (`src/engine/functions/projection.ts`, pure)
+
+Keeping columns far from 0 exposed a loss the old rule hid by leaving them out: once a column's sum
+passes 2^52, its mean is off by a part of its spread, what one Gram–Schmidt pass leaves is not
+orthogonal to the constant, and the slope is wrong in its fifth digit (x near 1E15, found in review).
+`projectedOut` now projects twice and adds the second pass's shares to the first ("twice is enough"),
+for every column and for y. It never changes which columns are kept.
 
 ## Verification
 
@@ -32,8 +41,13 @@ spread) was left out, and LINEST answered slope 0 where SLOPE answers 0.8.
   the kept flags and every value of the fit.
 - Newly kept columns checked against exact rational least squares over the cells' doubles
   (python3, `fractions.Fraction`), and against `numpy.linalg.lstsq`.
-- Tests: `tests/engine/test_collinearity.ts` (the rule both ways) and in `tests/engine/test_linest.ts`
-  the issue's case, a generated property over whole-number x near 1.7E12 against SLOPE and
+- One pass beside two over generated designs, both against exact least squares: the kept flags never
+  differ; the worst error falls; the cases where two passes are worse are ill-conditioned designs
+  (condition number near 1E9), where errors of that size are expected of either.
+- Tests: `tests/engine/test_projection.ts` (the residual of whole numbers up to 2^53 is their exact
+  deviations, a generated property; the edges: no basis, a vector in the basis, zero, NaN, empty),
+  `tests/engine/test_collinearity.ts` (the rule both ways) and in `tests/engine/test_linest.ts`
+  the issue's case, x near 1E15 to every digit, a generated property over whole-number x near 1.7E12 against SLOPE and
   INTERCEPT, and a generated property that a column twice another or of one value is still left out.
 
 ## Ground truth
