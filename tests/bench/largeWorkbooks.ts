@@ -1,0 +1,86 @@
+// Times calculation and the tool reply over generated workbooks of growing size. Run on demand,
+// not in CI, and compare a change against its base under the same machine load (`uptime`):
+//   yarn bench [shape|all] [rows,rows,…] [calculate|reply|both]
+//   node --cpu-prof --import tsx/esm tests/bench/largeWorkbooks.ts lookups 1000 calculate
+
+import { calculateWorkbook } from "../../src/engine/index.ts";
+import type { SheetData, SpreadsheetCell } from "../../src/engine/types.ts";
+import { executeSpreadsheet } from "../../src/core/plugin.ts";
+
+const DEFAULT_SIZES = "250,500,1000,2000";
+const CHAINED_SHEETS = 4;
+const VALUE_MODULUS = 13;
+const VALUE_STEP = 7;
+
+const formula = (text: string): SpreadsheetCell => ({ v: text });
+const rowNumbers = (rows: number): number[] => Array.from({ length: rows }, (_, index) => index + 1);
+
+/** A running total, a sum per row and a SUMIFS over the whole column. */
+const columnFormulas = (rows: number): SheetData[] => [
+  {
+    name: "S",
+    data: rowNumbers(rows).map((r) => [
+      r,
+      (r * VALUE_STEP) % VALUE_MODULUS,
+      formula(r === 1 ? "=B1" : `=C${r - 1}+B${r}`),
+      formula(`=SUM(A${r}:B${r})`),
+      formula(`=SUMIFS(B$1:B$${rows},A$1:A$${rows},">"&A${r})`),
+    ]),
+  },
+];
+
+/** VLOOKUP and XLOOKUP per row over a table on another sheet. */
+const lookups = (rows: number): SheetData[] => [
+  { name: "T", data: rowNumbers(rows).map((r) => [`k${r}`, r * 2]) },
+  {
+    name: "L",
+    data: rowNumbers(rows).map((r) => [
+      `k${rows - r + 1}`,
+      formula(`=VLOOKUP(A${r},T!A$1:B$${rows},2,FALSE)`),
+      formula(`=XLOOKUP(A${r},T!A$1:A$${rows},T!B$1:B$${rows})`),
+    ]),
+  },
+];
+
+/** A chain of sheets, each reading the one before. */
+const crossSheets = (rows: number): SheetData[] =>
+  Array.from({ length: CHAINED_SHEETS }, (_, s) => ({
+    name: `P${s}`,
+    data: rowNumbers(rows).map((r) => [s === 0 ? r : formula(`=P${s - 1}!A${r}*2`), formula(`=A${r}+1`)]),
+  }));
+
+/** Spilled tables read through `#`. */
+const spills = (rows: number): SheetData[] => [
+  {
+    name: "Sp",
+    data: rowNumbers(rows).map((r) => (r === 1 ? [formula(`=SEQUENCE(${rows})`), formula("=A1#*2"), formula("=SORT(B1#,1,-1)"), formula("=SUM(C1#)")] : [null, null, null, null])),
+  },
+];
+
+const SHAPES: Record<string, (rows: number) => SheetData[]> = { columnFormulas, lookups, crossSheets, spills };
+
+const elapsed_ms = async (run: () => unknown): Promise<string> => {
+  const start = performance.now();
+  await run();
+  return (performance.now() - start).toFixed(0);
+};
+
+const measure = async (name: string, rows: number, mode: string): Promise<string> => {
+  const sheets = SHAPES[name]?.(rows) ?? [];
+  const parts = [name, `rows=${rows}`];
+  if (mode !== "reply") parts.push(`calculate=${await elapsed_ms(() => calculateWorkbook(sheets))}ms`);
+  if (mode !== "calculate") parts.push(`reply=${await elapsed_ms(() => executeSpreadsheet({}, { title: "bench", sheets }))}ms`);
+  return parts.join("\t");
+};
+
+const main = async (): Promise<void> => {
+  const [only = "all", sizes = DEFAULT_SIZES, mode = "both"] = process.argv.slice(2);
+  const names = Object.keys(SHAPES).filter((name) => only === "all" || only === name);
+  const runs = names.flatMap((name) => sizes.split(",").map((rows) => ({ name, rows: Number(rows) })));
+  await runs.reduce(async (previous, { name, rows }) => {
+    await previous;
+    console.log(await measure(name, rows, mode));
+  }, Promise.resolve());
+};
+
+void main();
