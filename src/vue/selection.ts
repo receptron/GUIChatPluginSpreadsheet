@@ -72,13 +72,14 @@ export interface SummaryItem {
   value: string;
 }
 
-// Enough digits to show any value a person typed, few enough to hide float noise such as 0.30000000000000004.
-const MAX_FRACTION_DIGITS = 10;
+// The digits Excel keeps for a number: every digit a person can enter shows, and float noise past
+// them (0.30000000000000004) does not.
+const SIGNIFICANT_DIGITS = 15;
 
 /** The status line's items, numbers written in `locale`. Sum, average, minimum and maximum appear only
  *  when the selection holds a number, and the error count only when it holds an error. */
 export function selectionSummary(stats: SelectionStats, labels: SelectionLabels, locale: string): SummaryItem[] {
-  const format = new Intl.NumberFormat(locale, { maximumFractionDigits: MAX_FRACTION_DIGITS }).format;
+  const format = new Intl.NumberFormat(locale, { maximumSignificantDigits: SIGNIFICANT_DIGITS }).format;
   const items: SummaryItem[] = [{ label: labels.count, value: format(stats.count) }];
   const numeric: [string, number | null][] = [
     [labels.sum, stats.numbers > 0 ? stats.sum : null],
