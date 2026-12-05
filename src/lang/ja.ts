@@ -38,6 +38,7 @@ const ja: Messages = {
     "#ERROR!": "数式を読み取れませんでした",
   },
   errorFrom: (cell) => `${cell} からエラーを受け取っています。`,
+  selectionLabels: { count: "データの個数", sum: "合計", average: "平均", min: "最小", max: "最大", errors: "エラー" },
 };
 
 export default ja;

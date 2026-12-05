@@ -62,7 +62,12 @@
           </div>
 
           <!-- Spreadsheet table -->
-          <div ref="tableContainer" :class="TABLE_CLASSES" @click="handleTableClick" v-html="renderedHtml"></div>
+          <div ref="tableContainer" :class="TABLE_CLASSES" @mousedown="handleTableMouseDown" @click="handleTableClick" v-html="renderedHtml"></div>
+          <div v-if="selectionSummaryItems.length > 0" :class="SELECTION_STATUS_CLASSES" role="status">
+            <span v-for="item in selectionSummaryItems" :key="item.label">
+              {{ item.label }}: <span :class="SELECTION_VALUE_CLASSES">{{ item.value }}</span>
+            </span>
+          </div>
         </div>
       </div>
 
@@ -127,7 +132,7 @@ import type { SpreadsheetToolData, SpreadsheetSheet } from "../core/types";
 import { isSpreadsheetArtifactPath } from "../core/paths";
 import { indexToColumn } from "../engine";
 import { errorMessage as formatErrorMessage } from "../engine/guards";
-import { applyCellHighlights, clearCellHighlights } from "./cellHighlights";
+import { applyCellHighlights, clearCellHighlights, highlightRange } from "./cellHighlights";
 import { useAppearance } from "./appearance";
 import { markNumericCells } from "./numericCell";
 import {
@@ -139,6 +144,8 @@ import {
   RADIO_INPUT_CLASSES,
   RADIO_OPTION_CLASSES,
   SAVE_BUTTON_CLASSES,
+  SELECTION_STATUS_CLASSES,
+  SELECTION_VALUE_CLASSES,
   SOURCE_CLASSES,
   SOURCE_SUMMARY_CLASSES,
   TABLE_CLASSES,
@@ -154,6 +161,7 @@ import { useMiniEditor } from "./useMiniEditor";
 import { selectCellInEditor } from "./editorSelection";
 import { downloadWorkbook } from "./excelDownload";
 import { useRenderedTable } from "./useRenderedTable";
+import { useCellSelection } from "./useCellSelection";
 import { cellAddressFromId } from "./sheetHeadings";
 
 // Import all spreadsheet functions to populate the function registry
@@ -395,6 +403,13 @@ const indexToCol = indexToColumn;
 // Render the active sheet as HTML table
 const renderedHtml = useRenderedTable({ resolvedSheets, activeSheetIndex, customFunctions, locale, messages: t });
 
+const {
+  range: selectedRange,
+  summary: selectionSummaryItems,
+  extendTo: extendSelectionTo,
+  clear: clearSelection,
+} = useCellSelection({ resolvedSheets, activeSheetIndex, customFunctions, locale, messages: t, editingCell: miniEditorCell, editorOpen: miniEditorOpen });
+
 // Download as Excel file
 const downloadExcel = () => downloadWorkbook(resolvedSheets.value, props.selectedResult.title);
 
@@ -415,6 +430,15 @@ function handleExternalLinkClick(event: MouseEvent): boolean {
   return true;
 }
 
+// A shift-click extends the selection; without this the browser also selects the text between clicks.
+function handleTableMouseDown(event: MouseEvent) {
+  if (event.shiftKey && event.target instanceof Element && event.target.closest("td")) event.preventDefault();
+}
+
+function handleSelectionKey(event: KeyboardEvent) {
+  if (event.key === "Escape" && selectedRange.value) clearSelection();
+}
+
 function handleTableClick(event: MouseEvent) {
   if (handleExternalLinkClick(event)) return;
   const cell = event.target instanceof Element ? event.target.closest("td") : null;
@@ -425,6 +449,11 @@ function handleTableClick(event: MouseEvent) {
 
   // Check if the main editor details is open
   const isEditorOpen = editorDetails.value?.open ?? false;
+
+  if (!isEditorOpen && event.shiftKey && miniEditorOpen.value) {
+    extendSelectionTo(address);
+    return;
+  }
 
   // If editor is closed, open mini editor
   if (!isEditorOpen) {
@@ -481,10 +510,11 @@ watch(
 // callback stays trivial and the complexity lands on the helpers,
 // each of which is linear.
 watch(
-  [miniEditorOpen, miniEditorCell, referencedCells, renderedHtml],
+  [miniEditorOpen, miniEditorCell, referencedCells, renderedHtml, selectedRange],
   () => {
     clearCellHighlights(tableContainer.value);
     if (!miniEditorOpen.value) return;
+    highlightRange(tableContainer.value, selectedRange.value);
     applyCellHighlights(tableContainer.value, miniEditorCell.value, referencedCells.value);
   },
   { flush: "post" },
@@ -499,11 +529,13 @@ watch(renderedHtml, () => markNumericCells(tableContainer.value), { flush: "post
 // Add keyboard event listener on mount
 onMounted(() => {
   document.addEventListener("keydown", handleKeyboardNavigation);
+  document.addEventListener("keydown", handleSelectionKey);
 });
 
 // Remove keyboard event listener on unmount
 onUnmounted(() => {
   document.removeEventListener("keydown", handleKeyboardNavigation);
+  document.removeEventListener("keydown", handleSelectionKey);
   stopFollowingFile();
 });
 </script>
