@@ -10,12 +10,24 @@
       <div class="text-[var(--ss-muted)]">{{ t.noData }}</div>
     </div>
     <template v-else>
-      <div class="flex-1 min-h-0 overflow-y-auto">
+      <div ref="cardScrollArea" class="flex-1 min-h-0 overflow-y-auto">
         <div class="p-4">
           <div class="mb-3 flex items-center justify-between gap-3">
             <h1 class="m-0 min-w-0 truncate text-[17px] font-semibold tracking-[-0.01em]">
               {{ selectedResult.title || t.untitled }}
             </h1>
+            <div :class="FIND_CLASSES">
+              <input
+                v-model="findQuery"
+                type="search"
+                :class="FIND_INPUT_CLASSES"
+                :placeholder="t.find"
+                :aria-label="t.find"
+                @keydown.enter.prevent="stepFind($event.shiftKey ? -1 : 1)"
+                @keydown.esc.prevent="clearFind"
+              />
+              <span v-if="findQuery !== ''" :class="FIND_COUNT_CLASSES" aria-live="polite">{{ findStatus }}</span>
+            </div>
             <button
               class="download-btn flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-[var(--ss-border)] bg-[var(--ss-bg-subtle)] px-3 text-[13px] font-medium text-[var(--ss-text)] transition-colors hover:border-[var(--ss-accent)] hover:text-[var(--ss-accent)]"
               @click="downloadExcel"
@@ -132,7 +144,7 @@ import type { SpreadsheetToolData, SpreadsheetSheet } from "../core/types";
 import { isSpreadsheetArtifactPath } from "../core/paths";
 import { indexToColumn } from "../engine";
 import { errorMessage as formatErrorMessage } from "../engine/guards";
-import { applyCellHighlights, clearCellHighlights, highlightRange } from "./cellHighlights";
+import { applyCellHighlights, clearCellHighlights, highlightFound, highlightRange } from "./cellHighlights";
 import { useAppearance } from "./appearance";
 import { markNumericCells } from "./numericCell";
 import {
@@ -140,6 +152,9 @@ import {
   CANCEL_BUTTON_CLASSES,
   CELL_REF_CLASSES,
   EDITOR_CLASSES,
+  FIND_CLASSES,
+  FIND_COUNT_CLASSES,
+  FIND_INPUT_CLASSES,
   FORM_INPUT_CLASSES,
   RADIO_INPUT_CLASSES,
   RADIO_OPTION_CLASSES,
@@ -162,9 +177,12 @@ import { selectCellInEditor } from "./editorSelection";
 import { downloadWorkbook } from "./excelDownload";
 import { useRenderedTable } from "./useRenderedTable";
 import { useCellSelection } from "./useCellSelection";
+import { useActiveCalculation } from "./useActiveCalculation";
+import { useFind } from "./useFind";
 import { isEditableTarget } from "./editableTarget";
 import { copyIsTables } from "./copyRange";
-import { cellAddressFromId } from "./sheetHeadings";
+import { cellAddressFromId, cellIdOf, type CellCoord } from "./sheetHeadings";
+import { revealDelta, visibleSpan, type Span } from "./revealCell";
 
 // Import all spreadsheet functions to populate the function registry
 import "../engine/functions";
@@ -374,6 +392,7 @@ followFile(props.selectedResult.data?.sheets);
 const editorTextarea = ref<HTMLTextAreaElement | null>(null);
 const editorDetails = ref<HTMLDetailsElement | null>(null);
 const tableContainer = ref<HTMLDivElement | null>(null);
+const cardScrollArea = ref<HTMLDivElement | null>(null);
 
 const {
   miniEditorOpen,
@@ -405,13 +424,25 @@ const indexToCol = indexToColumn;
 // Render the active sheet as HTML table
 const renderedHtml = useRenderedTable({ resolvedSheets, activeSheetIndex, customFunctions, locale, messages: t });
 
+const { values, texts, storedData } = useActiveCalculation({ resolvedSheets, activeSheetIndex, customFunctions, locale });
+
 const {
   range: selectedRange,
   summary: selectionSummaryItems,
   extendTo: extendSelectionTo,
   clear: clearSelection,
   copyText: selectionCopyText,
-} = useCellSelection({ resolvedSheets, activeSheetIndex, customFunctions, locale, messages: t, editingCell: miniEditorCell, editorOpen: miniEditorOpen });
+} = useCellSelection({ values, texts, activeSheetIndex, locale, messages: t, editingCell: miniEditorCell, editorOpen: miniEditorOpen });
+
+const {
+  query: findQuery,
+  matches: foundCells,
+  currentIndex: findIndex,
+  current: currentFound,
+  step: stepFind,
+  clear: clearFind,
+} = useFind({ texts, storedData });
+const findStatus = computed(() => (foundCells.value.length === 0 ? t.value.findNoMatch : t.value.findPosition(findIndex.value + 1, foundCells.value.length)));
 
 // Download as Excel file
 const downloadExcel = () => downloadWorkbook(resolvedSheets.value, props.selectedResult.title);
@@ -524,12 +555,41 @@ watch(
 // callback stays trivial and the complexity lands on the helpers,
 // each of which is linear.
 watch(
-  [miniEditorOpen, miniEditorCell, referencedCells, renderedHtml, selectedRange],
+  [miniEditorOpen, miniEditorCell, referencedCells, renderedHtml, selectedRange, foundCells, currentFound],
   () => {
     clearCellHighlights(tableContainer.value);
+    highlightFound(tableContainer.value, foundCells.value, currentFound.value);
     if (!miniEditorOpen.value) return;
     highlightRange(tableContainer.value, selectedRange.value);
     applyCellHighlights(tableContainer.value, miniEditorCell.value, referencedCells.value);
+  },
+  { flush: "post" },
+);
+
+const verticalSpan = (rect: DOMRect): Span => ({ start: rect.top, end: rect.bottom });
+const horizontalSpan = (rect: DOMRect): Span => ({ start: rect.left, end: rect.right });
+
+// The current match is scrolled into view inside the table's own area, clear of the sticky letters,
+// the sheet's first row and the row numbers, and of the card's scroll area around the table.
+function revealInTable(cell: CellCoord) {
+  const container = tableContainer.value;
+  const element = container?.querySelector(`#${cellIdOf(cell)}`);
+  if (!container || !element) return;
+  const view = container.getBoundingClientRect();
+  const item = element.getBoundingClientRect();
+  // The first row's number is stuck at both edges, so its bottom and right are where the cells start showing.
+  const corner = container.querySelector("tbody th")?.getBoundingClientRect();
+  const clips = cardScrollArea.value ? [cardScrollArea.value.getBoundingClientRect()] : [];
+  // A cell in the sheet's first row is stuck in view already.
+  if (cell.row > 0)
+    container.scrollTop += revealDelta(visibleSpan(verticalSpan(view), corner?.bottom ?? view.top, clips.map(verticalSpan)), verticalSpan(item));
+  container.scrollLeft += revealDelta(visibleSpan(horizontalSpan(view), corner?.right ?? view.left, clips.map(horizontalSpan)), horizontalSpan(item));
+}
+
+watch(
+  currentFound,
+  (cell) => {
+    if (cell) revealInTable(cell);
   },
   { flush: "post" },
 );

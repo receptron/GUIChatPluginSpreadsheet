@@ -27,6 +27,8 @@
   --ss-focus: #2f6feb;
   --ss-editing-bg: rgba(26, 127, 75, 0.14);
   --ss-selected-bg: rgba(26, 127, 75, 0.08);
+  --ss-found-bg: #fff8c5;
+  --ss-found: #bf8700;
   --ss-referenced-bg: #fff4e0;
   --ss-referenced: #e8890c;
   --ss-notice-bg: #fff8e1;
@@ -56,6 +58,8 @@
   --ss-focus: var(--accent, #4a8cff);
   --ss-editing-bg: rgba(88, 166, 255, 0.2);
   --ss-selected-bg: rgba(88, 166, 255, 0.12);
+  --ss-found-bg: rgba(187, 128, 9, 0.28);
+  --ss-found: #d29922;
   --ss-referenced-bg: rgba(232, 137, 12, 0.22);
   --ss-referenced: #f0a33a;
   --ss-notice-bg: rgba(232, 137, 12, 0.16);

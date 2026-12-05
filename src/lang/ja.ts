@@ -39,6 +39,9 @@ const ja: Messages = {
   },
   errorFrom: (cell) => `${cell} からエラーを受け取っています。`,
   selectionLabels: { count: "データの個数", sum: "合計", average: "平均", min: "最小", max: "最大", errors: "エラー" },
+  find: "シート内を検索",
+  findPosition: (current, total) => `${current} / ${total} 件`,
+  findNoMatch: "一致なし",
 };
 
 export default ja;

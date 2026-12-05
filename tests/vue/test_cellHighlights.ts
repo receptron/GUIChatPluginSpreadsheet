@@ -9,6 +9,9 @@ import {
   HEADING_ACTIVE,
   CELL_SELECTED,
   highlightRange,
+  CELL_FOUND,
+  CELL_FOUND_CURRENT,
+  highlightFound,
   type HighlightableContainer,
 } from "../../src/vue/cellHighlights.js";
 
@@ -128,6 +131,38 @@ describe("highlightRange", () => {
     const { container, byId } = makeContainer(CELLS);
     assert.doesNotThrow(() => highlightRange(null, { top: 0, left: 0, bottom: 1, right: 1 }));
     highlightRange(container, null);
+    CELLS.forEach((id) => assert.equal(byId(id).classes.size, 0));
+  });
+});
+
+describe("highlightFound", () => {
+  it("marks every match, and the current one apart, skipping cells the table lacks", () => {
+    const { container, byId } = makeContainer(CELLS);
+    highlightFound(
+      container,
+      [
+        { row: 0, col: 1 },
+        { row: 1, col: 2 },
+        { row: 7, col: 7 },
+      ],
+      { row: 1, col: 2 },
+    );
+    assert.deepEqual(
+      CELLS.filter((id) => byId(id).classes.has(CELL_FOUND)),
+      ["spreadsheet-table-B1", "spreadsheet-table-C2"],
+    );
+    assert.deepEqual(
+      CELLS.filter((id) => byId(id).classes.has(CELL_FOUND_CURRENT)),
+      ["spreadsheet-table-C2"],
+    );
+    clearCellHighlights(container);
+    CELLS.forEach((id) => assert.equal(byId(id).classes.size, 0));
+  });
+
+  it("is a no-op with no container, no matches or no current match", () => {
+    const { container, byId } = makeContainer(CELLS);
+    assert.doesNotThrow(() => highlightFound(null, [{ row: 0, col: 0 }], null));
+    highlightFound(container, [], null);
     CELLS.forEach((id) => assert.equal(byId(id).classes.size, 0));
   });
 });

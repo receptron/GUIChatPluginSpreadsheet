@@ -38,6 +38,9 @@ const zh: Messages = {
   },
   errorFrom: (cell) => `错误来自 ${cell}。`,
   selectionLabels: { count: "计数", sum: "求和", average: "平均值", min: "最小值", max: "最大值", errors: "错误" },
+  find: "在工作表中查找",
+  findPosition: (current, total) => `第 ${current} 个，共 ${total} 个`,
+  findNoMatch: "无匹配",
 };
 
 export default zh;

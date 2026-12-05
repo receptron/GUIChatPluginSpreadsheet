@@ -40,6 +40,9 @@ const es: Messages = {
   },
   errorFrom: (cell) => `Toma su error de ${cell}.`,
   selectionLabels: { count: "Recuento", sum: "Suma", average: "Promedio", min: "Mín.", max: "Máx.", errors: "Errores" },
+  find: "Buscar en la hoja",
+  findPosition: (current, total) => `${current} de ${total}`,
+  findNoMatch: "Sin coincidencias",
 };
 
 export default es;
