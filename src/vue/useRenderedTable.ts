@@ -7,6 +7,7 @@ import { SpreadsheetEngine, prefersDayFirst, normalizeData, type SheetData, type
 import { errorMessage as formatErrorMessage } from "../engine/guards";
 import { calculateWith } from "../engine/customFunctions";
 import { escapeHtml } from "./htmlText";
+import { TABLE_ID, withHeadings } from "./sheetHeadings";
 import type { useCustomFunctions } from "./useCustomFunctions";
 
 // `normalizeData` is the engine's own reader for the stored cell forms (bare
@@ -63,13 +64,8 @@ export function useRenderedTable({ resolvedSheets, activeSheetIndex, customFunct
       // Convert data array to worksheet
       const worksheet = XLSX.utils.aoa_to_sheet(calculatedData);
 
-      // Generate HTML table
-      const html = XLSX.utils.sheet_to_html(worksheet, {
-        id: "spreadsheet-table",
-        editable: false,
-      });
-
-      return html;
+      // Generate HTML table, with column letters and row numbers around it
+      return withHeadings(XLSX.utils.sheet_to_html(worksheet, { id: TABLE_ID, editable: false }));
     } catch (error) {
       console.error("Failed to render spreadsheet:", error);
       // Fed into v-html, and a caught throw can carry an object whose
