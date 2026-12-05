@@ -154,6 +154,7 @@ import { useMiniEditor } from "./useMiniEditor";
 import { selectCellInEditor } from "./editorSelection";
 import { downloadWorkbook } from "./excelDownload";
 import { useRenderedTable } from "./useRenderedTable";
+import { cellAddressFromId } from "./sheetHeadings";
 
 // Import all spreadsheet functions to populate the function registry
 import "../engine/functions";
@@ -416,14 +417,11 @@ function handleExternalLinkClick(event: MouseEvent): boolean {
 
 function handleTableClick(event: MouseEvent) {
   if (handleExternalLinkClick(event)) return;
-  const cell = event.target;
-  // HTMLTableCellElement covers <th> too, and only data cells carry coordinates.
-  if (!(cell instanceof HTMLTableCellElement) || cell.tagName !== "TD") return;
-  const row = cell.parentElement;
-  if (!(row instanceof HTMLTableRowElement)) return;
-
-  const colIndex = cell.cellIndex;
-  const { rowIndex } = row;
+  const cell = event.target instanceof Element ? event.target.closest("td") : null;
+  // Only data cells carry an address; the column letters and row numbers are <th>.
+  const address = cell ? cellAddressFromId(cell.id) : null;
+  if (!address) return;
+  const { row: rowIndex, col: colIndex } = address;
 
   // Check if the main editor details is open
   const isEditorOpen = editorDetails.value?.open ?? false;
