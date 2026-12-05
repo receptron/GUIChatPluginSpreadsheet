@@ -4,6 +4,7 @@
 
 import { errorOriginOf, type ErrorCell } from "../core/errorOrigins";
 import { formulaIn } from "../core/workbookCells";
+import { normalizeData } from "../engine/calculator";
 import type { ErrorPosition } from "../engine/errorPositions";
 import { indexToColumn } from "../engine/parser";
 import type { Messages } from "../lang/messages";
@@ -24,7 +25,8 @@ export interface ErrorMark {
 /** The sheet being shown and its workbook, as the tooltips need them. */
 export interface ErrorSheet {
   name: string;
-  data: readonly (readonly unknown[])[];
+  /** The cells as stored, in any form the engine reads (a flat row, bare values); read as the engine reads them. */
+  data: unknown;
   workbookSheets: readonly string[];
 }
 
@@ -39,8 +41,9 @@ const originText = (cell: ErrorCell, origin: ErrorCell | undefined, sheet: Error
 
 /** Every error cell of the sheet with its tooltip, in reading order. A spilled cell has no formula of its own, so its tooltip is the meaning alone. */
 export function errorMarks(positions: readonly ErrorPosition[], sheet: ErrorSheet, messages: Messages): ErrorMark[] {
+  const stored = normalizeData(sheet.data);
   const formulaCells: ErrorCell[] = positions.flatMap(({ row, col, code }) => {
-    const formula = formulaIn(sheet.data[row]?.[col]);
+    const formula = formulaIn(stored[row]?.[col]);
     return formula === null ? [] : [{ sheet: sheet.name, row, col, code, formula }];
   });
   const originOf = errorOriginOf(formulaCells, sheet.workbookSheets);
