@@ -465,6 +465,8 @@ function handleTableClick(event: MouseEvent) {
     extendSelectionTo(address);
     return;
   }
+  // A plain click starts over even where the editor does not open, such as a cell past a short row.
+  clearSelection();
 
   // If editor is closed, open mini editor
   if (!isEditorOpen) {
