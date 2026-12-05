@@ -4,160 +4,100 @@ import {
   applyCellHighlights,
   clearCellHighlights,
   highlightCell,
+  CELL_EDITING,
+  CELL_REFERENCED,
+  HEADING_ACTIVE,
   type HighlightableContainer,
-  type HighlightableElement,
-  type HighlightableTable,
 } from "../../src/vue/cellHighlights.js";
 
-// Minimal mock DOM: each "element" tracks the classes added/removed
-// on it, so the test can assert the helper manipulated the right
-// node without pulling in jsdom.
-function makeCell(): HighlightableElement & { classes: Set<string> } {
+interface MockElement {
+  id: string;
+  classes: Set<string>;
+  classList: { add: (cls: string) => void; remove: (cls: string) => void };
+}
+
+const makeElement = (id: string): MockElement => {
   const classes = new Set<string>();
-  return {
-    classes,
-    classList: {
-      add: (cls: string) => {
-        classes.add(cls);
-      },
-      remove: (cls: string) => {
-        classes.delete(cls);
-      },
-    },
+  return { id, classes, classList: { add: (cls) => void classes.add(cls), remove: (cls) => void classes.delete(cls) } };
+};
+
+/** A container answering `#id` and `.class` the way the DOM does, over the given element ids. */
+function makeContainer(ids: string[]): { container: HighlightableContainer; byId: (id: string) => MockElement } {
+  const elements = ids.map(makeElement);
+  const byId = (id: string): MockElement => {
+    const element = elements.find((candidate) => candidate.id === id);
+    assert.ok(element, `mock has no element ${id}`);
+    return element;
   };
+  const container: HighlightableContainer = {
+    querySelector: (selector) => (selector.startsWith("#") ? (elements.find((element) => `#${element.id}` === selector) ?? null) : null),
+    querySelectorAll: (selector) => (selector.startsWith(".") ? elements.filter((element) => element.classes.has(selector.slice(1))) : []),
+  };
+  return { container, byId };
 }
 
-function makeRow(cellCount: number): {
-  cells: ReturnType<typeof makeCell>[];
-  row: { querySelectorAll: (_: string) => ArrayLike<HighlightableElement> };
-} {
-  const cells = Array.from({ length: cellCount }, () => makeCell());
-  return {
-    cells,
-    row: { querySelectorAll: () => cells },
-  };
-}
-
-function makeTable(rowsAndCols: number[][]): {
-  rows: ReturnType<typeof makeRow>[];
-  table: HighlightableTable;
-} {
-  const rows = rowsAndCols.map((cols) => makeRow(cols.length));
-  return {
-    rows,
-    table: { querySelectorAll: () => rows.map((rowItem) => rowItem.row) },
-  };
-}
-
-function cellOf(rows: ReturnType<typeof makeRow>[], rowIndex: number, colIndex: number): ReturnType<typeof makeCell> {
-  const row = rows[rowIndex];
-  assert.ok(row, `mock table has no row ${rowIndex}`);
-  const cell = row.cells[colIndex];
-  assert.ok(cell, `mock row ${rowIndex} has no cell ${colIndex}`);
-  return cell;
-}
-
-// Build a HighlightableContainer with the given querySelector /
-// querySelectorAll responses. Arrays are already iterable so we can
-// return them directly.
-function makeContainer(opts: {
-  onQuerySelector?: (sel: string) => HighlightableElement | HighlightableTable | null;
-  onQueryAll?: (sel: string) => HighlightableElement[];
-}): HighlightableContainer {
-  // The `querySelector` overloaded signature can't be satisfied by
-  // a single closure, so we cast the callable to the interface
-  // slot — the test itself validates runtime behaviour.
-  const queryFn = opts.onQuerySelector ?? (() => null);
-  return {
-    querySelector: queryFn as HighlightableContainer["querySelector"],
-    querySelectorAll: (sel) => opts.onQueryAll?.(sel) ?? [],
-  };
-}
+const CELLS = ["A1", "B1", "C1", "A2", "B2", "C2"].map((address) => `spreadsheet-table-${address}`);
+const HEADINGS = ["spreadsheet-table-col-A", "spreadsheet-table-col-B", "spreadsheet-table-col-C", "spreadsheet-table-row-1", "spreadsheet-table-row-2"];
 
 describe("highlightCell", () => {
-  it("adds className to the correct cell", () => {
-    const { table, rows } = makeTable([[1, 2, 3]]);
-    highlightCell(table, { row: 0, col: 1 }, "cell-editing");
-    assert.ok(cellOf(rows, 0, 1).classes.has("cell-editing"));
-    assert.ok(!cellOf(rows, 0, 0).classes.has("cell-editing"));
+  it("adds the class to the cell whose id is that address", () => {
+    const { container, byId } = makeContainer(CELLS);
+    highlightCell(container, { row: 1, col: 2 }, CELL_EDITING);
+    assert.ok(byId("spreadsheet-table-C2").classes.has(CELL_EDITING));
+    assert.equal(byId("spreadsheet-table-B2").classes.size, 0);
   });
 
-  it("is a no-op for a null table", () => {
+  it("is a no-op for a null container", () => {
     assert.doesNotThrow(() => highlightCell(null, { row: 0, col: 0 }, "x"));
   });
 
-  it("is a no-op when row is out of range", () => {
-    const { table, rows } = makeTable([[1]]);
-    highlightCell(table, { row: 5, col: 0 }, "x");
-    assert.equal(cellOf(rows, 0, 0).classes.size, 0);
-  });
-
-  it("is a no-op when col is out of range", () => {
-    const { table, rows } = makeTable([[1, 2]]);
-    highlightCell(table, { row: 0, col: 99 }, "x");
-    assert.equal(cellOf(rows, 0, 0).classes.size, 0);
-    assert.equal(cellOf(rows, 0, 1).classes.size, 0);
-  });
-});
-
-describe("clearCellHighlights", () => {
-  it("removes both editing and referenced classes", () => {
-    const editing = makeCell();
-    editing.classes.add("cell-editing");
-    const ref1 = makeCell();
-    ref1.classes.add("cell-referenced");
-    const ref2 = makeCell();
-    ref2.classes.add("cell-referenced");
-    const container = makeContainer({
-      onQuerySelector: (sel) => (sel === ".cell-editing" ? editing : null),
-      onQueryAll: (sel) => (sel === ".cell-referenced" ? [ref1, ref2] : []),
-    });
-    clearCellHighlights(container);
-    assert.ok(!editing.classes.has("cell-editing"));
-    assert.ok(!ref1.classes.has("cell-referenced"));
-    assert.ok(!ref2.classes.has("cell-referenced"));
-  });
-
-  it("is a no-op when container is null", () => {
-    assert.doesNotThrow(() => clearCellHighlights(null));
-  });
-
-  it("is a no-op when there are no previous highlights", () => {
-    const container = makeContainer({});
-    assert.doesNotThrow(() => clearCellHighlights(container));
+  it("is a no-op for a cell the table does not have", () => {
+    const { container, byId } = makeContainer(CELLS);
+    highlightCell(container, { row: 5, col: 0 }, "x");
+    highlightCell(container, { row: 0, col: 99 }, "x");
+    CELLS.forEach((id) => assert.equal(byId(id).classes.size, 0));
   });
 });
 
 describe("applyCellHighlights", () => {
-  it("adds cell-editing + cell-referenced in one pass", () => {
-    const { table, rows } = makeTable([
-      [1, 2, 3],
-      [1, 2, 3],
-    ]);
-    const container = makeContainer({
-      onQuerySelector: (sel) => (sel === "#spreadsheet-table" ? table : null),
-    });
+  it("marks the editing cell, its column letter and row number, and the referenced cells", () => {
+    const { container, byId } = makeContainer([...CELLS, ...HEADINGS]);
     applyCellHighlights(container, { row: 0, col: 1 }, [{ row: 1, col: 2 }]);
-    assert.ok(cellOf(rows, 0, 1).classes.has("cell-editing"));
-    assert.ok(cellOf(rows, 1, 2).classes.has("cell-referenced"));
+    assert.ok(byId("spreadsheet-table-B1").classes.has(CELL_EDITING));
+    assert.ok(byId("spreadsheet-table-C2").classes.has(CELL_REFERENCED));
+    assert.ok(byId("spreadsheet-table-col-B").classes.has(HEADING_ACTIVE));
+    assert.ok(byId("spreadsheet-table-row-1").classes.has(HEADING_ACTIVE));
+    assert.equal(byId("spreadsheet-table-col-C").classes.size, 0);
+    assert.equal(byId("spreadsheet-table-row-2").classes.size, 0);
   });
 
-  it("no-op when container is null", () => {
-    assert.doesNotThrow(() => applyCellHighlights(null, { row: 0, col: 0 }, []));
-  });
-
-  it("no-op when #spreadsheet-table is missing", () => {
-    const container = makeContainer({});
-    assert.doesNotThrow(() => applyCellHighlights(container, { row: 0, col: 0 }, []));
-  });
-
-  it("skips editing cell when null, still applies references", () => {
-    const { table, rows } = makeTable([[1, 2]]);
-    const container = makeContainer({
-      onQuerySelector: () => table,
-    });
+  it("still applies references when there is no editing cell, and marks no heading", () => {
+    const { container, byId } = makeContainer([...CELLS, ...HEADINGS]);
     applyCellHighlights(container, null, [{ row: 0, col: 1 }]);
-    assert.ok(!cellOf(rows, 0, 0).classes.has("cell-editing"));
-    assert.ok(cellOf(rows, 0, 1).classes.has("cell-referenced"));
+    assert.ok(byId("spreadsheet-table-B1").classes.has(CELL_REFERENCED));
+    HEADINGS.forEach((id) => assert.equal(byId(id).classes.size, 0));
+  });
+
+  it("is a no-op for a null container or a table without headings", () => {
+    assert.doesNotThrow(() => applyCellHighlights(null, { row: 0, col: 0 }, []));
+    const { container, byId } = makeContainer(CELLS);
+    applyCellHighlights(container, { row: 0, col: 0 }, []);
+    assert.ok(byId("spreadsheet-table-A1").classes.has(CELL_EDITING));
+  });
+});
+
+describe("clearCellHighlights", () => {
+  it("removes every highlight from cells and headings, and nothing else", () => {
+    const { container, byId } = makeContainer([...CELLS, ...HEADINGS]);
+    applyCellHighlights(container, { row: 1, col: 0 }, [{ row: 0, col: 2 }]);
+    byId("spreadsheet-table-A1").classList.add("ss-num");
+    clearCellHighlights(container);
+    [...CELLS, ...HEADINGS].forEach((id) => [CELL_EDITING, CELL_REFERENCED, HEADING_ACTIVE].forEach((cls) => assert.ok(!byId(id).classes.has(cls))));
+    assert.ok(byId("spreadsheet-table-A1").classes.has("ss-num"));
+  });
+
+  it("is a no-op for a null container or one with no highlights", () => {
+    assert.doesNotThrow(() => clearCellHighlights(null));
+    assert.doesNotThrow(() => clearCellHighlights(makeContainer(CELLS).container));
   });
 });
