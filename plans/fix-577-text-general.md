@@ -24,6 +24,7 @@ Every numeric case in both sources matches. The generated-number test checks:
 
 ## Left alone
 
+- A number whose rounding crosses a boundary (`9999999999.9`, `99999999999.9`, `9.99999E-10`) takes the nearer form after rounding. Neither source records such a number. SheetJS's code answers some of them differently (it truncates at the 1E+10 boundary), but that is its implementation, not a recorded Excel answer.
 - A three-digit exponent (`9.51778E+268`) keeps 6 mantissa digits. Neither source records one, so whether Excel narrows the mantissa there is unverified.
 - A cell displayed with a code holding General plus sections, colours or literals (`[Red]General`) reads through the same section code, so it now shows the display form too, as an Excel cell does.
 - `mm###` (date codes mixed with digit placeholders) is `#VALUE!` in Excel and text here; noted in #577, not fixed here.
