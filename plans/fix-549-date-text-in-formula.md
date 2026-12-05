@@ -21,7 +21,8 @@ So `="2024-01-10"` was a number, and every function given such a literal saw a n
   - a lone literal is its text;
   - the blanket rewrite of quoted dates in arithmetic is gone;
   - `textOperandsAsNumbers` and the error-order check read operands through `numberFromText`, with the sheet's day/month order.
-- `src/engine/textArithmetic.ts`: the reader is a parameter, defaulting to `numberFromText`.
+- `src/engine/textArithmetic.ts`: the reader is a required parameter.
+- The sheet's day/month order is a required argument of `numberFromText` and `toScalarNumber`, so the type checker finds every reader; each passes `dayFirst(context)`. Before this, a day-first sheet read `"1/5/2024"` as January 5 in ABS, ISEVEN, GCD and the rest.
 - The readers that took numeric text but missed date text now that literals arrive as text:
   - GCD, LCM and MULTINOMIAL (`wholeNumberReading`, recorded `GCD({4,"2024-01-10",12})`);
   - ISEVEN and ISODD;
@@ -34,6 +35,8 @@ So `="2024-01-10"` was a number, and every function given such a literal saw a n
 Every registered function was run over date-literal arguments on main and on this branch, and each changed answer compared with the same call given numeric text (`"45301"`). Where the two disagreed outside text functions, the reader was moved to `numberFromText` (the three above). The remaining changes treat a date literal as they already treated numeric text (an array element is skipped by SUM, a logical argument is `#VALUE!`), and the complex-number and base functions answer `#NUM!` for text that is no number in their form, as Excel does.
 
 ## Left alone
+
+- CHOOSE's index reads date text month first: no context reaches it, and a date's serial is past any list either way.
 
 - `toNumber` and `holdsNumber` (range reads and criteria) still read numeric text only, as before.
 - NUMBERVALUE of date text is `#VALUE!`: no recorded answer.
