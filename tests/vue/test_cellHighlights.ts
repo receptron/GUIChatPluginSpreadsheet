@@ -7,6 +7,8 @@ import {
   CELL_EDITING,
   CELL_REFERENCED,
   HEADING_ACTIVE,
+  CELL_SELECTED,
+  highlightRange,
   type HighlightableContainer,
 } from "../../src/vue/cellHighlights.js";
 
@@ -99,5 +101,33 @@ describe("clearCellHighlights", () => {
   it("is a no-op for a null container or one with no highlights", () => {
     assert.doesNotThrow(() => clearCellHighlights(null));
     assert.doesNotThrow(() => clearCellHighlights(makeContainer(CELLS).container));
+  });
+});
+
+describe("highlightRange", () => {
+  it("marks every cell of the range and the headings it spans, leaving the rest alone", () => {
+    const { container, byId } = makeContainer([...CELLS, ...HEADINGS]);
+    highlightRange(container, { top: 1, left: 1, bottom: 1, right: 2 });
+    const marked = (className: string) => [...CELLS, ...HEADINGS].filter((id) => byId(id).classes.has(className));
+    assert.deepEqual(marked(CELL_SELECTED), ["spreadsheet-table-B2", "spreadsheet-table-C2"]);
+    assert.deepEqual(marked(HEADING_ACTIVE), ["spreadsheet-table-col-B", "spreadsheet-table-col-C", "spreadsheet-table-row-2"]);
+  });
+
+  it("marks only the cells the table has when the range runs past it, and is cleared with the other highlights", () => {
+    const { container, byId } = makeContainer(CELLS);
+    highlightRange(container, { top: 1, left: 2, bottom: 9, right: 9 });
+    assert.deepEqual(
+      CELLS.filter((id) => byId(id).classes.has(CELL_SELECTED)),
+      ["spreadsheet-table-C2"],
+    );
+    clearCellHighlights(container);
+    CELLS.forEach((id) => assert.equal(byId(id).classes.size, 0));
+  });
+
+  it("is a no-op with no container or no range", () => {
+    const { container, byId } = makeContainer(CELLS);
+    assert.doesNotThrow(() => highlightRange(null, { top: 0, left: 0, bottom: 1, right: 1 }));
+    highlightRange(container, null);
+    CELLS.forEach((id) => assert.equal(byId(id).classes.size, 0));
   });
 });

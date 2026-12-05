@@ -7,17 +7,13 @@ import { extractCellReferences, buildCellFromInput, normalizeData } from "../eng
 import { errorMessage as formatErrorMessage } from "../engine/guards";
 import { getArrowKeyOffset, isWithinSheetBounds } from "./keyboardNav";
 import { editorFieldsFor } from "./editorFields";
+import { isEditableTarget } from "./editableTarget";
 
 /** What the mini editor works on: the editor's JSON, the sheet shown, and how a change is saved. */
 export interface MiniEditorSources {
   editableData: Ref<string>;
   activeSheetIndex: Ref<number>;
   persistSheets: (sheets: SpreadsheetSheet[]) => Promise<void>;
-}
-
-function isEditableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  return target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable;
 }
 
 export function useMiniEditor({ editableData, activeSheetIndex, persistSheets }: MiniEditorSources) {
