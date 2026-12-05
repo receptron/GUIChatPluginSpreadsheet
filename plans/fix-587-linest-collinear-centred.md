@@ -47,8 +47,8 @@ for every column and for y. It never changes which columns are kept.
 - Tests: `tests/engine/test_projection.ts` (the residual of whole numbers up to 2^53 is their exact
   deviations, a generated property; the edges: no basis, a vector in the basis, zero, NaN, empty),
   `tests/engine/test_collinearity.ts` (the rule both ways) and in `tests/engine/test_linest.ts`
-  the issue's case, x near 1E15 to every digit, a generated property over whole-number x near 1.7E12 against SLOPE and
-  INTERCEPT, and a generated property that a column twice another or of one value is still left out.
+  the issue's case, x near 1E15 to every digit, a generated property over whole-number x near 1.7E12 against the exact least-squares line
+  (integer arithmetic; SLOPE itself loses digits near 1E14, a separate issue), and a generated property that a column twice another or of one value is still left out.
 
 ## Ground truth
 
