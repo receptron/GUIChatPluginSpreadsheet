@@ -393,7 +393,7 @@ const hasChanges = computed(() => {
 const indexToCol = indexToColumn;
 
 // Render the active sheet as HTML table
-const renderedHtml = useRenderedTable({ resolvedSheets, activeSheetIndex, customFunctions, locale });
+const renderedHtml = useRenderedTable({ resolvedSheets, activeSheetIndex, customFunctions, locale, messages: t });
 
 // Download as Excel file
 const downloadExcel = () => downloadWorkbook(resolvedSheets.value, props.selectedResult.title);
