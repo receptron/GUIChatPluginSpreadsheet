@@ -162,6 +162,7 @@ import { selectCellInEditor } from "./editorSelection";
 import { downloadWorkbook } from "./excelDownload";
 import { useRenderedTable } from "./useRenderedTable";
 import { useCellSelection } from "./useCellSelection";
+import { isEditableTarget } from "./editableTarget";
 import { cellAddressFromId } from "./sheetHeadings";
 
 // Import all spreadsheet functions to populate the function registry
@@ -408,6 +409,7 @@ const {
   summary: selectionSummaryItems,
   extendTo: extendSelectionTo,
   clear: clearSelection,
+  copyText: selectionCopyText,
 } = useCellSelection({ resolvedSheets, activeSheetIndex, customFunctions, locale, messages: t, editingCell: miniEditorCell, editorOpen: miniEditorOpen });
 
 // Download as Excel file
@@ -437,6 +439,15 @@ function handleTableMouseDown(event: MouseEvent) {
 
 function handleSelectionKey(event: KeyboardEvent) {
   if (event.key === "Escape" && selectedRange.value) clearSelection();
+}
+
+// Ctrl/Cmd+C with a selection shown copies it for a paste into Sheets or Excel; a text field keeps its own copy.
+function handleSelectionCopy(event: ClipboardEvent) {
+  if (isEditableTarget(event.target) || !event.clipboardData) return;
+  const text = selectionCopyText();
+  if (text === null) return;
+  event.clipboardData.setData("text/plain", text);
+  event.preventDefault();
 }
 
 function handleTableClick(event: MouseEvent) {
@@ -530,12 +541,14 @@ watch(renderedHtml, () => markNumericCells(tableContainer.value), { flush: "post
 onMounted(() => {
   document.addEventListener("keydown", handleKeyboardNavigation);
   document.addEventListener("keydown", handleSelectionKey);
+  document.addEventListener("copy", handleSelectionCopy);
 });
 
 // Remove keyboard event listener on unmount
 onUnmounted(() => {
   document.removeEventListener("keydown", handleKeyboardNavigation);
   document.removeEventListener("keydown", handleSelectionKey);
+  document.removeEventListener("copy", handleSelectionCopy);
   stopFollowingFile();
 });
 </script>
