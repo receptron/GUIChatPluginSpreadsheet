@@ -32,9 +32,16 @@ describe("sortedRowOrder", () => {
     assert.deepEqual(sortedRowOrder(tied, { col: 1, direction: "descending" }, "en"), [1, 2, 4, 3]);
   });
 
-  it("compares text ignoring case, with numbers in it in numeric order", () => {
-    const names = [["h"], ["item 10"], ["Item 9"], ["apple"]];
-    assert.deepEqual(sortedRowOrder(names, { col: 0, direction: "ascending" }, "en"), [3, 2, 1]);
+  it("compares text ignoring case, character by character as Excel does", () => {
+    const names = [["h"], ["Item 9"], ["item 10"], ["apple"], ["item 2"]];
+    assert.deepEqual(sortedRowOrder(names, { col: 0, direction: "ascending" }, "en"), [3, 2, 4, 1]);
+    assert.deepEqual(sortedRowOrder(names, { col: 0, direction: "descending" }, "en"), [1, 4, 2, 3]);
+  });
+
+  it("keeps text that differs only in case in stored order", () => {
+    const names = [["h"], ["b"], ["B"], ["a"]];
+    assert.deepEqual(sortedRowOrder(names, { col: 0, direction: "ascending" }, "en"), [3, 1, 2]);
+    assert.deepEqual(sortedRowOrder(names, { col: 0, direction: "descending" }, "en"), [1, 2, 3]);
   });
 
   it("answers no rows for a sheet that is only a header, or empty", () => {
