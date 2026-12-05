@@ -16,7 +16,7 @@
   - MASE is MAE over the mean absolute change from one value to the next (the naive forecast's error). It is #DIV/0! when the series never changes.
   - SMAPE is the mean of |error| over the mean of |value| and |forecast|, as a fraction.
   - The type is read by its whole part. Below 1 or past 8 it is #NUM!.
-- `forecast-ets.ts`: `fittedSeries` (series, seasonality and fit), now shared by `forecastArgs` and the new handler.
+- `forecast-ets.ts`: `fitOf` (seasonality and fit) and `fittedSeries` (series, then `fitOf`), shared by `forecastArgs` and the new handler. The handler reads the values and timeline first, then statistic_type, then the fit, so an error in the series comes before an error in statistic_type.
 
 ## Ground truth
 
