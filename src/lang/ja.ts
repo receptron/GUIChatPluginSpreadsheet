@@ -42,6 +42,8 @@ const ja: Messages = {
   find: "シート内を検索",
   findPosition: (current, total) => `${current} / ${total} 件`,
   findNoMatch: "一致なし",
+  sortedNotice: (column, direction) => `列 ${column} で${direction === "ascending" ? "昇順" : "降順"}に並べた表示です。データは変わっていません。`,
+  showStoredOrder: "元の順に戻す",
 };
 
 export default ja;

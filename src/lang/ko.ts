@@ -42,6 +42,8 @@ const ko: Messages = {
   find: "시트에서 찾기",
   findPosition: (current, total) => `${total}개 중 ${current}`,
   findNoMatch: "일치 항목 없음",
+  sortedNotice: (column, direction) => `${column} 열 기준 ${direction === "ascending" ? "오름차순" : "내림차순"} 보기입니다. 데이터는 바뀌지 않았습니다.`,
+  showStoredOrder: "저장된 순서로",
 };
 
 export default ko;

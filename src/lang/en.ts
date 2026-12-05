@@ -42,6 +42,9 @@ const en: Messages = {
   find: "Find in sheet",
   findPosition: (current, total) => `${current} of ${total}`,
   findNoMatch: "No match",
+  sortedNotice: (column, direction) =>
+    `Sorted by column ${column}, ${direction === "ascending" ? "ascending" : "descending"}. This is a view: the data is unchanged.`,
+  showStoredOrder: "Show stored order",
 };
 
 export default en;

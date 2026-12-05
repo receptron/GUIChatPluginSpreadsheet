@@ -42,6 +42,9 @@ const ptBR: Messages = {
   find: "Localizar na planilha",
   findPosition: (current, total) => `${current} de ${total}`,
   findNoMatch: "Nenhum resultado",
+  sortedNotice: (column, direction) =>
+    `Ordenado pela coluna ${column}, ${direction === "ascending" ? "crescente" : "decrescente"}. Apenas a visualização: os dados não mudam.`,
+  showStoredOrder: "Ordem salva",
 };
 
 export default ptBR;

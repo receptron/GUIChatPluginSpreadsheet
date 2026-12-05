@@ -35,6 +35,10 @@ export interface Messages {
   /** Which match is current, 1-based, of how many. */
   findPosition(current: number, total: number): string;
   findNoMatch: string;
+  /** The notice over a table whose rows are shown sorted by `column`. */
+  sortedNotice(column: string, direction: "ascending" | "descending"): string;
+  /** The notice's button that shows the rows in stored order again. */
+  showStoredOrder: string;
 }
 
 export interface SelectionLabels {

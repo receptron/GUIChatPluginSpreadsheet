@@ -41,6 +41,8 @@ const zh: Messages = {
   find: "在工作表中查找",
   findPosition: (current, total) => `第 ${current} 个，共 ${total} 个`,
   findNoMatch: "无匹配",
+  sortedNotice: (column, direction) => `按 ${column} 列${direction === "ascending" ? "升序" : "降序"}显示。仅为视图：数据未改变。`,
+  showStoredOrder: "恢复原顺序",
 };
 
 export default zh;

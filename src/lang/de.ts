@@ -43,6 +43,9 @@ const de: Messages = {
   find: "In Tabelle suchen",
   findPosition: (current, total) => `${current} von ${total}`,
   findNoMatch: "Keine Treffer",
+  sortedNotice: (column, direction) =>
+    `Nach Spalte ${column} ${direction === "ascending" ? "aufsteigend" : "absteigend"} sortiert. Nur die Ansicht: Die Daten bleiben unverändert.`,
+  showStoredOrder: "Gespeicherte Reihenfolge",
 };
 
 export default de;
