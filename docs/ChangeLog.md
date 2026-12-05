@@ -2,7 +2,7 @@
 
 ## @gui-chat-plugin/spreadsheet@5.6.0 — 2026-12-06
 
-Functions from Google Sheets and pandas join Excel's: SPLIT, JOIN, SORTN, FLATTEN and COUNTUNIQUE, and pandas-style CUMSUM, FILLNA, INTERPOLATE, VALUECOUNTS, DESCRIBE, CORRMATRIX, CUT and QCUT, so an agent can profile and clean a table in formulas. The card shows column letters and row numbers, draws error cells as errors and says why, and lets a person select, total and copy a range, and find cells. Large workbooks calculate much faster, and LINEST, LOGEST, SKEW and KURT keep their digits on data far from 0. *Changed behaviour* lists what a workbook can notice.
+Functions from Google Sheets and pandas join Excel's: SPLIT, JOIN, SORTN, FLATTEN and COUNTUNIQUE, and pandas-style CUMSUM, FILLNA, INTERPOLATE, VALUECOUNTS, DESCRIBE, CORRMATRIX, CUT and QCUT, so an agent can profile and clean a table in formulas. The card shows column letters and row numbers, draws error cells as errors and says why, and lets a person select, total and copy a range, find cells and sort the view by a column. Large workbooks calculate much faster, and LINEST, LOGEST, SKEW and KURT keep their digits on data far from 0. *Changed behaviour* lists what a workbook can notice.
 
 ### Added
 
@@ -16,6 +16,7 @@ Functions from Google Sheets and pandas join Excel's: SPLIT, JOIN, SORTN, FLATTE
 - **Error cells** (#586) are drawn as errors; hovering one says what the code means, its formula, and which cell the error comes from.
 - **Range selection** (#588, #592): shift-click selects a rectangle, a status line shows its count, sum, average, minimum, maximum and errors, and copy puts it on the clipboard as tab-separated text.
 - **Find** (#596): find cells by their text or formula.
+- **Sort** (#602): clicking a column letter sorts the shown rows, as a view only; cells keep their addresses.
 
 ### Changed behaviour
 
