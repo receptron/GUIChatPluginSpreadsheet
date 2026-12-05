@@ -53,7 +53,9 @@ const crossSheets = (rows: number): SheetData[] =>
 const spills = (rows: number): SheetData[] => [
   {
     name: "Sp",
-    data: rowNumbers(rows).map((r) => (r === 1 ? [formula(`=SEQUENCE(${rows})`), formula("=A1#*2"), formula("=SORT(B1#,1,-1)"), formula("=SUM(C1#)")] : [null, null, null, null])),
+    data: rowNumbers(rows).map((r) =>
+      r === 1 ? [formula(`=SEQUENCE(${rows})`), formula("=A1#*2"), formula("=SORT(B1#,1,-1)"), formula("=SUM(C1#)")] : [null, null, null, null],
+    ),
   },
 ];
 
