@@ -163,6 +163,7 @@ import { downloadWorkbook } from "./excelDownload";
 import { useRenderedTable } from "./useRenderedTable";
 import { useCellSelection } from "./useCellSelection";
 import { isEditableTarget } from "./editableTarget";
+import { copyIsTables } from "./copyRange";
 import { cellAddressFromId } from "./sheetHeadings";
 
 // Import all spreadsheet functions to populate the function registry
@@ -441,9 +442,9 @@ function handleSelectionKey(event: KeyboardEvent) {
   if (event.key === "Escape" && selectedRange.value) clearSelection();
 }
 
-// Ctrl/Cmd+C with a selection shown copies it for a paste into Sheets or Excel; a text field keeps its own copy.
+// Ctrl/Cmd+C with a selection shown copies it for a paste into Sheets or Excel; text the person selected, or a text field, keeps its own copy.
 function handleSelectionCopy(event: ClipboardEvent) {
-  if (isEditableTarget(event.target) || !event.clipboardData) return;
+  if (!copyIsTables(isEditableTarget(event.target), String(window.getSelection() ?? "")) || !event.clipboardData) return;
   const text = selectionCopyText();
   if (text === null) return;
   event.clipboardData.setData("text/plain", text);
