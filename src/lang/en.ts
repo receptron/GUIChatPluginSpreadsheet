@@ -25,6 +25,20 @@ const en: Messages = {
   update: "Update",
   stringType: "String",
   formulaType: "Formula",
+  errorMeanings: {
+    "#DIV/0!": "a number is divided by zero or by an empty cell",
+    "#N/A": "a value is not available, often a lookup that found no match",
+    "#VALUE!": "a value has the wrong type, such as text where a number is needed",
+    "#REF!": "a reference points to a cell that does not exist, or cells read each other in a loop",
+    "#NAME?": "a name in the formula is not recognized: a misspelled function or an undefined name",
+    "#NUM!": "a number is out of range, or a calculation found no answer",
+    "#NULL!": "two ranges that do not intersect",
+    "#SPILL!": "the result needs more cells than are free: something is in the way",
+    "#CALC!": "the calculation has no result, such as an empty array",
+    "#ERROR!": "the formula could not be read",
+  },
+  errorFrom: (cell) => `Takes its error from ${cell}.`,
+  selectionLabels: { count: "Count", sum: "Sum", average: "Average", min: "Min", max: "Max", errors: "Errors" },
 };
 
 export default en;

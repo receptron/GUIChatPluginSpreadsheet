@@ -26,6 +26,20 @@ const es: Messages = {
   update: "Actualizar",
   stringType: "Texto",
   formulaType: "Fórmula",
+  errorMeanings: {
+    "#DIV/0!": "un número se divide entre cero o entre una celda vacía",
+    "#N/A": "un valor no está disponible, a menudo una búsqueda sin coincidencia",
+    "#VALUE!": "un valor tiene el tipo equivocado, como texto donde se necesita un número",
+    "#REF!": "una referencia apunta a una celda que no existe, o hay celdas que se leen entre sí en bucle",
+    "#NAME?": "un nombre de la fórmula no se reconoce: una función mal escrita o un nombre sin definir",
+    "#NUM!": "un número está fuera de rango, o un cálculo no encontró respuesta",
+    "#NULL!": "dos rangos que no se cruzan",
+    "#SPILL!": "el resultado necesita más celdas libres: algo estorba",
+    "#CALC!": "el cálculo no tiene resultado, como una matriz vacía",
+    "#ERROR!": "no se pudo leer la fórmula",
+  },
+  errorFrom: (cell) => `Toma su error de ${cell}.`,
+  selectionLabels: { count: "Recuento", sum: "Suma", average: "Promedio", min: "Mín.", max: "Máx.", errors: "Errores" },
 };
 
 export default es;

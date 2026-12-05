@@ -3,10 +3,14 @@
 import { computed, type Ref } from "vue";
 import * as XLSX from "xlsx";
 import type { SpreadsheetSheet, StorableCell } from "../core/types";
-import { SpreadsheetEngine, prefersDayFirst, normalizeData, type SheetData, type CellValue } from "../engine";
+import { SpreadsheetEngine, prefersDayFirst, normalizeData, type SheetData } from "../engine";
+import type { CalculatedSheet } from "../engine/types";
+import type { Messages } from "../lang/messages";
+import { errorMarks, withErrorMarks } from "./errorCells";
 import { errorMessage as formatErrorMessage } from "../engine/guards";
 import { calculateWith } from "../engine/customFunctions";
 import { escapeHtml } from "./htmlText";
+import { TABLE_ID, withHeadings } from "./sheetHeadings";
 import type { useCustomFunctions } from "./useCustomFunctions";
 
 // `normalizeData` is the engine's own reader for the stored cell forms (bare
@@ -20,14 +24,16 @@ export interface RenderedTableSources {
   activeSheetIndex: Ref<number>;
   customFunctions: ReturnType<typeof useCustomFunctions>;
   locale: Ref<string>;
+  /** The View's messages, for the tooltips on error cells. */
+  messages: Ref<Messages>;
 }
 
-export function useRenderedTable({ resolvedSheets, activeSheetIndex, customFunctions, locale }: RenderedTableSources) {
+export function useRenderedTable({ resolvedSheets, activeSheetIndex, customFunctions, locale, messages }: RenderedTableSources) {
   // Create spreadsheet engine instance
   const engine = new SpreadsheetEngine();
 
   // Calculate formulas in the data using the spreadsheet engine
-  const calculateFormulas = (data: StorableCell[][], sheetName?: string): CellValue[][] => {
+  const calculateFormulas = (data: StorableCell[][], sheetName?: string): CalculatedSheet => {
     // If we have a sheet name, we need to find all sheets for cross-sheet references
     const allSheets = resolvedSheets.value.map(toEngineSheet);
 
@@ -40,9 +46,7 @@ export function useRenderedTable({ resolvedSheets, activeSheetIndex, customFunct
     // Read the date order from the current locale on every calculation, so a
     // locale switch takes effect without rebuilding the engine.
     engine.setOptions({ preferDDMMYYYY: prefersDayFirst(locale.value) });
-    const result = calculateWith(customFunctions.value, () => engine.calculate(sheet, allSheets));
-
-    return result.data;
+    return calculateWith(customFunctions.value, () => engine.calculate(sheet, allSheets));
   };
 
   // Render the active sheet as HTML table
@@ -58,18 +62,15 @@ export function useRenderedTable({ resolvedSheets, activeSheetIndex, customFunct
 
     try {
       // Calculate formulas first with sheet name for cross-sheet references
-      const calculatedData = calculateFormulas(sheet.data, sheet.name);
+      const calculated = calculateFormulas(sheet.data, sheet.name);
 
       // Convert data array to worksheet
-      const worksheet = XLSX.utils.aoa_to_sheet(calculatedData);
+      const worksheet = XLSX.utils.aoa_to_sheet(calculated.data);
 
-      // Generate HTML table
-      const html = XLSX.utils.sheet_to_html(worksheet, {
-        id: "spreadsheet-table",
-        editable: false,
-      });
-
-      return html;
+      // Generate HTML table, with column letters and row numbers around it and error cells marked
+      const table = withHeadings(XLSX.utils.sheet_to_html(worksheet, { id: TABLE_ID, editable: false }));
+      const errorSheet = { name: sheet.name, data: sheet.data, workbookSheets: resolvedSheets.value.map((each) => each.name) };
+      return withErrorMarks(table, errorMarks(calculated.errorPositions ?? [], errorSheet, messages.value));
     } catch (error) {
       console.error("Failed to render spreadsheet:", error);
       // Fed into v-html, and a caught throw can carry an object whose

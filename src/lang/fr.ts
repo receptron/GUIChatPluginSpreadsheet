@@ -25,6 +25,20 @@ const fr: Messages = {
   update: "Mettre à jour",
   stringType: "Texte",
   formulaType: "Formule",
+  errorMeanings: {
+    "#DIV/0!": "un nombre est divisé par zéro ou par une cellule vide",
+    "#N/A": "une valeur n'est pas disponible, souvent une recherche sans correspondance",
+    "#VALUE!": "une valeur n'a pas le bon type, par exemple du texte là où un nombre est attendu",
+    "#REF!": "une référence désigne une cellule qui n'existe pas, ou des cellules se lisent mutuellement en boucle",
+    "#NAME?": "un nom de la formule n'est pas reconnu : une fonction mal orthographiée ou un nom non défini",
+    "#NUM!": "un nombre est hors limites, ou un calcul n'a pas trouvé de réponse",
+    "#NULL!": "deux plages qui ne se croisent pas",
+    "#SPILL!": "le résultat a besoin de plus de cellules libres : quelque chose gêne",
+    "#CALC!": "le calcul n'a pas de résultat, par exemple un tableau vide",
+    "#ERROR!": "la formule n'a pas pu être lue",
+  },
+  errorFrom: (cell) => `Reprend l'erreur de ${cell}.`,
+  selectionLabels: { count: "Nombre", sum: "Somme", average: "Moyenne", min: "Min", max: "Max", errors: "Erreurs" },
 };
 
 export default fr;

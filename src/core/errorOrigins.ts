@@ -163,15 +163,21 @@ function walkToOrigin(start: ErrorCell, index: ErrorIndex, originOf: Map<ErrorCe
   path.forEach((cell) => originOf.set(cell, origin));
 }
 
+/** Each of `cells` mapped to the cell its error starts from: itself when it names no cell holding its error. */
+export function errorOriginOf(cells: ErrorCell[], workbookSheets: readonly string[] = []): Map<ErrorCell, ErrorCell> {
+  const index = indexCells(cells, workbookSheets);
+  const originOf = new Map<ErrorCell, ErrorCell>();
+  cells.forEach((cell) => walkToOrigin(cell, index, originOf));
+  return originOf;
+}
+
 /**
  * The cells errors start from, the one most other cells take their error from first, then in the
  * order given. A cell's error is followed into a cell it names only when that cell holds the same
  * error: where the code changes, the error starts there.
  */
 export function errorOrigins(cells: ErrorCell[], workbookSheets: readonly string[] = []): ErrorOrigin[] {
-  const index = indexCells(cells, workbookSheets);
-  const originOf = new Map<ErrorCell, ErrorCell>();
-  cells.forEach((cell) => walkToOrigin(cell, index, originOf));
+  const originOf = errorOriginOf(cells, workbookSheets);
   const counts = new Map<ErrorCell, number>();
   cells.forEach((cell) => {
     const origin = originOf.get(cell) ?? cell;

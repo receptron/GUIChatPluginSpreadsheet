@@ -24,6 +24,20 @@ const zh: Messages = {
   update: "更新",
   stringType: "字符串",
   formulaType: "公式",
+  errorMeanings: {
+    "#DIV/0!": "数字被零或空单元格除",
+    "#N/A": "值不可用，常见于查找没有找到匹配项",
+    "#VALUE!": "值的类型不对，例如需要数字的地方是文本",
+    "#REF!": "引用指向不存在的单元格，或者单元格之间循环互相引用",
+    "#NAME?": "无法识别公式中的名称：函数名拼写错误或名称未定义",
+    "#NUM!": "数字超出范围，或计算没有找到结果",
+    "#NULL!": "两个不相交的区域",
+    "#SPILL!": "结果需要更多空单元格：有内容挡住了",
+    "#CALC!": "计算没有结果，例如空数组",
+    "#ERROR!": "无法读取公式",
+  },
+  errorFrom: (cell) => `错误来自 ${cell}。`,
+  selectionLabels: { count: "计数", sum: "求和", average: "平均值", min: "最小值", max: "最大值", errors: "错误" },
 };
 
 export default zh;

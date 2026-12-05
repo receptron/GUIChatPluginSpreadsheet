@@ -26,6 +26,20 @@ const de: Messages = {
   update: "Aktualisieren",
   stringType: "Zeichenkette",
   formulaType: "Formel",
+  errorMeanings: {
+    "#DIV/0!": "eine Zahl wird durch null oder eine leere Zelle geteilt",
+    "#N/A": "ein Wert ist nicht verfügbar, oft eine Suche ohne Treffer",
+    "#VALUE!": "ein Wert hat den falschen Typ, etwa Text, wo eine Zahl nötig ist",
+    "#REF!": "ein Bezug zeigt auf eine Zelle, die es nicht gibt, oder Zellen lesen einander im Kreis",
+    "#NAME?": "ein Name in der Formel ist unbekannt: eine falsch geschriebene Funktion oder ein nicht definierter Name",
+    "#NUM!": "eine Zahl liegt außerhalb des Bereichs, oder eine Berechnung fand kein Ergebnis",
+    "#NULL!": "zwei Bereiche, die sich nicht überschneiden",
+    "#SPILL!": "das Ergebnis braucht mehr freie Zellen: etwas ist im Weg",
+    "#CALC!": "die Berechnung hat kein Ergebnis, etwa ein leeres Array",
+    "#ERROR!": "die Formel konnte nicht gelesen werden",
+  },
+  errorFrom: (cell) => `Übernimmt den Fehler von ${cell}.`,
+  selectionLabels: { count: "Anzahl", sum: "Summe", average: "Mittelwert", min: "Min", max: "Max", errors: "Fehler" },
 };
 
 export default de;

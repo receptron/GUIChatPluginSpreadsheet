@@ -25,6 +25,20 @@ const ptBR: Messages = {
   update: "Atualizar",
   stringType: "Texto",
   formulaType: "Fórmula",
+  errorMeanings: {
+    "#DIV/0!": "um número é dividido por zero ou por uma célula vazia",
+    "#N/A": "um valor não está disponível, muitas vezes uma busca sem correspondência",
+    "#VALUE!": "um valor tem o tipo errado, como texto onde é preciso um número",
+    "#REF!": "uma referência aponta para uma célula que não existe, ou células leem umas às outras em ciclo",
+    "#NAME?": "um nome na fórmula não é reconhecido: uma função escrita errado ou um nome não definido",
+    "#NUM!": "um número está fora do intervalo, ou um cálculo não encontrou resposta",
+    "#NULL!": "dois intervalos que não se cruzam",
+    "#SPILL!": "o resultado precisa de mais células livres: algo está no caminho",
+    "#CALC!": "o cálculo não tem resultado, como uma matriz vazia",
+    "#ERROR!": "não foi possível ler a fórmula",
+  },
+  errorFrom: (cell) => `Recebe o erro de ${cell}.`,
+  selectionLabels: { count: "Contagem", sum: "Soma", average: "Média", min: "Mín.", max: "Máx.", errors: "Erros" },
 };
 
 export default ptBR;
