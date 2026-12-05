@@ -3,10 +3,10 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { errorOrigins, referencedAreas, type ErrorCell } from "../../src/core/errorOrigins.js";
+import { errorOriginOf, errorOrigins, referencedAreas, type ErrorCell } from "../../src/core/errorOrigins.js";
 import { calculationErrors, calculationErrorsNote, ERROR_SAMPLES } from "../../src/core/calculationErrors.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
-import { seededRandom } from "../engine/seededRandom.js";
+import { pick, seededRandom } from "../engine/seededRandom.js";
 
 // Far above the time taken, so only a pass over the sheet for every cell (seconds) fails it.
 const QUICK_MS = 2000;
@@ -147,5 +147,49 @@ describe("the reply", () => {
       calculationErrorsNote(result),
       " 2 formula cell(s) calculate to an error; fix any that are not meant to be errors before telling the user the spreadsheet is ready: S!A1 = #N/A (=NA()); S!B1 = #DIV/0! (=1/0).",
     );
+  });
+});
+
+describe("errorOriginOf", () => {
+  const SHEETS = ["S", "T"];
+  const COLUMNS = ["A", "B", "C", "D"];
+  const ROWS = 4;
+  const ROUNDS = 500;
+  const seed = Number(process.env.ORIGINS_SEED ?? Date.now() % 1_000_000);
+
+  const randomCells = (random: () => number): ErrorCell[] => {
+    const reference = (): string => `${random() < 0.3 ? `${pick(random, SHEETS)}!` : ""}${pick(random, COLUMNS)}${1 + Math.floor(random() * ROWS)}`;
+    const cells = Array.from({ length: 1 + Math.floor(random() * 10) }, () =>
+      cell(
+        pick(random, SHEETS),
+        Math.floor(random() * ROWS),
+        Math.floor(random() * COLUMNS.length),
+        `=${reference()}+${reference()}`,
+        pick(random, ["#N/A", "#DIV/0!"]),
+      ),
+    );
+    return cells.filter((each, index) => cells.findIndex((other) => place(other) === place(each)) === index);
+  };
+
+  it(`maps every cell to an origin that is its own, and errorOrigins counts exactly that map (seed ${seed})`, () => {
+    const random = seededRandom(seed);
+    Array.from({ length: ROUNDS }).forEach(() => {
+      const cells = randomCells(random);
+      const originOf = errorOriginOf(cells, SHEETS);
+      assert.equal(originOf.size, cells.length);
+      cells.forEach((each) => {
+        const origin = originOf.get(each);
+        assert.ok(origin && cells.includes(origin));
+        assert.equal(originOf.get(origin), origin);
+        assert.equal(origin.code, each.code);
+      });
+      const counted = errorOrigins(cells, SHEETS).map(({ cell: origin, dependents }) => [place(origin), dependents]);
+      const expected = [...new Set(originOf.values())].map((origin) => [place(origin), cells.filter((each) => originOf.get(each) === origin).length - 1]);
+      assert.deepEqual(new Set(counted.map((entry) => JSON.stringify(entry))), new Set(expected.map((entry) => JSON.stringify(entry))));
+    });
+  });
+
+  it("is empty for no cells", () => {
+    assert.equal(errorOriginOf([]).size, 0);
   });
 });

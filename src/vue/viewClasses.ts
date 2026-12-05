@@ -21,6 +21,8 @@ export const TABLE_CLASSES = [
   "[&_th.ss-corner]:left-0 [&_th.ss-corner]:z-[4] [&_th.ss-corner]:w-px [&_th.ss-corner]:min-w-9 [&_th:last-child]:border-r-0",
   "[&_th.heading-active]:font-semibold [&_th.heading-active]:text-[var(--ss-accent)] [&_thead_th.heading-active]:shadow-[inset_0_-2px_0_var(--ss-accent)] [&_tbody_th.heading-active]:shadow-[inset_-2px_0_0_var(--ss-accent)]",
   "[&_td.ss-num]:text-right [&_td.ss-num]:tabular-nums",
+  // An error value (errorCells.ts) reads as one, with its reason on hover; the editing and referenced highlights still win.
+  "[&_td.ss-error]:bg-[var(--ss-error-bg)] [&_td.ss-error]:text-[var(--ss-error-text)] [&_td.ss-error]:font-medium [&_td.ss-error]:cursor-help",
   // Hover is marked important so it wins over the alternate-row colour whichever Tailwind emits first.
   "[&_tr:nth-child(odd):not(:first-child)]:bg-[var(--ss-bg-zebra)] [&_tr:not(:first-child):hover]:bg-[var(--ss-bg-hover)]!",
   "[&_.cell-editing]:bg-[var(--ss-editing-bg)]! [&_.cell-editing]:outline-2! [&_.cell-editing]:outline-[var(--ss-accent)]! [&_.cell-editing]:-outline-offset-2",
