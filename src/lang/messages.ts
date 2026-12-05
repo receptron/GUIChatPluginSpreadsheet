@@ -28,4 +28,15 @@ export interface Messages {
   errorMeanings: Record<SpreadsheetErrorCode, string>;
   /** The cell an error cell takes its error from. */
   errorFrom(cell: string): string;
+  /** The labels of the status line under a selection of several cells. */
+  selectionLabels: SelectionLabels;
+}
+
+export interface SelectionLabels {
+  count: string;
+  sum: string;
+  average: string;
+  min: string;
+  max: string;
+  errors: string;
 }

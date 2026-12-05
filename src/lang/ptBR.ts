@@ -38,6 +38,7 @@ const ptBR: Messages = {
     "#ERROR!": "não foi possível ler a fórmula",
   },
   errorFrom: (cell) => `Recebe o erro de ${cell}.`,
+  selectionLabels: { count: "Contagem", sum: "Soma", average: "Média", min: "Mín.", max: "Máx.", errors: "Erros" },
 };
 
 export default ptBR;

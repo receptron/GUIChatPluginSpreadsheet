@@ -3,6 +3,7 @@
 // id (sheetHeadings.ts), so the headings around the table do not shift them. Tested with a minimal
 // mock DOM in `tests/vue/test_cellHighlights.ts`.
 
+import type { CellRange } from "./selection";
 import { cellIdOf, columnHeadingIdOf, rowHeadingIdOf, type CellCoord } from "./sheetHeadings";
 
 export type { CellCoord };
@@ -20,8 +21,9 @@ export interface HighlightableContainer {
 export const CELL_EDITING = "cell-editing";
 export const CELL_REFERENCED = "cell-referenced";
 export const HEADING_ACTIVE = "heading-active";
+export const CELL_SELECTED = "cell-selected";
 
-const HIGHLIGHTS = [CELL_EDITING, CELL_REFERENCED, HEADING_ACTIVE];
+const HIGHLIGHTS = [CELL_EDITING, CELL_REFERENCED, HEADING_ACTIVE, CELL_SELECTED];
 
 /** Remove every highlight class from the container. */
 export function clearCellHighlights(container: HighlightableContainer | null | undefined): void {
@@ -54,4 +56,16 @@ export function applyCellHighlights(
     addClassById(container, rowHeadingIdOf(editingCell.row), HEADING_ACTIVE);
   }
   references.forEach((reference) => highlightCell(container, reference, CELL_REFERENCED));
+}
+
+const spanOf = (first: number, last: number): number[] => Array.from({ length: last - first + 1 }, (_, offset) => first + offset);
+
+/** Mark every cell of `range` the table has as selected, and the column letters and row numbers it spans. */
+export function highlightRange(container: HighlightableContainer | null | undefined, range: CellRange | null): void {
+  if (!container || !range) return;
+  const rows = spanOf(range.top, range.bottom);
+  const columns = spanOf(range.left, range.right);
+  rows.forEach((row) => columns.forEach((col) => highlightCell(container, { row, col }, CELL_SELECTED)));
+  columns.forEach((col) => addClassById(container, columnHeadingIdOf(col), HEADING_ACTIVE));
+  rows.forEach((row) => addClassById(container, rowHeadingIdOf(row), HEADING_ACTIVE));
 }
