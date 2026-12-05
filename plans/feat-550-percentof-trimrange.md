@@ -15,6 +15,7 @@ GROUPBY and PIVOTBY giving a two-parameter function (the group's values and all 
 
 - `src/engine/trimRange.ts` (pure): `trimModeOf` and `trimmedBounds(bounds, isFilled, rowMode, colMode)`.
 - A cell is empty as the calculator's `isCellEmpty` tells it: a formula cell never is. Handlers now get `isCellEmpty` in their context, so a TRIMRANGE reached through LET reads blanks the same way.
+- An argument naming no reference is an array (Microsoft: "the range (or array) to be trimmed"; IronCalc reads one too). The call is then left to the handler, which answers the array as it is: an array holds no empty value to trim. The handler follows its range through IF, CHOOSE, LET and INDEX first.
 
 ## Ground truth
 
