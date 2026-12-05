@@ -1,12 +1,13 @@
 // A rectangle of cells selected by shift-clicking while the cell editor is open: from the editing cell
 // to the clicked one, as in Sheets and Excel. Its status line is read from the sheet calculated without
-// display formatting, so the figures are the values, not their text.
+// display formatting, so the figures are the values, not their text; a copy takes the text the card shows.
 
 import { computed, ref, watch, type Ref } from "vue";
 import type { SpreadsheetSheet } from "../core/types";
 import { calculateSheet, normalizeData, prefersDayFirst, type SheetData } from "../engine";
 import { calculateWith } from "../engine/customFunctions";
 import type { Messages } from "../lang/messages";
+import { displayTexts, rangeAsTsv } from "./copyRange";
 import { isMultiCell, rangeBetween, selectionStats, selectionSummary, type CellRange, type SummaryItem } from "./selection";
 import type { CellCoord } from "./sheetHeadings";
 import type { useCustomFunctions } from "./useCustomFunctions";
@@ -34,14 +35,19 @@ export function useCellSelection(sources: CellSelectionSources) {
     return isMultiCell(between) ? between : null;
   });
 
-  // Computed lazily: the sheet is calculated a second time only while a selection is shown.
-  const values = computed((): unknown[][] => {
+  const calculateActive = (skipFormatting: boolean): unknown[][] => {
     const sheets = resolvedSheets.value.map(toEngineSheet);
     const sheet = sheets[activeSheetIndex.value];
     if (!sheet) return [];
-    const options = { skipFormatting: true, preferDDMMYYYY: prefersDayFirst(locale.value) };
+    const options = { skipFormatting, preferDDMMYYYY: prefersDayFirst(locale.value) };
     return calculateWith(customFunctions.value, () => calculateSheet(sheet, sheets, options)).data;
-  });
+  };
+
+  // Computed lazily: the sheet is calculated a second time only while a selection is shown.
+  const values = computed(() => calculateActive(true));
+
+  /** The selection as tab-separated text, each cell as the card shows it; null with no selection. */
+  const copyText = (): string | null => (range.value ? rangeAsTsv(displayTexts(calculateActive(false)), range.value) : null);
 
   const summary = computed((): SummaryItem[] => {
     if (!range.value) return [];
@@ -58,5 +64,5 @@ export function useCellSelection(sources: CellSelectionSources) {
     focus.value = cell;
   };
 
-  return { range, summary, extendTo, clear };
+  return { range, summary, extendTo, clear, copyText };
 }
