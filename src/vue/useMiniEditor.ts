@@ -4,21 +4,16 @@
 import { ref, type Ref } from "vue";
 import type { SpreadsheetSheet, SpreadsheetCell } from "../core/types";
 import { extractCellReferences, buildCellFromInput, normalizeData } from "../engine";
-import { errorMessage as formatErrorMessage, isRecord } from "../engine/guards";
+import { errorMessage as formatErrorMessage } from "../engine/guards";
 import { getArrowKeyOffset, isWithinSheetBounds } from "./keyboardNav";
+import { editorFieldsFor } from "./editorFields";
+import { isEditableTarget } from "./editableTarget";
 
 /** What the mini editor works on: the editor's JSON, the sheet shown, and how a change is saved. */
 export interface MiniEditorSources {
   editableData: Ref<string>;
   activeSheetIndex: Ref<number>;
   persistSheets: (sheets: SpreadsheetSheet[]) => Promise<void>;
-}
-
-const plainCellText = (value: unknown): string => (typeof value === "string" || typeof value === "number" || typeof value === "boolean" ? String(value) : "");
-
-function isEditableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  return target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable;
 }
 
 export function useMiniEditor({ editableData, activeSheetIndex, persistSheets }: MiniEditorSources) {
@@ -50,42 +45,12 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets }:
         return;
       }
 
-      const cellValue = normalizedData[rowIndex][colIndex];
-
-      // Determine cell type and extract values (new format: {v, f})
-      if (isRecord(cellValue) && "v" in cellValue) {
-        const value = cellValue["v"];
-        const format = typeof cellValue["f"] === "string" ? cellValue["f"] : "";
-
-        // Check if it's a formula (value starts with "=")
-        if (typeof value === "string" && value.startsWith("=")) {
-          miniEditorType.value = "object";
-          miniEditorValue.value = "";
-          miniEditorFormula.value = value.substring(1); // Remove "=" prefix
-          miniEditorFormat.value = format;
-          // Extract and store referenced cells for highlighting
-          referencedCells.value = extractCellReferences(value);
-        } else if (typeof value === "number") {
-          miniEditorType.value = "object";
-          miniEditorValue.value = "";
-          miniEditorFormula.value = String(value);
-          miniEditorFormat.value = format;
-          referencedCells.value = [];
-        } else {
-          miniEditorType.value = "string";
-          miniEditorValue.value = String(value);
-          miniEditorFormula.value = "";
-          miniEditorFormat.value = "";
-          referencedCells.value = [];
-        }
-      } else {
-        // Legacy format or plain value
-        miniEditorType.value = "string";
-        miniEditorValue.value = plainCellText(cellValue);
-        miniEditorFormula.value = "";
-        miniEditorFormat.value = "";
-        referencedCells.value = [];
-      }
+      const fields = editorFieldsFor(normalizedData[rowIndex][colIndex]);
+      miniEditorType.value = fields.type;
+      miniEditorValue.value = fields.value;
+      miniEditorFormula.value = fields.formula;
+      miniEditorFormat.value = fields.format;
+      referencedCells.value = fields.referencedCells;
 
       miniEditorCell.value = { row: rowIndex, col: colIndex };
       miniEditorOpen.value = true;
@@ -93,9 +58,6 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets }:
       console.error("Failed to open mini editor:", error);
     }
   }
-
-  // A bare value as the editor shows it. An object without `v` (`{}`, `{ f }`)
-  // holds no value, so it reads as empty rather than "[object Object]".
 
   function closeMiniEditor() {
     miniEditorOpen.value = false;

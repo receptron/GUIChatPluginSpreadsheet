@@ -62,6 +62,17 @@ describe("errorMarks", () => {
     assert.equal(marks[0]?.title, `#DIV/0!: ${en.errorMeanings["#DIV/0!"]}\n=Data!A1`);
   });
 
+  it("reads the cells as the engine does, so a sheet stored as one flat row keeps its formulas and origins", () => {
+    const flat: Stored[] = [{ v: "=1/0" }, { v: "=A1" }];
+    const sheet: SheetData = { name: "S", data: normalizeData(flat) };
+    const result = new SpreadsheetEngine().calculate(sheet, [sheet]);
+    const marks = errorMarks(result.errorPositions ?? [], { name: "S", data: flat, workbookSheets: ["S"] }, en);
+    assert.deepEqual(
+      marks.map((mark) => mark.title),
+      [`#DIV/0!: ${en.errorMeanings["#DIV/0!"]}\n=1/0`, `#DIV/0!: ${en.errorMeanings["#DIV/0!"]}\n=A1\n${en.errorFrom("A1")}`],
+    );
+  });
+
   it("writes in the View's language", () => {
     const { result, errorSheet } = calculated([[0, "=1/A1", "=B1"]]);
     const marks = errorMarks(result.errorPositions ?? [], errorSheet, ja);

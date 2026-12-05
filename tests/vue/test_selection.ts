@@ -99,6 +99,18 @@ describe("selectionSummary", () => {
     assert.deepEqual(selectionSummary(stats, ja.selectionLabels, "ja-JP"), [{ label: ja.selectionLabels.count, value: "2" }]);
   });
 
+  it("keeps every digit a person can enter, and drops float noise past them", () => {
+    const precise = selectionStats([[0.12345678901, 0]], { top: 0, left: 0, bottom: 0, right: 1 });
+    assert.deepEqual(
+      selectionSummary(precise, en.selectionLabels, "en-US").map((item) => item.value),
+      ["2", "0.12345678901", "0.061728394505", "0", "0.12345678901"],
+    );
+    const large = selectionStats([[123456789012345, 0.1, 0.2]], { top: 0, left: 0, bottom: 0, right: 2 });
+    assert.equal(selectionSummary(large, en.selectionLabels, "en-US")[1]?.value, "123,456,789,012,345");
+    const noisy = selectionStats([[0.1, 0.2]], { top: 0, left: 0, bottom: 0, right: 1 });
+    assert.equal(selectionSummary(noisy, en.selectionLabels, "en-US")[1]?.value, "0.3");
+  });
+
   it("shows a sum of zero when the numbers cancel out", () => {
     const stats = selectionStats([[5, -5]], { top: 0, left: 0, bottom: 0, right: 1 });
     assert.deepEqual(
