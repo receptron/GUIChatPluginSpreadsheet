@@ -1,5 +1,40 @@
 # ChangeLog
 
+## @gui-chat-plugin/spreadsheet@5.6.0 — 2026-12-06
+
+Functions from Google Sheets and pandas join Excel's: SPLIT, JOIN, SORTN, FLATTEN and COUNTUNIQUE, and pandas-style CUMSUM, FILLNA, INTERPOLATE, VALUECOUNTS, DESCRIBE, CORRMATRIX, CUT and QCUT, so an agent can profile and clean a table in formulas. The card shows column letters and row numbers, draws error cells as errors and says why, and lets a person select, total and copy a range, and find cells. Large workbooks calculate much faster, and LINEST, LOGEST, SKEW and KURT keep their digits on data far from 0. *Changed behaviour* lists what a workbook can notice.
+
+### Added
+
+- **Google Sheets functions** (#553, #563): `SPLIT`, `JOIN`, `REGEXMATCH`, `SORTN`, `FLATTEN`, `COUNTUNIQUE` and `COUNTUNIQUEIFS`, as Google's function pages describe them.
+- **pandas-style series functions** (#572): `CUMSUM`, `CUMPROD`, `FILLNA` (a value, `"ffill"` or `"bfill"`) and `INTERPOLATE`, checked against pandas.
+- **pandas-style table profiles** (#581): `VALUECOUNTS`, `DESCRIBE` and `CORRMATRIX` (Pearson or Spearman), checked against pandas.
+- **Binning** (#594): `CUT` and `QCUT`, as pandas `cut` and `qcut`.
+- **GROUPBY and PIVOTBY take PERCENTOF** (#601), and any two-argument function such as `LAMBDA(x,y,…)`, which gets the group's values and the whole, as Excel's recorded cases show.
+- **Excel functions** (#556, #569, #575, #579): `PERCENTOF`, `TRIMRANGE`, `USDOLLAR`, `ECMA.CEILING`, `HYPERLINK` and `FORECAST.ETS.STAT`.
+- **Column letters and row numbers** (#562) above and beside the table, staying in view while it scrolls.
+- **Error cells** (#586) are drawn as errors; hovering one says what the code means, its formula, and which cell the error comes from.
+- **Range selection** (#588, #592): shift-click selects a rectangle, a status line shows its count, sum, average, minimum, maximum and errors, and copy puts it on the clipboard as tab-separated text.
+- **Find** (#596): find cells by their text or formula.
+
+### Changed behaviour
+
+- **A date written as text in a formula** (#554): `="2024-01-10"` stays text, and reads as its date only where a number is needed, as Excel's recorded answers show (`=SUMSQ(A1:A1)` of it is 0).
+- **`TEXT(x,"General")`** (#580) writes Excel's General form (`0.333333333`, `1.23457E+11`).
+- **A TEXT format mixing date codes with digit placeholders** (#595) is `#VALUE!`, as Excel answers: `=TEXT(41181,"mm###")`, and also `"$#,##0.00 USD"`, where `s` and `d` are date codes. Quote such letters (`"0.00 ""USD"""`) to write them as text.
+- **DOLLAR with negative decimals** (#569): the rounded number decides the parentheses, so `=DOLLAR(-4,-1)` is `$0` as Excel recorded.
+- **LINEST, LOGEST, TREND and GROWTH** (#568, #589): an x far from 0 is judged by its spread, so it is no longer left out as collinear, and the last digits of every answer may change.
+
+### Fixed
+
+- **Speed on large workbooks** (#565, #576, #597): deciding whether a formula's number shows as a date no longer walks the column above it, lookups make each text's comparison key once, and an exact-match VLOOKUP, HLOOKUP, MATCH, XMATCH or XLOOKUP over a range of stored values answers from an index instead of scanning it. Run `yarn bench` to measure.
+- **FORECAST.ETS, FORECAST.ETS.CONFINT and FORECAST.ETS.STAT** (#599) fit their model as Excel does, ported from formulon's reproduction of Excel (Apache-2.0; see `THIRD_PARTY_NOTICES`), so far more of Excel's recorded answers match. A target inside the series or between two steps now gets a forecast, and a series shorter than two seasons answers where it was `#NUM!`. Monthly date timelines are still refused (#604).
+- **LINEST and LOGEST on x far from 0** (#568) agree with SLOPE, INTERCEPT and RSQ on the same data.
+- **SKEW, SKEW.P and KURT** (#591) keep their digits when the mean is far from 0.
+- **The mini editor** (#570) opens a bare `"=…"` cell as a formula.
+
+npm: [`@gui-chat-plugin/spreadsheet@5.6.0`](https://www.npmjs.com/package/@gui-chat-plugin/spreadsheet/v/5.6.0)
+
 ## @gui-chat-plugin/spreadsheet@5.5.0 — 2026-12-04
 
 CONVERT and BAHTTEXT now answer where they were `#NAME?`, and a reference across several sheets (`Jan:Mar!A1`) reads every sheet in it for the functions Excel lists. An error, or a sheet that does not exist, where a function reads a range is now the call's answer rather than a silent 0. A tool call or request the agent got wrong is answered with what was wrong rather than crashing or being dropped. It also fixes a regression in 5.4.0 where `ISERROR(IF(A1>0,B1,C1))` answered the error. *Changed behaviour* lists what a workbook can notice.
