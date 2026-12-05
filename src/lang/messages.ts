@@ -1,3 +1,5 @@
+import type { SpreadsheetErrorCode } from "../engine/spreadsheet-errors";
+
 export interface Messages {
   untitled: string;
   sheetCount(count: number): string;
@@ -22,4 +24,8 @@ export interface Messages {
   update: string;
   stringType: string;
   formulaType: string;
+  /** What each error code means, for the tooltip on an error cell. */
+  errorMeanings: Record<SpreadsheetErrorCode, string>;
+  /** The cell an error cell takes its error from. */
+  errorFrom(cell: string): string;
 }
