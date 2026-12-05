@@ -30,6 +30,11 @@ export interface Messages {
   errorFrom(cell: string): string;
   /** The labels of the status line under a selection of several cells. */
   selectionLabels: SelectionLabels;
+  /** The find box's placeholder and accessible name. */
+  find: string;
+  /** Which match is current, 1-based, of how many. */
+  findPosition(current: number, total: number): string;
+  findNoMatch: string;
 }
 
 export interface SelectionLabels {

@@ -39,6 +39,9 @@ const ptBR: Messages = {
   },
   errorFrom: (cell) => `Recebe o erro de ${cell}.`,
   selectionLabels: { count: "Contagem", sum: "Soma", average: "Média", min: "Mín.", max: "Máx.", errors: "Erros" },
+  find: "Localizar na planilha",
+  findPosition: (current, total) => `${current} de ${total}`,
+  findNoMatch: "Nenhum resultado",
 };
 
 export default ptBR;

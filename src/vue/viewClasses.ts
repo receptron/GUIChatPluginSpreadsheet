@@ -25,6 +25,8 @@ export const TABLE_CLASSES = [
   "[&_td.ss-error]:bg-[var(--ss-error-bg)] [&_td.ss-error]:text-[var(--ss-error-text)] [&_td.ss-error]:font-medium [&_td.ss-error]:cursor-help",
   // Hover is marked important so it wins over the alternate-row colour whichever Tailwind emits first.
   "[&_tr:nth-child(odd):not(:first-child)]:bg-[var(--ss-bg-zebra)] [&_tr:not(:first-child):hover]:bg-[var(--ss-bg-hover)]!",
+  // Find marks every match and rings the current one.
+  "[&_td.cell-found]:bg-[var(--ss-found-bg)]! [&_td.cell-found-current]:outline-2! [&_td.cell-found-current]:outline-[var(--ss-found)]! [&_td.cell-found-current]:-outline-offset-2",
   // A selected cell is tinted under the editing outline; the anchor keeps the outline.
   "[&_td.cell-selected]:bg-[var(--ss-selected-bg)]! [&_td.cell-selected]:text-[var(--ss-text)]",
   "[&_.cell-editing]:bg-[var(--ss-editing-bg)]! [&_.cell-editing]:outline-2! [&_.cell-editing]:outline-[var(--ss-accent)]! [&_.cell-editing]:-outline-offset-2",
@@ -35,6 +37,13 @@ export const TABLE_CLASSES = [
 export const SELECTION_STATUS_CLASSES = "flex flex-wrap justify-end gap-x-4 gap-y-0.5 px-1 pt-1.5 text-[12px] tabular-nums text-[var(--ss-muted)]";
 
 export const SELECTION_VALUE_CLASSES = "font-semibold text-[var(--ss-text)]";
+
+/** The find box in the title row. */
+export const FIND_CLASSES = "ml-auto flex shrink items-center gap-2 min-w-0";
+
+export const FIND_INPUT_CLASSES = `h-8 w-44 min-w-0 px-2.5 border border-[var(--ss-border)] rounded-md bg-[var(--ss-bg)] text-[var(--ss-text)] text-[13px] placeholder:text-[var(--ss-muted)] ${FOCUS_RING}`;
+
+export const FIND_COUNT_CLASSES = "shrink-0 text-[12px] tabular-nums text-[var(--ss-muted)]";
 
 const SHEET_TAB = "h-7 px-3 rounded-md cursor-pointer text-[13px] font-medium transition-colors duration-150 border-none";
 

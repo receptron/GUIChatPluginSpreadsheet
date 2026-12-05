@@ -39,6 +39,9 @@ const fr: Messages = {
   },
   errorFrom: (cell) => `Reprend l'erreur de ${cell}.`,
   selectionLabels: { count: "Nombre", sum: "Somme", average: "Moyenne", min: "Min", max: "Max", errors: "Erreurs" },
+  find: "Rechercher dans la feuille",
+  findPosition: (current, total) => `${current} sur ${total}`,
+  findNoMatch: "Aucun résultat",
 };
 
 export default fr;

@@ -39,6 +39,9 @@ const en: Messages = {
   },
   errorFrom: (cell) => `Takes its error from ${cell}.`,
   selectionLabels: { count: "Count", sum: "Sum", average: "Average", min: "Min", max: "Max", errors: "Errors" },
+  find: "Find in sheet",
+  findPosition: (current, total) => `${current} of ${total}`,
+  findNoMatch: "No match",
 };
 
 export default en;

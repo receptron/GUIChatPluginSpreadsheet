@@ -40,6 +40,9 @@ const de: Messages = {
   },
   errorFrom: (cell) => `Übernimmt den Fehler von ${cell}.`,
   selectionLabels: { count: "Anzahl", sum: "Summe", average: "Mittelwert", min: "Min", max: "Max", errors: "Fehler" },
+  find: "In Tabelle suchen",
+  findPosition: (current, total) => `${current} von ${total}`,
+  findNoMatch: "Keine Treffer",
 };
 
 export default de;
