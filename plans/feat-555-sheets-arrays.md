@@ -4,7 +4,7 @@ Part of #551. Each answered `#NAME?`. ARRAY_CONSTRAIN, also in #555, waits for f
 
 ## Rules
 
-- `SORTN(range, [n=1], [display_ties_mode=0], [sort_column, is_ascending]…)`: a stable sort by the keys (a column number or a column as tall as the range; every column ascending when none is given), then the first n rows under the ties mode. Two rows are duplicates when their keys are equal (`cellIdentity`, text without case). Checked against every example on Google's SORTN page, which records the answers.
+- `SORTN(range, [n=1], [display_ties_mode=0], [sort_column, is_ascending]…)`: a stable sort by the keys (a column number, or a reference — a single cell too — to a column as tall as the range; every column ascending when none is given), then the first n rows under the ties mode. Two rows are duplicates when their keys are equal (`cellIdentity`, text without case). Checked against every example on Google's SORTN page, which records the answers.
 - `FLATTEN(range1, …)`: every cell, row by row, one column; a reference read with `getRangeGrid`, so a blank stays blank.
 - `COUNTUNIQUE(value1, …)`: distinct `cellIdentity` values, blanks (null or empty text) left out, the first error the answer.
 - `COUNTUNIQUEIFS(range, criteria_range, criterion, …)`: COUNTUNIQUE over `matchedValues` (exported from statistical-analysis.ts), the rows SUMIFS would read.
