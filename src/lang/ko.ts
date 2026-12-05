@@ -38,6 +38,7 @@ const ko: Messages = {
     "#ERROR!": "수식을 읽을 수 없습니다",
   },
   errorFrom: (cell) => `${cell}에서 오류를 받아 옵니다.`,
+  selectionLabels: { count: "개수", sum: "합계", average: "평균", min: "최소", max: "최대", errors: "오류" },
 };
 
 export default ko;
