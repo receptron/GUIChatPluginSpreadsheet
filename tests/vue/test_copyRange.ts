@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
-import { displayTexts, rangeAsTsv, tsvField } from "../../src/vue/copyRange.js";
+import { copyIsTables, displayTexts, rangeAsTsv, tsvField } from "../../src/vue/copyRange.js";
 
 describe("tsvField", () => {
   it("leaves plain text alone", () => {
@@ -90,5 +90,18 @@ describe("displayTexts, generated sheets", () => {
         }),
       );
     });
+  });
+});
+
+describe("copyIsTables", () => {
+  it("answers a copy with no text selected, outside a text field", () => {
+    assert.equal(copyIsTables(false, ""), true);
+  });
+
+  it("leaves a copy from a text field, or of text selected anywhere on the page, to the browser", () => {
+    assert.equal(copyIsTables(true, ""), false);
+    assert.equal(copyIsTables(false, "another card's paragraph"), false);
+    assert.equal(copyIsTables(true, "x"), false);
+    assert.equal(copyIsTables(false, " "), false);
   });
 });

@@ -180,6 +180,7 @@ import { useCellSelection } from "./useCellSelection";
 import { useActiveCalculation } from "./useActiveCalculation";
 import { useFind } from "./useFind";
 import { isEditableTarget } from "./editableTarget";
+import { copyIsTables } from "./copyRange";
 import { cellAddressFromId, cellIdOf, type CellCoord } from "./sheetHeadings";
 import { revealDelta, visibleSpan, type Span } from "./revealCell";
 
@@ -472,9 +473,9 @@ function handleSelectionKey(event: KeyboardEvent) {
   if (event.key === "Escape" && selectedRange.value) clearSelection();
 }
 
-// Ctrl/Cmd+C with a selection shown copies it for a paste into Sheets or Excel; a text field keeps its own copy.
+// Ctrl/Cmd+C with a selection shown copies it for a paste into Sheets or Excel; text the person selected, or a text field, keeps its own copy.
 function handleSelectionCopy(event: ClipboardEvent) {
-  if (isEditableTarget(event.target) || !event.clipboardData) return;
+  if (!copyIsTables(isEditableTarget(event.target), String(window.getSelection() ?? "")) || !event.clipboardData) return;
   const text = selectionCopyText();
   if (text === null) return;
   event.clipboardData.setData("text/plain", text);
@@ -496,6 +497,8 @@ function handleTableClick(event: MouseEvent) {
     extendSelectionTo(address);
     return;
   }
+  // A plain click starts over even where the editor does not open, such as a cell past a short row.
+  clearSelection();
 
   // If editor is closed, open mini editor
   if (!isEditorOpen) {

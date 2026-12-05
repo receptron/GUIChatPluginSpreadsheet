@@ -33,3 +33,7 @@ export function displayTexts(calculated: readonly (readonly unknown[])[]): strin
     }),
   );
 }
+
+/** Whether a copy is the table's to answer: not from a text field, and not while the person has
+ *  selected text somewhere on the page, which is what they mean to copy then. */
+export const copyIsTables = (fromTextField: boolean, selectedPageText: string): boolean => !fromTextField && selectedPageText === "";
