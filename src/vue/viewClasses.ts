@@ -4,16 +4,22 @@
 const FOCUS_RING = "focus:outline-2 focus:outline-offset-0 focus:outline-[var(--ss-focus)] focus:border-[var(--ss-focus)]";
 const MONOSPACE = "font-[family-name:ui-monospace,SFMono-Regular,Consolas,'BIZ_UDGothic',monospace]";
 
-/** The table XLSX renders into the container: its cells, the header row, alternate rows, hover, number
- *  alignment (numericCell.ts marks `.ss-num`), and the editing and referenced highlights
- *  cellHighlights.ts puts on a cell. The first row is the sheet's header and stays in view while the
- *  table scrolls. */
+/** The table XLSX renders into the container: its cells, the column letters and row numbers
+ *  (sheetHeadings.ts), the header row, alternate rows, hover, number alignment (numericCell.ts marks
+ *  `.ss-num`), and the highlights cellHighlights.ts puts on cells and headings. The letters, the row
+ *  numbers and the sheet's first row stay in view while the table scrolls. */
 export const TABLE_CLASSES = [
   "overflow-auto max-h-[70vh] rounded-lg border border-[var(--ss-border)] bg-[var(--ss-bg)]",
   "[&_table]:w-full [&_table]:border-separate [&_table]:border-spacing-0 [&_table]:text-[13px] [&_table]:leading-5",
   "[&_td]:border-b [&_td]:border-r [&_td]:border-[var(--ss-grid)] [&_td]:px-3 [&_td]:py-1.5 [&_td]:text-left [&_td]:whitespace-nowrap [&_td]:text-[var(--ss-text-2)]",
   "[&_td:last-child]:border-r-0 [&_tr:last-child_td]:border-b-0",
-  "[&_tr:first-child_td]:sticky [&_tr:first-child_td]:top-0 [&_tr:first-child_td]:z-[1] [&_tr:first-child_td]:bg-[var(--ss-bg-header)] [&_tr:first-child_td]:font-semibold [&_tr:first-child_td]:text-[var(--ss-text)] [&_tr:first-child_td]:border-b-[var(--ss-border)]",
+  "[&_tbody_tr:first-child_td]:sticky [&_tbody_tr:first-child_td]:top-6 [&_tbody_tr:first-child_td]:z-[1] [&_tbody_tr:first-child_td]:bg-[var(--ss-bg-header)] [&_tbody_tr:first-child_td]:font-semibold [&_tbody_tr:first-child_td]:text-[var(--ss-text)] [&_tbody_tr:first-child_td]:border-b-[var(--ss-border)]",
+  // Column letters stay at the top, row numbers at the left, the corner in both; each heading is opaque so cells scroll under it.
+  "[&_th]:sticky [&_th]:bg-[var(--ss-bg-header)] [&_th]:border-[var(--ss-grid)] [&_th]:text-center [&_th]:text-[11px] [&_th]:font-medium [&_th]:tabular-nums [&_th]:text-[var(--ss-muted)] [&_th]:select-none",
+  "[&_thead_th]:top-0 [&_thead_th]:z-[3] [&_thead_th]:h-6 [&_thead_th]:border-b [&_thead_th]:border-r [&_thead_th]:border-b-[var(--ss-border)]",
+  "[&_tbody_th]:left-0 [&_tbody_th]:z-[2] [&_tbody_tr:first-child_th]:top-6 [&_tbody_tr:first-child_th]:z-[3] [&_tbody_th]:w-px [&_tbody_th]:min-w-9 [&_tbody_th]:px-2 [&_tbody_th]:border-b [&_tbody_th]:border-r [&_tbody_th]:border-r-[var(--ss-border)] [&_tbody_tr:last-child_th]:border-b-0",
+  "[&_th.ss-corner]:left-0 [&_th.ss-corner]:z-[4] [&_th.ss-corner]:w-px [&_th.ss-corner]:min-w-9 [&_th:last-child]:border-r-0",
+  "[&_th.heading-active]:font-semibold [&_th.heading-active]:text-[var(--ss-accent)] [&_thead_th.heading-active]:shadow-[inset_0_-2px_0_var(--ss-accent)] [&_tbody_th.heading-active]:shadow-[inset_-2px_0_0_var(--ss-accent)]",
   "[&_td.ss-num]:text-right [&_td.ss-num]:tabular-nums",
   // Hover is marked important so it wins over the alternate-row colour whichever Tailwind emits first.
   "[&_tr:nth-child(odd):not(:first-child)]:bg-[var(--ss-bg-zebra)] [&_tr:not(:first-child):hover]:bg-[var(--ss-bg-hover)]!",
