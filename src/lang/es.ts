@@ -39,6 +39,7 @@ const es: Messages = {
     "#ERROR!": "no se pudo leer la fórmula",
   },
   errorFrom: (cell) => `Toma su error de ${cell}.`,
+  selectionLabels: { count: "Recuento", sum: "Suma", average: "Promedio", min: "Mín.", max: "Máx.", errors: "Errores" },
 };
 
 export default es;

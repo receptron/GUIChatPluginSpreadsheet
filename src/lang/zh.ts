@@ -37,6 +37,7 @@ const zh: Messages = {
     "#ERROR!": "无法读取公式",
   },
   errorFrom: (cell) => `错误来自 ${cell}。`,
+  selectionLabels: { count: "计数", sum: "求和", average: "平均值", min: "最小值", max: "最大值", errors: "错误" },
 };
 
 export default zh;

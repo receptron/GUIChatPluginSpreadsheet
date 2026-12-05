@@ -38,6 +38,7 @@ const fr: Messages = {
     "#ERROR!": "la formule n'a pas pu être lue",
   },
   errorFrom: (cell) => `Reprend l'erreur de ${cell}.`,
+  selectionLabels: { count: "Nombre", sum: "Somme", average: "Moyenne", min: "Min", max: "Max", errors: "Erreurs" },
 };
 
 export default fr;
