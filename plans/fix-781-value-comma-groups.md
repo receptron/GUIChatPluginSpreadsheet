@@ -5,7 +5,7 @@ Part of #680 (row 1 of the census refresh). Part of #685. Issue #781.
 ## Rule (from Excel's recorded answers, en-US and ja-JP agreeing)
 
 - In a formula's reading of number text (VALUE, arithmetic, criteria, NUMBERVALUE's rest), a group after a comma has at least three digits (`1,2345` is 12345).
-- The first group has no leading zero (`0,123` and `00,123` are no number).
+- The first group is not all zeros (`0,123` and `00,123` are no number; `043,472` is 43472).
 - A typed cell's reading is not touched.
 
 ## Design
