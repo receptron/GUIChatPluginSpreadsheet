@@ -174,6 +174,11 @@ DAYS360 counts every month as 30 days, by the US method (a start on a month's la
 
 A value IF, NOT, AND, OR or XOR is given directly is read as a logical value: a number is TRUE unless 0, and text reads only when it is TRUE or FALSE (in any case), a number, or empty; other text is `#VALUE!` (`=IF("hello",1,2)`). AND, OR and XOR skip the text and blanks of a reference, a single cell as much as a range, and are `#VALUE!` when nothing is left to read.
 
+### Operator
+`ADD`, `DIVIDE`, `EQ`, `GT`, `GTE`, `LT`, `LTE`, `MINUS`, `MULTIPLY`, `NE`, `POW`, `UMINUS`, `UNARY_PERCENT`, `UPLUS`
+
+Google Sheets names each operator as a function, and each answers what its operator answers on the same two values (one for UMINUS, UPLUS and UNARY_PERCENT): `=ADD(A1,B1)` is `=A1+B1`, MINUS `-`, MULTIPLY `*`, DIVIDE `/`, POW `^` (as POWER), EQ `=`, NE `<>`, GT `>`, GTE `>=`, LT `<`, LTE `<=`, UMINUS a leading `-` and UNARY_PERCENT a trailing `%` (`=UNARY_PERCENT(93)` is 0.93). Text is read as the operator reads it, an error answers as it would there (the left one first), a blank cell compares as blank (`=EQ(A1,"")` is TRUE for an empty A1), and an array is taken element by element. UPLUS answers its value unchanged, text included. An argument written empty is 0. Google's two-value CONCAT is the CONCAT above, which also takes more values.
+
 ### Lookup & Reference
 `ADDRESS`, `AREAS`, `ARRAY_CONSTRAIN`, `CHOOSE`, `CHOOSECOLS`, `CHOOSEROWS`, `COLUMN`, `COLUMNS`, `DROP`, `EXPAND`, `FILTER`, `FLATTEN`, `GROUPBY`, `HLOOKUP`, `HSTACK`, `HYPERLINK`, `INDEX`, `INDIRECT`, `LOOKUP`, `MATCH`, `OFFSET`, `PIVOTBY`, `QUERY`, `ROW`, `ROWS`, `SORT`, `SORTBY`, `SORTN`, `TAKE`, `TOCOL`, `TOROW`, `TRANSPOSE`, `TRIMRANGE`, `UNIQUE`, `VLOOKUP`, `VSTACK`, `WRAPCOLS`, `WRAPROWS`, `XLOOKUP`, `XMATCH`
 
