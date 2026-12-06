@@ -87,6 +87,16 @@ A host that routes the View's `dispatch` to the plugin's own `execute` (as Mulmo
 
 The View must be rendered inside the host's `PLUGIN_RUNTIME_KEY` provider to load or save a saved workbook; it also takes the UI language from that runtime (`en`, `ja`, `de`, `es`, `fr`, `ko`, `pt-BR`, `zh`, falling back to English).
 
+## Download to Excel
+
+The download button writes the workbook as an `.xlsx` file whose cells keep their types:
+
+- **Values.** A number is a number, TRUE and FALSE are booleans, and text is text, so a code typed as `007` or `"42"` stays text. A date or time typed as text (`2025-01-03`, `10:30`) is written as the date it calculates to, formatted `yyyy-mm-dd`, `h:mm:ss` or both. A cell's own number format (`0.00%`, `$#,##0.00`) is kept.
+- **Formulas.** A formula Excel reads as this engine does is written as a formula, with its answer cached, so Excel shows the answer before it recalculates. Excel's newer functions are written as Excel's own files spell them (`_xlfn.XLOOKUP`, `_xlfn._xlws.FILTER`), and `A1#` as `_xlfn.ANCHORARRAY(A1)`. Each formula is written as a dynamic-array formula over the range it spilled into (one cell when it did not spill), as Excel saves its own. A formula that shows a date gets the date format the card shows it in.
+- **Formulas written as their answers.** A formula Excel would read differently is written as the value it calculated: one calling a function Excel lacks (Google Sheets' SPLIT, QUERY and SPARKLINE, the pandas-style CUMSUM and ROLLING, the statistical tests), a workbook function, LET, LAMBDA and the functions taking one (MAP, BYROW, GROUPBY and the rest), a defined name, `@`, or a trim reference (`A1:.A10`). Excel would open these as `#NAME?`, so the file keeps what the card showed instead.
+- **Errors.** `#DIV/0!`, `#N/A`, `#VALUE!`, `#REF!`, `#NAME?`, `#NUM!` and `#NULL!` are written as errors. `#SPILL!`, `#CALC!` and Sheets' `#ERROR!` are written as text, since the file format has no code for them.
+- **Limits.** Text longer than Excel's cell limit (32,767 characters) is cut there. A date serial before 1900-03-01 is one day off in Excel, which counts the 1900 leap day that never was.
+
 ## Upgrading from 2.x
 
 3.0.0 changes what a host receives, so it is a major release:
@@ -203,7 +213,7 @@ SPARKLINE(data, [options]) comes from Google Sheets: a small chart of the data d
   - An unknown charttype, or options not two columns wide, give `#VALUE!`. An error in the data argument, or in an option cell, is the answer.
 - **Colours.** In a column or winloss chart, a column takes the first colour option it qualifies for: firstcolor or lastcolor, then highcolor or lowcolor, then negcolor, then color. The colours left unset follow the light or dark theme.
 - **Nesting.** A sparkline inside another formula is drawn only when the cell answers what SPARKLINE answered (`=IF(A1>0,SPARKLINE(B1:F1),"")`), not in `=LEN(SPARKLINE(B1:F1))`.
-- **Excel download.** Excel has no SPARKLINE function (its sparklines are not formulas). The download writes the cell as its formula's text.
+- **Excel download.** Excel has no SPARKLINE function (its sparklines are not formulas). The download writes the cell as its answer, which is blank.
 
 A range is written `A1:C10`, `Data!A1:C10` or `'My Sheet'!A1:C10`. A whole column (`A:A`, `B:D`) or a whole row (`1:1`) covers its sheet as far as the data reaches, which gives the same answers, since everything past the data is blank. `ROW()` and `COLUMN()` give the number of the cell the formula is in. Given a range of several rows, ROW answers each row number, a column that spills (`=ROW(A2:A4)` is `{2;3;4}`, `=SUMPRODUCT(ROW(A1:A3))` is 6), and COLUMN of several columns each column number, in a row.
 

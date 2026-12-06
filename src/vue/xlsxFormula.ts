@@ -1,0 +1,127 @@
+/**
+ * A formula as an Excel file stores it, or null when Excel would not read it as this engine does.
+ * Excel saves newer functions with a prefix (`_xlfn.XLOOKUP`) and reads a bare newer name as an
+ * unknown function, and it writes a spilled range reference as `_xlfn.ANCHORARRAY(A1)`.
+ */
+
+import { EXCEL_FUNCTION_NAMES, PREFIXED_FUNCTION_NAMES, STORED_FUNCTION_NAMES, WORKSHEET_ONLY_FUNCTION_NAMES } from "./excelFunctionNames";
+
+// `stored` is text already in the file's spelling, written as it is.
+type TokenKind = "text" | "sheet" | "error" | "word" | "number" | "other" | "stored";
+
+interface Token {
+  kind: TokenKind;
+  text: string;
+}
+
+// Calls whose parameters or function arguments Excel stores under prefixes of their own
+// (`_xlpm.x`, `_xleta.SUM`), which this does not write.
+const NEEDS_NAME_PREFIXES = new Set(["LET", "LAMBDA", "MAP", "REDUCE", "SCAN", "BYROW", "BYCOL", "MAKEARRAY", "ISOMITTED", "GROUPBY", "PIVOTBY"]);
+
+// The error literals every Excel reads in a formula.
+const EXCEL_ERROR_LITERALS = ["#DIV/0!", "#VALUE!", "#NULL!", "#NAME?", "#NUM!", "#REF!", "#N/A"];
+
+const WORD_START = /[A-Za-z_$\\]/;
+const WORD_REST = /^[A-Za-z0-9_.$\\]+/;
+const NUMBER = /^\d+(?:\.\d*)?(?:[Ee][+-]?\d+)?|^\.\d+(?:[Ee][+-]?\d+)?/;
+const CELL_REFERENCE = /^\$?[A-Za-z]{1,3}\$?\d+$/;
+const COLUMN_OR_ROW = /^\$?(?:[A-Za-z]{1,3}|\d+)$/;
+const LOGICAL = /^(?:TRUE|FALSE)$/i;
+// Operators, brackets, separators and spaces; anything else outside a literal (`.`, `@`, `?`) is a
+// syntax Excel reads otherwise or not at all, such as the trim reference `A1:.A10`.
+const EXCEL_PUNCTUATION = new Set([..."+-*/^&=<>%(),;:!{} \t\r\n"]);
+
+/** The length of a quoted run starting at `start`, a doubled quote inside it read as one. */
+function quotedLength(text: string, start: number): number {
+  const quote = text[start];
+  const close = (from: number): number => {
+    const at = text.indexOf(quote ?? "", from);
+    if (at < 0) return text.length;
+    return text[at + 1] === quote ? close(at + 2) : at + 1;
+  };
+  return close(start + 1) - start;
+}
+
+/** The token starting at `start`. */
+function tokenAt(text: string, start: number): Token {
+  const char = text[start] ?? "";
+  const rest = text.slice(start);
+  if (char === '"') return { kind: "text", text: text.slice(start, start + quotedLength(text, start)) };
+  if (char === "'") return { kind: "sheet", text: text.slice(start, start + quotedLength(text, start)) };
+  const error = EXCEL_ERROR_LITERALS.find((literal) => rest.toUpperCase().startsWith(literal));
+  if (error !== undefined) return { kind: "error", text: rest.slice(0, error.length) };
+  if (WORD_START.test(char)) return { kind: "word", text: WORD_REST.exec(rest)?.[0] ?? char };
+  const number = NUMBER.exec(rest)?.[0];
+  return number === undefined ? { kind: "other", text: char } : { kind: "number", text: number };
+}
+
+/** A formula's text as tokens; joined, they are the text again. */
+export function formulaTokens(text: string): Token[] {
+  const scan = (start: number, tokens: Token[]): Token[] => {
+    if (start >= text.length) return tokens;
+    const token = tokenAt(text, start);
+    tokens.push(token);
+    return scan(start + token.text.length, tokens);
+  };
+  return scan(0, []);
+}
+
+const isOther = (token: Token | undefined, char: string): boolean => token?.kind === "other" && token.text === char;
+
+/** The name a call to `name` is stored under, or null when Excel has no such function to call. */
+function storedCallName(name: string): string | null {
+  const upper = name.toUpperCase();
+  const stored = STORED_FUNCTION_NAMES[upper] ?? upper;
+  if (!EXCEL_FUNCTION_NAMES.has(upper) || NEEDS_NAME_PREFIXES.has(upper)) return null;
+  if (WORKSHEET_ONLY_FUNCTION_NAMES.has(stored)) return `_xlfn._xlws.${stored}`;
+  return PREFIXED_FUNCTION_NAMES.has(stored) ? `_xlfn.${stored}` : stored;
+}
+
+/** Whether a word that is not a call reads in Excel as it does here: a cell, a column or row of a
+ *  range, a sheet's name, or TRUE or FALSE. Any other name (a LET name, a defined name) does not. */
+function isPlainWord(tokens: readonly Token[], index: number): boolean {
+  const word = tokens[index]?.text ?? "";
+  if (LOGICAL.test(word) || CELL_REFERENCE.test(word) || isOther(tokens[index + 1], "!")) return true;
+  return COLUMN_OR_ROW.test(word) && (isOther(tokens[index - 1], ":") || isOther(tokens[index + 1], ":"));
+}
+
+/** Where the reference ending at `index` starts: its sheet prefix (`Data!`, `'My data'!`) included. */
+function referenceStart(tokens: readonly Token[], index: number): number {
+  if (!isOther(tokens[index - 1], "!")) return index;
+  const sheet = tokens[index - 2];
+  return sheet?.kind === "word" || sheet?.kind === "sheet" ? index - 2 : index;
+}
+
+/** The tokens with each `A1#` written as `_xlfn.ANCHORARRAY(A1)`, or null for a `#` after anything but a cell. */
+function withAnchorArrays(tokens: readonly Token[]): Token[] | null {
+  const hashes = tokens.flatMap((token, index) => (isOther(token, "#") ? [index] : []));
+  const spilled = hashes.every((index) => tokens[index - 1]?.kind === "word" && CELL_REFERENCE.test(tokens[index - 1]?.text ?? ""));
+  if (!spilled) return null;
+  const opens = new Set(hashes.map((index) => referenceStart(tokens, index - 1)));
+  return tokens.flatMap((token, index) => {
+    const opened: Token[] = opens.has(index) ? [{ kind: "stored", text: "_xlfn.ANCHORARRAY(" }] : [];
+    return [...opened, isOther(token, "#") ? { kind: "other", text: ")" } : token];
+  });
+}
+
+/** One token as Excel stores it, or null when Excel would read it otherwise. */
+function storedToken(tokens: readonly Token[], index: number): string | null {
+  const token = tokens[index];
+  if (token === undefined) return null;
+  if (token.kind === "other") return EXCEL_PUNCTUATION.has(token.text) ? token.text : null;
+  if (token.kind !== "word") return token.text;
+  if (isOther(tokens[index + 1], "(")) return storedCallName(token.text);
+  return isPlainWord(tokens, index) ? token.text : null;
+}
+
+/**
+ * `formula` (with or without its leading `=`) as an Excel file's `<f>` holds it, without the `=`;
+ * null when it calls a function Excel lacks, uses a name Excel would not read (LET, LAMBDA, a
+ * defined name), or uses `@`, which a file writes only through its formula's array flag.
+ */
+export function excelStoredFormula(formula: string): string | null {
+  const tokens = withAnchorArrays(formulaTokens(formula.replace(/^=/, "")));
+  if (tokens === null) return null;
+  const stored = tokens.map((_, index) => storedToken(tokens, index));
+  return stored.every((text): text is string => text !== null) ? stored.join("") : null;
+}
