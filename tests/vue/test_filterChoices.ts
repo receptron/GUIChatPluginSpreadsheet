@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_LISTED_VALUES, allListedShown, listedValues, toggledValue, withListedShown } from "../../src/vue/filterMenu.js";
+import { MAX_LISTED_VALUES, allListedShown, listedValues, toggledValue, withListedShown } from "../../src/vue/filterChoices.js";
 
 describe("listedValues", () => {
   const values = ["Apple", "banana", "apricot", ""];

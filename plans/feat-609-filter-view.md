@@ -16,7 +16,7 @@ A reviewer of an agent's table often wants only some rows: one region, one statu
   - `withoutRows` drops hidden rows from the rendered table by their row number's id, so it works after a sort.
   - `withFilterButtons` puts a filter button in each column letter and marks filtered ones.
   - `withHiddenRowsEmpty` blanks hidden rows for the selection's figures.
-- `src/vue/filterMenu.ts` (new, pure): the menu's list narrowed by a search and cut at a limit, ticking a value, and "select all". As in Excel, "select all" acts on the listed values only.
+- `src/vue/filterChoices.ts` (new, pure): the menu's list narrowed by a search and cut at a limit, ticking a value, and "select all". As in Excel, "select all" acts on the listed values only.
 - `src/vue/FilterMenu.vue` (new): the menu as a panel above the table. It has a search box (focused on open), select all, a checkbox per value, "(Blanks)" for the empty text, a note when the list is cut, and Done. Esc closes it. Changes apply as they are ticked.
 - `src/vue/View.vue`:
   - A filter button opens and closes its column's menu; a click elsewhere on the letter still sorts.
@@ -42,7 +42,7 @@ A reviewer of an agent's table often wants only some rows: one region, one statu
   - button marks, the label escaped, and a sorted letter kept;
   - the button attribute, both well formed and malformed;
   - a generated property, with the seed printed: the header and exactly the rows every filter keeps show, sorted or not.
-- `tests/vue/test_filterMenu.ts`: search, the cut and its count, toggling, select-all state, and select all acting on listed values only.
+- `tests/vue/test_filterChoices.ts`: search, the cut and its count, toggling, select-all state, and select all acting on listed values only.
 - `tests/vue/test_copyRange.ts`: a copy leaves out hidden rows.
 
 ## Verified in the real View

@@ -22,7 +22,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { useT } from "../lang";
-import { allListedShown, listedValues, toggledValue, withListedShown } from "./filterMenu";
+import { allListedShown, listedValues, toggledValue, withListedShown } from "./filterChoices";
 import {
   FILTER_CHECKBOX_CLASSES,
   FILTER_DONE_CLASSES,
