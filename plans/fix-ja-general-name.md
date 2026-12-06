@@ -11,7 +11,7 @@ ja-JP is the reference. `G/標準` (any letter case) is the General keyword: a c
 ## Change
 
 - `formatSections.ts`: one shared General-name pattern and an `isGeneralName` test for a whole code.
-- `textFormat.ts`: the General word of a section is that pattern, with or without `[DBNum]`.
+- `textFormat.ts`: the General word of a section is that pattern, with or without `[DBNum]`. A General section still holding a bracket no reader took (`[赤]`, `[色3]`) declines, as a number section does, so the bracket is not written into the answer.
 - `formatCodeRefusal.ts`, `cellFormatting.ts`, `cellFormatCode.ts`: use the shared pattern instead of their own `general` regexes.
 
 ## Proof
