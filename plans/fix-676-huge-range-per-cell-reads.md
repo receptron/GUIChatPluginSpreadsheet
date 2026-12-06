@@ -29,15 +29,18 @@ calculated) is blank: it holds no formula and no spill, and reading it notes not
   - SUMIF / AVERAGEIF: only places where the criteria range or the value range keeps a cell can add a
     value. SUMIFS / AVERAGEIFS / MAXIFS / MINIFS: only places where the value range keeps a cell.
   - Ranges of different sizes still answer `#VALUE!` where they did.
-- **A huge table answer** (`spillRefusal.ts`, pure; `hugeTableAnswer.ts`): a table answered by the
-  cell's whole formula with more cells than a function may build (`MAX_TABLE_CELLS`, SEQUENCE's
-  limit) is first checked against the sheet from its shape alone: past the edge, or over a cell
-  holding something. When it cannot spill the cell answers `#SPILL!` (the answer it had) without
-  building it, with the same error reported. The cells of its ranges inside the sheet are read first,
-  as building it would read them, so loops through them are still found.
+- **A table answer that cannot spill** (`spillRefusal.ts`, pure; `hugeTableAnswer.ts`): a table
+  answered by the cell's whole formula (a range, an operator over ranges, a function lifted over one)
+  is checked from its shape before it is built: past the sheet's edge, or, when it has more cells than
+  a function may build (`MAX_TABLE_CELLS`, SEQUENCE's limit), over a cell holding something. Listing
+  the taken cells costs a pass over the sheet, so a smaller table is still checked against them when
+  it is placed. When it cannot spill the cell answers `#SPILL!` (the answer it had) without building
+  it, with the same error reported. What building it would have read is read then: its first element
+  (which reads every other reference the formula makes) and the cells of its ranges inside the sheet,
+  so loops through them are still found.
 
-The dense paths stay as they are: a range inside the sheet, and a table no larger than
-`MAX_TABLE_CELLS`, are read and built exactly as before.
+The dense paths stay as they are: a range inside the sheet is read as before, and a table that fits
+is built as before.
 
 ## Verification
 
@@ -54,4 +57,7 @@ The dense paths stay as they are: a range inside the sheet, and a table no large
   callers need every position, and a D-function's computed criteria is evaluated per record, so blank
   records past the sheet are not alike.
 - A huge table nested in a function (`=SUM(1+B2:D1048576)`) is still built: only the cell's whole
-  answer is known to need spilling.
+  answer is known to need spilling. So is a huge table that fits and spills, as Excel spills it.
+- A refused table no longer evaluates its other elements. An element whose references depend on its
+  position (`INDIRECT("A"&ROW(B1:B9))`) could reach a cell no other element or range reads; such a
+  read is not made.
