@@ -6,6 +6,8 @@ import { columnIndexFromAttribute } from "./sheetHeadings";
 import { RESIZE_COLUMN_ATTRIBUTE, widthOf, widthsAtDragStart, withNaturalWidth, withWidth, type MeasuredWidths, type SheetWidths } from "./columnWidths";
 
 interface Drag {
+  /** The sheet the drag began on, which it keeps resizing even if another sheet is shown meanwhile. */
+  sheet: number;
   col: number;
   startX: number;
   startWidth: number;
@@ -38,18 +40,18 @@ export function useColumnResize(tableContainer: Ref<HTMLElement | null>, activeS
 
   const widths = computed((): SheetWidths | null => bySheet.value.get(activeSheetIndex.value) ?? null);
 
-  const setWidths = (sheet: SheetWidths | null) => {
+  const setWidths = (sheet: SheetWidths | null, sheetIndex: number = activeSheetIndex.value) => {
     const next = new Map(bySheet.value);
-    if (sheet) next.set(activeSheetIndex.value, sheet);
-    else next.delete(activeSheetIndex.value);
+    if (sheet) next.set(sheetIndex, sheet);
+    else next.delete(sheetIndex);
     bySheet.value = next;
   };
 
   function onMove(event: MouseEvent) {
     const current = drag.value;
-    const sheet = widths.value;
+    const sheet = current ? bySheet.value.get(current.sheet) : undefined;
     if (!current || !sheet) return;
-    setWidths(withWidth(sheet, current.col, current.startWidth + event.clientX - current.startX));
+    setWidths(withWidth(sheet, current.col, current.startWidth + event.clientX - current.startX), current.sheet);
   }
 
   function stopListening() {
@@ -73,7 +75,7 @@ export function useColumnResize(tableContainer: Ref<HTMLElement | null>, activeS
     event.preventDefault();
     const sheet = widthsAtDragStart(widths.value, measure(container));
     setWidths(sheet);
-    drag.value = { col, startX: event.clientX, startWidth: widthOf(sheet, col) };
+    drag.value = { sheet: activeSheetIndex.value, col, startX: event.clientX, startWidth: widthOf(sheet, col) };
     document.addEventListener("mousemove", onMove);
     document.addEventListener("mouseup", onUp);
     return true;

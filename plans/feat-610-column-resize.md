@@ -16,7 +16,7 @@ A long text column pushed the rest of the table off the card, and nothing let a 
   - `widthOf` falls back to a default width for a column that appeared after the measurement, such as one an edit added.
   - `withColumnWidths` writes a `<colgroup>` and lays the table out fixed at the widths' sum. A column can then be narrower than its text, which is cut with an ellipsis.
   - `withResizeHandles` puts a drag handle at the right edge of every column letter, after any filter button or sort mark.
-- `src/vue/useColumnResize.ts` (new): the drag (mouse down on a handle, move, up), the double-click that resets a column, and the widths kept per sheet. The click that ends a drag over a letter does not sort the column.
+- `src/vue/useColumnResize.ts` (new): the drag (mouse down on a handle, move, up), the double-click that resets a column, and the widths kept per sheet. A drag keeps resizing the sheet it began on, even if another sheet is shown before the button is released. The click that ends a drag over a letter does not sort the column.
 - `src/vue/sheetHeadings.ts`: `columnIndexFromAttribute`, shared by the filter button and the resize handle. It replaces `filterColumnOf`.
 - `src/vue/View.vue`: renders the handles and widths. Another workbook forgets the widths; a sheet switch keeps each sheet's widths for this card.
 - `src/vue/viewClasses.ts`: the handle (accent on hover), the fixed layout and the ellipsis.
@@ -53,5 +53,6 @@ The demo was driven in headless Chromium, in light and dark:
 - No drag sorted a column.
 - A double-click gave A its width back; double-clicking all three returned the table to content sizing.
 - Sheet T sized to its content; back on S, its widths were kept.
+- A drag begun on S, with T shown from the keyboard before the release, resized S only and left T's widths alone.
 - Sorting, filtering and opening the editor on B2 still worked with the widths set.
 - There were no console errors.
