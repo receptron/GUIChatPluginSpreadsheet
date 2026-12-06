@@ -47,7 +47,7 @@ describe("numberFormatOf", () => {
 
   it("gives a date written as text a date format", () => {
     assert.equal(numberFormatOf({ ...base, stored: "2025-01-03", value: 45660, shown: "2025-01-03" }), "yyyy-mm-dd");
-    assert.equal(numberFormatOf({ ...base, stored: "10:30", value: 0.4375, shown: "10:30" }), "h:mm:ss");
+    assert.equal(numberFormatOf({ ...base, stored: "x", value: 0.4375, shown: "x" }), "h:mm:ss");
     assert.equal(numberFormatOf({ ...base, stored: "x", value: 45660.5, shown: "x" }), "yyyy-mm-dd h:mm:ss");
   });
 
@@ -118,7 +118,7 @@ describe("the downloaded file, read back by SheetJS's reader", () => {
       {
         name: "Data",
         data: [
-          [{ v: 1 }, { v: "42" }, { v: true }, { v: "2025-01-03" }, { v: 0.25, f: "0.00%" }],
+          [{ v: 1 }, { v: "42" }, { v: true }, { v: "2025-01-03" }, { v: 0.25, f: "0.00%" }, { v: "10:30" }],
           [{ v: "=A1+1" }, { v: "=DATE(2024,1,2)" }, { v: "=1/0" }, { v: "=XLOOKUP(1,A1:A2,A1:A2)" }, { v: "=Other!A1*2" }],
         ],
       },
@@ -129,6 +129,7 @@ describe("the downloaded file, read back by SheetJS's reader", () => {
     assert.deepEqual(read["Data"]?.["B1"], { t: "s", v: "42", f: undefined, z: undefined });
     assert.deepEqual(read["Data"]?.["C1"], { t: "b", v: true, f: undefined, z: undefined });
     assert.deepEqual(read["Data"]?.["D1"], { t: "n", v: 45660, f: undefined, z: "yyyy-mm-dd" });
+    assert.deepEqual(read["Data"]?.["F1"], { t: "s", v: "10:30", f: undefined, z: undefined });
     assert.deepEqual(read["Data"]?.["E1"], { t: "n", v: 0.25, f: undefined, z: "0.00%" });
     assert.deepEqual(read["Data"]?.["A2"], { t: "n", v: 2, f: "A1+1", z: undefined });
     assert.deepEqual(read["Data"]?.["B2"], { t: "n", v: 45293, f: "DATE(2024,1,2)", z: "MM/DD/YYYY" });
