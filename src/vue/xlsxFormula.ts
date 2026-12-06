@@ -111,13 +111,42 @@ function storedToken(tokens: readonly Token[], index: number): string | null {
   return isPlainWord(tokens, index) ? token.text : null;
 }
 
+const CLOSING_BRACKETS: Readonly<Record<string, string>> = { ")": "(", "}": "{" };
+// A formula cannot end on these: each needs something after it.
+const NEEDS_FOLLOWER = new Set([..."+-*/^&=<>:,;({!"]);
+
+const isClosedQuote = (token: Token): boolean => token.text.length >= 2 && token.text.endsWith(token.text[0] ?? "");
+
+/** Whether every bracket closes the one opened last, and all are closed. */
+function bracketsBalance(tokens: readonly Token[]): boolean {
+  const open: string[] = [];
+  const balanced = tokens.every((token) => {
+    if (token.kind !== "other") return true;
+    if (token.text === "(" || token.text === "{") return open.push(token.text) > 0;
+    const opener = CLOSING_BRACKETS[token.text];
+    return opener === undefined || open.pop() === opener;
+  });
+  return balanced && open.length === 0;
+}
+
+/** Whether Excel can parse the shape of `tokens`: not empty, quotes closed, brackets balanced, no operator left dangling. */
+function isWellFormed(tokens: readonly Token[]): boolean {
+  const significant = tokens.filter((token) => token.text.trim() !== "");
+  const last = significant[significant.length - 1];
+  if (last === undefined || (last.kind === "other" && NEEDS_FOLLOWER.has(last.text))) return false;
+  const quotesClose = tokens.every((token) => (token.kind !== "text" && token.kind !== "sheet") || isClosedQuote(token));
+  return quotesClose && bracketsBalance(tokens);
+}
+
 /**
  * `formula` (with or without its leading `=`) as an Excel file's `<f>` holds it, without the `=`;
- * null when it calls a function Excel lacks, uses a name Excel would not read (LET, LAMBDA, a
+ * null when Excel could not parse it, when it calls a function Excel lacks, uses a name Excel would not read (LET, LAMBDA, a
  * defined name), or uses `@`, which a file writes only through its formula's array flag.
  */
 export function excelStoredFormula(formula: string): string | null {
-  const tokens = withAnchorArrays(formulaTokens(formula.replace(/^=/, "")));
+  const read = formulaTokens(formula.replace(/^=/, ""));
+  if (!isWellFormed(read)) return null;
+  const tokens = withAnchorArrays(read);
   if (tokens === null) return null;
   const stored = tokens.map((_, index) => storedToken(tokens, index));
   return stored.every((text): text is string => text !== null) ? stored.join("") : null;

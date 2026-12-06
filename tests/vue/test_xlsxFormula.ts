@@ -60,6 +60,13 @@ describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
     assert.equal(excelStoredFormula('="' + '""'.repeat(20000) + '"'), '"' + '""'.repeat(20000) + '"');
   });
 
+  it("refuses a formula Excel could not parse: unclosed, unbalanced, empty or ending on an operator", () => {
+    ["=SUM(", "=SUM(A1))", "=(1}", '="unclosed', "='sheet", "=", "= ", "=1+", "=A1:", "={1,", "=SUM(A1,", "=Data!"].forEach((formula) =>
+      assert.equal(excelStoredFormula(formula), null, formula),
+    );
+    assert.equal(excelStoredFormula("=(1+2)*{1,2}%"), "(1+2)*{1,2}%");
+  });
+
   it("does not throw on malformed text", () => {
     ['="unclosed', "='sheet", "=SUM(", "=", "", "=((", "=#", "=!A1"].forEach((formula) => assert.doesNotThrow(() => excelStoredFormula(formula), formula));
   });
