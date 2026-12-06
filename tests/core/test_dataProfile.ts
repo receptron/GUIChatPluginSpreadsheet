@@ -112,7 +112,35 @@ describe("dataProfileNote", () => {
   it("names the columns left out", () => {
     const width = PROFILE_COLUMNS + 2;
     const note = dataProfileNote(profileOf([sheet([Array.from({ length: width }, () => ({ v: 1 }))])]));
-    assert.match(note, / 2 more columns \(U to V\) not profiled\.$/);
+    assert.match(note, / 2 more columns \(U to V\) not profiled, to keep this reply short\.$/);
+  });
+
+  it("stays within its length for one sheet of long columns, cutting columns and naming them", () => {
+    const long = (prefix: string, index: number): string => `${prefix} ${index} ${"long ".repeat(20)}`;
+    const rows = [Array.from({ length: PROFILE_COLUMNS }, (_, col) => ({ v: long("Header", col) }))].concat(
+      Array.from({ length: 3 }, (_, row) => Array.from({ length: PROFILE_COLUMNS }, (_, col) => ({ v: row === 0 ? col : long(`Value ${row}`, col) }))),
+    );
+    const note = dataProfileNote(profileOf([sheet(rows)]));
+    assert.ok(note.length <= PROFILE_CHAR_LIMIT, `${note.length} characters`);
+    assert.match(note, / \d+ more columns \([A-Z]+ to T\) not profiled, to keep this reply short\.$/);
+  });
+
+  it("stays within its length whatever the sheets, their names and the unknown names", () => {
+    const longName = "N".repeat(100);
+    const wideSheet = (index: number): SpreadsheetSheet =>
+      sheet(
+        [
+          Array.from({ length: PROFILE_COLUMNS + 3 }, (_, col) => ({ v: `${longName}${col % 2}` })),
+          Array.from({ length: PROFILE_COLUMNS + 3 }, () => ({ v: longName })),
+        ],
+        `${longName}${index}`,
+      );
+    [1, 2, 30].forEach((count) => {
+      const profiled = profileOf(Array.from({ length: count }, (_, index) => wideSheet(index)));
+      const note = dataProfileNote({ ...profiled, unknownSheets: Array.from({ length: 9 }, () => longName) });
+      assert.ok(note.length <= PROFILE_CHAR_LIMIT, `${count} sheets: ${note.length} characters`);
+      assert.match(note, /Sheet "N+/);
+    });
   });
 
   it("stops adding sheets past its length, always writing the first, and names the sheets left out", () => {

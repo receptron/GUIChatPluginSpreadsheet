@@ -26,7 +26,7 @@ Item 6 of #551. The reply already reports errors and explains the cells an agent
 - `src/core/dataProfileNote.ts` writes the note, with caps:
   - columns per sheet;
   - quote length;
-  - a character cap on the whole profile, with at least the first sheet always shown.
+  - a hard character cap on the whole profile: columns are cut where they no longer fit, then sheets.
   - Whatever is cut is counted, never dropped silently.
 
 ## Decisions

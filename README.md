@@ -368,7 +368,7 @@ A workbook can define functions of its own, for an analysis no built-in function
   - the min, max and mean of its numbers, to six significant digits; the first and last of its dates; and its first distinct texts;
   - problems: a header given to two columns (ignoring case), and data under a blank header.
 
-  A number is a date when its format is a date format, or when it was written as date text; a formula's date without a date format counts as a number. The profile is kept short: twenty columns a sheet, and sheets are added only while the profile stays within a few thousand characters (the first is always written). Columns and sheets left out are named, and the sheets can be asked for by name.
+  A number is a date when its format is a date format, or when it was written as date text; a formula's date without a date format counts as a number. The profile is kept short: twenty columns a sheet at most, and the whole profile stays within a few thousand characters, columns and then sheets cut where they no longer fit. Columns and sheets left out are named, and sheets left out can be asked for by name.
 - Each workbook's functions get a QuickJS instance of their own, so a failure in one (an abort while freeing a runtime that ran out of time) cannot affect another.
 - QuickJS loads only for a workbook that defines functions. The View and `readCalculatedRange` load it themselves; a host calling `calculatedRange` directly passes the set from `loadCustomFunctions`.
 
