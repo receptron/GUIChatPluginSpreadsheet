@@ -2,7 +2,7 @@
 // size. Columns past a limit, and sheets past a length, are counted and named, never left out silently.
 
 import { formatNumber } from "../engine/formatter";
-import { generalNumberText } from "../engine/generalNumberText";
+import { compactNumberText } from "../engine/generalNumberText";
 import { indexToColumn } from "../engine/parser";
 import { ERROR_SAMPLES } from "./calculationErrors";
 import { columnKind, type ColumnProfile } from "./columnProfile";
@@ -15,7 +15,7 @@ export const PROFILE_CHAR_LIMIT = 4000;
 export const PROFILE_SIGNIFICANT_DIGITS = 6;
 const ISO_DATE = "YYYY-MM-DD";
 
-const shortNumber = (value: number): string => generalNumberText(Number(value.toPrecision(PROFILE_SIGNIFICANT_DIGITS)));
+const shortNumber = (value: number): string => compactNumberText(Number(value.toPrecision(PROFILE_SIGNIFICANT_DIGITS)));
 
 const rangeName = (range: UsedRange): string => `${indexToColumn(range.left)}${range.top + 1}:${indexToColumn(range.right)}${range.bottom + 1}`;
 
