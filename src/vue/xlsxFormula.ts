@@ -4,84 +4,23 @@
  * unknown function, and it writes a spilled range reference as `_xlfn.ANCHORARRAY(A1)`.
  */
 
-import { columnToIndex } from "../engine/parser";
+import { isOnExcelGrid } from "../engine/excelGrid";
+import { ENDS_AN_OPERAND, EXCEL_PUNCTUATION, inPlace, separatorsInPlace } from "../engine/formulaSyntax";
+import { formulaTokens, isOther, isWhitespace, type FormulaToken } from "../engine/formulaTokens";
 import { EXCEL_FUNCTION_NAMES, PREFIXED_FUNCTION_NAMES, STORED_FUNCTION_NAMES, WORKSHEET_ONLY_FUNCTION_NAMES } from "./excelFunctionNames";
 
 // `stored` is text already in the file's spelling, written as it is.
-type TokenKind = "text" | "sheet" | "error" | "word" | "number" | "other" | "stored";
-
-interface Token {
-  kind: TokenKind;
-  text: string;
-}
+type Token = FormulaToken | { kind: "stored"; text: string };
 
 // Calls whose parameters or function arguments Excel stores under prefixes of their own
 // (`_xlpm.x`, `_xleta.SUM`), which this does not write.
 const NEEDS_NAME_PREFIXES = new Set(["LET", "LAMBDA", "MAP", "REDUCE", "SCAN", "BYROW", "BYCOL", "MAKEARRAY", "ISOMITTED", "GROUPBY", "PIVOTBY"]);
 
-// The error literals every Excel reads in a formula.
-const EXCEL_ERROR_LITERALS = ["#DIV/0!", "#VALUE!", "#NULL!", "#NAME?", "#NUM!", "#REF!", "#N/A"];
-
-const WORD_START = /[A-Za-z_$\\]/;
-const WORD_REST = /^[A-Za-z0-9_.$\\]+/;
-const NUMBER = /^\d+(?:\.\d*)?(?:[Ee][+-]?\d+)?|^\.\d+(?:[Ee][+-]?\d+)?/;
 const CELL_REFERENCE = /^\$?[A-Za-z]{1,3}\$?\d+$/;
 const COLUMN_OR_ROW = /^\$?(?:[A-Za-z]{1,3}|\d+)$/;
 const LOGICAL = /^(?:TRUE|FALSE)$/i;
-// An Excel sheet's last column (XFD) and row; past them a cell-like word is a name to Excel.
-const EXCEL_COLUMNS = 16384;
-const EXCEL_ROWS = 1048576;
-const REFERENCE_PARTS = /^\$?([A-Za-z]*)\$?(\d*)$/;
-
-/** Whether a cell, column or row reference (`$B$2`, `XFD`, `1048576`) lies on an Excel sheet. */
-function withinSheet(reference: string): boolean {
-  const [, letters = "", digits = ""] = REFERENCE_PARTS.exec(reference) ?? [];
-  if (letters === "" && digits === "") return false;
-  const columnFits = letters === "" || columnToIndex(letters.toUpperCase()) < EXCEL_COLUMNS;
-  const row = Number(digits);
-  return columnFits && (digits === "" || (row >= 1 && row <= EXCEL_ROWS));
-}
-
-const isCellReference = (word: string): boolean => CELL_REFERENCE.test(word) && withinSheet(word);
-const isColumnOrRow = (word: string): boolean => COLUMN_OR_ROW.test(word) && withinSheet(word);
-// Operators, brackets, separators and spaces; anything else outside a literal (`.`, `@`, `?`) is a
-// syntax Excel reads otherwise or not at all, such as the trim reference `A1:.A10`.
-const EXCEL_PUNCTUATION = new Set([..."+-*/^&=<>%(),;:!{} \t\r\n"]);
-
-/** The length of a quoted run starting at `start`, a doubled quote inside it read as one. */
-function quotedLength(text: string, start: number): number {
-  const quote = text[start] ?? "";
-  const closing = new RegExp(`^${quote}(?:[^${quote}]|${quote}${quote})*(?:${quote}|$)`);
-  return closing.exec(text.slice(start))?.[0].length ?? text.length - start;
-}
-
-/** The token starting at `start`. */
-function tokenAt(text: string, start: number): Token {
-  const char = text[start] ?? "";
-  const rest = text.slice(start);
-  if (char === '"') return { kind: "text", text: text.slice(start, start + quotedLength(text, start)) };
-  if (char === "'") return { kind: "sheet", text: text.slice(start, start + quotedLength(text, start)) };
-  const error = EXCEL_ERROR_LITERALS.find((literal) => rest.toUpperCase().startsWith(literal));
-  if (error !== undefined) return { kind: "error", text: rest.slice(0, error.length) };
-  if (WORD_START.test(char)) return { kind: "word", text: WORD_REST.exec(rest)?.[0] ?? char };
-  const number = NUMBER.exec(rest)?.[0];
-  return number === undefined ? { kind: "other", text: char } : { kind: "number", text: number };
-}
-
-/** A formula's text as tokens; joined, they are the text again. Iterative, so a long formula cannot overflow the stack. */
-export function formulaTokens(text: string): Token[] {
-  const tokens: Token[] = [];
-  let start = 0;
-  while (start < text.length) {
-    const token = tokenAt(text, start);
-    tokens.push(token);
-    start += token.text.length;
-  }
-  return tokens;
-}
-
-const isOther = (token: Token | undefined, char: string): boolean => token?.kind === "other" && token.text === char;
-
+const isCellReference = (word: string): boolean => CELL_REFERENCE.test(word) && isOnExcelGrid(word);
+const isColumnOrRow = (word: string): boolean => COLUMN_OR_ROW.test(word) && isOnExcelGrid(word);
 /** The name a call to `name` is stored under, or null when Excel has no such function to call. */
 function storedCallName(name: string): string | null {
   const upper = name.toUpperCase();
@@ -132,7 +71,7 @@ function storedToken(tokens: readonly Token[], index: number): string | null {
 
 const CLOSING_BRACKETS: Readonly<Record<string, string>> = { ")": "(", "}": "{" };
 // A formula cannot end on these: each needs something after it.
-const NEEDS_FOLLOWER = new Set([..."+-*/^&=<>:,;({!"]);
+const NEEDS_FOLLOWER = new Set("+-*/^&=<>:,;({!");
 
 /** Whether a quoted run ends on its own closing quote, not on the half of a doubled one (`"abc""`). */
 function isClosedQuote(token: Token): boolean {
@@ -152,28 +91,7 @@ function bracketsBalance(tokens: readonly Token[]): boolean {
   return balanced && open.length === 0;
 }
 
-// Operators that take an operand on their left; `+` and `-` can also stand alone as signs.
-const NEEDS_LEFT_OPERAND = new Set([..."*/^&=<>%"]);
-const BINARY_OPERATORS = new Set([..."+-*/^&=<>"]);
-// What may not follow a binary operator: the end of an argument, a row or a bracket.
-const ENDS_A_PART = new Set([...",;)}"]);
-const COMPARISON_PAIRS = new Set(["<=", ">=", "<>"]);
-// `#` ends a spilled range reference (`A1#`).
-const ENDS_AN_OPERAND = new Set([...")}%#"]);
-
-const otherText = (token: Token | undefined): string | null => (token?.kind === "other" ? token.text : null);
-
-/** Whether the token after `previous` stands where Excel allows it: an operator after an operand, nothing closing after an operator. */
-function inPlace(previous: Token | undefined, token: Token): boolean {
-  const text = otherText(token);
-  const before = otherText(previous);
-  if (text === null || before === null) return text === null || !NEEDS_LEFT_OPERAND.has(text) || previous !== undefined;
-  if (COMPARISON_PAIRS.has(before + text)) return true;
-  if (NEEDS_LEFT_OPERAND.has(text) && !ENDS_AN_OPERAND.has(before)) return false;
-  return !(BINARY_OPERATORS.has(before) && ENDS_A_PART.has(text));
-}
-
-const REFERENCE_PART = new Set<TokenKind>(["word", "number"]);
+const REFERENCE_PART = new Set<Token["kind"]>(["word", "number"]);
 
 /** Whether a token beside `:` can be a range's end: a word, or a number that is a row on the sheet. */
 const isRangeEnd = (token: Token | undefined): boolean =>
@@ -207,8 +125,7 @@ function referenceOperatorsInPlace(significant: readonly Token[]): boolean {
   });
 }
 
-const STARTS_AN_OPERAND = new Set([..."({"]);
-const isWhitespace = (token: Token): boolean => token.text.trim() === "";
+const STARTS_AN_OPERAND = new Set("({");
 const endsOperand = (token: Token): boolean => token.kind !== "other" || ENDS_AN_OPERAND.has(token.text);
 const startsOperand = (token: Token): boolean => token.kind !== "other" || STARTS_AN_OPERAND.has(token.text);
 
@@ -232,20 +149,8 @@ function operandsSeparated(tokens: readonly Token[]): boolean {
   });
 }
 
-/** Whether each separator stands where Excel reads it: `,` inside brackets, `;` between an array constant's rows. */
-function separatorsInPlace(tokens: readonly Token[]): boolean {
-  const open: string[] = [];
-  return tokens.every((token) => {
-    const text = otherText(token);
-    if (text === "(" || text === "{") open.push(text);
-    if (text === ")" || text === "}") open.pop();
-    if (text === ",") return open.length > 0;
-    return text !== ";" || open[open.length - 1] === "{";
-  });
-}
-
 /** Whether Excel can parse the shape of `tokens`: not empty, quotes closed, brackets balanced, each operator between its operands. */
-function isWellFormed(tokens: readonly Token[]): boolean {
+function isWellFormed(tokens: readonly FormulaToken[]): boolean {
   const significant = tokens.filter((token) => token.text.trim() !== "");
   const last = significant[significant.length - 1];
   if (last === undefined || (last.kind === "other" && NEEDS_FOLLOWER.has(last.text))) return false;

@@ -2,7 +2,8 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import "../../src/engine/functions/index.js";
 import { functionRegistry } from "../../src/engine/registry.js";
-import { excelStoredFormula, formulaTokens } from "../../src/vue/xlsxFormula.js";
+import { excelStoredFormula } from "../../src/vue/xlsxFormula.js";
+import { formulaTokens } from "../../src/engine/formulaTokens.js";
 import { EXCEL_FUNCTION_NAMES, PREFIXED_FUNCTION_NAMES, WORKSHEET_ONLY_FUNCTION_NAMES } from "../../src/vue/excelFunctionNames.js";
 
 describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
@@ -71,7 +72,7 @@ describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
   });
 
   it("refuses a function Excel lacks, Sheets' and pandas-style ones and a workbook's own", () => {
-    ['=SPLIT(A1,",")', "=SPARKLINE(A1:A9)", "=CUMSUM(A1:A9)", "=TO_TEXT(A1)", "=SUM(A1)+MYFUNC(2)", "=ADD(1,2)"].forEach((formula) =>
+    ['=SPLIT(A1,",")', "=SPARKLINE(A1:A9)", "=CUMSUM(A1:A9)", "=TO_TEXT(A1)", "=SUM(A1)+MYFUNC(2)", "=ADD(1,2)", "=ARRAYFORMULA(A1:A3*2)"].forEach((formula) =>
       assert.equal(excelStoredFormula(formula), null, formula),
     );
   });
