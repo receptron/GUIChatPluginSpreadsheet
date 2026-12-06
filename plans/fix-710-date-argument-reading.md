@@ -6,9 +6,9 @@ Answer as Excel's recorded answers do where DAYS360, DATEDIF, WORKDAY(.INTL) and
 
 ## Rules, each in one place
 
-- **A date read to the second** (`serialCalendar.ts`): the day of a serial whose time rounds to the next day is the next day. `serialMoment` already rounds so; DAYS360 and DATEDIF take their days through the same helper. DAYS, NETWORKDAYS and WORKDAY's start keep truncating, as their recorded answers do.
+- **DAYS360 reads a date to the second** (`serialCalendar.ts`): the day of a serial whose time rounds to the next day is the next day. `serialMoment` already rounds so; DAYS360 takes its days through the same helper. DATEDIF, DAYS, NETWORKDAYS and WORKDAY's start truncate instead, as their recorded answers do (`=DATEDIF(0.9999999,10,"d")` is 10).
 - **DAYS360 labels serial 0 as YEAR/MONTH/DAY do** (1900-01-00), not as the bond functions' day count does.
-- **DATEDIF on whole days**: both dates read to the second and their times dropped before the order is checked and before "D" and "YD" count. A date outside Excel's dates is #NUM!. An error as the unit is the answer.
+- **DATEDIF on whole days**: both dates' times dropped before the order is checked and before every unit counts ("YD" no longer counts the times). A date outside Excel's dates is #NUM!. An error as the unit is the answer.
 - **DATEDIF "MD"**: the end's day minus the start's; when negative, plus the days of the month before the end's month (Excel's calendar, so February 1900 has 29). It can be negative or zero where a calendar would say otherwise; Microsoft's page warns of exactly that.
 - **WORKDAY's day count is floored**, so a negative fraction steps one more day back; a positive one truncates as before.
 - **Holidays** (`holidayArgument.ts`, pure): a blank is skipped, an error is the answer, a number is the date, text is read as a date argument (date text is that date, other text #VALUE!). A holiday outside Excel's dates is #NUM! in NETWORKDAYS as in WORKDAY.
