@@ -285,6 +285,8 @@ The bond and security functions (the COUP functions, PRICE, YIELD, DURATION, MDU
 
 ACCRINT counts coupons on the quasi-coupon periods stepped from first_interest, as Excel does: the period holding settlement from its start or from issue, then 1 for each whole period back to issue (0 when calc_method is FALSE) and the part of the period holding issue. A period that would start before 1900 is `#NUM!`.
 
+IRR and XIRR answer the root Excel's own search finds from the guess (IRR's secant search, restarted from 0.1, -1/11 and 2; XIRR's doubling and bisection), carried on to the nearest double, so their last digits are closer to the exact rate than Excel's, which stops once within its tolerance. Where Excel's search finds no root, the engine still answers the one Newton's method finds from the guess. A rate at or below -1 is never an answer, and a guess there is `#VALUE!` for IRR and RATE and `#NUM!` for XIRR. XIRR takes later dates before the first and answers `#N/A` for a single value. MIRR answers -1 for outflows alone and takes a finance rate of -1 when the only outflow is the first.
+
 ODDFPRICE, ODDFYIELD, ODDLPRICE and ODDLYIELD price a bond whose first or last period is odd, on the same bases; first_coupon must lie on the coupon schedule stepped back from maturity. AMORLINC and AMORDEGRC are the French system's depreciation: the first period prorated from purchase, then the rate on cost (AMORLINC) or, with a coefficient for the asset's life, on what is left, rounded to a whole number (AMORDEGRC). They take bases 0, 1, 3 and 4.
 
 ## Formulas that answer a table
