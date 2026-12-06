@@ -21,6 +21,9 @@ export const TABLE_CLASSES = [
   "[&_th.ss-corner]:left-0 [&_th.ss-corner]:z-[4] [&_th.ss-corner]:w-px [&_th.ss-corner]:min-w-9 [&_th:last-child]:border-r-0",
   // A column letter sorts the view on click (sortView.ts); the sorted one shows its direction.
   "[&_thead_th[id]]:cursor-pointer [&_thead_th[id]:hover]:text-[var(--ss-text)] [&_th.ss-sorted]:text-[var(--ss-accent)] [&_th.ss-sorted]:font-semibold [&_th.ss-sorted-ascending]:after:content-['_▲'] [&_th.ss-sorted-descending]:after:content-['_▼']",
+  // Each column letter carries a filter button at its right (filterView.ts); a filtered column's shows a funnel in the accent.
+  "[&_thead_th[id]]:px-6 [&_.ss-filter-button]:absolute [&_.ss-filter-button]:right-1.5 [&_.ss-filter-button]:top-1/2 [&_.ss-filter-button]:-translate-y-1/2 [&_.ss-filter-button]:flex [&_.ss-filter-button]:h-4 [&_.ss-filter-button]:w-4 [&_.ss-filter-button]:items-center [&_.ss-filter-button]:justify-center [&_.ss-filter-button]:rounded-sm [&_.ss-filter-button]:border-none [&_.ss-filter-button]:bg-transparent [&_.ss-filter-button]:p-0 [&_.ss-filter-button]:text-[var(--ss-muted)] [&_.ss-filter-button]:cursor-pointer [&_.ss-filter-button_.material-icons]:text-[13px] [&_.ss-filter-button:hover]:bg-[var(--ss-bg-hover)] [&_.ss-filter-button:hover]:text-[var(--ss-text)]",
+  "[&_.ss-filter-button.ss-filtered]:text-[var(--ss-accent)] [&_.ss-filter-button.ss-filtered:hover]:text-[var(--ss-accent)]",
   "[&_th.heading-active]:font-semibold [&_th.heading-active]:text-[var(--ss-accent)] [&_thead_th.heading-active]:shadow-[inset_0_-2px_0_var(--ss-accent)] [&_tbody_th.heading-active]:shadow-[inset_-2px_0_0_var(--ss-accent)]",
   "[&_td.ss-num]:text-right [&_td.ss-num]:tabular-nums",
   // A SPARKLINE chart (sparklineSvg.ts) fills its cell; its default colours follow the theme.
@@ -55,6 +58,20 @@ export const SORT_NOTICE_CLASSES =
   "mb-2 flex flex-wrap items-center gap-2 rounded-md bg-[var(--ss-notice-bg)] px-3 py-2 text-[13px] text-[var(--ss-notice-text)]";
 
 export const SORT_RESET_CLASSES = "h-7 rounded-md border border-[var(--ss-border)] bg-[var(--ss-bg)] px-2 text-[var(--ss-text)] hover:bg-[var(--ss-bg-hover)]";
+
+/** A column's filter menu (FilterMenu.vue), shown above the table. */
+export const FILTER_PANEL_CLASSES =
+  "mb-2 flex flex-col gap-1.5 rounded-md border border-[var(--ss-border)] bg-[var(--ss-bg-subtle)] px-3 py-2 text-[13px] text-[var(--ss-text-2)]";
+
+export const FILTER_SEARCH_CLASSES = `h-7 w-44 min-w-0 flex-1 px-2 border border-[var(--ss-border)] rounded-md bg-[var(--ss-bg)] text-[var(--ss-text)] text-[13px] placeholder:text-[var(--ss-muted)] ${FOCUS_RING}`;
+
+export const FILTER_DONE_CLASSES = "h-7 rounded-md bg-[var(--ss-button-bg)] px-3 font-medium text-[var(--ss-on-accent)] hover:bg-[var(--ss-button-bg-hover)]";
+
+export const FILTER_LIST_CLASSES = "flex max-h-48 flex-col overflow-y-auto rounded-md border border-[var(--ss-border)] bg-[var(--ss-bg)] px-2 py-1";
+
+export const FILTER_OPTION_CLASSES = "flex min-w-0 cursor-pointer items-center gap-2 py-0.5";
+
+export const FILTER_CHECKBOX_CLASSES = "h-[0.9rem] w-[0.9rem] shrink-0 cursor-pointer accent-[var(--ss-accent)]";
 
 const SHEET_TAB = "h-7 px-3 rounded-md cursor-pointer text-[13px] font-medium transition-colors duration-150 border-none";
 

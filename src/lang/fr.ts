@@ -45,6 +45,14 @@ const fr: Messages = {
   sortedNotice: (column, direction) =>
     `Trié par la colonne ${column}, ordre ${direction === "ascending" ? "croissant" : "décroissant"}. Affichage seulement : les données sont inchangées.`,
   showStoredOrder: "Ordre enregistré",
+  filterColumn: (column, filtered) => `Filtrer la colonne ${column}${filtered ? " (filtrée)" : ""}`,
+  filteredNotice: (shown, total) => `Filtré : ${shown} lignes sur ${total} affichées. Ce n’est qu’une vue : les données sont inchangées.`,
+  showAllRows: "Afficher toutes les lignes",
+  filterSearch: "Rechercher des valeurs",
+  filterSelectAll: "Tout sélectionner",
+  filterBlank: "(Vides)",
+  filterMore: (count) => `${count} de plus ; tapez pour réduire la liste`,
+  filterDone: "Terminé",
 };
 
 export default fr;

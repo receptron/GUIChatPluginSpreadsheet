@@ -5,6 +5,7 @@
 import { computed, ref, watch, type ComputedRef, type Ref } from "vue";
 import type { Messages } from "../lang/messages";
 import { rangeAsTsv } from "./copyRange";
+import { withHiddenRowsEmpty } from "./filterView";
 import { isMultiCell, rangeBetween, selectionStats, selectionSummary, type CellRange, type SummaryItem } from "./selection";
 import type { CellCoord } from "./sheetHeadings";
 
@@ -18,9 +19,11 @@ export interface CellSelectionSources {
   /** The cell the editor is open on, which anchors the selection. */
   editingCell: Ref<CellCoord | null>;
   editorOpen: Ref<boolean>;
+  /** Rows a filter hides (filterView.ts); the status line and a copy leave them out, as Excel does. */
+  hiddenRows: ComputedRef<ReadonlySet<number>>;
 }
 
-export function useCellSelection({ values, texts, activeSheetIndex, locale, messages, editingCell, editorOpen }: CellSelectionSources) {
+export function useCellSelection({ values, texts, activeSheetIndex, locale, messages, editingCell, editorOpen, hiddenRows }: CellSelectionSources) {
   const focus = ref<CellCoord | null>(null);
 
   const range = computed((): CellRange | null => {
@@ -31,11 +34,12 @@ export function useCellSelection({ values, texts, activeSheetIndex, locale, mess
 
   const summary = computed((): SummaryItem[] => {
     if (!range.value) return [];
-    return selectionSummary(selectionStats(values.value, range.value), messages.value.selectionLabels, locale.value);
+    const shownValues = withHiddenRowsEmpty(values.value, hiddenRows.value);
+    return selectionSummary(selectionStats(shownValues, range.value), messages.value.selectionLabels, locale.value);
   });
 
   /** The selection as tab-separated text, each cell as the card shows it; null with no selection. */
-  const copyText = (): string | null => (range.value ? rangeAsTsv(texts.value, range.value) : null);
+  const copyText = (): string | null => (range.value ? rangeAsTsv(texts.value, range.value, hiddenRows.value) : null);
 
   const clear = () => {
     focus.value = null;
