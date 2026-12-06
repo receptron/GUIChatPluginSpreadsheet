@@ -4,7 +4,7 @@ import * as XLSX from "xlsx";
 import "../../src/engine/functions/index.js";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
 import { DIV_ZERO_ERROR, NA_ERROR, SpreadsheetError } from "../../src/engine/spreadsheet-errors.js";
-import { numberFormatOf, typedValue, xlsxCells, type SheetForExport } from "../../src/vue/xlsxCells.js";
+import { excelDateSerial, numberFormatOf, typedValue, xlsxCells, type SheetForExport } from "../../src/vue/xlsxCells.js";
 import { workbookForExcel } from "../../src/vue/excelDownload.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 
@@ -61,6 +61,12 @@ describe("numberFormatOf", () => {
     assert.equal(numberFormatOf({ ...base, stored: { v: "=DATE(2024,1,2)" }, value: 45293, shown: "01/02/2024", formula: "=DATE(2024,1,2)" }), "MM/DD/YYYY");
     const dayFirst = numberFormatOf({ ...base, value: 45293, shown: "02/01/2024", formula: "=DATE(2024,1,2)", preferDDMMYYYY: true });
     assert.equal(dayFirst, "DD/MM/YYYY");
+  });
+});
+
+describe("excelDateSerial", () => {
+  it("numbers a date before 1900-03-01 one lower, as Excel counts its 1900-02-29, and later dates the same", () => {
+    assert.deepEqual([2, 60, 61, 45660].map(excelDateSerial), [1, 59, 61, 45660]);
   });
 });
 
@@ -152,6 +158,7 @@ describe("the downloaded file, read back by SheetJS's reader", () => {
         ],
       },
       { name: "Other", data: [[5, '=Data!A1&"x"']] },
+      { name: "Early", data: [["1900-01-01", "1900-03-01"]] },
     ];
     const read = readBack(sheets);
     assert.deepEqual(read["Data"]?.["A1"], { t: "n", v: 1, f: undefined, z: undefined });
@@ -165,6 +172,8 @@ describe("the downloaded file, read back by SheetJS's reader", () => {
     assert.deepEqual(read["Data"]?.["C2"], { t: "e", v: 7, f: "1/0", z: undefined });
     assert.deepEqual(read["Data"]?.["D2"], { t: "n", v: 1, f: "XLOOKUP(1,A1:A2,A1:A2)", z: undefined });
     assert.deepEqual(read["Data"]?.["E2"], { t: "n", v: 10, f: "Other!A1*2", z: undefined });
+    assert.deepEqual(read["Early"]?.["A1"], { t: "n", v: 1, f: undefined, z: "yyyy-mm-dd" });
+    assert.deepEqual(read["Early"]?.["B1"], { t: "n", v: 61, f: undefined, z: "yyyy-mm-dd" });
     assert.deepEqual(read["Other"]?.["B1"], { t: "s", v: "1x", f: 'Data!A1&"x"', z: undefined });
   });
 });
