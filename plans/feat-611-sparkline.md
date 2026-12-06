@@ -28,6 +28,7 @@ Google's documentation does not say what a sparkline cell holds. The cell shows 
   - `color1`, `color2`, `negcolor`, `lowcolor`, `highcolor`, `firstcolor`, `lastcolor`
   - `axis`, `axiscolor`
 - Defaults: `empty` and `nan` are both `ignore`. Google gives no default for either.
+- Only a reference has blank cells (`isCellEmpty`). A formula answering `""`, or `""` in an array, is text, so `nan` decides it.
 
 ## View
 - `vue/sparklineSvg.ts`, pure, turns the chart into an SVG string:

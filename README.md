@@ -187,7 +187,7 @@ SPARKLINE(data, [options]) comes from Google Sheets: a small chart of the data d
 - **Options.** A table of two columns, each row a name and a value, such as `{"charttype","column";"negcolor","red"}` or a range.
   - charttype is line (the default), bar (stacked), column or winloss.
   - The other options Google documents are read: color, linewidth, xmin, xmax, ymin, ymax, max, rtl, axis, axiscolor, and the colours color1, color2, negcolor, lowcolor, highcolor, firstcolor and lastcolor.
-  - empty is zero or ignore, for a blank cell. nan is convert or ignore, for text, a flag or an error. Both default to ignore.
+  - empty is zero or ignore, for a blank cell of a reference. nan is convert or ignore, for text, a flag or an error; as in Sheets, a formula answering empty text, or an empty text in an array, counts as text here. Both default to ignore.
 - **Bad options.**
   - An unknown name is ignored, and a value an option cannot use keeps its default.
   - A colour is a `#rgb` or `#rrggbb` code or a CSS colour name.
