@@ -2,7 +2,8 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import "../../src/engine/functions/index.js";
 import { functionRegistry } from "../../src/engine/registry.js";
-import { excelStoredFormula, formulaTokens } from "../../src/vue/xlsxFormula.js";
+import { excelStoredFormula } from "../../src/vue/xlsxFormula.js";
+import { formulaTokens } from "../../src/engine/formulaTokens.js";
 import { EXCEL_FUNCTION_NAMES, PREFIXED_FUNCTION_NAMES, WORKSHEET_ONLY_FUNCTION_NAMES } from "../../src/vue/excelFunctionNames.js";
 
 describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
