@@ -16,17 +16,19 @@ formula reads its 0.
 
 - `src/engine/rootAddition.ts` (pure): the text of the left operand of a formula's outermost binary
   `+`/`-`, or null when the root is anything else. Read from the formula's tokens (`formulaTokens`):
-  depth through brackets, braces and structured references; a `&` or comparison at depth 0 is the root;
-  a sign after an operator or at the start is unary.
+  depth through brackets, braces and structured references; a `&`, comparison or separator at depth 0
+  means another root; a sign after an operator or at the start is unary.
 - `src/engine/cancellationSnap.ts`: `cancellationSnapped(left, result)`, the rule on a result already
-  added, with `snappedAddition` written over it; `mayBeCancelled(result)`, the necessary condition that
-  a snapped result has at most four significant bits (the cancelled addition is exact), so the left
-  operand is calculated again only for such answers.
-- `src/engine/rootSnap.ts` (pure): an answer snapped against its left operand's value, element by
-  element for tables, a scalar or 1x1 left operand stretched, row and column broadcast as Excel does.
-- `src/engine/calculator.ts`: in `resolveFormulaCell`, after the answer, when its root is a `+`/`-`,
-  the answer may be cancelled and no loop was read, the left operand is evaluated (same text passes as
-  the formula) and the answer snapped.
+  added, with `snappedAddition` written over it.
+- `src/engine/rootSnap.ts` (pure): `snappedAtRoot(expr, result)` on the evaluator's final arithmetic,
+  the whole formula with every value written in: the left operand's value is the arithmetic of the text
+  left of the root, so nothing is evaluated a second time (a function at the root is called once).
+- `src/engine/evaluator.ts`: the final arithmetic step answers through `snappedAtRoot` only when the
+  context says the formula is a cell's own (`rootEvaluation`); every nested part is evaluated through
+  the calculator's other entries, which never set it.
+- `src/engine/arrayEvaluation.ts`: an element of a formula over arrays is evaluated with
+  `rootEvaluation` when the formula is a cell's own, so a table answer snaps element by element.
+- `src/engine/calculator.ts`: the cell formula's evaluation (`evaluateAnswer`) sets `rootEvaluation`.
 
 ## Verification
 
