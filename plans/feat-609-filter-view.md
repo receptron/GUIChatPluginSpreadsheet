@@ -21,7 +21,7 @@ A reviewer of an agent's table often wants only some rows: one region, one statu
 - `src/vue/View.vue`:
   - A filter button opens and closes its column's menu; a click elsewhere on the letter still sorts.
   - A notice says the view is filtered and how many of the data rows show, with a button to show all rows.
-  - Switching sheets clears the filters.
+  - Switching sheets or showing another workbook clears the filters. Another workbook now also clears the sort, which it did not before when the sheet index stayed 0.
 - `src/vue/useFind.ts`, `src/vue/useCellSelection.ts`, `src/vue/copyRange.ts`: hidden rows are left out of find matches, the status line's figures and a copy, as Excel does for rows a filter hides. A sum therefore never includes rows the person cannot see.
 - `src/vue/viewClasses.ts`: the button at the right of each letter (a funnel in the accent when filtered) and the menu's classes.
 - `src/lang/*`: the menu's and notice's text in all eight languages.
