@@ -23,7 +23,7 @@ on showing a date (dateDisplay.ts).
   check moved into `startsWithDateFunction`, which `shownFormatOf` reuses.
 - `conversion.ts` (handlers):
   - A number answers itself, or for TO_TEXT its text as shown. Anything else answers unchanged, as Google documents.
-  - TO_TEXT's format comes from, in order: the referenced cell's own format, the format its formula carries, the argument's own leading call, or General. A cell a table spilled into on the same sheet takes its anchor's format, or the format the anchor's formula carries, as the display pass shows it; the context's `spillAnchorOf` gives that. A spilled cell on another sheet is not resolved.
+  - TO_TEXT of a reference is the text that cell shows. The context's `shownFormatAt(ref, value)` asks the display pass's own rule, `displayFormatOf` in cellFormatting.ts: the cell's format, the format its formula's leading call carries, then a date by origin within the date-serial window. A cell a table spilled into on the same sheet takes its anchor's formula, and its anchor's format where it has none. `formatCellForDisplay` decides through `displayFormatOf` too, so the two cannot drift; its signature is as on main. Any other argument is written in the format its own leading call carries, or General.
 - `conversion-math.ts`: `epochSerial`. The milliseconds are divided by a day, plus the serial
   of 1970-01-01. Fractional milliseconds are dropped after rounding to a double's digits, so
   1.001 s is 1001 ms. A negative timestamp, or a unit other than 1, 2 or 3, is `#NUM!`. The unit is a code, as WEEKDAY's return type is, so 1.5 is not truncated.
@@ -36,3 +36,5 @@ on showing a date (dateDisplay.ts).
   date-formula cells were calculated on main's src and on this branch. The test calls the date
   functions, YEAR, N, VALUE, TEXT and NOW. No displayed value differed, and some showed as dates.
 - Unit tests for the pure parts, in both directions.
+- A generated test checks that TO_TEXT of a cell is the text that cell shows (seed env `TO_TEXT_SEED`).
+- `formatCellForDisplay` was restructured around `displayFormatOf`. The old version was run beside the new one over generated cells, values, flags and formulas, and their results did not differ.

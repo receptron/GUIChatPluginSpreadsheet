@@ -197,11 +197,7 @@ TO_DOLLARS, TO_PERCENT, TO_DATE, TO_PURE_NUMBER and TO_TEXT come from Google She
 - Each answers a value that is not a number unchanged (`=TO_DOLLARS("abc")` is abc).
 - TO_DOLLARS, TO_PERCENT and TO_DATE answer the number itself. A formula they start shows in their format where its cell has none: `$#,##0.00`, `0.00%` and the sheet's date. `=TO_DOLLARS(2)*3` shows $6.00, and `=TO_DATE(25405)` shows 07/21/1969.
 - TO_PURE_NUMBER answers the plain number: `=TO_PURE_NUMBER(A1)` shows 45301 where A1 shows a date.
-- TO_TEXT answers a number as the text it shows as, in one of these formats, checked in order:
-  1. the format of the cell it references;
-  2. the format that cell's formula carries, or for a cell a table spilled into on the same sheet, its anchor's format or the format the anchor's formula carries;
-  3. the format its own argument carries (`=TO_TEXT(TO_PERCENT(0.5))` is "50.00%");
-  4. otherwise as General writes it.
+- TO_TEXT answers a number as the text it shows as. A reference is written as its cell shows: in the cell's own format, the format its formula carries, or as a date where it shows one; a cell a table spilled into shows as its anchor would. Anything else is written in the format its own leading call carries (`=TO_TEXT(TO_PERCENT(0.5))` is "50.00%"), or as General writes it.
 
 CELL answers what this workbook holds about a cell: "address" ($B$2, with the sheet's name when it is another sheet), "col", "row", "contents", "type" (b, l or v), "prefix", "filename" (always empty text) and the number-format types "format" (F2, ",0", C2-, P0, D1 as Microsoft lists the codes), "color" and "parentheses". Left out, the reference is the formula's own cell. "width" and "protect" are #N/A, as are INFO's "directory", "origin", "osversion", "release" and "system"; INFO answers "numfile" (the number of sheets) and "recalc" (Automatic).
 
