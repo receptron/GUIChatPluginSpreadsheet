@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
 import { copyIsTables, displayTexts, rangeAsTsv, tsvField } from "../../src/vue/copyRange.js";
+import { shownWorksheet } from "../../src/vue/shownSheet.js";
 
 describe("tsvField", () => {
   it("leaves plain text alone", () => {
@@ -55,7 +56,9 @@ describe("rangeAsTsv", () => {
 
 describe("displayTexts", () => {
   it("gives the text the table shows: formatted text as is, logical values in capitals, gaps empty", () => {
-    assert.deepEqual(displayTexts([["$1,234.50", 0.30000000000000004, true, null, undefined, 1e21, ""]]), [["$1,234.50", "0.3", "TRUE", "", "", "1E+21", ""]]);
+    assert.deepEqual(displayTexts([["$1,234.50", 0.30000000000000004, true, null, undefined, 1e21, "", 17269802093.5]]), [
+      ["$1,234.50", "0.3", "TRUE", "", "", "1E+21", "", "17269802094"],
+    ]);
     assert.deepEqual(displayTexts([]), []);
     assert.deepEqual(displayTexts([[], ["x"]]), [[], ["x"]]);
   });
@@ -66,7 +69,26 @@ describe("displayTexts, generated sheets", () => {
   const ROUNDS = 200;
   const MAX_ROWS = 6;
   const MAX_COLS = 5;
-  const VALUES: unknown[] = [null, 0, -1.5, 42, 1 / 3, 1e21, 123456789012, "", "a", "<td>", "x&y", '"q"', "a\nb", "\tz", "$1,234.50", true, false];
+  const VALUES: unknown[] = [
+    null,
+    0,
+    -1.5,
+    42,
+    1 / 3,
+    1e21,
+    123456789012,
+    17269802093.5,
+    "",
+    "a",
+    "<td>",
+    "x&y",
+    '"q"',
+    "a\nb",
+    "\tz",
+    "$1,234.50",
+    true,
+    false,
+  ];
 
   // A small deterministic generator, so a failing seed reproduces.
   const generator = (seed: number) => {
@@ -86,7 +108,7 @@ describe("displayTexts, generated sheets", () => {
 
   /** Each cell's text as SheetJS writes it into the table the card shows, by address. */
   const renderedTexts = (rows: unknown[][]): Map<string, string> => {
-    const html = XLSX.utils.sheet_to_html(XLSX.utils.aoa_to_sheet(rows), { id: "t", editable: false });
+    const html = XLSX.utils.sheet_to_html(shownWorksheet(rows), { id: "t", editable: false });
     return new Map([...html.matchAll(/ id="t-([A-Z]+\d+)">([\s\S]*?)<\/td>/g)].map(([, address, text]) => [address ?? "", decode(text ?? "")]));
   };
 
