@@ -3,6 +3,7 @@
 
 import * as XLSX from "xlsx";
 import type { CellRange } from "./selection";
+import { shownWorksheet } from "./shownSheet";
 
 const NEEDS_QUOTES = /[\t\n\r"]/;
 
@@ -24,10 +25,9 @@ export const rangeAsTsv = (texts: readonly (readonly string[])[], range: CellRan
     )
     .join("\n");
 
-/** The text the rendered table shows for each calculated cell. The table is drawn by SheetJS from
- *  these same values, so its own formatter gives the same text. */
+/** The text the rendered table shows for each calculated cell, read from the same worksheet it is drawn from. */
 export function displayTexts(calculated: readonly (readonly unknown[])[]): string[][] {
-  const sheet = XLSX.utils.aoa_to_sheet(calculated.map((cells) => [...cells]));
+  const sheet = shownWorksheet(calculated);
   return calculated.map((cells, row) =>
     cells.map((_, col) => {
       const cell = sheet[XLSX.utils.encode_cell({ r: row, c: col })];
