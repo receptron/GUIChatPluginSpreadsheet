@@ -17,7 +17,12 @@ data evaluate one formula per element (`arrayEvaluation.ts`), so time follows th
   when the text holds a function of the reference (ROW, COLUMN, CELL, OFFSET), a volatile function, a
   name or user function, or a reference operator (`:`, a space between references, a comma in grouping
   brackets). Those keep evaluating every element.
-- An element with a range's cell inside the sheet is evaluated on its own, as now.
+- A range's cell counts as blank only when reading it would calculate nothing and give a blank: it
+  lies past the sheet as written and as calculated, and no table still to be calculated could spill
+  there (`blankPastSheet`, asked of the sheet as it stands at each element). The range's cells are never
+  read ahead: a read ahead calculates formula cells an `IF` branch would have skipped, which found loops
+  the element-by-element evaluation does not.
+- Any other element (a range's cell inside the sheet) is evaluated on its own, as now.
 - Only tables of at least `SHARED_ELEMENTS_FROM` elements share; smaller ones keep the exact old path.
 - The sharing starts after the whole-cell #SPILL! refusal check, so that path reads what it read before.
 
@@ -25,6 +30,7 @@ data evaluate one formula per element (`arrayEvaluation.ts`), so time follows th
 
 - `src/engine/blankAlikeElements.ts` (pure): the text check and the sharing key.
 - `src/engine/arrayEvaluation.ts`: `sharedElements` wraps the element evaluation of a large table.
+- `src/engine/rangeReading.ts` (+ `evaluatorContext.ts`, `calculator.ts`): `blankPastSheet`.
 
 ## Verification
 
