@@ -71,7 +71,7 @@ describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
   });
 
   it("refuses a function Excel lacks, Sheets' and pandas-style ones and a workbook's own", () => {
-    ['=SPLIT(A1,",")', "=SPARKLINE(A1:A9)", "=CUMSUM(A1:A9)", "=TO_TEXT(A1)", "=SUM(A1)+MYFUNC(2)", "=ADD(1,2)"].forEach((formula) =>
+    ['=SPLIT(A1,",")', "=SPARKLINE(A1:A9)", "=CUMSUM(A1:A9)", "=TO_TEXT(A1)", "=SUM(A1)+MYFUNC(2)", "=ADD(1,2)", "=ARRAYFORMULA(A1:A3*2)"].forEach((formula) =>
       assert.equal(excelStoredFormula(formula), null, formula),
     );
   });
