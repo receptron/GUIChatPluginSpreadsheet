@@ -106,12 +106,14 @@ function referenceStart(tokens: readonly Token[], index: number): number {
   return sheet?.kind === "word" || sheet?.kind === "sheet" ? index - 2 : index;
 }
 
-/** The tokens with each `A1#` written as `_xlfn.ANCHORARRAY(A1)`, or null for a `#` after anything but a cell. */
+/** The tokens with each `A1#` written as `_xlfn.ANCHORARRAY(A1)`; null for a `#` after anything but a cell, or
+ *  after a reference that `:` joins to another (`Jan:Mar!A1#`, `A1:B2#`), which ANCHORARRAY cannot hold whole. */
 function withAnchorArrays(tokens: readonly Token[]): Token[] | null {
   const hashes = tokens.flatMap((token, index) => (isOther(token, "#") ? [index] : []));
   const spilled = hashes.every((index) => tokens[index - 1]?.kind === "word" && isCellReference(tokens[index - 1]?.text ?? ""));
   if (!spilled) return null;
   const opens = new Set(hashes.map((index) => referenceStart(tokens, index - 1)));
+  if ([...opens].some((start) => isOther(tokens[start - 1], ":"))) return null;
   return tokens.flatMap((token, index) => {
     const opened: Token[] = opens.has(index) ? [{ kind: "stored", text: "_xlfn.ANCHORARRAY(" }] : [];
     return [...opened, isOther(token, "#") ? { kind: "other", text: ")" } : token];
