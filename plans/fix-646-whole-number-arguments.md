@@ -12,7 +12,7 @@ Excel 10).
 
 | kind | reading | places fixed here |
 |---|---|---|
-| snapped whole | `snappedWhole` = trunc(snap(x)) | INDEX row/column, SEQUENCE and RANDARRAY rows/columns, DATE and TIME parts, WEEKDAY/WEEKNUM return type, database field number |
+| snapped whole | `snappedWhole` = trunc(snap(x)) | INDEX row/column (value form and reference form, `A1:INDEX(…)`), SEQUENCE and RANDARRAY rows/columns, DATE and TIME parts, WEEKDAY/WEEKNUM return type, database field number |
 | truncated | trunc(x) | NETWORKDAYS.INTL / WORKDAY.INTL weekend number |
 | k-th place | `kthAscendingPlace` | SMALL (trunc(k)), LARGE (snap k, trunc(n+1-k)); k below 1 before any snap is #NUM! |
 
