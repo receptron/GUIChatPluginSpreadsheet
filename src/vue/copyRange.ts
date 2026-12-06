@@ -12,9 +12,11 @@ export const tsvField = (text: string): string => (NEEDS_QUOTES.test(text) ? `"$
 
 const spanOf = (first: number, last: number): number[] => Array.from({ length: last - first + 1 }, (_, offset) => first + offset);
 
-/** The range of `texts` as tab-separated lines; a cell past the data is empty, so the block keeps its shape. */
-export const rangeAsTsv = (texts: readonly (readonly string[])[], range: CellRange): string =>
+/** The range of `texts` as tab-separated lines; a cell past the data is empty, so the block keeps its shape.
+ *  Rows in `hidden` are left out, as Excel copies only the rows a filter shows. */
+export const rangeAsTsv = (texts: readonly (readonly string[])[], range: CellRange, hidden: ReadonlySet<number> = new Set()): string =>
   spanOf(range.top, range.bottom)
+    .filter((row) => !hidden.has(row))
     .map((row) =>
       spanOf(range.left, range.right)
         .map((col) => tsvField(texts[row]?.[col] ?? ""))
