@@ -13,6 +13,7 @@ describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
     assert.equal(excelStoredFormula("=IF(A1>0,TRUE,FALSE)"), "IF(A1>0,TRUE,FALSE)");
     assert.equal(excelStoredFormula("=LOG10(100)*1.5E+3"), "LOG10(100)*1.5E+3");
     assert.equal(excelStoredFormula("={1,2;3,4}"), "{1,2;3,4}");
+    assert.equal(excelStoredFormula('=HYPERLINK("https://example.com",A1)'), 'HYPERLINK("https://example.com",A1)');
   });
 
   it("prefixes the functions Excel added after 2007, as Excel's own files spell them", () => {
