@@ -180,6 +180,22 @@ const isRangeEnd = (token: Token | undefined): boolean =>
   token !== undefined && REFERENCE_PART.has(token.kind) && (token.kind !== "number" || isColumnOrRow(token.text));
 
 /** Whether `:` joins two references (or a call answering one) and `!` follows a sheet's name, as Excel reads them. */
+/** What a range end is: a cell, a whole column or a whole row. */
+function rangeEndKind(text: string): "cell" | "column" | "row" {
+  if (CELL_REFERENCE.test(text)) return "cell";
+  return /\d/.test(text) ? "row" : "column";
+}
+
+/** Whether the two ends of a range are of one kind (`A1:B2`, `A:B`, `1:2`), as Excel requires; `A1:B` is not. Ends
+ *  that are sheet names (`Jan:Mar!A1`) or a call's answer (`INDEX(…):A1`) are not compared. */
+function rangeEndsMatch(significant: readonly Token[], index: number): boolean {
+  const before = significant[index - 1];
+  const after = significant[index + 1];
+  if (before === undefined || after === undefined || !isRangeEnd(before) || !isRangeEnd(after)) return true;
+  if (isOther(significant[index + 2], "!")) return true;
+  return rangeEndKind(before.text) === rangeEndKind(after.text);
+}
+
 function referenceOperatorsInPlace(significant: readonly Token[]): boolean {
   return significant.every((token, index) => {
     const before = significant[index - 1];
@@ -187,7 +203,7 @@ function referenceOperatorsInPlace(significant: readonly Token[]): boolean {
     if (isOther(token, "!")) return (before?.kind === "word" || before?.kind === "sheet") && after !== undefined && REFERENCE_PART.has(after.kind);
     if (!isOther(token, ":")) return true;
     const leftFits = isRangeEnd(before) || isOther(before, ")");
-    return leftFits && (isRangeEnd(after) || after?.kind === "sheet");
+    return leftFits && (isRangeEnd(after) || after?.kind === "sheet") && rangeEndsMatch(significant, index);
   });
 }
 
