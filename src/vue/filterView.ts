@@ -65,12 +65,6 @@ export const FILTER_COLUMN_ATTRIBUTE = "data-filter-col";
 
 const COLUMN_HEADING = /(<th scope="col" id="spreadsheet-table-col-[A-Z]+"[^>]*>)([A-Z]+)<\/th>/g;
 
-/** The column a filter button names, or null for anything else. */
-export function filterColumnOf(attribute: string | null): number | null {
-  if (attribute === null || !/^\d+$/.test(attribute)) return null;
-  return Number(attribute);
-}
-
 /** `html` with a filter button in every column letter, marked on the columns `filters` filters.
  *  `label` names a button for a screen reader, given the column's letters and whether it is filtered. */
 export function withFilterButtons(html: string, filters: FilterState, label: (letters: string, filtered: boolean) => string): string {
