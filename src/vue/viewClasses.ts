@@ -29,6 +29,9 @@ export const TABLE_CLASSES = [
   "[&_table.ss-fixed]:table-fixed [&_table.ss-fixed_td]:overflow-hidden [&_table.ss-fixed_td]:text-ellipsis [&_table.ss-fixed_th]:overflow-hidden",
   "[&_th.heading-active]:font-semibold [&_th.heading-active]:text-[var(--ss-accent)] [&_thead_th.heading-active]:shadow-[inset_0_-2px_0_var(--ss-accent)] [&_tbody_th.heading-active]:shadow-[inset_-2px_0_0_var(--ss-accent)]",
   "[&_td.ss-num]:text-right [&_td.ss-num]:tabular-nums",
+  // A SPARKLINE chart (sparklineSvg.ts) fills its cell; its default colours follow the theme.
+  "[&_td[data-sparkline]]:py-1 [&_svg.ss-sparkline]:block [&_svg.ss-sparkline]:h-5 [&_svg.ss-sparkline]:w-full [&_svg.ss-sparkline]:min-w-24 [&_svg.ss-sparkline]:overflow-hidden",
+  "[&_.ss-spark-line]:stroke-[var(--ss-spark)] [&_.ss-spark-column]:fill-[var(--ss-spark)] [&_.ss-spark-bar1]:fill-[var(--ss-spark)] [&_.ss-spark-bar2]:fill-[var(--ss-spark-2)] [&_.ss-spark-axis]:stroke-[var(--ss-muted)]",
   // An error value (errorCells.ts) reads as one, with its reason on hover; the editing and referenced highlights still win.
   "[&_td.ss-error]:bg-[var(--ss-error-bg)] [&_td.ss-error]:text-[var(--ss-error-text)] [&_td.ss-error]:font-medium [&_td.ss-error]:cursor-help",
   // Hover is marked important so it wins over the alternate-row colour whichever Tailwind emits first.
