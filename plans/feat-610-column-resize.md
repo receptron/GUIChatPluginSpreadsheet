@@ -11,7 +11,7 @@ A long text column pushed the rest of the table off the card, and nothing let a 
 - `src/vue/columnWidths.ts` (new, pure):
   - Until the first drag, the table sizes columns to their content, as before.
   - When a drag begins, `widthsAtDragStart` takes every column's width as measured on screen. These become both the widths and the natural widths.
-  - `withWidth` sets one column, kept between a narrowest and a widest width.
+  - `withWidth` sets one column, kept between a narrowest and a widest width. A column measured wider than the widest (a long paragraph) may stay as wide, so a drag starts where the column is rather than snapping. A measurement that is not a number becomes the default width.
   - `withNaturalWidth` gives one column its measured width back. Once every column is back, it answers null and the table sizes to content again.
   - `widthOf` falls back to a default width for a column that appeared after the measurement, such as one an edit added.
   - `withColumnWidths` writes a `<colgroup>` and lays the table out fixed at the widths' sum. A column can then be narrower than its text, which is cut with an ellipsis.
@@ -49,6 +49,7 @@ The demo was driven in headless Chromium, in light and dark:
 - A drag with no movement left every width as it was, while the table switched to the fixed layout.
 - Narrowing B by a drag cut its long text with an ellipsis, and widening C widened it.
 - A drag past the narrowest width stopped there.
+- A column of a long paragraph, measured wider than the widest a drag allows, narrowed by exactly the drag rather than snapping to the widest.
 - No drag sorted a column.
 - A double-click gave A its width back; double-clicking all three returned the table to content sizing.
 - Sheet T sized to its content; back on S, its widths were kept.

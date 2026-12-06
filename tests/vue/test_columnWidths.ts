@@ -35,6 +35,12 @@ const measured = {
 const started = (): SheetWidths => widthsAtDragStart(null, measured);
 
 describe("clampWidth", () => {
+  it("keeps a width under a given widest", () => {
+    assert.equal(clampWidth(5000, 3000), 3000);
+    assert.equal(clampWidth(5000, Number.POSITIVE_INFINITY), 5000);
+    assert.equal(clampWidth(1, Number.POSITIVE_INFINITY), MIN_COLUMN_WIDTH_PX);
+  });
+
   it("rounds and keeps a width between the narrowest and widest allowed", () => {
     assert.equal(clampWidth(100.4), 100);
     assert.equal(clampWidth(100.5), 101);
@@ -63,6 +69,26 @@ describe("widthsAtDragStart", () => {
     assert.equal(sheet.corner, 36);
   });
 
+  it("keeps a column measured wider than a drag may make it, and reads a non-number as the default", () => {
+    const sheet = widthsAtDragStart(null, {
+      corner: Number.NaN,
+      columns: new Map([
+        [0, 2000.4],
+        [1, Number.NaN],
+        [2, 5],
+      ]),
+    });
+    assert.deepEqual(
+      [...sheet.widths],
+      [
+        [0, 2000],
+        [1, DEFAULT_COLUMN_WIDTH_PX],
+        [2, MIN_COLUMN_WIDTH_PX],
+      ],
+    );
+    assert.equal(sheet.corner, DEFAULT_COLUMN_WIDTH_PX);
+  });
+
   it("keeps widths already set, ignoring a new measurement", () => {
     const sheet = withWidth(started(), 1, 300);
     assert.equal(widthsAtDragStart(sheet, { corner: 1, columns: new Map([[1, 5]]) }), sheet);
@@ -77,6 +103,13 @@ describe("withWidth and widthOf", () => {
     assert.equal(widthOf(wider, 0), 80);
     assert.equal(widthOf(sheet, 1), 121);
     assert.equal(widthOf(withWidth(sheet, 0, 1), 0), MIN_COLUMN_WIDTH_PX);
+  });
+
+  it("lets a column measured wider than the widest stay as wide, but no wider", () => {
+    const sheet = widthsAtDragStart(null, { corner: 30, columns: new Map([[0, 2000]]) });
+    assert.equal(widthOf(withWidth(sheet, 0, 2005), 0), 2000);
+    assert.equal(widthOf(withWidth(sheet, 0, 1990), 0), 1990);
+    assert.equal(widthOf(withWidth(sheet, 1, 2000), 1), MAX_COLUMN_WIDTH_PX);
   });
 
   it("answers the default for a column measured after the widths were taken", () => {

@@ -25,25 +25,27 @@ export interface MeasuredWidths {
   columns: ReadonlyMap<number, number>;
 }
 
-/** `px` rounded and kept between the narrowest and widest a column may be; a non-number is the default. */
-export function clampWidth(px: number): number {
+/** `px` rounded and kept between the narrowest width and `widest`; a non-number is the default. */
+export function clampWidth(px: number, widest: number = MAX_COLUMN_WIDTH_PX): number {
   if (!Number.isFinite(px)) return DEFAULT_COLUMN_WIDTH_PX;
-  return Math.min(MAX_COLUMN_WIDTH_PX, Math.max(MIN_COLUMN_WIDTH_PX, Math.round(px)));
+  return Math.min(widest, Math.max(MIN_COLUMN_WIDTH_PX, Math.round(px)));
 }
 
 /** The widths a drag works on: those already set, or else the ones measured, which become the natural widths too. */
 export function widthsAtDragStart(current: SheetWidths | null, measured: MeasuredWidths): SheetWidths {
   if (current) return current;
-  const columns = new Map([...measured.columns].map(([col, px]) => [col, Math.round(px)]));
-  return { widths: columns, natural: columns, corner: Math.round(measured.corner) };
+  // A column wider than a drag may make it keeps its width, so the drag starts where the column is.
+  const columns = new Map([...measured.columns].map(([col, px]) => [col, clampWidth(px, Number.POSITIVE_INFINITY)]));
+  return { widths: columns, natural: columns, corner: clampWidth(measured.corner, Number.POSITIVE_INFINITY) };
 }
 
 /** The width `col` shows at in `sheet`. */
 export const widthOf = (sheet: SheetWidths, col: number): number => sheet.widths.get(col) ?? sheet.natural.get(col) ?? DEFAULT_COLUMN_WIDTH_PX;
 
-/** `sheet` with `col` at `px`, kept within the allowed widths. */
+/** `sheet` with `col` at `px`, kept within the allowed widths; a column measured wider than the widest may stay as wide. */
 export function withWidth(sheet: SheetWidths, col: number, px: number): SheetWidths {
-  return { ...sheet, widths: new Map(sheet.widths).set(col, clampWidth(px)) };
+  const widest = Math.max(MAX_COLUMN_WIDTH_PX, sheet.natural.get(col) ?? 0);
+  return { ...sheet, widths: new Map(sheet.widths).set(col, clampWidth(px, widest)) };
 }
 
 /** `sheet` with `col` back at its natural width; null once every column is, so the table sizes to its content again. */
