@@ -156,6 +156,11 @@ describe("bar", () => {
         [SPARKLINE_WIDTH / 2, SPARKLINE_WIDTH / 2],
       ],
     ));
+  it("a value far past a tiny max fills the cell", () =>
+    assert.deepEqual(
+      rects(sparklineSvg(chart([1e308], { chartType: "bar", numbers: { max: 1e-300 } }))).map(({ x, width }) => [x, width]),
+      [[0, SPARKLINE_WIDTH]],
+    ));
   it("max sets the full length", () =>
     assert.deepEqual(
       rects(sparklineSvg(chart([25], { chartType: "bar", numbers: { max: 100 } }))).map(({ width }) => width),

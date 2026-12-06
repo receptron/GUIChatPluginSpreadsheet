@@ -128,13 +128,16 @@ const acrossCell = (sum: number, total: number): number => {
 };
 
 function barShape(values: readonly number[], options: SparklineOptions): string {
-  // Measured in units of the longest segment, so a running sum of values near 1e308 stays finite.
-  const unit = Math.max(highest(values), 0) || 1;
+  // Measured in units of max, or else of the longest segment, so neither a running sum of values
+  // near 1e308 nor a ratio to a tiny max leaves the finite numbers.
+  const { max } = options.numbers;
+  const unit = max ?? (Math.max(highest(values), 0) || 1);
+  if (!(unit > 0)) return "";
   const ends = values.reduce<number[]>((sums, value) => {
     sums.push((sums.at(-1) ?? 0) + Math.max(value, 0) / unit);
     return sums;
   }, []);
-  const total = options.numbers.max === undefined ? (ends.at(-1) ?? 0) : options.numbers.max / unit;
+  const total = max === undefined ? (ends.at(-1) ?? 0) : 1;
   if (!(total > 0)) return "";
   return ends
     .map((end, index) => {
