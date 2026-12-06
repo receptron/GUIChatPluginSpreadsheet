@@ -7,6 +7,7 @@ commit e49de9e5fcd9308af6d1f4849fc33f14a6c1db4e, licensed under the Apache Licen
 - src/engine/functions/forecast-ets-target.ts, from forecast_ets_lazy.cpp and ets_series.cpp
 - src/engine/functions/etsBits.ts, from src/eval/ets_series_internal.h
 - src/engine/functions/etsCalendar.ts, from src/eval/ets_calendar.cpp and ets_series.cpp
+- src/engine/functions/etsDetect.ts, from src/eval/ets_detect.cpp
 - src/engine/functions/etsGrid.ts, from src/eval/ets_grid.cpp
 - src/engine/functions/etsSeries.ts, from src/eval/ets_series.cpp
 - src/engine/functions/etsSort.ts, from src/eval/ets_series.cpp
