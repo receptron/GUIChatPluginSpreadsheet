@@ -24,6 +24,9 @@ export const TABLE_CLASSES = [
   // Each column letter carries a filter button at its right (filterView.ts); a filtered column's shows a funnel in the accent.
   "[&_thead_th[id]]:px-6 [&_.ss-filter-button]:absolute [&_.ss-filter-button]:right-1.5 [&_.ss-filter-button]:top-1/2 [&_.ss-filter-button]:-translate-y-1/2 [&_.ss-filter-button]:flex [&_.ss-filter-button]:h-4 [&_.ss-filter-button]:w-4 [&_.ss-filter-button]:items-center [&_.ss-filter-button]:justify-center [&_.ss-filter-button]:rounded-sm [&_.ss-filter-button]:border-none [&_.ss-filter-button]:bg-transparent [&_.ss-filter-button]:p-0 [&_.ss-filter-button]:text-[var(--ss-muted)] [&_.ss-filter-button]:cursor-pointer [&_.ss-filter-button_.material-icons]:text-[13px] [&_.ss-filter-button:hover]:bg-[var(--ss-bg-hover)] [&_.ss-filter-button:hover]:text-[var(--ss-text)]",
   "[&_.ss-filter-button.ss-filtered]:text-[var(--ss-accent)] [&_.ss-filter-button.ss-filtered:hover]:text-[var(--ss-accent)]",
+  // A column letter's right edge is a drag handle (columnWidths.ts); once a column is resized the table is laid out fixed and long text is cut with an ellipsis.
+  "[&_.ss-col-resize]:absolute [&_.ss-col-resize]:right-0 [&_.ss-col-resize]:top-0 [&_.ss-col-resize]:z-[1] [&_.ss-col-resize]:h-full [&_.ss-col-resize]:w-1.5 [&_.ss-col-resize]:cursor-col-resize [&_.ss-col-resize:hover]:bg-[var(--ss-accent)]",
+  "[&_table.ss-fixed]:table-fixed [&_table.ss-fixed_td]:overflow-hidden [&_table.ss-fixed_td]:text-ellipsis [&_table.ss-fixed_th]:overflow-hidden",
   "[&_th.heading-active]:font-semibold [&_th.heading-active]:text-[var(--ss-accent)] [&_thead_th.heading-active]:shadow-[inset_0_-2px_0_var(--ss-accent)] [&_tbody_th.heading-active]:shadow-[inset_-2px_0_0_var(--ss-accent)]",
   "[&_td.ss-num]:text-right [&_td.ss-num]:tabular-nums",
   // A SPARKLINE chart (sparklineSvg.ts) fills its cell; its default colours follow the theme.
