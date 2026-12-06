@@ -21,8 +21,10 @@ workbooks; formulon's own `atp_arg_error` states the same rule.
   place and stops at the first error or refused logical, so no later argument is read.
 - `src/engine/emptyArgumentRefusal.ts`: exports `isToolPakFunction` so the list stays in one place.
 - `src/engine/evaluator.ts`: before a ToolPak function's handler runs, its arguments are read ahead
-  in order. A range of cells is not read (only a single value can be a logical), and neither is an
-  argument that may answer otherwise when evaluated again (a draw), the same test range arguments use.
+  in order. Not read: a range of cells, an argument that may answer otherwise when evaluated again
+  (a draw, the same test range arguments use), and in a place taking an array anything but one cell
+  or a written logical. An argument not read leaves the check undecided, since it may hold an error
+  that comes first. Values read are kept for the call, so the handler does not evaluate them again.
 
 ## Verification
 
