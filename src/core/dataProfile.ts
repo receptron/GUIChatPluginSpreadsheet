@@ -1,0 +1,174 @@
+// What each sheet of a calculated workbook holds, for an agent that cannot look at the grid: its used
+// range, whether its first row is a header, and a profile of each column's data cells.
+
+import { isDateFormat } from "../engine/formatter";
+import { indexToColumn } from "../engine/parser";
+import { cut } from "./explainText";
+import { columnProfile, type ColumnProfile, type ProfiledCell } from "./columnProfile";
+import { calculatedAt, formulaIn, isBlankAt, isBlankStored, sheetIndex, storedValue, type Workbook } from "./workbookCells";
+import type { ProfileRequest } from "./profileRequest";
+
+/** How many columns of a sheet are profiled; the rest are counted. */
+export const PROFILE_COLUMNS = 20;
+
+export interface UsedRange {
+  top: number;
+  left: number;
+  bottom: number;
+  right: number;
+}
+
+export interface ProfiledColumn {
+  col: number;
+  /** Its header's text, "" for a blank one, or null when the sheet has no header row. */
+  header: string | null;
+  profile: ColumnProfile;
+}
+
+export interface SheetProfile {
+  name: string;
+  /** Null for a sheet with nothing in it. */
+  range: UsedRange | null;
+  hasHeader: boolean;
+  dataRows: number;
+  columns: ProfiledColumn[];
+  /** Columns of the range past PROFILE_COLUMNS, not profiled. */
+  moreColumns: number;
+  /** Header names repeated, ignoring case, and data columns under a blank header. */
+  problems: string[];
+}
+
+export interface DataProfile {
+  sheets: SheetProfile[];
+  /** Sheet names asked for that the workbook does not have. */
+  unknownSheets: string[];
+}
+
+interface Place {
+  workbook: Workbook;
+  sheet: number;
+}
+
+const widest = (rows: readonly unknown[]): number => rows.reduce<number>((most, row) => Math.max(most, Array.isArray(row) ? row.length : 0), 0);
+
+const gridSize = ({ workbook, sheet }: Place): { rows: number; cols: number } => {
+  const stored = workbook.sheets[sheet]?.data ?? [];
+  const calculated = workbook.calculated[sheet] ?? [];
+  return { rows: Math.max(stored.length, calculated.length), cols: Math.max(widest(stored), widest(calculated)) };
+};
+
+const widened = (range: UsedRange | null, row: number, col: number): UsedRange =>
+  range === null
+    ? { top: row, left: col, bottom: row, right: col }
+    : { top: range.top, left: Math.min(range.left, col), bottom: row, right: Math.max(range.right, col) };
+
+/** The smallest range holding every cell that is not blank, or null when every cell is. */
+export function usedRange(place: Place): UsedRange | null {
+  const { rows, cols } = gridSize(place);
+  const indices = (count: number): number[] => Array.from({ length: count }, (_, index) => index);
+  return indices(rows).reduce<UsedRange | null>(
+    (range, row) => indices(cols).reduce((within, col) => (isBlankAt(place.workbook, place.sheet, row, col) ? within : widened(within, row, col)), range),
+    null,
+  );
+}
+
+const storedAt = ({ workbook, sheet }: Place, row: number, col: number): unknown => workbook.sheets[sheet]?.data[row]?.[col];
+
+/** Typed text: not a formula, and still text once calculated. */
+const isTypedText = (place: Place, row: number, col: number): boolean =>
+  formulaIn(storedAt(place, row, col)) === null && typeof calculatedAt(place.workbook, place.sheet, row, col) === "string";
+
+const columnsOf = (range: UsedRange): number[] => Array.from({ length: range.right - range.left + 1 }, (_, index) => range.left + index);
+const rowsBelow = (range: UsedRange, from: number): number[] => Array.from({ length: range.bottom - from + 1 }, (_, index) => from + index);
+
+/** Whether the range's first row is a header: all typed text, over at least one cell that is not text. */
+export function hasHeaderRow(place: Place, range: UsedRange): boolean {
+  if (range.bottom === range.top) return false;
+  const filled = columnsOf(range).filter((col) => !isBlankAt(place.workbook, place.sheet, range.top, col));
+  if (!filled.every((col) => isTypedText(place, range.top, col))) return false;
+  const isNonText = (row: number, col: number): boolean =>
+    !isBlankAt(place.workbook, place.sheet, row, col) && typeof calculatedAt(place.workbook, place.sheet, row, col) !== "string";
+  return rowsBelow(range, range.top + 1).some((row) => columnsOf(range).some((col) => isNonText(row, col)));
+}
+
+const formatOf = (cell: unknown): unknown => (typeof cell === "object" && cell !== null && "f" in cell ? cell.f : undefined);
+
+/** A number is a date when its format is a date format, or when it was typed as date text. */
+const isDateCell = (stored: unknown, value: unknown): boolean => {
+  if (typeof value !== "number") return false;
+  const format = formatOf(stored);
+  if (typeof format === "string" && isDateFormat(format)) return true;
+  return typeof storedValue(stored) === "string" && formulaIn(stored) === null;
+};
+
+const profiledCell = (place: Place, row: number, col: number): ProfiledCell => {
+  const stored = storedAt(place, row, col);
+  const value = calculatedAt(place.workbook, place.sheet, row, col);
+  const blank = isBlankAt(place.workbook, place.sheet, row, col);
+  // A cell a table spills into holds nothing as written but a formula's value.
+  const formula = formulaIn(stored) !== null || (isBlankStored(stored) && !blank);
+  return { value, blank, formula, date: isDateCell(stored, value) };
+};
+
+const headerText = (place: Place, row: number, col: number): string => {
+  const value = calculatedAt(place.workbook, place.sheet, row, col);
+  return typeof value === "string" ? value : "";
+};
+
+function profiledColumn(place: Place, range: UsedRange, hasHeader: boolean, col: number): ProfiledColumn {
+  const firstDataRow = hasHeader ? range.top + 1 : range.top;
+  const cells = rowsBelow(range, firstDataRow).map((row) => profiledCell(place, row, col));
+  return { col, header: hasHeader ? headerText(place, range.top, col) : null, profile: columnProfile(cells) };
+}
+
+/** Header names given twice or more, ignoring case and surrounding spaces, each once as first written. */
+export function repeatedHeaders(headers: string[]): string[] {
+  const folded = headers.map((header) => header.trim().toLowerCase());
+  const isFirstOfSeveral = (key: string, index: number): boolean => key !== "" && folded.indexOf(key) === index && folded.lastIndexOf(key) !== index;
+  return headers.filter((_, index) => isFirstOfSeveral(folded[index] ?? "", index));
+}
+
+/** Lines for header names given twice or more, and for columns holding data under a blank header. */
+function headerProblems(place: Place, range: UsedRange): string[] {
+  const columns = columnsOf(range);
+  const headers = columns.map((col) => headerText(place, range.top, col));
+  const repeated = repeatedHeaders(headers).map((header) => `header "${cut(header)}" is given to more than one column`);
+  const holdsData = (col: number): boolean => rowsBelow(range, range.top + 1).some((row) => !isBlankAt(place.workbook, place.sheet, row, col));
+  const unnamed = columns
+    .filter((col, index) => headers[index] === "" && holdsData(col))
+    .map((col) => `column ${indexToColumn(col)} holds data under a blank header`);
+  return [...repeated, ...unnamed];
+}
+
+const emptySheet = (name: string): SheetProfile => ({ name, range: null, hasHeader: false, dataRows: 0, columns: [], moreColumns: 0, problems: [] });
+
+function sheetProfile(place: Place): SheetProfile {
+  const name = place.workbook.sheets[place.sheet]?.name ?? "";
+  const range = usedRange(place);
+  if (range === null) return emptySheet(name);
+  const hasHeader = hasHeaderRow(place, range);
+  const all = columnsOf(range);
+  return {
+    name,
+    range,
+    hasHeader,
+    dataRows: range.bottom - range.top + (hasHeader ? 0 : 1),
+    columns: all.slice(0, PROFILE_COLUMNS).map((col) => profiledColumn(place, range, hasHeader, col)),
+    moreColumns: Math.max(0, all.length - PROFILE_COLUMNS),
+    problems: hasHeader ? headerProblems(place, range) : [],
+  };
+}
+
+/** The indices of the sheets asked for, each once in workbook order, and the names that are no sheet. */
+function askedSheets(workbook: Workbook, request: Exclude<ProfileRequest, null>): { indices: number[]; unknownSheets: string[] } {
+  if (request.sheets === "all") return { indices: workbook.sheets.map((_, index) => index), unknownSheets: [] };
+  const found = request.sheets.map((name) => ({ name, index: sheetIndex(workbook, name) }));
+  const indices = [...new Set(found.flatMap(({ index }) => (index < 0 ? [] : [index])))].sort((left, right) => left - right);
+  return { indices, unknownSheets: found.filter(({ index }) => index < 0).map(({ name }) => name) };
+}
+
+/** The profile of each sheet asked for. */
+export function dataProfile(workbook: Workbook, request: Exclude<ProfileRequest, null>): DataProfile {
+  const { indices, unknownSheets } = askedSheets(workbook, request);
+  return { sheets: indices.map((sheet) => sheetProfile({ workbook, sheet })), unknownSheets };
+}

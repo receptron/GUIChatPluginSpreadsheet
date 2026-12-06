@@ -46,6 +46,14 @@ const de: Messages = {
   sortedNotice: (column, direction) =>
     `Nach Spalte ${column} ${direction === "ascending" ? "aufsteigend" : "absteigend"} sortiert. Nur die Ansicht: Die Daten bleiben unverändert.`,
   showStoredOrder: "Gespeicherte Reihenfolge",
+  filterColumn: (column, filtered) => `Spalte ${column} filtern${filtered ? " (gefiltert)" : ""}`,
+  filteredNotice: (shown, total) => `Gefiltert: ${shown} von ${total} Zeilen sichtbar. Nur die Ansicht: Die Daten bleiben unverändert.`,
+  showAllRows: "Alle Zeilen anzeigen",
+  filterSearch: "Werte suchen",
+  filterSelectAll: "Alle auswählen",
+  filterBlank: "(Leer)",
+  filterMore: (count) => `${count} weitere; tippen, um die Liste einzugrenzen`,
+  filterDone: "Fertig",
 };
 
 export default de;
