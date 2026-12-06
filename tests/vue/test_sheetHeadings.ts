@@ -1,7 +1,15 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
-import { cellAddressFromId, cellIdOf, columnHeadingIdOf, rowHeadingIdOf, TABLE_ID, withHeadings } from "../../src/vue/sheetHeadings.js";
+import {
+  cellAddressFromId,
+  cellIdOf,
+  columnHeadingIdOf,
+  columnIndexFromAttribute,
+  rowHeadingIdOf,
+  TABLE_ID,
+  withHeadings,
+} from "../../src/vue/sheetHeadings.js";
 
 type Cell = string | number | boolean | null;
 
@@ -129,5 +137,13 @@ describe("cellAddressFromId", () => {
       { row: 99, col: 26 },
       { row: 1_048_575, col: 16_383 },
     ].forEach((coord) => assert.deepEqual(cellAddressFromId(cellIdOf(coord)), coord));
+  });
+});
+
+describe("columnIndexFromAttribute", () => {
+  it("reads a whole column index, and nothing else", () => {
+    assert.equal(columnIndexFromAttribute("0"), 0);
+    assert.equal(columnIndexFromAttribute("27"), 27);
+    [null, "", "-1", "1.5", "B", " 1", "1e2"].forEach((attribute) => assert.equal(columnIndexFromAttribute(attribute), null, String(attribute)));
   });
 });
