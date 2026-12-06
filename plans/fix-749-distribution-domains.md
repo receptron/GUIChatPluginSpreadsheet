@@ -22,7 +22,8 @@ The census of #680 (row 5) lists recorded Excel answers where a distribution fun
 ## Approach
 
 - `src/engine/functions/distribution-domains.ts`: one pure function per distribution, on the raw numbers, answering what Excel gives before any numerics (an error, or a boundary value) or `undefined` to compute. The handlers consult it first.
-- T.DIST, T.INV.2T and PROB and CHISQ.TEST keep their rule beside their own arguments, routed through the same table where the rule depends only on numbers.
+- T.DIST and T.INV.2T are in the table too. PROB and CHISQ.TEST decide from their tables, not from a few numbers, so their rule stays in their math functions (`probability`, `chiSquareTest`).
+- Not recorded, chosen: CHISQ.TEST with a negative expected count beside an expected 0 now answers `#DIV/0!` (the sum divides by 0) where it answered `#NUM!`; T.DIST's density with degrees of freedom in (-1, 1) is `#DIV/0!`, since Excel truncates them to 0 first; HYPGEOM.DIST with a count above the successes but not above the sample stays `#NUM!`.
 
 ## Left out
 
