@@ -1,0 +1,99 @@
+// Dragging a column letter's right edge to resize the column, and a double-click on the edge to give it
+// back its natural width. The widths are kept per sheet for as long as the card shows this workbook.
+
+import { computed, onUnmounted, ref, shallowRef, type Ref } from "vue";
+import { columnIndexFromAttribute } from "./sheetHeadings";
+import { RESIZE_COLUMN_ATTRIBUTE, widthOf, widthsAtDragStart, withNaturalWidth, withWidth, type MeasuredWidths, type SheetWidths } from "./columnWidths";
+
+interface Drag {
+  col: number;
+  startX: number;
+  startWidth: number;
+}
+
+const handleColumn = (target: EventTarget | null): number | null => {
+  const handle = target instanceof Element ? target.closest(`[${RESIZE_COLUMN_ATTRIBUTE}]`) : null;
+  return handle ? columnIndexFromAttribute(handle.getAttribute(RESIZE_COLUMN_ATTRIBUTE)) : null;
+};
+
+/** The widths the column letters show at now, read from the table on screen. */
+function measure(container: HTMLElement): MeasuredWidths {
+  const corner = container.querySelector("thead th.ss-corner")?.getBoundingClientRect().width ?? 0;
+  const handles = [...container.querySelectorAll(`thead [${RESIZE_COLUMN_ATTRIBUTE}]`)];
+  const columns = new Map(
+    handles.flatMap((handle): [number, number][] => {
+      const col = columnIndexFromAttribute(handle.getAttribute(RESIZE_COLUMN_ATTRIBUTE));
+      const heading = handle.closest("th");
+      return col === null || !heading ? [] : [[col, heading.getBoundingClientRect().width]];
+    }),
+  );
+  return { corner, columns };
+}
+
+export function useColumnResize(tableContainer: Ref<HTMLElement | null>, activeSheetIndex: Ref<number>) {
+  const bySheet = shallowRef<ReadonlyMap<number, SheetWidths>>(new Map());
+  const drag = ref<Drag | null>(null);
+  // A drag that ends over the letter is followed by a click, which must not sort the column.
+  const swallowClick = ref(false);
+
+  const widths = computed((): SheetWidths | null => bySheet.value.get(activeSheetIndex.value) ?? null);
+
+  const setWidths = (sheet: SheetWidths | null) => {
+    const next = new Map(bySheet.value);
+    if (sheet) next.set(activeSheetIndex.value, sheet);
+    else next.delete(activeSheetIndex.value);
+    bySheet.value = next;
+  };
+
+  function onMove(event: MouseEvent) {
+    const current = drag.value;
+    const sheet = widths.value;
+    if (!current || !sheet) return;
+    setWidths(withWidth(sheet, current.col, current.startWidth + event.clientX - current.startX));
+  }
+
+  function stopListening() {
+    document.removeEventListener("mousemove", onMove);
+    document.removeEventListener("mouseup", onUp);
+  }
+
+  function onUp() {
+    drag.value = null;
+    swallowClick.value = true;
+    setTimeout(() => (swallowClick.value = false));
+    stopListening();
+  }
+  onUnmounted(stopListening);
+
+  /** Starts a drag when the press is on a resize handle; whether it was. */
+  function startDrag(event: MouseEvent): boolean {
+    const col = handleColumn(event.target);
+    const container = tableContainer.value;
+    if (col === null || !container || event.button !== 0) return false;
+    event.preventDefault();
+    const sheet = widthsAtDragStart(widths.value, measure(container));
+    setWidths(sheet);
+    drag.value = { col, startX: event.clientX, startWidth: widthOf(sheet, col) };
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", onUp);
+    return true;
+  }
+
+  /** Gives a column its natural width back when the double-click is on its handle; whether it was. */
+  function resetColumn(target: EventTarget | null): boolean {
+    const col = handleColumn(target);
+    if (col === null) return false;
+    const sheet = widths.value;
+    if (sheet) setWidths(withNaturalWidth(sheet, col));
+    return true;
+  }
+
+  /** Whether a click is the end of a drag, or on a handle, and so not the table's to act on. */
+  const isResizeClick = (target: EventTarget | null): boolean => swallowClick.value || handleColumn(target) !== null;
+
+  const forgetAll = () => {
+    bySheet.value = new Map();
+  };
+
+  return { widths, startDrag, resetColumn, isResizeClick, forgetAll };
+}

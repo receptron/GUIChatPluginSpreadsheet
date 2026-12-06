@@ -91,7 +91,14 @@
             @change="setColumnFilter"
             @close="filterMenuCol = null"
           />
-          <div ref="tableContainer" :class="TABLE_CLASSES" @mousedown="handleTableMouseDown" @click="handleTableClick" v-html="shownHtml"></div>
+          <div
+            ref="tableContainer"
+            :class="TABLE_CLASSES"
+            @mousedown="handleTableMouseDown"
+            @click="handleTableClick"
+            @dblclick="resetColumn($event.target)"
+            v-html="shownHtml"
+          ></div>
           <div v-if="selectionSummaryItems.length > 0" :class="SELECTION_STATUS_CLASSES" role="status">
             <span v-for="item in selectionSummaryItems" :key="item.label">
               {{ item.label }}: <span :class="SELECTION_VALUE_CLASSES">{{ item.value }}</span>
@@ -200,15 +207,16 @@ import { useActiveCalculation } from "./useActiveCalculation";
 import { useFind } from "./useFind";
 import { isEditableTarget } from "./editableTarget";
 import { copyIsTables } from "./copyRange";
-import { cellAddressFromId, cellIdOf, columnFromHeadingId, type CellCoord } from "./sheetHeadings";
+import { cellAddressFromId, cellIdOf, columnFromHeadingId, columnIndexFromAttribute, type CellCoord } from "./sheetHeadings";
 import { nextSort, sortedRowOrder, withRowOrder, withSortMark, type SortState } from "./sortView";
 import { revealDelta, visibleSpan, type Span } from "./revealCell";
 import FilterMenu from "./FilterMenu.vue";
+import { withColumnWidths, withResizeHandles } from "./columnWidths";
+import { useColumnResize } from "./useColumnResize";
 import {
   FILTER_COLUMN_ATTRIBUTE,
   NO_FILTER,
   columnValues,
-  filterColumnOf,
   hiddenRowsOf,
   withColumnFilter,
   withFilterButtons,
@@ -495,7 +503,14 @@ const sortedHtml = computed(() => {
   return withSortMark(withRowOrder(renderedHtml.value, sortedRowOrder(values.value, sort, locale.value)), sort);
 });
 
-const shownHtml = computed(() => withFilterButtons(withoutRows(sortedHtml.value, hiddenRows.value), filters.value, t.value.filterColumn));
+// A column letter's right edge resizes the column on the card only (columnWidths.ts).
+const { widths: columnWidths, startDrag, resetColumn, isResizeClick, forgetAll: forgetColumnWidths } = useColumnResize(tableContainer, activeSheetIndex);
+
+const shownHtml = computed(() => {
+  const filtered = withFilterButtons(withoutRows(sortedHtml.value, hiddenRows.value), filters.value, t.value.filterColumn);
+  const withHandles = withResizeHandles(filtered);
+  return columnWidths.value ? withColumnWidths(withHandles, columnWidths.value) : withHandles;
+});
 
 const {
   query: findQuery,
@@ -529,6 +544,7 @@ function handleExternalLinkClick(event: MouseEvent): boolean {
 
 // A shift-click extends the selection; without this the browser also selects the text between clicks.
 function handleTableMouseDown(event: MouseEvent) {
+  if (startDrag(event)) return;
   if (event.shiftKey && event.target instanceof Element && event.target.closest("td")) event.preventDefault();
 }
 
@@ -547,7 +563,7 @@ function handleSelectionCopy(event: ClipboardEvent) {
 
 function handleFilterButtonClick(target: EventTarget | null): boolean {
   const button = target instanceof Element ? target.closest(`[${FILTER_COLUMN_ATTRIBUTE}]`) : null;
-  const col = button ? filterColumnOf(button.getAttribute(FILTER_COLUMN_ATTRIBUTE)) : null;
+  const col = button ? columnIndexFromAttribute(button.getAttribute(FILTER_COLUMN_ATTRIBUTE)) : null;
   if (col === null) return false;
   filterMenuCol.value = filterMenuCol.value === col ? null : col;
   return true;
@@ -562,7 +578,7 @@ function handleHeadingClick(target: EventTarget | null): boolean {
 }
 
 function handleTableClick(event: MouseEvent) {
-  if (handleExternalLinkClick(event) || handleFilterButtonClick(event.target) || handleHeadingClick(event.target)) return;
+  if (isResizeClick(event.target) || handleExternalLinkClick(event) || handleFilterButtonClick(event.target) || handleHeadingClick(event.target)) return;
   const cell = event.target instanceof Element ? event.target.closest("td") : null;
   // Only data cells carry an address; the column letters and row numbers are <th>.
   const address = cell ? cellAddressFromId(cell.id) : null;
@@ -616,6 +632,7 @@ watch(
   (sheets) => {
     void fetchSheets(true);
     followFile(sheets);
+    forgetColumnWidths();
   },
 );
 
