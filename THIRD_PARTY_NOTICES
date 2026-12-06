@@ -3,6 +3,7 @@ Third-party notices
 This package includes code ported from Formulon (https://github.com/libraz/formulon),
 commit e49de9e5fcd9308af6d1f4849fc33f14a6c1db4e, licensed under the Apache License 2.0:
 
+- src/engine/accruedInterest.ts, from src/eval/builtins/financial_accrual.cpp
 - src/engine/functions/etsHoltWinters.ts, from src/eval/holt_winters.cpp
 - src/engine/functions/forecast-ets-target.ts, from forecast_ets_lazy.cpp and ets_series.cpp
 - src/engine/functions/etsBits.ts, from src/eval/ets_series_internal.h

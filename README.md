@@ -281,6 +281,8 @@ VALUECOUNTS(values, [normalize]), DESCRIBE(range, [has_header]) and CORRMATRIX(r
 
 The bond and security functions (the COUP functions, PRICE, YIELD, DURATION, MDURATION, ACCRINT, ACCRINTM, PRICEMAT, YIELDMAT, the discount functions DISC, INTRATE, RECEIVED, PRICEDISC and YIELDDISC, and the Treasury bill functions) take dates as the date functions do and a basis as YEARFRAC does: 0 US 30/360 (left out), 1 actual/actual, 2 actual/360, 3 actual/365, 4 European 30/360. Coupon dates step back from maturity by 12 / frequency months, staying on a month's last day when maturity is one. A date that is no date is `#VALUE!`; settlement on or after maturity, a frequency other than 1, 2 or 4, or a basis outside 0–4 is `#NUM!`.
 
+ACCRINT counts coupons on the quasi-coupon periods stepped from first_interest, as Excel does: the period holding settlement from its start or from issue, then 1 for each whole period back to issue (0 when calc_method is FALSE) and the part of the period holding issue. A period that would start before 1900 is `#NUM!`.
+
 ODDFPRICE, ODDFYIELD, ODDLPRICE and ODDLYIELD price a bond whose first or last period is odd, on the same bases; first_coupon must lie on the coupon schedule stepped back from maturity. AMORLINC and AMORDEGRC are the French system's depreciation: the first period prorated from purchase, then the rate on cost (AMORLINC) or, with a coefficient for the asset's life, on what is left, rounded to a whole number (AMORDEGRC). They take bases 0, 1, 3 and 4.
 
 ## Formulas that answer a table
