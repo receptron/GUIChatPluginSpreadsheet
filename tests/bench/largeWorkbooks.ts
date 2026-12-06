@@ -122,6 +122,20 @@ const hugeExpressions = (rows: number): SheetData[] => [
   },
 ];
 
+/** Whole-column references on another sheet, read for their size, at one place, and summed, per row. */
+const wholeColumns = (rows: number): SheetData[] => [
+  { name: "W", data: rowNumbers(rows).map((r) => [r, (r * VALUE_STEP) % VALUE_MODULUS]) },
+  {
+    name: "R",
+    data: rowNumbers(rows).map((r) => [
+      formula("=ROWS(W!A:A)-COUNTBLANK(W!A:A)"),
+      formula(`=INDEX(W!B:B,${r})+INDEX(W!A:B,${r},2)`),
+      formula("=SUM(W!A:A)"),
+      formula("=SUMPRODUCT(W!A:A,W!B:B)"),
+    ]),
+  },
+];
+
 const SHAPES: Record<string, (rows: number) => SheetData[]> = {
   columnFormulas,
   lookups,
@@ -131,6 +145,7 @@ const SHAPES: Record<string, (rows: number) => SheetData[]> = {
   crossSheets,
   spills,
   hugeExpressions,
+  wholeColumns,
 };
 
 const elapsed_ms = async (run: () => unknown): Promise<string> => {
