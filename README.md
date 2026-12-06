@@ -239,7 +239,7 @@ An argument written empty at the end of a call is read as Excel reads it where t
 
 A blank cell is neither a number nor text, though a formula reads it as 0: `=ISNUMBER(A1)` and `=ISTEXT(A1)` are FALSE for a blank A1, `=ISBLANK(A1)` TRUE. The IS functions, TYPE and ERROR.TYPE answer about an error rather than with it: `=ISERROR(1/0)` is TRUE.
 
-FORMULATEXT, ISFORMULA, ISREF, SHEET and SHEETS read a reference without calculating its cells, so `=FORMULATEXT(A1)` in A1 is no loop. FORMULATEXT gives the formula the upper-left cell holds, as written, and `#N/A` for a cell with none or a formula longer than 8192 characters; it and ISFORMULA are `#VALUE!` for an argument that is no reference, or a union. ISREF is TRUE for any reference, an OFFSET or INDIRECT call's included. SHEET numbers sheets in workbook order: this one with no argument, a reference's, or one named by text (`#N/A` for no such sheet); SHEETS counts the workbook's sheets, or the sheets a reference spans. A reference to a sheet that does not exist is `#REF!`.
+FORMULATEXT, ISFORMULA, ISREF, SHEET and SHEETS read a reference without calculating its cells, so `=FORMULATEXT(A1)` in A1 is no loop. FORMULATEXT gives the formula the upper-left cell holds as Excel stores it — known function names, references, TRUE/FALSE and error literals upper-cased, any other name as first spelled, a sheet name as the workbook spells it, numbers in decimal form (`.5` as `0.5`, `1e3` as `1000`), no spaces before a comma (`=sum( 1 , 2 )` gives `=SUM( 1, 2 )`), string literals as typed — and `#N/A` for a cell with none or a formula longer than 8192 characters; it and ISFORMULA are `#VALUE!` for an argument that is no reference, or a union. ISREF is TRUE for any reference, an OFFSET or INDIRECT call's included. SHEET numbers sheets in workbook order: this one with no argument, a reference's, or one named by text (`#N/A` for no such sheet); SHEETS counts the workbook's sheets, or the sheets a reference spans. A reference to a sheet that does not exist is `#REF!`.
 
 An error can be written in a formula as it is shown, in any case: `=IF(A1="",#N/A,A1)`, `=IFERROR(#N/A,0)`. Written among the operands, it is the answer (`=#DIV/0!+1` is `#DIV/0!`); in double quotes it is text.
 
@@ -252,7 +252,7 @@ The Bessel functions take an integer order (a fraction is truncated) and answer 
 
 **Complex numbers:** `COMPLEX`, `IMABS`, `IMAGINARY`, `IMARGUMENT`, `IMCONJUGATE`, `IMCOS`, `IMCOSH`, `IMCOT`, `IMCSC`, `IMCSCH`, `IMDIV`, `IMEXP`, `IMLN`, `IMLOG10`, `IMLOG2`, `IMPOWER`, `IMPRODUCT`, `IMREAL`, `IMSEC`, `IMSECH`, `IMSIN`, `IMSINH`, `IMSQRT`, `IMSUB`, `IMSUM`, `IMTAN`
 
-A complex number is text, as in Excel: "3+4i", "3-4j", "4i", "i", "-2.5". Each part is written as General writes a number, and the answer keeps the inputs' suffix (i or j; mixing them is `#VALUE!`). IMSUM and IMPRODUCT take ranges and arrays.
+A complex number is text, as in Excel: "3+4i", "3-4j", "4i", "i", "-2.5". Each part is read as VALUE reads text (so "3 + 4i", "3%+4i" and "3+-4i" are read too) and written as General writes a number, and the answer keeps the inputs' suffix (i or j; mixing them is `#VALUE!`, `#NUM!` in IMSUB and IMDIV). IMSUM and IMPRODUCT take ranges and arrays, a blank cell as 0, but not a union.
 
 ### Database
 `DAVERAGE`, `DCOUNT`, `DCOUNTA`, `DGET`, `DMAX`, `DMIN`, `DPRODUCT`, `DSTDEV`, `DSTDEVP`, `DSUM`, `DVAR`, `DVARP`
@@ -362,7 +362,7 @@ A function that takes one value does not yet calculate over an array (`=ABS(A2:A
 
 In place of a LAMBDA, each of these takes a function's name, as Excel's eta-reduced LAMBDA: `=BYROW(A2:C9, MAX)` is `=BYROW(A2:C9, LAMBDA(row, MAX(row)))`, and `=REDUCE(0, A2:A9, SUM)` adds them up. A name whose function cannot take that many arguments (`=MAP(A2:A9, IF)`) is `#VALUE!`, as it is for `GROUPBY`, `PIVOTBY` and `ROLLING`; in `GROUPBY` and `PIVOTBY` a name that holds an error answers it, so a name of no function at all is `#NAME?`, as Excel answers. A LAMBDA given the wrong number of arguments is `#VALUE!` where the call is written, inline or through a name, so `=IFERROR(g(1,2),"z")` answers `"z"`; one written but never called is `#CALC!`. Where one value is wanted (each element of `MAP`, `SCAN` and `MAKEARRAY`, each line of `BYROW` and `BYCOL`), an answer that is a table is `#CALC!`.
 
-An argument written empty in a call (`f(1,)`) leaves its parameter out: `ISOMITTED(b)` is TRUE for it, so `=LET(f, LAMBDA(a, b, IF(ISOMITTED(b), a, a + b)), f(1,))` is 1, and a left-out parameter used as a value reads as 0. A call with fewer arguments than parameters is `#VALUE!`.
+An argument written empty in a call (`f(1,)`) leaves its parameter out: `ISOMITTED(b)` is TRUE for it, so `=LET(f, LAMBDA(a, b, IF(ISOMITTED(b), a, a + b)), f(1,))` is 1. A left-out parameter used as a value reads as 0, and `ISBLANK` and the other information functions read it as blank. A parameter written in square brackets is optional and may be left off the end of the call: `=LAMBDA(x, [y], IF(ISOMITTED(y), x, x + y))(5)` is 5. Any other call with fewer arguments than parameters is `#VALUE!`. A LAMBDA that answers a LAMBDA can be called again at once: `=LAMBDA(x, LAMBDA(y, x + y))(3)(4)` is 7. So can a LAMBDA in brackets: `=(LAMBDA(x, x + 1))(5)` is 6.
 
 ## Random numbers
 
