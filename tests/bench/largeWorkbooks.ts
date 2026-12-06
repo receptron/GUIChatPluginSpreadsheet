@@ -71,6 +71,19 @@ const formulaKeyLookups = (rows: number): SheetData[] => [
   },
 ];
 
+/** COUNTIF and SUMIFS per row over keys and amounts that are formulas. */
+const formulaKeyCriteria = (rows: number): SheetData[] => [
+  { name: "K", data: rowNumbers(rows).map(() => [formula(`="g"&MOD(ROW(),${KEY_GROUPS})`), formula("=ROW()*2")]) },
+  {
+    name: "Q",
+    data: rowNumbers(rows).map((r) => [
+      `g${r % KEY_GROUPS}`,
+      formula(`=COUNTIF(K!A$1:A$${rows},A${r})`),
+      formula(`=SUMIFS(K!B$1:B$${rows},K!A$1:A$${rows},A${r})`),
+    ]),
+  },
+];
+
 /** A chain of sheets, each reading the one before. */
 const crossSheets = (rows: number): SheetData[] =>
   Array.from({ length: CHAINED_SHEETS }, (_, s) => ({
@@ -88,7 +101,15 @@ const spills = (rows: number): SheetData[] => [
   },
 ];
 
-const SHAPES: Record<string, (rows: number) => SheetData[]> = { columnFormulas, lookups, criteriaPerRow, formulaKeyLookups, crossSheets, spills };
+const SHAPES: Record<string, (rows: number) => SheetData[]> = {
+  columnFormulas,
+  lookups,
+  criteriaPerRow,
+  formulaKeyLookups,
+  formulaKeyCriteria,
+  crossSheets,
+  spills,
+};
 
 const elapsed_ms = async (run: () => unknown): Promise<string> => {
   const start = performance.now();
