@@ -80,6 +80,17 @@ describe("xlsxCells", () => {
     assert.deepEqual(cells["B2"], { t: "n", v: 4 });
   });
 
+  it("gives a spilled cell its anchor's format where it has none of its own", () => {
+    const sheet = sheetOf({
+      stored: [[{ v: "=HSTACK(0.1,0.2,0.3)", f: "0.00%" }, null, { f: "0.0" }]],
+      values: [[0.1, 0.2, 0.3]],
+      shown: [["10.00%", "20.00%", "0.3"]],
+      spills: [{ anchor: { row: 0, col: 0 }, area: { top: 0, left: 0, bottom: 0, right: 2 } }],
+    });
+    const { cells } = xlsxCells(sheet);
+    assert.deepEqual([cells["A1"]?.z, cells["B1"]?.z, cells["C1"]?.z], ["0.00%", "0.00%", "0.0"]);
+  });
+
   it("spans the whole spill of a kept formula, blank cells at its end included", () => {
     const sheet = sheetOf({
       stored: [[{ v: '=HSTACK(1,"","")' }]],

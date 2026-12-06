@@ -74,13 +74,15 @@ interface FormatSource {
   shown: unknown;
   /** The formula that decides the cell's shown format: its own, or its table's anchor's. */
   formula: string | null;
+  /** Its table's anchor's format, which a spilled cell without one of its own shows in ("" for none). */
+  anchorFormat?: string;
   preferDDMMYYYY: boolean;
 }
 
 /** The number format a number cell shows in, as the card decides it, or undefined for General. */
-export function numberFormatOf({ stored, value, shown, formula, preferDDMMYYYY }: FormatSource): string | undefined {
+export function numberFormatOf({ stored, value, shown, formula, anchorFormat = "", preferDDMMYYYY }: FormatSource): string | undefined {
   if (typeof value !== "number") return undefined;
-  const { format } = writtenOf(stored);
+  const format = writtenOf(stored).format || anchorFormat;
   if (format !== "") return format;
   if (typeof shown !== "string") return undefined;
   if (formula === null) return writtenDateFormat(value);
@@ -117,8 +119,9 @@ export function xlsxCellAt(sheet: SheetForExport, tables: ReadonlyMap<string, Sp
   const value = sheet.values[row]?.[col];
   const { formula } = writtenOf(stored);
   const table = tables.get(`${row},${col}`);
-  const tableFormula = table === undefined ? null : writtenOf(sheet.stored[table.anchor.row]?.[table.anchor.col]).formula;
-  const z = numberFormatOf({ stored, value, shown: sheet.shown[row]?.[col], formula: formula ?? tableFormula, preferDDMMYYYY: sheet.preferDDMMYYYY });
+  const anchor = table === undefined ? { formula: null, format: "" } : writtenOf(sheet.stored[table.anchor.row]?.[table.anchor.col]);
+  const shown = sheet.shown[row]?.[col];
+  const z = numberFormatOf({ stored, value, shown, formula: formula ?? anchor.formula, anchorFormat: anchor.format, preferDDMMYYYY: sheet.preferDDMMYYYY });
   const typed = typedValue(value);
   const withFormat = (cell: XlsxCell): XlsxCell => (z === undefined ? cell : { ...cell, z });
   const kept = storedFormulaAt(formula, table, row, col);
