@@ -39,6 +39,20 @@ export interface Messages {
   sortedNotice(column: string, direction: "ascending" | "descending"): string;
   /** The notice's button that shows the rows in stored order again. */
   showStoredOrder: string;
+  /** The name of a column's filter button and menu; `filtered` when the column hides some rows. */
+  filterColumn(column: string, filtered: boolean): string;
+  /** The notice over a table some filter hides rows of: `shown` of the `total` data rows show. */
+  filteredNotice(shown: number, total: number): string;
+  /** The notice's button that takes every filter away. */
+  showAllRows: string;
+  /** The filter menu's search box, which narrows its list of values. */
+  filterSearch: string;
+  filterSelectAll: string;
+  /** How the filter menu lists the empty value. */
+  filterBlank: string;
+  /** The note under a filter menu whose list was cut: `count` values are not listed. */
+  filterMore(count: number): string;
+  filterDone: string;
 }
 
 export interface SelectionLabels {

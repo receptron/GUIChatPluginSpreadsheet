@@ -44,6 +44,8 @@ export interface SpreadsheetArgs {
   dependents?: string[];
   /** Goal seeks: which value of `changing` makes the formula cell `cell` equal `value`. */
   goalSeek?: { cell: string; value: number; changing: string }[];
+  /** Sheets whose data the reply profiles: `true` for every sheet, or their names. */
+  profile?: boolean | string[];
 }
 
 /** What the View sends through `useRuntime().dispatch`. A save with `baseVersion` is written

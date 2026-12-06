@@ -19,6 +19,12 @@ import { explainCells, explainCellsNote } from "./explainCells";
 import { dependentCells, dependentCellsNote } from "./dependentCells";
 import { goalSeekCells, goalSeekCellsNote, type GoalSeekRequest } from "./goalSeekCells";
 import { askedCells, askedGoalSeeks, askedProblemsNote } from "./askedRequests";
+import { askedProfile, type ProfileRequest } from "./profileRequest";
+import { textNumbers, textNumbersNote } from "./textNumbers";
+import { dataProfile } from "./dataProfile";
+import { dataProfileNote } from "./dataProfileNote";
+import { calculatedWorkbook } from "./workbookCells";
+import type { CustomFunctionSet } from "../engine/customFunctions";
 
 // Re-export for convenience
 export { TOOL_NAME, TOOL_DEFINITION, SYSTEM_PROMPT } from "./definition";
@@ -53,11 +59,12 @@ function validateSheets(sheets: unknown): void {
   }
 }
 
-/** What an agent asked about: cells to explain, cells to list the dependents of, and goal seeks. */
+/** What an agent asked about: cells to explain, cells to list the dependents of, goal seeks, and sheets to profile. */
 interface AskedCells {
   explain: string[];
   dependents: string[];
   goalSeek: GoalSeekRequest[];
+  profile: ProfileRequest;
   /** A line for each part of what was asked that could not be read. */
   problems: string[];
 }
@@ -65,8 +72,14 @@ interface AskedCells {
 /** What an agent asked about, with a line for each part that could not be read. */
 function askedOf(args: SpreadsheetArgs): AskedCells {
   const [explain, dependents, goalSeek] = [askedCells("explain", args.explain), askedCells("dependents", args.dependents), askedGoalSeeks(args.goalSeek)];
-  const problems = [...explain.problems, ...dependents.problems, ...goalSeek.problems];
-  return { explain: explain.requests, dependents: dependents.requests, goalSeek: goalSeek.requests, problems };
+  const profile = askedProfile(args.profile);
+  const problems = [...explain.problems, ...dependents.problems, ...goalSeek.problems, ...profile.problems];
+  return { explain: explain.requests, dependents: dependents.requests, goalSeek: goalSeek.requests, profile: profile.request, problems };
+}
+
+/** The data profile of the sheets asked for, or "" when none was asked for. */
+function profileNote(sheets: SpreadsheetSheet[], request: ProfileRequest, functions: CustomFunctionSet): string {
+  return request === null ? "" : dataProfileNote(dataProfile(calculatedWorkbook(sheets, functions), request));
 }
 
 /** What the agent is told about the workbook it made, so it can fix it before the user sees it:
@@ -88,7 +101,9 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
     const explained = explainCellsNote(explainCells(sheets, asked.explain, functions));
     const dependents = dependentCellsNote(dependentCells(sheets, asked.dependents, functions));
     const unread = askedProblemsNote(asked.problems);
-    return sheetNames + problems + errors + unread + explained + dependents + goalSeekCellsNote(goalSeekCells(sheets, asked.goalSeek, functions));
+    const goalSeeks = goalSeekCellsNote(goalSeekCells(sheets, asked.goalSeek, functions));
+    const texts = textNumbersNote(textNumbers(sheets));
+    return sheetNames + problems + errors + texts + unread + explained + dependents + goalSeeks + profileNote(sheets, asked.profile, functions);
   } finally {
     functions.dispose();
   }

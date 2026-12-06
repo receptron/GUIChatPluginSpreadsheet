@@ -44,6 +44,14 @@ const ko: Messages = {
   findNoMatch: "일치 항목 없음",
   sortedNotice: (column, direction) => `${column} 열 기준 ${direction === "ascending" ? "오름차순" : "내림차순"} 보기입니다. 데이터는 바뀌지 않았습니다.`,
   showStoredOrder: "저장된 순서로",
+  filterColumn: (column, filtered) => `${column} 열 필터${filtered ? " (필터 적용됨)" : ""}`,
+  filteredNotice: (shown, total) => `필터된 보기: ${total}개 행 중 ${shown}개를 표시합니다. 보기만 바뀌며 데이터는 그대로입니다.`,
+  showAllRows: "모든 행 표시",
+  filterSearch: "값 검색",
+  filterSelectAll: "모두 선택",
+  filterBlank: "(빈 셀)",
+  filterMore: (count) => `${count}개 더 있음; 입력하여 목록을 좁히세요`,
+  filterDone: "완료",
 };
 
 export default ko;

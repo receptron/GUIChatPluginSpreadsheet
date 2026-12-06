@@ -45,6 +45,14 @@ const en: Messages = {
   sortedNotice: (column, direction) =>
     `Sorted by column ${column}, ${direction === "ascending" ? "ascending" : "descending"}. This is a view: the data is unchanged.`,
   showStoredOrder: "Show stored order",
+  filterColumn: (column, filtered) => `Filter column ${column}${filtered ? " (filtered)" : ""}`,
+  filteredNotice: (shown, total) => `Filtered: showing ${shown} of ${total} rows. This is a view: the data is unchanged.`,
+  showAllRows: "Show all rows",
+  filterSearch: "Search values",
+  filterSelectAll: "Select all",
+  filterBlank: "(Blanks)",
+  filterMore: (count) => `${count} more; type to narrow the list`,
+  filterDone: "Done",
 };
 
 export default en;
