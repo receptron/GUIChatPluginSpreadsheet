@@ -1,0 +1,186 @@
+// The profile of a calculated workbook, and the note the reply writes from it.
+
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { dataProfile, PROFILE_COLUMNS, repeatedHeaders } from "../../src/core/dataProfile.js";
+import { dataProfileNote, PROFILE_CHAR_LIMIT } from "../../src/core/dataProfileNote.js";
+import { calculatedWorkbook } from "../../src/core/workbookCells.js";
+import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import { executeSpreadsheet } from "../../src/core/plugin.js";
+import type { SpreadsheetArgs, SpreadsheetSheet, StorableCell } from "../../src/core/types.js";
+
+const sheet = (rows: StorableCell[][], name = "S"): SpreadsheetSheet => ({ name, data: rows });
+const profileOf = (sheets: SpreadsheetSheet[], request: { sheets: "all" | string[] } = { sheets: "all" }) =>
+  dataProfile(calculatedWorkbook(sheets, NO_CUSTOM_FUNCTIONS), request);
+const first = (sheets: SpreadsheetSheet[]) => {
+  const [profiled] = profileOf(sheets).sheets;
+  assert.ok(profiled);
+  return profiled;
+};
+const SALES = sheet([
+  [{ v: "Region" }, { v: "Units" }, { v: "Date", f: "YYYY-MM-DD" }],
+  [{ v: "East" }, { v: 10 }, { v: "01/15/2025" }],
+  [{ v: "West" }, { v: 30 }, { v: "=DATE(2025,3,31)", f: "YYYY-MM-DD" }],
+]);
+const reply = async (asked: Record<string, unknown>, sheets: SpreadsheetSheet[] = [SALES]): Promise<string> => {
+  const args: SpreadsheetArgs = { title: "t", sheets, ...asked };
+  return (await executeSpreadsheet({}, args)).message;
+};
+
+describe("dataProfile", () => {
+  it("finds the used range, a header and the data rows", () => {
+    const profiled = first([SALES]);
+    assert.deepEqual(profiled.range, { top: 0, left: 0, bottom: 2, right: 2 });
+    assert.equal(profiled.hasHeader, true);
+    assert.equal(profiled.dataRows, 2);
+    assert.deepEqual(
+      profiled.columns.map((column) => column.header),
+      ["Region", "Units", "Date"],
+    );
+    assert.deepEqual(profiled.columns[2]?.profile.dates, { earliest: 45672, latest: 45747 });
+    assert.equal(profiled.columns[2]?.profile.formulas, 1);
+  });
+
+  it("finds a range that does not start at A1", () => {
+    const profiled = first([sheet([[], [null, null], [null, { v: "x" }, { v: 1 }], [null, null, { v: 2 }]])]);
+    assert.deepEqual(profiled.range, { top: 2, left: 1, bottom: 3, right: 2 });
+  });
+
+  it("finds no header in a table of text, one row, or a first row with a formula or a number", () => {
+    assert.equal(first([sheet([[{ v: "Name" }], [{ v: "Ann" }]])]).hasHeader, false);
+    assert.equal(first([sheet([[{ v: "A" }, { v: "B" }]])]).hasHeader, false);
+    assert.equal(first([sheet([[{ v: '="A"' }], [{ v: 1 }]])]).hasHeader, false);
+    assert.equal(first([sheet([[{ v: 2024 }], [{ v: 1 }]])]).hasHeader, false);
+    assert.equal(first([sheet([[{ v: "A" }], [{ v: 1 }]])]).dataRows, 1);
+  });
+
+  it("counts a table's spilled cells as formulas", () => {
+    const profiled = first([sheet([[{ v: "N" }], [{ v: "=SEQUENCE(3)" }]])]);
+    assert.equal(profiled.dataRows, 3);
+    assert.equal(profiled.columns[0]?.profile.formulas, 3);
+    assert.deepEqual(profiled.columns[0]?.profile.numbers, { min: 1, max: 3, mean: 2 });
+  });
+
+  it("reports repeated header names and data under a blank header", () => {
+    const profiled = first([
+      sheet([
+        [{ v: "Units" }, { v: " units" }, { v: "" }, { v: "X" }],
+        [{ v: 1 }, { v: 2 }, { v: 3 }, null],
+      ]),
+    ]);
+    assert.deepEqual(profiled.problems, ['header "Units" is given to more than one column', "column C holds data under a blank header"]);
+    assert.deepEqual(repeatedHeaders(["a", "", "", "A", "b", "a"]), ["a"]);
+  });
+
+  it("profiles a limited number of columns and counts the rest", () => {
+    const width = PROFILE_COLUMNS + 5;
+    const profiled = first([sheet([Array.from({ length: width }, (_, index) => ({ v: `H${index}` })), Array.from({ length: width }, () => ({ v: 1 }))])]);
+    assert.equal(profiled.columns.length, PROFILE_COLUMNS);
+    assert.equal(profiled.moreColumns, 5);
+  });
+
+  it("profiles an empty sheet as empty", () => {
+    assert.deepEqual(first([sheet([])]).range, null);
+    assert.deepEqual(first([sheet([[null, { v: "" }]])]).range, null);
+  });
+
+  it("profiles the sheets named, without case, once each in workbook order, and names the ones it lacks", () => {
+    const sheets = [sheet([[{ v: 1 }]], "A"), sheet([[{ v: 2 }]], "B")];
+    const profiled = profileOf(sheets, { sheets: ["b", "nope", "A", "B"] });
+    assert.deepEqual(
+      profiled.sheets.map((each) => each.name),
+      ["A", "B"],
+    );
+    assert.deepEqual(profiled.unknownSheets, ["nope"]);
+  });
+});
+
+describe("dataProfileNote", () => {
+  it("writes each column's kind, counts and summaries", () => {
+    const note = dataProfileNote(profileOf([SALES]));
+    assert.equal(
+      note,
+      ' Data profile, from the calculated values: Sheet "S" (A1:C3): header row 1, 2 data rows. A "Region": text, 2 distinct, text such as "East", "West". B "Units": number, 2 distinct, min 10, max 30, mean 20. C "Date": date, 2 distinct, 1 formula, dates 2025-01-15 to 2025-03-31.',
+    );
+  });
+
+  it("writes mixed columns with their counts, and rounds long numbers", () => {
+    const note = dataProfileNote(profileOf([sheet([[{ v: "H" }], [{ v: 1 / 3 }], [{ v: "x" }], [{ v: true }]])]));
+    assert.match(note, /A "H": mixed \(1 number, 1 text, 1 logical\), 3 distinct, min 0\.333333, max 0\.333333, mean 0\.333333, text such as "x"\./);
+  });
+
+  it("names the columns left out", () => {
+    const width = PROFILE_COLUMNS + 2;
+    const note = dataProfileNote(profileOf([sheet([Array.from({ length: width }, () => ({ v: 1 }))])]));
+    assert.match(note, / 2 more columns \(U to V\) not profiled, to keep this reply short\.$/);
+  });
+
+  it("stays within its length for one sheet of long columns, cutting columns and naming them", () => {
+    const long = (prefix: string, index: number): string => `${prefix} ${index} ${"long ".repeat(20)}`;
+    const rows = [Array.from({ length: PROFILE_COLUMNS }, (_, col) => ({ v: long("Header", col) }))].concat(
+      Array.from({ length: 3 }, (_, row) => Array.from({ length: PROFILE_COLUMNS }, (_, col) => ({ v: row === 0 ? col : long(`Value ${row}`, col) }))),
+    );
+    const note = dataProfileNote(profileOf([sheet(rows)]));
+    assert.ok(note.length <= PROFILE_CHAR_LIMIT, `${note.length} characters`);
+    assert.match(note, / \d+ more columns \([A-Z]+ to T\) not profiled, to keep this reply short\.$/);
+  });
+
+  it("stays within its length whatever the sheets, their names and the unknown names", () => {
+    const longName = "N".repeat(100);
+    const wideSheet = (index: number): SpreadsheetSheet =>
+      sheet(
+        [
+          Array.from({ length: PROFILE_COLUMNS + 3 }, (_, col) => ({ v: `${longName}${col % 2}` })),
+          Array.from({ length: PROFILE_COLUMNS + 3 }, () => ({ v: longName })),
+        ],
+        `${longName}${index}`,
+      );
+    [1, 2, 30].forEach((count) => {
+      const profiled = profileOf(Array.from({ length: count }, (_, index) => wideSheet(index)));
+      const note = dataProfileNote({ ...profiled, unknownSheets: Array.from({ length: 9 }, () => longName) });
+      assert.ok(note.length <= PROFILE_CHAR_LIMIT, `${count} sheets: ${note.length} characters`);
+      assert.match(note, /Sheet "N+/);
+    });
+  });
+
+  it("stops adding sheets past its length, always writing the first, and names the sheets left out", () => {
+    const wide = (name: string): SpreadsheetSheet =>
+      sheet(
+        [
+          Array.from({ length: PROFILE_COLUMNS }, (_, index) => ({ v: `A rather long column header ${index}` })),
+          Array.from({ length: PROFILE_COLUMNS }, () => ({ v: "some text value" })),
+        ],
+        name,
+      );
+    const sheets = Array.from({ length: 12 }, (_, index) => wide(`Sheet${index}`));
+    const note = dataProfileNote(profileOf(sheets));
+    assert.match(note, /Sheet "Sheet0"/);
+    assert.match(note, /more sheets not profiled, to keep this reply short: "Sheet\d+", .*, and \d+ more; name them in profile to see them\.$/);
+    const lead = note.slice(0, note.indexOf(" more sheets not profiled"));
+    assert.ok(lead.length < PROFILE_CHAR_LIMIT * 2, `${lead.length} characters before the sheets left out`);
+  });
+
+  it("writes only the unknown sheet names, or nothing", () => {
+    assert.equal(dataProfileNote({ sheets: [], unknownSheets: [] }), "");
+    assert.equal(dataProfileNote({ sheets: [], unknownSheets: ["X"] }), ' profile names no sheet of this workbook: "X".');
+  });
+});
+
+describe("presentSpreadsheet with profile", () => {
+  it("adds the profile only when asked", async () => {
+    assert.equal(await reply({}), "Created spreadsheet: t");
+    assert.equal(await reply({ profile: false }), "Created spreadsheet: t");
+    assert.match(await reply({ profile: true }), /^Created spreadsheet: t Data profile, from the calculated values: Sheet "S"/);
+  });
+
+  it("reports numbers written as text without being asked", async () => {
+    const message = await reply({}, [sheet([[{ v: "42" }, { v: "=SUM(A1)" }]])]);
+    assert.match(message, /1 cell\(s\) hold a number written as text.*: S!A1 "42"\./);
+  });
+
+  it("answers an unreadable profile", async () => {
+    const message = await reply({ profile: ["S", 4] });
+    assert.match(message, /profile entry 2 is the number 4, not a sheet name\./);
+    assert.match(message, /Sheet "S"/);
+  });
+});

@@ -8,13 +8,17 @@ export interface FindSources {
   /** The shown sheet's text and stored cells (useActiveCalculation.ts). */
   texts: ComputedRef<string[][]>;
   storedData: ComputedRef<readonly (readonly unknown[])[]>;
+  /** Rows a filter hides (filterView.ts); their cells are not matched, since they are not on the card. */
+  hiddenRows: ComputedRef<ReadonlySet<number>>;
 }
 
-export function useFind({ texts, storedData }: FindSources) {
+export function useFind({ texts, storedData, hiddenRows }: FindSources) {
   const query = ref("");
   const currentIndex = ref(0);
   // The texts are read only while there is a query, so an unused box costs no calculation.
-  const matches = computed((): CellCoord[] => (query.value === "" ? [] : findMatches(texts.value, storedData.value, query.value)));
+  const matches = computed((): CellCoord[] =>
+    query.value === "" ? [] : findMatches(texts.value, storedData.value, query.value).filter(({ row }) => !hiddenRows.value.has(row)),
+  );
   const current = computed((): CellCoord | null => matches.value[currentIndex.value] ?? null);
   watch(matches, () => {
     currentIndex.value = 0;

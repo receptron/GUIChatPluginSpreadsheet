@@ -16,7 +16,7 @@ MARGINOFERROR (12487850).
   - ISBETWEEN is in the elementwise set, so `ISBETWEEN(A1:A3,2,3)` spills.
   - An AVERAGE.WEIGHTED argument is a range or array as a table. A value written directly is read as a number, so `"x"` is `#VALUE!`. An odd number of arguments is the arity error.
   - MARGINOFERROR is Google's own definition, `CONFIDENCE.T(1-confidence, STDEV(range), COUNT(range))`, over the numbers STDEV reads. `confidenceT` is exported from distributions.ts for this.
-- ISBETWEEN is listed under Logical. Google files it under Operator, a README category that only #626 adds; putting it there would make these two PRs depend on each other.
+- ISBETWEEN is filed under Operator, as Google files it; #626 added that README category.
 
 ## Not documented by Google (chosen here)
 

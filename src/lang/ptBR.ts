@@ -45,6 +45,14 @@ const ptBR: Messages = {
   sortedNotice: (column, direction) =>
     `Ordenado pela coluna ${column}, ${direction === "ascending" ? "crescente" : "decrescente"}. Apenas a visualização: os dados não mudam.`,
   showStoredOrder: "Ordem salva",
+  filterColumn: (column, filtered) => `Filtrar coluna ${column}${filtered ? " (filtrada)" : ""}`,
+  filteredNotice: (shown, total) => `Filtrado: mostrando ${shown} de ${total} linhas. É só uma visualização: os dados não mudam.`,
+  showAllRows: "Mostrar todas as linhas",
+  filterSearch: "Pesquisar valores",
+  filterSelectAll: "Selecionar tudo",
+  filterBlank: "(Vazias)",
+  filterMore: (count) => `Mais ${count}; digite para restringir a lista`,
+  filterDone: "Concluir",
 };
 
 export default ptBR;

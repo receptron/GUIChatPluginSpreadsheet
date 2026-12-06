@@ -78,6 +78,19 @@
             <span class="min-w-0 flex-1">{{ t.sortedNotice(indexToCol(sortState.col), sortState.direction) }}</span>
             <button :class="SORT_RESET_CLASSES" @click="sortState = null">{{ t.showStoredOrder }}</button>
           </div>
+          <div v-if="filters.size > 0" :class="SORT_NOTICE_CLASSES" role="status">
+            <span class="min-w-0 flex-1">{{ t.filteredNotice(dataRowCount - hiddenRows.size, dataRowCount) }}</span>
+            <button :class="SORT_RESET_CLASSES" @click="clearFilters">{{ t.showAllRows }}</button>
+          </div>
+          <FilterMenu
+            v-if="filterMenuCol !== null"
+            :key="filterMenuCol"
+            :letters="indexToCol(filterMenuCol)"
+            :values="filterMenuValues"
+            :hidden="filters.get(filterMenuCol) ?? NO_HIDDEN_TEXTS"
+            @change="setColumnFilter"
+            @close="filterMenuCol = null"
+          />
           <div ref="tableContainer" :class="TABLE_CLASSES" @mousedown="handleTableMouseDown" @click="handleTableClick" v-html="shownHtml"></div>
           <div v-if="selectionSummaryItems.length > 0" :class="SELECTION_STATUS_CLASSES" role="status">
             <span v-for="item in selectionSummaryItems" :key="item.label">
@@ -142,7 +155,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, ref, watch, onMounted, onUnmounted } from "vue";
+import { computed, inject, ref, shallowRef, watch, onMounted, onUnmounted } from "vue";
 import { PLUGIN_RUNTIME_KEY, type ToolResult } from "gui-chat-protocol/vue";
 import type { SpreadsheetToolData, SpreadsheetSheet } from "../core/types";
 import { isSpreadsheetArtifactPath } from "../core/paths";
@@ -190,6 +203,18 @@ import { copyIsTables } from "./copyRange";
 import { cellAddressFromId, cellIdOf, columnFromHeadingId, type CellCoord } from "./sheetHeadings";
 import { nextSort, sortedRowOrder, withRowOrder, withSortMark, type SortState } from "./sortView";
 import { revealDelta, visibleSpan, type Span } from "./revealCell";
+import FilterMenu from "./FilterMenu.vue";
+import {
+  FILTER_COLUMN_ATTRIBUTE,
+  NO_FILTER,
+  columnValues,
+  filterColumnOf,
+  hiddenRowsOf,
+  withColumnFilter,
+  withFilterButtons,
+  withoutRows,
+  type FilterState,
+} from "./filterView";
 
 // Import all spreadsheet functions to populate the function registry
 import "../engine/functions";
@@ -433,11 +458,28 @@ const renderedHtml = useRenderedTable({ resolvedSheets, activeSheetIndex, custom
 
 // A click on a column letter sorts the shown rows; only their order on screen changes (sortView.ts).
 const sortState = ref<SortState | null>(null);
+// A column's filter button hides rows by value; only which rows show on screen changes (filterView.ts).
+const filters = shallowRef<FilterState>(NO_FILTER);
+const filterMenuCol = ref<number | null>(null);
+const NO_HIDDEN_TEXTS: ReadonlySet<string> = new Set();
+function clearFilters() {
+  filters.value = NO_FILTER;
+  filterMenuCol.value = null;
+}
 watch(activeSheetIndex, () => {
   sortState.value = null;
+  clearFilters();
 });
 
 const { values, texts, storedData } = useActiveCalculation({ resolvedSheets, activeSheetIndex, customFunctions, locale });
+
+// The texts are read only while a filter is set, so an unfiltered card costs no extra calculation.
+const hiddenRows = computed((): ReadonlySet<number> => (filters.value.size === 0 ? new Set() : hiddenRowsOf(texts.value, filters.value)));
+const dataRowCount = computed(() => Math.max(0, texts.value.length - 1));
+const filterMenuValues = computed(() => (filterMenuCol.value === null ? [] : columnValues(values.value, texts.value, filterMenuCol.value, locale.value)));
+function setColumnFilter(hidden: ReadonlySet<string>) {
+  if (filterMenuCol.value !== null) filters.value = withColumnFilter(filters.value, filterMenuCol.value, hidden);
+}
 
 const {
   range: selectedRange,
@@ -445,13 +487,15 @@ const {
   extendTo: extendSelectionTo,
   clear: clearSelection,
   copyText: selectionCopyText,
-} = useCellSelection({ values, texts, activeSheetIndex, locale, messages: t, editingCell: miniEditorCell, editorOpen: miniEditorOpen });
+} = useCellSelection({ values, texts, activeSheetIndex, locale, messages: t, editingCell: miniEditorCell, editorOpen: miniEditorOpen, hiddenRows });
 
-const shownHtml = computed(() => {
+const sortedHtml = computed(() => {
   const sort = sortState.value;
   if (!sort) return renderedHtml.value;
   return withSortMark(withRowOrder(renderedHtml.value, sortedRowOrder(values.value, sort, locale.value)), sort);
 });
+
+const shownHtml = computed(() => withFilterButtons(withoutRows(sortedHtml.value, hiddenRows.value), filters.value, t.value.filterColumn));
 
 const {
   query: findQuery,
@@ -460,7 +504,7 @@ const {
   current: currentFound,
   step: stepFind,
   clear: clearFind,
-} = useFind({ texts, storedData });
+} = useFind({ texts, storedData, hiddenRows });
 const findStatus = computed(() => (foundCells.value.length === 0 ? t.value.findNoMatch : t.value.findPosition(findIndex.value + 1, foundCells.value.length)));
 
 // Download as Excel file
@@ -501,6 +545,14 @@ function handleSelectionCopy(event: ClipboardEvent) {
   event.preventDefault();
 }
 
+function handleFilterButtonClick(target: EventTarget | null): boolean {
+  const button = target instanceof Element ? target.closest(`[${FILTER_COLUMN_ATTRIBUTE}]`) : null;
+  const col = button ? filterColumnOf(button.getAttribute(FILTER_COLUMN_ATTRIBUTE)) : null;
+  if (col === null) return false;
+  filterMenuCol.value = filterMenuCol.value === col ? null : col;
+  return true;
+}
+
 function handleHeadingClick(target: EventTarget | null): boolean {
   const heading = target instanceof Element ? target.closest("th") : null;
   const col = heading ? columnFromHeadingId(heading.id) : null;
@@ -510,7 +562,7 @@ function handleHeadingClick(target: EventTarget | null): boolean {
 }
 
 function handleTableClick(event: MouseEvent) {
-  if (handleExternalLinkClick(event) || handleHeadingClick(event.target)) return;
+  if (handleExternalLinkClick(event) || handleFilterButtonClick(event.target) || handleHeadingClick(event.target)) return;
   const cell = event.target instanceof Element ? event.target.closest("td") : null;
   // Only data cells carry an address; the column letters and row numbers are <th>.
   const address = cell ? cellAddressFromId(cell.id) : null;
@@ -564,6 +616,9 @@ watch(
   (sheets) => {
     void fetchSheets(true);
     followFile(sheets);
+    // Another workbook: a sort or filter set on this one does not carry over, even when the sheet index stays 0.
+    sortState.value = null;
+    clearFilters();
   },
 );
 
