@@ -28,6 +28,8 @@ describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
 
   it("writes a spilled range reference as ANCHORARRAY, its sheet included", () => {
     assert.equal(excelStoredFormula("=TAKE(A3#,3,1)"), "_xlfn.TAKE(_xlfn.ANCHORARRAY(A3),3,1)");
+    assert.equal(excelStoredFormula("=A1#*2+-B1#%"), "_xlfn.ANCHORARRAY(A1)*2+-_xlfn.ANCHORARRAY(B1)%");
+    assert.equal(excelStoredFormula("=SUM('My Sheet'!A1:'My Sheet'!B3)"), "SUM('My Sheet'!A1:'My Sheet'!B3)");
     assert.equal(excelStoredFormula("=SUM('My data'!B2#)+Data!$C$1#"), "SUM(_xlfn.ANCHORARRAY('My data'!B2))+_xlfn.ANCHORARRAY(Data!$C$1)");
   });
 
@@ -68,10 +70,31 @@ describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
     assert.equal(excelStoredFormula("=(1+2)*{1,2}%"), "(1+2)*{1,2}%");
   });
 
-  it("refuses operators Excel reads otherwise or not at all: doubled, missing an operand, `;` outside an array", () => {
-    ["=1**2", "=1;2", "=*2", "=1+*2", "=SUM(1+,2)", "=(1+)", "={1+;2}", "=1%%+", "=(*1)", "=1=<2", "=%1"].forEach((formula) =>
-      assert.equal(excelStoredFormula(formula), null, formula),
-    );
+  it("refuses operators Excel reads otherwise or not at all: doubled, missing an operand, a separator out of brackets", () => {
+    [
+      "=1**2",
+      "=1;2",
+      "=*2",
+      "=1+*2",
+      "=SUM(1+,2)",
+      "=(1+)",
+      "={1+;2}",
+      "=1%%+",
+      "=(*1)",
+      "=1=<2",
+      "=%1",
+      "=1,2",
+      "=SUM({1;2},3);4",
+      "={1,(2;3)}",
+      "=:1",
+      '=!"x"',
+      '="x"1-2',
+      '=1"x"',
+      '="x":2',
+      "=A1:",
+      "=1!A1",
+      "=Data!",
+    ].forEach((formula) => assert.equal(excelStoredFormula(formula), null, formula));
   });
 
   it("keeps signs, comparisons, percents and empty arguments Excel reads", () => {

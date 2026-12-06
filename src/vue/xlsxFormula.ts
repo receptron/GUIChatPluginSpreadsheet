@@ -135,7 +135,8 @@ const BINARY_OPERATORS = new Set([..."+-*/^&=<>"]);
 // What may not follow a binary operator: the end of an argument, a row or a bracket.
 const ENDS_A_PART = new Set([...",;)}"]);
 const COMPARISON_PAIRS = new Set(["<=", ">=", "<>"]);
-const ENDS_AN_OPERAND = new Set([...")}%"]);
+// `#` ends a spilled range reference (`A1#`).
+const ENDS_AN_OPERAND = new Set([...")}%#"]);
 
 const otherText = (token: Token | undefined): string | null => (token?.kind === "other" ? token.text : null);
 
@@ -149,14 +150,34 @@ function inPlace(previous: Token | undefined, token: Token): boolean {
   return !(BINARY_OPERATORS.has(before) && ENDS_A_PART.has(text));
 }
 
-/** Whether `;` stands only between the rows of an array constant, the one place Excel reads it. */
-function semicolonsInArrays(tokens: readonly Token[]): boolean {
-  const depths = tokens.map((token) => otherText(token)).filter((text) => text === "{" || text === "}" || text === ";");
-  const opened = depths.reduce<{ depth: number; ok: boolean }>(
-    (state, text) => (text === ";" ? { ...state, ok: state.ok && state.depth > 0 } : { ...state, depth: state.depth + (text === "{" ? 1 : -1) }),
-    { depth: 0, ok: true },
-  );
-  return opened.ok;
+const REFERENCE_PART = new Set<TokenKind>(["word", "number"]);
+
+/** Whether `:` joins two references (or a call answering one) and `!` follows a sheet's name, as Excel reads them. */
+function referenceOperatorsInPlace(significant: readonly Token[]): boolean {
+  return significant.every((token, index) => {
+    const before = significant[index - 1];
+    const after = significant[index + 1];
+    if (isOther(token, "!")) return (before?.kind === "word" || before?.kind === "sheet") && after !== undefined && REFERENCE_PART.has(after.kind);
+    if (!isOther(token, ":")) return true;
+    const leftFits = before !== undefined && (REFERENCE_PART.has(before.kind) || isOther(before, ")"));
+    return leftFits && after !== undefined && (REFERENCE_PART.has(after.kind) || after.kind === "sheet");
+  });
+}
+
+/** Whether no two operands touch without an operator between them (`"x"1`, `1"x"`). */
+const operandsSeparated = (tokens: readonly Token[]): boolean =>
+  tokens.every((token, index) => index === 0 || token.kind === "other" || tokens[index - 1]?.kind === "other");
+
+/** Whether each separator stands where Excel reads it: `,` inside brackets, `;` between an array constant's rows. */
+function separatorsInPlace(tokens: readonly Token[]): boolean {
+  const open: string[] = [];
+  return tokens.every((token) => {
+    const text = otherText(token);
+    if (text === "(" || text === "{") open.push(text);
+    if (text === ")" || text === "}") open.pop();
+    if (text === ",") return open.length > 0;
+    return text !== ";" || open[open.length - 1] === "{";
+  });
 }
 
 /** Whether Excel can parse the shape of `tokens`: not empty, quotes closed, brackets balanced, each operator between its operands. */
@@ -166,7 +187,8 @@ function isWellFormed(tokens: readonly Token[]): boolean {
   if (last === undefined || (last.kind === "other" && NEEDS_FOLLOWER.has(last.text))) return false;
   const quotesClose = tokens.every((token) => (token.kind !== "text" && token.kind !== "sheet") || isClosedQuote(token));
   const operatorsFit = significant.every((token, index) => inPlace(significant[index - 1], token));
-  return quotesClose && operatorsFit && semicolonsInArrays(tokens) && bracketsBalance(tokens);
+  const shaped = operatorsFit && referenceOperatorsInPlace(significant) && operandsSeparated(tokens);
+  return quotesClose && shaped && separatorsInPlace(tokens) && bracketsBalance(tokens);
 }
 
 /**
