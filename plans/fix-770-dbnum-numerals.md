@@ -19,14 +19,14 @@ Write numbers under `[DBNum]` as Excel ja-JP does, in TEXT and in a cell's displ
 - `yyyy` and `bbbb` write their digits. `b`/`bb` write their two digits twice (`四三四三`), as recorded.
 - `[DBNum3]` writes its date and clock fields digit by digit. Its elapsed units and `G/標準` take place units.
 - `G/標準` writes the integer part with place units and the decimals digit by digit (`千二百三十四.五`, `〇.五`).
-- `G/標準` is read as General, whether or not a `[DBNum]` is present.
+- Under a `[DBNum]`, `G/標準` is read as General under a `[DBNum]`. Without one it keeps the engine's existing fallback, which writes the number as it stands. Routing it through General there would carry over General's subnormal defect, which is a separate census row.
 - `[DBNum]` writes nothing itself. A section reads its own `[DBNum]`.
 
 ## Design
 
 - New pure module `src/engine/doubleByteNumerals.ts`: digit-by-digit and place-unit writing, and the system a section names.
 - `formatSections.ts`: `[DBNumN]` is a bracket that writes nothing.
-- `textFormat.ts`: digit placeholders and General under the section's system. `G/標準` is read as General.
+- `textFormat.ts`: digit placeholders and General under the section's system. `G/標準` is read as General under a `[DBNum]`.
 - `textDateFormat.ts`: numeric fields rendered through the section's system.
 
 ## Out of scope
