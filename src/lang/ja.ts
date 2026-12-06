@@ -44,6 +44,14 @@ const ja: Messages = {
   findNoMatch: "一致なし",
   sortedNotice: (column, direction) => `列 ${column} で${direction === "ascending" ? "昇順" : "降順"}に並べた表示です。データは変わっていません。`,
   showStoredOrder: "元の順に戻す",
+  filterColumn: (column, filtered) => `列 ${column} の絞り込み${filtered ? "（絞り込み中）" : ""}`,
+  filteredNotice: (shown, total) => `絞り込んだ表示です: ${total} 行のうち ${shown} 行を表示しています。データは変わっていません。`,
+  showAllRows: "すべての行を表示",
+  filterSearch: "値を検索",
+  filterSelectAll: "すべて選択",
+  filterBlank: "（空白）",
+  filterMore: (count) => `ほか ${count} 件。入力して絞ってください`,
+  filterDone: "完了",
 };
 
 export default ja;
