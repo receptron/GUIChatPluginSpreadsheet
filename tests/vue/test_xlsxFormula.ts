@@ -74,7 +74,7 @@ describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
   });
 
   it("refuses a formula Excel could not parse: unclosed, unbalanced, empty or ending on an operator", () => {
-    ["=SUM(", "=SUM(A1))", "=(1}", '="unclosed', "='sheet", "=", "= ", "=1+", "=A1:", "={1,", "=SUM(A1,", "=Data!"].forEach((formula) =>
+    ["=SUM(", '="abc""', "='a''!A1", "=SUM(A1))", "=(1}", '="unclosed', "='sheet", "=", "= ", "=1+", "=A1:", "={1,", "=SUM(A1,", "=Data!"].forEach((formula) =>
       assert.equal(excelStoredFormula(formula), null, formula),
     );
     assert.equal(excelStoredFormula("=(1+2)*{1,2}%"), "(1+2)*{1,2}%");

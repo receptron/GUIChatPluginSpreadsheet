@@ -134,7 +134,11 @@ const CLOSING_BRACKETS: Readonly<Record<string, string>> = { ")": "(", "}": "{" 
 // A formula cannot end on these: each needs something after it.
 const NEEDS_FOLLOWER = new Set([..."+-*/^&=<>:,;({!"]);
 
-const isClosedQuote = (token: Token): boolean => token.text.length >= 2 && token.text.endsWith(token.text[0] ?? "");
+/** Whether a quoted run ends on its own closing quote, not on the half of a doubled one (`"abc""`). */
+function isClosedQuote(token: Token): boolean {
+  const quote = token.text[0] ?? "";
+  return new RegExp(`^${quote}(?:[^${quote}]|${quote}${quote})*${quote}$`).test(token.text);
+}
 
 /** Whether every bracket closes the one opened last, and all are closed. */
 function bracketsBalance(tokens: readonly Token[]): boolean {
