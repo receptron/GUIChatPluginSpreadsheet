@@ -33,13 +33,9 @@ const EXCEL_PUNCTUATION = new Set([..."+-*/^&=<>%(),;:!{} \t\r\n"]);
 
 /** The length of a quoted run starting at `start`, a doubled quote inside it read as one. */
 function quotedLength(text: string, start: number): number {
-  const quote = text[start];
-  const close = (from: number): number => {
-    const at = text.indexOf(quote ?? "", from);
-    if (at < 0) return text.length;
-    return text[at + 1] === quote ? close(at + 2) : at + 1;
-  };
-  return close(start + 1) - start;
+  const quote = text[start] ?? "";
+  const closing = new RegExp(`^${quote}(?:[^${quote}]|${quote}${quote})*(?:${quote}|$)`);
+  return closing.exec(text.slice(start))?.[0].length ?? text.length - start;
 }
 
 /** The token starting at `start`. */
@@ -55,15 +51,16 @@ function tokenAt(text: string, start: number): Token {
   return number === undefined ? { kind: "other", text: char } : { kind: "number", text: number };
 }
 
-/** A formula's text as tokens; joined, they are the text again. */
+/** A formula's text as tokens; joined, they are the text again. Iterative, so a long formula cannot overflow the stack. */
 export function formulaTokens(text: string): Token[] {
-  const scan = (start: number, tokens: Token[]): Token[] => {
-    if (start >= text.length) return tokens;
+  const tokens: Token[] = [];
+  let start = 0;
+  while (start < text.length) {
     const token = tokenAt(text, start);
     tokens.push(token);
-    return scan(start + token.text.length, tokens);
-  };
-  return scan(0, []);
+    start += token.text.length;
+  }
+  return tokens;
 }
 
 const isOther = (token: Token | undefined, char: string): boolean => token?.kind === "other" && token.text === char;

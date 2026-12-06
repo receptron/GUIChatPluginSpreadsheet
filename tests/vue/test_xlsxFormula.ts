@@ -55,6 +55,11 @@ describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
     );
   });
 
+  it("does not overflow on a long formula or a long quoted run", () => {
+    assert.equal(excelStoredFormula("=" + "+".repeat(20000) + "1"), "+".repeat(20000) + "1");
+    assert.equal(excelStoredFormula('="' + '""'.repeat(20000) + '"'), '"' + '""'.repeat(20000) + '"');
+  });
+
   it("does not throw on malformed text", () => {
     ['="unclosed', "='sheet", "=SUM(", "=", "", "=((", "=#", "=!A1"].forEach((formula) => assert.doesNotThrow(() => excelStoredFormula(formula), formula));
   });
