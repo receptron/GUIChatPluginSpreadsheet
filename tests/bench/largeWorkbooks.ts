@@ -101,6 +101,27 @@ const spills = (rows: number): SheetData[] => [
   },
 ];
 
+const LAST_ROW = 1_048_576;
+const fullColumn = (letter: string): string => `${letter}1:${letter}${LAST_ROW}`;
+
+/** SUMPRODUCT over expressions of full-height columns, the data filling only the first rows. */
+const hugeExpressions = (rows: number): SheetData[] => [
+  {
+    name: "H",
+    data: rowNumbers(rows).map((r) => [
+      `g${r % KEY_GROUPS}`,
+      (r * VALUE_STEP) % VALUE_MODULUS,
+      ...(r === 1
+        ? [
+            formula(`=SUMPRODUCT(--(${fullColumn("A")}="g1"),${fullColumn("B")})`),
+            formula(`=SUMPRODUCT((${fullColumn("B")}>5)*${fullColumn("B")})`),
+            formula(`=SUMPRODUCT(--ISBLANK(${fullColumn("A")}))`),
+          ]
+        : []),
+    ]),
+  },
+];
+
 const SHAPES: Record<string, (rows: number) => SheetData[]> = {
   columnFormulas,
   lookups,
@@ -109,6 +130,7 @@ const SHAPES: Record<string, (rows: number) => SheetData[]> = {
   formulaKeyCriteria,
   crossSheets,
   spills,
+  hugeExpressions,
 };
 
 const elapsed_ms = async (run: () => unknown): Promise<string> => {
