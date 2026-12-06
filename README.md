@@ -180,7 +180,7 @@ DATE and TIME read their parts as Excel does: each part is truncated to a whole 
 
 YEAR, MONTH, DAY, HOUR, MINUTE and SECOND read a serial's time rounded to the second, so `=HOUR(0.9999999)` is 0 (the next midnight), and a serial no date has (below 0, or past 9999-12-31) is `#NUM!`.
 
-DATEVALUE and TIMEVALUE take text, as in Excel: a date through 9999-12-31 with its month as a number or a name, the year left out meaning the current one (`5-JUL`), or any text a cell reads as a date (a time after it left out); a time as `h:mm`, `h:mm:ss` or `h AM`/`h PM` (a date before it left out); a number, such as a cell already holding a date, is `#VALUE!`.
+DATEVALUE and TIMEVALUE take text, as in Excel: a date through 9999-12-31 with its month as a number or a name, the year left out meaning the current one (`5-JUL`), or any text a cell reads as a date (a time after it left out); a time as `h:mm`, `h:mm:ss` or `h AM`/`h PM` (a date before or after it left out, `6 PM 2026/7/7`); a number, such as a cell already holding a date, is `#VALUE!`.
 
 Every other date and time function reads a date written as text as that date, and a time written as text, alone or after a date, as that serial: `=HOUR("7/18/2011 7:45")` is 7, `=MINUTE("12:45:00 PM")` is 45, and a cell holding the text `12:45` reads as a quarter to one.
 
