@@ -26,9 +26,13 @@ describe("typedValue", () => {
     assert.deepEqual(typedValue(NA_ERROR), { t: "e", v: 42 });
   });
 
+  it("writes each error an .xlsx stores as its code (MS-XLS BErr)", () => {
+    const codes = { "#NULL!": 0, "#DIV/0!": 7, "#VALUE!": 15, "#REF!": 23, "#NAME?": 29, "#NUM!": 36, "#N/A": 42 };
+    Object.entries(codes).forEach(([text, code]) => assert.deepEqual(typedValue(new SpreadsheetError(text)), { t: "e", v: code }, text));
+  });
+
   it("writes an error Excel's file cannot hold as its text", () => {
-    assert.deepEqual(typedValue(new SpreadsheetError("#SPILL!")), { t: "s", v: "#SPILL!" });
-    assert.deepEqual(typedValue(new SpreadsheetError("#ERROR!")), { t: "s", v: "#ERROR!" });
+    ["#SPILL!", "#CALC!", "#ERROR!"].forEach((text) => assert.deepEqual(typedValue(new SpreadsheetError(text)), { t: "s", v: text }, text));
   });
 
   it("leaves blanks, empty text and non-finite numbers out, and cuts text at Excel's limit", () => {
