@@ -11,20 +11,20 @@ sheets. Functions that report the reference's shape then see the data's size: `R
 
 ## Approach
 
-1. A pure rule (`src/engine/wholeReferenceRole.ts`) tells, from the text around a whole reference,
-   whether it is the sole argument of ROWS / COLUMNS / COUNTBLANK ("size": always the full axis),
-   the first argument of INDEX / OFFSET ("position": the full axis), or anything else ("paired": the
-   formula's common size, as in #763).
-2. `boundWholeReferences` writes size and position references out to the full axis. Size references
-   do not take part in the common size (their answer is a number, they pair with nothing). A
-   position reference goes to the full axis only when its sheet's extent is the common size, so a
-   line it answers, read back to its sheet's data, still pairs with the formula's other whole
-   references; otherwise it keeps the common size as before.
-3. ROWS / COLUMNS read bounds only, COUNTBLANK reads sparsely: nothing grows. INDEX's whole-line pick
-   (a `0` position) and OFFSET's answer, where they span a whole axis of the grid, are read back to
-   the sheet's data through `context.boundWholeReferences`, so `INDEX(A:A,0)` and `OFFSET(A:A,0,1)`
-   build what they built before. Excel itself reads `A1:A1048576` as `A:A`, so a written full-axis
-   range is read the same way there.
+1. A pure rule (`src/engine/gridSizedReading.ts`) tells, from the text around a whole reference,
+   whether it is answered from the grid's size alone: the sole argument of ROWS / COLUMNS /
+   COUNTBLANK; INDEX's reference where the position along its span is written as a number (not 0);
+   OFFSET's reference where the step off its span is written as a number and no new size is given
+   (it then lands past the grid, `#REF!`).
+2. `boundWholeReferences` writes such a reference out to the whole grid; it takes no part in the
+   formula's common size (#763), since it pairs with nothing. Every other whole reference is bounded
+   exactly as before.
+3. None of these builds cells past the data: ROWS / COLUMNS read bounds, COUNTBLANK reads sparsely,
+   INDEX reads one cell, OFFSET answers `#REF!`. A calculated position or step could pick a whole
+   line (`INDEX(A:A,0)`), which INDEX and OFFSET would build cell by cell, so those keep the data's
+   bound. Reading a whole line back to the data inside INDEX / OFFSET was tried and dropped: once
+   rewritten, a whole reference cannot be told from a written `A1:A1048576`, and trimming that one
+   broke its pairing with another written full column.
 
 ## Verification
 
@@ -37,5 +37,6 @@ sheets. Functions that report the reference's shape then see the data's size: `R
 
 ## Left out
 
-Range chains of whole references (`COLUMNS(A:C:E:G)`), `COUNTIF(A:A,"")`, and a shape observed
-through a table a function answered (`ROWS(INDEX(A:A,0,1))`).
+Range chains of whole references (`COLUMNS(A:C:E:G)`), `COUNTIF(A:A,"")`, a calculated INDEX
+position or OFFSET step, the size of a line INDEX / OFFSET answers (`ROWS(OFFSET(A:A,0,1))`), and a
+whole reference INDIRECT names.

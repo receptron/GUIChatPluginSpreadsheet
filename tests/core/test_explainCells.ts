@@ -40,7 +40,7 @@ describe("a formula cell", () => {
   });
 
   it("evaluates each part where the cell is: ROW() and a whole column read as they do there", () => {
-    assert.match(explainOne(WORKBOOK, "Summary!E1"), /Its parts: ROW\(\) = 1; COUNTBLANK\(Data!C:C\) = 3\.$/);
+    assert.match(explainOne(WORKBOOK, "Summary!E1"), /Its parts: ROW\(\) = 1; COUNTBLANK\(Data!C:C\) = 1048576\.$/);
     assert.match(explainOne(WORKBOOK, "Summary!C1"), /Its parts: SUM\(Data!B:B\) = #DIV\/0!; COUNT\(Data!B:B\) = 2\.$/);
   });
 
@@ -177,7 +177,7 @@ describe("the reply", () => {
   it("carries them from presentSpreadsheet, and the workbook is unchanged", async () => {
     const sheets = structuredClone(WORKBOOK);
     const result = await executeSpreadsheet({}, { title: "T", sheets, explain: ["Summary!E1"] });
-    assert.match(result.message, /\nThe cells asked about:\n- Summary!E1 = 4, from =ROW\(\)\+COUNTBLANK\(Data!C:C\)\./);
+    assert.match(result.message, /\nThe cells asked about:\n- Summary!E1 = 1048577, from =ROW\(\)\+COUNTBLANK\(Data!C:C\)\./);
     assert.deepEqual(sheets, WORKBOOK);
     const plain = await executeSpreadsheet({}, { title: "T", sheets: structuredClone(WORKBOOK) });
     assert.doesNotMatch(plain.message, /cells asked about/);
