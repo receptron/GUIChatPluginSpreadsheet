@@ -45,6 +45,11 @@ function writtenOf(stored: unknown): { formula: string | null; format: string } 
   return { formula, format };
 }
 
+const ENDS_IN_HIGH_SURROGATE = /[\uD800-\uDBFF]$/;
+
+/** `text` cut to Excel's limit, which counts UTF-16 units, without splitting a character in two. */
+const withinTextLimit = (text: string): string => text.slice(0, EXCEL_TEXT_LIMIT).replace(ENDS_IN_HIGH_SURROGATE, "");
+
 /** A calculated value as a typed cell, or null for a blank. */
 export function typedValue(value: CellValue | undefined): XlsxCell | null {
   if (isSpreadsheetErrorValue(value)) {
@@ -53,7 +58,7 @@ export function typedValue(value: CellValue | undefined): XlsxCell | null {
   }
   if (typeof value === "number") return Number.isFinite(value) ? { t: "n", v: value } : null;
   if (typeof value === "boolean") return { t: "b", v: value };
-  if (typeof value === "string" && value !== "") return { t: "s", v: value.slice(0, EXCEL_TEXT_LIMIT) };
+  if (typeof value === "string" && value !== "") return { t: "s", v: withinTextLimit(value) };
   return null;
 }
 

@@ -34,6 +34,8 @@ describe("typedValue", () => {
   it("leaves blanks, empty text and non-finite numbers out, and cuts text at Excel's limit", () => {
     [null, undefined, "", Number.NaN, Number.POSITIVE_INFINITY].forEach((value) => assert.equal(typedValue(value ?? null), null));
     assert.equal(typedValue("x".repeat(40000))?.v, "x".repeat(32767));
+    assert.equal(typedValue("😀".repeat(20000))?.v, "😀".repeat(16383));
+    assert.equal(typedValue("x" + "😀".repeat(20000))?.v, "x" + "😀".repeat(16383));
   });
 });
 
