@@ -1,6 +1,7 @@
 // Where each erroring formula cell's error starts: one bad cell can make a whole column and the
 // summary reading it error too, and an agent fixing the workbook needs the one, not the rest.
 
+import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import { columnToIndex } from "../engine/parser";
 import { UNQUOTED_SHEET_NAME } from "../engine/sheetReference";
 import { sheetNameMatching } from "../engine/sheetNames";
@@ -33,7 +34,7 @@ export interface ErrorOrigin {
 }
 
 // A whole column or row is bounded to Excel's sheet size: the cells past any data are not errors.
-export const EXCEL_SHEET = { rows: 1_048_576, columns: 16_384 };
+export const EXCEL_SHEET = { rows: EXCEL_ROWS, columns: EXCEL_COLUMNS };
 
 const SHEET_PREFIX = String.raw`(?:'((?:[^']|'')+)'|(${UNQUOTED_SHEET_NAME}))!`;
 // Either case, as the engine reads `=SUM(a1:b2)`.
