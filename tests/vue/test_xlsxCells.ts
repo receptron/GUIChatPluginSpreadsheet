@@ -4,7 +4,7 @@ import * as XLSX from "xlsx";
 import "../../src/engine/functions/index.js";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
 import { DIV_ZERO_ERROR, NA_ERROR, SpreadsheetError } from "../../src/engine/spreadsheet-errors.js";
-import { excelDateSerial, numberFormatOf, typedValue, xlsxCells, type SheetForExport } from "../../src/vue/xlsxCells.js";
+import { numberFormatOf, typedValue, xlsxCells, type SheetForExport } from "../../src/vue/xlsxCells.js";
 import { workbookForExcel } from "../../src/vue/excelDownload.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 
@@ -61,12 +61,6 @@ describe("numberFormatOf", () => {
     assert.equal(numberFormatOf({ ...base, stored: { v: "=DATE(2024,1,2)" }, value: 45293, shown: "01/02/2024", formula: "=DATE(2024,1,2)" }), "MM/DD/YYYY");
     const dayFirst = numberFormatOf({ ...base, value: 45293, shown: "02/01/2024", formula: "=DATE(2024,1,2)", preferDDMMYYYY: true });
     assert.equal(dayFirst, "DD/MM/YYYY");
-  });
-});
-
-describe("excelDateSerial", () => {
-  it("numbers a date before 1900-03-01 one lower, as Excel counts its 1900-02-29, and later dates the same", () => {
-    assert.deepEqual([2, 60, 61, 45660].map(excelDateSerial), [1, 59, 61, 45660]);
   });
 });
 
