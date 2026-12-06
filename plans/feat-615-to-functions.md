@@ -25,8 +25,10 @@ on showing a date (dateDisplay.ts).
   - A number answers itself, or for TO_TEXT its text as shown. Anything else answers unchanged, as Google documents.
   - TO_TEXT of a reference is the text that cell shows. The context's `shownFormatAt(ref, value)` asks the display pass's own rule, `displayFormatOf` in cellFormatting.ts: the cell's format, the format its formula's leading call carries, then a date by origin within the date-serial window. A cell a table spilled into on the same sheet takes its anchor's formula, and its anchor's format where it has none. `formatCellForDisplay` decides through `displayFormatOf` too, so the two cannot drift; its signature is as on main. Any other argument is written in the format its own leading call carries, or General.
 - `conversion-math.ts`: `epochSerial`. The milliseconds are divided by a day, plus the serial
-  of 1970-01-01. Fractional milliseconds are dropped after rounding to a double's digits, so
-  1.001 s is 1001 ms. A negative timestamp, or a unit other than 1, 2 or 3, is `#NUM!`. The unit is a code, as WEEKDAY's return type is, so 1.5 is not truncated.
+  of 1970-01-01. The timestamp becomes milliseconds by moving the decimal point of its shortest
+  decimal form (`shiftedWholePart`), and the fraction left is dropped. Multiplying would make 1.001 s
+  1000.9999… ms, and rounding to a double's digits first would round a real fraction up, as
+  123456789012345.6 ms to …346. A negative timestamp, or a unit other than 1, 2 or 3, is `#NUM!`. The unit is a code, as WEEKDAY's return type is, so 1.5 is not truncated.
 - All six names are in the elementwise set.
 
 ## Verification
