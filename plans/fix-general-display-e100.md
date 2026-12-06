@@ -26,8 +26,8 @@ threshold lands on a power of ten, written `1E+99` either way.
 
 ## Verification
 
-- Census old against new over the General goldens (en-US, ja-JP, IronCalc): the two E±99 cases
-  newly match, none lost.
+- Census old against new over the goldens holding TEXT or General (en-US, ja-JP Mac and Windows,
+  IronCalc): the E±99 cases and `TEXT(VALUE("1.23456789e-100"),"@")` newly match, none lost.
 - Old against new over generated doubles across the whole range: every changed answer has an
   exponent at least 99 in size, and the new text is the old one rounded to five digits.
 - Browser check of the demo with huge and tiny numbers before and after.
@@ -36,3 +36,8 @@ threshold lands on a power of ten, written `1E+99` either way.
 
 ja-JP rejecting the English `General` word, `[DBNum]G/標準`, `TEXT(-subnormal,"G/標準")` as `-0`,
 and the 16th-digit tie (it does not reach a function that writes at most ten digits).
+
+Also left: when decimal and scientific form are equally near, Excel writes scientific form for
+`9.999999E-05` (`1E-04`) and `1.0000001E-05` (`1E-05`) but decimal for `0.00010000001`. Two rules
+fit those records (decimal only when it shows as many digits as the value holds, or scientific when
+rounding reaches the next power of ten); they part on unrecorded values such as `1.23450001E-05`.
