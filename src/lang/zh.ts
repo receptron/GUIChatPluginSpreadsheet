@@ -43,6 +43,14 @@ const zh: Messages = {
   findNoMatch: "无匹配",
   sortedNotice: (column, direction) => `按 ${column} 列${direction === "ascending" ? "升序" : "降序"}显示。仅为视图：数据未改变。`,
   showStoredOrder: "恢复原顺序",
+  filterColumn: (column, filtered) => `筛选 ${column} 列${filtered ? "（已筛选）" : ""}`,
+  filteredNotice: (shown, total) => `已筛选：显示 ${total} 行中的 ${shown} 行。这只是视图，数据未改变。`,
+  showAllRows: "显示所有行",
+  filterSearch: "搜索值",
+  filterSelectAll: "全选",
+  filterBlank: "（空白）",
+  filterMore: (count) => `还有 ${count} 项；输入以缩小列表`,
+  filterDone: "完成",
 };
 
 export default zh;

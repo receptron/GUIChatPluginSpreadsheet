@@ -39,6 +39,18 @@ describe("rangeAsTsv", () => {
   it("keeps a cell holding a tab or line break as one cell", () => {
     assert.equal(rangeAsTsv([["a\tb", "c\nd"]], { top: 0, left: 0, bottom: 0, right: 1 }), '"a\tb"\t"c\nd"');
   });
+
+  it("leaves out the rows a filter hides, keeping the others in order", () => {
+    const rows = [
+      ["h", "k"],
+      ["a", "1"],
+      ["b", "2"],
+      ["c", "3"],
+    ];
+    assert.equal(rangeAsTsv(rows, { top: 0, left: 0, bottom: 3, right: 1 }, new Set([1, 3])), "h\tk\nb\t2");
+    assert.equal(rangeAsTsv(rows, { top: 1, left: 0, bottom: 1, right: 1 }, new Set([1])), "");
+    assert.equal(rangeAsTsv(rows, { top: 0, left: 0, bottom: 1, right: 0 }, new Set([7])), "h\na");
+  });
 });
 
 describe("displayTexts", () => {
