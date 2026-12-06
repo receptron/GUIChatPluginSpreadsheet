@@ -43,6 +43,13 @@ export function columnFromHeadingId(id: string): number | null {
   return letters ? columnToIndex(letters) : null;
 }
 
+/** The column index a heading control's attribute holds (a filter button's, a resize handle's), or null
+ *  for anything that is not a whole number. */
+export function columnIndexFromAttribute(attribute: string | null): number | null {
+  if (attribute === null || !/^\d+$/.test(attribute)) return null;
+  return Number(attribute);
+}
+
 /** The cells a row's markup holds, in order, read from their ids. */
 const cellsOf = (rowHtml: string): CellCoord[] =>
   [...rowHtml.matchAll(CELL_ID)].flatMap((match) => (match[1] && match[2] ? [{ row: Number(match[2]) - 1, col: columnToIndex(match[1]) }] : []));
