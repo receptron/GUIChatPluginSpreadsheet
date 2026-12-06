@@ -8,7 +8,14 @@ import { numberFormatOf, typedValue, xlsxCells, type SheetForExport } from "../.
 import { workbookForExcel } from "../../src/vue/excelDownload.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 
-const sheetOf = (overrides: Partial<SheetForExport>): SheetForExport => ({ stored: [], values: [], shown: [], spills: [], preferDDMMYYYY: false, ...overrides });
+const sheetOf = (overrides: Partial<SheetForExport>): SheetForExport => ({
+  stored: [],
+  values: [],
+  shown: [],
+  spills: [],
+  preferDDMMYYYY: false,
+  ...overrides,
+});
 
 describe("typedValue", () => {
   it("types numbers, TRUE/FALSE, text and Excel's errors", () => {
@@ -72,7 +79,7 @@ describe("xlsxCells", () => {
   });
 
   it("writes a formula Excel lacks as its value, a blank answer as nothing", () => {
-    const sheet = sheetOf({ stored: [[{ v: "=SPLIT(\"a,b\",\",\")" }, null, { v: "=SPARKLINE(A1:B1)" }]], values: [["a", "b", ""]], shown: [["a", "b", ""]] });
+    const sheet = sheetOf({ stored: [[{ v: '=SPLIT("a,b",",")' }, null, { v: "=SPARKLINE(A1:B1)" }]], values: [["a", "b", ""]], shown: [["a", "b", ""]] });
     const { cells } = xlsxCells(sheet);
     assert.deepEqual(cells, { A1: { t: "s", v: "a" }, B1: { t: "s", v: "b" } });
   });
@@ -91,7 +98,10 @@ describe("xlsxCells", () => {
 
 /** Every cell SheetJS's reader finds in `sheets` downloaded, as type, value, formula and format (none for General). */
 function readBack(sheets: SpreadsheetSheet[]): Record<string, Record<string, unknown>> {
-  const written: unknown = XLSX.write(workbookForExcel(sheets, { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false }), { type: "buffer", bookType: "xlsx" });
+  const written: unknown = XLSX.write(workbookForExcel(sheets, { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false }), {
+    type: "buffer",
+    bookType: "xlsx",
+  });
   const book = XLSX.read(written, { cellFormula: true, cellNF: true });
   return Object.fromEntries(
     book.SheetNames.map((name) => {

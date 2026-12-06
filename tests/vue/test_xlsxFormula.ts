@@ -38,7 +38,7 @@ describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
   });
 
   it("refuses a function Excel lacks, Sheets' and pandas-style ones and a workbook's own", () => {
-    ["=SPLIT(A1,\",\")", "=SPARKLINE(A1:A9)", "=CUMSUM(A1:A9)", "=TO_TEXT(A1)", "=SUM(A1)+MYFUNC(2)", "=ADD(1,2)"].forEach((formula) =>
+    ['=SPLIT(A1,",")', "=SPARKLINE(A1:A9)", "=CUMSUM(A1:A9)", "=TO_TEXT(A1)", "=SUM(A1)+MYFUNC(2)", "=ADD(1,2)"].forEach((formula) =>
       assert.equal(excelStoredFormula(formula), null, formula),
     );
   });
@@ -62,7 +62,7 @@ describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
 
 describe("formulaTokens", () => {
   it("joins back to the text it read, whatever the text", () => {
-    ['=SUM(A1:B2)', '="a""b"&\'x y\'!A1', "=1.5E-3+.5%", '="unclosed', "=@#!{};~`"].forEach((text) =>
+    ["=SUM(A1:B2)", '="a""b"&\'x y\'!A1', "=1.5E-3+.5%", '="unclosed', "=@#!{};~`"].forEach((text) =>
       assert.equal(
         formulaTokens(text)
           .map((token) => token.text)
