@@ -21,7 +21,7 @@ stopping points. Instead:
 - **Then the root is polished.** Newton steps carry the point Excel's search settles on to the
   double nearest the root, while each step lowers the NPV's magnitude.
 - **A root must be one.** The polished rate is answered only above -1 and when the NPV there is
-  within 1e-8 of the size of its terms. Excel's XIRR settles on its bracket alone from a positive
+  within 1e-8 of the total size of its terms. Excel's XIRR settles on its bracket alone from a positive
   guess, so it can answer a rate where the NPV is far from 0; the engine does not.
 - **Where Excel's search fails**, Newton's method from the guess, as the engine ran before, is
   tried next. It keeps the roots the engine already answered. For XIRR it is not tried when a date
