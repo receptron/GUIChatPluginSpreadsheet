@@ -4,7 +4,7 @@ Part of #752 (census row 7 of #680).
 
 ## Problem
 
-Excel answers `#VALUE!` for `=FACTDOUBLE(TRUE)` and `=SQRTPI(TRUE)`, written or from a cell. Both came from the Analysis ToolPak, whose functions read each argument as a number and refuse a logical (#626's rule). The engine reads TRUE as 1.
+Excel answers `#VALUE!` for `=FACTDOUBLE(TRUE)` and `=SQRTPI(TRUE)`, written or from a cell. Both came from the Analysis ToolPak, whose functions read each argument as a number and refuse a logical, as `toolpakLogicalRefusal.ts` already models for GCD, LCM and MULTINOMIAL. The engine reads TRUE as 1.
 
 ## Approach
 
