@@ -1,5 +1,15 @@
 # ChangeLog
 
+## @gui-chat-plugin/spreadsheet@5.7.1 — 2026-12-06
+
+The npm packages 5.4.0 to 5.7.0 shipped a bundle built on 2026-12-02, so none of the changes listed for them since then were in the published code. 5.7.1 is built from the same source as 5.7.0 and carries everything 5.4.0 to 5.7.0 describe.
+
+### Fixed
+
+- **Publishing builds first** (#637): `npm publish` now runs `yarn build` before packing, so the bundle always matches the source being released.
+
+npm: [`@gui-chat-plugin/spreadsheet@5.7.1`](https://www.npmjs.com/package/@gui-chat-plugin/spreadsheet/v/5.7.1)
+
 ## @gui-chat-plugin/spreadsheet@5.7.0 — 2026-12-06
 
 Excel's spill reference `A1#` and implicit intersection `@` now work, Google Sheets' SPARKLINE draws a chart inside its cell, and more Google Sheets functions join: the operator functions, ISBETWEEN, AVERAGE.WEIGHTED, MARGINOFERROR, EPOCHTODATE and the TO_ conversions. The reply to the agent can carry a profile of each sheet and always names numbers written as text. The card filters rows by a column's values and resizes columns. FORECAST.ETS now matches every recorded Excel answer we hold, and regression and variance keep their digits on data far from 0. *Changed behaviour* lists what a workbook can notice.
