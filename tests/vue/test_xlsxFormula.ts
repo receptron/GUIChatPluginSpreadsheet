@@ -68,6 +68,18 @@ describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
     assert.equal(excelStoredFormula("=(1+2)*{1,2}%"), "(1+2)*{1,2}%");
   });
 
+  it("refuses operators Excel reads otherwise or not at all: doubled, missing an operand, `;` outside an array", () => {
+    ["=1**2", "=1;2", "=*2", "=1+*2", "=SUM(1+,2)", "=(1+)", "={1+;2}", "=1%%+", "=(*1)", "=1=<2", "=%1"].forEach((formula) =>
+      assert.equal(excelStoredFormula(formula), null, formula),
+    );
+  });
+
+  it("keeps signs, comparisons, percents and empty arguments Excel reads", () => {
+    ["=-1", "=+A1", "=1--2", "=2^-1", "=A1<=B1", "=A1<>B1", "=A1>=-1", "=5%*2", "=50%%", "=IF(A1,,1)", "={1,2;3,4}", "=-(1)", "=1&-2"].forEach((formula) =>
+      assert.equal(excelStoredFormula(formula), formula.slice(1), formula),
+    );
+  });
+
   it("does not throw on malformed text", () => {
     ['="unclosed', "='sheet", "=SUM(", "=", "", "=((", "=#", "=!A1"].forEach((formula) => assert.doesNotThrow(() => excelStoredFormula(formula), formula));
   });

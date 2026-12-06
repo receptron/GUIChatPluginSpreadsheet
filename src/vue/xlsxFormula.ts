@@ -129,13 +129,44 @@ function bracketsBalance(tokens: readonly Token[]): boolean {
   return balanced && open.length === 0;
 }
 
-/** Whether Excel can parse the shape of `tokens`: not empty, quotes closed, brackets balanced, no operator left dangling. */
+// Operators that take an operand on their left; `+` and `-` can also stand alone as signs.
+const NEEDS_LEFT_OPERAND = new Set([..."*/^&=<>%"]);
+const BINARY_OPERATORS = new Set([..."+-*/^&=<>"]);
+// What may not follow a binary operator: the end of an argument, a row or a bracket.
+const ENDS_A_PART = new Set([...",;)}"]);
+const COMPARISON_PAIRS = new Set(["<=", ">=", "<>"]);
+const ENDS_AN_OPERAND = new Set([...")}%"]);
+
+const otherText = (token: Token | undefined): string | null => (token?.kind === "other" ? token.text : null);
+
+/** Whether the token after `previous` stands where Excel allows it: an operator after an operand, nothing closing after an operator. */
+function inPlace(previous: Token | undefined, token: Token): boolean {
+  const text = otherText(token);
+  const before = otherText(previous);
+  if (text === null || before === null) return text === null || !NEEDS_LEFT_OPERAND.has(text) || previous !== undefined;
+  if (COMPARISON_PAIRS.has(before + text)) return true;
+  if (NEEDS_LEFT_OPERAND.has(text) && !ENDS_AN_OPERAND.has(before)) return false;
+  return !(BINARY_OPERATORS.has(before) && ENDS_A_PART.has(text));
+}
+
+/** Whether `;` stands only between the rows of an array constant, the one place Excel reads it. */
+function semicolonsInArrays(tokens: readonly Token[]): boolean {
+  const depths = tokens.map((token) => otherText(token)).filter((text) => text === "{" || text === "}" || text === ";");
+  const opened = depths.reduce<{ depth: number; ok: boolean }>(
+    (state, text) => (text === ";" ? { ...state, ok: state.ok && state.depth > 0 } : { ...state, depth: state.depth + (text === "{" ? 1 : -1) }),
+    { depth: 0, ok: true },
+  );
+  return opened.ok;
+}
+
+/** Whether Excel can parse the shape of `tokens`: not empty, quotes closed, brackets balanced, each operator between its operands. */
 function isWellFormed(tokens: readonly Token[]): boolean {
   const significant = tokens.filter((token) => token.text.trim() !== "");
   const last = significant[significant.length - 1];
   if (last === undefined || (last.kind === "other" && NEEDS_FOLLOWER.has(last.text))) return false;
   const quotesClose = tokens.every((token) => (token.kind !== "text" && token.kind !== "sheet") || isClosedQuote(token));
-  return quotesClose && bracketsBalance(tokens);
+  const operatorsFit = significant.every((token, index) => inPlace(significant[index - 1], token));
+  return quotesClose && operatorsFit && semicolonsInArrays(tokens) && bracketsBalance(tokens);
 }
 
 /**
