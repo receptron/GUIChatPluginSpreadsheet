@@ -1,5 +1,35 @@
 # ChangeLog
 
+## @gui-chat-plugin/spreadsheet@5.8.0 — 2026-12-06
+
+More of pandas joins as formulas (SHIFT, RANKS, DROPDUPLICATES, MELT, MERGE), and Google Sheets' ARRAYFORMULA. Download to Excel now writes typed cells and formulas instead of text. Text compares as Excel compares it, including full and half width and kana, and GROUPBY and PIVOTBY lay out their results as Excel recorded them. Many smaller answers now match Excel: empty and near-whole arguments, operators over text, -0, and formulas Excel refuses. Lookups and criteria over ranges that hold formulas are indexed, and an aggregate over a range covering most of the sheet no longer runs out of memory. *Changed behaviour* lists what a workbook can notice.
+
+### Added
+
+- **pandas functions**: `SHIFT` and `RANKS` (#640), `DROPDUPLICATES` and `MELT` (#649), and `MERGE`, a join of two tables with header rows (#657).
+- **ARRAYFORMULA** (#663), from Google Sheets: answers its argument, since this engine already evaluates every formula as an array formula.
+- **PIVOTBY's relative_to 1–4** (#667): PERCENTOF and two-parameter LAMBDAs get the row, every row, or the parent's total.
+- **Download to Excel writes typed cells** (#650): numbers, logicals, text, errors and dates keep their types and number formats. A formula Excel reads as this engine does is written as a formula with its cached answer. Any other formula is written as its answer.
+
+### Changed behaviour
+
+- **Text comparison follows Excel** (#669): `=`, `<`, sorting, UNIQUE, GROUPBY, XLOOKUP and criteria treat full and half width, あ/ア, small kana, half-width voiced kana, ①/1 and case as equal. MATCH, VLOOKUP and wildcard patterns use Excel's character-by-character form (ß≠ss). Accents and distinct kanji still differ.
+- **GROUPBY and PIVOTBY layouts** (#648, #658): totals, subtotals, header rows and sort order now match Excel's recorded answers. One example: GROUPBY with total_depth left out shows a grand total alone.
+- **Formulas Excel refuses** (#671): `**`, `&&`, `==`, `!=`, a `,` outside brackets and a `;` outside an array constant answer `#ERROR!`. A reference past column XFD or row 1048576 is read as a name (`#NAME?`). A range a function builds past the grid is refused instead of read.
+- **Empty arguments** (#665, #668): an Analysis ToolPak function answers `#N/A` for an argument written empty. In AVERAGE, MIN, MAX, COUNT, COUNTA, the STDEV/VAR families and their kin, an empty argument counts as 0. In MODE it answers `#VALUE!`.
+- **Whole-number arguments** (#651, #670, #674): a value within 2^-22 of a whole number is snapped to it, then truncated toward zero, as Excel reads it. This applies to ROUND's digit count, INDEX, SEQUENCE, WEEKDAY, TIME, SMALL/LARGE, ADDRESS, TEXTBEFORE/TEXTAFTER, FIXED/DOLLAR, LEFT/RIGHT, FACT, VLOOKUP/HLOOKUP's index, and others.
+- **Operators over text** (#654): `="7"%` is 0.07, `=-(B1)` with text in B1 is `#VALUE!`, and unary `+` no longer converts its operand.
+- **-0 becomes 0** (#656).
+- **General numbers on the card** (#641): a number with no format or `General` shows as an Excel column shows it, in at most 11 characters. The stored value keeps every digit.
+
+### Faster
+
+- COUNTIF-family equality criteria are answered from an index (#653). Lookups and criteria over ranges that hold formulas use the indexes too (#673).
+- Formulas skip the off-grid and range-chain rewrites when those could not change them (#675).
+- An aggregate over a range covering most of the sheet, such as `=SUM(B2:XFD1048576)`, reads only the cells that exist instead of running out of memory (#677). Some other reads of such ranges are still slow (#676).
+
+npm: [`@gui-chat-plugin/spreadsheet@5.8.0`](https://www.npmjs.com/package/@gui-chat-plugin/spreadsheet/v/5.8.0)
+
 ## @gui-chat-plugin/spreadsheet@5.7.1 — 2026-12-06
 
 The npm packages 5.4.0 to 5.7.0 shipped a bundle built on 2026-12-02, so none of the changes listed for them since then were in the published code. 5.7.1 is built from the same source as 5.7.0 and carries everything 5.4.0 to 5.7.0 describe.
