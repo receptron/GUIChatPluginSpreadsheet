@@ -1,5 +1,34 @@
 # ChangeLog
 
+## @gui-chat-plugin/spreadsheet@5.7.0 — 2026-12-06
+
+Excel's spill reference `A1#` and implicit intersection `@` now work, Google Sheets' SPARKLINE draws a chart inside its cell, and more Google Sheets functions join: the operator functions, ISBETWEEN, AVERAGE.WEIGHTED, MARGINOFERROR, EPOCHTODATE and the TO_ conversions. The reply to the agent can carry a profile of each sheet and always names numbers written as text. The card filters rows by a column's values and resizes columns. FORECAST.ETS now matches every recorded Excel answer we hold, and regression and variance keep their digits on data far from 0. *Changed behaviour* lists what a workbook can notice.
+
+### Added
+
+- **The spill range reference `A1#` and ANCHORARRAY** (#630): reads the whole spilled range of the formula at `A1`, on the same or another sheet, as Excel does.
+- **The implicit intersection operator `@` and SINGLE** (#635): picks the one value in the formula's row or column from a range, or the first value of an array.
+- **SPARKLINE** (#625): Google Sheets' chart inside a cell, as a line, bar, column or win/loss chart, with Google's options (`color`, `max`, `ymin`, `rtl`, `empty`, `nan`, …). Other formulas read the cell as empty text. In Download to Excel it stays a formula, since Excel's sparklines are not formulas.
+- **Google Sheets functions**: the operator functions `ADD`, `MINUS`, `MULTIPLY`, `DIVIDE`, `POW`, `EQ`, `NE`, `GT`, `GTE`, `LT`, `LTE`, `UMINUS`, `UPLUS` and `UNARY_PERCENT` (#626); `ISBETWEEN`, `AVERAGE.WEIGHTED` and `MARGINOFERROR` (#629); `EPOCHTODATE`, `TO_DATE`, `TO_DOLLARS`, `TO_PERCENT`, `TO_PURE_NUMBER` and `TO_TEXT` (#634).
+- **Function names with `_`** (#607), and `ARRAY_CONSTRAIN`.
+- **A data profile in the reply** (#622): with the new `profile` argument the reply describes each sheet (used range, header row, row count) and each column (type, blanks, distinct values, formulas, errors, the range of its numbers or dates), and names duplicate headers. It is held to a size limit and says what it cut.
+- **Filter** (#623): a column letter's button lists the column's values; unticked values hide their rows on the card only. Find, the selection totals and copy skip hidden rows.
+- **Column resize** (#632): drag a column letter's right edge; double-click it to restore the width. Widths stay on the card and are not saved into the workbook.
+
+### Changed behaviour
+
+- **Numbers written as text** (#622): the reply always names cells such as `"42"` or `"1,200"`, which SUM and AVERAGE skip without an error.
+- **The view-only sort orders text as Excel does** (#616): `"item 10"` comes before `"item 9"`.
+- **GROUPBY with subtotals** (#621) labels its last row `Grand Total`, as Excel's recorded answers do; without subtotals it stays `Total`.
+- **SLOPE, INTERCEPT, CORREL, PEARSON, RSQ, STEYX, the COVARIANCE functions, DEVSQ, VAR and STDEV** (#627) keep their digits on data far from 0; FORECAST and TREND may change in their last digit on ordinary data.
+- **FORECAST.ETS's season length** (#633) is found as Excel finds it, so answers that used an automatic season can change.
+
+### Fixed
+
+- **FORECAST.ETS** (#628, #631, #633): monthly date timelines are forecast, a single point answers `#DIV/0!`, and an array or range of targets is answered element by element, all ported from formulon's reproduction of Excel (Apache-2.0; see `THIRD_PARTY_NOTICES`). Every FORECAST.ETS answer recorded in formulon's Excel cases now matches.
+
+npm: [`@gui-chat-plugin/spreadsheet@5.7.0`](https://www.npmjs.com/package/@gui-chat-plugin/spreadsheet/v/5.7.0)
+
 ## @gui-chat-plugin/spreadsheet@5.6.0 — 2026-12-06
 
 Functions from Google Sheets and pandas join Excel's: SPLIT, JOIN, SORTN, FLATTEN and COUNTUNIQUE, and pandas-style CUMSUM, FILLNA, INTERPOLATE, VALUECOUNTS, DESCRIBE, CORRMATRIX, CUT and QCUT, so an agent can profile and clean a table in formulas. The card shows column letters and row numbers, draws error cells as errors and says why, and lets a person select, total and copy a range, find cells and sort the view by a column. Large workbooks calculate much faster, and LINEST, LOGEST, SKEW and KURT keep their digits on data far from 0. *Changed behaviour* lists what a workbook can notice.
