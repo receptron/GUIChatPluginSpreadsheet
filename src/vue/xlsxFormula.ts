@@ -4,6 +4,7 @@
  * unknown function, and it writes a spilled range reference as `_xlfn.ANCHORARRAY(A1)`.
  */
 
+import { columnToIndex } from "../engine/parser";
 import { EXCEL_FUNCTION_NAMES, PREFIXED_FUNCTION_NAMES, STORED_FUNCTION_NAMES, WORKSHEET_ONLY_FUNCTION_NAMES } from "./excelFunctionNames";
 
 // `stored` is text already in the file's spelling, written as it is.
@@ -27,6 +28,22 @@ const NUMBER = /^\d+(?:\.\d*)?(?:[Ee][+-]?\d+)?|^\.\d+(?:[Ee][+-]?\d+)?/;
 const CELL_REFERENCE = /^\$?[A-Za-z]{1,3}\$?\d+$/;
 const COLUMN_OR_ROW = /^\$?(?:[A-Za-z]{1,3}|\d+)$/;
 const LOGICAL = /^(?:TRUE|FALSE)$/i;
+// An Excel sheet's last column (XFD) and row; past them a cell-like word is a name to Excel.
+const EXCEL_COLUMNS = 16384;
+const EXCEL_ROWS = 1048576;
+const REFERENCE_PARTS = /^\$?([A-Za-z]*)\$?(\d*)$/;
+
+/** Whether a cell, column or row reference (`$B$2`, `XFD`, `1048576`) lies on an Excel sheet. */
+function withinSheet(reference: string): boolean {
+  const [, letters = "", digits = ""] = REFERENCE_PARTS.exec(reference) ?? [];
+  if (letters === "" && digits === "") return false;
+  const columnFits = letters === "" || columnToIndex(letters.toUpperCase()) < EXCEL_COLUMNS;
+  const row = Number(digits);
+  return columnFits && (digits === "" || (row >= 1 && row <= EXCEL_ROWS));
+}
+
+const isCellReference = (word: string): boolean => CELL_REFERENCE.test(word) && withinSheet(word);
+const isColumnOrRow = (word: string): boolean => COLUMN_OR_ROW.test(word) && withinSheet(word);
 // Operators, brackets, separators and spaces; anything else outside a literal (`.`, `@`, `?`) is a
 // syntax Excel reads otherwise or not at all, such as the trim reference `A1:.A10`.
 const EXCEL_PUNCTUATION = new Set([..."+-*/^&=<>%(),;:!{} \t\r\n"]);
@@ -78,8 +95,8 @@ function storedCallName(name: string): string | null {
  *  range, a sheet's name, or TRUE or FALSE. Any other name (a LET name, a defined name) does not. */
 function isPlainWord(tokens: readonly Token[], index: number): boolean {
   const word = tokens[index]?.text ?? "";
-  if (LOGICAL.test(word) || CELL_REFERENCE.test(word) || isOther(tokens[index + 1], "!")) return true;
-  return COLUMN_OR_ROW.test(word) && (isOther(tokens[index - 1], ":") || isOther(tokens[index + 1], ":"));
+  if (LOGICAL.test(word) || isCellReference(word) || isOther(tokens[index + 1], "!")) return true;
+  return isColumnOrRow(word) && (isOther(tokens[index - 1], ":") || isOther(tokens[index + 1], ":"));
 }
 
 /** Where the reference ending at `index` starts: its sheet prefix (`Data!`, `'My data'!`) included. */
@@ -92,7 +109,7 @@ function referenceStart(tokens: readonly Token[], index: number): number {
 /** The tokens with each `A1#` written as `_xlfn.ANCHORARRAY(A1)`, or null for a `#` after anything but a cell. */
 function withAnchorArrays(tokens: readonly Token[]): Token[] | null {
   const hashes = tokens.flatMap((token, index) => (isOther(token, "#") ? [index] : []));
-  const spilled = hashes.every((index) => tokens[index - 1]?.kind === "word" && CELL_REFERENCE.test(tokens[index - 1]?.text ?? ""));
+  const spilled = hashes.every((index) => tokens[index - 1]?.kind === "word" && isCellReference(tokens[index - 1]?.text ?? ""));
   if (!spilled) return null;
   const opens = new Set(hashes.map((index) => referenceStart(tokens, index - 1)));
   return tokens.flatMap((token, index) => {
@@ -152,6 +169,10 @@ function inPlace(previous: Token | undefined, token: Token): boolean {
 
 const REFERENCE_PART = new Set<TokenKind>(["word", "number"]);
 
+/** Whether a token beside `:` can be a range's end: a word, or a number that is a row on the sheet. */
+const isRangeEnd = (token: Token | undefined): boolean =>
+  token !== undefined && REFERENCE_PART.has(token.kind) && (token.kind !== "number" || isColumnOrRow(token.text));
+
 /** Whether `:` joins two references (or a call answering one) and `!` follows a sheet's name, as Excel reads them. */
 function referenceOperatorsInPlace(significant: readonly Token[]): boolean {
   return significant.every((token, index) => {
@@ -159,8 +180,8 @@ function referenceOperatorsInPlace(significant: readonly Token[]): boolean {
     const after = significant[index + 1];
     if (isOther(token, "!")) return (before?.kind === "word" || before?.kind === "sheet") && after !== undefined && REFERENCE_PART.has(after.kind);
     if (!isOther(token, ":")) return true;
-    const leftFits = before !== undefined && (REFERENCE_PART.has(before.kind) || isOther(before, ")"));
-    return leftFits && after !== undefined && (REFERENCE_PART.has(after.kind) || after.kind === "sheet");
+    const leftFits = isRangeEnd(before) || isOther(before, ")");
+    return leftFits && (isRangeEnd(after) || after?.kind === "sheet");
   });
 }
 

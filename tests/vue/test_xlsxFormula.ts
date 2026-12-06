@@ -40,6 +40,15 @@ describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
     assert.equal(excelStoredFormula("=IFERROR(1/0,#DIV/0!)"), "IFERROR(1/0,#DIV/0!)");
   });
 
+  it("refuses a reference past Excel's last column or row, which Excel reads as a name", () => {
+    ["=SUM(ZZZ:ZZZ)", "=SUM(1048577:1048577)", "=SUM(0:1)", "=XFE1", "=A1048577", "=A0+1", "=SUM(A1:XFE2)", "=XFE1#"].forEach((formula) =>
+      assert.equal(excelStoredFormula(formula), null, formula),
+    );
+    ["=SUM(XFD:XFD)", "=SUM(1048576:1048576)", "=$XFD$1048576", "=SUM($A:$B)", "=SUM($1:$2)"].forEach((formula) =>
+      assert.equal(excelStoredFormula(formula), formula.slice(1), formula),
+    );
+  });
+
   it("refuses a function Excel lacks, Sheets' and pandas-style ones and a workbook's own", () => {
     ['=SPLIT(A1,",")', "=SPARKLINE(A1:A9)", "=CUMSUM(A1:A9)", "=TO_TEXT(A1)", "=SUM(A1)+MYFUNC(2)", "=ADD(1,2)"].forEach((formula) =>
       assert.equal(excelStoredFormula(formula), null, formula),
