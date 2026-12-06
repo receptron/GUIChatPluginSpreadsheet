@@ -7,6 +7,7 @@ import { SpreadsheetEngine, prefersDayFirst, normalizeData, type SheetData } fro
 import type { CalculatedSheet } from "../engine/types";
 import type { Messages } from "../lang/messages";
 import { errorMarks, withErrorMarks } from "./errorCells";
+import { withSparklines } from "./sparklineCells";
 import { errorMessage as formatErrorMessage } from "../engine/guards";
 import { calculateWith } from "../engine/customFunctions";
 import { escapeHtml } from "./htmlText";
@@ -70,7 +71,8 @@ export function useRenderedTable({ resolvedSheets, activeSheetIndex, customFunct
       // Generate HTML table, with column letters and row numbers around it and error cells marked
       const table = withHeadings(XLSX.utils.sheet_to_html(worksheet, { id: TABLE_ID, editable: false }));
       const errorSheet = { name: sheet.name, data: sheet.data, workbookSheets: resolvedSheets.value.map((each) => each.name) };
-      return withErrorMarks(table, errorMarks(calculated.errorPositions ?? [], errorSheet, messages.value));
+      const marked = withErrorMarks(table, errorMarks(calculated.errorPositions ?? [], errorSheet, messages.value));
+      return withSparklines(marked, calculated.sparklines ?? []);
     } catch (error) {
       console.error("Failed to render spreadsheet:", error);
       // Fed into v-html, and a caught throw can carry an object whose
