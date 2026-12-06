@@ -164,9 +164,30 @@ function referenceOperatorsInPlace(significant: readonly Token[]): boolean {
   });
 }
 
-/** Whether no two operands touch without an operator between them (`"x"1`, `1"x"`). */
-const operandsSeparated = (tokens: readonly Token[]): boolean =>
-  tokens.every((token, index) => index === 0 || token.kind === "other" || tokens[index - 1]?.kind === "other");
+const STARTS_AN_OPERAND = new Set([..."({"]);
+const isWhitespace = (token: Token): boolean => token.text.trim() === "";
+const endsOperand = (token: Token): boolean => token.kind !== "other" || ENDS_AN_OPERAND.has(token.text);
+const startsOperand = (token: Token): boolean => token.kind !== "other" || STARTS_AN_OPERAND.has(token.text);
+
+/** Whether two operands may stand side by side: a function name before its `(`, or, across a space (Excel's
+ *  intersection), a reference before a reference. */
+function adjacencyReads(left: Token, right: Token, spaced: boolean): boolean {
+  if (!spaced) return left.kind === "word" && isOther(right, "(");
+  const referenceEnd = left.kind === "word" || isOther(left, ")") || isOther(left, "#");
+  return referenceEnd && (right.kind === "word" || isOther(right, "("));
+}
+
+/** Whether every two operands that meet have an operator between them, or meet as Excel reads it (`SUM(`, `A1 B1`). */
+function operandsSeparated(tokens: readonly Token[]): boolean {
+  return tokens.every((token, index) => {
+    if (isWhitespace(token) || !startsOperand(token)) return true;
+    const before = tokens.slice(0, index);
+    const previousIndex = before.findLastIndex((candidate) => !isWhitespace(candidate));
+    const previous = tokens[previousIndex];
+    if (previous === undefined || !endsOperand(previous)) return true;
+    return adjacencyReads(previous, token, previousIndex < index - 1);
+  });
+}
 
 /** Whether each separator stands where Excel reads it: `,` inside brackets, `;` between an array constant's rows. */
 function separatorsInPlace(tokens: readonly Token[]): boolean {

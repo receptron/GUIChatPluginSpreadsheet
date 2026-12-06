@@ -98,9 +98,24 @@ describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
   });
 
   it("keeps signs, comparisons, percents and empty arguments Excel reads", () => {
-    ["=-1", "=+A1", "=1--2", "=2^-1", "=A1<=B1", "=A1<>B1", "=A1>=-1", "=5%*2", "=50%%", "=IF(A1,,1)", "={1,2;3,4}", "=-(1)", "=1&-2"].forEach((formula) =>
-      assert.equal(excelStoredFormula(formula), formula.slice(1), formula),
-    );
+    [
+      "=-1",
+      "=+A1",
+      "=1--2",
+      "=2^-1",
+      "=A1<=B1",
+      "=A1<>B1",
+      "=A1>=-1",
+      "=5%*2",
+      "=50%%",
+      "=IF(A1,,1)",
+      "={1,2;3,4}",
+      "=-(1)",
+      "=1&-2",
+      "=SUM(A1:B2 B1:C3)",
+      "=(A1:B2) (B1:C3)",
+      "=SUM( A1 , 2 )",
+    ].forEach((formula) => assert.equal(excelStoredFormula(formula), formula.slice(1), formula));
   });
 
   it("does not throw on malformed text", () => {
