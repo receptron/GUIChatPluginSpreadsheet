@@ -6,7 +6,8 @@
 2. Complex text is read in one place (`parseComplex`): the text ends in `i`/`j` or is a real number; the
    real part and the imaginary size are each read as VALUE reads text (spaces, `%`, dates), the split is
    the first `+`/`-` past the start where both sides read, and the size may carry its own sign.
-   A part below the smallest normal number (not 0) is refused.
+   VALUE's own range applies: a part past 1E+308 or written with a too-small exponent is refused, and one
+   below the smallest normal number reads as 0.
 3. Suffixes that mix: IMSUB / IMDIV `#NUM!`, IMSUM / IMPRODUCT `#VALUE!`.
 4. IMPRODUCT whose product overflows: `#VALUE!`.
 5. A union given to IMSUM / IMPRODUCT: `#VALUE!` (removed from the union readers).
