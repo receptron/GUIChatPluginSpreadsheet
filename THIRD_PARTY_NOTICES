@@ -17,6 +17,8 @@ commit e49de9e5fcd9308af6d1f4849fc33f14a6c1db4e, licensed under the Apache Licen
 - src/engine/functions/pivotLayout.ts, from src/eval/groupby_pivotby/pivotby.cpp
 - src/engine/functions/pivotRelativeTo.ts, from src/eval/groupby_pivotby/pivotby.cpp and common.cpp
 - axisNodes in src/engine/functions/group-by-math.ts, from src/eval/groupby_pivotby/common.cpp
+- src/engine/functions/lookupSearch.ts, from src/eval/lookups/binary_search.h
+- crossTypeOrder and binarySearchIndex in src/engine/functions/lookup-math.ts, from src/eval/lookups/xlookup.cpp
 
 It also includes data taken from Formulon at the same commit:
 
