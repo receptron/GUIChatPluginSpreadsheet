@@ -42,6 +42,35 @@ const lookups = (rows: number): SheetData[] => [
   },
 ];
 
+const KEY_GROUPS = 50;
+
+/** COUNTIF, SUMIFS and AVERAGEIFS per row, each matching the row's own key exactly. */
+const criteriaPerRow = (rows: number): SheetData[] => [
+  {
+    name: "C",
+    data: rowNumbers(rows).map((r) => [
+      `g${r % KEY_GROUPS}`,
+      r,
+      formula(`=COUNTIF(A$1:A$${rows},A${r})`),
+      formula(`=SUMIFS(B$1:B$${rows},A$1:A$${rows},A${r})`),
+      formula(`=AVERAGEIFS(B$1:B$${rows},A$1:A$${rows},A${r})`),
+    ]),
+  },
+];
+
+/** VLOOKUP and XLOOKUP per row over a table whose keys are formulas. */
+const formulaKeyLookups = (rows: number): SheetData[] => [
+  { name: "T", data: rowNumbers(rows).map(() => [formula('="k"&ROW()'), formula("=ROW()*2")]) },
+  {
+    name: "L",
+    data: rowNumbers(rows).map((r) => [
+      `k${rows - r + 1}`,
+      formula(`=VLOOKUP(A${r},T!A$1:B$${rows},2,FALSE)`),
+      formula(`=XLOOKUP(A${r},T!A$1:A$${rows},T!B$1:B$${rows})`),
+    ]),
+  },
+];
+
 /** A chain of sheets, each reading the one before. */
 const crossSheets = (rows: number): SheetData[] =>
   Array.from({ length: CHAINED_SHEETS }, (_, s) => ({
@@ -59,7 +88,7 @@ const spills = (rows: number): SheetData[] => [
   },
 ];
 
-const SHAPES: Record<string, (rows: number) => SheetData[]> = { columnFormulas, lookups, crossSheets, spills };
+const SHAPES: Record<string, (rows: number) => SheetData[]> = { columnFormulas, lookups, criteriaPerRow, formulaKeyLookups, crossSheets, spills };
 
 const elapsed_ms = async (run: () => unknown): Promise<string> => {
   const start = performance.now();
