@@ -15,7 +15,7 @@ Recorded Mac Excel 365 answers (formulon `text_regex`, en-US and ja-JP; Windows 
 
 - `$`: `$n` (one or two digits), `${n}`, `${name}`, `$name`, `$<name>` (a name only), `$&`, `` $` ``,
   `$'`, `$_` (even before a name character), `$$`.
-- Backslash: `\1`–`\99`, `\g<n>`, `\g<name>`, `\n \t \r \e \a \f \v \b`, `\xHH`, `\x{H…}`, octal
+- Backslash: `\1`–`\99`, `\g<n>`, `\g<name>`, `\n \t \r \e \a \f \v \b`, `\x` + one or two hex digits (as in a PCRE2 pattern), `\x{H…}`, octal
   `\0oo` or three octal digits, `\u \l \U \L \E`, `\Q…\E`, and a backslash before a character that is
   not an ASCII letter or digit is that character (PCRE2's rule; unrecorded).
 - Anything else is an invalid token: a bare or trailing `$`, `$+`, `$<1>`, `\0`, `\g1`, `\k<…>`, an
