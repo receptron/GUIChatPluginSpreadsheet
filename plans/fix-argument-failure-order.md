@@ -16,6 +16,11 @@ earlier argument (`=SUM("abc",1/0)` answered `#DIV/0!`; Excel `#VALUE!`).
   that error's value; anything else is rethrown.
 - `src/engine/evaluator.ts`: the `evaluateFormula` / `evaluateValue` handed to every handler go
   through it. Operator order (`errorOrder.ts`) is untouched.
+- Kept failing the whole call, as before:
+  - a table argument read whole (`tableArg`: FILTER, SORTBY, TAKE, …) answers the failure itself
+    (#384 decided this), through a throwing `evaluateOrFail` on the handler context;
+  - an argument that is a reference on a sheet the workbook does not have stays the formula's #REF!
+    (#527), even for a reader that skips errors (COUNT, COUNTA).
 - Handlers that relied on the throw:
   - DAYS: both arguments' errors before either is converted (Excel's recorded `DAYS(A1,B1)`, `DAYS(C1,D1)`).
   - DELTA: second argument first (recorded `DELTA(A1,B1)`, `DELTA(B1,A1)`, `DELTA(H1,H2)`).
