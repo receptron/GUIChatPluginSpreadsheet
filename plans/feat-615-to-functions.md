@@ -23,10 +23,10 @@ on showing a date (dateDisplay.ts).
   check moved into `startsWithDateFunction`, which `shownFormatOf` reuses.
 - `conversion.ts` (handlers):
   - A number answers itself, or for TO_TEXT its text as shown. Anything else answers unchanged, as Google documents.
-  - TO_TEXT's format comes from, in order: the referenced cell's own format, the format its formula carries, the argument's own leading call, or General.
+  - TO_TEXT's format comes from, in order: the referenced cell's own format, the format its formula carries, the argument's own leading call, or General. A cell a table spilled into on the same sheet takes its anchor's format, or the format the anchor's formula carries, as the display pass shows it; the context's `spillAnchorOf` gives that. A spilled cell on another sheet is not resolved.
 - `conversion-math.ts`: `epochSerial`. The milliseconds are divided by a day, plus the serial
   of 1970-01-01. Fractional milliseconds are dropped after rounding to a double's digits, so
-  1.001 s is 1001 ms. A negative timestamp, or a unit other than 1–3, is `#NUM!`.
+  1.001 s is 1001 ms. A negative timestamp, or a unit other than 1, 2 or 3, is `#NUM!`. The unit is a code, as WEEKDAY's return type is, so 1.5 is not truncated.
 - All six names are in the elementwise set.
 
 ## Verification

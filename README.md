@@ -149,7 +149,7 @@ Text in a formula is written in double quotes, a quote inside it as two (`="say 
 ### Date & Time
 `DATE`, `DATEDIF`, `DATEVALUE`, `DAY`, `DAYS`, `DAYS360`, `EDATE`, `EOMONTH`, `EPOCHTODATE`, `HOUR`, `ISOWEEKNUM`, `MINUTE`, `MONTH`, `NETWORKDAYS`, `NETWORKDAYS.INTL`, `NOW`, `SECOND`, `TIME`, `TIMEVALUE`, `TODAY`, `WEEKDAY`, `WEEKNUM`, `WORKDAY`, `WORKDAY.INTL`, `YEAR`, `YEARFRAC`
 
-EPOCHTODATE(timestamp, [unit]) comes from Google Sheets. It turns a Unix timestamp, in seconds (unit 1, the default), milliseconds (2) or microseconds (3), into the date and time in UTC, shown as `M/D/YYYY H:MM:SS`: `=EPOCHTODATE(1655906710)` shows 6/22/2022 14:05:10. Fractional milliseconds are dropped. A negative timestamp, or another unit, is `#NUM!`.
+EPOCHTODATE(timestamp, [unit]) comes from Google Sheets. It turns a Unix timestamp, in seconds (unit 1, the default), milliseconds (2) or microseconds (3), into the date and time in UTC, shown as `M/D/YYYY H:MM:SS`: `=EPOCHTODATE(1655906710)` shows 6/22/2022 14:05:10. Fractional milliseconds are dropped. A negative timestamp, or another unit (a fractional one such as 1.5 included), is `#NUM!`.
 
 A formula without a format code shows its number as a date only when the number is a date by origin: the formula starts with DATE, TODAY, EDATE, EOMONTH, WORKDAY or WORKDAY.INTL, or its first reference is a date (a cell with a date format, typed as a date, or itself such a formula, on any sheet). A total that lands on 52,345 stays a number. A formula that starts with TO_DOLLARS, TO_PERCENT, TO_DATE or EPOCHTODATE shows in that function's format instead, and one that starts with TO_PURE_NUMBER never shows a date. Give a formula a format code to choose its display yourself.
 
@@ -199,7 +199,7 @@ TO_DOLLARS, TO_PERCENT, TO_DATE, TO_PURE_NUMBER and TO_TEXT come from Google She
 - TO_PURE_NUMBER answers the plain number: `=TO_PURE_NUMBER(A1)` shows 45301 where A1 shows a date.
 - TO_TEXT answers a number as the text it shows as, in one of these formats, checked in order:
   1. the format of the cell it references;
-  2. the format that cell's formula carries;
+  2. the format that cell's formula carries, or for a cell a table spilled into on the same sheet, its anchor's format or the format the anchor's formula carries;
   3. the format its own argument carries (`=TO_TEXT(TO_PERCENT(0.5))` is "50.00%");
   4. otherwise as General writes it.
 
