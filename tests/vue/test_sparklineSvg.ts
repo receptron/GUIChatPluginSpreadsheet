@@ -221,6 +221,10 @@ describe("withSparklines", () => {
     assert.equal(withSparklines(table, [{ row: 5, col: 0, chart: chart([1]) }]), table);
     assert.equal(withSparklines(table, []), table);
   });
+  it("reads the id attribute, not one ending in id", () => {
+    const other = '<table><tr><td data-id="spreadsheet-table-A1"></td></tr></table>';
+    assert.equal(withSparklines(other, [{ row: 0, col: 0, chart: chart([1]) }]), other);
+  });
   it("matches a whole id, not its start", () => {
     const wide = '<table><tr><td id="spreadsheet-table-A10"></td></tr></table>';
     assert.equal(withSparklines(wide, [{ row: 0, col: 0, chart: chart([1]) }]), wide);

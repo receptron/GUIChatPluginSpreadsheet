@@ -6,7 +6,7 @@ import { cellIdOf } from "./sheetHeadings";
 import { sparklineSvg } from "./sparklineSvg";
 
 const CELL = /<td([^>]*)>([\s\S]*?)<\/td>/g;
-const ID_ATTRIBUTE = /\bid="([^"]*)"/;
+const ID_ATTRIBUTE = /(?:^|\s)id="([^"]*)"/;
 
 /** `html` with the chart of every cell in `sparklines` drawn in its empty `<td>`. A chart for a cell the
  *  table does not have, or one whose cell shows text, changes nothing. */
