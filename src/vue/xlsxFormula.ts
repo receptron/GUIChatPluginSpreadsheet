@@ -71,7 +71,7 @@ function storedToken(tokens: readonly Token[], index: number): string | null {
 
 const CLOSING_BRACKETS: Readonly<Record<string, string>> = { ")": "(", "}": "{" };
 // A formula cannot end on these: each needs something after it.
-const NEEDS_FOLLOWER = new Set([..."+-*/^&=<>:,;({!"]);
+const NEEDS_FOLLOWER = new Set("+-*/^&=<>:,;({!");
 
 /** Whether a quoted run ends on its own closing quote, not on the half of a doubled one (`"abc""`). */
 function isClosedQuote(token: Token): boolean {
@@ -125,7 +125,7 @@ function referenceOperatorsInPlace(significant: readonly Token[]): boolean {
   });
 }
 
-const STARTS_AN_OPERAND = new Set([..."({"]);
+const STARTS_AN_OPERAND = new Set("({");
 const endsOperand = (token: Token): boolean => token.kind !== "other" || ENDS_AN_OPERAND.has(token.text);
 const startsOperand = (token: Token): boolean => token.kind !== "other" || STARTS_AN_OPERAND.has(token.text);
 
