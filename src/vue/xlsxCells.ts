@@ -126,7 +126,7 @@ export function xlsxCellAt(sheet: SheetForExport, tables: ReadonlyMap<string, Sp
   return withFormat({ ...(typed ?? { t: "s", v: "" }), ...kept, D: true });
 }
 
-/** Every non-blank cell of `sheet` by its A1 address, and the range they span (null for none). */
+/** Every non-blank cell of `sheet` by its A1 address, and the range they and the spills of their formulas span (null for none). */
 export function xlsxCells(sheet: SheetForExport): { cells: Record<string, XlsxCell>; range: string | null } {
   const rows = Math.max(sheet.stored.length, sheet.values.length);
   const width = (row: number): number => Math.max(sheet.stored[row]?.length ?? 0, sheet.values[row]?.length ?? 0);
@@ -136,8 +136,10 @@ export function xlsxCells(sheet: SheetForExport): { cells: Record<string, XlsxCe
   ).flat();
   const filled = entries.filter((entry): entry is { row: number; col: number; cell: XlsxCell } => entry.cell !== null);
   if (filled.length === 0) return { cells: {}, range: null };
-  const bottom = Math.max(...filled.map(({ row }) => row));
-  const right = Math.max(...filled.map(({ col }) => col));
+  const kept = filled.filter(({ cell }) => cell.F !== undefined).map(({ row, col }) => tables.get(`${row},${col}`)?.area);
+  const areas = kept.filter((area): area is SpillArea["area"] => area !== undefined);
+  const bottom = Math.max(...filled.map(({ row }) => row), ...areas.map((area) => area.bottom));
+  const right = Math.max(...filled.map(({ col }) => col), ...areas.map((area) => area.right));
   const cells = Object.fromEntries(filled.map(({ row, col, cell }) => [addressOf(row, col), cell]));
   return { cells, range: rangeOf({ top: 0, left: 0, bottom, right }) };
 }

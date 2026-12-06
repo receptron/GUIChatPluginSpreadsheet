@@ -80,6 +80,18 @@ describe("xlsxCells", () => {
     assert.deepEqual(cells["B2"], { t: "n", v: 4 });
   });
 
+  it("spans the whole spill of a kept formula, blank cells at its end included", () => {
+    const sheet = sheetOf({
+      stored: [[{ v: '=HSTACK(1,"","")' }]],
+      values: [[1, "", ""]],
+      shown: [[1, "", ""]],
+      spills: [{ anchor: { row: 0, col: 0 }, area: { top: 0, left: 0, bottom: 0, right: 2 } }],
+    });
+    const { cells, range } = xlsxCells(sheet);
+    assert.equal(range, "A1:C1");
+    assert.equal(cells["A1"]?.F, "A1:C1");
+  });
+
   it("writes a formula Excel lacks as its value, a blank answer as nothing", () => {
     const sheet = sheetOf({ stored: [[{ v: '=SPLIT("a,b",",")' }, null, { v: "=SPARKLINE(A1:B1)" }]], values: [["a", "b", ""]], shown: [["a", "b", ""]] });
     const { cells } = xlsxCells(sheet);
