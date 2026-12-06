@@ -10,6 +10,6 @@ Join two tables with header rows on a key column, as pandas' `merge(left, right,
 
 ## Decisions
 
-- Keys compare exactly (type and value), as pandas does; blank keys match each other as NaN does.
+- Keys compare exactly (type and value), as pandas does, with one exception: a logical never equals a number, as in `UNIQUE` and `DROPDUPLICATES`, where pandas finds `True == 1`. Blank keys match each other as NaN does.
 - Outer joins sort by key as pandas does: numbers (a logical as 1 or 0), then text by code point, then blank keys.
 - Every case where pandas raises (duplicate key label, suffix that repeats a column) is `#VALUE!`.
