@@ -46,6 +46,14 @@ const es: Messages = {
   sortedNotice: (column, direction) =>
     `Ordenado por la columna ${column}, ${direction === "ascending" ? "ascendente" : "descendente"}. Solo la vista: los datos no cambian.`,
   showStoredOrder: "Orden guardado",
+  filterColumn: (column, filtered) => `Filtrar columna ${column}${filtered ? " (filtrada)" : ""}`,
+  filteredNotice: (shown, total) => `Filtrado: se muestran ${shown} de ${total} filas. Es solo una vista: los datos no cambian.`,
+  showAllRows: "Mostrar todas las filas",
+  filterSearch: "Buscar valores",
+  filterSelectAll: "Seleccionar todo",
+  filterBlank: "(Vacías)",
+  filterMore: (count) => `${count} más; escriba para acotar la lista`,
+  filterDone: "Listo",
 };
 
 export default es;
