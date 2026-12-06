@@ -21,6 +21,7 @@ This plugin provides a full-featured spreadsheet component with:
 - Saving to the host's artifacts area, with cell edits written back
 - UI in 8 languages, following the host's locale
 - Cell formatting and styling
+- A number with no format, or in General, shows as a standard-width Excel column shows it: at most 11 characters, or 6 digits in scientific form (`0.333333333`, `1.23457E+11`). The stored value and the reply keep every digit, and copy carries the text the card shows
 
 ## Important: SheetJS Dependency
 
