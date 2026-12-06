@@ -34,12 +34,19 @@ A range inside the sheet keeps the read it has today.
 
 ## Verification
 
-- Differential: engine at main vs this branch over generated workbooks whose formulas call these
-  functions over normal-sized ranges, inside and past the data; whole `calculateWorkbook` results
-  compared.
-- Pure rules (`databaseRows.ts`) tested both ways, with generated sparse reads compared against the
-  dense grid.
+- Differential: engine at main vs this branch over generated workbooks (`tests/engine/gridReadGenerator.ts`)
+  whose formulas call these functions over normal-sized ranges, inside and past the data, with
+  labelled tables, computed criteria and TRANSPOSE near the right edge; whole `calculateWorkbook`
+  results compared.
+- `tests/engine/test_gridReadsGenerated.ts`: the property that outlives the differential — each
+  generated formula answers the same over the sheets as written (sparse read) and over the same
+  sheets written out with blank cells so every range lies inside them (dense read).
+- `tests/engine/test_sparseRows.ts`: the pure rules (`sparseRows.ts`, `databaseTables.ts`) both ways,
+  with generated sparse reads compared against the dense grid.
 - `tests/engine/test_hugeGridReads.ts`: each function over areas to `XFD1048576`, with a time bound.
+- Each new test was checked by breaking the rule it pins (`blankRecordsMeeting`, the blank criteria
+  row, the padded labels, the computed-criteria listing, the matrix error, the turned shape, the SORT
+  key check, DGET's blank matches) and seeing it fail.
 
 ## Left out
 
