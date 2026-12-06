@@ -187,12 +187,12 @@ function rangeEndKind(text: string): "cell" | "column" | "row" {
 }
 
 /** Whether the two ends of a range are of one kind (`A1:B2`, `A:B`, `1:2`), as Excel requires; `A1:B` is not. Ends
- *  that are sheet names (`Jan:Mar!A1`) or a call's answer (`INDEX(…):A1`) are not compared. */
+ *  that are sheet names (`Jan:Mar!A1`) or a call's answer (`INDEX(…):A1`, `A1:INDEX(…)`) are not compared. */
 function rangeEndsMatch(significant: readonly Token[], index: number): boolean {
   const before = significant[index - 1];
   const after = significant[index + 1];
   if (before === undefined || after === undefined || !isRangeEnd(before) || !isRangeEnd(after)) return true;
-  if (isOther(significant[index + 2], "!")) return true;
+  if (isOther(significant[index + 2], "!") || isOther(significant[index + 2], "(")) return true;
   return rangeEndKind(before.text) === rangeEndKind(after.text);
 }
 

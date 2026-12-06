@@ -65,6 +65,7 @@ describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
       "=SUM(Data!A1:B2)",
       "=SUM(Jan:Mar!A1)",
       "=SUM(INDEX(A1:B2,1,1):B2)",
+      "=SUM(A1:INDEX(A1:A3,2))",
       "=SUM(foo:bar)",
     ].forEach((formula) => assert.equal(excelStoredFormula(formula), formula.slice(1), formula));
   });
