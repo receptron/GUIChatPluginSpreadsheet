@@ -147,9 +147,11 @@ Within a number section, `0` writes a digit or 0, `#` a digit or nothing, and `?
 Text in a formula is written in double quotes, a quote inside it as two (`="say ""hi"""` is say "hi"); a backslash is an ordinary character (`="C:\"&A1`).
 
 ### Date & Time
-`DATE`, `DATEDIF`, `DATEVALUE`, `DAY`, `DAYS`, `DAYS360`, `EDATE`, `EOMONTH`, `HOUR`, `ISOWEEKNUM`, `MINUTE`, `MONTH`, `NETWORKDAYS`, `NETWORKDAYS.INTL`, `NOW`, `SECOND`, `TIME`, `TIMEVALUE`, `TODAY`, `WEEKDAY`, `WEEKNUM`, `WORKDAY`, `WORKDAY.INTL`, `YEAR`, `YEARFRAC`
+`DATE`, `DATEDIF`, `DATEVALUE`, `DAY`, `DAYS`, `DAYS360`, `EDATE`, `EOMONTH`, `EPOCHTODATE`, `HOUR`, `ISOWEEKNUM`, `MINUTE`, `MONTH`, `NETWORKDAYS`, `NETWORKDAYS.INTL`, `NOW`, `SECOND`, `TIME`, `TIMEVALUE`, `TODAY`, `WEEKDAY`, `WEEKNUM`, `WORKDAY`, `WORKDAY.INTL`, `YEAR`, `YEARFRAC`
 
-A formula without a format code shows its number as a date only when the number is a date by origin: the formula starts with DATE, TODAY, EDATE, EOMONTH, WORKDAY or WORKDAY.INTL, or its first reference is a date (a cell with a date format, typed as a date, or itself such a formula, on any sheet). A total that lands on 52,345 stays a number. Give a formula a format code to choose its display yourself.
+EPOCHTODATE(timestamp, [unit]) comes from Google Sheets. It turns a Unix timestamp, in seconds (unit 1, the default), milliseconds (2) or microseconds (3), into the date and time in UTC, shown as `M/D/YYYY H:MM:SS`: `=EPOCHTODATE(1655906710)` shows 6/22/2022 14:05:10. Fractional milliseconds are dropped. A negative timestamp, or another unit (a fractional one such as 1.5 included), is `#NUM!`.
+
+A formula without a format code shows its number as a date only when the number is a date by origin: the formula starts with DATE, TODAY, EDATE, EOMONTH, WORKDAY or WORKDAY.INTL, or its first reference is a date (a cell with a date format, typed as a date, or itself such a formula, on any sheet). A total that lands on 52,345 stays a number. A formula that starts with TO_DOLLARS, TO_PERCENT, TO_DATE or EPOCHTODATE shows in that function's format instead, and one that starts with TO_PURE_NUMBER never shows a date. Give a formula a format code to choose its display yourself.
 
 A date format code is read as Excel reads it, for a cell's display and for TEXT alike: letters in any case (yyyy-mm-dd or YYYY-MM-DD), and m or mm as minutes when the part before it is an hour or the part after it a second (h:mm, h"時"mm"分"), the month otherwise. `[h]`, `[mm]` and `[ss]` are elapsed time, the whole time in that unit: 1.5 days under `[h]:mm` is `36:00`. A fraction of a second follows a second part with one to three `0`s (`h:mm:ss.000`, `[ss].00`); the time is rounded once to the digits shown, so 59.999 seconds under `mm:ss.00` is `01:00.00`. A cell holding a number no date can show (below 0, or past 9999-12-31) shows `#####` under a date or time code, as in Excel; TEXT answers `#VALUE!`.
 
@@ -206,7 +208,13 @@ SPARKLINE(data, [options]) comes from Google Sheets: a small chart of the data d
 A range is written `A1:C10`, `Data!A1:C10` or `'My Sheet'!A1:C10`. A whole column (`A:A`, `B:D`) or a whole row (`1:1`) covers its sheet as far as the data reaches, which gives the same answers, since everything past the data is blank. `ROW()` and `COLUMN()` give the number of the cell the formula is in. Given a range of several rows, ROW answers each row number, a column that spills (`=ROW(A2:A4)` is `{2;3;4}`, `=SUMPRODUCT(ROW(A1:A3))` is 6), and COLUMN of several columns each column number, in a row.
 
 ### Information
-`CELL`, `ERROR.TYPE`, `FORMULATEXT`, `INFO`, `ISBLANK`, `ISERR`, `ISERROR`, `ISEVEN`, `ISFORMULA`, `ISLOGICAL`, `ISNA`, `ISNONTEXT`, `ISNUMBER`, `ISODD`, `ISREF`, `ISTEXT`, `N`, `NA`, `SHEET`, `SHEETS`, `T`, `TYPE`
+`CELL`, `ERROR.TYPE`, `FORMULATEXT`, `INFO`, `ISBLANK`, `ISERR`, `ISERROR`, `ISEVEN`, `ISFORMULA`, `ISLOGICAL`, `ISNA`, `ISNONTEXT`, `ISNUMBER`, `ISODD`, `ISREF`, `ISTEXT`, `N`, `NA`, `SHEET`, `SHEETS`, `T`, `TO_DATE`, `TO_DOLLARS`, `TO_PERCENT`, `TO_PURE_NUMBER`, `TO_TEXT`, `TYPE`
+
+TO_DOLLARS, TO_PERCENT, TO_DATE, TO_PURE_NUMBER and TO_TEXT come from Google Sheets.
+- Each answers a value that is not a number unchanged (`=TO_DOLLARS("abc")` is abc).
+- TO_DOLLARS, TO_PERCENT and TO_DATE answer the number itself. A formula they start shows in their format where its cell has none: `$#,##0.00`, `0.00%` and the sheet's date. `=TO_DOLLARS(2)*3` shows $6.00, and `=TO_DATE(25405)` shows 07/21/1969.
+- TO_PURE_NUMBER answers the plain number: `=TO_PURE_NUMBER(A1)` shows 45301 where A1 shows a date.
+- TO_TEXT answers a number as the text it shows as. A reference is written as its cell shows: in the cell's own format, the format its formula carries, or as a date where it shows one; a cell a table spilled into shows as its anchor would. Anything else is written in the format its own leading call carries (`=TO_TEXT(TO_PERCENT(0.5))` is "50.00%"), or as General writes it.
 
 CELL answers what this workbook holds about a cell: "address" ($B$2, with the sheet's name when it is another sheet), "col", "row", "contents", "type" (b, l or v), "prefix", "filename" (always empty text) and the number-format types "format" (F2, ",0", C2-, P0, D1 as Microsoft lists the codes), "color" and "parentheses". Left out, the reference is the formula's own cell. "width" and "protect" are #N/A, as are INFO's "directory", "origin", "osversion", "release" and "system"; INFO answers "numfile" (the number of sheets) and "recalc" (Automatic).
 
