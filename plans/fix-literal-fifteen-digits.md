@@ -16,6 +16,10 @@ The text parser already does this (`decimalTextValue`: `VALUE("9999999999999999"
   cannot read (exponent out of range) is left as written. Tokens of 15 digits or fewer are untouched.
 - Applied once, in `readAsExcel` (calculator.ts), where a cell formula is first read, so values the
   engine writes back into formula text while evaluating are never re-read.
+- A number typed into a cell through the editor (`parseNonStringInput`) is read the same way
+  (`typedNumberValue`); number text in a cell already goes through `decimalTextValue`.
+- Tests that wrote full doubles into formulas as literals hold them in cells instead; the BETA.INV
+  references near p = 1 are recomputed for the 15-digit literal.
 
 ## Verification
 
