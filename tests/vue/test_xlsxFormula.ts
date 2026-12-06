@@ -1,0 +1,181 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import "../../src/engine/functions/index.js";
+import { functionRegistry } from "../../src/engine/registry.js";
+import { excelStoredFormula, formulaTokens } from "../../src/vue/xlsxFormula.js";
+import { EXCEL_FUNCTION_NAMES, PREFIXED_FUNCTION_NAMES, WORKSHEET_ONLY_FUNCTION_NAMES } from "../../src/vue/excelFunctionNames.js";
+
+describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
+  it("writes a formula of Excel's own functions without its =", () => {
+    assert.equal(excelStoredFormula("=SUM(A1:B2)*2"), "SUM(A1:B2)*2");
+    assert.equal(excelStoredFormula("SUM(A1)"), "SUM(A1)");
+    assert.equal(excelStoredFormula("=sum(a1)"), "SUM(a1)");
+    assert.equal(excelStoredFormula("=IF(A1>0,TRUE,FALSE)"), "IF(A1>0,TRUE,FALSE)");
+    assert.equal(excelStoredFormula("=LOG10(100)*1.5E+3"), "LOG10(100)*1.5E+3");
+    assert.equal(excelStoredFormula("={1,2;3,4}"), "{1,2;3,4}");
+    assert.equal(excelStoredFormula('=HYPERLINK("https://example.com",A1)'), 'HYPERLINK("https://example.com",A1)');
+  });
+
+  it("prefixes the functions Excel added after 2007, as Excel's own files spell them", () => {
+    // IronCalc's DynamicArrays.xlsx (saved by Excel): _xlfn.SEQUENCE, _xlfn._xlws.FILTER, _xlfn.ANCHORARRAY.
+    assert.equal(excelStoredFormula("=XLOOKUP(A1,B:B,C:C)"), "_xlfn.XLOOKUP(A1,B:B,C:C)");
+    assert.equal(excelStoredFormula("=SEQUENCE(10,2,5,2)"), "_xlfn.SEQUENCE(10,2,5,2)");
+    assert.equal(excelStoredFormula("=FILTER(A3:A12,B3:B12>20)"), "_xlfn._xlws.FILTER(A3:A12,B3:B12>20)");
+    assert.equal(excelStoredFormula("=SORT(A1:A3)"), "_xlfn._xlws.SORT(A1:A3)");
+    assert.equal(excelStoredFormula("=STDEV.S(A1:A3)+stdev(A1:A3)"), "_xlfn.STDEV.S(A1:A3)+STDEV(A1:A3)");
+    assert.equal(excelStoredFormula("=JIS(A1)"), "DBCS(A1)");
+  });
+
+  it("writes a spilled range reference as ANCHORARRAY, its sheet included", () => {
+    assert.equal(excelStoredFormula("=TAKE(A3#,3,1)"), "_xlfn.TAKE(_xlfn.ANCHORARRAY(A3),3,1)");
+    ["=Jan:Mar!A1#", "=SUM(A1:B2#)", "=SUM('Q1':'Q2'!A1#)"].forEach((formula) => assert.equal(excelStoredFormula(formula), null, formula));
+    assert.equal(excelStoredFormula("=A1#*2+-B1#%"), "_xlfn.ANCHORARRAY(A1)*2+-_xlfn.ANCHORARRAY(B1)%");
+    assert.equal(excelStoredFormula("=SUM('My Sheet'!A1:'My Sheet'!B3)"), "SUM('My Sheet'!A1:'My Sheet'!B3)");
+    assert.equal(excelStoredFormula("=SUM('My data'!B2#)+Data!$C$1#"), "SUM(_xlfn.ANCHORARRAY('My data'!B2))+_xlfn.ANCHORARRAY(Data!$C$1)");
+  });
+
+  it("keeps references, sheet names, ranges and literals as written", () => {
+    assert.equal(excelStoredFormula("=Jan:Mar!A1+SUM(A:A)+SUM(1:3)+'Q1 ''24'!B2"), "Jan:Mar!A1+SUM(A:A)+SUM(1:3)+'Q1 ''24'!B2");
+    assert.equal(excelStoredFormula('=IF(A1="XLOOKUP(@#",1,#N/A)'), 'IF(A1="XLOOKUP(@#",1,#N/A)');
+    assert.equal(excelStoredFormula('="a""b"&TEXT(A1,"0.0%")'), '"a""b"&TEXT(A1,"0.0%")');
+    assert.equal(excelStoredFormula("=IFERROR(1/0,#DIV/0!)"), "IFERROR(1/0,#DIV/0!)");
+  });
+
+  it("refuses a reference past Excel's last column or row, or a range whose ends differ in kind", () => {
+    [
+      "=SUM(ZZZ:ZZZ)",
+      "=SUM(1048577:1048577)",
+      "=SUM(0:1)",
+      "=XFE1",
+      "=A1048577",
+      "=A0+1",
+      "=SUM(A1:XFE2)",
+      "=XFE1#",
+      "=A1:B",
+      "=SUM(A:B2)",
+      "=SUM(1:B)",
+      "=SUM(Data!A1:3)",
+    ].forEach((formula) => assert.equal(excelStoredFormula(formula), null, formula));
+    [
+      "=SUM(XFD:XFD)",
+      "=SUM(1048576:1048576)",
+      "=$XFD$1048576",
+      "=SUM($A:$B)",
+      "=SUM($1:$2)",
+      "=SUM(Data!A1:B2)",
+      "=SUM(Jan:Mar!A1)",
+      "=SUM(INDEX(A1:B2,1,1):B2)",
+      "=SUM(A1:INDEX(A1:A3,2))",
+      "=SUM(foo:bar)",
+    ].forEach((formula) => assert.equal(excelStoredFormula(formula), formula.slice(1), formula));
+  });
+
+  it("refuses a function Excel lacks, Sheets' and pandas-style ones and a workbook's own", () => {
+    ['=SPLIT(A1,",")', "=SPARKLINE(A1:A9)", "=CUMSUM(A1:A9)", "=TO_TEXT(A1)", "=SUM(A1)+MYFUNC(2)", "=ADD(1,2)"].forEach((formula) =>
+      assert.equal(excelStoredFormula(formula), null, formula),
+    );
+  });
+
+  it("refuses what Excel stores under prefixes this does not write: LET, LAMBDA and their kin", () => {
+    ["=LET(x,1,x)", "=LAMBDA(x,x)(1)", "=BYROW(A1:B2,LAMBDA(r,SUM(r)))", "=GROUPBY(A1:A9,B1:B9,SUM)"].forEach((formula) =>
+      assert.equal(excelStoredFormula(formula), null, formula),
+    );
+  });
+
+  it("refuses syntax Excel reads otherwise: @, a trim reference, a name, a # after anything but a cell", () => {
+    ["=@A1:A3", "=A1:.A10", "=A1.5", "=foo+1", "=SUM(A1)?", "=#ERROR!", "=SUM(A1:A3)#", "=A1 \\ 2"].forEach((formula) =>
+      assert.equal(excelStoredFormula(formula), null, formula),
+    );
+  });
+
+  it("does not overflow on a long formula or a long quoted run", () => {
+    assert.equal(excelStoredFormula("=" + "+".repeat(20000) + "1"), "+".repeat(20000) + "1");
+    assert.equal(excelStoredFormula('="' + '""'.repeat(20000) + '"'), '"' + '""'.repeat(20000) + '"');
+  });
+
+  it("refuses a formula Excel could not parse: unclosed, unbalanced, empty or ending on an operator", () => {
+    ["=SUM(", '="abc""', "='a''!A1", "=SUM(A1))", "=(1}", '="unclosed', "='sheet", "=", "= ", "=1+", "=A1:", "={1,", "=SUM(A1,", "=Data!"].forEach((formula) =>
+      assert.equal(excelStoredFormula(formula), null, formula),
+    );
+    assert.equal(excelStoredFormula("=(1+2)*{1,2}%"), "(1+2)*{1,2}%");
+  });
+
+  it("refuses operators Excel reads otherwise or not at all: doubled, missing an operand, a separator out of brackets", () => {
+    [
+      "=1**2",
+      "=1;2",
+      "=*2",
+      "=1+*2",
+      "=SUM(1+,2)",
+      "=(1+)",
+      "={1+;2}",
+      "=1%%+",
+      "=(*1)",
+      "=1=<2",
+      "=%1",
+      "=1,2",
+      "=SUM({1;2},3);4",
+      "={1,(2;3)}",
+      "=:1",
+      '=!"x"',
+      '="x"1-2',
+      '=1"x"',
+      '="x":2',
+      "=A1:",
+      "=1!A1",
+      "=Data!",
+    ].forEach((formula) => assert.equal(excelStoredFormula(formula), null, formula));
+  });
+
+  it("keeps signs, comparisons, percents and empty arguments Excel reads", () => {
+    [
+      "=-1",
+      "=+A1",
+      "=1--2",
+      "=2^-1",
+      "=A1<=B1",
+      "=A1<>B1",
+      "=A1>=-1",
+      "=5%*2",
+      "=50%%",
+      "=IF(A1,,1)",
+      "={1,2;3,4}",
+      "=-(1)",
+      "=1&-2",
+      "=SUM(A1:B2 B1:C3)",
+      "=(A1:B2) (B1:C3)",
+      "=SUM( A1 , 2 )",
+    ].forEach((formula) => assert.equal(excelStoredFormula(formula), formula.slice(1), formula));
+  });
+
+  it("does not throw on malformed text", () => {
+    ['="unclosed', "='sheet", "=SUM(", "=", "", "=((", "=#", "=!A1"].forEach((formula) => assert.doesNotThrow(() => excelStoredFormula(formula), formula));
+  });
+});
+
+describe("formulaTokens", () => {
+  it("joins back to the text it read, whatever the text", () => {
+    ["=SUM(A1:B2)", '="a""b"&\'x y\'!A1', "=1.5E-3+.5%", '="unclosed', "=@#!{};~`"].forEach((text) =>
+      assert.equal(
+        formulaTokens(text)
+          .map((token) => token.text)
+          .join(""),
+        text,
+      ),
+    );
+  });
+});
+
+describe("excelFunctionNames", () => {
+  it("names only functions this engine has", () => {
+    const missing = [...EXCEL_FUNCTION_NAMES, ...PREFIXED_FUNCTION_NAMES, ...WORKSHEET_ONLY_FUNCTION_NAMES].filter((name) => !functionRegistry.isBuiltIn(name));
+    assert.deepEqual(missing, []);
+  });
+
+  it("prefixes only Excel's functions", () => {
+    assert.deepEqual(
+      [...PREFIXED_FUNCTION_NAMES, ...WORKSHEET_ONLY_FUNCTION_NAMES].filter((name) => !EXCEL_FUNCTION_NAMES.has(name)),
+      [],
+    );
+  });
+});

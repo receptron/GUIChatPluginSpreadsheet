@@ -166,7 +166,7 @@ import { computed, inject, ref, shallowRef, watch, onMounted, onUnmounted } from
 import { PLUGIN_RUNTIME_KEY, type ToolResult } from "gui-chat-protocol/vue";
 import type { SpreadsheetToolData, SpreadsheetSheet } from "../core/types";
 import { isSpreadsheetArtifactPath } from "../core/paths";
-import { indexToColumn } from "../engine";
+import { indexToColumn, prefersDayFirst } from "../engine";
 import { errorMessage as formatErrorMessage } from "../engine/guards";
 import { applyCellHighlights, clearCellHighlights, highlightFound, highlightRange } from "./cellHighlights";
 import { useAppearance } from "./appearance";
@@ -523,7 +523,8 @@ const {
 const findStatus = computed(() => (foundCells.value.length === 0 ? t.value.findNoMatch : t.value.findPosition(findIndex.value + 1, foundCells.value.length)));
 
 // Download as Excel file
-const downloadExcel = () => downloadWorkbook(resolvedSheets.value, props.selectedResult.title);
+const downloadExcel = () =>
+  downloadWorkbook(resolvedSheets.value, props.selectedResult.title, { customFunctions: customFunctions.value, preferDDMMYYYY: prefersDayFirst(locale.value) });
 
 function handleDataEdit() {
   // Just update the local state, don't apply yet
