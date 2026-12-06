@@ -21,11 +21,13 @@ whose 1900 serial model places a date before 1900 one serial lower (the phantom 
 
 - `src/engine/couponCalendar.ts`: the pure rule (before-calendar test, reported date, actual/actual
   day number).
-- `src/engine/bondDayCount.ts`: `couponDays` and `daysBeforeSettlement` read it; COUPPCD reports it.
-- `src/engine/functions/bonds.ts`: COUPNUM, PRICE, YIELD, DURATION, MDURATION answer `#NUM!` for a
-  schedule starting before the calendar.
-- The odd-coupon functions share `couponDays`, so a quasi-coupon period starting before 1900 gets
-  the same basis-1 length; no recorded case covers them.
+- `src/engine/bondDayCount.ts`: `daysBeforeSettlement` accrues from the reported date, and a new
+  `couponDaysAnswer` gives COUPDAYS its basis-1 length; `couponDays` itself is unchanged.
+- `src/engine/functions/bonds.ts`: COUPPCD reports the floored date; COUPNUM, PRICE, YIELD,
+  DURATION, MDURATION answer `#NUM!` for a schedule starting before the calendar.
+- The odd-coupon functions are left as they are: no recorded case covers a quasi-coupon period
+  before 1900, and changing only the period length there would mix the two day numberings inside
+  one price.
 
 ## Verification
 
