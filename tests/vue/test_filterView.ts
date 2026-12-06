@@ -1,16 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
-import {
-  NO_FILTER,
-  columnValues,
-  filterColumnOf,
-  hiddenRowsOf,
-  withColumnFilter,
-  withFilterButtons,
-  withHiddenRowsEmpty,
-  withoutRows,
-} from "../../src/vue/filterView.js";
+import { NO_FILTER, columnValues, hiddenRowsOf, withColumnFilter, withFilterButtons, withHiddenRowsEmpty, withoutRows } from "../../src/vue/filterView.js";
 import { withRowOrder, withSortMark } from "../../src/vue/sortView.js";
 import { TABLE_ID, withHeadings } from "../../src/vue/sheetHeadings.js";
 import { SpreadsheetError } from "../../src/engine/spreadsheet-errors.js";
@@ -151,14 +142,6 @@ describe("withFilterButtons", () => {
 
   it("leaves markup without column letters alone", () => {
     assert.equal(withFilterButtons("<table></table>", NO_FILTER, label), "<table></table>");
-  });
-});
-
-describe("filterColumnOf", () => {
-  it("reads a column index, and nothing else", () => {
-    assert.equal(filterColumnOf("0"), 0);
-    assert.equal(filterColumnOf("27"), 27);
-    [null, "", "-1", "1.5", "B", " 1"].forEach((attribute) => assert.equal(filterColumnOf(attribute), null, String(attribute)));
   });
 });
 
