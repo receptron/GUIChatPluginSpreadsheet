@@ -14,7 +14,7 @@ MARGINOFERROR (12487850).
 - `sheets-statistics.ts` reads the arguments:
   - ISBETWEEN's three numbers as ROUND reads a number (`numberArgument`), and its flags as IF reads a condition. Each flag is TRUE when left out, as Google documents.
   - ISBETWEEN is in the elementwise set, so `ISBETWEEN(A1:A3,2,3)` spills.
-  - An AVERAGE.WEIGHTED argument is a range or array as a table. A value written directly is read as a number, so `"x"` is `#VALUE!`. An odd number of arguments is the arity error.
+  - An AVERAGE.WEIGHTED argument is a reference (one cell included) or an array as a table. A reference is read with `blankAwareRangeReader`, as CORREL reads its pairs, so a blank cell is a blank and not 0. A value written directly is read as a number, so `"x"` is `#VALUE!`. An odd number of arguments is the arity error.
   - MARGINOFERROR is Google's own definition, `CONFIDENCE.T(1-confidence, STDEV(range), COUNT(range))`, over the numbers STDEV reads. `confidenceT` is exported from distributions.ts for this.
 - ISBETWEEN is filed under Operator, as Google files it; #626 added that README category.
 
