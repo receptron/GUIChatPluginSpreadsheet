@@ -13,6 +13,9 @@ engine's existing per-element evaluation for one-value arguments (as VLOOKUP's l
 the scalar call, which reads its target before the series, so a target error wins over a failure of the rest of
 the call, element by element, as in formulon. The fit is cached, so the series is fitted once.
 
+FORECAST.ETS.CONFINT read its confidence before its target, so a bad target with a bad confidence answered the
+confidence's #NUM! where formulon answers the target's error. It now reads the target first (`forecast-ets.ts`).
+
 ## Verification
 
 - formulon oracle harness (pattern `FORECAST\.ETS`): the four array/range cases pass.
