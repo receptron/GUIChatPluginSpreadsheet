@@ -16,7 +16,9 @@ ETS calendar's large serials too.
   of the month's first day. Adding in serial space makes 1900-02-29 a day, so `DATE(1900,3,0)` and
   `DATE(1900,2,29)` are both 60, as Excel records.
 - `civilFromSerial(serial)`: 60 is `{1900, 2, 29}`, 0 is `{1900, 1, 0}`, below 60 one day later on
-  the real calendar than the same number from 61 on.
+  the real calendar than the same number from 61 on. This is the label YEAR/MONTH/DAY/TEXT show.
+- `dayCountCivil(serial)`: the same, except that serial 0 is 1899-12-31, as DAYS360 and the bond
+  functions read it (`DAYS360(,5)` is 5, and DISC with settlement 0 counts 1900 as 365 days).
 - `isExcelCalendarDay(y, m, d)`: a real day, or 1900-02-29.
 - `excelDaysInMonth(y, m)`: February 1900 has 29 days.
 - `serialMoment(serial)`: the calendar day, Excel's weekday (counted off the serial, so serial 1
@@ -32,7 +34,10 @@ module; `serialToDate` is removed, since a `Date` cannot hold 1900-02-29.
   units.
 - Weekdays off the serial: WEEKDAY, WEEKNUM, ISOWEEKNUM, WORKDAY, NETWORKDAYS, and `ddd`/`dddd`.
 - Gregorian month lengths: EDATE, EOMONTH (February 1900 ends on the 28th, serial 59), and
-  YEARFRAC's year lengths and basis-0 end-of-February rule. A result before 1900-01-01 is #NUM!
+  YEARFRAC's year lengths and basis-0 end-of-February rule, and the bond functions' actual/actual
+  year length.
+- ETS keeps its own real-calendar epoch (formulon steps ETS timelines without the 1900-02-29), on
+  the module's days-from-civil helpers. A result before 1900-01-01 is #NUM!
   (`EOMONTH(0,-1)`).
 
 ## Excel download
@@ -60,3 +65,6 @@ The plugin does not read .xlsx files.
 
 - DATEDIF "MD" over a month end (`DATEDIF(DATE(1900,1,31),DATE(1900,3,1),"MD")` is -1 in Excel):
   Excel's rule differs from the engine's for every year, not just 1900; out of scope here.
+- Coupon periods starting before 1900: Excel answers them by a rule the engine does not follow
+  (`COUPDAYS(1,DATE(1900,6,15),2,1)` is 182); the engine counts from the real date. Those cases fail
+  before and after, except one the real calendar happened to answer, which now misses by the phantom day.
