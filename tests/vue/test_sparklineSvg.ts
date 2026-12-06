@@ -59,6 +59,11 @@ describe("line", () => {
       linePoints(sparklineSvg(chart([5, 5]))).map(([, y]) => y),
       [SPARKLINE_HEIGHT / 2, SPARKLINE_HEIGHT / 2],
     ));
+  it("values near the largest number still scale", () =>
+    assert.deepEqual(
+      linePoints(sparklineSvg(chart([-1e308, 0, 1e308]))).map(([, y]) => y),
+      [SPARKLINE_HEIGHT - 1, SPARKLINE_HEIGHT / 2, 1],
+    ));
   it("one value is a dot in the middle", () =>
     assert.deepEqual(linePoints(sparklineSvg(chart([7]))), [
       [SPARKLINE_WIDTH / 2, SPARKLINE_HEIGHT / 2],
@@ -143,6 +148,14 @@ describe("bar", () => {
       ['class="ss-spark-bar1"', 'class="ss-spark-bar2"'],
     );
   });
+  it("values near the largest number still stack", () =>
+    assert.deepEqual(
+      rects(sparklineSvg(chart([1e308, 1e308], { chartType: "bar" }))).map(({ x, width }) => [x, width]),
+      [
+        [0, SPARKLINE_WIDTH / 2],
+        [SPARKLINE_WIDTH / 2, SPARKLINE_WIDTH / 2],
+      ],
+    ));
   it("max sets the full length", () =>
     assert.deepEqual(
       rects(sparklineSvg(chart([25], { chartType: "bar", numbers: { max: 100 } }))).map(({ width }) => width),

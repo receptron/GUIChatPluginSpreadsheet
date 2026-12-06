@@ -26,7 +26,8 @@ const FARTHEST_ABOVE = 2;
 
 /** Where `value` falls between `low` and `high`, 0 at `low` and 1 at `high`; the middle when they are the same. */
 function fractionOf(value: number, low: number, high: number): number {
-  const fraction = (value - low) / (high - low);
+  // Halved first, so the span of two values near ±1e308 does not overflow to Infinity.
+  const fraction = (value / 2 - low / 2) / (high / 2 - low / 2);
   return Number.isNaN(fraction) || high === low ? 1 / 2 : Math.min(Math.max(fraction, FARTHEST_BELOW), FARTHEST_ABOVE);
 }
 
@@ -127,11 +128,13 @@ const acrossCell = (sum: number, total: number): number => {
 };
 
 function barShape(values: readonly number[], options: SparklineOptions): string {
+  // Measured in units of the longest segment, so a running sum of values near 1e308 stays finite.
+  const unit = Math.max(highest(values), 0) || 1;
   const ends = values.reduce<number[]>((sums, value) => {
-    sums.push((sums.at(-1) ?? 0) + Math.max(value, 0));
+    sums.push((sums.at(-1) ?? 0) + Math.max(value, 0) / unit);
     return sums;
   }, []);
-  const total = options.numbers.max ?? ends.at(-1) ?? 0;
+  const total = options.numbers.max === undefined ? (ends.at(-1) ?? 0) : options.numbers.max / unit;
   if (!(total > 0)) return "";
   return ends
     .map((end, index) => {
