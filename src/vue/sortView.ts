@@ -48,7 +48,8 @@ const ascendingOrder = (a: unknown, b: unknown, collator: Intl.Collator): number
 /** The data rows (every row but the header) in the order the sort shows them. Rows that tie keep
  *  their stored order; empty cells go last in either direction. */
 export function sortedRowOrder(values: readonly (readonly unknown[])[], { col, direction }: SortState, locale: string): number[] {
-  const collator = new Intl.Collator(locale, { numeric: true, sensitivity: "base" });
+  // Excel compares text character by character, ignoring case, so "item 10" sorts before "item 9".
+  const collator = new Intl.Collator(locale, { sensitivity: "base" });
   const sign = direction === "ascending" ? 1 : -1;
   const rows = values.map((_, row) => row).slice(1);
   return rows.sort((rowA, rowB) => {
