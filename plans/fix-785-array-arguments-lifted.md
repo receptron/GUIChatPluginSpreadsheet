@@ -11,9 +11,9 @@ A function that reads a list beside single-value arguments (a guess, a rate, an 
 - The engine already lifts arguments element by element (`liftedOperands` → `evaluateCallOverArrays`), driven by `PARTLY_ELEMENTWISE` in `registry.ts`, which lists the single-value places of functions that also read a list. Add the places, no per-function code:
   - SEQUENCE: every argument. IRR: guess. MIRR: both rates. XNPV: rate. XIRR: guess.
   - FORECAST, FORECAST.LINEAR: x. LINEST, LOGEST: const and stats. TREND, GROWTH: const.
-  - The twelve D-functions: field.
+  - The twelve D-functions: field, given an array but not a reference. Excel reads a reference there as one field, so two cells (`DSUM(A1:F11,E1:F1,A14:A15)`, `INDIRECT("F1:G1")`) stay `#VALUE!` as recorded.
   - LARGE, SMALL, PERCENTILE(.INC/.EXC), QUARTILE(.INC/.EXC): k. Aliases are listed by their own name, since a call is matched by the name it is written with.
-- CHOOSECOLS / CHOOSEROWS do not lift: an index given as an array picks each of its numbers in reading order (`CHOOSECOLS({1,2,3},{-1,1})` is `{3,1}`). Each index argument is read as a list of numbers (`numbersArg`, the reading SORT's index already uses, split out of `optionalNumbersArg`).
+- CHOOSECOLS / CHOOSEROWS do not lift: an index given as an array picks each of its numbers in reading order (`CHOOSECOLS({1,2,3},{-1,1})` is `{3,1}`). Each index argument is read as a list of numbers (`numberCellsArg`, split out of the reading SORT's index already uses). An index array of several rows and columns is `#VALUE!`, as recorded; arguments are read left to right, so an earlier failing index answers first.
 
 ## Left out
 
