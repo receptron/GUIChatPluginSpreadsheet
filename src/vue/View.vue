@@ -632,6 +632,9 @@ watch(
   (sheets) => {
     void fetchSheets(true);
     followFile(sheets);
+    // Another workbook: a sort, filter or column widths set on this one do not carry over, even when the sheet index stays 0.
+    sortState.value = null;
+    clearFilters();
     forgetColumnWidths();
   },
 );
