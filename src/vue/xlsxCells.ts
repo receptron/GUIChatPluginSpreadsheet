@@ -62,19 +62,6 @@ export function typedValue(value: CellValue | undefined): XlsxCell | null {
   return null;
 }
 
-// The first serial on which this engine's calendar and Excel's agree (1900-03-01): Excel counts a
-// 1900-02-29 that never was, so each earlier date is one serial lower in Excel.
-const FIRST_SHARED_SERIAL = 61;
-
-/** `serial`, a date on this engine's calendar, as Excel numbers the same date. */
-export const excelDateSerial = (serial: number): number => (serial < FIRST_SHARED_SERIAL ? serial - 1 : serial);
-
-/** Whether a cell holds text the engine read as a date: it stores text and calculated to a number. */
-function holdsDateText(stored: unknown, value: CellValue | undefined): value is number {
-  const source = isRecord(stored) ? stored["v"] : stored;
-  return typeof value === "number" && typeof source === "string" && !source.startsWith("=");
-}
-
 /** The format for a date written as text (`"2025-01-03"`), which the engine holds as its serial. */
 function writtenDateFormat(serial: number): string {
   if (Number.isInteger(serial)) return "yyyy-mm-dd";
@@ -135,7 +122,7 @@ export function xlsxCellAt(sheet: SheetForExport, tables: ReadonlyMap<string, Sp
   const anchor = table === undefined ? { formula: null, format: "" } : writtenOf(sheet.stored[table.anchor.row]?.[table.anchor.col]);
   const shown = sheet.shown[row]?.[col];
   const z = numberFormatOf({ stored, value, shown, formula: formula ?? anchor.formula, anchorFormat: anchor.format, preferDDMMYYYY: sheet.preferDDMMYYYY });
-  const typed = typedValue(holdsDateText(stored, value) ? excelDateSerial(value) : value);
+  const typed = typedValue(value);
   const withFormat = (cell: XlsxCell): XlsxCell => (z === undefined ? cell : { ...cell, z });
   const kept = storedFormulaAt(formula, table, row, col);
   if (kept === null) return typed === null ? null : withFormat(typed);
