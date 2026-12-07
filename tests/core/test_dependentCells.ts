@@ -160,7 +160,7 @@ describe(`every formula that reaches the cell through others is listed, and noth
           }
         });
       reach(`A${asked}`);
-      assert.deepEqual([...listed].sort(), [...expected].sort(), `seed ${baseSeed}: A${asked} in ${JSON.stringify(formulas)}`);
+      assert.deepEqual([...listed].toSorted(), [...expected].toSorted(), `seed ${baseSeed}: A${asked} in ${JSON.stringify(formulas)}`);
     });
   });
 });

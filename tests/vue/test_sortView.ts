@@ -4,6 +4,7 @@ import * as XLSX from "xlsx";
 import { nextSort, sortedRowOrder, withRowOrder, withSortMark } from "../../src/vue/sortView.js";
 import { TABLE_ID, columnFromHeadingId, withHeadings } from "../../src/vue/sheetHeadings.js";
 import { SpreadsheetError } from "../../src/engine/spreadsheet-errors.js";
+import { lcgBelow } from "../engine/seededRandom.ts";
 
 describe("nextSort", () => {
   it("cycles ascending, descending, then the stored order, and starts over on another column", () => {
@@ -50,9 +51,10 @@ describe("sortedRowOrder", () => {
   });
 });
 
+const rowIds = (html: string): string[] => [...html.matchAll(/id="spreadsheet-table-(A\d+)"/g)].map((match) => match[1] ?? "");
+
 describe("withRowOrder", () => {
   const table = withHeadings(XLSX.utils.sheet_to_html(XLSX.utils.aoa_to_sheet([["h"], ["a"], ["b"], ["c"]]), { id: TABLE_ID, editable: false }));
-  const rowIds = (html: string): string[] => [...html.matchAll(/id="spreadsheet-table-(A\d+)"/g)].map((match) => match[1] ?? "");
 
   it("puts the data rows in the order given, the header first, each cell keeping its id and row number", () => {
     const html = withRowOrder(table, [3, 1, 2]);
@@ -73,40 +75,32 @@ describe("withRowOrder", () => {
   });
 });
 
+const RANK = (value: unknown): number => {
+  if (typeof value === "number") return 0;
+  if (typeof value === "string") return value === "" ? 9 : 1;
+  if (typeof value === "boolean") return 2;
+  return value instanceof SpreadsheetError ? 3 : 9;
+};
+
 describe("sortedRowOrder and withRowOrder, generated sheets", () => {
   const SEED = Number(process.env.SEED ?? Date.now() % 1_000_000);
   const ROUNDS = 300;
   const MAX_ROWS = 12;
   const VALUES: unknown[] = [null, "", 0, -3, 2.5, 100, "a", "B", "b", "item 10", "item 9", true, false, new SpreadsheetError("#N/A")];
-  const RANK = (value: unknown): number => {
-    if (typeof value === "number") return 0;
-    if (typeof value === "string") return value === "" ? 9 : 1;
-    if (typeof value === "boolean") return 2;
-    return value instanceof SpreadsheetError ? 3 : 9;
-  };
-
-  // A small deterministic generator, so a failing seed reproduces.
-  const generator = (seed: number) => {
-    const state = { value: seed || 1 };
-    return (limit: number): number => {
-      state.value = (state.value * 1_103_515_245 + 12_345) % 2_147_483_648;
-      return state.value % limit;
-    };
-  };
 
   it(`shows every data row once, kinds in order, empty cells last, and the rendered rows follow (seed ${SEED})`, () => {
-    const next = generator(SEED);
+    const next = lcgBelow(SEED);
     Array.from({ length: ROUNDS }).forEach(() => {
       const values = Array.from({ length: 1 + next(MAX_ROWS) }, (_, row) => (row === 0 ? ["h"] : [VALUES[next(VALUES.length)]]));
       const direction = next(2) === 0 ? "ascending" : "descending";
       const order = sortedRowOrder(values, { col: 0, direction }, "en");
       assert.deepEqual(
-        [...order].sort((a, b) => a - b),
+        [...order].toSorted((a, b) => a - b),
         values.map((_, row) => row).slice(1),
       );
       const ranks = order.map((row) => RANK(values[row]?.[0]));
       const kinds = ranks.filter((rank) => rank !== 9);
-      const expected = direction === "ascending" ? [...kinds].sort((a, b) => a - b) : [...kinds].sort((a, b) => b - a);
+      const expected = direction === "ascending" ? [...kinds].toSorted((a, b) => a - b) : [...kinds].toSorted((a, b) => b - a);
       assert.deepEqual(ranks, [...expected, ...ranks.filter((rank) => rank === 9)], JSON.stringify({ values, direction, order }));
       const html = withHeadings(XLSX.utils.sheet_to_html(XLSX.utils.aoa_to_sheet(values), { id: TABLE_ID, editable: false }));
       const shown = [...withRowOrder(html, order).matchAll(/id="spreadsheet-table-row-(\d+)"/g)].map((match) => Number(match[1]) - 1);

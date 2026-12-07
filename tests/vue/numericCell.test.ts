@@ -68,7 +68,7 @@ describe("markNumericCells", () => {
   it("marks the numeric cells, unmarks the rest, and leaves the editor's highlights alone", () => {
     const cells = [cell("1,200"), cell("Total", ["ss-num"]), cell("(5)", ["cell-editing"]), cell("Tea", ["cell-referenced"])];
     markNumericCells({ querySelectorAll: () => cells });
-    expect(cells.map((one) => [...one.classes].sort())).toEqual([["ss-num"], [], ["cell-editing", "ss-num"], ["cell-referenced"]]);
+    expect(cells.map((one) => [...one.classes].toSorted())).toEqual([["ss-num"], [], ["cell-editing", "ss-num"], ["cell-referenced"]]);
   });
 
   it("does nothing with no table", () => {

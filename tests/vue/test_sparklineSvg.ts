@@ -6,6 +6,7 @@ import { DEFAULT_SPARKLINE_OPTIONS } from "../../src/engine/functions/sparkline-
 import { SPARKLINE_CHART_TYPES, type SparklineChart, type SparklineOptions } from "../../src/engine/functions/sparklineChart.ts";
 import { SPARKLINE_HEIGHT, SPARKLINE_WIDTH, sparklineSvg } from "../../src/vue/sparklineSvg.ts";
 import { withSparklines } from "../../src/vue/sparklineCells.ts";
+import { lcgRandom } from "../engine/seededRandom.ts";
 
 const chart = (values: number[], options: Partial<SparklineOptions> = {}): SparklineChart => ({
   options: { ...DEFAULT_SPARKLINE_OPTIONS, ...options },
@@ -186,17 +187,10 @@ describe("bar", () => {
 
 describe("the markup", () => {
   const ALLOWED_TAGS = new Set(["svg", "polyline", "rect", "line"]);
-  const seeded = (seed: number) => {
-    const state = { value: seed };
-    return (): number => {
-      state.value = (state.value * 1103515245 + 12345) % 2147483648;
-      return state.value / 2147483648;
-    };
-  };
   const SPECIAL: [number, ...number[]] = [0, -0, 1e300, -1e300, Number.NaN, Infinity, -Infinity, 1e-300];
 
   it("only the chart's own tags, with finite numbers, for any series and options", () => {
-    const random = seeded(7);
+    const random = lcgRandom(7);
     const pick = <T>(items: readonly [T, ...T[]]): T => items[Math.floor(random() * items.length)] ?? items[0];
     const ROUNDS = 500;
     Array.from({ length: ROUNDS }, () => {
