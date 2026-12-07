@@ -24,8 +24,32 @@ commit e49de9e5fcd9308af6d1f4849fc33f14a6c1db4e, licensed under the Apache Licen
 It also includes data taken from Formulon at the same commit:
 
 - src/vue/excelFunctionNames.ts, the names of Excel's functions and the prefixes Excel stores them under, from src/io/future_functions.cpp and tools/catalog/functions.txt
+- src/engine/lenbWidths.ts, the byte widths Mac Excel 365 ja-JP's LENB gives each BMP code point, generated from tools/dbcs/lenb_widths.json (key jis0208)
 
 The ported code was translated from C++ to TypeScript and adapted to this engine.
+
+The repository's tests also use material taken from third parties. The tests are not part of the
+npm package, which holds dist, this file, README.md and package.json.
+
+From Formulon at the same commit (Apache License 2.0):
+
+- tests/engine/fixtures/lenb-widths-mac-ja.json, the runs of tools/dbcs/lenb_widths.json (key jis0208)
+- every JSON file in tests/engine/fixtures/ whose "source" names formulon, and every test source in
+  tests/ whose comments name formulon as where its expected answers come from: Excel's answers from
+  tests/oracle/targets/*/golden and tests/oracle/external/ironcalc/golden, and in
+  tests/engine/test_etsDetect.ts the periods formulon's src/eval/ets_detect.cpp answers
+
+From IronCalc (https://github.com/ironcalc/IronCalc), licensed under either the MIT License or the
+Apache License 2.0 and used here under the Apache License 2.0, Copyright (c) 2023 EqualTo GmbH,
+2023 Nicolas Hatcher:
+
+- tests/engine/fixtures/convert-reference.json, the answers Excel saved in
+  xlsx/tests/calc_tests/ENGINEERING/CONVERT.xlsx and CONVERT_issue_1725.xlsx, read by
+  tests/tools/extract_convert_reference.py
+- every JSON file in tests/engine/fixtures/ whose "source" names IronCalc, which includes those
+  holding answers from formulon's tests/oracle/external/ironcalc/golden (formulon's copy of IronCalc's
+  workbooks), and every test source in tests/ whose comments say it holds answers Excel saved in
+  IronCalc's test workbooks
 
 Formulon's NOTICE file:
 
