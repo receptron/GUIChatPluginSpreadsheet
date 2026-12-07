@@ -8,6 +8,7 @@ import { ERROR_SAMPLES } from "./calculationErrors";
 import { columnKind, type ColumnProfile } from "./columnProfile";
 import type { DataProfile, ProfiledColumn, SheetProfile, UsedRange } from "./dataProfile";
 import { cut, EXPLAIN_QUOTE_LIMIT, valueText } from "./explainText";
+import { runningTotals } from "../engine/runningTotals";
 
 /** The profile stops adding sheets past this many characters; the first sheet is always written. */
 export const PROFILE_CHAR_LIMIT = 4000;
@@ -78,7 +79,7 @@ const LONGEST_MORE_COLUMNS = moreColumnsText(Number.MAX_SAFE_INTEGER, Number.MAX
 
 /** How many of the columns' texts fit, in order, each after a space, within `room` characters. */
 function fittingCount(texts: string[], room: number): number {
-  const ends = texts.reduce<number[]>((totals, text) => [...totals, (totals[totals.length - 1] ?? 0) + 1 + text.length], []);
+  const ends = runningTotals(texts.map((text) => 1 + text.length));
   const fitting = ends.findIndex((end) => end > room);
   return fitting < 0 ? texts.length : fitting;
 }
