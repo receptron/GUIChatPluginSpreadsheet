@@ -16,7 +16,9 @@ order, row by row. A cell the engine refused (#ERROR!) is answered as before for
 ## Change
 
 - `phoneticReading.ts` (pure): the joined reading of a list of cells.
-- byte-text.ts: PHONETIC reads every cell of the area (`areaCellGrid`, from #992) through it.
+- byte-text.ts: PHONETIC reads a one-area range's filled cells in reading order (the engine's existing
+  `getFilledRangeValues`, which skips blank cells, so a range of any size is read without listing its blanks)
+  through it; a single cell is read as before.
 
 Decided (no recording): the order across a several-column range is row by row, as every other reading of a
 range in the engine; a union keeps reading its first area's top-left cell, as before.
