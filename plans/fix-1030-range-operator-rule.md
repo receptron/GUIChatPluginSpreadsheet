@@ -30,11 +30,19 @@ The places that decided this from text by themselves now ask it:
 | `rangeOperandValues.ts` (evaluator) | its own regexes for numbers, logicals, bracketed values, row ranges | `decidedRange`: the first chain outside a call's arguments whose deciding operand is a value or error |
 | `rangeOperandBrackets.ts` (formula reading) | its own chain walk and "one reference" test | a bracketed operand the classifier calls a reference loses its brackets unless the chain names a sheet |
 | `cellReferenceArgument.ts` (aggregates) | its own cell / sheet-prefix regexes | `wholeReference`, every end a cell, no brackets |
-| NPV / IRR / MIRR | `arg.includes(":")` sends the argument to the range reader | `readsAsRange`: a whole reference, a union or a table; anything else is evaluated |
+| NPV / IRR / MIRR | `arg.includes(":")` sends the argument to the range reader | `readsAsRange` (`functions/cashFlowArgument.ts`): a whole reference, a union or a table; anything else is evaluated |
+| `answersTable` (registry) | any array operand made a table, `A1:5` included | a chain with an operand that is no reference is no table |
 
 The evaluator asks at three moments, all the same question: when a formula is entered (so a function that reads its
 argument without evaluating it, such as ROWS, still meets the rule), before each call is evaluated (a value to the
-call's left decides first), and once the calls are written in (a call's answer is now an operand).
+call's left decides first), and once the calls are written in (a call's answer is now an operand), before an error
+written among the operands is taken, since the range is read first.
+
+A call standing beside `:` is written in as the reference it answers (OFFSET, INDEX, and IF / CHOOSE / … through
+`chosenAnswer`) and the formula is read afresh; one answering a value is evaluated as before. While a range waits on
+such a call, the formula is not read as an expression over arrays, which would read the call's value instead.
+`chosenArgument.ts`'s own reference reader takes a reference call only when the text is that one call
+(`OFFSET(C3,0,0):IF(TRUE,5)` is a range of two operands, not an OFFSET).
 
 ## Changed answers (each by the rule)
 
@@ -60,5 +68,7 @@ call's left decides first), and once the calls are written in (a call's answer i
 - Old/new differential over generated range expressions (references, calls answering references or values, literals,
   brackets, calculations, sheets, chains; in SUM, ROWS, COUNTA, NPV, IRR, MIRR, INDEX, top level and arithmetic):
   every changed answer is one the rule gives.
-- Permanent generated test (`tests/engine/test_rangeOperands.ts`, seed printed): the engine's answer equals the
-  rule's prediction for each generated chain.
+- Permanent generated test (`tests/engine/test_rangeOperands.ts` over `tests/engine/rangeOperatorGenerator.ts`,
+  seed printed, `RANGE_OPERATOR_SEED=<seed>` reruns one): the engine's answer equals the rule's prediction for each
+  generated chain.
+- Mutation checks: each decision in `rangeOperands.ts` inverted in turn, the suite run without the new test file.
