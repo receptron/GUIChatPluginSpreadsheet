@@ -21,8 +21,13 @@ blank elements still get 0 at the `evaluateFormula` boundary, so their answers d
   when it is no error. The other deciding reads stay as they are.
 - LET holds its values and answers its calculation through `evaluateTableKeepingBlanks`. This is now
   handed to function handlers next to `evaluateTable`.
+- A call taken element by element (`IFERROR(SORT(A1:A3),1)`) keeps a blank element its element formula
+  answers. In the cell's own formula, the element is still 0, as a spill shows it.
 
 ## Left out
+
+- COUNT over IFERROR/IFNA of a single blank element (`COUNT(IFERROR(INDEX(EXPAND({1;2},3,1,),3),1))`):
+  COUNT reads that argument as one value, as 0. This is a reader change, not a pass-on.
 
 - Comparisons (`INDEX(A1:A3,{2})=""`): their own PR.
 - LAMBDA calls, MAP/BYROW/REDUCE elements: these still read through `evaluateValue`.
