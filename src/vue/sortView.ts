@@ -52,7 +52,7 @@ export function sortedRowOrder(values: readonly (readonly unknown[])[], { col, d
   const collator = new Intl.Collator(locale, { sensitivity: "base" });
   const sign = direction === "ascending" ? 1 : -1;
   const rows = values.map((_, row) => row).slice(1);
-  return rows.sort((rowA, rowB) => {
+  return rows.toSorted((rowA, rowB) => {
     const a = values[rowA]?.[col];
     const b = values[rowB]?.[col];
     const emptyLast = Number(kindOf(a) === EMPTY) - Number(kindOf(b) === EMPTY);
