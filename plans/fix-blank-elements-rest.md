@@ -33,7 +33,7 @@ Formulon `h7_blank_projection` and `lookup`, Mac en-US, Mac ja-JP, Windows ja-JP
 3. **INDEX with an array position.** `indexReference` (referenceCalls.ts) answers null when the row or
    column argument answers a table (`answersTable`), so the call is evaluated element by element as before.
 4. **Blank elements from a lifted lookup.** `evaluateCallOverArrays` takes an optional `BlankAnswer`; for
-   INDEX and XLOOKUP the evaluator passes one that tells whether an element formula answers a reference to
+   the functions answering a reference (INDEX, XLOOKUP and the choosing calls) the evaluator passes one that tells whether an element formula answers a reference to
    one blank cell (`chosenReferenceBy` + `isCellEmpty`). Such an element is `BLANK_ELEMENT`. The boundary
    of #838 still reads it as 0 for every reader that does not opt in, and every spill.
 5. **One-cell array selector.** `chosenOf` evaluates the deciding arguments with `evaluateTable` (keeps a
@@ -41,8 +41,9 @@ Formulon `h7_blank_projection` and `lookup`, Mac en-US, Mac ja-JP, Windows ja-JP
 
 ## Left out
 
-- Lifted IF / CHOOSE / SWITCH elements answering a blank cell stay 0, as today: no recording tells their
-  element apart, and `COUNT(CHOOSE(SEQUENCE(1),A1:A3))` now answers as `COUNT(CHOOSE({1},A1:A3))` already did.
+- `&`, TEXTJOIN and CONCAT do not opt in to blank elements (the gap #838 left): a blank element they read
+  is still 0, so `INDEX(A1:B5,SEQUENCE(1),1)&"x"` over a blank reads `0x` where Excel reads `x`.
+- `ROW` / `COLUMN` of INDEX with an array position answer `#REF!` rather than `#VALUE!`; no recording.
 - XLOOKUP over a lookup or return array that is a call or an array constant answers values, as before.
 - The other functions answering a reference (OFFSET, INDIRECT) are already resolved before evaluation.
 
