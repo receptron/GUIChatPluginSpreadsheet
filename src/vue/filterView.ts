@@ -59,8 +59,8 @@ export function withoutRows(html: string, hidden: ReadonlySet<number>): string {
   return [html.slice(0, body.index), body[1], ...shown, body[3], html.slice(end)].join("");
 }
 
-export const FILTER_BUTTON_CLASS = "ss-filter-button";
-export const FILTERED_BUTTON_CLASS = "ss-filtered";
+const FILTER_BUTTON_CLASS = "ss-filter-button";
+const FILTERED_BUTTON_CLASS = "ss-filtered";
 export const FILTER_COLUMN_ATTRIBUTE = "data-filter-col";
 
 const COLUMN_HEADING = /(<th scope="col" id="spreadsheet-table-col-[A-Z]+"[^>]*>)([A-Z]+)<\/th>/g;

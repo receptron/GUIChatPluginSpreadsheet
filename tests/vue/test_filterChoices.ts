@@ -49,9 +49,9 @@ describe("allListedShown", () => {
 describe("withListedShown", () => {
   it("shows or hides the listed values only, leaving the set it was given alone", () => {
     const hidden = new Set(["a", "z"]);
-    assert.deepEqual([...withListedShown(hidden, ["a", "b"], true)].sort(), ["z"]);
-    assert.deepEqual([...withListedShown(hidden, ["a", "b"], false)].sort(), ["a", "b", "z"]);
-    assert.deepEqual([...withListedShown(hidden, [], false)].sort(), ["a", "z"]);
-    assert.deepEqual([...hidden].sort(), ["a", "z"]);
+    assert.deepEqual([...withListedShown(hidden, ["a", "b"], true)].toSorted(), ["z"]);
+    assert.deepEqual([...withListedShown(hidden, ["a", "b"], false)].toSorted(), ["a", "b", "z"]);
+    assert.deepEqual([...withListedShown(hidden, [], false)].toSorted(), ["a", "z"]);
+    assert.deepEqual([...hidden].toSorted(), ["a", "z"]);
   });
 });

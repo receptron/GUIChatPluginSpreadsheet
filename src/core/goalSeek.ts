@@ -4,7 +4,7 @@
 // diverge; and, with no bracket yet, steps out from the start on both sides, doubling each time.
 
 /** A calculated point: the changing cell's value, the goal cell's value, and how far that is from the target. */
-export interface SeekPoint {
+interface SeekPoint {
   x: number;
   y: number;
   gap: number;

@@ -10,9 +10,8 @@ import { recordingName } from "../../src/core/partValues.js";
 import { loadCustomFunctions } from "../../src/engine/customFunctions.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { seededRandom } from "../engine/seededRandom.js";
+import { sheet, type Written } from "./writtenSheet.js";
 
-type Written = string | number | boolean;
-const sheet = (name: string, rows: Written[][]): SpreadsheetSheet => ({ name, data: rows.map((row) => row.map((v) => ({ v }))) });
 const explainOne = (sheets: SpreadsheetSheet[], cell: string): string => explainCells(sheets, [cell])[0] ?? "";
 
 const WORKBOOK = [
