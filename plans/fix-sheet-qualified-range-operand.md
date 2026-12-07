@@ -19,19 +19,28 @@ still decides; before it, references on two sheets make the range `#VALUE!`. No 
 beside a call or in brackets; the 3-D goldens (`Sheet2:Sheet3!A1:B2:Sheet2!C3`) and `union_across_sheets` answer
 `#VALUE!`, so that is the answer here (recorded on #680).
 
-Written chains with no bracket and no call keep their existing rules (`rangeChainSheets.ts`, `rangeChainBounds.ts`).
+A chain whose every operand is written as a reference run writes it (ends, `Sheet!` ends, lone number / logical /
+error tokens) keeps the existing written-chain rules (`rangeChainSheets.ts`, `rangeChainBounds.ts`); this change
+leaves those answers alone.
 
 ## Approach
 
 - `rangeOperands.ts` (the one classifier): each operand says the sheet written on it; `chainSheet(tokens, chain, own)`
   answers the one sheet a chain's references are on with their ends, `two sheets`, or nothing to decide yet (an
   operand that is a call, a name, a value, a span of sheets, or a bare end with the formula's sheet unknown).
-- `rangeOperandBrackets.ts`: a chain naming a sheet with a bracketed reference is written with every end on its
-  sheet (`Sheet2!A1:Sheet2!B2`), or `#VALUE!` for two sheets; used by `readAsExcel` (formula's own sheet known) and
-  by `evaluateKeepingBlanks` for text evaluated later (a LAMBDA's argument written in).
-- `joinedAtRangeOperator` (calls beside `:` written in by the evaluator, choosing calls, INDEX, and now OFFSET /
-  INDIRECT): when the chain names a sheet, the call's answer is written bracketed on its sheet and the chain read by
-  the same rule.
+  `isSheetRunInLongerChain` says when a written run naming a sheet is only part of its chain.
+- `rangeOperandBrackets.ts`: `withSheetedChainsWritten` writes a chain that names a sheet and holds an operand that
+  is not written (brackets, a call, text, a sign) with every end on its sheet (`Sheet2!A1:Sheet2!B2`), or `#VALUE!`
+  for two sheets; `evaluateKeepingBlanks` applies it, which every formula text passes through (a cell's, a
+  LAMBDA's with its argument written in). A bracketed call beside a sheet now loses its brackets like any other
+  bracketed call: its answer is written in on its sheet.
+- `joinedAtRangeOperator` (calls beside `:` written in by the evaluator, choosing calls, INDEX) and OFFSET / INDIRECT
+  resolution: when the chain names a sheet, the call's answer is written bracketed on its sheet (`joinedOnSheets`)
+  and the chain read by the same rule.
+- The written-run passes (`rangeChainSheets.ts`, `rangeChainBounds.ts`, through `wholeReferenceRuns.ts`) and
+  `sheetRangeEnds.ts` leave a run naming a sheet that is only part of a longer chain. The span reader
+  (`threeDReferences.ts`) no longer reads the `A` of `#N/A:Sheet2!A2` as a sheet; that text was always rewritten
+  before it before, and now reaches it.
 
 ## Verification
 
