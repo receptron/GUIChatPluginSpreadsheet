@@ -24,6 +24,8 @@ commit e49de9e5fcd9308af6d1f4849fc33f14a6c1db4e, licensed under the Apache Licen
 It also includes data taken from Formulon at the same commit:
 
 - src/vue/excelFunctionNames.ts, the names of Excel's functions and the prefixes Excel stores them under, from src/io/future_functions.cpp and tools/catalog/functions.txt
+- src/engine/parameterClasses.ts, the class Excel 365 gives a reference passed as each argument of a built-in, from
+  kParameterClasses in src/io/xlsb/func_id_table.cpp
 - src/engine/lenbWidths.ts, the byte widths Mac Excel 365 ja-JP's LENB gives each BMP code point, generated from tools/dbcs/lenb_widths.json (key jis0208)
 
 The ported code was translated from C++ to TypeScript and adapted to this engine.
