@@ -10,6 +10,7 @@ import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
 import type { SpillArea } from "../engine/spillAreas";
 import type { CellValue } from "../engine/types";
 import { isRecord } from "../engine/guards";
+import { MAX_TEXT_LENGTH } from "../engine/textLengthCap";
 import { excelStoredFormula } from "./xlsxFormula";
 
 /** One worksheet cell, in the shape SheetJS writes: `D` marks a dynamic-array formula over `F`. */
@@ -34,8 +35,6 @@ export interface SheetForExport {
 // The error codes an .xlsx stores (MS-XLS BErr); other errors (#SPILL!, #CALC!, Sheets' #ERROR!)
 // are written as their text.
 const ERROR_CODES: Readonly<Record<string, number>> = { "#NULL!": 0, "#DIV/0!": 7, "#VALUE!": 15, "#REF!": 23, "#NAME?": 29, "#NUM!": 36, "#N/A": 42 };
-// The most characters an Excel cell holds; SheetJS refuses to write more.
-const EXCEL_TEXT_LIMIT = 32767;
 
 /** A cell as written: its formula (null for none) and its number format ("" for none). */
 function writtenOf(stored: unknown): { formula: string | null; format: string } {
@@ -47,8 +46,8 @@ function writtenOf(stored: unknown): { formula: string | null; format: string } 
 
 const ENDS_IN_HIGH_SURROGATE = /[\uD800-\uDBFF]$/;
 
-/** `text` cut to Excel's limit, which counts UTF-16 units, without splitting a character in two. */
-const withinTextLimit = (text: string): string => text.slice(0, EXCEL_TEXT_LIMIT).replace(ENDS_IN_HIGH_SURROGATE, "");
+/** `text` cut to Excel's limit (SheetJS refuses to write more), without splitting a character in two. */
+const withinTextLimit = (text: string): string => text.slice(0, MAX_TEXT_LENGTH).replace(ENDS_IN_HIGH_SURROGATE, "");
 
 /** A calculated value as a typed cell, or null for a blank. */
 export function typedValue(value: CellValue | undefined): XlsxCell | null {
