@@ -5,6 +5,7 @@ import { NO_FILTER, columnValues, hiddenRowsOf, withColumnFilter, withFilterButt
 import { withRowOrder, withSortMark } from "../../src/vue/sortView.js";
 import { TABLE_ID, withHeadings } from "../../src/vue/sheetHeadings.js";
 import { SpreadsheetError } from "../../src/engine/spreadsheet-errors.js";
+import { lcgBelow } from "../engine/seededRandom.ts";
 
 const render = (values: unknown[][]): string => withHeadings(XLSX.utils.sheet_to_html(XLSX.utils.aoa_to_sheet(values), { id: TABLE_ID, editable: false }));
 const shownRowNumbers = (html: string): number[] => [...html.matchAll(/id="spreadsheet-table-row-(\d+)"/g)].map((match) => Number(match[1]));
@@ -152,17 +153,8 @@ describe("hiddenRowsOf and withoutRows, generated sheets", () => {
   const MAX_COLS = 3;
   const TEXTS = ["", "a", "b", "c"];
 
-  // A small deterministic generator, so a failing seed reproduces.
-  const generator = (seed: number) => {
-    const state = { value: seed || 1 };
-    return (limit: number): number => {
-      state.value = (state.value * 1_103_515_245 + 12_345) % 2_147_483_648;
-      return state.value % limit;
-    };
-  };
-
   it(`shows the header and exactly the rows every filter keeps, sorted or not (seed ${SEED})`, () => {
-    const next = generator(SEED);
+    const next = lcgBelow(SEED);
     Array.from({ length: ROUNDS }).forEach(() => {
       const width = 1 + next(MAX_COLS);
       const texts = Array.from({ length: 1 + next(MAX_ROWS) }, (_, row) =>
@@ -179,11 +171,11 @@ describe("hiddenRowsOf and withoutRows, generated sheets", () => {
       const order = texts
         .map((_, row) => row)
         .slice(1)
-        .reverse();
+        .toReversed();
       const html = withoutRows(withRowOrder(render(texts), next(2) === 0 ? order : []), hidden);
       const context = JSON.stringify({ texts, filters: [...filters].map(([col, set]) => [col, [...set]]) });
       assert.deepEqual(
-        [...shownRowNumbers(html)].sort((a, b) => a - b),
+        [...shownRowNumbers(html)].toSorted((a, b) => a - b),
         expected.map((row) => row + 1),
         context,
       );

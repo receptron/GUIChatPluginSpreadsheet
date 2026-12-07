@@ -95,6 +95,17 @@ describe("dataProfile", () => {
   });
 });
 
+const long = (prefix: string, index: number): string => `${prefix} ${index} ${"long ".repeat(20)}`;
+
+const wide = (name: string): SpreadsheetSheet =>
+  sheet(
+    [
+      Array.from({ length: PROFILE_COLUMNS }, (_, index) => ({ v: `A rather long column header ${index}` })),
+      Array.from({ length: PROFILE_COLUMNS }, () => ({ v: "some text value" })),
+    ],
+    name,
+  );
+
 describe("dataProfileNote", () => {
   it("writes each column's kind, counts and summaries", () => {
     const note = dataProfileNote(profileOf([SALES]));
@@ -116,9 +127,8 @@ describe("dataProfileNote", () => {
   });
 
   it("stays within its length for one sheet of long columns, cutting columns and naming them", () => {
-    const long = (prefix: string, index: number): string => `${prefix} ${index} ${"long ".repeat(20)}`;
     const rows = [Array.from({ length: PROFILE_COLUMNS }, (_, col) => ({ v: long("Header", col) }))].concat(
-      Array.from({ length: 3 }, (_, row) => Array.from({ length: PROFILE_COLUMNS }, (_, col) => ({ v: row === 0 ? col : long(`Value ${row}`, col) }))),
+      Array.from({ length: 3 }, (_, row) => Array.from({ length: PROFILE_COLUMNS }, (_cell, col) => ({ v: row === 0 ? col : long(`Value ${row}`, col) }))),
     );
     const note = dataProfileNote(profileOf([sheet(rows)]));
     assert.ok(note.length <= PROFILE_CHAR_LIMIT, `${note.length} characters`);
@@ -144,14 +154,6 @@ describe("dataProfileNote", () => {
   });
 
   it("stops adding sheets past its length, always writing the first, and names the sheets left out", () => {
-    const wide = (name: string): SpreadsheetSheet =>
-      sheet(
-        [
-          Array.from({ length: PROFILE_COLUMNS }, (_, index) => ({ v: `A rather long column header ${index}` })),
-          Array.from({ length: PROFILE_COLUMNS }, () => ({ v: "some text value" })),
-        ],
-        name,
-      );
     const sheets = Array.from({ length: 12 }, (_, index) => wide(`Sheet${index}`));
     const note = dataProfileNote(profileOf(sheets));
     assert.match(note, /Sheet "Sheet0"/);

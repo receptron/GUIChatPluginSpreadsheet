@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
 import { copyIsTables, displayTexts, rangeAsTsv, tsvField } from "../../src/vue/copyRange.js";
 import { shownWorksheet } from "../../src/vue/shownSheet.js";
+import { lcgBelow } from "../engine/seededRandom.ts";
 
 describe("tsvField", () => {
   it("leaves plain text alone", () => {
@@ -90,15 +91,6 @@ describe("displayTexts, generated sheets", () => {
     false,
   ];
 
-  // A small deterministic generator, so a failing seed reproduces.
-  const generator = (seed: number) => {
-    const state = { value: seed || 1 };
-    return (limit: number): number => {
-      state.value = (state.value * 1_103_515_245 + 12_345) % 2_147_483_648;
-      return state.value % limit;
-    };
-  };
-
   const ENTITIES: Record<string, string> = { "&lt;": "<", "&gt;": ">", "&quot;": '"', "&apos;": "'", "&amp;": "&" };
   const decode = (html: string): string =>
     html
@@ -113,7 +105,7 @@ describe("displayTexts, generated sheets", () => {
   };
 
   it(`matches the text the rendered table shows, cell for cell (seed ${SEED})`, () => {
-    const next = generator(SEED);
+    const next = lcgBelow(SEED);
     Array.from({ length: ROUNDS }).forEach(() => {
       const rows = Array.from({ length: 1 + next(MAX_ROWS) }, () => Array.from({ length: 1 + next(MAX_COLS) }, () => VALUES[next(VALUES.length)]));
       const rendered = renderedTexts(rows);

@@ -27,6 +27,8 @@ describe("describeValue", () => {
   });
 });
 
+const dependentsProblem = (what: string): string => `dependents must be a list of cells such as ["Summary!B4"], not ${what}.`;
+
 describe("askedCells", () => {
   it("asks for nothing when the field is absent or null", () => {
     assert.deepEqual(askedCells("explain", undefined), NOTHING);
@@ -39,11 +41,10 @@ describe("askedCells", () => {
   });
 
   it("says what was wrong with a field that is not a list", () => {
-    const expected = (what: string): string => `dependents must be a list of cells such as ["Summary!B4"], not ${what}.`;
-    assert.deepEqual(askedCells("dependents", "A1"), { requests: [], problems: [expected('the text "A1"')] });
-    assert.deepEqual(askedCells("dependents", { cell: "A1" }), { requests: [], problems: [expected("an object")] });
-    assert.deepEqual(askedCells("dependents", 3), { requests: [], problems: [expected("the number 3")] });
-    assert.deepEqual(askedCells("dependents", false), { requests: [], problems: [expected("false")] });
+    assert.deepEqual(askedCells("dependents", "A1"), { requests: [], problems: [dependentsProblem('the text "A1"')] });
+    assert.deepEqual(askedCells("dependents", { cell: "A1" }), { requests: [], problems: [dependentsProblem("an object")] });
+    assert.deepEqual(askedCells("dependents", 3), { requests: [], problems: [dependentsProblem("the number 3")] });
+    assert.deepEqual(askedCells("dependents", false), { requests: [], problems: [dependentsProblem("false")] });
   });
 
   it("keeps the texts of a list and names each entry that is not one, by its place", () => {
@@ -72,6 +73,8 @@ describe("a list with holes", () => {
   });
 });
 
+const goalSeekProblem = (what: string): string => `goalSeek must be a list such as [${GOAL_SEEK_SHAPE}], not ${what}.`;
+
 describe("askedGoalSeeks", () => {
   it("asks for nothing when the field is absent or null", () => {
     assert.deepEqual(askedGoalSeeks(undefined), NOTHING);
@@ -87,9 +90,8 @@ describe("askedGoalSeeks", () => {
   });
 
   it("says what was wrong with a field that is not a list", () => {
-    const expected = (what: string): string => `goalSeek must be a list such as [${GOAL_SEEK_SHAPE}], not ${what}.`;
-    assert.deepEqual(askedGoalSeeks({ cell: "B1", value: 3, changing: "A1" }), { requests: [], problems: [expected("an object")] });
-    assert.deepEqual(askedGoalSeeks("B1"), { requests: [], problems: [expected('the text "B1"')] });
+    assert.deepEqual(askedGoalSeeks({ cell: "B1", value: 3, changing: "A1" }), { requests: [], problems: [goalSeekProblem("an object")] });
+    assert.deepEqual(askedGoalSeeks("B1"), { requests: [], problems: [goalSeekProblem('the text "B1"')] });
   });
 
   it("names each entry that is not an object", () => {

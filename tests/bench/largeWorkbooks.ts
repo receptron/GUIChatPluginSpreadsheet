@@ -108,17 +108,18 @@ const fullColumn = (letter: string): string => `${letter}1:${letter}${LAST_ROW}`
 const hugeExpressions = (rows: number): SheetData[] => [
   {
     name: "H",
-    data: rowNumbers(rows).map((r) => [
-      `g${r % KEY_GROUPS}`,
-      (r * VALUE_STEP) % VALUE_MODULUS,
-      ...(r === 1
-        ? [
-            formula(`=SUMPRODUCT(--(${fullColumn("A")}="g1"),${fullColumn("B")})`),
-            formula(`=SUMPRODUCT((${fullColumn("B")}>5)*${fullColumn("B")})`),
-            formula(`=SUMPRODUCT(--ISBLANK(${fullColumn("A")}))`),
-          ]
-        : []),
-    ]),
+    data: rowNumbers(rows).map((r) =>
+      [
+        [`g${r % KEY_GROUPS}`, (r * VALUE_STEP) % VALUE_MODULUS],
+        r === 1
+          ? [
+              formula(`=SUMPRODUCT(--(${fullColumn("A")}="g1"),${fullColumn("B")})`),
+              formula(`=SUMPRODUCT((${fullColumn("B")}>5)*${fullColumn("B")})`),
+              formula(`=SUMPRODUCT(--ISBLANK(${fullColumn("A")}))`),
+            ]
+          : [],
+      ].flat(),
+    ),
   },
 ];
 
