@@ -16,11 +16,13 @@ A `'` inside is doubled. ADDRESS uses this rule in both reference styles.
 
 ## Approach
 
-- `src/engine/sheetNameQuoting.ts`: the pure rule, `quotedSheetName`. ADDRESS and CELL("address") both call it (CELL writes no book name, so its sheet prefix is read as ADDRESS's is).
+- `src/engine/sheetNameQuoting.ts`: the pure rules. `quotedSheetName` for ADDRESS; `quotedSheetNameAfterBook` for CELL("address").
+- CELL("address") does not share ADDRESS's rule. Excel writes the book before the sheet there (`[Book1]A1!$A$1`), where no name reads as a reference, so it quotes only a name outside the bare run. The engine writes no book; it writes the sheet as Excel does after one. The engine's INDIRECT reads either form back.
 - Locale splits follow Mac ja-JP: other locales' boolean names and R1C1 letters stay bare.
 
 ## Verification
 
 - census2 old against new over the touched goldens.
 - Old against new over generated sheet names; every changed answer explained by the rule.
-- A permanent test: the generator and the property (quoted exactly when the rule says, unquoting gives the name back).
+- The CELL("address") recordings, with the book name taken off, old against new.
+- A permanent test: the generator and the property (a name that only begins like a reference is bare; unquoting gives the name back; ADDRESS's text, then CELL's, reads back to the sheet through INDIRECT).
