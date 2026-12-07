@@ -21,8 +21,11 @@ full-width digit is a digit (`\p{N}`, so not first).
 This is the same spelling #864 gave a bare sheet name (`UNQUOTED_SHEET_NAME`). So the rule becomes one shared
 definition, `src/engine/nameCharacters.ts`:
 
-- `NAME_CHARACTERS` (letters, digits, `_`, `.`) and `NAME_SOURCE` (a name, as a regex source, `u` flag);
-- `isNameCharacter(char)` and `isNameSpelling(text)`, pure.
+- `WORD_CHARACTERS` (letters, digits, `_`: what `\w` is for ASCII), `NAME_CHARACTERS` (with `.`) and
+  `NAME_SOURCE` (a name, as a regex source, `u` flag);
+- `isNameSpelling(text)`; `characterBefore(text, at)` and `followsNameCharacter(text, at)`, which keep a
+  surrogate pair (`𠮷`) whole; `matchesStartingNames` / `matchStartingName`, which drop a call's match that
+  continues a longer name. All pure.
 
 `sheetReference.ts` takes its `UNQUOTED_SHEET_NAME*` constants from it rather than spelling them again.
 
@@ -40,6 +43,10 @@ definition, `src/engine/nameCharacters.ts`:
 - existing Unicode copies of the same spelling (`evaluator`, `implicitIntersection`, `sheetRangeEnds`) import it.
 
 For ASCII text `\p{L}` and `\p{N}` are `A-Za-z` and `0-9`, so an ASCII-only formula reads exactly as before.
+
+The case-insensitive call patterns (`OFFSET(`, `CHOOSE(`, `ROWS(`, `LAMBDA(` …) keep their ASCII regex as it
+was and pass their matches through `matchesStartingNames` instead of taking the `u` flag: under `i` and `u`
+together a regex folds `ſ` to `s` and the Kelvin sign to `k`, so `=ROWſ(A:A)` would be read as ROWS.
 
 Left out, deliberately:
 
