@@ -16,6 +16,9 @@ describe("looksNumeric", () => {
     "$1,234.00",
     "€9",
     "¥1,000",
+    "¥-1,235",
+    "$-5.00",
+    "-¥0",
     "1,000€",
     "1,000円",
     "1E+06",
@@ -53,6 +56,9 @@ describe("looksNumeric", () => {
     "1,2,3",
     "1,23.4",
     "1234,567",
+    "-¥-5",
+    "¥--5",
+    "¥-",
   ])("reads %j as text", (text) => {
     expect(looksNumeric(text)).toBe(false);
   });
