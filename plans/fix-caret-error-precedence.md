@@ -14,12 +14,14 @@ Issue #953 (part of #680).
 ## Change
 
 1. `src/engine/subnormalPower.ts`: a pure `reciprocalPower(base, exponent)` for exponents outside the
-   multiply loop — 0 when the exponent is negative and `base^|exponent|` is not finite, else `Math.pow`.
+   multiply loop — 0 when the exponent is negative and `base^|exponent|` overflows to an infinity, else
+   `Math.pow` (NaN passes through).
    `power` in `math-ops.ts` routes the non-loop branch through it.
 2. Unit tests for the rule in both directions (overflowing / finite magnitude, positive exponent,
    integer exponents untouched, NaN/Infinity inputs).
 3. `tests/engine/test_caretPrecedence.ts`: the reference evaluator flushes `*` and `/` subnormal
-   results and takes the same power rule.
+   results and takes the same power rule — only the zero decision, keeping Math.pow's value, since a
+   reciprocal's last bits make cancelling expressions such as `(2^-0.5)^-4-4` disagree.
 
 ## Verification
 
