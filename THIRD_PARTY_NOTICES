@@ -46,8 +46,10 @@ Apache License 2.0 and used here under the Apache License 2.0, Copyright (c) 202
 - tests/engine/fixtures/convert-reference.json, the answers Excel saved in
   xlsx/tests/calc_tests/ENGINEERING/CONVERT.xlsx and CONVERT_issue_1725.xlsx, read by
   tests/tools/extract_convert_reference.py
-- every test source in tests/ whose comments say it holds answers Excel saved in IronCalc's test
-  workbooks
+- every JSON file in tests/engine/fixtures/ whose "source" names IronCalc, which includes those
+  holding answers from formulon's tests/oracle/external/ironcalc/golden (formulon's copy of IronCalc's
+  workbooks), and every test source in tests/ whose comments say it holds answers Excel saved in
+  IronCalc's test workbooks
 
 Formulon's NOTICE file:
 
