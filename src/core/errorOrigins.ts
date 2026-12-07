@@ -91,8 +91,13 @@ function indexByKey(cells: ErrorCell[]): Map<string, CodeColumns> {
     index.set(key, entry);
   });
   index.forEach((entry) => {
-    entry.columns = [...entry.byColumn.keys()].sort((a, b) => a - b);
-    entry.byColumn.forEach((column) => column.sort((a, b) => a.row - b.row));
+    entry.columns = [...entry.byColumn.keys()].toSorted((a, b) => a - b);
+    entry.byColumn.forEach((column, col) =>
+      entry.byColumn.set(
+        col,
+        column.toSorted((a, b) => a.row - b.row),
+      ),
+    );
   });
   return index;
 }
@@ -185,5 +190,5 @@ export function errorOrigins(cells: ErrorCell[], workbookSheets: readonly string
     counts.set(origin, (counts.get(origin) ?? 0) + 1);
   });
   // Origins first in the order given, so cells that cause as many keep that order.
-  return cells.flatMap((cell) => (counts.has(cell) ? [{ cell, dependents: (counts.get(cell) ?? 1) - 1 }] : [])).sort((a, b) => b.dependents - a.dependents);
+  return cells.flatMap((cell) => (counts.has(cell) ? [{ cell, dependents: (counts.get(cell) ?? 1) - 1 }] : [])).toSorted((a, b) => b.dependents - a.dependents);
 }
