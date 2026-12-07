@@ -5,6 +5,7 @@ import { functionRegistry } from "../../src/engine/registry.js";
 import { excelStoredFormula } from "../../src/vue/xlsxFormula.js";
 import { formulaTokens } from "../../src/engine/formulaTokens.js";
 import { EXCEL_FUNCTION_NAMES, PREFIXED_FUNCTION_NAMES, WORKSHEET_ONLY_FUNCTION_NAMES } from "../../src/vue/excelFunctionNames.js";
+import { BARE_FUNCTION_NAMES } from "../../src/vue/excelBareFunctionNames.js";
 
 describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
   it("writes a formula of Excel's own functions without its =", () => {
@@ -178,5 +179,15 @@ describe("excelFunctionNames", () => {
       [...PREFIXED_FUNCTION_NAMES, ...WORKSHEET_ONLY_FUNCTION_NAMES].filter((name) => !EXCEL_FUNCTION_NAMES.has(name)),
       [],
     );
+  });
+
+  it("saves each of Excel's functions in exactly one spelling: bare, _xlfn. or _xlfn._xlws.", () => {
+    const spellings = [BARE_FUNCTION_NAMES, [...PREFIXED_FUNCTION_NAMES], [...WORKSHEET_ONLY_FUNCTION_NAMES]].flat();
+    assert.equal(new Set(spellings).size, spellings.length);
+    assert.deepEqual(spellings.toSorted(), [...EXCEL_FUNCTION_NAMES]);
+  });
+
+  it("lists the bare names in the order the full list is kept in", () => {
+    assert.deepEqual(BARE_FUNCTION_NAMES, BARE_FUNCTION_NAMES.toSorted());
   });
 });
