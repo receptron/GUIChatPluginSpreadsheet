@@ -5,7 +5,7 @@
 import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
 import { columnHeadingIdOf } from "./sheetHeadings";
 
-export type SortDirection = "ascending" | "descending";
+type SortDirection = "ascending" | "descending";
 
 export interface SortState {
   col: number;
@@ -76,7 +76,7 @@ export function withRowOrder(html: string, order: readonly number[]): string {
   return [html.slice(0, body.index), body[1], ...shown, body[3], html.slice(end)].join("");
 }
 
-export const SORTED_HEADING_CLASS = "ss-sorted";
+const SORTED_HEADING_CLASS = "ss-sorted";
 
 /** `html` with the sorted column's letter marked with the direction, for the eye and for `aria-sort`. */
 export function withSortMark(html: string, { col, direction }: SortState): string {
