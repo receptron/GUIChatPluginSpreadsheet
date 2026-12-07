@@ -22,13 +22,20 @@ disjoint and their union is `EXCEL_FUNCTION_NAMES`).
   changes, and the save-conflict choice. View passes in what it owns (the active sheet, closing the cell
   editor, emitting `updateResult`).
 - `CellEditorBar.vue`: the bottom cell editor (type radio, value/formula/format inputs, Update, close).
-- Smaller pieces where needed to land well under the limit.
+
+Both are moved verbatim apart from the plumbing: `props.selectedResult` becomes a getter, the two places that
+closed the cell editor when it was open call one `closeCellEditor` View passes in, and the bar's inputs bind
+through `defineModel` to the same refs `useMiniEditor` returns.
 
 The published API stays: `src/vue/index.ts` exports, View's `selectedResult` prop and `updateResult` emit.
 
-Proof: identical `yarn test` / `yarn test:engine` pass counts before and after; the demo (`yarn dev`) driven
-in a browser on the old and the new tree with screenshots and console logs, exercising editing (cell
-editor and JSON editor), selection and copy, formulas, find, sort, filter, column resize and download.
+Proof: identical `yarn test` / `yarn test:engine` pass counts before and after. A Playwright scenario drives
+the demo (`yarn dev`) on the old and the new tree — cell editor, arrow keys, formulas, shift-selection and
+copy, find, sort, filter, download, the JSON editor (valid and invalid), switching samples — and a scratch
+host page providing a fake runtime for the file-backed paths the demo cannot reach (load, save, a change made
+elsewhere, the held-change notice, both conflict choices, sheet tabs, external links). At each step it records
+the card's DOM, input values, focus and the host's dispatch log, and the two runs are compared step by step,
+along with screenshots and console logs. The scenario is checked to fail when the moved code is broken.
 
 ## Out of scope
 
