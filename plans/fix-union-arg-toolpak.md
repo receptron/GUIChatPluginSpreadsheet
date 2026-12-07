@@ -14,14 +14,17 @@ functions (SUM, COUNT, AND) reading the areas. A single bracketed area is read a
 - `src/engine/unionArguments.ts`: drop GCD, LCM, MULTINOMIAL from the union readers, and make
   `readsUnionAreas` false for any function `isToolPakFunction` names, so the rule holds for a ToolPak
   function added to a list later.
-- A union reaching such a function then takes the existing path: a union has no value (`#VALUE!`).
+- `src/engine/functions/statistical.ts`: GCD, LCM and MULTINOMIAL's handler (`overWholeNumbers`) no longer
+  splits a union argument into its areas; the union is read as a value, which it has none of (`#VALUE!`),
+  as IMSUM and IMPRODUCT already read it. A single bracketed area is still one reference.
 
 ## Tests
 
 - `tests/engine/test_unionValues.ts`: the registry check counts ToolPak functions as decided by the
   rule; the GCD example becomes `#VALUE!`; a property over generated unions: every ToolPak function
   answers `#VALUE!` for a union at any place, and its answer for a single bracketed area is unchanged.
-- Recorded cases: the `union_args` recordings through `recordedExcelCases.ts`.
+- `tests/engine/test_unionArgumentsExcel.ts` + `fixtures/union-arguments-excel.json`: every `union_args`
+  recording through `recordedExcelCases.ts`.
 
 ## Verification
 
