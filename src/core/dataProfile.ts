@@ -63,7 +63,7 @@ const widened = (range: UsedRange | null, row: number, col: number): UsedRange =
     : { top: range.top, left: Math.min(range.left, col), bottom: row, right: Math.max(range.right, col) };
 
 /** The smallest range holding every cell that is not blank, or null when every cell is. */
-export function usedRange(place: Place): UsedRange | null {
+function usedRange(place: Place): UsedRange | null {
   const { rows, cols } = gridSize(place);
   const indices = (count: number): number[] => Array.from({ length: count }, (_, index) => index);
   return indices(rows).reduce<UsedRange | null>(
@@ -82,7 +82,7 @@ const columnsOf = (range: UsedRange): number[] => Array.from({ length: range.rig
 const rowsBelow = (range: UsedRange, from: number): number[] => Array.from({ length: range.bottom - from + 1 }, (_, index) => from + index);
 
 /** Whether the range's first row is a header: all typed text, over at least one cell that is not text. */
-export function hasHeaderRow(place: Place, range: UsedRange): boolean {
+function hasHeaderRow(place: Place, range: UsedRange): boolean {
   if (range.bottom === range.top) return false;
   const filled = columnsOf(range).filter((col) => !isBlankAt(place.workbook, place.sheet, range.top, col));
   if (!filled.every((col) => isTypedText(place, range.top, col))) return false;
