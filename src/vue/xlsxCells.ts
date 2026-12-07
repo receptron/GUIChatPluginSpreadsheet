@@ -95,7 +95,7 @@ const addressOf = (row: number, col: number): string => `${indexToColumn(col)}${
 const rangeOf = (area: SpillArea["area"]): string => `${addressOf(area.top, area.left)}:${addressOf(area.bottom, area.right)}`;
 
 /** Each cell a table covers, its anchor included, by `row,col`, with that table. */
-export function spillIndex(spills: readonly SpillArea[]): ReadonlyMap<string, SpillArea> {
+function spillIndex(spills: readonly SpillArea[]): ReadonlyMap<string, SpillArea> {
   const index = new Map<string, SpillArea>();
   spills.forEach((spill) => {
     const { top, left, bottom, right } = spill.area;
@@ -113,7 +113,7 @@ function storedFormulaAt(formula: string | null, table: SpillArea | undefined, r
 }
 
 /** One cell of `sheet` at `row`, `col`, or null for a blank. `tables` is `spillIndex(sheet.spills)`. */
-export function xlsxCellAt(sheet: SheetForExport, tables: ReadonlyMap<string, SpillArea>, row: number, col: number): XlsxCell | null {
+function xlsxCellAt(sheet: SheetForExport, tables: ReadonlyMap<string, SpillArea>, row: number, col: number): XlsxCell | null {
   const stored = sheet.stored[row]?.[col];
   const value = sheet.values[row]?.[col];
   const { formula } = writtenOf(stored);
