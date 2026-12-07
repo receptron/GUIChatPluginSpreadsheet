@@ -29,6 +29,7 @@ Not recorded on ja-JP, taken from the en-US rule `DOLLAR` already follows: the r
 - `src/engine/numberText.ts`: add `yenText(number, decimals)` beside `dollarText`; both share one helper deciding whether the negative form is written.
 - `src/engine/functions/number-text.ts`: `DOLLAR` calls `yenText` with 0 default decimals; register `USDOLLAR` there with `dollarText` and 2 default decimals.
 - `src/engine/functions/aliases.ts`: drop the `USDOLLAR` alias.
+- `src/vue/numericCell.ts`: the table right-aligns cells that look like amounts. `($1,234.50)` did; `¥-1,235` did not, since the rule wanted the sign before the currency. Let the sign also come right after a leading currency, so a column of `DOLLAR` answers still lines up.
 - Tests: the recorded ja-JP cases, `yenText`'s sign rule, and a generated old-vs-new property (yen text is the dollar text with the symbol, sign form and default decimals swapped). Update tests that pinned the en-US `DOLLAR` form.
 
 ## Verification
