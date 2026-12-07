@@ -31,17 +31,20 @@ body, each parameter by its bracketed argument. Three rules get in the way of a 
    evaluated; IF evaluates only the branch it takes, so a recursion stops where its condition says.
 
 There is still one evaluator: `LAMBDA.APPLY` writes the same `(callee)(arguments)` text that was written before
-and hands it to the same evaluation. It holds each argument without a LAMBDA in it as LET binds a value
-(`bindingFor`), so a recursion evaluates `n-1` once per level instead of writing it out again at each one.
-A deferred call nested past a fixed depth answers `#NUM!`, as Microsoft documents for too many recursive calls,
-instead of exhausting the stack.
+and hands it to the same evaluation. A LAMBDA among its callee and arguments is written without the brackets
+around it, or a recursion would wrap it in one more pair at every level. A deferred call nested past a fixed depth,
+or one whose body exhausts the stack sooner, answers `#NUM!`, as Microsoft documents for too many recursive calls.
+(Holding each argument's value once, as LET does, was tried and dropped: a held value in IF's condition may be a
+table, so IF evaluated both branches and the recursion never stopped.)
 
 ## Excel's answers
 
 Recordings (`lambda_reference_params`, all locales): a parameter bound to a cell or range and called is
 `#REF!`, bound to a value `#VALUE!` — unchanged. Microsoft's LAMBDA page: a wrong argument count is `#VALUE!`;
 too many recursive calls `#NUM!`; a LAMBDA left uncalled in a cell `#CALC!`. No recording passes a LAMBDA into a
-user LAMBDA or recurses; those follow the documented rules.
+user LAMBDA; those follow the documented rules. Mac ja-JP records self-application (`value_fix_misc`):
+`LET(f,LAMBDA(g,n,IF(n>10,n,g(g,n+1))),f(f,1))` is 11 and the unbounded `LET(f,LAMBDA(g,n,g(g,n+1)),f(f,1))` is
+`#NUM!` — both `#NAME?` before.
 
 | formula | answer |
 |---|---|
