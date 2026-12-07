@@ -11,13 +11,13 @@ Part of #680, row 13 of the f3ca663e census ranking.
 ## Changes
 
 1. `src/engine/scriptDigits.ts` (pure): the digits of other scripts NUMBERVALUE reads, as ASCII. `numberText.ts` imports it; the VALUE handler folds its text through it before reading.
-2. `src/engine/clockText.ts`: the `h:m.F:x` form. F must be a written field (two digits, or three or four worth at least 100), x likewise; the overflow rule counts F as the seconds.
+2. `src/engine/clockText.ts`: the `h:m.F:x` form, read as `h:m:F.F`. F is a seconds field as `h:m:s` writes one (one or two digits); x is a written field (two digits, or three or four worth at least 100). It is tried before the other forms, which still read any text it does not.
 3. `src/engine/timeText.ts`: the split points of a time followed by a date include the place right after a `-` that ends a time standing alone; the date after a time also reads `m-d`.
 
 ## Left out (unrecorded)
 
 - `VALUE("5-5")` alone stays no value: no recording covers a dash month-day without a time.
-- A time closed by `/` or `:` and followed by a date (`1:30/5/5`), and a date-time followed by `-` and a date.
+- A time closed by `/` or `:` and followed by a date (`1:30/5/5`). A date and time followed by `-` and a date reads and leaves out the last date, as one after a blank already does.
 - Other scripts' digits in arithmetic on text and in criteria.
 
 ## IronCalc ISO-date cases
