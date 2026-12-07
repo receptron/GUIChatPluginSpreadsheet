@@ -19,7 +19,7 @@ order, row by row. A cell the engine refused (#ERROR!) is answered as before for
 - byte-text.ts: PHONETIC reads every cell of the area (`areaCellGrid`, from #992) through it.
 
 Decided (no recording): the order across a several-column range is row by row, as every other reading of a
-range in the engine; a union keeps reading its first area, as before.
+range in the engine; a union keeps reading its first area's top-left cell, as before.
 
 ## Proof
 
