@@ -67,7 +67,7 @@ export interface NamedCell {
 const EXCEL_SHEET_TEXT = `Excel's rows run 1 to ${EXCEL_SHEET.rows} and its columns A to XFD`;
 
 /** Whether a zero-based place is one of Excel's cells. */
-export const isOnExcelSheet = (row: number, col: number): boolean => row >= 0 && col >= 0 && row < EXCEL_SHEET.rows && col < EXCEL_SHEET.columns;
+const isOnExcelSheet = (row: number, col: number): boolean => row >= 0 && col >= 0 && row < EXCEL_SHEET.rows && col < EXCEL_SHEET.columns;
 
 /** The cell `written` names (`Summary!B4`, or `B4` on the first sheet), or the sentence saying why there is none. */
 export function locateCell(workbook: Workbook, written: string): NamedCell | string {

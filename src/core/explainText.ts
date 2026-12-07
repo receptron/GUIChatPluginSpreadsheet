@@ -28,7 +28,7 @@ export function cellName(sheet: string, row: number, col: number, ownSheet: stri
   return `${sheetPrefix(sheet, ownSheet)}${indexToColumn(col)}${row + 1}`;
 }
 
-export function sheetPrefix(sheet: string, ownSheet: string): string {
+function sheetPrefix(sheet: string, ownSheet: string): string {
   if (sheet === ownSheet) return "";
   return UNQUOTED_NAME.test(sheet) ? `${sheet}!` : `'${sheet.replace(/'/g, "''")}'!`;
 }

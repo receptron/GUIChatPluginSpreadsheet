@@ -12,7 +12,7 @@ import { cut, EXPLAIN_QUOTE_LIMIT, valueText } from "./explainText";
 /** The profile stops adding sheets past this many characters; the first sheet is always written. */
 export const PROFILE_CHAR_LIMIT = 4000;
 /** A minimum, maximum or mean is written to this many significant digits. */
-export const PROFILE_SIGNIFICANT_DIGITS = 6;
+const PROFILE_SIGNIFICANT_DIGITS = 6;
 const ISO_DATE = "YYYY-MM-DD";
 
 const shortNumber = (value: number): string => compactNumberText(Number(value.toPrecision(PROFILE_SIGNIFICANT_DIGITS)));
@@ -47,7 +47,7 @@ function counts(profile: ColumnProfile): string[] {
   return [...distinct, ...formulas, ...blanks, ...errors];
 }
 
-export function columnText({ col, header, profile }: ProfiledColumn): string {
+function columnText({ col, header, profile }: ProfiledColumn): string {
   const name = header === null || header === "" ? indexToColumn(col) : `${indexToColumn(col)} "${cut(header)}"`;
   return `${name}: ${[kindText(profile), ...counts(profile), ...summaries(profile)].join(", ")}.`;
 }
@@ -85,7 +85,7 @@ function fittingCount(texts: string[], room: number): number {
 
 /** A sheet's text within `room` characters, its columns cut where they no longer fit and counted;
  *  null when not even its lead, problems and a count of columns fit. */
-export function sheetText(sheet: SheetProfile, room = Infinity): string | null {
+function sheetText(sheet: SheetProfile, room = Infinity): string | null {
   if (sheet.range === null) {
     const empty = `Sheet "${cut(sheet.name)}": empty.`;
     return empty.length <= room ? empty : null;
