@@ -63,7 +63,7 @@ const COLUMN_HEADING_ID = /id="spreadsheet-table-col-([A-Z]+)"/g;
 /** The columns whose letters the table shows, in order. */
 export const headingColumns = (html: string): number[] => [...html.matchAll(COLUMN_HEADING_ID)].flatMap((match) => (match[1] ? [columnToIndex(match[1])] : []));
 
-export const FIXED_TABLE_CLASS = "ss-fixed";
+const FIXED_TABLE_CLASS = "ss-fixed";
 const TABLE_OPEN = /<table([^>]*)>/;
 
 /** `html` with `sheet`'s widths: a column group giving each column its width, and the table laid out
@@ -80,7 +80,7 @@ export function withColumnWidths(html: string, sheet: SheetWidths): string {
   );
 }
 
-export const RESIZE_HANDLE_CLASS = "ss-col-resize";
+const RESIZE_HANDLE_CLASS = "ss-col-resize";
 export const RESIZE_COLUMN_ATTRIBUTE = "data-resize-col";
 const COLUMN_HEADING = /(<th scope="col" id="spreadsheet-table-col-([A-Z]+)"[^>]*>[\s\S]*?)<\/th>/g;
 

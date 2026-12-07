@@ -144,7 +144,7 @@ function nextLevel(index: ReaderIndex, level: (FormulaCell | Place)[], found: Se
       return next.length > room;
     }),
   );
-  return next.sort((a, b) => readingOrder(a.cell, b.cell));
+  return next.toSorted((a, b) => readingOrder(a.cell, b.cell));
 }
 
 /** Adds each level's dependents to `dependents`, out from `level`, until a level finds none or
