@@ -38,6 +38,9 @@ close or closer about as often, so copying them would trade one rounding for ano
 
 - Census old vs new over every golden calling CONVERT (Mac en-US, Mac ja-JP, Win ja-JP, IronCalc): none lost.
 - Old/new differential over generated values and every pair of temperature names: each changed answer is
-  one of the three direct pairs and is at least as close to the exact value as the old one.
-- Permanent tests: the rule's pairs in both directions, the recorded answer exactly, and a seeded property
-  that the direct pairs are within one rounding of the exact value.
+  one of the three direct pairs. The direct answer is within a few roundings of the exact value (away from a
+  cancellation near absolute zero), where the Celsius route was off by many roundings; in a small share of changed answers the old route happened to land
+  one rounding closer.
+- Permanent tests: the rule's pairs in both directions, the recorded answers exactly, and a seeded property
+  (a scale to itself is exact, kelvin to Rankine and back within a rounding). test_convert's recorded
+  tolerance is tightened so it no longer hides the kK→Rank error.
