@@ -7,7 +7,7 @@
    - 0: the Japanese era for `e`/`g`/`r` when the tag names Japanese or no region (`0`, `1`,
      `[$-D000000]`); else the Gregorian year. Names of the tag's language.
    - 1: Gregorian, names of the tag's language. 2: Gregorian, English names.
-   - 3: the Japanese era; `y`/`yy`/`yyyy` write the era year padded to two digits. ja-JP names.
+   - 3: the Japanese era; `y`/`yy`/`yyyy` write the era year padded to two digits. Names of the tag's language.
    - 4 (Taiwan): every year code writes the four-digit Gregorian year, `g` nothing; Chinese names (`三月 星期二`).
    - 5 (Korean): `y` the Tangun year (Gregorian + 2333), `e` the Gregorian year, `g` nothing; ja-JP names.
    - 7 (Thai): `y` the Buddhist year (Gregorian + 543), `e` the Gregorian year, `g` nothing; the tag's names.
