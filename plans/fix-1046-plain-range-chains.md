@@ -18,8 +18,9 @@ Excel reads a range chain operand by operand, each reference on its own sheet: a
 bare end on the formula's sheet, except the second end of an area written after a sheet (`Sheet2!A1:B2`,
 `Sheet2!A:A`). References on two sheets make the range `#VALUE!`, as do the recorded neighbours
 (`sheet_whole_column_then_cell`, `ref3d_chain_into_sheet_ref`, `union_across_sheets`). A span of sheets
-(`Sheet2:Sheet3!A1`, with one area end `Sheet2:Sheet3!A1:B2`) stands alone: joined by `:` to anything more it is
-`#VALUE!` (the recorded `ref3d_*` chains). No golden records `A1:Sheet2!B2`; Excel's range operator over two sheets
+(`Sheet2:Sheet3!A1`, with one area end `Sheet2:Sheet3!A1:B2`) stands alone: joined by `:` to another reference it is
+`#VALUE!` (the recorded `ref3d_*` chains); alone before a value or an error, that operand decides as it does after
+any one reference (`Sheet2:Sheet3!A1:#N/A` is `#N/A`). No golden records `A1:Sheet2!B2`; Excel's range operator over two sheets
 answers `#VALUE!`, so that is the answer (decision recorded on #680).
 
 A name pairs with the operand before it before it may start a span: `A:B:Sheet2!C1` is the columns A:B joined to
@@ -27,7 +28,8 @@ A name pairs with the operand before it before it may start a span: `A:B:Sheet2!
 
 ## Approach
 
-- `rangeOperands.ts`: `chainSheet` answers `two sheets` for a span of sheets joined to more than its area's end; a
+- `rangeOperands.ts`: `chainSheet` answers `two sheets` for a span of sheets joined to more than its area's end among
+  the references before the deciding operand; a
   name already paired with the operand before it does not start a span. `isSheetRunInLongerChain` goes.
 - `rangeOperandBrackets.ts`: `withSheetedChainsWritten` covers every chain naming a sheet, written or not; the
   calculator's `readAsExcel` applies it before bounding, in place of `withRangeChainsOnOneSheet`.
