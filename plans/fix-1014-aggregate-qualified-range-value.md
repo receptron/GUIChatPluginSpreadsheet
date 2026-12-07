@@ -10,8 +10,10 @@ cannot resolve it.
 
 The reference test moves from `functions/statistical.ts` to a pure file, `cellReferenceArgument.ts`,
 unchanged except for one condition: what stands before the last `!` must be a sheet name as a reference
-writes it (`Data!`, `'My Sheet'!`). Anything else is no reference, so the argument is evaluated, and the
-range operator's value rule answers #VALUE!.
+writes it (`Data!`, `'My Sheet'!`), perhaps after the range's earlier ends (cells, columns, rows, each
+perhaps on a sheet). A value, text, call or bracket there is no reference, so the argument is evaluated,
+and the range operator's value rule answers #VALUE!. `TRUE:Sheet2!B2` and `5:Sheet2!B2` read as a span of
+sheets or a row end before this reader sees them, and keep main's #REF!.
 
 ## Recorded cases
 
