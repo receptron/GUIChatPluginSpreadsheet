@@ -28,8 +28,8 @@ It also includes data taken from Formulon at the same commit:
 
 The ported code was translated from C++ to TypeScript and adapted to this engine.
 
-The repository's tests also use material taken from third parties. It is not part of the npm
-package, which holds only dist and this file.
+The repository's tests also use material taken from third parties. The tests are not part of the
+npm package, which holds dist, this file, README.md and package.json.
 
 From Formulon at the same commit (Apache License 2.0):
 
