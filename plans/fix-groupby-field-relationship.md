@@ -27,7 +27,7 @@ GROUPBY's eighth argument, field_relationship, is read only as 0 (a hierarchy). 
 ## Verification
 
 - Recorded cases: the ja-JP `field_relationship_*` cases as a fixture, checked with `assertRecordedCase`.
-- Census old vs new over all four targets: the 25 cases newly match, none lost.
+- Census old vs new over all four targets: the field_relationship cases newly match, none lost.
 - Old/new differential over generated GROUPBY calls with field_relationship 0: identical. With 1: old is
   always `#VALUE!`, and new matches a brute-force reference ordering of whole rows.
 - Permanent generated test of the table order against that reference ordering (seed printed).
