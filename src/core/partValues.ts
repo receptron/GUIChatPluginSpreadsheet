@@ -7,7 +7,7 @@ import { calculateSheet, type FormulaValue, type FunctionDefinition, type SheetD
 import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
 import { classifyThrownError } from "../engine/formulaError";
 import { spreadsheetError } from "../engine/spreadsheet-errors";
-import type { CellCoordinates } from "../engine/registry";
+import type { CellCoordinates } from "../engine/cellCoordinates";
 
 const RECORDING_NAME = "Z.EXPLAIN.PARTS";
 
