@@ -11,7 +11,7 @@ Part of #680, row 17 of the f3ca663e census ranking.
 
 1. A comma after the point with a decimal placeholder after it is dropped. Before, it scaled by a thousand. A comma after the last placeholder still scales (`#,##0.0,`).
 2. Decimal fills: a zero at or after the last nonzero decimal digit writes nothing under `#` and a space under `?`, wherever it stands (`0.0#0` writes 1.5 as `1.50`). Before, a later `0` placeholder made the zeros before it show.
-3. Grouping with text between integer placeholders is no longer refused. A separator goes before each position whose count from the right is a multiple of three and that follows a digit. Every digit and every placeholder counts as one position, as formulon's renderer counts them. Adjacent placeholders keep the existing one-run grouping.
+3. Grouping with text between integer placeholders is no longer refused. The digits are grouped as one run, as adjacent placeholders group them. Each placeholder then keeps its own characters, and a separator goes to the placeholder whose digit follows it. So taking the text out leaves what the adjacent placeholders write.
 
 ## Left out
 
