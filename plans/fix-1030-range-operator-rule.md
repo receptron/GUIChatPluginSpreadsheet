@@ -31,14 +31,19 @@ The places that decided this from text by themselves now ask it:
 | `rangeOperandBrackets.ts` (formula reading) | its own chain walk and "one reference" test | a bracketed operand the classifier calls a reference loses its brackets unless the chain names a sheet |
 | `cellReferenceArgument.ts` (aggregates) | its own cell / sheet-prefix regexes | `wholeReference`, every end a cell, no brackets |
 | NPV / IRR / MIRR | `arg.includes(":")` sends the argument to the range reader | `readsAsRange` (`functions/cashFlowArgument.ts`): a whole reference, a union or a table; anything else is evaluated |
-| `answersTable` (registry) | any array operand made a table, `A1:5` included | a chain with an operand that is no reference is no table |
+| `answersTable` (registry) | any array operand made a table, `A1:5` included | a chain with an operand that is no reference (a value, an error, or a call still to answer) is evaluated, not read as a table |
 
 The evaluator asks at three moments, all the same question: when a formula is entered (so a function that reads its
 argument without evaluating it, such as ROWS, still meets the rule), before each call is evaluated (a value to the
 call's left decides first), and once the calls are written in (a call's answer is now an operand), before an error
 written among the operands is taken, since the range is read first.
 
-A call standing beside `:` is written in as the reference it answers (OFFSET, INDEX, and IF / CHOOSE / … through
+Before the formula is read, a choosing call (IF, CHOOSE, …) or an INDEX beside `:` is written in as the reference it
+answers, an area as well as a cell (`A1:IF(TRUE,B2:C3)` reads `A1:B2:C3`); INDEX over a whole row or column still
+follows only one cell, so no whole line is built cell by cell. Once written in, the chain is all references and is read
+as a range wherever it stands.
+
+During evaluation, a call standing beside `:` is written in as the reference it answers (OFFSET, INDEX, and IF / CHOOSE / … through
 `chosenAnswer`) and the formula is read afresh; one answering a value is evaluated as before. While a range waits on
 such a call, the formula is not read as an expression over arrays, which would read the call's value instead.
 `chosenArgument.ts`'s own reference reader takes a reference call only when the text is that one call
