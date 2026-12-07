@@ -29,10 +29,11 @@ notes nothing for loop finding. So all such places read alike.
 - `areaRuns(area, reach)` (new, pure, `src/engine/areaRuns.ts`) cuts an area into runs in reading
   order: the cells of one row inside the grid, and counts of consecutive places past it. Its cost
   follows the rows inside the grid, not the rows the area covers.
-- `collectRangeValues` reads the cells of each inside run as before, and fills each run past the grid
-  with the value one such place reads (`""` for the blank-keeping read, the reader's blank value for
+- `collectRangeValues`, for an area reaching below the grid's rows, reads the cells of each inside run
+  as before, and fills each run past the grid with the value one such place reads (`""` for the blank-keeping read, the reader's blank value for
   the raw read, nothing for the reads that skip blanks). The list it answers is the one it answered
-  before, element for element.
+  before, element for element. An area whose rows all lie in the grid's rows is read cell by cell as
+  before: listing runs there costs more than it saves (`yarn bench wholeColumns`).
 - `getRangeGrid` puts that list back in rows by the area's width instead of listing coordinates.
 - CONCAT and TEXTJOIN read a range reaching past the sheet as runs (`functions/textRuns.ts`, pure):
   its texts inside the sheet and counts of blank cells. A blank cell adds `""` to CONCAT and to a
