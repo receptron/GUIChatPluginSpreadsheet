@@ -15,7 +15,7 @@ Excel's text holds at most 32767 UTF-16 units. The engine refused an over-long C
 - New pure module `src/engine/textLengthCap.ts`: the constant `MAX_TEXT_LENGTH`, a table naming what each function does with an over-long answer, `withinTextCap(producer, text)` applying it, and `cutToTextCap(text)`.
 - REPT, CONCAT, TEXTJOIN, SUBSTITUTE, REPLACE and CONCATENATE route their answers through `withinTextCap`. REPT keeps checking the length before it builds the text, so a huge count never builds it.
 - `&`: each join is cut as it happens, left to right, since `&` is a binary operator. The translated expression wraps each join in a call bound to `cutToTextCap`; the concatenation allowlist strips that name as it strips the existing join call.
-- The .xlsx writer's own cut (`src/vue/xlsxCells.ts`) uses `cutToTextCap`.
+- The .xlsx writer (`src/vue/xlsxCells.ts`) takes its limit from `MAX_TEXT_LENGTH`. Its own cut stays: it also drops a lone high surrogate from text within the cap, which `cutToTextCap` leaves alone, so sharing it would change what is written.
 
 ## Left out
 
