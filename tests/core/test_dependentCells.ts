@@ -7,9 +7,8 @@ import { DEPENDENTS_CELLS, DEPENDENTS_LISTED, DEPENDENTS_TRACED, dependentCells,
 import { executeSpreadsheet } from "../../src/core/plugin.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { seededRandom } from "../engine/seededRandom.js";
+import { sheet, type Written } from "./writtenSheet.js";
 
-type Written = string | number | boolean;
-const sheet = (name: string, rows: Written[][]): SpreadsheetSheet => ({ name, data: rows.map((row) => row.map((v) => ({ v }))) });
 const dependentsOf = (sheets: SpreadsheetSheet[], cell: string): string => dependentCells(sheets, [cell])[0] ?? "";
 
 const WORKBOOK = [
@@ -160,7 +159,7 @@ describe(`every formula that reaches the cell through others is listed, and noth
           }
         });
       reach(`A${asked}`);
-      assert.deepEqual([...listed].sort(), [...expected].sort(), `seed ${baseSeed}: A${asked} in ${JSON.stringify(formulas)}`);
+      assert.deepEqual([...listed].toSorted(), [...expected].toSorted(), `seed ${baseSeed}: A${asked} in ${JSON.stringify(formulas)}`);
     });
   });
 });

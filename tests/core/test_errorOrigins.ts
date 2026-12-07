@@ -113,7 +113,7 @@ describe(`generated chains (seed ${baseSeed})`, () => {
       const cells = chains.flatMap((length, col) =>
         Array.from({ length }, (_, row) => cell("S", row, col, row === 0 ? "=NA()" : `=${String.fromCharCode(65 + col)}${row}+1`)),
       );
-      const expected = chains.map((length, col): [string, number] => [`S!0,${col}`, length - 1]).sort((a, b) => b[1] - a[1]);
+      const expected = chains.map((length, col): [string, number] => [`S!0,${col}`, length - 1]).toSorted((a, b) => b[1] - a[1]);
       assert.deepEqual(originsOf(cells), expected, `seed ${baseSeed}: chains ${JSON.stringify(chains)}`);
     });
   });

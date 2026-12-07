@@ -10,6 +10,7 @@ import {
   TABLE_ID,
   withHeadings,
 } from "../../src/vue/sheetHeadings.js";
+import { lcgBelow } from "../engine/seededRandom.ts";
 
 type Cell = string | number | boolean | null;
 
@@ -72,17 +73,8 @@ describe("withHeadings, generated sheets", () => {
   const MAX_COLS = 6;
   const VALUES: Cell[] = [null, 0, -1.5, 42, "", "a", "<td>", "x&y", '"q"', true, false];
 
-  // A small deterministic generator, so a failing seed reproduces.
-  const generator = (seed: number) => {
-    const state = { value: seed || 1 };
-    return (limit: number): number => {
-      state.value = (state.value * 1_103_515_245 + 12_345) % 2_147_483_648;
-      return state.value % limit;
-    };
-  };
-
   it(`every cell's id names its own position (seed ${SEED})`, () => {
-    const next = generator(SEED);
+    const next = lcgBelow(SEED);
     Array.from({ length: ROUNDS }).forEach(() => {
       const rows: Cell[][] = Array.from({ length: 1 + next(MAX_ROWS) }, () =>
         Array.from({ length: next(MAX_COLS + 1) }, () => VALUES[next(VALUES.length)] ?? null),

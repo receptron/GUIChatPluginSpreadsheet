@@ -87,6 +87,8 @@ describe("a goal seek that finds nothing says why, with the closest value tried"
   });
 });
 
+const outside = (place: string): string => `Goal seek: "${place}" is not a cell: Excel's rows run 1 to 1048576 and its columns A to XFD.`;
+
 describe("a goal seek that cannot run", () => {
   it("says so for a changing cell that is not a number, and a goal cell that is not a formula", () => {
     assert.equal(seekOne(WORKBOOK, "Model!A1", 10, "Inputs!B4"), "Goal seek not run: Inputs!B4 holds text, not a number.");
@@ -97,7 +99,6 @@ describe("a goal seek that cannot run", () => {
   });
 
   it("says so for a goal or changing cell outside the sheet", () => {
-    const outside = (place: string): string => `Goal seek: "${place}" is not a cell: Excel's rows run 1 to 1048576 and its columns A to XFD.`;
     assert.equal(seekOne([sheet("S", [[1, "=A1*2"]])], "B1", 2, "A4294967296"), outside("A4294967296"));
     assert.equal(seekOne([sheet("S", [[1, "=A1*2"]])], "B1", 2, "XFE1"), outside("XFE1"));
     assert.equal(seekOne([sheet("S", [[1, "=A1*2"]])], "B1", 2, "A0"), outside("A0"));

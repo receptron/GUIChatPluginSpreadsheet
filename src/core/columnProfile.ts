@@ -18,7 +18,7 @@ export interface ProfiledCell {
   date: boolean;
 }
 
-export interface NumberSummary {
+interface NumberSummary {
   min: number;
   max: number;
   mean: number;

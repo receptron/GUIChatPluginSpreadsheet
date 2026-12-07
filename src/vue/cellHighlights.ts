@@ -9,7 +9,7 @@ import { cellIdOf, columnHeadingIdOf, rowHeadingIdOf, type CellCoord } from "./s
 export type { CellCoord };
 
 /** Minimal DOM surface the helpers need, so tests can pass plain objects without jsdom. */
-export interface HighlightableElement {
+interface HighlightableElement {
   classList: { add: (cls: string) => void; remove: (cls: string) => void };
 }
 

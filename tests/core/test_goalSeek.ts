@@ -20,6 +20,8 @@ function notFound(result: SeekResult): Extract<SeekResult, { kind: "not found" }
   return result;
 }
 
+const payment = (rate: number): number => (rate === 0 ? 100_000 / 360 : (100_000 * rate) / (1 - (1 + rate) ** -360));
+
 describe("seek finds", () => {
   it("a straight line's root in a few calculations", () => {
     const result = seek((x) => 3 * x + 2, 14, 0, LIMITS, still);
@@ -42,7 +44,6 @@ describe("seek finds", () => {
   });
 
   it("a loan's rate from its payment, as Excel's Goal Seek does", () => {
-    const payment = (rate: number): number => (rate === 0 ? 100_000 / 360 : (100_000 * rate) / (1 - (1 + rate) ** -360));
     const point = found(seek(payment, 600, 0.01, LIMITS, still));
     assert.ok(closeEnough(point.y, 600));
     assert.ok(Math.abs(point.x - 0.0050058) < 1e-6);

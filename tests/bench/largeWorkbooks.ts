@@ -29,18 +29,18 @@ const columnFormulas = (rows: number): SheetData[] => [
   },
 ];
 
+/** Sheet L: each row's key, from the last down, looked up by VLOOKUP and XLOOKUP in sheet T's table. */
+const lookupSheet = (rows: number): SheetData => ({
+  name: "L",
+  data: rowNumbers(rows).map((r) => [
+    `k${rows - r + 1}`,
+    formula(`=VLOOKUP(A${r},T!A$1:B$${rows},2,FALSE)`),
+    formula(`=XLOOKUP(A${r},T!A$1:A$${rows},T!B$1:B$${rows})`),
+  ]),
+});
+
 /** VLOOKUP and XLOOKUP per row over a table on another sheet. */
-const lookups = (rows: number): SheetData[] => [
-  { name: "T", data: rowNumbers(rows).map((r) => [`k${r}`, r * 2]) },
-  {
-    name: "L",
-    data: rowNumbers(rows).map((r) => [
-      `k${rows - r + 1}`,
-      formula(`=VLOOKUP(A${r},T!A$1:B$${rows},2,FALSE)`),
-      formula(`=XLOOKUP(A${r},T!A$1:A$${rows},T!B$1:B$${rows})`),
-    ]),
-  },
-];
+const lookups = (rows: number): SheetData[] => [{ name: "T", data: rowNumbers(rows).map((r) => [`k${r}`, r * 2]) }, lookupSheet(rows)];
 
 const KEY_GROUPS = 50;
 
@@ -61,14 +61,7 @@ const criteriaPerRow = (rows: number): SheetData[] => [
 /** VLOOKUP and XLOOKUP per row over a table whose keys are formulas. */
 const formulaKeyLookups = (rows: number): SheetData[] => [
   { name: "T", data: rowNumbers(rows).map(() => [formula('="k"&ROW()'), formula("=ROW()*2")]) },
-  {
-    name: "L",
-    data: rowNumbers(rows).map((r) => [
-      `k${rows - r + 1}`,
-      formula(`=VLOOKUP(A${r},T!A$1:B$${rows},2,FALSE)`),
-      formula(`=XLOOKUP(A${r},T!A$1:A$${rows},T!B$1:B$${rows})`),
-    ]),
-  },
+  lookupSheet(rows),
 ];
 
 /** COUNTIF and SUMIFS per row over keys and amounts that are formulas. */
@@ -108,17 +101,18 @@ const fullColumn = (letter: string): string => `${letter}1:${letter}${LAST_ROW}`
 const hugeExpressions = (rows: number): SheetData[] => [
   {
     name: "H",
-    data: rowNumbers(rows).map((r) => [
-      `g${r % KEY_GROUPS}`,
-      (r * VALUE_STEP) % VALUE_MODULUS,
-      ...(r === 1
-        ? [
-            formula(`=SUMPRODUCT(--(${fullColumn("A")}="g1"),${fullColumn("B")})`),
-            formula(`=SUMPRODUCT((${fullColumn("B")}>5)*${fullColumn("B")})`),
-            formula(`=SUMPRODUCT(--ISBLANK(${fullColumn("A")}))`),
-          ]
-        : []),
-    ]),
+    data: rowNumbers(rows).map((r) =>
+      [
+        [`g${r % KEY_GROUPS}`, (r * VALUE_STEP) % VALUE_MODULUS],
+        r === 1
+          ? [
+              formula(`=SUMPRODUCT(--(${fullColumn("A")}="g1"),${fullColumn("B")})`),
+              formula(`=SUMPRODUCT((${fullColumn("B")}>5)*${fullColumn("B")})`),
+              formula(`=SUMPRODUCT(--ISBLANK(${fullColumn("A")}))`),
+            ]
+          : [],
+      ].flat(),
+    ),
   },
 ];
 
