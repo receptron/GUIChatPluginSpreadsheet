@@ -4,7 +4,7 @@
 
 import { columnToIndex } from "../engine/parser";
 import { escapeHtml } from "./htmlText";
-import { sortedRowOrder } from "./sortView";
+import { sortedRowOrder, withBodyRows } from "./sortView";
 
 /** For each filtered column, the texts (as the card shows them) whose rows are hidden. */
 export type FilterState = ReadonlyMap<number, ReadonlySet<string>>;
@@ -41,22 +41,18 @@ export function hiddenRowsOf(texts: readonly (readonly string[])[], filters: Fil
 export const withHiddenRowsEmpty = <T>(rows: readonly (readonly T[])[], hidden: ReadonlySet<number>): (readonly T[])[] =>
   hidden.size === 0 ? [...rows] : rows.map((cells, row) => (hidden.has(row) ? [] : cells));
 
-const BODY = /(<tbody>)([\s\S]*?)(<\/tbody>)/;
-const ROW = /<tr>[\s\S]*?<\/tr>/g;
 const ROW_NUMBER = /id="spreadsheet-table-row-(\d+)"/;
 
 /** `html`, a table rendered with sheetHeadings' rows (sorted or not), without the rows in `hidden`.
  *  A row is known by its row number's id, so the stored row is found wherever a sort put it. */
 export function withoutRows(html: string, hidden: ReadonlySet<number>): string {
-  const body = BODY.exec(html);
-  if (!body || hidden.size === 0) return html;
-  const rows = body[2]?.match(ROW) ?? [];
-  const shown = rows.filter((rowHtml) => {
-    const number = ROW_NUMBER.exec(rowHtml)?.[1];
-    return number === undefined || !hidden.has(Number(number) - 1);
-  });
-  const end = body.index + body[0].length;
-  return [html.slice(0, body.index), body[1], ...shown, body[3], html.slice(end)].join("");
+  if (hidden.size === 0) return html;
+  return withBodyRows(html, (rows) =>
+    rows.filter((rowHtml) => {
+      const number = ROW_NUMBER.exec(rowHtml)?.[1];
+      return number === undefined || !hidden.has(Number(number) - 1);
+    }),
+  );
 }
 
 const FILTER_BUTTON_CLASS = "ss-filter-button";

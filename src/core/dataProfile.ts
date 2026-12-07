@@ -62,12 +62,13 @@ const widened = (range: UsedRange | null, row: number, col: number): UsedRange =
     ? { top: row, left: col, bottom: row, right: col }
     : { top: range.top, left: Math.min(range.left, col), bottom: row, right: Math.max(range.right, col) };
 
+const indicesBelow = (count: number): number[] => Array.from({ length: count }, (_, index) => index);
+
 /** The smallest range holding every cell that is not blank, or null when every cell is. */
 function usedRange(place: Place): UsedRange | null {
   const { rows, cols } = gridSize(place);
-  const indices = (count: number): number[] => Array.from({ length: count }, (_, index) => index);
-  return indices(rows).reduce<UsedRange | null>(
-    (range, row) => indices(cols).reduce((within, col) => (isBlankAt(place.workbook, place.sheet, row, col) ? within : widened(within, row, col)), range),
+  return indicesBelow(rows).reduce<UsedRange | null>(
+    (range, row) => indicesBelow(cols).reduce((within, col) => (isBlankAt(place.workbook, place.sheet, row, col) ? within : widened(within, row, col)), range),
     null,
   );
 }
@@ -163,7 +164,7 @@ function sheetProfile(place: Place): SheetProfile {
 function askedSheets(workbook: Workbook, request: Exclude<ProfileRequest, null>): { indices: number[]; unknownSheets: string[] } {
   if (request.sheets === "all") return { indices: workbook.sheets.map((_, index) => index), unknownSheets: [] };
   const found = request.sheets.map((name) => ({ name, index: sheetIndex(workbook, name) }));
-  const indices = [...new Set(found.flatMap(({ index }) => (index < 0 ? [] : [index])))].sort((left, right) => left - right);
+  const indices = [...new Set(found.flatMap(({ index }) => (index < 0 ? [] : [index])))].toSorted((left, right) => left - right);
   return { indices, unknownSheets: found.filter(({ index }) => index < 0).map(({ name }) => name) };
 }
 

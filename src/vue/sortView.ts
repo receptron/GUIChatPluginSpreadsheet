@@ -63,17 +63,23 @@ export function sortedRowOrder(values: readonly (readonly unknown[])[], { col, d
 const BODY = /(<tbody>)([\s\S]*?)(<\/tbody>)/;
 const ROW = /<tr>[\s\S]*?<\/tr>/g;
 
+/** `html` with its body's rows, `<tr>` by `<tr>`, replaced by the ones `shownOf` keeps; unchanged without a body. */
+export function withBodyRows(html: string, shownOf: (rows: string[]) => string[]): string {
+  const body = BODY.exec(html);
+  if (!body) return html;
+  const shown = shownOf(body[2]?.match(ROW) ?? []);
+  const end = body.index + body[0].length;
+  return [html.slice(0, body.index), body[1], ...shown, body[3], html.slice(end)].join("");
+}
+
 /** `html`, a table rendered with sheetHeadings' rows, with the data rows put in `order`. The header
  *  row stays first; a row `order` does not name stays, after the ordered ones, in stored order. */
 export function withRowOrder(html: string, order: readonly number[]): string {
-  const body = BODY.exec(html);
-  if (!body) return html;
-  const rows = body[2]?.match(ROW) ?? [];
-  const named = new Set(order.filter((row) => row > 0 && row < rows.length));
-  const rest = rows.map((_, row) => row).filter((row) => row > 0 && !named.has(row));
-  const shown = [0, ...named, ...rest].flatMap((row) => rows[row] ?? []);
-  const end = body.index + body[0].length;
-  return [html.slice(0, body.index), body[1], ...shown, body[3], html.slice(end)].join("");
+  return withBodyRows(html, (rows) => {
+    const named = new Set(order.filter((row) => row > 0 && row < rows.length));
+    const rest = rows.map((_, row) => row).filter((row) => row > 0 && !named.has(row));
+    return [0, ...named, ...rest].flatMap((row) => rows[row] ?? []);
+  });
 }
 
 const SORTED_HEADING_CLASS = "ss-sorted";
