@@ -2,7 +2,8 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_SPARKLINE_OPTIONS, SPARKLINE_CHART_TYPES, type SparklineChart, type SparklineOptions } from "../../src/engine/functions/sparkline-math.ts";
+import { DEFAULT_SPARKLINE_OPTIONS } from "../../src/engine/functions/sparkline-math.ts";
+import { SPARKLINE_CHART_TYPES, type SparklineChart, type SparklineOptions } from "../../src/engine/functions/sparklineChart.ts";
 import { SPARKLINE_HEIGHT, SPARKLINE_WIDTH, sparklineSvg } from "../../src/vue/sparklineSvg.ts";
 import { withSparklines } from "../../src/vue/sparklineCells.ts";
 
