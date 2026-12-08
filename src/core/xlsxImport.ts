@@ -29,14 +29,18 @@ function requestedFile(request: unknown): string {
   return file;
 }
 
+const tooLarge = (file: string, size: number): Error => new Error(`${file} is ${size} bytes; opening a workbook reads at most ${MAX_XLSX_BYTES}`);
+
 /** The bytes of `file`, read through `files.artifacts` within the size limit. */
 async function fileBytes(file: string, artifacts: FileOps | null): Promise<Uint8Array> {
   if (!artifacts) throw new Error(`This host does not provide files.artifacts, so xlsx.file "${file}" cannot be read`);
   const relPath = toArtifactsRelative(file);
   if (!(await artifacts.exists(relPath))) throw new Error(`xlsx.file "${file}" does not exist`);
   const { size } = await artifacts.stat(relPath);
-  if (size > MAX_XLSX_BYTES) throw new Error(`${file} is ${size} bytes; opening a workbook reads at most ${MAX_XLSX_BYTES}`);
-  return artifacts.readBytes(relPath);
+  if (size > MAX_XLSX_BYTES) throw tooLarge(file, size);
+  const bytes = await artifacts.readBytes(relPath);
+  if (bytes.length > MAX_XLSX_BYTES) throw tooLarge(file, bytes.length);
+  return bytes;
 }
 
 /** The parsed workbook with its package's part names, and a part's text. */

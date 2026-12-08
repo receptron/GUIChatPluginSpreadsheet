@@ -25,6 +25,7 @@ describe("importedFormula: a stored formula in this engine's spelling", () => {
   it("leaves text, sheet names and the rest of the formula as written", () => {
     assert.equal(read('IF(A1="_xlfn.X",1,0)'), '=IF(A1="_xlfn.X",1,0)');
     assert.equal(read("SUM('_xlfn.data'!A1:B2)+Data!C1"), "=SUM('_xlfn.data'!A1:B2)+Data!C1");
+    assert.equal(read("_xlfn.Data!A1+_xlfn._xlws.SORT(_xlfn.Data!B1:B3)"), "=_xlfn.Data!A1+SORT(_xlfn.Data!B1:B3)");
     assert.equal(read("1 + 2"), "=1 + 2");
     assert.equal(read('"a""b"&#N/A'), '="a""b"&#N/A');
   });

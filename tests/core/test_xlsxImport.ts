@@ -89,6 +89,14 @@ describe("executeSpreadsheet with xlsx: opening an Excel file", () => {
     await assert.rejects(open({ xlsx: { file: "artifacts/c.xlsx" } }, context), /artifacts\/c\.xlsx is \d+ bytes; opening a workbook reads at most \d+/);
     await assert.rejects(open({ xlsx: { file: "artifacts/d.xlsx" } }, context), /not a zip package/);
   });
+
+  it("refuses bytes past the size limit even when the host's stat reports fewer", async () => {
+    const tooLarge = new Uint8Array(MAX_XLSX_MB * BYTES_PER_MB + 1);
+    tooLarge.set([0x50, 0x4b, 0x03, 0x04]);
+    const files = bytesFiles({ "c.xlsx": tooLarge });
+    const context = filesContext({ ...files, stat: async () => ({ mtimeMs: 0, size: 1 }) });
+    await assert.rejects(open({ xlsx: { file: "artifacts/c.xlsx" } }, context), /artifacts\/c\.xlsx is \d+ bytes; opening a workbook reads at most \d+/);
+  });
 });
 
 describe("withOpenedSheets", () => {

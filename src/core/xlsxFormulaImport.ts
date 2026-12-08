@@ -21,6 +21,10 @@ const OPERATOR_CALLS: Readonly<Record<string, { before: string; after: string; r
 
 const withoutPrefix = (token: FormulaToken): FormulaToken => (token.kind === "word" ? { kind: "word", text: token.text.replace(STORED_PREFIXES, "") } : token);
 
+/** The tokens with each name's stored prefix dropped; a sheet's name before `!` (`_xlfn.Data!A1`) is its own and stays. */
+const withoutPrefixes = (tokens: readonly FormulaToken[]): FormulaToken[] =>
+  tokens.map((token, index) => (isOther(tokens[index + 1], "!") ? token : withoutPrefix(token)));
+
 /** How many tokens from `start` make a plain reference: an optional sheet and `!`, a cell, and with `range` an optional `:cell`. */
 function referenceLength(tokens: readonly FormulaToken[], start: number, range: boolean): number {
   const sheeted = (tokens[start]?.kind === "word" || tokens[start]?.kind === "sheet") && isOther(tokens[start + 1], "!");
@@ -83,7 +87,7 @@ export function importedFormula(stored: string, definedNames: ReadonlySet<string
   const names = namesRead(tokens, definedNames);
   if (names.length > 0) return { blocker: "name", names };
   return {
-    formula: `=${withOperators(tokens.map(withoutPrefix))
+    formula: `=${withOperators(withoutPrefixes(tokens))
       .map((token) => token.text)
       .join("")}`,
   };
