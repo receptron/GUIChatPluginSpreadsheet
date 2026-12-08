@@ -5,7 +5,7 @@
 import { calculateSheet, type SheetData } from "../engine";
 import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
 import { cellName } from "./explainText";
-import { calculatedWorkbook, type NamedCell, type Workbook } from "./workbookCells";
+import { calculatedWorkbook, formulaIn, isBlankStored, storedValue, type NamedCell, type Workbook } from "./workbookCells";
 import type { SpreadsheetSheet } from "./types";
 
 /** A number to write into one cell. */
@@ -18,6 +18,15 @@ export interface CellValue {
 export const fullName = (workbook: Workbook, cell: NamedCell): string => cellName(workbook.sheets[cell.sheet]?.name ?? "", cell.row, cell.col, "");
 
 export const sameCell = (a: NamedCell, b: NamedCell): boolean => a.sheet === b.sheet && a.row === b.row && a.col === b.col;
+
+/** Why a cell cannot be one that `changer` writes numbers into, or null when it holds a number or is blank. */
+export function changingCellProblem(workbook: Workbook, cell: NamedCell, changer: string): string | null {
+  const stored = workbook.sheets[cell.sheet]?.data[cell.row]?.[cell.col];
+  const name = fullName(workbook, cell);
+  if (formulaIn(stored) !== null) return `${name} holds a formula; ${changer} changes a cell that holds a number`;
+  if (isBlankStored(stored) || typeof storedValue(stored) === "number") return null;
+  return `${name} holds ${typeof storedValue(stored) === "string" ? "text" : "a value that is not a number"}, not a number`;
+}
 
 /** The sheets with one cell's value replaced by `x`, every other sheet and row shared. */
 function withValue(sheets: SheetData[], cell: NamedCell, x: number): SheetData[] {

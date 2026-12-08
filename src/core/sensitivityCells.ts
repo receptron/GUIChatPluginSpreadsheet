@@ -4,8 +4,8 @@
 
 import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
 import { valueText } from "./explainText";
-import { formulaIn, isBlankStored, locateCell, storedValue, type NamedCell, type Workbook } from "./workbookCells";
-import { answeredRequests, fullName, requestsNote, sameCell, valuesAfter } from "./whatIfValues";
+import { formulaIn, locateCell, type NamedCell, type Workbook } from "./workbookCells";
+import { answeredRequests, changingCellProblem, fullName, requestsNote, sameCell, valuesAfter } from "./whatIfValues";
 import type { SpreadsheetSheet } from "./types";
 
 /** How many data tables one reply runs; the rest are counted. */
@@ -78,15 +78,6 @@ function boundsProblem(request: SensitivityRequest): string | null {
   return long ? `${long.cell} is given ${long.values.length} values; each input takes 1 to ${SENSITIVITY_LIMITS.values}` : null;
 }
 
-/** Why an input cell cannot be changed, or null when it holds a number or is blank. */
-function inputProblem(workbook: Workbook, cell: NamedCell): string | null {
-  const stored = workbook.sheets[cell.sheet]?.data[cell.row]?.[cell.col];
-  const name = fullName(workbook, cell);
-  if (formulaIn(stored) !== null) return `${name} holds a formula; a data table changes a cell that holds a number`;
-  if (isBlankStored(stored) || typeof storedValue(stored) === "number") return null;
-  return `${name} holds ${typeof storedValue(stored) === "string" ? "text" : "a value that is not a number"}, not a number`;
-}
-
 /** Why an output cell cannot be tabled, or null. */
 function outputProblem(workbook: Workbook, cell: NamedCell, inputs: NamedCell[]): string | null {
   const name = fullName(workbook, cell);
@@ -99,7 +90,10 @@ function cellsProblem(workbook: Workbook, located: LocatedSensitivity): string |
   const inputs = located.inputs.map((input) => input.cell);
   const [first, second] = inputs;
   if (first && second && sameCell(first, second)) return `both input cells are ${fullName(workbook, first)}`;
-  const problems = [...inputs.map((cell) => inputProblem(workbook, cell)), ...located.outputs.map((cell) => outputProblem(workbook, cell, inputs))];
+  const problems = [
+    ...inputs.map((cell) => changingCellProblem(workbook, cell, "a data table")),
+    ...located.outputs.map((cell) => outputProblem(workbook, cell, inputs)),
+  ];
   return problems.find((problem) => problem !== null) ?? null;
 }
 
