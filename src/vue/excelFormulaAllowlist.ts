@@ -14,7 +14,7 @@ const NEEDS_NAME_PREFIXES = new Set(["LET", "LAMBDA", "MAP", "REDUCE", "SCAN", "
 export const EXCEL_MAX_NESTED_CALLS = 64;
 export const EXCEL_MAX_TEXT_CONSTANT_LENGTH = 255;
 
-const ALWAYS_SAFE = new Set<FormulaNode["kind"]>(["cell", "number", "boolean", "error", "missing", "percent"]);
+const ALWAYS_SAFE = new Set<FormulaNode["kind"]>(["cell", "number", "boolean", "error", "missing", "percent", "prefix"]);
 const REFERENCE_OPERAND = new Set<FormulaNode["kind"]>(["cell", "call", "spill"]);
 const COMBINED_REFERENCE = new Set([":", " ", ","]);
 const LINE_KINDS: readonly ("column" | "row")[] = ["column", "row"];
@@ -68,12 +68,14 @@ function isSafeKind(node: FormulaNode): boolean {
   if (ALWAYS_SAFE.has(node.kind) || isLine(node)) return true;
   if (node.kind === "text") return node.value.length <= EXCEL_MAX_TEXT_CONSTANT_LENGTH;
   if (node.kind === "call") return EXCEL_FUNCTION_NAMES.has(node.name) && !NEEDS_NAME_PREFIXES.has(node.name);
-  if (node.kind === "prefix") return node.operator !== "@";
   if (node.kind === "spill") return isAnchorCell(node.operand);
   return node.kind === "binary" && isSafeBinary(node);
 }
 
 const isSafeNode = (node: FormulaNode): boolean => isSafeKind(node) && !holdsLooseLine(node);
+
+/** Whether `node` is written as a call: a call, or an `@`, written `_xlfn.SINGLE(…)`. */
+const isCallWritten = (node: FormulaNode): boolean => node.kind === "call" || (node.kind === "prefix" && node.operator === "@");
 
 /** How deep calls nest in `root`, counted without recursion. */
 function callDepth(root: FormulaNode): number {
@@ -81,7 +83,7 @@ function callDepth(root: FormulaNode): number {
   let deepest = 0;
   for (let entry = pending.pop(); entry !== undefined; entry = pending.pop()) {
     const [node, outer] = entry;
-    const depth = outer + (node.kind === "call" ? 1 : 0);
+    const depth = outer + (isCallWritten(node) ? 1 : 0);
     deepest = Math.max(deepest, depth);
     childrenOf(node).forEach((child) => pending.push([child, depth]));
   }
@@ -90,8 +92,7 @@ function callDepth(root: FormulaNode): number {
 
 /**
  * Whether every node of `root` is one Excel reads as this engine does: references on its grid, its own
- * functions, operators where it takes them, spills of a cell, and constants within its limits. Not a
- * name (a LET name, a defined name), `@`, which a file writes only through its formula's array flag,
- * or a column or row outside a range.
+ * functions, operators where it takes them (`@` among them, written as `_xlfn.SINGLE`), spills of a cell,
+ * and constants within its limits. Not a name (a LET name, a defined name), or a column or row outside a range.
  */
 export const isExcelSafe = (root: FormulaNode): boolean => !isLine(root) && nodesOf(root).every(isSafeNode) && callDepth(root) <= EXCEL_MAX_NESTED_CALLS;

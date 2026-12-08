@@ -4,6 +4,7 @@
  */
 
 import { formulaTokens, isOther, type FormulaToken } from "../engine/formulaTokens";
+import type { FormulaNode } from "./excelFormulaAst";
 
 /** How the text is spelled: as a user types it, or as a file stores it (`_xlfn.XLOOKUP`). */
 export type FormulaSpelling = "typed" | "stored";
@@ -12,6 +13,8 @@ export interface FormulaCursor {
   readonly tokens: readonly FormulaToken[];
   readonly spelling: FormulaSpelling;
   at: number;
+  /** Where each node's text starts, as a token index, when the caller asks for it. */
+  readonly starts?: Map<FormulaNode, number>;
 }
 
 /** Thrown where the text breaks Excel's grammar; the parser answers null for it. */
@@ -19,7 +22,12 @@ export class FormulaSyntaxError extends Error {}
 
 const LAYOUT = /^[ \t\r\n]$/;
 
-export const cursorOver = (text: string, spelling: FormulaSpelling): FormulaCursor => ({ tokens: formulaTokens(text), spelling, at: 0 });
+export const cursorOver = (text: string, spelling: FormulaSpelling, starts?: Map<FormulaNode, number>): FormulaCursor => ({
+  tokens: formulaTokens(text),
+  spelling,
+  at: 0,
+  ...(starts && { starts }),
+});
 
 const isLayout = (token: FormulaToken | undefined): boolean => token?.kind === "other" && LAYOUT.test(token.text);
 
@@ -35,6 +43,15 @@ function significantIndex(cursor: FormulaCursor): number {
 
 /** The next token past any layout, the cursor left where it is; undefined at the end. */
 export const peek = (cursor: FormulaCursor): FormulaToken | undefined => cursor.tokens[significantIndex(cursor)];
+
+/** The index of the next token past any layout, the cursor left where it is. */
+export const nextIndex = (cursor: FormulaCursor): number => significantIndex(cursor);
+
+/** `node`, its text recorded as starting at token `at` when the cursor records starts. */
+export function startingAt<T extends FormulaNode>(cursor: FormulaCursor, node: T, at: number): T {
+  cursor.starts?.set(node, at);
+  return node;
+}
 
 /** Moves the cursor past any layout. */
 export function skipLayout(cursor: FormulaCursor): void {
