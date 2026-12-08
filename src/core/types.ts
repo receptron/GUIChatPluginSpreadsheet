@@ -30,6 +30,8 @@ export interface SpreadsheetSheet {
   data: StorableCell[][];
   /** Functions this workbook defines, usable from any of its sheets (#114). */
   functions?: CustomFunctionSpec[];
+  /** Highlight rules, colour scales and data bars, in priority order (conditionalFormat.ts). */
+  conditionalFormats?: unknown;
   /** Excel tables on this sheet, which formulas on any sheet name by structure: =SUM(Sales[Amount]) (#1090). */
   tables?: TableSpec[];
 }
