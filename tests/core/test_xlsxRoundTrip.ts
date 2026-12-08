@@ -1,0 +1,124 @@
+// Round trip: a workbook downloaded with Download to Excel and opened again holds the same cells: each
+// formula Excel can store, each explicit number format, and every calculated value.
+
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import * as XLSX from "xlsx";
+import { samples } from "../../src/core/samples.js";
+import { readSheets } from "../../src/core/sheetGuards.js";
+import { workbookImport } from "../../src/core/xlsxWorkbook.js";
+import { workbookForExcel } from "../../src/vue/excelDownload.js";
+import { excelStoredFormula } from "../../src/vue/xlsxFormula.js";
+import { calculateSheet, normalizeData, type SheetData } from "../../src/engine/index.js";
+import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import { isRecord } from "../../src/engine/guards.js";
+import { isSpreadsheetErrorValue } from "../../src/engine/spreadsheet-errors.js";
+import type { SpreadsheetSheet } from "../../src/core/types.js";
+import { expression } from "../engine/formulaGenerator.js";
+import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
+import { readBook } from "./xlsxBooks.js";
+
+/** `sheets` downloaded as an .xlsx file and opened again. */
+function roundTrip(sheets: SpreadsheetSheet[]): SpreadsheetSheet[] {
+  const written = XLSX.write(workbookForExcel(sheets, { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false }), { type: "array", bookType: "xlsx" });
+  return workbookImport(readBook(new Uint8Array(written))).sheets;
+}
+
+// The errors an .xlsx has a code for; the download writes any other (#SPILL!, #CALC!) as its text.
+const FILE_ERRORS = new Set(["#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A"]);
+const comparable = (value: unknown): unknown => {
+  if (value === "") return null;
+  return isSpreadsheetErrorValue(value) && !FILE_ERRORS.has(value.code) ? value.code : value;
+};
+
+/** Every sheet's values, calculated without display formatting; a blank and "" read alike, as do an error without a
+ *  file code and its text. */
+function calculatedValues(sheets: SpreadsheetSheet[]): unknown[][][] {
+  const engineSheets: SheetData[] = sheets.map((sheet) => ({ name: sheet.name, data: normalizeData(sheet.data) }));
+  return engineSheets.map((sheet) => calculateSheet(sheet, engineSheets, { skipFormatting: true }).data.map((row) => row.map(comparable)));
+}
+
+const cellAt = (sheet: SpreadsheetSheet | undefined, row: number, col: number): unknown => sheet?.data[row]?.[col] ?? null;
+const formulaOf = (cell: unknown): string | null => (isRecord(cell) && typeof cell["v"] === "string" && cell["v"].startsWith("=") ? cell["v"] : null);
+const formatOf = (cell: unknown): unknown => (isRecord(cell) ? cell["f"] : undefined);
+
+/** Values alike: equal, or both blank (an empty row may be cut short). */
+function assertSameValues(actual: unknown[][], expected: unknown[][], label: string): void {
+  const rows = Math.max(actual.length, expected.length);
+  Array.from({ length: rows }, (_, row) => {
+    const width = Math.max(actual[row]?.length ?? 0, expected[row]?.length ?? 0);
+    return Array.from({ length: width }, (__, col) => assert.deepEqual(actual[row]?.[col] ?? null, expected[row]?.[col] ?? null, `${label} ${row},${col}`));
+  });
+}
+
+/** Checks that `sheets` come back with their storable formulas, calculated values, and the explicit formats of their
+ *  number cells (the download writes a format only on a number, as Excel keeps one). */
+function assertRoundTrips(sheets: SpreadsheetSheet[], label: string): void {
+  const opened = roundTrip(sheets);
+  const [before, after] = [calculatedValues(sheets), calculatedValues(opened)];
+  assert.deepEqual(
+    opened.map((sheet) => sheet.name),
+    sheets.map((sheet) => sheet.name),
+    label,
+  );
+  sheets.forEach((sheet, index) =>
+    sheet.data.forEach((row, r) =>
+      row.forEach((cell, c) => {
+        const where = `${label} ${sheet.name}!${r},${c}`;
+        const stored = formulaOf(cell);
+        const kept = stored === null ? null : excelStoredFormula(stored);
+        if (kept !== null) assert.equal(excelStoredFormula(formulaOf(cellAt(opened[index], r, c)) ?? ""), kept, where);
+        const isNumber = typeof before[index]?.[r]?.[c] === "number";
+        if (isNumber && typeof formatOf(cell) === "string" && formatOf(cell) !== "") assert.equal(formatOf(cellAt(opened[index], r, c)), formatOf(cell), where);
+      }),
+    ),
+  );
+  before.forEach((values, index) => assertSameValues(after[index] ?? [], values, `${label} ${sheets[index]?.name}`));
+}
+
+describe("round trip: Download to Excel, then open the file", () => {
+  it("brings every sample workbook back with the same cells", () => {
+    samples.forEach((sample) => {
+      const sheets = readSheets(isRecord(sample.args) ? sample.args["sheets"] : null);
+      assert.ok(sheets, sample.name);
+      assertRoundTrips(sheets, sample.name);
+    });
+  });
+
+  it("brings generated workbooks back with the same cells", () => {
+    const SEED = 1081;
+    const WORKBOOKS = 30;
+    const random = seededRandom(SEED);
+    Array.from({ length: WORKBOOKS }, (_, index) => assertRoundTrips(generatedWorkbook(random), `seed ${SEED} workbook ${index}`));
+  });
+});
+
+const TEXTS = ["Region", "007", "1,200", "2025-01-15", "TRUE", 'a"b', "=not a formula", " ", "東京"];
+const FORMATS = ["", "", "#,##0", "0.00%", "yyyy-mm-dd", "$#,##0.00"];
+const ROWS = 6;
+const COLUMNS = 6;
+
+const MAX_TRIES = 50;
+
+/** A generated formula Excel can store, so the download keeps it as a formula rather than its value: a value in a
+ *  loop of formulas would change what the loop calculates. */
+function storableFormula(random: Random): string {
+  const tries = Array.from({ length: MAX_TRIES }, () => `=${expression(random)}`);
+  return tries.find((formula) => excelStoredFormula(formula) !== null) ?? "=1";
+}
+
+/** One generated cell: a number, a logical, a text that reads as something else unless kept as text, or a formula. */
+const generatedCell = (random: Random): SpreadsheetSheet["data"][number][number] =>
+  pick(random, [
+    () => ({ v: Math.round(random() * 1e6) / 100, f: pick(random, FORMATS) }),
+    () => ({ v: random() < 0.5 }),
+    () => ({ v: `="${pick(random, TEXTS).replaceAll('"', '""')}"` }),
+    () => ({ v: storableFormula(random), f: pick(random, FORMATS) }),
+    () => null,
+  ])();
+
+/** A workbook of the three sheets the formula generator refers to. */
+function generatedWorkbook(random: Random): SpreadsheetSheet[] {
+  const data = (): SpreadsheetSheet["data"] => Array.from({ length: ROWS }, () => Array.from({ length: COLUMNS }, () => generatedCell(random)));
+  return ["Sheet1", "Sheet2", "My Sheet"].map((name) => ({ name, data: data() }));
+}
