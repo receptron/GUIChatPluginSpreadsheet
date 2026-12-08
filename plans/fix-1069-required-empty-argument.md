@@ -27,14 +27,19 @@ number place.
   shape; `scalarArg`; ABS and SIGN; NPV's rate; AVERAGE.WEIGHTED's value) now share, and `numberArgument` uses the
   same rule. Empty text `""` is text and stays `#VALUE!`.
 
+- MAKEARRAY reads an empty count as 1, as Excel recorded (`=MAKEARRAY(2,,LAMBDA(r,c,r))` is {1;2}; a blank cell there is
+  `#VALUE!`): an entry in the existing per-place table `EMPTY_PLACE_READINGS`.
+- LET keeps refusing an empty calculation (`=LET(x,,)`), now in its handler since the place is no longer dropped.
+
 Optional places keep reading an empty argument as left out (`WORKDAY.INTL(d,10,,)`, recorded). ToolPak refusals
 (`#N/A`) and `EMPTY_PLACE_READINGS` run first and are unchanged.
 
 ## Out of scope
 
 - A call with the wrong number of places for its groups (`=SUMIFS(1,,1,1)`): an argument count Excel refuses at entry.
-- `MAKEARRAY(2,,…)` (Excel reads the empty count as 1) and table or LAMBDA places read as text: no `#ERROR!`, left as
-  they are.
+- A table or LAMBDA place written empty (`=MMULT(1,)`, `=BYROW(1,)`), and a reference place (`=RANK.EQ(,,)` is `#N/A`):
+  no recorded answer, left as the function reads it.
+- `=INDEX(MAKEARRAY({2,2},,LAMBDA(r,c,r)),2)`: an array count, which fails with the count written out too.
 
 ## Verification
 
