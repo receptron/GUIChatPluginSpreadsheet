@@ -10,13 +10,13 @@ export const FORMULA_KEYS: readonly FormulaKey[] = ["formula", "value", "value2"
 /** A data validation rule's: a list's `source` is a range, written with `=` or without. */
 export const VALIDATION_FORMULA_KEYS: readonly FormulaKey[] = [...FORMULA_KEYS, "source"];
 // Fields that are a formula even without `=`; a bound without one is a value.
-const ALWAYS_FORMULA: readonly FormulaKey[] = ["formula", "source"];
+const ALWAYS_FORMULA: ReadonlySet<FormulaKey> = new Set(["formula", "source"]);
 
 /** A rule's formula text rewritten; text not written as a formula, and a value that is no formula, kept as it is. */
 export function rewrittenFormula(raw: unknown, key: FormulaKey, rewrite: (formula: string) => string): unknown {
   if (typeof raw !== "string") return raw;
   const written = raw.startsWith("=");
-  if (!written && !ALWAYS_FORMULA.includes(key)) return raw;
+  if (!written && !ALWAYS_FORMULA.has(key)) return raw;
   const rewritten = rewrite(`=${raw.replace(/^=/, "")}`);
   return written ? rewritten : rewritten.slice(1);
 }

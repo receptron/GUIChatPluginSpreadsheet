@@ -6,8 +6,8 @@ import assert from "node:assert/strict";
 import { withAxisChange } from "../../src/core/axisEdit.ts";
 import { withSheetDeleted, withSheetRenamed } from "../../src/core/sheetEdit.ts";
 import { readValidations } from "../../src/core/dataValidation.ts";
-import type { SheetAxisChange } from "../../src/engine/referenceShift.ts";
 import type { SpreadsheetSheet } from "../../src/core/types.ts";
+import { axisChange } from "./axisChanges.ts";
 
 const RULES = [
   { range: "B2:B4", type: "list", source: "=$H$1:$H$3" },
@@ -19,13 +19,7 @@ const workbook = (): SpreadsheetSheet[] => [
   { name: "S", data: [[1]], validations: RULES },
   { name: "Lists", data: [["Low"], ["High"], ["Mid"]] },
 ];
-const change = (axis: SheetAxisChange["axis"], kind: SheetAxisChange["kind"], at: number, count = 1, sheet = "S"): SheetAxisChange => ({
-  sheet,
-  axis,
-  kind,
-  at,
-  count,
-});
+const change = axisChange;
 const done = (result: SpreadsheetSheet[] | string): SpreadsheetSheet[] => (typeof result === "string" ? assert.fail(result) : result);
 
 describe("withAxisChange and data validation", () => {

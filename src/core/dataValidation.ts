@@ -18,7 +18,7 @@ type BoundedType = (typeof BOUNDED_TYPES)[number];
 export type ValidationBound = number | string;
 export type ListItem = string | number;
 
-export type ValidationKind =
+type ValidationKind =
   | { type: "list"; values: ListItem[] }
   | { type: "list"; source: string }
   | { type: "checkbox" }
