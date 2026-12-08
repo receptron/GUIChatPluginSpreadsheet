@@ -72,10 +72,29 @@ function measuredPins(table: HTMLTableElement, rows: Element[], letters: HTMLEle
   return { tops, lefts: new Map(columns.slice(0, columnCount).map((col, index) => [col, lefts[index] ?? corner])) };
 }
 
-/** Pins the rows and columns `freeze` names in the table drawn in `container`; nothing beyond the first row when it freezes none. */
+/** What a pinned cell needs to be let go: its inline style and its classes. */
+export interface PinnedCell {
+  style: { removeProperty: (property: string) => string };
+  classList: { remove: (...tokens: string[]) => void };
+}
+
+const PIN_PROPERTIES = ["position", "top", "left", "z-index"];
+const PINNED_SELECTOR = `.${PINNED_ROW_CLASS}, .${PINNED_COLUMN_CLASS}`;
+
+/** Lets `cells` go, so a freeze that shrinks or goes leaves no pin behind it. */
+export function unpinCells(cells: Iterable<PinnedCell>): void {
+  [...cells].forEach((cell) => {
+    PIN_PROPERTIES.forEach((property) => cell.style.removeProperty(property));
+    cell.classList.remove(PINNED_ROW_CLASS, PINNED_COLUMN_CLASS);
+  });
+}
+
+/** Pins the rows and columns `freeze` names in the table drawn in `container`, after letting go the ones pinned before; nothing beyond the first row when it freezes none. */
 export function pinFrozenPanes(container: HTMLElement | null, freeze: Freeze): void {
   const table = container?.querySelector("table");
-  if (!table || (freeze.rows <= 1 && freeze.columns === 0)) return;
+  if (!table) return;
+  unpinCells(table.querySelectorAll<HTMLElement>(PINNED_SELECTOR));
+  if (freeze.rows <= 1 && freeze.columns === 0) return;
   const rows = [...table.querySelectorAll("tbody > tr")];
   const letters = [...table.querySelectorAll<HTMLElement>("thead th[id]")];
   const { tops, lefts } = measuredPins(table, rows, letters, freeze);

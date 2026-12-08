@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { frozenCount, pinnedLayer, stickyOffsets } from "../../src/vue/frozenPanes.js";
+import { frozenCount, pinnedLayer, stickyOffsets, unpinCells, PINNED_COLUMN_CLASS, PINNED_ROW_CLASS } from "../../src/vue/frozenPanes.js";
 
 describe("frozenCount", () => {
   it("counts the drawn indexes from the first that are frozen, stopping at the first that is not", () => {
@@ -23,5 +23,36 @@ describe("stickyOffsets", () => {
 describe("pinnedLayer", () => {
   it("draws a cell pinned both ways over one pinned to the top, over one pinned to the left", () => {
     assert.deepEqual([pinnedLayer(true, true), pinnedLayer(true, false), pinnedLayer(false, true), pinnedLayer(false, false)], [3, 2, 1, 0]);
+  });
+});
+
+describe("unpinCells", () => {
+  const fakeCell = (properties: Record<string, string>, classes: string[]) => {
+    const style = new Map(Object.entries(properties));
+    const classSet = new Set(classes);
+    return {
+      style: {
+        removeProperty: (property: string): string => {
+          style.delete(property);
+          return "";
+        },
+      },
+      classList: { remove: (...tokens: string[]): void => tokens.forEach((token) => classSet.delete(token)) },
+      left: (): { style: string[]; classes: string[] } => ({ style: [...style.keys()], classes: [...classSet] }),
+    };
+  };
+
+  it("takes away the sticky offsets, the layer and the pin classes, and leaves the cell's own style and classes", () => {
+    const cell = fakeCell({ position: "sticky", top: "24px", left: "36px", "z-index": "3", "background-color": "#fff" }, [
+      PINNED_ROW_CLASS,
+      PINNED_COLUMN_CLASS,
+      "ss-num",
+    ]);
+    unpinCells([cell]);
+    assert.deepEqual(cell.left(), { style: ["background-color"], classes: ["ss-num"] });
+  });
+
+  it("lets go of nothing when no cell is pinned", () => {
+    assert.doesNotThrow(() => unpinCells([]));
   });
 });

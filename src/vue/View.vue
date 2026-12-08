@@ -565,9 +565,11 @@ watch(
 const appearance = useAppearance();
 
 // Numbers line up on the right; the table is re-rendered as HTML, so they are found after each render. A sheet's
-// stored widths are taken once its table is drawn at its content's widths, and its frozen panes pinned where they are drawn.
+// stored widths are taken once its table is drawn at its content's widths, and its frozen panes pinned where they are drawn,
+// again when only the freeze changes.
+const freezeSignature = computed(() => JSON.stringify(sheetLayout.value.freeze));
 watch(
-  shownHtml,
+  [shownHtml, freezeSignature],
   () => {
     markNumericCells(tableContainer.value);
     adoptStoredWidths();
