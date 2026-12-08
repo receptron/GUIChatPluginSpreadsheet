@@ -111,13 +111,29 @@ describe("editing a saved workbook", () => {
   });
 
   it("drops a value written into a merged block's covered cell and says so, as a create does", async () => {
-    const files = filesWith([{ name: "S", data: [[{ v: "Title" }, null], [{ v: 1 }, { v: 2 }]], merges: ["A1:B1"] }]);
+    const files = filesWith([
+      {
+        name: "S",
+        data: [
+          [{ v: "Title" }, null],
+          [{ v: 1 }, { v: 2 }],
+        ],
+        merges: ["A1:B1"],
+      },
+    ]);
     const edits = [
       { op: "set", cell: "B1", v: "hidden" },
       { op: "set", cell: "B2", v: 5 },
     ];
     const result = await pluginCore.execute(hostContext(files), editArgs(edits));
-    assert.deepEqual(stored(files)[0], { name: "S", data: [[{ v: "Title" }, {}], [{ v: 1 }, { v: 5 }]], merges: ["A1:B1"] });
+    assert.deepEqual(stored(files)[0], {
+      name: "S",
+      data: [
+        [{ v: "Title" }, {}],
+        [{ v: 1 }, { v: 5 }],
+      ],
+      merges: ["A1:B1"],
+    });
     assert.match(result.message, /Sheet "S": these covered cells' values were dropped, as a merged block keeps only its top-left cell's value: B1\./);
   });
 
