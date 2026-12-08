@@ -1,9 +1,10 @@
 // Rows or columns inserted into, or deleted from, one sheet of a workbook, as Excel does it: the
 // sheet's cells (values, formats and styles) move, cells in deleted rows or columns are gone, and
-// every formula on every sheet has its references to that sheet moved with them (referenceShift.ts). Pure.
+// every formula and defined name on every sheet has its references to that sheet moved with them (referenceShift.ts). Pure.
 
 import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
-import { withReferencesShifted, type SheetAxisChange } from "../engine/referenceShift";
+import { withReferencesShifted, type FormulaHome, type SheetAxisChange } from "../engine/referenceShift";
+import type { DefinedNameSpec } from "../engine/definedNames";
 import { sheetNameMatching } from "../engine/sheetNames";
 import { formulaIn, isBlankStored } from "./workbookCells";
 import type { SpreadsheetSheet, StorableCell } from "./types";
@@ -57,6 +58,19 @@ function shiftedCell(cell: StorableCell, home: { sheet: string; sheetNames: read
   return typeof cell === "object" && cell !== null ? { ...cell, v: shifted } : shifted;
 }
 
+/** A definition's references moved as a formula's are; a definition written without = is a constant and stays. */
+function shiftedDefinition(spec: DefinedNameSpec, home: FormulaHome, change: SheetAxisChange): DefinedNameSpec {
+  if (!spec.refersTo.trimStart().startsWith("=")) return spec;
+  const refersTo = withReferencesShifted(spec.refersTo, home, change);
+  return refersTo === spec.refersTo ? spec : { ...spec, refersTo };
+}
+
+/** `sheet` with its cells' formulas and its names' definitions moved, `data` being its cells after the change. */
+function shiftedSheet(sheet: SpreadsheetSheet, data: SpreadsheetSheet["data"], home: FormulaHome, change: SheetAxisChange): SpreadsheetSheet {
+  const shifted = { ...sheet, data: data.map((cells) => cells.map((cell) => shiftedCell(cell, home, change))) };
+  return sheet.names === undefined ? shifted : { ...shifted, names: sheet.names.map((spec) => shiftedDefinition(spec, home, change)) };
+}
+
 /** The workbook after `change`, or why it cannot be made; `change.sheet` is the sheet as written (any case). */
 export function withAxisChange(sheets: readonly SpreadsheetSheet[], change: SheetAxisChange): SpreadsheetSheet[] | string {
   const sheetNames = sheets.map((sheet) => sheet.name);
@@ -68,7 +82,6 @@ export function withAxisChange(sheets: readonly SpreadsheetSheet[], change: Shee
   const named = { ...change, sheet: name };
   return sheets.map((sheet) => {
     const data = sheet.name === name ? movedCells(sheet.data, named) : sheet.data;
-    const home = { sheet: sheet.name, sheetNames };
-    return { ...sheet, data: data.map((cells) => cells.map((cell) => shiftedCell(cell, home, named))) };
+    return shiftedSheet(sheet, data, { sheet: sheet.name, sheetNames }, named);
   });
 }

@@ -46,6 +46,7 @@ An error literal (`#N/A`, `#REF!`) is skipped whole by the binding, so its lette
 - `calculator.ts` / `evaluator.ts` / `evaluatorContext.ts` / `sheetEvaluation.ts`: the two hooks.
 - `src/core`: the schema and system prompt, the reply's list of names and problems, `explain` / `dependents` reading through names,
   and one `toEngineSheet` carrying names for every calculation.
+- `src/core/axisEdit.ts`: inserting or deleting rows or columns moves a name's definition with the cells, as it moves formulas.
 
 ## Verification
 
@@ -57,6 +58,8 @@ An error literal (`#N/A`, `#REF!`) is skipped whole by the binding, so its lette
 
 ## Left out
 
+- A conditional-format rule formula reads the workbook's names but not the sheet's own (sheet-scoped) ones: the rule is
+  calculated on a scratch sheet, which sees workbook names only.
 - A union across sheets (`(Sheet1!A1,Sheet2!A1)`) answers differently from Excel whether written out or through a name; a name
   answers as its written-out text does, and the union rule is separate work.
 - A workbook LAMBDA calling itself, used on a sheet whose own name has the same spelling, calls the sheet's name at the
