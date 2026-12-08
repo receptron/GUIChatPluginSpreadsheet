@@ -39,7 +39,7 @@ function storedHeader(pivot: PivotTable, sheets: readonly SpreadsheetSheet[], ow
 /** The fields `pivot` names that its header row does not hold. */
 function missingFields(pivot: PivotTable, header: readonly unknown[]): string[] {
   const named = new Set(header.flatMap((value) => (typeof value === "string" ? [cellIdentity(value)] : [])));
-  return [...pivot.rows, ...pivot.columns, ...pivot.values].filter((field) => !named.has(cellIdentity(field)));
+  return [...pivot.rows, ...pivot.columns, ...pivot.values, ...pivot.filters.map((filter) => filter.field)].filter((field) => !named.has(cellIdentity(field)));
 }
 
 /** The value a pivot's anchor calculates to, given its sheet's index; the caller calculates the workbook. */
