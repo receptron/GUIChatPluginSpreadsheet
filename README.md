@@ -16,7 +16,7 @@ This plugin provides a full-featured spreadsheet component with:
 - Logical functions (IF, AND, OR, NOT, etc.)
 - Lookup functions (VLOOKUP, HLOOKUP, INDEX, MATCH)
 - Financial functions (PMT, PV, FV, NPV, IRR)
-- Multi-sheet support
+- Multi-sheet support: the tab bar adds, renames (double-click), deletes and reorders (drag, or the tab's menu) sheets. A rename rewrites every formula that names the sheet, quoted names and 3-D spans included; a delete turns references to the sheet into `#REF!`, and a 3-D span through it loses that sheet, as Excel does
 - Excel file export (.xlsx)
 - CSV and TSV import (a tool call loads a file or its text into a sheet) and CSV export of the shown sheet
 - Saving to the host's artifacts area, with cell edits written back
@@ -220,7 +220,7 @@ A formula without a format code shows its number as a date only when the number 
 
 A date format code is read as Excel reads it, for a cell's display and for TEXT alike: letters in any case (yyyy-mm-dd or YYYY-MM-DD), and m or mm as minutes when the part before it is an hour or the part after it a second (h:mm, h"時"mm"分"), the month otherwise. `[h]`, `[mm]` and `[ss]` are elapsed time, the whole time in that unit: 1.5 days under `[h]:mm` is `36:00`. A fraction of a second follows a second part with one to three `0`s (`h:mm:ss.000`, `[ss].00`); the time is rounded once to the digits shown, so 59.999 seconds under `mm:ss.00` is `01:00.00`. A cell holding a number no date can show (below 0, or past 9999-12-31) shows `#####` under a date or time code, as in Excel; TEXT answers `#VALUE!`.
 
-A cell's display format with sections, a colour, `_x`, `[$…]` or quoted text is read as TEXT reads it (see Text), so Excel's own codes show as Excel shows them: `#,##0.00_);[Red](#,##0.00)` shows -1234.5 as `(1,234.50)`, and `yyyy-mm-dd;@` shows a date without the `;@`. Its colour draws the value in that colour (see Cell styles). A plain one-section code keeps the display's own defaults (`0%` shows 0.5 as `50.00%`).
+A cell's display format with sections, a colour, `_x`, `[$…]` or quoted text is read as TEXT reads it (see Text), so Excel's own codes show as Excel shows them: `#,##0.00_);[Red](#,##0.00)` shows -1234.5 as `(1,234.50)`, and `yyyy-mm-dd;@` shows a date without the `;@`. Its colour draws the value in that colour (see Cell styles). A plain code is read the same way, so its decimal places are the placeholders after its point and none without one: `0%` shows 0.5 as `50%` and `0` shows 1.1098 as `1`, as in Excel. A date code keeps the display's date reader.
 
 Dates are serial numbers in Excel's 1900 date system: serial 1 is 1900-01-01 and, as in Excel, serial 60 is a 1900-02-29 that never was, so `=DATE(1900,2,28)` is 59 and `=DATE(1900,3,1)` is 61. DATE, DATEVALUE and typed dates accept 1900-02-29, YEAR, MONTH, DAY and number formats show serial 0 as 1900-01-00, and WEEKDAY counts off the serial, so serial 1 is a Sunday. EDATE and EOMONTH step months on the real calendar (`=EOMONTH(DATE(1900,2,1),0)` is 59); DAYS360 and DATEDIF read February 1900 as 29 days, DAYS360 reads serial 0 as 1900-01-00 as YEAR labels it, and the bond functions read it as 1899-12-31. From 61 on, serials are the same as in LibreOffice and Google Sheets, which number the days before on the real calendar.
 
@@ -499,7 +499,7 @@ A workbook can define functions of its own, for an analysis no built-in function
   - the used range, whether row 1 reads as a header, and how many data rows there are. Row 1 is a header when it is all typed text and some cell below it is not text, so a table of text alone is read without one;
   - for each column: its type (number, date, text, logical, or mixed with how many of each), distinct values, formulas (a table's spilled cells count), blanks and errors;
   - the min, max and mean of its numbers, to six significant digits; the first and last of its dates; and its first distinct texts;
-  - problems: a header given to two columns (ignoring case), and data under a blank header.
+  - problems: a header given to two columns (ignoring case), data under a blank header, and data rows holding the same values in every column (compared as `DROPDUPLICATES` compares them, so they are the rows it would drop, except that empty rows are never named, where `DROPDUPLICATES` keeps one of them; a formula counts by its value).
 
   A number is a date when its format is a date format, or when it was written as date text; a formula's date without a date format counts as a number. The profile is kept short: twenty columns a sheet at most, and the whole profile stays within a few thousand characters, columns and then sheets cut where they no longer fit. Columns and sheets left out are named, and sheets left out can be asked for by name.
 - Each workbook's functions get a QuickJS instance of their own, so a failure in one (an abort while freeing a runtime that ran out of time) cannot affect another.
