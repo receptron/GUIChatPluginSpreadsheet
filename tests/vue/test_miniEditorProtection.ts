@@ -10,14 +10,15 @@ import type { SpreadsheetSheet } from "../../src/core/types.js";
 function editorOver(sheets: SpreadsheetSheet[]) {
   const saved: SpreadsheetSheet[][] = [];
   const editableData = ref(JSON.stringify(sheets));
+  const activeSheetIndex = ref(0);
   const editor = useMiniEditor({
     editableData,
-    activeSheetIndex: ref(0),
+    activeSheetIndex,
     persistSheets: async (written) => {
       saved.push(written);
     },
   });
-  return { editor, saved, editableData };
+  return { editor, saved, editableData, activeSheetIndex };
 }
 
 const model = (protection?: unknown): SpreadsheetSheet[] => [
@@ -65,6 +66,31 @@ describe("useMiniEditor on a protected sheet", () => {
     assert.equal(editor.miniEditorLocked.value, false);
     editor.saveMiniEditor();
     assert.equal(saved.length, 1);
+  });
+
+  it("follows the sheet shown and the data as they change while the editor stays open", () => {
+    const sheets = [
+      ...model(),
+      {
+        name: "Locked",
+        data: [
+          [{ v: 1 }, { v: 2 }],
+          [{ v: 3 }, { v: 4 }],
+        ],
+        protection: true,
+      },
+    ];
+    const { editor, editableData, activeSheetIndex } = editorOver(sheets);
+    editor.openMiniEditor(1, 1);
+    assert.equal(editor.miniEditorLocked.value, false);
+    activeSheetIndex.value = 1;
+    assert.equal(editor.miniEditorLocked.value, true);
+    activeSheetIndex.value = 0;
+    assert.equal(editor.miniEditorLocked.value, false);
+    editableData.value = JSON.stringify([{ ...sheets[0], protection: true }, sheets[1]]);
+    assert.equal(editor.miniEditorLocked.value, true);
+    editableData.value = "{ not json";
+    assert.equal(editor.miniEditorLocked.value, false);
   });
 
   it("does not save a cell the sheet was protected over after it was opened", () => {

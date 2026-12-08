@@ -1,10 +1,10 @@
 // The mini editor below the table: the cell it edits, what it shows for that cell, the cells a formula
 // there refers to, and writing the edited cell back into the sheets.
 
-import { ref, type Ref } from "vue";
+import { computed, ref, type Ref } from "vue";
 import type { SpreadsheetSheet, SpreadsheetCell } from "../core/types";
 import { extractCellReferences, buildCellFromInput, normalizeData } from "../engine";
-import { errorMessage as formatErrorMessage } from "../engine/guards";
+import { errorMessage as formatErrorMessage, isRecord } from "../engine/guards";
 import { getArrowKeyOffset, isWithinSheetBounds } from "./keyboardNav";
 import { editorFieldsFor, withStyleOf } from "./editorFields";
 import { isEditableTarget } from "./editableTarget";
@@ -30,8 +30,22 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets }:
 
   // Referenced cells state (for formula highlighting)
   const referencedCells = ref<{ row: number; col: number }[]>([]);
-  // Whether the cell shown is locked on a protected sheet: it is shown, but not saved.
-  const miniEditorLocked = ref(false);
+  // Whether the cell shown is locked on the sheet shown, as the data is now: it is shown, but not saved.
+  const miniEditorLocked = computed(() => {
+    const place = miniEditorCell.value;
+    return miniEditorOpen.value && place !== null && isLocked(place.row, place.col);
+  });
+
+  /** Whether the cell is locked on the active sheet; data that does not parse locks nothing, as it cannot be saved either. */
+  function isLocked(row: number, col: number): boolean {
+    try {
+      const sheets: unknown = JSON.parse(editableData.value);
+      const sheet = Array.isArray(sheets) && isRecord(sheets[activeSheetIndex.value]) ? sheets[activeSheetIndex.value] : undefined;
+      return !mayEditCell(protectionOf(sheet), row, col);
+    } catch {
+      return false;
+    }
+  }
 
   function openMiniEditor(rowIndex: number, colIndex: number) {
     try {
@@ -57,7 +71,6 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets }:
       referencedCells.value = fields.referencedCells;
 
       miniEditorCell.value = { row: rowIndex, col: colIndex };
-      miniEditorLocked.value = !mayEditCell(protectionOf(currentSheet), rowIndex, colIndex);
       miniEditorOpen.value = true;
     } catch (error) {
       console.error("Failed to open mini editor:", error);
@@ -71,7 +84,6 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets }:
     miniEditorFormula.value = "";
     miniEditorFormat.value = "";
     referencedCells.value = [];
-    miniEditorLocked.value = false;
   }
 
   function saveMiniEditor() {
@@ -85,8 +97,7 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets }:
 
       const { row, col } = miniEditorCell.value;
       // Checked against the sheet as it is now: the agent may have protected it since the cell was opened.
-      miniEditorLocked.value = !mayEditCell(protectionOf(currentSheet), row, col);
-      if (miniEditorLocked.value) return;
+      if (!mayEditCell(protectionOf(currentSheet), row, col)) return;
 
       // Normalize the data in case it's malformed
       const normalizedData = normalizeData(currentSheet.data);
