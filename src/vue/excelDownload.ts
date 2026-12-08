@@ -4,6 +4,7 @@
 import * as XLSX from "xlsx";
 import type { SpreadsheetSheet } from "../core/types";
 import { calculateSheet, normalizeData, type SheetData } from "../engine";
+import { toEngineSheet } from "../core/engineSheets";
 import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
 import { errorMessage as formatErrorMessage } from "../engine/guards";
 import { xlsxCells, type SheetForExport } from "./xlsxCells";
@@ -11,6 +12,8 @@ import { readCellStyle, type CellStyle } from "../core/cellStyle";
 import { isRecord } from "../engine/guards";
 import { withCellStylesXml, type SheetStyles } from "./xlsxStyles";
 import { rewrittenPackage } from "./xlsxPackage";
+import { tableSetOf } from "../engine/tables";
+import { cellsWithTablesWritten } from "../engine/structuredReferences";
 
 const STYLES_PATH = "xl/styles.xml";
 
@@ -19,17 +22,19 @@ export interface DownloadOptions {
   preferDDMMYYYY: boolean;
 }
 
-/** One sheet calculated twice, without and with display formatting, beside what it stores. */
+/** One sheet calculated twice, without and with display formatting, beside what it stores. The file carries no tables
+ *  yet, so a formula's structured references are written as the A1 references they stand for. */
 export function sheetForExport(sheet: SheetData, sheets: SheetData[], { customFunctions, preferDDMMYYYY }: DownloadOptions): SheetForExport {
   const calculate = (skipFormatting: boolean) => calculateWith(customFunctions, () => calculateSheet(sheet, sheets, { skipFormatting, preferDDMMYYYY }));
   const raw = calculate(true);
-  return { stored: sheet.data, values: raw.data, shown: calculate(false).data, spills: raw.spills ?? [], preferDDMMYYYY };
+  const stored = cellsWithTablesWritten(sheet.data, sheet.name, tableSetOf(sheets).tables);
+  return { stored, values: raw.data, shown: calculate(false).data, spills: raw.spills ?? [], preferDDMMYYYY };
 }
 
 /** `sheets` as a SheetJS workbook ready to write. */
 export function workbookForExcel(sheets: SpreadsheetSheet[], options: DownloadOptions): XLSX.WorkBook {
   const workbook = XLSX.utils.book_new();
-  const engineSheets: SheetData[] = sheets.map((sheet) => ({ name: sheet.name, data: normalizeData(sheet.data) }));
+  const engineSheets: SheetData[] = sheets.map(toEngineSheet);
   engineSheets.forEach((sheet) => {
     const { cells, range } = xlsxCells(sheetForExport(sheet, engineSheets, options));
     XLSX.utils.book_append_sheet(workbook, { ...cells, "!ref": range ?? "A1" }, sheet.name);

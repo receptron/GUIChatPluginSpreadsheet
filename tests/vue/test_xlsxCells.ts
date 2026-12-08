@@ -170,4 +170,25 @@ describe("the downloaded file, read back by SheetJS's reader", () => {
     assert.deepEqual(read["Early"]?.["B1"], { t: "n", v: 61, f: undefined, z: "yyyy-mm-dd" });
     assert.deepEqual(read["Other"]?.["B1"], { t: "s", v: "1x", f: 'Data!A1&"x"', z: undefined });
   });
+
+  it("writes a structured reference as the A1 reference it stands for, the file carrying no tables (#1090)", () => {
+    const sheets: SpreadsheetSheet[] = [
+      {
+        name: "Data",
+        tables: [{ name: "Sales", range: "A1:B3" }],
+        data: [
+          [{ v: "Region" }, { v: "Amount" }],
+          [{ v: "East" }, { v: 10 }],
+          [{ v: "West" }, { v: 30 }],
+          [{ v: "=Sales[@Region]" }, { v: "=[@Amount]" }],
+        ],
+      },
+      { name: "My Report", data: [[{ v: "=SUM(Sales[Amount])" }, { v: '="Sales[Amount]"' }]] },
+    ];
+    const read = readBack(sheets);
+    assert.deepEqual(read["Data"]?.["A4"], { t: "e", v: 15, f: "#VALUE!", z: undefined });
+    assert.deepEqual(read["Data"]?.["B4"], { t: "e", v: 29, f: undefined, z: undefined });
+    assert.deepEqual(read["My Report"]?.["A1"], { t: "n", v: 40, f: "SUM(Data!B2:B3)", z: undefined });
+    assert.deepEqual(read["My Report"]?.["B1"], { t: "s", v: "Sales[Amount]", f: '"Sales[Amount]"', z: undefined });
+  });
 });

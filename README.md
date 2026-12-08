@@ -96,6 +96,7 @@ The download button writes the workbook as an `.xlsx` file whose cells keep thei
 - **Values.** A number is a number, TRUE and FALSE are booleans, and text is text, so a code typed as `007` or `"42"` stays text. A date typed as text (`2025-01-03`, `1/3/2025`) is written as the date it calculates to, formatted `yyyy-mm-dd`; text the card keeps as text, such as a time (`10:30`), stays text. A cell's own number format (`0.00%`, `$#,##0.00`) is kept.
 - **Formulas.** A formula Excel reads as this engine does is written as a formula, with its answer cached, so Excel shows the answer before it recalculates. Excel's newer functions are written as Excel's own files spell them (`_xlfn.XLOOKUP`, `_xlfn._xlws.FILTER`), and `A1#` as `_xlfn.ANCHORARRAY(A1)`. Each formula is written as a dynamic-array formula over the range it spilled into (one cell when it did not spill), as Excel saves its own. A formula that shows a date gets the date format the card shows it in.
 - **Formulas written as their answers.** A formula Excel would read differently is written as the value it calculated: one calling a function Excel lacks (Google Sheets' SPLIT, QUERY, SPARKLINE and ARRAYFORMULA, the pandas-style CUMSUM and ROLLING, the statistical tests), a workbook function, LET, LAMBDA and the functions taking one (MAP, BYROW, GROUPBY and the rest), a defined name, `@`, or a trim reference (`A1:.A10`). Excel would open these as `#NAME?`, so the file keeps what the card showed instead.
+- **Structured references.** A formula reading a table (`=SUM(Sales[Amount])`, see Tables) is written with each structured reference as the A1 reference it stands for (`=SUM(Data!B2:B9)`), since the file does not carry the tables yet.
 - **Styles.** Each cell's style (see Cell styles) is written as an Excel cell style: bold, italic, text and fill colour, alignment, wrap and borders, beside its number format.
 - **Errors.** `#DIV/0!`, `#N/A`, `#VALUE!`, `#REF!`, `#NAME?`, `#NUM!` and `#NULL!` are written as errors. `#SPILL!`, `#CALC!` and Sheets' `#ERROR!` are written as text, since the file format has no code for them.
 - **Limits.** Text longer than Excel's cell limit (32,767 characters) is cut there. Dates are numbered as in Excel, so a date and a formula's answer are written as calculated.
@@ -383,6 +384,17 @@ An array constant is written in braces: `{1,2,3}` is a row, `{1;2;3}` a column a
 An expression with a range, an array constant or a table-answering call among its operands is calculated element by element and answers a table: `=A2:A9*B2:B9`, `=A2:A9>5`, `=A2:A9&"!"`, `=SORT(A2:A9)*2`. Each element reads its cell as a reference to that one cell would, so a blank cell is 0 beside `*` and empty text beside `&`. Operands of different sizes line up as in Excel: a single row or column is repeated, and past the end of a shorter operand the element is `#N/A` (`={1,2,3}+{1,2}` is `{2,4,#N/A}`). An element that fails, such as a division by zero, is that error, and the other elements still answer. A range read inside a call belongs to the call: `=SUM(A2:A9)*2` is one number. A range argument reads such an expression's cells: `=SUM(A2:A9*B2:B9)`, `=SUMPRODUCT((A2:A9>5)*B2:B9)`.
 
 A function that takes one value does not yet calculate over an array (`=ABS(A2:A9)`, `=IF(A2:A9>5,1,0)`); given a table of more than one cell, it answers `#VALUE!`.
+
+## Tables and structured references
+
+A sheet in a `presentSpreadsheet` call can give `tables`: `[{ "name": "Sales", "range": "A1:C10", "totalsRow": true }]`. The range starts with the header row, whose cells name the columns (an empty header is `Column1`, `Column2`, … by its place, a repeated one is numbered: `Amount`, `Amount2`); with `totalsRow` its last row is the totals row. Formulas on any sheet then refer to the table by its structure, as in Excel:
+
+- `Sales[Amount]` (or `Sales[[Amount]]`, needed for a name with spaces or symbols) is the column's data rows; `Sales[[Jan]:[Dec]]` a span of columns; `Sales` or `Sales[#Data]` every data row.
+- `Sales[#All]` is the whole table, `Sales[#Headers]` the header row and `Sales[#Totals]` the totals row; `Sales[[#Headers],[#Data],[Amount]]` and `Sales[[#Data],[#Totals],[Amount]]` join two of them, and `Sales[[#Totals],[Amount]]` is one cell.
+- `Sales[@Amount]` (`Sales[[#This Row],[Amount]]`) is the Amount on the formula's own row, `Sales[@]` that whole row and `Sales[@[Jan]:[Dec]]` a span of it. Inside a table the name can be left out: `=[@Price]*[@Qty]`, `=SUM([Amount])`.
+- `'` escapes `[`, `]`, `#` and `'` in a column name (`Sales['#Units]`). Table and column names ignore case.
+
+A column or a totals row the table lacks is `#REF!`, and `@` off the table's data rows is `#VALUE!`. To add rows, widen `range`: every formula on the table reads them. A table whose name is not a valid name, whose range is not one, that is too short for a header and a data row (and its totals row), or that shares a cell with another table is refused; the reply lists the tables with their columns, and the refused ones with why.
 
 ## Names and LAMBDA
 

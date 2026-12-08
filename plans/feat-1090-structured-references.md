@@ -1,11 +1,12 @@
 # Excel tables and structured references (#1090)
 
-Part 1: the engine resolves structured references, the tool writes and lists tables. Part 2 (a follow-up issue): the xlsx
-export writes the tables and keeps the structured-reference formulas.
+Part 1: the engine resolves structured references, the tool writes and lists tables, and the xlsx / CSV export writes each
+structured reference as the A1 reference it stands for, so the file answers what the card shows. Part 2 (a follow-up issue):
+the xlsx export writes the tables themselves and keeps the structured-reference formulas.
 
 ## Storage
 
-A sheet's `tables` list, next to its `names`: `{ name, range, totalsRow? }`. `range` is an A1 range on that sheet, its first row
+A sheet's `tables` list, next to its `functions`: `{ name, range, totalsRow? }`. `range` is an A1 range on that sheet, its first row
 the header row; with `totalsRow: true` its last row is the totals row. The column names are the header row's cells, as in Excel:
 an empty header is `Column<n>` by its place, a repeated one is numbered (`Amount`, `Amount2`). The workbook file is the sheets
 array, so tables are saved and loaded with it unchanged. A table does not grow by itself: rows are added by widening `range`,
@@ -23,16 +24,16 @@ and every formula referring to the table follows.
 - A column, or a totals row, the table does not have is `#REF!`; so is a bracket a table's name is followed by that does not
   read as a structured reference. `@` on a row off the table's data rows (its header, its totals, another sheet) is `#VALUE!`.
 - A table name follows the defined-name spelling rules; a name used twice, a range that is not one, a table too short for its
-  header, a data row and its totals row, and two tables sharing a cell are refused and reported, the first one kept.
-  A table name that is also a defined name is reported, and the table wins.
+  header, a data row and its totals row, and two tables sharing a cell are refused and reported, the first one kept. A
+  structured reference to a refused table is left as written, so it shows `#NAME?` as an undefined name does.
+- A column name is matched whole, its spaces kept: `[the two ]` is not `[the two]`.
 - Workbooks without tables are untouched: the rewrite does nothing when no sheet defines one, and brackets outside any table's
   reach are left as written.
 
 ## How
 
-A text pass, like the defined-name pass: before Excel's reading of a formula, each structured reference is written as the A1
-reference it stands for, the sheet written when the table is on another. It runs before the defined names are written in and
-again after, so a name whose definition is a structured reference resolves at the cell using it, as `@` in a name does in Excel.
+A text pass before Excel's reading of a formula: each structured reference is written as the A1 reference it stands for, the
+sheet written when the table is on another. The header cells are read as stored, before dates are read in the sheet's cells.
 
 ## Where
 
@@ -40,12 +41,18 @@ again after, so a name whose definition is a structured reference resolves at th
 - `src/engine/tables.ts` — pure: the spec shape, the table rules, the column names, the problems.
 - `src/engine/structuredReferences.ts` — pure: a formula's text with its structured references written as A1 references.
 - `calculator.ts`: the hook. `src/core`: the schema and system prompt, the reply's list of tables and problems, `explain` /
-  `dependents` reading through tables.
+  `dependents` reading through tables, and one `toEngineSheet` carrying the tables to every calculation.
+- `src/vue/excelDownload.ts`: the export's formulas with their structured references written out.
 
 ## Verification
 
 - IronCalc's parser tests write the A1 reference each structured reference of theirs resolves to: the same answers here.
-- formulon's and IronCalc's goldens hold no structured reference (checked); the census over every golden is unchanged.
+- IronCalc's `tables.xlsx` (the workbook its `calc_test_no_export` tests read): every formula calculated with the file's tables
+  beside the value Excel cached. Each difference is explained by rows the file hides or filters (SUBTOTAL skips them; this
+  engine has no hidden rows), a table without a header row, or a text number the JSON store reads as a number. Three sheets
+  free of those are kept as a fixture test.
+- formulon's and IronCalc's goldens hold no structured reference (their table formulas were dropped when they were derived);
+  a workbook without tables is untouched by construction, and the existing suites stay green.
 - Generated tables: each structured reference answers what its A1 reference answers.
 - Old vs new over generated workbooks without tables: identical answers.
 
@@ -53,3 +60,6 @@ again after, so a name whose definition is a structured reference resolves at th
 
 - Writing the tables into the xlsx export (part 2).
 - A table growing by itself when a row is typed under it: the agent widens `range`.
+- A table without a header row (Excel's `headerRowCount="0"`): every table here has one.
+- Defined names (#1153, not merged when this was written) referring to a table: once both are in, the structured-reference
+  pass also runs on a formula after its names are written in.
