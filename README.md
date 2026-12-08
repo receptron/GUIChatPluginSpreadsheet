@@ -98,6 +98,7 @@ The download button writes the workbook as an `.xlsx` file whose cells keep thei
 - **Formulas.** A formula Excel reads as this engine does is written as a formula, with its answer cached, so Excel shows the answer before it recalculates. Excel's newer functions are written as Excel's own files spell them (`_xlfn.XLOOKUP`, `_xlfn._xlws.FILTER`), and `A1#` as `_xlfn.ANCHORARRAY(A1)`. Each formula is written as a dynamic-array formula over the range it spilled into (one cell when it did not spill), as Excel saves its own. A formula that shows a date gets the date format the card shows it in.
 - **Formulas written as their answers.** A formula Excel would read differently is written as the value it calculated: one calling a function Excel lacks (Google Sheets' SPLIT, QUERY, SPARKLINE and ARRAYFORMULA, the pandas-style CUMSUM and ROLLING, the statistical tests), a workbook function, LET, LAMBDA and the functions taking one (MAP, BYROW, GROUPBY and the rest), a defined name, `@`, or a trim reference (`A1:.A10`). Excel would open these as `#NAME?`, so the file keeps what the card showed instead.
 - **Styles.** Each cell's style (see Cell styles) is written as an Excel cell style: bold, italic, text and fill colour, alignment, wrap and borders, beside its number format.
+- **Conditional formats.** Each sheet's rules (see Conditional formats) are written as Excel conditional formats, in their priority order, with stopIfTrue.
 - **Errors.** `#DIV/0!`, `#N/A`, `#VALUE!`, `#REF!`, `#NAME?`, `#NUM!` and `#NULL!` are written as errors. `#SPILL!`, `#CALC!` and Sheets' `#ERROR!` are written as text, since the file format has no code for them.
 - **Limits.** Text longer than Excel's cell limit (32,767 characters) is cut there. Dates are numbered as in Excel, so a date and a formula's answer are written as calculated.
 
@@ -115,6 +116,25 @@ A cell takes an optional `s` beside `v` and `f`, saved with the workbook, drawn 
 - `border`: `thin`, `medium`, `thick` or `double` for all four sides, or an object giving one per side: `{"top": "thin", "bottom": "double"}`.
 
 A part that cannot be read (a colour name outside the list, an unknown key) is left out, the rest of the style is drawn, and the reply to the tool call names it. A cell's number format colour (`#,##0;[Red]-#,##0`, `[Blue]`, `[Color10]`) draws its value in the colour of the section it is shown with, over the style's text colour, as in Excel; text takes the colour of the format's text section. On the dark theme black, red and blue text on the card's own background is drawn lighter to stay readable; on a fill, colours are drawn as written, and a fill with no text colour gets black or white text, whichever reads on it. Editing a cell's value on the card keeps its style.
+
+## Conditional formats
+
+A sheet takes an optional `conditionalFormats` list beside `name` and `data`, saved with the workbook, drawn on the card over each cell's style and written to the Excel download as Excel conditional formats:
+
+```json
+{"name": "Stores", "data": [...], "conditionalFormats": [
+  {"range": "A2:A7", "type": "formula", "formula": "=$C2<$B2", "style": {"fill": "#FFC7CE", "color": "#9C0006"}},
+  {"range": "C2:C7", "type": "dataBar"},
+  {"range": "D2:D7", "type": "colorScale"}
+]}
+```
+
+- `range`: A1 on the sheet itself (`B2:D20`, `C5`, `B:B`).
+- `type`: `cellValue` (`operator` `>` `>=` `<` `<=` `=` `<>` `between` `notBetween`, `value`, `value2`; a value may be a formula such as `=$B$1`), `formula` (written for the range's top-left cell; relative references move cell by cell as in Excel), `containsText` (`text`, any case), `top` / `bottom` (`rank`, 10 when left out; `percent`), `aboveAverage`, `belowAverage`, `duplicate`, `unique`, `colorScale` (`colors`: two or three, red-yellow-green when left out; `stops`), `dataBar` (`color`, `min`, `max`).
+- A threshold (`stops`, `min`, `max`) is `{"type": "min"}`, `{"type": "max"}`, or `{"type": "number" | "percent" | "percentile", "value": 50}`; percent is of the way from the lowest to the highest number, percentile is PERCENTILE.INC. A colour scale defaults to lowest, 50th percentile, highest; a data bar to lowest and highest. Thresholds run low to high: `min` only first, `max` only last, two of one kind ascending; a scale whose stops come out high to low once valued is not drawn.
+- A highlight rule's `style` sets any of `fill`, `color`, `bold`, `italic`.
+
+Rules are taken in Excel's order: the first in the list has the highest priority, every rule that holds draws, and where two set the same part the higher one wins. `"stopIfTrue": true` keeps every lower rule off a cell the rule holds for. A rule draws over the cell's own style, and its text colour over the number format's colour. Formula, cell-value and text rules are answered by the engine, workbook functions included; TRUE or a number other than zero holds. Blank cells compare as zero and text above every number, as in Excel; the numeric rules (top/bottom, averages, scales, bars) count only numbers. A rule that cannot be read is left out, the others still draw, and the reply to the tool call names it. A rule whose formula Excel could not read (a LAMBDA, say) is drawn on the card but left out of the download.
 
 ## CSV and TSV
 
