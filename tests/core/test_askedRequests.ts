@@ -2,7 +2,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { ASKED_PROBLEMS_LISTED, askedCells, askedGoalSeeks, askedProblemsNote, describeValue } from "../../src/core/askedRequests.js";
+import { ASKED_PROBLEMS_LISTED, askedCells, askedGoalSeeks, askedProblemsNote, askedSensitivities, describeValue } from "../../src/core/askedRequests.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
 import { EXPLAIN_QUOTE_LIMIT } from "../../src/core/explainText.js";
 import type { SpreadsheetArgs, SpreadsheetSheet } from "../../src/core/types.js";
@@ -171,5 +171,44 @@ describe("the reply", () => {
     assert.ok(!message.includes("could not be read"));
     assert.ok(message.includes("S!B1 = 2, from =A1*2."));
     assert.ok(message.includes("Goal seek: S!B1 = 4 when S!A1 = 2"));
+  });
+});
+
+const SENSITIVITY_SHAPE = '{ "cells": ["Model!C1"], "inputs": [{ "cell": "Inputs!B1", "values": [0.04, 0.05] }] }';
+
+describe("askedSensitivities", () => {
+  const request = { cells: ["B1"], inputs: [{ cell: "A1", values: [1, 2] }] };
+
+  it("asks for nothing when the field is absent or null, and reads well-formed entries without their extra keys", () => {
+    assert.deepEqual(askedSensitivities(undefined), NOTHING);
+    assert.deepEqual(askedSensitivities(null), NOTHING);
+    assert.deepEqual(askedSensitivities([{ ...request, extra: 1, inputs: [{ cell: "A1", values: [1, 2], note: "x" }] }]), {
+      requests: [request],
+      problems: [],
+    });
+  });
+
+  it("says what was wrong with a field that is not a list, or an entry that is not an object", () => {
+    assert.deepEqual(askedSensitivities(request).problems, [`sensitivity must be a list such as [${SENSITIVITY_SHAPE}], not an object.`]);
+    assert.deepEqual(askedSensitivities([null, request]), {
+      requests: [request],
+      problems: [`sensitivity entry 1 is null, not an object such as ${SENSITIVITY_SHAPE}.`],
+    });
+  });
+
+  it("names every field of an entry that is wrong, and runs none of it", () => {
+    const values: unknown[] = [1];
+    values[2] = 3;
+    const asked = askedSensitivities([
+      { cells: "B1", inputs: { cell: "A1" } },
+      { cells: ["B1", 2], inputs: [null, { cell: 4, values: [1, "2", Number.NaN] }] },
+      { cells: ["B1"], inputs: [{ cell: "A1", values }] },
+    ]);
+    assert.deepEqual(asked.requests, []);
+    assert.deepEqual(asked.problems, [
+      'sensitivity entry 1: "cells" is the text "B1", not a list of cell names; "inputs" is an object, not a list.',
+      'sensitivity entry 2: "cells" is a list, not a list of cell names; input 1 is null, not an object such as { "cell": "Inputs!B1", "values": [0.04] }; input 2\'s "cell" is the number 4, not a cell name; input 2\'s "values" is a list, not a list of finite numbers.',
+      'sensitivity entry 3: input 1\'s "values" is a list, not a list of finite numbers.',
+    ]);
   });
 });
