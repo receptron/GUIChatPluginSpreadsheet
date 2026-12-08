@@ -128,6 +128,17 @@ describe("replacedCell", () => {
     assert.deepEqual(replacedCell("x=1+2", "x", "", ANY_CASE_ANYWHERE), { kind: "replaced", cell: "=1+2" });
   });
 
+  it("refuses a formula the replace takes out of Excel's reach, though its grammar still reads", () => {
+    assert.deepEqual(replacedCell({ v: "=SUM(A1+B1)" }, "+B", " ", ANY_CASE_ANYWHERE), { kind: "refused" });
+    assert.deepEqual(replacedCell({ v: "=SUM(A1)" }, "SUM", "SPLIT", ANY_CASE_ANYWHERE), { kind: "refused" });
+  });
+
+  it("holds a formula already out of Excel's reach to the grammar only", () => {
+    assert.deepEqual(replacedCell({ v: "=LET(x,1,x*2)" }, "2", "3", ANY_CASE_ANYWHERE), { kind: "replaced", cell: { v: "=LET(x,1,x*3)" } });
+    assert.deepEqual(replacedCell({ v: '=SPLIT(A1,",")' }, "A1", "B1", ANY_CASE_ANYWHERE), { kind: "replaced", cell: { v: '=SPLIT(B1,",")' } });
+    assert.deepEqual(replacedCell({ v: "=LET(x,1,x*2)" }, ")", "", ANY_CASE_ANYWHERE), { kind: "refused" });
+  });
+
   it("lets a formula that could not be read before be replaced in", () => {
     assert.deepEqual(replacedCell({ v: "=SUM(" }, "SUM", "MAX", ANY_CASE_ANYWHERE), { kind: "replaced", cell: { v: "=MAX(" } });
   });

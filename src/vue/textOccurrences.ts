@@ -26,7 +26,8 @@ function originsOf(text: string, lengthOf: (character: string) => number): TextR
 }
 
 function folded(text: string, matchCase: boolean): FoldedText {
-  if (matchCase) return { text, origins: Array.from({ length: text.length }, (_, at) => ({ start: at, end: at + 1 })) };
+  // Both halves of a character outside the BMP map to the whole character, so a replace never splits one.
+  if (matchCase) return { text, origins: originsOf(text, (character) => character.length) };
   const lower = text.toLowerCase();
   const origins = originsOf(text, (character) => character.toLowerCase().length);
   // Lowering the whole text changes only which sigma a Σ becomes, never a length, so the units line up.

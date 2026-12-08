@@ -6,6 +6,7 @@ import { storedValue } from "../core/workbookCells";
 import { parseNonStringInput } from "../engine";
 import { isRecord } from "../engine/guards";
 import { parseExcelFormula } from "./excelFormulaParser";
+import { excelStoredFormula } from "./xlsxFormula";
 import { textHolds, type MatchOptions } from "./findCells";
 import { occurrences } from "./textOccurrences";
 import type { CellCoord } from "./sheetHeadings";
@@ -47,12 +48,17 @@ const formulaBody = (value: SpreadsheetCellValue): string | null => (typeof valu
 
 const reads = (body: string): boolean => parseExcelFormula(body) !== null;
 
-/** A formula the replace leaves unreadable is refused, unless it was a formula that could not be read before either. */
+// What Excel itself would take: its grammar, its functions, and references where it needs them (`A1 1` is not).
+const readsInExcel = (body: string): boolean => excelStoredFormula(body) !== null;
+
+/** A formula the replace leaves unreadable is refused, and so is one it takes out of Excel's reach; a formula
+ *  that was already out of reach is held only to the grammar. Text that becomes a formula must read. */
 function breaksFormula(was: SpreadsheetCellValue, now: SpreadsheetCellValue): boolean {
   const body = formulaBody(now);
-  if (body === null || reads(body)) return false;
+  if (body === null) return false;
   const before = formulaBody(was);
-  return before === null || reads(before);
+  if (before === null) return !reads(body);
+  return (reads(before) && !reads(body)) || (readsInExcel(before) && !readsInExcel(body));
 }
 
 const isCellValue = (value: unknown): value is SpreadsheetCellValue => typeof value === "string" || typeof value === "number" || typeof value === "boolean";

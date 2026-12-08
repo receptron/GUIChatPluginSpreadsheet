@@ -52,10 +52,13 @@ describe("occurrences", () => {
       { start: 3, end: 4 },
     ]);
     assert.deepEqual(occurrences("a😀A", "😀", true), [{ start: 1, end: 3 }]);
+    // Half of the emoji, matching case or not, covers all of it.
+    assert.deepEqual(occurrences("a😀A", "\ud83d", true), [{ start: 1, end: 3 }]);
+    assert.deepEqual(occurrences("a😀A", "\ude00", false), [{ start: 1, end: 3 }]);
   });
 });
 
-const ALPHABET = ["a", "A", "i", "I", "İ", "̇", "Σ", "σ", "ς", "ß", "😀", " ", "x"];
+const ALPHABET = ["a", "A", "i", "I", "İ", "̇", "Σ", "σ", "ς", "ß", "😀", "\ud83d", " ", "x"];
 const GENERATED_PAIRS = 5000;
 const baseSeed = Number(process.env.TEXT_OCCURRENCES_SEED ?? Date.now() % 1_000_000);
 

@@ -15,7 +15,7 @@ The View finds text or formulas and steps through the matches, but cannot replac
 - `src/vue/replaceCells.ts` (new, pure):
   - `replacedText` replaces every occurrence, left to right. The query and the replacement are text, not patterns.
   - `replacedCell` replaces in what a cell stores: a constant's text, or a formula. This is how Excel's Replace works, on a cell's contents rather than the value a formula shows. The cell's format and style are kept. A number stays a number while it reads as one, and a logical stays a logical while it is TRUE or FALSE.
-  - A formula the replace would leave unreadable to Excel's grammar is refused and counted. A formula that could not be read before the replace is not refused.
+  - A formula the replace would leave unreadable to Excel's grammar is refused and counted. So is one it would take out of Excel's reach (`=SUM(A1 1)`, or a function Excel lacks), checked with the same rule the Excel download uses. A formula already out of Excel's reach (LET, a Sheets function) is held to the grammar only, and one that could not be read before is not refused.
   - `replacedInSheet` replaces in a list of cells of one sheet.
 - `src/vue/useFind.ts`: the options, and `goOnAfter` to keep the find's place across the recalculations a replace's save brings.
 - `src/vue/useReplace.ts` (new): Replace (the current match, then on to the next) and Replace all (every match find shows). Each is saved through the edit history's `saveEdit`, so it goes to the host with `baseVersion` and is undone in one step.
@@ -29,6 +29,7 @@ The View finds text or formulas and steps through the matches, but cannot replac
 ## Decisions (recommended option taken, recorded on #680)
 
 - Replace works on stored contents, as Excel's does: constants and formulas, never a formula's shown result. There is no separate "look in values" choice.
+- A replace that takes an Excel-readable formula out of Excel's reach is refused, even into a function this engine has (`SUM` to `SPLIT`). The workbook's Excel download would otherwise lose that formula without a word.
 - Replace all covers the matches find shows: the shown sheet, and not the rows a filter hides.
 - No keyboard shortcut opens the bar. Ctrl+H is the browser's history in some browsers.
 - The options live in the bar and are reset when it closes, so a hidden option never narrows the find.
