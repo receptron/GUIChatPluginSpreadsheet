@@ -21,6 +21,8 @@ export interface PivotEditorSources {
   activeSheetIndex: Ref<number>;
   editableData: Ref<string>;
   persistSheets: (sheets: SpreadsheetSheet[]) => Promise<void>;
+  /** Runs before an accepted change is saved. */
+  beforeSave: () => void;
 }
 
 /** The sheet's pivots the engine can read, keeping each one's place in the stored list. */
@@ -75,6 +77,7 @@ function pivotSaver(sources: PivotEditorSources, open: Ref<ShownPivot | null>, s
     refusal.value = typeof changed === "string" ? changed : "";
     if (typeof changed === "string") return;
     const sheets = withPivotEntry(sources.resolvedSheets.value, sources.activeSheetIndex.value, pivot.index, changed);
+    sources.beforeSave();
     saving.value = true;
     sources.editableData.value = JSON.stringify(sheets, null, 2);
     try {

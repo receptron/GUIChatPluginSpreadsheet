@@ -17,6 +17,9 @@ PivotTable Fields pane does, writing the sheet's `pivots` entry back, so the piv
   be a pivot the reply names as unreadable.
 - Each change is saved as any edit is (`persistSheets`), one at a time while a save runs, as the tab bar
   does. A filter's chosen items are kept while it stays in Filters and dropped when it leaves.
+  A saved change clears the card's undo history, as a sheet tab change does: a pivot's entry is part
+  of the workbook's shape, which no cell step can undo, and Undo must not take back an older cell edit
+  in its place.
 
 ## Pieces
 

@@ -459,7 +459,14 @@ const {
   refusal: pivotRefusal,
   toggle: togglePivot,
   apply: applyPivot,
-} = usePivotEditor({ resolvedSheets, activeSheetIndex, editableData, persistSheets });
+} = usePivotEditor({
+  resolvedSheets,
+  activeSheetIndex,
+  editableData,
+  persistSheets,
+  // A pivot's entry is part of the workbook's shape, which no cell step can undo.
+  beforeSave: () => editHistory.clear(),
+});
 function changePivot(change: Parameters<typeof applyPivot>[0]) {
   closeCellEditor();
   void applyPivot(change);
