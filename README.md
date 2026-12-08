@@ -91,7 +91,7 @@ With `files.artifacts`, `presentSpreadsheet` also takes `path` (the saved file a
 
 | `op`          | fields                   | effect                                                                                                                                                          |
 | ------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `set`         | `cell`, `v?`, `f?`, `s?` | writes one cell; an omitted `v`, `f` or `s` keeps the cell's own (a row entry of `setRows`, `appendRows` or `addSheet` too)                                     |
+| `set`         | `cell`, `v?`, `f?`, `s?` | writes one cell; an omitted `v`, `f` or `s` keeps the cell's own, and `"s": null` removes the style (a row entry of `setRows`, `appendRows` or `addSheet` too) |
 | `setRows`     | `cell`, `rows`           | writes a block whose top-left is `cell`; a `null` entry leaves its cell as it is                                                                                |
 | `clear`       | `range`                  | blanks the range's cells, value, format and style                                                                                                               |
 | `appendRows`  | `sheet`, `rows`          | writes rows from column A, below the last row holding a value                                                                                                   |

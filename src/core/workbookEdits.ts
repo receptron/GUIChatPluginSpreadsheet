@@ -95,12 +95,13 @@ const formatOf = (cell: StorableCell | undefined): string | undefined => (cell !
 
 const styleOf = (cell: StorableCell | undefined): unknown => (cell !== null && typeof cell === "object" ? cell.s : undefined);
 
-/** The cell after a write: what the write gives, and the cell's own value, format or style where it gives none. */
+/** The cell after a write: what the write gives, and the cell's own value, format or style where it gives none; `"s": null` removes the style. */
 export function writtenCell(existing: StorableCell | undefined, write: CellWrite): StorableCell {
   const v = write.v ?? cellValueOf(existing);
   const f = write.f ?? formatOf(existing);
-  const s = write.s ?? styleOf(existing);
-  return { ...(v === undefined ? {} : { v }), ...(f === undefined ? {} : { f }), ...(s === undefined ? {} : { s }) };
+  const s = Object.hasOwn(write, "s") ? write.s : styleOf(existing);
+  const cell = { ...(v === undefined ? {} : { v }), ...(f === undefined ? {} : { f }), ...(s === undefined || s === null ? {} : { s }) };
+  return Object.keys(cell).length === 0 ? null : cell;
 }
 
 /** The sheet's row `row`, grown with empty rows and blank cells so that `col` is on it. */

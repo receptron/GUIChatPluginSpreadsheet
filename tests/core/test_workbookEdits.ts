@@ -62,6 +62,15 @@ describe("writtenCell", () => {
     assert.deepEqual(writtenCell(null, { s: bold }), { s: bold });
     assert.deepEqual(writtenCell(3, { s: bold }), { v: 3, s: bold });
   });
+
+  it('removes the style for "s": null, and leaves a cell that held only a style blank', () => {
+    const bold = { bold: true };
+    assert.deepEqual(writtenCell({ v: 1, f: "0%", s: bold }, { s: null }), { v: 1, f: "0%" });
+    assert.deepEqual(writtenCell({ v: 1, s: bold }, { v: 2, s: null }), { v: 2 });
+    assert.equal(writtenCell({ s: bold }, { s: null }), null);
+    assert.equal(writtenCell(null, { s: null }), null);
+    assert.deepEqual(writtenCell(4, { s: null }), { v: 4 });
+  });
 });
 
 describe("applyWorkbookEdits: what a sheet holds besides its cells", () => {
@@ -110,6 +119,27 @@ describe("applyWorkbookEdits: cell styles", () => {
     const cleared = applied([{ op: "clear", range: "A1:B1" }], sheets);
     assert.deepEqual(cleared.sheets[0]?.data[0], [null, null]);
     assert.equal(cleared.cleared.length, 2, "a style-only cell held something");
+  });
+
+  it('removes a cell\'s style for "s": null and keeps its value, in a set and in a setRows entry', () => {
+    const unstyled = applied(
+      [
+        { op: "set", cell: "S!A1", s: null },
+        { op: "setRows", cell: "S!B1", rows: [[{ s: null }]] },
+      ],
+      [
+        {
+          name: "S",
+          data: [
+            [
+              { v: 1, s: { bold: true } },
+              { v: 2, f: "0%", s: { italic: true } },
+            ],
+          ],
+        },
+      ],
+    );
+    assert.deepEqual(sheetNamed(unstyled, "S").data[0], [{ v: 1 }, { v: 2, f: "0%" }]);
   });
 });
 
