@@ -1,0 +1,48 @@
+# Defined names (Name Manager) and named LAMBDA functions (#1080)
+
+Part 1 (#1127): the engine resolves names, the tool writes and lists them. Part 2: the xlsx export writes them as Excel defined names.
+
+## Storage
+
+A sheet's `names` list, next to its `functions`: `{ name, refersTo, scope?, comment? }`. `scope` is `"workbook"` (the default:
+every sheet's formulas see it) or `"sheet"` (only the formulas of the sheet holding it). The workbook file is the sheets array, so
+names are saved and loaded with it unchanged.
+
+## Rules (Excel's, from Microsoft's "Define and use names in formulas")
+
+- Spelling: a letter, `_` or `\` first, then letters, digits, `.` and `_`; at most 255 characters; case-insensitive.
+- Refused: a name that reads as a cell reference (A1 notation on the grid, R1C1 notation), `R` and `C` alone, TRUE and FALSE, and the
+  calls the engine writes for itself. A name twice in one scope keeps its first definition; the second is reported.
+- A name refused is reported in the reply, and a formula using it answers `#NAME?`, as an undefined name does.
+- Scope: a sheet-scoped name on the formula's sheet wins over a workbook name of the same spelling. `Sheet!Name` reaches the name
+  that sheet scopes.
+- A reference written without a sheet in a name's `refersTo` is on the sheet holding the name, as Excel's Name Manager qualifies
+  a reference with the sheet it was defined on.
+- A LET name or LAMBDA parameter shadows a defined name of the same spelling.
+- A name spelled as a built-in function is still a name where it is not called; a call of it calls the function, as in Excel.
+
+## How
+
+Reuse the LET / LAMBDA binding of `nameBinding.ts`: each visible name is a `Binding` — `text` for a reference, constant or
+formula, `lambda` for a LAMBDA — written into a cell's formula before Excel's reading of it (so a name holding an intersection or a
+union is read as written), and again at each evaluation of a part of a formula, which is where a named LAMBDA's call of itself is
+met: its body is inlined one level per call, and IF evaluates only the branch it takes, so the recursion stops at its base case.
+
+A non-LAMBDA name that reaches itself through its own definition is a circular name: it answers `#REF!`, as a cell on a circular
+reference does in this engine, and the reply reports it. (Recorded on #680.)
+
+## Where
+
+- `src/engine/definedNames.ts` — pure: the spec shape, the name rules, the visible table for a sheet, the problems.
+- `src/engine/definedNameExpansion.ts` — pure: a formula's text with the visible names written in.
+- `calculator.ts` / `evaluator.ts` / `evaluatorContext.ts` / `sheetEvaluation.ts`: the two hooks.
+- `src/core`: the schema and system prompt, the reply's list of names and problems, `explain` / `dependents` reading through names,
+  and one `toEngineSheet` carrying names for every calculation.
+
+## Verification
+
+- formulon `name_union` cases as a fixture test.
+- Generated pairs: each formula with a name answers what it answers with the reference written out.
+- Table-driven valid / invalid names; shadowing, scope, deleted names, recursion, circular names.
+- Old vs new over generated workbooks without names: identical answers. Census before / after over every golden: none lost.
+- Mutation check on the new rules.
