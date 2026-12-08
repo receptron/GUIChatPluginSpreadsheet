@@ -4,6 +4,8 @@ const en: Messages = {
   untitled: "Spreadsheet",
   sheetCount: (count) => (count === 1 ? "1 sheet" : `${count} sheets`),
   excel: "Excel",
+  csv: "CSV",
+  csvTitle: "Download this sheet as CSV (values). Shift+click: formulas instead of values.",
   valuePlaceholder: "Value",
   valueOrFormulaPlaceholder: "Value or Formula (e.g., 100 or SUM(B2:B11))",
   formatPlaceholder: "Format (e.g., $#,##0.00)",
