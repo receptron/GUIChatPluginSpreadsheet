@@ -5,11 +5,11 @@ import type { Ref } from "vue";
 import type { SpreadsheetSheet } from "../core/types";
 import { csvText } from "../core/csvWrite";
 import { prefersDayFirst, type SheetData } from "../engine";
+import { toEngineSheet } from "../core/engineSheets";
 import type { CustomFunctionSet } from "../engine/customFunctions";
 import { errorMessage as formatErrorMessage } from "../engine/guards";
 import { fileStem, sheetForExport, type DownloadOptions } from "./excelDownload";
 import { csvRows } from "./sheetCsv";
-import { toEngineSheet } from "../core/engineSheets";
 
 const BOM = "\uFEFF";
 

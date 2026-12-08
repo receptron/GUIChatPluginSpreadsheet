@@ -23,6 +23,8 @@ import { askedCells, askedGoalSeeks, askedProblemsNote, askedSensitivities } fro
 import { askedProfile, type ProfileRequest } from "./profileRequest";
 import { textNumbers, textNumbersNote } from "./textNumbers";
 import { conditionalFormatProblems, conditionalFormatProblemsNote } from "./conditionalFormatProblems";
+import { pivotProblems, pivotProblemsNote } from "./pivotProblems";
+import { pivotAnchorValues } from "./pivotAnchorValues";
 import { styleProblems, styleProblemsNote } from "./styleProblems";
 import { sheetLayoutProblems, sheetLayoutProblemsNote } from "./sheetLayoutProblems";
 import { dataProfile } from "./dataProfile";
@@ -120,7 +122,8 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
     const styles =
       styleProblemsNote(styleProblems(sheets)) +
       conditionalFormatProblemsNote(conditionalFormatProblems(sheets)) +
-      sheetLayoutProblemsNote(sheetLayoutProblems(sheets));
+      sheetLayoutProblemsNote(sheetLayoutProblems(sheets)) +
+      pivotProblemsNote(pivotProblems(sheets, pivotAnchorValues(sheets, functions)));
     return (
       sheetNames + problems + errors + texts + styles + unread + explained + dependents + goalSeeks + dataTables + profileNote(sheets, asked.profile, functions)
     );

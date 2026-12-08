@@ -35,6 +35,8 @@ export interface SpreadsheetSheet {
   columns?: unknown;
   rows?: unknown;
   freeze?: unknown;
+  /** Pivot tables drawn on the sheet, each recalculated from its source (pivotTables.ts). */
+  pivots?: unknown;
 }
 
 /** `sheets` is the workbook itself, or — when the host gave the plugin

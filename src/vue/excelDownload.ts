@@ -4,6 +4,7 @@
 import * as XLSX from "xlsx";
 import type { SpreadsheetSheet } from "../core/types";
 import { calculateSheet, normalizeData, type SheetData } from "../engine";
+import { toEngineSheet } from "../core/engineSheets";
 import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
 import { errorMessage as formatErrorMessage } from "../engine/guards";
 import { xlsxCells, type SheetForExport } from "./xlsxCells";
@@ -15,7 +16,6 @@ import { readConditionalFormats, type ConditionalFormat } from "../core/conditio
 import { withConditionalFormatsXml } from "./xlsxConditionalFormats";
 import { readSheetLayout, type Freeze, type SheetLayout } from "../core/sheetLayout";
 import { columnInfos, rowInfos, withFrozenPane } from "./xlsxSheetLayout";
-import { toEngineSheet } from "../core/engineSheets";
 
 const STYLES_PATH = "xl/styles.xml";
 

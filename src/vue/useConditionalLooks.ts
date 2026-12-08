@@ -8,9 +8,9 @@ import { conditionalLooks, extentOf, type RuleLook } from "../core/conditionalLo
 import { ruleTests, type SheetCalculation } from "../core/ruleTests";
 import type { SpreadsheetSheet } from "../core/types";
 import { calculateSheet, prefersDayFirst, type SheetData } from "../engine";
+import { toEngineSheet } from "../core/engineSheets";
 import { calculateWith } from "../engine/customFunctions";
 import type { useCustomFunctions } from "./useCustomFunctions";
-import { toEngineSheet } from "../core/engineSheets";
 
 export interface ConditionalLookSources {
   resolvedSheets: Ref<SpreadsheetSheet[]>;
