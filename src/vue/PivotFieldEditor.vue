@@ -18,6 +18,7 @@
           draggable="true"
           :data-pivot-field="field"
           @dragstart="start({ field, from: 'list', index: -1 })"
+          @dragend="end"
           >{{ field }}</span
         >
       </div>
@@ -36,11 +37,12 @@
           <template v-if="area !== 'values'">
             <span
               v-for="(field, index) in areas[area]"
-              :key="field"
+              :key="`${index}:${field}`"
               :class="PIVOT_CHIP_CLASSES"
               draggable="true"
               :data-pivot-field="field"
               @dragstart="start({ field, from: area, index })"
+              @dragend="end"
               >{{ field }}</span
             >
           </template>
@@ -53,6 +55,7 @@
               draggable="true"
               :data-pivot-field="value.field"
               @dragstart="start({ field: value.field, from: 'values', index })"
+              @dragend="end"
             >
               <select
                 :class="PIVOT_FUNCTION_CLASSES"
@@ -106,6 +109,12 @@ const areaName = (area: PivotArea): string =>
 
 function start(move: Omit<FieldMove, "to">): void {
   dragged.value = move;
+}
+
+/** A drag over, dropped or cancelled: none is in progress. */
+function end(): void {
+  dragged.value = null;
+  over.value = null;
 }
 
 function drop(to: FieldPlace): void {
