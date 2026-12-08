@@ -14,7 +14,7 @@ export interface DownloadOptions {
 }
 
 /** One sheet calculated twice, without and with display formatting, beside what it stores. */
-function sheetForExport(sheet: SheetData, sheets: SheetData[], { customFunctions, preferDDMMYYYY }: DownloadOptions): SheetForExport {
+export function sheetForExport(sheet: SheetData, sheets: SheetData[], { customFunctions, preferDDMMYYYY }: DownloadOptions): SheetForExport {
   const calculate = (skipFormatting: boolean) => calculateWith(customFunctions, () => calculateSheet(sheet, sheets, { skipFormatting, preferDDMMYYYY }));
   const raw = calculate(true);
   return { stored: sheet.data, values: raw.data, shown: calculate(false).data, spills: raw.spills ?? [], preferDDMMYYYY };
@@ -31,12 +31,14 @@ export function workbookForExcel(sheets: SpreadsheetSheet[], options: DownloadOp
   return workbook;
 }
 
+/** A file name's stem from `title`: letters and digits kept, lowercased, anything else `_`; "spreadsheet" without one. */
+export const fileStem = (title: string | undefined): string => (title ? title.replace(/[^a-z0-9]/gi, "_").toLowerCase() : "spreadsheet");
+
 /** Download `sheets` as an .xlsx file named after `title` (spreadsheet.xlsx without one). */
 export function downloadWorkbook(sheets: SpreadsheetSheet[], title: string | undefined, options: DownloadOptions): void {
   if (!sheets || sheets.length === 0) return;
   try {
-    const filename = title ? `${title.replace(/[^a-z0-9]/gi, "_").toLowerCase()}.xlsx` : "spreadsheet.xlsx";
-    XLSX.writeFile(workbookForExcel(sheets, options), filename);
+    XLSX.writeFile(workbookForExcel(sheets, options), `${fileStem(title)}.xlsx`);
   } catch (error) {
     console.error("Failed to download Excel:", error);
     alert(`Failed to download Excel file: ${formatErrorMessage(error, "Unknown error")}`);

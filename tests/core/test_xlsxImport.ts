@@ -56,6 +56,17 @@ describe("executeSpreadsheet with xlsx: opening an Excel file", () => {
     await assert.rejects(open({ xlsx: { file: FILE }, sheets: [{ name: "budget", data: [[]] }] }), /Sheet "budget" is also a sheet of the opened workbook/);
   });
 
+  it("loads a sheet given as CSV after the opened ones, with both notes in the reply", async () => {
+    const result = await open({ xlsx: { file: FILE }, sheets: [{ name: "Rates", csv: { text: "Month,Rate\nJan,0.05" } }] });
+    assert.match(result.message, /Opened artifacts\/uploads\/budget\.xlsx: 1 sheet/);
+    const sheets = await savedSheets({ xlsx: { file: FILE }, sheets: [{ name: "Rates", csv: { text: "Month,Rate\nJan,0.05" } }] });
+    assert.deepEqual(
+      sheets.map((sheet) => sheet.name),
+      ["Budget", "Rates"],
+    );
+    assert.deepEqual(sheets[1]?.data[1], [{ v: "Jan" }, { v: 0.05 }]);
+  });
+
   it("refuses to open a file without files.artifacts, and a call with neither sheets nor xlsx", async () => {
     await assert.rejects(open({ xlsx: { file: FILE } }, {}), /does not provide files\.artifacts/);
     await assert.rejects(open({}), /At least one sheet is required.*xlsx must name an Excel file/);

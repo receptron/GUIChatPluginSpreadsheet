@@ -18,6 +18,7 @@ This plugin provides a full-featured spreadsheet component with:
 - Financial functions (PMT, PV, FV, NPV, IRR)
 - Multi-sheet support
 - Excel file export (.xlsx), and opening an .xlsx file as a workbook
+- CSV and TSV import (a tool call loads a file or its text into a sheet) and CSV export of the shown sheet
 - Saving to the host's artifacts area, with cell edits written back
 - UI in 8 languages, following the host's locale
 - Cell formatting and styling
@@ -107,6 +108,15 @@ A tool call opens a workbook the user gave with `"xlsx": {"file": "artifacts/upl
 - **Kept as values.** A formula reading another workbook, an Excel table's structured reference (`Sales[Amount]`) or a defined name keeps the value Excel saved, since this workbook cannot hold what it reads; the reply counts them and names the defined names.
 - **Number formats** are kept. Styles (fonts, fills, borders), column widths, charts, pivot tables, images, comments, macros, merged cells, conditional formatting and data validation are not; the reply lists those the file held.
 - **Limits.** Each sheet keeps the leading rows that fit in 100,000 cells (an empty row counts as one); the reply says when a sheet was cut. Chart sheets have no cells and are left out.
+
+## CSV and TSV
+
+**Import.** A sheet in a `presentSpreadsheet` call can give `csv` in place of `data`: `{ "file": "artifacts/data/sales.csv" }` (a `.csv`, `.tsv` or `.txt` file under `artifacts/`, read through the host's `files.artifacts`), or `{ "text": "…" }`, with an optional `delimiter` (`,` tab `;` `|`; otherwise detected from the first row, and tab for a `.tsv` file). Row 1 is the file's first row. The rows become the sheet's cells before anything else reads the workbook, so the saved file holds ordinary cells and formulas on other sheets read them as usual. The reply names the rows and columns loaded, says when the file was cut short at the cell limit (`MAX_CSV_CELLS` in `src/core/csvImport.ts`), and names the line of a quote that is never closed.
+
+- **Reading.** RFC 4180: quoted fields with doubled quotes, delimiters and line breaks inside quotes. Loose files read as Python's `csv` module reads them: a UTF-8 BOM is dropped, CRLF, LF and CR all end a row (mixed in one file), an empty line is an empty row, ragged rows stay ragged, a quote inside an unquoted field is a character, and a quote never closed runs to the end of the file.
+- **Typing.** A field becomes what a cell typed with it holds: a plain number (`-1.5`, `2e3`) a number, read exactly as pandas reads it; `TRUE`/`FALSE` in any case a logical; a field starting with `=` a formula, as Excel opens a CSV; an empty field a blank. A date stays its text, which the engine reads as a date. What a conversion would lose stays text: a code with a leading zero (`007`) and a whole number with more digits than a number holds exactly (an ID). A field with an apostrophe before `=`, `+`, `-`, `@`, a tab or a CR is the text after the apostrophe, never a number or formula: that is how the export guards text, so it reads back as itself. Grouped, currency and percent texts (`1,200`, `$5`, `25%`) stay text too, and the reply's note on numbers written as text names them. This is Excel's CSV open with its *Automatic data conversion* options set to keep data; Excel's default and pandas' default drop leading zeros.
+
+**Export.** The CSV button beside the Excel download writes the shown sheet: calculated values, quoted as RFC 4180 writes them, CRLF line ends, rectangular rows, and a UTF-8 BOM so Excel opens text beyond ASCII correctly. Numbers are written in their shortest exact form, a whole date as `yyyy-mm-dd` (which reads back as that date), a date or time with a time part as its number (the engine keeps date-and-time text as text, so the number is what reads back exactly), logicals as `TRUE`/`FALSE`, errors as their code. Text a spreadsheet would run as a formula (starting with `=`, `+`, `-`, `@`, a tab or a CR) is written behind an apostrophe, as OWASP's CSV-injection guidance advises; numbers such as `-5` are never touched. Shift+click writes formulas in place of their values, unguarded on purpose. Exported and imported again, numbers, logicals, blanks and dates come back as they were, and so does guarded text and text that does not read as one of them (a CSV carries no types, so text such as `"42"` comes back as a number, as in any spreadsheet).
 
 ## Upgrading from 2.x
 

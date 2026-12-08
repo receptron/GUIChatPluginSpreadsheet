@@ -35,6 +35,22 @@ export interface SpreadsheetToolData {
   sheets: SpreadsheetSheet[] | string;
 }
 
+/** Where a sheet's cells come from when a tool call loads them from CSV or TSV instead of giving `data`:
+ *  a file under `artifacts/` in the workspace, or the text itself. */
+export interface CsvSource {
+  file?: string;
+  text?: string;
+  /** `,` `\t` `;` or `|`; detected from the first record when not given. */
+  delimiter?: string;
+}
+
+/** A sheet a tool call fills from CSV; its `data` is built from the rows before anything reads it. */
+export interface CsvSheet {
+  name: string;
+  csv: CsvSource;
+  functions?: CustomFunctionSpec[];
+}
+
 /** An Excel workbook a tool call opens: an .xlsx or .xlsm file under `artifacts/` in the workspace. */
 export interface XlsxSource {
   file: string;
@@ -43,7 +59,7 @@ export interface XlsxSource {
 export interface SpreadsheetArgs {
   title: string;
   /** Optional when `xlsx` opens a workbook; then these are added after its sheets. */
-  sheets?: SpreadsheetSheet[];
+  sheets?: (SpreadsheetSheet | CsvSheet)[];
   xlsx?: XlsxSource;
   /** Cells whose value the reply explains: `Summary!B4`, or `B4` on the first sheet. */
   explain?: string[];

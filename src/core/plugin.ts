@@ -25,6 +25,7 @@ import { dataProfile } from "./dataProfile";
 import { dataProfileNote } from "./dataProfileNote";
 import { calculatedWorkbook } from "./workbookCells";
 import { openedWorkbook, withOpenedSheets } from "./xlsxImport";
+import { sheetsFromCsv } from "./csvImport";
 import type { CustomFunctionSet } from "../engine/customFunctions";
 
 // Re-export for convenience
@@ -118,11 +119,12 @@ export const executeSpreadsheet = async (context: ToolContext, args: Spreadsheet
   const { title } = args;
   const artifacts = artifactsFileOps(context);
   const opened = await openedWorkbook(args.xlsx, artifacts);
-  const sheets = withOpenedSheets(opened.sheets, parseSheets(args.sheets));
+  const given = withOpenedSheets(opened.sheets, parseSheets(args.sheets));
+  const { sheets, note: csvNote } = await sheetsFromCsv(Array.isArray(given) ? given : [], artifacts);
   validateSheets(sheets);
 
   const instructions = "Acknowledge that the spreadsheet has been created and is displayed to the user.";
-  const functionNote = opened.note + (await workbookNotes(sheets, askedOf(args)));
+  const functionNote = opened.note + csvNote + (await workbookNotes(sheets, askedOf(args)));
   if (!artifacts) {
     return { message: `Created spreadsheet: ${title}${functionNote}`, title, data: { sheets }, instructions };
   }
