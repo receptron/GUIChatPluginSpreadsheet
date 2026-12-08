@@ -1,0 +1,45 @@
+# More hypothesis tests (#1093)
+
+Six functions Excel and Google Sheets do not have, each as scipy.stats answers it by default.
+
+## Functions
+
+- `KRUSKAL.TEST(range1, range2, …)`: scipy's `kruskal`, H with the tie correction against
+  chi-square with k − 1 degrees of freedom (ranks from `midRanks` in hypothesis-tests-math.ts).
+- `LEVENE.TEST(range1, range2, …, [center])`: scipy's `levene`; `"median"` (default), `"mean"` or
+  `"trimmed"` (scipy cuts 5% from each end of every group, and the trimmed group stands for it).
+  The statistic is the one-way ANOVA F of the distances from the centre, so ANOVA.TEST's rule is
+  reused. A last argument past the second that is a single value (not a reference or an array)
+  names the centre.
+- `BARTLETT.TEST(range1, range2, …)`: scipy's `bartlett`.
+- `FISHER.TEST(table_2x2, [alternative])`: scipy's `fisher_exact`, `"two-sided"` (default),
+  `"less"` or `"greater"`; the two-sided p sums every table no more likely than the observed one,
+  with scipy's relative tie of 1e-14. Hypergeometric terms from `hypergeometricPmf`.
+- `TTEST.1SAMP(range, mu, [tails])`: scipy's `ttest_1samp`; tails 1 or 2 as T.TEST reads them.
+- `TUKEY.HSD(range1, range2, …)`: a spilled table laid out as statsmodels' `pairwise_tukeyhsd`
+  summary (group1, group2, meandiff = group2 − group1, p-adj, lower, upper, reject at 0.05), the p
+  values and the 95% interval from the studentized range distribution as scipy's `tukey_hsd`.
+  The engine has no studentized range distribution: it is added (studentized-range-math.ts) as a
+  double integral with adaptive Gauss-Kronrod quadrature (quadrature.ts), its quantile by the
+  Illinois method on the log tail.
+
+## Errors
+
+Read as ANOVA.TEST reads its ranges: blanks and text skipped, the first error cell the answer.
+What scipy answers NaN for is `#DIV/0!` (an empty group, every value equal, no spread within the
+groups; a group of fewer than two values for BARTLETT.TEST and TUKEY.HSD, as scipy requires).
+TTEST.1SAMP with fewer than two values or no spread is `#DIV/0!` as T.TEST (scipy answers 0 or
+NaN). FISHER.TEST: another shape `#N/A`, a cell that is not a number `#VALUE!`, a count below 0
+or not whole `#NUM!`, a row or column of zeros 1 (scipy). An unknown word is `#VALUE!`.
+
+## Verification
+
+- `tests/tools/generate_group_tests_reference.py` (scipy 1.18.1, statsmodels 0.15.0) writes
+  `tests/engine/fixtures/group-tests-reference.json`: generated samples with ties, unequal sizes,
+  constant groups, tiny samples; the command is in its docstring.
+- `tests/engine/test_groupTests.ts`: the fixture, the issue's examples, argument rules both ways,
+  and generated inputs (printed seed) against independent references written in the test (the
+  statistics from their textbook formulas, Fisher's p by enumerating every table).
+- The studentized range tail is checked against an mpmath evaluation of the same double integral.
+- Docs: README Statistical list and paragraph, SYSTEM_PROMPT significance functions, and the guard
+  in tests/engine/test_documentedFunctions.ts.
