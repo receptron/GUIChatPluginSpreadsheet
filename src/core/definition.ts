@@ -175,7 +175,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
       profile: {
         oneOf: [{ type: "boolean" }, { type: "array", items: { type: "string" } }],
         description:
-          'Optional. true, or a list of sheet names such as ["Sales"]: the reply then profiles the data of every sheet, or of those named, from the calculated values. For each sheet: its used range, whether row 1 reads as a header, and its data rows. For each column: its type (number, date, text, logical, or mixed with counts), distinct values, formulas, blanks and errors, the min, max and mean of its numbers, the range of its dates, and its first texts; and problems such as a header given to two columns. Use it to check a table built from data before reporting on it. Long profiles are cut short, saying which columns and sheets were left out.',
+          'Optional. true, or a list of sheet names such as ["Sales"]: the reply then profiles the data of every sheet, or of those named, from the calculated values. For each sheet: its used range, whether row 1 reads as a header, and its data rows. For each column: its type (number, date, text, logical, or mixed with counts), distinct values, formulas, blanks and errors, the min, max and mean of its numbers, the range of its dates, and its first texts; and problems such as a header given to two columns or data rows holding the same values. Use it to check a table built from data before reporting on it. Long profiles are cut short, saying which columns and sheets were left out.',
       },
     },
     required: ["title", "sheets"],
