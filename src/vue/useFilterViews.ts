@@ -73,7 +73,8 @@ export function useFilterViews(sources: FilterViewSources) {
 
   async function remove(name: string) {
     if (saving.value) return;
-    if (picked.value === name) picked.value = null;
+    // The deleted view's rows and order go with it, so the picker's "no view" and the rows shown agree.
+    if (picked.value === name) apply(null);
     await commit(withViewDeleted(resolvedSheets.value, activeSheetIndex.value, name));
   }
 

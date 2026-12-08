@@ -1,0 +1,101 @@
+// The View's saved filter views: opened with the sheet's active view, picked, saved and deleted.
+
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { computed, nextTick, ref, shallowRef } from "vue";
+import { useFilterViews } from "../../src/vue/useFilterViews.ts";
+import { NO_FILTER, hiddenRowsOf, type FilterState } from "../../src/vue/filterView.ts";
+import type { SortState } from "../../src/vue/sortView.ts";
+import { displayTexts } from "../../src/vue/copyRange.ts";
+import type { SpreadsheetSheet } from "../../src/core/types.ts";
+
+const ORDERS: SpreadsheetSheet = {
+  name: "Orders",
+  data: [
+    ["Region", "Margin"],
+    ["West", 0.3],
+    ["East", 0.2],
+    ["West", 0.1],
+  ],
+  filterViews: [
+    { name: "West", filters: [{ column: "A", values: ["West"] }], sort: { column: "B", direction: "descending" } },
+    { name: "East", filters: [{ column: "A", values: ["East"] }] },
+  ],
+  activeFilterView: "West",
+};
+const PLAIN: SpreadsheetSheet = { name: "Plain", data: [["h"], [1]] };
+
+function harness(sheets: SpreadsheetSheet[]) {
+  const resolvedSheets = ref(sheets);
+  const activeSheetIndex = ref(0);
+  const values = computed(() => (resolvedSheets.value[activeSheetIndex.value]?.data ?? []).map((row) => (Array.isArray(row) ? [...row] : [])));
+  const texts = computed(() => displayTexts(values.value));
+  const filters = shallowRef<FilterState>(NO_FILTER);
+  const sortState = ref<SortState | null>(null);
+  const persistSheets = async (next: SpreadsheetSheet[]): Promise<void> => {
+    resolvedSheets.value = next;
+  };
+  const views = useFilterViews({
+    resolvedSheets,
+    activeSheetIndex,
+    values,
+    texts,
+    locale: ref("en"),
+    filters,
+    sortState,
+    editableData: ref(""),
+    persistSheets,
+  });
+  const hidden = (): number[] => [...hiddenRowsOf(texts.value, filters.value)];
+  return { resolvedSheets, activeSheetIndex, filters, sortState, views, hidden };
+}
+
+describe("useFilterViews", () => {
+  it("opens the sheet with its active view, and another sheet with its own", async () => {
+    const view = harness([ORDERS, PLAIN]);
+    assert.equal(view.views.picked.value, "West");
+    assert.deepEqual(view.hidden(), [2]);
+    assert.deepEqual(view.sortState.value, { col: 1, direction: "descending" });
+    view.activeSheetIndex.value = 1;
+    view.views.reopen(false);
+    assert.equal(view.views.picked.value, null);
+    assert.equal(view.filters.value.size, 0);
+    assert.equal(view.sortState.value, null);
+  });
+
+  it("picks a view, and no view, as setting the filter and sort by hand would", () => {
+    const view = harness([ORDERS]);
+    view.views.pick("East");
+    assert.deepEqual(view.hidden(), [1, 3]);
+    assert.equal(view.sortState.value, null);
+    view.views.pick(null);
+    assert.equal(view.filters.value.size, 0);
+  });
+
+  it("saves what is shown under a name, and deleting the picked view shows every row in stored order", async () => {
+    const view = harness([ORDERS]);
+    view.views.pick("East");
+    await view.views.save("Mine");
+    assert.deepEqual(
+      view.views.sheetViews.value.views.map(({ name }) => name),
+      ["West", "East", "Mine"],
+    );
+    assert.equal(view.views.picked.value, "Mine");
+    view.views.pick("West");
+    await view.views.remove("West");
+    await nextTick();
+    assert.equal(view.views.picked.value, null);
+    assert.equal(view.filters.value.size, 0);
+    assert.equal(view.sortState.value, null);
+    assert.equal(view.resolvedSheets.value[0]?.activeFilterView, undefined);
+  });
+
+  it("waits for the sheets of another workbook before opening its view", async () => {
+    const view = harness([PLAIN]);
+    view.views.reopen(true);
+    assert.equal(view.views.picked.value, null);
+    view.resolvedSheets.value = [ORDERS];
+    await nextTick();
+    assert.equal(view.views.picked.value, "West");
+  });
+});
