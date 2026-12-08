@@ -197,3 +197,37 @@ describe(`sheet edits over generated workbooks (seed ${baseSeed})`, () => {
     });
   });
 });
+
+describe("renaming and deleting a sheet, with defined names", () => {
+  const named = (): SpreadsheetSheet[] => [
+    { name: "Report", data: [["=TaxRate*100", "=Base", "=Inputs!Local"]] },
+    {
+      name: "Inputs",
+      data: [[0.1, 7, 3]],
+      names: [
+        { name: "TaxRate", refersTo: "=Inputs!$A$1" },
+        { name: "Base", refersTo: "=B1" },
+        { name: "Local", refersTo: "=C1", scope: "sheet" },
+        { name: "Label", refersTo: "Inputs" },
+      ],
+    },
+  ];
+
+  it("renames the sheet in a definition, and every name keeps its value", () => {
+    const renamed = sheetsOrProblem(withSheetRenamed(named(), 1, "Rates"));
+    assert.deepEqual(
+      renamed[1]?.names?.map((spec) => spec.refersTo),
+      ["=Rates!$A$1", "=B1", "=C1", "Inputs"],
+    );
+    assert.deepEqual(valuesOf(renamed)[0]?.[0], [10, 7, 3]);
+  });
+
+  it("carries the deleted sheet's workbook names to the sheet before it, reading #REF!, and drops its own names", () => {
+    const remaining = sheetsOrProblem(withSheetDeleted(named(), 1));
+    assert.deepEqual(remaining[0]?.names, [
+      { name: "TaxRate", refersTo: "=#REF!" },
+      { name: "Base", refersTo: "=#REF!" },
+      { name: "Label", refersTo: "Inputs" },
+    ]);
+  });
+});
