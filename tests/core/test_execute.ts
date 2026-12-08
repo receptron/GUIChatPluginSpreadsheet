@@ -202,3 +202,38 @@ describe("executeSpreadsheet — a workbook's functions", () => {
     assert.equal(typeof result.data?.sheets, "string");
   });
 });
+
+// A cell style the card cannot draw is said in the reply, and the workbook is kept with it as written.
+describe("executeSpreadsheet — cell styles", () => {
+  const styled: SpreadsheetSheet[] = [
+    {
+      name: "S",
+      data: [
+        [
+          { v: 1, s: { bold: true, color: "teal" } },
+          { v: 2, s: { fill: "#FFF2CC" } },
+        ],
+      ],
+    },
+  ];
+
+  it("names a style part it cannot read", async () => {
+    const result = await executeSpreadsheet({}, { title: "t", sheets: styled });
+    assert.match(result.message ?? "", /1 cell style part\(s\) could not be read and are not drawn .*: S!A1: color "teal" cannot be read\./);
+  });
+
+  it("says nothing extra when every style reads", async () => {
+    const result = await executeSpreadsheet({}, { title: "t", sheets: [{ name: "S", data: [[{ v: 1, s: { bold: true } }]] }] });
+    assert.equal(result.message, "Created spreadsheet: t");
+  });
+
+  it("keeps each style in the saved workbook as written", async () => {
+    const files = memoryFiles();
+    await executeSpreadsheet(hostContext(files), { title: "t", sheets: styled });
+    const saved = JSON.parse([...files.store.values()][0] ?? "[]");
+    assert.deepEqual(saved[0].data[0], [
+      { v: 1, s: { bold: true, color: "teal" } },
+      { v: 2, s: { fill: "#FFF2CC" } },
+    ]);
+  });
+});

@@ -32,3 +32,8 @@ export function editorFieldsFor(cell: StorableCell): EditorFields {
   if (cell["v"] === undefined || cell["v"] === null) return asText("");
   return fieldsOfValue(cell["v"], typeof cell["f"] === "string" ? cell["f"] : "");
 }
+
+/** `edited` keeping the style of the cell it replaces, as Excel keeps a cell's formatting when its value is typed over. */
+export function withStyleOf<Cell extends object>(replaced: unknown, edited: Cell): Cell | (Cell & { s: unknown }) {
+  return isRecord(replaced) && replaced["s"] !== undefined ? { ...edited, s: replaced["s"] } : edited;
+}
