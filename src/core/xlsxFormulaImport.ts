@@ -14,6 +14,8 @@ export type ImportedFormula = { formula: string } | { blocker: FormulaBlocker; n
 const STORED_PREFIXES = /^(?:_xlfn\.|_xlws\.|_xlpm\.|_xleta\.)+/i;
 const PARAMETER_PREFIX = /^(?:_xlfn\.)*_xlpm\./i;
 const CELL = /^\$?[A-Za-z]{1,3}\$?\d+$/;
+const COLUMN = /^\$?[A-Za-z]{1,3}$/;
+const ROW = /^\$?\d+$/;
 // The operator each call is written for, and whether its operand may be a range (`@A1:A5`) or only a cell (`A1#`).
 const OPERATOR_CALLS: Readonly<Record<string, { before: string; after: string; range: boolean }>> = {
   ANCHORARRAY: { before: "", after: "#", range: false },
@@ -26,13 +28,19 @@ const withoutPrefix = (token: FormulaToken): FormulaToken => (token.kind === "wo
 const withoutPrefixes = (tokens: readonly FormulaToken[]): FormulaToken[] =>
   tokens.map((token, index) => (isOther(tokens[index + 1], "!") ? token : withoutPrefix(token)));
 
-/** How many tokens from `start` make a plain reference: an optional sheet and `!`, a cell, and with `range` an optional `:cell`. */
+/** Whether the tokens at `at` are a range of cells, whole columns (`A:C`) or whole rows (`1:3`). */
+function isRangeAt(tokens: readonly FormulaToken[], at: number): boolean {
+  if (!isOther(tokens[at + 1], ":")) return false;
+  const [first, last] = [tokens[at]?.text ?? "", tokens[at + 2]?.text ?? ""];
+  return [CELL, COLUMN, ROW].some((part) => part.test(first) && part.test(last));
+}
+
+/** How many tokens from `start` make a plain reference: an optional sheet and `!`, then a cell, or with `range` a range. */
 function referenceLength(tokens: readonly FormulaToken[], start: number, range: boolean): number {
   const sheeted = (tokens[start]?.kind === "word" || tokens[start]?.kind === "sheet") && isOther(tokens[start + 1], "!");
-  const cellAt = sheeted ? start + 2 : start;
-  if (!CELL.test(tokens[cellAt]?.kind === "word" ? (tokens[cellAt]?.text ?? "") : "")) return 0;
-  const spans = range && isOther(tokens[cellAt + 1], ":") && CELL.test(tokens[cellAt + 2]?.text ?? "");
-  return cellAt - start + (spans ? 3 : 1);
+  const refAt = sheeted ? start + 2 : start;
+  if (range && isRangeAt(tokens, refAt)) return refAt - start + 3;
+  return tokens[refAt]?.kind === "word" && CELL.test(tokens[refAt]?.text ?? "") ? refAt - start + 1 : 0;
 }
 
 /** The tokens of an operator call at `index` (`ANCHORARRAY(A1)`) written as its operator (`A1#`), or null when it is not one. */
