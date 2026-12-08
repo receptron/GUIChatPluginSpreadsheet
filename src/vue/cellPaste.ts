@@ -41,15 +41,25 @@ export function pastedCell(replaced: StorableCell | undefined, value: Spreadshee
 
 const onGrid = ({ row, col }: CellCoord): boolean => row >= 0 && col >= 0 && row < EXCEL_ROWS && col < EXCEL_COLUMNS;
 
-/** The writes that paste `values` with its top-left cell at `at` over `data`; cells past the grid's edge are left out. */
+/** The `count` rows a block pasted from `first` lands on: each shown row from it on, the rows a filter hides skipped. */
+export function shownRowsFrom(first: number, count: number, hidden: ReadonlySet<number>): number[] {
+  const rows: number[] = [];
+  for (let row = first; rows.length < count; row += 1) if (!hidden.has(row)) rows.push(row);
+  return rows;
+}
+
+/** The writes that paste `values` with its top-left cell at `at` over `data`, its rows on the shown rows only, as a copy
+ *  of a filtered range leaves the hidden rows out; cells past the grid's edge are left out. */
 export function pasteWrites(
   data: readonly (readonly StorableCell[])[],
   values: readonly (readonly (SpreadsheetCellValue | null)[])[],
   at: CellCoord,
+  hidden: ReadonlySet<number> = new Set(),
 ): CellWrite[] {
+  const rows = shownRowsFrom(at.row, values.length, hidden);
   return values.flatMap((fields, rowOffset) =>
     fields
-      .map((value, colOffset) => ({ row: at.row + rowOffset, col: at.col + colOffset, value }))
+      .map((value, colOffset) => ({ row: rows[rowOffset] ?? EXCEL_ROWS, col: at.col + colOffset, value }))
       .filter(onGrid)
       .map(({ row, col, value }) => ({ row, col, cell: pastedCell(data[row]?.[col], value) })),
   );

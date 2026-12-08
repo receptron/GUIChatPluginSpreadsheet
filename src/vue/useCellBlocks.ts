@@ -74,7 +74,7 @@ export function useCellBlocks(sources: CellBlockSources) {
       return true;
     }
     const range = selection.value;
-    writeBlock((data) => pasteWrites(data, values, range ? { row: range.top, col: range.left } : cell));
+    writeBlock((data) => pasteWrites(data, values, range ? { row: range.top, col: range.left } : cell, hiddenRows.value));
     return true;
   }
 

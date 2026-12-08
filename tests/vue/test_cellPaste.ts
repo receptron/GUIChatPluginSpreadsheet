@@ -2,7 +2,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { blockCellCount, MAX_PASTE_CELLS, pastedCell, pastedValues, pasteWrites } from "../../src/vue/cellPaste.ts";
+import { blockCellCount, MAX_PASTE_CELLS, pastedCell, pastedValues, pasteWrites, shownRowsFrom } from "../../src/vue/cellPaste.ts";
 import { rangeAsTsv } from "../../src/vue/copyRange.ts";
 import { withCellsWritten } from "../../src/vue/cellBlocks.ts";
 import type { StorableCell } from "../../src/core/types.ts";
@@ -71,6 +71,14 @@ describe("blockCellCount", () => {
   });
 });
 
+describe("shownRowsFrom", () => {
+  it("counts the rows from the first on, the hidden ones skipped", () => {
+    assert.deepEqual(shownRowsFrom(2, 3, new Set()), [2, 3, 4]);
+    assert.deepEqual(shownRowsFrom(2, 3, new Set([2, 4, 9])), [3, 5, 6]);
+    assert.deepEqual(shownRowsFrom(0, 0, new Set([0])), []);
+  });
+});
+
 describe("pastedCell", () => {
   it("keeps the format and style of the cell it replaces, as a text paste does", () => {
     assert.deepEqual(pastedCell({ v: 1, f: "0%", s: { bold: true } }, 5), { v: 5, f: "0%", s: { bold: true } });
@@ -121,6 +129,12 @@ describe("pasteWrites", () => {
       [null, null, null, { v: 1 }, { v: "x" }],
       [null, null, null, { v: true }, { v: "=B1" }],
     ]);
+  });
+
+  it("lands on the shown rows only, skipping the rows a filter hides, so a filtered copy pastes back where it came from", () => {
+    const data: StorableCell[][] = [["a"], ["hidden"], ["b"], ["c"]];
+    const values = pastedValues("x\ny");
+    assert.deepEqual(withCellsWritten(data, pasteWrites(data, values, { row: 0, col: 0 }, new Set([1]))), [[{ v: "x" }], ["hidden"], [{ v: "y" }], ["c"]]);
   });
 
   it("leaves out the cells past the grid's last row and column", () => {
