@@ -3,12 +3,13 @@
 
 import { isRecord } from "../engine/guards";
 import { withReferencesShifted, type FormulaHome, type SheetAxisChange } from "../engine/referenceShift";
+import { readNoteCell } from "./cellNotes";
 
 const DELETED = "#REF!";
 
 /** One note after the change, in a list; an empty list when its cell is deleted. An entry it cannot read is kept as written. */
 function shiftedNote(note: unknown, home: FormulaHome, change: SheetAxisChange): unknown[] {
-  if (!isRecord(note) || typeof note["cell"] !== "string") return [note];
+  if (!isRecord(note) || typeof note["cell"] !== "string" || readNoteCell(note["cell"]) === null) return [note];
   const cell = note["cell"];
   const shifted = withReferencesShifted(`=${cell}`, home, change).slice(1);
   if (shifted === cell) return [note];
