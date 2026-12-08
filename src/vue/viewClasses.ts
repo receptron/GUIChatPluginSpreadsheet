@@ -56,8 +56,15 @@ export const FIND_CLASSES = "ml-auto flex shrink items-center gap-2 min-w-0";
 
 export const FIND_INPUT_CLASSES = `h-8 w-44 min-w-0 px-2.5 border border-[var(--ss-border)] rounded-md bg-[var(--ss-bg)] text-[var(--ss-text)] text-[13px] placeholder:text-[var(--ss-muted)] ${FOCUS_RING}`;
 
-/** The undo and redo buttons beside the find box. */
-export const HISTORY_BUTTON_CLASSES = `flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[var(--ss-border)] bg-[var(--ss-bg-subtle)] text-[var(--ss-text)] transition-colors enabled:hover:border-[var(--ss-accent)] enabled:hover:text-[var(--ss-accent)] disabled:opacity-40 ${FOCUS_RING}`;
+/** The icon buttons beside the find box: undo, redo, and the replace bar's toggle, drawn pressed while the bar shows. */
+export const ICON_BUTTON_CLASSES = `flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[var(--ss-border)] bg-[var(--ss-bg-subtle)] text-[var(--ss-text)] transition-colors enabled:hover:border-[var(--ss-accent)] enabled:hover:text-[var(--ss-accent)] disabled:opacity-40 aria-pressed:border-[var(--ss-accent)] aria-pressed:text-[var(--ss-accent)] ${FOCUS_RING}`;
+
+/** The replace bar under the find box, its buttons and its option boxes. */
+export const REPLACE_BAR_CLASSES = "mb-3 flex flex-wrap items-center justify-end gap-2 text-[13px] text-[var(--ss-text)]";
+
+export const REPLACE_BUTTON_CLASSES = `h-8 shrink-0 rounded-md border border-[var(--ss-border)] bg-[var(--ss-bg)] px-2.5 text-[var(--ss-text)] enabled:hover:bg-[var(--ss-bg-hover)] disabled:opacity-40 ${FOCUS_RING}`;
+
+export const REPLACE_OPTION_CLASSES = "flex shrink-0 items-center gap-1 select-none";
 
 export const FIND_COUNT_CLASSES = "shrink-0 text-[12px] tabular-nums text-[var(--ss-muted)]";
 
