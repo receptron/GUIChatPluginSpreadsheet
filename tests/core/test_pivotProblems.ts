@@ -23,14 +23,26 @@ describe("pivotProblems", () => {
   it("names a pivot it cannot read, one whose anchor holds something, and fields the header lacks", () => {
     const found = pivotProblems([
       DATA,
-      sheetWith([PIVOT, { ...PIVOT, rows: [] }, { ...PIVOT, at: "B1" }, { ...PIVOT, rows: ["Area"], columns: ["Quarter"] }], [[{ v: "" }, { v: "x" }]]),
+      sheetWith(
+        [PIVOT, { ...PIVOT, rows: [] }, { ...PIVOT, at: "B1" }, { ...PIVOT, at: "E1", rows: ["Area"], columns: ["Quarter"] }],
+        [[{ v: "" }, { v: "x" }]],
+      ),
     ]);
     assert.deepEqual(found.samples, [
       'P: pivot 2: "rows" must list at least one field name',
       "P: pivot at B1: B1 holds something, so the pivot is not drawn",
-      `P: pivot at A1: Data!A1:B9's header row has no field "Area", "Quarter"`,
+      `P: pivot at E1: Data!A1:B9's header row has no field "Area", "Quarter"`,
     ]);
     assert.match(pivotProblemsNote(found), /^ 3 pivot problem\(s\): P: pivot 2: /);
+  });
+
+  it("names a pivot whose anchor an earlier pivot takes, and one whose source names no sheet", () => {
+    const found = pivotProblems([DATA, sheetWith([PIVOT, { ...PIVOT, rows: ["Sales"] }, { ...PIVOT, at: "E1", source: "Missing!A1:B9" }])]);
+    assert.deepEqual(found.samples, [
+      "P: pivot at A1: an earlier pivot is drawn at A1, so this one is not",
+      "P: pivot at E1: Missing!A1:B9 names a sheet the workbook does not have",
+    ]);
+    assert.equal(pivotProblems([DATA, sheetWith([PIVOT, { ...PIVOT, at: "E1" }])]).count, 0);
   });
 
   it("reads a source on the pivot's own sheet, and leaves alone a header it cannot tell from stored cells", () => {
@@ -38,7 +50,6 @@ describe("pivotProblems", () => {
     assert.equal(pivotProblems([own]).count, 1);
     const computed = { name: "Data", data: [[{ v: '="Region"' }, { v: "Sales" }]] };
     assert.equal(pivotProblems([computed, sheetWith([{ ...PIVOT, rows: ["Area"] }])]).count, 0);
-    assert.equal(pivotProblems([sheetWith([{ ...PIVOT, source: "Nowhere!A1:B2", rows: ["Area"] }])]).count, 0);
     assert.equal(pivotProblems([{ name: "Data", data: [] }, sheetWith([{ ...PIVOT, rows: ["Area"] }])]).count, 0);
   });
 });

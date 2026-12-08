@@ -1,6 +1,7 @@
 // Pivots a workbook gives that are not drawn, for the reply to whoever wrote them: one that cannot be
-// read, one whose anchor holds something, and fields its source's header row does not name. The card
-// shows no table for them, so the reason would otherwise be invisible.
+// read, one whose anchor holds something or is an earlier pivot's, one whose source names no sheet,
+// and fields its source's header row does not name. The card shows no table for them, so the reason
+// would otherwise be invisible.
 
 import { normalizeData, parseRangeBounds } from "../engine";
 import { isEmptyCell } from "../engine/cellEmpty";
@@ -14,17 +15,18 @@ import { ERROR_SAMPLES } from "./calculationErrors";
 import { sampleList, type StyleProblems } from "./styleProblems";
 import type { SpreadsheetSheet } from "./types";
 
+/** The sheet `pivot`'s source lies on, or undefined when it names a sheet the workbook lacks. */
+function sourceSheet(pivot: PivotTable, sheets: readonly SpreadsheetSheet[], ownSheet: string): SpreadsheetSheet | undefined {
+  const qualified = splitSheetReference(pivot.source);
+  const names = sheets.map((sheet) => sheet.name);
+  const name = qualified ? sheetNameMatching(names, qualified.sheetName) : ownSheet;
+  return sheets.find((each) => each.name === name);
+}
+
 /** The header row's stored values, or null when it cannot be told from them: a formula, or no such sheet. */
 function storedHeader(pivot: PivotTable, sheets: readonly SpreadsheetSheet[], ownSheet: string): unknown[] | null {
-  const qualified = splitSheetReference(pivot.source);
-  const name = qualified
-    ? sheetNameMatching(
-        sheets.map((sheet) => sheet.name),
-        qualified.sheetName,
-      )
-    : ownSheet;
-  const bounds = parseRangeBounds(qualified?.ref ?? pivot.source);
-  const sheet = sheets.find((each) => each.name === name);
+  const bounds = parseRangeBounds(splitSheetReference(pivot.source)?.ref ?? pivot.source);
+  const sheet = sourceSheet(pivot, sheets, ownSheet);
   if (bounds === null || sheet === undefined) return null;
   const row = normalizeData(sheet.data)[bounds.startRow - 1] ?? [];
   const cells = Array.from({ length: bounds.endCol - bounds.startCol + 1 }, (_, offset): unknown => row[bounds.startCol + offset]);
@@ -39,9 +41,11 @@ function missingFields(pivot: PivotTable, header: readonly unknown[]): string[] 
   return [...pivot.rows, ...pivot.columns, ...pivot.values].filter((field) => !named.has(cellIdentity(field)));
 }
 
-/** Why a read pivot is not drawn as asked, or null when nothing stands in its way. */
-function placementProblem(pivot: PivotTable, sheet: SpreadsheetSheet, sheets: readonly SpreadsheetSheet[]): string | null {
+/** Why a read pivot is not drawn as asked, or null when nothing stands in its way; `earlier` are the sheet's pivots before it. */
+function placementProblem(pivot: PivotTable, earlier: readonly PivotTable[], sheet: SpreadsheetSheet, sheets: readonly SpreadsheetSheet[]): string | null {
+  if (earlier.some((each) => each.at === pivot.at)) return `an earlier pivot is drawn at ${pivot.at}, so this one is not`;
   if (!anchorIsFree(normalizeData(sheet.data), pivot)) return `${pivot.at} holds something, so the pivot is not drawn`;
+  if (sourceSheet(pivot, sheets, sheet.name) === undefined) return `${pivot.source} names a sheet the workbook does not have`;
   const header = storedHeader(pivot, sheets, sheet.name);
   const missing = header === null ? [] : missingFields(pivot, header);
   return missing.length === 0 ? null : `${pivot.source}'s header row has no field ${missing.map((field) => `"${field}"`).join(", ")}`;
@@ -51,8 +55,8 @@ function placementProblem(pivot: PivotTable, sheet: SpreadsheetSheet, sheets: re
 export function pivotProblems(sheets: SpreadsheetSheet[]): StyleProblems {
   const found = sheets.flatMap((sheet) => {
     const { pivots, problems } = readPivotTables(sheet.pivots);
-    const placed = pivots.flatMap((pivot) => {
-      const problem = placementProblem(pivot, sheet, sheets);
+    const placed = pivots.flatMap((pivot, index) => {
+      const problem = placementProblem(pivot, pivots.slice(0, index), sheet, sheets);
       return problem === null ? [] : [`pivot at ${pivot.at}: ${problem}`];
     });
     return [...problems, ...placed].map((problem) => `${sheet.name}: ${problem}`);
