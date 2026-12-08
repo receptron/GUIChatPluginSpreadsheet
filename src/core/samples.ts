@@ -181,6 +181,7 @@ export const samples: ToolSample[] = [
             { range: "B4", type: "checkbox" },
             { range: "B5", type: "wholeNumber", operator: ">=", value: 0, reject: false, error: "Units are whole" },
           ],
+          notes: [{ cell: "B3", text: "From the 2025 plan; revisit each quarter.", author: "Finance" }],
         },
         { name: "Lists", data: [[{ v: "Low" }], [{ v: "Base" }], [{ v: "High" }]] },
       ],
