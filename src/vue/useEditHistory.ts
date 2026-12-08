@@ -15,7 +15,8 @@ export interface EditHistorySources {
   afterStep: (edit: Edit) => void;
 }
 
-function heldSheets(editableData: string): SpreadsheetSheet[] | null {
+/** The sheets the editors hold, or null when their text is not a workbook. */
+export function heldSheets(editableData: string): SpreadsheetSheet[] | null {
   try {
     return readSheets(JSON.parse(editableData));
   } catch {
@@ -39,6 +40,13 @@ export function useEditHistory({ editableData, persistSheets, afterStep }: EditH
     history.value = changes === null ? EMPTY_HISTORY : withEdit(history.value, changes);
   }
 
+  /** Records an edit made over the sheets the editors hold, puts it in them and saves it. */
+  async function saveEdit(before: readonly SpreadsheetSheet[], after: SpreadsheetSheet[]): Promise<void> {
+    record(before, after);
+    editableData.value = JSON.stringify(after, null, 2);
+    await persistSheets(after);
+  }
+
   async function step(next: HistoryStep | null, side: ChangeSide): Promise<void> {
     const held = heldSheets(editableData.value);
     if (!next || !held) return;
@@ -54,5 +62,5 @@ export function useEditHistory({ editableData, persistSheets, afterStep }: EditH
   const undo = () => step(undoStep(history.value), "before");
   const redo = () => step(redoStep(history.value), "after");
 
-  return { canUndo, canRedo, record, undo, redo, clear };
+  return { canUndo, canRedo, record, saveEdit, undo, redo, clear };
 }

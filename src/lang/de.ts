@@ -45,6 +45,13 @@ const de: Messages = {
   find: "In Tabelle suchen",
   undo: "Rückgängig",
   redo: "Wiederholen",
+  findReplace: "Suchen und ersetzen",
+  replaceWith: "Ersetzen durch",
+  replace: "Ersetzen",
+  replaceAll: "Alle ersetzen",
+  matchCase: "Groß-/Kleinschreibung",
+  entireCell: "Gesamter Zellinhalt",
+  replaceDone: (replaced, refused) => `${replaced} ersetzt${refused > 0 ? `; ${refused} Formel(n) unverändert, da das Ergebnis nicht lesbar wäre` : ""}`,
   findPosition: (current, total) => `${current} von ${total}`,
   findNoMatch: "Keine Treffer",
   sortedNotice: (column, direction) =>

@@ -22,7 +22,7 @@ Part of #1114.
 ## How
 
 - Formulas are moved with the engine's `withReferencesOffset` (`src/engine/referenceShift.ts`, landed with the
-  conditional-format shift); it is extended to move another workbook's references (`[1]Data!A1`), as Excel's copy does.
+  conditional-format shift), which also moves another workbook's references (`[1]Data!A1`), as Excel's copy does.
 - `src/vue/cellBlocks.ts`: writing cells into a sheet's data (growing it), the copy of a cell to another place.
 - `src/vue/cellPaste.ts`, `src/vue/cellFill.ts`, `src/vue/fillSeries.ts`, `src/vue/fillShortcut.ts`: pure rules.
 - `src/vue/useCellBlocks.ts`: writes a block through the same path a cell edit takes (`editableData` + `persistSheets`),
@@ -31,6 +31,5 @@ Part of #1114.
 ## Verification
 
 - Unit tests for each pure file, both directions (normal and malformed input).
-- Differential: main's `referenceShift.ts` beside the changed one over generated formulas.
 - Copy then paste gives the same cells; fill down of `=A1*2` gives `=A2*2`, …
 - Browser: paste a TSV block, Ctrl+D a formula, on the demo.

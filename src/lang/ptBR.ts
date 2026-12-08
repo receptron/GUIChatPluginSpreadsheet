@@ -44,6 +44,14 @@ const ptBR: Messages = {
   find: "Localizar na planilha",
   undo: "Desfazer",
   redo: "Refazer",
+  findReplace: "Localizar e substituir",
+  replaceWith: "Substituir por",
+  replace: "Substituir",
+  replaceAll: "Substituir tudo",
+  matchCase: "Diferenciar maiúsculas",
+  entireCell: "Célula inteira",
+  replaceDone: (replaced, refused) =>
+    `${replaced} substituída(s)${refused > 0 ? `; ${refused} fórmula(s) mantida(s), pois o resultado não seria legível` : ""}`,
   findPosition: (current, total) => `${current} de ${total}`,
   findNoMatch: "Nenhum resultado",
   sortedNotice: (column, direction) =>
