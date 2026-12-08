@@ -8,6 +8,7 @@ import { withReferencesShifted, type SheetAxisChange } from "../engine/reference
 import { sheetNameMatching } from "../engine/sheetNames";
 import { shiftedConditionalFormats } from "./conditionalFormatShift";
 import { withFormulasRewritten } from "./formulaRewrite";
+import { withMergesShifted } from "./mergedCells";
 import { isBlankStored } from "./workbookCells";
 import type { SpreadsheetSheet, StorableCell } from "./types";
 
@@ -51,6 +52,13 @@ function movedCells(data: SpreadsheetSheet["data"], change: SheetAxisChange): Sp
   return data.map((cells) => spliced(cells, change, (): StorableCell => null));
 }
 
+/** The changed sheet's cells and merges moved; any other sheet as it is. */
+function movedSheet(sheet: SpreadsheetSheet, change: SheetAxisChange): SpreadsheetSheet {
+  if (sheet.name !== change.sheet) return sheet;
+  const data = movedCells(sheet.data, change);
+  return sheet.merges === undefined ? { ...sheet, data } : { ...sheet, data, merges: withMergesShifted(sheet.merges, change) };
+}
+
 /** The workbook after `change`, or why it cannot be made; `change.sheet` is the sheet as written (any case). */
 export function withAxisChange(sheets: readonly SpreadsheetSheet[], change: SheetAxisChange): SpreadsheetSheet[] | string {
   const sheetNames = sheets.map((sheet) => sheet.name);
@@ -60,7 +68,7 @@ export function withAxisChange(sheets: readonly SpreadsheetSheet[], change: Shee
   const problem = target === undefined ? null : changeProblem(target.data, change);
   if (problem !== null) return problem;
   const named = { ...change, sheet: name };
-  const moved = sheets.map((sheet) => (sheet.name === name ? { ...sheet, data: movedCells(sheet.data, named) } : sheet));
+  const moved = sheets.map((sheet) => movedSheet(sheet, named));
   const rewritten = withFormulasRewritten(moved, (formula, sheet) => withReferencesShifted(formula, { sheet, sheetNames }, named));
   return rewritten.map((sheet) =>
     sheet.conditionalFormats === undefined
