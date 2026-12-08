@@ -135,11 +135,15 @@ describe("round trip: Download to Excel, then open the file", () => {
     assertRoundTrips(opened, "array formulas");
   });
 
-  it("writes an array formula whose range holds a value as a dynamic-array formula, blocked as it is here", () => {
-    const blocked: SpreadsheetSheet[] = [{ name: "S", data: [[{ v: "=5" }], [{ v: "typed" }]], arrayFormulas: ["A1:A2"] }];
-    const opened = roundTrip(blocked);
-    assert.equal(opened[0]?.arrayFormulas, undefined);
-    assert.equal(formulaOf(cellAt(opened[0], 0, 0)), "=5");
+  // Excel cannot hold an array formula over a range another value or table covers, so the formula goes as a
+  // dynamic-array one with its cells kept; it is no longer an array formula there.
+  it("writes an array formula blocked by a value or by another table as a dynamic-array formula", () => {
+    const byValue: SpreadsheetSheet[] = [{ name: "S", data: [[{ v: "=5" }], [{ v: "typed" }]], arrayFormulas: ["A1:A2"] }];
+    const byTable: SpreadsheetSheet[] = [{ name: "S", data: [[null, { v: "=SEQUENCE(2)" }], [{ v: "=1" }]], arrayFormulas: ["A2:B3"] }];
+    const [openedByValue, openedByTable] = [roundTrip(byValue), roundTrip(byTable)];
+    [openedByValue, openedByTable].forEach((opened, index) => assert.equal(opened[0]?.arrayFormulas, undefined, `workbook ${index}`));
+    assert.deepEqual([formulaOf(cellAt(openedByValue[0], 0, 0)), cellAt(openedByValue[0], 1, 0)], ["=5", { v: "typed" }]);
+    assert.deepEqual([formulaOf(cellAt(openedByTable[0], 0, 1)), formulaOf(cellAt(openedByTable[0], 1, 0))], ["=SEQUENCE(2)", "=1"]);
   });
 
   it("brings generated workbooks back with the same cells", () => {

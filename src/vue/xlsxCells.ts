@@ -154,7 +154,7 @@ export function xlsxCells(sheet: SheetForExport): { cells: Record<string, XlsxCe
   const rows = Math.max(sheet.stored.length, sheet.values.length);
   const width = (row: number): number => Math.max(sheet.stored[row]?.length ?? 0, sheet.values[row]?.length ?? 0);
   const tables = spillIndex(sheet.spills);
-  const answerAreas = { tables, arrays: writtenArrayRanges(sheet.stored, sheet.arrayFormulas) };
+  const answerAreas = { tables, arrays: writtenArrayRanges(sheet.stored, sheet.arrayFormulas, sheet.spills) };
   const entries = Array.from({ length: rows }, (_, row) =>
     Array.from({ length: width(row) }, (__, col) => ({ row, col, cell: xlsxCellAt(sheet, answerAreas, row, col) })),
   ).flat();

@@ -29,9 +29,9 @@ For an answer of `r` rows and `c` columns over a range of `R` rows and `C` colum
 - **Import** (`xlsxWorkbook.ts`): every non-dynamic array formula kept as a formula records its `F` range,
   single cells included (Excel shows only the answer's first element there). The import note's sentence about
   legacy arrays kept at their top-left cell goes, with the report's count.
-- **Download** (`xlsxCells.ts`): an anchor of a recorded range whose other cells are blank is written as a
-  CSE array over the range (`F` the range, no `D`), so it reopens as the same array formula. Otherwise as
-  before (a dynamic-array formula).
+- **Download** (`xlsxCells.ts`): an anchor whose formula filled exactly its recorded range (the calculation's
+  spill area) is written as a CSE array over the range (`F` the range, no `D`), so it reopens as the same array
+  formula. A range blocked by a value or another table is written as before (a dynamic-array formula).
 - **Rows and columns inserted or deleted** (`axisEdit.ts`, `arrayFormulaShift.ts`): a range moves with its
   cells; a change that would cut through one is refused, as Excel refuses to change part of an array; a delete
   covering a whole range removes it.
