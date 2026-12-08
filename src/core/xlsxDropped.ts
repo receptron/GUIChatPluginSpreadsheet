@@ -16,7 +16,6 @@ const PART_FEATURES: readonly { feature: string; part: RegExp }[] = [
 
 /** Features recognised by an element in a worksheet's markup. */
 const SHEET_FEATURES: readonly { feature: string; element: RegExp }[] = [
-  { feature: "merged cells", element: /<(?:\w+:)?mergeCell\b/ },
   { feature: "conditional formatting", element: /<(?:\w+:)?conditionalFormatting\b/ },
   { feature: "data validation", element: /<(?:\w+:)?dataValidation\b/ },
   { feature: "sheet protection", element: /<(?:\w+:)?sheetProtection\b/ },

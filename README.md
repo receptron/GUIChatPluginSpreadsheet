@@ -128,7 +128,7 @@ A sheet takes an optional `merges` list beside `name` and `data`: blocks of cell
 - The block shows its top-left cell's value; its other cells are blank, and formulas read them as blank (`=COUNTA(A1:D1)` is 1). A value written in a covered cell is dropped, as Excel keeps only the top-left value, and the reply says which cells lost theirs.
 - A range of one cell, a range off Excel's grid, or a block overlapping an earlier one is not merged, and the reply says why.
 - The card draws each block as one cell. Sorting and filtering move or hide single rows, so on a sheet with a block merged across rows the column letters do not sort and no filter buttons are drawn.
-- Download to Excel writes the merges, so Excel opens the file with the same blocks merged.
+- Download to Excel writes the merges, so Excel opens the file with the same blocks merged, and opening an .xlsx file reads its merges back (a value Excel kept in a covered cell is dropped, as above).
 
 ## Conditional formats
 
@@ -175,7 +175,7 @@ A tool call opens a workbook the user gave with `"xlsx": {"file": "artifacts/upl
 - **Values.** Numbers, TRUE and FALSE, errors and text keep their types. Text the engine would read as something else (`007`, `1,200`, `2025-01-15`, `=x`) is written as a formula answering that text (`="007"`), so it stays text. Dates are numbers in their date format, as in Excel; a workbook in the 1904 date system has its dates moved to the 1900 system.
 - **Formulas.** Each formula keeps recalculating. Excel's stored spelling is read back: the `_xlfn.`, `_xlws.`, `_xlpm.` and `_xleta.` prefixes are dropped, `_xlfn.ANCHORARRAY(A1)` is `A1#` and `_xlfn.SINGLE(A1:A5)` is `@A1:A5`. Shared formulas arrive one per cell. A dynamic-array formula is kept at its anchor and spills here; a legacy (Ctrl+Shift+Enter) array formula over several cells is kept at its top-left cell.
 - **Kept as values.** A formula reading another workbook, an Excel table's structured reference (`Sales[Amount]`) or a defined name keeps the value Excel saved, since this workbook cannot hold what it reads; the reply counts them and names the defined names.
-- **Number formats** are kept. Styles (fonts, fills, borders), column widths, charts, pivot tables, images, comments, macros, merged cells, conditional formatting and data validation are not; the reply lists those the file held.
+- **Number formats** and **merged cells** are kept. Styles (fonts, fills, borders), column widths, charts, pivot tables, images, comments, macros, conditional formatting and data validation are not; the reply lists those the file held.
 - **Limits.** Each sheet keeps the leading rows that fit in 100,000 cells (an empty row counts as one); the reply says when a sheet was cut. Chart sheets have no cells and are left out.
 
 ## CSV and TSV

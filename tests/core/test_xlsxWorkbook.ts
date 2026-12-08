@@ -103,6 +103,28 @@ describe("workbookImport: a SheetJS workbook as sheets", () => {
     assert.deepEqual(report.sheets[0] && { rows: report.sheets[0].rows, totalRows: report.sheets[0].totalRows }, { rows: kept, totalRows: ROWS });
   });
 
+  it("keeps a sheet's merged cells, those below an uncut sheet's last value included", () => {
+    const merges = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: 3 } },
+      { s: { r: 9, c: 1 }, e: { r: 11, c: 1 } },
+    ];
+    const { sheets } = workbookImport(book({ Report: { A1: { t: "s", v: "Title" }, "!merges": merges }, Plain: { A1: { t: "n", v: 1 } } }));
+    assert.deepEqual(sheets, [
+      { name: "Report", data: [[{ v: "Title" }]], merges: ["A1:D1", "B10:B12"] },
+      { name: "Plain", data: [[{ v: 1 }]] },
+    ]);
+  });
+
+  it("leaves out the merged cells below the rows a cut sheet loaded", () => {
+    const merges = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: 1 } },
+      { s: { r: MAX_XLSX_CELLS - 1, c: 0 }, e: { r: MAX_XLSX_CELLS, c: 0 } },
+      { s: { r: MAX_XLSX_CELLS, c: 0 }, e: { r: MAX_XLSX_CELLS, c: 1 } },
+    ];
+    const { sheets } = workbookImport(book({ Far: { A1: { t: "n", v: 1 }, A1048576: { t: "n", v: 2 }, "!merges": merges } }));
+    assert.deepEqual(sheets[0]?.merges, ["A1:B1", `A${MAX_XLSX_CELLS}:A${MAX_XLSX_CELLS + 1}`]);
+  });
+
   it("counts only the formulas of the rows loaded", () => {
     const sheet = { A1: { t: "n", v: 1, f: "1" }, A1048576: { t: "n", v: 2, f: "Rate", F: "A1048576:B1048576" } };
     const { report } = workbookImport(book({ Far: sheet }, { Names: [{ Name: "Rate" }] }));

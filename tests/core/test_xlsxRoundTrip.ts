@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
 import { samples } from "../../src/core/samples.js";
 import { readSheets } from "../../src/core/sheetGuards.js";
+import { blockText, withWorkbookMerges } from "../../src/core/mergedCells.js";
 import { workbookImport } from "../../src/core/xlsxWorkbook.js";
 import { workbookForExcel } from "../../src/vue/excelDownload.js";
 import { excelStoredFormula } from "../../src/vue/xlsxFormula.js";
@@ -25,13 +26,15 @@ function roundTrip(sheets: SpreadsheetSheet[]): SpreadsheetSheet[] {
 }
 
 // The errors an .xlsx has a code for; the download writes any other (#SPILL!, #CALC!) as its text.
+/** A cell left with only its format or style, as a covered cell of a merge is: the engine hands it back unread. */
+const isFormatOnly = (value: unknown): boolean => isRecord(value) && !isSpreadsheetErrorValue(value) && value["v"] === undefined;
 const FILE_ERRORS = new Set(["#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A"]);
 const comparable = (value: unknown): unknown => {
-  if (value === "") return null;
+  if (value === "" || isFormatOnly(value)) return null;
   return isSpreadsheetErrorValue(value) && !FILE_ERRORS.has(value.code) ? value.code : value;
 };
 
-/** Every sheet's values, calculated without display formatting; a blank and "" read alike, as do an error without a
+/** Every sheet's values, calculated without display formatting; a blank, "" and a format-only cell read alike, as do an error without a
  *  file code and its text. */
 function calculatedValues(sheets: SpreadsheetSheet[]): unknown[][][] {
   const engineSheets: SheetData[] = sheets.map((sheet) => ({ name: sheet.name, data: normalizeData(sheet.data) }));
@@ -52,7 +55,8 @@ function assertSameValues(actual: unknown[][], expected: unknown[][], label: str
 }
 
 /** Checks that `sheets` come back with their storable formulas, calculated values, and the explicit formats of their
- *  number cells (the download writes a format only on a number, as Excel keeps one). */
+ *  number cells (the download writes a format only on a number, as Excel keeps one; a format-only cell a spill
+ *  answers into holds none). */
 function assertRoundTrips(sheets: SpreadsheetSheet[], label: string): void {
   const opened = roundTrip(sheets);
   const [before, after] = [calculatedValues(sheets), calculatedValues(opened)];
@@ -68,7 +72,7 @@ function assertRoundTrips(sheets: SpreadsheetSheet[], label: string): void {
         const stored = formulaOf(cell);
         const kept = stored === null ? null : excelStoredFormula(stored);
         if (kept !== null) assert.equal(excelStoredFormula(formulaOf(cellAt(opened[index], r, c)) ?? ""), kept, where);
-        const isNumber = typeof before[index]?.[r]?.[c] === "number";
+        const isNumber = typeof before[index]?.[r]?.[c] === "number" && !isFormatOnly(cell);
         if (isNumber && typeof formatOf(cell) === "string" && formatOf(cell) !== "") assert.equal(formatOf(cellAt(opened[index], r, c)), formatOf(cell), where);
       }),
     ),
@@ -90,6 +94,24 @@ describe("round trip: Download to Excel, then open the file", () => {
     const WORKBOOKS = 30;
     const random = seededRandom(SEED);
     Array.from({ length: WORKBOOKS }, (_, index) => assertRoundTrips(generatedWorkbook(random), `seed ${SEED} workbook ${index}`));
+  });
+
+  it("brings generated merged cells back as they were, with no covered value to drop", () => {
+    const SEED = 1197;
+    const WORKBOOKS = 40;
+    const random = seededRandom(SEED);
+    Array.from({ length: WORKBOOKS }, (_, index) => {
+      const label = `seed ${SEED} workbook ${index}`;
+      const { sheets } = withWorkbookMerges(generatedWorkbook(random).map((sheet) => Object.assign(sheet, { merges: generatedMerges(random) })));
+      const opened = withWorkbookMerges(roundTrip(sheets));
+      assert.deepEqual(
+        opened.sheets.map((sheet) => sheet.merges ?? []),
+        sheets.map((sheet) => sheet.merges ?? []),
+        label,
+      );
+      assert.deepEqual(opened.reports, [], label);
+      assertRoundTrips(sheets, label);
+    });
   });
 });
 
@@ -121,4 +143,21 @@ const generatedCell = (random: Random): SpreadsheetSheet["data"][number][number]
 function generatedWorkbook(random: Random): SpreadsheetSheet[] {
   const data = (): SpreadsheetSheet["data"] => Array.from({ length: ROWS }, () => Array.from({ length: COLUMNS }, () => generatedCell(random)));
   return ["Sheet1", "Sheet2", "My Sheet"].map((name) => ({ name, data: data() }));
+}
+
+// Merges may reach past the generated cells, as a merge over empty cells does in Excel.
+const MERGE_REACH = 9;
+const MAX_MERGES = 4;
+
+/** Up to a few generated blocks of more than one cell, some overlapping, which the sheet's merge rule then sorts out. */
+function generatedMerges(random: Random): string[] {
+  const at = (): number => Math.floor(random() * MERGE_REACH);
+  const blocks = Array.from({ length: Math.floor(random() * (MAX_MERGES + 1)) }, () => {
+    const [rows, cols] = [
+      [at(), at()],
+      [at(), at()],
+    ];
+    return { top: Math.min(...rows), bottom: Math.max(...rows), left: Math.min(...cols), right: Math.max(...cols) };
+  });
+  return blocks.filter((block) => block.top !== block.bottom || block.left !== block.right).map(blockText);
 }

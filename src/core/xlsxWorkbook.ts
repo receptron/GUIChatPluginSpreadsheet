@@ -6,6 +6,7 @@ import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import { isDateFormat } from "../engine/formatter";
 import { parseSingleCellRef, type CellCoord } from "../engine/formulaRefs";
 import { importedCell, type ImportedCell, type StoredXlsxCell } from "./xlsxCellImport";
+import { importedMerges } from "./xlsxMerges";
 import type { FormulaBlocker } from "./xlsxFormulaImport";
 import type { SpreadsheetCell, SpreadsheetSheet } from "./types";
 
@@ -130,7 +131,7 @@ function sheetRows(placed: readonly PlacedCell[]): { data: (SpreadsheetCell | nu
   return { data, totalRows };
 }
 
-/** One worksheet as a sheet (an empty one as one empty row), with its line of the report and the formulas it kept as values. */
+/** One worksheet as a sheet (an empty one as one empty row) with its merged cells, with its line of the report and the formulas it kept as values. */
 function importedSheet(name: string, sheet: Record<string, unknown>, hidden: boolean, definedNames: ReadonlySet<string>, date1904: boolean): ImportedSheet {
   const placed = placedCells(sheet, definedNames, date1904);
   const { data, totalRows } = sheetRows(placed);
@@ -145,7 +146,8 @@ function importedSheet(name: string, sheet: Record<string, unknown>, hidden: boo
     legacyArrays: loaded.filter((cell) => cell.legacyArray).length,
   };
   const blocked = loaded.flatMap(({ imported }) => (imported.blocker === undefined ? [] : [imported]));
-  return { sheet: { name, data: data.length === 0 ? [[]] : data }, report, blocked };
+  const merges = importedMerges(sheet["!merges"], data.length < totalRows ? data.length : EXCEL_ROWS);
+  return { sheet: { name, data: data.length === 0 ? [[]] : data, ...(merges.length > 0 ? { merges } : {}) }, report, blocked };
 }
 
 /** The workbook's own defined names (not Excel's built-in `_xlnm.` ones); an entry a malformed file left without a name is skipped. */
