@@ -73,6 +73,13 @@ describe("conditionalLooks — blanks, errors and text", () => {
     assert.deepEqual([...unique.keys()], ["0,4"]);
   });
 
+  it("draws no scale whose stops, once valued, run high to low", () => {
+    const formats = formatsOf([
+      { range: "A1:G1", type: "colorScale", colors: ["#000000", "#ffffff"], stops: [{ type: "number", value: 100 }, { type: "max" }] },
+    ]);
+    assert.equal(conditionalLooks(formats, { values, holds: never }).size, 0);
+  });
+
   it("draws no scale or bar over a range without a number", () => {
     const formats = formatsOf([
       { range: "B1:D1", type: "colorScale" },

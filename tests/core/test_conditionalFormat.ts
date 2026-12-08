@@ -115,6 +115,22 @@ describe("readConditionalFormats", () => {
         /threshold that cannot be read/,
       ],
       [{ range: "A1", type: "dataBar", min: { type: "number" } }, /min or max is a threshold/],
+      [{ range: "A1", type: "colorScale", colors: ["#000", "#fff"], stops: [{ type: "max" }, { type: "min" }] }, /do not run from low to high/],
+      [
+        {
+          range: "A1",
+          type: "colorScale",
+          colors: ["#000", "#fff"],
+          stops: [
+            { type: "number", value: 9 },
+            { type: "number", value: 1 },
+          ],
+        },
+        /do not run from low to high/,
+      ],
+      [{ range: "A1", type: "colorScale", stops: [{ type: "min" }, { type: "max" }, { type: "max" }] }, /do not run from low to high/],
+      [{ range: "A1", type: "dataBar", min: { type: "percent", value: 80 }, max: { type: "percent", value: 20 } }, /min and max do not run from low to high/],
+      [{ range: "A1", type: "dataBar", min: { type: "max" } }, /min and max do not run from low to high/],
       [{ range: "A1", type: "unique" }, /sets nothing to draw/],
       [{ range: "A1", type: "unique", style: { bold: true, border: "thin" } }, /border is not drawn by a conditional format/],
     ];

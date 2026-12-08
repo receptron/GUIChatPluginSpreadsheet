@@ -109,6 +109,15 @@ function readThreshold(raw: unknown, fallback: Threshold): Threshold | null {
   return isShare && (value < 0 || value > PERCENT_MAX) ? null : { type: raw["type"], value };
 }
 
+/** Whether thresholds run low to high as Excel's editor requires: lowest only first, highest only last, and two of one kind ascending. */
+function inOrder(thresholds: readonly Threshold[]): boolean {
+  const last = thresholds.length - 1;
+  const placed = thresholds.every(({ type }, index) => (type !== "min" || index === 0) && (type !== "max" || index === last));
+  return (
+    placed && thresholds.every((low, index) => thresholds.slice(index + 1).every((high) => low.type !== high.type || (low.value ?? 0) <= (high.value ?? 0)))
+  );
+}
+
 const defaultStops = (count: number): Threshold[] =>
   count === 2 ? [{ type: "min" }, { type: "max" }] : [{ type: "min" }, { type: "percentile", value: MIDPOINT_PERCENTILE }, { type: "max" }];
 
@@ -124,6 +133,7 @@ function readScale(raw: Record<string, unknown>): Read<RuleKind> {
   const fallback = defaultStops(colours.length);
   const stops = fallback.map((stop, index) => readThreshold(Array.isArray(writtenStops) ? writtenStops[index] : undefined, stop));
   if (!stops.every((stop): stop is Threshold => stop !== null)) return fail(`stops ${shown(writtenStops)} holds a threshold that cannot be read`);
+  if (!inOrder(stops)) return fail(`stops ${shown(writtenStops)} do not run from low to high`);
   return { value: { type: "colorScale", colors: colours, stops } };
 }
 
@@ -132,7 +142,8 @@ function readBar(raw: Record<string, unknown>): Read<RuleKind> {
   if (color === null) return fail(`color ${shown(raw["color"])} cannot be read`);
   const min = readThreshold(raw["min"], { type: "min" });
   const max = readThreshold(raw["max"], { type: "max" });
-  return min === null || max === null ? fail("min or max is a threshold that cannot be read") : { value: { type: "dataBar", color, min, max } };
+  if (min === null || max === null) return fail("min or max is a threshold that cannot be read");
+  return inOrder([min, max]) ? { value: { type: "dataBar", color, min, max } } : fail("min and max do not run from low to high");
 }
 
 const textOf = (raw: unknown, name: string): Read<string> =>

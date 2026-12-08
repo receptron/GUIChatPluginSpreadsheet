@@ -73,6 +73,8 @@ function drawingDecision(format: ConditionalFormat, rangeValues: readonly unknow
   if (numbers.length === 0) return null;
   if (format.type === "colorScale") {
     const points = format.stops.map((stop) => thresholdValue(stop, numbers));
+    // Stops of different kinds can only be ordered once the values are known; out of order, Excel's rule draws nothing either.
+    if (points.some((point, index) => index > 0 && point < (points[index - 1] ?? point))) return () => null;
     return (value) => {
       const fill = isRuleNumber(value) ? scaleColour(value, points, format.colors) : null;
       return fill === null ? null : { style: { fill } };
