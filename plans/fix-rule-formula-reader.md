@@ -17,6 +17,10 @@ that reads all of these.
   column insertion (another workbook does not change) and wrong for copying, where Excel moves its
   relative parts. Copying now passes the bracket run and reads the reference after it.
 - `Offset` in ruleFormula.ts duplicates `CellOffset`; use the shared type.
+- Two more readings change with the shared reader, both toward Excel: a range with one end moved off
+  the grid becomes one `#REF!` (it was `S!A9:#REF!`; either way the rule does not hold there), and a
+  range written with spaces round its colon (`A : A`, `Other!A1 : B2`) is read as one range (it was
+  left unmoved, or its second end put on the rule's sheet).
 
 ## Verification
 
@@ -24,4 +28,5 @@ that reads all of these.
   the new code over generated formulas without the fixed shapes; whole outputs compared. Every
   difference explained by the rule.
 - The fixed shapes come out as Excel copies them.
+- Through the engine: a rule `=SUM(Jan:Mar!A1)>5` now holds where the three sheets sum past five.
 - Generator and property kept as a permanent test in tests/core/test_ruleFormula.ts.
