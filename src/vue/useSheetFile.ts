@@ -189,12 +189,14 @@ export function useSheetFile({ runtime, selectedResult, messages: t, activeSheet
    *  known as this View's own edit, not another workbook to load from its first sheet. */
   const emitted: { sheets: SpreadsheetSheet[] | null } = { sheets: null };
 
-  /** Whether `raw` is the result's sheets as this View last emitted them; if so, the source editor is
-   *  brought level with them, as loading them again would. */
+  /** Whether `raw` is the result's sheets as this View last emitted them, coming back once; if so, the
+   *  source editor is brought level with them, as loading them again would. Any result that comes
+   *  next, this one shown again included, is loaded. */
   function adoptOwnUpdate(raw: unknown): boolean {
-    if (!Array.isArray(raw) || emitted.sheets === null || toRaw(raw) !== emitted.sheets) return false;
-    editableData.value = JSON.stringify(resolvedSheets.value, null, 2);
-    return true;
+    const own = Array.isArray(raw) && emitted.sheets !== null && toRaw(raw) === emitted.sheets;
+    emitted.sheets = null;
+    if (own) editableData.value = JSON.stringify(resolvedSheets.value, null, 2);
+    return own;
   }
 
   /** Show the file's sheets, dropping what the editors hold. */
