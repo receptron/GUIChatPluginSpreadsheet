@@ -17,8 +17,8 @@ LOGIT is statsmodels' `sm.Logit`.
 
 Newton's method on the log-likelihood (IRLS) from coefficients of 0, as statsmodels' default
 `method="newton"`, the step from the inverse information matrix (`inverse` in matrix-math.ts).
-Each x column is divided by a power of two near its size (exact) before fitting and the answers
-multiplied back. Softplus and the logistic function are written so neither overflows.
+An x column of values near the largest or smallest number is divided by a power of two near its
+largest (exact) before fitting, and the answers multiplied back. Softplus and the logistic function are written so neither overflows.
 Standard errors from the inverse information matrix at the fit; z and its two-sided p and the 95%
 interval from the normal distribution; LLR p from chi-square with Df Model degrees of freedom.
 
