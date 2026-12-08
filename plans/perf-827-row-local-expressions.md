@@ -17,8 +17,10 @@ than one row must span the same rows. A space, a union, an array constant, a nam
 refuses.
 
 For such an expression every row whose cells are all blank past the sheet answers as any other such row.
-So it is evaluated over its ranges cut one row past the sheet; the rows above are kept and the last row
-stands, column by column, for all the rows below (a *filler*, `SparseGrid.fillers`).
+So it is evaluated over its ranges cut two rows past the sheet; the rows above are kept and the first
+row past the sheet stands, column by column, for all the rows below (a *filler*, `SparseGrid.fillers`).
+Two rows, because an answer read from no tall range (`IF($A$3,B3:B9,1/0)` with A3 blank answers one
+value) has one row, which a cut of one row past the sheet could not tell from one row of the ranges.
 
 The shortcut is taken only when reading every tall range calculates nothing (no read traced, no table
 still to be calculated could spill into it, every formula in it answered), so the cut evaluation
