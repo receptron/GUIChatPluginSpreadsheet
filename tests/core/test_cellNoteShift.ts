@@ -4,7 +4,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { withAxisChange } from "../../src/core/axisEdit.ts";
-import { shiftedNotes } from "../../src/core/cellNoteShift.ts";
+import { lastNoted, shiftedNotes } from "../../src/core/cellNoteShift.ts";
 import { readCellNotes } from "../../src/core/cellNotes.ts";
 import { indexToColumn } from "../../src/engine/parser.ts";
 import type { SpreadsheetSheet } from "../../src/core/types.ts";
@@ -15,6 +15,34 @@ const HOME = { sheet: "S", sheetNames: ["S", "T"] };
 const change = axisChange;
 const cellsOf = (raw: unknown): unknown[] =>
   Array.isArray(raw) ? raw.map((note: unknown) => (typeof note === "object" && note !== null && "cell" in note ? note.cell : note)) : [];
+
+const generatedCell = (random: () => number): string =>
+  `${pick(random, ["", "$"])}${indexToColumn(Math.floor(random() * 6))}${pick(random, ["", "$"])}${1 + Math.floor(random() * 8)}`;
+
+/** `cell` as a person might write it: any case, spaces around it, zeros before the row. */
+const writtenForm = (random: () => number, cell: string): string => {
+  const cased = random() < 0.5 ? cell.toLowerCase() : cell;
+  const zeroed = cased.replace(/(\d+)$/, `${pick(random, ["", "0", "00"])}$1`);
+  const space = pick(random, ["", " "]);
+  return `${space}${zeroed}${space}`;
+};
+
+/** Each readable note of `before` sits on its cell moved by `step` in `after`; one whose cell is deleted is gone. */
+function assertMovedWithCells(before: unknown, after: unknown, step: SheetAxisChange, context: string): void {
+  const moved = readCellNotes(after).notes;
+  const expected = readCellNotes(before).notes.flatMap((note) => {
+    const place = step.axis === "row" ? note.row : note.col;
+    const deleted = step.kind === "delete" && place + 1 >= step.at && place + 1 < step.at + step.count;
+    if (deleted) return [];
+    const offset = place + 1 >= step.at ? (step.kind === "insert" ? step.count : -step.count) : 0;
+    return [step.axis === "row" ? { row: note.row + offset, col: note.col, text: note.text } : { row: note.row, col: note.col + offset, text: note.text }];
+  });
+  assert.deepEqual(
+    moved.map(({ row, col, text }) => ({ row, col, text })),
+    expected,
+    context,
+  );
+}
 
 describe("shiftedNotes", () => {
   const notes = [
@@ -58,6 +86,8 @@ describe("shiftedNotes", () => {
   });
 });
 
+const edge = (cell: string): SpreadsheetSheet[] => [{ name: "S", data: [[]], notes: [{ cell, text: "edge" }] }];
+
 describe("withAxisChange and notes", () => {
   const sheets: SpreadsheetSheet[] = [
     {
@@ -78,6 +108,39 @@ describe("withAxisChange and notes", () => {
     assert.equal(result[0]?.data[2]?.[1], 4);
     assert.equal("notes" in (result[1] ?? {}), false);
   });
+
+  it("refuses an insert that would push a note past the grid, as it refuses one pushing written cells, and allows one that fits", () => {
+    assert.match(String(withAxisChange(edge("XFD1"), change("column", "insert", 16384))), /push written cells or notes past/);
+    assert.match(String(withAxisChange(edge("XFC1"), change("column", "insert", 1, 2))), /push written cells or notes past/);
+    assert.match(String(withAxisChange(edge("A1048576"), change("row", "insert", 5))), /push written cells or notes past/);
+    const fits = withAxisChange(edge("XFC1"), change("column", "insert", 1));
+    if (typeof fits === "string") assert.fail(fits);
+    assert.deepEqual(fits[0]?.notes, [{ cell: "XFD1", text: "edge" }]);
+    const unreadable = withAxisChange([{ name: "S", data: [[]], notes: [{ cell: "XFD1:XFD2", text: "range" }] }], change("column", "insert", 1));
+    assert.notEqual(typeof unreadable, "string");
+    assert.equal(
+      lastNoted(
+        [
+          { cell: "C7", text: "a" },
+          { cell: "E2", text: "b" },
+          { cell: "B2:C9", text: "left out" },
+        ],
+        "row",
+      ),
+      7,
+    );
+    assert.equal(
+      lastNoted(
+        [
+          { cell: "C7", text: "a" },
+          { cell: "E2", text: "b" },
+        ],
+        "column",
+      ),
+      5,
+    );
+    assert.equal(lastNoted(undefined, "row"), 0);
+  });
 });
 
 describe("shiftedNotes over generated notes", () => {
@@ -86,20 +149,31 @@ describe("shiftedNotes over generated notes", () => {
     console.log(`note shift generated seed ${seed}`);
     const random = seededRandom(seed);
     Array.from({ length: 200 }, () => {
-      const notes = Array.from({ length: 1 + Math.floor(random() * 5) }, (_, index) => ({
-        cell: `${pick(random, ["", "$"])}${indexToColumn(Math.floor(random() * 6))}${pick(random, ["", "$"])}${1 + Math.floor(random() * 8)}`,
-        text: `n${index}`,
-      }));
+      const notes = Array.from({ length: 1 + Math.floor(random() * 5) }, (_, index) => ({ cell: generatedCell(random), text: `n${index}` }));
       const step = change(pick(random, ["row", "column"] as const), "insert", 1 + Math.floor(random() * 9), 1 + Math.floor(random() * 3));
       const there = shiftedNotes(notes, HOME, step);
       const back = shiftedNotes(there, HOME, { ...step, kind: "delete" });
       assert.deepEqual(back, notes, `seed ${seed}: ${JSON.stringify({ notes, step })}`);
-      const moved = readCellNotes(there).notes;
-      readCellNotes(notes).notes.forEach((note, index) => {
-        const offset = (step.axis === "row" ? note.row : note.col) + 1 >= step.at ? step.count : 0;
-        const expected = step.axis === "row" ? { row: note.row + offset, col: note.col } : { row: note.row, col: note.col + offset };
-        assert.deepEqual({ row: moved[index]?.row, col: moved[index]?.col }, expected, `seed ${seed}`);
-      });
+      assertMovedWithCells(notes, there, step, `seed ${seed}`);
+    });
+  });
+
+  it("moves a cell written any way the reader takes (case, spaces, leading zeros) as its plain address", () => {
+    const seed = Number(process.env["NOTE_SHIFT_SEED"] ?? Date.now() % 100_000);
+    console.log(`note shift written-forms seed ${seed}`);
+    const random = seededRandom(seed);
+    Array.from({ length: 200 }, () => {
+      const notes = Array.from({ length: 1 + Math.floor(random() * 5) }, (_, index) => ({
+        cell: writtenForm(random, generatedCell(random)),
+        text: `n${index}`,
+      }));
+      const step = change(
+        pick(random, ["row", "column"] as const),
+        pick(random, ["insert", "delete"] as const),
+        1 + Math.floor(random() * 9),
+        1 + Math.floor(random() * 3),
+      );
+      assertMovedWithCells(notes, shiftedNotes(notes, HOME, step), step, `seed ${seed}: ${JSON.stringify({ notes, step })}`);
     });
   });
 });
