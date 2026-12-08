@@ -116,6 +116,19 @@ const hugeExpressions = (rows: number): SheetData[] => [
   },
 ];
 
+/** SUMPRODUCT over expressions of full-height columns whose blank rows add a fraction, in the first rows. */
+const FRACTIONAL_FORMULAS = 5;
+const fractionalExpressions = (rows: number): SheetData[] => [
+  {
+    name: "Fr",
+    data: rowNumbers(rows).map((r) => [
+      r,
+      (r * VALUE_STEP) % VALUE_MODULUS,
+      r <= FRACTIONAL_FORMULAS ? formula(`=SUMPRODUCT((${fullColumn("A")}+0.${r})*(${fullColumn("B")}+0.5))`) : null,
+    ]),
+  },
+];
+
 /** SUMPRODUCT over expressions of full-height columns on a sheet with a circular reference: the last row
  *  holds one such SUMPRODUCT inside its own range, and another sheet reads the first. */
 const loopedExpressions = (rows: number): SheetData[] => [
@@ -168,6 +181,7 @@ const SHAPES: Record<string, (rows: number) => SheetData[]> = {
   spills,
   hugeExpressions,
   loopedExpressions,
+  fractionalExpressions,
   filteredColumns,
   wholeColumns,
 };
