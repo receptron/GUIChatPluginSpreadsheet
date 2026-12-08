@@ -42,6 +42,8 @@ const ko: Messages = {
   errorFrom: (cell) => `${cell}에서 오류를 받아 옵니다.`,
   selectionLabels: { count: "개수", sum: "합계", average: "평균", min: "최소", max: "최대", errors: "오류" },
   find: "시트에서 찾기",
+  undo: "실행 취소",
+  redo: "다시 실행",
   findPosition: (current, total) => `${total}개 중 ${current}`,
   findNoMatch: "일치 항목 없음",
   sortedNotice: (column, direction) => `${column} 열 기준 ${direction === "ascending" ? "오름차순" : "내림차순"} 보기입니다. 데이터는 바뀌지 않았습니다.`,
