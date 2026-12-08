@@ -21,7 +21,8 @@ Six functions Excel and Google Sheets do not have, each as scipy.stats answers i
   values and the 95% interval from the studentized range distribution as scipy's `tukey_hsd`.
   The engine has no studentized range distribution: it is added (studentized-range-math.ts) as a
   double integral with adaptive Gauss-Kronrod quadrature (quadrature.ts), its quantile by the
-  Illinois method on the log tail.
+  Illinois method on the log tail. Each pair costs a double integral, so the number of groups is
+  capped (`MAX_TUKEY_GROUPS` in group-tests.ts).
 
 ## Errors
 
