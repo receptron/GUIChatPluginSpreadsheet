@@ -53,8 +53,9 @@ export function useFilterViews(sources: FilterViewSources) {
 
   const pick = (name: string | null) => apply(sheetViews.value.views.find((view) => view.name === name) ?? null);
 
-  /** Save `sheets`, answering whether they are what the View shows now: a refused or failed save leaves them out. */
-  async function commit(sheets: SpreadsheetSheet[]): Promise<boolean> {
+  /** Save `sheets` edited on the sheet at `index`, answering whether they are what the View shows now on
+   *  that same sheet: a refused or failed save, or a move to another sheet meanwhile, leaves the picker alone. */
+  async function commit(sheets: SpreadsheetSheet[], index: number): Promise<boolean> {
     saving.value = true;
     sources.editableData.value = JSON.stringify(sheets, null, 2);
     try {
@@ -62,20 +63,22 @@ export function useFilterViews(sources: FilterViewSources) {
     } finally {
       saving.value = false;
     }
-    return toRaw(resolvedSheets.value) === sheets;
+    return toRaw(resolvedSheets.value) === sheets && activeSheetIndex.value === index;
   }
 
-  // The picker follows a save or delete only once it has landed, so it never names a view the workbook lacks.
+  // The picker follows a save or delete only once it has landed, so it never names a view the sheet lacks.
   async function save(name: string) {
     const trimmed = name.trim();
     if (trimmed === "" || saving.value) return;
+    const index = activeSheetIndex.value;
     const view = viewOfState(trimmed, { filters: filters.value, sort: sortState.value }, values.value, texts.value, locale.value);
-    if (await commit(withViewSaved(resolvedSheets.value, activeSheetIndex.value, view))) picked.value = trimmed;
+    if (await commit(withViewSaved(resolvedSheets.value, index, view), index)) picked.value = trimmed;
   }
 
   async function remove(name: string) {
     if (saving.value) return;
-    const landed = await commit(withViewDeleted(resolvedSheets.value, activeSheetIndex.value, name));
+    const index = activeSheetIndex.value;
+    const landed = await commit(withViewDeleted(resolvedSheets.value, index, name), index);
     // The deleted view's rows and order go with it, so the picker's "no view" and the rows shown agree.
     if (landed && picked.value === name) apply(null);
   }

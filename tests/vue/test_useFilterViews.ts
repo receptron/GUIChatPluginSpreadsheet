@@ -112,3 +112,15 @@ describe("useFilterViews when a save does not land", () => {
     assert.deepEqual(view.sortState.value, { col: 1, direction: "descending" });
   });
 });
+
+describe("useFilterViews when the sheet changes while a save is on its way", () => {
+  it("leaves the other sheet's picker alone", async () => {
+    const view = harness([ORDERS, PLAIN]);
+    const saving = view.views.save("New");
+    view.activeSheetIndex.value = 1;
+    view.views.reopen(false);
+    await saving;
+    assert.equal(view.views.picked.value, null);
+    assert.equal(view.filters.value.size, 0);
+  });
+});
