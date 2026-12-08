@@ -4,7 +4,7 @@
 
 import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
 import { valueText } from "./explainText";
-import { formulaIn, isBlankStored, locateCell, storedValue, type NamedCell, type Workbook } from "./workbookCells";
+import { enteredAt, formulaIn, isBlankStored, locateCell, type NamedCell, type Workbook } from "./workbookCells";
 import { answeredRequests, fullName, requestsNote, sameCell, valuesAfter } from "./whatIfValues";
 import type { SpreadsheetSheet } from "./types";
 
@@ -83,8 +83,9 @@ function inputProblem(workbook: Workbook, cell: NamedCell): string | null {
   const stored = workbook.sheets[cell.sheet]?.data[cell.row]?.[cell.col];
   const name = fullName(workbook, cell);
   if (formulaIn(stored) !== null) return `${name} holds a formula; a data table changes a cell that holds a number`;
-  if (isBlankStored(stored) || typeof storedValue(stored) === "number") return null;
-  return `${name} holds ${typeof storedValue(stored) === "string" ? "text" : "a value that is not a number"}, not a number`;
+  const entered = enteredAt(workbook, cell);
+  if (isBlankStored(stored) || typeof entered === "number") return null;
+  return `${name} holds ${typeof entered === "string" ? "text" : "a value that is not a number"}, not a number`;
 }
 
 /** Why an output cell cannot be tabled, or null. */

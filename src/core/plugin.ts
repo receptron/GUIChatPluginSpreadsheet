@@ -22,7 +22,6 @@ import { goalSeekCells, goalSeekCellsNote, type GoalSeekRequest } from "./goalSe
 import { sensitivityCells, sensitivityCellsNote, type SensitivityRequest } from "./sensitivityCells";
 import { askedCells, askedGoalSeeks, askedProblemsNote, askedSensitivities } from "./askedRequests";
 import { askedProfile, type ProfileRequest } from "./profileRequest";
-import { textNumbers, textNumbersNote } from "./textNumbers";
 import { conditionalFormatProblems, conditionalFormatProblemsNote } from "./conditionalFormatProblems";
 import { protectionProblems, protectionProblemsNote } from "./protectionProblems";
 import { pivotProblems, pivotProblemsNote } from "./pivotProblems";
@@ -120,15 +119,12 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
     const unread = askedProblemsNote(asked.problems);
     const goalSeeks = goalSeekCellsNote(goalSeekCells(sheets, asked.goalSeek, functions));
     const dataTables = sensitivityCellsNote(sensitivityCells(sheets, asked.sensitivity, functions));
-    const texts = textNumbersNote(textNumbers(sheets));
     const styles =
       styleProblemsNote(styleProblems(sheets)) +
       conditionalFormatProblemsNote(conditionalFormatProblems(sheets)) +
       protectionProblemsNote(protectionProblems(sheets)) +
       pivotProblemsNote(pivotProblems(sheets, pivotAnchorValues(sheets, functions)));
-    return (
-      sheetNames + problems + errors + texts + styles + unread + explained + dependents + goalSeeks + dataTables + profileNote(sheets, asked.profile, functions)
-    );
+    return sheetNames + problems + errors + styles + unread + explained + dependents + goalSeeks + dataTables + profileNote(sheets, asked.profile, functions);
   } finally {
     functions.dispose();
   }

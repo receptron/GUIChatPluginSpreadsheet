@@ -1,81 +1,34 @@
 // Undo and redo wired as the View wires them: the cell editor's save records an edit, and each step is
-// saved through useSheetFile to a fake host that keeps the file and its version, as the real one does.
+// saved through useSheetFile to a fake host (fakeSheetHost.ts) that keeps the file and its version.
 
 import { describe, expect, it } from "vitest";
-import { ref } from "vue";
-import type { BrowserPluginRuntime, SubscribeOptions, ToolResult } from "gui-chat-protocol/vue";
-import { useSheetFile } from "../../src/vue/useSheetFile";
-import { useEditHistory } from "../../src/vue/useEditHistory";
 import { useMiniEditor } from "../../src/vue/useMiniEditor";
-import { isRecord } from "../../src/engine/guards";
-import en from "../../src/lang/en";
-import type { SpreadsheetSheet, SpreadsheetToolData } from "../../src/core/types";
+import { gridSizeOf } from "../../src/vue/editableCell";
+import { calculateSheet } from "../../src/engine";
+import { toEngineSheet } from "../../src/core/engineSheets";
+import type { SpreadsheetSheet } from "../../src/core/types";
+import { openFileCard, settle } from "./fakeSheetHost";
 
-const PATH = "artifacts/spreadsheets/book.json";
 const original = (): SpreadsheetSheet[] => [{ name: "S", data: [[{ v: "agent" }, { v: 2 }]] }];
 const agents = (): SpreadsheetSheet[] => [{ name: "S", data: [[{ v: "newer" }, { v: 3 }]] }];
 const cellA1 = (sheets: SpreadsheetSheet[]): unknown => sheets[0]?.data[0]?.[0];
 
-function fakeHost(sheets: SpreadsheetSheet[]) {
-  const file = { sheets, version: 1 };
-  const listeners = new Map<string, () => void>();
-
-  const answer = (args: object): unknown => {
-    if (!isRecord(args) || args["kind"] === "loadSpreadsheet") return { data: { sheets: file.sheets, version: String(file.version) } };
-    if (args["baseVersion"] !== undefined && args["baseVersion"] !== String(file.version)) {
-      return { data: { conflict: true, sheets: file.sheets, version: String(file.version) } };
-    }
-    file.sheets = JSON.parse(JSON.stringify(args["sheets"]));
-    file.version += 1;
-    return { data: { sheets: PATH, version: String(file.version) } };
-  };
-  function dispatch(args: object): Promise<unknown>;
-  function dispatch<T>(args: object, parse: (raw: unknown) => T): Promise<T>;
-  async function dispatch<T>(args: object, parse?: (raw: unknown) => T): Promise<unknown> {
-    const raw = answer(args);
-    return parse ? parse(raw) : raw;
-  }
-  function subscribe(eventName: string, handler: (payload: unknown) => void): () => void;
-  function subscribe<T>(eventName: string, opts: SubscribeOptions<T>, handler: (payload: T) => void): () => void;
-  function subscribe(eventName: string, handler: unknown): () => void {
-    if (typeof handler === "function") listeners.set(eventName, () => handler(null));
-    return () => listeners.delete(eventName);
-  }
-  const runtime: BrowserPluginRuntime = {
-    pubsub: { subscribe },
-    locale: ref("en"),
-    log: { debug: () => undefined, info: () => undefined, warn: () => undefined, error: () => undefined },
-    openUrl: () => undefined,
-    dispatch,
-  };
-  /** An agent's write: the file changes, and the host tells the View only when `announce` is set. */
-  const agentWrites = (next: SpreadsheetSheet[], announce: boolean) => {
-    file.sheets = next;
-    file.version += 1;
-    if (announce) listeners.get(`file:${PATH}`)?.();
-  };
-  return { file, runtime, agentWrites };
-}
-
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+// As the View draws it: the calculated sheet, spilled tables included.
+const drawnGridOf = (sheets: SpreadsheetSheet[], index: number) => {
+  const engineSheets = sheets.map(toEngineSheet);
+  const shown = engineSheets[index];
+  return gridSizeOf(shown ? calculateSheet(shown, engineSheets, { skipFormatting: true }).data : []);
+};
 
 async function openCard(sheets: SpreadsheetSheet[]) {
-  const host = fakeHost(sheets);
-  const result: ToolResult<SpreadsheetToolData> = { toolName: "presentSpreadsheet", uuid: "u", message: "", data: { sheets: PATH } };
-  const activeSheetIndex = ref(0);
-  const card = useSheetFile({
-    runtime: host.runtime,
-    selectedResult: () => result,
-    messages: ref(en),
+  const { host, card, history, activeSheetIndex } = await openFileCard(sheets);
+  const editor = useMiniEditor({
+    editableData: card.editableData,
     activeSheetIndex,
-    closeCellEditor: () => false,
-    onFileReplaced: () => history.clear(),
-    emitUpdate: () => undefined,
+    persistSheets: card.persistSheets,
+    recordEdit: history.record,
+    drawnGrid: () => drawnGridOf(card.resolvedSheets.value, activeSheetIndex.value),
   });
-  const history = useEditHistory({ editableData: card.editableData, persistSheets: card.persistSheets, afterStep: () => undefined });
-  const editor = useMiniEditor({ editableData: card.editableData, activeSheetIndex, persistSheets: card.persistSheets, recordEdit: history.record });
-  await card.fetchSheets(false);
-  card.followFile(PATH);
   const typeIntoA1 = (text: string) => {
     editor.openMiniEditor(0, 0);
     editor.miniEditorType.value = "string";
@@ -88,7 +41,7 @@ async function openCard(sheets: SpreadsheetSheet[]) {
     await settle();
     host.agentWrites(agents(), announce);
   };
-  return { host, card, history, typeIntoA1, trialThenAgentWrite };
+  return { host, card, history, editor, typeIntoA1, trialThenAgentWrite };
 }
 
 describe("undo and redo of the card's edits", () => {
@@ -175,5 +128,49 @@ describe("undo and redo of the card's edits", () => {
     typeIntoA1("agent");
     await settle();
     expect(history.canUndo.value).toBe(false);
+  });
+});
+
+const shortRow = (): SpreadsheetSheet[] => [{ name: "S", data: [[{ v: "A" }], [{ v: "B" }, { v: "C" }]] }];
+
+describe("the cell editor on a cell past the end of a short row", () => {
+  it("opens the drawn cell as an empty one, and saves it padding only that row", async () => {
+    const { host, editor } = await openCard(shortRow());
+    editor.openMiniEditor(0, 1);
+    expect(editor.miniEditorOpen.value).toBe(true);
+    expect(editor.miniEditorCell.value).toEqual({ row: 0, col: 1 });
+    expect(editor.miniEditorValue.value).toBe("");
+
+    editor.miniEditorValue.value = "X";
+    editor.saveMiniEditor();
+    await settle();
+    expect(host.file.sheets).toEqual([
+      {
+        name: "S",
+        data: [
+          [{ v: "A" }, { v: "X" }],
+          [{ v: "B" }, { v: "C" }],
+        ],
+      },
+    ]);
+  });
+
+  it("does not open outside the drawn grid", async () => {
+    const { editor } = await openCard(shortRow());
+    editor.openMiniEditor(0, 2);
+    editor.openMiniEditor(2, 0);
+    expect(editor.miniEditorOpen.value).toBe(false);
+  });
+
+  it("opens a cell a spilled table draws past the stored rows, and saves it there", async () => {
+    const { host, editor } = await openCard([{ name: "S", data: [[{ v: "=SEQUENCE(3,3)" }]] }]);
+    editor.openMiniEditor(2, 2);
+    expect(editor.miniEditorCell.value).toEqual({ row: 2, col: 2 });
+    expect(editor.miniEditorValue.value).toBe("");
+
+    editor.miniEditorValue.value = "X";
+    editor.saveMiniEditor();
+    await settle();
+    expect(host.file.sheets[0]?.data).toEqual([[{ v: "=SEQUENCE(3,3)" }], [], [null, null, { v: "X" }]]);
   });
 });

@@ -5,6 +5,8 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
 import { useMiniEditor } from "../../src/vue/useMiniEditor.js";
+import { gridSizeOf } from "../../src/vue/editableCell.js";
+import { readSheets } from "../../src/core/sheetGuards.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 
 function editorOver(sheets: SpreadsheetSheet[]) {
@@ -18,6 +20,7 @@ function editorOver(sheets: SpreadsheetSheet[]) {
       saved.push(written);
     },
     recordEdit: () => undefined,
+    drawnGrid: () => gridSizeOf(readSheets(JSON.parse(editableData.value))?.[activeSheetIndex.value]?.data ?? []),
   });
   return { editor, saved, editableData, activeSheetIndex };
 }
