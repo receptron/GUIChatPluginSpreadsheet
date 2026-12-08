@@ -7,7 +7,7 @@ Six functions Excel and Google Sheets do not have, each as scipy.stats answers i
 - `KRUSKAL.TEST(range1, range2, …)`: scipy's `kruskal`, H with the tie correction against
   chi-square with k − 1 degrees of freedom (ranks from `midRanks` in hypothesis-tests-math.ts).
 - `LEVENE.TEST(range1, range2, …, [center])`: scipy's `levene`; `"median"` (default), `"mean"` or
-  `"trimmed"` (scipy cuts 5% from each end of every group, and the trimmed group stands for it).
+  `"trimmed"` (the mean with 5% cut from each end of the group, as scipy's trim_mean).
   The statistic is the one-way ANOVA F of the distances from the centre, so ANOVA.TEST's rule is
   reused. A last argument past the second that is a single value (not a reference or an array)
   names the centre.
