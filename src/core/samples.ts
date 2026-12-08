@@ -88,4 +88,34 @@ export const samples: ToolSample[] = [
       ],
     },
   },
+  {
+    name: "Styled Report",
+    args: {
+      title: "Quarterly Variance",
+      sheets: [
+        {
+          name: "Variance",
+          data: [
+            [
+              { v: "Region", s: { bold: true, fill: "#1F4E79", color: "white" } },
+              { v: "Target", s: { bold: true, fill: "#1F4E79", color: "white", align: "right" } },
+              { v: "Actual", s: { bold: true, fill: "#1F4E79", color: "white", align: "right" } },
+              { v: "Variance", s: { bold: true, fill: "#1F4E79", color: "white", align: "right" } },
+            ],
+            [{ v: "North" }, { v: 1200, f: "#,##0", s: { fill: "#FFF2CC" } }, { v: 1350, f: "#,##0" }, { v: "=C2-B2", f: "#,##0;[Red]-#,##0" }],
+            [{ v: "South" }, { v: 1500, f: "#,##0", s: { fill: "#FFF2CC" } }, { v: 1280, f: "#,##0" }, { v: "=C3-B3", f: "#,##0;[Red]-#,##0" }],
+            [{ v: "East" }, { v: 900, f: "#,##0", s: { fill: "#FFF2CC" } }, { v: 990, f: "#,##0" }, { v: "=C4-B4", f: "#,##0;[Red]-#,##0" }],
+            [{ v: "West" }, { v: 1100, f: "#,##0", s: { fill: "#FFF2CC" } }, { v: 1040, f: "#,##0" }, { v: "=C5-B5", f: "#,##0;[Red]-#,##0" }],
+            [
+              { v: "Total", s: { bold: true, border: { top: "thin", bottom: "double" } } },
+              { v: "=SUM(B2:B5)", f: "#,##0", s: { bold: true, border: { top: "thin", bottom: "double" } } },
+              { v: "=SUM(C2:C5)", f: "#,##0", s: { bold: true, border: { top: "thin", bottom: "double" } } },
+              { v: "=SUM(D2:D5)", f: "#,##0;[Red]-#,##0", s: { bold: true, border: { top: "thin", bottom: "double" } } },
+            ],
+            [{ v: "Targets (yellow) are inputs; change one and the variances recalculate.", s: { italic: true, color: "#6E7781" } }],
+          ],
+        },
+      ],
+    },
+  },
 ];
