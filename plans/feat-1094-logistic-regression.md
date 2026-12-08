@@ -25,10 +25,11 @@ interval from the normal distribution; LLR p from chi-square with Df Model degre
 ## Errors
 
 - known_y not all 0 or 1, or holding only one of them: `#NUM!`.
-- No more observations than coefficients: `#NUM!`.
-- Perfect separation (every fitted probability within a hair of its outcome) or quasi-separation
-  (a coefficient that keeps growing so Newton does not settle within a fixed number of steps), or
-  a singular information matrix: `#NUM!` — statsmodels warns and reports huge coefficients.
+- Separated data, perfectly or almost (no more observations than coefficients among them):
+  `#NUM!` — statsmodels warns and reports runaway coefficients. Newton either does not settle
+  within a fixed number of steps, or settles only once probabilities round to 0 or 1, where the
+  information matrix is singular: a coefficient whose variance times its own information (its
+  variance inflation in the weighted fit) is not positive or passes a bound is not identified.
 - Errors in cells, shapes and arguments as OLS / TREND answer them.
 
 ## Verification
@@ -39,6 +40,7 @@ interval from the normal distribution; LLR p from chi-square with Df Model degre
 - `tests/engine/test_logit.ts`: the fixture, the issue's example, separation and quasi-separation,
   non-binary outcomes, blanks/text/errors, argument rules, and generated inputs (printed seed)
   against an independent check: the score (gradient) vanishes at the reported coefficients and
-  the log-likelihood is no higher at nearby points.
+  the standard errors equal the inverse information matrix's (by cofactors), and a single x is
+  `#NUM!` exactly when it separates the outcomes.
 - Docs: README Statistical list and paragraph, SYSTEM_PROMPT, and the guard in
   tests/engine/test_documentedFunctions.ts.
