@@ -8,8 +8,9 @@ import { readPivotTables } from "../engine/pivotTables";
 import { storedHeader } from "../core/pivotSourceHeader";
 import type { SpreadsheetSheet } from "../core/types";
 
-/** A readable pivot of the active sheet: its place in the sheet's `pivots`, its anchor and its stored entry. */
+/** A readable pivot of the active sheet: its sheet's name, its place in the sheet's `pivots`, its anchor and its stored entry. */
 export interface ShownPivot {
+  sheet: string;
   index: number;
   at: string;
   entry: Record<string, unknown>;
@@ -27,7 +28,7 @@ function readablePivots(sheet: SpreadsheetSheet | undefined): ShownPivot[] {
   const stored = Array.isArray(sheet?.pivots) ? sheet.pivots : [];
   return stored.flatMap((entry: unknown, index) => {
     const read = readPivotTables([entry]).pivots[0];
-    return read === undefined || !isRecord(entry) ? [] : [{ index, at: read.at, entry }];
+    return read === undefined || !isRecord(entry) ? [] : [{ sheet: sheet?.name ?? "", index, at: read.at, entry }];
   });
 }
 
@@ -45,13 +46,14 @@ function withPivotEntry(sheets: readonly SpreadsheetSheet[], sheetIndex: number,
   );
 }
 
-/** The pivot opened: its place in the sheet's `pivots` and its anchor. */
-export type OpenedPivot = Pick<ShownPivot, "index" | "at">;
+/** The pivot opened: its sheet, its place in the sheet's `pivots` and its anchor. */
+export type OpenedPivot = Pick<ShownPivot, "sheet" | "index" | "at">;
 
-/** The opened pivot among `pivots`, or null once the entry at its place has another anchor or is gone: an
- *  earlier pivot taken out shifts the places, and the editor must not go on editing whichever pivot moved up. */
+/** The opened pivot among `pivots`, or null once its sheet, its place or its anchor is no longer the pivot's: a
+ *  pivot taken out shifts the places after it, a sheet replaced brings others, and the editor must not go on
+ *  editing whichever pivot comes there. */
 export const openedAmong = (pivots: readonly ShownPivot[], opened: OpenedPivot | null): ShownPivot | null =>
-  pivots.find((pivot) => opened !== null && pivot.index === opened.index && pivot.at === opened.at) ?? null;
+  pivots.find((pivot) => opened !== null && pivot.sheet === opened.sheet && pivot.index === opened.index && pivot.at === opened.at) ?? null;
 
 /** The active sheet's readable pivots, the open one and its source's fields. */
 function shownPivots({ resolvedSheets, activeSheetIndex }: PivotEditorSources, opened: Ref<OpenedPivot | null>) {
@@ -92,7 +94,7 @@ export function usePivotEditor(sources: PivotEditorSources) {
     opened.value = null;
   });
   function toggle(pivot: ShownPivot): void {
-    opened.value = open.value?.index === pivot.index ? null : { index: pivot.index, at: pivot.at };
+    opened.value = open.value?.index === pivot.index ? null : { sheet: pivot.sheet, index: pivot.index, at: pivot.at };
     refusal.value = "";
   }
   return { pivots, open, fields, saving, refusal, toggle, apply: pivotSaver(sources, open, saving, refusal) };
