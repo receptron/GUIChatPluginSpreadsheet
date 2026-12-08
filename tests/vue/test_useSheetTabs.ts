@@ -11,21 +11,29 @@ function harness(names: string[]) {
   const resolvedSheets = ref<SpreadsheetSheet[]>(names.map((name) => ({ name, data: [[1]] })));
   const activeSheetIndex = ref(0);
   const editableData = ref("");
-  const landing: (() => void)[] = [];
+  const landing: ((shown: boolean) => void)[] = [];
+  const refused: SpreadsheetSheet[][] = [];
   const persistSheets = (sheets: SpreadsheetSheet[]): Promise<void> =>
     new Promise((resolve) =>
-      landing.push(() => {
-        resolvedSheets.value = sheets;
+      landing.push((shown) => {
+        if (shown) resolvedSheets.value = sheets;
+        else refused.push(sheets);
         resolve();
       }),
     );
   const tabs = useSheetTabs({ resolvedSheets, activeSheetIndex, editableData, persistSheets, beforeChange: () => undefined });
-  const land = async (): Promise<void> => {
-    landing.shift()?.();
+  const settle = async (shown: boolean): Promise<void> => {
+    landing.shift()?.(shown);
     await new Promise((resolve) => setImmediate(resolve));
   };
+  const land = (): Promise<void> => settle(true);
+  /** The save is refused as a conflict; `overwrite` later shows the refused sheets, as "overwrite mine" does. */
+  const conflict = (): Promise<void> => settle(false);
+  const overwrite = (): void => {
+    resolvedSheets.value = refused.shift() ?? resolvedSheets.value;
+  };
   const shownNames = (): string[] => resolvedSheets.value.map((sheet) => sheet.name);
-  return { tabs, land, shownNames, activeSheetIndex, editableData };
+  return { tabs, land, conflict, overwrite, shownNames, activeSheetIndex, editableData };
 }
 
 describe("useSheetTabs", () => {
@@ -59,6 +67,19 @@ describe("useSheetTabs", () => {
     tabs.deleteSheet(0);
     await land();
     assert.equal(activeSheetIndex.value, 2);
+  });
+
+  it("keeps the active tab on its sheet when a conflicted move is saved later by overwriting", async () => {
+    const { tabs, conflict, overwrite, shownNames, activeSheetIndex } = harness(["A", "B", "C"]);
+    activeSheetIndex.value = 2;
+    const moving = tabs.moveSheet(2, 0);
+    await conflict();
+    await moving;
+    assert.deepEqual(shownNames(), ["A", "B", "C"]);
+    assert.equal(activeSheetIndex.value, 2);
+    overwrite();
+    assert.deepEqual(shownNames(), ["C", "A", "B"]);
+    assert.equal(activeSheetIndex.value, 0);
   });
 
   it("answers why a rename is refused and saves nothing", () => {
