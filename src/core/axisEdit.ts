@@ -1,10 +1,12 @@
 // Rows or columns inserted into, or deleted from, one sheet of a workbook, as Excel does it: the
 // sheet's cells (values, formats and styles) move, cells in deleted rows or columns are gone, and
-// every formula on every sheet has its references to that sheet moved with them (referenceShift.ts). Pure.
+// every formula on every sheet has its references to that sheet moved with them (referenceShift.ts), conditional
+// formats included (conditionalFormatShift.ts). Pure.
 
 import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import { withReferencesShifted, type SheetAxisChange } from "../engine/referenceShift";
 import { sheetNameMatching } from "../engine/sheetNames";
+import { shiftedConditionalFormats } from "./conditionalFormatShift";
 import { formulaIn, isBlankStored } from "./workbookCells";
 import type { SpreadsheetSheet, StorableCell } from "./types";
 
@@ -69,6 +71,7 @@ export function withAxisChange(sheets: readonly SpreadsheetSheet[], change: Shee
   return sheets.map((sheet) => {
     const data = sheet.name === name ? movedCells(sheet.data, named) : sheet.data;
     const home = { sheet: sheet.name, sheetNames };
-    return { ...sheet, data: data.map((cells) => cells.map((cell) => shiftedCell(cell, home, named))) };
+    const shifted = { ...sheet, data: data.map((cells) => cells.map((cell) => shiftedCell(cell, home, named))) };
+    return sheet.conditionalFormats === undefined ? shifted : { ...shifted, conditionalFormats: shiftedConditionalFormats(sheet.conditionalFormats, home, named) };
   });
 }

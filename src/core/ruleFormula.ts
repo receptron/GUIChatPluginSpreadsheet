@@ -60,10 +60,9 @@ function movedPart(text: string, part: "cell" | "column" | "row", offset: Offset
   return column === null || row === null ? null : `${column}${row}`;
 }
 
-/** `formula` moved by `offset`, each reference without a sheet put on `sheet`, so it reads the same from any sheet. */
-export function movedFormula(formula: string, offset: Offset, sheet: string): string {
+/** `formula` moved by `offset`, `prefix` written before each reference that starts without a sheet. */
+function movedWithPrefix(formula: string, offset: Offset, prefix: string): string {
   const tokens = formulaTokens(formula.replace(/^=/, ""));
-  const prefix = `${quotedSheetName(sheet)}!`;
   const pieces = tokens.map((token, index) => {
     const part = referencePart(tokens, index);
     if (part === null) return token.text;
@@ -74,6 +73,12 @@ export function movedFormula(formula: string, offset: Offset, sheet: string): st
   });
   return `=${pieces.join("")}`;
 }
+
+/** `formula` moved by `offset`, each reference without a sheet put on `sheet`, so it reads the same from any sheet. */
+export const movedFormula = (formula: string, offset: Offset, sheet: string): string => movedWithPrefix(formula, offset, `${quotedSheetName(sheet)}!`);
+
+/** `formula` moved by `offset` on the sheet it is written on: its references keep their sheets as written. */
+export const movedInPlace = (formula: string, offset: Offset): string => movedWithPrefix(formula, offset, "");
 
 const quoted = (text: string): string => `"${text.replaceAll('"', '""')}"`;
 
