@@ -10,6 +10,8 @@ import type { EditedCell, WorkbookEditResult } from "./workbookEdits";
 
 /** How many written cells a reply lists with their values; the rest are counted. */
 export const EDITED_CELLS_LISTED = 10;
+/** How many changes other than cell writes (clears, sheets added, renamed, deleted) a reply lists; the rest are counted. */
+export const EDIT_CHANGES_LISTED = 10;
 
 /** The edited cells as places of the calculated workbook. */
 const placesOf = (workbook: Workbook, cells: EditedCell[]): Place[] =>
@@ -46,11 +48,18 @@ function movedLine(workbook: Workbook, starts: Place[]): string {
   return `\n- Formula cells that read the cells changed (${count}), recalculated: ${lines}.`;
 }
 
+/** The changes other than cell writes, one line each, at most EDIT_CHANGES_LISTED of them. */
+function changesText(changes: string[]): string {
+  const lines = changes.slice(0, EDIT_CHANGES_LISTED).map((change) => `\n- ${change[0]?.toUpperCase() ?? ""}${change.slice(1)}.`);
+  const more = changes.length - EDIT_CHANGES_LISTED;
+  return `${lines.join("")}${more > 0 ? `\n- And ${more} more change(s) of that kind.` : ""}`;
+}
+
 /** The reply's account of an edit: what changed and what it moved. */
 export function editNote(result: WorkbookEditResult, functions: CustomFunctionSet): string {
   const workbook = calculatedWorkbook(result.sheets, functions);
   const written = placesOf(workbook, result.written);
   const changed = [...written, ...placesOf(workbook, result.cleared)];
-  const changes = result.changes.map((change) => `\n- ${change[0]?.toUpperCase() ?? ""}${change.slice(1)}.`).join("");
+  const changes = changesText(result.changes);
   return `\nWhat the edits changed:${changes}${writtenLine(workbook, written)}${movedLine(workbook, changed)}`;
 }

@@ -8,7 +8,7 @@ import { pluginCore } from "../../src/core/plugin.js";
 import { executeSpreadsheetDispatch } from "../../src/core/dispatch.js";
 import type { SpreadsheetEditArgs, SpreadsheetSheet } from "../../src/core/types.js";
 import { hostContext, memoryFiles } from "./memoryFiles.js";
-import { EDITED_CELLS_LISTED } from "../../src/core/editNote.js";
+import { EDIT_CHANGES_LISTED, EDITED_CELLS_LISTED } from "../../src/core/editNote.js";
 
 const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
 
@@ -70,6 +70,13 @@ describe("editing a saved workbook", () => {
     const result = await pluginCore.execute(hostContext(filesWith()), editArgs([{ op: "setRows", cell: "Data!D1", rows }]));
     assert.match(result.message, new RegExp(`Cells written \\(${written}\\), recalculated: Data!D1 = 0;.*; and 3 more\\.`));
     assert.equal(result.message.match(/Data!D\d+ = /g)?.length, EDITED_CELLS_LISTED);
+  });
+
+  it("lists a bounded number of other changes and counts the rest", async () => {
+    const clears = Array.from({ length: EDIT_CHANGES_LISTED + 4 }, () => ({ op: "clear", range: "Data!D1:D2" }));
+    const result = await pluginCore.execute(hostContext(filesWith()), editArgs(clears));
+    assert.equal(result.message.match(/- Cleared Data!D1:D2\./g)?.length, EDIT_CHANGES_LISTED);
+    assert.match(result.message, /- And 4 more change\(s\) of that kind\./);
   });
 
   it("counts a cleared cell's readers as moved, and says when nothing reads what changed", async () => {
