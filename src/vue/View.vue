@@ -292,6 +292,12 @@ function clearFilters() {
 // Sorting or filtering moves or hides single rows, which would cut a block merged across rows, so a sheet with one has neither, as Excel refuses.
 const mergedAcrossRows = computed(() => spansRows(readMerges(resolvedSheets.value[activeSheetIndex.value]?.merges).blocks));
 const sortRefused = ref(false);
+// A sort or filter set before the sheet gained such a block would go on cutting it.
+watch(mergedAcrossRows, (merged) => {
+  if (!merged) return;
+  sortState.value = null;
+  clearFilters();
+});
 watch(activeSheetIndex, () => {
   sortState.value = null;
   sortRefused.value = false;
