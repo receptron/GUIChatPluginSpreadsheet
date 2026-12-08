@@ -34,6 +34,9 @@ export const formulaIn = (cell: unknown): string | null => {
 
 export const calculatedAt = (workbook: Workbook, sheet: number, row: number, col: number): unknown => workbook.calculated[sheet]?.[row]?.[col];
 
+/** A cell's value as it was entered, as formulas read it: `"1,200"` is 1200 and `"007"` text. */
+export const enteredAt = (workbook: Workbook, cell: NamedCell): unknown => calculatedAt(workbook, cell.sheet, cell.row, cell.col);
+
 /** Whether a calculated value is something: a number, a logical, an error, or text that is not empty. */
 const isSomething = (value: unknown): boolean =>
   typeof value === "number" || typeof value === "boolean" || isSpreadsheetErrorValue(value) || (typeof value === "string" && value !== "");

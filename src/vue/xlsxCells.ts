@@ -69,10 +69,10 @@ function writtenDateFormat(serial: number): string {
 }
 
 /** The format of a value written as text, as the engine read it before calculating: a date's, or the
- *  one that shows a number as written (`"1,200"`, `"25%"`, `"007"`; see writtenNumber.ts). */
+ *  one that shows a number as written (`"1,200"`, `"25%"`; see writtenNumber.ts). */
 function writtenTextFormat(stored: unknown, serial: number, preferDDMMYYYY: boolean): string | undefined {
   const source = isRecord(stored) ? stored["v"] : stored;
-  const entry = typeof source === "string" ? writtenEntry(source, preferDDMMYYYY) : null;
+  const entry = typeof source === "string" ? writtenEntry(source, isRecord(stored) ? stored["f"] : undefined, preferDDMMYYYY) : null;
   return entry?.kind === "number" ? (entry.format ?? undefined) : writtenDateFormat(serial);
 }
 

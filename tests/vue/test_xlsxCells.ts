@@ -154,7 +154,7 @@ describe("the downloaded file, read back by SheetJS's reader", () => {
       {
         name: "Data",
         data: [
-          [{ v: 1 }, { v: "42" }, { v: true }, { v: "2025-01-03" }, { v: 0.25, f: "0.00%" }, { v: "10:30" }],
+          [{ v: 1 }, { v: "42" }, { v: true }, { v: "2025-01-03" }, { v: 0.25, f: "0.00%" }, { v: "10:30" }, { v: "1,200" }, { v: "15", f: "@" }, { v: "007" }],
           [{ v: "=A1+1" }, { v: "=DATE(2024,1,2)" }, { v: "=1/0" }, { v: "=XLOOKUP(1,A1:A2,A1:A2)" }, { v: "=Other!A1*2" }],
         ],
       },
@@ -168,6 +168,10 @@ describe("the downloaded file, read back by SheetJS's reader", () => {
     assert.deepEqual(read["Data"]?.["C1"], { t: "b", v: true, f: undefined, z: undefined });
     assert.deepEqual(read["Data"]?.["D1"], { t: "n", v: 45660, f: undefined, z: "yyyy-mm-dd" });
     assert.deepEqual(read["Data"]?.["F1"], { t: "s", v: "10:30", f: undefined, z: undefined });
+    assert.deepEqual(read["Data"]?.["G1"], { t: "n", v: 1200, f: undefined, z: "#,##0" });
+    // Text in a Text-format cell, and a code, stay text.
+    assert.deepEqual(read["Data"]?.["H1"], { t: "s", v: "15", f: undefined, z: undefined });
+    assert.deepEqual(read["Data"]?.["I1"], { t: "s", v: "007", f: undefined, z: undefined });
     assert.deepEqual(read["Data"]?.["E1"], { t: "n", v: 0.25, f: undefined, z: "0.00%" });
     assert.deepEqual(read["Data"]?.["A2"], { t: "n", v: 2, f: "A1+1", z: undefined });
     assert.deepEqual(read["Data"]?.["B2"], { t: "n", v: 45293, f: "DATE(2024,1,2)", z: "MM/DD/YYYY" });

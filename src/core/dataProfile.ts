@@ -106,7 +106,7 @@ const isDateCell = (stored: unknown, value: unknown): boolean => {
   const format = formatOf(stored);
   if (typeof format === "string" && isDateFormat(format)) return true;
   const text = storedValue(stored);
-  return typeof text === "string" && formulaIn(stored) === null && writtenEntry(text, DAY_FIRST)?.kind === "date";
+  return typeof text === "string" && formulaIn(stored) === null && writtenEntry(text, format, DAY_FIRST)?.kind === "date";
 };
 
 const profiledCell = (place: Place, row: number, col: number): ProfiledCell => {

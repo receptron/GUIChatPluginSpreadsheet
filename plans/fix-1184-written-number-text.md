@@ -29,10 +29,14 @@ described a cell the formulas did not see.
 - `src/core/textNumbers.ts` and its note are removed: there is no longer a cell it describes truly.
 - README: Excel values, CSV typing, the removed note.
 
-## Known gap, left as is
+## The Text format, and other readers of a written cell (review round 1)
 
-A cell in the Text format (`f: "@"`) keeps its text in the grid, but a formula still reads its
-number (`getRawValue` does not look at the format).
+- A cell in the Text format (`f: "@"`) keeps its text, a date included (it used to become a serial
+  shown as a bare number), and formulas read it as text: `getRawValue` looks the format up on the
+  cell as written, since the walk copies only the value into the grid. `writtenEntry` takes the
+  format, so every consumer of the rule agrees.
+- Goal seek and the data table read a changing cell as formulas do (`enteredAt`, the calculated
+  value), so `"1,200"` is changed from 1200, and a code or Text-format text is refused as text.
 
 ## Verification
 
