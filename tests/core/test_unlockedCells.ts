@@ -8,6 +8,7 @@ const SEED = 61106;
 const CASES = 200;
 const GRID = 6;
 const SMALL_CAP = 5;
+const SECOND_MS = 1000;
 
 describe("unlockedCells", () => {
   it("lists each unlocked cell once, row by row in range order", () => {
@@ -39,6 +40,19 @@ describe("unlockedCells", () => {
     assert.equal(over.cut, true);
     const sheetWide = unlockedCells({ unlocked: [{ top: 0, left: 0, bottom: 1_048_575, right: 16_383 }] });
     assert.equal(sheetWide.cut, true);
+  });
+
+  it("stops looking through ranges that only repeat listed cells, and says the listing may be short", () => {
+    const listedArea = { top: 0, left: 0, bottom: 0, right: SMALL_CAP - 1 };
+    const repeats = Array.from({ length: 100 }, () => listedArea);
+    const started = Date.now();
+    const repeated = unlockedCells({ unlocked: [listedArea, ...repeats] }, SMALL_CAP);
+    assert.equal(repeated.cells.length, SMALL_CAP);
+    assert.equal(repeated.cut, true);
+    const huge = { top: 0, left: 0, bottom: 1_048_575, right: 16_383 };
+    const capped = unlockedCells({ unlocked: [{ top: 0, left: 0, bottom: SMALL_CAP - 1, right: 0 }, ...Array.from({ length: 1000 }, () => huge)] }, SMALL_CAP);
+    assert.equal(capped.cut, true);
+    assert.ok(Date.now() - started < SECOND_MS, "bounded work");
   });
 
   it("lists exactly the cells the edit rule unlocks, over generated ranges", () => {

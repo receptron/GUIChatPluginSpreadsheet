@@ -70,6 +70,9 @@ describe("protectionProblems", () => {
   it("says when the unlocked ranges hold more cells than the download unlocks", () => {
     const found = protectionProblems([{ name: "Big", data: [], protection: { unlocked: ["A1:Z10000"] } }]);
     assert.equal(found.count, 1);
-    assert.match(found.samples[0] ?? "", new RegExp(`^Big: the unlocked ranges hold more than ${MAX_UNLOCKED_CELLS.toLocaleString("en-US")} cells`));
+    assert.match(
+      found.samples[0] ?? "",
+      new RegExp(`^Big: the unlocked ranges are too large for the Excel download, which unlocks at most ${MAX_UNLOCKED_CELLS.toLocaleString("en-US")} cells`),
+    );
   });
 });

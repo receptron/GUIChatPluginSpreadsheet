@@ -148,7 +148,7 @@ A sheet takes an optional `protection` beside `name` and `data`, as Excel protec
 - `unlocked`: ranges A1 on the sheet itself (`B2:B9`, `D4`, `B:B`), or one range alone. A Google Sheets protected sheet with "except certain cells" is the same model.
 - On the card, a locked cell can still be selected and its value or formula read in the cell editor, which says why it will not save; an unlocked cell is edited as usual. The workbook's own data (Edit data) is not restricted: removing `protection` there unprotects the sheet, as Excel's Unprotect Sheet does without a password.
 - Tool calls write any cell. Protection keeps the person from typing over a model's formulas; it is not a security boundary, and neither is Excel's without a password.
-- A range that cannot be read is left out and named in the reply, and the sheet stays protected, so a typo locks an input rather than unlocking the sheet. The Excel download unlocks at most `MAX_UNLOCKED_CELLS` (`src/core/unlockedCells.ts`) cells per sheet, and the reply says when the ranges hold more.
+- A range that cannot be read is left out and named in the reply, and the sheet stays protected, so a typo locks an input rather than unlocking the sheet. The Excel download unlocks at most `MAX_UNLOCKED_CELLS` (`src/core/unlockedCells.ts`) cells per sheet (and stops reading ranges that only repeat cells already listed), and the reply says when it cut the ranges short.
 
 ## CSV and TSV
 

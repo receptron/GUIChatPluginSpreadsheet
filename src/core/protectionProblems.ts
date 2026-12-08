@@ -11,7 +11,9 @@ function problemsOf(sheet: SpreadsheetSheet): string[] {
   const { protection, problems } = readProtectionOf(sheet);
   const cut = protection !== null && unlockedCells(protection).cut;
   const tooLarge = cut
-    ? [`the unlocked ranges hold more than ${MAX_UNLOCKED_CELLS.toLocaleString("en-US")} cells; the Excel download unlocks only the first ones`]
+    ? [
+        `the unlocked ranges are too large for the Excel download, which unlocks at most ${MAX_UNLOCKED_CELLS.toLocaleString("en-US")} cells and only the first ones`,
+      ]
     : [];
   return [...problems, ...tooLarge].map((problem) => `${sheet.name}: ${problem}`);
 }
