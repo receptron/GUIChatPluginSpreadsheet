@@ -55,6 +55,15 @@ describe("shiftedConditionalFormats — rows", () => {
   it("drops a rule whose range, written with spaces around it, is wholly deleted", () => {
     assert.deepEqual(shifted([rule({ range: " A2:A3 ", formula: "=A2" })], change("row", "delete", 2, 2)), []);
   });
+  it("re-anchors a whole-row range's formula when its first row is deleted", () => {
+    const out = shifted([rule({ range: "3:4", formula: "=A3" })], change("row", "delete", 3, 1));
+    assert.deepEqual(out, [rule({ range: "3:3", formula: "=A3" })]);
+  });
+  it("re-anchors a reversed range from its first row, and one with a sheet-less spaced colon", () => {
+    assert.deepEqual(shifted([rule({ range: "D20:A2", formula: "=$C2>$C3" })], change("row", "delete", 2, 2)), [rule({ range: "D18:A2", formula: "=$C2>$C3" })]);
+    assert.deepEqual(shifted([rule({ range: "A2 : D20", formula: "=$C2>$C3" })], change("row", "delete", 2, 2)), [rule({ range: "A2 : D18", formula: "=$C2>$C3" })]);
+    assert.deepEqual(shifted([rule({ range: " A2:D20", formula: "=$C2>$C3" })], change("row", "delete", 2, 2)), [rule({ range: " A2:D18", formula: "=$C2>$C3" })]);
+  });
   it("leaves a whole-column range alone and re-anchors its formula when row 1 is deleted", () => {
     const out = shifted([rule({ range: "B:B", formula: "=B1>B2" })], change("row", "delete", 1, 1));
     assert.deepEqual(out, [rule({ range: "B:B", formula: "=B1>B2" })]);

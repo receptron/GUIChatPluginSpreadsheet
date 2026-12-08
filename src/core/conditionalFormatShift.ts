@@ -6,19 +6,28 @@
 
 import { isRecord } from "../engine/guards";
 import { withReferencesOffset, withReferencesShifted, type CellOffset, type FormulaHome, type SheetAxisChange } from "../engine/referenceShift";
-import { readArea } from "./conditionalFormat";
+import { formulaTokens } from "../engine/formulaTokens";
+import { referenceAt } from "../engine/formulaReferenceSpans";
 
 type FormulaKey = "formula" | "value" | "value2";
 const FORMULA_KEYS: readonly FormulaKey[] = ["formula", "value", "value2"];
 const DELETED = "#REF!";
-// A range's first row or column is all the re-anchoring reads, so any sheet height reads it.
-const ANY_SHEET_ROWS = 1;
+// A whole column starts at row 1, a whole row at column 1: where Excel anchors its rule formula.
+const GRID_START = 1;
+
+/** The first row or column a range covers (of its first area, where Excel anchors the formula); null when it is no reference. */
+function firstIndex(range: string, axis: SheetAxisChange["axis"]): number | null {
+  const reference = referenceAt(formulaTokens(range.trim()), 0);
+  if (reference === null) return null;
+  const ends = reference.end === null ? [reference.start] : [reference.start, reference.end];
+  const indexes = ends.flatMap(({ atom }) => (axis === "row" ? atom.row : atom.column)?.index ?? []);
+  return indexes.length === 0 ? GRID_START : Math.min(...indexes);
+}
 
 /** How far the rule's top-left cell moves to the first surviving cell when the change deletes it; none otherwise. */
 function survivorOffset(range: unknown, home: FormulaHome, change: SheetAxisChange): CellOffset {
-  const area = readArea(range, ANY_SHEET_ROWS);
-  if (area === null || change.kind !== "delete" || home.sheet !== change.sheet) return { rows: 0, cols: 0 };
-  const first = (change.axis === "row" ? area.top : area.left) + 1;
+  const first = typeof range === "string" ? firstIndex(range, change.axis) : null;
+  if (first === null || change.kind !== "delete" || home.sheet !== change.sheet) return { rows: 0, cols: 0 };
   const blockEnd = change.at + change.count - 1;
   const distance = first >= change.at && first <= blockEnd ? blockEnd + 1 - first : 0;
   return change.axis === "row" ? { rows: distance, cols: 0 } : { rows: 0, cols: distance };
