@@ -1,7 +1,8 @@
 // A workbook calculated once, and its cells as written and as calculated: what an explanation of a
 // cell and the list of cells that read one both look at.
 
-import { calculateSheet, normalizeData, type SheetData } from "../engine";
+import { calculateSheet, type SheetData } from "../engine";
+import { toEngineSheet } from "./engineSheets";
 import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
 import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
 import { parseRange } from "./rangeValues";
@@ -9,6 +10,8 @@ import { EXCEL_SHEET } from "./errorOrigins";
 import { cut } from "./explainText";
 import { sheetIndexMatching } from "../engine/sheetNames";
 import type { SpreadsheetSheet } from "./types";
+import { tableSetOf } from "../engine/tables";
+import { withStructuredReferences } from "../engine/structuredReferences";
 
 export interface Workbook {
   sheets: SpreadsheetSheet[];
@@ -16,6 +19,9 @@ export interface Workbook {
   /** Each sheet's calculated values, errors as error values. */
   calculated: unknown[][][];
   functions: CustomFunctionSet;
+  /** The formula of the cell at `row`, `col` of sheet `sheet` (its `=` kept) with its structured references written as the
+   *  A1 references they stand for, as the engine reads it. */
+  tablesWritten: (sheet: number, row: number, col: number, formula: string) => string;
 }
 
 /** What is written in a cell: its `v`, or the cell itself when it is written as a bare value. */
@@ -50,9 +56,18 @@ export const sheetIndex = (workbook: Workbook, name: string): number =>
 
 /** The workbook calculated once, before display formatting, where an error is an error value. */
 export function calculatedWorkbook(sheets: SpreadsheetSheet[], functions: CustomFunctionSet): Workbook {
-  const engineSheets: SheetData[] = sheets.map((sheet) => ({ name: sheet.name, data: normalizeData(sheet.data) }));
+  const engineSheets: SheetData[] = sheets.map(toEngineSheet);
   const calculated = calculateWith(functions, () => engineSheets.map((sheet) => calculateSheet(sheet, engineSheets, { skipFormatting: true }).data));
-  return { sheets, engineSheets, calculated, functions };
+  return { sheets, engineSheets, calculated, functions, tablesWritten: tablesWriter(engineSheets) };
+}
+
+/** How a formula of `engineSheets` is written with its structured references resolved where it stands. */
+function tablesWriter(engineSheets: SheetData[]): Workbook["tablesWritten"] {
+  const { tables } = tableSetOf(engineSheets);
+  return (sheet, row, col, formula) => {
+    const name = engineSheets[sheet]?.name;
+    return name === undefined ? formula : `=${withStructuredReferences(formula.slice(1), tables, { sheet: name, row, col })}`;
+  };
 }
 
 /** A cell an agent named, found in the workbook. */

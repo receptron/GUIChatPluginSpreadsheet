@@ -118,7 +118,7 @@ function explainOne(workbook: Workbook, written: string): string {
   const formula = formulaIn(workbook.sheets[sheet]?.data[row]?.[col]);
   const value = valueText(calculatedAt(workbook, sheet, row, col));
   if (formula === null) return valueCellText(workbook, sheet, row, col, name, value);
-  return `${name} = ${value}, from ${cut(formula)}.${readsOf(workbook, formula, ownSheet)}${partsOf(workbook, sheet, row, col, formula)}`;
+  return `${name} = ${value}, from ${cut(formula)}.${readsOf(workbook, workbook.tablesWritten(sheet, row, col, formula), ownSheet)}${partsOf(workbook, sheet, row, col, formula)}`;
 }
 
 /** Each cell asked about explained, at most EXPLAIN_CELLS of them. */

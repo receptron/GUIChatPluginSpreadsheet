@@ -7,6 +7,7 @@
 
 /** Mirrors the engine's `StoredCellValue`. */
 import type { CustomFunctionSpec } from "../engine/customFunctionSpecs";
+import type { TableSpec } from "../engine/tables";
 
 export type SpreadsheetCellValue = string | number | boolean;
 
@@ -29,6 +30,8 @@ export interface SpreadsheetSheet {
   data: StorableCell[][];
   /** Functions this workbook defines, usable from any of its sheets (#114). */
   functions?: CustomFunctionSpec[];
+  /** Excel tables on this sheet, which formulas on any sheet name by structure: =SUM(Sales[Amount]) (#1090). */
+  tables?: TableSpec[];
 }
 
 /** `sheets` is the workbook itself, or — when the host gave the plugin
@@ -51,6 +54,8 @@ export interface CsvSheet {
   name: string;
   csv: CsvSource;
   functions?: CustomFunctionSpec[];
+  /** Excel tables on this sheet, which formulas on any sheet name by structure: =SUM(Sales[Amount]) (#1090). */
+  tables?: TableSpec[];
 }
 
 export interface SpreadsheetArgs {

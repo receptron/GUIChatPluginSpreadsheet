@@ -4,6 +4,7 @@ import { computed, type Ref } from "vue";
 import * as XLSX from "xlsx";
 import type { SpreadsheetSheet, StorableCell } from "../core/types";
 import { SpreadsheetEngine, prefersDayFirst, normalizeData, type SheetData } from "../engine";
+import { toEngineSheet } from "../core/engineSheets";
 import type { CalculatedSheet } from "../engine/types";
 import type { Messages } from "../lang/messages";
 import { errorMarks, withErrorMarks } from "./errorCells";
@@ -14,11 +15,6 @@ import { escapeHtml } from "./htmlText";
 import { TABLE_ID, withHeadings } from "./sheetHeadings";
 import { shownWorksheet } from "./shownSheet";
 import type { useCustomFunctions } from "./useCustomFunctions";
-
-// `normalizeData` is the engine's own reader for the stored cell forms (bare
-// values, `null` gaps, flat rows); `calculate` runs it internally anyway, so
-// applying it here only meets the engine's declared type at the call site.
-const toEngineSheet = (sheet: SpreadsheetSheet): SheetData => ({ name: sheet.name, data: normalizeData(sheet.data) });
 
 /** What the table is rendered from. */
 export interface RenderedTableSources {

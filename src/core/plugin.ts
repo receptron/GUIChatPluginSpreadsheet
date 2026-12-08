@@ -25,6 +25,7 @@ import { styleProblems, styleProblemsNote } from "./styleProblems";
 import { dataProfile } from "./dataProfile";
 import { dataProfileNote } from "./dataProfileNote";
 import { calculatedWorkbook } from "./workbookCells";
+import { tableListing, tableListingNote } from "./tableNotes";
 import { sheetsFromCsv } from "./csvImport";
 import type { CustomFunctionSet } from "../engine/customFunctions";
 
@@ -99,6 +100,7 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
             .map(({ name, reason }) => `${name} (${reason})`)
             .join("; ")}.`;
     const sheetNames = sheetNameNote(sheetNameProblems(sheets.map((sheet) => sheet.name)));
+    const tables = tableListingNote(tableListing(sheets));
     const errors = calculationErrorsNote(calculationErrors(sheets, functions));
     const explained = explainCellsNote(explainCells(sheets, asked.explain, functions));
     const dependents = dependentCellsNote(dependentCells(sheets, asked.dependents, functions));
@@ -106,7 +108,9 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
     const goalSeeks = goalSeekCellsNote(goalSeekCells(sheets, asked.goalSeek, functions));
     const texts = textNumbersNote(textNumbers(sheets));
     const styles = styleProblemsNote(styleProblems(sheets));
-    return sheetNames + problems + errors + texts + styles + unread + explained + dependents + goalSeeks + profileNote(sheets, asked.profile, functions);
+    return (
+      sheetNames + problems + tables + errors + texts + styles + unread + explained + dependents + goalSeeks + profileNote(sheets, asked.profile, functions)
+    );
   } finally {
     functions.dispose();
   }
