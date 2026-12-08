@@ -23,7 +23,7 @@ export interface NameListing {
 
 const scopeText = (defined: DefinedName): string => (defined.scope === "sheet" ? ` (sheet ${defined.sheet})` : "");
 
-const everyName = (table: NameTable): DefinedName[] => [...table.workbook.values(), ...[...table.sheets.values()].flatMap((own) => [...own.values()])];
+const everyName = (table: NameTable): DefinedName[] => [table.workbook, ...table.sheets.values()].flatMap((names) => Array.from(names.values()));
 
 /** One sentence for each entry of a sheet's `names` that is not `{ name, refersTo }`. */
 function malformedEntries(sheets: readonly SpreadsheetSheet[]): string[] {
