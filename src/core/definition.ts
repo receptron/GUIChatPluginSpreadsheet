@@ -12,7 +12,7 @@ const BORDER_LINE = { type: "string", enum: ["thin", "medium", "thick", "double"
 const CELL_STYLE_SCHEMA = {
   type: "object",
   description:
-    'Optional cell style, e.g. {"bold": true, "fill": "#FFF2CC", "border": {"bottom": "thin"}}. A colour is #RRGGBB or black, white, red, green, blue, yellow, cyan, magenta.',
+    'Optional cell style, e.g. {"bold": true, "fill": "#FFF2CC", "border": {"bottom": "thin"}}. A colour is #RRGGBB, #RGB or black, white, red, green, blue, yellow, cyan, magenta.',
   properties: {
     bold: { type: "boolean" },
     italic: { type: "boolean" },

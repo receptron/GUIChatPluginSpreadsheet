@@ -30,5 +30,5 @@ export function styleProblems(sheets: SpreadsheetSheet[]): StyleProblems {
 export function styleProblemsNote({ count, samples }: StyleProblems): string {
   if (count === 0) return "";
   const more = count > samples.length ? `, and ${count - samples.length} more` : "";
-  return ` ${count} cell style part(s) could not be read and are not drawn (a colour is #RRGGBB or black, white, red, green, blue, yellow, cyan, magenta): ${samples.join("; ")}${more}.`;
+  return ` ${count} cell style part(s) could not be read and are not drawn (a colour is #RRGGBB, #RGB or black, white, red, green, blue, yellow, cyan, magenta): ${samples.join("; ")}${more}.`;
 }
