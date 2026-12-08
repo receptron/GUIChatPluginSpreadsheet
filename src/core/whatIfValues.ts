@@ -5,7 +5,7 @@
 import { calculateSheet, type SheetData } from "../engine";
 import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
 import { cellName } from "./explainText";
-import { calculatedWorkbook, formulaIn, isBlankStored, storedValue, type NamedCell, type Workbook } from "./workbookCells";
+import { calculatedWorkbook, enteredAt, formulaIn, isBlankStored, type NamedCell, type Workbook } from "./workbookCells";
 import type { SpreadsheetSheet } from "./types";
 
 /** A number to write into one cell. */
@@ -24,8 +24,9 @@ export function changingCellProblem(workbook: Workbook, cell: NamedCell, changer
   const stored = workbook.sheets[cell.sheet]?.data[cell.row]?.[cell.col];
   const name = fullName(workbook, cell);
   if (formulaIn(stored) !== null) return `${name} holds a formula; ${changer} changes a cell that holds a number`;
-  if (isBlankStored(stored) || typeof storedValue(stored) === "number") return null;
-  return `${name} holds ${typeof storedValue(stored) === "string" ? "text" : "a value that is not a number"}, not a number`;
+  const entered = enteredAt(workbook, cell);
+  if (isBlankStored(stored) || typeof entered === "number") return null;
+  return `${name} holds ${typeof entered === "string" ? "text" : "a value that is not a number"}, not a number`;
 }
 
 /** The sheets with one cell's value replaced by `x`, every other sheet and row shared. */

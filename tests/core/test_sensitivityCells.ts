@@ -118,6 +118,14 @@ describe("a data table over two inputs", () => {
 const refused = (cells: string[], inputs: { cell: string; values: number[] }[]): string => tableOne(WORKBOOK, cells, inputs);
 const rate = (values: number[] = [1]): { cell: string; values: number[] } => ({ cell: "Inputs!B1", values });
 
+describe("an input cell holding a number written as text (#1184)", () => {
+  it("is changed like one holding the number, and a code is refused", () => {
+    const written = (input: string): string => tableOne([sheet("S", [[input, "=A1*2"]])], ["S!B1"], [{ cell: "S!A1", values: [1, 2] }]);
+    assert.equal(written("15"), tableOne([sheet("S", [[15, "=A1*2"]])], ["S!B1"], [{ cell: "S!A1", values: [1, 2] }]));
+    assert.equal(written("007"), "Data table not run: S!A1 holds text, not a number.");
+  });
+});
+
 describe("a data table that cannot run says why", () => {
   it("for input cells that are not numbers, or the same cell twice", () => {
     assert.equal(refused(["Model!A1"], [{ cell: "Inputs!B4", values: [1] }]), "Data table not run: Inputs!B4 holds text, not a number.");

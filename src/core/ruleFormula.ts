@@ -3,77 +3,13 @@
 // top-left (`=$C2>100` over A2:D20 reads `=$C3>100` in row 3). A cell-value or text rule is the formula
 // Excel itself stores for it. Pure.
 
-import { formulaTokens, type FormulaToken } from "../engine/formulaTokens";
-import { columnToIndex, indexToColumn } from "../engine/parser";
+import { withReferencesOffsetOnto, type CellOffset } from "../engine/referenceShift";
 import { quotedSheetName } from "../engine/sheetNameQuoting";
-import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import type { RuleKind, RuleValue } from "./conditionalFormat";
 
-export interface Offset {
-  rows: number;
-  cols: number;
-}
-
-const CELL = /^(\$?)([A-Z]{1,3})(\$?)(\d+)$/i;
-const COLUMN = /^(\$?)([A-Z]{1,3})$/i;
-const ROW = /^(\$?)(\d+)$/;
-const REF_ERROR = "#REF!";
-
-const isOther = (token: FormulaToken | undefined, text: string): boolean => token?.kind === "other" && token.text === text;
-
-/** A column moved by `cols` unless pinned with `$`; null past Excel's grid. */
-function movedColumn(pin: string, letters: string, cols: number): string | null {
-  const index = columnToIndex(letters.toUpperCase()) + (pin === "$" ? 0 : cols);
-  return index < 0 || index >= EXCEL_COLUMNS ? null : `${pin}${indexToColumn(index)}`;
-}
-
-/** A row moved by `rows` unless pinned with `$`; null past Excel's grid. */
-function movedRow(pin: string, digits: string, rows: number): string | null {
-  const row = Number(digits) + (pin === "$" ? 0 : rows);
-  return row < 1 || row > EXCEL_ROWS ? null : `${pin}${row}`;
-}
-
-/** Which part of a reference `tokens[index]` is: a cell, a column or row of a whole-column or -row range, or none. */
-function referencePart(tokens: readonly FormulaToken[], index: number): "cell" | "column" | "row" | null {
-  const token = tokens[index];
-  if (token === undefined || isOther(tokens[index + 1], "(") || isOther(tokens[index + 1], "!")) return null;
-  if (token.kind === "word" && CELL.test(token.text)) return "cell";
-  const partner = isOther(tokens[index + 1], ":") ? tokens[index + 2] : isOther(tokens[index - 1], ":") ? tokens[index - 2] : undefined;
-  if (partner === undefined) return null;
-  if (token.kind === "word" && COLUMN.test(token.text) && COLUMN.test(partner.text)) return "column";
-  return ROW.test(token.text) && ROW.test(partner.text) ? "row" : null;
-}
-
-/** The reference part moved by `offset`; null past Excel's grid. */
-function movedPart(text: string, part: "cell" | "column" | "row", offset: Offset): string | null {
-  if (part === "column") {
-    const [, pin = "", letters = ""] = COLUMN.exec(text) ?? [];
-    return movedColumn(pin, letters, offset.cols);
-  }
-  if (part === "row") {
-    const [, pin = "", digits = ""] = ROW.exec(text) ?? [];
-    return movedRow(pin, digits, offset.rows);
-  }
-  const [, colPin = "", letters = "", rowPin = "", digits = ""] = CELL.exec(text) ?? [];
-  const column = movedColumn(colPin, letters, offset.cols);
-  const row = movedRow(rowPin, digits, offset.rows);
-  return column === null || row === null ? null : `${column}${row}`;
-}
-
 /** `formula` moved by `offset`, each reference without a sheet put on `sheet`, so it reads the same from any sheet. */
-export function movedFormula(formula: string, offset: Offset, sheet: string): string {
-  const tokens = formulaTokens(formula.replace(/^=/, ""));
-  const prefix = `${quotedSheetName(sheet)}!`;
-  const pieces = tokens.map((token, index) => {
-    const part = referencePart(tokens, index);
-    if (part === null) return token.text;
-    const moved = movedPart(token.text, part, offset);
-    if (moved === null) return REF_ERROR;
-    const startsReference = !isOther(tokens[index - 1], "!") && !isOther(tokens[index - 1], ":");
-    return startsReference ? `${prefix}${moved}` : moved;
-  });
-  return `=${pieces.join("")}`;
-}
+export const movedFormula = (formula: string, offset: CellOffset, sheet: string): string =>
+  `=${withReferencesOffsetOnto(formula.replace(/^=/, ""), offset, `${quotedSheetName(sheet)}!`)}`;
 
 const quoted = (text: string): string => `"${text.replaceAll('"', '""')}"`;
 

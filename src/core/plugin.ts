@@ -23,7 +23,6 @@ import { sensitivityCells, sensitivityCellsNote, type SensitivityRequest } from 
 import { solveCells, solveCellsNote, type SolveRequest } from "./solveCells";
 import { askedCells, askedGoalSeeks, askedProblemsNote, askedSensitivities, askedSolves } from "./askedRequests";
 import { askedProfile, type ProfileRequest } from "./profileRequest";
-import { textNumbers, textNumbersNote } from "./textNumbers";
 import { conditionalFormatProblems, conditionalFormatProblemsNote } from "./conditionalFormatProblems";
 import { pivotProblems, pivotProblemsNote } from "./pivotProblems";
 import { pivotAnchorValues } from "./pivotAnchorValues";
@@ -123,7 +122,6 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
     const goalSeeks = goalSeekCellsNote(goalSeekCells(sheets, asked.goalSeek, functions));
     const dataTables = sensitivityCellsNote(sensitivityCells(sheets, asked.sensitivity, functions));
     const solves = solveCellsNote(solveCells(sheets, asked.solve, functions));
-    const texts = textNumbersNote(textNumbers(sheets));
     const styles =
       styleProblemsNote(styleProblems(sheets)) +
       conditionalFormatProblemsNote(conditionalFormatProblems(sheets)) +
@@ -132,7 +130,6 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
       sheetNames +
       problems +
       errors +
-      texts +
       styles +
       unread +
       explained +

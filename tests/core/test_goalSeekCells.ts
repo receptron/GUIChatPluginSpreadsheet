@@ -89,6 +89,19 @@ describe("a goal seek that finds nothing says why, with the closest value tried"
 
 const outside = (place: string): string => `Goal seek: "${place}" is not a cell: Excel's rows run 1 to 1048576 and its columns A to XFD.`;
 
+describe("a changing cell holding a number written as text (#1184)", () => {
+  it("is changed from the number formulas read there", () => {
+    assert.equal(foundX(seekOne([sheet("S", [["1,200", "=A1*2"]])], "B1", 3000, "A1")), 1500);
+    assert.match(seekOne([sheet("S", [["1,200", "=5"]])], "B1", 3, "A1"), /either side of 1200,/);
+  });
+
+  it("is refused when it is a code or in the Text format, which formulas read as text", () => {
+    assert.equal(seekOne([sheet("S", [["007", "=A1*2"]])], "B1", 3, "A1"), "Goal seek not run: S!A1 holds text, not a number.");
+    const textFormat: SpreadsheetSheet = { name: "S", data: [[{ v: "15", f: "@" }, { v: "=A1*2" }]] };
+    assert.equal(seekOne([textFormat], "B1", 3, "A1"), "Goal seek not run: S!A1 holds text, not a number.");
+  });
+});
+
 describe("a goal seek that cannot run", () => {
   it("says so for a changing cell that is not a number, and a goal cell that is not a formula", () => {
     assert.equal(seekOne(WORKBOOK, "Model!A1", 10, "Inputs!B4"), "Goal seek not run: Inputs!B4 holds text, not a number.");

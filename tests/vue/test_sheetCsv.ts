@@ -14,6 +14,7 @@ import { csvSheetData } from "../../src/core/csvCells.js";
 import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.js";
 import { calculateSheet, normalizeData } from "../../src/engine/index.js";
 import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
+import { writtenNumber } from "../../src/engine/writtenNumber.js";
 
 const OPTIONS = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false };
 const BOM = "\uFEFF";
@@ -81,9 +82,11 @@ describe("csvRows and csvFileOf", () => {
     assert.deepEqual(rowsOf([[{ v: 2 }, { v: "=A1*3" }, { v: "-x" }]], true), [["2", "=A1*3", "'-x"]]);
   });
   it("guards text a spreadsheet would run, and never a number", () => {
-    assert.deepEqual(rowsOf([[{ v: '=CONCAT("=","HYPERLINK(1)")' }, { v: "@cmd" }, { v: "+81" }, { v: -5 }, { v: "=-5" }]]), [
-      ["'=HYPERLINK(1)", "'@cmd", "'+81", "-5", "-5"],
+    assert.deepEqual(rowsOf([[{ v: '=CONCAT("=","HYPERLINK(1)")' }, { v: "@cmd" }, { v: "+A1" }, { v: -5 }, { v: "=-5" }]]), [
+      ["'=HYPERLINK(1)", "'@cmd", "'+A1", "-5", "-5"],
     ]);
+    // "+81" is entered as the number 81, as every formula already read it (#1184).
+    assert.deepEqual(rowsOf([[{ v: "+81" }]]), [["81"]]);
   });
   it("imports a calculated text starting with = back as that text", () => {
     const file = csvFileOf([{ name: "S", data: [[{ v: '=CONCAT("=","A1")' }]] }], 0, "T", { ...OPTIONS, withFormulas: false });
@@ -125,7 +128,11 @@ const generatedValue = (random: Random): StorableCell => {
 
 const imported = (text: string): unknown[][] =>
   csvSheetData(parseCsv(text, ",").rows, Number.POSITIVE_INFINITY).data.map((row) => row.map((cell) => cell?.v ?? null));
-const asStored = (cell: StorableCell): unknown => (cell === null || typeof cell !== "object" || cell.v === "" ? null : (cell.v ?? null));
+// A number written as text ("+81") is entered as that number (#1184), and CSV writes a number's value; a code ("007") stays text.
+const asStored = (cell: StorableCell): unknown => {
+  if (cell === null || typeof cell !== "object" || cell.v === "") return null;
+  return typeof cell.v === "string" ? (writtenNumber(cell.v)?.value ?? cell.v) : (cell.v ?? null);
+};
 
 const baseSeed = Number(process.env.CSV_SEED ?? Date.now() % 1_000_000);
 const SHEETS = 200;
