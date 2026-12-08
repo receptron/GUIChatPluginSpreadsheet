@@ -1,0 +1,5 @@
+These .xlsx files were saved by Microsoft Excel and come unmodified from the IronCalc project
+(https://github.com/ironcalc/IronCalc, commit 106c587d797ff5c2c135ae43b066520a8736be6f,
+xlsx/tests/{calc_tests,docs}), as vendored by Formulon (tests/oracle/external/ironcalc).
+IronCalc is dual-licensed under MIT or Apache-2.0; they are used here under the MIT License
+(LICENSE-MIT). Copyright (c) 2023 EqualTo GmbH, 2023 Nicolás Hatcher.
