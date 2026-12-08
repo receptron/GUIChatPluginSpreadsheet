@@ -17,7 +17,7 @@ This plugin provides a full-featured spreadsheet component with:
 - Lookup functions (VLOOKUP, HLOOKUP, INDEX, MATCH)
 - Financial functions (PMT, PV, FV, NPV, IRR)
 - Multi-sheet support
-- Excel file export (.xlsx)
+- Excel file export (.xlsx), and opening an .xlsx file as a workbook
 - Saving to the host's artifacts area, with cell edits written back
 - UI in 8 languages, following the host's locale
 - Cell formatting and styling
@@ -25,7 +25,7 @@ This plugin provides a full-featured spreadsheet component with:
 
 ## Important: SheetJS Dependency
 
-> **Note:** This package uses [SheetJS](https://docs.sheetjs.com/docs/getting-started/installation/nodejs/) for Excel file export.
+> **Note:** This package uses [SheetJS](https://docs.sheetjs.com/docs/getting-started/installation/nodejs/) for Excel file export and import.
 > SheetJS is **not installed from npm**, but directly from the official SheetJS CDN:
 > ```
 > https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz
@@ -97,6 +97,16 @@ The download button writes the workbook as an `.xlsx` file whose cells keep thei
 - **Formulas written as their answers.** A formula Excel would read differently is written as the value it calculated: one calling a function Excel lacks (Google Sheets' SPLIT, QUERY, SPARKLINE and ARRAYFORMULA, the pandas-style CUMSUM and ROLLING, the statistical tests), a workbook function, LET, LAMBDA and the functions taking one (MAP, BYROW, GROUPBY and the rest), a defined name, `@`, or a trim reference (`A1:.A10`). Excel would open these as `#NAME?`, so the file keeps what the card showed instead.
 - **Errors.** `#DIV/0!`, `#N/A`, `#VALUE!`, `#REF!`, `#NAME?`, `#NUM!` and `#NULL!` are written as errors. `#SPILL!`, `#CALC!` and Sheets' `#ERROR!` are written as text, since the file format has no code for them.
 - **Limits.** Text longer than Excel's cell limit (32,767 characters) is cut there. Dates are numbered as in Excel, so a date and a formula's answer are written as calculated.
+
+## Open an Excel file
+
+A tool call opens a workbook the user gave with `"xlsx": {"file": "artifacts/uploads/budget.xlsx"}` (a `.xlsx` or `.xlsm` file under `artifacts/`, read through the host's `files.artifacts`, at most 16 MB). Every worksheet becomes a sheet, in the file's order and with its name; sheets given in `sheets` are added after them, under names of their own. The reply names each sheet with its rows, columns and formulas, and says what the file held that was not kept.
+
+- **Values.** Numbers, TRUE and FALSE, errors and text keep their types. Text the engine would read as something else (`007`, `1,200`, `2025-01-15`, `=x`) is written as a formula answering that text (`="007"`), so it stays text. Dates are numbers in their date format, as in Excel; a workbook in the 1904 date system has its dates moved to the 1900 system.
+- **Formulas.** Each formula keeps recalculating. Excel's stored spelling is read back: the `_xlfn.`, `_xlws.`, `_xlpm.` and `_xleta.` prefixes are dropped, `_xlfn.ANCHORARRAY(A1)` is `A1#` and `_xlfn.SINGLE(A1:A5)` is `@A1:A5`. Shared formulas arrive one per cell. A dynamic-array formula is kept at its anchor and spills here; a legacy (Ctrl+Shift+Enter) array formula over several cells is kept at its top-left cell.
+- **Kept as values.** A formula reading another workbook, an Excel table's structured reference (`Sales[Amount]`) or a defined name keeps the value Excel saved, since this workbook cannot hold what it reads; the reply counts them and names the defined names.
+- **Number formats** are kept. Styles (fonts, fills, borders), column widths, charts, pivot tables, images, comments, macros, merged cells, conditional formatting and data validation are not; the reply lists those the file held.
+- **Limits.** Each sheet keeps the leading rows that fit in 100,000 cells (an empty row counts as one); the reply says when a sheet was cut. Chart sheets have no cells and are left out.
 
 ## Upgrading from 2.x
 

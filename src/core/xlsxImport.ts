@@ -1,0 +1,93 @@
+// A tool call's `xlsx: { file }`: the Excel workbook read through `files.artifacts`, parsed with SheetJS, and
+// turned into sheets (xlsxWorkbook.ts) before anything else reads the workbook, with the reply's sentences.
+
+import type { FileOps } from "gui-chat-protocol";
+import { errorMessage, isRecord } from "../engine/guards";
+import { isArtifactsXlsxPath, toArtifactsRelative } from "./paths";
+import { droppedFeatures } from "./xlsxDropped";
+import { xlsxImportNote } from "./xlsxImportNote";
+import { workbookImport, type StoredXlsxWorkbook } from "./xlsxWorkbook";
+import type { SpreadsheetSheet } from "./types";
+
+/** The largest .xlsx file opened, in megabytes. */
+export const MAX_XLSX_MB = 16;
+const BYTES_PER_MB = 1024 * 1024;
+const MAX_XLSX_BYTES = MAX_XLSX_MB * BYTES_PER_MB;
+// Every .xlsx is a zip package, which starts with the local file header "PK\x03\x04".
+const ZIP_SIGNATURE = [0x50, 0x4b, 0x03, 0x04];
+
+export interface OpenedWorkbook {
+  sheets: SpreadsheetSheet[];
+  note: string;
+}
+
+/** The file a call's `xlsx` names, or throws the sentence saying what is wrong with it. */
+function requestedFile(request: unknown): string {
+  const file = isRecord(request) ? request["file"] : undefined;
+  if (typeof file !== "string") throw new Error('xlsx must be { "file": "artifacts/…/book.xlsx" }');
+  if (!isArtifactsXlsxPath(file)) throw new Error(`xlsx.file "${file}" must be a .xlsx or .xlsm file under artifacts/ in the workspace`);
+  return file;
+}
+
+/** The bytes of `file`, read through `files.artifacts` within the size limit. */
+async function fileBytes(file: string, artifacts: FileOps | null): Promise<Uint8Array> {
+  if (!artifacts) throw new Error(`This host does not provide files.artifacts, so xlsx.file "${file}" cannot be read`);
+  const relPath = toArtifactsRelative(file);
+  if (!(await artifacts.exists(relPath))) throw new Error(`xlsx.file "${file}" does not exist`);
+  const { size } = await artifacts.stat(relPath);
+  if (size > MAX_XLSX_BYTES) throw new Error(`${file} is ${size} bytes; opening a workbook reads at most ${MAX_XLSX_BYTES}`);
+  return artifacts.readBytes(relPath);
+}
+
+/** The parsed workbook with its package's part names, and a part's text. */
+interface ParsedPackage {
+  workbook: StoredXlsxWorkbook;
+  parts: string[];
+  partText: (part: string) => string;
+}
+
+const isContent = (value: unknown): value is Uint8Array => value instanceof Uint8Array;
+
+/** The text of each part SheetJS kept (`bookFiles`), read off its `files` record, which its types do not declare. */
+function packageParts(parsed: unknown): Pick<ParsedPackage, "parts" | "partText"> {
+  const files = isRecord(parsed) && isRecord(parsed["files"]) ? parsed["files"] : {};
+  const decoder = new TextDecoder();
+  const partText = (part: string): string => {
+    const entry = files[part];
+    const content = isRecord(entry) ? entry["content"] : undefined;
+    return isContent(content) ? decoder.decode(content) : "";
+  };
+  return { parts: Object.keys(files), partText };
+}
+
+/** `bytes` parsed as an .xlsx package, or throws a sentence naming `file`. SheetJS is loaded only when a call opens a file. */
+async function parsedPackage(file: string, bytes: Uint8Array): Promise<ParsedPackage> {
+  if (!ZIP_SIGNATURE.every((byte, index) => bytes[index] === byte)) throw new Error(`${file} is not an .xlsx workbook: it is not a zip package`);
+  const XLSX = await import("xlsx");
+  try {
+    const workbook = XLSX.read(bytes, { type: "array", cellFormula: true, cellNF: true, xlfn: true, bookFiles: true, cellDates: false, cellHTML: false });
+    return { workbook, ...packageParts(workbook) };
+  } catch (error) {
+    throw new Error(`${file} could not be read as an .xlsx workbook: ${errorMessage(error, "unknown error")}`, { cause: error });
+  }
+}
+
+/** The workbook a call's `xlsx` names, opened as sheets, with the reply's sentences; no sheets and no note without one. */
+export async function openedWorkbook(request: unknown, artifacts: FileOps | null): Promise<OpenedWorkbook> {
+  if (request === undefined) return { sheets: [], note: "" };
+  const file = requestedFile(request);
+  const { workbook, parts, partText } = await parsedPackage(file, await fileBytes(file, artifacts));
+  const { sheets, report } = workbookImport(workbook);
+  if (sheets.length === 0) throw new Error(`${file} has no worksheets to open`);
+  return { sheets, note: xlsxImportNote(file, report, droppedFeatures(parts, partText)) };
+}
+
+/** The opened sheets followed by the sheets the call gave, or throws when a given sheet takes an opened one's name. */
+export function withOpenedSheets(opened: readonly SpreadsheetSheet[], given: unknown): unknown {
+  if (opened.length === 0) return given;
+  const extra: unknown[] = given === undefined ? [] : Array.isArray(given) ? given : [given];
+  const openedNames = new Set(opened.map((sheet) => sheet.name.toUpperCase()));
+  const clash = extra.find((sheet) => isRecord(sheet) && typeof sheet["name"] === "string" && openedNames.has(sheet["name"].toUpperCase()));
+  if (isRecord(clash)) throw new Error(`Sheet "${String(clash["name"])}" is also a sheet of the opened workbook; give it another name`);
+  return [...opened, ...extra];
+}

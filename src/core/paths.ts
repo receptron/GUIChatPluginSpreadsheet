@@ -36,6 +36,15 @@ export function isSpreadsheetArtifactPath(value: unknown): value is string {
   return !value.split("/").some((segment) => UNSAFE_SEGMENTS.has(segment));
 }
 
+const XLSX_FILE = /\.xls[xm]$/i;
+
+/** True for a workspace-relative path inside `artifacts/` naming a `.xlsx` or `.xlsm` file, with no traversal,
+ *  empty, or backslash segments: a workbook `files.artifacts` can read for opening. */
+export function isArtifactsXlsxPath(value: string): boolean {
+  if (!value.startsWith(`${ARTIFACTS_ROOT}/`) || !XLSX_FILE.test(value) || value.includes("\\")) return false;
+  return !value.split("/").some((segment) => UNSAFE_SEGMENTS.has(segment));
+}
+
 /** `artifacts/spreadsheets/…` → `spreadsheets/…`. Assumes the input passed
  *  `isSpreadsheetArtifactPath`. */
 export const toArtifactsRelative = (filePath: string): string => filePath.slice(ARTIFACTS_ROOT.length + 1);

@@ -56,6 +56,12 @@ them. Follow-up: keep the names once #1080 lands.
   in the test pins the import itself.
 - Mutation check of the conversion rules.
 
+## Follow-ups found on the way
+
+- #1133: a formula saved without the dynamic-array flag is a legacy formula; Excel applies implicit intersection
+  to it (and spreads a legacy CSE array over its whole range). Kept as written here, so it can spill.
+- #1132: a blank cell on another sheet does not compare equal to `""` (engine defect, seen in an Excel template).
+
 ## Not in scope
 
 An import control in the View; keeping styles, charts, comments; the names of #1080.

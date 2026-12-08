@@ -15,6 +15,7 @@ export type {
   SpreadsheetArgs,
   SpreadsheetDispatchArgs,
   SpreadsheetFileData,
+  XlsxSource,
 } from "./types";
 
 // Export plugin utilities

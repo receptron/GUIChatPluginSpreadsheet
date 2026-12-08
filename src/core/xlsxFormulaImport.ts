@@ -1,0 +1,90 @@
+// A formula as an Excel file stores it, read back as this engine's spelling: the prefixes Excel writes
+// newer names under dropped, and the calls it writes for `A1#` and `@A1` turned back into the operators.
+// Pure; works on tokens, so text inside a string literal is never changed.
+
+import { formulaTokens, isOther, type FormulaToken } from "../engine/formulaTokens";
+
+/** Why a stored formula cannot be kept: it reads another workbook, an Excel table, or a defined name. */
+export type FormulaBlocker = "external" | "table" | "name";
+
+export type ImportedFormula = { formula: string } | { blocker: FormulaBlocker; names: string[] };
+
+// `_xlfn.XLOOKUP`, `_xlfn._xlws.SORT`, a LAMBDA parameter `_xlpm.x`, a function passed by name `_xleta.SUM`.
+const STORED_PREFIXES = /^(?:_xlfn\.|_xlws\.|_xlpm\.|_xleta\.)+/i;
+const PARAMETER_PREFIX = /^(?:_xlfn\.)*_xlpm\./i;
+const CELL = /^\$?[A-Za-z]{1,3}\$?\d+$/;
+// The operator each call is written for, and whether its operand may be a range (`@A1:A5`) or only a cell (`A1#`).
+const OPERATOR_CALLS: Readonly<Record<string, { before: string; after: string; range: boolean }>> = {
+  ANCHORARRAY: { before: "", after: "#", range: false },
+  SINGLE: { before: "@", after: "", range: true },
+};
+
+const withoutPrefix = (token: FormulaToken): FormulaToken => (token.kind === "word" ? { kind: "word", text: token.text.replace(STORED_PREFIXES, "") } : token);
+
+/** How many tokens from `start` make a plain reference: an optional sheet and `!`, a cell, and with `range` an optional `:cell`. */
+function referenceLength(tokens: readonly FormulaToken[], start: number, range: boolean): number {
+  const sheeted = (tokens[start]?.kind === "word" || tokens[start]?.kind === "sheet") && isOther(tokens[start + 1], "!");
+  const cellAt = sheeted ? start + 2 : start;
+  if (!CELL.test(tokens[cellAt]?.kind === "word" ? (tokens[cellAt]?.text ?? "") : "")) return 0;
+  const spans = range && isOther(tokens[cellAt + 1], ":") && CELL.test(tokens[cellAt + 2]?.text ?? "");
+  return cellAt - start + (spans ? 3 : 1);
+}
+
+/** The tokens of an operator call at `index` (`ANCHORARRAY(A1)`) written as its operator (`A1#`), or null when it is not one. */
+function operatorAt(tokens: readonly FormulaToken[], index: number): { replaced: FormulaToken[]; length: number } | null {
+  const call = OPERATOR_CALLS[(tokens[index]?.kind === "word" ? tokens[index]?.text : "")?.toUpperCase() ?? ""];
+  if (call === undefined || !isOther(tokens[index + 1], "(")) return null;
+  const operand = referenceLength(tokens, index + 2, call.range);
+  if (operand === 0 || !isOther(tokens[index + 2 + operand], ")")) return null;
+  const text = [call.before, ...tokens.slice(index + 2, index + 2 + operand).map((token) => token.text), call.after].join("");
+  return { replaced: [{ kind: "other", text }], length: operand + 3 };
+}
+
+/** The tokens with every operator call written as its operator. */
+function withOperators(tokens: readonly FormulaToken[]): FormulaToken[] {
+  const written: FormulaToken[] = [];
+  let index = 0;
+  while (index < tokens.length) {
+    const operator = operatorAt(tokens, index);
+    written.push(...(operator?.replaced ?? [tokens[index] ?? { kind: "other", text: "" }]));
+    index += operator?.length ?? 1;
+  }
+  return written;
+}
+
+/** Whether a `[` outside a string literal opens a table's column (`Sales[Amount]`) rather than another workbook (`[1]Sheet1!A1`). */
+function bracketBlocker(tokens: readonly FormulaToken[]): FormulaBlocker | null {
+  if (tokens.some((token) => token.kind === "sheet" && token.text.includes("["))) return "external";
+  const bracket = tokens.findIndex((token) => isOther(token, "["));
+  if (bracket < 0) return null;
+  return tokens[bracket - 1]?.kind === "word" ? "table" : "external";
+}
+
+/** The defined names a formula reads: words that are names of the workbook, but not a LAMBDA parameter or a sheet before `!`. */
+function namesRead(tokens: readonly FormulaToken[], definedNames: ReadonlySet<string>): string[] {
+  const read = tokens.filter(
+    (token, index) =>
+      token.kind === "word" &&
+      !PARAMETER_PREFIX.test(token.text) &&
+      !isOther(tokens[index + 1], "!") &&
+      definedNames.has(withoutPrefix(token).text.toUpperCase()),
+  );
+  return [...new Set(read.map((token) => withoutPrefix(token).text))];
+}
+
+/**
+ * `stored`, a formula as a file's `<f>` holds it (without `=`), as this engine reads it (with `=`), or why it
+ * cannot be read here. `definedNames` are the workbook's names, upper-cased.
+ */
+export function importedFormula(stored: string, definedNames: ReadonlySet<string>): ImportedFormula {
+  const tokens = formulaTokens(stored);
+  const bracket = bracketBlocker(tokens);
+  if (bracket !== null) return { blocker: bracket, names: [] };
+  const names = namesRead(tokens, definedNames);
+  if (names.length > 0) return { blocker: "name", names };
+  return {
+    formula: `=${withOperators(tokens.map(withoutPrefix))
+      .map((token) => token.text)
+      .join("")}`,
+  };
+}
