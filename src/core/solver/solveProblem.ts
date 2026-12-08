@@ -36,7 +36,7 @@ export interface SolveLimits {
   evaluations: number;
   timeMs: number;
   /** How far a constraint may be violated, relative to its size, and still count as met: room for rounding in the
-   *  values a search found, not a widening of the constraints, so a linear program no values meet exactly has no solution. */
+   *  values a search found, not a widening of the constraints: the simplex decides feasibility with its own rounding tolerance only. */
   feasibility: number;
 }
 
