@@ -7,10 +7,12 @@ import "../../src/engine/functions/index.js";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
 import { DIV_ZERO_ERROR } from "../../src/engine/spreadsheet-errors.js";
 import { csvRows, csvValueText } from "../../src/vue/sheetCsv.js";
+import { dateSerialFromText } from "../../src/engine/dateText.js";
 import { csvFileOf } from "../../src/vue/csvDownload.js";
 import { parseCsv } from "../../src/core/csvParse.js";
 import { csvSheetData } from "../../src/core/csvCells.js";
 import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.js";
+import { calculateSheet, normalizeData } from "../../src/engine/index.js";
 import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
 
 const OPTIONS = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false };
@@ -32,16 +34,27 @@ describe("csvValueText", () => {
     assert.equal(csvValueText(DIV_ZERO_ERROR, undefined), "#DIV/0!");
     assert.equal(csvValueText("a,b", undefined), "a,b");
   });
-  it("writes a number shown as a date or time as ISO text", () => {
+  it("writes a whole date as the ISO date the engine reads back as that serial", () => {
     const SERIAL_2025_01_15 = 45672;
     assert.equal(csvValueText(SERIAL_2025_01_15, "MM/DD/YYYY"), "2025-01-15");
-    assert.equal(csvValueText(SERIAL_2025_01_15 + 0.5, "yyyy-mm-dd h:mm"), "2025-01-15 12:00:00");
-    assert.equal(csvValueText(0.75, "h:mm"), "18:00:00");
-  });
-  it("writes the whole value whatever part the date format shows", () => {
-    const SERIAL_2025_01_15 = 45672;
-    assert.equal(csvValueText(SERIAL_2025_01_15 + 0.5, "yyyy-mm-dd"), "2025-01-15 12:00:00");
     assert.equal(csvValueText(SERIAL_2025_01_15, "yyyy-mm-dd h:mm"), "2025-01-15");
+  });
+  it("writes a date or time with a time part as its number, which reads back exactly", () => {
+    const SERIAL_2025_01_15 = 45672;
+    assert.equal(csvValueText(SERIAL_2025_01_15 + 0.5, "yyyy-mm-dd"), "45672.5");
+    assert.equal(csvValueText(0.75, "h:mm"), "0.75");
+    assert.equal(csvValueText(45672.123456, "yyyy-mm-dd h:mm:ss"), "45672.123456");
+  });
+  it("writes every date serial as text that reads back as that serial", () => {
+    const LAST_SERIAL = 80_000;
+    const STEP = 7;
+    const FRACTIONS = [0, 0.25, 0.123456];
+    Array.from({ length: Math.floor(LAST_SERIAL / STEP) }, (_, index) => index * STEP).forEach((day) =>
+      FRACTIONS.forEach((fraction) => {
+        const text = csvValueText(day + fraction, "yyyy-mm-dd");
+        assert.equal(dateSerialFromText(text) ?? Number(text), day + fraction, text);
+      }),
+    );
   });
   it("is empty for a blank or a value that is not finite", () => {
     assert.equal(csvValueText(undefined, undefined), "");
@@ -64,8 +77,20 @@ describe("csvRows and csvFileOf", () => {
       ["", "#DIV/0!", "TRUE"],
     ]);
   });
-  it("writes formulas in place of their values when asked", () => {
-    assert.deepEqual(rowsOf([[{ v: 2 }, { v: "=A1*3" }]], true), [["2", "=A1*3"]]);
+  it("writes formulas in place of their values when asked, unguarded, guarding the text cells beside them", () => {
+    assert.deepEqual(rowsOf([[{ v: 2 }, { v: "=A1*3" }, { v: "-x" }]], true), [["2", "=A1*3", "'-x"]]);
+  });
+  it("guards text a spreadsheet would run, and never a number", () => {
+    assert.deepEqual(rowsOf([[{ v: '=CONCAT("=","HYPERLINK(1)")' }, { v: "@cmd" }, { v: "+81" }, { v: -5 }, { v: "=-5" }]]), [
+      ["'=HYPERLINK(1)", "'@cmd", "'+81", "-5", "-5"],
+    ]);
+  });
+  it("imports a calculated text starting with = back as that text", () => {
+    const file = csvFileOf([{ name: "S", data: [[{ v: '=CONCAT("=","A1")' }]] }], 0, "T", { ...OPTIONS, withFormulas: false });
+    assert.ok(file !== null);
+    const data = csvSheetData(parseCsv(file.text, ",").rows, Number.POSITIVE_INFINITY).data;
+    const calculated = calculateSheet({ name: "S", data: normalizeData(data) }, [{ name: "S", data: normalizeData(data) }], { skipFormatting: true }).data;
+    assert.equal(calculated[0]?.[0], "=A1");
   });
   it("writes the cells a formula spills into", () => {
     assert.deepEqual(rowsOf([[{ v: "=SEQUENCE(2,2)" }]]), [
@@ -85,10 +110,11 @@ describe("csvRows and csvFileOf", () => {
   });
 });
 
-const WORDS = ["alpha", "x, y", 'q"uote', "two\nlines", "007", "東京", " padded ", "", "-", "a\r\nb"];
+const WORDS = ["alpha", "x, y", 'q"uote', "two\nlines", "007", "東京", " padded ", "", "-", "a\r\nb", "+81", "@home", "-x", "\tx", "\rx", "'=y", "''-", "'abc"];
 const NUMBERS = [0, 1, -2.5, 0.1 + 0.2, 1e21, 123456789.125, -1e-7, 42];
 
-/** A stored value that a CSV keeps as itself: a number, a logical, a blank, or text that reads as none of these. */
+/** A stored value that a CSV keeps as itself: a number, a logical, a blank, or text that reads as none of these
+ *  (text the guard covers, such as `+81` or `'=y`, included). */
 const generatedValue = (random: Random): StorableCell => {
   const kind = random();
   if (kind < 0.4) return { v: pick(random, NUMBERS) * (random() < 0.5 ? 1 : 3) };

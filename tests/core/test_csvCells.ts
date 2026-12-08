@@ -32,6 +32,19 @@ describe("csvFieldValue", () => {
   it("keeps a formula as a formula", () => {
     assert.equal(csvFieldValue("=SUM(A1:A3)"), "=SUM(A1:A3)");
   });
+  it("reads an apostrophe-guarded field as the text after the apostrophe, never typed", () => {
+    assert.equal(csvFieldValue("'-5"), "-5");
+    assert.equal(csvFieldValue("'+81"), "+81");
+    assert.equal(csvFieldValue("''=x"), "'=x");
+  });
+  it("reads a guarded field starting with = as the formula giving that text", () => {
+    assert.equal(csvFieldValue("'=SUM(A1)"), '="=SUM(A1)"');
+    assert.equal(csvFieldValue('\'=say "hi"'), '="=say ""hi"""');
+  });
+  it("reads an apostrophe before anything else as part of the text", () => {
+    assert.equal(csvFieldValue("'abc"), "'abc");
+    assert.equal(csvFieldValue("'5"), "'5");
+  });
   it("is blank for an empty field, but keeps a field of spaces", () => {
     assert.equal(csvFieldValue(""), null);
     assert.equal(csvFieldValue("  "), "  ");

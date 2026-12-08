@@ -1,6 +1,7 @@
 // CSV fields as cells: each field the value a cell typed with that text holds, keeping what a
 // conversion would lose (`007`, a 20-digit ID) as text. Pure.
 
+import { unguardedCsvText } from "./csvGuard";
 import type { SpreadsheetCell, SpreadsheetCellValue } from "./types";
 
 // A number written plainly, as the cell editor reads one (`-1.5`, `.5`, `2e3`).
@@ -24,10 +25,17 @@ function exactNumberOf(text: string): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
-/** The value a field holds as a cell: null for an empty field, a number, a logical, or the field's text,
+/** A cell value that calculates to `text` itself: a stored text starting with `=` would be read as a
+ *  formula, so it is written as the formula giving that text. */
+const textCellValue = (text: string): string => (text.startsWith("=") ? `="${text.replaceAll('"', '""')}"` : text);
+
+/** The value a field holds as a cell: an apostrophe-guarded field (as the export writes text that would
+ *  read as a formula) is the text after the apostrophe; otherwise null for an empty field, a number, a logical, or the field's text,
  *  which the engine reads as a formula when it starts with `=` (as Excel opens a CSV) and as a date when it writes one. */
 export function csvFieldValue(field: string): SpreadsheetCellValue | null {
   if (field === "") return null;
+  const guarded = unguardedCsvText(field);
+  if (guarded !== null) return textCellValue(guarded);
   const trimmed = field.trim();
   if (LOGICAL.test(trimmed)) return trimmed.toUpperCase() === "TRUE";
   return exactNumberOf(trimmed) ?? field;

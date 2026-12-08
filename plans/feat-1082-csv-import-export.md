@@ -37,7 +37,8 @@ A field becomes the value a cell typed with that text holds in this engine (the 
 | empty | blank |
 | plain number (`-1.5`, `2e3`) | number, read exactly as JavaScript and pandas read it (an export's shortest round-trip form comes back unchanged) |
 | `TRUE` / `FALSE`, any case | logical |
-| starts with `=` | formula, as Excel opens a CSV |
+| starts with `=` | formula, as Excel opens a CSV (the engine has no functions reaching the network or files) |
+| apostrophe before `=` `+` `-` `@` tab CR | the text after the apostrophe (the export's guard) |
 | a date (`2025-01-15`, `01/15/2025`) | the text, which the engine reads as a date, as the editor stores it |
 | leading-zero code (`007`), a whole number with more digits than a number holds exactly (an ID) | text |
 | anything else (`1,200`, `$5`, `25%`, `NA`) | text |
@@ -54,9 +55,13 @@ followed. Grouped, currency and percent texts stay text as in pandas; the reply'
 - A CSV button beside the Excel download writes the shown sheet: calculated values, RFC 4180
   quoting (a field holding the delimiter, a quote or a line break is quoted, quotes doubled), CRLF
   line ends, rectangular rows, a UTF-8 BOM so Excel opens non-ASCII text correctly.
-- Values: numbers in JavaScript's shortest round-trip form, a number shown as a date or time as
-  `yyyy-mm-dd` / `yyyy-mm-dd hh:mm:ss` (which the import and the engine read back as the same
-  serial), TRUE/FALSE, errors as their code, text as is.
+- Values: numbers in JavaScript's shortest round-trip form; a whole date as `yyyy-mm-dd` when the engine
+  reads that text back as the same serial; a date or time with a time part as its number (date-and-time
+  text stays text in the engine, so only the number reads back exactly); TRUE/FALSE; errors as their code; text as is.
+- Formula-injection guard (OWASP): in the values export, text starting with `=` `+` `-` `@`, tab or CR (after
+  any apostrophes) gets one leading apostrophe; numbers are never touched. The import takes exactly that
+  apostrophe off and keeps the rest as text (text starting with `=` as the formula `="…"` giving it), so the
+  export still imports back to the same values. Pure rule in `src/core/csvGuard.ts`.
 - Shift+click writes formulas instead of their values (the title says so). The click handler is a factory in `src/vue/csvDownload.ts` so it is tested without a browser.
 - Pure grid building in `src/vue/sheetCsv.ts`; writing in `src/core/csvWrite.ts` (shared with the
   TSV a copy writes).
