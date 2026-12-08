@@ -29,6 +29,8 @@ export interface SpreadsheetSheet {
   data: StorableCell[][];
   /** Functions this workbook defines, usable from any of its sheets (#114). */
   functions?: CustomFunctionSpec[];
+  /** Highlight rules, colour scales and data bars, in priority order (conditionalFormat.ts). */
+  conditionalFormats?: unknown;
 }
 
 /** `sheets` is the workbook itself, or — when the host gave the plugin
@@ -62,6 +64,8 @@ export interface SpreadsheetArgs {
   dependents?: string[];
   /** Goal seeks: which value of `changing` makes the formula cell `cell` equal `value`. */
   goalSeek?: { cell: string; value: number; changing: string }[];
+  /** Data tables: the output cells' values for each value of one input cell, or each pair of values of two. */
+  sensitivity?: { cells: string[]; inputs: { cell: string; values: number[] }[] }[];
   /** Sheets whose data the reply profiles: `true` for every sheet, or their names. */
   profile?: boolean | string[];
 }

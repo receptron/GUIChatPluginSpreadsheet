@@ -67,19 +67,17 @@
             </button>
           </div>
 
-          <!-- Sheet tabs (if multiple sheets) -->
-          <div v-if="resolvedSheets.length > 1" class="mb-3 inline-flex gap-0.5 rounded-lg bg-[var(--ss-bg-header)] p-0.5" role="tablist">
-            <button
-              v-for="(sheet, index) in resolvedSheets"
-              :key="index"
-              role="tab"
-              :aria-selected="activeSheetIndex === index"
-              :class="sheetTabClasses(activeSheetIndex === index)"
-              @click="activeSheetIndex = index"
-            >
-              {{ sheet.name }}
-            </button>
-          </div>
+          <SheetTabs
+            :names="sheetNames"
+            :active="activeSheetIndex"
+            :problem="sheetTabProblem"
+            :busy="savingSheets"
+            @select="activeSheetIndex = $event"
+            @add="addSheet"
+            @rename="renameTab"
+            @delete="deleteTab"
+            @move="moveSheet"
+          />
 
           <!-- Spreadsheet table -->
           <div v-if="sortState" :class="SORT_NOTICE_CLASSES" role="status">
@@ -158,7 +156,6 @@ import {
   SORT_NOTICE_CLASSES,
   SORT_RESET_CLASSES,
   TABLE_CLASSES,
-  sheetTabClasses,
 } from "./viewClasses";
 import { isCrossOriginHttpUrl } from "./htmlText";
 import { useT } from "../lang";
@@ -171,6 +168,7 @@ import { downloadWorkbook } from "./excelDownload";
 import { csvDownloadHandler } from "./csvDownload";
 import { useRenderedTable } from "./useRenderedTable";
 import { useStyledTable } from "./useStyledTable";
+import { useConditionalLooks } from "./useConditionalLooks";
 import { useCellSelection } from "./useCellSelection";
 import { useActiveCalculation } from "./useActiveCalculation";
 import { useFind } from "./useFind";
@@ -181,6 +179,8 @@ import { nextSort, sortedRowOrder, withRowOrder, withSortMark, type SortState } 
 import { revealDelta, visibleSpan, type Span } from "./revealCell";
 import CellEditorBar from "./CellEditorBar.vue";
 import FilterMenu from "./FilterMenu.vue";
+import SheetTabs from "./SheetTabs.vue";
+import { useSheetTabs } from "./useSheetTabs";
 import { withColumnWidths, withResizeHandles } from "./columnWidths";
 import { useColumnResize } from "./useColumnResize";
 import {
@@ -226,6 +226,7 @@ const {
   followFile,
   stopFollowingFile,
   persistSheets,
+  adoptOwnUpdate,
   useFileVersion,
   overwriteWithMine,
 } = useSheetFile({
@@ -291,7 +292,8 @@ watch(activeSheetIndex, () => {
 
 const { values, spills, texts, storedData } = useActiveCalculation({ resolvedSheets, activeSheetIndex, customFunctions, locale });
 // Each cell drawn in its style and its format's colour (styledCells.ts), before sorting moves rows.
-const styledHtml = useStyledTable({ renderedHtml, storedData, values, spills });
+const looks = useConditionalLooks({ resolvedSheets, activeSheetIndex, customFunctions, locale, values });
+const styledHtml = useStyledTable({ renderedHtml, storedData, values, spills, looks });
 
 // The texts are read only while a filter is set, so an unfiltered card costs no extra calculation.
 const hiddenRows = computed((): ReadonlySet<number> => (filters.value.size === 0 ? new Set() : hiddenRowsOf(texts.value, filters.value)));
@@ -335,6 +337,34 @@ const {
 const findStatus = computed(() => (foundCells.value.length === 0 ? t.value.findNoMatch : t.value.findPosition(findIndex.value + 1, foundCells.value.length)));
 
 // Download as Excel file
+// The tab bar adds, renames, deletes and reorders sheets; widths are kept by sheet position, so they are dropped.
+const sheetNames = computed(() => resolvedSheets.value.map((sheet) => sheet.name));
+const sheetTabProblem = ref("");
+const {
+  saving: savingSheets,
+  addSheet,
+  renameSheet,
+  deleteSheet,
+  moveSheet,
+} = useSheetTabs({
+  resolvedSheets,
+  activeSheetIndex,
+  editableData,
+  persistSheets,
+  beforeChange: () => {
+    closeCellEditor();
+    forgetColumnWidths();
+    sheetTabProblem.value = "";
+  },
+});
+const refusal = (problem: string | null): string => (problem === null ? "" : t.value.sheetEditRefused(problem));
+function renameTab(index: number, name: string) {
+  sheetTabProblem.value = refusal(renameSheet(index, name));
+}
+function deleteTab(index: number) {
+  sheetTabProblem.value = refusal(deleteSheet(index));
+}
+
 const downloadExcel = () =>
   downloadWorkbook(resolvedSheets.value, props.selectedResult.title, { customFunctions: customFunctions.value, preferDDMMYYYY: prefersDayFirst(locale.value) });
 
@@ -445,6 +475,8 @@ async function applyChanges() {
 watch(
   () => props.selectedResult.data?.sheets,
   (sheets) => {
+    // This View's own edit of an inline workbook, handed back by the host: the same workbook, still on its sheet.
+    if (adoptOwnUpdate(sheets)) return;
     void fetchSheets(true);
     followFile(sheets);
     // Another workbook: a sort, filter or column widths set on this one do not carry over, even when the sheet index stays 0.
