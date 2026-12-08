@@ -41,7 +41,7 @@ export function withSheetRenamed(sheets: readonly SpreadsheetSheet[], index: num
   );
   if (problem !== null) return problem;
   const renamed = rewritten(sheets, { kind: "rename", sheet: sheet.name, to });
-  return renamed.map((each, position) => (position === index ? { ...each, name: to } : each));
+  return renamed.with(index, { ...(renamed[index] ?? sheet), name: to });
 }
 
 /** The sheet whose `functions` a deleted sheet's are given to: the one before it, or the new first. */
@@ -49,8 +49,9 @@ const heirIndex = (index: number): number => Math.max(index - 1, 0);
 
 /** The remaining sheets, the deleted sheet's workbook functions carried onto its heir. */
 function withFunctionsInherited(remaining: SpreadsheetSheet[], deleted: SpreadsheetSheet, heir: number): SpreadsheetSheet[] {
-  if (deleted.functions === undefined || deleted.functions.length === 0) return remaining;
-  return remaining.map((sheet, position) => (position === heir ? { ...sheet, functions: [...(sheet.functions ?? []), ...(deleted.functions ?? [])] } : sheet));
+  const kept = remaining[heir];
+  if (deleted.functions === undefined || deleted.functions.length === 0 || kept === undefined) return remaining;
+  return remaining.with(heir, { ...kept, functions: [...(kept.functions ?? []), ...deleted.functions] });
 }
 
 /** The workbook without the sheet at `index`, references to it `#REF!`, or why it cannot be (the last sheet stays). */
