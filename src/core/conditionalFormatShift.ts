@@ -15,9 +15,9 @@ const DELETED = "#REF!";
 const ANY_SHEET_ROWS = 1;
 
 /** How far the rule's top-left cell moves to the first surviving cell when the change deletes it; none otherwise. */
-function survivorOffset(range: string, change: SheetAxisChange): Offset {
+function survivorOffset(range: unknown, home: FormulaHome, change: SheetAxisChange): Offset {
   const area = readArea(range, ANY_SHEET_ROWS);
-  if (area === null || change.kind !== "delete") return { rows: 0, cols: 0 };
+  if (area === null || change.kind !== "delete" || home.sheet !== change.sheet) return { rows: 0, cols: 0 };
   const first = (change.axis === "row" ? area.top : area.left) + 1;
   const blockEnd = change.at + change.count - 1;
   const distance = first >= change.at && first <= blockEnd ? blockEnd + 1 - first : 0;
@@ -46,8 +46,7 @@ function shiftedRule(rule: unknown, home: FormulaHome, change: SheetAxisChange):
   if (!isRecord(rule)) return [rule];
   const range = shiftedRange(rule["range"], home, change);
   if (range === null) return [];
-  const onChangedSheet = typeof rule["range"] === "string" && home.sheet === change.sheet;
-  const offset = onChangedSheet ? survivorOffset(rule["range"], change) : { rows: 0, cols: 0 };
+  const offset = survivorOffset(rule["range"], home, change);
   const formulas = FORMULA_KEYS.filter((key) => key in rule).map((key) => [key, shiftedFormula(rule[key], key, offset, home, change)]);
   return [{ ...rule, ...Object.fromEntries(formulas), ...("range" in rule ? { range } : {}) }];
 }
