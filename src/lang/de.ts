@@ -58,6 +58,14 @@ const de: Messages = {
   filterBlank: "(Leer)",
   filterMore: (count) => `${count} weitere; tippen, um die Liste einzugrenzen`,
   filterDone: "Fertig",
+  addSheet: "Blatt hinzufügen",
+  sheetMenu: (name) => `Blattoptionen: ${name}`,
+  renameSheet: "Umbenennen",
+  deleteSheet: "Löschen",
+  moveSheetLeft: "Nach links",
+  moveSheetRight: "Nach rechts",
+  confirmDeleteSheet: (name) => `Blatt „${name}“ löschen? Formeln, die darauf verweisen, zeigen #REF!.`,
+  sheetEditRefused: (reason) => `Nicht geändert: ${reason}.`,
 };
 
 export default de;

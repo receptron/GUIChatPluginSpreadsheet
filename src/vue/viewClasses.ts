@@ -87,6 +87,20 @@ export const sheetTabClasses = (active: boolean): string =>
     ? `${SHEET_TAB} bg-[var(--ss-bg)] text-[var(--ss-text)] shadow-[var(--ss-tab-shadow),0_0_0_1px_var(--ss-border)]`
     : `${SHEET_TAB} bg-transparent text-[var(--ss-muted)] hover:text-[var(--ss-text)]`;
 
+/** The add-sheet and sheet-menu buttons beside the tabs. */
+export const SHEET_TAB_ICON_CLASSES =
+  "flex h-7 w-7 items-center justify-center rounded-md border-none bg-transparent text-[var(--ss-muted)] hover:bg-[var(--ss-bg-hover)] hover:text-[var(--ss-text)] disabled:cursor-default disabled:opacity-50";
+
+/** A tab being renamed: the box takes the tab's place. */
+export const SHEET_RENAME_INPUT_CLASSES =
+  "h-7 w-32 rounded-md border border-[var(--ss-accent)] bg-[var(--ss-bg)] px-2 text-[13px] font-medium text-[var(--ss-text)] outline-none";
+
+/** A sheet tab's menu: rename, delete, move. */
+export const SHEET_MENU_CLASSES = "fixed z-20 flex min-w-36 flex-col rounded-md border border-[var(--ss-border)] bg-[var(--ss-bg)] py-1 text-[13px] shadow-lg";
+
+export const SHEET_MENU_ITEM_CLASSES =
+  "border-none bg-transparent px-3 py-1.5 text-left text-[var(--ss-text)] hover:bg-[var(--ss-bg-hover)] disabled:cursor-default disabled:text-[var(--ss-muted)] disabled:hover:bg-transparent";
+
 export const SOURCE_CLASSES = `group shrink-0 border-t border-t-[var(--ss-border)] bg-[var(--ss-bg-subtle)] px-3 py-2 text-[13px]`;
 
 export const SOURCE_SUMMARY_CLASSES =

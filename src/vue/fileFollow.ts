@@ -21,8 +21,3 @@ export function fileChangeAction(
   if ([shown, ...savesInFlight].some((sheets) => JSON.stringify(sheets) === onDiskText)) return "same";
   return hasUnappliedEdits ? "hold" : "apply";
 }
-
-/** Whether a new result's `sheets` is the View's own inline update coming back from the host: the sheets
- *  it shows, as data rather than a file path. Anything else is another workbook. */
-export const isOwnInlineEcho = (raw: unknown, shown: readonly SpreadsheetSheet[]): boolean =>
-  Array.isArray(raw) && JSON.stringify(raw) === JSON.stringify(shown);

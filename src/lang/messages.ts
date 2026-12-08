@@ -59,6 +59,18 @@ export interface Messages {
   /** The note under a filter menu whose list was cut: `count` values are not listed. */
   filterMore(count: number): string;
   filterDone: string;
+  /** The button after the sheet tabs that adds a sheet. */
+  addSheet: string;
+  /** The name of a sheet's tab menu. */
+  sheetMenu(name: string): string;
+  renameSheet: string;
+  deleteSheet: string;
+  moveSheetLeft: string;
+  moveSheetRight: string;
+  /** The question asked before a sheet is deleted. */
+  confirmDeleteSheet(name: string): string;
+  /** Why a sheet could not be renamed or deleted; `reason` is the rule's own sentence. */
+  sheetEditRefused(reason: string): string;
 }
 
 export interface SelectionLabels {
