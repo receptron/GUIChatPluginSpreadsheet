@@ -4,7 +4,7 @@
 
 import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
 import { seek, type SeekLimits, type SeekStop } from "./goalSeek";
-import { formulaIn, isBlankStored, locateCell, storedValue, type NamedCell, type Workbook } from "./workbookCells";
+import { enteredAt, formulaIn, isBlankStored, locateCell, type NamedCell, type Workbook } from "./workbookCells";
 import { answeredRequests, fullName, requestsNote, sameCell, valuesAfter } from "./whatIfValues";
 import type { SpreadsheetSheet } from "./types";
 
@@ -36,9 +36,10 @@ function refusal(workbook: Workbook, goal: NamedCell, changing: NamedCell): stri
     return `${goalName} holds no formula, so no value of another cell changes it`;
   const stored = workbook.sheets[changing.sheet]?.data[changing.row]?.[changing.col];
   if (formulaIn(stored) !== null) return `${changingName} holds a formula; goal seek changes a cell that holds a number`;
-  return isBlankStored(stored) || typeof storedValue(stored) === "number"
+  const entered = enteredAt(workbook, changing);
+  return isBlankStored(stored) || typeof entered === "number"
     ? null
-    : `${changingName} holds ${typeof storedValue(stored) === "string" ? "text" : "a value that is not a number"}, not a number`;
+    : `${changingName} holds ${typeof entered === "string" ? "text" : "a value that is not a number"}, not a number`;
 }
 
 /** What a not-found search is told with: the value sought, where it started, and how far it looked. */
@@ -69,8 +70,8 @@ function seekOne(workbook: Workbook, request: GoalSeekRequest, now: () => number
   const [goalName, changingName] = [fullName(workbook, goal), fullName(workbook, changing)];
   const refused = refusal(workbook, goal, changing);
   if (refused !== null) return `Goal seek not run: ${refused}.`;
-  const stored = storedValue(workbook.sheets[changing.sheet]?.data[changing.row]?.[changing.col]);
-  const start = typeof stored === "number" ? stored : 0;
+  const entered = enteredAt(workbook, changing);
+  const start = typeof entered === "number" ? entered : 0;
   const result = seek(goalFunction(workbook, goal, changing), request.value, start, GOAL_SEEK_LIMITS, now);
   if (result.kind === "found") {
     return `Goal seek: ${goalName} = ${request.value} when ${changingName} = ${result.point.x} (${goalName} is then ${result.point.y}; ${result.evaluations} calculations). The workbook is unchanged.`;
