@@ -1,0 +1,72 @@
+// The shown sheet downloaded as a CSV file: its calculated values (or its formulas), quoted as
+// RFC 4180 writes them, with a byte-order mark so Excel opens text beyond ASCII correctly.
+
+import type { Ref } from "vue";
+import type { SpreadsheetSheet } from "../core/types";
+import { csvText } from "../core/csvWrite";
+import { normalizeData, prefersDayFirst, type SheetData } from "../engine";
+import type { CustomFunctionSet } from "../engine/customFunctions";
+import { errorMessage as formatErrorMessage } from "../engine/guards";
+import { fileStem, sheetForExport, type DownloadOptions } from "./excelDownload";
+import { csvRows } from "./sheetCsv";
+
+const BOM = "\uFEFF";
+
+export interface CsvFile {
+  filename: string;
+  text: string;
+}
+
+/** The CSV file of sheet `index` of `sheets`, named after `title` and the sheet; null when there is no such sheet. */
+export function csvFileOf(
+  sheets: SpreadsheetSheet[],
+  index: number,
+  title: string | undefined,
+  options: DownloadOptions & { withFormulas: boolean },
+): CsvFile | null {
+  const engineSheets: SheetData[] = sheets.map((sheet) => ({ name: sheet.name, data: normalizeData(sheet.data) }));
+  const sheet = engineSheets[index];
+  if (sheet === undefined) return null;
+  const rows = csvRows(sheetForExport(sheet, engineSheets, options), options.withFormulas);
+  return { filename: `${fileStem(title)}-${fileStem(sheet.name)}.csv`, text: BOM + csvText(rows) };
+}
+
+/** Saves `file` through the browser's download. */
+function saveFile({ filename, text }: CsvFile): void {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+/** Download sheet `index` of `sheets` as CSV. */
+export function downloadSheetCsv(...args: Parameters<typeof csvFileOf>): void {
+  try {
+    const file = csvFileOf(...args);
+    if (file !== null) saveFile(file);
+  } catch (error) {
+    console.error("Failed to download CSV:", error);
+    alert(`Failed to download CSV file: ${formatErrorMessage(error, "Unknown error")}`);
+  }
+}
+
+/** What the View's CSV button reads when clicked. */
+export interface CsvDownloadSources {
+  resolvedSheets: Ref<SpreadsheetSheet[]>;
+  activeSheetIndex: Ref<number>;
+  title: () => string | undefined;
+  customFunctions: Ref<CustomFunctionSet>;
+  locale: Ref<string>;
+}
+
+/** The CSV button's click: the shown sheet's values, or with Shift its formulas, through `download`. */
+export const csvDownloadHandler =
+  (sources: CsvDownloadSources, download: typeof downloadSheetCsv = downloadSheetCsv) =>
+  (event: { shiftKey: boolean }): void =>
+    download(sources.resolvedSheets.value, sources.activeSheetIndex.value, sources.title(), {
+      customFunctions: sources.customFunctions.value,
+      preferDDMMYYYY: prefersDayFirst(sources.locale.value),
+      withFormulas: event.shiftKey,
+    });

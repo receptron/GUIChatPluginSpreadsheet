@@ -4,6 +4,8 @@ const de: Messages = {
   untitled: "Tabelle",
   sheetCount: (count) => (count === 1 ? "1 Blatt" : `${count} Blätter`),
   excel: "Excel",
+  csv: "CSV",
+  csvTitle: "Dieses Blatt als CSV herunterladen (Werte). Umschalt+Klick: Formeln statt Werte.",
   valuePlaceholder: "Wert",
   valueOrFormulaPlaceholder: "Wert oder Formel (z. B. 100 oder SUM(B2:B11))",
   formatPlaceholder: "Format (z. B. $#,##0.00)",
