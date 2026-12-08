@@ -71,7 +71,9 @@ function shiftedDefinition(spec: DefinedNameSpec, home: FormulaHome, change: She
 function shiftedSheet(sheet: SpreadsheetSheet, data: SpreadsheetSheet["data"], home: FormulaHome, change: SheetAxisChange): SpreadsheetSheet {
   const cellsMoved = { ...sheet, data: data.map((cells) => cells.map((cell) => shiftedCell(cell, home, change))) };
   const formatsMoved =
-    sheet.conditionalFormats === undefined ? cellsMoved : { ...cellsMoved, conditionalFormats: shiftedConditionalFormats(sheet.conditionalFormats, home, change) };
+    sheet.conditionalFormats === undefined
+      ? cellsMoved
+      : { ...cellsMoved, conditionalFormats: shiftedConditionalFormats(sheet.conditionalFormats, home, change) };
   return sheet.names === undefined ? formatsMoved : { ...formatsMoved, names: sheet.names.map((spec) => shiftedDefinition(spec, home, change)) };
 }
 
