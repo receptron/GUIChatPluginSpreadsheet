@@ -10,6 +10,8 @@ import { dependentCells } from "../../src/core/dependentCells.js";
 import { calculatedRange } from "../../src/core/rangeValues.js";
 import { calculationErrors } from "../../src/core/calculationErrors.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
+import { csvFileOf } from "../../src/vue/csvDownload.js";
+import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import type { DefinedNameSpec } from "../../src/engine/definedNames.js";
 import { sheet, type Written } from "./writtenSheet.js";
@@ -93,6 +95,11 @@ describe("a calculation of the stored workbook", () => {
   it("carries the names to the engine, and leaves a sheet without names as it was", () => {
     assert.deepEqual(toEngineSheet(sheet("S", [[1]])), { name: "S", data: [[{ v: 1 }]] });
     assert.equal(toEngineSheet(WORKBOOK()[0] ?? sheet("S", [])).names?.length, 3);
+  });
+
+  it("downloads a sheet as CSV with the values its names give", () => {
+    const file = csvFileOf(WORKBOOK(), 1, "T", { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false, withFormulas: false });
+    assert.match(file?.text ?? "", /^\uFEFF330,#NAME\?/);
   });
 
   it("reads a range through its names, and reports a formula using an undefined name", () => {
