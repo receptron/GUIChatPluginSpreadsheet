@@ -268,7 +268,9 @@ The base conversions follow Excel's fixed widths: 10 characters of binary (10 bi
 
 The Bessel functions take an integer order (a fraction is truncated) and answer to the last few digits, for a large x and a large order too; Excel's own values differ from the exact ones in the eighth digit or so.
 
-**Complex numbers:** `COMPLEX`, `IMABS`, `IMAGINARY`, `IMARGUMENT`, `IMCONJUGATE`, `IMCOS`, `IMCOSH`, `IMCOT`, `IMCSC`, `IMCSCH`, `IMDIV`, `IMEXP`, `IMLN`, `IMLOG10`, `IMLOG2`, `IMPOWER`, `IMPRODUCT`, `IMREAL`, `IMSEC`, `IMSECH`, `IMSIN`, `IMSINH`, `IMSQRT`, `IMSUB`, `IMSUM`, `IMTAN`
+**Complex numbers:** `COMPLEX`, `IMABS`, `IMAGINARY`, `IMARGUMENT`, `IMCONJUGATE`, `IMCOS`, `IMCOSH`, `IMCOT`, `IMCOTH`, `IMCSC`, `IMCSCH`, `IMDIV`, `IMEXP`, `IMLN`, `IMLOG`, `IMLOG10`, `IMLOG2`, `IMPOWER`, `IMPRODUCT`, `IMREAL`, `IMSEC`, `IMSECH`, `IMSIN`, `IMSINH`, `IMSQRT`, `IMSUB`, `IMSUM`, `IMTAN`, `IMTANH`
+
+IMLOG (a complex number's logarithm in a given positive base), IMTANH and IMCOTH come from Google Sheets.
 
 A complex number is text, as in Excel: "3+4i", "3-4j", "4i", "i", "-2.5". Each part is read as VALUE reads text (so "3 + 4i", "3%+4i" and "3+-4i" are read too) and written as General writes a number, and the answer keeps the inputs' suffix (i or j; mixing them is `#VALUE!`, `#NUM!` in IMSUB and IMDIV). IMSUM and IMPRODUCT take ranges and arrays, a blank cell as 0, but not a union.
 
