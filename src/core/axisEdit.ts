@@ -5,7 +5,7 @@
 
 import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import { withReferencesShifted, type FormulaHome, type SheetAxisChange } from "../engine/referenceShift";
-import type { DefinedNameSpec } from "../engine/definedNames";
+import { isDefinedNameSpec, type DefinedNameSpec } from "../engine/definedNames";
 import { sheetNameMatching } from "../engine/sheetNames";
 import { shiftedConditionalFormats } from "./conditionalFormatShift";
 import { formulaIn, isBlankStored } from "./workbookCells";
@@ -74,7 +74,8 @@ function shiftedSheet(sheet: SpreadsheetSheet, data: SpreadsheetSheet["data"], h
     sheet.conditionalFormats === undefined
       ? cellsMoved
       : { ...cellsMoved, conditionalFormats: shiftedConditionalFormats(sheet.conditionalFormats, home, change) };
-  return sheet.names === undefined ? formatsMoved : { ...formatsMoved, names: sheet.names.map((spec) => shiftedDefinition(spec, home, change)) };
+  if (!Array.isArray(sheet.names)) return formatsMoved;
+  return { ...formatsMoved, names: sheet.names.map((entry) => (isDefinedNameSpec(entry) ? shiftedDefinition(entry, home, change) : entry)) };
 }
 
 /** The workbook after `change`, or why it cannot be made; `change.sheet` is the sheet as written (any case). */

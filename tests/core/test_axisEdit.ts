@@ -185,6 +185,13 @@ describe("withAxisChange and defined names", () => {
     );
   });
 
+  it("keeps a stored entry that is no name as it is", () => {
+    const stored: unknown = [{ name: "Bad", refersTo: 3 }, "loose", { name: "Rate", refersTo: "=A1" }];
+    const book = [{ name: "S", data: [[1]], names: stored }];
+    const moved = sheetsOrProblem(book, change("S", "row", "insert", 1));
+    assert.deepEqual(moved[0]?.names, [{ name: "Bad", refersTo: 3 }, "loose", { name: "Rate", refersTo: "=A2" }]);
+  });
+
   it("leaves a sheet without names without a names field", () => {
     assert.equal("names" in (sheetsOrProblem(named(), change("Inputs", "row", "insert", 1))[1] ?? {}), false);
   });
