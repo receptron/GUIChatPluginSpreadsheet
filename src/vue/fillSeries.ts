@@ -19,16 +19,28 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TWO_DIGITS = 2;
 const YEAR_DIGITS = 4;
 
-const kept = (value: number): number => Number(value.toPrecision(SIGNIFICANT_DIGITS));
+// Rounding the largest numbers up to 15 digits would pass the largest number; those keep every digit.
+const kept = (value: number): number => {
+  const rounded = Number(value.toPrecision(SIGNIFICANT_DIGITS));
+  return Number.isFinite(rounded) ? rounded : value;
+};
 
-/** `count` values continuing `seed` along its least-squares line, positions counted 0, 1, 2, …; one value steps by 1. */
+/** The values up to the first one `keeps` refuses. */
+function takenWhile<T>(values: readonly T[], keeps: (value: T) => boolean): T[] {
+  const end = values.findIndex((value) => !keeps(value));
+  return end < 0 ? [...values] : values.slice(0, end);
+}
+
+/** `count` values continuing `seed` along its least-squares line, positions counted 0, 1, 2, …; one value steps by 1.
+ *  The mean is summed in parts, so numbers near the largest do not overflow; the line stops where it leaves the numbers. */
 export function linearContinuation(seed: readonly number[], count: number): number[] {
   const n = seed.length;
   const meanX = (n - 1) / 2;
-  const meanY = seed.reduce((sum, value) => sum + value, 0) / n;
+  const meanY = seed.reduce((sum, value) => sum + value / n, 0);
   const spread = seed.reduce((sum, _, x) => sum + (x - meanX) ** 2, 0);
   const slope = n === 1 ? 1 : seed.reduce((sum, value, x) => sum + (x - meanX) * (value - meanY), 0) / spread;
-  return Array.from({ length: count }, (_, index) => kept(meanY + slope * (n + index - meanX)));
+  const line = Array.from({ length: count }, (_, index) => kept(meanY + slope * (n + index - meanX)));
+  return takenWhile(line, Number.isFinite);
 }
 
 const monthIndex = (serial: number): number => {
@@ -51,8 +63,7 @@ export function monthStep(serials: readonly number[]): number | null {
 function monthContinuation(seed: readonly number[], step: number, count: number): number[] {
   const first = seed[0] ?? 0;
   const dates = Array.from({ length: count }, (_, index) => addMonths(first, step * (seed.length + index)));
-  const end = dates.findIndex((date) => typeof date !== "number");
-  return (end < 0 ? dates : dates.slice(0, end)).filter((date): date is number => typeof date === "number");
+  return takenWhile(dates, (date) => typeof date === "number").filter((date): date is number => typeof date === "number");
 }
 
 const padded = (value: number, digits: number): string => String(value).padStart(digits, "0");
@@ -94,9 +105,7 @@ function continuedValues(seed: CountingSeed, count: number): number[] {
   const step = seed.dates ? monthStep(seed.values) : null;
   if (step !== null) return monthContinuation(seed.values, step, count);
   const line = linearContinuation(seed.values, count);
-  if (!seed.dates) return line;
-  const end = line.findIndex((serial) => !inCalendar(serial));
-  return end < 0 ? line : line.slice(0, end);
+  return seed.dates ? takenWhile(line, inCalendar) : line;
 }
 
 /** The cells continuing `seed` into `count` more, or null when the seed does not count on (it is then repeated). */

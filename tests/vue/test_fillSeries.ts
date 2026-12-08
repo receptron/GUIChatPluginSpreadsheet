@@ -31,6 +31,13 @@ describe("linearContinuation", () => {
     assert.deepEqual(linearContinuation([0.1, 0.2], 3), [0.3, 0.4, 0.5]);
   });
 
+  it("keeps numbers near the largest from overflowing, and stops where the line leaves the numbers", () => {
+    assert.deepEqual(linearContinuation([1e308, 1e308], 2), [1e308, 1e308]);
+    assert.deepEqual(linearContinuation([-1e308, 1e308], 2), []);
+    assert.deepEqual(linearContinuation([1e308, 1.5e308], 3), [], "the next, 2e308, is past the largest number");
+    assert.deepEqual(linearContinuation([Number.MAX_VALUE], 1), [Number.MAX_VALUE]);
+  });
+
   it("gives nothing for no cells to fill", () => {
     assert.deepEqual(linearContinuation([1, 2], 0), []);
   });
