@@ -211,6 +211,7 @@ import { downloadWorkbook } from "./excelDownload";
 import { csvDownloadHandler } from "./csvDownload";
 import { useRenderedTable } from "./useRenderedTable";
 import { useStyledTable } from "./useStyledTable";
+import { useConditionalLooks } from "./useConditionalLooks";
 import { useCellSelection } from "./useCellSelection";
 import { useActiveCalculation } from "./useActiveCalculation";
 import { useFind } from "./useFind";
@@ -272,6 +273,7 @@ const {
   followFile,
   stopFollowingFile,
   persistSheets,
+  latestSheets,
   useFileVersion,
   overwriteWithMine,
 } = useSheetFile({
@@ -372,7 +374,8 @@ watch(activeSheetIndex, () => {
 
 const { values, spills, texts, storedData } = useActiveCalculation({ resolvedSheets, activeSheetIndex, customFunctions, locale });
 // Each cell drawn in its style and its format's colour (styledCells.ts), before sorting moves rows.
-const styledHtml = useStyledTable({ renderedHtml, storedData, values, spills });
+const looks = useConditionalLooks({ resolvedSheets, activeSheetIndex, customFunctions, locale, values });
+const styledHtml = useStyledTable({ renderedHtml, storedData, values, spills, looks });
 
 // The texts are read only while a filter is set, so an unfiltered card costs no extra calculation.
 const hiddenRows = computed((): ReadonlySet<number> => (filters.value.size === 0 ? new Set() : hiddenRowsOf(texts.value, filters.value)));
@@ -546,7 +549,8 @@ async function applyChanges() {
       throw new Error(t.value.dataMustBeArray);
     }
 
-    editHistory.record(resolvedSheets.value, readSheets(parsedSheets));
+    // The shown sheets can lag a cell edit whose save is still in flight; the edit is not the JSON editor's.
+    editHistory.record(latestSheets(), readSheets(parsedSheets));
     // Persist to disk (if file-backed) and emit update
     await persistSheets(parsedSheets);
 
@@ -570,6 +574,12 @@ watch(
     clearFilters();
     forgetColumnWidths();
   },
+);
+
+// Another result is another workbook, even one whose sheets read the same as this one's.
+watch(
+  () => props.selectedResult.uuid,
+  () => editHistory.clear(),
 );
 
 // Reset active sheet if it's out of bounds

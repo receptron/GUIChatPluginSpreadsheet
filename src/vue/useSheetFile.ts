@@ -186,6 +186,9 @@ export function useSheetFile({ runtime, selectedResult, messages: t, activeSheet
     emitUpdate(updatedResult);
   }
 
+  /** The sheets as this View last sent or showed them: the latest save still in flight, else the ones shown. */
+  const latestSheets = (): SpreadsheetSheet[] => savesInFlight.at(-1) ?? resolvedSheets.value;
+
   /** Show the file's sheets, dropping what the editors hold. */
   function showFileSheets(sheets: SpreadsheetSheet[]): void {
     resolvedSheets.value = sheets;
@@ -226,6 +229,7 @@ export function useSheetFile({ runtime, selectedResult, messages: t, activeSheet
     followFile,
     stopFollowingFile,
     persistSheets,
+    latestSheets,
     useFileVersion,
     overwriteWithMine,
   };

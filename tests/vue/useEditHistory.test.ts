@@ -91,6 +91,22 @@ describe("undo and redo of the card's edits", () => {
     expect(host.file.sheets).toEqual(original());
   });
 
+  it("records a JSON apply made while a cell save is in flight as its own edit only", async () => {
+    const { host, card, history, typeIntoA1 } = await openCard(original());
+    typeIntoA1("trial");
+    // The JSON editor's apply, as View.vue records it, before the cell edit's save is answered.
+    const applied: SpreadsheetSheet[] = [{ name: "S", data: [[{ v: "trial" }, { v: 20 }]] }];
+    card.editableData.value = JSON.stringify(applied, null, 2);
+    history.record(card.latestSheets(), applied);
+    void card.persistSheets(applied);
+    await settle();
+    expect(host.file.sheets).toEqual(applied);
+    await history.undo();
+    expect(host.file.sheets).toEqual([{ name: "S", data: [[{ v: "trial" }, { v: 2 }]] }]);
+    await history.undo();
+    expect(host.file.sheets).toEqual(original());
+  });
+
   it("records nothing to undo for a save that changed no cell", async () => {
     const { history, typeIntoA1 } = await openCard(original());
     typeIntoA1("agent");
