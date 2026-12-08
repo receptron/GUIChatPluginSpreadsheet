@@ -54,4 +54,4 @@ What changed (cells written, ranges cleared, sheets added / renamed with the cou
 
 ## Out of scope
 
-Inserting and deleting rows and columns with references adjusted is #1099; once it lands it becomes more ops here. Defined names (#1080) naming a renamed sheet are not rewritten here. Renaming and deleting go through `core/sheetEdit.ts` (#1105), so the edit tool and the tab bar change a workbook the same way, sheet-name rules included.
+Inserting and deleting rows and columns with references adjusted is #1099 (its engine rule landed on main; the ops join this tool in a follow-up). Defined names (#1080) naming a renamed sheet are not rewritten here, nor is a pivot's source (#1194, a gap in the shared rule the tab bar has too). Renaming and deleting go through `core/sheetEdit.ts` (#1105), so the edit tool and the tab bar change a workbook the same way, sheet-name rules included.

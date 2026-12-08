@@ -65,10 +65,11 @@ describe("writtenCell", () => {
 });
 
 describe("applyWorkbookEdits: what a sheet holds besides its cells", () => {
-  it("keeps a sheet's conditional formats and functions through a write and a rename", () => {
+  it("keeps a sheet's conditional formats, pivots and functions through a write and a rename", () => {
     const conditionalFormats = [{ range: "A1:A9", type: "cellValue", operator: ">", value: 1, fill: "#FFC7CE" }];
     const functions = [{ name: "DOUBLE", params: ["x"], body: "return x * 2;" }];
-    const sheets: SpreadsheetSheet[] = [{ name: "S", data: [[{ v: 1 }]], conditionalFormats, functions }];
+    const pivots = [{ source: "A1:B9", at: "D1", rows: ["Region"], values: [{ field: "Sales" }] }];
+    const sheets: SpreadsheetSheet[] = [{ name: "S", data: [[{ v: 1 }]], conditionalFormats, functions, pivots }];
     const result = applied(
       [
         { op: "set", cell: "A1", v: 2 },
@@ -76,7 +77,7 @@ describe("applyWorkbookEdits: what a sheet holds besides its cells", () => {
       ],
       sheets,
     );
-    assert.deepEqual(result.sheets[0], { name: "U", data: [[{ v: 2 }]], conditionalFormats, functions });
+    assert.deepEqual(result.sheets[0], { name: "U", data: [[{ v: 2 }]], conditionalFormats, functions, pivots });
   });
 });
 
