@@ -1,0 +1,45 @@
+# feat: find and replace in the View (#1103)
+
+Part of #680 (View row). Builds on the undo history of #1098.
+
+## Problem
+
+The View finds text or formulas and steps through the matches, but cannot replace them. A person correcting a label, or a reference in many formulas, edits each cell by hand.
+
+## Change
+
+- `src/vue/findCells.ts`:
+  - `MatchOptions` adds match case and entire cell. `textHolds` is the one test both the find box and replace use. With the options off, find matches exactly as before.
+  - `indexAfter` gives the first match after a cell, so a find goes on from a replaced cell.
+- `src/vue/replaceCells.ts` (new, pure):
+  - `replacedText` replaces every occurrence, left to right. The query and the replacement are text, not patterns.
+  - `replacedCell` replaces in what a cell stores: a constant's text, or a formula. This is how Excel's Replace works, on a cell's contents rather than the value a formula shows. The cell's format and style are kept. A number stays a number while it reads as one, and a logical stays a logical while it is TRUE or FALSE.
+  - A formula the replace would leave unreadable to Excel's grammar is refused and counted. A formula that could not be read before the replace is not refused.
+  - `replacedInSheet` replaces in a list of cells of one sheet.
+- `src/vue/useFind.ts`: the options, and `goOnAfter` to keep the find's place across the recalculations a replace's save brings.
+- `src/vue/useReplace.ts` (new): Replace (the current match, then on to the next) and Replace all (every match find shows). Each is saved through the edit history's `saveEdit`, so it goes to the host with `baseVersion` and is undone in one step.
+- `src/vue/View.vue`:
+  - A toggle beside find shows the replace bar: the replacement text, Replace, Replace all, Match case, Entire cell, and a count of what the last replace did.
+  - Closing the bar turns the options off.
+  - An open cell editor reads its cell again after a replace.
+- `src/lang/*`: the bar's labels and the count.
+- `tests/vue/fakeSheetHost.ts`: the fake host from the undo test, shared by both composable tests.
+
+## Decisions (recommended option taken, recorded on #680)
+
+- Replace works on stored contents, as Excel's does: constants and formulas, never a formula's shown result. There is no separate "look in values" choice.
+- Replace all covers the matches find shows: the shown sheet, and not the rows a filter hides.
+- No keyboard shortcut opens the bar. Ctrl+H is the browser's history in some browsers.
+- The options live in the bar and are reset when it closes, so a hidden option never narrows the find.
+
+## Tests
+
+- `tests/vue/test_replaceCells.ts` covers the text rule and each kind of stored value. It also covers refused formulas, text that becomes a formula, sheet-wide counts, and the input sheets left untouched. A generated property (seed printed, `REPLACE_CELLS_SEED` to replay) checks the text rule against a plain walk over the text. It also checks that a replace happens exactly when find matches.
+- `tests/vue/test_findCells.ts`: the options and `indexAfter`. With the options off, the new `findMatches` was run against the old one over generated sheets, and they gave the same answers.
+- `tests/vue/useReplace.test.ts` (vitest, fake host):
+  - Replace all saves the file and undoes in one step;
+  - the match case and entire cell options;
+  - formulas replaced, or refused and counted;
+  - Replace goes on to the next match;
+  - nothing is saved without a match.
+- Browser check on the demo: the bar, Replace, Replace all, the options, undo of a replace.
