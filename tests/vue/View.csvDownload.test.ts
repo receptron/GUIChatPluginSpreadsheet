@@ -36,6 +36,7 @@ vi.mock("../../src/vue/useSheetFile", async () => {
       followFile: noop,
       stopFollowingFile: noop,
       persistSheets: noop,
+      adoptOwnUpdate: () => false,
       useFileVersion: noop,
       overwriteWithMine: noop,
     }),

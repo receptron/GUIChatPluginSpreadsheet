@@ -1,7 +1,7 @@
 // The View's workbook: loading it (inline, or from a file through the host), saving edits back to the
 // file, following the file for changes made elsewhere, and the user's choice when a save is refused.
 
-import { computed, ref, type Ref } from "vue";
+import { computed, ref, toRaw, type Ref } from "vue";
 import type { BrowserPluginRuntime, ToolResult } from "gui-chat-protocol/vue";
 import type { SpreadsheetToolData, SpreadsheetSheet } from "../core/types";
 import { isSpreadsheetArtifactPath } from "../core/paths";
@@ -173,6 +173,7 @@ export function useSheetFile({ runtime, selectedResult, messages: t, activeSheet
     }
 
     resolvedSheets.value = sheets;
+    if (!filePath) emitted.sheets = sheets;
 
     const updatedResult: ToolResult<SpreadsheetToolData> = {
       ...selectedResult(),
@@ -182,6 +183,20 @@ export function useSheetFile({ runtime, selectedResult, messages: t, activeSheet
       },
     };
     emitUpdate(updatedResult);
+  }
+
+  /** The inline sheets this View last handed to its host, so the result coming back holding them is
+   *  known as this View's own edit, not another workbook to load from its first sheet. */
+  const emitted: { sheets: SpreadsheetSheet[] | null } = { sheets: null };
+
+  /** Whether `raw` is the result's sheets as this View last emitted them, coming back once; if so, the
+   *  source editor is brought level with them, as loading them again would. Any result that comes
+   *  next, this one shown again included, is loaded. */
+  function adoptOwnUpdate(raw: unknown): boolean {
+    const own = Array.isArray(raw) && emitted.sheets !== null && toRaw(raw) === emitted.sheets;
+    emitted.sheets = null;
+    if (own) editableData.value = JSON.stringify(resolvedSheets.value, null, 2);
+    return own;
   }
 
   /** Show the file's sheets, dropping what the editors hold. */
@@ -223,6 +238,7 @@ export function useSheetFile({ runtime, selectedResult, messages: t, activeSheet
     followFile,
     stopFollowingFile,
     persistSheets,
+    adoptOwnUpdate,
     useFileVersion,
     overwriteWithMine,
   };

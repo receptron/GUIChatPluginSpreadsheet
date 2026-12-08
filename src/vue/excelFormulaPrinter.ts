@@ -6,6 +6,7 @@
 
 import { isAnchorCell, type BinaryOperator, type FormulaNode, type SheetPrefix } from "./excelFormulaAst";
 import { PREFIXED_FUNCTION_NAMES, WORKSHEET_ONLY_FUNCTION_NAMES } from "./excelFunctionNames";
+import { writtenSheetPrefix } from "../engine/sheetNames";
 
 // How tightly each operator binds, as Excel's grammar reads them; an atom binds tightest.
 const ATOM = 100;
@@ -30,20 +31,9 @@ const BINDING: Readonly<Record<BinaryOperator, number>> = {
   ">=": 10,
 };
 
-// A sheet name Excel writes bare: a name's spelling, and not one it could read as a cell, an R1C1
-// reference or a boolean.
-const PLAIN_SHEET_NAME = /^[\p{L}_][\p{L}\p{N}_.]*$/u;
-const READS_AS_SOMETHING_ELSE = /^(?:[A-Za-z]{1,3}\d+|[Rr]\d*(?:[Cc]\d*)?|[Cc]\d*|TRUE|FALSE)$/i;
-
-const needsQuotes = (name: string): boolean => !PLAIN_SHEET_NAME.test(name) || READS_AS_SOMETHING_ELSE.test(name);
-
-/** A sheet prefix with its `!`; a span that needs quotes is quoted whole (`'Q 1:Q 2'!`), as Excel writes it. */
-function sheetPrefix(sheet: SheetPrefix | undefined): string {
-  if (sheet === undefined) return "";
-  const names = sheet.last === undefined ? [sheet.first] : [sheet.first, sheet.last];
-  const joined = names.join(":");
-  return names.some(needsQuotes) ? `'${joined.replaceAll("'", "''")}'!` : `${joined}!`;
-}
+/** A sheet prefix with its `!` (writtenSheetPrefix in sheetNames.ts). */
+const sheetPrefix = (sheet: SheetPrefix | undefined): string =>
+  sheet === undefined ? "" : writtenSheetPrefix(sheet.last === undefined ? [sheet.first] : [sheet.first, sheet.last]);
 
 /** The name a call to `name` is stored under: `_xlfn._xlws.` for worksheet-only functions, `_xlfn.` for newer ones. */
 export function storedCallName(name: string): string {
