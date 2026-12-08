@@ -4,6 +4,8 @@ const ja: Messages = {
   untitled: "スプレッドシート",
   sheetCount: (count) => `${count} シート`,
   excel: "Excel",
+  csv: "CSV",
+  csvTitle: "このシートを CSV でダウンロード（値）。Shift+クリックで値の代わりに数式。",
   valuePlaceholder: "値",
   valueOrFormulaPlaceholder: "値または数式（例: 100, SUM(B2:B11)）",
   formatPlaceholder: "書式（例: $#,##0.00）",
