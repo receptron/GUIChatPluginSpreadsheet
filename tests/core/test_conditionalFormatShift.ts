@@ -119,7 +119,11 @@ describe("shiftedConditionalFormats — what it cannot read", () => {
   });
   it("keeps a rule with no range or a range that is no reference", () => {
     const rules = [rule({ formula: "=A1" }), rule({ range: 7, formula: "=A1" }), rule({ range: "#REF!", formula: "=A1" })];
-    assert.deepEqual(shifted(rules, change("row", "insert", 1, 1)), [rule({ formula: "=A2" }), rule({ range: 7, formula: "=A2" }), rule({ range: "#REF!", formula: "=A2" })]);
+    assert.deepEqual(shifted(rules, change("row", "insert", 1, 1)), [
+      rule({ formula: "=A2" }),
+      rule({ range: 7, formula: "=A2" }),
+      rule({ range: "#REF!", formula: "=A2" }),
+    ]);
   });
   it("keeps a formula that is not text", () => {
     const rules = [rule({ range: "A1:A3", formula: 5 })];

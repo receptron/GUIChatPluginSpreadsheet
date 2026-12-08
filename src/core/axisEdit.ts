@@ -72,6 +72,8 @@ export function withAxisChange(sheets: readonly SpreadsheetSheet[], change: Shee
     const data = sheet.name === name ? movedCells(sheet.data, named) : sheet.data;
     const home = { sheet: sheet.name, sheetNames };
     const shifted = { ...sheet, data: data.map((cells) => cells.map((cell) => shiftedCell(cell, home, named))) };
-    return sheet.conditionalFormats === undefined ? shifted : { ...shifted, conditionalFormats: shiftedConditionalFormats(sheet.conditionalFormats, home, named) };
+    return sheet.conditionalFormats === undefined
+      ? shifted
+      : { ...shifted, conditionalFormats: shiftedConditionalFormats(sheet.conditionalFormats, home, named) };
   });
 }
