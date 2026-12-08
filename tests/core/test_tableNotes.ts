@@ -75,3 +75,22 @@ describe("explaining and tracing through a table", () => {
     assert.doesNotMatch(traced, /C3 = /);
   });
 });
+
+describe("a workbook written with bare cells", () => {
+  it("reads bare header cells as column names, and a LET name over a table's name as the LET value", () => {
+    const bare = {
+      name: "S",
+      tables: [{ name: "T", range: "A1:B3" }],
+      data: [
+        ["x", "y", "=SUM(T[y])", "=LET(T,99,T+1)"],
+        [2, 3],
+        [4, 5],
+      ],
+    };
+    const sheets = readSheets([bare]) ?? [];
+    const [sum, shadowed] = explainCells(sheets, ["S!C1", "S!D1"]);
+    assert.match(sum ?? "", /^S!C1 = 8,/);
+    assert.match(shadowed ?? "", /^S!D1 = 100,/);
+    assert.deepEqual(tableListing(sheets).listed, ['T on "S" A1:B3 (columns x, y)']);
+  });
+});

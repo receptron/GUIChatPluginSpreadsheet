@@ -6,7 +6,8 @@ import { calculateSheet, type SheetData } from "../engine";
 import { calculateWith, NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
 import { seek, type SeekLimits, type SeekStop } from "./goalSeek";
 import { cellName } from "./explainText";
-import { calculatedWorkbook, formulaIn, isBlankStored, locateCell, storedValue, type NamedCell, type Workbook } from "./workbookCells";
+import { calculatedWorkbook, formulaIn, isBlankStored, locateCell, type NamedCell, type Workbook } from "./workbookCells";
+import { storedValue } from "../engine/bareCells";
 import type { SpreadsheetSheet } from "./types";
 
 /** How many goal seeks one reply runs; the rest are counted. */

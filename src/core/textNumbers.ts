@@ -6,7 +6,8 @@ import { parseNumericString } from "../engine/numericCoercion";
 import { indexToColumn } from "../engine/parser";
 import { ERROR_SAMPLES } from "./calculationErrors";
 import { cut } from "./explainText";
-import { formulaIn, storedValue } from "./workbookCells";
+import { formulaIn } from "./workbookCells";
+import { storedValue } from "../engine/bareCells";
 import type { SpreadsheetSheet } from "./types";
 
 // `007`, `01234`: a code with a leading zero is text on purpose, a zip code or an ID.

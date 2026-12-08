@@ -11,6 +11,7 @@ import { cut } from "./explainText";
 import { sheetIndexMatching } from "../engine/sheetNames";
 import type { SpreadsheetSheet } from "./types";
 import { tableSetOf } from "../engine/tables";
+import { storedValue } from "../engine/bareCells";
 import { withStructuredReferences } from "../engine/structuredReferences";
 
 export interface Workbook {
@@ -24,11 +25,6 @@ export interface Workbook {
   tablesWritten: (sheet: number, row: number, col: number, formula: string) => string;
 }
 
-/** What is written in a cell: its `v`, or the cell itself when it is written as a bare value. */
-export const storedValue = (cell: unknown): unknown => {
-  if (typeof cell !== "object" || cell === null) return cell;
-  return "v" in cell ? cell.v : undefined;
-};
 export const isBlankStored = (cell: unknown): boolean => {
   const value = storedValue(cell);
   return value === undefined || value === null || value === "";

@@ -7,6 +7,7 @@ import { DIV_ZERO_ERROR, NA_ERROR, SpreadsheetError } from "../../src/engine/spr
 import { numberFormatOf, typedValue, xlsxCells, type SheetForExport } from "../../src/vue/xlsxCells.js";
 import { workbookForExcel } from "../../src/vue/excelDownload.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
+import { readSheets } from "../../src/core/sheetGuards.js";
 
 const sheetOf = (overrides: Partial<SheetForExport>): SheetForExport => ({
   stored: [],
@@ -190,5 +191,10 @@ describe("the downloaded file, read back by SheetJS's reader", () => {
     assert.deepEqual(read["Data"]?.["B4"], { t: "e", v: 29, f: undefined, z: undefined });
     assert.deepEqual(read["My Report"]?.["A1"], { t: "n", v: 40, f: "SUM(Data!B2:B3)", z: undefined });
     assert.deepEqual(read["My Report"]?.["B1"], { t: "s", v: "Sales[Amount]", f: '"Sales[Amount]"', z: undefined });
+  });
+
+  it("writes a structured reference out of a formula stored as a bare value", () => {
+    const bare = readSheets([{ name: "S", tables: [{ name: "T", range: "A1:A3" }], data: [["x", "=SUM(T[x])"], [2], [4]] }]) ?? [];
+    assert.deepEqual(readBack(bare)["S"]?.["B1"], { t: "n", v: 6, f: "SUM(A2:A3)", z: undefined });
   });
 });

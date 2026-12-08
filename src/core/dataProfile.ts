@@ -5,7 +5,8 @@ import { isDateFormat } from "../engine/formatter";
 import { indexToColumn } from "../engine/parser";
 import { cut } from "./explainText";
 import { columnProfile, type ColumnProfile, type ProfiledCell } from "./columnProfile";
-import { calculatedAt, formulaIn, isBlankAt, isBlankStored, sheetIndex, storedValue, type Workbook } from "./workbookCells";
+import { calculatedAt, formulaIn, isBlankAt, isBlankStored, sheetIndex, type Workbook } from "./workbookCells";
+import { storedValue } from "../engine/bareCells";
 import type { ProfileRequest } from "./profileRequest";
 
 /** How many columns of a sheet are profiled; the rest are counted. */

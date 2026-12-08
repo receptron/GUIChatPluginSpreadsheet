@@ -27,6 +27,8 @@ and every formula referring to the table follows.
   header, a data row and its totals row, and two tables sharing a cell are refused and reported, the first one kept. A
   structured reference to a refused table is left as written, so it shows `#NAME?` as an undefined name does.
 - A column name is matched whole, its spaces kept: `[the two ]` is not `[the two]`.
+- A name a LET or LAMBDA in the formula binds is that name, not a table of the same spelling: `=LET(T,99,T+1)` is 100.
+- A header cell, and a formula, are read whether written as `{ v }` or as a bare value.
 - Workbooks without tables are untouched: the rewrite does nothing when no sheet defines one, and brackets outside any table's
   reach are left as written.
 
