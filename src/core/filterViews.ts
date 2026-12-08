@@ -6,6 +6,7 @@
 import { isRecord } from "../engine/guards";
 import { columnToIndex, indexToColumn } from "../engine/parser";
 import { EXCEL_SHEET } from "./errorOrigins";
+import { readMerges, spansRows } from "./mergedCells";
 
 export type ViewSortDirection = "ascending" | "descending";
 
@@ -45,6 +46,7 @@ export interface ViewFields {
   filterViews?: unknown;
   activeFilterView?: unknown;
   slicers?: unknown;
+  merges?: unknown;
 }
 
 const COLUMN = /^[A-Z]{1,3}$/i;
@@ -147,8 +149,12 @@ function readSlicers(written: unknown): { slicers: Slicer[]; problems: string[] 
   return { slicers, problems };
 }
 
-function readActive(written: unknown, views: readonly FilterView[]): Reading<FilterView | null> {
+// Filtering hides single rows, which would cut a block merged across rows, so such a sheet opens with no view, as it has no filter.
+const MERGED_ROWS_PROBLEM = "the sheet has cells merged across rows, so its rows cannot be filtered or sorted and it opens with no view";
+
+function readActive(written: unknown, views: readonly FilterView[], mergedRows: boolean): Reading<FilterView | null> {
   if (written === undefined || written === null) return read(null);
+  if (mergedRows) return refuse(`activeFilterView ${shown(written)}: ${MERGED_ROWS_PROBLEM}`);
   const active = typeof written === "string" ? views.find((view) => sameName(view.name, written.trim())) : undefined;
   return active ? read(active) : refuse(`activeFilterView ${shown(written)} names no view of the sheet`);
 }
@@ -156,7 +162,7 @@ function readActive(written: unknown, views: readonly FilterView[]): Reading<Fil
 /** A sheet's views, the one it opens with and its slicers, with what could not be read. */
 export function readSheetViews(fields: ViewFields): SheetViews {
   const { views, problems: viewProblems } = readViews(fields.filterViews);
-  const active = readActive(fields.activeFilterView, views);
+  const active = readActive(fields.activeFilterView, views, spansRows(readMerges(fields.merges).blocks));
   const { slicers, problems: slicerProblems } = readSlicers(fields.slicers);
   return { views, active: active.value, slicers, problems: [...viewProblems, ...(active.problem === null ? [] : [active.problem]), ...slicerProblems] };
 }

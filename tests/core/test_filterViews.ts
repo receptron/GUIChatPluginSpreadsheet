@@ -127,3 +127,29 @@ describe("storedView", () => {
     });
   });
 });
+
+describe("readSheetViews on a sheet with merged cells", () => {
+  const fields = { filterViews: [{ name: "West", filters: [{ column: "A", values: ["West"] }] }], activeFilterView: "West" };
+
+  it("opens with no view when a block spans rows, which filtering would cut, and names why", () => {
+    ["A2:A3", ["B1:C1", "D4:D5"]].forEach((merges) => {
+      const read = readSheetViews({ ...fields, merges: [merges].flat() });
+      assert.equal(read.active, null, String(merges));
+      assert.equal(read.views.length, 1);
+      assert.deepEqual(read.problems, [
+        'activeFilterView "West": the sheet has cells merged across rows, so its rows cannot be filtered or sorted and it opens with no view',
+      ]);
+    });
+  });
+
+  it("keeps the view when every block lies in one row, or the merges cannot be read", () => {
+    [["B1:C1"], [], undefined, "A1:A2", [1, "nonsense"]].forEach((merges) => {
+      const read = readSheetViews({ ...fields, merges });
+      assert.equal(read.active?.name, "West", JSON.stringify(merges));
+    });
+  });
+
+  it("names nothing more when no view is active", () => {
+    assert.deepEqual(readSheetViews({ filterViews: fields.filterViews, merges: ["A1:A2"] }).problems, []);
+  });
+});

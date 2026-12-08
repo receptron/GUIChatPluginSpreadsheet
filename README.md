@@ -185,6 +185,7 @@ A sheet takes optional `filterViews`, `activeFilterView` and `slicers` beside `n
 - `activeFilterView` names the view the sheet opens with: its active filter, which the Excel download writes as an AutoFilter.
 - A slicer is a row of buttons, one per value of a column, that filters the sheet by that column: a click shows only that value, Ctrl/Cmd-click adds or removes one, and Clear shows them all. It shares the column's filter with the column's filter menu.
 - The reply to the tool call lists each view with how many data rows it shows, names a kept value no row shows, and names a part that cannot be read, which is left out.
+- A sheet with cells merged across rows cannot be filtered or sorted (filtering would cut the block), so it opens with no view and shows no view picker or slicers; the reply names its `activeFilterView` as not applied.
 - Excel has no named filter views, so the download keeps only the active filter; Excel slicers need a table or pivot cache, so slicers stay on the card.
 
 ## Open an Excel file
