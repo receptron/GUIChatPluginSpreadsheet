@@ -39,8 +39,7 @@ function referencePart(tokens: readonly FormulaToken[], index: number): "cell" |
   if (token === undefined || isOther(tokens[index + 1], "(") || isOther(tokens[index + 1], "!")) return null;
   if (token.kind === "word" && CELL.test(token.text)) return "cell";
   const partner = isOther(tokens[index + 1], ":") ? tokens[index + 2] : isOther(tokens[index - 1], ":") ? tokens[index - 2] : undefined;
-  // `Jan:Mar!A1` names sheets, not columns.
-  if (partner === undefined || isOther(tokens[index + 3], "!")) return null;
+  if (partner === undefined) return null;
   if (token.kind === "word" && COLUMN.test(token.text) && COLUMN.test(partner.text)) return "column";
   return ROW.test(token.text) && ROW.test(partner.text) ? "row" : null;
 }
@@ -61,26 +60,12 @@ function movedPart(text: string, part: "cell" | "column" | "row", offset: Offset
   return column === null || row === null ? null : `${column}${row}`;
 }
 
-const BRACKET_DEPTH: Readonly<Record<string, number>> = { "[": 1, "]": -1 };
-
-/** How deep in square brackets each token stands, its own bracket counted. */
-function bracketDepths(tokens: readonly FormulaToken[]): number[] {
-  const depths: number[] = [];
-  tokens.reduce((depth, token) => {
-    const next = depth + (token.kind === "other" ? (BRACKET_DEPTH[token.text] ?? 0) : 0);
-    depths.push(next);
-    return next;
-  }, 0);
-  return depths;
-}
-
-/** `formula` moved by `offset`, `prefix` written before each reference that starts without a sheet. Text in square
- *  brackets (a table's column, `Table1[A1]`) is a name, not a reference, and is left alone. */
-function movedWithPrefix(formula: string, offset: Offset, prefix: string): string {
+/** `formula` moved by `offset`, each reference without a sheet put on `sheet`, so it reads the same from any sheet. */
+export function movedFormula(formula: string, offset: Offset, sheet: string): string {
   const tokens = formulaTokens(formula.replace(/^=/, ""));
-  const depths = bracketDepths(tokens);
+  const prefix = `${quotedSheetName(sheet)}!`;
   const pieces = tokens.map((token, index) => {
-    const part = (depths[index] ?? 0) > 0 ? null : referencePart(tokens, index);
+    const part = referencePart(tokens, index);
     if (part === null) return token.text;
     const moved = movedPart(token.text, part, offset);
     if (moved === null) return REF_ERROR;
@@ -89,12 +74,6 @@ function movedWithPrefix(formula: string, offset: Offset, prefix: string): strin
   });
   return `=${pieces.join("")}`;
 }
-
-/** `formula` moved by `offset`, each reference without a sheet put on `sheet`, so it reads the same from any sheet. */
-export const movedFormula = (formula: string, offset: Offset, sheet: string): string => movedWithPrefix(formula, offset, `${quotedSheetName(sheet)}!`);
-
-/** `formula` moved by `offset` on the sheet it is written on: its references keep their sheets as written. */
-export const movedInPlace = (formula: string, offset: Offset): string => movedWithPrefix(formula, offset, "");
 
 const quoted = (text: string): string => `"${text.replaceAll('"', '""')}"`;
 

@@ -6,8 +6,7 @@ import assert from "node:assert/strict";
 import { shiftedConditionalFormats } from "../../src/core/conditionalFormatShift.ts";
 import { withAxisChange } from "../../src/core/axisEdit.ts";
 import { readArea } from "../../src/core/conditionalFormat.ts";
-import { movedInPlace } from "../../src/core/ruleFormula.ts";
-import { withReferencesShifted, type SheetAxisChange } from "../../src/engine/referenceShift.ts";
+import { withReferencesOffset, withReferencesShifted, type SheetAxisChange } from "../../src/engine/referenceShift.ts";
 import { indexToColumn } from "../../src/engine/parser.ts";
 import { isRecord } from "../../src/engine/guards.ts";
 import { pick, seededRandom, type Random } from "../engine/seededRandom.ts";
@@ -218,7 +217,7 @@ describe("shiftedConditionalFormats — generated against a model", () => {
       const first = kept[0]?.old ?? 0;
       const distance = first - (at.axis === "row" ? box.top : box.left);
       const offset = at.axis === "row" ? { rows: distance, cols: 0 } : { rows: 0, cols: distance };
-      assert.equal(textOfRule(out, "formula"), withReferencesShifted(movedInPlace(formula, offset), HOME, at), context);
+      assert.equal(textOfRule(out, "formula"), withReferencesShifted(withReferencesOffset(formula, offset), HOME, at), context);
     });
   });
   it(`gives back every rule when rows or columns are inserted and then deleted (seed ${baseSeed + 1})`, () => {

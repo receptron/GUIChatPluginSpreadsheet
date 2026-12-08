@@ -5,9 +5,8 @@
 // cell is deleted it is first rewritten for the first cell that survives. Pure.
 
 import { isRecord } from "../engine/guards";
-import { withReferencesShifted, type FormulaHome, type SheetAxisChange } from "../engine/referenceShift";
+import { withReferencesOffset, withReferencesShifted, type CellOffset, type FormulaHome, type SheetAxisChange } from "../engine/referenceShift";
 import { readArea } from "./conditionalFormat";
-import { movedInPlace, type Offset } from "./ruleFormula";
 
 const FORMULA_KEYS = ["formula", "value", "value2"] as const;
 const DELETED = "#REF!";
@@ -15,7 +14,7 @@ const DELETED = "#REF!";
 const ANY_SHEET_ROWS = 1;
 
 /** How far the rule's top-left cell moves to the first surviving cell when the change deletes it; none otherwise. */
-function survivorOffset(range: unknown, home: FormulaHome, change: SheetAxisChange): Offset {
+function survivorOffset(range: unknown, home: FormulaHome, change: SheetAxisChange): CellOffset {
   const area = readArea(range, ANY_SHEET_ROWS);
   if (area === null || change.kind !== "delete" || home.sheet !== change.sheet) return { rows: 0, cols: 0 };
   const first = (change.axis === "row" ? area.top : area.left) + 1;
@@ -25,11 +24,11 @@ function survivorOffset(range: unknown, home: FormulaHome, change: SheetAxisChan
 }
 
 /** A rule's formula text moved; text not written as a formula, and a value that is no formula, kept as it is. */
-function shiftedFormula(raw: unknown, key: (typeof FORMULA_KEYS)[number], offset: Offset, home: FormulaHome, change: SheetAxisChange): unknown {
+function shiftedFormula(raw: unknown, key: (typeof FORMULA_KEYS)[number], offset: CellOffset, home: FormulaHome, change: SheetAxisChange): unknown {
   if (typeof raw !== "string") return raw;
   const written = raw.startsWith("=");
   if (!written && key !== "formula") return raw;
-  const anchored = offset.rows === 0 && offset.cols === 0 ? `=${raw.replace(/^=/, "")}` : movedInPlace(raw, offset);
+  const anchored = withReferencesOffset(`=${raw.replace(/^=/, "")}`, offset);
   const shifted = withReferencesShifted(anchored, home, change);
   return written ? shifted : shifted.slice(1);
 }
