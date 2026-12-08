@@ -1,11 +1,11 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { hostContext, memoryFiles } from "./memoryFiles.js";
 import { executeSpreadsheet, pluginCore } from "../../src/core/plugin.js";
 import type { CustomFunctionSpec } from "../../src/engine/customFunctionSpecs.js";
 import { executeSpreadsheetDispatch, isSpreadsheetDispatchArgs } from "../../src/core/dispatch.js";
 import type { SpreadsheetDispatchArgs, SpreadsheetSheet } from "../../src/core/types.js";
-import { hostContext, memoryFiles } from "./memoryFiles.js";
 
 const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
 

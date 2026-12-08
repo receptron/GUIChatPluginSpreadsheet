@@ -39,3 +39,12 @@ export function isSpreadsheetArtifactPath(value: unknown): value is string {
 /** `artifacts/spreadsheets/…` → `spreadsheets/…`. Assumes the input passed
  *  `isSpreadsheetArtifactPath`. */
 export const toArtifactsRelative = (filePath: string): string => filePath.slice(ARTIFACTS_ROOT.length + 1);
+
+const CSV_FILE = /\.(?:csv|tsv|txt)$/i;
+
+/** True for a workspace-relative path inside `artifacts/` naming a `.csv`, `.tsv` or `.txt` file, with
+ *  no traversal, empty, or backslash segments: a file `files.artifacts` can read for a CSV import. */
+export function isArtifactsCsvPath(value: string): boolean {
+  if (!value.startsWith(`${ARTIFACTS_ROOT}/`) || !CSV_FILE.test(value) || value.includes("\\")) return false;
+  return !value.split("/").some((segment) => UNSAFE_SEGMENTS.has(segment));
+}

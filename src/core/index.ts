@@ -16,6 +16,8 @@ export type {
   SpreadsheetEditArgs,
   SpreadsheetEdit,
   SpreadsheetEditCell,
+  CsvSheet,
+  CsvSource,
   SpreadsheetDispatchArgs,
   SpreadsheetFileData,
 } from "./types";

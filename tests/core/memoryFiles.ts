@@ -1,4 +1,4 @@
-// An in-memory `files.artifacts` and the host context that carries it, for tests of the tool's file I/O.
+// An in-memory host for tool calls: `files.artifacts` backed by a map, and the context that carries it.
 
 import type { FileOps, ToolContext } from "gui-chat-protocol";
 
@@ -18,7 +18,7 @@ export function memoryFiles(initial: Record<string, string> = {}): FileOps & { s
       store.set(rel, typeof content === "string" ? content : new TextDecoder().decode(content));
     },
     readDir: async () => [],
-    stat: async () => ({ mtimeMs: 0, size: 0 }),
+    stat: async (rel) => ({ mtimeMs: 0, size: (await read(rel)).length }),
     exists: async (rel) => store.has(rel),
     unlink: async (rel) => {
       store.delete(rel);
