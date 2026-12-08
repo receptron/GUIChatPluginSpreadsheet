@@ -114,6 +114,7 @@ const defaultStops = (count: number): Threshold[] =>
 
 function readScale(raw: Record<string, unknown>): Read<RuleKind> {
   const written = raw["colors"];
+  if (written !== undefined && !Array.isArray(written)) return fail(`colors ${shown(written)} is not a list of colours`);
   const colours = Array.isArray(written) ? written.map(readColour) : (DEFAULT_SCALE[3] ?? []);
   if (colours.length !== 2 && colours.length !== 3) return fail("colors needs two or three colours");
   if (!colours.every((colour): colour is StyleColour => colour !== null)) return fail(`colors ${shown(written)} holds a value that is no colour`);

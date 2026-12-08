@@ -107,6 +107,8 @@ describe("readConditionalFormats", () => {
       [{ range: "A1", type: "formula", formula: "", style: { bold: true } }, /formula "" is no text/],
       [{ range: "A1", type: "containsText", style: { bold: true } }, /text undefined is no text/],
       [{ range: "A1", type: "colorScale", colors: ["red"] }, /two or three colours/],
+      [{ range: "A1", type: "colorScale", colors: "red" }, /colors "red" is not a list of colours/],
+      [{ range: "A1", type: "colorScale", colors: null }, /colors null is not a list of colours/],
       [{ range: "A1", type: "colorScale", stops: [{ type: "min" }] }, /one threshold per colour/],
       [
         { range: "A1", type: "colorScale", colors: ["red", "blue"], stops: [{ type: "min" }, { type: "percent", value: 120 }] },
