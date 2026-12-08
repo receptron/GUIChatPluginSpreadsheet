@@ -13,6 +13,7 @@ import { spreadsheetArtifactPath } from "./paths";
 import { loadCustomFunctions } from "../engine/customFunctions";
 import { calculationErrors, calculationErrorsNote, ERROR_SAMPLES } from "./calculationErrors";
 import { sheetNameNote, sheetNameProblems } from "./sheetNameRules";
+import { mergedCellsNote, withWorkbookMerges } from "./mergedCells";
 import { sheetProblem } from "./sheetProblems";
 import { withHolesAsNull } from "./sheetGuards";
 import { explainCells, explainCellsNote } from "./explainCells";
@@ -120,11 +121,12 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
 export const executeSpreadsheet = async (context: ToolContext, args: SpreadsheetArgs): Promise<ToolResult<SpreadsheetToolData, never>> => {
   const { title } = args;
   const artifacts = artifactsFileOps(context);
-  const { sheets, note: csvNote } = await sheetsFromCsv(parseSheets(args.sheets), artifacts);
-  validateSheets(sheets);
+  const { sheets: loaded, note: csvNote } = await sheetsFromCsv(parseSheets(args.sheets), artifacts);
+  validateSheets(loaded);
+  const { sheets, reports: merges } = withWorkbookMerges(loaded);
 
   const instructions = "Acknowledge that the spreadsheet has been created and is displayed to the user.";
-  const functionNote = csvNote + (await workbookNotes(sheets, askedOf(args)));
+  const functionNote = csvNote + mergedCellsNote(merges) + (await workbookNotes(sheets, askedOf(args)));
   if (!artifacts) {
     return { message: `Created spreadsheet: ${title}${functionNote}`, title, data: { sheets }, instructions };
   }

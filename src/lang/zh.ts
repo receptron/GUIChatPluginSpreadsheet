@@ -53,6 +53,7 @@ const zh: Messages = {
   filterBlank: "（空白）",
   filterMore: (count) => `还有 ${count} 项；输入以缩小列表`,
   filterDone: "完成",
+  mergedRowsNoSort: "此工作表有跨行合并的单元格，因此无法对其行排序或筛选。",
 };
 
 export default zh;

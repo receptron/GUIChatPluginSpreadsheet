@@ -11,6 +11,7 @@ import { readCellStyle, type CellStyle } from "../core/cellStyle";
 import { isRecord } from "../engine/guards";
 import { withCellStylesXml, type SheetStyles } from "./xlsxStyles";
 import { rewrittenPackage } from "./xlsxPackage";
+import { withMerges } from "./worksheetMerges";
 import { readConditionalFormats, type ConditionalFormat } from "../core/conditionalFormat";
 import { withConditionalFormatsXml } from "./xlsxConditionalFormats";
 
@@ -32,9 +33,9 @@ export function sheetForExport(sheet: SheetData, sheets: SheetData[], { customFu
 export function workbookForExcel(sheets: SpreadsheetSheet[], options: DownloadOptions): XLSX.WorkBook {
   const workbook = XLSX.utils.book_new();
   const engineSheets: SheetData[] = sheets.map((sheet) => ({ name: sheet.name, data: normalizeData(sheet.data) }));
-  engineSheets.forEach((sheet) => {
+  engineSheets.forEach((sheet, index) => {
     const { cells, range } = xlsxCells(sheetForExport(sheet, engineSheets, options));
-    XLSX.utils.book_append_sheet(workbook, { ...cells, "!ref": range ?? "A1" }, sheet.name);
+    XLSX.utils.book_append_sheet(workbook, withMerges({ ...cells, "!ref": range ?? "A1" }, sheets[index]?.merges), sheet.name);
   });
   return workbook;
 }

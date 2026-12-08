@@ -116,6 +116,19 @@ A cell takes an optional `s` beside `v` and `f`, saved with the workbook, drawn 
 
 A part that cannot be read (a colour name outside the list, an unknown key) is left out, the rest of the style is drawn, and the reply to the tool call names it. A cell's number format colour (`#,##0;[Red]-#,##0`, `[Blue]`, `[Color10]`) draws its value in the colour of the section it is shown with, over the style's text colour, as in Excel; text takes the colour of the format's text section. On the dark theme black, red and blue text on the card's own background is drawn lighter to stay readable; on a fill, colours are drawn as written, and a fill with no text colour gets black or white text, whichever reads on it. Editing a cell's value on the card keeps its style.
 
+## Merged cells
+
+A sheet takes an optional `merges` list beside `name` and `data`: blocks of cells joined into one, as Excel's Merge & Center joins them, each an A1 range on the sheet itself.
+
+```json
+{"name": "Report", "data": [[{"v": "Quarterly sales", "s": {"bold": true, "align": "center"}}], ...], "merges": ["A1:D1"]}
+```
+
+- The block shows its top-left cell's value; its other cells are blank, and formulas read them as blank (`=COUNTA(A1:D1)` is 1). A value written in a covered cell is dropped, as Excel keeps only the top-left value, and the reply says which cells lost theirs.
+- A range of one cell, a range off Excel's grid, or a block overlapping an earlier one is not merged, and the reply says why.
+- The card draws each block as one cell. Sorting and filtering move or hide single rows, so on a sheet with a block merged across rows the column letters do not sort and no filter buttons are drawn.
+- Download to Excel writes the merges, so Excel opens the file with the same blocks merged.
+
 ## Conditional formats
 
 A sheet takes an optional `conditionalFormats` list beside `name` and `data`, saved with the workbook, drawn on the card over each cell's style and written to the Excel download as Excel conditional formats:

@@ -13,6 +13,7 @@ import { calculateWith } from "../engine/customFunctions";
 import { escapeHtml } from "./htmlText";
 import { TABLE_ID, withHeadings } from "./sheetHeadings";
 import { shownWorksheet } from "./shownSheet";
+import { withMerges } from "./worksheetMerges";
 import type { useCustomFunctions } from "./useCustomFunctions";
 
 // `normalizeData` is the engine's own reader for the stored cell forms (bare
@@ -66,7 +67,7 @@ export function useRenderedTable({ resolvedSheets, activeSheetIndex, customFunct
       // Calculate formulas first with sheet name for cross-sheet references
       const calculated = calculateFormulas(sheet.data, sheet.name);
 
-      const worksheet = shownWorksheet(calculated.data);
+      const worksheet = withMerges(shownWorksheet(calculated.data), sheet.merges);
 
       // Generate HTML table, with column letters and row numbers around it and error cells marked
       const table = withHeadings(XLSX.utils.sheet_to_html(worksheet, { id: TABLE_ID, editable: false }));
