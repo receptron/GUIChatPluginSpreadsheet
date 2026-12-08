@@ -34,7 +34,8 @@ export function withAutoFilter(worksheet: XLSX.WorkSheet, filter: SheetAutoFilte
 }
 
 // XML 1.0 holds no control character but tab, line feed and carriage return, nor U+FFFE and U+FFFF;
-// OOXML writes each as _xHHHH_.
+// OOXML writes each as _xHHHH_. A literal `_x0001_` is left as it is, as SheetJS leaves it in the cell, so
+// Excel reads a filter value back exactly as it reads the cell it matches.
 const XML_CONTROLS_ALLOWED: ReadonlySet<number> = new Set([0x09, 0x0a, 0x0d]);
 const FIRST_PRINTABLE = 0x20;
 const NON_CHARACTERS: ReadonlySet<number> = new Set([0xfffe, 0xffff]);
