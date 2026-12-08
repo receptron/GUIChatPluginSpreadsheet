@@ -31,7 +31,13 @@ const WORKBOOKS: [string, (count: number) => unknown][] = [
   ["sheet names Excel does not allow", (count) => Array.from({ length: count }, (_, index) => ({ name: `a/${index}`, data: DATA }))],
   [
     "pivot fields missing from the header row",
-    (count) => [{ name: "S", data: DATA, pivots: [{ source: "A1:B2", at: "D1", rows: Array.from({ length: count }, (_, index) => `f${index}`), values: [{ field: "h", function: "sum" }] }] }],
+    (count) => [
+      {
+        name: "S",
+        data: DATA,
+        pivots: [{ source: "A1:B2", at: "D1", rows: Array.from({ length: count }, (_, index) => `f${index}`), values: [{ field: "h", function: "sum" }] }],
+      },
+    ],
   ],
 ];
 
