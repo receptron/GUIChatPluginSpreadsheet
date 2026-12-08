@@ -82,7 +82,11 @@ describe("withAxisChange", () => {
     const sheets: SpreadsheetSheet[] = [{ name: "S", data: [[1, "", ""]] }];
     assert.match(String(withAxisChange(sheets, change("S", "column", "insert", 1, 16384))), /push written cells past/);
     assert.ok(Array.isArray(withAxisChange(sheets, change("S", "column", "insert", 1, 16383))));
-    assert.ok(Array.isArray(withAxisChange(sheets, change("S", "column", "insert", 2, 16384 - 1))));
+    assert.ok(Array.isArray(withAxisChange(sheets, change("S", "column", "insert", 2, 16384))));
+    const wide: SpreadsheetSheet[] = [{ name: "S", data: [["", "", 1]] }];
+    assert.match(String(withAxisChange(wide, change("S", "column", "insert", 1, 16382))), /push written cells past/);
+    assert.ok(Array.isArray(withAxisChange(wide, change("S", "row", "insert", 1, 1048575))));
+    assert.match(String(withAxisChange(wide, change("S", "row", "insert", 1, 1048576))), /push written cells past/);
   });
 });
 
