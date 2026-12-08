@@ -74,6 +74,12 @@ describe("solveWhole", () => {
     assert.deepEqual(result.kind === "optimal" ? [result.x, result.value] : result, [[0, 1, 1, 1], 21]);
   });
 
+  it("says unbounded only when a whole point is feasible", () => {
+    const free = row([0, 1], ">=", 0);
+    assert.deepEqual(solveWhole({ objective: [0, 1], rows: [row([1, 0], "=", 0.5), free] }, [[1, 0]]), { kind: "infeasible" });
+    assert.deepEqual(solveWhole({ objective: [0, 1], rows: [row([1, 0], "=", 2), free] }, [[1, 0]]), { kind: "unbounded" });
+  });
+
   it("says infeasible when no whole point fits, and stops when told to", () => {
     assert.deepEqual(solveWhole({ objective: [1], rows: [row([1], ">=", 0.2), row([1], "<=", 0.8)] }, [[1]]), { kind: "infeasible" });
     assert.deepEqual(

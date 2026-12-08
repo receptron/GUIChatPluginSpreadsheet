@@ -47,12 +47,21 @@ function visit(program: LinearProgram, wholes: number[][], search: Search, extra
   search.pending.push([...extra, above], [...extra, below]);
 }
 
-/** Maximise the program with each of `wholes` · x a whole number, until `stopped` says so. */
-export function solveWhole(program: LinearProgram, wholes: number[][], stopped: () => boolean = () => false): LinearResult {
-  if (wholes.length === 0) return solveLinear(program, stopped);
+/** The depth-first search over the program's branches, until it ends, runs out of nodes, or `stopped` says so. */
+function branchAndBound(program: LinearProgram, wholes: number[][], stopped: () => boolean): LinearResult {
   const search: Search = { best: null, ended: null, nodes: 0, pending: [[]] };
   while (search.pending.length > 0 && search.nodes < BRANCH_NODES && !stopped()) visit(program, wholes, search, search.pending.pop() ?? [], stopped);
   if (search.ended !== null) return { kind: search.ended };
   if (search.pending.length > 0) return { kind: "limit" };
   return search.best === null ? { kind: "infeasible" } : { kind: "optimal", ...search.best };
+}
+
+/** Maximise the program with each of `wholes` · x a whole number, until `stopped` says so. An unbounded
+ *  relaxation means the program is unbounded only when some whole point is feasible, so that is checked. */
+export function solveWhole(program: LinearProgram, wholes: number[][], stopped: () => boolean = () => false): LinearResult {
+  if (wholes.length === 0) return solveLinear(program, stopped);
+  const result = branchAndBound(program, wholes, stopped);
+  if (result.kind !== "unbounded") return result;
+  const feasible = branchAndBound({ objective: program.objective.map(() => 0), rows: program.rows }, wholes, stopped);
+  return feasible.kind === "optimal" ? result : feasible;
 }

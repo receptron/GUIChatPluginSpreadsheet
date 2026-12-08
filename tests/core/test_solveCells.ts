@@ -206,6 +206,13 @@ describe("a solve that finds nothing says why", () => {
     assert.match(solveOne(sheets, { objective: "C1", goal: "min", changing: ["A1:B1"], nonNegative: false }), /S!C1 can fall without limit/);
   });
 
+  it("for whole-number constraints no values meet, though the objective has no limit without them", () => {
+    assert.match(
+      solveOne(sheets, { objective: "C1", goal: "max", changing: ["A1:B1"], constraints: ["A1 = 0.5", "A1 int"] }),
+      /: no solution: no values of the changing cells meet every constraint/,
+    );
+  });
+
   it("for an objective that is no number, and whole numbers in a model that is not linear", () => {
     assert.match(
       solveOne(sheets, { objective: "E1", goal: "max", changing: ["A1"] }),
