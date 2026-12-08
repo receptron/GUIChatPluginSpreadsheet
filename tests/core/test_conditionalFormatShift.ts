@@ -94,6 +94,10 @@ describe("shiftedConditionalFormats — values and kinds", () => {
     const rules = [{ range: "C2:C9", type: "colorScale", colors: ["#f8696b", "#63be7b"] }];
     assert.deepEqual(shifted(rules, change("row", "delete", 3, 2)), [{ ...rules[0], range: "C2:C7" }]);
   });
+  it("re-anchors a 3-D reference's cell and keeps its sheet span as written", () => {
+    const out = shifted([rule({ range: "A2:A5", formula: "=Jan:Mar!A2>A2" })], change("row", "delete", 2, 1));
+    assert.deepEqual(out, [rule({ range: "A2:A4", formula: "=Jan:Mar!A3>A2" })]);
+  });
   it("leaves text in quotes inside a formula alone", () => {
     const out = shifted([rule({ range: "A2:A5", formula: '=A2="B2"' })], change("row", "insert", 1, 1));
     assert.deepEqual(out, [rule({ range: "A3:A6", formula: '=A3="B2"' })]);
@@ -112,7 +116,7 @@ describe("shiftedConditionalFormats — other sheets", () => {
 });
 
 describe("shiftedConditionalFormats — what it cannot read", () => {
-  it("keeps anything that is not a list, and any entry that is not a rule", () => {
+  it("keeps anything that is not a list, and any entry that is not an object", () => {
     const at = change("row", "insert", 1, 1);
     [undefined, null, "rules", { range: "A1" }].forEach((raw) => assert.deepEqual(shifted(raw, at), raw));
     assert.deepEqual(shifted([null, 3, "x"], at), [null, 3, "x"]);

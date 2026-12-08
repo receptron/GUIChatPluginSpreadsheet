@@ -9,6 +9,8 @@ describe("movedFormula", () => {
     assert.equal(movedFormula("=SUM(B2:B4)>AVERAGE($B$2:$B$9)", { rows: 1, cols: 0 }, "S"), "=SUM(S!B3:B5)>AVERAGE(S!$B$2:$B$9)");
     assert.equal(movedFormula("=COUNTIF(A:A,A2)>1", { rows: 3, cols: 1 }, "S"), "=COUNTIF(S!B:B,S!B5)>1");
     assert.equal(movedFormula("=SUM(2:2)", { rows: 1, cols: 0 }, "S"), "=SUM(S!3:3)");
+    assert.equal(movedFormula("=Jan:Mar!A2>A2", { rows: 1, cols: 0 }, "S"), "=Jan:Mar!A3>S!A3");
+    assert.equal(movedFormula("=SUM(A:B)+Jan:Mar!B1", { rows: 0, cols: 1 }, "S"), "=SUM(S!B:C)+Jan:Mar!C1");
   });
 
   it("puts each bare reference on the rule's sheet, quoting a name that needs it, and leaves a qualified one on its sheet", () => {

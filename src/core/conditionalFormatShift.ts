@@ -41,7 +41,7 @@ function shiftedRange(range: unknown, home: FormulaHome, change: SheetAxisChange
   return shifted !== range && shifted.endsWith(DELETED) ? null : shifted;
 }
 
-/** One rule after the change, in a list; an empty list when its range is gone. */
+/** One rule after the change, in a list; an empty list when its range is gone. An entry that is not an object is kept. */
 function shiftedRule(rule: unknown, home: FormulaHome, change: SheetAxisChange): unknown[] {
   if (!isRecord(rule)) return [rule];
   const range = shiftedRange(rule["range"], home, change);

@@ -39,7 +39,8 @@ function referencePart(tokens: readonly FormulaToken[], index: number): "cell" |
   if (token === undefined || isOther(tokens[index + 1], "(") || isOther(tokens[index + 1], "!")) return null;
   if (token.kind === "word" && CELL.test(token.text)) return "cell";
   const partner = isOther(tokens[index + 1], ":") ? tokens[index + 2] : isOther(tokens[index - 1], ":") ? tokens[index - 2] : undefined;
-  if (partner === undefined) return null;
+  // `Jan:Mar!A1` names sheets, not columns.
+  if (partner === undefined || isOther(tokens[index + 3], "!")) return null;
   if (token.kind === "word" && COLUMN.test(token.text) && COLUMN.test(partner.text)) return "column";
   return ROW.test(token.text) && ROW.test(partner.text) ? "row" : null;
 }
