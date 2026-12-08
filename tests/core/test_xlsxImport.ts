@@ -2,9 +2,9 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { ToolContext } from "gui-chat-protocol";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
-import { MAX_XLSX_MB, withOpenedSheets } from "../../src/core/xlsxImport.js";
+import { MAX_XLSX_MB, MAX_XLSX_UNPACKED_MB, withOpenedSheets } from "../../src/core/xlsxImport.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
-import { bytesFiles, filesContext, xlsxBytes } from "./xlsxBooks.js";
+import { bytesFiles, filesContext, withDeclaredSize, xlsxBytes } from "./xlsxBooks.js";
 
 const FILE = "artifacts/uploads/budget.xlsx";
 const REL = "uploads/budget.xlsx";
@@ -99,6 +99,15 @@ describe("executeSpreadsheet with xlsx: opening an Excel file", () => {
     await assert.rejects(open({ xlsx: { file: "artifacts/b.xlsx" } }, context), /artifacts\/b\.xlsx could not be read as an \.xlsx workbook/);
     await assert.rejects(open({ xlsx: { file: "artifacts/c.xlsx" } }, context), /artifacts\/c\.xlsx is \d+ bytes; opening a workbook reads at most \d+/);
     await assert.rejects(open({ xlsx: { file: "artifacts/d.xlsx" } }, context), /not a zip package/);
+  });
+
+  it("refuses a small file whose package declares it unpacks past the limit, before unpacking it", async () => {
+    const bomb = withDeclaredSize(budget, MAX_XLSX_UNPACKED_MB * BYTES_PER_MB + 1);
+    const context = filesContext(bytesFiles({ "bomb.xlsx": bomb }));
+    await assert.rejects(
+      open({ xlsx: { file: "artifacts/bomb.xlsx" } }, context),
+      /artifacts\/bomb\.xlsx unpacks to \d+ bytes; opening a workbook unpacks at most \d+/,
+    );
   });
 
   it("refuses bytes past the size limit even when the host's stat reports fewer", async () => {

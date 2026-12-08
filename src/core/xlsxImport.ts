@@ -5,6 +5,7 @@ import type { FileOps } from "gui-chat-protocol";
 import { errorMessage, isRecord } from "../engine/guards";
 import { isArtifactsXlsxPath, toArtifactsRelative } from "./paths";
 import { droppedFeatures } from "./xlsxDropped";
+import { zipUnpackedBytes } from "./zipSize";
 import { xlsxImportNote } from "./xlsxImportNote";
 import { workbookImport, type StoredXlsxWorkbook } from "./xlsxWorkbook";
 import type { SpreadsheetSheet } from "./types";
@@ -13,6 +14,9 @@ import type { SpreadsheetSheet } from "./types";
 export const MAX_XLSX_MB = 16;
 const BYTES_PER_MB = 1024 * 1024;
 const MAX_XLSX_BYTES = MAX_XLSX_MB * BYTES_PER_MB;
+/** The most a workbook's package may unpack to, in megabytes: a small file can unpack to far more than it holds. */
+export const MAX_XLSX_UNPACKED_MB = 256;
+const MAX_XLSX_UNPACKED_BYTES = MAX_XLSX_UNPACKED_MB * BYTES_PER_MB;
 // Every .xlsx is a zip package, which starts with the local file header "PK\x03\x04".
 const ZIP_SIGNATURE = [0x50, 0x4b, 0x03, 0x04];
 
@@ -64,9 +68,18 @@ function packageParts(parsed: unknown): Pick<ParsedPackage, "parts" | "partText"
   return { parts: Object.keys(files), partText };
 }
 
+/** Throws the sentence naming `file` unless `bytes` are a zip package that unpacks within the limit. */
+function checkPackage(file: string, bytes: Uint8Array): void {
+  if (!ZIP_SIGNATURE.every((byte, index) => bytes[index] === byte)) throw new Error(`${file} is not an .xlsx workbook: it is not a zip package`);
+  const unpacked = zipUnpackedBytes(bytes);
+  if (unpacked === null) throw new Error(`${file} could not be read as an .xlsx workbook: its zip directory is missing or damaged`);
+  if (unpacked > MAX_XLSX_UNPACKED_BYTES)
+    throw new Error(`${file} unpacks to ${unpacked} bytes; opening a workbook unpacks at most ${MAX_XLSX_UNPACKED_BYTES}`);
+}
+
 /** `bytes` parsed as an .xlsx package, or throws a sentence naming `file`. SheetJS is loaded only when a call opens a file. */
 async function parsedPackage(file: string, bytes: Uint8Array): Promise<ParsedPackage> {
-  if (!ZIP_SIGNATURE.every((byte, index) => bytes[index] === byte)) throw new Error(`${file} is not an .xlsx workbook: it is not a zip package`);
+  checkPackage(file, bytes);
   const XLSX = await import("xlsx");
   try {
     const workbook = XLSX.read(bytes, { type: "array", cellFormula: true, cellNF: true, xlfn: true, bookFiles: true, cellDates: false, cellHTML: false });

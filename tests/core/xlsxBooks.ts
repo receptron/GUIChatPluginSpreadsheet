@@ -44,3 +44,16 @@ export const filesContext = (artifacts: FileOps): ToolContext => {
   const context: ToolContext & { files: { artifacts: FileOps } } = { files: { artifacts } };
   return context;
 };
+
+const ENTRY_SIGNATURE = [0x50, 0x4b, 0x01, 0x02];
+const ENTRY_UNPACKED_SIZE = 24;
+
+/** Where the first entry of a zip package's directory starts. */
+export const firstEntryAt = (bytes: Uint8Array): number => bytes.findIndex((_, at) => ENTRY_SIGNATURE.every((byte, index) => bytes[at + index] === byte));
+
+/** `bytes` with the first directory entry's declared unpacked size set to `size`, as a zip bomb could declare it. */
+export function withDeclaredSize(bytes: Uint8Array, size: number): Uint8Array {
+  const changed = bytes.slice();
+  new DataView(changed.buffer).setUint32(firstEntryAt(changed) + ENTRY_UNPACKED_SIZE, size, true);
+  return changed;
+}
