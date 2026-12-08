@@ -28,10 +28,20 @@
               />
               <span v-if="findQuery !== ''" :class="FIND_COUNT_CLASSES" aria-live="polite">{{ findStatus }}</span>
             </div>
-            <button class="undo-btn" :class="HISTORY_BUTTON_CLASSES" :disabled="!canUndo" :title="t.undo" :aria-label="t.undo" @click="undoEdit">
+            <button
+              class="replace-toggle"
+              :class="ICON_BUTTON_CLASSES"
+              :aria-pressed="replaceOpen"
+              :title="t.findReplace"
+              :aria-label="t.findReplace"
+              @click="toggleReplace"
+            >
+              <span class="material-icons text-[18px]" aria-hidden="true">find_replace</span>
+            </button>
+            <button class="undo-btn" :class="ICON_BUTTON_CLASSES" :disabled="!canUndo" :title="t.undo" :aria-label="t.undo" @click="undoEdit">
               <span class="material-icons text-[18px]" aria-hidden="true">undo</span>
             </button>
-            <button class="redo-btn" :class="HISTORY_BUTTON_CLASSES" :disabled="!canRedo" :title="t.redo" :aria-label="t.redo" @click="redoEdit">
+            <button class="redo-btn" :class="ICON_BUTTON_CLASSES" :disabled="!canRedo" :title="t.redo" :aria-label="t.redo" @click="redoEdit">
               <span class="material-icons text-[18px]" aria-hidden="true">redo</span>
             </button>
             <button
@@ -49,6 +59,26 @@
               <span class="material-icons text-[16px]" aria-hidden="true">download</span>
               {{ t.csv }}
             </button>
+          </div>
+
+          <div v-if="replaceOpen" :class="REPLACE_BAR_CLASSES">
+            <input
+              v-model="replacement"
+              type="text"
+              :class="FIND_INPUT_CLASSES"
+              :placeholder="t.replaceWith"
+              :aria-label="t.replaceWith"
+              @keydown.enter.prevent="replaceCurrent"
+            />
+            <button class="replace-btn" :class="REPLACE_BUTTON_CLASSES" :disabled="!currentFound" @click="replaceCurrent">{{ t.replace }}</button>
+            <button class="replace-all-btn" :class="REPLACE_BUTTON_CLASSES" :disabled="foundCells.length === 0" @click="replaceAll">
+              {{ t.replaceAll }}
+            </button>
+            <label :class="REPLACE_OPTION_CLASSES"><input v-model="findMatchCase" type="checkbox" />{{ t.matchCase }}</label>
+            <label :class="REPLACE_OPTION_CLASSES"><input v-model="findWholeCell" type="checkbox" />{{ t.entireCell }}</label>
+            <span v-if="lastReplaceCount" :class="FIND_COUNT_CLASSES" aria-live="polite">{{
+              t.replaceDone(lastReplaceCount.replaced, lastReplaceCount.refused)
+            }}</span>
           </div>
 
           <div v-if="fileChangedNotice" class="mb-2 rounded-md bg-[var(--ss-notice-bg)] px-3 py-2 text-[13px] text-[var(--ss-notice-text)]">
@@ -157,7 +187,10 @@ import {
   FIND_CLASSES,
   FIND_COUNT_CLASSES,
   FIND_INPUT_CLASSES,
-  HISTORY_BUTTON_CLASSES,
+  ICON_BUTTON_CLASSES,
+  REPLACE_BAR_CLASSES,
+  REPLACE_BUTTON_CLASSES,
+  REPLACE_OPTION_CLASSES,
   SELECTION_STATUS_CLASSES,
   SELECTION_VALUE_CLASSES,
   SOURCE_CLASSES,
@@ -182,6 +215,7 @@ import { useCellSelection } from "./useCellSelection";
 import { useActiveCalculation } from "./useActiveCalculation";
 import { useFind } from "./useFind";
 import { useEditHistory } from "./useEditHistory";
+import { useReplace } from "./useReplace";
 import { historyShortcut } from "./historyShortcut";
 import { isOwnInlineEcho } from "./fileFollow";
 import type { Edit } from "./editHistory";
@@ -290,6 +324,11 @@ function showSteppedEdit(edit: Edit) {
     activeSheetIndex.value = sheet;
     return;
   }
+  refreshCellEditor();
+}
+
+/** An open cell editor reads its cell again, after a step or a replace wrote over it. */
+function refreshCellEditor() {
   const cell = miniEditorCell.value;
   if (miniEditorOpen.value && cell) openMiniEditor(cell.row, cell.col);
 }
@@ -368,12 +407,46 @@ const shownHtml = computed(() => {
 
 const {
   query: findQuery,
+  matchCase: findMatchCase,
+  wholeCell: findWholeCell,
+  options: findOptions,
   matches: foundCells,
   currentIndex: findIndex,
   current: currentFound,
   step: stepFind,
+  goOnAfter: findAfter,
   clear: clearFind,
 } = useFind({ texts, storedData, hiddenRows });
+
+// Replace in the matches (replaceCells.ts); each replace is saved as an edit, so it can be undone.
+const {
+  replacement,
+  lastCount: lastReplaceCount,
+  replaceCurrent,
+  replaceAll,
+} = useReplace({
+  editableData,
+  activeSheetIndex,
+  query: findQuery,
+  options: findOptions,
+  matches: foundCells,
+  current: currentFound,
+  goOnAfter: findAfter,
+  saveEdit: async (before, after) => {
+    const saved = editHistory.saveEdit(before, after);
+    // The editors hold the replaced sheets at once; the save to the host follows.
+    refreshCellEditor();
+    await saved;
+  },
+});
+const replaceOpen = ref(false);
+// The options live in the replace bar, so closing it takes them away rather than leaving them hidden.
+function toggleReplace() {
+  replaceOpen.value = !replaceOpen.value;
+  if (replaceOpen.value) return;
+  findMatchCase.value = false;
+  findWholeCell.value = false;
+}
 const findStatus = computed(() => (foundCells.value.length === 0 ? t.value.findNoMatch : t.value.findPosition(findIndex.value + 1, foundCells.value.length)));
 
 // Download as Excel file

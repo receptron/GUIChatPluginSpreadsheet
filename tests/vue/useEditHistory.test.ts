@@ -1,81 +1,18 @@
 // Undo and redo wired as the View wires them: the cell editor's save records an edit, and each step is
-// saved through useSheetFile to a fake host that keeps the file and its version, as the real one does.
+// saved through useSheetFile to a fake host (fakeSheetHost.ts) that keeps the file and its version.
 
 import { describe, expect, it } from "vitest";
-import { ref } from "vue";
-import type { BrowserPluginRuntime, SubscribeOptions, ToolResult } from "gui-chat-protocol/vue";
-import { useSheetFile } from "../../src/vue/useSheetFile";
-import { useEditHistory } from "../../src/vue/useEditHistory";
 import { useMiniEditor } from "../../src/vue/useMiniEditor";
-import { isRecord } from "../../src/engine/guards";
-import en from "../../src/lang/en";
-import type { SpreadsheetSheet, SpreadsheetToolData } from "../../src/core/types";
+import type { SpreadsheetSheet } from "../../src/core/types";
+import { openFileCard, settle } from "./fakeSheetHost";
 
-const PATH = "artifacts/spreadsheets/book.json";
 const original = (): SpreadsheetSheet[] => [{ name: "S", data: [[{ v: "agent" }, { v: 2 }]] }];
 const agents = (): SpreadsheetSheet[] => [{ name: "S", data: [[{ v: "newer" }, { v: 3 }]] }];
 const cellA1 = (sheets: SpreadsheetSheet[]): unknown => sheets[0]?.data[0]?.[0];
 
-function fakeHost(sheets: SpreadsheetSheet[]) {
-  const file = { sheets, version: 1 };
-  const listeners = new Map<string, () => void>();
-
-  const answer = (args: object): unknown => {
-    if (!isRecord(args) || args["kind"] === "loadSpreadsheet") return { data: { sheets: file.sheets, version: String(file.version) } };
-    if (args["baseVersion"] !== undefined && args["baseVersion"] !== String(file.version)) {
-      return { data: { conflict: true, sheets: file.sheets, version: String(file.version) } };
-    }
-    file.sheets = JSON.parse(JSON.stringify(args["sheets"]));
-    file.version += 1;
-    return { data: { sheets: PATH, version: String(file.version) } };
-  };
-  function dispatch(args: object): Promise<unknown>;
-  function dispatch<T>(args: object, parse: (raw: unknown) => T): Promise<T>;
-  async function dispatch<T>(args: object, parse?: (raw: unknown) => T): Promise<unknown> {
-    const raw = answer(args);
-    return parse ? parse(raw) : raw;
-  }
-  function subscribe(eventName: string, handler: (payload: unknown) => void): () => void;
-  function subscribe<T>(eventName: string, opts: SubscribeOptions<T>, handler: (payload: T) => void): () => void;
-  function subscribe(eventName: string, handler: unknown): () => void {
-    if (typeof handler === "function") listeners.set(eventName, () => handler(null));
-    return () => listeners.delete(eventName);
-  }
-  const runtime: BrowserPluginRuntime = {
-    pubsub: { subscribe },
-    locale: ref("en"),
-    log: { debug: () => undefined, info: () => undefined, warn: () => undefined, error: () => undefined },
-    openUrl: () => undefined,
-    dispatch,
-  };
-  /** An agent's write: the file changes, and the host tells the View only when `announce` is set. */
-  const agentWrites = (next: SpreadsheetSheet[], announce: boolean) => {
-    file.sheets = next;
-    file.version += 1;
-    if (announce) listeners.get(`file:${PATH}`)?.();
-  };
-  return { file, runtime, agentWrites };
-}
-
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-
 async function openCard(sheets: SpreadsheetSheet[]) {
-  const host = fakeHost(sheets);
-  const result: ToolResult<SpreadsheetToolData> = { toolName: "presentSpreadsheet", uuid: "u", message: "", data: { sheets: PATH } };
-  const activeSheetIndex = ref(0);
-  const card = useSheetFile({
-    runtime: host.runtime,
-    selectedResult: () => result,
-    messages: ref(en),
-    activeSheetIndex,
-    closeCellEditor: () => false,
-    onFileReplaced: () => history.clear(),
-    emitUpdate: () => undefined,
-  });
-  const history = useEditHistory({ editableData: card.editableData, persistSheets: card.persistSheets, afterStep: () => undefined });
+  const { host, card, history, activeSheetIndex } = await openFileCard(sheets);
   const editor = useMiniEditor({ editableData: card.editableData, activeSheetIndex, persistSheets: card.persistSheets, recordEdit: history.record });
-  await card.fetchSheets(false);
-  card.followFile(PATH);
   const typeIntoA1 = (text: string) => {
     editor.openMiniEditor(0, 0);
     editor.miniEditorType.value = "string";
