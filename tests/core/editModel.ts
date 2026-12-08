@@ -28,6 +28,8 @@ export interface ModelState {
   nextId: number;
   writes: Map<string, number>;
   clears: { id: number; top: number; left: number; bottom: number; right: number; edit: number }[];
+  /** The sheets an edit renamed: deleting one in the same call is refused. */
+  renamed: Set<number>;
   refused: boolean;
 }
 
@@ -86,6 +88,6 @@ export function noteClear(state: ModelState, clear: ModelState["clears"][number]
   state.clears.push(clear);
 }
 
-/** Whether any edit wrote or cleared the sheet `id`. */
+/** Whether any edit wrote, cleared or renamed the sheet `id`. */
 export const touched = (state: ModelState, id: number): boolean =>
-  [...state.writes.keys()].some((key) => key.startsWith(`${id}:`)) || state.clears.some((clear) => clear.id === id);
+  [...state.writes.keys()].some((key) => key.startsWith(`${id}:`)) || state.clears.some((clear) => clear.id === id) || state.renamed.has(id);

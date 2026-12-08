@@ -72,6 +72,7 @@ export function startingModel(random: Random): ModelState {
     nextId: names.length,
     writes: new Map(),
     clears: [],
+    renamed: new Set(),
     refused: false,
   };
   sheets.forEach((sheet) =>
@@ -216,6 +217,7 @@ function renameEdit(random: Random, state: ModelState): unknown {
     sheet.name = name;
     state.names.set(sheet.id, name);
     state.usedNames.add(name.toLowerCase());
+    state.renamed.add(sheet.id);
   }
   return { op: "renameSheet", sheet: written, name };
 }

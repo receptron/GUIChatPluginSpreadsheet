@@ -370,6 +370,13 @@ describe("applyWorkbookEdits: conflicting edits in one call", () => {
       ],
     ],
     [
+      "a rename of a sheet then its delete",
+      [
+        { op: "renameSheet", sheet: "Data", name: "Sales" },
+        { op: "deleteSheet", sheet: "Sales" },
+      ],
+    ],
+    [
       "an append onto a block written below the data",
       [
         { op: "set", cell: "Data!A4", v: "x" },
@@ -384,6 +391,14 @@ describe("applyWorkbookEdits: conflicting edits in one call", () => {
       assert.equal(problems.length, 1, problems.join(" | "));
       assert.match(problems[0] ?? "", /edits \d+ and \d+ conflict/);
     });
+  });
+
+  it("rewrites a formula an earlier edit wrote when a later edit renames the sheet it names", () => {
+    const result = applied([
+      { op: "set", cell: "Summary!A1", v: "=Data!A1" },
+      { op: "renameSheet", sheet: "Data", name: "Sales" },
+    ]);
+    assert.deepEqual(sheetNamed(result, "Summary").data[0]?.[0], { v: "=Sales!A1" });
   });
 
   it("accepts writes of neighbouring cells and a write to a sheet deleted and added again", () => {

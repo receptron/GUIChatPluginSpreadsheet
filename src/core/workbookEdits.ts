@@ -51,6 +51,8 @@ interface EditState {
   /** Which edit wrote each cell, by `id:row:col`. */
   writes: Map<string, { place: TrackedPlace; edit: number }>;
   clears: { id: number; area: CellArea; edit: number }[];
+  /** Which edit last renamed each sheet, by id. */
+  renames: Map<number, number>;
   cleared: TrackedPlace[];
   changes: string[];
 }
@@ -236,7 +238,7 @@ function renameInFormulas(state: EditState, oldName: string, newName: string): n
   return rewrites.length;
 }
 
-function applyRename(state: EditState, sheetName: string, name: string): string[] {
+function applyRename(state: EditState, sheetName: string, name: string, edit: number): string[] {
   const tracked = sheetNamed(state, sheetName);
   if (tracked === null) return [`the workbook has no sheet named "${sheetName}"`];
   const problem = nameProblem(state, name, tracked.id);
@@ -244,14 +246,15 @@ function applyRename(state: EditState, sheetName: string, name: string): string[
   const oldName = tracked.sheet.name;
   const rewritten = renameInFormulas(state, oldName, name);
   tracked.sheet.name = name;
+  state.renames.set(tracked.id, edit);
   state.changes.push(`renamed sheet "${oldName}" to "${name}", rewriting ${rewritten} formula(s) that named it`);
   return [];
 }
 
-/** The earlier write or clear on sheet `id`, as a sentence, when edit `edit` deletes it; or null. */
+/** The earlier write, clear or rename of sheet `id`, as a sentence, when edit `edit` deletes it; or null. */
 function deleteConflict(state: EditState, id: number, edit: number): string | null {
   const written = [...state.writes.values()].find(({ place }) => place.id === id)?.edit;
-  const other = written ?? state.clears.find((clear) => clear.id === id)?.edit;
+  const other = written ?? state.clears.find((clear) => clear.id === id)?.edit ?? state.renames.get(id);
   return other === undefined
     ? null
     : `edits ${other + 1} and ${edit + 1} conflict: edit ${other + 1} changes sheet "${nameOf(state, id)}" and edit ${edit + 1} deletes it`;
@@ -276,7 +279,7 @@ function applyEdit(state: EditState, edit: WorkbookEdit, index: number): string[
     if (edit.op === "clear") return applyClear(state, edit.range, index);
     if (edit.op === "appendRows") return applyAppend(state, edit.sheet, edit.rows, index);
     if (edit.op === "addSheet") return applyAddSheet(state, edit.name, edit.rows, index);
-    if (edit.op === "renameSheet") return applyRename(state, edit.sheet, edit.name);
+    if (edit.op === "renameSheet") return applyRename(state, edit.sheet, edit.name, index);
     return applyDelete(state, edit.sheet, index);
   })();
   return problems.map((problem) => `${editLabel(edit, index)}: ${problem}`);
@@ -295,7 +298,7 @@ function finalCells(state: EditState, places: TrackedPlace[]): EditedCell[] {
 export function applyWorkbookEdits(sheets: SpreadsheetSheet[], edits: WorkbookEdit[]): WorkbookEditOutcome {
   if (edits.length === 0) return { ok: false, problems: ["there are no edits: nothing would change"] };
   const tracked = structuredClone(sheets).map((sheet, id) => ({ id, sheet }));
-  const state: EditState = { sheets: tracked, nextId: tracked.length, writes: new Map(), clears: [], cleared: [], changes: [] };
+  const state: EditState = { sheets: tracked, nextId: tracked.length, writes: new Map(), clears: [], renames: new Map(), cleared: [], changes: [] };
   const problems = edits.flatMap((edit, index) => applyEdit(state, edit, index));
   if (problems.length > 0) return { ok: false, problems };
   const written = finalCells(

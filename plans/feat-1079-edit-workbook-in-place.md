@@ -26,7 +26,7 @@ Nothing is written when any edit cannot be applied; the error lists every proble
 
 - a sheet that does not exist (at that point of the order), a cell or range that is not one or lies past Excel's grid;
 - a blank name, or a name another sheet already has (ignoring case); deleting the last sheet;
-- **conflicting edits**: two edits writing the same cell, a cell written and also cleared, or a sheet written to and deleted in the same call. Writing the same cell twice is almost always a mistake, and an order-dependent result is what an agent cannot see. Two overlapping clears are allowed (clearing twice is the same as once). Sheets are tracked by identity, so a write through the old name and one through the new name of a renamed sheet still conflict;
+- **conflicting edits**: two edits writing the same cell, a cell written and also cleared, or a sheet written to, cleared or renamed and also deleted in the same call. Writing the same cell twice is almost always a mistake, and an order-dependent result is what an agent cannot see. Two overlapping clears are allowed (clearing twice is the same as once). Sheets are tracked by identity, so a write through the old name and one through the new name of a renamed sheet still conflict;
 - the edited workbook then goes through the same `validateSheets` a create does.
 
 ## Version check
