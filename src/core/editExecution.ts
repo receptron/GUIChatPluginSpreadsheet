@@ -10,6 +10,7 @@ import { isSpreadsheetArtifactPath, toArtifactsRelative } from "./paths";
 import { readEdits, type WorkbookEdit } from "./editRequests";
 import { applyWorkbookEdits, type WorkbookEditResult } from "./workbookEdits";
 import { editNote } from "./editNote";
+import { mergedCellsNote, withWorkbookMerges } from "./mergedCells";
 import type { SpreadsheetEditArgs, SpreadsheetSheet, SpreadsheetToolData } from "./types";
 
 /** What an edit borrows from a create: its check of a workbook and the notes its reply carries. */
@@ -18,7 +19,7 @@ export interface EditChecks {
   notes: (sheets: SpreadsheetSheet[]) => Promise<string>;
 }
 
-type FileEdit = { kind: "conflict"; version: string } | { kind: "edited"; result: WorkbookEditResult; version: string };
+type FileEdit = { kind: "conflict"; version: string } | { kind: "edited"; result: WorkbookEditResult; version: string; mergeNote: string };
 
 /** Applies the edits to the file under its lock, or finds it changed since `baseVersion`. Throws, writing nothing, on any problem. */
 async function editFile(artifacts: FileOps, path: string, edits: WorkbookEdit[], baseVersion: string | undefined, checks: EditChecks): Promise<FileEdit> {
@@ -31,9 +32,11 @@ async function editFile(artifacts: FileOps, path: string, edits: WorkbookEdit[],
     const outcome = applyWorkbookEdits(parseSheetsText(current, path), edits);
     if (!outcome.ok) throw new Error(`Did not edit ${path}, and nothing was written: ${outcome.problems.join("; ")}.`);
     checks.validate(outcome.sheets);
-    const text = JSON.stringify(outcome.sheets);
+    // As a create does: a value written into a merged block's covered cell is dropped, and said so.
+    const { sheets, reports } = withWorkbookMerges(outcome.sheets);
+    const text = JSON.stringify(sheets);
     await artifacts.write(relPath, text);
-    return { kind: "edited", result: outcome, version: await contentVersion(text) };
+    return { kind: "edited", result: { ...outcome, sheets }, version: await contentVersion(text), mergeNote: mergedCellsNote(reports) };
   });
 }
 
@@ -69,7 +72,7 @@ export async function executeSpreadsheetEdit(
   const title = args.title || path;
   const [change, notes] = [await changeNote(edited.result), await checks.notes(edited.result.sheets)];
   return {
-    message: `Edited spreadsheet: ${title}. Saved to ${path} (version ${edited.version}).${change}${notes}`,
+    message: `Edited spreadsheet: ${title}. Saved to ${path} (version ${edited.version}).${change}${edited.mergeNote}${notes}`,
     title,
     data: { sheets: path },
     instructions: "Acknowledge that the spreadsheet has been edited and the edited version is displayed to the user.",

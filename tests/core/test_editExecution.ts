@@ -110,6 +110,17 @@ describe("editing a saved workbook", () => {
     assert.match(result.message, /Data!B1: color "teal" cannot be read/);
   });
 
+  it("drops a value written into a merged block's covered cell and says so, as a create does", async () => {
+    const files = filesWith([{ name: "S", data: [[{ v: "Title" }, null], [{ v: 1 }, { v: 2 }]], merges: ["A1:B1"] }]);
+    const edits = [
+      { op: "set", cell: "B1", v: "hidden" },
+      { op: "set", cell: "B2", v: 5 },
+    ];
+    const result = await pluginCore.execute(hostContext(files), editArgs(edits));
+    assert.deepEqual(stored(files)[0], { name: "S", data: [[{ v: "Title" }, {}], [{ v: 1 }, { v: 5 }]], merges: ["A1:B1"] });
+    assert.match(result.message, /Sheet "S": these covered cells' values were dropped, as a merged block keeps only its top-left cell's value: B1\./);
+  });
+
   it("applies the edits to the file as it is now when no baseVersion is given", async () => {
     const files = filesWith();
     await executeSpreadsheetDispatch(files, { kind: "saveSpreadsheet", path, sheets: [{ name: "Data", data: [[{ v: "user" }]] }, ...book.slice(1)] });
@@ -170,10 +181,13 @@ describe("an edit refused with nothing written", () => {
     });
   });
 
-  it("refuses sheets given beside path", async () => {
-    const args = editArgs([{ op: "set", cell: "A1", v: 1 }]);
-    Object.assign(args, { sheets: book });
-    await assert.rejects(pluginCore.execute(hostContext(filesWith()), args), /either sheets.*or path and edits/);
+  it("refuses sheets or xlsx given beside path", async () => {
+    const withSheets = editArgs([{ op: "set", cell: "A1", v: 1 }]);
+    Object.assign(withSheets, { sheets: book });
+    await assert.rejects(pluginCore.execute(hostContext(filesWith()), withSheets), /either sheets or xlsx.*or path and edits/);
+    const withXlsx = editArgs([{ op: "set", cell: "A1", v: 1 }]);
+    Object.assign(withXlsx, { xlsx: { file: "artifacts/uploads/x.xlsx" } });
+    await assert.rejects(pluginCore.execute(hostContext(filesWith()), withXlsx), /either sheets or xlsx.*or path and edits/);
   });
 
   it("refuses an edit on a host without files.artifacts", async () => {

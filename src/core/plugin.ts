@@ -170,7 +170,8 @@ const isEditArgs = (args: SpreadsheetArgs | SpreadsheetEditArgs): args is Spread
  * as a create is and recalculated, the reply saying what changed and what it moved.
  */
 export const executeSpreadsheetEditCall = async (context: ToolContext, args: SpreadsheetEditArgs): Promise<ToolResult<SpreadsheetToolData, never>> => {
-  if (Object.hasOwn(args, "sheets")) throw new Error("Give either sheets, for a new workbook, or path and edits, to change a saved one; not both.");
+  if (Object.hasOwn(args, "sheets") || Object.hasOwn(args, "xlsx"))
+    throw new Error("Give either sheets or xlsx, for a new workbook, or path and edits, to change a saved one; not both.");
   const artifacts = artifactsFileOps(context);
   if (!artifacts)
     throw new Error("This host does not provide files.artifacts, so a saved workbook cannot be edited: send the whole workbook in sheets instead.");

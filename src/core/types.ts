@@ -96,7 +96,7 @@ export type SpreadsheetEdit =
 
 /** An edit of the workbook saved at `path`, instead of a new one: only the cells and sheets that change.
  *  With `baseVersion`, the edit is refused when the file is no longer that version. */
-export type SpreadsheetEditArgs = Omit<SpreadsheetArgs, "sheets"> & { path: string; edits: SpreadsheetEdit[]; baseVersion?: string };
+export type SpreadsheetEditArgs = Omit<SpreadsheetArgs, "sheets" | "xlsx"> & { path: string; edits: SpreadsheetEdit[]; baseVersion?: string };
 
 /** What the View sends through `useRuntime().dispatch`. A save with `baseVersion` is written
  *  only while the file still holds that version, so it cannot overwrite a change made since. */
