@@ -163,7 +163,7 @@ A sheet takes an optional `notes` list, saved with the workbook, shown on the ca
 - The download writes each note as an Excel note (a legacy comment, hidden until pointed at), with its author.
 - Asking the tool to `explain` a cell ends its explanation with the cell's note, so a note a person wrote in the saved file can be read back.
 
-A note that cannot be read (a range or another sheet's cell, empty text) is left out, the others are kept, and the reply names it. Since notes sit beside the cells, not in them, editing a cell's value keeps its note. Inserting or deleting rows or columns moves a note with its cell, and deleting its row or column removes it.
+A note that cannot be read (a range or another sheet's cell, empty text) is left out, the others are kept, and the reply names it. Since notes sit beside the cells, not in them, editing a cell's value keeps its note. Inserting or deleting rows or columns moves a note with its cell, deleting its row or column removes it, and an insert that would push a note past the sheet's last row or column is refused, as for written cells.
 
 ## Pivot tables
 

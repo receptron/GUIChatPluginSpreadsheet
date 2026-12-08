@@ -4,7 +4,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { withAxisChange } from "../../src/core/axisEdit.ts";
-import { shiftedNotes } from "../../src/core/cellNoteShift.ts";
+import { lastNoted, shiftedNotes } from "../../src/core/cellNoteShift.ts";
 import { readCellNotes } from "../../src/core/cellNotes.ts";
 import { indexToColumn } from "../../src/engine/parser.ts";
 import type { SheetAxisChange } from "../../src/engine/referenceShift.ts";
@@ -92,6 +92,8 @@ describe("shiftedNotes", () => {
   });
 });
 
+const edge = (cell: string): SpreadsheetSheet[] => [{ name: "S", data: [[]], notes: [{ cell, text: "edge" }] }];
+
 describe("withAxisChange and notes", () => {
   const sheets: SpreadsheetSheet[] = [
     {
@@ -111,6 +113,39 @@ describe("withAxisChange and notes", () => {
     assert.deepEqual(result[0]?.notes, [{ cell: "B3", text: "four" }]);
     assert.equal(result[0]?.data[2]?.[1], 4);
     assert.equal("notes" in (result[1] ?? {}), false);
+  });
+
+  it("refuses an insert that would push a note past the grid, as it refuses one pushing written cells, and allows one that fits", () => {
+    assert.match(String(withAxisChange(edge("XFD1"), change("column", "insert", 16384))), /push written cells or notes past/);
+    assert.match(String(withAxisChange(edge("XFC1"), change("column", "insert", 1, 2))), /push written cells or notes past/);
+    assert.match(String(withAxisChange(edge("A1048576"), change("row", "insert", 5))), /push written cells or notes past/);
+    const fits = withAxisChange(edge("XFC1"), change("column", "insert", 1));
+    if (typeof fits === "string") assert.fail(fits);
+    assert.deepEqual(fits[0]?.notes, [{ cell: "XFD1", text: "edge" }]);
+    const unreadable = withAxisChange([{ name: "S", data: [[]], notes: [{ cell: "XFD1:XFD2", text: "range" }] }], change("column", "insert", 1));
+    assert.notEqual(typeof unreadable, "string");
+    assert.equal(
+      lastNoted(
+        [
+          { cell: "C7", text: "a" },
+          { cell: "E2", text: "b" },
+          { cell: "B2:C9", text: "left out" },
+        ],
+        "row",
+      ),
+      7,
+    );
+    assert.equal(
+      lastNoted(
+        [
+          { cell: "C7", text: "a" },
+          { cell: "E2", text: "b" },
+        ],
+        "column",
+      ),
+      5,
+    );
+    assert.equal(lastNoted(undefined, "row"), 0);
   });
 });
 

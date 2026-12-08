@@ -3,7 +3,7 @@
 
 import { isRecord } from "../engine/guards";
 import { withReferencesShifted, type FormulaHome, type SheetAxisChange } from "../engine/referenceShift";
-import { readNoteCell } from "./cellNotes";
+import { readCellNotes, readNoteCell } from "./cellNotes";
 
 const DELETED = "#REF!";
 /** A row written with leading zeros (`A01`): the reader takes it, but a formula reference would not move. */
@@ -22,3 +22,7 @@ function shiftedNote(note: unknown, home: FormulaHome, change: SheetAxisChange):
 export function shiftedNotes(raw: unknown, home: FormulaHome, change: SheetAxisChange): unknown {
   return Array.isArray(raw) ? raw.flatMap((note) => shiftedNote(note, home, change)) : raw;
 }
+
+/** The 1-based row or column of a sheet's farthest readable note; 0 when it has none. */
+export const lastNoted = (raw: unknown, axis: SheetAxisChange["axis"]): number =>
+  readCellNotes(raw).notes.reduce((last, note) => Math.max(last, (axis === "row" ? note.row : note.col) + 1), 0);

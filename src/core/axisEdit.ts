@@ -7,7 +7,7 @@ import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import { withReferencesShifted, type FormulaHome, type SheetAxisChange } from "../engine/referenceShift";
 import { sheetNameMatching } from "../engine/sheetNames";
 import { shiftedConditionalFormats } from "./conditionalFormatShift";
-import { shiftedNotes } from "./cellNoteShift";
+import { lastNoted, shiftedNotes } from "./cellNoteShift";
 import { withFormulasRewritten } from "./formulaRewrite";
 import { withMergesShifted } from "./mergedCells";
 import { isBlankStored } from "./workbookCells";
@@ -26,16 +26,16 @@ function lastWritten(data: readonly (readonly StorableCell[] | undefined)[], axi
   return data.reduce((last, cells, index) => (lastIn(cells) > 0 ? index + 1 : last), 0);
 }
 
-/** Why the change cannot be made on `sheet`'s cells, or null. */
-function changeProblem(data: SpreadsheetSheet["data"], change: SheetAxisChange): string | null {
+/** Why the change cannot be made on `sheet`'s cells and notes, or null. */
+function changeProblem({ data, notes }: SpreadsheetSheet, change: SheetAxisChange): string | null {
   const last = lastOf(change.axis);
   const word = axisWord(change.axis);
   if (!Number.isInteger(change.at) || change.at < 1 || change.at > last) return `the first ${word} is not on the sheet's grid`;
   if (!Number.isInteger(change.count) || change.count < 1) return `the number of ${word}s must be a whole number from 1`;
   if (change.kind === "delete" && change.at + change.count - 1 > last) return `the ${word}s to delete run past the sheet's grid`;
-  const written = lastWritten(data, change.axis);
+  const written = Math.max(lastWritten(data, change.axis), lastNoted(notes, change.axis));
   if (change.kind === "insert" && written >= change.at && written + change.count > last)
-    return `inserting would push written cells past the sheet's last ${word}`;
+    return `inserting would push written cells or notes past the sheet's last ${word}`;
   return null;
 }
 
@@ -73,7 +73,7 @@ export function withAxisChange(sheets: readonly SpreadsheetSheet[], change: Shee
   const name = sheetNameMatching(sheetNames, change.sheet);
   if (name === null) return `there is no sheet named "${change.sheet}"`;
   const target = sheets[sheetNames.indexOf(name)];
-  const problem = target === undefined ? null : changeProblem(target.data, change);
+  const problem = target === undefined ? null : changeProblem(target, change);
   if (problem !== null) return problem;
   const named = { ...change, sheet: name };
   const moved = sheets.map((sheet) => movedSheet(sheet, named));
