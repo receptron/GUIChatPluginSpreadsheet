@@ -15,11 +15,8 @@ const CORNER_LAYER = 3;
 const ROW_NUMBER_LAYER = 5;
 const COLUMN_LETTER_LAYER = 6;
 
-/** How many of the drawn `indexes`, from the first, are below `frozen`: the frozen ones still drawn before the first that is not. */
-export function frozenCount(indexes: readonly number[], frozen: number): number {
-  const firstLoose = indexes.findIndex((index) => index >= frozen);
-  return firstLoose === -1 ? indexes.length : firstLoose;
-}
+/** How many drawn places, from the first, stay in view: as many as the drawn `indexes` below `frozen`, wherever a sort drew them, as Excel keeps its top rows when a sheet is sorted. */
+export const frozenCount = (indexes: readonly number[], frozen: number): number => indexes.filter((index) => index < frozen).length;
 
 /** Where each of `sizes` sticks: after `start` and the sizes before it. */
 export const stickyOffsets = (sizes: readonly number[], start: number): number[] =>

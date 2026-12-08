@@ -3,13 +3,18 @@ import assert from "node:assert/strict";
 import { frozenCount, pinnedLayer, stickyOffsets, unpinCells, PINNED_COLUMN_CLASS, PINNED_ROW_CLASS } from "../../src/vue/frozenPanes.js";
 
 describe("frozenCount", () => {
-  it("counts the drawn indexes from the first that are frozen, stopping at the first that is not", () => {
+  it("counts the drawn indexes that are frozen, the hidden ones left out", () => {
     assert.equal(frozenCount([0, 1, 2, 3], 2), 2);
     assert.equal(frozenCount([0, 2, 3], 2), 1);
     assert.equal(frozenCount([0, 1], 5), 2);
-    assert.equal(frozenCount([3, 0, 1], 2), 0);
+    assert.equal(frozenCount([3, 0, 1], 2), 2);
     assert.equal(frozenCount([], 2), 0);
     assert.equal(frozenCount([0, 1], 0), 0);
+  });
+
+  it("keeps as many places in view when a sort draws the rows in another order", () => {
+    assert.equal(frozenCount([0, 4, 2, 3, 1], 2), 2);
+    assert.equal(frozenCount([0, 4, 2, 3], 2), 1);
   });
 });
 
