@@ -1,13 +1,11 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import * as XLSX from "xlsx";
 import { withoutColumns, withRowHeights } from "../../src/vue/sheetLayoutView.js";
 import { withoutRows } from "../../src/vue/filterView.js";
 import { withRowOrder } from "../../src/vue/sortView.js";
 import { headingColumns, withColumnWidths, withResizeHandles, widthsAtDragStart } from "../../src/vue/columnWidths.js";
-import { TABLE_ID, withHeadings } from "../../src/vue/sheetHeadings.js";
+import { renderedSheet as render } from "./renderedSheet.js";
 
-const render = (values: unknown[][]): string => withHeadings(XLSX.utils.sheet_to_html(XLSX.utils.aoa_to_sheet(values), { id: TABLE_ID, editable: false }));
 const table = render([
   ["h", "k", "m", "n"],
   ["a", 1, "<b>", 3],

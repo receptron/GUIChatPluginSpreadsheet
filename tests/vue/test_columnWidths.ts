@@ -1,6 +1,5 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import * as XLSX from "xlsx";
 import {
   DEFAULT_COLUMN_WIDTH_PX,
   MAX_COLUMN_WIDTH_PX,
@@ -18,9 +17,8 @@ import {
 } from "../../src/vue/columnWidths.js";
 import { withFilterButtons, NO_FILTER } from "../../src/vue/filterView.js";
 import { withSortMark } from "../../src/vue/sortView.js";
-import { TABLE_ID, withHeadings } from "../../src/vue/sheetHeadings.js";
+import { renderedSheet as render } from "./renderedSheet.js";
 
-const render = (values: unknown[][]): string => withHeadings(XLSX.utils.sheet_to_html(XLSX.utils.aoa_to_sheet(values), { id: TABLE_ID, editable: false }));
 const table = render([
   ["h", "k", "m"],
   ["a", 1, 2],
