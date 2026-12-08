@@ -154,10 +154,34 @@ export const TOOL_DEFINITION: ToolDefinition = {
           required: ["cell", "value", "changing"],
         },
       },
+      sensitivity: {
+        type: "array",
+        description:
+          'Optional. What-if data tables, at most 3, as Excel\'s Data Table: the formula cells "cells" (at most 5) calculated for each value of one input cell, or for each pair of values of two input cells (a grid), e.g. [{"cells": ["Model!C1"], "inputs": [{"cell": "Inputs!B1", "values": [0.04, 0.05, 0.06]}]}]. An input cell holds a number or is blank, and takes at most 20 values. The reply lists each output\'s value for each value or pair. The workbook is not changed.',
+        items: {
+          type: "object",
+          properties: {
+            cells: { type: "array", items: { type: "string" }, description: 'The formula cells to calculate, e.g. ["Model!C1"].' },
+            inputs: {
+              type: "array",
+              description: "One or two input cells, each with the values it takes in turn.",
+              items: {
+                type: "object",
+                properties: {
+                  cell: { type: "string", description: "The input cell, holding a number or blank, e.g. Inputs!B1." },
+                  values: { type: "array", items: { type: "number" }, description: "The values to try, e.g. [0.04, 0.05, 0.06]." },
+                },
+                required: ["cell", "values"],
+              },
+            },
+          },
+          required: ["cells", "inputs"],
+        },
+      },
       profile: {
         oneOf: [{ type: "boolean" }, { type: "array", items: { type: "string" } }],
         description:
-          'Optional. true, or a list of sheet names such as ["Sales"]: the reply then profiles the data of every sheet, or of those named, from the calculated values. For each sheet: its used range, whether row 1 reads as a header, and its data rows. For each column: its type (number, date, text, logical, or mixed with counts), distinct values, formulas, blanks and errors, the min, max and mean of its numbers, the range of its dates, and its first texts; and problems such as a header given to two columns. Use it to check a table built from data before reporting on it. Long profiles are cut short, saying which columns and sheets were left out.',
+          'Optional. true, or a list of sheet names such as ["Sales"]: the reply then profiles the data of every sheet, or of those named, from the calculated values. For each sheet: its used range, whether row 1 reads as a header, and its data rows. For each column: its type (number, date, text, logical, or mixed with counts), distinct values, formulas, blanks and errors, the min, max and mean of its numbers, the range of its dates, and its first texts; and problems such as a header given to two columns or data rows holding the same values. Use it to check a table built from data before reporting on it. Long profiles are cut short, saying which columns and sheets were left out.',
       },
     },
     required: ["title"],
