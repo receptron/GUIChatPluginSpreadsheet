@@ -27,7 +27,7 @@ describe("the reply about tables", () => {
     const sheets: SpreadsheetSheet[] = [SALES, { ...REPORT, tables: [{ name: "A1", range: "A1:B2" }] }];
     assert.equal(
       tableListingNote(tableListing(sheets)),
-      ' Tables: Sales on "Data" A1:C4 (columns Region, Amount, Double; a totals row). These tables could not be used, and structured references to them show #NAME?: A1 on sheet "Report" (a table name starts with a letter or _, then letters, digits, . and _, and is not a cell reference, TRUE or FALSE).',
+      ' Tables: Sales on "Data" A1:C4 (columns Region, Amount, Double; a totals row). These tables could not be used, and structured references to them show #NAME?: A1 on sheet "Report" (a table name starts with a letter or _, then letters, digits, . and _, and is not a cell reference, R, C, TRUE or FALSE).',
     );
   });
 

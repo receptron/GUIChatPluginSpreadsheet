@@ -23,7 +23,7 @@ and every formula referring to the table follows.
 - `'` escapes the character after it in a column name (`[Q'#1]`). Table and column names ignore case.
 - A column, or a totals row, the table does not have is `#REF!`; so is a bracket a table's name is followed by that does not
   read as a structured reference. `@` on a row off the table's data rows (its header, its totals, another sheet) is `#VALUE!`.
-- A table name follows the defined-name spelling rules; a name used twice, a range that is not one, a table too short for its
+- A table name follows the defined-name spelling rules and is not R or C; a name used twice, a range that is not one, a table too short for its
   header, a data row and its totals row, and two tables sharing a cell are refused and reported, the first one kept. A
   structured reference to a refused table is left as written, so it shows `#NAME?` as an undefined name does.
 - A column name is matched whole, its spaces kept: `[the two ]` is not `[the two]`.
