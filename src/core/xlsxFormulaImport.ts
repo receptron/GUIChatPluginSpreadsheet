@@ -43,21 +43,18 @@ function referenceLength(tokens: readonly FormulaToken[], start: number, range: 
   return tokens[refAt]?.kind === "word" && CELL.test(tokens[refAt]?.text ?? "") ? refAt - start + 1 : 0;
 }
 
-/** The first index from `at` that is not a space token: Excel keeps the spaces typed inside a call's parentheses. */
-function pastSpaces(tokens: readonly FormulaToken[], at: number): number {
-  const next = tokens.findIndex((token, index) => index >= at && !(token.kind === "other" && token.text.trim() === ""));
-  return next < 0 ? tokens.length : next;
-}
+const isSpace = (token: FormulaToken): boolean => token.kind === "other" && token.text.trim() === "";
 
-/** The tokens of an operator call at `index` (`ANCHORARRAY(A1)`) written as its operator (`A1#`), or null when it is not one. */
+/** The tokens of an operator call at `index` (`ANCHORARRAY(A1)`) written as its operator (`A1#`), or null when it is not one.
+ *  Spaces inside the parentheses are layout (Excel keeps what was typed), so the operand is read without them. */
 function operatorAt(tokens: readonly FormulaToken[], index: number): { replaced: FormulaToken[]; length: number } | null {
   const call = OPERATOR_CALLS[(tokens[index]?.kind === "word" ? tokens[index]?.text : "")?.toUpperCase() ?? ""];
   if (call === undefined || !isOther(tokens[index + 1], "(")) return null;
-  const start = pastSpaces(tokens, index + 2);
-  const operand = referenceLength(tokens, start, call.range);
-  const close = pastSpaces(tokens, start + operand);
-  if (operand === 0 || !isOther(tokens[close], ")")) return null;
-  const text = [call.before, ...tokens.slice(start, start + operand).map((token) => token.text), call.after].join("");
+  const close = tokens.findIndex((token, at) => at > index + 1 && isOther(token, ")"));
+  if (close < 0) return null;
+  const operand = tokens.slice(index + 2, close).filter((token) => !isSpace(token));
+  if (operand.length === 0 || referenceLength(operand, 0, call.range) !== operand.length) return null;
+  const text = [call.before, ...operand.map((token) => token.text), call.after].join("");
   return { replaced: [{ kind: "other", text }], length: close - index + 1 };
 }
 
