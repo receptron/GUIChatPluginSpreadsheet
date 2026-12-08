@@ -1,0 +1,164 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { parseExcelFormula } from "../../src/vue/excelFormulaParser.js";
+import { printExcelFormula } from "../../src/vue/excelFormulaPrinter.js";
+import type { FormulaNode } from "../../src/vue/excelFormulaAst.js";
+import { isExcelSafe } from "../../src/vue/excelFormulaAllowlist.js";
+import { expression } from "./formulaAstGenerator.js";
+import { pick, seededRandom } from "../engine/seededRandom.js";
+
+const SEED = Number(process.env.FORMULA_AST_SEED ?? Date.now() % 100000);
+const GENERATED_TREES = 3000;
+const GENERATED_GARBAGE = 3000;
+const LONG_RUN = 20000;
+const seedNote = (text: string): string => `${text} (FORMULA_AST_SEED=${SEED})`;
+
+const cell = (column: string, row: number): FormulaNode => ({ kind: "cell", column, row, columnAbsolute: false, rowAbsolute: false });
+const number = (text: string): FormulaNode => ({ kind: "number", text });
+const binary = (operator: string, left: FormulaNode, right: FormulaNode): unknown => ({ kind: "binary", operator, left, right });
+const sheetOf = (body: string): unknown => {
+  const tree = parseExcelFormula(body);
+  return tree?.kind === "cell" ? tree.sheet : tree;
+};
+const roundTrip = (body: string): string | null => {
+  const tree = parseExcelFormula(body);
+  return tree === null ? null : printExcelFormula(tree);
+};
+
+describe("parseExcelFormula: Excel's precedence and associativity", () => {
+  it("binds a sign tighter than ^, and ^ tighter than * and +", () => {
+    assert.deepEqual(parseExcelFormula("-2^2"), binary("^", { kind: "prefix", operator: "-", operand: number("2") }, number("2")));
+    assert.deepEqual(parseExcelFormula("1+2*3"), binary("+", number("1"), binary("*", number("2"), number("3"))));
+  });
+
+  it("reads every binary operator from the left, ^ included", () => {
+    assert.deepEqual(parseExcelFormula("2^3^2"), binary("^", binary("^", number("2"), number("3")), number("2")));
+    assert.deepEqual(parseExcelFormula("1-2-3"), binary("-", binary("-", number("1"), number("2")), number("3")));
+  });
+
+  it("puts % outside a sign, and : inside a space inside a sign", () => {
+    assert.deepEqual(parseExcelFormula("-A1%"), { kind: "percent", operand: { kind: "prefix", operator: "-", operand: cell("A", 1) } });
+    assert.deepEqual(parseExcelFormula("-A1:B2 C3"), {
+      kind: "prefix",
+      operator: "-",
+      operand: binary(" ", binary(":", cell("A", 1), cell("B", 2)), cell("C", 3)),
+    });
+  });
+
+  it("reads a space as an intersection only between references, else as layout", () => {
+    assert.deepEqual(parseExcelFormula("A1 B1"), binary(" ", cell("A", 1), cell("B", 1)));
+    assert.deepEqual(parseExcelFormula(" A1 + 1 "), binary("+", cell("A", 1), number("1")));
+    assert.deepEqual(parseExcelFormula("A1 :B2"), binary(":", cell("A", 1), cell("B", 2)));
+    assert.equal(parseExcelFormula("1 2"), null);
+  });
+
+  it("reads a call only when ( touches its name; a space makes a name meet a bracket", () => {
+    assert.deepEqual(parseExcelFormula("LOG10(100)"), { kind: "call", name: "LOG10", args: [number("100")] });
+    assert.deepEqual(parseExcelFormula("sum (A1)"), binary(" ", { kind: "name", name: "sum" }, cell("A", 1)));
+  });
+});
+
+describe("parseExcelFormula: references", () => {
+  it("reads columns and rows only as ends of a range", () => {
+    assert.deepEqual(parseExcelFormula("$B:C"), binary(":", { kind: "column", column: "B", absolute: true }, { kind: "column", column: "C", absolute: false }));
+    assert.deepEqual(parseExcelFormula("1:$3"), binary(":", { kind: "row", row: 1, absolute: false }, { kind: "row", row: 3, absolute: true }));
+    assert.deepEqual(parseExcelFormula("B"), { kind: "name", name: "B" });
+    assert.deepEqual(parseExcelFormula("(B):C"), binary(":", { kind: "name", name: "B" }, { kind: "column", column: "C", absolute: false }));
+  });
+
+  it("reads a reference past Excel's grid, or with a leading zero, as a name", () => {
+    ["XFE1", "A1048577", "A0", "A01"].forEach((word) => assert.deepEqual(parseExcelFormula(word), { kind: "name", name: word }, word));
+  });
+
+  it("reads plain, quoted, non-ASCII and 3-D sheet prefixes", () => {
+    assert.deepEqual(sheetOf("基準!B1"), { first: "基準" });
+    assert.deepEqual(sheetOf("'It''s'!B1"), { first: "It's" });
+    assert.deepEqual(sheetOf("Jan:Mar!B1"), { first: "Jan", last: "Mar" });
+    assert.deepEqual(sheetOf("'Q 1':'Q 2'!B1"), { first: "Q 1", last: "Q 2" });
+    assert.deepEqual(sheetOf("'Jan:Mar'!B1"), { first: "Jan", last: "Mar" });
+    assert.deepEqual(parseExcelFormula("A1:Data!B2"), binary(":", cell("A", 1), { ...cell("B", 2), sheet: { first: "Data" } }));
+  });
+
+  it("reads A1# and ANCHORARRAY of one cell alike, and a file's prefixes only in a file's spelling", () => {
+    const spill = { kind: "spill", operand: cell("A", 1) };
+    assert.deepEqual(parseExcelFormula("A1#"), spill);
+    assert.deepEqual(parseExcelFormula("_xlfn.ANCHORARRAY(A1)", "stored"), spill);
+    assert.deepEqual(parseExcelFormula("_xlfn._xlws.FILTER(A1)", "stored"), { kind: "call", name: "FILTER", args: [cell("A", 1)] });
+    assert.deepEqual(parseExcelFormula("_xlfn.XLOOKUP(A1)"), { kind: "call", name: "_XLFN.XLOOKUP", args: [cell("A", 1)] });
+    assert.deepEqual(parseExcelFormula("ANCHORARRAY(A1,B1)"), { kind: "call", name: "ANCHORARRAY", args: [cell("A", 1), cell("B", 1)] });
+    assert.deepEqual(parseExcelFormula("jis(A1)"), { kind: "call", name: "DBCS", args: [cell("A", 1)] });
+  });
+
+  it("reads unions inside brackets and empty arguments", () => {
+    assert.deepEqual(parseExcelFormula("(A1,B1)"), binary(",", cell("A", 1), cell("B", 1)));
+    assert.deepEqual(parseExcelFormula("IF(A1,,1)"), { kind: "call", name: "IF", args: [cell("A", 1), { kind: "missing" }, number("1")] });
+    assert.deepEqual(parseExcelFormula("NOW( )"), { kind: "call", name: "NOW", args: [] });
+  });
+
+  it("reads array constants of numbers (signed), texts, booleans and errors", () => {
+    assert.deepEqual(parseExcelFormula('{-1,"a";TRUE,#n/a}'), {
+      kind: "array",
+      rows: [
+        [number("-1"), { kind: "text", value: "a" }],
+        [
+          { kind: "boolean", value: true },
+          { kind: "error", code: "#N/A" },
+        ],
+      ],
+    });
+  });
+});
+
+describe("parseExcelFormula: text Excel's grammar refuses", () => {
+  it("answers null for unbalanced brackets, unclosed quotes and operators missing an operand", () => {
+    ["SUM(", "SUM(A1))", "(1}", "{1,2", '"abc""', "'sheet!A1", "1+", "*2", "1**2", "=<", "A1:", "Data!", "", "  "].forEach((body) =>
+      assert.equal(parseExcelFormula(body), null, body),
+    );
+  });
+
+  it("answers null for separators out of place and arrays holding more than constants", () => {
+    ["1,2", "1;2", "(,A1)", "(A1,)", "{}", "{1,,2}", "{1;}", "{A1}", "{NA()}", "{--1}", "{(1)}", "SUM(1;2)"].forEach((body) =>
+      assert.equal(parseExcelFormula(body), null, body),
+    );
+  });
+
+  it("answers null for trim references, structured references, unknown error literals and a stray #", () => {
+    ["SUM(A1)B1", "{+1}", "A1:.A10", "Table1[Col]", "#SPILL!", "#", "A1##", "!A1", "1!A1", "Data! A1", "$Data!A1"].forEach((body) =>
+      assert.equal(parseExcelFormula(body), null, body),
+    );
+  });
+
+  it("never throws, whatever the text", () => {
+    const random = seededRandom(SEED);
+    const pieces = [..."()[]{},;:!#@$'\"%+-*/^&=<> \t\n.A1Z9_基", "SUM(", "Data!", "'My Sheet'!", "TRUE", "#N/A", "1E+"];
+    Array.from({ length: GENERATED_GARBAGE }, () => Array.from({ length: 1 + Math.floor(random() * 12) }, () => pick(random, pieces)).join("")).forEach(
+      (body) => assert.doesNotThrow(() => parseExcelFormula(body), seedNote(body)),
+    );
+  });
+
+  it("parses a long run of signs without overflowing, and answers null for brackets nested past the stack", () => {
+    assert.equal(roundTrip("+".repeat(LONG_RUN) + "1"), "+".repeat(LONG_RUN) + "1");
+    assert.equal(roundTrip("1" + "%".repeat(LONG_RUN)), "1" + "%".repeat(LONG_RUN));
+    assert.equal(roundTrip("1+".repeat(LONG_RUN) + "1"), "1+".repeat(LONG_RUN) + "1");
+    assert.equal(parseExcelFormula("(".repeat(LONG_RUN) + "1" + ")".repeat(LONG_RUN)), null);
+  });
+});
+
+describe("isExcelSafe: trees only a generator builds", () => {
+  it("refuses a whole column or row anywhere but at an end of its range", () => {
+    const column: FormulaNode = { kind: "column", column: "B", absolute: false };
+    assert.equal(isExcelSafe(column), false);
+    assert.equal(isExcelSafe({ kind: "binary", operator: "+", left: column, right: number("1") }), false);
+    assert.equal(isExcelSafe({ kind: "binary", operator: ":", left: column, right: column }), true);
+  });
+});
+
+describe(`printExcelFormula then parseExcelFormula: generated trees read back as themselves (seed ${SEED})`, () => {
+  it("prints each generated tree to text that parses, in a file's spelling, to the same tree", () => {
+    const random = seededRandom(SEED);
+    Array.from({ length: GENERATED_TREES }, () => expression(random)).forEach((tree) => {
+      const printed = printExcelFormula(tree);
+      assert.deepEqual(parseExcelFormula(printed, "stored"), tree, seedNote(printed));
+    });
+  });
+});
