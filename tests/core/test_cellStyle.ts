@@ -75,10 +75,23 @@ describe("readCellStyle", () => {
     assert.deepEqual(problems, ['bold "yes" cannot be read', 'color "teal" cannot be read', '"size" is no style property', 'align "justify" cannot be read']);
   });
 
-  it("drops a border with an unknown side or line whole, and an empty one", () => {
-    [{ top: "thin", middle: "thin" }, { top: "dotted" }, {}, "dashed", ["thin"], 1].forEach((border) =>
-      assert.equal(readCellStyle({ border }).style, null, JSON.stringify(border)),
-    );
+  it("keeps each readable side of a border and names the sides and keys it drops", () => {
+    assert.deepEqual(readCellStyle({ border: { top: "thin", bottom: "invalid" } }), {
+      style: { border: { top: "thin" } },
+      problems: ['border.bottom "invalid" cannot be read'],
+    });
+    assert.deepEqual(readCellStyle({ border: { top: "thin", middle: "thin" } }), {
+      style: { border: { top: "thin" } },
+      problems: ['border "middle" is no side'],
+    });
+  });
+
+  it("drops a border with no readable side, and names it", () => {
+    [{ top: "dotted" }, { middle: "thin" }, {}, "dashed", ["thin"], 1].forEach((border) => {
+      const read = readCellStyle({ border });
+      assert.equal(read.style, null, JSON.stringify(border));
+      assert.equal(read.problems.length, 1, JSON.stringify(border));
+    });
   });
 
   it("has no style for none, and a problem for one that is not an object", () => {
