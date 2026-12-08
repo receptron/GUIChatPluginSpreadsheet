@@ -17,6 +17,7 @@ function editorOver(sheets: SpreadsheetSheet[]) {
     persistSheets: async (written) => {
       saved.push(written);
     },
+    recordEdit: () => undefined,
   });
   return { editor, saved, editableData, activeSheetIndex };
 }

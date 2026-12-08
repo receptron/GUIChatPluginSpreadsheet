@@ -43,6 +43,8 @@ const ja: Messages = {
   errorFrom: (cell) => `${cell} からエラーを受け取っています。`,
   selectionLabels: { count: "データの個数", sum: "合計", average: "平均", min: "最小", max: "最大", errors: "エラー" },
   find: "シート内を検索",
+  undo: "元に戻す",
+  redo: "やり直し",
   findPosition: (current, total) => `${current} / ${total} 件`,
   findNoMatch: "一致なし",
   sortedNotice: (column, direction) => `列 ${column} で${direction === "ascending" ? "昇順" : "降順"}に並べた表示です。データは変わっていません。`,

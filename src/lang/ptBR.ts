@@ -43,6 +43,8 @@ const ptBR: Messages = {
   errorFrom: (cell) => `Recebe o erro de ${cell}.`,
   selectionLabels: { count: "Contagem", sum: "Soma", average: "Média", min: "Mín.", max: "Máx.", errors: "Erros" },
   find: "Localizar na planilha",
+  undo: "Desfazer",
+  redo: "Refazer",
   findPosition: (current, total) => `${current} de ${total}`,
   findNoMatch: "Nenhum resultado",
   sortedNotice: (column, direction) =>

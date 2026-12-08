@@ -54,6 +54,9 @@ export const FIND_CLASSES = "ml-auto flex shrink items-center gap-2 min-w-0";
 
 export const FIND_INPUT_CLASSES = `h-8 w-44 min-w-0 px-2.5 border border-[var(--ss-border)] rounded-md bg-[var(--ss-bg)] text-[var(--ss-text)] text-[13px] placeholder:text-[var(--ss-muted)] ${FOCUS_RING}`;
 
+/** The undo and redo buttons beside the find box. */
+export const HISTORY_BUTTON_CLASSES = `flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[var(--ss-border)] bg-[var(--ss-bg-subtle)] text-[var(--ss-text)] transition-colors enabled:hover:border-[var(--ss-accent)] enabled:hover:text-[var(--ss-accent)] disabled:opacity-40 ${FOCUS_RING}`;
+
 export const FIND_COUNT_CLASSES = "shrink-0 text-[12px] tabular-nums text-[var(--ss-muted)]";
 
 /** The notice over a sorted view, with its button back to the stored order. */

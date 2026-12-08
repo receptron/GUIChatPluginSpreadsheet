@@ -15,8 +15,9 @@ const compressedBook = XLSX.utils.book_new();
 XLSX.utils.book_append_sheet(compressedBook, XLSX.utils.aoa_to_sheet(rows), "Data");
 const book = new Uint8Array(XLSX.write(compressedBook, { type: "array", bookType: "xlsx", compression: true }));
 
-// SheetJS adds a marker entry of its own (`Sh33tJ5`) to the files it lists; the package's parts are its paths.
-const PACKAGE_PART = /\.(?:xml|rels)$/;
+// SheetJS adds a marker entry of its own (`Sh33tJ5`) to the files it lists; the package's parts are its paths, binary
+// ones (`printerSettings1.bin`) included.
+const PACKAGE_PART = /\.(?:xml|rels|bin)$/;
 
 /** The unpacked bytes SheetJS holds for each part of `bytes`: what unpacking really gives. */
 function unpackedBySheetJs(bytes: Uint8Array): number {
