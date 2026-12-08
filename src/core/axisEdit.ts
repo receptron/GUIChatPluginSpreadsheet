@@ -1,12 +1,14 @@
 // Rows or columns inserted into, or deleted from, one sheet of a workbook, as Excel does it: the
 // sheet's cells (values, formats and styles) move, cells in deleted rows or columns are gone, and
-// every formula on every sheet has its references to that sheet moved with them (referenceShift.ts). Pure.
+// every formula on every sheet has its references to that sheet moved with them (referenceShift.ts), conditional
+// formats included (conditionalFormatShift.ts). Pure.
 
 import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import { withReferencesShifted, type SheetAxisChange } from "../engine/referenceShift";
 import { sheetNameMatching } from "../engine/sheetNames";
-import { isBlankStored } from "./workbookCells";
+import { shiftedConditionalFormats } from "./conditionalFormatShift";
 import { withFormulasRewritten } from "./formulaRewrite";
+import { isBlankStored } from "./workbookCells";
 import type { SpreadsheetSheet, StorableCell } from "./types";
 
 const lastOf = (axis: SheetAxisChange["axis"]): number => (axis === "row" ? EXCEL_ROWS : EXCEL_COLUMNS);
@@ -59,5 +61,10 @@ export function withAxisChange(sheets: readonly SpreadsheetSheet[], change: Shee
   if (problem !== null) return problem;
   const named = { ...change, sheet: name };
   const moved = sheets.map((sheet) => (sheet.name === name ? { ...sheet, data: movedCells(sheet.data, named) } : sheet));
-  return withFormulasRewritten(moved, (formula, sheet) => withReferencesShifted(formula, { sheet, sheetNames }, named));
+  const rewritten = withFormulasRewritten(moved, (formula, sheet) => withReferencesShifted(formula, { sheet, sheetNames }, named));
+  return rewritten.map((sheet) =>
+    sheet.conditionalFormats === undefined
+      ? sheet
+      : { ...sheet, conditionalFormats: shiftedConditionalFormats(sheet.conditionalFormats, { sheet: sheet.name, sheetNames }, named) },
+  );
 }
