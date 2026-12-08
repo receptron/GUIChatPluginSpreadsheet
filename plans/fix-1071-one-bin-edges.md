@@ -12,8 +12,12 @@ pandas (`pandas/core/reshape/tile.py`, `_bins_to_cuts`) raises on repeated edges
 
 ## Reference
 
-`tests/tools/generate_binning_reference.py` draws columns and edges from a printed seed, asks pandas for `cut` / `qcut` codes (`labels=False`), and writes `tests/engine/fixtures/binning-reference.json`; `tests/engine/test_binning.ts` compares the engine against every case. A case pandas raises on must be an error in the engine.
+`tests/tools/generate_binning_reference.py` draws columns and edges from a printed seed, asks pandas for `cut` / `qcut` codes (`labels=False`), and writes `tests/engine/fixtures/binning-reference.json`; `tests/engine/test_binningReference.ts` (through the shared loader `tests/engine/pandasReference.ts`) compares the engine against every case. A case pandas raises on must be an error in the engine.
 
 ## Proof
 
 Old vs new over generated columns and edges: every changed answer is a two-equal-edge case. Mutation check on the predicate.
+
+## Left as it is
+
+A list of a single edge (or fraction) bounds no bin. pandas answers NaN for every value; the engine keeps refusing it (`#VALUE!` for CUT, `#NUM!` for QCUT), since an all-`#N/A` answer would hide the mistake. The generator leaves such lists out and the unit tests pin the refusal.
