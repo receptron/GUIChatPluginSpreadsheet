@@ -104,7 +104,9 @@ function rowReaching(sheet: SpreadsheetSheet, row: number, col: number): Storabl
   const missingRows = Math.max(0, row + 1 - sheet.data.length);
   // Pushed one by one: spreading a million new rows into one push overflows the call stack.
   Array.from({ length: missingRows }, (): StorableCell[] => []).forEach((empty) => sheet.data.push(empty));
+  // A row a sparse caller left out is attached, so the write lands in the sheet.
   const cells = sheet.data[row] ?? [];
+  sheet.data[row] = cells;
   Array.from({ length: Math.max(0, col + 1 - cells.length) }, (): StorableCell => null).forEach((blank) => cells.push(blank));
   return cells;
 }

@@ -74,6 +74,13 @@ describe("applyWorkbookEdits: set", () => {
     assert.deepEqual(data, [[{ v: "Total" }, { v: "=SUM(Data!B2:B3)" }], [], [], [null, null, null, { v: 1 }]]);
   });
 
+  it("writes into a row a sparse caller left out", () => {
+    const data: SpreadsheetSheet["data"] = [[{ v: 1 }], [], []];
+    delete data[1];
+    const written = sheetNamed(applied([{ op: "set", cell: "S!A2", v: 7 }], [{ name: "S", data }]), "S").data;
+    assert.deepEqual(written[1], [{ v: 7 }]);
+  });
+
   it("reaches the last cell of Excel's grid", () => {
     const data = sheetNamed(applied([{ op: "set", cell: "Summary!XFD1048576", v: 1 }]), "Summary").data;
     assert.equal(data.length, 1_048_576);
