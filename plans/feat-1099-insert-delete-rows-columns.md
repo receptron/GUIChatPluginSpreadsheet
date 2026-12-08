@@ -19,7 +19,8 @@ Part of #680. Neither the tool nor the View can insert or delete a row or column
 
 - 3-D references (`Jan:Mar!A1`) are left as written: Excel moves them only when the rows are inserted in every sheet of the span at once, which a single-sheet change is not.
 - Defined names and conditional formats are not on main when this starts; whichever lands first, the other adjusts them by the same rule.
-- Tool surface: fit into the in-place edit tool of #1128 (`path` + `edits`) as ops `insertRows`, `deleteRows`, `insertColumns`, `deleteColumns`, applied in order with the others, rather than a second tool.
+- Tool surface: fit into the in-place edit tool of #1128 (`path` + `edits`) as ops `insertRows`, `deleteRows`, `insertColumns`, `deleteColumns`, each with a `range` written as Excel selects rows or columns (`Data!5:7`, `B:C`; read by `src/core/axisRange.ts`), applied in order with the others, rather than a second tool. A cell an earlier edit of the call wrote or cleared moves with the change; deleting a row or column an earlier edit wrote is a conflict. #1128 has not landed when this is ready, so the ops are added here if it lands during review, else in a follow-up PR; this PR carries the engine rule, the workbook change and the range reader.
+- `deleteSheet` turning references to the deleted sheet into `#REF!` (left open by #1128) is a follow-up: it needs its own rule for 3-D spans that lose an end sheet.
 - The View's header menu is a separate change (it can be reverted on its own); this PR is the engine and tool.
 
 ## Proof
