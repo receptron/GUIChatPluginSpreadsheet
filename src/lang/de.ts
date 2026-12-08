@@ -56,6 +56,10 @@ const de: Messages = {
   filterBlank: "(Leer)",
   filterMore: (count) => `${count} weitere; tippen, um die Liste einzugrenzen`,
   filterDone: "Fertig",
+  invalidValue: "Dieser Wert ist laut Datenüberprüfung der Zelle nicht zulässig.",
+  valueNotSaved: "Er wurde nicht gespeichert.",
+  valueSavedFlagged: "Er wurde gespeichert und im Blatt markiert.",
+  chooseValue: "Wert auswählen",
 };
 
 export default de;

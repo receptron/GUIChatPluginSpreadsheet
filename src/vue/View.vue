@@ -130,7 +130,13 @@
         v-model:formula="miniEditorFormula"
         v-model:format="miniEditorFormat"
         :cell="miniEditorCell"
+        :control="editorControlShown"
+        :chosen="editorChosen"
+        :checked="editorStoredValue === true"
+        :message="editorRule?.message"
+        :verdict="miniEditorVerdict"
         @save="saveMiniEditor"
+        @choose="saveChoice"
         @close="closeMiniEditor"
       />
     </template>
@@ -172,6 +178,10 @@ import { csvDownloadHandler } from "./csvDownload";
 import { useRenderedTable } from "./useRenderedTable";
 import { useStyledTable } from "./useStyledTable";
 import { useConditionalLooks } from "./useConditionalLooks";
+import { useValidation } from "./useValidation";
+import { withMarkedCells } from "./markedCells";
+import { chosenIndex, editorControl, INVALID_ATTRIBUTE } from "./validationEditor";
+import { storedValue } from "../core/workbookCells";
 import { useCellSelection } from "./useCellSelection";
 import { useActiveCalculation } from "./useActiveCalculation";
 import { useFind } from "./useFind";
@@ -259,8 +269,10 @@ const {
   openMiniEditor,
   closeMiniEditor,
   saveMiniEditor,
+  saveChoice,
+  miniEditorVerdict,
   handleKeyboardNavigation,
-} = useMiniEditor({ editableData, activeSheetIndex, persistSheets });
+} = useMiniEditor({ editableData, activeSheetIndex, persistSheets, verdictOf: (place, cell) => validation.verdictOf(place, cell) });
 
 /** Closes the cell editor if it is open, answering whether it was. */
 function closeCellEditor(): boolean {
@@ -294,6 +306,16 @@ const { values, spills, texts, storedData } = useActiveCalculation({ resolvedShe
 // Each cell drawn in its style and its format's colour (styledCells.ts), before sorting moves rows.
 const looks = useConditionalLooks({ resolvedSheets, activeSheetIndex, customFunctions, locale, values });
 const styledHtml = useStyledTable({ renderedHtml, storedData, values, spills, looks });
+// Data validation (useValidation.ts): cells breaking their rule circled, and the editor's dropdown, checkbox and checks.
+const validation = useValidation({ resolvedSheets, activeSheetIndex, customFunctions, locale, values, editorCell: miniEditorCell, messages: t });
+const { brokenMarks, editorRule, editorChoices } = validation;
+const validatedHtml = computed(() => withMarkedCells(styledHtml.value, INVALID_ATTRIBUTE, brokenMarks.value));
+const editorControlShown = computed(() => editorControl(editorRule.value, editorChoices.value));
+const editorStoredValue = computed(() => {
+  const cell = miniEditorCell.value;
+  return cell ? storedValue(storedData.value[cell.row]?.[cell.col]) : undefined;
+});
+const editorChosen = computed(() => chosenIndex(editorChoices.value, editorStoredValue.value));
 
 // The texts are read only while a filter is set, so an unfiltered card costs no extra calculation.
 const hiddenRows = computed((): ReadonlySet<number> => (filters.value.size === 0 ? new Set() : hiddenRowsOf(texts.value, filters.value)));
@@ -313,8 +335,8 @@ const {
 
 const sortedHtml = computed(() => {
   const sort = sortState.value;
-  if (!sort) return styledHtml.value;
-  return withSortMark(withRowOrder(styledHtml.value, sortedRowOrder(values.value, sort, locale.value)), sort);
+  if (!sort) return validatedHtml.value;
+  return withSortMark(withRowOrder(validatedHtml.value, sortedRowOrder(values.value, sort, locale.value)), sort);
 });
 
 // A column letter's right edge resizes the column on the card only (columnWidths.ts).

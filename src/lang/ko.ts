@@ -54,6 +54,10 @@ const ko: Messages = {
   filterBlank: "(빈 셀)",
   filterMore: (count) => `${count}개 더 있음; 입력하여 목록을 좁히세요`,
   filterDone: "완료",
+  invalidValue: "이 셀의 데이터 유효성 검사에서 허용하지 않는 값입니다.",
+  valueNotSaved: "저장하지 않았습니다.",
+  valueSavedFlagged: "저장했으며 시트에 표시했습니다.",
+  chooseValue: "값 선택",
 };
 
 export default ko;

@@ -13,6 +13,8 @@ import { withCellStylesXml, type SheetStyles } from "./xlsxStyles";
 import { rewrittenPackage } from "./xlsxPackage";
 import { readConditionalFormats, type ConditionalFormat } from "../core/conditionalFormat";
 import { withConditionalFormatsXml } from "./xlsxConditionalFormats";
+import { readValidations, type DataValidation } from "../core/dataValidation";
+import { withValidationsXml } from "./xlsxValidations";
 
 const STYLES_PATH = "xl/styles.xml";
 
@@ -65,7 +67,7 @@ function withPlaceholders(worksheet: XLSX.WorkSheet, blanks: ReadonlySet<string>
   return { ...worksheet, ...placeholders, "!ref": XLSX.utils.encode_range(range) };
 }
 
-/** `sheets` written as .xlsx bytes, each cell in its style (xlsxStyles.ts) and each sheet's conditional formats (xlsxConditionalFormats.ts). */
+/** `sheets` written as .xlsx bytes, each cell in its style (xlsxStyles.ts), each sheet's conditional formats (xlsxConditionalFormats.ts) and data validation (xlsxValidations.ts). */
 export function xlsxBytes(sheets: SpreadsheetSheet[], options: DownloadOptions): Uint8Array {
   const workbook = workbookForExcel(sheets, options);
   const styles = workbook.SheetNames.map((name, index) => stylesOf(normalizeData(sheets[index]?.data), workbook.Sheets[name]));
@@ -76,27 +78,35 @@ export function xlsxBytes(sheets: SpreadsheetSheet[], options: DownloadOptions):
   });
   const written: unknown = XLSX.write(workbook, { type: "array", bookType: "xlsx" });
   const bytes = written instanceof ArrayBuffer ? new Uint8Array(written) : new Uint8Array();
-  const formats = sheets.map(formatsOf);
-  return rewrittenPackage(bytes, (read) => stylePatch(read, styles, formats));
+  return rewrittenPackage(bytes, (read) => stylePatch(read, styles, sheets.map(rulesOf)));
 }
 
-/** A sheet's conditional formats that read (conditionalFormat.ts). */
-const formatsOf = (sheet: SpreadsheetSheet): ConditionalFormat[] => readConditionalFormats(sheet.conditionalFormats, normalizeData(sheet.data).length).formats;
+/** A sheet's conditional formats and data validation rules that read (conditionalFormat.ts, dataValidation.ts). */
+interface SheetRules {
+  formats: ConditionalFormat[];
+  validations: DataValidation[];
+}
+
+const rulesOf = (sheet: SpreadsheetSheet): SheetRules => {
+  const rows = normalizeData(sheet.data).length;
+  return { formats: readConditionalFormats(sheet.conditionalFormats, rows).formats, validations: readValidations(sheet.validations, rows).validations };
+};
 
 const sheetPath = (index: number): string => `xl/worksheets/sheet${index + 1}.xml`;
 
 /** The rewritten styles and sheet parts, read through `read`. */
-function stylePatch(
-  read: (path: string) => string | null,
-  styles: readonly SheetStyles[],
-  formats: readonly (readonly ConditionalFormat[])[],
-): ReadonlyMap<string, string> {
+function stylePatch(read: (path: string) => string | null, styles: readonly SheetStyles[], rules: readonly SheetRules[]): ReadonlyMap<string, string> {
   const stylesXml = read(STYLES_PATH);
   if (stylesXml === null) throw new Error(`The written workbook has no ${STYLES_PATH}`);
   const sheetXmls = styles.map((_, index) => read(sheetPath(index)) ?? "");
   const styled = withCellStylesXml(stylesXml, sheetXmls, styles);
-  const patched = withConditionalFormatsXml(styled.stylesXml, styled.sheetXmls, formats);
-  return new Map([[STYLES_PATH, patched.stylesXml], ...patched.sheetXmls.map((xml, index): [string, string] => [sheetPath(index), xml])]);
+  const patched = withConditionalFormatsXml(
+    styled.stylesXml,
+    styled.sheetXmls,
+    rules.map(({ formats }) => formats),
+  );
+  const validated = patched.sheetXmls.map((xml, index) => withValidationsXml(xml, rules[index]?.validations ?? []));
+  return new Map([[STYLES_PATH, patched.stylesXml], ...validated.map((xml, index): [string, string] => [sheetPath(index), xml])]);
 }
 
 const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -112,14 +122,17 @@ function saveBytes(bytes: Uint8Array, filename: string): void {
 }
 
 const hasStyles = (sheets: SpreadsheetSheet[]): boolean =>
-  sheets.some((sheet) => stylesOf(normalizeData(sheet.data), undefined).styled.size > 0 || formatsOf(sheet).length > 0);
+  sheets.some((sheet) => {
+    const { formats, validations } = rulesOf(sheet);
+    return stylesOf(normalizeData(sheet.data), undefined).styled.size > 0 || formats.length > 0 || validations.length > 0;
+  });
 
 /** Download `sheets` as an .xlsx file named after `title` (spreadsheet.xlsx without one). */
 export function downloadWorkbook(sheets: SpreadsheetSheet[], title: string | undefined, options: DownloadOptions): void {
   if (!sheets || sheets.length === 0) return;
   try {
     const filename = `${fileStem(title)}.xlsx`;
-    // A workbook without styles or conditional formats is written by SheetJS alone, as it always was.
+    // A workbook without styles, conditional formats or data validation is written by SheetJS alone, as it always was.
     if (hasStyles(sheets)) saveBytes(xlsxBytes(sheets, options), filename);
     else XLSX.writeFile(workbookForExcel(sheets, options), filename);
   } catch (error) {

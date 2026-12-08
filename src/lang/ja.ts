@@ -54,6 +54,10 @@ const ja: Messages = {
   filterBlank: "（空白）",
   filterMore: (count) => `ほか ${count} 件。入力して絞ってください`,
   filterDone: "完了",
+  invalidValue: "このセルの入力規則で許されていない値です。",
+  valueNotSaved: "保存しませんでした。",
+  valueSavedFlagged: "保存し、シート上で印を付けました。",
+  chooseValue: "値を選択",
 };
 
 export default ja;

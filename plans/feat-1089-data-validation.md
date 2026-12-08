@@ -21,12 +21,13 @@ Same shape as conditional formats (#1086) and notes (#1088): a per-sheet optiona
     `allowBlank` (default true, Excel's "Ignore blank").
   Schema in `src/core/validationSchema.ts`, referenced from `definition.ts`, plus one system-prompt sentence.
 - Reading, `src/core/dataValidation.ts` (pure): an unreadable rule is left out and named in the reply; the
-  workbook is never refused over one. Where two rules cover a cell, the first one written applies (Excel
-  keeps one rule per cell).
+  workbook is never refused over one. A rule overlapping an earlier one is left out and named, since
+  Excel keeps one rule per cell. Each rule keeps its place as written, so the reply names it as written.
 - Each rule is one formula for the range's top-left cell (`src/core/validationFormula.ts`, pure), moved to
   every other cell as Excel moves it (`ruleFormula.ts`), and answered by the engine like a conditional
-  format's formula: a list is MATCH (case-insensitive, as Excel), a whole number is a number equal to its
-  INT, a text length is LEN, a blank passes when allowBlank. An error answer refuses.
+  format's formula: a list is `=` against each item (case-insensitive, no wildcards, as Excel), a whole number is a number equal to its
+  INT, a text length is LEN. A blank passes when allowBlank and is refused when not (a blank equals 0
+  and "" in a comparison); a custom formula decides about a blank itself. An error answer refuses.
 - Reply: unreadable rules, and cells whose current value breaks their rule.
 - Card: a cell breaking its rule is marked (Excel's "Circle Invalid Data") with the rule's error as tooltip.
   The editor shows a dropdown for a list cell and a checkbox for a checkbox cell (toggling saves TRUE/FALSE,

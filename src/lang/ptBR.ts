@@ -55,6 +55,10 @@ const ptBR: Messages = {
   filterBlank: "(Vazias)",
   filterMore: (count) => `Mais ${count}; digite para restringir a lista`,
   filterDone: "Concluir",
+  invalidValue: "Este valor não é permitido pela validação de dados da célula.",
+  valueNotSaved: "Não foi salvo.",
+  valueSavedFlagged: "Foi salvo e está marcado na planilha.",
+  chooseValue: "Escolher um valor",
 };
 
 export default ptBR;

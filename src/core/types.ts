@@ -31,6 +31,8 @@ export interface SpreadsheetSheet {
   functions?: CustomFunctionSpec[];
   /** Highlight rules, colour scales and data bars, in priority order (conditionalFormat.ts). */
   conditionalFormats?: unknown;
+  /** Data validation rules: lists, checkboxes and input rules, in the order written (dataValidation.ts). */
+  validations?: unknown;
 }
 
 /** `sheets` is the workbook itself, or — when the host gave the plugin

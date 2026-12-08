@@ -150,4 +150,36 @@ export const samples: ToolSample[] = [
       ],
     },
   },
+  {
+    name: "What-if Inputs",
+    args: {
+      title: "What-if Model",
+      sheets: [
+        {
+          name: "Inputs",
+          data: [
+            [
+              { v: "Input", s: { bold: true } },
+              { v: "Value", s: { bold: true } },
+            ],
+            [{ v: "Scenario" }, { v: "Base" }],
+            [{ v: "Growth rate" }, { v: 0.05, f: "0.0%" }],
+            [{ v: "Include tax" }, { v: true }],
+            [{ v: "Units" }, { v: 12.5 }],
+            [
+              { v: "Revenue", s: { bold: true } },
+              { v: '=B5*100*(1+B3)*IF(B2="High",1.2,IF(B2="Low",0.8,1))*IF(B4,1.1,1)', f: "#,##0.00" },
+            ],
+          ],
+          validations: [
+            { range: "B2", type: "list", source: "=Lists!$A$1:$A$3", message: "Pick a scenario" },
+            { range: "B3", type: "decimal", value: 0, value2: 1, error: "A rate from 0% to 100%" },
+            { range: "B4", type: "checkbox" },
+            { range: "B5", type: "wholeNumber", operator: ">=", value: 0, reject: false, error: "Units are whole" },
+          ],
+        },
+        { name: "Lists", data: [[{ v: "Low" }], [{ v: "Base" }], [{ v: "High" }]] },
+      ],
+    },
+  },
 ];

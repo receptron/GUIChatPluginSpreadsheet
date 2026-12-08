@@ -56,6 +56,14 @@ export interface Messages {
   /** The note under a filter menu whose list was cut: `count` values are not listed. */
   filterMore(count: number): string;
   filterDone: string;
+  /** Why a cell is marked or a value refused, when its validation rule gives no error text of its own. */
+  invalidValue: string;
+  /** Said after the error when the editor refused a value. */
+  valueNotSaved: string;
+  /** Said after the error when the editor saved a value its rule only warns about. */
+  valueSavedFlagged: string;
+  /** The accessible name of a list cell's dropdown. */
+  chooseValue: string;
 }
 
 export interface SelectionLabels {

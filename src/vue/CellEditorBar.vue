@@ -3,8 +3,18 @@
     <div class="flex items-center gap-2 px-4 py-2">
       <span v-if="cell" :class="CELL_REF_CLASSES"> {{ indexToColumn(cell.col) }}{{ cell.row + 1 }} </span>
 
+      <!-- A list rule's dropdown, or a checkbox rule's checkbox: picking saves (validationEditor.ts) -->
+      <select v-if="control.kind === 'list'" :aria-label="t.chooseValue" :class="FORM_INPUT_CLASSES" :value="chosen" @change="pick">
+        <option v-if="chosen < 0" :value="-1" disabled></option>
+        <option v-for="(choice, index) in control.choices" :key="index" :value="index">{{ choice }}</option>
+      </select>
+      <label v-else-if="control.kind === 'checkbox'" :class="RADIO_OPTION_CLASSES">
+        <input type="checkbox" :class="RADIO_INPUT_CLASSES" :checked="checked" @change="toggle" />
+        {{ checked ? "TRUE" : "FALSE" }}
+      </label>
+
       <!-- Type Selector -->
-      <div class="flex gap-3 border-r border-r-[var(--ss-border)] pr-3">
+      <div v-if="control.kind === 'fields'" class="flex gap-3 border-r border-r-[var(--ss-border)] pr-3">
         <label :class="RADIO_OPTION_CLASSES">
           <input v-model="type" type="radio" value="string" :class="RADIO_INPUT_CLASSES" />
           {{ t.stringType }}
@@ -16,17 +26,28 @@
       </div>
 
       <!-- String input -->
-      <input v-if="type === 'string'" v-model="value" type="text" :class="FORM_INPUT_CLASSES" :placeholder="t.valuePlaceholder" @keyup.enter="emit('save')" />
+      <input
+        v-if="control.kind === 'fields' && type === 'string'"
+        v-model="value"
+        type="text"
+        :class="FORM_INPUT_CLASSES"
+        :placeholder="t.valuePlaceholder"
+        @keyup.enter="emit('save')"
+      />
 
       <!-- Formula inputs -->
-      <template v-if="type === 'object'">
+      <template v-if="control.kind === 'fields' && type === 'object'">
         <input v-model="formula" type="text" :class="FORM_INPUT_CLASSES" :placeholder="t.valueOrFormulaPlaceholder" @keyup.enter="emit('save')" />
         <input v-model="format" type="text" :class="FORM_INPUT_CLASSES" :placeholder="t.formatPlaceholder" @keyup.enter="emit('save')" />
       </template>
 
-      <button :class="SAVE_BUTTON_CLASSES" @click="emit('save')">{{ t.update }}</button>
+      <button v-if="control.kind === 'fields'" :class="SAVE_BUTTON_CLASSES" @click="emit('save')">{{ t.update }}</button>
       <button :class="CANCEL_BUTTON_CLASSES" @click="emit('close')">✕</button>
     </div>
+    <p v-if="message" :class="CELL_MESSAGE_CLASSES">{{ message }}</p>
+    <p v-if="verdict.kind !== 'accepted'" role="alert" :class="CELL_VERDICT_CLASSES">
+      {{ asSentence(verdict.text) }} {{ verdict.kind === "refused" ? t.valueNotSaved : t.valueSavedFlagged }}
+    </p>
   </div>
 </template>
 
@@ -34,16 +55,41 @@
 import { indexToColumn } from "../engine";
 import { useT } from "../lang";
 import type { CellCoord } from "./sheetHeadings";
-import { CANCEL_BUTTON_CLASSES, CELL_REF_CLASSES, FORM_INPUT_CLASSES, RADIO_INPUT_CLASSES, RADIO_OPTION_CLASSES, SAVE_BUTTON_CLASSES } from "./viewClasses";
+import { asSentence, type EditorControl } from "./validationEditor";
+import type { Verdict } from "./useValidation";
+import {
+  CANCEL_BUTTON_CLASSES,
+  CELL_MESSAGE_CLASSES,
+  CELL_REF_CLASSES,
+  CELL_VERDICT_CLASSES,
+  FORM_INPUT_CLASSES,
+  RADIO_INPUT_CLASSES,
+  RADIO_OPTION_CLASSES,
+  SAVE_BUTTON_CLASSES,
+} from "./viewClasses";
 
-defineProps<{
-  /** The cell being edited, or null before one is picked. */
-  cell: CellCoord | null;
-}>();
+const props = withDefaults(
+  defineProps<{
+    /** The cell being edited, or null before one is picked. */
+    cell: CellCoord | null;
+    /** The text fields, or the dropdown or checkbox of the cell's validation rule. */
+    control?: EditorControl;
+    /** Which of the dropdown's choices the cell holds; -1 for none. */
+    chosen?: number;
+    /** Whether the checkbox cell holds TRUE. */
+    checked?: boolean;
+    /** The rule's message for whoever fills the cell in. */
+    message?: string;
+    /** What the rule said of the last value saved here. */
+    verdict?: Verdict;
+  }>(),
+  { control: () => ({ kind: "fields" }), chosen: -1, checked: false, message: "", verdict: () => ({ kind: "accepted" }) },
+);
 
 const emit = defineEmits<{
   save: [];
   close: [];
+  choose: [choice: string | number | boolean];
 }>();
 
 const type = defineModel<"number" | "string" | "object">("type", { required: true });
@@ -52,4 +98,14 @@ const formula = defineModel<string>("formula", { required: true });
 const format = defineModel<string>("format", { required: true });
 
 const t = useT();
+
+function pick(event: Event) {
+  const choices = props.control.kind === "list" ? props.control.choices : [];
+  const choice = event.target instanceof HTMLSelectElement ? choices[Number(event.target.value)] : undefined;
+  if (choice !== undefined) emit("choose", choice);
+}
+
+function toggle(event: Event) {
+  if (event.target instanceof HTMLInputElement) emit("choose", event.target.checked);
+}
 </script>

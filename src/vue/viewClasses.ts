@@ -34,6 +34,8 @@ export const TABLE_CLASSES = [
   "[&_.ss-spark-line]:stroke-[var(--ss-spark)] [&_.ss-spark-column]:fill-[var(--ss-spark)] [&_.ss-spark-bar1]:fill-[var(--ss-spark)] [&_.ss-spark-bar2]:fill-[var(--ss-spark-2)] [&_.ss-spark-axis]:stroke-[var(--ss-muted)]",
   // An error value (errorCells.ts) reads as one, with its reason on hover; the editing and referenced highlights still win.
   "[&_td.ss-error]:bg-[var(--ss-error-bg)] [&_td.ss-error]:text-[var(--ss-error-text)] [&_td.ss-error]:font-medium [&_td.ss-error]:cursor-help",
+  // A cell whose value breaks its data validation (useValidation.ts) is circled, as Excel's Circle Invalid Data does.
+  "[&_td[data-invalid]]:outline-2 [&_td[data-invalid]]:outline-dashed [&_td[data-invalid]]:outline-[var(--ss-error-text)] [&_td[data-invalid]]:-outline-offset-2",
   // Hover is marked important so it wins over the alternate-row colour whichever Tailwind emits first.
   "[&_tr:nth-child(odd):not(:first-child)]:bg-[var(--ss-bg-zebra)] [&_tr:not(:first-child):hover]:bg-[var(--ss-bg-hover)]!",
   // Find marks every match and rings the current one.
@@ -94,6 +96,8 @@ export const EDITOR_CLASSES = `w-full h-[40vh] p-3 bg-[var(--ss-bg)] border bord
 export const APPLY_BUTTON_CLASSES =
   "h-8 px-4 border-none bg-[var(--ss-button-bg)] text-[var(--ss-on-accent)] rounded-md cursor-pointer text-[13px] font-semibold transition-colors duration-150 hover:bg-[var(--ss-button-bg-hover)] disabled:cursor-not-allowed disabled:opacity-45";
 
+export const CELL_MESSAGE_CLASSES = "m-0 px-4 pb-2 text-[13px] text-[var(--ss-text-2)] whitespace-pre-wrap break-words";
+export const CELL_VERDICT_CLASSES = "m-0 px-4 pb-2 text-[13px] text-[var(--ss-error-text)] whitespace-pre-wrap break-words";
 export const CELL_REF_CLASSES = `${MONOSPACE} font-semibold text-[var(--ss-accent)] text-[13px] min-w-8`;
 
 export const RADIO_OPTION_CLASSES = "flex items-center gap-1 cursor-pointer text-[13px] text-[var(--ss-text-2)]";

@@ -8,15 +8,20 @@ import { errorMessage as formatErrorMessage } from "../engine/guards";
 import { getArrowKeyOffset, isWithinSheetBounds } from "./keyboardNav";
 import { editorFieldsFor, withStyleOf } from "./editorFields";
 import { isEditableTarget } from "./editableTarget";
+import type { Verdict } from "./useValidation";
+import { chosenCell } from "./validationEditor";
 
-/** What the mini editor works on: the editor's JSON, the sheet shown, and how a change is saved. */
+/** What the mini editor works on: the editor's JSON, the sheet shown, how a change is saved, and what the cell's validation rule says of a value. */
 export interface MiniEditorSources {
   editableData: Ref<string>;
   activeSheetIndex: Ref<number>;
   persistSheets: (sheets: SpreadsheetSheet[]) => Promise<void>;
+  verdictOf?: (place: { row: number; col: number }, cell: SpreadsheetCell) => Verdict;
 }
 
-export function useMiniEditor({ editableData, activeSheetIndex, persistSheets }: MiniEditorSources) {
+const ACCEPTED: Verdict = { kind: "accepted" };
+
+export function useMiniEditor({ editableData, activeSheetIndex, persistSheets, verdictOf }: MiniEditorSources) {
   // Mini editor state
   const miniEditorOpen = ref(false);
   const miniEditorCell = ref<{ row: number; col: number } | null>(null);
@@ -28,6 +33,8 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets }:
 
   // Referenced cells state (for formula highlighting)
   const referencedCells = ref<{ row: number; col: number }[]>([]);
+  // What the cell's validation rule said of the last value saved there.
+  const miniEditorVerdict = ref<Verdict>(ACCEPTED);
 
   function openMiniEditor(rowIndex: number, colIndex: number) {
     try {
@@ -53,6 +60,7 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets }:
       referencedCells.value = fields.referencedCells;
 
       miniEditorCell.value = { row: rowIndex, col: colIndex };
+      miniEditorVerdict.value = ACCEPTED;
       miniEditorOpen.value = true;
     } catch (error) {
       console.error("Failed to open mini editor:", error);
@@ -66,10 +74,15 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets }:
     miniEditorFormula.value = "";
     miniEditorFormat.value = "";
     referencedCells.value = [];
+    miniEditorVerdict.value = ACCEPTED;
   }
 
-  function saveMiniEditor() {
+  /** Write `edited` into the edited cell, keeping the style of the cell it replaces, unless its validation rule refuses it. */
+  function writeCell(edited: SpreadsheetCell) {
     if (!miniEditorCell.value) return;
+    const verdict = verdictOf?.(miniEditorCell.value, edited) ?? ACCEPTED;
+    miniEditorVerdict.value = verdict;
+    if (verdict.kind === "refused") return;
 
     try {
       const sheets = JSON.parse(editableData.value);
@@ -92,17 +105,8 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets }:
         normalizedData[row] = [];
       }
 
-      // Build the new cell value (delegates formula/number detection
-      // and format attachment to the pure helper).
-      const newCellValue: SpreadsheetCell = buildCellFromInput({
-        type: miniEditorType.value,
-        value: miniEditorValue.value,
-        formula: miniEditorFormula.value,
-        format: miniEditorFormat.value,
-      });
-
       // Update the cell in normalized data
-      normalizedData[row][col] = withStyleOf(normalizedData[row][col], newCellValue);
+      normalizedData[row][col] = withStyleOf(normalizedData[row][col], edited);
 
       // Update the sheet with normalized data
       currentSheet.data = normalizedData;
@@ -114,8 +118,8 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets }:
       void persistSheets(sheets);
 
       // Update referenced cells if the saved cell contains a formula
-      if (typeof newCellValue.v === "string" && newCellValue.v.startsWith("=")) {
-        referencedCells.value = extractCellReferences(newCellValue.v);
+      if (typeof edited.v === "string" && edited.v.startsWith("=")) {
+        referencedCells.value = extractCellReferences(edited.v);
       } else {
         referencedCells.value = [];
       }
@@ -124,6 +128,23 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets }:
     } catch (error) {
       alert(`Failed to save cell: ${formatErrorMessage(error, "Unknown error")}`);
     }
+  }
+
+  // The fields as typed: formula and number detection and the format are the pure helper's.
+  function saveMiniEditor() {
+    writeCell(
+      buildCellFromInput({
+        type: miniEditorType.value,
+        value: miniEditorValue.value,
+        formula: miniEditorFormula.value,
+        format: miniEditorFormat.value,
+      }),
+    );
+  }
+
+  /** Save a choice from a list's dropdown or a checkbox as the cell's value, in the format the editor shows. */
+  function saveChoice(choice: string | number | boolean) {
+    writeCell(chosenCell(choice, miniEditorFormat.value));
   }
 
   function handleKeyboardNavigation(event: KeyboardEvent) {
@@ -155,6 +176,8 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets }:
     openMiniEditor,
     closeMiniEditor,
     saveMiniEditor,
+    saveChoice,
+    miniEditorVerdict,
     handleKeyboardNavigation,
   };
 }
