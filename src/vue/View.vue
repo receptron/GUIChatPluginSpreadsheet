@@ -397,6 +397,8 @@ const {
     closeCellEditor();
     forgetColumnWidths();
     sheetTabProblem.value = "";
+    // Adding, renaming, deleting or moving a sheet changes the workbook's shape, which no cell step can undo.
+    editHistory.clear();
   },
 });
 const refusal = (problem: string | null): string => (problem === null ? "" : t.value.sheetEditRefused(problem));
