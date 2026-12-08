@@ -35,5 +35,5 @@ export function sampleList({ count, samples }: StyleProblems): string {
 /** The reply's sentence about them, or "" when there are none. */
 export function styleProblemsNote(found: StyleProblems): string {
   if (found.count === 0) return "";
-  return ` ${found.count} cell style part(s) could not be read and are not drawn (a colour is #RRGGBB or black, white, red, green, blue, yellow, cyan, magenta): ${sampleList(found)}.`;
+  return ` ${found.count} cell style part(s) could not be read and are not drawn (a colour is #RRGGBB, #RGB or black, white, red, green, blue, yellow, cyan, magenta): ${sampleList(found)}.`;
 }

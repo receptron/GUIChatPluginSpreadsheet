@@ -44,17 +44,24 @@ const readBoolean = (raw: unknown): boolean | null => (typeof raw === "boolean" 
 
 const isBorderSide = oneOf(BORDER_SIDES);
 
-/** The sides an object gives a line, or null when one of its keys is no side or one line is unreadable. */
+const shown = (raw: unknown): string => JSON.stringify(raw) ?? String(raw);
+
+/** The sides an object gives a readable line; null when it gives none. Other keys and lines are named by `borderProblems`. */
 function bySide(raw: Record<string, unknown>): CellBorder | null {
-  if (!Object.keys(raw).every((key) => isBorderSide(key) !== null)) return null;
   const border: CellBorder = {};
-  const readable = BORDER_SIDES.every((side) => {
+  BORDER_SIDES.forEach((side) => {
     const line = isBorderLine(raw[side]);
     if (line !== null) border[side] = line;
-    return line !== null || raw[side] === undefined;
   });
-  return readable ? border : null;
+  return Object.keys(border).length === 0 ? null : border;
 }
+
+/** A line for each key of a border object that is no side, and each side whose line cannot be read. */
+const borderProblems = (raw: Record<string, unknown>): string[] =>
+  Object.entries(raw).flatMap(([key, value]) => {
+    if (isBorderSide(key) === null) return [`border "${key}" is no side`];
+    return isBorderLine(value) === null ? [`border.${key} ${shown(value)} cannot be read`] : [];
+  });
 
 /** Each side `raw` gives a line, from one line for all four or an object by side; null when unreadable. */
 function readBorder(raw: unknown): CellBorder | null {
@@ -102,12 +109,11 @@ const withoutEmpty = ({ bold, italic, wrap, color, fill, align, valign, border }
   ...(border === null ? {} : { border }),
 });
 
-const shown = (raw: unknown): string => JSON.stringify(raw) ?? String(raw);
-
 /** A line for each part of `raw` that is no style property or could not be read. */
 function problemsOf(raw: Record<string, unknown>, parts: ReadParts): string[] {
   return Object.entries(raw).flatMap(([key, value]) => {
     if (!STYLE_KEYS.includes(key)) return [`"${key}" is no style property`];
+    if (key === "border" && isRecord(value) && Object.keys(value).length > 0) return borderProblems(value);
     const read = Object.entries(parts).find(([part]) => part === key)?.[1];
     return read === null && value !== undefined ? [`${key} ${shown(value)} cannot be read`] : [];
   });

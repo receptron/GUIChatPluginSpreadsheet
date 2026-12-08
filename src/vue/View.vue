@@ -35,6 +35,14 @@
               <span class="material-icons text-[16px]" aria-hidden="true">download</span>
               {{ t.excel }}
             </button>
+            <button
+              class="csv-download-btn flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-[var(--ss-border)] bg-[var(--ss-bg-subtle)] px-3 text-[13px] font-medium text-[var(--ss-text)] transition-colors hover:border-[var(--ss-accent)] hover:text-[var(--ss-accent)]"
+              :title="t.csvTitle"
+              @click="downloadCsv"
+            >
+              <span class="material-icons text-[16px]" aria-hidden="true">download</span>
+              {{ t.csv }}
+            </button>
           </div>
 
           <div v-if="fileChangedNotice" class="mb-2 rounded-md bg-[var(--ss-notice-bg)] px-3 py-2 text-[13px] text-[var(--ss-notice-text)]">
@@ -160,6 +168,7 @@ import { useCustomFunctions } from "./useCustomFunctions";
 import { useMiniEditor } from "./useMiniEditor";
 import { selectCellInEditor } from "./editorSelection";
 import { downloadWorkbook } from "./excelDownload";
+import { csvDownloadHandler } from "./csvDownload";
 import { useRenderedTable } from "./useRenderedTable";
 import { useStyledTable } from "./useStyledTable";
 import { useConditionalLooks } from "./useConditionalLooks";
@@ -330,6 +339,8 @@ const findStatus = computed(() => (foundCells.value.length === 0 ? t.value.findN
 // Download as Excel file
 const downloadExcel = () =>
   downloadWorkbook(resolvedSheets.value, props.selectedResult.title, { customFunctions: customFunctions.value, preferDDMMYYYY: prefersDayFirst(locale.value) });
+
+const downloadCsv = csvDownloadHandler({ resolvedSheets, activeSheetIndex, title: () => props.selectedResult.title, customFunctions, locale });
 
 function handleDataEdit() {
   // Just update the local state, don't apply yet

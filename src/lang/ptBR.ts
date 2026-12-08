@@ -4,6 +4,8 @@ const ptBR: Messages = {
   untitled: "Planilha",
   sheetCount: (count) => (count === 1 ? "1 aba" : `${count} abas`),
   excel: "Excel",
+  csv: "CSV",
+  csvTitle: "Baixar esta planilha como CSV (valores). Shift+clique: fórmulas em vez de valores.",
   valuePlaceholder: "Valor",
   valueOrFormulaPlaceholder: "Valor ou Fórmula (ex.: 100 ou SUM(B2:B11))",
   formatPlaceholder: "Formato (ex.: $#,##0.00)",

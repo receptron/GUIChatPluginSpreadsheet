@@ -14,7 +14,7 @@ const THRESHOLD = {
 
 const RULE_STYLE = {
   type: "object",
-  description: "What a highlight rule draws: any of fill, color (#RRGGBB or black, white, red, green, blue, yellow, cyan, magenta), bold, italic.",
+  description: "What a highlight rule draws: any of fill, color (#RRGGBB, #RGB or black, white, red, green, blue, yellow, cyan, magenta), bold, italic.",
   properties: { fill: { type: "string" }, color: { type: "string" }, bold: { type: "boolean" }, italic: { type: "boolean" } },
 };
 
