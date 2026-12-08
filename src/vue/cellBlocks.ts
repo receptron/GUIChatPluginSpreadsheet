@@ -2,7 +2,7 @@
 // with its formula's references moved, as Excel copies one. Pure.
 
 import type { StorableCell } from "../core/types";
-import { copiedFormula, type CopyOffset } from "../engine/referenceCopy";
+import { withReferencesOffset, type CellOffset } from "../engine/referenceShift";
 import type { CellCoord } from "./sheetHeadings";
 
 /** One cell to write: where, and the stored cell it becomes. */
@@ -22,10 +22,10 @@ export const isEmptyCell = (cell: StorableCell | undefined): boolean => {
 const isFormulaText = (value: unknown): value is string => typeof value === "string" && value.startsWith("=");
 
 /** `cell` copied `offset` away: its value, format and style, with a formula's relative references moved. */
-export function copiedCell(cell: StorableCell | undefined, offset: CopyOffset): StorableCell {
+export function copiedCell(cell: StorableCell | undefined, offset: CellOffset): StorableCell {
   if (cell === undefined || cell === null) return null;
-  if (typeof cell !== "object") return isFormulaText(cell) ? copiedFormula(cell, offset) : cell;
-  return isFormulaText(cell.v) ? { ...cell, v: copiedFormula(cell.v, offset) } : { ...cell };
+  if (typeof cell !== "object") return isFormulaText(cell) ? withReferencesOffset(cell, offset) : cell;
+  return isFormulaText(cell.v) ? { ...cell, v: withReferencesOffset(cell.v, offset) } : { ...cell };
 }
 
 /** `data` with each write made, the rows and rows' cells it needs added as empty; `data` itself is left as it was. */

@@ -32,6 +32,6 @@ export function copyFillWrites(data: readonly (readonly StorableCell[])[], lines
   return lines.flatMap(([source, ...targets]) => {
     if (!source) return [];
     const cell = data[source.row]?.[source.col];
-    return targets.map(({ row, col }) => ({ row, col, cell: copiedCell(cell, { rows: row - source.row, columns: col - source.col }) }));
+    return targets.map(({ row, col }) => ({ row, col, cell: copiedCell(cell, { rows: row - source.row, cols: col - source.col }) }));
   });
 }

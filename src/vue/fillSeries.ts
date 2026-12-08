@@ -118,6 +118,6 @@ export function seriesWrites(data: readonly (readonly StorableCell[])[], line: r
   if (counted) return targets.slice(0, counted.length).map(({ row, col }, index) => ({ row, col, cell: counted[index] ?? null }));
   return targets.map(({ row, col }, index) => {
     const source = line[index % seedLength] ?? { row, col };
-    return { row, col, cell: copiedCell(seed[index % seedLength], { rows: row - source.row, columns: col - source.col }) };
+    return { row, col, cell: copiedCell(seed[index % seedLength], { rows: row - source.row, cols: col - source.col }) };
   });
 }

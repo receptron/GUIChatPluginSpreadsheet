@@ -28,23 +28,23 @@ describe("storedValue and isEmptyCell", () => {
 
 describe("copiedCell", () => {
   it("moves a formula's relative references, bare or in { v }, and keeps format and style", () => {
-    assert.equal(copiedCell("=A1*2", { rows: 1, columns: 0 }), "=A2*2");
-    assert.deepEqual(copiedCell({ v: "=$A1+B$1", f: "0.0", s: { bold: true } }, { rows: 2, columns: 1 }), { v: "=$A3+C$1", f: "0.0", s: { bold: true } });
+    assert.equal(copiedCell("=A1*2", { rows: 1, cols: 0 }), "=A2*2");
+    assert.deepEqual(copiedCell({ v: "=$A1+B$1", f: "0.0", s: { bold: true } }, { rows: 2, cols: 1 }), { v: "=$A3+C$1", f: "0.0", s: { bold: true } });
   });
 
   it("copies a value, a logical and text as they are, and an empty cell as null", () => {
-    assert.equal(copiedCell(5, { rows: 1, columns: 1 }), 5);
-    assert.equal(copiedCell(true, { rows: 1, columns: 1 }), true);
-    assert.equal(copiedCell("A1", { rows: 1, columns: 1 }), "A1");
-    assert.deepEqual(copiedCell({ v: 2, f: "0%" }, { rows: 1, columns: 0 }), { v: 2, f: "0%" });
-    assert.deepEqual(copiedCell({ f: "0%" }, { rows: 1, columns: 0 }), { f: "0%" });
-    assert.equal(copiedCell(null, { rows: 1, columns: 0 }), null);
-    assert.equal(copiedCell(undefined, { rows: 1, columns: 0 }), null);
+    assert.equal(copiedCell(5, { rows: 1, cols: 1 }), 5);
+    assert.equal(copiedCell(true, { rows: 1, cols: 1 }), true);
+    assert.equal(copiedCell("A1", { rows: 1, cols: 1 }), "A1");
+    assert.deepEqual(copiedCell({ v: 2, f: "0%" }, { rows: 1, cols: 0 }), { v: 2, f: "0%" });
+    assert.deepEqual(copiedCell({ f: "0%" }, { rows: 1, cols: 0 }), { f: "0%" });
+    assert.equal(copiedCell(null, { rows: 1, cols: 0 }), null);
+    assert.equal(copiedCell(undefined, { rows: 1, cols: 0 }), null);
   });
 
   it("gives a copy, not the stored cell itself", () => {
     const cell = { v: 1 };
-    const copy = copiedCell(cell, { rows: 1, columns: 0 });
+    const copy = copiedCell(cell, { rows: 1, cols: 0 });
     assert.notEqual(copy, cell);
   });
 });
