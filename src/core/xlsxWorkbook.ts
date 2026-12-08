@@ -2,6 +2,7 @@
 // cells, and an account of what was cut, left out, or kept as a saved value. Pure: the parsed workbook in.
 
 import { isRecord } from "../engine/guards";
+import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import { isDateFormat } from "../engine/formatter";
 import { parseSingleCellRef, type CellCoord } from "../engine/formulaRefs";
 import { importedCell, type ImportedCell, type StoredXlsxCell } from "./xlsxCellImport";
@@ -78,11 +79,14 @@ function in1900Calendar(imported: ImportedCell): ImportedCell {
   return { ...imported, cell: { ...cell, v: cell.v + DAYS_1904 } };
 }
 
-/** Each cell of `sheet` with its place, in no order. */
+/** Whether `at` is on an Excel sheet; a malformed file can name a cell past its last row or column. */
+const isOnGrid = (at: CellCoord | null): at is CellCoord => at !== null && at.row < EXCEL_ROWS && at.col < EXCEL_COLUMNS;
+
+/** Each cell of `sheet` with its place, in no order; a cell off the grid is left out. */
 function storedCells(sheet: Record<string, unknown>): (CellCoord & { cell: StoredXlsxCell })[] {
   return Object.entries(sheet).flatMap(([address, cell]) => {
     const at = address.startsWith("!") ? null : parseSingleCellRef(address);
-    return at === null || !isStoredCell(cell) ? [] : [{ ...at, cell }];
+    return !isOnGrid(at) || !isStoredCell(cell) ? [] : [{ ...at, cell }];
   });
 }
 

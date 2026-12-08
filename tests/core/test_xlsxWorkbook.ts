@@ -109,6 +109,13 @@ describe("workbookImport: a SheetJS workbook as sheets", () => {
     assert.equal(sheets[0]?.data.length, MAX_XLSX_CELLS);
     assert.equal(report.sheets[0]?.totalRows, 1048576);
   });
+
+  it("leaves out a cell a malformed file places past the last row or column, and keeps the rest", () => {
+    const sheet = { A1: { t: "n", v: 1 }, A1048577: { t: "n", v: 2 }, A4294967296: { t: "n", v: 3 }, XFE1: { t: "n", v: 4 }, XFD1048576: { t: "n", v: 5 } };
+    const { sheets, report } = workbookImport(book({ Edge: sheet }));
+    assert.deepEqual(sheets[0]?.data[0], [{ v: 1 }]);
+    assert.equal(report.sheets[0]?.totalRows, 1048576);
+  });
 });
 
 describe("rowsWithin", () => {
