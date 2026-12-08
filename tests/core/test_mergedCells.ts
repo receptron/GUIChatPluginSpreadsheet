@@ -5,7 +5,20 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { ToolContext } from "gui-chat-protocol";
-import { isCovered, mergedCellsNote, readMerges, spansRows, withMergesApplied, withWorkbookMerges } from "../../src/core/mergedCells.ts";
+import {
+  isCovered,
+  mergedCellsNote,
+  readMerges,
+  shiftedBlock,
+  spansRows,
+  withMergesApplied,
+  withMergesShifted,
+  withWorkbookMerges,
+  type MergeBlock,
+} from "../../src/core/mergedCells.ts";
+import { withAxisChange } from "../../src/core/axisEdit.ts";
+import type { SheetAxisChange } from "../../src/engine/referenceShift.ts";
+import { pick, seededRandom } from "../engine/seededRandom.ts";
 import { calculatedWorkbook } from "../../src/core/workbookCells.ts";
 import { executeSpreadsheet } from "../../src/core/plugin.ts";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.ts";
@@ -110,5 +123,81 @@ describe("the reply", () => {
   it("lists at most ten covered cells of a sheet", () => {
     const dropped = Array.from({ length: 12 }, (_, index) => `A${index + 2}`);
     assert.match(mergedCellsNote([{ sheet: "S", dropped, problems: [] }]), /A11 and 2 more\.$/);
+  });
+});
+
+const axisChange = (axis: SheetAxisChange["axis"], kind: SheetAxisChange["kind"], at: number, count: number): SheetAxisChange => ({
+  sheet: "S",
+  axis,
+  kind,
+  at,
+  count,
+});
+
+describe("merges follow inserted and deleted rows and columns", () => {
+  it("moves, widens, narrows or drops a block as Excel does", () => {
+    const merges = ["B2:C3", "A5:D5", "E1:E2"];
+    assert.deepEqual(withMergesShifted(merges, axisChange("row", "insert", 1, 2)), ["B4:C5", "A7:D7", "E3:E4"]);
+    assert.deepEqual(withMergesShifted(merges, axisChange("row", "insert", 3, 1)), ["B2:C4", "A6:D6", "E1:E2"]);
+    assert.deepEqual(withMergesShifted(merges, axisChange("row", "delete", 2, 1)), ["B2:C2", "A4:D4"]);
+    assert.deepEqual(withMergesShifted(merges, axisChange("row", "delete", 5, 1)), ["B2:C3", "E1:E2"]);
+    assert.deepEqual(withMergesShifted(merges, axisChange("column", "delete", 2, 2)), ["A5:B5", "C1:C2"]);
+    assert.deepEqual(withMergesShifted(merges, axisChange("column", "insert", 3, 1)), ["B2:D3", "A5:E5", "F1:F2"]);
+    assert.deepEqual(withMergesShifted(undefined, axisChange("row", "insert", 1, 1)), []);
+  });
+
+  it("are moved on the changed sheet by withAxisChange, and left alone on another", () => {
+    const sheets: SpreadsheetSheet[] = [
+      { name: "S", data: [["Title"]], merges: ["A1:C1"] },
+      { name: "T", data: [["x"]], merges: ["A1:B1"] },
+    ];
+    const after = withAxisChange(sheets, axisChange("column", "insert", 1, 1));
+    assert.ok(Array.isArray(after));
+    assert.deepEqual(
+      after.map((sheet) => sheet.merges),
+      [["B1:D1"], ["A1:B1"]],
+    );
+  });
+
+  const SEED = Math.floor(Math.random() * 1_000_000);
+  const CASES = 2000;
+  const SPAN = 12;
+  const random = seededRandom(SEED);
+  const index = (): number => Math.floor(random() * SPAN);
+
+  /** Where each cell of `block` lands after `change`, cell by cell; the deleted ones are gone. */
+  function landedCells(block: MergeBlock, change: SheetAxisChange): { row: number; col: number }[] {
+    const moved = (position: number): number | null => {
+      const first = change.at - 1;
+      if (position < first) return position;
+      if (change.kind === "insert") return position + change.count;
+      return position < first + change.count ? null : position - change.count;
+    };
+    const rows = Array.from({ length: block.bottom - block.top + 1 }, (_, offset) => block.top + offset);
+    const cols = Array.from({ length: block.right - block.left + 1 }, (_, offset) => block.left + offset);
+    return rows.flatMap((row) =>
+      cols.flatMap((col) => {
+        const [landedRow, landedCol] = change.axis === "row" ? [moved(row), col] : [row, moved(col)];
+        return landedRow === null || landedCol === null ? [] : [{ row: landedRow, col: landedCol }];
+      }),
+    );
+  }
+
+  it(`is the bounding box of where the block's cells land, or nothing when at most one does (seed ${SEED})`, () => {
+    Array.from({ length: CASES }).forEach(() => {
+      const [top, bottom, left, right] = [index(), index(), index(), index()];
+      const block = { top: Math.min(top, bottom), bottom: Math.max(top, bottom), left: Math.min(left, right), right: Math.max(left, right) };
+      if (block.top === block.bottom && block.left === block.right) return;
+      const change = axisChange(pick(random, ["row", "column"]), pick(random, ["insert", "delete"]), index() + 1, index() + 1);
+      const landed = landedCells(block, change);
+      const box = {
+        top: Math.min(...landed.map((cell) => cell.row)),
+        bottom: Math.max(...landed.map((cell) => cell.row)),
+        left: Math.min(...landed.map((cell) => cell.col)),
+        right: Math.max(...landed.map((cell) => cell.col)),
+      };
+      const single = landed.length === 0 || (box.top === box.bottom && box.left === box.right);
+      assert.deepEqual(shiftedBlock(block, change), single ? null : box, JSON.stringify({ block, change }));
+    });
   });
 });

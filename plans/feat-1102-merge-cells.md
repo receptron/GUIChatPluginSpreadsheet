@@ -35,6 +35,12 @@ least two cells. The tool schema documents it beside `data`.
   with such a block the column letters do not sort and no filter buttons are drawn, with a notice saying
   why (Excel refuses to sort a range with merged cells of different sizes).
 
+### Inserted and deleted rows and columns
+
+`withAxisChange` (#1099) moves a sheet's merges with its cells, as Excel does: an insert inside a block
+widens it, a delete through it narrows it, and a block left as one cell (or wholly deleted) is dropped.
+`shiftedBlock` reuses `axisShift.ts`'s `shiftedSpan`.
+
 ### Export
 
 `workbookForExcel` writes each sheet's merges as `!merges`, its range grown to hold them. A test reads
@@ -47,10 +53,12 @@ the downloaded bytes back with SheetJS and compares the merge list.
 - No merge or unmerge button in the View in this change: the agent merges through the tool; the View
   draws and exports merges.
 - Sorting and filtering are off on a sheet with a block merged across rows, with a notice.
+- Inserting or deleting rows or columns moves merges as Excel does; a block left as one cell is dropped.
 
 ## Verification
 
 - Unit tests of `readMerges` and `withMergesApplied`, normal and malformed inputs.
 - Engine reads a covered cell as blank (a formula reading it, `COUNTA` over the block).
+- Generated blocks and row/column changes: the moved block is the bounding box of where its cells land.
 - Export read back with SheetJS equals the merge list; generated merge lists round-trip.
 - View: the rendered table has the `colspan`/`rowspan` and the column letters; browser check on the demo.

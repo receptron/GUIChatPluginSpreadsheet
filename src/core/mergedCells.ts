@@ -2,9 +2,11 @@
 // top-left cell's value, and every other cell of it (a covered cell) is blank. A sheet lists its blocks
 // as A1 ranges in `merges`. Pure.
 
+import { shiftedSpan } from "../engine/axisShift";
 import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import { columnToIndex, indexToColumn } from "../engine/parser";
 import { isBlankStored } from "./workbookCells";
+import type { SheetAxisChange } from "../engine/referenceShift";
 import type { SpreadsheetSheet, StorableCell } from "./types";
 
 /** A merged block: 0-based rows and columns, inclusive. */
@@ -71,6 +73,25 @@ export const isCovered = (blocks: readonly MergeBlock[], row: number, col: numbe
 
 /** Whether a block spans more than one row, so moving or hiding single rows would cut it. */
 export const spansRows = (blocks: readonly MergeBlock[]): boolean => blocks.some((block) => block.bottom > block.top);
+
+/** `block` after rows or columns are inserted or deleted, as Excel moves a merge: an insert inside it widens it,
+ *  a delete through it narrows it; null when it is gone or left one cell. */
+export function shiftedBlock(block: MergeBlock, change: SheetAxisChange): MergeBlock | null {
+  const rows = change.axis === "row";
+  const [low, high] = rows ? [block.top, block.bottom] : [block.left, block.right];
+  const last = rows ? EXCEL_ROWS : EXCEL_COLUMNS;
+  const span = shiftedSpan({ start: low + 1, end: high + 1 }, { kind: change.kind, at: change.at, count: change.count, last });
+  if (span === null) return null;
+  const moved = rows ? { ...block, top: span.start - 1, bottom: span.end - 1 } : { ...block, left: span.start - 1, right: span.end - 1 };
+  return moved.top === moved.bottom && moved.left === moved.right ? null : moved;
+}
+
+/** A sheet's merges after rows or columns of it are inserted or deleted. */
+export const withMergesShifted = (merges: unknown, change: SheetAxisChange): string[] =>
+  readMerges(merges).blocks.flatMap((block) => {
+    const moved = shiftedBlock(block, change);
+    return moved === null ? [] : [blockText(moved)];
+  });
 
 /** A covered cell emptied: its value gone, its format and style kept. */
 function emptied(cell: StorableCell): StorableCell {

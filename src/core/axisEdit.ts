@@ -5,6 +5,7 @@
 import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import { withReferencesShifted, type SheetAxisChange } from "../engine/referenceShift";
 import { sheetNameMatching } from "../engine/sheetNames";
+import { withMergesShifted } from "./mergedCells";
 import { formulaIn, isBlankStored } from "./workbookCells";
 import type { SpreadsheetSheet, StorableCell } from "./types";
 
@@ -57,6 +58,13 @@ function shiftedCell(cell: StorableCell, home: { sheet: string; sheetNames: read
   return typeof cell === "object" && cell !== null ? { ...cell, v: shifted } : shifted;
 }
 
+/** The changed sheet's cells and merges moved; any other sheet as it is. */
+function movedSheet(sheet: SpreadsheetSheet, change: SheetAxisChange): SpreadsheetSheet {
+  if (sheet.name !== change.sheet) return sheet;
+  const data = movedCells(sheet.data, change);
+  return sheet.merges === undefined ? { ...sheet, data } : { ...sheet, data, merges: withMergesShifted(sheet.merges, change) };
+}
+
 /** The workbook after `change`, or why it cannot be made; `change.sheet` is the sheet as written (any case). */
 export function withAxisChange(sheets: readonly SpreadsheetSheet[], change: SheetAxisChange): SpreadsheetSheet[] | string {
   const sheetNames = sheets.map((sheet) => sheet.name);
@@ -67,8 +75,8 @@ export function withAxisChange(sheets: readonly SpreadsheetSheet[], change: Shee
   if (problem !== null) return problem;
   const named = { ...change, sheet: name };
   return sheets.map((sheet) => {
-    const data = sheet.name === name ? movedCells(sheet.data, named) : sheet.data;
+    const moved = movedSheet(sheet, named);
     const home = { sheet: sheet.name, sheetNames };
-    return { ...sheet, data: data.map((cells) => cells.map((cell) => shiftedCell(cell, home, named))) };
+    return { ...moved, data: moved.data.map((cells) => cells.map((cell) => shiftedCell(cell, home, named))) };
   });
 }
