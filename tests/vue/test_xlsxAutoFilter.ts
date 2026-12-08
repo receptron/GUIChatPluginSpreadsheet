@@ -92,4 +92,19 @@ describe("xlsxBytes with an active filter", () => {
     assert.match(sheetXml(monthFirst, 0), /<filter val="03\/04\/2025"\/>/);
     assert.deepEqual(hiddenRows(monthFirst), [3]);
   });
+
+  it("writes a lone surrogate in a filter as the cell is written, U+FFFD, so the part stays valid XML and still matches", () => {
+    const bytes = xlsxBytes([{ name: "S", data: [[{ v: "H" }], [{ v: "a\uD800b" }], [{ v: "c" }]] }], {
+      ...OPTIONS,
+      filters: [[{ col: 0, shown: ["a\uD800b"] }]],
+    });
+    const xml = sheetXml(bytes, 0);
+    assert.match(xml, /<filter val="a\uFFFDb"\/>/);
+    assert.match(xml, /<c r="A2"[^>]*><v>a\uFFFDb<\/v><\/c>/);
+    assert.doesNotMatch(xml, /[\uD800-\uDFFF]/);
+    assert.deepEqual(
+      [...xml.matchAll(/<row r="(\d+)"[^>]*hidden="1"/g)].map((match) => Number(match[1])),
+      [3],
+    );
+  });
 });
