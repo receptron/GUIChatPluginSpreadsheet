@@ -15,6 +15,7 @@ import { TABLE_ID, withHeadings } from "./sheetHeadings";
 import { shownWorksheet } from "./shownSheet";
 import type { useCustomFunctions } from "./useCustomFunctions";
 import { toEngineSheet } from "../core/engineSheets";
+import { namesWriter } from "../core/workbookCells";
 
 /** What the table is rendered from. */
 export interface RenderedTableSources {
@@ -66,7 +67,9 @@ export function useRenderedTable({ resolvedSheets, activeSheetIndex, customFunct
 
       // Generate HTML table, with column letters and row numbers around it and error cells marked
       const table = withHeadings(XLSX.utils.sheet_to_html(worksheet, { id: TABLE_ID, editable: false }));
-      const errorSheet = { name: sheet.name, data: sheet.data, workbookSheets: resolvedSheets.value.map((each) => each.name) };
+      const writeNames = namesWriter(resolvedSheets.value.map(toEngineSheet));
+      const namesWritten = (formula: string): string => writeNames(activeSheetIndex.value, formula);
+      const errorSheet = { name: sheet.name, data: sheet.data, workbookSheets: resolvedSheets.value.map((each) => each.name), namesWritten };
       const marked = withErrorMarks(table, errorMarks(calculated.errorPositions ?? [], errorSheet, messages.value));
       return withSparklines(marked, calculated.sparklines ?? []);
     } catch (error) {

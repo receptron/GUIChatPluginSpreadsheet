@@ -54,7 +54,7 @@ export const sheetIndex = (workbook: Workbook, name: string): number =>
   );
 
 /** How a formula of each sheet of `engineSheets` is written with the defined names it uses written in. */
-function namesWriter(engineSheets: SheetData[]): Workbook["namesWritten"] {
+export function namesWriter(engineSheets: SheetData[]): Workbook["namesWritten"] {
   const scopes = engineSheets.map((sheet) => sheetNameScope(engineSheets, sheet.name));
   return (sheet, formula) => {
     const scope = scopes[sheet] ?? null;

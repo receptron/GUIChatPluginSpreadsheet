@@ -107,6 +107,13 @@ describe("a calculation of the stored workbook", () => {
     assert.deepEqual(calculationErrors(WORKBOOK()).samples, ["Report!B1 = #NAME? (=Missing)"]);
   });
 
+  it("names the cell an error starts from when another cell takes it through a name", () => {
+    const book = [{ name: "S", data: [["=NA()", "=Bad"]], names: [{ name: "Bad", refersTo: "=A1" }] }];
+    const errors = calculationErrors(book);
+    assert.equal(errors.originCount, 1);
+    assert.deepEqual(errors.origins, ["S!A1 = #N/A (=NA()), which 1 other formula cell(s) take their error from"]);
+  });
+
   it("explains a formula through its names, listing the cells they refer to", () => {
     const [explained = ""] = explainCells(WORKBOOK(), ["Report!A1"]);
     assert.match(explained, /^Report!A1 = 330, from =SUM\(Sales\)\*\(1\+TaxRate\)\. It reads Inputs!B2:B3 /);
