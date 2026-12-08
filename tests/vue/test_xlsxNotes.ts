@@ -96,6 +96,24 @@ describe("notes in the downloaded workbook", () => {
     assert.match(sheetXml[0] ?? "", /<c r="D3" s="[1-9]\d*"\/>/, "the noted blank keeps its fill");
   });
 
+  it("keeps notes beside conditional formats, the formatting placed before the notes' drawing", () => {
+    const sheet: SpreadsheetSheet = {
+      name: "S",
+      data: [[{ v: 1 }], [{ v: 5 }]],
+      conditionalFormats: [{ range: "A1:A2", type: "cellValue", operator: ">", value: 2, style: { fill: "#FFC7CE" } }],
+      notes: [{ cell: "A2", text: "big" }],
+    };
+    const bytes = xlsxBytes([sheet], OPTIONS);
+    assert.equal(commentsOf(bytes).get("A2")?.text, "big");
+    const sheetXml: string[] = [];
+    rewrittenPackage(bytes, (read) => {
+      sheetXml.push(read("xl/worksheets/sheet1.xml") ?? "");
+      return new Map();
+    });
+    const xml = sheetXml[0] ?? "";
+    assert.ok(xml.indexOf("<conditionalFormatting") > 0 && xml.indexOf("<conditionalFormatting") < xml.indexOf("<legacyDrawing"), xml);
+  });
+
   it("writes each sheet's own notes", () => {
     const second: SpreadsheetSheet = { name: "Two", data: [[{ v: 1 }]], notes: [{ cell: "A1", text: "on two" }] };
     const bytes = written([{ name: "One", data: [[{ v: 1 }]] }, second]);
