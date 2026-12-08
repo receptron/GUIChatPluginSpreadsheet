@@ -56,6 +56,12 @@ export interface Messages {
   /** The note under a filter menu whose list was cut: `count` values are not listed. */
   filterMore(count: number): string;
   filterDone: string;
+  /** The selection's buttons that copy its first row down, its first column right, and continue its leading cells as a series. */
+  fillDown: string;
+  fillRight: string;
+  fillSeries: string;
+  /** Why a paste was refused: the clipboard's block has `cells` cells, more than `max`. */
+  pasteTooLarge(cells: number, max: number): string;
 }
 
 export interface SelectionLabels {

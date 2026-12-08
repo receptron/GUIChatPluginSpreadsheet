@@ -1,0 +1,114 @@
+// A block pasted from the clipboard's tab-separated text, as Excel and Sheets copy a range.
+
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { blockCellCount, MAX_PASTE_CELLS, pastedCell, pastedValues, pasteWrites } from "../../src/vue/cellPaste.ts";
+import { rangeAsTsv } from "../../src/vue/copyRange.ts";
+import { withCellsWritten } from "../../src/vue/cellBlocks.ts";
+import type { StorableCell } from "../../src/core/types.ts";
+
+describe("pastedValues", () => {
+  it("reads rows split by line breaks and cells split by tabs, a final line break adding no row", () => {
+    assert.deepEqual(pastedValues("a\tb\r\nc\td\r\n"), [
+      ["a", "b"],
+      ["c", "d"],
+    ]);
+    assert.deepEqual(pastedValues("x"), [["x"]]);
+    assert.deepEqual(pastedValues(""), []);
+  });
+
+  it("reads numbers, logicals and formulas as a typed cell does, and keeps codes and dates as their text", () => {
+    assert.deepEqual(pastedValues("1\t-2.5\t1e3\tTRUE\tfalse\t=A1*2\t007\t2025-01-15\t12345678901234567890"), [
+      [1, -2.5, 1000, true, false, "=A1*2", "007", "2025-01-15", "12345678901234567890"],
+    ]);
+  });
+
+  it("reads an empty field as null, keeping the block's shape", () => {
+    assert.deepEqual(pastedValues("1\t\t3\n\t\t"), [
+      [1, null, 3],
+      [null, null, null],
+    ]);
+  });
+
+  it("keeps a quoted cell with a tab, line break or quote in it one cell", () => {
+    assert.deepEqual(pastedValues('"a\tb"\t"two\nlines"\t"say ""hi"""'), [["a\tb", "two\nlines", 'say "hi"']]);
+  });
+
+  it("gives back the cells a copy put on the clipboard", () => {
+    const texts = [
+      ["Name", "Qty", "Note"],
+      ["Apple", "3", 'says "hi"\tthen'],
+      ["", "-1.5", "TRUE"],
+    ];
+    const copied = rangeAsTsv(texts, { top: 0, left: 0, bottom: 2, right: 2 });
+    assert.deepEqual(pastedValues(copied), [
+      ["Name", "Qty", "Note"],
+      ["Apple", 3, 'says "hi"\tthen'],
+      [null, -1.5, true],
+    ]);
+  });
+});
+
+describe("blockCellCount", () => {
+  it("counts the block's rows by its widest row", () => {
+    assert.equal(blockCellCount([[1, 2, 3], [1]]), 6);
+    assert.equal(blockCellCount([]), 0);
+    assert.equal(blockCellCount([[]]), 0);
+  });
+
+  it("is limited to the cells a CSV loads", () => {
+    assert.ok(MAX_PASTE_CELLS > 0);
+  });
+});
+
+describe("pastedCell", () => {
+  it("keeps the format and style of the cell it replaces, as a text paste does", () => {
+    assert.deepEqual(pastedCell({ v: 1, f: "0%", s: { bold: true } }, 5), { v: 5, f: "0%", s: { bold: true } });
+    assert.deepEqual(pastedCell(7, "x"), { v: "x" });
+    assert.deepEqual(pastedCell(undefined, true), { v: true });
+    assert.deepEqual(pastedCell(null, 0), { v: 0 });
+  });
+
+  it("empties the cell for an empty field, leaving its look", () => {
+    assert.equal(pastedCell({ v: 1 }, null), null);
+    assert.equal(pastedCell(3, null), null);
+    assert.equal(pastedCell(undefined, null), null);
+    assert.deepEqual(pastedCell({ v: 1, f: "0.0" }, null), { f: "0.0" });
+  });
+});
+
+describe("pasteWrites", () => {
+  it("writes the block from its top-left cell, growing the sheet where it reaches past it", () => {
+    const data: StorableCell[][] = [
+      [1, 2],
+      [3, 4],
+    ];
+    const values = pastedValues("a\tb\nc\td");
+    assert.deepEqual(withCellsWritten(data, pasteWrites(data, values, { row: 1, col: 1 })), [
+      [1, 2],
+      [3, { v: "a" }, { v: "b" }],
+      [null, { v: "c" }, { v: "d" }],
+    ]);
+  });
+
+  it("copied then pasted elsewhere gives the same values there", () => {
+    const texts = [
+      ["1", "x"],
+      ["TRUE", "=B1"],
+    ];
+    const values = pastedValues(rangeAsTsv(texts, { top: 0, left: 0, bottom: 1, right: 1 }));
+    const pasted = withCellsWritten([], pasteWrites([], values, { row: 0, col: 3 }));
+    assert.deepEqual(pasted, [
+      [null, null, null, { v: 1 }, { v: "x" }],
+      [null, null, null, { v: true }, { v: "=B1" }],
+    ]);
+  });
+
+  it("leaves out the cells past the grid's last row and column", () => {
+    const values = pastedValues("1\t2\n3\t4");
+    assert.deepEqual(
+      pasteWrites([], values, { row: 1_048_575, col: 16_383 }).map(({ row, col }) => [row, col]),
+      [[1_048_575, 16_383]],
+    );
+  });
+});

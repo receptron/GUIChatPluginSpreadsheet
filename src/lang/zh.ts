@@ -53,6 +53,10 @@ const zh: Messages = {
   filterBlank: "（空白）",
   filterMore: (count) => `还有 ${count} 项；输入以缩小列表`,
   filterDone: "完成",
+  fillDown: "向下填充",
+  fillRight: "向右填充",
+  fillSeries: "填充序列",
+  pasteTooLarge: (cells, max) => `剪贴板中有 ${cells} 个单元格；一次最多粘贴 ${max} 个。`,
 };
 
 export default zh;

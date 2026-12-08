@@ -55,6 +55,10 @@ const en: Messages = {
   filterBlank: "(Blanks)",
   filterMore: (count) => `${count} more; type to narrow the list`,
   filterDone: "Done",
+  fillDown: "Fill down",
+  fillRight: "Fill right",
+  fillSeries: "Fill series",
+  pasteTooLarge: (cells, max) => `The clipboard holds ${cells} cells; a paste takes at most ${max}.`,
 };
 
 export default en;

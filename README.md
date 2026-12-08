@@ -20,6 +20,7 @@ This plugin provides a full-featured spreadsheet component with:
 - Excel file export (.xlsx)
 - CSV and TSV import (a tool call loads a file or its text into a sheet) and CSV export of the shown sheet
 - Saving to the host's artifacts area, with cell edits written back
+- Paste a block of cells copied from Excel or Sheets (Ctrl/Cmd+V), fill down / right (Ctrl/Cmd+D, Ctrl/Cmd+R) with relative references moved, and fill series (numbers, dates) from a selection
 - UI in 8 languages, following the host's locale
 - Cell formatting and styling
 - A number with no format, or in General, shows as a standard-width Excel column shows it: at most 11 characters, or 6 digits in scientific form and 5 once the exponent reaches 99 in size (`0.333333333`, `1.23457E+11`, `1.2346E+99`). The stored value and the reply keep every digit, and copy carries the text the card shows

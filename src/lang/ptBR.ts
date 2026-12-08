@@ -55,6 +55,10 @@ const ptBR: Messages = {
   filterBlank: "(Vazias)",
   filterMore: (count) => `Mais ${count}; digite para restringir a lista`,
   filterDone: "Concluir",
+  fillDown: "Preencher abaixo",
+  fillRight: "Preencher à direita",
+  fillSeries: "Preencher série",
+  pasteTooLarge: (cells, max) => `A área de transferência tem ${cells} células; uma colagem aceita no máximo ${max}.`,
 };
 
 export default ptBR;

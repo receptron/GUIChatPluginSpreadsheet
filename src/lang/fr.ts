@@ -55,6 +55,10 @@ const fr: Messages = {
   filterBlank: "(Vides)",
   filterMore: (count) => `${count} de plus ; tapez pour réduire la liste`,
   filterDone: "Terminé",
+  fillDown: "Recopier vers le bas",
+  fillRight: "Recopier à droite",
+  fillSeries: "Remplir une série",
+  pasteTooLarge: (cells, max) => `Le presse-papiers contient ${cells} cellules ; un collage en prend au plus ${max}.`,
 };
 
 export default fr;

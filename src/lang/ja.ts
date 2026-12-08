@@ -54,6 +54,10 @@ const ja: Messages = {
   filterBlank: "（空白）",
   filterMore: (count) => `ほか ${count} 件。入力して絞ってください`,
   filterDone: "完了",
+  fillDown: "下方向にコピー",
+  fillRight: "右方向にコピー",
+  fillSeries: "連続データ",
+  pasteTooLarge: (cells, max) => `クリップボードには ${cells} 個のセルがあります。貼り付けられるのは ${max} 個までです。`,
 };
 
 export default ja;

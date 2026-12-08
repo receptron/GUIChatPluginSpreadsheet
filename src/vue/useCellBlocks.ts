@@ -1,0 +1,98 @@
+// Paste, fill down / right and fill series on the card. Each writes its whole block through the path a
+// cell edit takes (the editors' JSON, then one save), so the block is one change to the workbook.
+
+import type { ComputedRef, Ref } from "vue";
+import type { SpreadsheetSheet, StorableCell } from "../core/types";
+import { readSheets } from "../core/sheetGuards";
+import { normalizeData } from "../engine";
+import { errorMessage as formatErrorMessage } from "../engine/guards";
+import type { Messages } from "../lang/messages";
+import { effectiveWrites, withCellsWritten, type CellWrite } from "./cellBlocks";
+import { copyFillWrites, fillLines, fillRange, type FillDirection } from "./cellFill";
+import { blockCellCount, MAX_PASTE_CELLS, pasteWrites, pastedValues } from "./cellPaste";
+import { seriesWrites } from "./fillSeries";
+import type { CellRange } from "./selection";
+import type { CellCoord } from "./sheetHeadings";
+
+export interface CellBlockSources {
+  editableData: Ref<string>;
+  activeSheetIndex: Ref<number>;
+  persistSheets: (sheets: SpreadsheetSheet[]) => Promise<void>;
+  messages: Ref<Messages>;
+  /** The cell the editor is open on, null when it is closed; the selection, null for that cell alone. */
+  editingCell: Ref<CellCoord | null>;
+  selection: ComputedRef<CellRange | null>;
+  hiddenRows: ComputedRef<ReadonlySet<number>>;
+  /** Opens the editor on a cell again, so it shows what a write left there, and selects to `focus`. */
+  reopen: (cell: CellCoord, focus: CellCoord | null) => Promise<void>;
+}
+
+/** The selection's corner across from the editing cell, which a reopened editor selects to again. */
+const focusOf = (cell: CellCoord, range: CellRange | null): CellCoord | null =>
+  range ? { row: cell.row === range.top ? range.bottom : range.top, col: cell.col === range.left ? range.right : range.left } : null;
+
+export function useCellBlocks(sources: CellBlockSources) {
+  const { editableData, activeSheetIndex, persistSheets, messages, editingCell, selection, hiddenRows, reopen } = sources;
+
+  /** The workbook with the writes `plan` answers for the shown sheet's cells made; null when it writes nothing. */
+  function writtenSheets(plan: (data: StorableCell[][]) => CellWrite[]): SpreadsheetSheet[] | null {
+    const sheets = readSheets(JSON.parse(editableData.value));
+    const sheet = sheets?.[activeSheetIndex.value];
+    if (!sheets || !sheet) return null;
+    const data = normalizeData(sheet.data);
+    const writes = effectiveWrites(data, plan(data));
+    if (writes.length === 0) return null;
+    sheet.data = withCellsWritten(data, writes);
+    return sheets;
+  }
+
+  /** Writes the block `plan` answers as one save; answers whether anything was written. */
+  function writeBlock(plan: (data: StorableCell[][]) => CellWrite[]): boolean {
+    const cell = editingCell.value;
+    try {
+      const sheets = cell ? writtenSheets(plan) : null;
+      if (!cell || !sheets) return false;
+      const focus = focusOf(cell, selection.value);
+      editableData.value = JSON.stringify(sheets, null, 2);
+      void persistSheets(sheets);
+      void reopen(cell, focus);
+      return true;
+    } catch (error) {
+      alert(messages.value.invalidJsonAlert(formatErrorMessage(error, messages.value.unknownError)));
+      return false;
+    }
+  }
+
+  /** Pastes tab-separated text with its top-left cell at the selection's; answers whether it was the card's to paste. */
+  function paste(text: string): boolean {
+    const cell = editingCell.value;
+    if (!cell || text === "") return false;
+    const values = pastedValues(text);
+    const cells = blockCellCount(values);
+    if (cells > MAX_PASTE_CELLS) {
+      alert(messages.value.pasteTooLarge(cells, MAX_PASTE_CELLS));
+      return true;
+    }
+    const range = selection.value;
+    writeBlock((data) => pasteWrites(data, values, range ? { row: range.top, col: range.left } : cell));
+    return true;
+  }
+
+  /** Copies the selection's first row down (first column right), or the cell above (left of) a single cell into it. */
+  function fill(direction: FillDirection): boolean {
+    const cell = editingCell.value;
+    const range = cell ? fillRange(selection.value, cell, direction) : null;
+    if (!range) return false;
+    return writeBlock((data) => copyFillWrites(data, fillLines(range, direction, hiddenRows.value)));
+  }
+
+  /** Continues the leading cells of each column of the selection down, or of each row right when it is wider than tall. */
+  function fillSeries(): boolean {
+    const range = selection.value;
+    if (!range) return false;
+    const direction: FillDirection = range.right - range.left > range.bottom - range.top ? "right" : "down";
+    return writeBlock((data) => fillLines(range, direction, hiddenRows.value).flatMap((line) => seriesWrites(data, line)));
+  }
+
+  return { paste, fill, fillSeries };
+}

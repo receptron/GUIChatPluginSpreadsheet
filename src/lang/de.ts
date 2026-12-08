@@ -56,6 +56,10 @@ const de: Messages = {
   filterBlank: "(Leer)",
   filterMore: (count) => `${count} weitere; tippen, um die Liste einzugrenzen`,
   filterDone: "Fertig",
+  fillDown: "Nach unten ausfüllen",
+  fillRight: "Nach rechts ausfüllen",
+  fillSeries: "Reihe ausfüllen",
+  pasteTooLarge: (cells, max) => `Die Zwischenablage enthält ${cells} Zellen; eingefügt werden höchstens ${max}.`,
 };
 
 export default de;

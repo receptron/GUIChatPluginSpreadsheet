@@ -54,6 +54,10 @@ const ko: Messages = {
   filterBlank: "(빈 셀)",
   filterMore: (count) => `${count}개 더 있음; 입력하여 목록을 좁히세요`,
   filterDone: "완료",
+  fillDown: "아래로 채우기",
+  fillRight: "오른쪽으로 채우기",
+  fillSeries: "연속 데이터 채우기",
+  pasteTooLarge: (cells, max) => `클립보드에 셀이 ${cells}개 있습니다. 한 번에 ${max}개까지 붙여넣을 수 있습니다.`,
 };
 
 export default ko;

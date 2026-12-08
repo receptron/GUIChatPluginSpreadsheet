@@ -56,6 +56,10 @@ const es: Messages = {
   filterBlank: "(Vacías)",
   filterMore: (count) => `${count} más; escriba para acotar la lista`,
   filterDone: "Listo",
+  fillDown: "Rellenar hacia abajo",
+  fillRight: "Rellenar hacia la derecha",
+  fillSeries: "Rellenar serie",
+  pasteTooLarge: (cells, max) => `El portapapeles tiene ${cells} celdas; se pegan como máximo ${max}.`,
 };
 
 export default es;
