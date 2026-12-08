@@ -5,8 +5,9 @@ import { isDateFormat } from "../engine/formatter";
 import { indexToColumn } from "../engine/parser";
 import { cut } from "./explainText";
 import { columnProfile, type ColumnProfile, type ProfiledCell } from "./columnProfile";
-import { calculatedAt, formulaIn, isBlankAt, isBlankStored, sheetIndex, type Workbook } from "./workbookCells";
-import { storedValue } from "../engine/bareCells";
+import { duplicateRowGroups } from "./duplicateRows";
+import { ERROR_SAMPLES } from "./calculationErrors";
+import { calculatedAt, formulaIn, isBlankAt, isBlankStored, sheetIndex, storedValue, type Workbook } from "./workbookCells";
 import type { ProfileRequest } from "./profileRequest";
 
 /** How many columns of a sheet are profiled; the rest are counted. */
@@ -35,7 +36,7 @@ export interface SheetProfile {
   columns: ProfiledColumn[];
   /** Columns of the range past PROFILE_COLUMNS, not profiled. */
   moreColumns: number;
-  /** Header names repeated, ignoring case, and data columns under a blank header. */
+  /** Header names repeated, ignoring case, data columns under a blank header, and data rows holding the same values. */
   problems: string[];
 }
 
@@ -142,6 +143,24 @@ function headerProblems(place: Place, range: UsedRange): string[] {
   return [...repeated, ...unnamed];
 }
 
+/** "rows 7 and 8", "rows 3, 9 and 12", or the first few and how many more. */
+function rowsText(rows: number[]): string {
+  const named = rows.slice(0, ERROR_SAMPLES).map(String);
+  if (rows.length > named.length) return `rows ${named.join(", ")} and ${rows.length - named.length} more`;
+  return `rows ${named.slice(0, -1).join(", ")} and ${named.at(-1) ?? ""}`;
+}
+
+/** Lines for data rows holding the same values in every column of the range, compared as DROPDUPLICATES compares. */
+function duplicateRowProblems(place: Place, range: UsedRange, firstDataRow: number): string[] {
+  const rows = rowsBelow(range, firstDataRow);
+  const valuesOf = (row: number): unknown[] | null => {
+    const cols = columnsOf(range);
+    if (cols.every((col) => isBlankAt(place.workbook, place.sheet, row, col))) return null;
+    return cols.map((col) => calculatedAt(place.workbook, place.sheet, row, col));
+  };
+  return duplicateRowGroups(rows.map(valuesOf)).map((group) => `${rowsText(group.map((index) => (rows[index] ?? 0) + 1))} hold the same values`);
+}
+
 const emptySheet = (name: string): SheetProfile => ({ name, range: null, hasHeader: false, dataRows: 0, columns: [], moreColumns: 0, problems: [] });
 
 function sheetProfile(place: Place): SheetProfile {
@@ -157,7 +176,7 @@ function sheetProfile(place: Place): SheetProfile {
     dataRows: range.bottom - range.top + (hasHeader ? 0 : 1),
     columns: all.slice(0, PROFILE_COLUMNS).map((col) => profiledColumn(place, range, hasHeader, col)),
     moreColumns: Math.max(0, all.length - PROFILE_COLUMNS),
-    problems: hasHeader ? headerProblems(place, range) : [],
+    problems: [...(hasHeader ? headerProblems(place, range) : []), ...duplicateRowProblems(place, range, hasHeader ? range.top + 1 : range.top)],
   };
 }
 

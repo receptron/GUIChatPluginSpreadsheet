@@ -7,12 +7,12 @@ import type { FileOps } from "gui-chat-protocol";
 // The engine index, not calculator.ts alone: it is what registers the functions.
 import { isRecord } from "../engine/guards";
 import { calculateSheet, parseRangeBounds, parseSingleCellRef, type StoredCellValue } from "../engine";
-import { toEngineSheet } from "./engineSheets";
 import { calculateWith, loadCustomFunctions, NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
 import { isSpreadsheetArtifactPath, toArtifactsRelative } from "./paths";
 import { readSheets } from "./sheetGuards";
 import { sheetIndexMatching } from "../engine/sheetNames";
 import type { SpreadsheetSheet } from "./types";
+import { toEngineSheet } from "./engineSheets";
 
 /** One cell as a chart reads it: a number to plot, a label, or nothing. */
 export type RangeCell = string | number | null;

@@ -16,8 +16,8 @@ This plugin provides a full-featured spreadsheet component with:
 - Logical functions (IF, AND, OR, NOT, etc.)
 - Lookup functions (VLOOKUP, HLOOKUP, INDEX, MATCH)
 - Financial functions (PMT, PV, FV, NPV, IRR)
-- Multi-sheet support
-- Excel file export (.xlsx)
+- Multi-sheet support: the tab bar adds, renames (double-click), deletes and reorders (drag, or the tab's menu) sheets. A rename rewrites every formula that names the sheet, quoted names and 3-D spans included; a delete turns references to the sheet into `#REF!`, and a 3-D span through it loses that sheet, as Excel does
+- Excel file export (.xlsx), and opening an .xlsx file as a workbook
 - CSV and TSV import (a tool call loads a file or its text into a sheet) and CSV export of the shown sheet
 - Saving to the host's artifacts area, with cell edits written back
 - UI in 8 languages, following the host's locale
@@ -26,7 +26,7 @@ This plugin provides a full-featured spreadsheet component with:
 
 ## Important: SheetJS Dependency
 
-> **Note:** This package uses [SheetJS](https://docs.sheetjs.com/docs/getting-started/installation/nodejs/) for Excel file export.
+> **Note:** This package uses [SheetJS](https://docs.sheetjs.com/docs/getting-started/installation/nodejs/) for Excel file export and import.
 > SheetJS is **not installed from npm**, but directly from the official SheetJS CDN:
 > ```
 > https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz
@@ -99,6 +99,7 @@ The download button writes the workbook as an `.xlsx` file whose cells keep thei
 - **Structured references.** A formula reading a table (`=SUM(Sales[Amount])`, see Tables) is written with each structured reference as the A1 reference it stands for (`=SUM(Data!B2:B9)`), since the file does not carry the tables yet.
 - **Styles.** Each cell's style (see Cell styles) is written as an Excel cell style: bold, italic, text and fill colour, alignment, wrap and borders, beside its number format.
 - **Conditional formats.** Each sheet's rules (see Conditional formats) are written as Excel conditional formats, in their priority order, with stopIfTrue.
+- **Pivot tables.** A pivot (see Pivot tables) is written as the values it draws, not as an Excel PivotTable with its PivotCache, and a `GETPIVOTDATA` over it as its answer.
 - **Errors.** `#DIV/0!`, `#N/A`, `#VALUE!`, `#REF!`, `#NAME?`, `#NUM!` and `#NULL!` are written as errors. `#SPILL!`, `#CALC!` and Sheets' `#ERROR!` are written as text, since the file format has no code for them.
 - **Limits.** Text longer than Excel's cell limit (32,767 characters) is cut there. Dates are numbered as in Excel, so a date and a formula's answer are written as calculated.
 
@@ -135,6 +136,35 @@ A sheet takes an optional `conditionalFormats` list beside `name` and `data`, sa
 - A highlight rule's `style` sets any of `fill`, `color`, `bold`, `italic`.
 
 Rules are taken in Excel's order: the first in the list has the highest priority, every rule that holds draws, and where two set the same part the higher one wins. `"stopIfTrue": true` keeps every lower rule off a cell the rule holds for. A rule draws over the cell's own style, and its text colour over the number format's colour. Formula, cell-value and text rules are answered by the engine, workbook functions included; TRUE or a number other than zero holds. Blank cells compare as zero and text above every number, as in Excel; the numeric rules (top/bottom, averages, scales, bars) count only numbers. A rule that cannot be read is left out, the others still draw, and the reply to the tool call names it. A rule whose formula Excel could not read (a LAMBDA, say) is drawn on the card but left out of the download.
+
+## Pivot tables
+
+A sheet takes an optional `pivots` list beside `name` and `data`, saved with the workbook. Each pivot is drawn at its cell by calculating `PIVOTBY` over its source (`GROUPBY` when it has no column fields), so it recalculates whenever the source changes:
+
+```json
+{"name": "Report", "data": [...], "pivots": [
+  {"source": "Data!A1:E500", "at": "B2", "rows": ["Region", "Product"], "columns": ["Quarter"], "values": [{"field": "Sales", "function": "SUM"}]}
+]}
+```
+
+- `source`: a range whose first row names the fields, on any sheet (the pivot's own when no sheet is named). Blank rows and columns at its edges are trimmed, so the range may reach past the data.
+- `at`: the pivot's top-left cell on its sheet. It must be empty; a table that would cover written cells shows `#SPILL!`, as any spill does.
+- `rows` (at least one) and `columns` (optional): field names, matched to the header without regard to case.
+- `values` (at least one): `field` and `function`: `SUM` (when left out), `COUNT`, `COUNTA`, `AVERAGE`, `MAX`, `MIN`, `PRODUCT`, `MEDIAN`, `STDEV.S`, `STDEV.P`, `VAR.S` or `VAR.P`. Every value field takes the same function, since PIVOTBY applies one function to every value column.
+
+The layout is PIVOTBY's with field headers shown, a subtotal for every row and column field but the last, and grand totals, so a pivot's cells are what the matching PIVOTBY formula answers. The stored cells never hold the pivot: the anchor stays empty in the saved workbook. A pivot that cannot be read, or whose cell holds something or another pivot's, is not drawn, and the reply to the tool call names it. The reply also names a pivot that draws an error (`#SPILL!`, or `#VALUE!` for a field the header row lacks), with the reason when the stored cells tell it: a source sheet the workbook lacks, or the missing field.
+
+`GETPIVOTDATA(data_field, pivot_table, [field1, item1], …)` reads a value out of a pivot by its labels, as in Excel: `=GETPIVOTDATA("Sales", $B$2, "Region", "East", "Quarter", "Q1")`. pivot_table is any cell of the pivot's drawn area; any other cell is `#REF!`. data_field is a value field's name or Excel's caption for it (`Sum of Sales`). Names and items are matched without regard to case, and the value is the pivot's function over the source rows they select, the number the pivot cell shows. What the pivot draws no cell for is `#REF!`: an unknown field or item, a field given twice, row (or column) fields that skip the first one (no subtotal of them is drawn), a combination no source row has, and the column grand total of several value fields under column fields, which PIVOTBY leaves blank. An error written as data_field, or held by a field argument, is answered before the pivot is looked up, as Excel does.
+
+## Open an Excel file
+
+A tool call opens a workbook the user gave with `"xlsx": {"file": "artifacts/uploads/budget.xlsx"}` (a `.xlsx` or `.xlsm` file under `artifacts/`, read through the host's `files.artifacts`, at most 16 MB, and unpacking to at most 256 MB as its zip directory declares). Every worksheet becomes a sheet, in the file's order and with its name; sheets given in `sheets` are added after them, under names of their own. The reply names each sheet with its rows, columns and formulas, and says what the file held that was not kept.
+
+- **Values.** Numbers, TRUE and FALSE, errors and text keep their types. Text the engine would read as something else (`007`, `1,200`, `2025-01-15`, `=x`) is written as a formula answering that text (`="007"`), so it stays text. Dates are numbers in their date format, as in Excel; a workbook in the 1904 date system has its dates moved to the 1900 system.
+- **Formulas.** Each formula keeps recalculating. Excel's stored spelling is read back: the `_xlfn.`, `_xlws.`, `_xlpm.` and `_xleta.` prefixes are dropped, `_xlfn.ANCHORARRAY(A1)` is `A1#` and `_xlfn.SINGLE(A1:A5)` is `@A1:A5`. Shared formulas arrive one per cell. A dynamic-array formula is kept at its anchor and spills here; a legacy (Ctrl+Shift+Enter) array formula over several cells is kept at its top-left cell.
+- **Kept as values.** A formula reading another workbook, an Excel table's structured reference (`Sales[Amount]`) or a defined name keeps the value Excel saved, since this workbook cannot hold what it reads; the reply counts them and names the defined names.
+- **Number formats** are kept. Styles (fonts, fills, borders), column widths, charts, pivot tables, images, comments, macros, merged cells, conditional formatting and data validation are not; the reply lists those the file held.
+- **Limits.** Each sheet keeps the leading rows that fit in 100,000 cells (an empty row counts as one); the reply says when a sheet was cut. Chart sheets have no cells and are left out.
 
 ## CSV and TSV
 
@@ -221,7 +251,7 @@ A formula without a format code shows its number as a date only when the number 
 
 A date format code is read as Excel reads it, for a cell's display and for TEXT alike: letters in any case (yyyy-mm-dd or YYYY-MM-DD), and m or mm as minutes when the part before it is an hour or the part after it a second (h:mm, h"時"mm"分"), the month otherwise. `[h]`, `[mm]` and `[ss]` are elapsed time, the whole time in that unit: 1.5 days under `[h]:mm` is `36:00`. A fraction of a second follows a second part with one to three `0`s (`h:mm:ss.000`, `[ss].00`); the time is rounded once to the digits shown, so 59.999 seconds under `mm:ss.00` is `01:00.00`. A cell holding a number no date can show (below 0, or past 9999-12-31) shows `#####` under a date or time code, as in Excel; TEXT answers `#VALUE!`.
 
-A cell's display format with sections, a colour, `_x`, `[$…]` or quoted text is read as TEXT reads it (see Text), so Excel's own codes show as Excel shows them: `#,##0.00_);[Red](#,##0.00)` shows -1234.5 as `(1,234.50)`, and `yyyy-mm-dd;@` shows a date without the `;@`. Its colour draws the value in that colour (see Cell styles). A plain one-section code keeps the display's own defaults (`0%` shows 0.5 as `50.00%`).
+A cell's display format with sections, a colour, `_x`, `[$…]` or quoted text is read as TEXT reads it (see Text), so Excel's own codes show as Excel shows them: `#,##0.00_);[Red](#,##0.00)` shows -1234.5 as `(1,234.50)`, and `yyyy-mm-dd;@` shows a date without the `;@`. Its colour draws the value in that colour (see Cell styles). A plain code is read the same way, so its decimal places are the placeholders after its point and none without one: `0%` shows 0.5 as `50%` and `0` shows 1.1098 as `1`, as in Excel. A date code keeps the display's date reader.
 
 Dates are serial numbers in Excel's 1900 date system: serial 1 is 1900-01-01 and, as in Excel, serial 60 is a 1900-02-29 that never was, so `=DATE(1900,2,28)` is 59 and `=DATE(1900,3,1)` is 61. DATE, DATEVALUE and typed dates accept 1900-02-29, YEAR, MONTH, DAY and number formats show serial 0 as 1900-01-00, and WEEKDAY counts off the serial, so serial 1 is a Sunday. EDATE and EOMONTH step months on the real calendar (`=EOMONTH(DATE(1900,2,1),0)` is 59); DAYS360 and DATEDIF read February 1900 as 29 days, DAYS360 reads serial 0 as 1900-01-00 as YEAR labels it, and the bond functions read it as 1899-12-31. From 61 on, serials are the same as in LibreOffice and Google Sheets, which number the days before on the real calendar.
 
@@ -250,7 +280,7 @@ Google Sheets names each operator as a function, and each answers what its opera
 ISBETWEEN comes from Google Sheets. ISBETWEEN(value_to_compare, lower_value, upper_value, [lower_value_is_inclusive], [upper_value_is_inclusive]) is TRUE when the value lies between the bounds, each end counted unless its flag is FALSE (`=ISBETWEEN(1.2,1.2,12.45,FALSE)` is FALSE). Its three numbers are read as ROUND reads a number, so other text is `#VALUE!`. Bounds the wrong way round hold nothing, and an array is taken element by element.
 
 ### Lookup & Reference
-`ADDRESS`, `ANCHORARRAY`, `AREAS`, `ARRAY_CONSTRAIN`, `ARRAYFORMULA`, `CHOOSE`, `CHOOSECOLS`, `CHOOSEROWS`, `COLUMN`, `COLUMNS`, `DROP`, `DROPDUPLICATES`, `EXPAND`, `FILTER`, `FLATTEN`, `GROUPBY`, `HLOOKUP`, `HSTACK`, `HYPERLINK`, `INDEX`, `INDIRECT`, `LOOKUP`, `MATCH`, `MELT`, `MERGE`, `OFFSET`, `PIVOTBY`, `QUERY`, `ROW`, `ROWS`, `SINGLE`, `SORT`, `SORTBY`, `SORTN`, `SPARKLINE`, `TAKE`, `TOCOL`, `TOROW`, `TRANSPOSE`, `TRIMRANGE`, `UNIQUE`, `VLOOKUP`, `VSTACK`, `WRAPCOLS`, `WRAPROWS`, `XLOOKUP`, `XMATCH`
+`ADDRESS`, `ANCHORARRAY`, `AREAS`, `ARRAY_CONSTRAIN`, `ARRAYFORMULA`, `CHOOSE`, `CHOOSECOLS`, `CHOOSEROWS`, `COLUMN`, `COLUMNS`, `DROP`, `DROPDUPLICATES`, `EXPAND`, `FILTER`, `FLATTEN`, `GETPIVOTDATA`, `GROUPBY`, `HLOOKUP`, `HSTACK`, `HYPERLINK`, `INDEX`, `INDIRECT`, `LOOKUP`, `MATCH`, `MELT`, `MERGE`, `OFFSET`, `PIVOTBY`, `QUERY`, `ROW`, `ROWS`, `SINGLE`, `SORT`, `SORTBY`, `SORTN`, `SPARKLINE`, `TAKE`, `TOCOL`, `TOROW`, `TRANSPOSE`, `TRIMRANGE`, `UNIQUE`, `VLOOKUP`, `VSTACK`, `WRAPCOLS`, `WRAPROWS`, `XLOOKUP`, `XMATCH`
 
 SORT and SORTBY put a blank cell of a range after every value, errors included, whichever way they sort, and show it as 0: `=SORT(A1:A3)` with A2 empty is 1, 2, 0, as Excel answers. A cell holding a formula's empty text is not blank and sorts as text.
 
@@ -500,12 +530,13 @@ A workbook can define functions of its own, for an analysis no built-in function
   Each part is evaluated alone, in the cell's own place, so `ROW()` and whole columns read as they do there. Nothing inside a LET or LAMBDA is evaluated, since its names mean nothing outside it.
 - `presentSpreadsheet` also takes `dependents`, a list of cells (at most five). For each one, the reply names the formula cells that read it, directly or through other formula cells, each with its value and formula and the cell it is reached through: what a change to that cell would move. Excel shows this only by hand, one level of arrows at a time with Trace Dependents. A formula is found through the cells and ranges it names, whole columns and rows and other sheets included. References built while calculating (INDIRECT, OFFSET) are not followed, and a formula that reads only a table's spilled cells, not the cell the table spills from, is not found. The list stops after a thousand cells and says so.
 - `presentSpreadsheet` also takes `goalSeek`: up to three requests `{ "cell": "Model!C1", "value": 100, "changing": "Inputs!B1" }`. Each one asks which value of the changing cell makes the formula cell equal the value, as Excel's Goal Seek does. The changing cell must hold a number or be blank. The reply gives the value found, or says plainly that none was found, with the closest value tried and the reason: a limit of calculations or time, a formula that jumps across the value, one that does not change with the cell, or one that is no number. The search starts from the cell's current value. It tries secant steps, then narrows any bracket around the value by regula falsi, and looks farther out and closer in on both sides when there is none. The workbook is not changed: the agent writes the value if it wants it.
+- `presentSpreadsheet` also takes `sensitivity`: up to three what-if data tables `{ "cells": ["Model!C1"], "inputs": [{ "cell": "Inputs!B1", "values": [0.04, 0.05, 0.06] }] }`, as Excel's What-If Analysis > Data Table. With one input cell, the reply lists each output cell's value (up to five outputs) for each of the input's values. With two input cells, it gives each output as a grid: a line for each value of the first input, a column for each value of the second. An input cell must hold a number or be blank, and takes up to twenty values; an output cell must hold a formula. Each value is written into a copy of the workbook and calculated, so a result is what the workbook shows once that value is typed in. A table stops at its time limit of two seconds and says how many values it left out. The workbook is not changed. Excel's cell-level `TABLE()` and named scenarios are not supported.
 - The reply also names cells that hold a number written as text (`"42"`, `"1,200"`, `"$5"`, `"12%"`): a few, and how many in all. The workbook keeps such a cell as text, as Excel does, so `SUM`, `AVERAGE` and the other totals skip it without an error; Excel marks it with a green triangle, which an agent never sees. A code with a leading zero (`"007"`) and a cell in the Text format (`"f": "@"`) are left out, as text on purpose.
 - `presentSpreadsheet` also takes `profile`: `true` for every sheet, or a list of sheet names. The reply then profiles each sheet's data from the calculated values, as pandas' `describe()` and `info()` do:
   - the used range, whether row 1 reads as a header, and how many data rows there are. Row 1 is a header when it is all typed text and some cell below it is not text, so a table of text alone is read without one;
   - for each column: its type (number, date, text, logical, or mixed with how many of each), distinct values, formulas (a table's spilled cells count), blanks and errors;
   - the min, max and mean of its numbers, to six significant digits; the first and last of its dates; and its first distinct texts;
-  - problems: a header given to two columns (ignoring case), and data under a blank header.
+  - problems: a header given to two columns (ignoring case), data under a blank header, and data rows holding the same values in every column (compared as `DROPDUPLICATES` compares them, so they are the rows it would drop, except that empty rows are never named, where `DROPDUPLICATES` keeps one of them; a formula counts by its value).
 
   A number is a date when its format is a date format, or when it was written as date text; a formula's date without a date format counts as a number. The profile is kept short: twenty columns a sheet at most, and the whole profile stays within a few thousand characters, columns and then sheets cut where they no longer fit. Columns and sheets left out are named, and sheets left out can be asked for by name.
 - Each workbook's functions get a QuickJS instance of their own, so a failure in one (an abort while freeing a runtime that ran out of time) cannot affect another.

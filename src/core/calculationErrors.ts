@@ -3,12 +3,12 @@
 // learn it came out #N/A — in a stress test one handed over a workbook with 82 such cells, unaware.
 
 import { calculateSheet, isSpreadsheetErrorValue, type SheetData } from "../engine";
-import { toEngineSheet } from "./engineSheets";
 import type { CalculatedSheet, CircularCell } from "../engine/types";
 import { calculateWith, NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
 import { indexToColumn } from "../engine/parser";
 import { errorOrigins, type ErrorCell, type ErrorOrigin } from "./errorOrigins";
 import type { SpreadsheetSheet } from "./types";
+import { toEngineSheet } from "./engineSheets";
 
 /** How many erroring cells a reply names; the rest are counted. */
 export const ERROR_SAMPLES = 5;

@@ -2,9 +2,8 @@
 
 import { computed, type Ref } from "vue";
 import * as XLSX from "xlsx";
-import type { SpreadsheetSheet, StorableCell } from "../core/types";
-import { SpreadsheetEngine, prefersDayFirst, normalizeData, type SheetData } from "../engine";
-import { toEngineSheet } from "../core/engineSheets";
+import type { SpreadsheetSheet } from "../core/types";
+import { SpreadsheetEngine, prefersDayFirst, type SheetData } from "../engine";
 import type { CalculatedSheet } from "../engine/types";
 import type { Messages } from "../lang/messages";
 import { errorMarks, withErrorMarks } from "./errorCells";
@@ -15,6 +14,7 @@ import { escapeHtml } from "./htmlText";
 import { TABLE_ID, withHeadings } from "./sheetHeadings";
 import { shownWorksheet } from "./shownSheet";
 import type { useCustomFunctions } from "./useCustomFunctions";
+import { toEngineSheet } from "../core/engineSheets";
 
 /** What the table is rendered from. */
 export interface RenderedTableSources {
@@ -31,15 +31,12 @@ export function useRenderedTable({ resolvedSheets, activeSheetIndex, customFunct
   const engine = new SpreadsheetEngine();
 
   // Calculate formulas in the data using the spreadsheet engine
-  const calculateFormulas = (data: StorableCell[][], sheetName?: string): CalculatedSheet => {
+  const calculateFormulas = (stored: SpreadsheetSheet): CalculatedSheet => {
     // If we have a sheet name, we need to find all sheets for cross-sheet references
     const allSheets = resolvedSheets.value.map(toEngineSheet);
 
-    // Create a SheetData object for the engine
-    const sheet: SheetData = {
-      name: sheetName || "Sheet1",
-      data: normalizeData(data),
-    };
+    // The sheet for the engine, with the pivots it draws
+    const sheet: SheetData = { ...toEngineSheet(stored), name: stored.name || "Sheet1" };
 
     // Read the date order from the current locale on every calculation, so a
     // locale switch takes effect without rebuilding the engine.
@@ -60,7 +57,7 @@ export function useRenderedTable({ resolvedSheets, activeSheetIndex, customFunct
 
     try {
       // Calculate formulas first with sheet name for cross-sheet references
-      const calculated = calculateFormulas(sheet.data, sheet.name);
+      const calculated = calculateFormulas(sheet);
 
       const worksheet = shownWorksheet(calculated.data);
 
