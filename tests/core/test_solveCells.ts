@@ -255,6 +255,14 @@ describe("a solve that cannot run says so", () => {
   ];
   const refused = (request: Partial<SolveRequest>): string => solveOne(sheets, { objective: "C1", goal: "max", changing: ["A1"], ...request });
 
+  it("starts from a changing cell's number written as text, and refuses a code", () => {
+    const twoPeaks = "=-((A1-3)*(A1-1500))^2";
+    const solveFrom = (entered: string | number): string => solveOne([sheet("S", [[entered, twoPeaks]])], { objective: "B1", goal: "max", changing: ["A1"] });
+    assert.equal(solveFrom("1,200"), solveFrom(1200));
+    assert.notEqual(solveFrom(1200), solveFrom(0));
+    assert.equal(solveFrom("007"), "Solve not run: S!A1 holds text, not a number.");
+  });
+
   it("for objective and changing cells that cannot be used", () => {
     assert.equal(refused({ objective: "A2" }), "Solve not run: S!A2 holds no formula, so no changing cell moves it.");
     assert.equal(refused({ changing: ["C1"] }), "Solve not run: S!C1 is both the objective and a changing cell.");

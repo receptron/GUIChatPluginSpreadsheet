@@ -4,7 +4,7 @@
 
 import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
 import { valueText } from "./explainText";
-import { formulaIn, storedValue, type NamedCell, type Workbook } from "./workbookCells";
+import { enteredAt, formulaIn, type NamedCell, type Workbook } from "./workbookCells";
 import { answeredRequests, changingCellProblem, fullName, requestsNote, sameCell, valuesAfter, type CellValue } from "./whatIfValues";
 import { allCellsOf, constraintsOf, type ConstraintRow, type LocatedConstraints } from "./solveCellsRead";
 import {
@@ -108,8 +108,8 @@ const boundedBelow = (located: LocatedSolve, cell: NamedCell, index: number): bo
 /** The problem as the solver reads it: the goal, where to start, the comparisons and each variable's marks. */
 function problemOf(workbook: Workbook, located: LocatedSolve, request: SolveRequest): SolveProblem {
   const start = located.changing.map((cell) => {
-    const stored = storedValue(storedAt(workbook, cell));
-    return typeof stored === "number" ? stored : 0;
+    const entered = enteredAt(workbook, cell);
+    return typeof entered === "number" ? entered : 0;
   });
   const nonNegative = located.changing.map(
     (cell, index) => located.binary[index] === true || (request.nonNegative !== false && !boundedBelow(located, cell, index)),
