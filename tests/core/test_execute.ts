@@ -266,3 +266,35 @@ describe("executeSpreadsheet — cell styles", () => {
     ]);
   });
 });
+
+// A conditional format the card cannot draw is said in the reply, and the workbook keeps the rules as written.
+describe("executeSpreadsheet — conditional formats", () => {
+  const rules = [
+    { range: "A1:A2", type: "cellValue", operator: ">", value: 1, style: { fill: "#FFC7CE" } },
+    { range: "A1:A2", type: "heatmap" },
+  ];
+  const sheets: SpreadsheetSheet[] = [{ name: "S", data: [[{ v: 1 }], [{ v: 2 }]], conditionalFormats: rules }];
+
+  it("names a rule it cannot read", async () => {
+    const result = await executeSpreadsheet({}, { title: "t", sheets });
+    assert.match(
+      result.message ?? "",
+      /1 conditional format part\(s\) could not be read; a rule that cannot be read is not drawn: S: rule 2: type "heatmap" is no rule type\./,
+    );
+  });
+
+  it("says nothing extra when every rule reads", async () => {
+    const result = await executeSpreadsheet(
+      {},
+      { title: "t", sheets: [{ ...sheets[0], name: "S", data: [[{ v: 1 }]], conditionalFormats: rules.slice(0, 1) }] },
+    );
+    assert.equal(result.message, "Created spreadsheet: t");
+  });
+
+  it("keeps the rules in the saved workbook as written", async () => {
+    const files = memoryFiles();
+    await executeSpreadsheet(hostContext(files), { title: "t", sheets });
+    const saved = JSON.parse([...files.store.values()][0] ?? "[]");
+    assert.deepEqual(saved[0].conditionalFormats, rules);
+  });
+});

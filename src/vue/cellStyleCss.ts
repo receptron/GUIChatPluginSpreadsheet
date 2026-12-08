@@ -1,11 +1,14 @@
-// A cell's style, and the colour its number format draws its value in, as the inline CSS the card
-// puts on the cell. A format colour wins over the style's text colour, as in Excel. On the card's own
+// A cell's style, the colour its number format draws its value in, and a conditional format's data bar,
+// as the inline CSS the card puts on the cell. A format colour wins over the style's text colour, as in Excel. On the card's own
 // background a named text colour follows the theme (style.css), so black text stays readable in dark
 // mode; on a fill every colour is drawn as written, and a fill without a text colour gets black or
 // white text, whichever reads on it. Pure.
 
 import { BORDER_SIDES, type BorderLine, type CellBorder, type CellStyle } from "../core/cellStyle";
 import { colourHex, isColourName, type StyleColour } from "../core/styleColour";
+import type { RuleLook } from "../core/conditionalLooks";
+
+type DataBar = NonNullable<RuleLook["bar"]>;
 
 const BORDER_CSS: Readonly<Record<BorderLine, string>> = {
   thin: "1px solid",
@@ -68,13 +71,26 @@ const shapeDeclarations = (style: CellStyle): string[] => [
   ...borderDeclarations(style.border),
 ];
 
-/** The inline CSS for a cell: "" when it has neither a style nor a format colour. */
-export function cellStyleCss(style: CellStyle | null, formatColour: StyleColour | null): string {
+// A data bar is drawn see-through, so the value stays readable over it in either theme.
+const BAR_START_ALPHA = "cc";
+const BAR_END_ALPHA = "4d";
+const PERCENT = 100;
+
+/** A data bar filling `share` (0 to 1) of the cell from the left, fading as Excel's gradient bar does. */
+export function dataBarCss(bar: DataBar): string {
+  const hex = colourHex(bar.color);
+  const end = `${Math.round(bar.share * PERCENT * PERCENT) / PERCENT}%`;
+  return `background-image:linear-gradient(to right,${hex}${BAR_START_ALPHA} 0%,${hex}${BAR_END_ALPHA} ${end},transparent ${end})`;
+}
+
+/** The inline CSS for a cell: "" when it has neither a style, a format colour nor a data bar. */
+export function cellStyleCss(style: CellStyle | null, formatColour: StyleColour | null, bar?: DataBar): string {
   const shown = style ?? {};
   const colour = textColour(shown, formatColour);
   const declarations = [
     ...(shown.fill === undefined ? [] : [`background-color:${colourHex(shown.fill)}`]),
     ...(colour === null ? [] : [`color:${colour}`]),
+    ...(bar === undefined || bar.share <= 0 ? [] : [dataBarCss(bar)]),
     ...shapeDeclarations(shown),
   ];
   return declarations.join(";");

@@ -118,4 +118,36 @@ export const samples: ToolSample[] = [
       ],
     },
   },
+  {
+    name: "Conditional Formats",
+    args: {
+      title: "Store Scorecard",
+      sheets: [
+        {
+          name: "Stores",
+          data: [
+            [
+              { v: "Store", s: { bold: true } },
+              { v: "Target", s: { bold: true } },
+              { v: "Sales", s: { bold: true } },
+              { v: "Attainment", s: { bold: true } },
+              { v: "Returns", s: { bold: true } },
+            ],
+            [{ v: "Osaka" }, { v: 820 }, { v: 910 }, { v: "=C2/B2", f: "0%" }, { v: 0.021, f: "0.0%" }],
+            [{ v: "Kyoto" }, { v: 640 }, { v: 575 }, { v: "=C3/B3", f: "0%" }, { v: 0.034, f: "0.0%" }],
+            [{ v: "Kobe" }, { v: 700 }, { v: 742 }, { v: "=C4/B4", f: "0%" }, { v: 0.018, f: "0.0%" }],
+            [{ v: "Nara" }, { v: 380 }, { v: 302 }, { v: "=C5/B5", f: "0%" }, { v: 0.052, f: "0.0%" }],
+            [{ v: "Sakai" }, { v: 450 }, { v: 468 }, { v: "=C6/B6", f: "0%" }, { v: 0.027, f: "0.0%" }],
+            [{ v: "Himeji" }, { v: 300 }, { v: 351 }, { v: "=C7/B7", f: "0%" }, { v: "n/a" }],
+          ],
+          conditionalFormats: [
+            { range: "A2:A7", type: "formula", formula: "=$C2<$B2", style: { fill: "#FFC7CE", color: "#9C0006" } },
+            { range: "C2:C7", type: "dataBar" },
+            { range: "D2:D7", type: "colorScale" },
+            { range: "E2:E7", type: "top", rank: 1, style: { bold: true, color: "red" } },
+          ],
+        },
+      ],
+    },
+  },
 ];

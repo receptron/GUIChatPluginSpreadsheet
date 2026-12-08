@@ -162,6 +162,7 @@ import { selectCellInEditor } from "./editorSelection";
 import { downloadWorkbook } from "./excelDownload";
 import { useRenderedTable } from "./useRenderedTable";
 import { useStyledTable } from "./useStyledTable";
+import { useConditionalLooks } from "./useConditionalLooks";
 import { useCellSelection } from "./useCellSelection";
 import { useActiveCalculation } from "./useActiveCalculation";
 import { useFind } from "./useFind";
@@ -282,7 +283,8 @@ watch(activeSheetIndex, () => {
 
 const { values, spills, texts, storedData } = useActiveCalculation({ resolvedSheets, activeSheetIndex, customFunctions, locale });
 // Each cell drawn in its style and its format's colour (styledCells.ts), before sorting moves rows.
-const styledHtml = useStyledTable({ renderedHtml, storedData, values, spills });
+const looks = useConditionalLooks({ resolvedSheets, activeSheetIndex, customFunctions, locale, values });
+const styledHtml = useStyledTable({ renderedHtml, storedData, values, spills, looks });
 
 // The texts are read only while a filter is set, so an unfiltered card costs no extra calculation.
 const hiddenRows = computed((): ReadonlySet<number> => (filters.value.size === 0 ? new Set() : hiddenRowsOf(texts.value, filters.value)));
