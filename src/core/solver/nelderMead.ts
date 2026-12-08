@@ -31,14 +31,17 @@ interface Vertex {
   value: number;
 }
 
-/** The search's state: the vertices, best first, and the calculations spent. */
+/** The search's state: the vertices, best first, the calculations spent and allowed. */
 interface Search {
   vertices: Vertex[];
   evaluations: number;
+  budget: number;
   f: (x: number[]) => number;
 }
 
+/** f at x, or +∞ without calculating once the budget is spent, so a step cannot overrun it. */
 const evaluate = (search: Search, x: number[]): Vertex => {
+  if (search.evaluations >= search.budget) return { x, value: Number.POSITIVE_INFINITY };
   search.evaluations += 1;
   const value = search.f(x);
   return { x, value: Number.isFinite(value) ? value : Number.POSITIVE_INFINITY };
@@ -101,7 +104,7 @@ function firstVertices(search: Search, start: number[]): Vertex[] {
 
 /** A local minimum of f from `start`, within the limits, or wherever it is when `stopped` says so. A value that is no finite number counts as +∞. */
 export function nelderMead(f: (x: number[]) => number, start: number[], limits: NelderMeadLimits, stopped: () => boolean = () => false): NelderMeadResult {
-  const search: Search = { vertices: [], evaluations: 0, f };
+  const search: Search = { vertices: [], evaluations: 0, budget: limits.evaluations, f };
   search.vertices = firstVertices(search, start);
   while (search.evaluations < limits.evaluations && !converged(search, limits) && !stopped()) step(search);
   const best = search.vertices[0] ?? { x: start, value: Number.POSITIVE_INFINITY };

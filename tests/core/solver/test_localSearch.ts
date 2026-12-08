@@ -32,7 +32,7 @@ describe("nelderMead", () => {
       [0.5],
       { ...NELDER_MEAD, evaluations: 50 },
     );
-    assert.ok(calls.count <= 50 + 2, String(calls.count));
+    assert.ok(calls.count <= 50, String(calls.count));
   });
 
   it("stops when told to", () => {
@@ -76,10 +76,30 @@ describe("minimizeConstrained", () => {
     assert.ok(within.kind === "local" && near(within.x[0], 2), JSON.stringify(within));
   });
 
+  it("never calculates more often than its limit, whatever the limit and the number of variables", () => {
+    const BUDGETS = 40;
+    const DIMENSIONS = 3;
+    Array.from({ length: BUDGETS }, (_, budget) => budget + 1).forEach((evaluations) => {
+      Array.from({ length: DIMENSIONS }, (_, index) => index + 1).forEach((dimensions) => {
+        const calls = { count: 0 };
+        const rugged = (x: number[]): ConstrainedValues => {
+          calls.count += 1;
+          return unconstrained(x.reduce((total, value) => total + Math.sin(value * 1e3), 0));
+        };
+        const result = minimizeConstrained(
+          rugged,
+          Array.from({ length: dimensions }, () => 1),
+          { ...CONSTRAINED, evaluations },
+        );
+        assert.ok(calls.count <= evaluations && result.evaluations === calls.count, `${evaluations}/${dimensions}: ${calls.count} ${JSON.stringify(result)}`);
+      });
+    });
+  });
+
   it("says no number, and stops at its calculations and when told to", () => {
     assert.equal(minimizeConstrained(() => null, [0], CONSTRAINED).kind, "no number");
     const spent = minimizeConstrained(([x = 0]) => unconstrained(Math.sin(x * 1e3)), [0.5], { ...CONSTRAINED, evaluations: 100 });
-    assert.ok(spent.evaluations <= 100 + 2, JSON.stringify(spent));
+    assert.ok(spent.evaluations <= 100, JSON.stringify(spent));
     assert.notEqual(
       minimizeConstrained(
         ([x = 0]) => unconstrained((x - 2) ** 2),

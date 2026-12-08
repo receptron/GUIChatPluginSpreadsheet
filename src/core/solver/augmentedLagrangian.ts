@@ -37,6 +37,8 @@ const INNER_VALUE_TOLERANCE = 1e-12;
 const INNER_POINT_TOLERANCE = 1e-9;
 /** Each round may spend this many calculations per variable, plus one, so no round takes the whole budget. */
 const ROUND_EVALUATIONS_PER_VARIABLE = 400;
+/** Each round ends by calculating its point once more; its search leaves room for that. */
+const ROUND_END_EVALUATION = 1;
 
 interface Multipliers {
   inequalities: number[];
@@ -89,7 +91,7 @@ interface Round {
 
 /** One round: a Nelder–Mead search of the Lagrangian from the round's point, with what calculations are left. */
 function nextRound(round: Round, evaluate: (x: number[]) => ConstrainedValues | null, limits: ConstrainedLimits, stopped: () => boolean): Round {
-  const remaining = Math.min(limits.evaluations - round.evaluations, ROUND_EVALUATIONS_PER_VARIABLE * (round.x.length + 1));
+  const remaining = Math.min(limits.evaluations - round.evaluations - ROUND_END_EVALUATION, ROUND_EVALUATIONS_PER_VARIABLE * (round.x.length + 1));
   const merit = (x: number[]): number => {
     const values = evaluate(x);
     return values === null ? Number.POSITIVE_INFINITY : lagrangian(values, round.multipliers);
@@ -98,7 +100,7 @@ function nextRound(round: Round, evaluate: (x: number[]) => ConstrainedValues | 
   const values = evaluate(search.x);
   const multipliers =
     values === null ? round.multipliers : updated(round.multipliers, values, round.values === null ? Number.POSITIVE_INFINITY : rawViolation(round.values));
-  return { x: search.x, values, multipliers, evaluations: round.evaluations + search.evaluations + 1 };
+  return { x: search.x, values, multipliers, evaluations: round.evaluations + search.evaluations + ROUND_END_EVALUATION };
 }
 
 /** Whether two rounds' ends are the same answer: both feasible and the objective settled. */
