@@ -24,9 +24,13 @@ const OPERATOR_CALLS: Readonly<Record<string, { before: string; after: string; r
 
 const withoutPrefix = (token: FormulaToken): FormulaToken => (token.kind === "word" ? { kind: "word", text: token.text.replace(STORED_PREFIXES, "") } : token);
 
-/** The tokens with each name's stored prefix dropped; a sheet's name before `!` (`_xlfn.Data!A1`) is its own and stays. */
+/** Whether the word at `index` names a sheet: before `!` (`Data!A1`), or first of a span of sheets (`Data:Sheet3!A1`). */
+const isSheetNameAt = (tokens: readonly FormulaToken[], index: number): boolean =>
+  isOther(tokens[index + 1], "!") || (isOther(tokens[index + 1], ":") && tokens[index + 2]?.kind === "word" && isOther(tokens[index + 3], "!"));
+
+/** The tokens with each name's stored prefix dropped; a sheet's name (`_xlfn.Data!A1`) is its own and stays. */
 const withoutPrefixes = (tokens: readonly FormulaToken[]): FormulaToken[] =>
-  tokens.map((token, index) => (isOther(tokens[index + 1], "!") ? token : withoutPrefix(token)));
+  tokens.map((token, index) => (isSheetNameAt(tokens, index) ? token : withoutPrefix(token)));
 
 /** Whether the tokens at `at` are a range of cells, whole columns (`A:C`) or whole rows (`1:3`). */
 function isRangeAt(tokens: readonly FormulaToken[], at: number): boolean {
@@ -88,7 +92,7 @@ function namesRead(tokens: readonly FormulaToken[], definedNames: ReadonlySet<st
     (token, index) =>
       token.kind === "word" &&
       !PARAMETER_PREFIX.test(token.text) &&
-      !isOther(tokens[index + 1], "!") &&
+      !isSheetNameAt(tokens, index) &&
       !callsFunction(tokens, index) &&
       definedNames.has(withoutPrefix(token).text.toUpperCase()),
   );
