@@ -21,7 +21,8 @@ with a long text in each slot (a scratch harness driving `executeSpreadsheet`, w
 - the sheet-name note for a name longer than Excel allows;
 - explain / dependents naming a sheet the workbook does not have;
 - a sheet that is not `{ name, data }` (its name), csv and xlsx requests (sheet name, file path);
-- `calculatedRange` (public API) and the row / column edit helpers (`axisRange`, `axisEdit`).
+- `calculatedRange` (public API) and the row / column edit helpers (`axisRange`, `axisEdit`);
+- the path in an xlsx or csv size / read error.
 
 Already bounded but by three different rules (`cut` in explainText, the formula quote in
 calculationErrors, `shown` in sheetProblems), each cutting UTF-16 units — so a cut can split a
@@ -46,6 +47,8 @@ length; a cut text now carries a count, so the reserve uses the longest text the
   long for Excel is already named by the sheet-name note.
 - Grapheme clusters (a combining mark or a ZWJ emoji sequence can be split between code points).
 - Quotes added by open pull requests not yet on main.
+- How many problems some notes list (merges refused, sheet names Excel does not allow, pivot
+  fields missing): that grows with how many things were written, not with one value; a separate issue.
 
 ## Tests
 
