@@ -6,6 +6,7 @@ import type { ToolDefinition } from "gui-chat-protocol";
 import { MAX_CSV_CELLS, MAX_CSV_MB } from "./csvImport";
 import { CONDITIONAL_FORMATS_SCHEMA } from "./conditionalFormatSchema";
 import { ACTIVE_FILTER_VIEW_SCHEMA, FILTER_VIEWS_SCHEMA, SLICERS_SCHEMA } from "./filterViewSchema";
+import { PIVOTS_SCHEMA } from "./pivotSchema";
 
 export const TOOL_NAME = "presentSpreadsheet";
 
@@ -118,6 +119,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
                 required: ["name", "params", "body"],
               },
             },
+            pivots: PIVOTS_SCHEMA,
           },
           required: ["name"],
         },

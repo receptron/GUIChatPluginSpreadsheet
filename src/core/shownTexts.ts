@@ -2,9 +2,10 @@
 // card's worksheet: a formatted value is already its text, a number shows in General's display form and a
 // logical as TRUE or FALSE. What filters match a row by, in the reply and in the Excel download.
 
-import { calculateSheet, normalizeData, type SheetData } from "../engine";
+import { calculateSheet, type SheetData } from "../engine";
 import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
 import { generalDisplayText } from "../engine/generalDisplayText";
+import { toEngineSheet } from "./engineSheets";
 import type { SpreadsheetSheet } from "./types";
 
 // SheetJS, which draws the card, shows an infinite number as #DIV/0! and NaN as #VALUE!.
@@ -21,7 +22,7 @@ export const shownTexts = (displayed: readonly (readonly unknown[])[]): string[]
 
 /** The texts the card shows for the sheet at `index` of `sheets`, calculated with the workbook's own functions. */
 export function calculatedShownTexts(sheets: readonly SpreadsheetSheet[], index: number, functions: CustomFunctionSet): string[][] {
-  const engineSheets: SheetData[] = sheets.map((sheet) => ({ name: sheet.name, data: normalizeData(sheet.data) }));
+  const engineSheets: SheetData[] = sheets.map(toEngineSheet);
   const sheet = engineSheets[index];
   return sheet ? shownTexts(calculateWith(functions, () => calculateSheet(sheet, engineSheets).data)) : [];
 }

@@ -23,6 +23,8 @@ import { askedCells, askedGoalSeeks, askedProblemsNote, askedSensitivities } fro
 import { askedProfile, type ProfileRequest } from "./profileRequest";
 import { textNumbers, textNumbersNote } from "./textNumbers";
 import { conditionalFormatProblems, conditionalFormatProblemsNote } from "./conditionalFormatProblems";
+import { pivotProblems, pivotProblemsNote } from "./pivotProblems";
+import { pivotAnchorValues } from "./pivotAnchorValues";
 import { styleProblems, styleProblemsNote } from "./styleProblems";
 import { dataProfile } from "./dataProfile";
 import { dataProfileNote } from "./dataProfileNote";
@@ -118,7 +120,10 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
     const goalSeeks = goalSeekCellsNote(goalSeekCells(sheets, asked.goalSeek, functions));
     const dataTables = sensitivityCellsNote(sensitivityCells(sheets, asked.sensitivity, functions));
     const texts = textNumbersNote(textNumbers(sheets));
-    const styles = styleProblemsNote(styleProblems(sheets)) + conditionalFormatProblemsNote(conditionalFormatProblems(sheets));
+    const styles =
+      styleProblemsNote(styleProblems(sheets)) +
+      conditionalFormatProblemsNote(conditionalFormatProblems(sheets)) +
+      pivotProblemsNote(pivotProblems(sheets, pivotAnchorValues(sheets, functions)));
     const views = filterViewNote(sheets, (index) => calculatedShownTexts(sheets, index, functions));
     return (
       sheetNames +
