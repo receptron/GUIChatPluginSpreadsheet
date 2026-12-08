@@ -70,6 +70,7 @@ describe("workbooks Excel saved, opened and recalculated", () => {
     "DATE.xlsx",
     "TEXTBEFORE_TEXTAFTER.xlsx",
     "XLOOKUP.xlsx",
+    "simple_functions.xlsx",
   ].forEach((file) =>
     it(`${file}: every formula answers the value Excel saved`, () => {
       const { differing, compared } = differences(new URL(file, FIXTURES));

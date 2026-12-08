@@ -8,15 +8,18 @@ import { errorMessage as formatErrorMessage } from "../engine/guards";
 import { getArrowKeyOffset, isWithinSheetBounds } from "./keyboardNav";
 import { editorFieldsFor, withStyleOf } from "./editorFields";
 import { isEditableTarget } from "./editableTarget";
+import { readSheets } from "../core/sheetGuards";
 
 /** What the mini editor works on: the editor's JSON, the sheet shown, and how a change is saved. */
 export interface MiniEditorSources {
   editableData: Ref<string>;
   activeSheetIndex: Ref<number>;
   persistSheets: (sheets: SpreadsheetSheet[]) => Promise<void>;
+  /** Told of each saved cell edit, the sheets before it and after, so it can be undone. */
+  recordEdit: (before: SpreadsheetSheet[] | null, after: SpreadsheetSheet[] | null) => void;
 }
 
-export function useMiniEditor({ editableData, activeSheetIndex, persistSheets }: MiniEditorSources) {
+export function useMiniEditor({ editableData, activeSheetIndex, persistSheets, recordEdit }: MiniEditorSources) {
   // Mini editor state
   const miniEditorOpen = ref(false);
   const miniEditorCell = ref<{ row: number; col: number } | null>(null);
@@ -72,6 +75,7 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets }:
     if (!miniEditorCell.value) return;
 
     try {
+      const before = readSheets(JSON.parse(editableData.value));
       const sheets = JSON.parse(editableData.value);
       const currentSheet = sheets[activeSheetIndex.value];
 
@@ -110,6 +114,7 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets }:
       // Update editableData
       editableData.value = JSON.stringify(sheets, null, 2);
 
+      recordEdit(before, readSheets(sheets));
       // Persist to disk (if file-backed) and emit update
       void persistSheets(sheets);
 

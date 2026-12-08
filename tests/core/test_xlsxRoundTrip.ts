@@ -17,7 +17,7 @@ import { isSpreadsheetErrorValue } from "../../src/engine/spreadsheet-errors.js"
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { expression } from "../engine/formulaGenerator.js";
 import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
-import { readBook } from "./xlsxBooks.js";
+import { readBook, xlsxBytes } from "./xlsxBooks.js";
 
 /** `sheets` downloaded as an .xlsx file and opened again. */
 function roundTrip(sheets: SpreadsheetSheet[]): SpreadsheetSheet[] {
@@ -87,6 +87,26 @@ describe("round trip: Download to Excel, then open the file", () => {
       assert.ok(sheets, sample.name);
       assertRoundTrips(sheets, sample.name);
     });
+  });
+
+  it("writes the @ of an opened legacy formula back, so the file opens again as the same formula and answer", () => {
+    const legacy = xlsxBytes([
+      [
+        "S",
+        {
+          A1: { t: "n", v: 1 },
+          A2: { t: "n", v: 2 },
+          B2: { t: "n", v: 2, f: "A1:A3*2" },
+          C2: { t: "n", v: 2, f: "ROW(A2:A3)" },
+          A3: { t: "n", v: 3 },
+          "!ref": "A1:C3",
+        },
+      ],
+    ]);
+    const opened = workbookImport(readBook(legacy)).sheets;
+    assert.deepEqual([formulaOf(cellAt(opened[0], 1, 1)), formulaOf(cellAt(opened[0], 1, 2))], ["=@A1:A3*2", "=@ROW(A2:A3)"]);
+    assertRoundTrips(opened, "legacy");
+    assert.deepEqual(calculatedValues(opened)[0]?.[1], [2, 4, 2]);
   });
 
   it("brings generated workbooks back with the same cells", () => {
