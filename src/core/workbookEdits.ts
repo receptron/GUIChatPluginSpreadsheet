@@ -246,6 +246,8 @@ function adopt(state: EditState, kept: TrackedSheet[], next: SpreadsheetSheet[])
 function applyRename(state: EditState, sheetName: string, name: string, edit: number): string[] {
   const tracked = sheetNamed(state, sheetName);
   if (tracked === null) return [`the workbook has no sheet named "${sheetName}"`];
+  // The very same name changes nothing, as the tab bar's rename has it, so it touches no sheet.
+  if (tracked.sheet.name === name) return [];
   const before = sheetsOf(state);
   const renamed = withSheetRenamed(before, before.indexOf(tracked.sheet), name);
   if (typeof renamed === "string") return [renamed];

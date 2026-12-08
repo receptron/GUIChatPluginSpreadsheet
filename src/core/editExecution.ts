@@ -8,10 +8,11 @@ import { currentText, lockFor, parseSheetsText } from "./dispatch";
 import { contentVersion, isStaleBase } from "./contentVersion";
 import { isSpreadsheetArtifactPath, toArtifactsRelative } from "./paths";
 import { readEdits, type WorkbookEdit } from "./editRequests";
-import { applyWorkbookEdits, type WorkbookEditResult } from "./workbookEdits";
+import { applyWorkbookEdits, type EditedCell, type WorkbookEditResult } from "./workbookEdits";
 import { editNote } from "./editNote";
 import { editProblemsText } from "./editProblems";
-import { mergedCellsNote, withWorkbookMerges } from "./mergedCells";
+import { mergedCellsNote, withWorkbookMerges, type SheetMergeReport } from "./mergedCells";
+import { indexToColumn } from "../engine/parser";
 import type { SpreadsheetEditArgs, SpreadsheetSheet, SpreadsheetToolData } from "./types";
 
 /** What an edit borrows from a create: its check of a workbook and the notes its reply carries. */
@@ -21,6 +22,12 @@ export interface EditChecks {
 }
 
 type FileEdit = { kind: "conflict"; version: string } | { kind: "edited"; result: WorkbookEditResult; version: string; mergeNote: string };
+
+/** The written cells a merge pass left in place: a value written into a covered cell was dropped, not written. */
+const keptWrites = (written: EditedCell[], reports: readonly SheetMergeReport[]): EditedCell[] => {
+  const dropped = new Set(reports.flatMap(({ sheet, dropped: cells }) => cells.map((cell) => `${sheet}!${cell}`)));
+  return written.filter(({ sheet, row, col }) => !dropped.has(`${sheet}!${indexToColumn(col)}${row + 1}`));
+};
 
 /** Applies the edits to the file under its lock, or finds it changed since `baseVersion`. Throws, writing nothing, on any problem. */
 async function editFile(artifacts: FileOps, path: string, edits: WorkbookEdit[], baseVersion: string | undefined, checks: EditChecks): Promise<FileEdit> {
@@ -37,7 +44,12 @@ async function editFile(artifacts: FileOps, path: string, edits: WorkbookEdit[],
     const { sheets, reports } = withWorkbookMerges(outcome.sheets);
     const text = JSON.stringify(sheets);
     await artifacts.write(relPath, text);
-    return { kind: "edited", result: { ...outcome, sheets }, version: await contentVersion(text), mergeNote: mergedCellsNote(reports) };
+    return {
+      kind: "edited",
+      result: { ...outcome, sheets, written: keptWrites(outcome.written, reports) },
+      version: await contentVersion(text),
+      mergeNote: mergedCellsNote(reports),
+    };
   });
 }
 

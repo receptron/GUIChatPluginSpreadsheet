@@ -342,6 +342,32 @@ describe("applyWorkbookEdits: renameSheet", () => {
   });
 });
 
+describe("applyWorkbookEdits: a rename to the very same name", () => {
+  it("changes nothing, reports nothing, and does not stop a later delete", () => {
+    const same = applied([{ op: "renameSheet", sheet: "Data", name: "Data" }]);
+    assert.deepEqual(same.changes, []);
+    assert.deepEqual(same.sheets, workbook());
+    const thenDeleted = applied([
+      { op: "renameSheet", sheet: "Data", name: "Data" },
+      { op: "deleteSheet", sheet: "Data" },
+    ]);
+    assert.deepEqual(
+      thenDeleted.sheets.map((sheet) => sheet.name),
+      ["Summary"],
+    );
+  });
+
+  it("still counts a change of case as a rename, which a later delete conflicts with", () => {
+    assert.match(
+      refused([
+        { op: "renameSheet", sheet: "Data", name: "DATA" },
+        { op: "deleteSheet", sheet: "DATA" },
+      ])[0] ?? "",
+      /edits 1 and 2 conflict/,
+    );
+  });
+});
+
 describe("applyWorkbookEdits: deleteSheet", () => {
   it("deletes the sheet and turns references to it into #REF!, as the tab bar and Excel do", () => {
     const result = applied([{ op: "deleteSheet", sheet: "data" }]);

@@ -219,12 +219,14 @@ function renameEdit(random: Random, state: ModelState): unknown {
   const clash = taken && name.toLowerCase() !== written.toLowerCase();
   if (sheet === null || clash) state.refused = true;
   else {
-    // The same name exactly is no change: nothing is rewritten.
-    if (sheet.name !== name) followSheet(state, sheet.id, (part) => ({ ...part, renamed: true }));
+    // The very same name is no change: nothing is rewritten, and the sheet is not touched.
+    if (sheet.name !== name) {
+      followSheet(state, sheet.id, (part) => ({ ...part, renamed: true }));
+      state.renamed.add(sheet.id);
+    }
     sheet.name = name;
     state.names.set(sheet.id, name);
     state.usedNames.add(name.toLowerCase());
-    state.renamed.add(sheet.id);
   }
   return { op: "renameSheet", sheet: written, name };
 }

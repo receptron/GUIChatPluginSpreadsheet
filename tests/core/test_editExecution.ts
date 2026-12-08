@@ -135,6 +135,7 @@ describe("editing a saved workbook", () => {
       merges: ["A1:B1"],
     });
     assert.match(result.message, /Sheet "S": these covered cells' values were dropped, as a merged block keeps only its top-left cell's value: B1\./);
+    assert.match(result.message, /Cells written \(1\), recalculated: S!B2 = 5\./, "the dropped write is not listed as written");
   });
 
   it("applies the edits to the file as it is now when no baseVersion is given", async () => {
