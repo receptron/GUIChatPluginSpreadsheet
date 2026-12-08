@@ -20,6 +20,8 @@ export interface SheetFileSources {
   activeSheetIndex: Ref<number>;
   /** Closes the cell editor if it is open; answers whether it was. */
   closeCellEditor: () => boolean;
+  /** Runs when the file's sheets replace what is shown, so edits made over the old ones are not undone over them. */
+  onFileReplaced: () => void;
   emitUpdate: (result: ToolResult<SpreadsheetToolData>) => void;
 }
 
@@ -32,7 +34,7 @@ interface SaveConflict {
   version: string;
 }
 
-export function useSheetFile({ runtime, selectedResult, messages: t, activeSheetIndex, closeCellEditor, emitUpdate }: SheetFileSources) {
+export function useSheetFile({ runtime, selectedResult, messages: t, activeSheetIndex, closeCellEditor, onFileReplaced, emitUpdate }: SheetFileSources) {
   const loading = ref(false);
   const errorMessage = ref("");
   const resolvedSheets = ref<SpreadsheetSheet[]>([]);
@@ -185,6 +187,9 @@ export function useSheetFile({ runtime, selectedResult, messages: t, activeSheet
     emitUpdate(updatedResult);
   }
 
+  /** The sheets as this View last sent or showed them: the latest save still in flight, else the ones shown. */
+  const latestSheets = (): SpreadsheetSheet[] => savesInFlight.at(-1) ?? resolvedSheets.value;
+
   /** The inline sheets this View last handed to its host, so the result coming back holding them is
    *  known as this View's own edit, not another workbook to load from its first sheet. */
   const emitted: { sheets: SpreadsheetSheet[] | null } = { sheets: null };
@@ -203,6 +208,7 @@ export function useSheetFile({ runtime, selectedResult, messages: t, activeSheet
   function showFileSheets(sheets: SpreadsheetSheet[]): void {
     resolvedSheets.value = sheets;
     editableData.value = JSON.stringify(sheets, null, 2);
+    onFileReplaced();
   }
 
   /** Keep the file as it is now; the user's refused edit is dropped. */
@@ -238,6 +244,7 @@ export function useSheetFile({ runtime, selectedResult, messages: t, activeSheet
     followFile,
     stopFollowingFile,
     persistSheets,
+    latestSheets,
     adoptOwnUpdate,
     useFileVersion,
     overwriteWithMine,
