@@ -27,5 +27,6 @@ Every candidate the walk visits, in the same order, and every decision it makes 
   other sheet, loops, undone probes), plus the grid-read, kept-read, formula-range and shared-element
   generators: whole results identical.
 - Permanent tests: the two rules against plain scans over generated lists, both directions; the
-  generator's workbooks answer each reader as the same reader written alone.
+  generator's workbooks answer alike with their sheets in either order; reads reaching a table not
+  calculated yet, on its row and below it, answer with the table spilled.
 - Full suites, single-sheet census old vs new on all four targets, `yarn bench` old vs new.
