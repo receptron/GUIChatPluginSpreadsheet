@@ -56,6 +56,8 @@ export interface Messages {
   /** The note under a filter menu whose list was cut: `count` values are not listed. */
   filterMore(count: number): string;
   filterDone: string;
+  /** Why clicking a column letter did not sort: the sheet has cells merged across rows. */
+  mergedRowsNoSort: string;
   /** The button after the sheet tabs that adds a sheet. */
   addSheet: string;
   /** The name of a sheet's tab menu. */
