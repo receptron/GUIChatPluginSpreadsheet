@@ -66,6 +66,7 @@ const es: Messages = {
   filterBlank: "(Vacías)",
   filterMore: (count) => `${count} más; escriba para acotar la lista`,
   filterDone: "Listo",
+  mergedRowsNoSort: "Esta hoja tiene celdas combinadas entre filas, por lo que sus filas no se pueden ordenar ni filtrar.",
   addSheet: "Agregar hoja",
   sheetMenu: (name) => `Opciones de hoja: ${name}`,
   renameSheet: "Cambiar nombre",

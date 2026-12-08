@@ -65,6 +65,7 @@ const ptBR: Messages = {
   filterBlank: "(Vazias)",
   filterMore: (count) => `Mais ${count}; digite para restringir a lista`,
   filterDone: "Concluir",
+  mergedRowsNoSort: "Esta planilha tem células mescladas entre linhas, então suas linhas não podem ser classificadas nem filtradas.",
   addSheet: "Adicionar planilha",
   sheetMenu: (name) => `Opções da planilha: ${name}`,
   renameSheet: "Renomear",
