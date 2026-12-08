@@ -13,6 +13,8 @@ export type SpreadsheetCellValue = string | number | boolean;
 export interface SpreadsheetCell {
   v: SpreadsheetCellValue; // Value - if string starts with "=", it's a formula
   f?: string; // Format code (e.g., "$#,##0.00", "0.00%", "#,##0")
+  /** Style as written: bold, colours, alignment, border (`readCellStyle` reads it; an unreadable part is ignored). */
+  s?: unknown;
 }
 
 /** A cell as a stored workbook actually holds it. The engine's `normalizeData`
@@ -20,13 +22,15 @@ export interface SpreadsheetCell {
  *  workbook read back off disk cannot promise `{ v }` for every cell. The tool
  *  SCHEMA is deliberately stricter — it says what a caller should emit, not
  *  what an existing file may contain. */
-export type StorableCell = SpreadsheetCell | { v?: null; f?: string } | SpreadsheetCellValue | null;
+export type StorableCell = SpreadsheetCell | { v?: null; f?: string; s?: unknown } | SpreadsheetCellValue | null;
 
 export interface SpreadsheetSheet {
   name: string;
   data: StorableCell[][];
   /** Functions this workbook defines, usable from any of its sheets (#114). */
   functions?: CustomFunctionSpec[];
+  /** Highlight rules, colour scales and data bars, in priority order (conditionalFormat.ts). */
+  conditionalFormats?: unknown;
 }
 
 /** `sheets` is the workbook itself, or — when the host gave the plugin

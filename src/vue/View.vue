@@ -170,6 +170,8 @@ import { selectCellInEditor } from "./editorSelection";
 import { downloadWorkbook } from "./excelDownload";
 import { csvDownloadHandler } from "./csvDownload";
 import { useRenderedTable } from "./useRenderedTable";
+import { useStyledTable } from "./useStyledTable";
+import { useConditionalLooks } from "./useConditionalLooks";
 import { useCellSelection } from "./useCellSelection";
 import { useActiveCalculation } from "./useActiveCalculation";
 import { useFind } from "./useFind";
@@ -288,7 +290,10 @@ watch(activeSheetIndex, () => {
   clearFilters();
 });
 
-const { values, texts, storedData } = useActiveCalculation({ resolvedSheets, activeSheetIndex, customFunctions, locale });
+const { values, spills, texts, storedData } = useActiveCalculation({ resolvedSheets, activeSheetIndex, customFunctions, locale });
+// Each cell drawn in its style and its format's colour (styledCells.ts), before sorting moves rows.
+const looks = useConditionalLooks({ resolvedSheets, activeSheetIndex, customFunctions, locale, values });
+const styledHtml = useStyledTable({ renderedHtml, storedData, values, spills, looks });
 
 // The texts are read only while a filter is set, so an unfiltered card costs no extra calculation.
 const hiddenRows = computed((): ReadonlySet<number> => (filters.value.size === 0 ? new Set() : hiddenRowsOf(texts.value, filters.value)));
@@ -308,8 +313,8 @@ const {
 
 const sortedHtml = computed(() => {
   const sort = sortState.value;
-  if (!sort) return renderedHtml.value;
-  return withSortMark(withRowOrder(renderedHtml.value, sortedRowOrder(values.value, sort, locale.value)), sort);
+  if (!sort) return styledHtml.value;
+  return withSortMark(withRowOrder(styledHtml.value, sortedRowOrder(values.value, sort, locale.value)), sort);
 });
 
 // A column letter's right edge resizes the column on the card only (columnWidths.ts).

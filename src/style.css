@@ -38,6 +38,15 @@
   /* SPARKLINE's colours where its options give none; the second alternates with the first in a bar. */
   --ss-spark: #2f6feb;
   --ss-spark-2: #a8c5f5;
+  /* A cell's named text colour on the card's background (cellStyleCss.ts): Excel's own values. */
+  --ss-colour-black: #000000;
+  --ss-colour-white: #ffffff;
+  --ss-colour-red: #ff0000;
+  --ss-colour-green: #00ff00;
+  --ss-colour-blue: #0000ff;
+  --ss-colour-yellow: #ffff00;
+  --ss-colour-cyan: #00ffff;
+  --ss-colour-magenta: #ff00ff;
   background: var(--ss-bg);
   color: var(--ss-text);
 }
@@ -71,4 +80,8 @@
   --ss-error-text: #ff9a94;
   --ss-spark: #58a6ff;
   --ss-spark-2: #1f4b8f;
+  /* The named colours too dark to read on a dark card, lightened; black is the card's text colour. */
+  --ss-colour-black: var(--ss-text);
+  --ss-colour-red: #ff6b6b;
+  --ss-colour-blue: #6ea8fe;
 }

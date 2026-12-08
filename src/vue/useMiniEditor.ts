@@ -6,7 +6,7 @@ import type { SpreadsheetSheet, SpreadsheetCell } from "../core/types";
 import { extractCellReferences, buildCellFromInput, normalizeData } from "../engine";
 import { errorMessage as formatErrorMessage } from "../engine/guards";
 import { getArrowKeyOffset, isWithinSheetBounds } from "./keyboardNav";
-import { editorFieldsFor } from "./editorFields";
+import { editorFieldsFor, withStyleOf } from "./editorFields";
 import { isEditableTarget } from "./editableTarget";
 
 /** What the mini editor works on: the editor's JSON, the sheet shown, and how a change is saved. */
@@ -102,7 +102,7 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets }:
       });
 
       // Update the cell in normalized data
-      normalizedData[row][col] = newCellValue;
+      normalizedData[row][col] = withStyleOf(normalizedData[row][col], newCellValue);
 
       // Update the sheet with normalized data
       currentSheet.data = normalizedData;

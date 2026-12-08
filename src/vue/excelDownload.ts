@@ -7,6 +7,14 @@ import { calculateSheet, normalizeData, type SheetData } from "../engine";
 import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
 import { errorMessage as formatErrorMessage } from "../engine/guards";
 import { xlsxCells, type SheetForExport } from "./xlsxCells";
+import { readCellStyle, type CellStyle } from "../core/cellStyle";
+import { isRecord } from "../engine/guards";
+import { withCellStylesXml, type SheetStyles } from "./xlsxStyles";
+import { rewrittenPackage } from "./xlsxPackage";
+import { readConditionalFormats, type ConditionalFormat } from "../core/conditionalFormat";
+import { withConditionalFormatsXml } from "./xlsxConditionalFormats";
+
+const STYLES_PATH = "xl/styles.xml";
 
 export interface DownloadOptions {
   customFunctions: CustomFunctionSet;
@@ -34,11 +42,86 @@ export function workbookForExcel(sheets: SpreadsheetSheet[], options: DownloadOp
 /** A file name's stem from `title`: letters and digits kept, lowercased, anything else `_`; "spreadsheet" without one. */
 export const fileStem = (title: string | undefined): string => (title ? title.replace(/[^a-z0-9]/gi, "_").toLowerCase() : "spreadsheet");
 
+/** Each styled cell of `stored` by A1 address, and those of them `worksheet` leaves blank. */
+function stylesOf(stored: readonly (readonly unknown[])[], worksheet: XLSX.WorkSheet | undefined): SheetStyles {
+  const styled = new Map<string, CellStyle>();
+  stored.forEach((row, r) =>
+    (Array.isArray(row) ? row : []).forEach((cell: unknown, c) => {
+      const style = isRecord(cell) ? readCellStyle(cell["s"]).style : null;
+      if (style) styled.set(XLSX.utils.encode_cell({ r, c }), style);
+    }),
+  );
+  return { styled, blanks: new Set([...styled.keys()].filter((ref) => worksheet?.[ref] === undefined)) };
+}
+
+/** `worksheet` with a placeholder in each styled blank, which the style patch empties, and its range grown to hold them. */
+function withPlaceholders(worksheet: XLSX.WorkSheet, blanks: ReadonlySet<string>): XLSX.WorkSheet {
+  const range = XLSX.utils.decode_range(worksheet["!ref"] ?? "A1");
+  blanks.forEach((ref) => {
+    const { r, c } = XLSX.utils.decode_cell(ref);
+    range.e = { r: Math.max(range.e.r, r), c: Math.max(range.e.c, c) };
+  });
+  const placeholders = Object.fromEntries([...blanks].map((ref) => [ref, { t: "n", v: 0 }]));
+  return { ...worksheet, ...placeholders, "!ref": XLSX.utils.encode_range(range) };
+}
+
+/** `sheets` written as .xlsx bytes, each cell in its style (xlsxStyles.ts) and each sheet's conditional formats (xlsxConditionalFormats.ts). */
+export function xlsxBytes(sheets: SpreadsheetSheet[], options: DownloadOptions): Uint8Array {
+  const workbook = workbookForExcel(sheets, options);
+  const styles = workbook.SheetNames.map((name, index) => stylesOf(normalizeData(sheets[index]?.data), workbook.Sheets[name]));
+  workbook.SheetNames.forEach((name, index) => {
+    const worksheet = workbook.Sheets[name];
+    const blanks = styles[index]?.blanks;
+    if (worksheet && blanks) workbook.Sheets[name] = withPlaceholders(worksheet, blanks);
+  });
+  const written: unknown = XLSX.write(workbook, { type: "array", bookType: "xlsx" });
+  const bytes = written instanceof ArrayBuffer ? new Uint8Array(written) : new Uint8Array();
+  const formats = sheets.map(formatsOf);
+  return rewrittenPackage(bytes, (read) => stylePatch(read, styles, formats));
+}
+
+/** A sheet's conditional formats that read (conditionalFormat.ts). */
+const formatsOf = (sheet: SpreadsheetSheet): ConditionalFormat[] => readConditionalFormats(sheet.conditionalFormats, normalizeData(sheet.data).length).formats;
+
+const sheetPath = (index: number): string => `xl/worksheets/sheet${index + 1}.xml`;
+
+/** The rewritten styles and sheet parts, read through `read`. */
+function stylePatch(
+  read: (path: string) => string | null,
+  styles: readonly SheetStyles[],
+  formats: readonly (readonly ConditionalFormat[])[],
+): ReadonlyMap<string, string> {
+  const stylesXml = read(STYLES_PATH);
+  if (stylesXml === null) throw new Error(`The written workbook has no ${STYLES_PATH}`);
+  const sheetXmls = styles.map((_, index) => read(sheetPath(index)) ?? "");
+  const styled = withCellStylesXml(stylesXml, sheetXmls, styles);
+  const patched = withConditionalFormatsXml(styled.stylesXml, styled.sheetXmls, formats);
+  return new Map([[STYLES_PATH, patched.stylesXml], ...patched.sheetXmls.map((xml, index): [string, string] => [sheetPath(index), xml])]);
+}
+
+const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+/** Hand `bytes` to the browser as a download named `filename`. */
+function saveBytes(bytes: Uint8Array, filename: string): void {
+  const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: XLSX_TYPE }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url));
+}
+
+const hasStyles = (sheets: SpreadsheetSheet[]): boolean =>
+  sheets.some((sheet) => stylesOf(normalizeData(sheet.data), undefined).styled.size > 0 || formatsOf(sheet).length > 0);
+
 /** Download `sheets` as an .xlsx file named after `title` (spreadsheet.xlsx without one). */
 export function downloadWorkbook(sheets: SpreadsheetSheet[], title: string | undefined, options: DownloadOptions): void {
   if (!sheets || sheets.length === 0) return;
   try {
-    XLSX.writeFile(workbookForExcel(sheets, options), `${fileStem(title)}.xlsx`);
+    const filename = `${fileStem(title)}.xlsx`;
+    // A workbook without styles or conditional formats is written by SheetJS alone, as it always was.
+    if (hasStyles(sheets)) saveBytes(xlsxBytes(sheets, options), filename);
+    else XLSX.writeFile(workbookForExcel(sheets, options), filename);
   } catch (error) {
     console.error("Failed to download Excel:", error);
     alert(`Failed to download Excel file: ${formatErrorMessage(error, "Unknown error")}`);

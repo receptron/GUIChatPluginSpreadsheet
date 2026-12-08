@@ -96,8 +96,44 @@ The download button writes the workbook as an `.xlsx` file whose cells keep thei
 - **Values.** A number is a number, TRUE and FALSE are booleans, and text is text, so a code typed as `007` or `"42"` stays text. A date typed as text (`2025-01-03`, `1/3/2025`) is written as the date it calculates to, formatted `yyyy-mm-dd`; text the card keeps as text, such as a time (`10:30`), stays text. A cell's own number format (`0.00%`, `$#,##0.00`) is kept.
 - **Formulas.** A formula Excel reads as this engine does is written as a formula, with its answer cached, so Excel shows the answer before it recalculates. Excel's newer functions are written as Excel's own files spell them (`_xlfn.XLOOKUP`, `_xlfn._xlws.FILTER`), and `A1#` as `_xlfn.ANCHORARRAY(A1)`. Each formula is written as a dynamic-array formula over the range it spilled into (one cell when it did not spill), as Excel saves its own. A formula that shows a date gets the date format the card shows it in.
 - **Formulas written as their answers.** A formula Excel would read differently is written as the value it calculated: one calling a function Excel lacks (Google Sheets' SPLIT, QUERY, SPARKLINE and ARRAYFORMULA, the pandas-style CUMSUM and ROLLING, the statistical tests), a workbook function, LET, LAMBDA and the functions taking one (MAP, BYROW, GROUPBY and the rest), a defined name, `@`, or a trim reference (`A1:.A10`). Excel would open these as `#NAME?`, so the file keeps what the card showed instead.
+- **Styles.** Each cell's style (see Cell styles) is written as an Excel cell style: bold, italic, text and fill colour, alignment, wrap and borders, beside its number format.
+- **Conditional formats.** Each sheet's rules (see Conditional formats) are written as Excel conditional formats, in their priority order, with stopIfTrue.
 - **Errors.** `#DIV/0!`, `#N/A`, `#VALUE!`, `#REF!`, `#NAME?`, `#NUM!` and `#NULL!` are written as errors. `#SPILL!`, `#CALC!` and Sheets' `#ERROR!` are written as text, since the file format has no code for them.
 - **Limits.** Text longer than Excel's cell limit (32,767 characters) is cut there. Dates are numbered as in Excel, so a date and a formula's answer are written as calculated.
+
+## Cell styles
+
+A cell takes an optional `s` beside `v` and `f`, saved with the workbook, drawn on the card and written to the Excel download:
+
+```json
+{"v": "Total", "s": {"bold": true, "fill": "#FFF2CC", "align": "right", "border": {"top": "thin"}}}
+```
+
+- `bold`, `italic`, `wrap` (long text onto several lines): `true` or `false`. `"bold": false` takes the bold off the first row.
+- `color` (text) and `fill` (background): `#RRGGBB`, `#RGB`, or one of the eight colour names a format code takes: black, white, red, green, blue, yellow, cyan, magenta, drawn in Excel's values for them.
+- `align`: `left`, `center` or `right`. `valign`: `top`, `middle` or `bottom`.
+- `border`: `thin`, `medium`, `thick` or `double` for all four sides, or an object giving one per side: `{"top": "thin", "bottom": "double"}`.
+
+A part that cannot be read (a colour name outside the list, an unknown key) is left out, the rest of the style is drawn, and the reply to the tool call names it. A cell's number format colour (`#,##0;[Red]-#,##0`, `[Blue]`, `[Color10]`) draws its value in the colour of the section it is shown with, over the style's text colour, as in Excel; text takes the colour of the format's text section. On the dark theme black, red and blue text on the card's own background is drawn lighter to stay readable; on a fill, colours are drawn as written, and a fill with no text colour gets black or white text, whichever reads on it. Editing a cell's value on the card keeps its style.
+
+## Conditional formats
+
+A sheet takes an optional `conditionalFormats` list beside `name` and `data`, saved with the workbook, drawn on the card over each cell's style and written to the Excel download as Excel conditional formats:
+
+```json
+{"name": "Stores", "data": [...], "conditionalFormats": [
+  {"range": "A2:A7", "type": "formula", "formula": "=$C2<$B2", "style": {"fill": "#FFC7CE", "color": "#9C0006"}},
+  {"range": "C2:C7", "type": "dataBar"},
+  {"range": "D2:D7", "type": "colorScale"}
+]}
+```
+
+- `range`: A1 on the sheet itself (`B2:D20`, `C5`, `B:B`).
+- `type`: `cellValue` (`operator` `>` `>=` `<` `<=` `=` `<>` `between` `notBetween`, `value`, `value2`; a value may be a formula such as `=$B$1`), `formula` (written for the range's top-left cell; relative references move cell by cell as in Excel), `containsText` (`text`, any case), `top` / `bottom` (`rank`, 10 when left out; `percent`), `aboveAverage`, `belowAverage`, `duplicate`, `unique`, `colorScale` (`colors`: two or three, red-yellow-green when left out; `stops`), `dataBar` (`color`, `min`, `max`).
+- A threshold (`stops`, `min`, `max`) is `{"type": "min"}`, `{"type": "max"}`, or `{"type": "number" | "percent" | "percentile", "value": 50}`; percent is of the way from the lowest to the highest number, percentile is PERCENTILE.INC. A colour scale defaults to lowest, 50th percentile, highest; a data bar to lowest and highest. Thresholds run low to high: `min` only first, `max` only last, two of one kind ascending; a scale whose stops come out high to low once valued is not drawn.
+- A highlight rule's `style` sets any of `fill`, `color`, `bold`, `italic`.
+
+Rules are taken in Excel's order: the first in the list has the highest priority, every rule that holds draws, and where two set the same part the higher one wins. `"stopIfTrue": true` keeps every lower rule off a cell the rule holds for. A rule draws over the cell's own style, and its text colour over the number format's colour. Formula, cell-value and text rules are answered by the engine, workbook functions included; TRUE or a number other than zero holds. Blank cells compare as zero and text above every number, as in Excel; the numeric rules (top/bottom, averages, scales, bars) count only numbers. A rule that cannot be read is left out, the others still draw, and the reply to the tool call names it. A rule whose formula Excel could not read (a LAMBDA, say) is drawn on the card but left out of the download.
 
 ## Open an Excel file
 
@@ -194,7 +230,7 @@ A formula without a format code shows its number as a date only when the number 
 
 A date format code is read as Excel reads it, for a cell's display and for TEXT alike: letters in any case (yyyy-mm-dd or YYYY-MM-DD), and m or mm as minutes when the part before it is an hour or the part after it a second (h:mm, h"時"mm"分"), the month otherwise. `[h]`, `[mm]` and `[ss]` are elapsed time, the whole time in that unit: 1.5 days under `[h]:mm` is `36:00`. A fraction of a second follows a second part with one to three `0`s (`h:mm:ss.000`, `[ss].00`); the time is rounded once to the digits shown, so 59.999 seconds under `mm:ss.00` is `01:00.00`. A cell holding a number no date can show (below 0, or past 9999-12-31) shows `#####` under a date or time code, as in Excel; TEXT answers `#VALUE!`.
 
-A cell's display format with sections, a colour, `_x`, `[$…]` or quoted text is read as TEXT reads it (see Text), so Excel's own codes show as Excel shows them: `#,##0.00_);[Red](#,##0.00)` shows -1234.5 as `(1,234.50)`, and `yyyy-mm-dd;@` shows a date without the `;@`. A colour sets no colour yet; it only no longer shows as text. A plain one-section code keeps the display's own defaults (`0%` shows 0.5 as `50.00%`).
+A cell's display format with sections, a colour, `_x`, `[$…]` or quoted text is read as TEXT reads it (see Text), so Excel's own codes show as Excel shows them: `#,##0.00_);[Red](#,##0.00)` shows -1234.5 as `(1,234.50)`, and `yyyy-mm-dd;@` shows a date without the `;@`. Its colour draws the value in that colour (see Cell styles). A plain one-section code keeps the display's own defaults (`0%` shows 0.5 as `50.00%`).
 
 Dates are serial numbers in Excel's 1900 date system: serial 1 is 1900-01-01 and, as in Excel, serial 60 is a 1900-02-29 that never was, so `=DATE(1900,2,28)` is 59 and `=DATE(1900,3,1)` is 61. DATE, DATEVALUE and typed dates accept 1900-02-29, YEAR, MONTH, DAY and number formats show serial 0 as 1900-01-00, and WEEKDAY counts off the serial, so serial 1 is a Sunday. EDATE and EOMONTH step months on the real calendar (`=EOMONTH(DATE(1900,2,1),0)` is 59); DAYS360 and DATEDIF read February 1900 as 29 days, DAYS360 reads serial 0 as 1900-01-00 as YEAR labels it, and the bond functions read it as 1899-12-31. From 61 on, serials are the same as in LibreOffice and Google Sheets, which number the days before on the real calendar.
 
