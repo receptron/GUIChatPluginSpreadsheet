@@ -31,6 +31,8 @@ export interface SpreadsheetSheet {
   functions?: CustomFunctionSpec[];
   /** Highlight rules, colour scales and data bars, in priority order (conditionalFormat.ts). */
   conditionalFormats?: unknown;
+  /** Pivot tables drawn on the sheet, each recalculated from its source (pivotTables.ts). */
+  pivots?: unknown;
 }
 
 /** `sheets` is the workbook itself, or — when the host gave the plugin
