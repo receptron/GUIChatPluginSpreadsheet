@@ -16,10 +16,10 @@ export const MAX_PASTE_CELLS = MAX_CSV_CELLS;
 const widthOf = (rows: readonly (readonly unknown[])[]): number => rows.reduce((widest, row) => Math.max(widest, row.length), 0);
 
 /** The clipboard text as a rectangle of cell values, null for an empty field; a short or empty line is a row of the
- *  block all the same, its missing cells empty, as Excel pastes it. */
+ *  block all the same, its missing cells empty, as Excel pastes it. A lone line break is one empty cell: Excel's copy of a blank cell. */
 export function pastedValues(text: string): (SpreadsheetCellValue | null)[][] {
   const rows = parseCsv(text, "\t").rows;
-  const width = widthOf(rows);
+  const width = Math.max(widthOf(rows), Math.min(rows.length, 1));
   return rows.map((fields) => Array.from({ length: width }, (_, col) => csvFieldValue(fields[col] ?? "")));
 }
 

@@ -15,6 +15,8 @@ describe("pastedValues", () => {
     ]);
     assert.deepEqual(pastedValues("x"), [["x"]]);
     assert.deepEqual(pastedValues(""), []);
+    // Excel's copy of one blank cell: a paste of it empties the cell.
+    assert.deepEqual(pastedValues("\r\n"), [[null]]);
   });
 
   it("reads numbers, logicals and formulas as a typed cell does, and keeps codes and dates as their text", () => {
@@ -32,6 +34,7 @@ describe("pastedValues", () => {
 
   it("reads an empty or short line inside the block as a row of it, its missing cells empty", () => {
     assert.deepEqual(pastedValues("top\n\nbottom"), [["top"], [null], ["bottom"]]);
+    assert.deepEqual(pastedValues("\n\n"), [[null], [null]]);
     assert.deepEqual(pastedValues("a\tb\nc\r\n\r\nd\te"), [
       ["a", "b"],
       ["c", null],
