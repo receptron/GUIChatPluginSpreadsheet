@@ -239,6 +239,7 @@ const {
   followFile,
   stopFollowingFile,
   persistSheets,
+  latestSheets,
   useFileVersion,
   overwriteWithMine,
 } = useSheetFile({
@@ -475,7 +476,8 @@ async function applyChanges() {
       throw new Error(t.value.dataMustBeArray);
     }
 
-    editHistory.record(resolvedSheets.value, readSheets(parsedSheets));
+    // The shown sheets can lag a cell edit whose save is still in flight; the edit is not the JSON editor's.
+    editHistory.record(latestSheets(), readSheets(parsedSheets));
     // Persist to disk (if file-backed) and emit update
     await persistSheets(parsedSheets);
 
