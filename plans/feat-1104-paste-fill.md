@@ -16,7 +16,7 @@ Part of #1114.
   skipped, as Excel fills only the visible cells.
 - **Fill series** (button on the selection's status line): along each column (or each row of a selection wider than it
   is tall), the leading filled cells are the seed and the rest of the line continues it: numbers by their linear
-  best fit (one number counts on by 1), dates a month apart by months, ISO date text likewise; any other seed is repeated,
+  best fit (one number counts on by 1), dates a month apart by months, other dates by whole days, ISO date text likewise; any other seed is repeated,
   formulas moved.
 
 ## How

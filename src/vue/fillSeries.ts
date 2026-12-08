@@ -100,12 +100,14 @@ function countingSeed(seed: readonly (StorableCell | undefined)[]): CountingSeed
 
 const inCalendar = (serial: number): boolean => Math.round(serial) >= 1 && Math.round(serial) <= LAST_SERIAL;
 
-/** The values continuing a counting seed, dates kept to Excel's calendar. */
+/** The values continuing a counting seed, dates kept to Excel's calendar; whole days go on in whole days. */
 function continuedValues(seed: CountingSeed, count: number): number[] {
   const step = seed.dates ? monthStep(seed.values) : null;
   if (step !== null) return monthContinuation(seed.values, step, count);
   const line = linearContinuation(seed.values, count);
-  return seed.dates ? takenWhile(line, inCalendar) : line;
+  if (!seed.dates) return line;
+  const days = takenWhile(line, inCalendar);
+  return seed.values.every(Number.isInteger) ? days.map(Math.round) : days;
 }
 
 /** The cells continuing `seed` into `count` more, or null when the seed does not count on (it is then repeated). */

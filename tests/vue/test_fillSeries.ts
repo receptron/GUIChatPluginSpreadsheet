@@ -10,6 +10,7 @@ import type { StorableCell } from "../../src/core/types.ts";
 const JAN_15 = 45672;
 const FEB_15 = 45703;
 const MAR_15 = 45731;
+const dated = (v: number) => ({ v, f: "yyyy-mm-dd" });
 
 describe("linearContinuation", () => {
   it("steps a single number by 1", () => {
@@ -98,6 +99,14 @@ describe("seriesCells", () => {
     ]);
     // The same serials without a date format are plain numbers.
     assert.deepEqual(seriesCells([JAN_15, FEB_15], 1), [FEB_15 + (FEB_15 - JAN_15)]);
+  });
+
+  it("goes on in whole days from whole-day dates unevenly apart; a seed with a time of day keeps its fraction", () => {
+    // The best-fit line of +0, +2, +3 days reaches +4.67 and +6.17; a date series writes whole days.
+    assert.deepEqual(seriesCells([dated(JAN_15), dated(JAN_15 + 2), dated(JAN_15 + 3)], 2), [dated(JAN_15 + 5), dated(JAN_15 + 6)]);
+    assert.deepEqual(seriesCells([dated(JAN_15 + 0.5), dated(JAN_15 + 1.5)], 1), [dated(JAN_15 + 2.5)]);
+    // The same uneven seed without a date format follows the line exactly.
+    assert.deepEqual(seriesCells([1, 3, 4], 1), [5.66666666666667]);
   });
 
   it("continues ISO date text as dates, a month's last day held where a month is shorter", () => {
