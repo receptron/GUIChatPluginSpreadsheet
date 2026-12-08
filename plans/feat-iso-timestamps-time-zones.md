@@ -15,7 +15,7 @@ name is in Excel's or Google's catalog.
 
 ## Rules
 
-- `isoTimestamp.ts` (pure): `YYYY-MM-DD`, optional `T`/space and `HH:MM[:SS[.fff]]`, optional `Z`
+- `isoTimestamp.ts` (pure): `YYYY-MM-DD`, optional `T`/space and `HH:MM[:SS[.fff]]`, after a time an optional `Z`
   or `±HH:MM`/`±HHMM`/`±HH`, to the UTC serial; no offset reads the time as written. The day goes
   through `serialOfWrittenDay` (the engine's written-date reader); times and offsets are range-checked.
 - `zoneConversion.ts` (pure, offsets injected): wall time → UTC instant → wall time. A skipped time
