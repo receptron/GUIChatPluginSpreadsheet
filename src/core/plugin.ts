@@ -13,19 +13,24 @@ import { spreadsheetArtifactPath } from "./paths";
 import { loadCustomFunctions } from "../engine/customFunctions";
 import { calculationErrors, calculationErrorsNote, ERROR_SAMPLES } from "./calculationErrors";
 import { sheetNameNote, sheetNameProblems } from "./sheetNameRules";
+import { mergedCellsNote, withWorkbookMerges } from "./mergedCells";
 import { sheetProblem } from "./sheetProblems";
 import { withHolesAsNull } from "./sheetGuards";
 import { explainCells, explainCellsNote } from "./explainCells";
 import { dependentCells, dependentCellsNote } from "./dependentCells";
 import { goalSeekCells, goalSeekCellsNote, type GoalSeekRequest } from "./goalSeekCells";
-import { askedCells, askedGoalSeeks, askedProblemsNote } from "./askedRequests";
+import { sensitivityCells, sensitivityCellsNote, type SensitivityRequest } from "./sensitivityCells";
+import { askedCells, askedGoalSeeks, askedProblemsNote, askedSensitivities } from "./askedRequests";
 import { askedProfile, type ProfileRequest } from "./profileRequest";
 import { textNumbers, textNumbersNote } from "./textNumbers";
 import { conditionalFormatProblems, conditionalFormatProblemsNote } from "./conditionalFormatProblems";
+import { pivotProblems, pivotProblemsNote } from "./pivotProblems";
+import { pivotAnchorValues } from "./pivotAnchorValues";
 import { styleProblems, styleProblemsNote } from "./styleProblems";
 import { dataProfile } from "./dataProfile";
 import { dataProfileNote } from "./dataProfileNote";
 import { calculatedWorkbook } from "./workbookCells";
+import { openedWorkbook, withOpenedSheets } from "./xlsxImport";
 import { sheetsFromCsv } from "./csvImport";
 import type { CustomFunctionSet } from "../engine/customFunctions";
 
@@ -52,7 +57,7 @@ function parseSheets(sheets: SpreadsheetArgs["sheets"] | string): SpreadsheetArg
 
 function validateSheets(sheets: unknown): asserts sheets is SpreadsheetSheet[] {
   if (!Array.isArray(sheets) || sheets.length === 0) {
-    throw new Error("At least one sheet is required. Sheets must be an array of sheet objects.");
+    throw new Error("At least one sheet is required. Sheets must be an array of sheet objects, or xlsx must name an Excel file to open.");
   }
   const problems = withHolesAsNull(sheets)
     .map(sheetProblem)
@@ -62,11 +67,12 @@ function validateSheets(sheets: unknown): asserts sheets is SpreadsheetSheet[] {
   }
 }
 
-/** What an agent asked about: cells to explain, cells to list the dependents of, goal seeks, and sheets to profile. */
+/** What an agent asked about: cells to explain, cells to list the dependents of, goal seeks, data tables, and sheets to profile. */
 interface AskedCells {
   explain: string[];
   dependents: string[];
   goalSeek: GoalSeekRequest[];
+  sensitivity: SensitivityRequest[];
   profile: ProfileRequest;
   /** A line for each part of what was asked that could not be read. */
   problems: string[];
@@ -75,9 +81,16 @@ interface AskedCells {
 /** What an agent asked about, with a line for each part that could not be read. */
 function askedOf(args: SpreadsheetArgs): AskedCells {
   const [explain, dependents, goalSeek] = [askedCells("explain", args.explain), askedCells("dependents", args.dependents), askedGoalSeeks(args.goalSeek)];
-  const profile = askedProfile(args.profile);
-  const problems = [...explain.problems, ...dependents.problems, ...goalSeek.problems, ...profile.problems];
-  return { explain: explain.requests, dependents: dependents.requests, goalSeek: goalSeek.requests, profile: profile.request, problems };
+  const [sensitivity, profile] = [askedSensitivities(args.sensitivity), askedProfile(args.profile)];
+  const problems = [...explain.problems, ...dependents.problems, ...goalSeek.problems, ...sensitivity.problems, ...profile.problems];
+  return {
+    explain: explain.requests,
+    dependents: dependents.requests,
+    goalSeek: goalSeek.requests,
+    sensitivity: sensitivity.requests,
+    profile: profile.request,
+    problems,
+  };
 }
 
 /** The data profile of the sheets asked for, or "" when none was asked for. */
@@ -88,7 +101,7 @@ function profileNote(sheets: SpreadsheetSheet[], request: ProfileRequest, functi
 /** What the agent is told about the workbook it made, so it can fix it before the user sees it:
  *  functions it defined that cannot be used (their calls show #NAME?), and formula cells that
  *  calculate to an error; for the cells it asked about, why they have their values and which
- *  cells read them; and the values its goal seeks found. The workbook holds formulas, not results, so there is no other way to know. */
+ *  cells read them; the values its goal seeks found; and its data tables. The workbook holds formulas, not results, so there is no other way to know. */
 async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Promise<string> {
   const functions = await loadCustomFunctions(sheets);
   try {
@@ -105,9 +118,15 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
     const dependents = dependentCellsNote(dependentCells(sheets, asked.dependents, functions));
     const unread = askedProblemsNote(asked.problems);
     const goalSeeks = goalSeekCellsNote(goalSeekCells(sheets, asked.goalSeek, functions));
+    const dataTables = sensitivityCellsNote(sensitivityCells(sheets, asked.sensitivity, functions));
     const texts = textNumbersNote(textNumbers(sheets));
-    const styles = styleProblemsNote(styleProblems(sheets)) + conditionalFormatProblemsNote(conditionalFormatProblems(sheets));
-    return sheetNames + problems + errors + texts + styles + unread + explained + dependents + goalSeeks + profileNote(sheets, asked.profile, functions);
+    const styles =
+      styleProblemsNote(styleProblems(sheets)) +
+      conditionalFormatProblemsNote(conditionalFormatProblems(sheets)) +
+      pivotProblemsNote(pivotProblems(sheets, pivotAnchorValues(sheets, functions)));
+    return (
+      sheetNames + problems + errors + texts + styles + unread + explained + dependents + goalSeeks + dataTables + profileNote(sheets, asked.profile, functions)
+    );
   } finally {
     functions.dispose();
   }
@@ -120,11 +139,14 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
 export const executeSpreadsheet = async (context: ToolContext, args: SpreadsheetArgs): Promise<ToolResult<SpreadsheetToolData, never>> => {
   const { title } = args;
   const artifacts = artifactsFileOps(context);
-  const { sheets, note: csvNote } = await sheetsFromCsv(parseSheets(args.sheets), artifacts);
-  validateSheets(sheets);
+  const opened = await openedWorkbook(args.xlsx, artifacts);
+  const given = withOpenedSheets(opened.sheets, parseSheets(args.sheets));
+  const { sheets: loaded, note: csvNote } = await sheetsFromCsv(Array.isArray(given) ? given : [], artifacts);
+  validateSheets(loaded);
+  const { sheets, reports: merges } = withWorkbookMerges(loaded);
 
   const instructions = "Acknowledge that the spreadsheet has been created and is displayed to the user.";
-  const functionNote = csvNote + (await workbookNotes(sheets, askedOf(args)));
+  const functionNote = opened.note + csvNote + mergedCellsNote(merges) + (await workbookNotes(sheets, askedOf(args)));
   if (!artifacts) {
     return { message: `Created spreadsheet: ${title}${functionNote}`, title, data: { sheets }, instructions };
   }

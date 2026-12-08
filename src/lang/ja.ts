@@ -58,6 +58,15 @@ const ja: Messages = {
   fillRight: "右方向にコピー",
   fillSeries: "連続データ",
   pasteTooLarge: (cells, max) => `クリップボードには ${cells} 個のセルがあります。貼り付けられるのは ${max} 個までです。`,
+  mergedRowsNoSort: "このシートには行をまたいで結合したセルがあるため、行の並べ替えやフィルターはできません。",
+  addSheet: "シートを追加",
+  sheetMenu: (name) => `シートの操作: ${name}`,
+  renameSheet: "名前を変更",
+  deleteSheet: "削除",
+  moveSheetLeft: "左へ移動",
+  moveSheetRight: "右へ移動",
+  confirmDeleteSheet: (name) => `シート「${name}」を削除しますか？ このシートを参照する数式は #REF! になります。`,
+  sheetEditRefused: (reason) => `変更できません: ${reason}。`,
 };
 
 export default ja;

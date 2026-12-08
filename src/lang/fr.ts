@@ -59,6 +59,15 @@ const fr: Messages = {
   fillRight: "Recopier à droite",
   fillSeries: "Remplir une série",
   pasteTooLarge: (cells, max) => `Le presse-papiers contient ${cells} cellules ; un collage en prend au plus ${max}.`,
+  mergedRowsNoSort: "Cette feuille a des cellules fusionnées sur plusieurs lignes : ses lignes ne peuvent pas être triées ni filtrées.",
+  addSheet: "Ajouter une feuille",
+  sheetMenu: (name) => `Options de la feuille : ${name}`,
+  renameSheet: "Renommer",
+  deleteSheet: "Supprimer",
+  moveSheetLeft: "Déplacer à gauche",
+  moveSheetRight: "Déplacer à droite",
+  confirmDeleteSheet: (name) => `Supprimer la feuille « ${name} » ? Les formules qui y font référence afficheront #REF!.`,
+  sheetEditRefused: (reason) => `Non modifié : ${reason}.`,
 };
 
 export default fr;

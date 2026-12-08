@@ -60,6 +60,15 @@ const es: Messages = {
   fillRight: "Rellenar hacia la derecha",
   fillSeries: "Rellenar serie",
   pasteTooLarge: (cells, max) => `El portapapeles tiene ${cells} celdas; se pegan como máximo ${max}.`,
+  mergedRowsNoSort: "Esta hoja tiene celdas combinadas entre filas, por lo que sus filas no se pueden ordenar ni filtrar.",
+  addSheet: "Agregar hoja",
+  sheetMenu: (name) => `Opciones de hoja: ${name}`,
+  renameSheet: "Cambiar nombre",
+  deleteSheet: "Eliminar",
+  moveSheetLeft: "Mover a la izquierda",
+  moveSheetRight: "Mover a la derecha",
+  confirmDeleteSheet: (name) => `¿Eliminar la hoja «${name}»? Las fórmulas que la usan mostrarán #REF!.`,
+  sheetEditRefused: (reason) => `No se cambió: ${reason}.`,
 };
 
 export default es;

@@ -58,6 +58,15 @@ const ko: Messages = {
   fillRight: "오른쪽으로 채우기",
   fillSeries: "연속 데이터 채우기",
   pasteTooLarge: (cells, max) => `클립보드에 셀이 ${cells}개 있습니다. 한 번에 ${max}개까지 붙여넣을 수 있습니다.`,
+  mergedRowsNoSort: "이 시트에는 여러 행에 걸쳐 병합된 셀이 있어 행을 정렬하거나 필터링할 수 없습니다.",
+  addSheet: "시트 추가",
+  sheetMenu: (name) => `시트 메뉴: ${name}`,
+  renameSheet: "이름 바꾸기",
+  deleteSheet: "삭제",
+  moveSheetLeft: "왼쪽으로 이동",
+  moveSheetRight: "오른쪽으로 이동",
+  confirmDeleteSheet: (name) => `"${name}" 시트를 삭제할까요? 이 시트를 참조하는 수식은 #REF!가 됩니다.`,
+  sheetEditRefused: (reason) => `변경하지 못했습니다: ${reason}.`,
 };
 
 export default ko;

@@ -59,6 +59,15 @@ const ptBR: Messages = {
   fillRight: "Preencher à direita",
   fillSeries: "Preencher série",
   pasteTooLarge: (cells, max) => `A área de transferência tem ${cells} células; uma colagem aceita no máximo ${max}.`,
+  mergedRowsNoSort: "Esta planilha tem células mescladas entre linhas, então suas linhas não podem ser classificadas nem filtradas.",
+  addSheet: "Adicionar planilha",
+  sheetMenu: (name) => `Opções da planilha: ${name}`,
+  renameSheet: "Renomear",
+  deleteSheet: "Excluir",
+  moveSheetLeft: "Mover para a esquerda",
+  moveSheetRight: "Mover para a direita",
+  confirmDeleteSheet: (name) => `Excluir a planilha "${name}"? As fórmulas que se referem a ela mostrarão #REF!.`,
+  sheetEditRefused: (reason) => `Não alterado: ${reason}.`,
 };
 
 export default ptBR;

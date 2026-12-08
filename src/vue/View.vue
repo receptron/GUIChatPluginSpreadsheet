@@ -67,24 +67,25 @@
             </button>
           </div>
 
-          <!-- Sheet tabs (if multiple sheets) -->
-          <div v-if="resolvedSheets.length > 1" class="mb-3 inline-flex gap-0.5 rounded-lg bg-[var(--ss-bg-header)] p-0.5" role="tablist">
-            <button
-              v-for="(sheet, index) in resolvedSheets"
-              :key="index"
-              role="tab"
-              :aria-selected="activeSheetIndex === index"
-              :class="sheetTabClasses(activeSheetIndex === index)"
-              @click="activeSheetIndex = index"
-            >
-              {{ sheet.name }}
-            </button>
-          </div>
+          <SheetTabs
+            :names="sheetNames"
+            :active="activeSheetIndex"
+            :problem="sheetTabProblem"
+            :busy="savingSheets"
+            @select="activeSheetIndex = $event"
+            @add="addSheet"
+            @rename="renameTab"
+            @delete="deleteTab"
+            @move="moveSheet"
+          />
 
           <!-- Spreadsheet table -->
           <div v-if="sortState" :class="SORT_NOTICE_CLASSES" role="status">
             <span class="min-w-0 flex-1">{{ t.sortedNotice(indexToCol(sortState.col), sortState.direction) }}</span>
             <button :class="SORT_RESET_CLASSES" @click="sortState = null">{{ t.showStoredOrder }}</button>
+          </div>
+          <div v-if="sortRefused && mergedAcrossRows" :class="SORT_NOTICE_CLASSES" role="status">
+            <span class="min-w-0 flex-1">{{ t.mergedRowsNoSort }}</span>
           </div>
           <div v-if="filters.size > 0" :class="SORT_NOTICE_CLASSES" role="status">
             <span class="min-w-0 flex-1">{{ t.filteredNotice(dataRowCount - hiddenRows.size, dataRowCount) }}</span>
@@ -165,7 +166,6 @@ import {
   SORT_NOTICE_CLASSES,
   SORT_RESET_CLASSES,
   TABLE_CLASSES,
-  sheetTabClasses,
 } from "./viewClasses";
 import { isCrossOriginHttpUrl } from "./htmlText";
 import { useT } from "../lang";
@@ -191,6 +191,9 @@ import { nextSort, sortedRowOrder, withRowOrder, withSortMark, type SortState } 
 import { revealDelta, visibleSpan, type Span } from "./revealCell";
 import CellEditorBar from "./CellEditorBar.vue";
 import FilterMenu from "./FilterMenu.vue";
+import { readMerges, spansRows } from "../core/mergedCells";
+import SheetTabs from "./SheetTabs.vue";
+import { useSheetTabs } from "./useSheetTabs";
 import { withColumnWidths, withResizeHandles } from "./columnWidths";
 import { useColumnResize } from "./useColumnResize";
 import {
@@ -236,6 +239,7 @@ const {
   followFile,
   stopFollowingFile,
   persistSheets,
+  adoptOwnUpdate,
   useFileVersion,
   overwriteWithMine,
 } = useSheetFile({
@@ -294,8 +298,18 @@ function clearFilters() {
   filters.value = NO_FILTER;
   filterMenuCol.value = null;
 }
+// Sorting or filtering moves or hides single rows, which would cut a block merged across rows, so a sheet with one has neither, as Excel refuses.
+const mergedAcrossRows = computed(() => spansRows(readMerges(resolvedSheets.value[activeSheetIndex.value]?.merges).blocks));
+const sortRefused = ref(false);
+// A sort or filter set before the sheet gained such a block would go on cutting it.
+watch(mergedAcrossRows, (merged) => {
+  if (!merged) return;
+  sortState.value = null;
+  clearFilters();
+});
 watch(activeSheetIndex, () => {
   sortState.value = null;
+  sortRefused.value = false;
   clearFilters();
 });
 
@@ -353,7 +367,8 @@ const sortedHtml = computed(() => {
 const { widths: columnWidths, startDrag, resetColumn, isResizeClick, forgetAll: forgetColumnWidths } = useColumnResize(tableContainer, activeSheetIndex);
 
 const shownHtml = computed(() => {
-  const filtered = withFilterButtons(withoutRows(sortedHtml.value, hiddenRows.value), filters.value, t.value.filterColumn);
+  const rows = withoutRows(sortedHtml.value, hiddenRows.value);
+  const filtered = mergedAcrossRows.value ? rows : withFilterButtons(rows, filters.value, t.value.filterColumn);
   const withHandles = withResizeHandles(filtered);
   return columnWidths.value ? withColumnWidths(withHandles, columnWidths.value) : withHandles;
 });
@@ -369,6 +384,34 @@ const {
 const findStatus = computed(() => (foundCells.value.length === 0 ? t.value.findNoMatch : t.value.findPosition(findIndex.value + 1, foundCells.value.length)));
 
 // Download as Excel file
+// The tab bar adds, renames, deletes and reorders sheets; widths are kept by sheet position, so they are dropped.
+const sheetNames = computed(() => resolvedSheets.value.map((sheet) => sheet.name));
+const sheetTabProblem = ref("");
+const {
+  saving: savingSheets,
+  addSheet,
+  renameSheet,
+  deleteSheet,
+  moveSheet,
+} = useSheetTabs({
+  resolvedSheets,
+  activeSheetIndex,
+  editableData,
+  persistSheets,
+  beforeChange: () => {
+    closeCellEditor();
+    forgetColumnWidths();
+    sheetTabProblem.value = "";
+  },
+});
+const refusal = (problem: string | null): string => (problem === null ? "" : t.value.sheetEditRefused(problem));
+function renameTab(index: number, name: string) {
+  sheetTabProblem.value = refusal(renameSheet(index, name));
+}
+function deleteTab(index: number) {
+  sheetTabProblem.value = refusal(deleteSheet(index));
+}
+
 const downloadExcel = () =>
   downloadWorkbook(resolvedSheets.value, props.selectedResult.title, { customFunctions: customFunctions.value, preferDDMMYYYY: prefersDayFirst(locale.value) });
 
@@ -436,7 +479,8 @@ function handleHeadingClick(target: EventTarget | null): boolean {
   const heading = target instanceof Element ? target.closest("th") : null;
   const col = heading ? columnFromHeadingId(heading.id) : null;
   if (col === null) return false;
-  sortState.value = nextSort(sortState.value, col);
+  if (mergedAcrossRows.value) sortRefused.value = true;
+  else sortState.value = nextSort(sortState.value, col);
   return true;
 }
 
@@ -493,6 +537,8 @@ async function applyChanges() {
 watch(
   () => props.selectedResult.data?.sheets,
   (sheets) => {
+    // This View's own edit of an inline workbook, handed back by the host: the same workbook, still on its sheet.
+    if (adoptOwnUpdate(sheets)) return;
     void fetchSheets(true);
     followFile(sheets);
     // Another workbook: a sort, filter or column widths set on this one do not carry over, even when the sheet index stays 0.

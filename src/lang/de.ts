@@ -60,6 +60,15 @@ const de: Messages = {
   fillRight: "Nach rechts ausfüllen",
   fillSeries: "Reihe ausfüllen",
   pasteTooLarge: (cells, max) => `Die Zwischenablage enthält ${cells} Zellen; eingefügt werden höchstens ${max}.`,
+  mergedRowsNoSort: "Dieses Blatt hat über Zeilen verbundene Zellen, daher können seine Zeilen nicht sortiert oder gefiltert werden.",
+  addSheet: "Blatt hinzufügen",
+  sheetMenu: (name) => `Blattoptionen: ${name}`,
+  renameSheet: "Umbenennen",
+  deleteSheet: "Löschen",
+  moveSheetLeft: "Nach links",
+  moveSheetRight: "Nach rechts",
+  confirmDeleteSheet: (name) => `Blatt „${name}“ löschen? Formeln, die darauf verweisen, zeigen #REF!.`,
+  sheetEditRefused: (reason) => `Nicht geändert: ${reason}.`,
 };
 
 export default de;

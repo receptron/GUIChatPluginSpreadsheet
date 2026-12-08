@@ -7,7 +7,9 @@ import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import { withReferencesShifted, type SheetAxisChange } from "../engine/referenceShift";
 import { sheetNameMatching } from "../engine/sheetNames";
 import { shiftedConditionalFormats } from "./conditionalFormatShift";
-import { formulaIn, isBlankStored } from "./workbookCells";
+import { withFormulasRewritten } from "./formulaRewrite";
+import { withMergesShifted } from "./mergedCells";
+import { isBlankStored } from "./workbookCells";
 import type { SpreadsheetSheet, StorableCell } from "./types";
 
 const lastOf = (axis: SheetAxisChange["axis"]): number => (axis === "row" ? EXCEL_ROWS : EXCEL_COLUMNS);
@@ -50,13 +52,11 @@ function movedCells(data: SpreadsheetSheet["data"], change: SheetAxisChange): Sp
   return data.map((cells) => spliced(cells, change, (): StorableCell => null));
 }
 
-/** A cell with its formula's references moved; any other cell as it is. */
-function shiftedCell(cell: StorableCell, home: { sheet: string; sheetNames: readonly string[] }, change: SheetAxisChange): StorableCell {
-  const formula = formulaIn(cell);
-  if (formula === null) return cell;
-  const shifted = withReferencesShifted(formula, home, change);
-  if (shifted === formula) return cell;
-  return typeof cell === "object" && cell !== null ? { ...cell, v: shifted } : shifted;
+/** The changed sheet's cells and merges moved; any other sheet as it is. */
+function movedSheet(sheet: SpreadsheetSheet, change: SheetAxisChange): SpreadsheetSheet {
+  if (sheet.name !== change.sheet) return sheet;
+  const data = movedCells(sheet.data, change);
+  return sheet.merges === undefined ? { ...sheet, data } : { ...sheet, data, merges: withMergesShifted(sheet.merges, change) };
 }
 
 /** The workbook after `change`, or why it cannot be made; `change.sheet` is the sheet as written (any case). */
@@ -68,12 +68,11 @@ export function withAxisChange(sheets: readonly SpreadsheetSheet[], change: Shee
   const problem = target === undefined ? null : changeProblem(target.data, change);
   if (problem !== null) return problem;
   const named = { ...change, sheet: name };
-  return sheets.map((sheet) => {
-    const data = sheet.name === name ? movedCells(sheet.data, named) : sheet.data;
-    const home = { sheet: sheet.name, sheetNames };
-    const shifted = { ...sheet, data: data.map((cells) => cells.map((cell) => shiftedCell(cell, home, named))) };
-    return sheet.conditionalFormats === undefined
-      ? shifted
-      : { ...shifted, conditionalFormats: shiftedConditionalFormats(sheet.conditionalFormats, home, named) };
-  });
+  const moved = sheets.map((sheet) => movedSheet(sheet, named));
+  const rewritten = withFormulasRewritten(moved, (formula, sheet) => withReferencesShifted(formula, { sheet, sheetNames }, named));
+  return rewritten.map((sheet) =>
+    sheet.conditionalFormats === undefined
+      ? sheet
+      : { ...sheet, conditionalFormats: shiftedConditionalFormats(sheet.conditionalFormats, { sheet: sheet.name, sheetNames }, named) },
+  );
 }

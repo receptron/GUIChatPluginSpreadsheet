@@ -59,6 +59,15 @@ const en: Messages = {
   fillRight: "Fill right",
   fillSeries: "Fill series",
   pasteTooLarge: (cells, max) => `The clipboard holds ${cells} cells; a paste takes at most ${max}.`,
+  mergedRowsNoSort: "This sheet has cells merged across rows, so its rows cannot be sorted or filtered.",
+  addSheet: "Add sheet",
+  sheetMenu: (name) => `Sheet options: ${name}`,
+  renameSheet: "Rename",
+  deleteSheet: "Delete",
+  moveSheetLeft: "Move left",
+  moveSheetRight: "Move right",
+  confirmDeleteSheet: (name) => `Delete the sheet "${name}"? Formulas that refer to it will show #REF!.`,
+  sheetEditRefused: (reason) => `Not changed: ${reason}.`,
 };
 
 export default en;
