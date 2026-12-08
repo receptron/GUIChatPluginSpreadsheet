@@ -77,4 +77,19 @@ describe("xlsxBytes with an active filter", () => {
     const read = XLSX.read(xlsxBytes([SALES], OPTIONS), { type: "array" });
     assert.equal(read.Sheets["Sales"]?.["!autofilter"], undefined);
   });
+
+  it("writes a filter kept month-first as a day-first download shows its dates, hiding the same rows", () => {
+    const dated: SpreadsheetSheet = {
+      name: "Dated",
+      data: [[{ v: "Date" }], [{ v: "=DATE(2025,3,4)" }], [{ v: "=DATE(2025,12,1)" }], [{ v: "=DATE(2025,3,4)" }]],
+    };
+    const kept = { filters: [[{ col: 0, shown: ["03/04/2025"] }]] };
+    const hiddenRows = (bytes: Uint8Array): number[] => [...sheetXml(bytes, 0).matchAll(/<row r="(\d+)"[^>]*hidden="1"/g)].map((match) => Number(match[1]));
+    const dayFirst = xlsxBytes([dated], { ...OPTIONS, preferDDMMYYYY: true, ...kept });
+    assert.match(sheetXml(dayFirst, 0), /<filter val="04\/03\/2025"\/>/);
+    assert.deepEqual(hiddenRows(dayFirst), [3]);
+    const monthFirst = xlsxBytes([dated], { ...OPTIONS, ...kept });
+    assert.match(sheetXml(monthFirst, 0), /<filter val="03\/04\/2025"\/>/);
+    assert.deepEqual(hiddenRows(monthFirst), [3]);
+  });
 });

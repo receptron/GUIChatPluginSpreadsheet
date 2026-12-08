@@ -9,6 +9,9 @@ Each sheet may carry three optional fields of its own, so the merges with siblin
 - `filterViews`: named views, each `{ "name", "filters": [{ "column": "B", "values": ["West"] }], "sort": { "column": "C", "direction": "descending" } }`.
   `values` are the texts whose rows SHOW, as the card shows them (Excel's autoFilter lists shown values too).
   Row 1 is the header, as the View's filter has always taken it.
+  Dates are kept month-first, as the reply and an en-US card show them: a day-first card (ja, en-GB, de, …)
+  shows a formula's date day-first, so a filter crosses between the two forms row by row (`src/core/filterTextForms.ts`),
+  in the View and at the Excel download.
 - `activeFilterView`: the name of the view the card opens with. It is the sheet's active filter: the one the
   Excel download writes as autoFilter, and (once sheet layout #1101 is on main) the one whose hidden rows
   SUBTOTAL and AGGREGATE leave out.

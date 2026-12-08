@@ -314,7 +314,7 @@ function clearFilters() {
 const mergedAcrossRows = computed(() => spansRows(readMerges(resolvedSheets.value[activeSheetIndex.value]?.merges).blocks));
 const sortRefused = ref(false);
 
-const { values, spills, texts, storedData } = useActiveCalculation({ resolvedSheets, activeSheetIndex, customFunctions, locale });
+const { values, spills, texts, workbookTexts, storedData } = useActiveCalculation({ resolvedSheets, activeSheetIndex, customFunctions, locale });
 // Each cell drawn in its style and its format's colour (styledCells.ts), before sorting moves rows.
 const looks = useConditionalLooks({ resolvedSheets, activeSheetIndex, customFunctions, locale, values });
 const styledHtml = useStyledTable({ renderedHtml, storedData, values, spills, looks });
@@ -341,7 +341,7 @@ const {
   remove: deleteView,
   reopen: reopenViews,
   activeFilters,
-} = useFilterViews({ resolvedSheets, activeSheetIndex, values, texts, locale, filters, sortState, editableData, persistSheets });
+} = useFilterViews({ resolvedSheets, activeSheetIndex, values, texts, workbookTexts, locale, filters, sortState, editableData, persistSheets });
 watch(activeSheetIndex, () => {
   filterMenuCol.value = null;
   sortRefused.value = false;

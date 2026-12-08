@@ -26,7 +26,7 @@ const ORDERS: SpreadsheetSheet = {
 const PLAIN: SpreadsheetSheet = { name: "Plain", data: [["h"], [1]] };
 
 /** A View around the composable; with `lands` false every save is refused, as a save conflict or failure leaves the sheets. */
-function harness(sheets: SpreadsheetSheet[], lands = true) {
+function harness(sheets: SpreadsheetSheet[], lands = true, workbookForm: (text: string) => string = (text) => text) {
   const resolvedSheets = ref(sheets);
   const activeSheetIndex = ref(0);
   const values = computed(() => (resolvedSheets.value[activeSheetIndex.value]?.data ?? []).map((row) => (Array.isArray(row) ? [...row] : [])));
@@ -41,6 +41,7 @@ function harness(sheets: SpreadsheetSheet[], lands = true) {
     activeSheetIndex,
     values,
     texts,
+    workbookTexts: computed(() => texts.value.map((row) => row.map(workbookForm))),
     locale: ref("en"),
     filters,
     sortState,
@@ -122,5 +123,23 @@ describe("useFilterViews when the sheet changes while a save is on its way", () 
     await saving;
     assert.equal(view.views.picked.value, null);
     assert.equal(view.filters.value.size, 0);
+  });
+
+  it("matches a view kept month-first on a card that shows dates day-first, and saves month-first", async () => {
+    const dayFirstToMonthFirst = (text: string): string => text.replace(/^(\d\d)\/(\d\d)\//, "$2/$1/");
+    const dated: SpreadsheetSheet = {
+      name: "Dated",
+      data: [["Date"], ["04/03/2025"], ["01/12/2025"], ["04/03/2025"]],
+      filterViews: [{ name: "March", filters: [{ column: "A", values: ["03/04/2025"] }] }],
+      activeFilterView: "March",
+    };
+    const view = harness([dated], true, dayFirstToMonthFirst);
+    assert.equal(view.views.picked.value, "March");
+    assert.deepEqual(view.hidden(), [2]);
+    assert.deepEqual(view.views.activeFilters(), [[{ col: 0, shown: ["03/04/2025"] }]]);
+    await view.views.save("Again");
+    const saved = view.resolvedSheets.value[0]?.filterViews;
+    assert.ok(Array.isArray(saved));
+    assert.deepEqual(saved[1], { name: "Again", filters: [{ column: "A", values: ["03/04/2025"] }] });
   });
 });

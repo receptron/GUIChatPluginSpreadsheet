@@ -17,6 +17,7 @@ import { readConditionalFormats, type ConditionalFormat } from "../core/conditio
 import { withConditionalFormatsXml } from "./xlsxConditionalFormats";
 import type { ViewColumnFilter } from "../core/filterViews";
 import { shownTexts } from "../core/shownTexts";
+import { filtersInForm } from "../core/filterTextForms";
 import { autoFilterOf, withAutoFilter, withFilterColumnsXml } from "./xlsxAutoFilter";
 
 const STYLES_PATH = "xl/styles.xml";
@@ -24,7 +25,7 @@ const STYLES_PATH = "xl/styles.xml";
 export interface DownloadOptions {
   customFunctions: CustomFunctionSet;
   preferDDMMYYYY: boolean;
-  /** Each sheet's active filter, by sheet position, written as its autoFilter (xlsxAutoFilter.ts). */
+  /** Each sheet's active filter, by sheet position, in the workbook's form (filterTextForms.ts), written as its autoFilter (xlsxAutoFilter.ts). */
   filters?: readonly (readonly ViewColumnFilter[])[];
 }
 
@@ -37,8 +38,27 @@ export function sheetForExport(sheet: SheetData, sheets: SheetData[], { customFu
   return { stored: sheet.data, values: raw.data, shown: calculate(false).data, spills: raw.spills ?? [], preferDDMMYYYY };
 }
 
+/** `sheet`'s text as the download writes it, with dates in `preferDDMMYYYY`'s order. */
+const textsOf = (sheet: SheetData, sheets: SheetData[], customFunctions: CustomFunctionSet, preferDDMMYYYY: boolean): string[][] =>
+  shownTexts(calculateWith(customFunctions, () => calculateSheet(sheet, sheets, { preferDDMMYYYY }).data));
+
+/** `options` with each filter's texts as the file shows its cells: a day-first download shows dates day-first. */
+function withFiltersShown(sheets: SpreadsheetSheet[], options: DownloadOptions): DownloadOptions {
+  if (!options.preferDDMMYYYY || options.filters === undefined) return options;
+  const engineSheets = sheets.map(toEngineSheet);
+  const filters = engineSheets.map((sheet, index) => {
+    const kept = filtersAt(options, index);
+    if (kept.length === 0) return kept;
+    return filtersInForm(kept, textsOf(sheet, engineSheets, options.customFunctions, false), textsOf(sheet, engineSheets, options.customFunctions, true));
+  });
+  return { ...options, filters };
+}
+
 /** `sheets` as a SheetJS workbook ready to write. */
-export function workbookForExcel(sheets: SpreadsheetSheet[], options: DownloadOptions): XLSX.WorkBook {
+export const workbookForExcel = (sheets: SpreadsheetSheet[], options: DownloadOptions): XLSX.WorkBook => workbookOf(sheets, withFiltersShown(sheets, options));
+
+/** `sheets` as a SheetJS workbook, its filters already as the file shows its cells. */
+function workbookOf(sheets: SpreadsheetSheet[], options: DownloadOptions): XLSX.WorkBook {
   const workbook = XLSX.utils.book_new();
   const engineSheets: SheetData[] = sheets.map(toEngineSheet);
   engineSheets.forEach((sheet, index) => {
@@ -78,8 +98,9 @@ function withPlaceholders(worksheet: XLSX.WorkSheet, blanks: ReadonlySet<string>
 }
 
 /** `sheets` written as .xlsx bytes, each cell in its style (xlsxStyles.ts) and each sheet's conditional formats (xlsxConditionalFormats.ts). */
-export function xlsxBytes(sheets: SpreadsheetSheet[], options: DownloadOptions): Uint8Array {
-  const workbook = workbookForExcel(sheets, options);
+export function xlsxBytes(sheets: SpreadsheetSheet[], kept: DownloadOptions): Uint8Array {
+  const options = withFiltersShown(sheets, kept);
+  const workbook = workbookOf(sheets, options);
   const styles = workbook.SheetNames.map((name, index) => stylesOf(normalizeData(sheets[index]?.data), workbook.Sheets[name]));
   workbook.SheetNames.forEach((name, index) => {
     const worksheet = workbook.Sheets[name];

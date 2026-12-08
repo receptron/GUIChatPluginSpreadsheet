@@ -20,7 +20,7 @@ const shownText = (value: unknown): string => {
 /** Each displayed value of `displayed` as the card shows it. */
 export const shownTexts = (displayed: readonly (readonly unknown[])[]): string[][] => displayed.map((cells) => cells.map(shownText));
 
-/** The texts the card shows for the sheet at `index` of `sheets`, calculated with the workbook's own functions. */
+/** The texts the card shows for the sheet at `index` of `sheets`, calculated with the workbook's own functions, dates month-first: the form a saved filter keeps. */
 export function calculatedShownTexts(sheets: readonly SpreadsheetSheet[], index: number, functions: CustomFunctionSet): string[][] {
   const engineSheets: SheetData[] = sheets.map(toEngineSheet);
   const sheet = engineSheets[index];
