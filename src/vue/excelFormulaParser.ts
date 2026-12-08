@@ -5,6 +5,7 @@
  */
 
 import { isOther } from "../engine/formulaTokens";
+import { literalAsRead } from "../engine/literalDigits";
 import { isAnchorCell, type FormulaNode, type PrefixOperator, type ValueOperator } from "./excelFormulaAst";
 import {
   atLayout,
@@ -22,6 +23,9 @@ import {
 } from "./excelFormulaCursor";
 import { asRangeEnd, readSheetPrefix, sheetedReference, wordNode } from "./excelFormulaReferences";
 import { STORED_FUNCTION_NAMES } from "./excelFunctionNames";
+
+// A literal past Excel's significant digits is written as the value Excel and the engine read from it.
+const numberText = (written: string): string => literalAsRead(written).toUpperCase();
 
 const BINARY_LEVELS: readonly (readonly ValueOperator[])[] = [["=", "<>", "<", ">", "<=", ">="], ["&"], ["+", "-"], ["*", "/"], ["^"]];
 const PREFIX_OPERATORS: readonly PrefixOperator[] = ["+", "-", "@"];
@@ -121,7 +125,7 @@ function parseAtom(cursor: FormulaCursor): Operand {
   const sheet = readSheetPrefix(cursor);
   if (sheet !== null) return { node: sheetedReference(cursor, sheet), bare: true };
   const next = take(cursor);
-  if (next.kind === "number") return { node: { kind: "number", text: next.text.toUpperCase() }, bare: true };
+  if (next.kind === "number") return { node: { kind: "number", text: numberText(next.text) }, bare: true };
   if (next.kind === "word") return wordOperand(cursor, next.text);
   if (next.kind === "other") return { node: bracketed(cursor, next.text), bare: false };
   return { node: literalNode(next.kind, next.text), bare: false };
@@ -193,7 +197,7 @@ function arrayConstant(cursor: FormulaCursor): FormulaNode {
 function arrayElement(cursor: FormulaCursor): FormulaNode {
   const signed = takeIf(cursor, "-");
   const token = take(cursor);
-  if (token.kind === "number") return { kind: "number", text: `${signed ? "-" : ""}${token.text.toUpperCase()}` };
+  if (token.kind === "number") return { kind: "number", text: `${signed ? "-" : ""}${numberText(token.text)}` };
   const node = !signed && token.kind === "word" ? wordNode(token.text) : literalNode(signed ? "" : token.kind, token.text);
   if (node.kind !== "boolean" && node.kind !== "text" && node.kind !== "error") throw new FormulaSyntaxError("not a constant");
   return node;

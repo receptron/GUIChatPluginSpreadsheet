@@ -90,6 +90,13 @@ describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
     ].forEach((formula) => assert.equal(excelStoredFormula(formula), null, formula));
   });
 
+  it("writes a number literal past Excel's significant digits as the value Excel reads from it", () => {
+    assert.equal(excelStoredFormula("=1234567890123456"), "1234567890123450");
+    assert.equal(excelStoredFormula("=1.234567890123456+{-1234567890123456}"), "1.23456789012345+{-1234567890123450}");
+    assert.equal(excelStoredFormula("=0.00000000000000012345678901234567"), "1.23456789012345E-16");
+    assert.equal(excelStoredFormula("=123456789012345"), "123456789012345");
+  });
+
   it("keeps references, sheet names, ranges and literals as written", () => {
     assert.equal(excelStoredFormula("=Jan:Mar!A1+SUM(A:A)+SUM(1:3)+'Q1 ''24'!B2"), "Jan:Mar!A1+SUM(A:A)+SUM(1:3)+'Q1 ''24'!B2");
     assert.equal(excelStoredFormula('=IF(A1="XLOOKUP(@#",1,#N/A)'), 'IF(A1="XLOOKUP(@#",1,#N/A)');
