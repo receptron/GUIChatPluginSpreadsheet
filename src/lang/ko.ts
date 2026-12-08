@@ -4,6 +4,8 @@ const ko: Messages = {
   untitled: "스프레드시트",
   sheetCount: (count) => `${count}개 시트`,
   excel: "Excel",
+  csv: "CSV",
+  csvTitle: "이 시트를 CSV로 다운로드(값). Shift+클릭: 값 대신 수식.",
   valuePlaceholder: "값",
   valueOrFormulaPlaceholder: "값 또는 수식 (예: 100 또는 SUM(B2:B11))",
   formatPlaceholder: "형식 (예: $#,##0.00)",

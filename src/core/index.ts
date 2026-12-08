@@ -13,6 +13,8 @@ export type {
   SpreadsheetSheet,
   SpreadsheetToolData,
   SpreadsheetArgs,
+  CsvSheet,
+  CsvSource,
   SpreadsheetDispatchArgs,
   SpreadsheetFileData,
 } from "./types";
