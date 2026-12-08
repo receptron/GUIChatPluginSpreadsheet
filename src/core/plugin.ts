@@ -24,6 +24,7 @@ import { textNumbers, textNumbersNote } from "./textNumbers";
 import { dataProfile } from "./dataProfile";
 import { dataProfileNote } from "./dataProfileNote";
 import { calculatedWorkbook } from "./workbookCells";
+import { nameListing, nameListingNote } from "./definedNameNotes";
 import type { CustomFunctionSet } from "../engine/customFunctions";
 
 // Re-export for convenience
@@ -97,13 +98,14 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
             .map(({ name, reason }) => `${name} (${reason})`)
             .join("; ")}.`;
     const sheetNames = sheetNameNote(sheetNameProblems(sheets.map((sheet) => sheet.name)));
+    const names = nameListingNote(nameListing(sheets));
     const errors = calculationErrorsNote(calculationErrors(sheets, functions));
     const explained = explainCellsNote(explainCells(sheets, asked.explain, functions));
     const dependents = dependentCellsNote(dependentCells(sheets, asked.dependents, functions));
     const unread = askedProblemsNote(asked.problems);
     const goalSeeks = goalSeekCellsNote(goalSeekCells(sheets, asked.goalSeek, functions));
     const texts = textNumbersNote(textNumbers(sheets));
-    return sheetNames + problems + errors + texts + unread + explained + dependents + goalSeeks + profileNote(sheets, asked.profile, functions);
+    return sheetNames + problems + names + errors + texts + unread + explained + dependents + goalSeeks + profileNote(sheets, asked.profile, functions);
   } finally {
     functions.dispose();
   }

@@ -1,7 +1,10 @@
 // A workbook calculated once, and its cells as written and as calculated: what an explanation of a
 // cell and the list of cells that read one both look at.
 
-import { calculateSheet, normalizeData, type SheetData } from "../engine";
+import { calculateSheet, type SheetData } from "../engine";
+import { toEngineSheet } from "./engineSheets";
+import { sheetNameScope } from "../engine/definedNameScope";
+import { withDefinedNames } from "../engine/definedNameExpansion";
 import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
 import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
 import { parseRange } from "./rangeValues";
@@ -16,6 +19,8 @@ export interface Workbook {
   /** Each sheet's calculated values, errors as error values. */
   calculated: unknown[][][];
   functions: CustomFunctionSet;
+  /** A formula of sheet `sheet` (its `=` kept) with the defined names it uses written in, as the engine reads it. */
+  namesWritten: (sheet: number, formula: string) => string;
 }
 
 /** What is written in a cell: its `v`, or the cell itself when it is written as a bare value. */
@@ -48,11 +53,20 @@ export const sheetIndex = (workbook: Workbook, name: string): number =>
     name,
   );
 
+/** How a formula of each sheet of `engineSheets` is written with the defined names it uses written in. */
+function namesWriter(engineSheets: SheetData[]): Workbook["namesWritten"] {
+  const scopes = engineSheets.map((sheet) => sheetNameScope(engineSheets, sheet.name));
+  return (sheet, formula) => {
+    const scope = scopes[sheet] ?? null;
+    return scope === null ? formula : `=${withDefinedNames(formula.slice(1), scope)}`;
+  };
+}
+
 /** The workbook calculated once, before display formatting, where an error is an error value. */
 export function calculatedWorkbook(sheets: SpreadsheetSheet[], functions: CustomFunctionSet): Workbook {
-  const engineSheets: SheetData[] = sheets.map((sheet) => ({ name: sheet.name, data: normalizeData(sheet.data) }));
+  const engineSheets: SheetData[] = sheets.map(toEngineSheet);
   const calculated = calculateWith(functions, () => engineSheets.map((sheet) => calculateSheet(sheet, engineSheets, { skipFormatting: true }).data));
-  return { sheets, engineSheets, calculated, functions };
+  return { sheets, engineSheets, calculated, functions, namesWritten: namesWriter(engineSheets) };
 }
 
 /** A cell an agent named, found in the workbook. */

@@ -7,6 +7,7 @@
 
 /** Mirrors the engine's `StoredCellValue`. */
 import type { CustomFunctionSpec } from "../engine/customFunctionSpecs";
+import type { DefinedNameSpec } from "../engine/definedNames";
 
 export type SpreadsheetCellValue = string | number | boolean;
 
@@ -27,6 +28,8 @@ export interface SpreadsheetSheet {
   data: StorableCell[][];
   /** Functions this workbook defines, usable from any of its sheets (#114). */
   functions?: CustomFunctionSpec[];
+  /** Names this sheet defines: workbook names any sheet's formulas use, and with `scope: "sheet"` its own (#1080). */
+  names?: DefinedNameSpec[];
 }
 
 /** `sheets` is the workbook itself, or — when the host gave the plugin
