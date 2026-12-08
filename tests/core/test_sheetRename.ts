@@ -27,6 +27,9 @@ describe("withSheetRenamed", () => {
     ["=SUM(Data:Mar!B2)", "Mar", "March", "=SUM(Data:March!B2)"],
     ["=SUM(Data:Mar!B2)", "Mar", "Mar 2025", "=SUM('Data:Mar 2025'!B2)"],
     ["=SUM('Data:Mar'!B2)", "Data", "Jan", "=SUM('Jan:Mar'!B2)"],
+    ["=SUM(Data : Mar!B2)", "Data", "Jan", "=SUM(Jan : Mar!B2)"],
+    ["=SUM(Data :Mar!B2)", "Mar", "March", "=SUM(Data :March!B2)"],
+    ["=SUM(Data : Mar!B2)", "Mar", "Mar 2025", "=SUM('Data:Mar 2025'!B2)"],
     ["=A1:Data!B2", "Data", "Sales", "=A1:Sales!B2"],
     ["=Summary!A1+Data!A1", "Data", "Sales", "=Summary!A1+Sales!A1"],
   ];

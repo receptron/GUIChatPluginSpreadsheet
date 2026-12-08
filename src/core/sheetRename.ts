@@ -2,7 +2,7 @@
 // is renamed: `Old!A1`, `'Old'!A1`, `old!A1`, and either end of `Old:Mar!A1` or `'Old:Mar'!A1`.
 // Text in quotes is left alone (Excel does not rewrite the text INDIRECT reads either). Pure.
 
-import { formulaTokens, isOther, type FormulaToken } from "../engine/formulaTokens";
+import { formulaTokens, isOther, isWhitespace, type FormulaToken } from "../engine/formulaTokens";
 import { sheetNameMatching, unquotedSheetName } from "../engine/sheetNames";
 
 // A cell-like word is a cell, never a sheet: Excel writes a sheet named so in quotes.
@@ -18,21 +18,35 @@ const namesIn = (token: FormulaToken): string[] => (token.kind === "sheet" ? unq
 const isNameToken = (token: FormulaToken | undefined): token is FormulaToken =>
   token !== undefined && (token.kind === "sheet" || (token.kind === "word" && !CELL_LIKE.test(token.text)));
 
-/** A sheet prefix written at a token: its sheet names, whether it was quoted, and how many tokens it takes. */
+/** A sheet prefix written at a token: its sheet names, whether it was quoted, the text between the two names
+ *  of a span as written (`:` or ` : `), and how many tokens it takes. */
 interface Prefix {
   names: string[];
   quoted: boolean;
+  separator: string;
   length: number;
 }
 
-/** The sheet prefix starting at token `index` (`Data`, `'Q1 Data'`, `Jan:Mar`, before its `!`), or null. */
+/** The index of the first token from `index` on that is not whitespace; a run of spaces is one token, so this recurses at most a few times. */
+const skipSpaces = (tokens: FormulaToken[], index: number): number => {
+  const token = tokens[index];
+  return token !== undefined && isWhitespace(token) ? skipSpaces(tokens, index + 1) : index;
+};
+
+/** The sheet prefix starting at token `index` (`Data`, `'Q1 Data'`, `Jan:Mar`, `Jan : Mar`, before its `!`), or null. */
 function prefixAt(tokens: FormulaToken[], index: number): Prefix | null {
   const first = tokens[index];
   if (!isNameToken(first)) return null;
-  if (isOther(tokens[index + 1], "!")) return { names: namesIn(first), quoted: first.kind === "sheet", length: 1 };
-  const last = tokens[index + 2];
-  if (!isOther(tokens[index + 1], ":") || !isNameToken(last) || !isOther(tokens[index + 3], "!")) return null;
-  return { names: [...namesIn(first), ...namesIn(last)], quoted: first.kind === "sheet" || last.kind === "sheet", length: 3 };
+  if (isOther(tokens[index + 1], "!")) return { names: namesIn(first), quoted: first.kind === "sheet", separator: ":", length: 1 };
+  const colon = skipSpaces(tokens, index + 1);
+  const lastIndex = skipSpaces(tokens, colon + 1);
+  const last = tokens[lastIndex];
+  if (!isOther(tokens[colon], ":") || !isNameToken(last) || !isOther(tokens[lastIndex + 1], "!")) return null;
+  const separator = tokens
+    .slice(index + 1, lastIndex)
+    .map((token) => token.text)
+    .join("");
+  return { names: [...namesIn(first), ...namesIn(last)], quoted: first.kind === "sheet" || last.kind === "sheet", separator, length: lastIndex - index + 1 };
 }
 
 /** Whether a sheet name must be written in quotes. */
@@ -44,8 +58,7 @@ const quotedName = (text: string): string => `'${text.replaceAll("'", "''")}'`;
 function renamedPrefix(prefix: Prefix, sheetNames: readonly string[], oldName: string, newName: string): string | null {
   const names = prefix.names.map((written) => (sheetNameMatching(sheetNames, written) === oldName ? newName : written));
   if (names.every((name, index) => name === prefix.names[index])) return null;
-  const joined = names.join(":");
-  return prefix.quoted || names.some(needsQuotes) ? quotedName(joined) : joined;
+  return prefix.quoted || names.some(needsQuotes) ? quotedName(names.join(":")) : names.join(prefix.separator);
 }
 
 /** `formula` with every reference to the sheet `oldName` (one of `sheetNames`, the workbook's sheets before
