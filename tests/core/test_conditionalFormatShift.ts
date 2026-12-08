@@ -164,8 +164,8 @@ const pinned = (random: Random): string => pick(random, ["", "$"]);
 const cellText = (random: Random): string => `${pinned(random)}${indexToColumn(between(random, 0, SMALL))}${pinned(random)}${between(random, 1, SMALL + 1)}`;
 
 function randomBox(random: Random): Box {
-  const [top, bottom] = [between(random, 1, SMALL), between(random, 1, SMALL)].sort((a, b) => a - b);
-  const [left, right] = [between(random, 1, SMALL), between(random, 1, SMALL)].sort((a, b) => a - b);
+  const [top, bottom] = [between(random, 1, SMALL), between(random, 1, SMALL)].toSorted((a, b) => a - b);
+  const [left, right] = [between(random, 1, SMALL), between(random, 1, SMALL)].toSorted((a, b) => a - b);
   return { top: top ?? 1, left: left ?? 1, bottom: bottom ?? 1, right: right ?? 1 };
 }
 
