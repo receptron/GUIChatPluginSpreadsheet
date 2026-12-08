@@ -23,10 +23,13 @@ import { askedCells, askedGoalSeeks, askedProblemsNote, askedSensitivities } fro
 import { askedProfile, type ProfileRequest } from "./profileRequest";
 import { textNumbers, textNumbersNote } from "./textNumbers";
 import { conditionalFormatProblems, conditionalFormatProblemsNote } from "./conditionalFormatProblems";
+import { pivotProblems, pivotProblemsNote } from "./pivotProblems";
+import { pivotAnchorValues } from "./pivotAnchorValues";
 import { styleProblems, styleProblemsNote } from "./styleProblems";
 import { dataProfile } from "./dataProfile";
 import { dataProfileNote } from "./dataProfileNote";
 import { calculatedWorkbook } from "./workbookCells";
+import { openedWorkbook, withOpenedSheets } from "./xlsxImport";
 import { sheetsFromCsv } from "./csvImport";
 import type { CustomFunctionSet } from "../engine/customFunctions";
 
@@ -53,7 +56,7 @@ function parseSheets(sheets: SpreadsheetArgs["sheets"] | string): SpreadsheetArg
 
 function validateSheets(sheets: unknown): asserts sheets is SpreadsheetSheet[] {
   if (!Array.isArray(sheets) || sheets.length === 0) {
-    throw new Error("At least one sheet is required. Sheets must be an array of sheet objects.");
+    throw new Error("At least one sheet is required. Sheets must be an array of sheet objects, or xlsx must name an Excel file to open.");
   }
   const problems = withHolesAsNull(sheets)
     .map(sheetProblem)
@@ -116,7 +119,10 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
     const goalSeeks = goalSeekCellsNote(goalSeekCells(sheets, asked.goalSeek, functions));
     const dataTables = sensitivityCellsNote(sensitivityCells(sheets, asked.sensitivity, functions));
     const texts = textNumbersNote(textNumbers(sheets));
-    const styles = styleProblemsNote(styleProblems(sheets)) + conditionalFormatProblemsNote(conditionalFormatProblems(sheets));
+    const styles =
+      styleProblemsNote(styleProblems(sheets)) +
+      conditionalFormatProblemsNote(conditionalFormatProblems(sheets)) +
+      pivotProblemsNote(pivotProblems(sheets, pivotAnchorValues(sheets, functions)));
     return (
       sheetNames + problems + errors + texts + styles + unread + explained + dependents + goalSeeks + dataTables + profileNote(sheets, asked.profile, functions)
     );
@@ -132,11 +138,13 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
 export const executeSpreadsheet = async (context: ToolContext, args: SpreadsheetArgs): Promise<ToolResult<SpreadsheetToolData, never>> => {
   const { title } = args;
   const artifacts = artifactsFileOps(context);
-  const { sheets, note: csvNote } = await sheetsFromCsv(parseSheets(args.sheets), artifacts);
+  const opened = await openedWorkbook(args.xlsx, artifacts);
+  const given = withOpenedSheets(opened.sheets, parseSheets(args.sheets));
+  const { sheets, note: csvNote } = await sheetsFromCsv(Array.isArray(given) ? given : [], artifacts);
   validateSheets(sheets);
 
   const instructions = "Acknowledge that the spreadsheet has been created and is displayed to the user.";
-  const functionNote = csvNote + (await workbookNotes(sheets, askedOf(args)));
+  const functionNote = opened.note + csvNote + (await workbookNotes(sheets, askedOf(args)));
   if (!artifacts) {
     return { message: `Created spreadsheet: ${title}${functionNote}`, title, data: { sheets }, instructions };
   }
