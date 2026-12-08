@@ -1,29 +1,47 @@
-# Full-width format code characters (#876)
-
-Part of #680, row 4 ("TEXT format codes, other"), group 5.
+# fix: a quote inside a text literal no longer ends it for the sheet passes (#1186)
 
 ## Problem
 
-Mac ja-JP and Win ja-JP read a full-width ASCII form in a number format code as its half-width counterpart: `TEXT(1234.5,"＃，＃＃０．００")` is `1,234.50`, `TEXT(0.25,"０％")` is `25%`, `ｙｙｙｙ／ｍ／ｄ` is a date code, `：` a time separator, `－`/`＋`/`Ｅ＋` signs and the exponent. The engine reads them as literal text. Mac en-US keeps them literal; this locale split follows Mac ja-JP.
+`tests/engine/test_formatCodeWidth.ts` fails with `FULLWIDTH_CODE_SEED=153200`: TEXT with a full-width
+spelling of a code answers `#NAME?` where the half-width spelling answers `#VALUE!`.
 
-## Rule
+The width of the code is not the cause. `halfWidthFormatCode` reads the full-width spelling as the
+half-width one exactly. What differs is the number of `"` written in the code: the full-width spelling
+closes a quoted literal with `＂` and so has one `"` where the half-width spelling has two. Minimised, the
+failure needs no format code at all:
 
-`formatCodeWidth.ts`, pure: the code with every full-width ASCII form (and the ideographic space, as `halfWidthAscii` reads it) in half width, except text written by a literal, which stays as written:
+- `=LEN("a"":s!")` answers `#NAME?` (Excel: 5)
+- `="x"" S!A1:S!A2"` answers `x" S!A1:A2` (Excel: the text as written)
+- `="""A1:S!B2"` answers `"S!A1:B2`
 
-- inside quotes (`"０"`), the character after `\` (`\０`), and the character of a fill `*x` or skip `_x` (a wide fill stays refused, #854);
-- the symbol of a currency bracket (`[$＄-411]` keeps the symbol as written).
+## Root cause
 
-The marks themselves read in either width (`＂`, `＼`, `＊`, `＿`, `［`, `］`), as #854 already did for `＊` and `＿`. The mapping keeps the code's length, so token offsets stay valid.
+The calculator writes a formula's literals in the evaluator's form (`internalLiterals`: a `"` inside text
+becomes `\"`) before it evaluates it. `evaluateKeepingBlanks` then runs two sheet passes again on that
+text, `withSheetedChainsWritten` and `withSheetNamedOnceAtEnds`. Both read literals in Excel's form (a
+quote inside doubled), so `"a\"` reads as a closed literal and the rest of the text as formula code: a
+`:` and a `!` after it read as a range chain naming a sheet, and get rewritten.
 
-## Plan
+## Fix
 
-- `formatSections.ts`: `tokensOf` tokenizes the code through the rule, so every reader that splits sections or masks literals sees half-width code characters. The `＊`/`＿` special cases become the rule's job.
-- `formatter.ts`: the cell display's own reading (`formatNumber`) reads the code through the rule first, since it tests the raw code before tokenizing.
-- `isGeneralName` reads through the rule too.
+A pure module that reads text in the evaluator's form for these passes: the text with each literal's
+contents blanked (length kept), so Excel's reading of it sees the same literals the evaluator does.
+`evaluateKeepingBlanks` hands that reading to both passes; the text they rewrite stays the original.
 
-## Proof
+Excel's behaviour is not in doubt here: a literal's text is never read as a reference.
 
-- census2 old vs new over every golden holding TEXT/CELL/DOLLAR/FIXED or a cell format (Mac en-US, Mac ja-JP, Win ja-JP, IronCalc).
-- An old/new differential over generated codes: each half-width code beside full-width spellings of its code characters. Every changed answer equals the half-width answer, and every code with no full-width character is unchanged.
-- `tests/engine/test_formatCodeWidth.ts`: the recorded cases, literals kept as written, and the generator with that property.
-- Browser: a demo cell formatted `＃，＃＃０．００`.
+## Tests
+
+- Pure function, both directions: literals with `\"`, `\\`, escapes, unclosed literals, sheet names in
+  apostrophes, empty text, text without literals.
+- Formulas: text holding a quote followed by sheet-reference text answers as written, and sheet passes
+  outside literals still rewrite.
+- Generated property: a literal of generated text, quotes and reference-like text included, answers
+  itself (`="…"`) and its length (`LEN`).
+- The seed from the issue kept as a fixed case in `test_formatCodeWidth.ts`.
+
+## Verification
+
+- Census old vs new over the goldens whose formulas hold a doubled quote or a backslash: none newly failing.
+- Differential old vs new over generated formulas; every changed answer is a literal that was being
+  rewritten.
