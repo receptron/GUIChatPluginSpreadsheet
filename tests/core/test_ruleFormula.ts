@@ -11,6 +11,8 @@ describe("movedFormula", () => {
     assert.equal(movedFormula("=SUM(2:2)", { rows: 1, cols: 0 }, "S"), "=SUM(S!3:3)");
     assert.equal(movedFormula("=Jan:Mar!A2>A2", { rows: 1, cols: 0 }, "S"), "=Jan:Mar!A3>S!A3");
     assert.equal(movedFormula("=SUM(A:B)+Jan:Mar!B1", { rows: 0, cols: 1 }, "S"), "=SUM(S!B:C)+Jan:Mar!C1");
+    assert.equal(movedFormula("=Table1[A1]>A1", { rows: 1, cols: 0 }, "S"), "=Table1[A1]>S!A2");
+    assert.equal(movedFormula("=SUM(Table1[[A1]:[B2]])+B2", { rows: 1, cols: 1 }, "S"), "=SUM(Table1[[A1]:[B2]])+S!C3");
   });
 
   it("puts each bare reference on the rule's sheet, quoting a name that needs it, and leaves a qualified one on its sheet", () => {

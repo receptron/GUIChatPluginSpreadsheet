@@ -98,6 +98,10 @@ describe("shiftedConditionalFormats — values and kinds", () => {
     const out = shifted([rule({ range: "A2:A5", formula: "=Jan:Mar!A2>A2" })], change("row", "delete", 2, 1));
     assert.deepEqual(out, [rule({ range: "A2:A4", formula: "=Jan:Mar!A3>A2" })]);
   });
+  it("re-anchors cells but leaves a table's column names in square brackets alone", () => {
+    const out = shifted([rule({ range: "A2:A5", formula: "=Table1[A1]>A2" })], change("row", "delete", 2, 1));
+    assert.deepEqual(out, [rule({ range: "A2:A4", formula: "=Table1[A1]>A2" })]);
+  });
   it("leaves text in quotes inside a formula alone", () => {
     const out = shifted([rule({ range: "A2:A5", formula: '=A2="B2"' })], change("row", "insert", 1, 1));
     assert.deepEqual(out, [rule({ range: "A3:A6", formula: '=A3="B2"' })]);

@@ -11,7 +11,7 @@ Part of #680 and #1099. #1162 moved every cell formula when rows or columns are 
 - A rule formula is written for the range's top-left cell. When that cell is deleted, the formula is first rewritten for the first cell that survives (its relative references moved by the distance), then moved: `=$C2>$C3` over `A2:D20` stays `=$C2>$C3` over `A2:D18` after rows 2:3 are deleted, as Excel keeps it.
 - Anything that is not a list, an entry that is not an object, a range that is no reference and a formula that is not text are kept as they are; reading them stays `conditionalFormat.ts`'s job.
 
-`src/core/ruleFormula.ts` gains `movedInPlace` — `movedFormula` without the sheet prefix it adds — for the re-anchoring, and its reference reader no longer reads the sheets of a 3-D span (`Jan:Mar!A1`) as a column range.
+`src/core/ruleFormula.ts` gains `movedInPlace` — `movedFormula` without the sheet prefix it adds — for the re-anchoring, and its reference reader no longer reads the sheets of a 3-D span (`Jan:Mar!A1`) as a column range, and leaves text in square brackets (a table's column, `Table1[A1]`) alone.
 
 `withAxisChange` (`src/core/axisEdit.ts`) applies it to every sheet that has conditional formats.
 

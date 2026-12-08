@@ -61,11 +61,26 @@ function movedPart(text: string, part: "cell" | "column" | "row", offset: Offset
   return column === null || row === null ? null : `${column}${row}`;
 }
 
-/** `formula` moved by `offset`, `prefix` written before each reference that starts without a sheet. */
+const BRACKET_DEPTH: Readonly<Record<string, number>> = { "[": 1, "]": -1 };
+
+/** How deep in square brackets each token stands, its own bracket counted. */
+function bracketDepths(tokens: readonly FormulaToken[]): number[] {
+  const depths: number[] = [];
+  tokens.reduce((depth, token) => {
+    const next = depth + (token.kind === "other" ? (BRACKET_DEPTH[token.text] ?? 0) : 0);
+    depths.push(next);
+    return next;
+  }, 0);
+  return depths;
+}
+
+/** `formula` moved by `offset`, `prefix` written before each reference that starts without a sheet. Text in square
+ *  brackets (a table's column, `Table1[A1]`) is a name, not a reference, and is left alone. */
 function movedWithPrefix(formula: string, offset: Offset, prefix: string): string {
   const tokens = formulaTokens(formula.replace(/^=/, ""));
+  const depths = bracketDepths(tokens);
   const pieces = tokens.map((token, index) => {
-    const part = referencePart(tokens, index);
+    const part = (depths[index] ?? 0) > 0 ? null : referencePart(tokens, index);
     if (part === null) return token.text;
     const moved = movedPart(token.text, part, offset);
     if (moved === null) return REF_ERROR;
