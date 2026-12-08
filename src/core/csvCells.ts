@@ -2,25 +2,17 @@
 // conversion would lose (`007`, a 20-digit ID) as text. Pure.
 
 import { unguardedCsvText } from "./csvGuard";
+import { isCodeText } from "../engine/codeText";
 import type { SpreadsheetCell, SpreadsheetCellValue } from "./types";
 
 // A number written plainly, as the cell editor reads one (`-1.5`, `.5`, `2e3`).
 const PLAIN_NUMBER = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/;
-// `007`, `-01.5`: a code with a leading zero, text on purpose (a zip code, an ID).
-const LEADING_ZERO = /^[-+]?0\d/;
-const WHOLE_NUMBER = /^[-+]?(\d+)$/;
 const LOGICAL = /^(?:true|false)$/i;
-
-/** Whether reading `text` as a number would change its digits: a whole number past what a number holds exactly (an ID). */
-function losesDigits(text: string): boolean {
-  const digits = WHOLE_NUMBER.exec(text)?.[1];
-  return digits !== undefined && String(Number(digits)) !== digits;
-}
 
 /** The number a field writes, read exactly as JavaScript and pandas read it, or null when it is not a
  *  plain number or is one whose text says it is a code. */
 function exactNumberOf(text: string): number | null {
-  if (!PLAIN_NUMBER.test(text) || LEADING_ZERO.test(text) || losesDigits(text)) return null;
+  if (!PLAIN_NUMBER.test(text) || isCodeText(text)) return null;
   const value = Number(text);
   return Number.isFinite(value) ? value : null;
 }
