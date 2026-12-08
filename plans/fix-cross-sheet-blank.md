@@ -6,7 +6,7 @@ Part of #680.
 
 `=W!D4=""` answers FALSE where W!D4 is blank; Excel answers TRUE. On the formula's own sheet `=D4=""` is TRUE.
 
-## Root cause (to confirm while implementing)
+## Root cause (confirmed)
 
 The blank-side rule itself (`blankOperands.ts`: a blank compares as 0, FALSE or "" beside the other side) is
 already one pure function. It is never reached for a cross-sheet reference: `splitTopLevelComparisons`
@@ -23,8 +23,10 @@ Every place a value read through a sheet-qualified reference meets a comparison:
 - comparisons inside IF / AND / NOT, and in arrays (`SUM((W!A1:B2="")*1)`)
 - function results that answer a blank (INDIRECT / OFFSET / INDEX / CHOOSE / IFERROR) beside a
   cross-sheet reference or a quoted sheet name (`'My Sheet'!A1`)
-- arithmetic (blank as 0), concatenation (blank as ""), ISBLANK, COUNTBLANK, 3D references: checked;
+- arithmetic (blank as 0), concatenation (blank as ""), ISBLANK, COUNTBLANK, 3D references, LET: checked;
   they already agree with the own-sheet answer
+- left out (not about sheets, same answer on either sheet): `D4&D4=""` reads the second blank as 0
+  where a comparison operator follows it (`concatOperand.ts`); a one-sheet span `W:W!D4` is #REF!
 
 ## Fix
 
