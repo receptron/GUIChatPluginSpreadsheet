@@ -63,6 +63,7 @@ const de: Messages = {
   deleteView: "Ansicht löschen",
   slicerClear: "Zurücksetzen",
   slicerLabel: (column) => `Datenschnitt für Spalte ${column}`,
+  mergedRowsNoSort: "Dieses Blatt hat über Zeilen verbundene Zellen, daher können seine Zeilen nicht sortiert oder gefiltert werden.",
   addSheet: "Blatt hinzufügen",
   sheetMenu: (name) => `Blattoptionen: ${name}`,
   renameSheet: "Umbenennen",

@@ -62,6 +62,7 @@ const en: Messages = {
   deleteView: "Delete view",
   slicerClear: "Clear",
   slicerLabel: (column) => `Slicer on column ${column}`,
+  mergedRowsNoSort: "This sheet has cells merged across rows, so its rows cannot be sorted or filtered.",
   addSheet: "Add sheet",
   sheetMenu: (name) => `Sheet options: ${name}`,
   renameSheet: "Rename",

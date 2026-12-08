@@ -61,6 +61,7 @@ const ja: Messages = {
   deleteView: "表示を削除",
   slicerClear: "クリア",
   slicerLabel: (column) => `列 ${column} のスライサー`,
+  mergedRowsNoSort: "このシートには行をまたいで結合したセルがあるため、行の並べ替えやフィルターはできません。",
   addSheet: "シートを追加",
   sheetMenu: (name) => `シートの操作: ${name}`,
   renameSheet: "名前を変更",

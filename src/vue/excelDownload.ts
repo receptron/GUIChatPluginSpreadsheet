@@ -12,6 +12,7 @@ import { readCellStyle, type CellStyle } from "../core/cellStyle";
 import { isRecord } from "../engine/guards";
 import { withCellStylesXml, type SheetStyles } from "./xlsxStyles";
 import { rewrittenPackage } from "./xlsxPackage";
+import { withMerges } from "./worksheetMerges";
 import { readConditionalFormats, type ConditionalFormat } from "../core/conditionalFormat";
 import { withConditionalFormatsXml } from "./xlsxConditionalFormats";
 import type { ViewColumnFilter } from "../core/filterViews";
@@ -43,7 +44,7 @@ export function workbookForExcel(sheets: SpreadsheetSheet[], options: DownloadOp
   engineSheets.forEach((sheet, index) => {
     const exported = sheetForExport(sheet, engineSheets, options);
     const { cells, range } = xlsxCells(exported);
-    const worksheet: XLSX.WorkSheet = { ...cells, "!ref": range ?? "A1" };
+    const worksheet = withMerges({ ...cells, "!ref": range ?? "A1" }, sheets[index]?.merges);
     const filter = autoFilterOf(shownTexts(exported.shown), filtersAt(options, index));
     XLSX.utils.book_append_sheet(workbook, filter === null ? worksheet : withAutoFilter(worksheet, filter), sheet.name);
   });

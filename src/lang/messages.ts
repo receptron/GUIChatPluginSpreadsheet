@@ -65,6 +65,8 @@ export interface Messages {
   /** A slicer's button that shows every value again, and the slicer's name for a screen reader. */
   slicerClear: string;
   slicerLabel(column: string): string;
+  /** Why clicking a column letter did not sort: the sheet has cells merged across rows. */
+  mergedRowsNoSort: string;
   /** The button after the sheet tabs that adds a sheet. */
   addSheet: string;
   /** The name of a sheet's tab menu. */

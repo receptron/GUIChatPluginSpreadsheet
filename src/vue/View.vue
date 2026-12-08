@@ -80,7 +80,7 @@
           />
 
           <FilterViewBar
-            v-if="sheetViews.views.length > 0 || filters.size > 0 || sortState"
+            v-if="!mergedAcrossRows && (sheetViews.views.length > 0 || filters.size > 0 || sortState)"
             :names="sheetViews.views.map((view) => view.name)"
             :picked="pickedView"
             :busy="savingView"
@@ -89,7 +89,7 @@
             @delete="deleteView"
           />
           <SlicerBar
-            v-for="slicer in sheetViews.slicers"
+            v-for="slicer in mergedAcrossRows ? [] : sheetViews.slicers"
             :key="slicer.col"
             :letters="indexToCol(slicer.col)"
             :title="slicer.title"
@@ -101,6 +101,9 @@
           <div v-if="sortState" :class="SORT_NOTICE_CLASSES" role="status">
             <span class="min-w-0 flex-1">{{ t.sortedNotice(indexToCol(sortState.col), sortState.direction) }}</span>
             <button :class="SORT_RESET_CLASSES" @click="sortState = null">{{ t.showStoredOrder }}</button>
+          </div>
+          <div v-if="sortRefused && mergedAcrossRows" :class="SORT_NOTICE_CLASSES" role="status">
+            <span class="min-w-0 flex-1">{{ t.mergedRowsNoSort }}</span>
           </div>
           <div v-if="filters.size > 0" :class="SORT_NOTICE_CLASSES" role="status">
             <span class="min-w-0 flex-1">{{ t.filteredNotice(dataRowCount - hiddenRows.size, dataRowCount) }}</span>
@@ -200,6 +203,7 @@ import FilterMenu from "./FilterMenu.vue";
 import FilterViewBar from "./FilterViewBar.vue";
 import SlicerBar from "./SlicerBar.vue";
 import { useFilterViews } from "./useFilterViews";
+import { readMerges, spansRows } from "../core/mergedCells";
 import SheetTabs from "./SheetTabs.vue";
 import { useSheetTabs } from "./useSheetTabs";
 import { withColumnWidths, withResizeHandles } from "./columnWidths";
@@ -306,6 +310,9 @@ function clearFilters() {
   filters.value = NO_FILTER;
   filterMenuCol.value = null;
 }
+// Sorting or filtering moves or hides single rows, which would cut a block merged across rows, so a sheet with one has neither, as Excel refuses.
+const mergedAcrossRows = computed(() => spansRows(readMerges(resolvedSheets.value[activeSheetIndex.value]?.merges).blocks));
+const sortRefused = ref(false);
 
 const { values, spills, texts, storedData } = useActiveCalculation({ resolvedSheets, activeSheetIndex, customFunctions, locale });
 // Each cell drawn in its style and its format's colour (styledCells.ts), before sorting moves rows.
@@ -337,7 +344,14 @@ const {
 } = useFilterViews({ resolvedSheets, activeSheetIndex, values, texts, locale, filters, sortState, editableData, persistSheets });
 watch(activeSheetIndex, () => {
   filterMenuCol.value = null;
+  sortRefused.value = false;
   reopenViews(false);
+});
+// A view, sort or filter set before the sheet gained such a block would go on cutting it.
+watch(mergedAcrossRows, (merged) => {
+  if (!merged) return;
+  pickView(null);
+  clearFilters();
 });
 const slicerValues = computed(
   () => new Map(sheetViews.value.slicers.map(({ col }): [number, string[]] => [col, columnValues(values.value, texts.value, col, locale.value)])),
@@ -361,7 +375,8 @@ const sortedHtml = computed(() => {
 const { widths: columnWidths, startDrag, resetColumn, isResizeClick, forgetAll: forgetColumnWidths } = useColumnResize(tableContainer, activeSheetIndex);
 
 const shownHtml = computed(() => {
-  const filtered = withFilterButtons(withoutRows(sortedHtml.value, hiddenRows.value), filters.value, t.value.filterColumn);
+  const rows = withoutRows(sortedHtml.value, hiddenRows.value);
+  const filtered = mergedAcrossRows.value ? rows : withFilterButtons(rows, filters.value, t.value.filterColumn);
   const withHandles = withResizeHandles(filtered);
   return columnWidths.value ? withColumnWidths(withHandles, columnWidths.value) : withHandles;
 });
@@ -462,7 +477,8 @@ function handleHeadingClick(target: EventTarget | null): boolean {
   const heading = target instanceof Element ? target.closest("th") : null;
   const col = heading ? columnFromHeadingId(heading.id) : null;
   if (col === null) return false;
-  sortState.value = nextSort(sortState.value, col);
+  if (mergedAcrossRows.value) sortRefused.value = true;
+  else sortState.value = nextSort(sortState.value, col);
   return true;
 }
 

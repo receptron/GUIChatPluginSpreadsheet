@@ -62,6 +62,7 @@ const ptBR: Messages = {
   deleteView: "Excluir modo",
   slicerClear: "Limpar",
   slicerLabel: (column) => `Segmentação da coluna ${column}`,
+  mergedRowsNoSort: "Esta planilha tem células mescladas entre linhas, então suas linhas não podem ser classificadas nem filtradas.",
   addSheet: "Adicionar planilha",
   sheetMenu: (name) => `Opções da planilha: ${name}`,
   renameSheet: "Renomear",

@@ -61,6 +61,7 @@ const ko: Messages = {
   deleteView: "보기 삭제",
   slicerClear: "지우기",
   slicerLabel: (column) => `${column} 열 슬라이서`,
+  mergedRowsNoSort: "이 시트에는 여러 행에 걸쳐 병합된 셀이 있어 행을 정렬하거나 필터링할 수 없습니다.",
   addSheet: "시트 추가",
   sheetMenu: (name) => `시트 메뉴: ${name}`,
   renameSheet: "이름 바꾸기",

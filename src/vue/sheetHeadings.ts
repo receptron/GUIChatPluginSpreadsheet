@@ -54,8 +54,19 @@ export function columnIndexFromAttribute(attribute: string | null): number | nul
 const cellsOf = (rowHtml: string): CellCoord[] =>
   [...rowHtml.matchAll(CELL_ID)].flatMap((match) => (match[1] && match[2] ? [{ row: Number(match[2]) - 1, col: columnToIndex(match[1]) }] : []));
 
-const columnHeadings = (firstRow: CellCoord[]): string =>
-  firstRow.map(({ col }) => `<th scope="col" id="${columnHeadingIdOf(col)}">${indexToColumn(col)}</th>`).join("");
+const CELL_TAG = /<td\b[^>]*>/g;
+const COLSPAN = /\bcolspan="([1-9]\d*)"/;
+
+/** The columns a row's cells stand in, a merged cell's `colspan` counted: every column of the table, read from its first row. */
+const spannedColumns = (rowHtml: string): number[] =>
+  [...rowHtml.matchAll(CELL_TAG)].flatMap(([tag]) => {
+    const cell = cellsOf(tag)[0];
+    const span = Number(COLSPAN.exec(tag)?.[1] ?? 1);
+    return cell === undefined ? [] : Array.from({ length: span }, (_, offset) => cell.col + offset);
+  });
+
+const columnHeadings = (columns: number[]): string =>
+  columns.map((col) => `<th scope="col" id="${columnHeadingIdOf(col)}">${indexToColumn(col)}</th>`).join("");
 
 const numberedRow = (rowHtml: string, position: number): string => {
   const row = cellsOf(rowHtml)[0]?.row ?? position;
@@ -70,6 +81,6 @@ export function withHeadings(html: string): string {
   const rows = [...table[2].matchAll(ROW)].map((match) => match[1] ?? "");
   const firstRow = rows[0];
   if (firstRow === undefined) return html;
-  const head = `<thead><tr><th class="ss-corner"></th>${columnHeadings(cellsOf(firstRow))}</tr></thead>`;
+  const head = `<thead><tr><th class="ss-corner"></th>${columnHeadings(spannedColumns(firstRow))}</tr></thead>`;
   return `${table[1]}${head}<tbody>${rows.map(numberedRow).join("")}</tbody></table>`;
 }

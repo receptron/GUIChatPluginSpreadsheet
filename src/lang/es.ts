@@ -63,6 +63,7 @@ const es: Messages = {
   deleteView: "Eliminar vista",
   slicerClear: "Borrar",
   slicerLabel: (column) => `Segmentación de la columna ${column}`,
+  mergedRowsNoSort: "Esta hoja tiene celdas combinadas entre filas, por lo que sus filas no se pueden ordenar ni filtrar.",
   addSheet: "Agregar hoja",
   sheetMenu: (name) => `Opciones de hoja: ${name}`,
   renameSheet: "Cambiar nombre",

@@ -60,6 +60,7 @@ const zh: Messages = {
   deleteView: "删除视图",
   slicerClear: "清除",
   slicerLabel: (column) => `${column} 列切片器`,
+  mergedRowsNoSort: "此工作表有跨行合并的单元格，因此无法对其行排序或筛选。",
   addSheet: "添加工作表",
   sheetMenu: (name) => `工作表选项：${name}`,
   renameSheet: "重命名",

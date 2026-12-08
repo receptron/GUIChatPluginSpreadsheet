@@ -62,6 +62,7 @@ const fr: Messages = {
   deleteView: "Supprimer la vue",
   slicerClear: "Effacer",
   slicerLabel: (column) => `Segment de la colonne ${column}`,
+  mergedRowsNoSort: "Cette feuille a des cellules fusionnées sur plusieurs lignes : ses lignes ne peuvent pas être triées ni filtrées.",
   addSheet: "Ajouter une feuille",
   sheetMenu: (name) => `Options de la feuille : ${name}`,
   renameSheet: "Renommer",
