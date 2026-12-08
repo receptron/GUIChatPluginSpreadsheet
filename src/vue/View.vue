@@ -508,8 +508,9 @@ async function applyChanges() {
     // Persist to disk (if file-backed) and emit update
     await persistSheets(parsedSheets);
 
-    // Reset to first sheet after update
+    // Reset to first sheet after update, opening with the view the edited workbook names for it.
     activeSheetIndex.value = 0;
+    reopenViews(false);
   } catch (error) {
     alert(t.value.invalidJsonAlert(formatErrorMessage(error, t.value.unknownError)));
   }
