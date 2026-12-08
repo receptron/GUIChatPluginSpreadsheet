@@ -64,7 +64,7 @@ const borderDeclarations = (border: CellBorder = {}): string[] =>
 /** The declarations for everything but colour. */
 const shapeDeclarations = (style: CellStyle): string[] => [
   ...(style.bold ? ["font-weight:700"] : style.bold === false ? ["font-weight:400"] : []),
-  ...(style.italic ? ["font-style:italic"] : []),
+  ...(style.italic ? ["font-style:italic"] : style.italic === false ? ["font-style:normal"] : []),
   ...(style.align ? [`text-align:${style.align}`] : []),
   ...(style.valign ? [`vertical-align:${style.valign}`] : []),
   ...(style.wrap ? ["white-space:normal", "overflow-wrap:anywhere"] : []),

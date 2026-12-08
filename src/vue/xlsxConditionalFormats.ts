@@ -30,9 +30,12 @@ const escaped = (text: string): string => text.replaceAll("&", "&amp;").replaceA
 const argb = (colour: StyleColour): string => `FF${colourHex(colour).slice(1).toUpperCase()}`;
 const formulaXml = (formula: string): string => `<formula>${escaped(formula)}</formula>`;
 
+/** Bold or italic set on (`<b/>`), taken off (`<b val="0"/>`), or left as the cell has it. */
+const emphasisXml = (tag: "b" | "i", on: boolean | undefined): string => (on === undefined ? "" : on ? `<${tag}/>` : `<${tag} val="0"/>`);
+
 /** A highlight rule's look as a differential format, its fill written as Excel writes one: the colour in bgColor, no pattern type. */
 export function dxfXml(style: RuleStyle): string {
-  const font = [style.bold ? "<b/>" : "", style.italic ? "<i/>" : "", style.color ? `<color rgb="${argb(style.color)}"/>` : ""].join("");
+  const font = [emphasisXml("b", style.bold), emphasisXml("i", style.italic), style.color ? `<color rgb="${argb(style.color)}"/>` : ""].join("");
   const fill = style.fill ? `<fill><patternFill><bgColor rgb="${argb(style.fill)}"/></patternFill></fill>` : "";
   return `<dxf>${font === "" ? "" : `<font>${font}</font>`}${fill}</dxf>`;
 }

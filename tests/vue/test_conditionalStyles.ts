@@ -38,6 +38,11 @@ describe("data bars and conditional looks on the card", () => {
     assert.match(cellStyleCss({ bold: true }, null, { share: 1, color: "red" }), /^background-image:.*100%\);font-weight:700$/);
   });
 
+  it("takes bold and italic off a cell when a rule sets them false", () => {
+    const merged = mergedLook({ bold: true, italic: true }, { bold: false, italic: false }, null);
+    assert.equal(cellStyleCss(merged.style, null), "font-weight:400;font-style:normal");
+  });
+
   it("puts a rule's look on its cell, over the cell's own style and its format colour", () => {
     const stored = [[{ v: -5, f: "0;[Red]-0", s: { fill: "#ffffff", align: "right" } }, { v: 3 }]];
     const looks = new Map([

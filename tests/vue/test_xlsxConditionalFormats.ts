@@ -70,6 +70,8 @@ describe("withConditionalFormatsXml", () => {
       stylesXml,
       /<dxfs count="2"><dxf><font><color rgb="FF9C0006"\/><\/font><fill><patternFill><bgColor rgb="FFFFC7CE"\/><\/patternFill><\/fill><\/dxf><dxf><font><b\/><i\/><\/font><\/dxf><\/dxfs><tableStyles/,
     );
+    assert.equal(dxfXml({ bold: false, italic: false }), '<dxf><font><b val="0"/><i val="0"/></font></dxf>');
+    assert.equal(dxfXml({ bold: true, italic: false }), '<dxf><font><b/><i val="0"/></font></dxf>');
     assert.equal(dxfXml({ fill: "yellow" }), '<dxf><fill><patternFill><bgColor rgb="FFFFFF00"/></patternFill></fill></dxf>');
   });
 
