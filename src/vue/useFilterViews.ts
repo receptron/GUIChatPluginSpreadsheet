@@ -3,7 +3,7 @@
 // one edits the workbook as any edit is saved. Picking a view changes only which rows show and in what
 // order, never the data.
 
-import { computed, ref, shallowRef, watch, type Ref, type ShallowRef } from "vue";
+import { computed, ref, shallowRef, toRaw, watch, type Ref, type ShallowRef } from "vue";
 import type { SpreadsheetSheet } from "../core/types";
 import { readSheetViews, type FilterView } from "../core/filterViews";
 import { withViewDeleted, withViewSaved } from "../core/filterViewEdit";
@@ -53,7 +53,8 @@ export function useFilterViews(sources: FilterViewSources) {
 
   const pick = (name: string | null) => apply(sheetViews.value.views.find((view) => view.name === name) ?? null);
 
-  async function commit(sheets: SpreadsheetSheet[]) {
+  /** Save `sheets`, answering whether they are what the View shows now: a refused or failed save leaves them out. */
+  async function commit(sheets: SpreadsheetSheet[]): Promise<boolean> {
     saving.value = true;
     sources.editableData.value = JSON.stringify(sheets, null, 2);
     try {
@@ -61,21 +62,22 @@ export function useFilterViews(sources: FilterViewSources) {
     } finally {
       saving.value = false;
     }
+    return toRaw(resolvedSheets.value) === sheets;
   }
 
+  // The picker follows a save or delete only once it has landed, so it never names a view the workbook lacks.
   async function save(name: string) {
     const trimmed = name.trim();
     if (trimmed === "" || saving.value) return;
     const view = viewOfState(trimmed, { filters: filters.value, sort: sortState.value }, values.value, texts.value, locale.value);
-    picked.value = trimmed;
-    await commit(withViewSaved(resolvedSheets.value, activeSheetIndex.value, view));
+    if (await commit(withViewSaved(resolvedSheets.value, activeSheetIndex.value, view))) picked.value = trimmed;
   }
 
   async function remove(name: string) {
     if (saving.value) return;
+    const landed = await commit(withViewDeleted(resolvedSheets.value, activeSheetIndex.value, name));
     // The deleted view's rows and order go with it, so the picker's "no view" and the rows shown agree.
-    if (picked.value === name) apply(null);
-    await commit(withViewDeleted(resolvedSheets.value, activeSheetIndex.value, name));
+    if (landed && picked.value === name) apply(null);
   }
 
   /** The View's filter on the shown sheet and each other sheet's active view: what the Excel download writes. */

@@ -25,7 +25,8 @@ const ORDERS: SpreadsheetSheet = {
 };
 const PLAIN: SpreadsheetSheet = { name: "Plain", data: [["h"], [1]] };
 
-function harness(sheets: SpreadsheetSheet[]) {
+/** A View around the composable; with `lands` false every save is refused, as a save conflict or failure leaves the sheets. */
+function harness(sheets: SpreadsheetSheet[], lands = true) {
   const resolvedSheets = ref(sheets);
   const activeSheetIndex = ref(0);
   const values = computed(() => (resolvedSheets.value[activeSheetIndex.value]?.data ?? []).map((row) => (Array.isArray(row) ? [...row] : [])));
@@ -33,7 +34,7 @@ function harness(sheets: SpreadsheetSheet[]) {
   const filters = shallowRef<FilterState>(NO_FILTER);
   const sortState = ref<SortState | null>(null);
   const persistSheets = async (next: SpreadsheetSheet[]): Promise<void> => {
-    resolvedSheets.value = next;
+    if (lands) resolvedSheets.value = next;
   };
   const views = useFilterViews({
     resolvedSheets,
@@ -97,5 +98,17 @@ describe("useFilterViews", () => {
     view.resolvedSheets.value = [ORDERS];
     await nextTick();
     assert.equal(view.views.picked.value, "West");
+  });
+});
+
+describe("useFilterViews when a save does not land", () => {
+  it("keeps the picker, filter and sort as they were", async () => {
+    const view = harness([ORDERS], false);
+    await view.views.save("New");
+    assert.equal(view.views.picked.value, "West");
+    await view.views.remove("West");
+    assert.equal(view.views.picked.value, "West");
+    assert.deepEqual(view.hidden(), [2]);
+    assert.deepEqual(view.sortState.value, { col: 1, direction: "descending" });
   });
 });
