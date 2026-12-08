@@ -73,6 +73,12 @@ describe("ruleTests — formula rules through the engine", () => {
     assert.deepEqual(holding([limits, sheet], 1, { range: "B2:B3", type: "cellValue", operator: "between", value: 11, value2: "=$B$2" }), ["1,1", "2,1"]);
   });
 
+  it("reads a 3-D reference across its span of sheets at every cell", () => {
+    const month = (name: string): SheetData => ({ name, data: cells([[1], [5], [1]]) });
+    const own: SheetData = { name: "My Sheet", data: cells([[1], [2], [3]]) };
+    assert.deepEqual(holding([month("Jan"), month("Feb"), month("Mar"), own], 3, { range: "A1:A3", type: "formula", formula: "=SUM(Jan:Mar!A1)>5" }), ["1,0"]);
+  });
+
   it("does not hold where the formula is broken, and keeps a sheet named like the scratch sheet", () => {
     assert.deepEqual(holding([sheet], 0, { range: "A2:A3", type: "formula", formula: "=SUM(" }), []);
     const twin: SheetData = { name: "ConditionalFormatRule0_0", data: cells([[1]]) };
