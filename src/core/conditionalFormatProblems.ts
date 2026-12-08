@@ -10,7 +10,9 @@ import type { SpreadsheetSheet } from "./types";
 /** Every rule or part of one left out, sheet by sheet: `S: rule 2: type "heat" is no rule type`. */
 export function conditionalFormatProblems(sheets: SpreadsheetSheet[]): StyleProblems {
   const found = sheets.flatMap((sheet) =>
-    readConditionalFormats(sheet.conditionalFormats, Array.isArray(sheet.data) ? sheet.data.length : 0).problems.map((problem) => `${cutText(sheet.name)}: ${problem}`),
+    readConditionalFormats(sheet.conditionalFormats, Array.isArray(sheet.data) ? sheet.data.length : 0).problems.map(
+      (problem) => `${cutText(sheet.name)}: ${problem}`,
+    ),
   );
   return { count: found.length, samples: found.slice(0, ERROR_SAMPLES) };
 }

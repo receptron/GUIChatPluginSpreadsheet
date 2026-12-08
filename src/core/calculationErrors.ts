@@ -32,7 +32,8 @@ export interface CalculationErrors {
   loops: string[];
 }
 
-const cellDescription = (cell: ErrorCell): string => `${cutText(cell.sheet)}!${indexToColumn(cell.col)}${cell.row + 1} = ${cell.code} (${quoted(cell.formula)})`;
+const cellDescription = (cell: ErrorCell): string =>
+  `${cutText(cell.sheet)}!${indexToColumn(cell.col)}${cell.row + 1} = ${cell.code} (${quoted(cell.formula)})`;
 
 const describeOrigin = ({ cell, dependents }: ErrorOrigin): string =>
   dependents === 0 ? cellDescription(cell) : `${cellDescription(cell)}, which ${dependents} other formula cell(s) take their error from`;

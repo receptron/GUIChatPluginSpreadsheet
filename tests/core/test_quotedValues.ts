@@ -35,7 +35,10 @@ const REPLIES: [string, Record<string, unknown>][] = [
   ["a cell explained on a long-named sheet", { sheets: [{ name: "S", data: DATA }, ...longNamed({})], explain: [LONG_CELL("B2")] }],
   ["dependents on a long-named sheet", { sheets: longNamed({}), dependents: [LONG_CELL("A1")] }],
   ["a goal seek on a long-named sheet", { sheets: longNamed({}), goalSeek: [{ cell: LONG_CELL("B2"), value: 5, changing: LONG_CELL("A1") }] }],
-  ["a data table on a long-named sheet", { sheets: longNamed({}), sensitivity: [{ cells: [LONG_CELL("B2")], inputs: [{ cell: LONG_CELL("A1"), values: [1, 2] }] }] }],
+  [
+    "a data table on a long-named sheet",
+    { sheets: longNamed({}), sensitivity: [{ cells: [LONG_CELL("B2")], inputs: [{ cell: LONG_CELL("A1"), values: [1, 2] }] }] },
+  ],
   ["a style value", { sheets: sheetWith({}, [[{ v: 1, s: { color: LONG } }]]) }],
   ["a style key", { sheets: sheetWith({}, [[{ v: 1, s: { [LONG]: 1 } }]]) }],
   ["a border side", { sheets: sheetWith({}, [[{ v: 1, s: { border: { [LONG]: "thin" } } }]]) }],
