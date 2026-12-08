@@ -43,6 +43,16 @@ const es: Messages = {
   errorFrom: (cell) => `Toma su error de ${cell}.`,
   selectionLabels: { count: "Recuento", sum: "Suma", average: "Promedio", min: "Mín.", max: "Máx.", errors: "Errores" },
   find: "Buscar en la hoja",
+  undo: "Deshacer",
+  redo: "Rehacer",
+  findReplace: "Buscar y reemplazar",
+  replaceWith: "Reemplazar con",
+  replace: "Reemplazar",
+  replaceAll: "Reemplazar todo",
+  matchCase: "Coincidir mayúsculas",
+  entireCell: "Celda completa",
+  replaceDone: (replaced, refused) =>
+    `${replaced} reemplazadas${refused > 0 ? `; ${refused} fórmula(s) sin cambios, porque el resultado no se podría leer` : ""}`,
   findPosition: (current, total) => `${current} de ${total}`,
   findNoMatch: "Sin coincidencias",
   sortedNotice: (column, direction) =>

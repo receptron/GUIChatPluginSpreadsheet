@@ -10,6 +10,7 @@ import { editorFieldsFor, withStyleOf } from "./editorFields";
 import { isEditableTarget } from "./editableTarget";
 import type { Verdict } from "./useValidation";
 import { chosenCell } from "./validationEditor";
+import { readSheets } from "../core/sheetGuards";
 
 /** What the mini editor works on: the editor's JSON, the sheet shown, how a change is saved, and what the cell's validation rule says of a value. */
 export interface MiniEditorSources {
@@ -17,11 +18,13 @@ export interface MiniEditorSources {
   activeSheetIndex: Ref<number>;
   persistSheets: (sheets: SpreadsheetSheet[]) => Promise<void>;
   verdictOf?: (place: { row: number; col: number }, cell: SpreadsheetCell) => Verdict;
+  /** Told of each saved cell edit, the sheets before it and after, so it can be undone. */
+  recordEdit: (before: SpreadsheetSheet[] | null, after: SpreadsheetSheet[] | null) => void;
 }
 
 const ACCEPTED: Verdict = { kind: "accepted" };
 
-export function useMiniEditor({ editableData, activeSheetIndex, persistSheets, verdictOf }: MiniEditorSources) {
+export function useMiniEditor({ editableData, activeSheetIndex, persistSheets, verdictOf, recordEdit }: MiniEditorSources) {
   // Mini editor state
   const miniEditorOpen = ref(false);
   const miniEditorCell = ref<{ row: number; col: number } | null>(null);
@@ -85,6 +88,7 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets, v
     if (verdict.kind === "refused") return;
 
     try {
+      const before = readSheets(JSON.parse(editableData.value));
       const sheets = JSON.parse(editableData.value);
       const currentSheet = sheets[activeSheetIndex.value];
 
@@ -114,6 +118,7 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets, v
       // Update editableData
       editableData.value = JSON.stringify(sheets, null, 2);
 
+      recordEdit(before, readSheets(sheets));
       // Persist to disk (if file-backed) and emit update
       void persistSheets(sheets);
 

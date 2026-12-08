@@ -13,7 +13,7 @@ export const EXCEL_MAX_FORMULA_LENGTH = 8192;
 /**
  * `formula` (with or without its leading `=`) as an Excel file's `<f>` holds it, without the `=`;
  * null when Excel could not parse it, when it calls a function Excel lacks, uses a name Excel would not read (LET, LAMBDA, a
- * defined name), uses `@`, or passes one of Excel's limits.
+ * defined name), or passes one of Excel's limits.
  */
 export function excelStoredFormula(formula: string): string | null {
   try {

@@ -42,6 +42,16 @@ const en: Messages = {
   errorFrom: (cell) => `Takes its error from ${cell}.`,
   selectionLabels: { count: "Count", sum: "Sum", average: "Average", min: "Min", max: "Max", errors: "Errors" },
   find: "Find in sheet",
+  undo: "Undo",
+  redo: "Redo",
+  findReplace: "Find and replace",
+  replaceWith: "Replace with",
+  replace: "Replace",
+  replaceAll: "Replace all",
+  matchCase: "Match case",
+  entireCell: "Entire cell",
+  replaceDone: (replaced, refused) =>
+    `Replaced ${replaced} cell${replaced === 1 ? "" : "s"}${refused > 0 ? `; ${refused} formula${refused === 1 ? "" : "s"} left as written, as the result would not read` : ""}`,
   findPosition: (current, total) => `${current} of ${total}`,
   findNoMatch: "No match",
   sortedNotice: (column, direction) =>

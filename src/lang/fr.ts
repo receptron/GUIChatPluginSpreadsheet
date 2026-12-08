@@ -42,6 +42,16 @@ const fr: Messages = {
   errorFrom: (cell) => `Reprend l'erreur de ${cell}.`,
   selectionLabels: { count: "Nombre", sum: "Somme", average: "Moyenne", min: "Min", max: "Max", errors: "Erreurs" },
   find: "Rechercher dans la feuille",
+  undo: "Annuler",
+  redo: "Rétablir",
+  findReplace: "Rechercher et remplacer",
+  replaceWith: "Remplacer par",
+  replace: "Remplacer",
+  replaceAll: "Tout remplacer",
+  matchCase: "Respecter la casse",
+  entireCell: "Cellule entière",
+  replaceDone: (replaced, refused) =>
+    `${replaced} remplacée(s)${refused > 0 ? ` ; ${refused} formule(s) laissée(s) telles quelles, le résultat étant illisible` : ""}`,
   findPosition: (current, total) => `${current} sur ${total}`,
   findNoMatch: "Aucun résultat",
   sortedNotice: (column, direction) =>

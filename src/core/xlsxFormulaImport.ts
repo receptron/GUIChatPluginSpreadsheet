@@ -40,7 +40,7 @@ function isRangeAt(tokens: readonly FormulaToken[], at: number): boolean {
 }
 
 /** How many tokens from `start` make a plain reference: an optional sheet and `!`, then a cell, or with `range` a range. */
-function referenceLength(tokens: readonly FormulaToken[], start: number, range: boolean): number {
+export function referenceLength(tokens: readonly FormulaToken[], start: number, range: boolean): number {
   const sheeted = (tokens[start]?.kind === "word" || tokens[start]?.kind === "sheet") && isOther(tokens[start + 1], "!");
   const refAt = sheeted ? start + 2 : start;
   if (range && isRangeAt(tokens, refAt)) return refAt - start + 3;
