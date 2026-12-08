@@ -21,6 +21,7 @@ import { goalSeekCells, goalSeekCellsNote, type GoalSeekRequest } from "./goalSe
 import { askedCells, askedGoalSeeks, askedProblemsNote } from "./askedRequests";
 import { askedProfile, type ProfileRequest } from "./profileRequest";
 import { textNumbers, textNumbersNote } from "./textNumbers";
+import { styleProblems, styleProblemsNote } from "./styleProblems";
 import { dataProfile } from "./dataProfile";
 import { dataProfileNote } from "./dataProfileNote";
 import { calculatedWorkbook } from "./workbookCells";
@@ -103,7 +104,8 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
     const unread = askedProblemsNote(asked.problems);
     const goalSeeks = goalSeekCellsNote(goalSeekCells(sheets, asked.goalSeek, functions));
     const texts = textNumbersNote(textNumbers(sheets));
-    return sheetNames + problems + errors + texts + unread + explained + dependents + goalSeeks + profileNote(sheets, asked.profile, functions);
+    const styles = styleProblemsNote(styleProblems(sheets));
+    return sheetNames + problems + errors + texts + styles + unread + explained + dependents + goalSeeks + profileNote(sheets, asked.profile, functions);
   } finally {
     functions.dispose();
   }
