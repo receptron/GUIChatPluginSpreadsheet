@@ -11,7 +11,8 @@ import { xlsxCells, type SheetForExport } from "./xlsxCells";
 const DATE_TEXT = "yyyy-mm-dd";
 const TIME_TEXT = "hh:mm:ss";
 
-/** A serial shown as a date or time, as ISO text: the date, the time, or both. */
+/** A serial shown as a date or time, as ISO text holding all of it (the date, the time, or both), whatever part the
+ *  format shows: a CSV carries the value, so a time behind a date-only format is kept and reads back the same. */
 function dateText(serial: number): string {
   if (Number.isInteger(serial)) return XLSX.SSF.format(DATE_TEXT, serial);
   return XLSX.SSF.format(serial < 1 ? TIME_TEXT : `${DATE_TEXT} ${TIME_TEXT}`, serial);

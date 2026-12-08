@@ -38,6 +38,11 @@ describe("csvValueText", () => {
     assert.equal(csvValueText(SERIAL_2025_01_15 + 0.5, "yyyy-mm-dd h:mm"), "2025-01-15 12:00:00");
     assert.equal(csvValueText(0.75, "h:mm"), "18:00:00");
   });
+  it("writes the whole value whatever part the date format shows", () => {
+    const SERIAL_2025_01_15 = 45672;
+    assert.equal(csvValueText(SERIAL_2025_01_15 + 0.5, "yyyy-mm-dd"), "2025-01-15 12:00:00");
+    assert.equal(csvValueText(SERIAL_2025_01_15, "yyyy-mm-dd h:mm"), "2025-01-15");
+  });
   it("is empty for a blank or a value that is not finite", () => {
     assert.equal(csvValueText(undefined, undefined), "");
     assert.equal(csvValueText(Number.NaN, undefined), "");
