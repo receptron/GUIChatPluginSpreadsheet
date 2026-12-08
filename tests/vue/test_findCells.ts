@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { ANY_CASE_ANYWHERE, findMatches, indexAfter, stepMatch, textHolds } from "../../src/vue/findCells.js";
+import { ANY_CASE_ANYWHERE, findMatches, indexAfter, stepMatch, storedTextOf, textHolds } from "../../src/vue/findCells.js";
 import { pick, seededRandom } from "../engine/seededRandom.js";
 
 describe("findMatches", () => {
@@ -86,6 +86,44 @@ describe("findMatches with options", () => {
     ]);
     assert.deepEqual(findMatches(texts, data, '=UPPER("apple")', { matchCase: true, wholeCell: true }), [{ row: 0, col: 2 }]);
     assert.deepEqual(findMatches(texts, data, "Apple", { matchCase: true, wholeCell: true }), [{ row: 0, col: 0 }]);
+  });
+});
+
+describe("findMatches in contents", () => {
+  const texts = [["$5,000.00", "3", "Apple", "TRUE"]];
+  const data = [[{ v: 5000, f: "$#,##0.00" }, { v: "=SUM(A2:A3)" }, "Apple", true]];
+
+  it("matches by what a cell stores, not by the text it shows", () => {
+    assert.deepEqual(findMatches(texts, data, "5,000", ANY_CASE_ANYWHERE, true), []);
+    assert.deepEqual(findMatches(texts, data, "5000", ANY_CASE_ANYWHERE, true), [{ row: 0, col: 0 }]);
+    assert.deepEqual(findMatches(texts, data, "3", ANY_CASE_ANYWHERE, true), [{ row: 0, col: 1 }]);
+    assert.deepEqual(findMatches(texts, data, "sum", ANY_CASE_ANYWHERE, true), [{ row: 0, col: 1 }]);
+    assert.deepEqual(findMatches(texts, data, "true", ANY_CASE_ANYWHERE, true), [{ row: 0, col: 3 }]);
+  });
+
+  it("does not match a formula by its result, nor a cell only the calculation fills", () => {
+    assert.deepEqual(findMatches([["7", "spilled"]], [[{ v: "=3+4" }]], "7", ANY_CASE_ANYWHERE, true), []);
+    assert.deepEqual(findMatches([["7", "spilled"]], [[{ v: "=3+4" }]], "spilled", ANY_CASE_ANYWHERE, true), []);
+  });
+
+  it("keeps the options", () => {
+    assert.deepEqual(findMatches(texts, data, "apple", { matchCase: true, wholeCell: false }, true), []);
+    assert.deepEqual(findMatches(texts, data, "appl", { matchCase: false, wholeCell: true }, true), []);
+    assert.deepEqual(findMatches(texts, data, "apple", { matchCase: false, wholeCell: true }, true), [{ row: 0, col: 2 }]);
+  });
+});
+
+describe("storedTextOf", () => {
+  it("reads a constant as written and a formula as stored, bare or in the `{ v }` form", () => {
+    assert.equal(storedTextOf("Apple"), "Apple");
+    assert.equal(storedTextOf({ v: 1.5, f: "0.0" }), "1.5");
+    assert.equal(storedTextOf(true), "TRUE");
+    assert.equal(storedTextOf({ v: false }), "FALSE");
+    assert.equal(storedTextOf("=A1+1"), "=A1+1");
+  });
+
+  it("is null for a cell that stores nothing", () => {
+    [null, undefined, {}, { v: null }, { v: { nested: 1 } }].forEach((cell) => assert.equal(storedTextOf(cell), null, JSON.stringify(cell)));
   });
 });
 

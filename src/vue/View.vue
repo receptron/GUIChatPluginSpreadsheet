@@ -426,6 +426,7 @@ const {
   query: findQuery,
   matchCase: findMatchCase,
   wholeCell: findWholeCell,
+  inContents: findInContents,
   options: findOptions,
   matches: foundCells,
   currentIndex: findIndex,
@@ -460,6 +461,7 @@ const replaceOpen = ref(false);
 // The options live in the replace bar, so closing it takes them away rather than leaving them hidden.
 function toggleReplace() {
   replaceOpen.value = !replaceOpen.value;
+  findInContents.value = replaceOpen.value;
   if (replaceOpen.value) return;
   findMatchCase.value = false;
   findWholeCell.value = false;

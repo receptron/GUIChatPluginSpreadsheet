@@ -26,6 +26,8 @@ async function openCard(sheets: SpreadsheetSheet[]) {
   // The stored values stand in for the shown texts, which the calculation would give.
   const texts = computed(() => storedData.value.map((cells) => cells.map((cell) => String(storedValue(cell) ?? ""))));
   const find = useFind({ texts, storedData, hiddenRows: computed(() => new Set<number>()) });
+  // As the View does while the replace bar is open: find by what cells store.
+  find.inContents.value = true;
   const replace = useReplace({
     editableData: card.editableData,
     activeSheetIndex,

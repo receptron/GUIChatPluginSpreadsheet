@@ -4,7 +4,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { replacedCell, replacedInSheet, replacedText } from "../../src/vue/replaceCells.ts";
-import { ANY_CASE_ANYWHERE, textHolds, type MatchOptions } from "../../src/vue/findCells.ts";
+import { ANY_CASE_ANYWHERE, findMatches, textHolds, type MatchOptions } from "../../src/vue/findCells.ts";
 import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.ts";
 import { pick, seededRandom, type Random } from "../engine/seededRandom.ts";
 
@@ -241,5 +241,28 @@ describe("replacedInSheet", () => {
     const text = JSON.stringify(sheets);
     replacedInSheet(sheets, 1, [{ row: 0, col: 0 }], "a", "b", ANY_CASE_ANYWHERE);
     assert.equal(JSON.stringify(sheets), text);
+  });
+});
+
+const CELL_KINDS: readonly ((random: Random) => StorableCell)[] = [
+  (random) => generatedText(random, MAX_TEXT_LENGTH),
+  (random) => ({ v: `=${generatedText(random, MAX_TEXT_LENGTH)}` }),
+  (random) => Math.floor(random() * 1000),
+  (random) => random() < 0.5,
+  () => null,
+];
+
+describe(`find in contents and replace over generated cells (seed ${baseSeed})`, () => {
+  it("finds exactly the cells whose replace is more than unmatched", () => {
+    const random = seededRandom(baseSeed);
+    Array.from({ length: GENERATED_TEXTS }).forEach(() => {
+      const cells = Array.from({ length: 4 }, () => pick(random, CELL_KINDS)(random));
+      const query = generatedText(random, 2) || "a";
+      const options = { matchCase: random() < 0.5, wholeCell: random() < 0.5 };
+      // The shown texts are left out: in contents, they must not count.
+      const found = findMatches([["?", "?", "?", "?"]], [cells], query, options, true).map(({ col }) => col);
+      const replaceable = cells.flatMap((cell, col) => (replacedCell(cell, query, "<>", options).kind === "unmatched" ? [] : [col]));
+      assert.deepEqual(found, replaceable, `seed ${baseSeed}: ${JSON.stringify({ cells, query, options })}`);
+    });
   });
 });

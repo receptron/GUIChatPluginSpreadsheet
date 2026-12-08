@@ -7,7 +7,7 @@ import { parseNonStringInput } from "../engine";
 import { isRecord } from "../engine/guards";
 import { parseExcelFormula } from "./excelFormulaParser";
 import { excelStoredFormula } from "./xlsxFormula";
-import { textHolds, type MatchOptions } from "./findCells";
+import { storedTextOf, textHolds, type MatchOptions } from "./findCells";
 import { occurrences } from "./textOccurrences";
 import type { CellCoord } from "./sheetHeadings";
 
@@ -31,8 +31,6 @@ export function replacedText(text: string, query: string, replacement: string, o
 }
 
 const BOOLEAN_TEXTS: Readonly<Record<string, boolean>> = { TRUE: true, FALSE: false };
-
-const storedText = (value: SpreadsheetCellValue): string => (typeof value === "boolean" ? (value ? "TRUE" : "FALSE") : String(value));
 
 /** The replaced text stored as the kind of value it was: a number stays a number while it reads as one, a logical while it is TRUE or FALSE. */
 function retyped(text: string, was: SpreadsheetCellValue): SpreadsheetCellValue {
@@ -67,8 +65,9 @@ const isCellValue = (value: unknown): value is SpreadsheetCellValue => typeof va
 /** `cell` with `query` replaced in what it stores, its format and style kept. */
 export function replacedCell(cell: StorableCell | undefined, query: string, replacement: string, options: MatchOptions): CellReplace {
   const was = storedValue(cell);
-  if (!isCellValue(was)) return { kind: "unmatched" };
-  const text = replacedText(storedText(was), query, replacement, options);
+  const stored = storedTextOf(cell);
+  if (!isCellValue(was) || stored === null) return { kind: "unmatched" };
+  const text = replacedText(stored, query, replacement, options);
   if (text === null) return { kind: "unmatched" };
   const now = retyped(text, was);
   if (now === was) return { kind: "unchanged" };
