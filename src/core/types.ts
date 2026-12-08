@@ -29,6 +29,8 @@ export interface SpreadsheetSheet {
   data: StorableCell[][];
   /** Functions this workbook defines, usable from any of its sheets (#114). */
   functions?: CustomFunctionSpec[];
+  /** Notes on cells, `{ cell, text, author? }` as written (cellNotes.ts reads them; an unreadable one is left out). */
+  notes?: unknown;
 }
 
 /** `sheets` is the workbook itself, or — when the host gave the plugin

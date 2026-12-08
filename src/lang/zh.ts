@@ -53,6 +53,7 @@ const zh: Messages = {
   filterBlank: "（空白）",
   filterMore: (count) => `还有 ${count} 项；输入以缩小列表`,
   filterDone: "完成",
+  cellNote: "备注",
 };
 
 export default zh;

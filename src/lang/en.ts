@@ -55,6 +55,7 @@ const en: Messages = {
   filterBlank: "(Blanks)",
   filterMore: (count) => `${count} more; type to narrow the list`,
   filterDone: "Done",
+  cellNote: "Note",
 };
 
 export default en;

@@ -11,6 +11,8 @@ import { readCellStyle, type CellStyle } from "../core/cellStyle";
 import { isRecord } from "../engine/guards";
 import { withCellStylesXml, type SheetStyles } from "./xlsxStyles";
 import { rewrittenPackage } from "./xlsxPackage";
+import { withNotes } from "./xlsxNotes";
+import { readCellNotes } from "../core/cellNotes";
 
 const STYLES_PATH = "xl/styles.xml";
 
@@ -26,13 +28,14 @@ export function sheetForExport(sheet: SheetData, sheets: SheetData[], { customFu
   return { stored: sheet.data, values: raw.data, shown: calculate(false).data, spills: raw.spills ?? [], preferDDMMYYYY };
 }
 
-/** `sheets` as a SheetJS workbook ready to write. */
+/** `sheets` as a SheetJS workbook ready to write, each with its notes (xlsxNotes.ts). */
 export function workbookForExcel(sheets: SpreadsheetSheet[], options: DownloadOptions): XLSX.WorkBook {
   const workbook = XLSX.utils.book_new();
   const engineSheets: SheetData[] = sheets.map((sheet) => ({ name: sheet.name, data: normalizeData(sheet.data) }));
-  engineSheets.forEach((sheet) => {
+  engineSheets.forEach((sheet, index) => {
     const { cells, range } = xlsxCells(sheetForExport(sheet, engineSheets, options));
-    XLSX.utils.book_append_sheet(workbook, { ...cells, "!ref": range ?? "A1" }, sheet.name);
+    const notes = readCellNotes(sheets[index]?.notes).notes;
+    XLSX.utils.book_append_sheet(workbook, withNotes({ ...cells, "!ref": range ?? "A1" }, notes), sheet.name);
   });
   return workbook;
 }
@@ -49,17 +52,19 @@ function stylesOf(stored: readonly (readonly unknown[])[], worksheet: XLSX.WorkS
       if (style) styled.set(XLSX.utils.encode_cell({ r, c }), style);
     }),
   );
-  return { styled, blanks: new Set([...styled.keys()].filter((ref) => worksheet?.[ref] === undefined)) };
+  // A stub carrying only a note (xlsxNotes.ts) has no value either.
+  const isBlank = (ref: string): boolean => worksheet?.[ref] === undefined || worksheet[ref].t === "z";
+  return { styled, blanks: new Set([...styled.keys()].filter(isBlank)) };
 }
 
-/** `worksheet` with a placeholder in each styled blank, which the style patch empties, and its range grown to hold them. */
+/** `worksheet` with a placeholder in each styled blank, which the style patch empties, and its range grown to hold them; a blank's note stays on it. */
 function withPlaceholders(worksheet: XLSX.WorkSheet, blanks: ReadonlySet<string>): XLSX.WorkSheet {
   const range = XLSX.utils.decode_range(worksheet["!ref"] ?? "A1");
   blanks.forEach((ref) => {
     const { r, c } = XLSX.utils.decode_cell(ref);
     range.e = { r: Math.max(range.e.r, r), c: Math.max(range.e.c, c) };
   });
-  const placeholders = Object.fromEntries([...blanks].map((ref) => [ref, { t: "n", v: 0 }]));
+  const placeholders = Object.fromEntries([...blanks].map((ref) => [ref, { ...worksheet[ref], t: "n", v: 0 }]));
   return { ...worksheet, ...placeholders, "!ref": XLSX.utils.encode_range(range) };
 }
 

@@ -237,3 +237,35 @@ describe("executeSpreadsheet — cell styles", () => {
     ]);
   });
 });
+
+// A note the card cannot show is said in the reply; the workbook is kept with its notes as written, and explaining a cell reads its note back.
+describe("executeSpreadsheet — notes", () => {
+  const noted: SpreadsheetSheet[] = [
+    {
+      name: "S",
+      data: [[{ v: 1 }, { v: "=A1*2" }]],
+      notes: [
+        { cell: "A1", text: "Input from the survey", author: "Ana" },
+        { cell: "A1:B1", text: "not one cell" },
+      ],
+    },
+  ];
+
+  it("names a note it cannot read, and reads a note back when the cell is explained", async () => {
+    const result = await executeSpreadsheet({}, { title: "t", sheets: noted, explain: ["A1"] });
+    assert.match(result.message ?? "", /1 note part\(s\) could not be read; a note that cannot be read is not shown: S: note 2: cell "A1:B1" is not one cell/);
+    assert.match(result.message ?? "", /- S!A1 = 1, a value, not a formula\. Its note by "Ana": "Input from the survey"\./);
+  });
+
+  it("says nothing extra when every note reads", async () => {
+    const result = await executeSpreadsheet({}, { title: "t", sheets: [{ name: "S", data: [[{ v: 1 }]], notes: [{ cell: "A1", text: "ok" }] }] });
+    assert.equal(result.message, "Created spreadsheet: t");
+  });
+
+  it("keeps the notes in the saved workbook as written", async () => {
+    const files = memoryFiles();
+    await executeSpreadsheet(hostContext(files), { title: "t", sheets: noted });
+    const saved = JSON.parse([...files.store.values()][0] ?? "[]");
+    assert.deepEqual(saved[0].notes, noted[0]?.notes);
+  });
+});

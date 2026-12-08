@@ -56,6 +56,7 @@ const de: Messages = {
   filterBlank: "(Leer)",
   filterMore: (count) => `${count} weitere; tippen, um die Liste einzugrenzen`,
   filterDone: "Fertig",
+  cellNote: "Notiz",
 };
 
 export default de;

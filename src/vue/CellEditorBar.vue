@@ -27,6 +27,9 @@
       <button :class="SAVE_BUTTON_CLASSES" @click="emit('save')">{{ t.update }}</button>
       <button :class="CANCEL_BUTTON_CLASSES" @click="emit('close')">✕</button>
     </div>
+    <p v-if="note" role="note" aria-live="polite" :class="CELL_NOTE_CLASSES">
+      <span class="font-semibold">{{ t.cellNote }}:</span> {{ noteText(note) }}
+    </p>
   </div>
 </template>
 
@@ -34,11 +37,23 @@
 import { indexToColumn } from "../engine";
 import { useT } from "../lang";
 import type { CellCoord } from "./sheetHeadings";
-import { CANCEL_BUTTON_CLASSES, CELL_REF_CLASSES, FORM_INPUT_CLASSES, RADIO_INPUT_CLASSES, RADIO_OPTION_CLASSES, SAVE_BUTTON_CLASSES } from "./viewClasses";
+import type { CellNote } from "../core/cellNotes";
+import { noteText } from "./noteCells";
+import {
+  CANCEL_BUTTON_CLASSES,
+  CELL_NOTE_CLASSES,
+  CELL_REF_CLASSES,
+  FORM_INPUT_CLASSES,
+  RADIO_INPUT_CLASSES,
+  RADIO_OPTION_CLASSES,
+  SAVE_BUTTON_CLASSES,
+} from "./viewClasses";
 
 defineProps<{
   /** The cell being edited, or null before one is picked. */
   cell: CellCoord | null;
+  /** The note on that cell, shown under the inputs; keyboard navigation reaches it as hover does not. */
+  note?: CellNote | null;
 }>();
 
 const emit = defineEmits<{

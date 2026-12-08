@@ -54,6 +54,7 @@ const ko: Messages = {
   filterBlank: "(빈 셀)",
   filterMore: (count) => `${count}개 더 있음; 입력하여 목록을 좁히세요`,
   filterDone: "완료",
+  cellNote: "메모",
 };
 
 export default ko;

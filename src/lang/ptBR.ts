@@ -55,6 +55,7 @@ const ptBR: Messages = {
   filterBlank: "(Vazias)",
   filterMore: (count) => `Mais ${count}; digite para restringir a lista`,
   filterDone: "Concluir",
+  cellNote: "Nota",
 };
 
 export default ptBR;

@@ -97,6 +97,7 @@ The download button writes the workbook as an `.xlsx` file whose cells keep thei
 - **Formulas.** A formula Excel reads as this engine does is written as a formula, with its answer cached, so Excel shows the answer before it recalculates. Excel's newer functions are written as Excel's own files spell them (`_xlfn.XLOOKUP`, `_xlfn._xlws.FILTER`), and `A1#` as `_xlfn.ANCHORARRAY(A1)`. Each formula is written as a dynamic-array formula over the range it spilled into (one cell when it did not spill), as Excel saves its own. A formula that shows a date gets the date format the card shows it in.
 - **Formulas written as their answers.** A formula Excel would read differently is written as the value it calculated: one calling a function Excel lacks (Google Sheets' SPLIT, QUERY, SPARKLINE and ARRAYFORMULA, the pandas-style CUMSUM and ROLLING, the statistical tests), a workbook function, LET, LAMBDA and the functions taking one (MAP, BYROW, GROUPBY and the rest), a defined name, `@`, or a trim reference (`A1:.A10`). Excel would open these as `#NAME?`, so the file keeps what the card showed instead.
 - **Styles.** Each cell's style (see Cell styles) is written as an Excel cell style: bold, italic, text and fill colour, alignment, wrap and borders, beside its number format.
+- **Notes.** Each sheet's notes (see Notes on cells) are written as Excel notes, shown when the cell is pointed at.
 - **Errors.** `#DIV/0!`, `#N/A`, `#VALUE!`, `#REF!`, `#NAME?`, `#NUM!` and `#NULL!` are written as errors. `#SPILL!`, `#CALC!` and Sheets' `#ERROR!` are written as text, since the file format has no code for them.
 - **Limits.** Text longer than Excel's cell limit (32,767 characters) is cut there. Dates are numbered as in Excel, so a date and a formula's answer are written as calculated.
 
@@ -114,6 +115,21 @@ A cell takes an optional `s` beside `v` and `f`, saved with the workbook, drawn 
 - `border`: `thin`, `medium`, `thick` or `double` for all four sides, or an object giving one per side: `{"top": "thin", "bottom": "double"}`.
 
 A part that cannot be read (a colour name outside the list, an unknown key) is left out, the rest of the style is drawn, and the reply to the tool call names it. A cell's number format colour (`#,##0;[Red]-#,##0`, `[Blue]`, `[Color10]`) draws its value in the colour of the section it is shown with, over the style's text colour, as in Excel; text takes the colour of the format's text section. On the dark theme black, red and blue text on the card's own background is drawn lighter to stay readable; on a fill, colours are drawn as written, and a fill with no text colour gets black or white text, whichever reads on it. Editing a cell's value on the card keeps its style.
+
+## Notes on cells
+
+A sheet takes an optional `notes` list, saved with the workbook, shown on the card and written to the Excel download:
+
+```json
+"notes": [{"cell": "B3", "text": "Growth rate from the 2024 annual report, p. 12", "author": "Analyst"}]
+```
+
+- `cell` is one cell of that sheet (`B3`, `$B$3`); `text` is the note; `author` is optional. One note per cell: a second note on the same cell is left out.
+- The card marks a noted cell with a red corner, as Excel marks a note, and shows the note on hover (after the reason, on an error cell). The cell editor, opened by a click or moved with the keyboard, shows the note of its cell under its inputs. A note on a cell past the sheet's data is not drawn on the card, but it is written to Excel.
+- The download writes each note as an Excel note (a legacy comment, hidden until pointed at), with its author.
+- Asking the tool to `explain` a cell ends its explanation with the cell's note, so a note a person wrote in the saved file can be read back.
+
+A note that cannot be read (a range or another sheet's cell, empty text) is left out, the others are kept, and the reply names it. Since notes sit beside the cells, not in them, editing a cell's value keeps its note.
 
 ## CSV and TSV
 

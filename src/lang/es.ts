@@ -56,6 +56,7 @@ const es: Messages = {
   filterBlank: "(Vacías)",
   filterMore: (count) => `${count} más; escriba para acotar la lista`,
   filterDone: "Listo",
+  cellNote: "Nota",
 };
 
 export default es;

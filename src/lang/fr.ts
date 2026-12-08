@@ -55,6 +55,7 @@ const fr: Messages = {
   filterBlank: "(Vides)",
   filterMore: (count) => `${count} de plus ; tapez pour réduire la liste`,
   filterDone: "Terminé",
+  cellNote: "Note",
 };
 
 export default fr;

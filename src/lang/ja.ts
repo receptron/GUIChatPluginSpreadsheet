@@ -54,6 +54,7 @@ const ja: Messages = {
   filterBlank: "（空白）",
   filterMore: (count) => `ほか ${count} 件。入力して絞ってください`,
   filterDone: "完了",
+  cellNote: "メモ",
 };
 
 export default ja;
