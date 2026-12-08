@@ -22,7 +22,7 @@ while cleaning data (`=COUNTIF(ARRAYFORMULA(ISEMAIL(B2:B100)), TRUE)`).
 - ISURL: optional scheme from Google's list (ftp, http, https, gopher, telnet) then a domain (or
   an IPv4 address after a scheme), optional port, path, query and fragment; `mailto:` with an
   email address; `news:` and `aim:` with any text without spaces. Google's TLD list is
-  unpublished; any top label of two or more letters is taken.
+  unpublished; any top label of 2 to 63 letters (a DNS label's limit) is taken.
 
 ## Verification
 
