@@ -1,9 +1,10 @@
-// What an agent asked about in explain, dependents and goalSeek, read with one line for each part
+// What an agent asked about in explain, dependents, goalSeek and sensitivity, read with one line for each part
 // that cannot be read: an agent reads silence as "nothing to report", so a malformed request is answered.
 
 import { isRecord } from "../engine/guards";
 import { cut } from "./explainText";
 import type { GoalSeekRequest } from "./goalSeekCells";
+import type { SensitivityInput, SensitivityRequest } from "./sensitivityCells";
 
 /** How many lines about unreadable requests one reply lists; the rest are counted. */
 export const ASKED_PROBLEMS_LISTED = 5;
@@ -65,6 +66,58 @@ export function askedGoalSeeks(raw: unknown): Asked<GoalSeekRequest> {
   const entries = entriesOf(raw);
   const problems = entries.flatMap((entry, index) => goalSeekEntryProblem(entry, index) ?? []);
   return { requests: entries.filter(isGoalSeekRequest), problems };
+}
+
+const SENSITIVITY_SHAPE = '{ "cells": ["Model!C1"], "inputs": [{ "cell": "Inputs!B1", "values": [0.04, 0.05] }] }';
+
+const isFiniteNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+
+/** What is wrong with one input of a data table; none when it can be run. */
+function sensitivityInputProblems(input: unknown, index: number): string[] {
+  if (!isRecord(input)) return [`input ${index + 1} is ${describeValue(input)}, not an object such as { "cell": "Inputs!B1", "values": [0.04] }`];
+  const cell = typeof input["cell"] === "string" ? [] : [`input ${index + 1}'s "cell" is ${describeValue(input["cell"])}, not a cell name`];
+  const values = input["values"];
+  const listed = Array.isArray(values) && entriesOf(values).every(isFiniteNumber);
+  return listed ? cell : [...cell, `input ${index + 1}'s "values" is ${describeValue(values)}, not a list of finite numbers`];
+}
+
+/** What is wrong with each field of one data table entry; none when it can be run. */
+function sensitivityFieldProblems(entry: Record<string, unknown>): string[] {
+  const [cells, inputs] = [entry["cells"], entry["inputs"]];
+  const cellsListed = Array.isArray(cells) && entriesOf(cells).every((cell) => typeof cell === "string");
+  const cellProblems = cellsListed ? [] : [`"cells" is ${describeValue(cells)}, not a list of cell names`];
+  if (!Array.isArray(inputs)) return [...cellProblems, `"inputs" is ${describeValue(inputs)}, not a list`];
+  return [...cellProblems, ...entriesOf(inputs).flatMap(sensitivityInputProblems)];
+}
+
+/** The line for one data table entry that cannot be run, or null when it can. */
+function sensitivityEntryProblem(entry: unknown, index: number): string | null {
+  if (!isRecord(entry)) return `sensitivity entry ${index + 1} is ${describeValue(entry)}, not an object such as ${SENSITIVITY_SHAPE}.`;
+  const problems = sensitivityFieldProblems(entry);
+  return problems.length === 0 ? null : `sensitivity entry ${index + 1}: ${problems.join("; ")}.`;
+}
+
+/** An input that can be run, read with only the fields a data table uses. */
+const sensitivityInput = (input: unknown): SensitivityInput[] =>
+  isRecord(input) && typeof input["cell"] === "string" && Array.isArray(input["values"])
+    ? [{ cell: input["cell"], values: input["values"].filter(isFiniteNumber) }]
+    : [];
+
+/** An entry that can be run, read as a request: only the fields a data table uses. */
+function sensitivityRequest(entry: unknown): SensitivityRequest[] {
+  if (!isRecord(entry) || sensitivityFieldProblems(entry).length > 0) return [];
+  const [cells, inputs] = [entry["cells"], entry["inputs"]];
+  const texts = Array.isArray(cells) ? cells.filter((cell): cell is string => typeof cell === "string") : [];
+  return [{ cells: texts, inputs: Array.isArray(inputs) ? inputs.flatMap(sensitivityInput) : [] }];
+}
+
+/** The data tables asked for: a list of { cells, inputs }. */
+export function askedSensitivities(raw: unknown): Asked<SensitivityRequest> {
+  if (isAbsent(raw)) return { requests: [], problems: [] };
+  if (!Array.isArray(raw)) return { requests: [], problems: [`sensitivity must be a list such as [${SENSITIVITY_SHAPE}], not ${describeValue(raw)}.`] };
+  const entries = entriesOf(raw);
+  const problems = entries.flatMap((entry, index) => sensitivityEntryProblem(entry, index) ?? []);
+  return { requests: entries.flatMap(sensitivityRequest), problems };
 }
 
 /** The text a reply carries about the requests it could not read, or "" when there are none. */
