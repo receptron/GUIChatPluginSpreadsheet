@@ -19,7 +19,7 @@ const BUILT_IN_NAME = /^_xlnm\./i;
 export interface StoredXlsxWorkbook {
   SheetNames: string[];
   Sheets: Record<string, Record<string, unknown>>;
-  Workbook?: { Names?: { Name: string }[]; WBProps?: { date1904?: boolean }; Sheets?: { Hidden?: number }[] };
+  Workbook?: { Names?: { Name?: unknown }[]; WBProps?: { date1904?: boolean }; Sheets?: { Hidden?: number }[] };
 }
 
 export interface ImportedSheetReport {
@@ -148,9 +148,11 @@ function importedSheet(name: string, sheet: Record<string, unknown>, hidden: boo
   return { sheet: { name, data: data.length === 0 ? [[]] : data }, report, blocked };
 }
 
-/** The workbook's own defined names (not Excel's built-in `_xlnm.` ones). */
+/** The workbook's own defined names (not Excel's built-in `_xlnm.` ones); an entry a malformed file left without a name is skipped. */
 const definedNamesOf = (workbook: StoredXlsxWorkbook): string[] =>
-  (workbook.Workbook?.Names ?? []).map((name) => name.Name).filter((name) => !BUILT_IN_NAME.test(name));
+  (workbook.Workbook?.Names ?? [])
+    .map((name) => name.Name)
+    .filter((name): name is string => typeof name === "string" && name !== "" && !BUILT_IN_NAME.test(name));
 
 /** How many formulas were kept as values for each reason, and the names they read. */
 function blockedSummary(blocked: readonly ImportedCell[]): { keptAsValues: Record<FormulaBlocker, number>; namesRead: string[] } {
