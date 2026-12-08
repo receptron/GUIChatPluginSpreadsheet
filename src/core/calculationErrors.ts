@@ -2,12 +2,13 @@
 // A workbook stores formulas, not results, so an agent that wrote `=VLOOKUP(…)` has no other way to
 // learn it came out #N/A — in a stress test one handed over a workbook with 82 such cells, unaware.
 
-import { calculateSheet, isSpreadsheetErrorValue, normalizeData, type SheetData } from "../engine";
+import { calculateSheet, isSpreadsheetErrorValue, type SheetData } from "../engine";
 import type { CalculatedSheet, CircularCell } from "../engine/types";
 import { calculateWith, NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
 import { indexToColumn } from "../engine/parser";
 import { errorOrigins, type ErrorCell, type ErrorOrigin } from "./errorOrigins";
 import type { SpreadsheetSheet } from "./types";
+import { toEngineSheet } from "./engineSheets";
 
 /** How many erroring cells a reply names; the rest are counted. */
 export const ERROR_SAMPLES = 5;
@@ -72,7 +73,7 @@ function distinctLoops(calculated: CalculatedSheet[]): CircularCell[][] {
  *  calculation before display formatting, where an error is an error VALUE: a formula that returns
  *  the text "#N/A" is not one. */
 export function calculationErrors(sheets: SpreadsheetSheet[], functions: CustomFunctionSet = NO_CUSTOM_FUNCTIONS): CalculationErrors {
-  const engineSheets: SheetData[] = sheets.map((sheet) => ({ name: sheet.name, data: normalizeData(sheet.data) }));
+  const engineSheets: SheetData[] = sheets.map(toEngineSheet);
   const calculated = calculateWith(functions, () => engineSheets.map((sheet) => calculateSheet(sheet, engineSheets, { skipFormatting: true })));
   const found = erroringCells(sheets, calculated);
   const sheetNames = sheets.map((sheet) => sheet.name);
