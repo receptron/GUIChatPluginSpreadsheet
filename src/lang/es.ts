@@ -56,6 +56,14 @@ const es: Messages = {
   filterBlank: "(Vacías)",
   filterMore: (count) => `${count} más; escriba para acotar la lista`,
   filterDone: "Listo",
+  addSheet: "Agregar hoja",
+  sheetMenu: (name) => `Opciones de hoja: ${name}`,
+  renameSheet: "Cambiar nombre",
+  deleteSheet: "Eliminar",
+  moveSheetLeft: "Mover a la izquierda",
+  moveSheetRight: "Mover a la derecha",
+  confirmDeleteSheet: (name) => `¿Eliminar la hoja «${name}»? Las fórmulas que la usan mostrarán #REF!.`,
+  sheetEditRefused: (reason) => `No se cambió: ${reason}.`,
   cellNote: "Nota",
 };
 

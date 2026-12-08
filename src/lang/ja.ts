@@ -54,6 +54,14 @@ const ja: Messages = {
   filterBlank: "（空白）",
   filterMore: (count) => `ほか ${count} 件。入力して絞ってください`,
   filterDone: "完了",
+  addSheet: "シートを追加",
+  sheetMenu: (name) => `シートの操作: ${name}`,
+  renameSheet: "名前を変更",
+  deleteSheet: "削除",
+  moveSheetLeft: "左へ移動",
+  moveSheetRight: "右へ移動",
+  confirmDeleteSheet: (name) => `シート「${name}」を削除しますか？ このシートを参照する数式は #REF! になります。`,
+  sheetEditRefused: (reason) => `変更できません: ${reason}。`,
   cellNote: "メモ",
 };
 
