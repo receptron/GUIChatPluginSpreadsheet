@@ -52,6 +52,8 @@ describe("importedFormula: a stored formula in this engine's spelling", () => {
     assert.equal(read("B2*Rate+rate+Tax.Id", names), "blocked: name Rate,rate,Tax.Id");
     assert.equal(read("_xlfn.LET(_xlpm.rate,2,_xlpm.rate)", names), "=LET(rate,2,rate)");
     assert.equal(read("Rate!A1+1", names), "=Rate!A1+1");
+    assert.equal(read("RATE(0.1,0.05,10)+_xlfn.RATE(1,2,3)", names), "=RATE(0.1,0.05,10)+RATE(1,2,3)");
+    assert.equal(read("TAX.ID(1)", names), "blocked: name TAX.ID");
   });
 });
 

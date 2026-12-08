@@ -47,7 +47,7 @@ function sheetsNote(report: WorkbookImportReport): string {
     ...report.sheets.map(cutNote),
     report.leftOut.length > 0 ? ` Chart sheets and other sheets without cells were left out: ${quoted(report.leftOut)}.` : "",
     legacy > 0
-      ? ` ${counted(legacy, "legacy array formula", "legacy array formulas")} (Ctrl+Shift+Enter) over several cells ${legacy === 1 ? "was" : "were"} kept at the top-left cell, from where the answer spills.`
+      ? ` ${counted(legacy, "legacy array formula", "legacy array formulas")} (Ctrl+Shift+Enter) over several cells ${legacy === 1 ? "was" : "were"} kept at the top-left cell only: its answer spills from there as far as it reaches, rather than filling the range Excel fixed for it.`
       : "",
   ].join("");
 }

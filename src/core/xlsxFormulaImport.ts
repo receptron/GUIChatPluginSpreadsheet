@@ -3,6 +3,7 @@
 // Pure; works on tokens, so text inside a string literal is never changed.
 
 import { formulaTokens, isOther, type FormulaToken } from "../engine/formulaTokens";
+import { isRegisteredFunction } from "./functionList";
 
 /** Why a stored formula cannot be kept: it reads another workbook, an Excel table, or a defined name. */
 export type FormulaBlocker = "external" | "table" | "name";
@@ -64,13 +65,18 @@ function bracketBlocker(tokens: readonly FormulaToken[]): FormulaBlocker | null 
   return tokens[bracket - 1]?.kind === "word" ? "table" : "external";
 }
 
-/** The defined names a formula reads: words that are names of the workbook, but not a LAMBDA parameter or a sheet before `!`. */
+/** Whether the word at `index` is a call of one of the engine's functions (`RATE(`), which a name of the same spelling does not hide. */
+const callsFunction = (tokens: readonly FormulaToken[], index: number): boolean =>
+  isOther(tokens[index + 1], "(") && isRegisteredFunction(withoutPrefix(tokens[index] ?? { kind: "other", text: "" }).text);
+
+/** The defined names a formula reads: words that are names of the workbook, but not a LAMBDA parameter, a sheet before `!`, or a function call. */
 function namesRead(tokens: readonly FormulaToken[], definedNames: ReadonlySet<string>): string[] {
   const read = tokens.filter(
     (token, index) =>
       token.kind === "word" &&
       !PARAMETER_PREFIX.test(token.text) &&
       !isOther(tokens[index + 1], "!") &&
+      !callsFunction(tokens, index) &&
       definedNames.has(withoutPrefix(token).text.toUpperCase()),
   );
   return [...new Set(read.map((token) => withoutPrefix(token).text))];
