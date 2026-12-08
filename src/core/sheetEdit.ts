@@ -5,6 +5,7 @@
 import { withSheetChange, type SheetChange } from "../engine/sheetReferenceEdit";
 import { withRuleFormulasRewritten } from "./conditionalFormatRewrite";
 import { withFormulasRewritten } from "./formulaRewrite";
+import { pivotsAfterSheetChange } from "./pivotShift";
 import { sheetNameProblem } from "./sheetNameRules";
 import type { SpreadsheetSheet } from "./types";
 
@@ -26,13 +27,19 @@ export function withSheetAdded(sheets: readonly SpreadsheetSheet[], after: numbe
 
 const namesOf = (sheets: readonly SpreadsheetSheet[]): string[] => sheets.map((sheet) => sheet.name);
 
-/** The workbook with every formula following `change`: the cells' and the conditional formats'. */
+/** A sheet with its conditional formats' formulas and its pivots' sources following `change`; a list it does not have stays absent. */
+function withAsidesRewritten(sheet: SpreadsheetSheet, sheetNames: readonly string[], change: SheetChange): SpreadsheetSheet {
+  const rewrite = (formula: string): string => withSheetChange(formula, sheetNames, change);
+  const formats = sheet.conditionalFormats === undefined ? {} : { conditionalFormats: withRuleFormulasRewritten(sheet.conditionalFormats, rewrite) };
+  const pivots = sheet.pivots === undefined ? {} : { pivots: pivotsAfterSheetChange(sheet.pivots, sheetNames, change) };
+  return { ...sheet, ...formats, ...pivots };
+}
+
+/** The workbook with every formula following `change`: the cells', the conditional formats' and the pivots' sources. */
 const rewritten = (sheets: readonly SpreadsheetSheet[], change: SheetChange): SpreadsheetSheet[] => {
   const sheetNames = namesOf(sheets);
   const rewrite = (formula: string): string => withSheetChange(formula, sheetNames, change);
-  return withFormulasRewritten(sheets, rewrite).map((sheet) =>
-    sheet.conditionalFormats === undefined ? sheet : { ...sheet, conditionalFormats: withRuleFormulasRewritten(sheet.conditionalFormats, rewrite) },
-  );
+  return withFormulasRewritten(sheets, rewrite).map((sheet) => withAsidesRewritten(sheet, sheetNames, change));
 };
 
 /** The workbook with the sheet at `index` named `to` and every formula naming it following, or why it cannot be. */
