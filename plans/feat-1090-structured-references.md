@@ -1,7 +1,7 @@
 # Excel tables and structured references (#1090)
 
 Part 1: the engine resolves structured references, the tool writes and lists tables, and the xlsx / CSV export writes each
-structured reference as the A1 reference it stands for, so the file answers what the card shows. Part 2 (a follow-up issue):
+structured reference as the A1 reference it stands for, so the file answers what the card shows. Part 2 (#1168):
 the xlsx export writes the tables themselves and keeps the structured-reference formulas.
 
 ## Storage
@@ -58,7 +58,7 @@ sheet written when the table is on another. The header cells are read as stored,
 
 ## Left out
 
-- Writing the tables into the xlsx export (part 2).
+- Writing the tables into the xlsx export (part 2, #1168).
 - A table growing by itself when a row is typed under it: the agent widens `range`.
 - A table without a header row (Excel's `headerRowCount="0"`): every table here has one.
 - Defined names (#1153, not merged when this was written) referring to a table: once both are in, the structured-reference
