@@ -84,6 +84,9 @@
             <span class="min-w-0 flex-1">{{ t.sortedNotice(indexToCol(sortState.col), sortState.direction) }}</span>
             <button :class="SORT_RESET_CLASSES" @click="sortState = null">{{ t.showStoredOrder }}</button>
           </div>
+          <div v-if="sortRefused && mergedAcrossRows" :class="SORT_NOTICE_CLASSES" role="status">
+            <span class="min-w-0 flex-1">{{ t.mergedRowsNoSort }}</span>
+          </div>
           <div v-if="filters.size > 0" :class="SORT_NOTICE_CLASSES" role="status">
             <span class="min-w-0 flex-1">{{ t.filteredNotice(dataRowCount - hiddenRows.size, dataRowCount) }}</span>
             <button :class="SORT_RESET_CLASSES" @click="clearFilters">{{ t.showAllRows }}</button>
@@ -202,6 +205,7 @@ import { nextSort, sortedRowOrder, withRowOrder, withSortMark, type SortState } 
 import { revealDelta, visibleSpan, type Span } from "./revealCell";
 import CellEditorBar from "./CellEditorBar.vue";
 import FilterMenu from "./FilterMenu.vue";
+import { readMerges, spansRows } from "../core/mergedCells";
 import SheetTabs from "./SheetTabs.vue";
 import PivotFieldEditor from "./PivotFieldEditor.vue";
 import { usePivotEditor } from "./usePivotEditor";
@@ -311,8 +315,18 @@ function clearFilters() {
   filters.value = NO_FILTER;
   filterMenuCol.value = null;
 }
+// Sorting or filtering moves or hides single rows, which would cut a block merged across rows, so a sheet with one has neither, as Excel refuses.
+const mergedAcrossRows = computed(() => spansRows(readMerges(resolvedSheets.value[activeSheetIndex.value]?.merges).blocks));
+const sortRefused = ref(false);
+// A sort or filter set before the sheet gained such a block would go on cutting it.
+watch(mergedAcrossRows, (merged) => {
+  if (!merged) return;
+  sortState.value = null;
+  clearFilters();
+});
 watch(activeSheetIndex, () => {
   sortState.value = null;
+  sortRefused.value = false;
   clearFilters();
 });
 
@@ -347,7 +361,8 @@ const sortedHtml = computed(() => {
 const { widths: columnWidths, startDrag, resetColumn, isResizeClick, forgetAll: forgetColumnWidths } = useColumnResize(tableContainer, activeSheetIndex);
 
 const shownHtml = computed(() => {
-  const filtered = withFilterButtons(withoutRows(sortedHtml.value, hiddenRows.value), filters.value, t.value.filterColumn);
+  const rows = withoutRows(sortedHtml.value, hiddenRows.value);
+  const filtered = mergedAcrossRows.value ? rows : withFilterButtons(rows, filters.value, t.value.filterColumn);
   const withHandles = withResizeHandles(filtered);
   return columnWidths.value ? withColumnWidths(withHandles, columnWidths.value) : withHandles;
 });
@@ -459,7 +474,8 @@ function handleHeadingClick(target: EventTarget | null): boolean {
   const heading = target instanceof Element ? target.closest("th") : null;
   const col = heading ? columnFromHeadingId(heading.id) : null;
   if (col === null) return false;
-  sortState.value = nextSort(sortState.value, col);
+  if (mergedAcrossRows.value) sortRefused.value = true;
+  else sortState.value = nextSort(sortState.value, col);
   return true;
 }
 
