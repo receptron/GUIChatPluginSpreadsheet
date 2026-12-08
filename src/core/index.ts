@@ -20,6 +20,7 @@ export type {
   CsvSource,
   SpreadsheetDispatchArgs,
   SpreadsheetFileData,
+  XlsxSource,
 } from "./types";
 
 // Export plugin utilities
