@@ -33,6 +33,8 @@ export interface SpreadsheetSheet {
   conditionalFormats?: unknown;
   /** `true`, or the ranges left unlocked on a protected sheet (sheetProtection.ts). */
   protection?: unknown;
+  /** Pivot tables drawn on the sheet, each recalculated from its source (pivotTables.ts). */
+  pivots?: unknown;
 }
 
 /** `sheets` is the workbook itself, or — when the host gave the plugin
@@ -57,9 +59,16 @@ export interface CsvSheet {
   functions?: CustomFunctionSpec[];
 }
 
+/** An Excel workbook a tool call opens: an .xlsx or .xlsm file under `artifacts/` in the workspace. */
+export interface XlsxSource {
+  file: string;
+}
+
 export interface SpreadsheetArgs {
   title: string;
-  sheets: (SpreadsheetSheet | CsvSheet)[];
+  /** Optional when `xlsx` opens a workbook; then these are added after its sheets. */
+  sheets?: (SpreadsheetSheet | CsvSheet)[];
+  xlsx?: XlsxSource;
   /** Cells whose value the reply explains: `Summary!B4`, or `B4` on the first sheet. */
   explain?: string[];
   /** Cells whose dependents the reply lists: the formula cells that read them, directly or through others. */
