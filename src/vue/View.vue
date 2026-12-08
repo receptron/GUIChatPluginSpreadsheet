@@ -499,6 +499,12 @@ watch(
   },
 );
 
+// Another result is another workbook, even one whose sheets read the same as this one's.
+watch(
+  () => props.selectedResult.uuid,
+  () => editHistory.clear(),
+);
+
 // Reset active sheet if it's out of bounds
 watch(
   () => resolvedSheets.value?.length,
