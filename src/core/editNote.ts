@@ -52,7 +52,7 @@ function movedLine(workbook: Workbook, starts: Place[]): string {
 function changesText(changes: string[]): string {
   const lines = changes.slice(0, EDIT_CHANGES_LISTED).map((change) => `\n- ${change[0]?.toUpperCase() ?? ""}${change.slice(1)}.`);
   const more = changes.length - EDIT_CHANGES_LISTED;
-  return `${lines.join("")}${more > 0 ? `\n- And ${more} more change(s) of that kind.` : ""}`;
+  return `${lines.join("")}${more > 0 ? `\n- And ${more} more change(s).` : ""}`;
 }
 
 /** The reply's account of an edit: what changed and what it moved. */

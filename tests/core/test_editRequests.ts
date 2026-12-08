@@ -3,6 +3,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readEdits } from "../../src/core/editRequests.js";
+import { TOOL_DEFINITION } from "../../src/core/definition.js";
 
 describe("readEdits: readable edits", () => {
   it("reads every op into its edit", () => {
@@ -110,5 +111,10 @@ describe("readEdits: what cannot be read", () => {
 
   it("lists every wrong field of one entry", () => {
     assert.match(readEdits([{ op: "renameSheet" }]).problems[0] ?? "", /"sheet" is missing, not text; "name" is missing, not text/);
+  });
+
+  it('reads "s": null as a write, which the schema allows, to remove a style', () => {
+    assert.deepEqual(readEdits([{ op: "set", cell: "A1", s: null }]).problems, []);
+    assert.match(JSON.stringify(TOOL_DEFINITION.parameters.properties["edits"]), /"s":\{"oneOf":\[.*\{"type":"null"/);
   });
 });

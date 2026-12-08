@@ -160,7 +160,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
             name: { type: "string" },
             v: { oneOf: [{ type: "string" }, { type: "number" }, { type: "boolean" }] },
             f: { type: "string" },
-            s: CELL_STYLE_SCHEMA,
+            s: { oneOf: [CELL_STYLE_SCHEMA, { type: "null", description: "Removes the cell's style." }] },
             rows: { type: "array", items: { type: "array" } },
           },
           required: ["op"],

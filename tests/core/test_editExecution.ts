@@ -76,7 +76,15 @@ describe("editing a saved workbook", () => {
     const clears = Array.from({ length: EDIT_CHANGES_LISTED + 4 }, () => ({ op: "clear", range: "Data!D1:D2" }));
     const result = await pluginCore.execute(hostContext(filesWith()), editArgs(clears));
     assert.equal(result.message.match(/- Cleared Data!D1:D2\./g)?.length, EDIT_CHANGES_LISTED);
-    assert.match(result.message, /- And 4 more change\(s\) of that kind\./);
+    assert.match(result.message, /- And 4 more change\(s\)\./);
+  });
+
+  it("counts the changes past the listed ones without naming their kind, since they may be of another", async () => {
+    const added = Array.from({ length: EDIT_CHANGES_LISTED }, (_, index) => ({ op: "addSheet", name: `New${index}` }));
+    const edits = [...added, { op: "clear", range: "Data!D1:D2" }];
+    const result = await pluginCore.execute(hostContext(filesWith()), editArgs(edits));
+    assert.match(result.message, /- And 1 more change\(s\)\./);
+    assert.doesNotMatch(result.message, /of that kind/);
   });
 
   it("counts a cleared cell's readers as moved, and says when nothing reads what changed", async () => {
