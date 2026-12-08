@@ -1,5 +1,6 @@
 // Rows of a table that hold the same values, compared as DROPDUPLICATES compares them, so the rows a
-// profile calls duplicates are the rows DROPDUPLICATES over the same table drops. Pure.
+// profile calls duplicates are the rows DROPDUPLICATES over the same table drops, empty rows apart:
+// DROPDUPLICATES keeps one of several, but an empty row is a gap, not a row entered twice. Pure.
 
 import { exactIdentity } from "../engine/functions/table-reshape-math";
 import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";

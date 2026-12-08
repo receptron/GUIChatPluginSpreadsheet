@@ -225,12 +225,14 @@ describe("presentSpreadsheet with profile", () => {
 const POOL: StorableCell[] = [{ v: 1 }, { v: 2 }, { v: "a" }, { v: "A" }, { v: true }, null, { v: "=1" }, { v: '="a"' }, { v: "" }];
 const DUP_SEED = Number(process.env.DUP_SEED ?? Date.now() % 1_000_000);
 
-describe(`the rows the profile calls duplicates are the ones DROPDUPLICATES drops (seed ${DUP_SEED})`, () => {
+describe(`the rows the profile calls duplicates are the ones DROPDUPLICATES drops, empty rows apart (seed ${DUP_SEED})`, () => {
   it("for generated tables", () => {
     const random = seededRandom(DUP_SEED);
     Array.from({ length: 300 }).forEach((_, trial) => {
       const rowCount = 1 + Math.floor(random() * 8);
-      const body = Array.from({ length: rowCount }, () => [{ v: pick(random, [1, 2]) }, pick(random, POOL), pick(random, POOL)]);
+      const body: StorableCell[][] = Array.from({ length: rowCount }, () =>
+        random() < 0.2 ? [null, null, null] : [{ v: pick(random, [1, 2]) }, pick(random, POOL), pick(random, POOL)],
+      );
       const table = sheet([[{ v: "A" }, { v: "B" }, { v: "C" }], ...body]);
       const workbook = calculatedWorkbook([table, sheet([[{ v: `=DROPDUPLICATES(S!A2:C${rowCount + 1})` }]], "D")], NO_CUSTOM_FUNCTIONS);
       const [profiled] = dataProfile(workbook, { sheets: ["S"] }).sheets;
@@ -246,17 +248,18 @@ describe(`the rows the profile calls duplicates are the ones DROPDUPLICATES drop
                 .map(Number);
         }),
       );
-      const kept = body.map((_, index) => index + 2).filter((row) => !dropped.has(row));
-      const keptValues = kept.map((row) => workbook.calculated[0]?.[row - 1]?.slice(0, 3).map((value) => (value === null || value === undefined ? "" : value)));
-      const spilled = (workbook.calculated[1] ?? [])
-        .slice(0, kept.length)
-        .map((row) => row.slice(0, 3).map((value) => (value === null || value === undefined ? "" : value)));
+      // DROPDUPLICATES keeps the first of several empty rows; the profile names none of them.
+      const isEmpty = (index: number): boolean => body[index]?.every((cell) => cell === null) ?? false;
+      const firstEmpty = body.findIndex((_, index) => isEmpty(index));
+      const kept = body
+        .map((_, index) => index)
+        .filter((index) => !isEmpty(index) || index === firstEmpty)
+        .map((index) => index + 2)
+        .filter((row) => !dropped.has(row));
+      const three = (row: readonly unknown[] | undefined): unknown[] => [0, 1, 2].map((col) => row?.[col] ?? "");
+      const keptValues = kept.map((row) => three(workbook.calculated[0]?.[row - 1]));
+      const spilled = (workbook.calculated[1] ?? []).map(three);
       assert.deepEqual(spilled, keptValues, `trial ${trial}: ${JSON.stringify(body)}`);
-      assert.equal(
-        (workbook.calculated[1] ?? []).filter((row) => row.some((value) => value !== null && value !== undefined && value !== "")).length,
-        kept.length,
-        `trial ${trial}`,
-      );
     });
   });
 });
