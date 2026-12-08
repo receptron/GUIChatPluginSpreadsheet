@@ -51,6 +51,14 @@ describe("shiftedNotes", () => {
   it("keeps what it cannot read as written, and anything not a list", () => {
     const odd = ["B2", { text: "no cell" }, { cell: 5, text: "x" }, { cell: "not a cell", text: "y" }];
     assert.deepEqual(shiftedNotes(odd, HOME, change("row", "insert", 1)), odd);
+    const notOneCell = [
+      { cell: "B2:C4", text: "range" },
+      { cell: "T!B2", text: "other sheet" },
+      { cell: "B:B", text: "column" },
+      { cell: "2:2", text: "row" },
+    ];
+    assert.deepEqual(shiftedNotes(notOneCell, HOME, change("row", "insert", 2)), notOneCell);
+    assert.deepEqual(shiftedNotes(notOneCell, HOME, change("column", "delete", 2)), notOneCell);
     assert.equal(shiftedNotes(undefined, HOME, change("row", "insert", 1)), undefined);
     assert.deepEqual(shiftedNotes({ cell: "B2" }, HOME, change("row", "insert", 1)), { cell: "B2" });
   });
