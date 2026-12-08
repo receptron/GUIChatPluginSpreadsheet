@@ -12,8 +12,8 @@
       >
         <span :class="PIVOT_ZONE_TITLE_CLASSES">{{ t.pivotFieldList }}</span>
         <span
-          v-for="field in fields"
-          :key="field"
+          v-for="(field, place) in fields"
+          :key="`${place}:${field}`"
           :class="PIVOT_CHIP_CLASSES"
           draggable="true"
           :data-pivot-field="field"
@@ -48,7 +48,7 @@
             <span v-if="areas.values.length === 0" class="text-[12px] italic text-[var(--ss-muted)]">{{ t.pivotDropHere }}</span>
             <span
               v-for="(value, index) in areas.values"
-              :key="`${value.field}:${value.function}`"
+              :key="`${index}:${value.field}`"
               :class="PIVOT_CHIP_CLASSES"
               draggable="true"
               :data-pivot-field="value.field"
