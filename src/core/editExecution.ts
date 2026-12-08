@@ -10,6 +10,7 @@ import { isSpreadsheetArtifactPath, toArtifactsRelative } from "./paths";
 import { readEdits, type WorkbookEdit } from "./editRequests";
 import { applyWorkbookEdits, type WorkbookEditResult } from "./workbookEdits";
 import { editNote } from "./editNote";
+import { editProblemsText } from "./editProblems";
 import { mergedCellsNote, withWorkbookMerges } from "./mergedCells";
 import type { SpreadsheetEditArgs, SpreadsheetSheet, SpreadsheetToolData } from "./types";
 
@@ -30,7 +31,7 @@ async function editFile(artifacts: FileOps, path: string, edits: WorkbookEdit[],
     const version = await contentVersion(current);
     if (isStaleBase(baseVersion, version)) return { kind: "conflict", version };
     const outcome = applyWorkbookEdits(parseSheetsText(current, path), edits);
-    if (!outcome.ok) throw new Error(`Did not edit ${path}, and nothing was written: ${outcome.problems.join("; ")}.`);
+    if (!outcome.ok) throw new Error(`Did not edit ${path}, and nothing was written: ${editProblemsText(outcome.problems, "; ")}.`);
     checks.validate(outcome.sheets);
     // As a create does: a value written into a merged block's covered cell is dropped, and said so.
     const { sheets, reports } = withWorkbookMerges(outcome.sheets);
@@ -66,7 +67,7 @@ export async function executeSpreadsheetEdit(
   if (!isSpreadsheetArtifactPath(path))
     throw new Error("path must be the saved workbook's .json file under artifacts/spreadsheets/, as the reply that created it names it.");
   const edits = readEdits(args.edits);
-  if (edits.problems.length > 0) throw new Error(`Did not edit ${path}, and nothing was written: ${edits.problems.join(" ")}`);
+  if (edits.problems.length > 0) throw new Error(`Did not edit ${path}, and nothing was written: ${editProblemsText(edits.problems, " ")}`);
   const edited = await editFile(artifacts, path, edits.requests, baseVersion, checks);
   if (edited.kind === "conflict") return { message: conflictMessage(path, baseVersion ?? "", edited.version) };
   const title = args.title || path;

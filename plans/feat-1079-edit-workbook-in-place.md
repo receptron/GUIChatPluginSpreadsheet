@@ -43,6 +43,7 @@ What changed (cells written, ranges cleared, sheets added / renamed with the cou
 - `src/core/workbookEdits.ts` — `applyWorkbookEdits(sheets, edits)`: the edited sheets and what changed, or the problems (pure, no I/O).
 - `src/core/editNote.ts` — the reply's account of the change and the recalculated values.
 - `src/core/editExecution.ts` — lock, version check, read, apply, validate, write.
+- `src/core/editProblems.ts` — the problems a refusal names, bounded in number and length, the rest counted (pure).
 - `dependentCells.ts` — the walk takes several starting cells.
 - `definition.ts` — `path`, `baseVersion`, `edits`; `sheets` no longer required. `SYSTEM_PROMPT` tells the model to prefer edits over resending.
 

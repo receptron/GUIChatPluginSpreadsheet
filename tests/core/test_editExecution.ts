@@ -197,6 +197,23 @@ describe("an edit refused with nothing written", () => {
     });
   });
 
+  it("keeps a refusal of many or long malformed edits bounded, writing nothing", async () => {
+    const files = filesWith();
+    const before = files.store.get(relPath);
+    const many = Array.from({ length: 20000 }, () => ({ op: "bad" }));
+    const manyRefusal = pluginCore.execute(hostContext(files), editArgs(many));
+    await assert.rejects(
+      manyRefusal,
+      (error: unknown) => error instanceof Error && error.message.length < 5000 && /and 19990 more problem\(s\)/.test(error.message),
+    );
+    const longName = [
+      { op: "set", cell: "A1", v: 1 },
+      { op: "deleteSheet", sheet: "q".repeat(100000) },
+    ];
+    await assert.rejects(pluginCore.execute(hostContext(files), editArgs(longName)), (error: unknown) => error instanceof Error && error.message.length < 5000);
+    assert.equal(files.store.get(relPath), before);
+  });
+
   it("refuses sheets or xlsx given beside path", async () => {
     const withSheets = editArgs([{ op: "set", cell: "A1", v: 1 }]);
     Object.assign(withSheets, { sheets: book });
