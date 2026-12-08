@@ -93,8 +93,7 @@ export const SHEET_RENAME_INPUT_CLASSES =
   "h-7 w-32 rounded-md border border-[var(--ss-accent)] bg-[var(--ss-bg)] px-2 text-[13px] font-medium text-[var(--ss-text)] outline-none";
 
 /** A sheet tab's menu: rename, delete, move. */
-export const SHEET_MENU_CLASSES =
-  "fixed z-20 flex min-w-36 flex-col rounded-md border border-[var(--ss-border)] bg-[var(--ss-bg)] py-1 text-[13px] shadow-lg";
+export const SHEET_MENU_CLASSES = "fixed z-20 flex min-w-36 flex-col rounded-md border border-[var(--ss-border)] bg-[var(--ss-bg)] py-1 text-[13px] shadow-lg";
 
 export const SHEET_MENU_ITEM_CLASSES =
   "border-none bg-transparent px-3 py-1.5 text-left text-[var(--ss-text)] hover:bg-[var(--ss-bg-hover)] disabled:cursor-default disabled:text-[var(--ss-muted)] disabled:hover:bg-transparent";
