@@ -1,0 +1,40 @@
+// The rows or columns an edit names, as a person selects them in Excel before inserting or deleting:
+// `Data!5:7` (rows 5 to 7 of Data), `B:C`, `Data!4` or `D` (one row or column, on the first sheet when
+// no sheet is named). Inserting at `5:7` puts three new rows there; deleting `5:7` removes those three. Pure.
+
+import { formulaTokens } from "../engine/formulaTokens";
+import { referenceAt, type AxisPart } from "../engine/formulaReferenceSpans";
+import type { SheetAxisChange } from "../engine/referenceShift";
+import { sameSheetName } from "../engine/sheetNames";
+
+/** Rows or columns named in an edit: the sheet as written (null for the first sheet), the first one, and how many. */
+export interface AxisRange {
+  sheet: string | null;
+  at: number;
+  count: number;
+}
+
+const EXAMPLES: Readonly<Record<SheetAxisChange["axis"], string>> = { row: "Data!5:7 or 5", column: "Data!B:C or B" };
+
+/** `written` with a lone row or column made a span of one (`Data!5` → `Data!5:5`). */
+function asSpan(written: string): string {
+  const text = written.trim();
+  // A sheet's name cannot hold `:`, so one anywhere is the span's own.
+  return text.includes(":") ? text : `${text}:${text.slice(text.lastIndexOf("!") + 1)}`;
+}
+
+/** The rows or columns `written` names, or why it names none. */
+export function axisRangeOf(written: string, axis: SheetAxisChange["axis"]): AxisRange | string {
+  const tokens = formulaTokens(asSpan(written));
+  const reference = referenceAt(tokens, 0);
+  const problem = `"${written}" is not ${axis === "row" ? "rows" : "columns"} such as ${EXAMPLES[axis]}`;
+  if (reference === null || reference.end === null || reference.length !== tokens.length) return problem;
+  const parts = [reference.start.atom, reference.end.atom];
+  const along = parts.map((atom): AxisPart | undefined => (axis === "row" ? atom.row : atom.column));
+  const [first, last] = along;
+  if (first === undefined || last === undefined || parts.some((atom) => (axis === "row" ? atom.column : atom.row) !== undefined)) return problem;
+  const sheets = [...reference.start.sheets, ...reference.end.sheets];
+  if (sheets.length > 1 && sheets.some((sheet) => !sameSheetName(sheet, sheets[0] ?? sheet))) return `"${written}" names more than one sheet`;
+  const [low, high] = [Math.min(first.index, last.index), Math.max(first.index, last.index)];
+  return { sheet: sheets[0] ?? null, at: low, count: high - low + 1 };
+}
