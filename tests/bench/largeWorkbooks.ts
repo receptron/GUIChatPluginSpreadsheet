@@ -130,6 +130,20 @@ const loopedExpressions = (rows: number): SheetData[] => [
   { name: "Lr", data: [[formula("=Lp!C1")]] },
 ];
 
+/** FILTERs over full columns keeping only rows above the sheet's end: the filtered rows spilled, summed and counted. */
+const filteredColumns = (rows: number): SheetData[] => [
+  {
+    name: "F",
+    data: rowNumbers(rows).map((r) => [
+      `g${r % KEY_GROUPS}`,
+      (r * VALUE_STEP) % VALUE_MODULUS,
+      r === 1 ? formula(`=SUM(FILTER(${fullColumn("B")},${fullColumn("A")}="g1"))`) : null,
+      r === 1 ? formula(`=ROWS(FILTER(${fullColumn("A")},${fullColumn("B")}>5,0))`) : null,
+      r === 1 ? formula(`=FILTER(${fullColumn("B")},${fullColumn("B")}>${VALUE_MODULUS - 2})`) : null,
+    ]),
+  },
+];
+
 /** Whole-column references on another sheet, read for their size, at one place, and summed, per row. */
 const wholeColumns = (rows: number): SheetData[] => [
   { name: "W", data: rowNumbers(rows).map((r) => [r, (r * VALUE_STEP) % VALUE_MODULUS]) },
@@ -154,6 +168,7 @@ const SHAPES: Record<string, (rows: number) => SheetData[]> = {
   spills,
   hugeExpressions,
   loopedExpressions,
+  filteredColumns,
   wholeColumns,
 };
 
