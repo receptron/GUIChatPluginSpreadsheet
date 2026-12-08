@@ -64,6 +64,22 @@ describe("writtenCell", () => {
   });
 });
 
+describe("applyWorkbookEdits: what a sheet holds besides its cells", () => {
+  it("keeps a sheet's conditional formats and functions through a write and a rename", () => {
+    const conditionalFormats = [{ range: "A1:A9", type: "cellValue", operator: ">", value: 1, fill: "#FFC7CE" }];
+    const functions = [{ name: "DOUBLE", params: ["x"], body: "return x * 2;" }];
+    const sheets: SpreadsheetSheet[] = [{ name: "S", data: [[{ v: 1 }]], conditionalFormats, functions }];
+    const result = applied(
+      [
+        { op: "set", cell: "A1", v: 2 },
+        { op: "renameSheet", sheet: "S", name: "U" },
+      ],
+      sheets,
+    );
+    assert.deepEqual(result.sheets[0], { name: "U", data: [[{ v: 2 }]], conditionalFormats, functions });
+  });
+});
+
 describe("applyWorkbookEdits: cell styles", () => {
   const styled = (): SpreadsheetSheet[] => [
     { name: "S", data: [[{ v: 1, s: { bold: true } }, { v: 2 }]] },

@@ -56,4 +56,4 @@ What changed (cells written, ranges cleared, sheets added / renamed with the cou
 
 ## Out of scope
 
-Inserting and deleting rows and columns with references adjusted is #1099; once it lands it becomes more ops here. Defined names (#1080) naming a renamed sheet are not rewritten here.
+Inserting and deleting rows and columns with references adjusted is #1099; once it lands it becomes more ops here. Defined names (#1080) and conditional-format formulas (#1171) naming a renamed sheet are not rewritten here.
