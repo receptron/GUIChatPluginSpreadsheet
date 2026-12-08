@@ -60,6 +60,44 @@ describe("withSheetRenamed", () => {
   });
 });
 
+describe("conditional formats on a rename or delete", () => {
+  const rule = (fields: Record<string, unknown>): Record<string, unknown> => ({ type: "formula", range: "A1:A3", style: { bold: true }, ...fields });
+  const book = (): SpreadsheetSheet[] => [
+    { name: "Data", data: [[1]], conditionalFormats: [rule({ formula: "A1>0" })] },
+    {
+      name: "Sums",
+      data: [[2]],
+      conditionalFormats: [
+        rule({ formula: "=Data!A1>0" }),
+        rule({ formula: "'Data'!$A$1<A1" }),
+        rule({ type: "cellIs", value: "=Data!A1", value2: "Data!A1" }),
+        "junk",
+      ],
+    },
+  ];
+
+  it("rewrites every rule formula that names the renamed sheet, `value` text not written with = left alone", () => {
+    const renamed = sheetsOrProblem(withSheetRenamed(book(), 0, "My data"));
+    assert.deepEqual(renamed[1]?.conditionalFormats, [
+      rule({ formula: "='My data'!A1>0" }),
+      rule({ formula: "'My data'!$A$1<A1" }),
+      rule({ type: "cellIs", value: "='My data'!A1", value2: "Data!A1" }),
+      "junk",
+    ]);
+    assert.deepEqual(renamed[0]?.conditionalFormats, [rule({ formula: "A1>0" })]);
+  });
+
+  it("turns a rule formula's reference to the deleted sheet into #REF!", () => {
+    const remaining = sheetsOrProblem(withSheetDeleted(book(), 0));
+    assert.deepEqual(remaining[0]?.conditionalFormats, [
+      rule({ formula: "=#REF!>0" }),
+      rule({ formula: "#REF!<A1" }),
+      rule({ type: "cellIs", value: "=#REF!", value2: "Data!A1" }),
+      "junk",
+    ]);
+  });
+});
+
 describe("withSheetDeleted", () => {
   it("drops the sheet, turns references to it into #REF!, and narrows a 3-D span", () => {
     const sheets = [sheet("Jan", [[1]]), sheet("Feb", [[2]]), sheet("Sum", [["=Jan!A1+1", "=SUM(Jan:Feb!A1)", "=Feb!A1"]])];

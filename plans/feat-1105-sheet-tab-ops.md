@@ -35,7 +35,9 @@ sheet-prefix reader `prefixAt`, exported for this), so the two edits read refere
 of `sheetNameRules.ts`, plus a case-insensitive clash with another sheet). Delete refuses the last
 sheet, and carries the deleted sheet's `functions` to a remaining sheet, since a workbook's functions
 are workbook-wide. Formula rewriting over every cell of every sheet is shared with #1099's
-`axisEdit.ts` through one helper.
+`axisEdit.ts` through one helper. Conditional-format rule formulas (`formula`, and `value` / `value2`
+written with `=`) are rewritten the same way (`conditionalFormatRewrite.ts`, shared with
+`conditionalFormatShift.ts`).
 
 ### View
 

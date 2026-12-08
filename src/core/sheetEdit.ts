@@ -3,6 +3,7 @@
 // (sheetReferenceEdit.ts), and a reorder rewrites nothing, since a 3-D span is read by tab position. Pure.
 
 import { withSheetChange, type SheetChange } from "../engine/sheetReferenceEdit";
+import { withRuleFormulasRewritten } from "./conditionalFormatRewrite";
 import { withFormulasRewritten } from "./formulaRewrite";
 import { sheetNameProblem } from "./sheetNameRules";
 import type { SpreadsheetSheet } from "./types";
@@ -25,9 +26,13 @@ export function withSheetAdded(sheets: readonly SpreadsheetSheet[], after: numbe
 
 const namesOf = (sheets: readonly SpreadsheetSheet[]): string[] => sheets.map((sheet) => sheet.name);
 
+/** The workbook with every formula following `change`: the cells' and the conditional formats'. */
 const rewritten = (sheets: readonly SpreadsheetSheet[], change: SheetChange): SpreadsheetSheet[] => {
   const sheetNames = namesOf(sheets);
-  return withFormulasRewritten(sheets, (formula) => withSheetChange(formula, sheetNames, change));
+  const rewrite = (formula: string): string => withSheetChange(formula, sheetNames, change);
+  return withFormulasRewritten(sheets, rewrite).map((sheet) =>
+    sheet.conditionalFormats === undefined ? sheet : { ...sheet, conditionalFormats: withRuleFormulasRewritten(sheet.conditionalFormats, rewrite) },
+  );
 };
 
 /** The workbook with the sheet at `index` named `to` and every formula naming it following, or why it cannot be. */
