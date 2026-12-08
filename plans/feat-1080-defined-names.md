@@ -46,7 +46,9 @@ An error literal (`#N/A`, `#REF!`) is skipped whole by the binding, so its lette
 - `calculator.ts` / `evaluator.ts` / `evaluatorContext.ts` / `sheetEvaluation.ts`: the two hooks.
 - `src/core`: the schema and system prompt, the reply's list of names and problems, `explain` / `dependents` reading through names,
   and one `toEngineSheet` carrying names for every calculation.
-- `src/core/axisEdit.ts`: inserting or deleting rows or columns moves a name's definition with the cells, as it moves formulas.
+- `src/core/formulaRewrite.ts`: every structural edit (rows or columns inserted or deleted, a sheet renamed or deleted) rewrites a
+  name's definition written as a formula, as it rewrites formulas. `src/core/sheetEdit.ts`: a deleted sheet's workbook names pass to
+  the sheet before it (its references to the deleted sheet `#REF!`), as its functions do; its sheet names go with it, as in Excel.
 
 ## Verification
 
