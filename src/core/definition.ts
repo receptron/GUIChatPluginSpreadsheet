@@ -3,6 +3,7 @@
  */
 
 import type { ToolDefinition } from "gui-chat-protocol";
+import { MAX_CSV_CELLS, MAX_CSV_MB } from "./csvImport";
 
 export const TOOL_NAME = "presentSpreadsheet";
 
@@ -19,7 +20,8 @@ export const TOOL_DEFINITION: ToolDefinition = {
       },
       sheets: {
         type: "array",
-        description: "Sheets to render as spreadsheet tabs. Each sheet includes a name and 2D array of cells (rows x columns).",
+        description:
+          "Sheets to render as spreadsheet tabs. Each sheet includes a name and either a 2D array of cells (rows x columns) in data, or csv to load its cells from a CSV or TSV file.",
         items: {
           type: "object",
           properties: {
@@ -53,6 +55,22 @@ export const TOOL_DEFINITION: ToolDefinition = {
                 },
               },
             },
+            csv: {
+              type: "object",
+              description: `Optional, in place of data: load the sheet's cells from CSV or TSV, e.g. {"file": "artifacts/data/sales.csv"} or {"text": "Region,Sales\\nEast,100\\n"}. Row 1 is the file's first row (its header, if it has one). Quoting follows RFC 4180. A plain number becomes a number and TRUE/FALSE a logical; a date stays its text, which reads as a date; a code with a leading zero (007) or a number of more than 15 digits stays text, as does anything else; a field starting with = is a formula. Formulas on other sheets can read it like any sheet. At most ${MAX_CSV_CELLS.toLocaleString("en-US")} cells are loaded; the reply gives the rows and columns loaded, and says when a file was cut short.`,
+              properties: {
+                file: {
+                  type: "string",
+                  description: `A .csv, .tsv or .txt file under artifacts/ in the workspace, e.g. artifacts/data/sales.csv (at most ${MAX_CSV_MB} MB). Give file or text, not both.`,
+                },
+                text: { type: "string", description: "The CSV text itself, for data you already hold." },
+                delimiter: {
+                  type: "string",
+                  enum: [",", "\t", ";", "|"],
+                  description: "Optional. The field separator; detected from the first row when left out (a .tsv file is tab-separated).",
+                },
+              },
+            },
             functions: {
               type: "array",
               description:
@@ -73,7 +91,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
               },
             },
           },
-          required: ["name", "data"],
+          required: ["name"],
         },
       },
       explain: {
@@ -112,4 +130,4 @@ export const TOOL_DEFINITION: ToolDefinition = {
   },
 };
 
-export const SYSTEM_PROMPT = `Use ${TOOL_NAME} whenever the user needs a spreadsheet-style table, multi-step math, or dynamic what-if analysis—do not summarize in text. Build LIVE sheets where every cell is an object {"v": value, "f": format}. For formulas, set "v" to a string starting with "=" (e.g., {"v": "=B2*1.05", "f": "$#,##0.00"}). For dates, use date strings like "01/15/2025" or date formulas like "=TODAY()" or "=DATE(2025,1,15)". The spreadsheet auto-parses common date formats (MM/DD/YYYY, YYYY-MM-DD, DD-MMM-YYYY) into date serial numbers for calculations. Date arithmetic works: "=B2-TODAY()" calculates days between dates. Inside a formula, write a date as DATE(2025,1,15) or a cell reference, not in quotes: as in Excel, "01/15/2025" written in a formula is text, so comparing it with a date cell is FALSE. Never pre-calculate; let the spreadsheet compute using cell refs, functions (SUM, AVERAGE, IF, TODAY, DATE, DATEDIF, etc.), and arithmetic. Standard formats: "$#,##0.00" currency, "#,##0" integer, "0.00%" percent, "0.00" decimal, "MM/DD/YYYY" date, "DD-MMM-YYYY" date, "YYYY-MM-DD" ISO date. Format is optional for plain text/numbers. When an analysis needs a method no built-in function has, define it once in the sheet's "functions" and call it from formulas, rather than pasting a computed number: it then recalculates when the data changes. Google Sheets functions work too, so a formula written from Sheets habit calculates: text and array functions (SPLIT, JOIN, REGEXMATCH, FLATTEN, SORTN, ARRAY_CONSTRAIN, ARRAYFORMULA, QUERY), counting and statistics functions (COUNTUNIQUE, COUNTUNIQUEIFS, ISBETWEEN, AVERAGE.WEIGHTED, MARGINOFERROR), conversion functions (EPOCHTODATE, TO_DATE, TO_PERCENT, TO_DOLLARS, TO_PURE_NUMBER, TO_TEXT) and operator functions (ADD, MINUS, MULTIPLY, DIVIDE, EQ, NE, GT, GTE, LT, LTE, UMINUS, UPLUS, UNARY_PERCENT). pandas-style analysis takes one formula too: summary functions (DESCRIBE, VALUECOUNTS, CORRMATRIX, GROUPBY, PIVOTBY), series functions (CUMSUM, CUMPROD, FILLNA, INTERPOLATE, DIFF, PCTCHANGE, ROLLING, SHIFT, RANKS, EMA, ZSCORE, OUTLIERS, AUTOCORREL, DECOMPOSE) over a row or column and binning functions (CUT, QCUT), e.g. =DESCRIBE(A1:C100, TRUE), =VALUECOUNTS(B2:B100), =FILLNA(B2:B100, "ffill"), =ROLLING(B2:B100, 7, AVERAGE), =CUT(B2:B100, {0,18,65,120}).`;
+export const SYSTEM_PROMPT = `Use ${TOOL_NAME} whenever the user needs a spreadsheet-style table, multi-step math, or dynamic what-if analysis—do not summarize in text. Build LIVE sheets where every cell is an object {"v": value, "f": format}. For formulas, set "v" to a string starting with "=" (e.g., {"v": "=B2*1.05", "f": "$#,##0.00"}). For dates, use date strings like "01/15/2025" or date formulas like "=TODAY()" or "=DATE(2025,1,15)". The spreadsheet auto-parses common date formats (MM/DD/YYYY, YYYY-MM-DD, DD-MMM-YYYY) into date serial numbers for calculations. Date arithmetic works: "=B2-TODAY()" calculates days between dates. Inside a formula, write a date as DATE(2025,1,15) or a cell reference, not in quotes: as in Excel, "01/15/2025" written in a formula is text, so comparing it with a date cell is FALSE. Never pre-calculate; let the spreadsheet compute using cell refs, functions (SUM, AVERAGE, IF, TODAY, DATE, DATEDIF, etc.), and arithmetic. Standard formats: "$#,##0.00" currency, "#,##0" integer, "0.00%" percent, "0.00" decimal, "MM/DD/YYYY" date, "DD-MMM-YYYY" date, "YYYY-MM-DD" ISO date. Format is optional for plain text/numbers. To work on data that arrives as a CSV or TSV file (an export, a log, an API dump), load it into a sheet with "csv": {"file": "artifacts/…/x.csv"} instead of writing its rows as cells, then build formulas on other sheets that read it. When an analysis needs a method no built-in function has, define it once in the sheet's "functions" and call it from formulas, rather than pasting a computed number: it then recalculates when the data changes. Google Sheets functions work too, so a formula written from Sheets habit calculates: text and array functions (SPLIT, JOIN, REGEXMATCH, FLATTEN, SORTN, ARRAY_CONSTRAIN, ARRAYFORMULA, QUERY), counting and statistics functions (COUNTUNIQUE, COUNTUNIQUEIFS, ISBETWEEN, AVERAGE.WEIGHTED, MARGINOFERROR), conversion functions (EPOCHTODATE, TO_DATE, TO_PERCENT, TO_DOLLARS, TO_PURE_NUMBER, TO_TEXT) and operator functions (ADD, MINUS, MULTIPLY, DIVIDE, EQ, NE, GT, GTE, LT, LTE, UMINUS, UPLUS, UNARY_PERCENT). pandas-style analysis takes one formula too: summary functions (DESCRIBE, VALUECOUNTS, CORRMATRIX, GROUPBY, PIVOTBY), series functions (CUMSUM, CUMPROD, FILLNA, INTERPOLATE, DIFF, PCTCHANGE, ROLLING, SHIFT, RANKS, EMA, ZSCORE, OUTLIERS, AUTOCORREL, DECOMPOSE) over a row or column and binning functions (CUT, QCUT), e.g. =DESCRIBE(A1:C100, TRUE), =VALUECOUNTS(B2:B100), =FILLNA(B2:B100, "ffill"), =ROLLING(B2:B100, 7, AVERAGE), =CUT(B2:B100, {0,18,65,120}).`;

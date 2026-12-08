@@ -35,11 +35,11 @@ A field becomes the value a cell typed with that text holds in this engine (the 
 | field | cell |
 |---|---|
 | empty | blank |
-| plain number (`-1.5`, `2e3`) | number, read as a typed literal (first 15 significant digits) |
+| plain number (`-1.5`, `2e3`) | number, read exactly as JavaScript and pandas read it (an export's shortest round-trip form comes back unchanged) |
 | `TRUE` / `FALSE`, any case | logical |
 | starts with `=` | formula, as Excel opens a CSV |
 | a date (`2025-01-15`, `01/15/2025`) | the text, which the engine reads as a date, as the editor stores it |
-| leading-zero code (`007`), more than 15 significant digits | text |
+| leading-zero code (`007`), a whole number with more digits than a number holds exactly (an ID) | text |
 | anything else (`1,200`, `$5`, `25%`, `NA`) | text |
 
 Convention followed: Excel's CSV open with Excel 365's *Automatic data conversion* options set to
@@ -57,7 +57,7 @@ followed. Grouped, currency and percent texts stay text as in pandas; the reply'
 - Values: numbers in JavaScript's shortest round-trip form, a number shown as a date or time as
   `yyyy-mm-dd` / `yyyy-mm-dd hh:mm:ss` (which the import and the engine read back as the same
   serial), TRUE/FALSE, errors as their code, text as is.
-- Shift+click writes formulas instead of their values (the title says so).
+- Shift+click writes formulas instead of their values (the title says so). The click handler is a factory in `src/vue/csvDownload.ts` so it is tested without a browser.
 - Pure grid building in `src/vue/sheetCsv.ts`; writing in `src/core/csvWrite.ts` (shared with the
   TSV a copy writes).
 
@@ -66,9 +66,9 @@ followed. Grouped, currency and percent texts stay text as in pandas; the reply'
 - Unit tests both directions: RFC 4180 cases, BOM, CRLF/LF/CR, TSV, delimiter detection, malformed
   input (unbalanced quotes, ragged rows, empty file, a huge field, mixed newlines).
 - Round-trip property over generated grids with a printed seed: grid → CSV → parse → same grid.
-- Python reference: `tests/core/fixtures/csv/generate.py` writes generated CSV files with Python's
+- Python reference: `tests/tools/generate_csv_reference.py` writes generated CSV files with Python's
   `csv` writer and records `csv.reader`'s rows, and a `pandas.DataFrame.to_csv(index=False)` file with
   the frame's values; the tests compare the parser and the typed import to them.
-- View wiring: vitest renders the View and checks the button, and the download composable is
-  tested with a fake sink. No browser check: this machine has no Chromium.
+- View wiring: vitest renders the View on the server and checks the button and its tooltip, checks
+  the template binds its click to the handler, and calls the handler with a fake download. No browser check: this machine has no Chromium.
 - Mutation check on the parser and typing rules.

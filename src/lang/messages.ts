@@ -4,6 +4,9 @@ export interface Messages {
   untitled: string;
   sheetCount(count: number): string;
   excel: string;
+  csv: string;
+  /** The CSV button's tooltip: what it downloads, and that Shift downloads formulas. */
+  csvTitle: string;
   valuePlaceholder: string;
   valueOrFormulaPlaceholder: string;
   formatPlaceholder: string;
