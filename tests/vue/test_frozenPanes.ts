@@ -26,22 +26,22 @@ describe("pinnedLayer", () => {
   });
 });
 
-describe("unpinCells", () => {
-  const fakeCell = (properties: Record<string, string>, classes: string[]) => {
-    const style = new Map(Object.entries(properties));
-    const classSet = new Set(classes);
-    return {
-      style: {
-        removeProperty: (property: string): string => {
-          style.delete(property);
-          return "";
-        },
+const fakeCell = (properties: Record<string, string>, classes: string[]) => {
+  const style = new Map(Object.entries(properties));
+  const classSet = new Set(classes);
+  return {
+    style: {
+      removeProperty: (property: string): string => {
+        style.delete(property);
+        return "";
       },
-      classList: { remove: (...tokens: string[]): void => tokens.forEach((token) => classSet.delete(token)) },
-      left: (): { style: string[]; classes: string[] } => ({ style: [...style.keys()], classes: [...classSet] }),
-    };
+    },
+    classList: { remove: (...tokens: string[]): void => tokens.forEach((token) => classSet.delete(token)) },
+    left: (): { style: string[]; classes: string[] } => ({ style: [...style.keys()], classes: [...classSet] }),
   };
+};
 
+describe("unpinCells", () => {
   it("takes away the sticky offsets, the layer and the pin classes, and leaves the cell's own style and classes", () => {
     const cell = fakeCell({ position: "sticky", top: "24px", left: "36px", "z-index": "3", "background-color": "#fff" }, [
       PINNED_ROW_CLASS,
