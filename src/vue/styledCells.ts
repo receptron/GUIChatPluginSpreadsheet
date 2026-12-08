@@ -1,8 +1,10 @@
-// The inline style each cell of the shown sheet is drawn with: its own style (`s`) and the colour its
-// number format draws its value in (a spilled cell shows in its formula's format, as it does on the
+// The inline style each cell of the shown sheet is drawn with: its own style (`s`), what its conditional
+// formats draw over it, and the colour its number format draws its value in (a spilled cell shows in its formula's format, as it does on the
 // card). Put on the rendered table by cell id, before sorting or filtering moves its rows. Pure.
 
 import { readCellStyle } from "../core/cellStyle";
+import type { RuleLook } from "../core/conditionalLooks";
+import { mergedLook } from "../core/styleMerge";
 import { formatCodeColour } from "../core/styleColour";
 import { isRecord } from "../engine/guards";
 import { formatColourOf } from "../engine/formatSectionColour";
@@ -15,6 +17,8 @@ export interface StyleSheet {
   stored: readonly (readonly unknown[])[];
   values: readonly (readonly unknown[])[];
   spills: readonly SpillArea[];
+  /** What the sheet's conditional formats draw, by `row,col` (conditionalLooks.ts). */
+  looks?: ReadonlyMap<string, RuleLook>;
 }
 
 const CELL_ID_ATTRIBUTE = new RegExp(`id="(${TABLE_ID}-[A-Z]+[1-9]\\d*)"`, "g");
@@ -46,7 +50,9 @@ function cssAt(sheet: StyleSheet, spilled: ReadonlyMap<string, string>, row: num
   const format = formatOf(cell) || (spilled.get(`${row},${col}`) ?? "");
   const named = format === "" ? null : formatColourOf(format, sheet.values[row]?.[col]);
   const style = isRecord(cell) ? readCellStyle(cell["s"]).style : null;
-  return cellStyleCss(style, named === null ? null : formatCodeColour(named));
+  const look = sheet.looks?.get(`${row},${col}`);
+  const merged = mergedLook(style, look?.style, named === null ? null : formatCodeColour(named));
+  return cellStyleCss(merged.style, merged.formatColour, look?.bar);
 }
 
 /** Each styled cell's inline CSS, by its id in the rendered table. */
