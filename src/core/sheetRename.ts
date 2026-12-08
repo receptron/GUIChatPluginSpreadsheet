@@ -27,7 +27,7 @@ interface Prefix {
   length: number;
 }
 
-/** The index of the first token from `index` on that is not whitespace; a run of spaces is one token, so this recurses at most a few times. */
+/** The index of the first token from `index` on that is not whitespace; it recurses once per space written there. */
 const skipSpaces = (tokens: FormulaToken[], index: number): number => {
   const token = tokens[index];
   return token !== undefined && isWhitespace(token) ? skipSpaces(tokens, index + 1) : index;
