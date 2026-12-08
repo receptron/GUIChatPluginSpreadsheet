@@ -27,7 +27,8 @@ export interface ImportedCell {
 
 // The error codes an .xlsx stores (MS-XLS BErr), for a cell whose shown text SheetJS did not keep.
 const ERROR_TEXTS: Readonly<Record<number, string>> = { 0: "#NULL!", 7: "#DIV/0!", 15: "#VALUE!", 23: "#REF!", 29: "#NAME?", 36: "#NUM!", 42: "#N/A" };
-const UNKNOWN_ERROR = "#N/A";
+// An error this engine has no code for (`#GETTING_DATA`, `#FIELD!`) is its general error, not a lookup miss IFNA would catch.
+const UNKNOWN_ERROR = "#ERROR!";
 const GENERAL = /^general$/i;
 
 const isEngineError = (text: string | undefined): text is string => SPREADSHEET_ERRORS.some((code) => code === text);

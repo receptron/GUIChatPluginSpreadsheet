@@ -13,7 +13,7 @@ describe("storedValue: a cell's value with its type", () => {
     assert.equal(storedValue({ t: "s", v: "Revenue" }), "Revenue");
     assert.equal(storedValue({ t: "e", v: 7, w: "#DIV/0!" }), "=#DIV/0!");
     assert.equal(storedValue({ t: "e", v: 42 }), "=#N/A");
-    assert.equal(storedValue({ t: "e", v: 0x2b, w: "#GETTING_DATA" }), "=#N/A");
+    assert.equal(storedValue({ t: "e", v: 0x2b, w: "#GETTING_DATA" }), "=#ERROR!");
     assert.equal(storedValue({ t: "e", w: "#SPILL!" }), "=#SPILL!");
   });
 
