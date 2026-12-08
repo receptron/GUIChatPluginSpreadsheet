@@ -32,7 +32,13 @@ on a coarse grid.
   score, errors and LOGIT.PREDICT on the fitted cases as before.
 - The determinant helpers move into that file, shared with the fit checks.
 - A pure-rule test pins the check on hand-built cases both ways, and against the one-x rule
-  on generated one-x data.
+  on generated one-x data whose x varies
+  (the check assumes a design of full rank).
+
+- Widening found a second flake in the same file: the single-x test requires both kinds
+  (separated and fitted) among its cases, and a seed's cases can all be fitted. It now checks
+  its cases, then more until both kinds have appeared, up to a cap; the first cases are the same
+  as before, so every seed that passed still checks what it checked.
 
 No engine change.
 
