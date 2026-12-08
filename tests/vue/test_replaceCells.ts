@@ -108,6 +108,8 @@ describe("replacedCell", () => {
     assert.deepEqual(replacedCell({ v: 500, f: "0.0" }, "5", "6", ANY_CASE_ANYWHERE), { kind: "replaced", cell: { v: 600, f: "0.0" } });
     assert.deepEqual(replacedCell(1.5, ".", ",", ANY_CASE_ANYWHERE), { kind: "replaced", cell: "1,5" });
     assert.deepEqual(replacedCell(12, "12", "", WHOLE), { kind: "replaced", cell: "" });
+    assert.deepEqual(replacedCell(1, "1", "1e309", WHOLE), { kind: "replaced", cell: "1e309" });
+    assert.deepEqual(replacedCell(1, "1", "-1e309", WHOLE), { kind: "replaced", cell: "-1e309" });
   });
 
   it("keeps a logical a logical while it reads TRUE or FALSE", () => {

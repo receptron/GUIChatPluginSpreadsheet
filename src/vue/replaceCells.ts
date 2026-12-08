@@ -38,7 +38,8 @@ const storedText = (value: SpreadsheetCellValue): string => (typeof value === "b
 function retyped(text: string, was: SpreadsheetCellValue): SpreadsheetCellValue {
   if (typeof was === "number") {
     const read = parseNonStringInput(text);
-    return typeof read === "number" ? read : text;
+    // A number past the largest one (`1e309`) would be saved as null, so it stays text.
+    return typeof read === "number" && Number.isFinite(read) ? read : text;
   }
   if (typeof was === "boolean") return BOOLEAN_TEXTS[text.toUpperCase()] ?? text;
   return text;
