@@ -10,7 +10,8 @@ pandas hashes True as 1 while the profile keeps them apart.
 
 Writes tests/engine/fixtures/column-profile-reference.json, which tests/core/test_columnProfileReference.ts
 compares src/core/columnProfile.ts against, the mean at a relative error of 1e-9.
-Regenerate with:  uv run tests/tools/generate_column_profile_reference.py
+Regenerate with:  uv run tests/tools/generate_column_profile_reference.py && yarn format
+(the fixture is committed as yarn format writes it)
 """
 
 import json
