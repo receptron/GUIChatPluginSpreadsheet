@@ -1,0 +1,78 @@
+// Rows or columns inserted into, or deleted from, one sheet of a workbook, as Excel does it: the
+// sheet's cells (values, formats and styles) move, cells in deleted rows or columns are gone, and
+// every formula on every sheet has its references to that sheet moved with them (referenceShift.ts), conditional
+// formats included (conditionalFormatShift.ts). Pure.
+
+import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
+import { withReferencesShifted, type SheetAxisChange } from "../engine/referenceShift";
+import { sheetNameMatching } from "../engine/sheetNames";
+import { shiftedConditionalFormats } from "./conditionalFormatShift";
+import { withFormulasRewritten } from "./formulaRewrite";
+import { withMergesShifted } from "./mergedCells";
+import { isBlankStored } from "./workbookCells";
+import type { SpreadsheetSheet, StorableCell } from "./types";
+
+const lastOf = (axis: SheetAxisChange["axis"]): number => (axis === "row" ? EXCEL_ROWS : EXCEL_COLUMNS);
+const axisWord = (axis: SheetAxisChange["axis"]): string => (axis === "row" ? "row" : "column");
+
+/** The 1-based index of the last written cell of a row; 0 when none is. */
+const lastIn = (cells: readonly StorableCell[] | undefined): number =>
+  (cells ?? []).reduce<number>((last, cell, index) => (isBlankStored(cell) ? last : index + 1), 0);
+
+/** The 1-based index of the last written row or column of a sheet's cells; 0 when none is written. */
+function lastWritten(data: readonly (readonly StorableCell[] | undefined)[], axis: SheetAxisChange["axis"]): number {
+  if (axis === "column") return data.reduce((last, cells) => Math.max(last, lastIn(cells)), 0);
+  return data.reduce((last, cells, index) => (lastIn(cells) > 0 ? index + 1 : last), 0);
+}
+
+/** Why the change cannot be made on `sheet`'s cells, or null. */
+function changeProblem(data: SpreadsheetSheet["data"], change: SheetAxisChange): string | null {
+  const last = lastOf(change.axis);
+  const word = axisWord(change.axis);
+  if (!Number.isInteger(change.at) || change.at < 1 || change.at > last) return `the first ${word} is not on the sheet's grid`;
+  if (!Number.isInteger(change.count) || change.count < 1) return `the number of ${word}s must be a whole number from 1`;
+  if (change.kind === "delete" && change.at + change.count - 1 > last) return `the ${word}s to delete run past the sheet's grid`;
+  const written = lastWritten(data, change.axis);
+  if (change.kind === "insert" && written >= change.at && written + change.count > last)
+    return `inserting would push written cells past the sheet's last ${word}`;
+  return null;
+}
+
+/** `items` with `count` new entries made by `blank` before 0-based `index`, or without `count` entries from it. */
+function spliced<T>(items: readonly T[], change: SheetAxisChange, blank: () => T): T[] {
+  const index = change.at - 1;
+  if (index >= items.length) return [...items];
+  if (change.kind === "delete") return items.filter((_, position) => position < index || position >= index + change.count);
+  return [...items.slice(0, index), ...Array.from({ length: change.count }, blank), ...items.slice(index)];
+}
+
+/** A sheet's cells with the rows or columns inserted or deleted. */
+function movedCells(data: SpreadsheetSheet["data"], change: SheetAxisChange): SpreadsheetSheet["data"] {
+  if (change.axis === "row") return spliced(data, change, (): StorableCell[] => []);
+  return data.map((cells) => spliced(cells, change, (): StorableCell => null));
+}
+
+/** The changed sheet's cells and merges moved; any other sheet as it is. */
+function movedSheet(sheet: SpreadsheetSheet, change: SheetAxisChange): SpreadsheetSheet {
+  if (sheet.name !== change.sheet) return sheet;
+  const data = movedCells(sheet.data, change);
+  return sheet.merges === undefined ? { ...sheet, data } : { ...sheet, data, merges: withMergesShifted(sheet.merges, change) };
+}
+
+/** The workbook after `change`, or why it cannot be made; `change.sheet` is the sheet as written (any case). */
+export function withAxisChange(sheets: readonly SpreadsheetSheet[], change: SheetAxisChange): SpreadsheetSheet[] | string {
+  const sheetNames = sheets.map((sheet) => sheet.name);
+  const name = sheetNameMatching(sheetNames, change.sheet);
+  if (name === null) return `there is no sheet named "${change.sheet}"`;
+  const target = sheets[sheetNames.indexOf(name)];
+  const problem = target === undefined ? null : changeProblem(target.data, change);
+  if (problem !== null) return problem;
+  const named = { ...change, sheet: name };
+  const moved = sheets.map((sheet) => movedSheet(sheet, named));
+  const rewritten = withFormulasRewritten(moved, (formula, sheet) => withReferencesShifted(formula, { sheet, sheetNames }, named));
+  return rewritten.map((sheet) =>
+    sheet.conditionalFormats === undefined
+      ? sheet
+      : { ...sheet, conditionalFormats: shiftedConditionalFormats(sheet.conditionalFormats, { sheet: sheet.name, sheetNames }, named) },
+  );
+}

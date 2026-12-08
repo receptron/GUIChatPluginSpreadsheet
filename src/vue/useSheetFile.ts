@@ -1,7 +1,7 @@
 // The View's workbook: loading it (inline, or from a file through the host), saving edits back to the
 // file, following the file for changes made elsewhere, and the user's choice when a save is refused.
 
-import { computed, ref, type Ref } from "vue";
+import { computed, ref, toRaw, type Ref } from "vue";
 import type { BrowserPluginRuntime, ToolResult } from "gui-chat-protocol/vue";
 import type { SpreadsheetToolData, SpreadsheetSheet } from "../core/types";
 import { isSpreadsheetArtifactPath } from "../core/paths";
@@ -20,6 +20,8 @@ export interface SheetFileSources {
   activeSheetIndex: Ref<number>;
   /** Closes the cell editor if it is open; answers whether it was. */
   closeCellEditor: () => boolean;
+  /** Runs when the file's sheets replace what is shown, so edits made over the old ones are not undone over them. */
+  onFileReplaced: () => void;
   emitUpdate: (result: ToolResult<SpreadsheetToolData>) => void;
 }
 
@@ -32,7 +34,7 @@ interface SaveConflict {
   version: string;
 }
 
-export function useSheetFile({ runtime, selectedResult, messages: t, activeSheetIndex, closeCellEditor, emitUpdate }: SheetFileSources) {
+export function useSheetFile({ runtime, selectedResult, messages: t, activeSheetIndex, closeCellEditor, onFileReplaced, emitUpdate }: SheetFileSources) {
   const loading = ref(false);
   const errorMessage = ref("");
   const resolvedSheets = ref<SpreadsheetSheet[]>([]);
@@ -173,6 +175,7 @@ export function useSheetFile({ runtime, selectedResult, messages: t, activeSheet
     }
 
     resolvedSheets.value = sheets;
+    if (!filePath) emitted.sheets = sheets;
 
     const updatedResult: ToolResult<SpreadsheetToolData> = {
       ...selectedResult(),
@@ -184,10 +187,28 @@ export function useSheetFile({ runtime, selectedResult, messages: t, activeSheet
     emitUpdate(updatedResult);
   }
 
+  /** The sheets as this View last sent or showed them: the latest save still in flight, else the ones shown. */
+  const latestSheets = (): SpreadsheetSheet[] => savesInFlight.at(-1) ?? resolvedSheets.value;
+
+  /** The inline sheets this View last handed to its host, so the result coming back holding them is
+   *  known as this View's own edit, not another workbook to load from its first sheet. */
+  const emitted: { sheets: SpreadsheetSheet[] | null } = { sheets: null };
+
+  /** Whether `raw` is the result's sheets as this View last emitted them, coming back once; if so, the
+   *  source editor is brought level with them, as loading them again would. Any result that comes
+   *  next, this one shown again included, is loaded. */
+  function adoptOwnUpdate(raw: unknown): boolean {
+    const own = Array.isArray(raw) && emitted.sheets !== null && toRaw(raw) === emitted.sheets;
+    emitted.sheets = null;
+    if (own) editableData.value = JSON.stringify(resolvedSheets.value, null, 2);
+    return own;
+  }
+
   /** Show the file's sheets, dropping what the editors hold. */
   function showFileSheets(sheets: SpreadsheetSheet[]): void {
     resolvedSheets.value = sheets;
     editableData.value = JSON.stringify(sheets, null, 2);
+    onFileReplaced();
   }
 
   /** Keep the file as it is now; the user's refused edit is dropped. */
@@ -223,6 +244,8 @@ export function useSheetFile({ runtime, selectedResult, messages: t, activeSheet
     followFile,
     stopFollowingFile,
     persistSheets,
+    latestSheets,
+    adoptOwnUpdate,
     useFileVersion,
     overwriteWithMine,
   };

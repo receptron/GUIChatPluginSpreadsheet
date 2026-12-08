@@ -43,6 +43,8 @@ const de: Messages = {
   errorFrom: (cell) => `Übernimmt den Fehler von ${cell}.`,
   selectionLabels: { count: "Anzahl", sum: "Summe", average: "Mittelwert", min: "Min", max: "Max", errors: "Fehler" },
   find: "In Tabelle suchen",
+  undo: "Rückgängig",
+  redo: "Wiederholen",
   findPosition: (current, total) => `${current} von ${total}`,
   findNoMatch: "Keine Treffer",
   sortedNotice: (column, direction) =>
@@ -56,6 +58,15 @@ const de: Messages = {
   filterBlank: "(Leer)",
   filterMore: (count) => `${count} weitere; tippen, um die Liste einzugrenzen`,
   filterDone: "Fertig",
+  mergedRowsNoSort: "Dieses Blatt hat über Zeilen verbundene Zellen, daher können seine Zeilen nicht sortiert oder gefiltert werden.",
+  addSheet: "Blatt hinzufügen",
+  sheetMenu: (name) => `Blattoptionen: ${name}`,
+  renameSheet: "Umbenennen",
+  deleteSheet: "Löschen",
+  moveSheetLeft: "Nach links",
+  moveSheetRight: "Nach rechts",
+  confirmDeleteSheet: (name) => `Blatt „${name}“ löschen? Formeln, die darauf verweisen, zeigen #REF!.`,
+  sheetEditRefused: (reason) => `Nicht geändert: ${reason}.`,
 };
 
 export default de;

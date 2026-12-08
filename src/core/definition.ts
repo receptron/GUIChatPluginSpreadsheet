@@ -3,9 +3,34 @@
  */
 
 import type { ToolDefinition } from "gui-chat-protocol";
+import { MAX_XLSX_MB } from "./xlsxImport";
+import { MAX_XLSX_CELLS } from "./xlsxWorkbook";
 import { MAX_CSV_CELLS, MAX_CSV_MB } from "./csvImport";
+import { CONDITIONAL_FORMATS_SCHEMA } from "./conditionalFormatSchema";
+import { PIVOTS_SCHEMA } from "./pivotSchema";
 
 export const TOOL_NAME = "presentSpreadsheet";
+
+const BORDER_LINE = { type: "string", enum: ["thin", "medium", "thick", "double"] };
+
+const CELL_STYLE_SCHEMA = {
+  type: "object",
+  description:
+    'Optional cell style, e.g. {"bold": true, "fill": "#FFF2CC", "border": {"bottom": "thin"}}. A colour is #RRGGBB, #RGB or black, white, red, green, blue, yellow, cyan, magenta.',
+  properties: {
+    bold: { type: "boolean" },
+    italic: { type: "boolean" },
+    wrap: { type: "boolean", description: "Wrap long text onto several lines." },
+    color: { type: "string", description: "Text colour." },
+    fill: { type: "string", description: "Background colour." },
+    align: { type: "string", enum: ["left", "center", "right"] },
+    valign: { type: "string", enum: ["top", "middle", "bottom"] },
+    border: {
+      description: "One line style for all four sides, or a line style per side.",
+      oneOf: [BORDER_LINE, { type: "object", properties: { top: BORDER_LINE, right: BORDER_LINE, bottom: BORDER_LINE, left: BORDER_LINE } }],
+    },
+  },
+};
 
 export const TOOL_DEFINITION: ToolDefinition = {
   type: "function",
@@ -21,7 +46,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
       sheets: {
         type: "array",
         description:
-          "Sheets to render as spreadsheet tabs. Each sheet includes a name and either a 2D array of cells (rows x columns) in data, or csv to load its cells from a CSV or TSV file.",
+          "Sheets to render as spreadsheet tabs. Each sheet includes a name and either a 2D array of cells (rows x columns) in data, or csv to load its cells from a CSV or TSV file. May be left out when xlsx opens a workbook.",
         items: {
           type: "object",
           properties: {
@@ -50,6 +75,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
                       description:
                         "Optional format code for displaying the value. Common formats: '$#,##0.00' (currency), '#,##0' (integer), '0.00%' (percent), '0.00' (decimal), 'MM/DD/YYYY' (date), 'DD-MMM-YYYY' (date), 'YYYY-MM-DD' (ISO date)",
                     },
+                    s: CELL_STYLE_SCHEMA,
                   },
                   required: ["v"],
                 },
@@ -71,6 +97,13 @@ export const TOOL_DEFINITION: ToolDefinition = {
                 },
               },
             },
+            conditionalFormats: CONDITIONAL_FORMATS_SCHEMA,
+            merges: {
+              type: "array",
+              description:
+                "Optional. Blocks of cells merged into one, as Excel's Merge & Center does, each an A1 range on this sheet: [\"A1:D1\"] for a title across four columns. Write the value in the block's top-left cell; its other cells are blank (a value written there is dropped, and the reply says so). Merges may not overlap. Sorting and filtering are off on a sheet with a block merged across rows.",
+              items: { type: "string" },
+            },
             functions: {
               type: "array",
               description:
@@ -90,9 +123,18 @@ export const TOOL_DEFINITION: ToolDefinition = {
                 required: ["name", "params", "body"],
               },
             },
+            pivots: PIVOTS_SCHEMA,
           },
           required: ["name"],
         },
+      },
+      xlsx: {
+        type: "object",
+        description: `Optional: open an Excel workbook the user gave, e.g. {"file": "artifacts/uploads/budget.xlsx"}, instead of retyping its cells. Every worksheet becomes a sheet, in order and with its name, keeping values, formulas (which recalculate here) and number formats; sheets in "sheets" are added after them, so "sheets" may be left out. At most ${MAX_XLSX_CELLS.toLocaleString("en-US")} cells per sheet are loaded. The reply lists the sheets opened and what the file held that was not kept (charts, pivot tables, comments, styles, defined names, formulas reading other workbooks, which keep their saved values).`,
+        properties: {
+          file: { type: "string", description: `A .xlsx or .xlsm file under artifacts/ in the workspace (at most ${MAX_XLSX_MB} MB).` },
+        },
+        required: ["file"],
       },
       explain: {
         type: "array",
@@ -120,14 +162,38 @@ export const TOOL_DEFINITION: ToolDefinition = {
           required: ["cell", "value", "changing"],
         },
       },
+      sensitivity: {
+        type: "array",
+        description:
+          'Optional. What-if data tables, at most 3, as Excel\'s Data Table: the formula cells "cells" (at most 5) calculated for each value of one input cell, or for each pair of values of two input cells (a grid), e.g. [{"cells": ["Model!C1"], "inputs": [{"cell": "Inputs!B1", "values": [0.04, 0.05, 0.06]}]}]. An input cell holds a number or is blank, and takes at most 20 values. The reply lists each output\'s value for each value or pair. The workbook is not changed.',
+        items: {
+          type: "object",
+          properties: {
+            cells: { type: "array", items: { type: "string" }, description: 'The formula cells to calculate, e.g. ["Model!C1"].' },
+            inputs: {
+              type: "array",
+              description: "One or two input cells, each with the values it takes in turn.",
+              items: {
+                type: "object",
+                properties: {
+                  cell: { type: "string", description: "The input cell, holding a number or blank, e.g. Inputs!B1." },
+                  values: { type: "array", items: { type: "number" }, description: "The values to try, e.g. [0.04, 0.05, 0.06]." },
+                },
+                required: ["cell", "values"],
+              },
+            },
+          },
+          required: ["cells", "inputs"],
+        },
+      },
       profile: {
         oneOf: [{ type: "boolean" }, { type: "array", items: { type: "string" } }],
         description:
-          'Optional. true, or a list of sheet names such as ["Sales"]: the reply then profiles the data of every sheet, or of those named, from the calculated values. For each sheet: its used range, whether row 1 reads as a header, and its data rows. For each column: its type (number, date, text, logical, or mixed with counts), distinct values, formulas, blanks and errors, the min, max and mean of its numbers, the range of its dates, and its first texts; and problems such as a header given to two columns. Use it to check a table built from data before reporting on it. Long profiles are cut short, saying which columns and sheets were left out.',
+          'Optional. true, or a list of sheet names such as ["Sales"]: the reply then profiles the data of every sheet, or of those named, from the calculated values. For each sheet: its used range, whether row 1 reads as a header, and its data rows. For each column: its type (number, date, text, logical, or mixed with counts), distinct values, formulas, blanks and errors, the min, max and mean of its numbers, the range of its dates, and its first texts; and problems such as a header given to two columns or data rows holding the same values. Use it to check a table built from data before reporting on it. Long profiles are cut short, saying which columns and sheets were left out.',
       },
     },
-    required: ["title", "sheets"],
+    required: ["title"],
   },
 };
 
-export const SYSTEM_PROMPT = `Use ${TOOL_NAME} whenever the user needs a spreadsheet-style table, multi-step math, or dynamic what-if analysis—do not summarize in text. Build LIVE sheets where every cell is an object {"v": value, "f": format}. For formulas, set "v" to a string starting with "=" (e.g., {"v": "=B2*1.05", "f": "$#,##0.00"}). For dates, use date strings like "01/15/2025" or date formulas like "=TODAY()" or "=DATE(2025,1,15)". The spreadsheet auto-parses common date formats (MM/DD/YYYY, YYYY-MM-DD, DD-MMM-YYYY) into date serial numbers for calculations. Date arithmetic works: "=B2-TODAY()" calculates days between dates. Inside a formula, write a date as DATE(2025,1,15) or a cell reference, not in quotes: as in Excel, "01/15/2025" written in a formula is text, so comparing it with a date cell is FALSE. Never pre-calculate; let the spreadsheet compute using cell refs, functions (SUM, AVERAGE, IF, TODAY, DATE, DATEDIF, etc.), and arithmetic. Standard formats: "$#,##0.00" currency, "#,##0" integer, "0.00%" percent, "0.00" decimal, "MM/DD/YYYY" date, "DD-MMM-YYYY" date, "YYYY-MM-DD" ISO date. Format is optional for plain text/numbers. To work on data that arrives as a CSV or TSV file (an export, a log, an API dump), load it into a sheet with "csv": {"file": "artifacts/…/x.csv"} instead of writing its rows as cells, then build formulas on other sheets that read it. When an analysis needs a method no built-in function has, define it once in the sheet's "functions" and call it from formulas, rather than pasting a computed number: it then recalculates when the data changes. Google Sheets functions work too, so a formula written from Sheets habit calculates: text and array functions (SPLIT, JOIN, REGEXMATCH, FLATTEN, SORTN, ARRAY_CONSTRAIN, ARRAYFORMULA, QUERY), counting and statistics functions (COUNTUNIQUE, COUNTUNIQUEIFS, ISBETWEEN, AVERAGE.WEIGHTED, MARGINOFERROR), conversion functions (EPOCHTODATE, TO_DATE, TO_PERCENT, TO_DOLLARS, TO_PURE_NUMBER, TO_TEXT) and operator functions (ADD, MINUS, MULTIPLY, DIVIDE, EQ, NE, GT, GTE, LT, LTE, UMINUS, UPLUS, UNARY_PERCENT). pandas-style analysis takes one formula too: summary functions (DESCRIBE, VALUECOUNTS, CORRMATRIX, GROUPBY, PIVOTBY), series functions (CUMSUM, CUMPROD, FILLNA, INTERPOLATE, DIFF, PCTCHANGE, ROLLING, SHIFT, RANKS, EMA, ZSCORE, OUTLIERS, AUTOCORREL, DECOMPOSE) over a row or column and binning functions (CUT, QCUT), e.g. =DESCRIBE(A1:C100, TRUE), =VALUECOUNTS(B2:B100), =FILLNA(B2:B100, "ffill"), =ROLLING(B2:B100, 7, AVERAGE), =CUT(B2:B100, {0,18,65,120}). GROUPBY and PIVOTBY take several aggregations at once as a row (or column) of functions, one column (or row) per function under its name, e.g. =GROUPBY(A2:A100, C2:C100, HSTACK(SUM, AVERAGE, COUNT)) for the total, mean and count of each group. Timestamps from logs and APIs take timestamp functions (ISO.TODATE, TZ.CONVERT): =ISO.TODATE(A2) reads ISO 8601 text such as "2024-03-10T12:00:00Z" as the instant in UTC, and =TZ.CONVERT(ISO.TODATE(A2), "UTC", "America/New_York") moves it to a time zone with daylight saving, so grouping events by the user's local day or hour is right all year. Whether a finding could be chance takes one formula as well: significance functions (CORREL.TEST, OLS, OLS.RESID, VIF), e.g. =CORREL.TEST(B2:B100, C2:C100, "spearman"), =OLS(A1:A100, B1:C100, TRUE, TRUE) for each coefficient's t, p and interval.`;
+export const SYSTEM_PROMPT = `Use ${TOOL_NAME} whenever the user needs a spreadsheet-style table, multi-step math, or dynamic what-if analysis—do not summarize in text. Build LIVE sheets where every cell is an object {"v": value, "f": format}. For formulas, set "v" to a string starting with "=" (e.g., {"v": "=B2*1.05", "f": "$#,##0.00"}). For dates, use date strings like "01/15/2025" or date formulas like "=TODAY()" or "=DATE(2025,1,15)". The spreadsheet auto-parses common date formats (MM/DD/YYYY, YYYY-MM-DD, DD-MMM-YYYY) into date serial numbers for calculations. Date arithmetic works: "=B2-TODAY()" calculates days between dates. Inside a formula, write a date as DATE(2025,1,15) or a cell reference, not in quotes: as in Excel, "01/15/2025" written in a formula is text, so comparing it with a date cell is FALSE. Never pre-calculate; let the spreadsheet compute using cell refs, functions (SUM, AVERAGE, IF, TODAY, DATE, DATEDIF, etc.), and arithmetic. Standard formats: "$#,##0.00" currency, "#,##0" integer, "0.00%" percent, "0.00" decimal, "MM/DD/YYYY" date, "DD-MMM-YYYY" date, "YYYY-MM-DD" ISO date. Format is optional for plain text/numbers. To work on data that arrives as a CSV or TSV file (an export, a log, an API dump), load it into a sheet with "csv": {"file": "artifacts/…/x.csv"} instead of writing its rows as cells, then build formulas on other sheets that read it. When the user gives an Excel file, open it with "xlsx": {"file": "artifacts/…/book.xlsx"} rather than copying its cells, then add analysis sheets in "sheets". Style the cells people read with "s": bold headers and totals, a fill for the input cells someone may change, borders, alignment, e.g. {"v": "Total", "s": {"bold": true, "border": {"top": "thin"}}}; a format colour shows negatives in red: "#,##0;[Red]-#,##0". Let the sheet point at what matters with "conditionalFormats" rather than fixed fills: a colour scale on a column of rates, data bars on amounts, a rule that highlights what breaks a limit, e.g. {"range": "D2:D20", "type": "formula", "formula": "=$D2>$C2", "style": {"fill": "#FFC7CE", "color": "#9C0006"}}. When an analysis needs a method no built-in function has, define it once in the sheet's "functions" and call it from formulas, rather than pasting a computed number: it then recalculates when the data changes. Google Sheets functions work too, so a formula written from Sheets habit calculates: text and array functions (SPLIT, JOIN, REGEXMATCH, FLATTEN, SORTN, ARRAY_CONSTRAIN, ARRAYFORMULA, QUERY), counting and statistics functions (COUNTUNIQUE, COUNTUNIQUEIFS, ISBETWEEN, AVERAGE.WEIGHTED, MARGINOFERROR), conversion functions (EPOCHTODATE, TO_DATE, TO_PERCENT, TO_DOLLARS, TO_PURE_NUMBER, TO_TEXT) and operator functions (ADD, MINUS, MULTIPLY, DIVIDE, EQ, NE, GT, GTE, LT, LTE, UMINUS, UPLUS, UNARY_PERCENT). pandas-style analysis takes one formula too: summary functions (DESCRIBE, VALUECOUNTS, CORRMATRIX, GROUPBY, PIVOTBY), series functions (CUMSUM, CUMPROD, FILLNA, INTERPOLATE, DIFF, PCTCHANGE, ROLLING, SHIFT, RANKS, EMA, ZSCORE, OUTLIERS, AUTOCORREL, DECOMPOSE) over a row or column, binning functions (CUT, QCUT) and table-cleaning functions (DROPNA, DUPLICATED, DROPDUPLICATES), e.g. =DESCRIBE(A1:C100, TRUE), =VALUECOUNTS(B2:B100), =FILLNA(B2:B100, "ffill"), =ROLLING(B2:B100, 7, AVERAGE), =CUT(B2:B100, {0,18,65,120}), =DROPNA(A1:C100, {2,3}, "any", TRUE), =FILTER(A2:C100, DUPLICATED(A2:C100)) to show the rows that repeat. GROUPBY and PIVOTBY take several aggregations at once as a row (or column) of functions, one column (or row) per function under its name, e.g. =GROUPBY(A2:A100, C2:C100, HSTACK(SUM, AVERAGE, COUNT)) for the total, mean and count of each group. Timestamps from logs and APIs take timestamp functions (ISO.TODATE, TZ.CONVERT): =ISO.TODATE(A2) reads ISO 8601 text such as "2024-03-10T12:00:00Z" as the instant in UTC, and =TZ.CONVERT(ISO.TODATE(A2), "UTC", "America/New_York") moves it to a time zone with daylight saving, so grouping events by the user's local day or hour is right all year. Whether a finding could be chance takes one formula as well: significance functions (CORREL.TEST, OLS, OLS.RESID, VIF, LOGIT, LOGIT.PREDICT, TTEST.1SAMP, KRUSKAL.TEST, LEVENE.TEST, BARTLETT.TEST, FISHER.TEST, TUKEY.HSD), e.g. =CORREL.TEST(B2:B100, C2:C100, "spearman"), =LEVENE.TEST(A2:A100, B2:B100, C2:C100), =TUKEY.HSD(A2:A100, B2:B100, C2:C100) for which groups differ, =OLS(A1:A100, B1:C100, TRUE, TRUE) for each coefficient's t, p and interval, =LOGIT(--(B2:B100>25), C2:C100) for a yes/no outcome (a 0/1 column such as churned, or a condition made one with --), =LOGIT.PREDICT(--(B2:B100>25), C2:C100, {10;40}) for its probability at new x.`;

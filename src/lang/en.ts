@@ -42,6 +42,8 @@ const en: Messages = {
   errorFrom: (cell) => `Takes its error from ${cell}.`,
   selectionLabels: { count: "Count", sum: "Sum", average: "Average", min: "Min", max: "Max", errors: "Errors" },
   find: "Find in sheet",
+  undo: "Undo",
+  redo: "Redo",
   findPosition: (current, total) => `${current} of ${total}`,
   findNoMatch: "No match",
   sortedNotice: (column, direction) =>
@@ -55,6 +57,15 @@ const en: Messages = {
   filterBlank: "(Blanks)",
   filterMore: (count) => `${count} more; type to narrow the list`,
   filterDone: "Done",
+  mergedRowsNoSort: "This sheet has cells merged across rows, so its rows cannot be sorted or filtered.",
+  addSheet: "Add sheet",
+  sheetMenu: (name) => `Sheet options: ${name}`,
+  renameSheet: "Rename",
+  deleteSheet: "Delete",
+  moveSheetLeft: "Move left",
+  moveSheetRight: "Move right",
+  confirmDeleteSheet: (name) => `Delete the sheet "${name}"? Formulas that refer to it will show #REF!.`,
+  sheetEditRefused: (reason) => `Not changed: ${reason}.`,
 };
 
 export default en;

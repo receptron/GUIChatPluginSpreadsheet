@@ -42,6 +42,8 @@ const ko: Messages = {
   errorFrom: (cell) => `${cell}에서 오류를 받아 옵니다.`,
   selectionLabels: { count: "개수", sum: "합계", average: "평균", min: "최소", max: "최대", errors: "오류" },
   find: "시트에서 찾기",
+  undo: "실행 취소",
+  redo: "다시 실행",
   findPosition: (current, total) => `${total}개 중 ${current}`,
   findNoMatch: "일치 항목 없음",
   sortedNotice: (column, direction) => `${column} 열 기준 ${direction === "ascending" ? "오름차순" : "내림차순"} 보기입니다. 데이터는 바뀌지 않았습니다.`,
@@ -54,6 +56,15 @@ const ko: Messages = {
   filterBlank: "(빈 셀)",
   filterMore: (count) => `${count}개 더 있음; 입력하여 목록을 좁히세요`,
   filterDone: "완료",
+  mergedRowsNoSort: "이 시트에는 여러 행에 걸쳐 병합된 셀이 있어 행을 정렬하거나 필터링할 수 없습니다.",
+  addSheet: "시트 추가",
+  sheetMenu: (name) => `시트 메뉴: ${name}`,
+  renameSheet: "이름 바꾸기",
+  deleteSheet: "삭제",
+  moveSheetLeft: "왼쪽으로 이동",
+  moveSheetRight: "오른쪽으로 이동",
+  confirmDeleteSheet: (name) => `"${name}" 시트를 삭제할까요? 이 시트를 참조하는 수식은 #REF!가 됩니다.`,
+  sheetEditRefused: (reason) => `변경하지 못했습니다: ${reason}.`,
 };
 
 export default ko;

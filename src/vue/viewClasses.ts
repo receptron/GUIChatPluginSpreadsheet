@@ -54,6 +54,9 @@ export const FIND_CLASSES = "ml-auto flex shrink items-center gap-2 min-w-0";
 
 export const FIND_INPUT_CLASSES = `h-8 w-44 min-w-0 px-2.5 border border-[var(--ss-border)] rounded-md bg-[var(--ss-bg)] text-[var(--ss-text)] text-[13px] placeholder:text-[var(--ss-muted)] ${FOCUS_RING}`;
 
+/** The undo and redo buttons beside the find box. */
+export const HISTORY_BUTTON_CLASSES = `flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[var(--ss-border)] bg-[var(--ss-bg-subtle)] text-[var(--ss-text)] transition-colors enabled:hover:border-[var(--ss-accent)] enabled:hover:text-[var(--ss-accent)] disabled:opacity-40 ${FOCUS_RING}`;
+
 export const FIND_COUNT_CLASSES = "shrink-0 text-[12px] tabular-nums text-[var(--ss-muted)]";
 
 /** The notice over a sorted view, with its button back to the stored order. */
@@ -83,6 +86,20 @@ export const sheetTabClasses = (active: boolean): string =>
   active
     ? `${SHEET_TAB} bg-[var(--ss-bg)] text-[var(--ss-text)] shadow-[var(--ss-tab-shadow),0_0_0_1px_var(--ss-border)]`
     : `${SHEET_TAB} bg-transparent text-[var(--ss-muted)] hover:text-[var(--ss-text)]`;
+
+/** The add-sheet and sheet-menu buttons beside the tabs. */
+export const SHEET_TAB_ICON_CLASSES =
+  "flex h-7 w-7 items-center justify-center rounded-md border-none bg-transparent text-[var(--ss-muted)] hover:bg-[var(--ss-bg-hover)] hover:text-[var(--ss-text)] disabled:cursor-default disabled:opacity-50";
+
+/** A tab being renamed: the box takes the tab's place. */
+export const SHEET_RENAME_INPUT_CLASSES =
+  "h-7 w-32 rounded-md border border-[var(--ss-accent)] bg-[var(--ss-bg)] px-2 text-[13px] font-medium text-[var(--ss-text)] outline-none";
+
+/** A sheet tab's menu: rename, delete, move. */
+export const SHEET_MENU_CLASSES = "fixed z-20 flex min-w-36 flex-col rounded-md border border-[var(--ss-border)] bg-[var(--ss-bg)] py-1 text-[13px] shadow-lg";
+
+export const SHEET_MENU_ITEM_CLASSES =
+  "border-none bg-transparent px-3 py-1.5 text-left text-[var(--ss-text)] hover:bg-[var(--ss-bg-hover)] disabled:cursor-default disabled:text-[var(--ss-muted)] disabled:hover:bg-transparent";
 
 export const SOURCE_CLASSES = `group shrink-0 border-t border-t-[var(--ss-border)] bg-[var(--ss-bg-subtle)] px-3 py-2 text-[13px]`;
 

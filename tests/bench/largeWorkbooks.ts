@@ -116,6 +116,19 @@ const hugeExpressions = (rows: number): SheetData[] => [
   },
 ];
 
+/** SUMPRODUCT over expressions of full-height columns whose blank rows add a fraction, in the first rows. */
+const FRACTIONAL_FORMULAS = 5;
+const fractionalExpressions = (rows: number): SheetData[] => [
+  {
+    name: "Fr",
+    data: rowNumbers(rows).map((r) => [
+      r,
+      (r * VALUE_STEP) % VALUE_MODULUS,
+      r <= FRACTIONAL_FORMULAS ? formula(`=SUMPRODUCT((${fullColumn("A")}+0.${r})*(${fullColumn("B")}+0.5))`) : null,
+    ]),
+  },
+];
+
 /** SUMPRODUCT over expressions of full-height columns on a sheet with a circular reference: the last row
  *  holds one such SUMPRODUCT inside its own range, and another sheet reads the first. */
 const loopedExpressions = (rows: number): SheetData[] => [
@@ -128,6 +141,20 @@ const loopedExpressions = (rows: number): SheetData[] => [
     ]),
   },
   { name: "Lr", data: [[formula("=Lp!C1")]] },
+];
+
+/** FILTERs over full columns keeping only rows above the sheet's end: the filtered rows spilled, summed and counted. */
+const filteredColumns = (rows: number): SheetData[] => [
+  {
+    name: "F",
+    data: rowNumbers(rows).map((r) => [
+      `g${r % KEY_GROUPS}`,
+      (r * VALUE_STEP) % VALUE_MODULUS,
+      r === 1 ? formula(`=SUM(FILTER(${fullColumn("B")},${fullColumn("A")}="g1"))`) : null,
+      r === 1 ? formula(`=ROWS(FILTER(${fullColumn("A")},${fullColumn("B")}>5,0))`) : null,
+      r === 1 ? formula(`=FILTER(${fullColumn("B")},${fullColumn("B")}>${VALUE_MODULUS - 2})`) : null,
+    ]),
+  },
 ];
 
 /** Whole-column references on another sheet, read for their size, at one place, and summed, per row. */
@@ -154,6 +181,8 @@ const SHAPES: Record<string, (rows: number) => SheetData[]> = {
   spills,
   hugeExpressions,
   loopedExpressions,
+  fractionalExpressions,
+  filteredColumns,
   wholeColumns,
 };
 

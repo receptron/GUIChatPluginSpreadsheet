@@ -41,6 +41,8 @@ const zh: Messages = {
   errorFrom: (cell) => `错误来自 ${cell}。`,
   selectionLabels: { count: "计数", sum: "求和", average: "平均值", min: "最小值", max: "最大值", errors: "错误" },
   find: "在工作表中查找",
+  undo: "撤消",
+  redo: "恢复",
   findPosition: (current, total) => `第 ${current} 个，共 ${total} 个`,
   findNoMatch: "无匹配",
   sortedNotice: (column, direction) => `按 ${column} 列${direction === "ascending" ? "升序" : "降序"}显示。仅为视图：数据未改变。`,
@@ -53,6 +55,15 @@ const zh: Messages = {
   filterBlank: "（空白）",
   filterMore: (count) => `还有 ${count} 项；输入以缩小列表`,
   filterDone: "完成",
+  mergedRowsNoSort: "此工作表有跨行合并的单元格，因此无法对其行排序或筛选。",
+  addSheet: "添加工作表",
+  sheetMenu: (name) => `工作表选项：${name}`,
+  renameSheet: "重命名",
+  deleteSheet: "删除",
+  moveSheetLeft: "左移",
+  moveSheetRight: "右移",
+  confirmDeleteSheet: (name) => `删除工作表“${name}”？引用它的公式将显示 #REF!。`,
+  sheetEditRefused: (reason) => `未更改：${reason}。`,
 };
 
 export default zh;
