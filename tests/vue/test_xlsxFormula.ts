@@ -9,6 +9,7 @@ import { EXCEL_FUNCTION_NAMES, PREFIXED_FUNCTION_NAMES, WORKSHEET_ONLY_FUNCTION_
 import { BARE_FUNCTION_NAMES } from "../../src/vue/excelBareFunctionNames.js";
 
 const nested = (depth: number): string => "ABS(".repeat(depth) + "1" + ")".repeat(depth);
+const nestedAts = (depth: number): string => `=${"@".repeat(depth)}A1:A3`;
 
 describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
   it("writes a formula of Excel's own functions without its =", () => {
@@ -145,8 +146,24 @@ describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
     );
   });
 
-  it("refuses syntax Excel reads otherwise: @, a trim reference, a name, a # after anything but a cell", () => {
-    ["=@A1:A3", "=A1:.A10", "=A1.5", "=foo+1", "=SUM(A1)?", "=#ERROR!", "=SUM(A1:A3)#", "=A1 \\ 2"].forEach((formula) =>
+  it("writes @ as the call Excel stores it as in a dynamic-array formula, _xlfn.SINGLE", () => {
+    assert.equal(excelStoredFormula("=@A1:A3"), "_xlfn.SINGLE(A1:A3)");
+    assert.equal(excelStoredFormula("=FLOOR($A3,@$AD$47:$AH$47)"), "FLOOR($A3,_xlfn.SINGLE($AD$47:$AH$47))");
+    assert.equal(excelStoredFormula("=@TRANSPOSE(@A1:A3)+-@{1,2}"), "_xlfn.SINGLE(TRANSPOSE(_xlfn.SINGLE(A1:A3)))+-_xlfn.SINGLE({1,2})");
+    assert.equal(excelStoredFormula("=(@A:A)*2"), "_xlfn.SINGLE(A:A)*2");
+    assert.equal(excelStoredFormula("=SINGLE(A1:A3)"), "_xlfn.SINGLE(A1:A3)");
+  });
+
+  it("counts an @ as the call it is written as against Excel's nesting limit", () => {
+    assert.equal(
+      excelStoredFormula(nestedAts(EXCEL_MAX_NESTED_CALLS)),
+      `${"_xlfn.SINGLE(".repeat(EXCEL_MAX_NESTED_CALLS)}A1:A3${")".repeat(EXCEL_MAX_NESTED_CALLS)}`,
+    );
+    assert.equal(excelStoredFormula(nestedAts(EXCEL_MAX_NESTED_CALLS + 1)), null);
+  });
+
+  it("refuses syntax Excel reads otherwise: a trim reference, a name, a # after anything but a cell", () => {
+    ["=A1:.A10", "=A1.5", "=foo+1", "=SUM(A1)?", "=#ERROR!", "=SUM(A1:A3)#", "=A1 \\ 2"].forEach((formula) =>
       assert.equal(excelStoredFormula(formula), null, formula),
     );
   });

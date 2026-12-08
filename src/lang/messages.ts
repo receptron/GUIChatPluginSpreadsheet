@@ -33,6 +33,9 @@ export interface Messages {
   errorFrom(cell: string): string;
   /** The labels of the status line under a selection of several cells. */
   selectionLabels: SelectionLabels;
+  /** The names of the buttons that take back the card's last edit and make it again. */
+  undo: string;
+  redo: string;
   /** The find box's placeholder and accessible name. */
   find: string;
   /** Which match is current, 1-based, of how many. */
@@ -56,6 +59,8 @@ export interface Messages {
   /** The note under a filter menu whose list was cut: `count` values are not listed. */
   filterMore(count: number): string;
   filterDone: string;
+  /** Why clicking a column letter did not sort: the sheet has cells merged across rows. */
+  mergedRowsNoSort: string;
   /** The button after the sheet tabs that adds a sheet. */
   addSheet: string;
   /** The name of a sheet's tab menu. */
