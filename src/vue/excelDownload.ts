@@ -3,7 +3,7 @@
 
 import * as XLSX from "xlsx";
 import type { SpreadsheetSheet } from "../core/types";
-import { calculateSheet, type SheetData } from "../engine";
+import { calculateSheet, normalizeData, type SheetData } from "../engine";
 import { toEngineSheet } from "../core/engineSheets";
 import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
 import { errorMessage as formatErrorMessage } from "../engine/guards";

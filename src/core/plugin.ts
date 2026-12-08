@@ -108,7 +108,9 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
     const goalSeeks = goalSeekCellsNote(goalSeekCells(sheets, asked.goalSeek, functions));
     const texts = textNumbersNote(textNumbers(sheets));
     const styles = styleProblemsNote(styleProblems(sheets));
-    return sheetNames + problems + names + errors + texts + styles + unread + explained + dependents + goalSeeks + profileNote(sheets, asked.profile, functions);
+    return (
+      sheetNames + problems + names + errors + texts + styles + unread + explained + dependents + goalSeeks + profileNote(sheets, asked.profile, functions)
+    );
   } finally {
     functions.dispose();
   }
