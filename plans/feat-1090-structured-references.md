@@ -28,6 +28,7 @@ and every formula referring to the table follows.
   structured reference to a refused table is left as written, so it shows `#NAME?` as an undefined name does.
 - A column name is matched whole, its spaces kept: `[the two ]` is not `[the two]`.
 - A bracket group a sheet name follows (`[Book.xlsx]S!A1`) names a workbook and is left as written.
+- A table named like a column (`AB`) is that column where `$` or `:` joins it to a reference (`AB$1`, `A:AB`).
 - A name a LET or LAMBDA in the formula binds is that name, not a table of the same spelling: `=LET(T,99,T+1)` is 100.
 - A header cell, and a formula, are read whether written as `{ v }` or as a bare value.
 - Workbooks without tables are untouched: the rewrite does nothing when no sheet defines one, and brackets outside any table's
