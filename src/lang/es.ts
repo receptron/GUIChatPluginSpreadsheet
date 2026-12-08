@@ -4,6 +4,8 @@ const es: Messages = {
   untitled: "Hoja de cálculo",
   sheetCount: (count) => (count === 1 ? "1 hoja" : `${count} hojas`),
   excel: "Excel",
+  csv: "CSV",
+  csvTitle: "Descargar esta hoja como CSV (valores). Mayús+clic: fórmulas en lugar de valores.",
   valuePlaceholder: "Valor",
   valueOrFormulaPlaceholder: "Valor o Fórmula (ej. 100 o SUM(B2:B11))",
   formatPlaceholder: "Formato (ej. $#,##0.00)",

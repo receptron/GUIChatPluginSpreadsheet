@@ -20,7 +20,7 @@ export interface DownloadOptions {
 }
 
 /** One sheet calculated twice, without and with display formatting, beside what it stores. */
-function sheetForExport(sheet: SheetData, sheets: SheetData[], { customFunctions, preferDDMMYYYY }: DownloadOptions): SheetForExport {
+export function sheetForExport(sheet: SheetData, sheets: SheetData[], { customFunctions, preferDDMMYYYY }: DownloadOptions): SheetForExport {
   const calculate = (skipFormatting: boolean) => calculateWith(customFunctions, () => calculateSheet(sheet, sheets, { skipFormatting, preferDDMMYYYY }));
   const raw = calculate(true);
   return { stored: sheet.data, values: raw.data, shown: calculate(false).data, spills: raw.spills ?? [], preferDDMMYYYY };
@@ -36,6 +36,9 @@ export function workbookForExcel(sheets: SpreadsheetSheet[], options: DownloadOp
   });
   return workbook;
 }
+
+/** A file name's stem from `title`: letters and digits kept, lowercased, anything else `_`; "spreadsheet" without one. */
+export const fileStem = (title: string | undefined): string => (title ? title.replace(/[^a-z0-9]/gi, "_").toLowerCase() : "spreadsheet");
 
 /** Each styled cell of `stored` by A1 address, and those of them `worksheet` leaves blank. */
 function stylesOf(stored: readonly (readonly unknown[])[], worksheet: XLSX.WorkSheet | undefined): SheetStyles {
@@ -103,7 +106,7 @@ const hasStyles = (sheets: SpreadsheetSheet[]): boolean => sheets.some((sheet) =
 export function downloadWorkbook(sheets: SpreadsheetSheet[], title: string | undefined, options: DownloadOptions): void {
   if (!sheets || sheets.length === 0) return;
   try {
-    const filename = title ? `${title.replace(/[^a-z0-9]/gi, "_").toLowerCase()}.xlsx` : "spreadsheet.xlsx";
+    const filename = `${fileStem(title)}.xlsx`;
     // A workbook without styles is written by SheetJS alone, as it always was.
     if (hasStyles(sheets)) saveBytes(xlsxBytes(sheets, options), filename);
     else XLSX.writeFile(workbookForExcel(sheets, options), filename);

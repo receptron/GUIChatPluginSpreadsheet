@@ -37,9 +37,25 @@ export interface SpreadsheetToolData {
   sheets: SpreadsheetSheet[] | string;
 }
 
+/** Where a sheet's cells come from when a tool call loads them from CSV or TSV instead of giving `data`:
+ *  a file under `artifacts/` in the workspace, or the text itself. */
+export interface CsvSource {
+  file?: string;
+  text?: string;
+  /** `,` `\t` `;` or `|`; detected from the first record when not given. */
+  delimiter?: string;
+}
+
+/** A sheet a tool call fills from CSV; its `data` is built from the rows before anything reads it. */
+export interface CsvSheet {
+  name: string;
+  csv: CsvSource;
+  functions?: CustomFunctionSpec[];
+}
+
 export interface SpreadsheetArgs {
   title: string;
-  sheets: SpreadsheetSheet[];
+  sheets: (SpreadsheetSheet | CsvSheet)[];
   /** Cells whose value the reply explains: `Summary!B4`, or `B4` on the first sheet. */
   explain?: string[];
   /** Cells whose dependents the reply lists: the formula cells that read them, directly or through others. */
