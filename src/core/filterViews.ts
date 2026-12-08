@@ -128,6 +128,7 @@ function readSlicer(written: unknown): Reading<Slicer> {
   const col = viewColumn(written["column"]);
   if (col === null) return refuse(`column ${shown(written["column"])} is not a column such as B`);
   const title = written["title"];
+  if (title !== undefined && title !== null && typeof title !== "string") return refuse(`title ${shown(title)} of column ${indexToColumn(col)} is not a text`);
   return read({ col, title: typeof title === "string" && title.trim() !== "" ? title.trim() : null });
 }
 

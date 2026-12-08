@@ -56,7 +56,7 @@ describe("readSheetViews", () => {
         { name: "b", filters: "B", sort: { column: "C", direction: "up" } },
       ],
       activeFilterView: "missing",
-      slicers: [{ column: "?" }, 3, { column: "B" }, { column: "b" }],
+      slicers: [{ column: "?" }, 3, { column: "B" }, { column: "b" }, { column: "C", title: 123 }, { column: "D", title: null }],
     });
     assert.deepEqual(
       read.views.map((view) => view.name),
@@ -65,7 +65,10 @@ describe("readSheetViews", () => {
     assert.deepEqual(read.views[0]?.filters, [{ col: 3, shown: ["k"] }]);
     assert.equal(read.views[1]?.sort, null);
     assert.equal(read.active, null);
-    assert.deepEqual(read.slicers, [{ col: 1, title: null }]);
+    assert.deepEqual(read.slicers, [
+      { col: 1, title: null },
+      { col: 3, title: null },
+    ]);
     assert.deepEqual(read.problems, [
       'filterViews entry 1: "x" is not { name, filters, sort }',
       'filterViews entry 2: name "" is not a name',
@@ -79,6 +82,7 @@ describe("readSheetViews", () => {
       'slicers entry 1: column "?" is not a column such as B',
       "slicers entry 2: 3 is not { column, title }",
       "slicers entry 4: column B has a slicer already",
+      "slicers entry 5: title 123 of column C is not a text",
     ]);
   });
 
