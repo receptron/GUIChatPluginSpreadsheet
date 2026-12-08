@@ -28,9 +28,14 @@ Six functions Excel and Google Sheets do not have, each as scipy.stats answers i
 Read as ANOVA.TEST reads its ranges: blanks and text skipped, the first error cell the answer.
 What scipy answers NaN for is `#DIV/0!` (an empty group, every value equal, no spread within the
 groups; a group of fewer than two values for BARTLETT.TEST and TUKEY.HSD, as scipy requires).
+Where scipy's statistic is infinite — LEVENE.TEST's distances, or BARTLETT.TEST's values, not
+varying within some group while the groups differ — the answer is 0, as scipy's. BARTLETT.TEST takes
+each group's log variance with the group brought near 1 on its own, so groups of very different
+sizes keep their digits.
 TTEST.1SAMP with fewer than two values or no spread is `#DIV/0!` as T.TEST (scipy answers 0 or
 NaN). FISHER.TEST: another shape `#N/A`, a cell that is not a number `#VALUE!`, a count below 0
-or not whole `#NUM!`, a row or column of zeros 1 (scipy). An unknown word is `#VALUE!`.
+or not whole `#NUM!`, a total at or past the count HYPGEOM.DIST refuses `#NUM!`, a row or column
+of zeros 1 (scipy). An unknown word is `#VALUE!`.
 
 ## Verification
 
