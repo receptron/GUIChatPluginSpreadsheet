@@ -27,11 +27,17 @@ interface Prefix {
   length: number;
 }
 
-/** The index of the first token from `index` on that is not whitespace; it recurses once per space written there. */
-const skipSpaces = (tokens: FormulaToken[], index: number): number => {
-  const token = tokens[index];
-  return token !== undefined && isWhitespace(token) ? skipSpaces(tokens, index + 1) : index;
+const isSpaceAt = (tokens: FormulaToken[], at: number): boolean => {
+  const token = tokens[at];
+  return token !== undefined && isWhitespace(token);
 };
+
+/** The index of the first token from `index` on that is not whitespace. A loop, not recursion: each space is a token of its own. */
+function skipSpaces(tokens: FormulaToken[], index: number): number {
+  let at = index;
+  while (isSpaceAt(tokens, at)) at += 1;
+  return at;
+}
 
 /** The sheet prefix starting at token `index` (`Data`, `'Q1 Data'`, `Jan:Mar`, `Jan : Mar`, before its `!`), or null. */
 function prefixAt(tokens: FormulaToken[], index: number): Prefix | null {
