@@ -52,6 +52,9 @@ describe("shiftedConditionalFormats — rows", () => {
     const rules = [rule({ range: "A1:A2", formula: "=A1" }), rule({ range: "A5:B6", formula: "=A5" }), rule({ range: "A9", formula: "=A9" })];
     assert.deepEqual(shifted(rules, change("row", "delete", 4, 3)), [rule({ range: "A1:A2", formula: "=A1" }), rule({ range: "A6", formula: "=A6" })]);
   });
+  it("drops a rule whose range, written with spaces around it, is wholly deleted", () => {
+    assert.deepEqual(shifted([rule({ range: " A2:A3 ", formula: "=A2" })], change("row", "delete", 2, 2)), []);
+  });
   it("leaves a whole-column range alone and re-anchors its formula when row 1 is deleted", () => {
     const out = shifted([rule({ range: "B:B", formula: "=B1>B2" })], change("row", "delete", 1, 1));
     assert.deepEqual(out, [rule({ range: "B:B", formula: "=B1>B2" })]);

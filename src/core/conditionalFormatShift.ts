@@ -8,7 +8,8 @@ import { isRecord } from "../engine/guards";
 import { withReferencesOffset, withReferencesShifted, type CellOffset, type FormulaHome, type SheetAxisChange } from "../engine/referenceShift";
 import { readArea } from "./conditionalFormat";
 
-const FORMULA_KEYS = ["formula", "value", "value2"] as const;
+type FormulaKey = "formula" | "value" | "value2";
+const FORMULA_KEYS: readonly FormulaKey[] = ["formula", "value", "value2"];
 const DELETED = "#REF!";
 // A range's first row or column is all the re-anchoring reads, so any sheet height reads it.
 const ANY_SHEET_ROWS = 1;
@@ -24,7 +25,7 @@ function survivorOffset(range: unknown, home: FormulaHome, change: SheetAxisChan
 }
 
 /** A rule's formula text moved; text not written as a formula, and a value that is no formula, kept as it is. */
-function shiftedFormula(raw: unknown, key: (typeof FORMULA_KEYS)[number], offset: CellOffset, home: FormulaHome, change: SheetAxisChange): unknown {
+function shiftedFormula(raw: unknown, key: FormulaKey, offset: CellOffset, home: FormulaHome, change: SheetAxisChange): unknown {
   if (typeof raw !== "string") return raw;
   const written = raw.startsWith("=");
   if (!written && key !== "formula") return raw;
@@ -37,7 +38,7 @@ function shiftedFormula(raw: unknown, key: (typeof FORMULA_KEYS)[number], offset
 function shiftedRange(range: unknown, home: FormulaHome, change: SheetAxisChange): unknown {
   if (typeof range !== "string") return range;
   const shifted = withReferencesShifted(`=${range}`, home, change).slice(1);
-  return shifted !== range && shifted.endsWith(DELETED) ? null : shifted;
+  return shifted !== range && shifted.trim().endsWith(DELETED) ? null : shifted;
 }
 
 /** One rule after the change, in a list; an empty list when its range is gone. An entry that is not an object is kept. */
