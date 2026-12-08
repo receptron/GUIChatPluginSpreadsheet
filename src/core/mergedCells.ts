@@ -6,6 +6,7 @@ import { shiftedSpan } from "../engine/axisShift";
 import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import { columnToIndex, indexToColumn } from "../engine/parser";
 import { isBlankStored } from "./workbookCells";
+import { cutText } from "./cutText";
 import type { SheetAxisChange } from "../engine/referenceShift";
 import type { SpreadsheetSheet, StorableCell } from "./types";
 
@@ -49,7 +50,7 @@ function blockOf(written: unknown): MergeBlock | string {
 const overlaps = (left: MergeBlock, right: MergeBlock): boolean =>
   left.top <= right.bottom && right.top <= left.bottom && left.left <= right.right && right.left <= left.right;
 
-const quoted = (written: unknown): string => JSON.stringify(written) ?? String(written);
+const quoted = (written: unknown): string => cutText(JSON.stringify(written) ?? String(written));
 
 /** The blocks of `merges`, in order; an entry that is not a block, or overlaps an earlier one, is left out and said why. */
 export function readMerges(merges: unknown): ReadMerges {

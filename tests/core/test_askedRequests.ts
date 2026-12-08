@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { ASKED_PROBLEMS_LISTED, askedCells, askedGoalSeeks, askedProblemsNote, askedSensitivities, describeValue } from "../../src/core/askedRequests.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
-import { EXPLAIN_QUOTE_LIMIT } from "../../src/core/explainText.js";
+import { QUOTE_CHARACTER_LIMIT } from "../../src/core/cutText.js";
 import type { SpreadsheetArgs, SpreadsheetSheet } from "../../src/core/types.js";
 
 const NOTHING = { requests: [], problems: [] };
@@ -23,7 +23,10 @@ describe("describeValue", () => {
   });
 
   it("quotes long text only in part", () => {
-    assert.equal(describeValue("x".repeat(EXPLAIN_QUOTE_LIMIT * 2)), `the text "${"x".repeat(EXPLAIN_QUOTE_LIMIT)}…"`);
+    assert.equal(
+      describeValue("x".repeat(QUOTE_CHARACTER_LIMIT * 2)),
+      `the text "${"x".repeat(QUOTE_CHARACTER_LIMIT)}… [${QUOTE_CHARACTER_LIMIT} more characters]"`,
+    );
   });
 });
 

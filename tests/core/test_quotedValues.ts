@@ -1,0 +1,98 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { executeSpreadsheet } from "../../src/core/plugin.js";
+import { calculatedRange } from "../../src/core/rangeValues.js";
+import { axisRangeOf } from "../../src/core/axisRange.js";
+import { withAxisChange } from "../../src/core/axisEdit.js";
+import { hostContext, memoryFiles } from "./memoryFiles.js";
+
+// A reply quotes back what was written, so a long value written anywhere must not make it long.
+const LONG_LENGTH = 20_000;
+/** Longer than any reply below needs, far shorter than the value. */
+const REPLY_BOUND = 1_500;
+const LONG = "\u{1F600}".repeat(LONG_LENGTH);
+const CUT_MARK = /… \[\d+ more characters?\]/;
+
+const DATA = [
+  [{ v: 1 }, { v: 2 }],
+  [{ v: 3 }, { v: "=A1" }],
+];
+const sheetWith = (extra: Record<string, unknown>, data: unknown = DATA): Record<string, unknown>[] => [{ name: "S", data, ...extra }];
+const rule = (extra: Record<string, unknown>): Record<string, unknown> => ({ range: "A1", ...extra });
+const PIVOT = { source: "A1:B2", at: "D1", rows: ["1"], values: [{ field: "2", function: "sum" }] };
+
+const REPLIES: [string, Record<string, unknown>][] = [
+  ["a style value", { sheets: sheetWith({}, [[{ v: 1, s: { color: LONG } }]]) }],
+  ["a style key", { sheets: sheetWith({}, [[{ v: 1, s: { [LONG]: 1 } }]]) }],
+  ["a border side", { sheets: sheetWith({}, [[{ v: 1, s: { border: { [LONG]: "thin" } } }]]) }],
+  ["a border line", { sheets: sheetWith({}, [[{ v: 1, s: { border: { top: LONG } } }]]) }],
+  ["a style that is not an object", { sheets: sheetWith({}, [[{ v: 1, s: LONG }]]) }],
+  ["a conditional-format range", { sheets: sheetWith({ conditionalFormats: [{ range: LONG, type: "cellIs", operator: ">", value: 1 }] }) }],
+  ["a conditional format that is not an object", { sheets: sheetWith({ conditionalFormats: [LONG] }) }],
+  ["a conditional-format type", { sheets: sheetWith({ conditionalFormats: [rule({ type: LONG })] }) }],
+  ["a data bar colour", { sheets: sheetWith({ conditionalFormats: [rule({ type: "dataBar", color: LONG })] }) }],
+  ["a colour scale's colours", { sheets: sheetWith({ conditionalFormats: [rule({ type: "colorScale", colors: [LONG, "#000000"] })] }) }],
+  ["a rank", { sheets: sheetWith({ conditionalFormats: [rule({ type: "top", rank: LONG })] }) }],
+  ["a merge", { sheets: sheetWith({ merges: [LONG] }) }],
+  ["a merge that is not text", { sheets: sheetWith({ merges: [{ range: LONG }] }) }],
+  ["a pivot field", { sheets: sheetWith({ pivots: [{ ...PIVOT, rows: [LONG] }] }) }],
+  ["a pivot filter field", { sheets: sheetWith({ pivots: [{ ...PIVOT, filters: [{ field: LONG, items: ["a"] }] }] }) }],
+  ["a sheet name Excel does not allow", { sheets: [{ name: LONG, data: DATA }] }],
+  ["a cell explained on a missing sheet", { sheets: sheetWith({}), explain: [`${LONG}!A1`] }],
+];
+
+const THROWS: [string, Record<string, unknown>][] = [
+  ["a sheet with bad rows", { sheets: [{ name: LONG, data: [LONG] }] }],
+  ["a csv file", { sheets: [{ name: "S", csv: { file: LONG } }] }],
+  ["a csv file under artifacts", { sheets: [{ name: "S", csv: { file: `artifacts/${LONG}.csv` } }] }],
+  ["a csv sheet's name", { sheets: [{ name: LONG, csv: { text: "a", file: "artifacts/a.csv" } }] }],
+  ["an xlsx file", { xlsx: { file: LONG } }],
+  ["an xlsx file under artifacts", { xlsx: { file: `artifacts/${LONG}.xlsx` } }],
+];
+
+const CONTEXTS: [string, () => unknown][] = [
+  ["inline", () => ({})],
+  ["with files.artifacts", () => hostContext(memoryFiles())],
+];
+
+const assertBounded = (text: string): void => {
+  assert.ok(text.length < REPLY_BOUND, `${text.length} characters: ${text.slice(0, REPLY_BOUND)}`);
+  assert.match(text, CUT_MARK);
+};
+
+const errorText = async (run: () => Promise<unknown>): Promise<string> => {
+  try {
+    await run();
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+  return assert.fail("expected a throw");
+};
+
+describe("a long value written is quoted back cut short", () => {
+  CONTEXTS.forEach(([context, makeContext]) => {
+    REPLIES.forEach(([label, args]) =>
+      it(`in the reply, ${context}: ${label}`, async () => {
+        const result = await executeSpreadsheet(makeContext(), { title: "T", ...args });
+        assertBounded(result.message ?? "");
+      }),
+    );
+    THROWS.forEach(([label, args]) =>
+      it(`in the error, ${context}: ${label}`, async () => assertBounded(await errorText(() => executeSpreadsheet(makeContext(), { title: "T", ...args })))),
+    );
+  });
+
+  it("calculatedRange's errors", async () => {
+    assertBounded(await errorText(async () => calculatedRange([{ name: "S", data: DATA }], LONG)));
+    assertBounded(await errorText(async () => calculatedRange([{ name: "S", data: DATA }], `'${LONG}'!A1`)));
+  });
+
+  it("a row or column edit's problems", () => {
+    const span = axisRangeOf(LONG, "row");
+    assert.ok(typeof span === "string");
+    assertBounded(span);
+    const change = withAxisChange([{ name: "S", data: DATA }], { sheet: LONG, axis: "row", kind: "insert", at: 0, count: 1 });
+    assert.ok(typeof change === "string");
+    assertBounded(change);
+  });
+});

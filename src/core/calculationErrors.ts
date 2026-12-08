@@ -9,13 +9,14 @@ import { indexToColumn } from "../engine/parser";
 import { errorOrigins, type ErrorCell, type ErrorOrigin } from "./errorOrigins";
 import type { SpreadsheetSheet } from "./types";
 import { toEngineSheet } from "./engineSheets";
+import { cutText } from "./cutText";
 
 /** How many erroring cells a reply names; the rest are counted. */
 export const ERROR_SAMPLES = 5;
 /** A formula is quoted up to this many characters, so the reply stays short whatever was written. */
 export const FORMULA_QUOTE_LIMIT = 80;
 
-const quoted = (formula: string): string => (formula.length > FORMULA_QUOTE_LIMIT ? `${formula.slice(0, FORMULA_QUOTE_LIMIT)}…` : formula);
+const quoted = (formula: string): string => cutText(formula, FORMULA_QUOTE_LIMIT);
 
 export interface CalculationErrors {
   count: number;
