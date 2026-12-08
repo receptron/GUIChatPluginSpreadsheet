@@ -115,6 +115,17 @@ describe("dataProfileNote", () => {
     );
   });
 
+  it("counts a number written as text as the number SUM reads, and a code as text (#1184)", async () => {
+    const units = sheet([[{ v: "Units" }], [{ v: 12 }], [{ v: "15" }], [{ v: "1,200" }], [{ v: "007" }], [{ v: "2025-01-03" }]]);
+    const note = dataProfileNote(profileOf([units]));
+    assert.match(
+      note,
+      /A "Units": mixed \(3 number, 1 date, 1 text\), 5 distinct, min 12, max 1200, mean 409, dates 2025-01-03 to 2025-01-03, text such as "007"\./,
+    );
+    const total = sheet([[{ v: "=SUM(S!A2:A5)" }]], "T");
+    assert.match(await reply({ explain: ["T!A1"] }, [units, total]), /T!A1 = 1227, from =SUM\(S!A2:A5\)\. It reads S!A2:A5 \(4 cells: 3 number, 1 text\)/);
+  });
+
   it("writes mixed columns with their counts, and rounds long numbers", () => {
     const note = dataProfileNote(profileOf([sheet([[{ v: "H" }], [{ v: 1 / 3 }], [{ v: "x" }], [{ v: true }]])]));
     assert.match(note, /A "H": mixed \(1 number, 1 text, 1 logical\), 3 distinct, min 0\.333333, max 0\.333333, mean 0\.333333, text such as "x"\./);
@@ -175,9 +186,8 @@ describe("presentSpreadsheet with profile", () => {
     assert.match(await reply({ profile: true }), /^Created spreadsheet: t Data profile, from the calculated values: Sheet "S"/);
   });
 
-  it("reports numbers written as text without being asked", async () => {
-    const message = await reply({}, [sheet([[{ v: "42" }, { v: "=SUM(A1)" }]])]);
-    assert.match(message, /1 cell\(s\) hold a number written as text.*: S!A1 "42"\./);
+  it("adds no note for a number written as text, which every formula reads as that number", async () => {
+    assert.equal(await reply({}, [sheet([[{ v: "42" }, { v: "=SUM(A1)" }]])]), "Created spreadsheet: t");
   });
 
   it("answers an unreadable profile", async () => {

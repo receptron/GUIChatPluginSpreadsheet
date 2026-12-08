@@ -12,6 +12,7 @@ import type { CellValue } from "../engine/types";
 import { isRecord } from "../engine/guards";
 import { MAX_TEXT_LENGTH } from "../engine/textLengthCap";
 import { excelStoredFormula } from "./xlsxFormula";
+import { writtenEntry } from "../engine/writtenEntry";
 
 /** One worksheet cell, in the shape SheetJS writes: `D` marks a dynamic-array formula over `F`. */
 export interface XlsxCell {
@@ -67,6 +68,14 @@ function writtenDateFormat(serial: number): string {
   return serial < 1 ? "h:mm:ss" : "yyyy-mm-dd h:mm:ss";
 }
 
+/** The format of a value written as text, as the engine read it before calculating: a date's, or the
+ *  one that shows a number as written (`"1,200"`, `"25%"`, `"007"`; see writtenNumber.ts). */
+function writtenTextFormat(stored: unknown, serial: number, preferDDMMYYYY: boolean): string | undefined {
+  const source = isRecord(stored) ? stored["v"] : stored;
+  const entry = typeof source === "string" ? writtenEntry(source, preferDDMMYYYY) : null;
+  return entry?.kind === "number" ? (entry.format ?? undefined) : writtenDateFormat(serial);
+}
+
 interface FormatSource {
   stored: unknown;
   value: CellValue | undefined;
@@ -84,7 +93,7 @@ export function numberFormatOf({ stored, value, shown, formula, anchorFormat = "
   const format = writtenOf(stored).format || anchorFormat;
   if (format !== "") return format;
   if (typeof shown !== "string") return undefined;
-  if (formula === null) return writtenDateFormat(value);
+  if (formula === null) return writtenTextFormat(stored, value, preferDDMMYYYY);
   return impliedFormatOf(formula.replace(/^=/, ""), preferDDMMYYYY) ?? dateFormat(preferDDMMYYYY);
 }
 

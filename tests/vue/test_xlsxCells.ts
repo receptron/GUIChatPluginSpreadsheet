@@ -51,6 +51,13 @@ describe("numberFormatOf", () => {
     assert.equal(numberFormatOf(base), undefined);
   });
 
+  it("gives a number written as text the format that shows it as written (#1184)", () => {
+    assert.equal(numberFormatOf({ ...base, stored: "1,200", value: 1200, shown: "1,200" }), "#,##0");
+    assert.equal(numberFormatOf({ ...base, stored: { v: "25%" }, value: 0.25, shown: "25%" }), "0%");
+    assert.equal(numberFormatOf({ ...base, stored: "15", value: 15, shown: 15 }), undefined);
+    assert.equal(numberFormatOf({ ...base, stored: "1e3", value: 1000, shown: "1e3" }), undefined);
+  });
+
   it("gives a date written as text a date format", () => {
     assert.equal(numberFormatOf({ ...base, stored: "2025-01-03", value: 45660, shown: "2025-01-03" }), "yyyy-mm-dd");
     assert.equal(numberFormatOf({ ...base, stored: "x", value: 0.4375, shown: "x" }), "h:mm:ss");
@@ -156,7 +163,8 @@ describe("the downloaded file, read back by SheetJS's reader", () => {
     ];
     const read = readBack(sheets);
     assert.deepEqual(read["Data"]?.["A1"], { t: "n", v: 1, f: undefined, z: undefined });
-    assert.deepEqual(read["Data"]?.["B1"], { t: "s", v: "42", f: undefined, z: undefined });
+    // A number written as text is the number every formula reads there (#1184).
+    assert.deepEqual(read["Data"]?.["B1"], { t: "n", v: 42, f: undefined, z: undefined });
     assert.deepEqual(read["Data"]?.["C1"], { t: "b", v: true, f: undefined, z: undefined });
     assert.deepEqual(read["Data"]?.["D1"], { t: "n", v: 45660, f: undefined, z: "yyyy-mm-dd" });
     assert.deepEqual(read["Data"]?.["F1"], { t: "s", v: "10:30", f: undefined, z: undefined });

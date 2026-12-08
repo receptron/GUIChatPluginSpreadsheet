@@ -2,6 +2,7 @@
 // range, whether its first row is a header, and a profile of each column's data cells.
 
 import { isDateFormat } from "../engine/formatter";
+import { writtenEntry } from "../engine/writtenEntry";
 import { indexToColumn } from "../engine/parser";
 import { cut } from "./explainText";
 import { columnProfile, type ColumnProfile, type ProfiledCell } from "./columnProfile";
@@ -94,12 +95,16 @@ function hasHeaderRow(place: Place, range: UsedRange): boolean {
 
 const formatOf = (cell: unknown): unknown => (typeof cell === "object" && cell !== null && "f" in cell ? cell.f : undefined);
 
+// calculatedWorkbook calculates with the engine's default, month-first date order.
+const DAY_FIRST = false;
+
 /** A number is a date when its format is a date format, or when it was typed as date text. */
 const isDateCell = (stored: unknown, value: unknown): boolean => {
   if (typeof value !== "number") return false;
   const format = formatOf(stored);
   if (typeof format === "string" && isDateFormat(format)) return true;
-  return typeof storedValue(stored) === "string" && formulaIn(stored) === null;
+  const text = storedValue(stored);
+  return typeof text === "string" && formulaIn(stored) === null && writtenEntry(text, DAY_FIRST)?.kind === "date";
 };
 
 const profiledCell = (place: Place, row: number, col: number): ProfiledCell => {
