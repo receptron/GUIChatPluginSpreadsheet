@@ -6,6 +6,11 @@ import { pick, seededRandom } from "../engine/seededRandom.js";
 
 const NO_NAMES: ReadonlySet<string> = new Set();
 
+/** The value an imported cell holds: its formula, for a formula cell. */
+const formula = (cell: Parameters<typeof importedCell>[0]): unknown => importedCell(cell, NO_NAMES).cell?.v;
+/** `f` stored without the dynamic-array flag, as imported. */
+const legacy = (f: string): string => String(formula({ t: "n", f }));
+
 describe("storedValue: a cell's value with its type", () => {
   it("keeps numbers, logicals and text, and writes errors as their literal", () => {
     assert.equal(storedValue({ t: "n", v: 1.5 }), 1.5);
@@ -67,6 +72,33 @@ describe("importedCell: a cell with its format and formula", () => {
   it("keeps a formula in this engine's spelling, with the cell's format", () => {
     assert.deepEqual(importedCell({ t: "n", v: 0.25, f: "_xlfn.XLOOKUP(A1,B:B,C:C)", z: "0%" }, NO_NAMES), { cell: { v: "=XLOOKUP(A1,B:B,C:C)", f: "0%" } });
     assert.deepEqual(importedCell({ t: "s", v: "x", f: "" }, NO_NAMES), { cell: { v: "x" } });
+  });
+
+  it("writes a legacy formula with the @ Excel 365 shows for it; a dynamic-array or Ctrl+Shift+Enter one as it is", () => {
+    assert.equal(formula({ t: "n", v: 8, f: "FLOOR($A3,$AD$47:$AH$47)" }), "=FLOOR($A3,@$AD$47:$AH$47)");
+    assert.equal(formula({ t: "s", v: "January", f: "L:L" }), "=@L:L");
+    assert.equal(formula({ t: "n", v: 3, f: "ROW(L3:Q8)" }), "=@ROW(L3:Q8)");
+    assert.equal(formula({ t: "n", v: 2, f: "_xlfn.SINGLE(A1:A3)*2" }), "=@A1:A3*2");
+    assert.equal(formula({ t: "n", v: 3, f: "ROW(L3:Q8)", F: "F4", D: true }), "=ROW(L3:Q8)");
+    assert.equal(formula({ t: "n", v: 3, f: "ROW(L3:Q8)", F: "F4:F9" }), "=ROW(L3:Q8)");
+    assert.equal(formula({ t: "n", v: 3, f: "ROW(L3:Q8)", F: "F4" }), "=ROW(L3:Q8)");
+  });
+
+  it("answers a legacy formula as Excel does, by implicit intersection on the formula's row or column", () => {
+    const data = [
+      [{ v: 1 }, { v: legacy("$C$1:$C$3*10") }, { v: 5 }, { v: legacy("ROW(C2:C3)") }],
+      [{ v: 2 }, { v: legacy("SUM(A1:A3*2)") }, { v: 6 }, { v: legacy("FLOOR(17,A1:A3)") }],
+      [{ v: 3 }, { v: legacy("SUMPRODUCT(A1:A3*C1:C3)") }, { v: 7 }, { v: legacy("A:A") }],
+    ];
+    const values = calculateSheet({ name: "S", data }, undefined, { skipFormatting: true }).data;
+    assert.deepEqual(
+      values.map((row) => [row[1], row[3]]),
+      [
+        [50, 2],
+        [4, 16],
+        [38, 3],
+      ],
+    );
   });
 
   it("keeps a formula it cannot hold as the value Excel saved, and says why", () => {
