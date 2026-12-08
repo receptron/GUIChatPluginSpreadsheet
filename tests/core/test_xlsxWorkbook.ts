@@ -55,11 +55,12 @@ describe("workbookImport: a SheetJS workbook as sheets", () => {
       B1: { t: "n", v: 1, f: "SEQUENCE(2)", F: "B1:B2", D: true },
       B2: { t: "n", v: 2, F: "B1:B2" },
       C1: { t: "n", v: 3, f: "[1]Book!A1" },
+      D1: { t: "n", v: 15, f: "rate*3" },
     };
     const { sheets, report } = workbookImport(book({ S: sheet }, { Names: [{ Name: "Rate" }] }));
-    assert.deepEqual(sheets[0]?.data, [[{ v: 5 }, { v: "=SEQUENCE(2)" }, { v: 3 }], [{ v: 6 }]]);
-    assert.deepEqual(report.keptAsValues, { external: 1, table: 0, name: 1 });
-    assert.deepEqual(report.namesRead, ["Rate"]);
+    assert.deepEqual(sheets[0]?.data, [[{ v: 5 }, { v: "=SEQUENCE(2)" }, { v: 3 }, { v: 15 }], [{ v: 6 }]]);
+    assert.deepEqual(report.keptAsValues, { external: 1, table: 0, name: 2 });
+    assert.equal(report.namesRead.length, 1, "a name read in two spellings is one name");
     assert.equal(report.sheets[0]?.formulas, 1);
   });
 

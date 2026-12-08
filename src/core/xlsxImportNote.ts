@@ -55,7 +55,8 @@ function sheetsNote(report: WorkbookImportReport): string {
 /** The reply's sentences about opening `file`. `dropped` are the features the file held that were not kept. */
 export function xlsxImportNote(file: string, report: WorkbookImportReport, dropped: readonly string[]): string {
   const opened = ` Opened ${file}: ${counted(report.sheets.length, "sheet", "sheets")}, ${report.sheets.map(sheetSummary).join(", ")}.`;
-  const unusedNames = report.definedNames.filter((name) => !report.namesRead.includes(name));
+  const read = new Set(report.namesRead.map((name) => name.toUpperCase()));
+  const unusedNames = report.definedNames.filter((name) => !read.has(name.toUpperCase()));
   return [
     opened,
     sheetsNote(report),

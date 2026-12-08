@@ -155,7 +155,8 @@ const definedNamesOf = (workbook: StoredXlsxWorkbook): string[] =>
 /** How many formulas were kept as values for each reason, and the names they read. */
 function blockedSummary(blocked: readonly ImportedCell[]): { keptAsValues: Record<FormulaBlocker, number>; namesRead: string[] } {
   const count = (blocker: FormulaBlocker): number => blocked.filter((cell) => cell.blocker === blocker).length;
-  const namesRead = [...new Set(blocked.flatMap((cell) => cell.names ?? []))];
+  const byName = new Map(blocked.flatMap((cell) => cell.names ?? []).map((name) => [name.toUpperCase(), name]));
+  const namesRead = [...byName.values()];
   return { keptAsValues: { external: count("external"), table: count("table"), name: count("name") }, namesRead };
 }
 
