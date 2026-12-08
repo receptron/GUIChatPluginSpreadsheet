@@ -1,0 +1,97 @@
+/**
+ * Whether Excel reads a parsed formula as this engine does, node by node. Anything not listed is
+ * refused, so the export writes that cell's answer instead of its formula. Pure.
+ */
+
+import { childrenOf, isAnchorCell, nodesOf, type BinaryNode, type FormulaNode, type SheetPrefix } from "./excelFormulaAst";
+import { EXCEL_FUNCTION_NAMES } from "./excelFunctionNames";
+
+// Calls whose parameters or function arguments Excel stores under prefixes of their own
+// (`_xlpm.x`, `_xleta.SUM`), which the export does not write.
+const NEEDS_NAME_PREFIXES = new Set(["LET", "LAMBDA", "MAP", "REDUCE", "SCAN", "BYROW", "BYCOL", "MAKEARRAY", "ISOMITTED", "GROUPBY", "PIVOTBY"]);
+
+// Excel's specification limits: functions nested in one another, and the characters of a text constant.
+export const EXCEL_MAX_NESTED_CALLS = 64;
+export const EXCEL_MAX_TEXT_CONSTANT_LENGTH = 255;
+
+const ALWAYS_SAFE = new Set<FormulaNode["kind"]>(["cell", "number", "boolean", "error", "missing", "percent"]);
+const REFERENCE_OPERAND = new Set<FormulaNode["kind"]>(["cell", "call", "spill"]);
+const COMBINED_REFERENCE = new Set([":", " ", ","]);
+const LINE_KINDS: readonly ("column" | "row")[] = ["column", "row"];
+
+/** Whether a node answers a reference Excel can intersect or join: a cell, a range, a spill, or a call. */
+const isReference = (node: FormulaNode): boolean => REFERENCE_OPERAND.has(node.kind) || (node.kind === "binary" && COMBINED_REFERENCE.has(node.operator));
+
+/** Whether a range's end is an area's corner: a cell, a call that may answer a reference, or a range of them. */
+const isAreaEnd = (node: FormulaNode): boolean =>
+  node.kind === "cell" || node.kind === "call" || (node.kind === "binary" && node.operator === ":" && isAreaEnd(node.left) && isAreaEnd(node.right));
+
+const sheetOf = (node: FormulaNode): SheetPrefix | undefined => {
+  if (node.kind === "cell" || node.kind === "column" || node.kind === "row") return node.sheet;
+  return node.kind === "binary" && node.operator === ":" ? sheetOf(node.left) : undefined;
+};
+
+/** Whether a range's right end names no sheet, or the one sheet its left end names (`Data!B:Data!B`). */
+function sameSheet(left: FormulaNode, right: FormulaNode): boolean {
+  const rightSheet = sheetOf(right);
+  if (rightSheet === undefined) return true;
+  const leftSheet = sheetOf(left);
+  return rightSheet.last === undefined && leftSheet?.last === undefined && leftSheet?.first === rightSheet.first;
+}
+
+/** Whether a range's end is a whole column (or row), or a chain of them (`A:C:E`). */
+const isLineEnd = (node: FormulaNode, kind: "column" | "row"): boolean =>
+  node.kind === kind || (node.kind === "binary" && node.operator === ":" && isLineEnd(node.left, kind) && isLineEnd(node.right, kind));
+
+/** Whether `:` joins ends of one kind: columns, rows, or corners of an area. */
+function isRange({ left, right }: BinaryNode): boolean {
+  const lines = LINE_KINDS.some((kind) => isLineEnd(left, kind) && isLineEnd(right, kind));
+  return (lines || (isAreaEnd(left) && isAreaEnd(right))) && sameSheet(left, right);
+}
+
+function isSafeBinary(node: BinaryNode): boolean {
+  if (node.operator === ":") return isRange(node);
+  if (node.operator === " " || node.operator === ",") return isReference(node.left) && isReference(node.right);
+  return true;
+}
+
+const isLine = (node: FormulaNode): boolean => node.kind === "column" || node.kind === "row";
+
+/** Whether a whole column or row stands under `node` as anything but an end of its range. */
+const holdsLooseLine = (node: FormulaNode): boolean => !(node.kind === "binary" && node.operator === ":") && childrenOf(node).some(isLine);
+
+// Excel refuses an array constant whose rows differ in length (`{1;2,3}`) at entry.
+const isRectangular = (rows: readonly (readonly FormulaNode[])[]): boolean => rows.every((row) => row.length === rows[0].length);
+
+function isSafeKind(node: FormulaNode): boolean {
+  if (node.kind === "array") return isRectangular(node.rows);
+  if (ALWAYS_SAFE.has(node.kind) || isLine(node)) return true;
+  if (node.kind === "text") return node.value.length <= EXCEL_MAX_TEXT_CONSTANT_LENGTH;
+  if (node.kind === "call") return EXCEL_FUNCTION_NAMES.has(node.name) && !NEEDS_NAME_PREFIXES.has(node.name);
+  if (node.kind === "prefix") return node.operator !== "@";
+  if (node.kind === "spill") return isAnchorCell(node.operand);
+  return node.kind === "binary" && isSafeBinary(node);
+}
+
+const isSafeNode = (node: FormulaNode): boolean => isSafeKind(node) && !holdsLooseLine(node);
+
+/** How deep calls nest in `root`, counted without recursion. */
+function callDepth(root: FormulaNode): number {
+  const pending: [FormulaNode, number][] = [[root, 0]];
+  let deepest = 0;
+  for (let entry = pending.pop(); entry !== undefined; entry = pending.pop()) {
+    const [node, outer] = entry;
+    const depth = outer + (node.kind === "call" ? 1 : 0);
+    deepest = Math.max(deepest, depth);
+    childrenOf(node).forEach((child) => pending.push([child, depth]));
+  }
+  return deepest;
+}
+
+/**
+ * Whether every node of `root` is one Excel reads as this engine does: references on its grid, its own
+ * functions, operators where it takes them, spills of a cell, and constants within its limits. Not a
+ * name (a LET name, a defined name), `@`, which a file writes only through its formula's array flag,
+ * or a column or row outside a range.
+ */
+export const isExcelSafe = (root: FormulaNode): boolean => !isLine(root) && nodesOf(root).every(isSafeNode) && callDepth(root) <= EXCEL_MAX_NESTED_CALLS;
