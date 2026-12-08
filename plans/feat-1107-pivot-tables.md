@@ -65,7 +65,7 @@ GETPIVOTDATA is not on the export's formula allowlist, so its answer is written 
 
 ## Left for follow-ups
 
-- A field editor in the View (drag fields between rows, columns and values): follow-up issue.
+- A field editor in the View (drag fields between rows, columns and values): #1180.
 - Filters (Excel's report filter fields), per-field functions, GETPIVOTDATA over a PIVOTBY spill.
 
 ## Verification
