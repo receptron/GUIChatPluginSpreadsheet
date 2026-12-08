@@ -8,7 +8,12 @@ import { cellName, areaName } from "./explainText";
 import { formulaIn, isBlankStored } from "./workbookCells";
 import { parseRange } from "./rangeValues";
 import { withSheetRenamed } from "./sheetRename";
-import type { CellWrite, RowsWrite, WorkbookEdit } from "./editRequests";
+import { AXIS_OPS, isAxisEdit, type AxisEdit, type CellWrite, type RowsWrite, type WorkbookEdit } from "./editRequests";
+import { withAxisChange } from "./axisEdit";
+import { movedAreas, movedPlace } from "./axisEditPlaces";
+import { axisRangeOf } from "./axisRange";
+import { indexToColumn } from "../engine/parser";
+import type { SheetAxisChange } from "../engine/referenceShift";
 import type { CellArea } from "./errorOrigins";
 import type { SpreadsheetCellValue, SpreadsheetSheet, StorableCell } from "./types";
 
@@ -277,6 +282,56 @@ function applyDelete(state: EditState, sheetName: string, edit: number): string[
   return [];
 }
 
+/** A write that the change would delete (or push off the grid), as the sentence refusing it; or null. */
+function axisConflict(state: EditState, id: number, change: SheetAxisChange, edit: number): string | null {
+  const hit = [...state.writes.values()].find(({ place }) => place.id === id && movedPlace(place, change) === null);
+  if (hit === undefined) return null;
+  const cell = cellName(nameOf(state, id), hit.place.row, hit.place.col, "");
+  const how = change.kind === "delete" ? `deletes its ${change.axis}` : "pushes it past the grid";
+  return `edits ${hit.edit + 1} and ${edit + 1} conflict: edit ${hit.edit + 1} writes ${cell} and edit ${edit + 1} ${how}`;
+}
+
+/** Moves the cells and areas earlier edits wrote and cleared on sheet `id` with the change. */
+function moveTracked(state: EditState, id: number, change: SheetAxisChange): void {
+  const onSheet = <T extends { id: number; row: number; col: number }>(place: T): T | null => (place.id === id ? movedPlace(place, change) : place);
+  state.writes = new Map(
+    [...state.writes.values()].flatMap((entry) => {
+      const place = onSheet(entry.place);
+      return place === null ? [] : [[placeKey(place), { ...entry, place }] as const];
+    }),
+  );
+  state.cleared = state.cleared.flatMap((place) => onSheet(place) ?? []);
+  state.clears = state.clears.flatMap((clear) => (clear.id === id ? movedAreas(clear.area, change).map((area) => ({ ...clear, area })) : [clear]));
+}
+
+/** `5:7` or `B:C`, as the change names its rows or columns. */
+function spanText(change: SheetAxisChange): string {
+  const last = change.at + change.count - 1;
+  return change.axis === "row" ? `${change.at}:${last}` : `${indexToColumn(change.at - 1)}:${indexToColumn(last - 1)}`;
+}
+
+/** An insert or delete of rows or columns: the sheet's cells move and every formula's references with them. */
+function applyAxisEdit(state: EditState, edit: AxisEdit, index: number): string[] {
+  const range = axisRangeOf(edit.range, AXIS_OPS[edit.op].axis);
+  if (typeof range === "string") return [range];
+  const tracked = sheetNamed(state, range.sheet);
+  if (tracked === null) return [`the workbook has no sheet named "${range.sheet ?? ""}"`];
+  const change: SheetAxisChange = { ...AXIS_OPS[edit.op], sheet: tracked.sheet.name, at: range.at, count: range.count };
+  const conflict = axisConflict(state, tracked.id, change, index);
+  if (conflict !== null) return [conflict];
+  const moved = withAxisChange(
+    state.sheets.map((each) => each.sheet),
+    change,
+  );
+  if (typeof moved === "string") return [moved];
+  state.sheets.forEach((each, position) => {
+    each.sheet = moved[position] ?? each.sheet;
+  });
+  moveTracked(state, tracked.id, change);
+  state.changes.push(`${change.kind === "insert" ? "inserted" : "deleted"} ${change.axis}s ${spanText(change)} of "${change.sheet}", moving every reference to the cells after them`);
+  return [];
+}
+
 /** Applies one edit to the state; the problems it found, each naming the edit. */
 function applyEdit(state: EditState, edit: WorkbookEdit, index: number): string[] {
   const problems = ((): string[] => {
@@ -286,6 +341,7 @@ function applyEdit(state: EditState, edit: WorkbookEdit, index: number): string[
     if (edit.op === "appendRows") return applyAppend(state, edit.sheet, edit.rows, index);
     if (edit.op === "addSheet") return applyAddSheet(state, edit.name, edit.rows, index);
     if (edit.op === "renameSheet") return applyRename(state, edit.sheet, edit.name, index);
+    if (isAxisEdit(edit)) return applyAxisEdit(state, edit, index);
     return applyDelete(state, edit.sheet, index);
   })();
   return problems.map((problem) => `${editLabel(edit, index)}: ${problem}`);

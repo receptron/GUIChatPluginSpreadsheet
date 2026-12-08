@@ -4,6 +4,7 @@
 import { isRecord } from "../engine/guards";
 import { describeValue, type Asked } from "./askedRequests";
 import type { SpreadsheetCellValue } from "./types";
+import type { SheetAxisChange } from "../engine/referenceShift";
 
 /** What one cell is to hold: an omitted `v`, `f` or `s` keeps the cell's own. */
 export interface CellWrite {
@@ -23,7 +24,28 @@ export type WorkbookEdit =
   | { op: "appendRows"; sheet: string; rows: RowsWrite }
   | { op: "addSheet"; name: string; rows: RowsWrite }
   | { op: "renameSheet"; sheet: string; name: string }
-  | { op: "deleteSheet"; sheet: string };
+  | { op: "deleteSheet"; sheet: string }
+  | AxisEdit;
+
+/** An insert or delete of the rows or columns `range` names. */
+export interface AxisEdit {
+  op: AxisOp;
+  range: string;
+}
+
+/** The ops inserting or deleting rows or columns, each with the rows or columns as Excel selects them (`Data!5:7`, `B:C`). */
+export const AXIS_OPS = {
+  insertRows: { axis: "row", kind: "insert" },
+  deleteRows: { axis: "row", kind: "delete" },
+  insertColumns: { axis: "column", kind: "insert" },
+  deleteColumns: { axis: "column", kind: "delete" },
+} as const satisfies Readonly<Record<string, Pick<SheetAxisChange, "axis" | "kind">>>;
+
+type AxisOp = keyof typeof AXIS_OPS;
+
+const isAxisOp = (op: string): op is AxisOp => Object.hasOwn(AXIS_OPS, op);
+
+export const isAxisEdit = (edit: WorkbookEdit): edit is AxisEdit => isAxisOp(edit.op);
 
 type EditOp = WorkbookEdit["op"];
 
@@ -41,6 +63,10 @@ const OP_SHAPES: Readonly<Record<EditOp, OpShape>> = {
   addSheet: { texts: ["name"], rows: "optional" },
   renameSheet: { texts: ["sheet", "name"], rows: "none" },
   deleteSheet: { texts: ["sheet"], rows: "none" },
+  insertRows: { texts: ["range"], rows: "none" },
+  deleteRows: { texts: ["range"], rows: "none" },
+  insertColumns: { texts: ["range"], rows: "none" },
+  deleteColumns: { texts: ["range"], rows: "none" },
 };
 
 const OPS = Object.keys(OP_SHAPES).join(", ");
@@ -108,7 +134,7 @@ function editOf(op: EditOp, entry: Record<string, unknown>): WorkbookEdit | stri
     return typeof write === "string" ? write : { op, cell: text(entry, "cell"), write };
   }
   if (op === "setRows") return { op, cell: text(entry, "cell"), rows: rowsIn(entry) };
-  if (op === "clear") return { op, range: text(entry, "range") };
+  if (op === "clear" || isAxisOp(op)) return { op, range: text(entry, "range") };
   if (op === "appendRows") return { op, sheet: text(entry, "sheet"), rows: rowsIn(entry) };
   if (op === "addSheet") return { op, name: text(entry, "name"), rows: rowsIn(entry) };
   if (op === "renameSheet") return { op, sheet: text(entry, "sheet"), name: text(entry, "name") };
