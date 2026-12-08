@@ -56,6 +56,8 @@ export interface Messages {
   /** The note under a filter menu whose list was cut: `count` values are not listed. */
   filterMore(count: number): string;
   filterDone: string;
+  /** The label before the note of the cell the editor is open on. */
+  cellNote: string;
   /** Why a cell is marked or a value refused, when its validation rule gives no error text of its own. */
   invalidValue: string;
   /** Said after the error when the editor refused a value. */

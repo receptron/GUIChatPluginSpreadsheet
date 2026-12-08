@@ -55,6 +55,7 @@ const fr: Messages = {
   filterBlank: "(Vides)",
   filterMore: (count) => `${count} de plus ; tapez pour réduire la liste`,
   filterDone: "Terminé",
+  cellNote: "Note",
   invalidValue: "Cette valeur n'est pas autorisée par la validation des données de la cellule.",
   valueNotSaved: "Elle n'a pas été enregistrée.",
   valueSavedFlagged: "Elle a été enregistrée et est signalée dans la feuille.",

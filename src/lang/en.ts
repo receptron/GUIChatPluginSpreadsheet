@@ -55,6 +55,7 @@ const en: Messages = {
   filterBlank: "(Blanks)",
   filterMore: (count) => `${count} more; type to narrow the list`,
   filterDone: "Done",
+  cellNote: "Note",
   invalidValue: "This value is not one the cell's validation allows.",
   valueNotSaved: "It was not saved.",
   valueSavedFlagged: "It was saved and is marked on the sheet.",

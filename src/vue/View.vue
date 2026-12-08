@@ -130,6 +130,7 @@
         v-model:formula="miniEditorFormula"
         v-model:format="miniEditorFormat"
         :cell="miniEditorCell"
+        :note="miniEditorNote"
         :control="editorControlShown"
         :chosen="editorChosen"
         :checked="editorStoredValue === true"
@@ -147,6 +148,7 @@
 import { computed, inject, ref, shallowRef, watch, onMounted, onUnmounted } from "vue";
 import { PLUGIN_RUNTIME_KEY, type ToolResult } from "gui-chat-protocol/vue";
 import type { SpreadsheetToolData } from "../core/types";
+import { noteAt, readCellNotes, type CellNote } from "../core/cellNotes";
 import { indexToColumn, prefersDayFirst } from "../engine";
 import { applyCellHighlights, clearCellHighlights, highlightFound, highlightRange } from "./cellHighlights";
 import { useAppearance } from "./appearance";
@@ -280,6 +282,13 @@ function closeCellEditor(): boolean {
   if (editorWasOpen) closeMiniEditor();
   return editorWasOpen;
 }
+
+// The note on the cell the editor is open on (cellNotes.ts).
+const miniEditorNote = computed((): CellNote | null => {
+  const cell = miniEditorCell.value;
+  if (!cell) return null;
+  return noteAt(readCellNotes(resolvedSheets.value[activeSheetIndex.value]?.notes).notes, cell.row, cell.col) ?? null;
+});
 
 // Short alias used in the template column header.
 const indexToCol = indexToColumn;

@@ -114,6 +114,10 @@ export const samples: ToolSample[] = [
             ],
             [{ v: "Targets (yellow) are inputs; change one and the variances recalculate.", s: { italic: true, color: "#6E7781" } }],
           ],
+          notes: [
+            { cell: "B2", text: "Targets from the 2025 budget, approved in March.", author: "Finance" },
+            { cell: "D6", text: "Negative: the regions missed their targets in total." },
+          ],
         },
       ],
     },

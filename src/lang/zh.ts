@@ -53,6 +53,7 @@ const zh: Messages = {
   filterBlank: "（空白）",
   filterMore: (count) => `还有 ${count} 项；输入以缩小列表`,
   filterDone: "完成",
+  cellNote: "备注",
   invalidValue: "此值不符合该单元格的数据验证。",
   valueNotSaved: "未保存。",
   valueSavedFlagged: "已保存，并在工作表中标出。",

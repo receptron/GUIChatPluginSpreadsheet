@@ -56,6 +56,7 @@ const es: Messages = {
   filterBlank: "(Vacías)",
   filterMore: (count) => `${count} más; escriba para acotar la lista`,
   filterDone: "Listo",
+  cellNote: "Nota",
   invalidValue: "Este valor no lo permite la validación de datos de la celda.",
   valueNotSaved: "No se guardó.",
   valueSavedFlagged: "Se guardó y se marcó en la hoja.",

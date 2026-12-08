@@ -44,7 +44,10 @@
       <button v-if="control.kind === 'fields'" :class="SAVE_BUTTON_CLASSES" @click="emit('save')">{{ t.update }}</button>
       <button :class="CANCEL_BUTTON_CLASSES" @click="emit('close')">✕</button>
     </div>
-    <p v-if="message" :class="CELL_MESSAGE_CLASSES">{{ message }}</p>
+    <p v-if="note" role="note" aria-live="polite" :class="CELL_ASIDE_CLASSES">
+      <span class="font-semibold">{{ t.cellNote }}:</span> {{ noteText(note) }}
+    </p>
+    <p v-if="message" :class="CELL_ASIDE_CLASSES">{{ message }}</p>
     <p v-if="verdict.kind !== 'accepted'" role="alert" :class="CELL_VERDICT_CLASSES">
       {{ asSentence(verdict.text) }} {{ verdict.kind === "refused" ? t.valueNotSaved : t.valueSavedFlagged }}
     </p>
@@ -55,11 +58,13 @@
 import { indexToColumn } from "../engine";
 import { useT } from "../lang";
 import type { CellCoord } from "./sheetHeadings";
+import type { CellNote } from "../core/cellNotes";
+import { noteText } from "./noteCells";
 import { asSentence, type EditorControl } from "./validationEditor";
 import type { Verdict } from "./useValidation";
 import {
   CANCEL_BUTTON_CLASSES,
-  CELL_MESSAGE_CLASSES,
+  CELL_ASIDE_CLASSES,
   CELL_REF_CLASSES,
   CELL_VERDICT_CLASSES,
   FORM_INPUT_CLASSES,
@@ -72,6 +77,8 @@ const props = withDefaults(
   defineProps<{
     /** The cell being edited, or null before one is picked. */
     cell: CellCoord | null;
+    /** The note on that cell, shown under the inputs; keyboard navigation reaches it as hover does not. */
+    note?: CellNote | null;
     /** The text fields, or the dropdown or checkbox of the cell's validation rule. */
     control?: EditorControl;
     /** Which of the dropdown's choices the cell holds; -1 for none. */
@@ -83,7 +90,7 @@ const props = withDefaults(
     /** What the rule said of the last value saved here. */
     verdict?: Verdict;
   }>(),
-  { control: () => ({ kind: "fields" }), chosen: -1, checked: false, message: "", verdict: () => ({ kind: "accepted" }) },
+  { note: null, control: () => ({ kind: "fields" }), chosen: -1, checked: false, message: "", verdict: () => ({ kind: "accepted" }) },
 );
 
 const emit = defineEmits<{

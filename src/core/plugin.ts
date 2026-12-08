@@ -24,6 +24,7 @@ import { textNumbers, textNumbersNote } from "./textNumbers";
 import { conditionalFormatProblems, conditionalFormatProblemsNote } from "./conditionalFormatProblems";
 import { brokenValidations, brokenValidationsNote, validationProblems, validationProblemsNote } from "./validationNotes";
 import { styleProblems, styleProblemsNote } from "./styleProblems";
+import { cellNoteProblems, cellNoteProblemsNote } from "./cellNoteProblems";
 import { dataProfile } from "./dataProfile";
 import { dataProfileNote } from "./dataProfileNote";
 import { calculatedWorkbook } from "./workbookCells";
@@ -107,7 +108,10 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
     const unread = askedProblemsNote(asked.problems);
     const goalSeeks = goalSeekCellsNote(goalSeekCells(sheets, asked.goalSeek, functions));
     const texts = textNumbersNote(textNumbers(sheets));
-    const styles = styleProblemsNote(styleProblems(sheets)) + conditionalFormatProblemsNote(conditionalFormatProblems(sheets));
+    const styles =
+      styleProblemsNote(styleProblems(sheets)) +
+      conditionalFormatProblemsNote(conditionalFormatProblems(sheets)) +
+      cellNoteProblemsNote(cellNoteProblems(sheets));
     const validations = validationProblemsNote(validationProblems(sheets)) + brokenValidationsNote(brokenValidations(sheets, functions));
     return (
       sheetNames +
