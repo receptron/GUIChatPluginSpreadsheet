@@ -13,10 +13,12 @@ while cleaning data (`=COUNTIF(ARRAYFORMULA(ISEMAIL(B2:B100)), TRUE)`).
   each cell of a range.
 - ISDATE: text the engine's typed-cell reader (`parseDate`) takes for a day, plus Google's
   documented forms: `1969-20-07` (year, day, month) and a month name with a day and no year (a
-  day the month has in the current year); any of these followed by a time. `"July"` and
+  day the month has in the current year); any of these followed by a time written alone
+  (`Jan 1 6 pm 2024-01-10` is FALSE). `"July"` and
   `"Feb 30"` are FALSE (Google's examples). A number is TRUE when it shows as a date with a day
   part: a reference by the format its cell shows, otherwise the format the argument's leading
-  call carries (`DATE`, `TODAY`); a time-only format is not a date.
+  call carries (`DATE`, `TODAY`); a time-only format is not a date, nor a number on no date
+  Excel has (shown as `#####`).
 - ISEMAIL: a dot-separated local part of the characters RFC 5322 allows unquoted, `@`, a domain
   of two or more labels whose last is letters; length limits of 64 and 254.
 - ISURL: optional scheme from Google's list (ftp, http, https, gopher, telnet) then a domain (or
