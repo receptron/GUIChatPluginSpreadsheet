@@ -23,6 +23,7 @@ import { solveCells, solveCellsNote, type SolveRequest } from "./solveCells";
 import { askedCells, askedGoalSeeks, askedProblemsNote, askedSensitivities, askedSolves } from "./askedRequests";
 import { askedProfile, type ProfileRequest } from "./profileRequest";
 import { textNumbers, textNumbersNote } from "./textNumbers";
+import { conditionalFormatProblems, conditionalFormatProblemsNote } from "./conditionalFormatProblems";
 import { styleProblems, styleProblemsNote } from "./styleProblems";
 import { dataProfile } from "./dataProfile";
 import { dataProfileNote } from "./dataProfileNote";
@@ -119,7 +120,7 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
     const dataTables = sensitivityCellsNote(sensitivityCells(sheets, asked.sensitivity, functions));
     const solves = solveCellsNote(solveCells(sheets, asked.solve, functions));
     const texts = textNumbersNote(textNumbers(sheets));
-    const styles = styleProblemsNote(styleProblems(sheets));
+    const styles = styleProblemsNote(styleProblems(sheets)) + conditionalFormatProblemsNote(conditionalFormatProblems(sheets));
     return (
       sheetNames +
       problems +
