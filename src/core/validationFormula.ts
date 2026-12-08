@@ -16,11 +16,14 @@ function comparison(subject: string, operator: ValidationOperator, value: Valida
   return `${subject}${operator}${low}`;
 }
 
+/** Whether `ref` matches a cell of `source`; a blank or an error there is no choice, as in the dropdown, though a blank equals 0 in a comparison. */
+const sourceTest = (ref: string, source: string): string => `SUMPRODUCT(IFERROR((${ref}=${source})*(${source}<>""),0))>0`;
+
 /** The test of the rule's kind on `ref`, without the blank rule. A list compares with `=`, which ignores case and wildcards, as Excel's list does. */
 function kindTest(rule: DataValidation, ref: string): string {
   switch (rule.type) {
     case "list":
-      return "source" in rule ? `OR(${ref}=${rule.source})` : `OR(${ref}={${rule.values.map(itemText).join(",")}})`;
+      return "source" in rule ? sourceTest(ref, rule.source) : `OR(${ref}={${rule.values.map(itemText).join(",")}})`;
     case "checkbox":
       return `ISLOGICAL(${ref})`;
     case "wholeNumber":

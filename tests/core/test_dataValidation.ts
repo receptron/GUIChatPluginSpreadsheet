@@ -9,6 +9,7 @@ import {
   VALIDATION_OPERATORS,
   VALIDATION_TYPES,
   type DataValidation,
+  type ListItem,
   type ValidationOperator,
 } from "../../src/core/dataValidation.js";
 import { VALIDATIONS_SCHEMA } from "../../src/core/validationSchema.js";
@@ -217,6 +218,14 @@ describe("brokenCells: each rule type on the engine", () => {
     assert.deepEqual(brokenRows({ range: "A1:A8", type: "list", source: "=Lists!$A$1:$A$2" }, cells, [lists]), [3, 4, 6, 7, 8]);
   });
 
+  it("a blank or an error in a list's source is no choice, though a blank equals 0 and the value an error", () => {
+    const lists: SheetData = { name: "Lists", data: [[], [{ v: "=1/0" }], [{ v: "x" }]] };
+    const typed: SpreadsheetCell[] = [{ v: 0 }, { v: "x" }, { v: "y" }, { v: "=1/0" }, { v: "X" }];
+    assert.deepEqual(brokenRows({ range: "A1:A5", type: "list", source: "Lists!$A$1:$A$3" }, typed, [lists]), [1, 3, 4]);
+    const withZero: SheetData = { name: "Lists", data: [[], [{ v: 0 }]] };
+    assert.deepEqual(brokenRows({ range: "A1:A5", type: "list", source: "Lists!$A$1:$A$2" }, typed, [withZero]), [2, 3, 4, 5]);
+  });
+
   it("a checkbox takes only TRUE and FALSE", () => {
     assert.deepEqual(brokenRows({ range: "A1:A8", type: "checkbox" }, cells), [1, 2, 3, 6, 7, 8]);
   });
@@ -338,22 +347,31 @@ function compares(rule: DataValidation, x: number): boolean {
 /** The length LEN gives a value: a logical counts as the text TRUE or FALSE. */
 const lengthOf = (value: string | number | boolean): number => (typeof value === "boolean" ? String(value).toUpperCase() : String(value)).length;
 
-/** The rule's answer for `value` worked out directly from its definition, as Excel describes it. */
-function directAnswer(rule: DataValidation, value: unknown): boolean {
+/** Whether a list item is `value`: numbers exactly, texts without regard to case. */
+const listMatches = (items: readonly ListItem[], value: string | number | boolean): boolean =>
+  items.some((item) => (typeof item === "number" ? value === item : typeof value === "string" && value.toLowerCase() === item.toLowerCase()));
+
+/** The rule's answer for `value` worked out directly from its definition, as Excel describes it; `sourceItems` are its source's choices. */
+function directAnswer(rule: DataValidation, value: unknown, sourceItems: readonly ListItem[]): boolean {
   if (value === "" || value === null || value === undefined) return rule.allowBlank;
   if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") return false;
   if (isSpreadsheetErrorValue(value)) return false;
-  if (rule.type === "list" && "values" in rule)
-    return rule.values.some((item) => (typeof item === "number" ? value === item : typeof value === "string" && value.toLowerCase() === item.toLowerCase()));
+  if (rule.type === "list") return listMatches("values" in rule ? rule.values : sourceItems, value);
   if (rule.type === "checkbox") return typeof value === "boolean";
   if (rule.type === "wholeNumber") return typeof value === "number" && Number.isInteger(value) && compares(rule, value);
   if (rule.type === "decimal" || rule.type === "date") return typeof value === "number" && compares(rule, value);
   return rule.type === "textLength" && compares(rule, lengthOf(value));
 }
 
+const SOURCE_ROWS = 4;
+const SOURCE_CELLS: readonly SpreadsheetCell[] = [{ v: "Low" }, { v: "x" }, { v: 0 }, { v: 2.5 }, { v: "" }, { v: "=1/0" }];
+const isListItem = (value: unknown): value is ListItem =>
+  (typeof value === "number" || typeof value === "string") && value !== "" && !isSpreadsheetErrorValue(value);
+
 function generatedTypedRule(random: Random): Record<string, unknown> {
   const type = pick(random, ["list", "checkbox", "wholeNumber", "decimal", "date", "textLength"] as const);
   const base = { range: "A1:A40", type, allowBlank: random() < 0.7 };
+  if (type === "list" && random() < 0.5) return { ...base, source: `Lists!$A$1:$A$${SOURCE_ROWS}` };
   if (type === "list") return { ...base, values: Array.from({ length: 1 + Math.floor(random() * 4) }, () => pick(random, ["Low", "high", "X", 0, 2, 7, 2.5])) };
   if (type === "checkbox") return base;
   const [value, value2] = [Math.floor(random() * 12) - 3, Math.floor(random() * 12) - 3];
@@ -369,10 +387,15 @@ describe("brokenCells over generated values and rules", () => {
       const raw = generatedTypedRule(random);
       const cells = Array.from({ length: 40 }, () => pick(random, VALUES));
       const sheet: SheetData = { name: "S", data: cells.map((cell) => [cell]) };
-      const values = calculate(sheet, [sheet]);
+      const lists: SheetData = { name: "Lists", data: Array.from({ length: SOURCE_ROWS }, () => [pick(random, SOURCE_CELLS)]) };
+      const values = calculate(sheet, [sheet, lists]);
+      const sourceItems = calculate(lists, [sheet, lists])
+        .map((row) => row[0])
+        .filter(isListItem);
       const rule = ruleOf(raw, cells.length);
-      const expected = values.flatMap((row, index) => (directAnswer(rule, row[0]) ? [] : [index + 1]));
-      assert.deepEqual(brokenRows(raw, cells), expected, `seed ${seed}: ${JSON.stringify(raw)} over ${JSON.stringify(values.map((row) => row[0]))}`);
+      const expected = values.flatMap((row, index) => (directAnswer(rule, row[0], sourceItems) ? [] : [index + 1]));
+      const context = `seed ${seed}: ${JSON.stringify(raw)} with source ${JSON.stringify(sourceItems)} over ${JSON.stringify(values.map((row) => row[0]))}`;
+      assert.deepEqual(brokenRows(raw, cells, [lists]), expected, context);
     });
   });
 });
