@@ -92,7 +92,14 @@ describe("a long value written is quoted back cut short", () => {
 
   it("the note about an opened .xlsx file", () => {
     const sheet = { name: LONG, rows: 1, totalRows: 2, columns: 1, formulas: 0, hidden: true, legacyArrays: 0 };
-    const report = { sheets: [sheet], leftOut: [LONG], keptAsValues: { external: 0, table: 0, name: 1 }, definedNames: [LONG], namesRead: [LONG], date1904: false };
+    const report = {
+      sheets: [sheet],
+      leftOut: [LONG],
+      keptAsValues: { external: 0, table: 0, name: 1 },
+      definedNames: [LONG],
+      namesRead: [LONG],
+      date1904: false,
+    };
     assertBounded(xlsxImportNote(`artifacts/${LONG}.xlsx`, report, []));
   });
 
