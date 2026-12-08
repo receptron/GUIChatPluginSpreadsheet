@@ -19,7 +19,8 @@ export const TOOL_DEFINITION: ToolDefinition = {
       },
       sheets: {
         type: "array",
-        description: "Sheets to render as spreadsheet tabs. Each sheet includes a name and 2D array of cells (rows x columns).",
+        description:
+          "Sheets to render as spreadsheet tabs, for a new workbook. Each sheet includes a name and 2D array of cells (rows x columns). To change a workbook already saved, give path and edits instead.",
         items: {
           type: "object",
           properties: {
@@ -76,6 +77,35 @@ export const TOOL_DEFINITION: ToolDefinition = {
           required: ["name", "data"],
         },
       },
+      path: {
+        type: "string",
+        description:
+          "Instead of sheets: the saved workbook to change in place (the artifacts/spreadsheets/….json path a reply named). Give edits with it; every cell they do not name keeps its value, and the same card's file is updated.",
+      },
+      baseVersion: {
+        type: "string",
+        description:
+          "Optional, with path: the version a reply named. The edits are refused, nothing written, when the file has changed since; the reply then gives its current version.",
+      },
+      edits: {
+        type: "array",
+        description:
+          'With path: the changes, applied in order. A cell without a sheet name is on the first sheet. Ops: {"op": "set", "cell": "Data!B2", "v": 5, "f": "0.0%"} (an omitted v or f keeps the cell\'s own); {"op": "setRows", "cell": "Data!B2", "rows": [[{"v": 1}, null]]} (a block from that cell; null leaves a cell as it is); {"op": "clear", "range": "Data!B2:D9"}; {"op": "appendRows", "sheet": "Data", "rows": [[...]]} (from column A, below the last row holding a value); {"op": "addSheet", "name": "Q2", "rows": [[...]]}; {"op": "renameSheet", "sheet": "Old", "name": "New"} (formulas naming it are rewritten); {"op": "deleteSheet", "sheet": "Old"}. Two edits writing the same cell, or writing and clearing it, are refused. When any edit cannot be applied, nothing is written. The reply says what changed and gives the recalculated values of the cells written and of the formula cells reading them.',
+        items: {
+          type: "object",
+          properties: {
+            op: { type: "string", enum: ["set", "setRows", "clear", "appendRows", "addSheet", "renameSheet", "deleteSheet"] },
+            cell: { type: "string" },
+            range: { type: "string" },
+            sheet: { type: "string" },
+            name: { type: "string" },
+            v: { oneOf: [{ type: "string" }, { type: "number" }, { type: "boolean" }] },
+            f: { type: "string" },
+            rows: { type: "array", items: { type: "array" } },
+          },
+          required: ["op"],
+        },
+      },
       explain: {
         type: "array",
         items: { type: "string" },
@@ -108,8 +138,8 @@ export const TOOL_DEFINITION: ToolDefinition = {
           'Optional. true, or a list of sheet names such as ["Sales"]: the reply then profiles the data of every sheet, or of those named, from the calculated values. For each sheet: its used range, whether row 1 reads as a header, and its data rows. For each column: its type (number, date, text, logical, or mixed with counts), distinct values, formulas, blanks and errors, the min, max and mean of its numbers, the range of its dates, and its first texts; and problems such as a header given to two columns. Use it to check a table built from data before reporting on it. Long profiles are cut short, saying which columns and sheets were left out.',
       },
     },
-    required: ["title", "sheets"],
+    required: ["title"],
   },
 };
 
-export const SYSTEM_PROMPT = `Use ${TOOL_NAME} whenever the user needs a spreadsheet-style table, multi-step math, or dynamic what-if analysis—do not summarize in text. Build LIVE sheets where every cell is an object {"v": value, "f": format}. For formulas, set "v" to a string starting with "=" (e.g., {"v": "=B2*1.05", "f": "$#,##0.00"}). For dates, use date strings like "01/15/2025" or date formulas like "=TODAY()" or "=DATE(2025,1,15)". The spreadsheet auto-parses common date formats (MM/DD/YYYY, YYYY-MM-DD, DD-MMM-YYYY) into date serial numbers for calculations. Date arithmetic works: "=B2-TODAY()" calculates days between dates. Inside a formula, write a date as DATE(2025,1,15) or a cell reference, not in quotes: as in Excel, "01/15/2025" written in a formula is text, so comparing it with a date cell is FALSE. Never pre-calculate; let the spreadsheet compute using cell refs, functions (SUM, AVERAGE, IF, TODAY, DATE, DATEDIF, etc.), and arithmetic. Standard formats: "$#,##0.00" currency, "#,##0" integer, "0.00%" percent, "0.00" decimal, "MM/DD/YYYY" date, "DD-MMM-YYYY" date, "YYYY-MM-DD" ISO date. Format is optional for plain text/numbers. When an analysis needs a method no built-in function has, define it once in the sheet's "functions" and call it from formulas, rather than pasting a computed number: it then recalculates when the data changes. Google Sheets functions work too, so a formula written from Sheets habit calculates: text and array functions (SPLIT, JOIN, REGEXMATCH, FLATTEN, SORTN, ARRAY_CONSTRAIN, ARRAYFORMULA, QUERY), counting and statistics functions (COUNTUNIQUE, COUNTUNIQUEIFS, ISBETWEEN, AVERAGE.WEIGHTED, MARGINOFERROR), conversion functions (EPOCHTODATE, TO_DATE, TO_PERCENT, TO_DOLLARS, TO_PURE_NUMBER, TO_TEXT) and operator functions (ADD, MINUS, MULTIPLY, DIVIDE, EQ, NE, GT, GTE, LT, LTE, UMINUS, UPLUS, UNARY_PERCENT). pandas-style analysis takes one formula too: summary functions (DESCRIBE, VALUECOUNTS, CORRMATRIX, GROUPBY, PIVOTBY), series functions (CUMSUM, CUMPROD, FILLNA, INTERPOLATE, DIFF, PCTCHANGE, ROLLING, SHIFT, RANKS, EMA, ZSCORE, OUTLIERS, AUTOCORREL, DECOMPOSE) over a row or column and binning functions (CUT, QCUT), e.g. =DESCRIBE(A1:C100, TRUE), =VALUECOUNTS(B2:B100), =FILLNA(B2:B100, "ffill"), =ROLLING(B2:B100, 7, AVERAGE), =CUT(B2:B100, {0,18,65,120}). GROUPBY and PIVOTBY take several aggregations at once as a row (or column) of functions, one column (or row) per function under its name, e.g. =GROUPBY(A2:A100, C2:C100, HSTACK(SUM, AVERAGE, COUNT)) for the total, mean and count of each group. Whether a finding could be chance takes one formula as well: significance functions (CORREL.TEST), e.g. =CORREL.TEST(B2:B100, C2:C100, "spearman").`;
+export const SYSTEM_PROMPT = `Use ${TOOL_NAME} whenever the user needs a spreadsheet-style table, multi-step math, or dynamic what-if analysis—do not summarize in text. To change a workbook you already made (its reply named its saved path), call ${TOOL_NAME} with that "path" and "edits" naming only the cells and sheets that change, never the whole workbook again: resending it costs the whole workbook and risks changing cells by accident. Build LIVE sheets where every cell is an object {"v": value, "f": format}. For formulas, set "v" to a string starting with "=" (e.g., {"v": "=B2*1.05", "f": "$#,##0.00"}). For dates, use date strings like "01/15/2025" or date formulas like "=TODAY()" or "=DATE(2025,1,15)". The spreadsheet auto-parses common date formats (MM/DD/YYYY, YYYY-MM-DD, DD-MMM-YYYY) into date serial numbers for calculations. Date arithmetic works: "=B2-TODAY()" calculates days between dates. Inside a formula, write a date as DATE(2025,1,15) or a cell reference, not in quotes: as in Excel, "01/15/2025" written in a formula is text, so comparing it with a date cell is FALSE. Never pre-calculate; let the spreadsheet compute using cell refs, functions (SUM, AVERAGE, IF, TODAY, DATE, DATEDIF, etc.), and arithmetic. Standard formats: "$#,##0.00" currency, "#,##0" integer, "0.00%" percent, "0.00" decimal, "MM/DD/YYYY" date, "DD-MMM-YYYY" date, "YYYY-MM-DD" ISO date. Format is optional for plain text/numbers. When an analysis needs a method no built-in function has, define it once in the sheet's "functions" and call it from formulas, rather than pasting a computed number: it then recalculates when the data changes. Google Sheets functions work too, so a formula written from Sheets habit calculates: text and array functions (SPLIT, JOIN, REGEXMATCH, FLATTEN, SORTN, ARRAY_CONSTRAIN, ARRAYFORMULA, QUERY), counting and statistics functions (COUNTUNIQUE, COUNTUNIQUEIFS, ISBETWEEN, AVERAGE.WEIGHTED, MARGINOFERROR), conversion functions (EPOCHTODATE, TO_DATE, TO_PERCENT, TO_DOLLARS, TO_PURE_NUMBER, TO_TEXT) and operator functions (ADD, MINUS, MULTIPLY, DIVIDE, EQ, NE, GT, GTE, LT, LTE, UMINUS, UPLUS, UNARY_PERCENT). pandas-style analysis takes one formula too: summary functions (DESCRIBE, VALUECOUNTS, CORRMATRIX, GROUPBY, PIVOTBY), series functions (CUMSUM, CUMPROD, FILLNA, INTERPOLATE, DIFF, PCTCHANGE, ROLLING, SHIFT, RANKS, EMA, ZSCORE, OUTLIERS, AUTOCORREL, DECOMPOSE) over a row or column and binning functions (CUT, QCUT), e.g. =DESCRIBE(A1:C100, TRUE), =VALUECOUNTS(B2:B100), =FILLNA(B2:B100, "ffill"), =ROLLING(B2:B100, 7, AVERAGE), =CUT(B2:B100, {0,18,65,120}). GROUPBY and PIVOTBY take several aggregations at once as a row (or column) of functions, one column (or row) per function under its name, e.g. =GROUPBY(A2:A100, C2:C100, HSTACK(SUM, AVERAGE, COUNT)) for the total, mean and count of each group. Whether a finding could be chance takes one formula as well: significance functions (CORREL.TEST), e.g. =CORREL.TEST(B2:B100, C2:C100, "spearman").`;

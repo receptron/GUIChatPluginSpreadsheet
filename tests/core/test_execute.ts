@@ -1,42 +1,13 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import type { FileOps, ToolContext } from "gui-chat-protocol";
 import { executeSpreadsheet, pluginCore } from "../../src/core/plugin.js";
 import type { CustomFunctionSpec } from "../../src/engine/customFunctionSpecs.js";
 import { executeSpreadsheetDispatch, isSpreadsheetDispatchArgs } from "../../src/core/dispatch.js";
 import type { SpreadsheetDispatchArgs, SpreadsheetSheet } from "../../src/core/types.js";
-
-/** In-memory `files.artifacts`, keyed by the artifacts-relative path. */
-function memoryFiles(initial: Record<string, string> = {}): FileOps & { store: Map<string, string> } {
-  const store = new Map(Object.entries(initial));
-  const read = async (rel: string): Promise<string> => {
-    const content = store.get(rel);
-    if (content === undefined) throw new Error(`ENOENT: ${rel}`);
-    return content;
-  };
-  return {
-    store,
-    read,
-    readBytes: async (rel) => new TextEncoder().encode(await read(rel)),
-    write: async (rel, content) => {
-      store.set(rel, typeof content === "string" ? content : new TextDecoder().decode(content));
-    },
-    readDir: async () => [],
-    stat: async () => ({ mtimeMs: 0, size: 0 }),
-    exists: async (rel) => store.has(rel),
-    unlink: async (rel) => {
-      store.delete(rel);
-    },
-  };
-}
+import { hostContext, memoryFiles } from "./memoryFiles.js";
 
 const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
-
-const hostContext = (artifacts: FileOps): ToolContext => {
-  const context: ToolContext & { files: { artifacts: FileOps } } = { files: { artifacts } };
-  return context;
-};
 
 const sheets: SpreadsheetSheet[] = [
   {

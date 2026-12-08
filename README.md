@@ -84,6 +84,24 @@ The View sends two dispatch calls:
 
 `version` is the SHA-256 of the file's text. The View saves with the `baseVersion` of the sheets it shows, and the save is written only while the file still has that version. When an agent or another View wrote the file in between, nothing is written: the answer carries the file's current `sheets` and `version` with `conflict: true`, and the View asks the user to keep that version or save their edit over it. A save without `baseVersion` is written unconditionally, as before. Saves of one file through the plugin are serialized, so two Views cannot both pass the check; a write that bypasses the plugin can still land between a save's check and its write, because `files.artifacts` has no compare-and-write.
 
+### Editing a saved workbook in place
+
+With `files.artifacts`, `presentSpreadsheet` also takes `path` (the saved file a reply named) and `edits` instead of `sheets`, so an agent changes a workbook it made without sending it again. The edits are applied in order, the file is written over in place (no second file), and the reply's card shows it; a View already showing the file follows the change. A cell without a sheet name is on the first sheet.
+
+| `op`          | fields             | effect                                                                                                    |
+| ------------- | ------------------ | --------------------------------------------------------------------------------------------------------- |
+| `set`         | `cell`, `v?`, `f?` | writes one cell; an omitted `v` or `f` keeps the cell's own                                               |
+| `setRows`     | `cell`, `rows`     | writes a block whose top-left is `cell`; a `null` entry leaves its cell as it is                         |
+| `clear`       | `range`            | blanks the range's cells, value and format                                                                |
+| `appendRows`  | `sheet`, `rows`    | writes rows from column A, below the last row holding a value                                             |
+| `addSheet`    | `name`, `rows?`    | adds a sheet at the end                                                                                    |
+| `renameSheet` | `sheet`, `name`    | renames a sheet and rewrites every formula naming it (`Old!A1`, `'Old'!A1`, `Old:Mar!A1`), as Excel does |
+| `deleteSheet` | `sheet`            | deletes a sheet; formulas naming it are left as written, and the reply lists the errors they come to     |
+
+A call is applied whole or not at all. It is refused, with every problem listed and nothing written, when an edit names a sheet that is not there (at that point of the order), a cell past Excel's grid, a blank or taken sheet name, or deletes the last sheet; when two edits conflict (both write one cell, one writes a cell another clears, or one changes a sheet another deletes; a sheet keeps its identity through a rename); and when the edited workbook fails the checks a create applies. Edits run under the same per-file lock as `saveSpreadsheet`. With `baseVersion` (create and edit replies name the file's version), an edit on a file that changed since is refused and the reply gives the current version; without it, the edits apply to the file as it is, and a user's edit to other cells is kept.
+
+The reply says what changed, gives the recalculated value of each cell written and of the formula cells that read the cells written or cleared (directly or through others, bounded as `dependents` is), and carries the notes a create does. `explain`, `dependents`, `goalSeek` and `profile` work on the edited workbook. Inserting and deleting rows and columns with references adjusted is not an edit yet (#1099).
+
 A host that routes the View's `dispatch` to the plugin's own `execute` (as MulmoTerminal does) needs nothing more: `pluginCore.execute` tells the two calls apart by `kind`. A host with its own dispatch route can call `executeSpreadsheetDispatch(files.artifacts, args)` after checking `isSpreadsheetDispatchArgs(args)`.
 
 The View must be rendered inside the host's `PLUGIN_RUNTIME_KEY` provider to load or save a saved workbook; it also takes the UI language from that runtime (`en`, `ja`, `de`, `es`, `fr`, `ko`, `pt-BR`, `zh`, falling back to English).

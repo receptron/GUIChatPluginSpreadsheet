@@ -6,7 +6,7 @@
  */
 
 import type { ToolPluginCore, ToolContext, ToolResult } from "gui-chat-protocol";
-import type { SpreadsheetToolData, SpreadsheetArgs, SpreadsheetDispatchArgs, SpreadsheetSheet } from "./types";
+import type { SpreadsheetToolData, SpreadsheetArgs, SpreadsheetDispatchArgs, SpreadsheetEditArgs, SpreadsheetSheet } from "./types";
 import { TOOL_DEFINITION, SYSTEM_PROMPT } from "./definition";
 import { artifactsFileOps, executeSpreadsheetDispatch, isSpreadsheetDispatchArgs } from "./dispatch";
 import { spreadsheetArtifactPath } from "./paths";
@@ -24,6 +24,8 @@ import { textNumbers, textNumbersNote } from "./textNumbers";
 import { dataProfile } from "./dataProfile";
 import { dataProfileNote } from "./dataProfileNote";
 import { calculatedWorkbook } from "./workbookCells";
+import { contentVersion } from "./contentVersion";
+import { executeSpreadsheetEdit } from "./editExecution";
 import type { CustomFunctionSet } from "../engine/customFunctions";
 
 // Re-export for convenience
@@ -70,7 +72,7 @@ interface AskedCells {
 }
 
 /** What an agent asked about, with a line for each part that could not be read. */
-function askedOf(args: SpreadsheetArgs): AskedCells {
+function askedOf(args: Omit<SpreadsheetArgs, "title" | "sheets">): AskedCells {
   const [explain, dependents, goalSeek] = [askedCells("explain", args.explain), askedCells("dependents", args.dependents), askedGoalSeeks(args.goalSeek)];
   const profile = askedProfile(args.profile);
   const problems = [...explain.problems, ...dependents.problems, ...goalSeek.problems, ...profile.problems];
@@ -125,19 +127,37 @@ export const executeSpreadsheet = async (context: ToolContext, args: Spreadsheet
     return { message: `Created spreadsheet: ${title}${functionNote}`, title, data: { sheets }, instructions };
   }
   const { relPath, filePath } = spreadsheetArtifactPath();
-  await artifacts.write(relPath, JSON.stringify(sheets));
+  const text = JSON.stringify(sheets);
+  await artifacts.write(relPath, text);
   return {
-    message: `Created spreadsheet: ${title}. Saved to ${filePath}; the user can edit cells there, so read that file for the current values.${functionNote}`,
+    message: `Created spreadsheet: ${title}. Saved to ${filePath} (version ${await contentVersion(text)}); the user can edit cells there, so read that file for the current values. To change it, send edits with this path rather than the whole workbook again.${functionNote}`,
     title,
     data: { sheets: filePath },
     instructions,
   };
 };
 
-/** The tool call creates; the View's `dispatch` (which some hosts route to
+const isEditArgs = (args: SpreadsheetArgs | SpreadsheetEditArgs): args is SpreadsheetEditArgs => "path" in args || "edits" in args;
+
+/**
+ * Edit the workbook saved at `args.path` in place: only the cells and sheets that change, checked
+ * as a create is and recalculated, the reply saying what changed and what it moved.
+ */
+export const executeSpreadsheetEditCall = async (context: ToolContext, args: SpreadsheetEditArgs): Promise<ToolResult<SpreadsheetToolData, never>> => {
+  if (Object.hasOwn(args, "sheets")) throw new Error("Give either sheets, for a new workbook, or path and edits, to change a saved one; not both.");
+  const artifacts = artifactsFileOps(context);
+  if (!artifacts)
+    throw new Error("This host does not provide files.artifacts, so a saved workbook cannot be edited: send the whole workbook in sheets instead.");
+  return executeSpreadsheetEdit(artifacts, args, { validate: validateSheets, notes: (sheets) => workbookNotes(sheets, askedOf(args)) });
+};
+
+/** The tool call creates or edits; the View's `dispatch` (which some hosts route to
  *  this same `execute`) loads and saves. */
-async function execute(context: ToolContext, args: SpreadsheetArgs | SpreadsheetDispatchArgs): Promise<ToolResult<SpreadsheetToolData, never>> {
-  if (!("kind" in args)) return executeSpreadsheet(context, args);
+async function execute(
+  context: ToolContext,
+  args: SpreadsheetArgs | SpreadsheetEditArgs | SpreadsheetDispatchArgs,
+): Promise<ToolResult<SpreadsheetToolData, never>> {
+  if (!("kind" in args)) return isEditArgs(args) ? executeSpreadsheetEditCall(context, args) : executeSpreadsheet(context, args);
   const artifacts = artifactsFileOps(context);
   if (!artifacts) throw new Error("This host does not provide files.artifacts, so spreadsheets cannot be loaded or saved");
   if (!isSpreadsheetDispatchArgs(args)) throw new Error("Invalid spreadsheet dispatch");
@@ -148,7 +168,7 @@ async function execute(context: ToolContext, args: SpreadsheetArgs | Spreadsheet
 // Core Plugin (without UI components)
 // ============================================================================
 
-export const pluginCore: ToolPluginCore<SpreadsheetToolData, never, SpreadsheetArgs | SpreadsheetDispatchArgs> = {
+export const pluginCore: ToolPluginCore<SpreadsheetToolData, never, SpreadsheetArgs | SpreadsheetEditArgs | SpreadsheetDispatchArgs> = {
   toolDefinition: TOOL_DEFINITION,
   execute,
   generatingMessage: "Creating spreadsheet...",

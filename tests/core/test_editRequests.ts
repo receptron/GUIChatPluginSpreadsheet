@@ -1,0 +1,106 @@
+// Reading the edits of a tool call: each op's shape, and a line for every entry that cannot be read.
+
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { readEdits } from "../../src/core/editRequests.js";
+
+describe("readEdits: readable edits", () => {
+  it("reads every op into its edit", () => {
+    const read = readEdits([
+      { op: "set", cell: "Data!B2", v: 5, f: "0%" },
+      { op: "set", cell: "B3", f: "0.0" },
+      { op: "setRows", cell: "A1", rows: [[1, null, { v: "=A1" }], [], [{ f: "@" }, true]] },
+      { op: "clear", range: "A1:B2" },
+      { op: "appendRows", sheet: "Data", rows: [["x"]] },
+      { op: "addSheet", name: "Q2" },
+      { op: "addSheet", name: "Q3", rows: [[0]] },
+      { op: "renameSheet", sheet: "Q2", name: "Q4" },
+      { op: "deleteSheet", sheet: "Q4" },
+    ]);
+    assert.deepEqual(read.problems, []);
+    assert.deepEqual(read.requests, [
+      { op: "set", cell: "Data!B2", write: { v: 5, f: "0%" } },
+      { op: "set", cell: "B3", write: { f: "0.0" } },
+      { op: "setRows", cell: "A1", rows: [[{ v: 1 }, null, { v: "=A1" }], [], [{ f: "@" }, { v: true }]] },
+      { op: "clear", range: "A1:B2" },
+      { op: "appendRows", sheet: "Data", rows: [[{ v: "x" }]] },
+      { op: "addSheet", name: "Q2", rows: [] },
+      { op: "addSheet", name: "Q3", rows: [[{ v: 0 }]] },
+      { op: "renameSheet", sheet: "Q2", name: "Q4" },
+      { op: "deleteSheet", sheet: "Q4" },
+    ]);
+  });
+
+  it("reads a hole in a row as a cell left as it is", () => {
+    const row: unknown[] = [1, undefined, 3];
+    delete row[1];
+    assert.deepEqual(readEdits([{ op: "setRows", cell: "A1", rows: [row] }]).requests, [{ op: "setRows", cell: "A1", rows: [[{ v: 1 }, null, { v: 3 }]] }]);
+  });
+
+  it("ignores fields an op does not take", () => {
+    assert.deepEqual(readEdits([{ op: "clear", range: "A1", v: 3, rows: "x" }]).requests, [{ op: "clear", range: "A1" }]);
+  });
+});
+
+describe("readEdits: what cannot be read", () => {
+  const whole: [string, unknown, RegExp][] = [
+    ["missing", undefined, /"edits" is missing/],
+    ["null", null, /"edits" is missing/],
+    ["an object", { op: "set" }, /must be a list of edits, not an object/],
+    ["text", "set B2", /must be a list of edits, not the text/],
+    ["empty", [], /"edits" is empty/],
+  ];
+  whole.forEach(([label, raw, expected]) => {
+    it(`answers edits that are ${label}`, () => {
+      const read = readEdits(raw);
+      assert.deepEqual(read.requests, []);
+      assert.equal(read.problems.length, 1);
+      assert.match(read.problems[0] ?? "", expected);
+    });
+  });
+
+  const entries: [string, unknown, RegExp][] = [
+    ["not an object", 5, /^edit 1 is the number 5, not an object/],
+    ["a list", [], /^edit 1 is a list/],
+    ["without op", { cell: "A1" }, /"op" is missing, not one of set, setRows/],
+    ["an unknown op", { op: "insertRows" }, /"op" is the text "insertRows"/],
+    ["an op inherited from Object", { op: "toString" }, /"op" is the text "toString"/],
+    ["set without a cell", { op: "set", v: 1 }, /^edit 1 \(set\): "cell" is missing, not text\.$/],
+    ["set without v or f", { op: "set", cell: "A1" }, /neither "v" nor "f"/],
+    ["set with v null", { op: "set", cell: "A1", v: null }, /"v" is null, not text, a finite number or true\/false \(write "" to blank a cell\)/],
+    ["set with an object v", { op: "set", cell: "A1", v: { x: 1 } }, /"v" is an object/],
+    ["set with NaN", { op: "set", cell: "A1", v: Number.NaN }, /"v" is the number NaN/],
+    ["set with Infinity", { op: "set", cell: "A1", v: Number.POSITIVE_INFINITY }, /"v" is the number Infinity/],
+    ["set with a number format", { op: "set", cell: "A1", f: 2 }, /"f" is the number 2, not a format code/],
+    ["setRows without rows", { op: "setRows", cell: "A1" }, /"rows" is missing, not a list of rows/],
+    ["setRows with empty rows", { op: "setRows", cell: "A1", rows: [] }, /"rows" is empty/],
+    ["setRows with a row that is a value", { op: "setRows", cell: "A1", rows: [1] }, /row 1 of "rows" is the number 1, not a list of cells/],
+    ["setRows with a bad cell", { op: "setRows", cell: "A1", rows: [[1], [2, { v: [] }]] }, /entry 2 of row 2 cannot be written: "v" is a list/],
+    ["setRows with an empty cell object", { op: "setRows", cell: "A1", rows: [[{}]] }, /entry 1 of row 1 cannot be written: it has neither/],
+    ["appendRows without sheet", { op: "appendRows", rows: [[1]] }, /"sheet" is missing/],
+    ["addSheet with rows that are text", { op: "addSheet", name: "N", rows: "a,b" }, /"rows" is the text "a,b"/],
+    ["renameSheet without a new name", { op: "renameSheet", sheet: "A" }, /"name" is missing/],
+    ["deleteSheet with a number", { op: "deleteSheet", sheet: 2 }, /"sheet" is the number 2/],
+  ];
+  entries.forEach(([label, entry, expected]) => {
+    it(`answers an entry ${label}`, () => {
+      const read = readEdits([entry]);
+      assert.deepEqual(read.requests, []);
+      assert.equal(read.problems.length, 1, read.problems.join(" | "));
+      assert.match(read.problems[0] ?? "", expected);
+    });
+  });
+
+  it("names every unreadable entry and keeps the readable ones", () => {
+    const read = readEdits([{ op: "set", cell: "A1", v: 1 }, null, { op: "nope" }, { op: "clear", range: "B1" }]);
+    assert.equal(read.requests.length, 2);
+    assert.deepEqual(
+      read.problems.map((line) => line.slice(0, "edit 2".length)),
+      ["edit 2", "edit 3"],
+    );
+  });
+
+  it("lists every wrong field of one entry", () => {
+    assert.match(readEdits([{ op: "renameSheet" }]).problems[0] ?? "", /"sheet" is missing, not text; "name" is missing, not text/);
+  });
+});

@@ -1,0 +1,77 @@
+// An edit of a saved workbook, end to end: read the file under the same lock the View's saves take,
+// refuse a stale `baseVersion`, apply the edits, check the result as a create is checked, write it
+// back over the same file, and tell the agent what changed.
+
+import type { FileOps, ToolResult } from "gui-chat-protocol";
+import { loadCustomFunctions } from "../engine/customFunctions";
+import { currentText, lockFor, parseSheetsText } from "./dispatch";
+import { contentVersion, isStaleBase } from "./contentVersion";
+import { isSpreadsheetArtifactPath, toArtifactsRelative } from "./paths";
+import { readEdits, type WorkbookEdit } from "./editRequests";
+import { applyWorkbookEdits, type WorkbookEditResult } from "./workbookEdits";
+import { editNote } from "./editNote";
+import type { SpreadsheetEditArgs, SpreadsheetSheet, SpreadsheetToolData } from "./types";
+
+/** What an edit borrows from a create: its check of a workbook and the notes its reply carries. */
+export interface EditChecks {
+  validate: (sheets: SpreadsheetSheet[]) => void;
+  notes: (sheets: SpreadsheetSheet[]) => Promise<string>;
+}
+
+type FileEdit = { kind: "conflict"; version: string } | { kind: "edited"; result: WorkbookEditResult; version: string };
+
+/** Applies the edits to the file under its lock, or finds it changed since `baseVersion`. Throws, writing nothing, on any problem. */
+async function editFile(artifacts: FileOps, path: string, edits: WorkbookEdit[], baseVersion: string | undefined, checks: EditChecks): Promise<FileEdit> {
+  const relPath = toArtifactsRelative(path);
+  return lockFor(relPath)(async (): Promise<FileEdit> => {
+    const current = await currentText(artifacts, relPath);
+    if (current === null) throw new Error(`There is no saved workbook at ${path}.`);
+    const version = await contentVersion(current);
+    if (isStaleBase(baseVersion, version)) return { kind: "conflict", version };
+    const outcome = applyWorkbookEdits(parseSheetsText(current, path), edits);
+    if (!outcome.ok) throw new Error(`Did not edit ${path}, and nothing was written: ${outcome.problems.join("; ")}.`);
+    checks.validate(outcome.sheets);
+    const text = JSON.stringify(outcome.sheets);
+    await artifacts.write(relPath, text);
+    return { kind: "edited", result: outcome, version: await contentVersion(text) };
+  });
+}
+
+/** The account of what an edit changed, calculated with the workbook's own functions. */
+async function changeNote(result: WorkbookEditResult): Promise<string> {
+  const functions = await loadCustomFunctions(result.sheets);
+  try {
+    return editNote(result, functions);
+  } finally {
+    functions.dispose();
+  }
+}
+
+const conflictMessage = (path: string, baseVersion: string, version: string): string =>
+  [
+    `Did not edit spreadsheet ${path}: it changed since version ${baseVersion} (the user or another call edited it), and nothing was written.`,
+    `Its version is now ${version}: read the file, then send the edits again with that baseVersion, or without baseVersion to apply them to the file as it is now.`,
+  ].join(" ");
+
+/** Edits the workbook saved at `args.path`. */
+export async function executeSpreadsheetEdit(
+  artifacts: FileOps,
+  args: SpreadsheetEditArgs,
+  checks: EditChecks,
+): Promise<ToolResult<SpreadsheetToolData, never>> {
+  const { path, baseVersion } = args;
+  if (!isSpreadsheetArtifactPath(path))
+    throw new Error("path must be the saved workbook's .json file under artifacts/spreadsheets/, as the reply that created it names it.");
+  const edits = readEdits(args.edits);
+  if (edits.problems.length > 0) throw new Error(`Did not edit ${path}, and nothing was written: ${edits.problems.join(" ")}`);
+  const edited = await editFile(artifacts, path, edits.requests, baseVersion, checks);
+  if (edited.kind === "conflict") return { message: conflictMessage(path, baseVersion ?? "", edited.version) };
+  const title = args.title || path;
+  const [change, notes] = [await changeNote(edited.result), await checks.notes(edited.result.sheets)];
+  return {
+    message: `Edited spreadsheet: ${title}. Saved to ${path} (version ${edited.version}).${change}${notes}`,
+    title,
+    data: { sheets: path },
+    instructions: "Acknowledge that the spreadsheet has been edited and the edited version is displayed to the user.",
+  };
+}
