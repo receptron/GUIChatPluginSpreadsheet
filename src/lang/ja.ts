@@ -56,6 +56,7 @@ const ja: Messages = {
   filterBlank: "（空白）",
   filterMore: (count) => `ほか ${count} 件。入力して絞ってください`,
   filterDone: "完了",
+  mergedRowsNoSort: "このシートには行をまたいで結合したセルがあるため、行の並べ替えやフィルターはできません。",
   addSheet: "シートを追加",
   sheetMenu: (name) => `シートの操作: ${name}`,
   renameSheet: "名前を変更",

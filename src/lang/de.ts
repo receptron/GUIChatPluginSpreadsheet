@@ -58,6 +58,7 @@ const de: Messages = {
   filterBlank: "(Leer)",
   filterMore: (count) => `${count} weitere; tippen, um die Liste einzugrenzen`,
   filterDone: "Fertig",
+  mergedRowsNoSort: "Dieses Blatt hat über Zeilen verbundene Zellen, daher können seine Zeilen nicht sortiert oder gefiltert werden.",
   addSheet: "Blatt hinzufügen",
   sheetMenu: (name) => `Blattoptionen: ${name}`,
   renameSheet: "Umbenennen",

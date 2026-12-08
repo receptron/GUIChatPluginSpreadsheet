@@ -57,6 +57,7 @@ const en: Messages = {
   filterBlank: "(Blanks)",
   filterMore: (count) => `${count} more; type to narrow the list`,
   filterDone: "Done",
+  mergedRowsNoSort: "This sheet has cells merged across rows, so its rows cannot be sorted or filtered.",
   addSheet: "Add sheet",
   sheetMenu: (name) => `Sheet options: ${name}`,
   renameSheet: "Rename",
