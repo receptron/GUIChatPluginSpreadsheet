@@ -170,7 +170,7 @@
         :note="miniEditorNote"
         :control="editorControlShown"
         :chosen="editorChosen"
-        :checked="editorStoredValue === true"
+        :checked="editorShownValue === true"
         :message="editorRule?.message"
         :verdict="miniEditorVerdict"
         @save="saveMiniEditor"
@@ -222,7 +222,7 @@ import { useStyledTable } from "./useStyledTable";
 import { useConditionalLooks } from "./useConditionalLooks";
 import { useValidation } from "./useValidation";
 import { withMarkedCells } from "./markedCells";
-import { chosenIndex, editorControl, INVALID_ATTRIBUTE } from "./validationEditor";
+import { chosenIndex, editorControl, INVALID_ATTRIBUTE, shownValue } from "./validationEditor";
 import { storedValue } from "../core/workbookCells";
 import { useCellSelection } from "./useCellSelection";
 import { useActiveCalculation } from "./useActiveCalculation";
@@ -421,11 +421,11 @@ const validation = useValidation({ resolvedSheets, activeSheetIndex, customFunct
 const { brokenMarks, editorRule, editorChoices } = validation;
 const validatedHtml = computed(() => withMarkedCells(styledHtml.value, INVALID_ATTRIBUTE, brokenMarks.value));
 const editorControlShown = computed(() => editorControl(editorRule.value, editorChoices.value));
-const editorStoredValue = computed(() => {
+const editorShownValue = computed(() => {
   const cell = miniEditorCell.value;
-  return cell ? storedValue(storedData.value[cell.row]?.[cell.col]) : undefined;
+  return cell ? shownValue(storedValue(storedData.value[cell.row]?.[cell.col]), values.value[cell.row]?.[cell.col]) : undefined;
 });
-const editorChosen = computed(() => chosenIndex(editorChoices.value, editorStoredValue.value));
+const editorChosen = computed(() => chosenIndex(editorChoices.value, editorShownValue.value));
 
 // The texts are read only while a filter is set, so an unfiltered card costs no extra calculation.
 const hiddenRows = computed((): ReadonlySet<number> => (filters.value.size === 0 ? new Set() : hiddenRowsOf(texts.value, filters.value)));

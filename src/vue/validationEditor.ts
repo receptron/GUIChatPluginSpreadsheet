@@ -19,10 +19,15 @@ export function editorControl(rule: DataValidation | null, choices: readonly Lis
 /** The cell a dropdown choice or a checkbox saves: the value itself, typed as chosen, in the cell's format. */
 export const chosenCell = (choice: ListItem | boolean, format: string): SpreadsheetCell => (format === "" ? { v: choice } : { v: choice, f: format });
 
-/** Which of `choices` the stored value is, as the list compares (case aside); -1 for none. */
-export function chosenIndex(choices: readonly ListItem[], stored: unknown): number {
+/** The value the dropdown or checkbox shows as the cell's own: what it calculates to, so a formula shows the value
+ *  its rule checks; nothing for a blank cell. */
+export const shownValue = (stored: unknown, calculated: unknown): unknown =>
+  stored === null || stored === undefined || stored === "" ? undefined : calculated;
+
+/** Which of `choices` the cell's value is, as the list compares (case aside); -1 for none. */
+export function chosenIndex(choices: readonly ListItem[], value: unknown): number {
   return choices.findIndex((choice) =>
-    typeof choice === "number" ? stored === choice : typeof stored === "string" && stored.toLowerCase() === choice.toLowerCase(),
+    typeof choice === "number" ? value === choice : typeof value === "string" && value.toLowerCase() === choice.toLowerCase(),
   );
 }
 

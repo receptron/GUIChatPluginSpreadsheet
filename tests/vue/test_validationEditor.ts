@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
 import { readValidations, type DataValidation } from "../../src/core/dataValidation.js";
-import { asSentence, chosenCell, chosenIndex, editorControl, INVALID_ATTRIBUTE } from "../../src/vue/validationEditor.js";
+import { asSentence, chosenCell, chosenIndex, editorControl, INVALID_ATTRIBUTE, shownValue } from "../../src/vue/validationEditor.js";
 import { withMarkedCells } from "../../src/vue/markedCells.js";
 import { withErrorMarks } from "../../src/vue/errorCells.js";
 import { TABLE_ID, withHeadings } from "../../src/vue/sheetHeadings.js";
@@ -24,7 +24,7 @@ describe("editorControl", () => {
   });
 });
 
-describe("chosenCell and chosenIndex", () => {
+describe("chosenCell, chosenIndex and shownValue", () => {
   it("saves a choice as the value itself, keeping the cell's format", () => {
     assert.deepEqual(chosenCell("Low", ""), { v: "Low" });
     assert.deepEqual(chosenCell(2, "0.00"), { v: 2, f: "0.00" });
@@ -37,6 +37,16 @@ describe("chosenCell and chosenIndex", () => {
     assert.equal(chosenIndex(["Low", "High", 2], "2"), -1);
     assert.equal(chosenIndex(["Low"], ""), -1);
     assert.equal(chosenIndex([], "Low"), -1);
+  });
+
+  it("shows a formula's calculated value as the cell's choice, and nothing for a blank cell", () => {
+    assert.equal(chosenIndex([1, 2], shownValue("=1", 1)), 0);
+    assert.equal(shownValue("=TRUE()", true), true);
+    assert.equal(shownValue("Low", "Low"), "Low");
+    assert.equal(shownValue(null, 0), undefined);
+    assert.equal(shownValue(undefined, 0), undefined);
+    assert.equal(shownValue("", ""), undefined);
+    assert.equal(chosenIndex([0, 1], shownValue(null, 0)), -1);
   });
 });
 
