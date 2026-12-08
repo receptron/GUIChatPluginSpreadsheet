@@ -1,0 +1,70 @@
+// The inline style each cell of the shown sheet is drawn with: its own style (`s`) and the colour its
+// number format draws its value in (a spilled cell shows in its formula's format, as it does on the
+// card). Put on the rendered table by cell id, before sorting or filtering moves its rows. Pure.
+
+import { readCellStyle } from "../core/cellStyle";
+import { formatCodeColour } from "../core/styleColour";
+import { isRecord } from "../engine/guards";
+import { formatColourOf } from "../engine/formatSectionColour";
+import type { SpillArea } from "../engine/spillAreas";
+import { cellStyleCss } from "./cellStyleCss";
+import { cellIdOf, TABLE_ID } from "./sheetHeadings";
+
+/** The shown sheet as stored, and its values and spills before display formatting. */
+export interface StyleSheet {
+  stored: readonly (readonly unknown[])[];
+  values: readonly (readonly unknown[])[];
+  spills: readonly SpillArea[];
+}
+
+const CELL_ID_ATTRIBUTE = new RegExp(`id="(${TABLE_ID}-[A-Z]+[1-9]\\d*)"`, "g");
+// A colour bracket, in half or full width; a format without one draws no colour.
+const BRACKET = /[[［]/;
+
+const formatOf = (cell: unknown): string => (isRecord(cell) && typeof cell["f"] === "string" ? cell["f"] : "");
+
+/** Whether a cell format of `stored` can draw a colour, so the values are needed to know which. */
+export const drawsFormatColours = (stored: readonly (readonly unknown[])[]): boolean =>
+  stored.some((row) => Array.isArray(row) && row.some((cell) => BRACKET.test(formatOf(cell))));
+
+/** The format each spilled cell without its own shows in: its formula's, by `row,col`. */
+function spilledFormats(sheet: StyleSheet): ReadonlyMap<string, string> {
+  const formats = new Map<string, string>();
+  sheet.spills.forEach(({ anchor, area }) => {
+    const format = formatOf(sheet.stored[anchor.row]?.[anchor.col]);
+    if (format === "") return;
+    Array.from({ length: area.bottom - area.top + 1 }, (_, dr) =>
+      Array.from({ length: area.right - area.left + 1 }, (__, dc) => formats.set(`${area.top + dr},${area.left + dc}`, format)),
+    );
+  });
+  return formats;
+}
+
+/** The CSS for the cell at `row`, `col`; "" for none. */
+function cssAt(sheet: StyleSheet, spilled: ReadonlyMap<string, string>, row: number, col: number): string {
+  const cell = sheet.stored[row]?.[col];
+  const format = formatOf(cell) || (spilled.get(`${row},${col}`) ?? "");
+  const named = format === "" ? null : formatColourOf(format, sheet.values[row]?.[col]);
+  const style = isRecord(cell) ? readCellStyle(cell["s"]).style : null;
+  return cellStyleCss(style, named === null ? null : formatCodeColour(named));
+}
+
+/** Each styled cell's inline CSS, by its id in the rendered table. */
+export function cellStyles(sheet: StyleSheet): ReadonlyMap<string, string> {
+  const spilled = spilledFormats(sheet);
+  const rows = Math.max(sheet.stored.length, sheet.values.length);
+  const width = (row: number): number => Math.max(sheet.stored[row]?.length ?? 0, sheet.values[row]?.length ?? 0);
+  const entries = Array.from({ length: rows }, (_, row) =>
+    Array.from({ length: width(row) }, (__, col) => [cellIdOf({ row, col }), cssAt(sheet, spilled, row, col)] as const),
+  );
+  return new Map(entries.flat().filter(([, css]) => css !== ""));
+}
+
+/** `html`, a table rendered with sheetHeadings' ids, with each styled cell given its inline style. */
+export function withCellStyles(html: string, styles: ReadonlyMap<string, string>): string {
+  if (styles.size === 0) return html;
+  return html.replace(CELL_ID_ATTRIBUTE, (attribute, id: string) => {
+    const css = styles.get(id);
+    return css === undefined ? attribute : `${attribute} style="${css}"`;
+  });
+}
