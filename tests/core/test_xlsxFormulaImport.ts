@@ -36,10 +36,10 @@ describe("importedFormula: a stored formula in this engine's spelling", () => {
     assert.equal(read("_xlfn.SINGLE(A1:A5)+_xlfn.SINGLE(Data!B1)"), "=@A1:A5+@Data!B1");
     assert.equal(read("_xlfn.SINGLE(1:1)+_xlfn.SINGLE($A:$B)+_xlfn.SINGLE('My d'!$3:$4)"), "=@1:1+@$A:$B+@'My d'!$3:$4");
     assert.equal(read("_xlfn.ANCHORARRAY(A:A)+_xlfn.SINGLE(A:1)"), "=ANCHORARRAY(A:A)+SINGLE(A:1)");
+    assert.equal(read("_xlfn.SINGLE( A1:A5 )+_xlfn.ANCHORARRAY(A1 )*2"), "=@A1:A5+A1#*2");
     assert.equal(read("SUM(_xlfn.ANCHORARRAY(OFFSET(A1,1,1)))"), "=SUM(ANCHORARRAY(OFFSET(A1,1,1)))");
     assert.equal(read("_xlfn.ANCHORARRAY(A1:B2)"), "=ANCHORARRAY(A1:B2)");
     assert.equal(read("_xlfn.SINGLE(A1:A5*2)"), "=SINGLE(A1:A5*2)");
-    assert.equal(read("_xlfn.ANCHORARRAY( A1)"), "=ANCHORARRAY( A1)");
     assert.equal(read("_xlfn.ANCHORARRAY()"), "=ANCHORARRAY()");
     assert.equal(read("_xlfn.SINGLE(1)"), "=SINGLE(1)");
   });

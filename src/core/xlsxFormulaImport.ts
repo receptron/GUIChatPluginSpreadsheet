@@ -43,14 +43,22 @@ function referenceLength(tokens: readonly FormulaToken[], start: number, range: 
   return tokens[refAt]?.kind === "word" && CELL.test(tokens[refAt]?.text ?? "") ? refAt - start + 1 : 0;
 }
 
+/** The first index from `at` that is not a space token: Excel keeps the spaces typed inside a call's parentheses. */
+function pastSpaces(tokens: readonly FormulaToken[], at: number): number {
+  const next = tokens.findIndex((token, index) => index >= at && !(token.kind === "other" && token.text.trim() === ""));
+  return next < 0 ? tokens.length : next;
+}
+
 /** The tokens of an operator call at `index` (`ANCHORARRAY(A1)`) written as its operator (`A1#`), or null when it is not one. */
 function operatorAt(tokens: readonly FormulaToken[], index: number): { replaced: FormulaToken[]; length: number } | null {
   const call = OPERATOR_CALLS[(tokens[index]?.kind === "word" ? tokens[index]?.text : "")?.toUpperCase() ?? ""];
   if (call === undefined || !isOther(tokens[index + 1], "(")) return null;
-  const operand = referenceLength(tokens, index + 2, call.range);
-  if (operand === 0 || !isOther(tokens[index + 2 + operand], ")")) return null;
-  const text = [call.before, ...tokens.slice(index + 2, index + 2 + operand).map((token) => token.text), call.after].join("");
-  return { replaced: [{ kind: "other", text }], length: operand + 3 };
+  const start = pastSpaces(tokens, index + 2);
+  const operand = referenceLength(tokens, start, call.range);
+  const close = pastSpaces(tokens, start + operand);
+  if (operand === 0 || !isOther(tokens[close], ")")) return null;
+  const text = [call.before, ...tokens.slice(start, start + operand).map((token) => token.text), call.after].join("");
+  return { replaced: [{ kind: "other", text }], length: close - index + 1 };
 }
 
 /** The tokens with every operator call written as its operator. */
