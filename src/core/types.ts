@@ -67,11 +67,11 @@ export interface SpreadsheetArgs {
 }
 
 /** One cell an edit writes: a cell object, a bare value, or null to leave the cell as it is. */
-export type SpreadsheetEditCell = { v?: SpreadsheetCellValue; f?: string } | SpreadsheetCellValue | null;
+export type SpreadsheetEditCell = { v?: SpreadsheetCellValue; f?: string; s?: unknown } | SpreadsheetCellValue | null;
 
 /** One change to a saved workbook. A cell without a sheet name is on the first sheet. */
 export type SpreadsheetEdit =
-  | { op: "set"; cell: string; v?: SpreadsheetCellValue; f?: string }
+  | { op: "set"; cell: string; v?: SpreadsheetCellValue; f?: string; s?: unknown }
   | { op: "setRows"; cell: string; rows: SpreadsheetEditCell[][] }
   | { op: "clear"; range: string }
   | { op: "appendRows"; sheet: string; rows: SpreadsheetEditCell[][] }

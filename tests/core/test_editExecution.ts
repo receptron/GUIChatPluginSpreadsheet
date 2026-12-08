@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { pluginCore } from "../../src/core/plugin.js";
 import { executeSpreadsheetDispatch } from "../../src/core/dispatch.js";
-import type { SpreadsheetEditArgs, SpreadsheetSheet } from "../../src/core/types.js";
+import type { SpreadsheetEdit, SpreadsheetEditArgs, SpreadsheetSheet } from "../../src/core/types.js";
 import { hostContext, memoryFiles } from "./memoryFiles.js";
 import { EDIT_CHANGES_LISTED, EDITED_CELLS_LISTED } from "../../src/core/editNote.js";
 
@@ -94,6 +94,20 @@ describe("editing a saved workbook", () => {
     );
     assert.match(result.message, /#DIV\/0!/);
     assert.match(result.message, /The cells that read the cells asked about:/);
+  });
+
+  it("writes a style the typed edits give, and names a part of it that cannot be read", async () => {
+    const files = filesWith();
+    const edits: SpreadsheetEdit[] = [
+      { op: "set", cell: "Data!A1", s: { bold: true } },
+      { op: "setRows", cell: "Data!B1", rows: [[{ v: "Total", s: { color: "teal" } }]] },
+    ];
+    const result = await pluginCore.execute(hostContext(files), { title: "Budget", path, edits });
+    assert.deepEqual(stored(files)[0]?.data[0], [
+      { v: "Item", s: { bold: true } },
+      { v: "Total", s: { color: "teal" } },
+    ]);
+    assert.match(result.message, /Data!B1: color "teal" cannot be read/);
   });
 
   it("applies the edits to the file as it is now when no baseVersion is given", async () => {
