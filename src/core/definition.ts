@@ -7,6 +7,7 @@ import { MAX_XLSX_MB } from "./xlsxImport";
 import { MAX_XLSX_CELLS } from "./xlsxWorkbook";
 import { MAX_CSV_CELLS, MAX_CSV_MB } from "./csvImport";
 import { CONDITIONAL_FORMATS_SCHEMA } from "./conditionalFormatSchema";
+import { PIVOTS_SCHEMA } from "./pivotSchema";
 
 export const TOOL_NAME = "presentSpreadsheet";
 
@@ -116,6 +117,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
                 required: ["name", "params", "body"],
               },
             },
+            pivots: PIVOTS_SCHEMA,
           },
           required: ["name"],
         },
