@@ -4,7 +4,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { fileChangeAction } from "../../src/vue/fileFollow.ts";
+import { fileChangeAction, isOwnInlineEcho } from "../../src/vue/fileFollow.ts";
 import type { SpreadsheetSheet } from "../../src/core/types.ts";
 
 const sheet = (value: number): SpreadsheetSheet[] => [{ name: "S", data: [[{ v: value }]] }];
@@ -32,5 +32,21 @@ describe("fileChangeAction", () => {
   it("treats a renamed sheet or an added row as a change", () => {
     assert.equal(fileChangeAction([{ name: "T", data: [[{ v: 1 }]] }], sheet(1), false), "apply");
     assert.equal(fileChangeAction([{ name: "S", data: [[{ v: 1 }], [{ v: 2 }]] }], sheet(1), false), "apply");
+  });
+});
+
+describe("isOwnInlineEcho", () => {
+  it("knows the shown sheets coming back as data, even as a copy", () => {
+    const shown = sheet(1);
+    assert.equal(isOwnInlineEcho(shown, shown), true);
+    assert.equal(isOwnInlineEcho(sheet(1), shown), true);
+  });
+
+  it("takes other sheets, a file path or no sheets as another workbook", () => {
+    assert.equal(isOwnInlineEcho(sheet(2), sheet(1)), false);
+    assert.equal(isOwnInlineEcho("artifacts/spreadsheets/a.json", sheet(1)), false);
+    assert.equal(isOwnInlineEcho(undefined, sheet(1)), false);
+    assert.equal(isOwnInlineEcho(null, []), false);
+    assert.equal(isOwnInlineEcho([], []), true);
   });
 });

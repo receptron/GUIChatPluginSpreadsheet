@@ -20,6 +20,8 @@ export interface SheetFileSources {
   activeSheetIndex: Ref<number>;
   /** Closes the cell editor if it is open; answers whether it was. */
   closeCellEditor: () => boolean;
+  /** Runs when the file's sheets replace what is shown, so edits made over the old ones are not undone over them. */
+  onFileReplaced: () => void;
   emitUpdate: (result: ToolResult<SpreadsheetToolData>) => void;
 }
 
@@ -32,7 +34,7 @@ interface SaveConflict {
   version: string;
 }
 
-export function useSheetFile({ runtime, selectedResult, messages: t, activeSheetIndex, closeCellEditor, emitUpdate }: SheetFileSources) {
+export function useSheetFile({ runtime, selectedResult, messages: t, activeSheetIndex, closeCellEditor, onFileReplaced, emitUpdate }: SheetFileSources) {
   const loading = ref(false);
   const errorMessage = ref("");
   const resolvedSheets = ref<SpreadsheetSheet[]>([]);
@@ -188,6 +190,7 @@ export function useSheetFile({ runtime, selectedResult, messages: t, activeSheet
   function showFileSheets(sheets: SpreadsheetSheet[]): void {
     resolvedSheets.value = sheets;
     editableData.value = JSON.stringify(sheets, null, 2);
+    onFileReplaced();
   }
 
   /** Keep the file as it is now; the user's refused edit is dropped. */
