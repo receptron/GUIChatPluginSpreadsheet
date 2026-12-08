@@ -13,7 +13,7 @@ complex helpers so they read and write complex text as the other IM* functions d
   limits carry over: ±1 far out on the real axis, `#NUM!` where the imaginary part is past the
   circular limit (as IMSINH), `#NUM!` at a pole.
 - `IMCOTH(z)` = coth z = i·cot(iz) through the existing `cot`; `IMCOTH(0)` is `#NUM!`.
-- `cot` takes its denominator cosh 2y − cos 2x as the equal 2(sinh² y + sin² x): the difference lost
+- Where `cot`'s denominator cosh 2y − cos 2x would cancel (both terms near 1), it is taken as the equal 2(sinh² y + sin² x): the difference lost
   digits near 0, which made IMCOTH (and the existing IMCOT) inexact there. IMCOT near 0 changes with it.
 - `IMLOG(z, base)` = ln z / ln base, written with z's suffix. Google: "base must be a positive real
   number". The base is read as the other engineering number arguments are; zero or negative is
