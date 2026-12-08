@@ -19,7 +19,8 @@ import { withHolesAsNull } from "./sheetGuards";
 import { explainCells, explainCellsNote } from "./explainCells";
 import { dependentCells, dependentCellsNote } from "./dependentCells";
 import { goalSeekCells, goalSeekCellsNote, type GoalSeekRequest } from "./goalSeekCells";
-import { askedCells, askedGoalSeeks, askedProblemsNote } from "./askedRequests";
+import { sensitivityCells, sensitivityCellsNote, type SensitivityRequest } from "./sensitivityCells";
+import { askedCells, askedGoalSeeks, askedProblemsNote, askedSensitivities } from "./askedRequests";
 import { askedProfile, type ProfileRequest } from "./profileRequest";
 import { textNumbers, textNumbersNote } from "./textNumbers";
 import { conditionalFormatProblems, conditionalFormatProblemsNote } from "./conditionalFormatProblems";
@@ -63,11 +64,12 @@ function validateSheets(sheets: unknown): asserts sheets is SpreadsheetSheet[] {
   }
 }
 
-/** What an agent asked about: cells to explain, cells to list the dependents of, goal seeks, and sheets to profile. */
+/** What an agent asked about: cells to explain, cells to list the dependents of, goal seeks, data tables, and sheets to profile. */
 interface AskedCells {
   explain: string[];
   dependents: string[];
   goalSeek: GoalSeekRequest[];
+  sensitivity: SensitivityRequest[];
   profile: ProfileRequest;
   /** A line for each part of what was asked that could not be read. */
   problems: string[];
@@ -76,9 +78,16 @@ interface AskedCells {
 /** What an agent asked about, with a line for each part that could not be read. */
 function askedOf(args: SpreadsheetArgs): AskedCells {
   const [explain, dependents, goalSeek] = [askedCells("explain", args.explain), askedCells("dependents", args.dependents), askedGoalSeeks(args.goalSeek)];
-  const profile = askedProfile(args.profile);
-  const problems = [...explain.problems, ...dependents.problems, ...goalSeek.problems, ...profile.problems];
-  return { explain: explain.requests, dependents: dependents.requests, goalSeek: goalSeek.requests, profile: profile.request, problems };
+  const [sensitivity, profile] = [askedSensitivities(args.sensitivity), askedProfile(args.profile)];
+  const problems = [...explain.problems, ...dependents.problems, ...goalSeek.problems, ...sensitivity.problems, ...profile.problems];
+  return {
+    explain: explain.requests,
+    dependents: dependents.requests,
+    goalSeek: goalSeek.requests,
+    sensitivity: sensitivity.requests,
+    profile: profile.request,
+    problems,
+  };
 }
 
 /** The data profile of the sheets asked for, or "" when none was asked for. */
@@ -89,7 +98,7 @@ function profileNote(sheets: SpreadsheetSheet[], request: ProfileRequest, functi
 /** What the agent is told about the workbook it made, so it can fix it before the user sees it:
  *  functions it defined that cannot be used (their calls show #NAME?), and formula cells that
  *  calculate to an error; for the cells it asked about, why they have their values and which
- *  cells read them; and the values its goal seeks found. The workbook holds formulas, not results, so there is no other way to know. */
+ *  cells read them; the values its goal seeks found; and its data tables. The workbook holds formulas, not results, so there is no other way to know. */
 async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Promise<string> {
   const functions = await loadCustomFunctions(sheets);
   try {
@@ -106,9 +115,12 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
     const dependents = dependentCellsNote(dependentCells(sheets, asked.dependents, functions));
     const unread = askedProblemsNote(asked.problems);
     const goalSeeks = goalSeekCellsNote(goalSeekCells(sheets, asked.goalSeek, functions));
+    const dataTables = sensitivityCellsNote(sensitivityCells(sheets, asked.sensitivity, functions));
     const texts = textNumbersNote(textNumbers(sheets));
     const styles = styleProblemsNote(styleProblems(sheets)) + conditionalFormatProblemsNote(conditionalFormatProblems(sheets));
-    return sheetNames + problems + errors + texts + styles + unread + explained + dependents + goalSeeks + profileNote(sheets, asked.profile, functions);
+    return (
+      sheetNames + problems + errors + texts + styles + unread + explained + dependents + goalSeeks + dataTables + profileNote(sheets, asked.profile, functions)
+    );
   } finally {
     functions.dispose();
   }

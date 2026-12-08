@@ -57,6 +57,14 @@ const de: Messages = {
   filterMore: (count) => `${count} weitere; tippen, um die Liste einzugrenzen`,
   filterDone: "Fertig",
   mergedRowsNoSort: "Dieses Blatt hat über Zeilen verbundene Zellen, daher können seine Zeilen nicht sortiert oder gefiltert werden.",
+  addSheet: "Blatt hinzufügen",
+  sheetMenu: (name) => `Blattoptionen: ${name}`,
+  renameSheet: "Umbenennen",
+  deleteSheet: "Löschen",
+  moveSheetLeft: "Nach links",
+  moveSheetRight: "Nach rechts",
+  confirmDeleteSheet: (name) => `Blatt „${name}“ löschen? Formeln, die darauf verweisen, zeigen #REF!.`,
+  sheetEditRefused: (reason) => `Nicht geändert: ${reason}.`,
 };
 
 export default de;

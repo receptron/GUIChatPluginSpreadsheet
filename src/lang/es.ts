@@ -57,6 +57,14 @@ const es: Messages = {
   filterMore: (count) => `${count} más; escriba para acotar la lista`,
   filterDone: "Listo",
   mergedRowsNoSort: "Esta hoja tiene celdas combinadas entre filas, por lo que sus filas no se pueden ordenar ni filtrar.",
+  addSheet: "Agregar hoja",
+  sheetMenu: (name) => `Opciones de hoja: ${name}`,
+  renameSheet: "Cambiar nombre",
+  deleteSheet: "Eliminar",
+  moveSheetLeft: "Mover a la izquierda",
+  moveSheetRight: "Mover a la derecha",
+  confirmDeleteSheet: (name) => `¿Eliminar la hoja «${name}»? Las fórmulas que la usan mostrarán #REF!.`,
+  sheetEditRefused: (reason) => `No se cambió: ${reason}.`,
 };
 
 export default es;
