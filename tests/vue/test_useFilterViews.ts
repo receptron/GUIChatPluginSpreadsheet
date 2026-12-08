@@ -114,6 +114,37 @@ describe("useFilterViews when a save does not land", () => {
   });
 });
 
+describe("useFilterViews when the rows shown change while a save is on its way", () => {
+  it("keeps the view picked meanwhile, whose rows the card shows", async () => {
+    const view = harness([ORDERS]);
+    const saving = view.views.save("Saved");
+    view.views.pick("East");
+    await saving;
+    assert.equal(view.views.picked.value, "East");
+    assert.deepEqual(view.hidden(), [1, 3]);
+    assert.ok(Array.isArray(view.resolvedSheets.value[0]?.filterViews));
+  });
+
+  it("does not name the saved view over a filter or sort set by hand meanwhile", async () => {
+    const byFilter = harness([ORDERS]);
+    const filtering = byFilter.views.save("Saved");
+    byFilter.filters.value = new Map(byFilter.filters.value);
+    await filtering;
+    assert.equal(byFilter.views.picked.value, "West");
+    const bySort = harness([ORDERS]);
+    const sorting = bySort.views.save("Saved");
+    bySort.sortState.value = { col: 1, direction: "ascending" };
+    await sorting;
+    assert.equal(bySort.views.picked.value, "West");
+  });
+
+  it("names the saved view when nothing changed meanwhile", async () => {
+    const view = harness([ORDERS]);
+    await view.views.save("Saved");
+    assert.equal(view.views.picked.value, "Saved");
+  });
+});
+
 describe("useFilterViews when the sheet changes while a save is on its way", () => {
   it("leaves the other sheet's picker alone", async () => {
     const view = harness([ORDERS, PLAIN]);

@@ -87,7 +87,10 @@ async function saveView(state: ViewState, name: string) {
   const { filters, sortState, values, texts, workbookTexts, locale } = sources;
   const onCard = viewOfState(trimmed, { filters: filters.value, sort: sortState.value }, values.value, texts.value, locale.value);
   const view: FilterView = { ...onCard, filters: filtersInForm(onCard.filters, texts.value, workbookTexts.value) };
-  if (await commit(state, withViewSaved(sources.resolvedSheets.value, index, view), index)) picked.value = trimmed;
+  const saved = { filters: filters.value, sort: toRaw(sortState.value) };
+  const landed = await commit(state, withViewSaved(sources.resolvedSheets.value, index, view), index);
+  // A pick or filter change meanwhile replaced the state, so the picker would name rows the card no longer shows.
+  if (landed && filters.value === saved.filters && toRaw(sortState.value) === saved.sort) picked.value = trimmed;
 }
 
 async function deleteView(state: ViewState, name: string) {
