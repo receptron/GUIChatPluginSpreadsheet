@@ -7,6 +7,7 @@ import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import { columnToIndex, indexToColumn } from "../engine/parser";
 import { isBlankStored } from "./workbookCells";
 import { cutText } from "./cutText";
+import { listedFew } from "./listedFew";
 import type { SheetAxisChange } from "../engine/referenceShift";
 import type { SpreadsheetSheet, StorableCell } from "./types";
 
@@ -141,7 +142,7 @@ const listed = (cells: readonly string[]): string =>
   cells.length <= MAX_LISTED_CELLS ? cells.join(", ") : `${cells.slice(0, MAX_LISTED_CELLS).join(", ")} and ${cells.length - MAX_LISTED_CELLS} more`;
 
 function reportText({ sheet, dropped, problems }: SheetMergeReport): string {
-  const refused = problems.length === 0 ? "" : ` Sheet ${quoted(sheet)}: these merges were not made: ${problems.join("; ")}.`;
+  const refused = problems.length === 0 ? "" : ` Sheet ${quoted(sheet)}: these merges were not made: ${listedFew(problems, "; ")}.`;
   const emptied =
     dropped.length === 0
       ? ""

@@ -15,6 +15,7 @@ import { cellIdentity } from "../engine/functions/array-functions-math";
 import { ERROR_SAMPLES } from "./calculationErrors";
 import { sampleList, type StyleProblems } from "./styleProblems";
 import { cutText } from "./cutText";
+import { listedFew } from "./listedFew";
 import type { SpreadsheetSheet } from "./types";
 
 /** The sheet `pivot`'s source lies on, or undefined when it names a sheet the workbook lacks. */
@@ -55,7 +56,7 @@ function storedProblem(pivot: PivotTable, earlier: readonly PivotTable[], sheet:
   if (sourceSheet(pivot, sheets, sheet.name) === undefined) return `${cutText(pivot.source)} names a sheet the workbook does not have`;
   const header = storedHeader(pivot, sheets, sheet.name);
   const missing = header === null ? [] : missingFields(pivot, header);
-  return missing.length === 0 ? null : `${cutText(pivot.source)}'s header row has no field ${missing.map((field) => `"${cutText(field)}"`).join(", ")}`;
+  return missing.length === 0 ? null : `${cutText(pivot.source)}'s header row has no field ${listedFew(missing.map((field) => `"${cutText(field)}"`), ", ")}`;
 }
 
 /** The problems of one sheet's pivots, each `pivot 2: …` or `pivot at H2: …`. */
