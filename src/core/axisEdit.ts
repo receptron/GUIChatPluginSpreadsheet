@@ -8,6 +8,7 @@ import { withReferencesShifted, type FormulaHome, type SheetAxisChange } from ".
 import { sheetNameMatching } from "../engine/sheetNames";
 import { shiftedConditionalFormats } from "./conditionalFormatShift";
 import { withFormulasRewritten } from "./formulaRewrite";
+import { withMergesShifted } from "./mergedCells";
 import { shiftedPivots } from "./pivotShift";
 import { isBlankStored } from "./workbookCells";
 import type { SpreadsheetSheet, StorableCell } from "./types";
@@ -52,6 +53,13 @@ function movedCells(data: SpreadsheetSheet["data"], change: SheetAxisChange): Sp
   return data.map((cells) => spliced(cells, change, (): StorableCell => null));
 }
 
+/** The changed sheet's cells and merges moved; any other sheet as it is. */
+function movedSheet(sheet: SpreadsheetSheet, change: SheetAxisChange): SpreadsheetSheet {
+  if (sheet.name !== change.sheet) return sheet;
+  const data = movedCells(sheet.data, change);
+  return sheet.merges === undefined ? { ...sheet, data } : { ...sheet, data, merges: withMergesShifted(sheet.merges, change) };
+}
+
 /** A sheet's conditional formats and pivots after `change`; a list the sheet does not have stays absent. */
 function withAsidesShifted(sheet: SpreadsheetSheet, home: FormulaHome, change: SheetAxisChange): SpreadsheetSheet {
   const formats = sheet.conditionalFormats === undefined ? {} : { conditionalFormats: shiftedConditionalFormats(sheet.conditionalFormats, home, change) };
@@ -68,7 +76,7 @@ export function withAxisChange(sheets: readonly SpreadsheetSheet[], change: Shee
   const problem = target === undefined ? null : changeProblem(target.data, change);
   if (problem !== null) return problem;
   const named = { ...change, sheet: name };
-  const moved = sheets.map((sheet) => (sheet.name === name ? { ...sheet, data: movedCells(sheet.data, named) } : sheet));
+  const moved = sheets.map((sheet) => movedSheet(sheet, named));
   const rewritten = withFormulasRewritten(moved, (formula, sheet) => withReferencesShifted(formula, { sheet, sheetNames }, named));
   return rewritten.map((sheet) => withAsidesShifted(sheet, { sheet: sheet.name, sheetNames }, named));
 }
