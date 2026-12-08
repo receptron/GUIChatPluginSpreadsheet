@@ -1,0 +1,71 @@
+// A workbook's sheets added, renamed, deleted and reordered as Excel's tab bar does it: a rename
+// rewrites every formula that names the sheet, a delete turns references to it into `#REF!`
+// (sheetReferenceEdit.ts), and a reorder rewrites nothing, since a 3-D span is read by tab position. Pure.
+
+import { withSheetChange, type SheetChange } from "../engine/sheetReferenceEdit";
+import { withFormulasRewritten } from "./formulaRewrite";
+import { sheetNameProblem } from "./sheetNameRules";
+import type { SpreadsheetSheet } from "./types";
+
+const NEW_SHEET_STEM = "Sheet";
+
+/** The first of `Sheet1`, `Sheet2`, … that no sheet is named, compared without case. */
+export function newSheetName(names: readonly string[]): string {
+  const taken = new Set(names.map((name) => name.toLowerCase()));
+  const free = Array.from({ length: names.length + 1 }, (_, index) => `${NEW_SHEET_STEM}${index + 1}`).find((name) => !taken.has(name.toLowerCase()));
+  return free ?? `${NEW_SHEET_STEM}${names.length + 1}`;
+}
+
+/** The workbook with an empty sheet inserted after the sheet at `after`, and the new sheet's index. */
+export function withSheetAdded(sheets: readonly SpreadsheetSheet[], after: number): { sheets: SpreadsheetSheet[]; index: number } {
+  const index = Math.min(Math.max(after + 1, 0), sheets.length);
+  const added: SpreadsheetSheet = { name: newSheetName(sheets.map((sheet) => sheet.name)), data: [] };
+  return { sheets: [...sheets.slice(0, index), added, ...sheets.slice(index)], index };
+}
+
+const namesOf = (sheets: readonly SpreadsheetSheet[]): string[] => sheets.map((sheet) => sheet.name);
+
+const rewritten = (sheets: readonly SpreadsheetSheet[], change: SheetChange): SpreadsheetSheet[] => {
+  const sheetNames = namesOf(sheets);
+  return withFormulasRewritten(sheets, (formula) => withSheetChange(formula, sheetNames, change));
+};
+
+/** The workbook with the sheet at `index` named `to` and every formula naming it following, or why it cannot be. */
+export function withSheetRenamed(sheets: readonly SpreadsheetSheet[], index: number, to: string): SpreadsheetSheet[] | string {
+  const sheet = sheets[index];
+  if (sheet === undefined) return "there is no such sheet";
+  if (sheet.name === to) return [...sheets];
+  const problem = sheetNameProblem(
+    to,
+    namesOf(sheets).filter((_, position) => position !== index),
+  );
+  if (problem !== null) return problem;
+  const renamed = rewritten(sheets, { kind: "rename", sheet: sheet.name, to });
+  return renamed.map((each, position) => (position === index ? { ...each, name: to } : each));
+}
+
+/** The sheet whose `functions` a deleted sheet's are given to: the one before it, or the new first. */
+const heirIndex = (index: number): number => Math.max(index - 1, 0);
+
+/** The remaining sheets, the deleted sheet's workbook functions carried onto its heir. */
+function withFunctionsInherited(remaining: SpreadsheetSheet[], deleted: SpreadsheetSheet, heir: number): SpreadsheetSheet[] {
+  if (deleted.functions === undefined || deleted.functions.length === 0) return remaining;
+  return remaining.map((sheet, position) => (position === heir ? { ...sheet, functions: [...(sheet.functions ?? []), ...(deleted.functions ?? [])] } : sheet));
+}
+
+/** The workbook without the sheet at `index`, references to it `#REF!`, or why it cannot be (the last sheet stays). */
+export function withSheetDeleted(sheets: readonly SpreadsheetSheet[], index: number): SpreadsheetSheet[] | string {
+  const sheet = sheets[index];
+  if (sheet === undefined) return "there is no such sheet";
+  if (sheets.length === 1) return "a workbook keeps at least one sheet";
+  const remaining = rewritten(sheets, { kind: "delete", sheet: sheet.name }).filter((_, position) => position !== index);
+  return withFunctionsInherited(remaining, sheet, heirIndex(index));
+}
+
+/** The workbook with the sheet at `from` moved to position `to`; formulas are unchanged. */
+export function withSheetMoved(sheets: readonly SpreadsheetSheet[], from: number, to: number): SpreadsheetSheet[] {
+  const sheet = sheets[from];
+  if (sheet === undefined || to < 0 || to >= sheets.length || from === to) return [...sheets];
+  const without = sheets.filter((_, position) => position !== from);
+  return [...without.slice(0, to), sheet, ...without.slice(to)];
+}
