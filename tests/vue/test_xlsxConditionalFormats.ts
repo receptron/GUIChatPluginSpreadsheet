@@ -68,9 +68,9 @@ describe("withConditionalFormatsXml", () => {
     ]);
     assert.match(
       stylesXml,
-      /<dxfs count="2"><dxf><font><color rgb="FF9C0006"\/><\/font><fill><patternFill patternType="solid"><bgColor rgb="FFFFC7CE"\/><\/patternFill><\/fill><\/dxf><dxf><font><b\/><i\/><\/font><\/dxf><\/dxfs><tableStyles/,
+      /<dxfs count="2"><dxf><font><color rgb="FF9C0006"\/><\/font><fill><patternFill><bgColor rgb="FFFFC7CE"\/><\/patternFill><\/fill><\/dxf><dxf><font><b\/><i\/><\/font><\/dxf><\/dxfs><tableStyles/,
     );
-    assert.equal(dxfXml({ fill: "yellow" }), '<dxf><fill><patternFill patternType="solid"><bgColor rgb="FFFFFF00"/></patternFill></fill></dxf>');
+    assert.equal(dxfXml({ fill: "yellow" }), '<dxf><fill><patternFill><bgColor rgb="FFFFFF00"/></patternFill></fill></dxf>');
   });
 
   it("leaves out a rule whose formula Excel could not read, keeping the priorities of the rest in order", () => {

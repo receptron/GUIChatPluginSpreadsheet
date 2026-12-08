@@ -86,7 +86,7 @@ export function scaleColour(value: number, points: readonly number[], colours: r
   return high === low ? from : blended(from, to, (value - low) / (high - low));
 }
 
-/** How much of the cell a data bar fills for `value` (0 to 1), between its `low` and `high` thresholds. */
+/** How much of the cell a data bar fills for `value` (0 to 1), between its `low` and `high` thresholds; where they meet, a value there is the highest. */
 export function barShare(value: number, low: number, high: number): number {
   if (high <= low) return value >= high ? 1 : 0;
   return Math.min(1, Math.max(0, (value - low) / (high - low)));

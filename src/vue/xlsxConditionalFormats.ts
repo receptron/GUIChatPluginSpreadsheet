@@ -30,10 +30,10 @@ const escaped = (text: string): string => text.replaceAll("&", "&amp;").replaceA
 const argb = (colour: StyleColour): string => `FF${colourHex(colour).slice(1).toUpperCase()}`;
 const formulaXml = (formula: string): string => `<formula>${escaped(formula)}</formula>`;
 
-/** A highlight rule's look as a differential format. */
+/** A highlight rule's look as a differential format, its fill written as Excel writes one: the colour in bgColor, no pattern type. */
 export function dxfXml(style: RuleStyle): string {
   const font = [style.bold ? "<b/>" : "", style.italic ? "<i/>" : "", style.color ? `<color rgb="${argb(style.color)}"/>` : ""].join("");
-  const fill = style.fill ? `<fill><patternFill patternType="solid"><bgColor rgb="${argb(style.fill)}"/></patternFill></fill>` : "";
+  const fill = style.fill ? `<fill><patternFill><bgColor rgb="${argb(style.fill)}"/></patternFill></fill>` : "";
   return `<dxf>${font === "" ? "" : `<font>${font}</font>`}${fill}</dxf>`;
 }
 
