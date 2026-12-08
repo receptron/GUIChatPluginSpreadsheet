@@ -3,11 +3,12 @@
 // returned and no workbook, so a half-applied call never reaches the file. Pure.
 
 import { isAreaOnExcelGrid } from "../engine/excelGrid";
-import { sameSheetName, sheetIndexMatching } from "../engine/sheetNames";
+import { sheetIndexMatching } from "../engine/sheetNames";
 import { cellName, areaName } from "./explainText";
 import { formulaIn, isBlankStored } from "./workbookCells";
 import { parseRange } from "./rangeValues";
-import { withSheetRenamed } from "./sheetRename";
+import { withSheetDeleted, withSheetRenamed } from "./sheetEdit";
+import { sheetNameProblem } from "./sheetNameRules";
 import type { CellWrite, RowsWrite, WorkbookEdit } from "./editRequests";
 import type { CellArea } from "./errorOrigins";
 import type { SpreadsheetCellValue, SpreadsheetSheet, StorableCell } from "./types";
@@ -208,15 +209,11 @@ function applyClear(state: EditState, range: string, edit: number): string[] {
   return [];
 }
 
-/** Why `name` cannot name a sheet beside the others (all but `self`), or null. */
-function nameProblem(state: EditState, name: string, self: number | null): string | null {
-  if (name.trim() === "") return "a sheet name cannot be blank";
-  const taken = state.sheets.find((tracked) => tracked.id !== self && sameSheetName(tracked.sheet.name, name));
-  return taken === undefined ? null : `the workbook already has a sheet named "${taken.sheet.name}"`;
-}
-
 function applyAddSheet(state: EditState, name: string, rows: RowsWrite, edit: number): string[] {
-  const problem = nameProblem(state, name, null);
+  const problem = sheetNameProblem(
+    name,
+    sheetsOf(state).map((sheet) => sheet.name),
+  );
   if (problem !== null) return [problem];
   if (!blockOnGrid(0, 0, rows)) return [`the rows of sheet "${name}" run past Excel's grid`];
   const tracked: TrackedSheet = { id: state.nextId, sheet: { name, data: [[]] } };
@@ -226,34 +223,35 @@ function applyAddSheet(state: EditState, name: string, rows: RowsWrite, edit: nu
   return writeRows(state, tracked, { row: 0, col: 0 }, rows, edit);
 }
 
-/** Rewrites every formula of the workbook naming `oldName` to name `newName`; how many it rewrote. */
-function renameInFormulas(state: EditState, oldName: string, newName: string): number {
-  const names = state.sheets.map((tracked) => tracked.sheet.name);
-  const rewrites = state.sheets.flatMap(({ sheet }) =>
-    sheet.data.flatMap((cells) =>
-      cells.flatMap((cell, col) => {
-        const formula = formulaIn(cell);
-        const rewritten = formula === null ? formula : withSheetRenamed(formula, names, oldName, newName);
-        return rewritten === null || rewritten === formula ? [] : [{ cells, col, rewritten }];
-      }),
-    ),
+const sheetsOf = (state: EditState): SpreadsheetSheet[] => state.sheets.map((tracked) => tracked.sheet);
+
+/** How many cells hold a formula in `before` that is written differently in `after`, sheet for sheet. */
+const formulasChanged = (before: SpreadsheetSheet[], after: SpreadsheetSheet[]): number =>
+  before.reduce(
+    (count, sheet, index) =>
+      count +
+      sheet.data.reduce(
+        (inRow, cells, row) =>
+          inRow + cells.filter((cell, col) => formulaIn(cell) !== null && formulaIn(cell) !== formulaIn(after[index]?.data[row]?.[col] ?? null)).length,
+        0,
+      ),
+    0,
   );
-  rewrites.forEach(({ cells, col, rewritten }) => {
-    cells[col] = writtenCell(cells[col], { v: rewritten });
-  });
-  return rewrites.length;
+
+/** Puts the workbook a sheet change gave back on the tracked sheets `kept`, sheet for sheet in tab order. */
+function adopt(state: EditState, kept: TrackedSheet[], next: SpreadsheetSheet[]): void {
+  state.sheets = kept.map((tracked, index) => ({ id: tracked.id, sheet: next[index] ?? tracked.sheet }));
 }
 
 function applyRename(state: EditState, sheetName: string, name: string, edit: number): string[] {
   const tracked = sheetNamed(state, sheetName);
   if (tracked === null) return [`the workbook has no sheet named "${sheetName}"`];
-  const problem = nameProblem(state, name, tracked.id);
-  if (problem !== null) return [problem];
-  const oldName = tracked.sheet.name;
-  const rewritten = renameInFormulas(state, oldName, name);
-  tracked.sheet.name = name;
+  const before = sheetsOf(state);
+  const renamed = withSheetRenamed(before, before.indexOf(tracked.sheet), name);
+  if (typeof renamed === "string") return [renamed];
+  adopt(state, state.sheets, renamed);
   state.renames.set(tracked.id, edit);
-  state.changes.push(`renamed sheet "${oldName}" to "${name}", rewriting ${rewritten} formula(s) that named it`);
+  state.changes.push(`renamed sheet "${tracked.sheet.name}" to "${name}", rewriting ${formulasChanged(before, renamed)} formula(s) that named it`);
   return [];
 }
 
@@ -272,8 +270,15 @@ function applyDelete(state: EditState, sheetName: string, edit: number): string[
   if (state.sheets.length === 1) return [`"${tracked.sheet.name}" is the workbook's only sheet, and a workbook needs one`];
   const conflict = deleteConflict(state, tracked.id, edit);
   if (conflict !== null) return [conflict];
-  state.sheets = state.sheets.filter((each) => each.id !== tracked.id);
-  state.changes.push(`deleted sheet "${tracked.sheet.name}"`);
+  const kept = state.sheets.filter((each) => each.id !== tracked.id);
+  const remaining = withSheetDeleted(sheetsOf(state), state.sheets.indexOf(tracked));
+  if (typeof remaining === "string") return [remaining];
+  const turned = formulasChanged(
+    kept.map((each) => each.sheet),
+    remaining,
+  );
+  adopt(state, kept, remaining);
+  state.changes.push(`deleted sheet "${tracked.sheet.name}", turning ${turned} formula(s) that named it to #REF!`);
   return [];
 }
 

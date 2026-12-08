@@ -8,15 +8,15 @@ Every `presentSpreadsheet` call sends the whole workbook and, with `files.artifa
 
 Operations, applied in order (a later edit sees the earlier ones):
 
-| op            | fields                   | effect                                                                                                                   |
-| ------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `set`         | `cell`, `v?`, `f?`, `s?` | writes one cell; an omitted `v`, `f` or `s` (style, added on main by #1087) keeps the cell's own; clear blanks all three |
-| `setRows`     | `cell`, `rows`           | writes a block whose top-left is `cell`; a `null` entry leaves that cell as it is (as Google's `values.update` does)     |
-| `clear`       | `range`                  | blanks the cells of the range, value and format                                                                          |
-| `appendRows`  | `sheet`, `rows`          | writes rows from column A, below the last row holding a value                                                            |
-| `addSheet`    | `name`, `rows?`          | adds a sheet at the end                                                                                                  |
-| `renameSheet` | `sheet`, `name`          | renames a sheet and rewrites every formula that names it (`Old!A1`, `'Old'!A1`, `Old:Mar!A1`), as Excel does             |
-| `deleteSheet` | `sheet`                  | deletes a sheet; formulas naming it are left as written and the reply's error list shows what they come to               |
+| op            | fields                   | effect                                                                                                                                                                                     |
+| ------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `set`         | `cell`, `v?`, `f?`, `s?` | writes one cell; an omitted `v`, `f` or `s` (style, added on main by #1087) keeps the cell's own; clear blanks all three                                                                   |
+| `setRows`     | `cell`, `rows`           | writes a block whose top-left is `cell`; a `null` entry leaves that cell as it is (as Google's `values.update` does)                                                                       |
+| `clear`       | `range`                  | blanks the cells of the range, value and format                                                                                                                                            |
+| `appendRows`  | `sheet`, `rows`          | writes rows from column A, below the last row holding a value                                                                                                                              |
+| `addSheet`    | `name`, `rows?`          | adds a sheet at the end                                                                                                                                                                    |
+| `renameSheet` | `sheet`, `name`          | renames a sheet and rewrites every formula that names it, cells' and conditional formats' (main's #1105 rule, shared with the tab bar) (`Old!A1`, `'Old'!A1`, `Old:Mar!A1`), as Excel does |
+| `deleteSheet` | `sheet`                  | deletes a sheet; references to it become `#REF!` and its functions move to the sheet before it (main's #1105 rule, shared with the tab bar)                                                |
 
 A cell without a sheet name is on the first sheet, as in `explain`.
 
@@ -41,7 +41,6 @@ What changed (cells written, ranges cleared, sheets added / renamed with the cou
 
 - `src/core/editRequests.ts` — reads `edits` from `unknown` into typed edits, one problem line per unreadable entry (pure).
 - `src/core/workbookEdits.ts` — `applyWorkbookEdits(sheets, edits)`: the edited sheets and what changed, or the problems (pure, no I/O).
-- `src/core/sheetRename.ts` — rewrites the sheet names in a formula's references, using `formulaTokens` so text in quotes is left alone (pure).
 - `src/core/editNote.ts` — the reply's account of the change and the recalculated values.
 - `src/core/editExecution.ts` — lock, version check, read, apply, validate, write.
 - `dependentCells.ts` — the walk takes several starting cells.
@@ -50,10 +49,9 @@ What changed (cells written, ranges cleared, sheets added / renamed with the cou
 ## Tests
 
 - `tests/core/test_workbookEdits.ts`: every op both ways — missing sheet, out-of-grid cells, conflicting edits, formulas reading edited cells, empty edit list, malformed entries.
-- `tests/core/test_sheetRename.ts`: quoted, unquoted, case-insensitive, 3-D spans, text in quotes untouched, a name that needs quotes.
 - `tests/core/test_editExecution.ts`: write, conflict with `baseVersion` refused with the current version, nothing written on a problem, the lock shared with saves.
 - Property (printed seed, `WORKBOOK_EDITS_SEED`): random workbooks and random edit lists; applying the edits and recalculating equals building the edited workbook from scratch through an independent model (cells keyed by sheet identity, formulas rendered with the sheet's current name), on the stored cells and on every calculated value.
 
 ## Out of scope
 
-Inserting and deleting rows and columns with references adjusted is #1099; once it lands it becomes more ops here. Defined names (#1080) and conditional-format formulas (#1171) naming a renamed sheet are not rewritten here.
+Inserting and deleting rows and columns with references adjusted is #1099; once it lands it becomes more ops here. Defined names (#1080) naming a renamed sheet are not rewritten here. Renaming and deleting go through `core/sheetEdit.ts` (#1105), so the edit tool and the tab bar change a workbook the same way, sheet-name rules included.

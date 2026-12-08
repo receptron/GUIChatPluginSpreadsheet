@@ -297,9 +297,10 @@ describe("applyWorkbookEdits: addSheet", () => {
     assert.deepEqual(sheetNamed(result, "Empty").data, [[], [null, { v: 1 }]]);
   });
 
-  it("refuses a name taken in any case, and a blank one", () => {
-    assert.match(refused([{ op: "addSheet", name: "data" }])[0] ?? "", /already has a sheet named "Data"/);
-    assert.match(refused([{ op: "addSheet", name: "  " }])[0] ?? "", /cannot be blank/);
+  it("refuses a name taken in any case, a blank one, and one Excel does not allow", () => {
+    assert.match(refused([{ op: "addSheet", name: "data" }])[0] ?? "", /"data" is already the name of a sheet \("Data"/);
+    assert.match(refused([{ op: "addSheet", name: "" }])[0] ?? "", /is blank/);
+    assert.match(refused([{ op: "addSheet", name: "Q1/Q2" }])[0] ?? "", /"Q1\/Q2" holds \//);
   });
 });
 
@@ -333,21 +334,35 @@ describe("applyWorkbookEdits: renameSheet", () => {
 
   it("allows a change of case only, and refuses another sheet's name or a missing sheet", () => {
     assert.equal(applied([{ op: "renameSheet", sheet: "Data", name: "DATA" }]).sheets[0]?.name, "DATA");
-    assert.match(refused([{ op: "renameSheet", sheet: "Data", name: "summary" }])[0] ?? "", /already has a sheet named "Summary"/);
+    assert.match(refused([{ op: "renameSheet", sheet: "Data", name: "summary" }])[0] ?? "", /"summary" is already the name of a sheet \("Summary"/);
     assert.match(refused([{ op: "renameSheet", sheet: "Nope", name: "X" }])[0] ?? "", /no sheet named "Nope"/);
-    assert.match(refused([{ op: "renameSheet", sheet: "Data", name: "" }])[0] ?? "", /cannot be blank/);
+    assert.match(refused([{ op: "renameSheet", sheet: "Data", name: "" }])[0] ?? "", /is blank/);
+    assert.match(refused([{ op: "renameSheet", sheet: "Data", name: "History" }])[0] ?? "", /a name Excel keeps for itself/);
   });
 });
 
 describe("applyWorkbookEdits: deleteSheet", () => {
-  it("deletes the sheet and leaves formulas naming it as written", () => {
+  it("deletes the sheet and turns references to it into #REF!, as the tab bar and Excel do", () => {
     const result = applied([{ op: "deleteSheet", sheet: "data" }]);
     assert.deepEqual(
       result.sheets.map((sheet) => sheet.name),
       ["Summary"],
     );
-    assert.deepEqual(result.sheets[0]?.data[0]?.[1], { v: "=SUM(Data!B2:B3)" });
-    assert.deepEqual(result.changes, ['deleted sheet "Data"']);
+    assert.deepEqual(result.sheets[0]?.data[0]?.[1], { v: "=SUM(#REF!)" });
+    assert.deepEqual(result.changes, ['deleted sheet "Data", turning 1 formula(s) that named it to #REF!']);
+  });
+
+  it("carries a deleted sheet's functions and the others' conditional-format formulas as the tab bar does", () => {
+    const functions = [{ name: "DOUBLE", params: ["x"], body: "return x * 2;" }];
+    const rule = { range: "A1", type: "formula", formula: "=Gone!A1>0", style: { bold: true } };
+    const sheets: SpreadsheetSheet[] = [
+      { name: "Keep", data: [[{ v: "=Gone!A1" }]], conditionalFormats: [rule] },
+      { name: "Gone", data: [[1]], functions },
+    ];
+    const kept = applied([{ op: "deleteSheet", sheet: "Gone" }], sheets).sheets;
+    assert.deepEqual(kept, [{ name: "Keep", data: [[{ v: "=#REF!" }]], conditionalFormats: [{ ...rule, formula: "=#REF!>0" }], functions }]);
+    const renamed = applied([{ op: "renameSheet", sheet: "Gone", name: "Moved" }], sheets).sheets[0];
+    assert.deepEqual(renamed?.conditionalFormats, [{ ...rule, formula: "=Moved!A1>0" }]);
   });
 
   it("refuses the only sheet and a missing one", () => {

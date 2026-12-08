@@ -219,6 +219,8 @@ function renameEdit(random: Random, state: ModelState): unknown {
   const clash = taken && name.toLowerCase() !== written.toLowerCase();
   if (sheet === null || clash) state.refused = true;
   else {
+    // The same name exactly is no change: nothing is rewritten.
+    if (sheet.name !== name) followSheet(state, sheet.id, (part) => ({ ...part, renamed: true }));
     sheet.name = name;
     state.names.set(sheet.id, name);
     state.usedNames.add(name.toLowerCase());
@@ -227,10 +229,22 @@ function renameEdit(random: Random, state: ModelState): unknown {
   return { op: "renameSheet", sheet: written, name };
 }
 
+/** Every reference the formulas make to sheet `id` replaced by `follow`, as a rename or delete rewrites them. */
+function followSheet(state: ModelState, id: number, follow: (part: Exclude<FormulaPart, string>) => FormulaPart): void {
+  state.sheets.forEach((sheet) =>
+    sheet.cells.forEach((cell) => {
+      if (Array.isArray(cell.v)) cell.v = cell.v.map((part) => (typeof part !== "string" && part.sheet === id ? follow(part) : part));
+    }),
+  );
+}
+
 function deleteEdit(random: Random, state: ModelState): unknown {
   const { sheet, written } = target(random, state);
   if (sheet === null || state.sheets.length === 1 || touched(state, sheet.id)) state.refused = true;
-  else state.sheets = state.sheets.filter((each) => each.id !== sheet.id);
+  else {
+    state.sheets = state.sheets.filter((each) => each.id !== sheet.id);
+    followSheet(state, sheet.id, () => "#REF!");
+  }
   return { op: "deleteSheet", sheet: written };
 }
 

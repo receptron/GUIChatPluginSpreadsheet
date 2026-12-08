@@ -3,10 +3,12 @@
 // written out with each sheet's name only when the workbook is built from scratch at the end. It also
 // decides, by its own bookkeeping, which edit lists must be refused.
 
+import { writtenSheetPrefix } from "../../src/engine/sheetNames.js";
 import type { SpreadsheetCellValue, SpreadsheetSheet, StorableCell } from "../../src/core/types.js";
 
-/** A piece of a formula: text as written, or a reference to a cell of a sheet known by id. */
-export type FormulaPart = string | { sheet: number; ref: string };
+/** A piece of a formula: text as written, or a reference to a cell of a sheet known by id; `renamed`
+ *  once a rename rewrote it, which writes the name quoted only where Excel needs quotes. */
+export type FormulaPart = string | { sheet: number; ref: string; renamed?: boolean };
 
 export interface ModelCell {
   v?: SpreadsheetCellValue | FormulaPart[];
@@ -22,7 +24,7 @@ export interface ModelSheet {
 
 export interface ModelState {
   sheets: ModelSheet[];
-  /** Every name a sheet has had, by id, so a formula naming a deleted sheet still writes its name. */
+  /** Each sheet's latest name, by id, kept after a delete (whose references the delete wrote `#REF!`). */
   names: Map<number, string>;
   /** Every name any sheet has had, lower-cased: a generated name is never used twice. */
   usedNames: Set<string>;
@@ -38,9 +40,11 @@ export const cellKey = (row: number, col: number): string => `${row}:${col}`;
 
 export const quotedSheet = (name: string): string => `'${name.replaceAll("'", "''")}'`;
 
+const prefixOf = (part: { renamed?: boolean }, name: string): string => (part.renamed === true ? writtenSheetPrefix([name]) : `${quotedSheet(name)}!`);
+
 /** A formula template written out with the sheets' names. */
 export const formulaText = (parts: FormulaPart[], names: Map<number, string>): string =>
-  parts.map((part) => (typeof part === "string" ? part : `${quotedSheet(names.get(part.sheet) ?? "")}!${part.ref}`)).join("");
+  parts.map((part) => (typeof part === "string" ? part : `${prefixOf(part, names.get(part.sheet) ?? "")}${part.ref}`)).join("");
 
 const storedOf = (cell: ModelCell, names: Map<number, string>): StorableCell => {
   const v = Array.isArray(cell.v) ? formulaText(cell.v, names) : cell.v;
