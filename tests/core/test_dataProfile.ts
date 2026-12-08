@@ -231,8 +231,21 @@ describe("presentSpreadsheet with profile", () => {
   });
 });
 
-// No number written as text: the calculated grid keeps it as text while formulas read its number (#1184).
-const POOL: StorableCell[] = [{ v: 1 }, { v: 2 }, { v: "a" }, { v: "A" }, { v: true }, null, { v: "=1" }, { v: '="a"' }, { v: "" }];
+const POOL: StorableCell[] = [
+  { v: 1 },
+  { v: 2 },
+  { v: "1" },
+  { v: "1,200" },
+  { v: 1200 },
+  { v: "007" },
+  { v: "a" },
+  { v: "A" },
+  { v: true },
+  null,
+  { v: "=1" },
+  { v: '="a"' },
+  { v: "" },
+];
 const DUP_SEED = Number(process.env.DUP_SEED ?? Date.now() % 1_000_000);
 
 describe(`the rows the profile calls duplicates are the ones DROPDUPLICATES drops, empty rows apart (seed ${DUP_SEED})`, () => {
