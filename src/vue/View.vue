@@ -71,6 +71,7 @@
             :names="sheetNames"
             :active="activeSheetIndex"
             :problem="sheetTabProblem"
+            :busy="savingSheets"
             @select="activeSheetIndex = $event"
             @add="addSheet"
             @rename="renameTab"
@@ -337,7 +338,13 @@ const findStatus = computed(() => (foundCells.value.length === 0 ? t.value.findN
 // The tab bar adds, renames, deletes and reorders sheets; widths are kept by sheet position, so they are dropped.
 const sheetNames = computed(() => resolvedSheets.value.map((sheet) => sheet.name));
 const sheetTabProblem = ref("");
-const { addSheet, renameSheet, deleteSheet, moveSheet } = useSheetTabs({
+const {
+  saving: savingSheets,
+  addSheet,
+  renameSheet,
+  deleteSheet,
+  moveSheet,
+} = useSheetTabs({
   resolvedSheets,
   activeSheetIndex,
   editableData,

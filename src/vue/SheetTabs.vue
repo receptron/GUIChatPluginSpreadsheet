@@ -29,7 +29,7 @@
         </button>
       </template>
     </div>
-    <button :class="SHEET_TAB_ICON_CLASSES" :title="t.addSheet" :aria-label="t.addSheet" @click="emit('add')">
+    <button :class="SHEET_TAB_ICON_CLASSES" :title="t.addSheet" :aria-label="t.addSheet" :disabled="busy" @click="emit('add')">
       <span class="material-icons text-[18px]" aria-hidden="true">add</span>
     </button>
     <button
@@ -69,6 +69,8 @@ const props = defineProps<{
   active: number;
   /** Why the last rename or delete was refused, or "". */
   problem: string;
+  /** An edit is still saving; another waits for it. */
+  busy: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -131,10 +133,10 @@ function moveBy(index: number, step: number) {
 const menuItems = computed(() => {
   const index = menuIndex.value ?? 0;
   return [
-    { label: t.value.renameSheet, disabled: false, run: () => void startRename(index) },
-    { label: t.value.deleteSheet, disabled: props.names.length < 2, run: () => deleteAt(index) },
-    { label: t.value.moveSheetLeft, disabled: index === 0, run: () => moveBy(index, -1) },
-    { label: t.value.moveSheetRight, disabled: index >= props.names.length - 1, run: () => moveBy(index, 1) },
+    { label: t.value.renameSheet, disabled: props.busy, run: () => void startRename(index) },
+    { label: t.value.deleteSheet, disabled: props.busy || props.names.length < 2, run: () => deleteAt(index) },
+    { label: t.value.moveSheetLeft, disabled: props.busy || index === 0, run: () => moveBy(index, -1) },
+    { label: t.value.moveSheetRight, disabled: props.busy || index >= props.names.length - 1, run: () => moveBy(index, 1) },
   ];
 });
 </script>

@@ -86,7 +86,7 @@ export const sheetTabClasses = (active: boolean): string =>
 
 /** The add-sheet and sheet-menu buttons beside the tabs. */
 export const SHEET_TAB_ICON_CLASSES =
-  "flex h-7 w-7 items-center justify-center rounded-md border-none bg-transparent text-[var(--ss-muted)] hover:bg-[var(--ss-bg-hover)] hover:text-[var(--ss-text)]";
+  "flex h-7 w-7 items-center justify-center rounded-md border-none bg-transparent text-[var(--ss-muted)] hover:bg-[var(--ss-bg-hover)] hover:text-[var(--ss-text)] disabled:cursor-default disabled:opacity-50";
 
 /** A tab being renamed: the box takes the tab's place. */
 export const SHEET_RENAME_INPUT_CLASSES =
