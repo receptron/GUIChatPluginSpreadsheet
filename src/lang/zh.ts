@@ -61,6 +61,15 @@ const zh: Messages = {
   moveSheetRight: "右移",
   confirmDeleteSheet: (name) => `删除工作表“${name}”？引用它的公式将显示 #REF!。`,
   sheetEditRefused: (reason) => `未更改：${reason}。`,
+  pivotOpen: (at) => `数据透视表 ${at}`,
+  pivotFieldList: "字段",
+  pivotFilters: "筛选",
+  pivotColumns: "列",
+  pivotRows: "行",
+  pivotValues: "值",
+  pivotDropHere: "将字段拖到此处",
+  pivotHint: "将字段拖到区域中；拖回字段列表即可移除。",
+  pivotFunctionOf: (field) => `汇总方式： ${field}`,
 };
 
 export default zh;

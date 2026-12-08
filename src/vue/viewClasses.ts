@@ -121,3 +121,20 @@ const MINI_BUTTON = "border-none rounded-md cursor-pointer font-medium transitio
 export const SAVE_BUTTON_CLASSES = `${MINI_BUTTON} h-8 px-3 text-[13px] bg-[var(--ss-button-bg)] text-[var(--ss-on-accent)] hover:bg-[var(--ss-button-bg-hover)]`;
 
 export const CANCEL_BUTTON_CLASSES = `${MINI_BUTTON} h-8 w-8 text-[1.1rem] leading-none bg-transparent text-[var(--ss-muted)] hover:text-[var(--ss-text)] hover:bg-[var(--ss-bg-hover)]`;
+
+/** A pivot's field editor (PivotFieldEditor.vue), below the table. */
+export const PIVOT_PANEL_CLASSES =
+  "mt-2 flex flex-col gap-2 rounded-md border border-[var(--ss-border)] bg-[var(--ss-bg-subtle)] px-3 py-2 text-[13px] text-[var(--ss-text-2)]";
+
+export const PIVOT_ZONE_TITLE_CLASSES = "w-full text-[11px] font-semibold uppercase tracking-wide text-[var(--ss-muted)]";
+
+export const PIVOT_CHIP_CLASSES =
+  "flex cursor-grab items-center gap-1 rounded-md border border-[var(--ss-border)] bg-[var(--ss-bg)] px-2 py-0.5 text-[var(--ss-text)] active:cursor-grabbing";
+
+export const PIVOT_FUNCTION_CLASSES = `h-6 rounded border border-[var(--ss-border)] bg-[var(--ss-bg)] px-1 text-[12px] text-[var(--ss-text)] ${FOCUS_RING}`;
+
+const PIVOT_ZONE = "flex min-h-16 flex-wrap content-start items-start gap-1.5 rounded-md border border-dashed p-2";
+
+/** An area fields are dropped into; the one a field is dragged over is marked. */
+export const pivotZoneClasses = (over: boolean): string =>
+  over ? `${PIVOT_ZONE} border-[var(--ss-accent)] bg-[var(--ss-bg-hover)]` : `${PIVOT_ZONE} border-[var(--ss-border)] bg-[var(--ss-bg)]`;
