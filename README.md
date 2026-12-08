@@ -17,7 +17,7 @@ This plugin provides a full-featured spreadsheet component with:
 - Lookup functions (VLOOKUP, HLOOKUP, INDEX, MATCH)
 - Financial functions (PMT, PV, FV, NPV, IRR)
 - Multi-sheet support: the tab bar adds, renames (double-click), deletes and reorders (drag, or the tab's menu) sheets. A rename rewrites every formula that names the sheet, quoted names and 3-D spans included; a delete turns references to the sheet into `#REF!`, and a 3-D span through it loses that sheet, as Excel does
-- Excel file export (.xlsx)
+- Excel file export (.xlsx), and opening an .xlsx file as a workbook
 - CSV and TSV import (a tool call loads a file or its text into a sheet) and CSV export of the shown sheet
 - Saving to the host's artifacts area, with cell edits written back
 - UI in 8 languages, following the host's locale
@@ -26,7 +26,7 @@ This plugin provides a full-featured spreadsheet component with:
 
 ## Important: SheetJS Dependency
 
-> **Note:** This package uses [SheetJS](https://docs.sheetjs.com/docs/getting-started/installation/nodejs/) for Excel file export.
+> **Note:** This package uses [SheetJS](https://docs.sheetjs.com/docs/getting-started/installation/nodejs/) for Excel file export and import.
 > SheetJS is **not installed from npm**, but directly from the official SheetJS CDN:
 > ```
 > https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz
@@ -99,6 +99,7 @@ The download button writes the workbook as an `.xlsx` file whose cells keep thei
 - **Styles.** Each cell's style (see Cell styles) is written as an Excel cell style: bold, italic, text and fill colour, alignment, wrap and borders, beside its number format.
 - **Conditional formats.** Each sheet's rules (see Conditional formats) are written as Excel conditional formats, in their priority order, with stopIfTrue.
 - **Notes.** Each sheet's notes (see Notes on cells) are written as Excel notes, shown when the cell is pointed at.
+- **Pivot tables.** A pivot (see Pivot tables) is written as the values it draws, not as an Excel PivotTable with its PivotCache, and a `GETPIVOTDATA` over it as its answer.
 - **Errors.** `#DIV/0!`, `#N/A`, `#VALUE!`, `#REF!`, `#NAME?`, `#NUM!` and `#NULL!` are written as errors. `#SPILL!`, `#CALC!` and Sheets' `#ERROR!` are written as text, since the file format has no code for them.
 - **Limits.** Text longer than Excel's cell limit (32,767 characters) is cut there. Dates are numbered as in Excel, so a date and a formula's answer are written as calculated.
 
@@ -116,6 +117,19 @@ A cell takes an optional `s` beside `v` and `f`, saved with the workbook, drawn 
 - `border`: `thin`, `medium`, `thick` or `double` for all four sides, or an object giving one per side: `{"top": "thin", "bottom": "double"}`.
 
 A part that cannot be read (a colour name outside the list, an unknown key) is left out, the rest of the style is drawn, and the reply to the tool call names it. A cell's number format colour (`#,##0;[Red]-#,##0`, `[Blue]`, `[Color10]`) draws its value in the colour of the section it is shown with, over the style's text colour, as in Excel; text takes the colour of the format's text section. On the dark theme black, red and blue text on the card's own background is drawn lighter to stay readable; on a fill, colours are drawn as written, and a fill with no text colour gets black or white text, whichever reads on it. Editing a cell's value on the card keeps its style.
+
+## Merged cells
+
+A sheet takes an optional `merges` list beside `name` and `data`: blocks of cells joined into one, as Excel's Merge & Center joins them, each an A1 range on the sheet itself.
+
+```json
+{"name": "Report", "data": [[{"v": "Quarterly sales", "s": {"bold": true, "align": "center"}}], ...], "merges": ["A1:D1"]}
+```
+
+- The block shows its top-left cell's value; its other cells are blank, and formulas read them as blank (`=COUNTA(A1:D1)` is 1). A value written in a covered cell is dropped, as Excel keeps only the top-left value, and the reply says which cells lost theirs.
+- A range of one cell, a range off Excel's grid, or a block overlapping an earlier one is not merged, and the reply says why.
+- The card draws each block as one cell. Sorting and filtering move or hide single rows, so on a sheet with a block merged across rows the column letters do not sort and no filter buttons are drawn.
+- Download to Excel writes the merges, so Excel opens the file with the same blocks merged.
 
 ## Conditional formats
 
@@ -150,6 +164,35 @@ A sheet takes an optional `notes` list, saved with the workbook, shown on the ca
 - Asking the tool to `explain` a cell ends its explanation with the cell's note, so a note a person wrote in the saved file can be read back.
 
 A note that cannot be read (a range or another sheet's cell, empty text) is left out, the others are kept, and the reply names it. Since notes sit beside the cells, not in them, editing a cell's value keeps its note. Inserting or deleting rows or columns moves a note with its cell, and deleting its row or column removes it.
+
+## Pivot tables
+
+A sheet takes an optional `pivots` list beside `name` and `data`, saved with the workbook. Each pivot is drawn at its cell by calculating `PIVOTBY` over its source (`GROUPBY` when it has no column fields), so it recalculates whenever the source changes:
+
+```json
+{"name": "Report", "data": [...], "pivots": [
+  {"source": "Data!A1:E500", "at": "B2", "rows": ["Region", "Product"], "columns": ["Quarter"], "values": [{"field": "Sales", "function": "SUM"}]}
+]}
+```
+
+- `source`: a range whose first row names the fields, on any sheet (the pivot's own when no sheet is named). Blank rows and columns at its edges are trimmed, so the range may reach past the data.
+- `at`: the pivot's top-left cell on its sheet. It must be empty; a table that would cover written cells shows `#SPILL!`, as any spill does.
+- `rows` (at least one) and `columns` (optional): field names, matched to the header without regard to case.
+- `values` (at least one): `field` and `function`: `SUM` (when left out), `COUNT`, `COUNTA`, `AVERAGE`, `MAX`, `MIN`, `PRODUCT`, `MEDIAN`, `STDEV.S`, `STDEV.P`, `VAR.S` or `VAR.P`. Every value field takes the same function, since PIVOTBY applies one function to every value column.
+
+The layout is PIVOTBY's with field headers shown, a subtotal for every row and column field but the last, and grand totals, so a pivot's cells are what the matching PIVOTBY formula answers. The stored cells never hold the pivot: the anchor stays empty in the saved workbook. A pivot that cannot be read, or whose cell holds something or another pivot's, is not drawn, and the reply to the tool call names it. The reply also names a pivot that draws an error (`#SPILL!`, or `#VALUE!` for a field the header row lacks), with the reason when the stored cells tell it: a source sheet the workbook lacks, or the missing field.
+
+`GETPIVOTDATA(data_field, pivot_table, [field1, item1], …)` reads a value out of a pivot by its labels, as in Excel: `=GETPIVOTDATA("Sales", $B$2, "Region", "East", "Quarter", "Q1")`. pivot_table is any cell of the pivot's drawn area; any other cell is `#REF!`. data_field is a value field's name or Excel's caption for it (`Sum of Sales`). Names and items are matched without regard to case, and the value is the pivot's function over the source rows they select, the number the pivot cell shows. What the pivot draws no cell for is `#REF!`: an unknown field or item, a field given twice, row (or column) fields that skip the first one (no subtotal of them is drawn), a combination no source row has, and the column grand total of several value fields under column fields, which PIVOTBY leaves blank. An error written as data_field, or held by a field argument, is answered before the pivot is looked up, as Excel does.
+
+## Open an Excel file
+
+A tool call opens a workbook the user gave with `"xlsx": {"file": "artifacts/uploads/budget.xlsx"}` (a `.xlsx` or `.xlsm` file under `artifacts/`, read through the host's `files.artifacts`, at most 16 MB, and unpacking to at most 256 MB as its zip directory declares). Every worksheet becomes a sheet, in the file's order and with its name; sheets given in `sheets` are added after them, under names of their own. The reply names each sheet with its rows, columns and formulas, and says what the file held that was not kept.
+
+- **Values.** Numbers, TRUE and FALSE, errors and text keep their types. Text the engine would read as something else (`007`, `1,200`, `2025-01-15`, `=x`) is written as a formula answering that text (`="007"`), so it stays text. Dates are numbers in their date format, as in Excel; a workbook in the 1904 date system has its dates moved to the 1900 system.
+- **Formulas.** Each formula keeps recalculating. Excel's stored spelling is read back: the `_xlfn.`, `_xlws.`, `_xlpm.` and `_xleta.` prefixes are dropped, `_xlfn.ANCHORARRAY(A1)` is `A1#` and `_xlfn.SINGLE(A1:A5)` is `@A1:A5`. Shared formulas arrive one per cell. A dynamic-array formula is kept at its anchor and spills here; a legacy (Ctrl+Shift+Enter) array formula over several cells is kept at its top-left cell.
+- **Kept as values.** A formula reading another workbook, an Excel table's structured reference (`Sales[Amount]`) or a defined name keeps the value Excel saved, since this workbook cannot hold what it reads; the reply counts them and names the defined names.
+- **Number formats** are kept. Styles (fonts, fills, borders), column widths, charts, pivot tables, images, comments, macros, merged cells, conditional formatting and data validation are not; the reply lists those the file held.
+- **Limits.** Each sheet keeps the leading rows that fit in 100,000 cells (an empty row counts as one); the reply says when a sheet was cut. Chart sheets have no cells and are left out.
 
 ## CSV and TSV
 
@@ -265,7 +308,7 @@ Google Sheets names each operator as a function, and each answers what its opera
 ISBETWEEN comes from Google Sheets. ISBETWEEN(value_to_compare, lower_value, upper_value, [lower_value_is_inclusive], [upper_value_is_inclusive]) is TRUE when the value lies between the bounds, each end counted unless its flag is FALSE (`=ISBETWEEN(1.2,1.2,12.45,FALSE)` is FALSE). Its three numbers are read as ROUND reads a number, so other text is `#VALUE!`. Bounds the wrong way round hold nothing, and an array is taken element by element.
 
 ### Lookup & Reference
-`ADDRESS`, `ANCHORARRAY`, `AREAS`, `ARRAY_CONSTRAIN`, `ARRAYFORMULA`, `CHOOSE`, `CHOOSECOLS`, `CHOOSEROWS`, `COLUMN`, `COLUMNS`, `DROP`, `DROPDUPLICATES`, `EXPAND`, `FILTER`, `FLATTEN`, `GROUPBY`, `HLOOKUP`, `HSTACK`, `HYPERLINK`, `INDEX`, `INDIRECT`, `LOOKUP`, `MATCH`, `MELT`, `MERGE`, `OFFSET`, `PIVOTBY`, `QUERY`, `ROW`, `ROWS`, `SINGLE`, `SORT`, `SORTBY`, `SORTN`, `SPARKLINE`, `TAKE`, `TOCOL`, `TOROW`, `TRANSPOSE`, `TRIMRANGE`, `UNIQUE`, `VLOOKUP`, `VSTACK`, `WRAPCOLS`, `WRAPROWS`, `XLOOKUP`, `XMATCH`
+`ADDRESS`, `ANCHORARRAY`, `AREAS`, `ARRAY_CONSTRAIN`, `ARRAYFORMULA`, `CHOOSE`, `CHOOSECOLS`, `CHOOSEROWS`, `COLUMN`, `COLUMNS`, `DROP`, `DROPDUPLICATES`, `EXPAND`, `FILTER`, `FLATTEN`, `GETPIVOTDATA`, `GROUPBY`, `HLOOKUP`, `HSTACK`, `HYPERLINK`, `INDEX`, `INDIRECT`, `LOOKUP`, `MATCH`, `MELT`, `MERGE`, `OFFSET`, `PIVOTBY`, `QUERY`, `ROW`, `ROWS`, `SINGLE`, `SORT`, `SORTBY`, `SORTN`, `SPARKLINE`, `TAKE`, `TOCOL`, `TOROW`, `TRANSPOSE`, `TRIMRANGE`, `UNIQUE`, `VLOOKUP`, `VSTACK`, `WRAPCOLS`, `WRAPROWS`, `XLOOKUP`, `XMATCH`
 
 SORT and SORTBY put a blank cell of a range after every value, errors included, whichever way they sort, and show it as 0: `=SORT(A1:A3)` with A2 empty is 1, 2, 0, as Excel answers. A cell holding a formula's empty text is not blank and sorts as text.
 
