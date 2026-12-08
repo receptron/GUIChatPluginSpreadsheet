@@ -24,7 +24,7 @@ name is in Excel's or Google's catalog.
 - `zoneOffsets.ts`: a zone's offset at an instant from `Intl.DateTimeFormat` with the zone named
   explicitly. Deterministic: no network, never the host's zone; results follow the runtime's tz
   database version.
-- Errors: non-text or malformed timestamp `#VALUE!`; unknown zone `#VALUE!`; a serial below 0 `#NUM!`.
+- Errors: non-text or malformed timestamp `#VALUE!`; unknown zone `#VALUE!`; a moment outside serial 0 through 9999-12-31 `#NUM!`.
 - Both answers show as `YYYY-MM-DD HH:MM:SS` where the cell has no format (impliedFormat.ts).
 
 ## Verification
