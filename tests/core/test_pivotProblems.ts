@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { pivotProblems, pivotProblemsNote } from "../../src/core/pivotProblems.js";
+import { VALUE_ERROR } from "../../src/engine/spreadsheet-errors.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 
 const DATA: SpreadsheetSheet = {
@@ -43,6 +44,29 @@ describe("pivotProblems", () => {
       "P: pivot at E1: Missing!A1:B9 names a sheet the workbook does not have",
     ]);
     assert.equal(pivotProblems([DATA, sheetWith([PIVOT, { ...PIVOT, at: "E1" }])]).count, 0);
+  });
+
+  it("names a pivot whose anchor calculates to an error when the stored cells give no reason, and asks only then", () => {
+    const asked: string[] = [];
+    const drawn = (error: unknown) => (sheet: number, pivot: { at: string }) => {
+      asked.push(`${sheet}:${pivot.at}`);
+      return error;
+    };
+    const computed = { name: "Data", data: [[{ v: '="Region"' }, { v: "Sales" }]] };
+    const sheets = [
+      computed,
+      sheetWith([
+        { ...PIVOT, rows: ["Area"] },
+        { ...PIVOT, at: "E1", source: "Missing!A1:B9" },
+      ]),
+    ];
+    assert.deepEqual(pivotProblems(sheets, drawn(VALUE_ERROR)).samples, [
+      "P: pivot at A1: it draws #VALUE!",
+      "P: pivot at E1: Missing!A1:B9 names a sheet the workbook does not have",
+    ]);
+    assert.deepEqual(asked, ["1:A1"]);
+    assert.equal(pivotProblems(sheets.slice(0, 1).concat(sheetWith([PIVOT])), drawn("Region")).count, 0);
+    assert.equal(pivotProblems([computed, sheetWith([{ ...PIVOT, rows: ["Area"] }])]).count, 0);
   });
 
   it("reads a source on the pivot's own sheet, and leaves alone a header it cannot tell from stored cells", () => {

@@ -36,6 +36,15 @@ describe("executeSpreadsheet — pivots", () => {
     );
   });
 
+  it("names a pivot whose anchor draws an error the stored cells cannot explain: a computed header, a blocked spill", async () => {
+    const computedHeader: SpreadsheetSheet = { ...DATA, data: [[{ v: '="Region"' }, { v: "Sales" }], ...DATA.data.slice(1)] };
+    const missing = await executeSpreadsheet({}, { title: "t", sheets: [computedHeader, { ...report, pivots: [{ ...PIVOTS[0], rows: ["Area"] }] }] });
+    assert.match(missing.message ?? "", /1 pivot problem\(s\): Report: pivot at A3: it draws #VALUE!\./);
+    const blocking: SpreadsheetSheet = { ...report, data: [...report.data, [], [], [{ v: "" }, { v: "in the way" }]] };
+    const blocked = await executeSpreadsheet({}, { title: "t", sheets: [DATA, blocking] });
+    assert.match(blocked.message ?? "", /Report: pivot at A3: it draws #SPILL!/);
+  });
+
   it("keeps the pivots in the saved workbook as written, the anchor cell still empty", async () => {
     const files = memoryFiles();
     await executeSpreadsheet(hostContext(files), { title: "t", sheets: [DATA, report] });

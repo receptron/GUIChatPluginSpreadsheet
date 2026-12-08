@@ -1,9 +1,10 @@
 // Pivots a workbook gives that are not drawn, for the reply to whoever wrote them: one that cannot be
 // read, one whose anchor holds something or is an earlier pivot's, one whose source names no sheet,
-// and fields its source's header row does not name. The card shows no table for them, so the reason
-// would otherwise be invisible.
+// fields its source's header row does not name, and, when no such reason can be told from the stored
+// cells, one whose anchor calculates to an error. The card shows only an error or nothing for them.
 
 import { normalizeData, parseRangeBounds } from "../engine";
+import { errorCodeOf } from "../engine/spreadsheet-errors";
 import { isEmptyCell } from "../engine/cellEmpty";
 import { isRecord } from "../engine/guards";
 import { anchorIsFree } from "../engine/pivotAnchors";
@@ -41,8 +42,13 @@ function missingFields(pivot: PivotTable, header: readonly unknown[]): string[] 
   return [...pivot.rows, ...pivot.columns, ...pivot.values].filter((field) => !named.has(cellIdentity(field)));
 }
 
-/** Why a read pivot is not drawn as asked, or null when nothing stands in its way; `earlier` are the sheet's pivots before it. */
-function placementProblem(pivot: PivotTable, earlier: readonly PivotTable[], sheet: SpreadsheetSheet, sheets: readonly SpreadsheetSheet[]): string | null {
+/** The value a pivot's anchor calculates to, given its sheet's index; the caller calculates the workbook. */
+export type PivotAnchorValue = (sheet: number, pivot: PivotTable) => unknown;
+
+const NOTHING_CALCULATED: PivotAnchorValue = () => undefined;
+
+/** Why a read pivot is not drawn as asked, as far as the stored cells tell, or null; `earlier` are the sheet's pivots before it. */
+function storedProblem(pivot: PivotTable, earlier: readonly PivotTable[], sheet: SpreadsheetSheet, sheets: readonly SpreadsheetSheet[]): string | null {
   if (earlier.some((each) => each.at === pivot.at)) return `an earlier pivot is drawn at ${pivot.at}, so this one is not`;
   if (!anchorIsFree(normalizeData(sheet.data), pivot)) return `${pivot.at} holds something, so the pivot is not drawn`;
   if (sourceSheet(pivot, sheets, sheet.name) === undefined) return `${pivot.source} names a sheet the workbook does not have`;
@@ -51,16 +57,23 @@ function placementProblem(pivot: PivotTable, earlier: readonly PivotTable[], she
   return missing.length === 0 ? null : `${pivot.source}'s header row has no field ${missing.map((field) => `"${field}"`).join(", ")}`;
 }
 
-/** Every problem of the workbook's pivots, sheet by sheet: `S: pivot 2: "rows" must list …`. */
-export function pivotProblems(sheets: SpreadsheetSheet[]): StyleProblems {
-  const found = sheets.flatMap((sheet) => {
-    const { pivots, problems } = readPivotTables(sheet.pivots);
-    const placed = pivots.flatMap((pivot, index) => {
-      const problem = placementProblem(pivot, pivots.slice(0, index), sheet, sheets);
-      return problem === null ? [] : [`pivot at ${pivot.at}: ${problem}`];
-    });
-    return [...problems, ...placed].map((problem) => `${sheet.name}: ${problem}`);
+/** The problems of one sheet's pivots, each `pivot 2: …` or `pivot at H2: …`. */
+function sheetPivotProblems(sheets: SpreadsheetSheet[], index: number, anchorValue: PivotAnchorValue): string[] {
+  const sheet = sheets[index];
+  if (sheet === undefined) return [];
+  const { pivots, problems } = readPivotTables(sheet.pivots);
+  const placed = pivots.flatMap((pivot, order) => {
+    const stored = storedProblem(pivot, pivots.slice(0, order), sheet, sheets);
+    const error = stored === null ? errorCodeOf(anchorValue(index, pivot)) : null;
+    const problem = stored ?? (error === null ? null : `it draws ${error}`);
+    return problem === null ? [] : [`pivot at ${pivot.at}: ${problem}`];
   });
+  return [...problems, ...placed].map((problem) => `${sheet.name}: ${problem}`);
+}
+
+/** Every problem of the workbook's pivots, sheet by sheet: `S: pivot 2: "rows" must list …`. */
+export function pivotProblems(sheets: SpreadsheetSheet[], anchorValue: PivotAnchorValue = NOTHING_CALCULATED): StyleProblems {
+  const found = sheets.flatMap((_, index) => sheetPivotProblems(sheets, index, anchorValue));
   return { count: found.length, samples: found.slice(0, ERROR_SAMPLES) };
 }
 

@@ -57,7 +57,8 @@ table would cover written cells shows `#SPILL!` like any spill.
 - `src/engine/functions/getPivotData.ts` and `getPivotDataMath.ts` (pure part): GETPIVOTDATA.
 - `src/core/engineSheets.ts`: one `toEngineSheet` for every place a stored sheet is calculated, so a
   pivot is drawn in the card, the reply, the CSV and the Excel download alike.
-- `src/core/pivotProblems.ts`: the reply names pivots that could not be read or placed.
+- `src/core/pivotProblems.ts`: the reply names pivots that could not be read or placed, and any whose
+  anchor calculates to an error (`pivotAnchorValues.ts` calculates the workbook only when asked).
 
 ## Download to Excel
 
