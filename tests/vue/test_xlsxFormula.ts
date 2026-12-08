@@ -2,16 +2,19 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import "../../src/engine/functions/index.js";
 import { functionRegistry } from "../../src/engine/registry.js";
-import { excelStoredFormula } from "../../src/vue/xlsxFormula.js";
+import { EXCEL_MAX_FORMULA_LENGTH, excelStoredFormula } from "../../src/vue/xlsxFormula.js";
+import { EXCEL_MAX_NESTED_CALLS, EXCEL_MAX_TEXT_CONSTANT_LENGTH } from "../../src/vue/excelFormulaAllowlist.js";
 import { formulaTokens } from "../../src/engine/formulaTokens.js";
 import { EXCEL_FUNCTION_NAMES, PREFIXED_FUNCTION_NAMES, WORKSHEET_ONLY_FUNCTION_NAMES } from "../../src/vue/excelFunctionNames.js";
 import { BARE_FUNCTION_NAMES } from "../../src/vue/excelBareFunctionNames.js";
+
+const nested = (depth: number): string => "ABS(".repeat(depth) + "1" + ")".repeat(depth);
 
 describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
   it("writes a formula of Excel's own functions without its =", () => {
     assert.equal(excelStoredFormula("=SUM(A1:B2)*2"), "SUM(A1:B2)*2");
     assert.equal(excelStoredFormula("SUM(A1)"), "SUM(A1)");
-    assert.equal(excelStoredFormula("=sum(a1)"), "SUM(a1)");
+    assert.equal(excelStoredFormula("=sum(a1)"), "SUM(A1)");
     assert.equal(excelStoredFormula("=IF(A1>0,TRUE,FALSE)"), "IF(A1>0,TRUE,FALSE)");
     assert.equal(excelStoredFormula("=LOG10(100)*1.5E+3"), "LOG10(100)*1.5E+3");
     assert.equal(excelStoredFormula("={1,2;3,4}"), "{1,2;3,4}");
@@ -34,6 +37,64 @@ describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
     assert.equal(excelStoredFormula("=A1#*2+-B1#%"), "_xlfn.ANCHORARRAY(A1)*2+-_xlfn.ANCHORARRAY(B1)%");
     assert.equal(excelStoredFormula("=SUM('My Sheet'!A1:'My Sheet'!B3)"), "SUM('My Sheet'!A1:'My Sheet'!B3)");
     assert.equal(excelStoredFormula("=SUM('My data'!B2#)+Data!$C$1#"), "SUM(_xlfn.ANCHORARRAY('My data'!B2))+_xlfn.ANCHORARRAY(Data!$C$1)");
+  });
+
+  it("keeps the formulas #659 found refused: a non-ASCII sheet name and a sheet-qualified range end", () => {
+    assert.equal(excelStoredFormula("=SUM(基準!B:C)"), "SUM(基準!B:C)");
+    assert.equal(excelStoredFormula("=見当たらない!B1"), "見当たらない!B1");
+    assert.equal(excelStoredFormula("=SUM(Data!B:Data!B)"), "SUM(Data!B:Data!B)");
+    assert.equal(excelStoredFormula("=SUM(Sheet1:Sheet3!A1:A2)"), "SUM(Sheet1:Sheet3!A1:A2)");
+    assert.equal(excelStoredFormula("=SUM('Q 1':'Q 2'!A1)"), "SUM('Q 1:Q 2'!A1)");
+    assert.equal(excelStoredFormula("=SUM('Jan:Mar'!A1)"), "SUM(Jan:Mar!A1)");
+    assert.equal(excelStoredFormula("=SUM((A1)#)"), "SUM(_xlfn.ANCHORARRAY(A1))");
+    assert.equal(excelStoredFormula("=SUM(A:C:E:G)+ROWS(1:3:5:7)"), "SUM(A:C:E:G)+ROWS(1:3:5:7)");
+    assert.equal(excelStoredFormula("=B:B 2:2"), "B:B 2:2");
+  });
+
+  it("quotes a sheet name only where Excel needs quotes", () => {
+    [
+      ["='Data'!A1", "Data!A1"],
+      ["='My data'!A1", "'My data'!A1"],
+      ["='A1'!B2", "'A1'!B2"],
+      ["='R1C1'!B2", "'R1C1'!B2"],
+      ["='TRUE'!B2", "'TRUE'!B2"],
+      ["='2024'!B2", "'2024'!B2"],
+      ["='It''s'!B2", "'It''s'!B2"],
+      ["=Sheet_1.x!B2", "Sheet_1.x!B2"],
+    ].forEach(([formula = "", stored]) => assert.equal(excelStoredFormula(formula), stored, formula));
+  });
+
+  it("refuses a space between a function's name and its bracket, which this engine reads as a name, not a call", () => {
+    ["= subtotal (9,A1)", "=SUM (A1:B2)", "=LOG10 (100)", "=_xlfn.XLOOKUP(1,A:A,B:B)"].forEach((formula) =>
+      assert.equal(excelStoredFormula(formula), null, formula),
+    );
+  });
+
+  it("refuses range ends on different sheets, unions of values and arrays that are ragged or hold more than constants", () => {
+    [
+      "=SUM(Data!A1:Sheet1!B1)",
+      "=SUM(A1:Data!B1)",
+      "=SUM(Jan!A1:Jan:Mar!B2)",
+      "=SUM((A1+1) B1)",
+      "=Data!TRUE",
+      "=SUM('a:b:c'!A1)",
+      "=MAKEARRAY(2,2,A1)",
+      "=SUM((1,2))",
+      "=SUM(A1 1)",
+      "={1,NA(),3}",
+      "={1;2,3}",
+      "={}",
+      "={A1}",
+      "=SUM(A:INDEX(B1:B2,1))",
+      "=A01",
+    ].forEach((formula) => assert.equal(excelStoredFormula(formula), null, formula));
+  });
+
+  it("writes a number literal past Excel's significant digits as the value Excel reads from it", () => {
+    assert.equal(excelStoredFormula("=1234567890123456"), "1234567890123450");
+    assert.equal(excelStoredFormula("=1.234567890123456+{-1234567890123456}"), "1.23456789012345+{-1234567890123450}");
+    assert.equal(excelStoredFormula("=0.00000000000000012345678901234567"), "1.23456789012345E-16");
+    assert.equal(excelStoredFormula("=123456789012345"), "123456789012345");
   });
 
   it("keeps references, sheet names, ranges and literals as written", () => {
@@ -68,8 +129,8 @@ describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
       "=SUM(Jan:Mar!A1)",
       "=SUM(INDEX(A1:B2,1,1):B2)",
       "=SUM(A1:INDEX(A1:A3,2))",
-      "=SUM(foo:bar)",
     ].forEach((formula) => assert.equal(excelStoredFormula(formula), formula.slice(1), formula));
+    assert.equal(excelStoredFormula("=SUM(foo:bar)"), "SUM(FOO:BAR)");
   });
 
   it("refuses a function Excel lacks, Sheets' and pandas-style ones and a workbook's own", () => {
@@ -90,9 +151,23 @@ describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
     );
   });
 
-  it("does not overflow on a long formula or a long quoted run", () => {
-    assert.equal(excelStoredFormula("=" + "+".repeat(20000) + "1"), "+".repeat(20000) + "1");
-    assert.equal(excelStoredFormula('="' + '""'.repeat(20000) + '"'), '"' + '""'.repeat(20000) + '"');
+  it("does not overflow on a long formula or a long quoted run, and writes past Excel's limits as answers", () => {
+    assert.equal(excelStoredFormula("=" + "+".repeat(20000) + "1"), null);
+    assert.equal(excelStoredFormula("=" + "1+".repeat(20000) + "1"), null);
+    assert.equal(excelStoredFormula("=" + "(".repeat(20000) + "1" + ")".repeat(20000)), null);
+    assert.equal(excelStoredFormula('="' + '""'.repeat(20000) + '"'), null);
+    const longest = "1+".repeat(EXCEL_MAX_FORMULA_LENGTH / 2 - 1) + "11";
+    assert.equal(excelStoredFormula(`=${longest}`), longest);
+    assert.equal(excelStoredFormula(`=${longest}+1`), null);
+  });
+
+  it("keeps a text constant up to Excel's length and functions nested up to Excel's depth", () => {
+    const text = "x".repeat(EXCEL_MAX_TEXT_CONSTANT_LENGTH);
+    assert.equal(excelStoredFormula(`="${text}"`), `"${text}"`);
+    assert.equal(excelStoredFormula(`="${text}x"`), null);
+    assert.equal(excelStoredFormula(`={1,"${text}x"}`), null);
+    assert.equal(excelStoredFormula(`=${nested(EXCEL_MAX_NESTED_CALLS)}`), nested(EXCEL_MAX_NESTED_CALLS));
+    assert.equal(excelStoredFormula(`=${nested(EXCEL_MAX_NESTED_CALLS + 1)}`), null);
   });
 
   it("refuses a formula Excel could not parse: unclosed, unbalanced, empty or ending on an operator", () => {
@@ -130,24 +205,32 @@ describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
   });
 
   it("keeps signs, comparisons, percents and empty arguments Excel reads", () => {
+    ["=-1", "=+A1", "=1--2", "=2^-1", "=A1<=B1", "=A1<>B1", "=A1>=-1", "=5%*2", "=50%%", "=IF(A1,,1)", "={1,2;3,4}", "=1&-2", "=SUM(A1:B2 B1:C3)"].forEach(
+      (formula) => assert.equal(excelStoredFormula(formula), formula.slice(1), formula),
+    );
+  });
+
+  it("writes Excel's spelling: no layout spaces, brackets only where precedence needs them", () => {
     [
-      "=-1",
-      "=+A1",
-      "=1--2",
-      "=2^-1",
-      "=A1<=B1",
-      "=A1<>B1",
-      "=A1>=-1",
-      "=5%*2",
-      "=50%%",
-      "=IF(A1,,1)",
-      "={1,2;3,4}",
-      "=-(1)",
-      "=1&-2",
-      "=SUM(A1:B2 B1:C3)",
-      "=(A1:B2) (B1:C3)",
-      "=SUM( A1 , 2 )",
-    ].forEach((formula) => assert.equal(excelStoredFormula(formula), formula.slice(1), formula));
+      ["=-(1)", "-1"],
+      ["=(A1:B2) (B1:C3)", "A1:B2 B1:C3"],
+      ["=SUM( A1 , 2 )", "SUM(A1,2)"],
+      ["=SUM(A1 :B2)", "SUM(A1:B2)"],
+      ["=((1+2))*3", "(1+2)*3"],
+      ["=1-(2-3)", "1-(2-3)"],
+      ["=(1-2)-3", "1-2-3"],
+      ["=2^(3^2)", "2^(3^2)"],
+      ["=(-2)^2", "-2^2"],
+      ["=-(2^2)", "-(2^2)"],
+      ["=SUM((A1,B1))", "SUM((A1,B1))"],
+      ["=SUM(((A1,B1),C1))", "SUM(((A1,B1),C1))"],
+      ["=jis(A1)", "DBCS(A1)"],
+      ["=SUM((A1,B1) C1)", "SUM((A1,B1) C1)"],
+      ["=2*3^2", "2*3^2"],
+      ["=1&2+3", "1&2+3"],
+      ["=$a$1+b$2", "$A$1+B$2"],
+      ["={1,-2.5E-3;TRUE,#n/a}", "{1,-2.5E-3;TRUE,#N/A}"],
+    ].forEach(([formula = "", stored]) => assert.equal(excelStoredFormula(formula), stored, formula));
   });
 
   it("does not throw on malformed text", () => {
