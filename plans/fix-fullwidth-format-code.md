@@ -20,13 +20,14 @@ The calculator writes a formula's literals in the evaluator's form (`internalLit
 becomes `\"`) before it evaluates it. The evaluator then runs passes written for Excel's form on that text again:
 `withSheetedChainsWritten`, `withSheetNamedOnceAtEnds` and `withRangeChainsBounded` in
 `evaluateKeepingBlanks`, and `withSheetNamedOnceAtEnds` after a choosing call or INDEX/OFFSET/INDIRECT is
-resolved (`choiceRanges.ts`, `referenceCalls.ts`). They read a quote inside a literal as doubled, so
+resolved (`choiceRanges.ts`, `referenceCalls.ts`), and the chain read again when such a call's reference is
+joined into a range naming a sheet (`joinedOnSheets`). They read a quote inside a literal as doubled, so
 `"a\"` reads as a closed literal and the rest of the text as formula code: a `:` and a `!` after it read
 as a range chain naming a sheet, and get rewritten.
 
 ## Fix
 
-A pure module (`evaluatorFormReading.ts`) that reads text in the evaluator's form for these passes: the
+Pure modules (`evaluatorFormTokens.ts`, and `evaluatorFormReading.ts` for the pass wrappers) that read text in the evaluator's form for these passes: the
 text with each literal's contents blanked (length kept, sheet names in apostrophes kept), so Excel's
 reading of it sees the same literals the evaluator does, and tokens cut from that reading carrying the
 text's own pieces. Every call site above goes through it; the text the passes rewrite stays the original.
