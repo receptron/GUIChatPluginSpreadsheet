@@ -16,7 +16,7 @@ This plugin provides a full-featured spreadsheet component with:
 - Logical functions (IF, AND, OR, NOT, etc.)
 - Lookup functions (VLOOKUP, HLOOKUP, INDEX, MATCH)
 - Financial functions (PMT, PV, FV, NPV, IRR)
-- Multi-sheet support
+- Multi-sheet support: the tab bar adds, renames (double-click), deletes and reorders (drag, or the tab's menu) sheets. A rename rewrites every formula that names the sheet, quoted names and 3-D spans included; a delete turns references to the sheet into `#REF!`, and a 3-D span through it loses that sheet, as Excel does
 - Excel file export (.xlsx)
 - CSV and TSV import (a tool call loads a file or its text into a sheet) and CSV export of the shown sheet
 - Saving to the host's artifacts area, with cell edits written back
