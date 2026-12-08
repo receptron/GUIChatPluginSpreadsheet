@@ -392,6 +392,7 @@ const {
   editableData,
   activeSheetIndex,
   persistSheets,
+  recordEdit: (before, after) => editHistory.record(before, after),
   messages: t,
   editingCell: miniEditorCell,
   selection: selectedRange,

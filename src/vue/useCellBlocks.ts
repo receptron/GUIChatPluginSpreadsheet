@@ -1,5 +1,5 @@
 // Paste, fill down / right and fill series on the card. Each writes its whole block through the path a
-// cell edit takes (the editors' JSON, then one save), so the block is one change to the workbook.
+// cell edit takes (the editors' JSON, then one save), so the block is one change to the workbook and one undo step.
 
 import type { ComputedRef, Ref } from "vue";
 import type { SpreadsheetSheet, StorableCell } from "../core/types";
@@ -18,6 +18,8 @@ export interface CellBlockSources {
   editableData: Ref<string>;
   activeSheetIndex: Ref<number>;
   persistSheets: (sheets: SpreadsheetSheet[]) => Promise<void>;
+  /** Told of each written block, the sheets before it and after, so it can be undone. */
+  recordEdit: (before: SpreadsheetSheet[] | null, after: SpreadsheetSheet[] | null) => void;
   messages: Ref<Messages>;
   /** The cell the editor is open on, null when it is closed; the selection, null for that cell alone. */
   editingCell: Ref<CellCoord | null>;
@@ -32,7 +34,7 @@ const focusOf = (cell: CellCoord, range: CellRange | null): CellCoord | null =>
   range ? { row: cell.row === range.top ? range.bottom : range.top, col: cell.col === range.left ? range.right : range.left } : null;
 
 export function useCellBlocks(sources: CellBlockSources) {
-  const { editableData, activeSheetIndex, persistSheets, messages, editingCell, selection, hiddenRows, reopen } = sources;
+  const { editableData, activeSheetIndex, persistSheets, recordEdit, messages, editingCell, selection, hiddenRows, reopen } = sources;
 
   /** The workbook with the writes `plan` answers for the shown sheet's cells made; null when it writes nothing. */
   function writtenSheets(plan: (data: StorableCell[][]) => CellWrite[]): SpreadsheetSheet[] | null {
@@ -50,10 +52,12 @@ export function useCellBlocks(sources: CellBlockSources) {
   function writeBlock(plan: (data: StorableCell[][]) => CellWrite[]): boolean {
     const cell = editingCell.value;
     try {
+      const before = readSheets(JSON.parse(editableData.value));
       const sheets = cell ? writtenSheets(plan) : null;
       if (!cell || !sheets) return false;
       const focus = focusOf(cell, selection.value);
       editableData.value = JSON.stringify(sheets, null, 2);
+      recordEdit(before, readSheets(sheets));
       void persistSheets(sheets);
       void reopen(cell, focus);
       return true;

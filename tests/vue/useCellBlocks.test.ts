@@ -1,0 +1,85 @@
+// Paste and fill wired to undo as the View wires them: each block is recorded as one edit, which a step takes back whole.
+
+import { describe, expect, it } from "vitest";
+import { computed, ref } from "vue";
+import { useCellBlocks } from "../../src/vue/useCellBlocks";
+import { useEditHistory } from "../../src/vue/useEditHistory";
+import type { CellRange } from "../../src/vue/selection";
+import type { CellCoord } from "../../src/vue/sheetHeadings";
+import { readSheets } from "../../src/core/sheetGuards";
+import en from "../../src/lang/en";
+import type { SpreadsheetSheet } from "../../src/core/types";
+
+const startingSheets = (): SpreadsheetSheet[] => [
+  {
+    name: "S",
+    data: [
+      [{ v: 1 }, { v: "=A1*2" }],
+      [{ v: 5 }, { v: 0 }],
+      [{ v: 6 }, { v: 0 }],
+    ],
+  },
+];
+
+function cardWith(sheets: SpreadsheetSheet[], cell: CellCoord, range: CellRange | null) {
+  const editableData = ref(JSON.stringify(sheets));
+  const saved: SpreadsheetSheet[][] = [];
+  const persistSheets = async (written: SpreadsheetSheet[]) => {
+    saved.push(written);
+  };
+  const history = useEditHistory({ editableData, persistSheets, afterStep: () => undefined });
+  const blocks = useCellBlocks({
+    editableData,
+    activeSheetIndex: ref(0),
+    persistSheets,
+    recordEdit: (before, after) => history.record(before, after),
+    messages: ref(en),
+    editingCell: ref(cell),
+    selection: computed(() => range),
+    hiddenRows: computed(() => new Set<number>()),
+    reopen: async () => undefined,
+  });
+  const column = (col: number): unknown[] => (readSheets(JSON.parse(editableData.value))?.[0]?.data ?? []).map((row) => row[col]);
+  return { blocks, history, saved, column };
+}
+
+describe("useCellBlocks with undo", () => {
+  it("records a fill down as one step that undo takes back whole and redo makes again", async () => {
+    const card = cardWith(startingSheets(), { row: 0, col: 1 }, { top: 0, left: 1, bottom: 2, right: 1 });
+    expect(card.blocks.fill("down")).toBe(true);
+    expect(card.column(1)).toEqual([{ v: "=A1*2" }, { v: "=A2*2" }, { v: "=A3*2" }]);
+    expect(card.history.canUndo.value).toBe(true);
+
+    await card.history.undo();
+    expect(card.column(1)).toEqual([{ v: "=A1*2" }, { v: 0 }, { v: 0 }]);
+    expect(card.history.canUndo.value).toBe(false);
+
+    await card.history.redo();
+    expect(card.column(1)).toEqual([{ v: "=A1*2" }, { v: "=A2*2" }, { v: "=A3*2" }]);
+  });
+
+  it("records a paste inside the sheet as one step", async () => {
+    const card = cardWith(startingSheets(), { row: 1, col: 0 }, null);
+    expect(card.blocks.paste("7\t8\n9\t10")).toBe(true);
+    expect(card.column(0)).toEqual([{ v: 1 }, { v: 7 }, { v: 9 }]);
+
+    await card.history.undo();
+    expect(card.column(0)).toEqual([{ v: 1 }, { v: 5 }, { v: 6 }]);
+    expect(card.column(1)).toEqual([{ v: "=A1*2" }, { v: 0 }, { v: 0 }]);
+  });
+
+  it("clears the history for a paste that grows the sheet, as for any edit that changes its shape", () => {
+    const card = cardWith(startingSheets(), { row: 2, col: 0 }, null);
+    card.blocks.fill("down");
+    expect(card.history.canUndo.value).toBe(true);
+    card.blocks.paste("1\n2");
+    expect(card.history.canUndo.value).toBe(false);
+  });
+
+  it("records nothing for a block that writes nothing", () => {
+    const card = cardWith(startingSheets(), { row: 0, col: 0 }, null);
+    expect(card.blocks.fill("down")).toBe(false);
+    expect(card.saved).toHaveLength(0);
+    expect(card.history.canUndo.value).toBe(false);
+  });
+});

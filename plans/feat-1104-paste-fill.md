@@ -26,7 +26,7 @@ Part of #1114.
 - `src/vue/cellBlocks.ts`: writing cells into a sheet's data (growing it), the copy of a cell to another place.
 - `src/vue/cellPaste.ts`, `src/vue/cellFill.ts`, `src/vue/fillSeries.ts`, `src/vue/fillShortcut.ts`: pure rules.
 - `src/vue/useCellBlocks.ts`: writes a block through the same path a cell edit takes (`editableData` + `persistSheets`),
-  as one write, so the undo of #1164 records it as one step.
+  as one write, and records it with the undo history (#1164) as one step, as the cell editor records its edits.
 
 ## Verification
 
