@@ -62,6 +62,14 @@ const zh: Messages = {
   filterBlank: "（空白）",
   filterMore: (count) => `还有 ${count} 项；输入以缩小列表`,
   filterDone: "完成",
+  addSheet: "添加工作表",
+  sheetMenu: (name) => `工作表选项：${name}`,
+  renameSheet: "重命名",
+  deleteSheet: "删除",
+  moveSheetLeft: "左移",
+  moveSheetRight: "右移",
+  confirmDeleteSheet: (name) => `删除工作表“${name}”？引用它的公式将显示 #REF!。`,
+  sheetEditRefused: (reason) => `未更改：${reason}。`,
 };
 
 export default zh;
