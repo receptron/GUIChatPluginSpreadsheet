@@ -47,6 +47,13 @@ describe("solveLinear", () => {
     if (result.kind === "optimal") assert.ok(near(result.value, 5));
   });
 
+  it("stops when told to", () => {
+    assert.deepEqual(
+      solveLinear({ objective: [3, 5], rows: [row([1, 0], "<=", 4)] }, () => true),
+      { kind: "limit" },
+    );
+  });
+
   it("answers an empty program: x = 0", () => {
     assert.deepEqual(solveLinear({ objective: [-1, -2], rows: [] }), { kind: "optimal", x: [0, 0], value: 0 });
   });

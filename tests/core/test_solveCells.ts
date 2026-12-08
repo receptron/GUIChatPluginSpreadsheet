@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { SOLVE_LIMITS, SOLVE_REQUESTS, solveCells, solveCellsNote, type SolveRequest } from "../../src/core/solveCells.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
+import { BRANCH_NODES } from "../../src/core/solver/branchAndBound.js";
 import { isRecord } from "../../src/engine/guards.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { sheet } from "./writtenSheet.js";
@@ -224,6 +225,9 @@ describe("a solve that finds nothing says why", () => {
     };
     const text = solveCells(sheets, [{ objective: "D1", goal: "max", changing: ["A1:B1"], constraints: ["C1 <= 4"] }], undefined, tick)[0] ?? "";
     assert.match(text, new RegExp(`stopped at its limit of ${SOLVE_LIMITS.evaluations} calculations or ${SOLVE_LIMITS.timeMs} ms before settling`));
+    const late = (): number => (clock.now += SOLVE_LIMITS.timeMs);
+    const linear = solveCells(sheets, [{ objective: "C1", goal: "max", changing: ["A1:B1"], constraints: ["C1 <= 4"] }], undefined, late)[0] ?? "";
+    assert.match(linear, new RegExp(`stopped at its limit of ${BRANCH_NODES} linear programs or ${SOLVE_LIMITS.timeMs} ms before the search finished`));
   });
 });
 

@@ -28,9 +28,9 @@ function fractional(wholes: number[][], x: number[]): { coefficients: number[]; 
 }
 
 /** One node: solve with its extra rows, keep a better whole answer, or queue its two branches. */
-function visit(program: LinearProgram, wholes: number[][], search: Search, extra: LinearRow[]): void {
+function visit(program: LinearProgram, wholes: number[][], search: Search, extra: LinearRow[], stopped: () => boolean): void {
   search.nodes += 1;
-  const result = solveLinear({ objective: program.objective, rows: [...program.rows, ...extra] });
+  const result = solveLinear({ objective: program.objective, rows: [...program.rows, ...extra] }, stopped);
   if (result.kind === "unbounded" || result.kind === "limit") {
     search.ended = result.kind;
     search.pending = [];
@@ -49,9 +49,9 @@ function visit(program: LinearProgram, wholes: number[][], search: Search, extra
 
 /** Maximise the program with each of `wholes` · x a whole number, until `stopped` says so. */
 export function solveWhole(program: LinearProgram, wholes: number[][], stopped: () => boolean = () => false): LinearResult {
-  if (wholes.length === 0) return solveLinear(program);
+  if (wholes.length === 0) return solveLinear(program, stopped);
   const search: Search = { best: null, ended: null, nodes: 0, pending: [[]] };
-  while (search.pending.length > 0 && search.nodes < BRANCH_NODES && !stopped()) visit(program, wholes, search, search.pending.pop() ?? []);
+  while (search.pending.length > 0 && search.nodes < BRANCH_NODES && !stopped()) visit(program, wholes, search, search.pending.pop() ?? [], stopped);
   if (search.ended !== null) return { kind: search.ended };
   if (search.pending.length > 0) return { kind: "limit" };
   return search.best === null ? { kind: "infeasible" } : { kind: "optimal", ...search.best };

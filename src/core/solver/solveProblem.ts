@@ -3,7 +3,7 @@
 // exactly by the simplex (with branch and bound for whole numbers); any other by a bounded local search.
 
 import { solveWhole } from "./branchAndBound";
-import { linearModel, type LinearModel, type ModelFunction } from "./linearModel";
+import { linearModel, type LinearModel } from "./linearModel";
 import { minimizeConstrained, type ConstrainedValues } from "./augmentedLagrangian";
 import type { LinearRow } from "./simplex";
 
@@ -23,10 +23,19 @@ export interface SolveProblem {
   binary: boolean[];
 }
 
+/** The model at one point: its outputs, and each constraint's size (the larger of 1 and its sides' magnitudes) its feasibility is relative to. */
+export interface SidedValues {
+  outputs: number[];
+  sizes: number[];
+}
+
+/** The model at x, or null when a value it reads is no number. */
+export type SidedModel = (x: number[]) => SidedValues | null;
+
 export interface SolveLimits {
   evaluations: number;
   timeMs: number;
-  /** How far a constraint may be violated and still count as met. */
+  /** How far a constraint may be violated, relative to its size, and still count as met. */
   feasibility: number;
 }
 
@@ -100,28 +109,45 @@ function solveLinearModel(problem: SolveProblem, model: LinearModel, evaluations
   return { kind: "optimal", x: solved, evaluations, predicted };
 }
 
-/** The model's values as the local search reads them: the objective to minimise, and each constraint as ≤ 0 or = 0. */
-function constrainedValues(problem: SolveProblem, outputs: number[], x: number[]): ConstrainedValues {
+/** The size a comparison's feasibility is relative to: the larger of 1 and its sides' magnitudes. */
+export const sizeOf = (...sides: number[]): number => Math.max(1, ...sides.map(Math.abs));
+
+/** A constraint as the local search reads it (≤ 0 or = 0), with its size. */
+interface Bound {
+  value: number;
+  size: number;
+}
+
+/** Each constraint as ≤ 0 or = 0 with its size: the rows, each variable's bound of 0, and the objective's target. */
+function boundsOf(problem: SolveProblem, { outputs, sizes }: SidedValues, x: number[]): { inequalities: Bound[]; equalities: Bound[] } {
+  const rows = problem.comparisons.map((op, index) => ({ op, value: outputs[index + 1] ?? 0, size: sizes[index] ?? 1 }));
   const objective = outputs[0] ?? 0;
-  const constraints = problem.comparisons.map((op, index) => ({ op, value: outputs[index + 1] ?? 0 }));
   const inequalities = [
-    ...constraints.flatMap(({ op, value }) => (op === "<=" ? [value] : op === ">=" ? [-value] : [])),
-    ...x.flatMap((value, index) => (problem.nonNegative[index] ? [-value] : [])),
+    ...rows.flatMap(({ op, value, size }) => (op === "<=" ? [{ value, size }] : op === ">=" ? [{ value: -value, size }] : [])),
+    ...x.flatMap((value, index) => (problem.nonNegative[index] ? [{ value: -value, size: sizeOf(value) }] : [])),
   ];
   const equalities = [
-    ...constraints.flatMap(({ op, value }) => (op === "=" ? [value] : [])),
-    ...(problem.goal === "value" ? [objective - problem.target] : []),
+    ...rows.flatMap(({ op, value, size }) => (op === "=" ? [{ value, size }] : [])),
+    ...(problem.goal === "value" ? [{ value: objective - problem.target, size: sizeOf(objective, problem.target) }] : []),
   ];
+  return { inequalities, equalities };
+}
+
+/** The model's values as the local search reads them: the objective to minimise, and each constraint with its size. */
+function constrainedValues(problem: SolveProblem, values: SidedValues, x: number[]): ConstrainedValues {
+  const objective = values.outputs[0] ?? 0;
+  const { inequalities, equalities } = boundsOf(problem, values, x);
   const signed = problem.goal === "max" ? -objective : problem.goal === "min" ? objective : 0;
-  return { objective: signed, inequalities, equalities };
+  const sizes = { inequalities: inequalities.map(({ size }) => size), equalities: equalities.map(({ size }) => size) };
+  return { objective: signed, inequalities: inequalities.map(({ value }) => value), equalities: equalities.map(({ value }) => value), sizes };
 }
 
 /** A model that is not linear, searched locally from the start within the limits. */
-function solveNonlinear(problem: SolveProblem, f: ModelFunction, limits: SolveLimits, stopped: () => boolean, spent: number): SolveResult {
+function solveNonlinear(problem: SolveProblem, f: SidedModel, limits: SolveLimits, stopped: () => boolean, spent: number): SolveResult {
   if (problem.whole.some(Boolean) || problem.binary.some(Boolean)) return { kind: "whole needs linear", evaluations: spent };
   const evaluate = (x: number[]): ConstrainedValues | null => {
-    const outputs = f(x);
-    return outputs === null ? null : constrainedValues(problem, outputs, x);
+    const values = f(x);
+    return values === null ? null : constrainedValues(problem, values, x);
   };
   const budget = { evaluations: limits.evaluations - spent, feasibility: limits.feasibility, objectiveTolerance: OBJECTIVE_TOLERANCE };
   const result = minimizeConstrained(evaluate, problem.start, budget, stopped);
@@ -131,10 +157,10 @@ function solveNonlinear(problem: SolveProblem, f: ModelFunction, limits: SolveLi
 }
 
 /** The problem solved: exactly when the model is linear, else by a local search. `now` is the clock the time limit reads. */
-export function solveProblem(problem: SolveProblem, f: ModelFunction, limits: SolveLimits, now: () => number): SolveResult {
+export function solveProblem(problem: SolveProblem, f: SidedModel, limits: SolveLimits, now: () => number): SolveResult {
   const started = now();
   const stopped = (): boolean => now() - started >= limits.timeMs;
-  const check = linearModel(f, problem.start);
+  const check = linearModel((x) => f(x)?.outputs ?? null, problem.start);
   if (check.kind === "no number") return { kind: "no number", evaluations: check.evaluations };
   if (check.kind === "linear") return solveLinearModel(problem, check.model, check.evaluations, stopped);
   return solveNonlinear(problem, f, limits, stopped, check.evaluations);

@@ -67,6 +67,15 @@ describe("minimizeConstrained", () => {
     assert.ok(result.kind !== "local");
   });
 
+  it("measures a violation against the constraint's size", () => {
+    const sizes = { inequalities: [1e9], equalities: [] };
+    const breach = { objective: 0, inequalities: [0.5], equalities: [] };
+    assert.equal(violation(breach), 0.5);
+    assert.ok(violation({ ...breach, sizes }) <= CONSTRAINED.feasibility);
+    const within = minimizeConstrained(([x = 0]) => ({ objective: (x - 2) ** 2, inequalities: [0.5], equalities: [], sizes }), [0], CONSTRAINED);
+    assert.ok(within.kind === "local" && near(within.x[0], 2), JSON.stringify(within));
+  });
+
   it("says no number, and stops at its calculations and when told to", () => {
     assert.equal(minimizeConstrained(() => null, [0], CONSTRAINED).kind, "no number");
     const spent = minimizeConstrained(([x = 0]) => unconstrained(Math.sin(x * 1e3)), [0.5], { ...CONSTRAINED, evaluations: 100 });

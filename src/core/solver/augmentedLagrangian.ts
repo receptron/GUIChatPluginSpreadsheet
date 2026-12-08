@@ -9,6 +9,8 @@ export interface ConstrainedValues {
   objective: number;
   inequalities: number[];
   equalities: number[];
+  /** Each constraint's size, the scale its violation is measured against; 1 when absent. */
+  sizes?: { inequalities: number[]; equalities: number[] };
 }
 
 export interface ConstrainedLimits {
@@ -42,9 +44,19 @@ interface Multipliers {
   penalty: number;
 }
 
-/** The largest violation of any constraint. */
-export const violation = (values: ConstrainedValues): number =>
-  Math.max(0, ...values.inequalities.map((value) => Math.max(0, value)), ...values.equalities.map(Math.abs));
+/** The largest amount by which any inequality is above 0 or any equality away from 0. */
+const largestBreach = (inequalities: number[], equalities: number[]): number =>
+  Math.max(0, ...inequalities.map((value) => Math.max(0, value)), ...equalities.map(Math.abs));
+
+/** The largest violation of any constraint, in units of the constraint's own value: what the penalty works on. */
+const rawViolation = (values: ConstrainedValues): number => largestBreach(values.inequalities, values.equalities);
+
+/** The largest violation of any constraint relative to its size: what decides whether the constraints are met. */
+export const violation = ({ inequalities, equalities, sizes }: ConstrainedValues): number =>
+  largestBreach(
+    inequalities.map((value, index) => value / (sizes?.inequalities[index] ?? 1)),
+    equalities.map((value, index) => value / (sizes?.equalities[index] ?? 1)),
+  );
 
 /** The augmented Lagrangian of the values for the multipliers: the objective plus what the constraints add. */
 function lagrangian(values: ConstrainedValues, multipliers: Multipliers): number {
@@ -63,7 +75,7 @@ function updated(multipliers: Multipliers, values: ConstrainedValues, previousVi
   return {
     inequalities: values.inequalities.map((g, index) => Math.max(0, (multipliers.inequalities[index] ?? 0) + penalty * g)),
     equalities: values.equalities.map((h, index) => (multipliers.equalities[index] ?? 0) + penalty * h),
-    penalty: violation(values) > REQUIRED_CUT * previousViolation ? penalty * PENALTY_GROWTH : penalty,
+    penalty: rawViolation(values) > REQUIRED_CUT * previousViolation ? penalty * PENALTY_GROWTH : penalty,
   };
 }
 
@@ -85,7 +97,7 @@ function nextRound(round: Round, evaluate: (x: number[]) => ConstrainedValues | 
   const search = nelderMead(merit, round.x, { evaluations: remaining, valueTolerance: INNER_VALUE_TOLERANCE, pointTolerance: INNER_POINT_TOLERANCE }, stopped);
   const values = evaluate(search.x);
   const multipliers =
-    values === null ? round.multipliers : updated(round.multipliers, values, round.values === null ? Number.POSITIVE_INFINITY : violation(round.values));
+    values === null ? round.multipliers : updated(round.multipliers, values, round.values === null ? Number.POSITIVE_INFINITY : rawViolation(round.values));
   return { x: search.x, values, multipliers, evaluations: round.evaluations + search.evaluations + 1 };
 }
 

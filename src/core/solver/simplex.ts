@@ -109,10 +109,11 @@ function leavingRow(tableau: Tableau, column: number, width: number): number | n
 
 type PhaseEnd = { kind: "optimal"; tableau: Tableau } | { kind: "unbounded" } | { kind: "limit" };
 
-/** Pivots until no allowed column gains, at most SIMPLEX_PIVOTS of them. */
-function runPhase(start: Tableau, costs: number[], width: number, allowed: (column: number) => boolean): PhaseEnd {
+/** Pivots until no allowed column gains, at most SIMPLEX_PIVOTS of them and while `stopped` allows. */
+function runPhase(start: Tableau, costs: number[], width: number, allowed: (column: number) => boolean, stopped: () => boolean): PhaseEnd {
   const state = { tableau: start };
   for (let step = 0; step < SIMPLEX_PIVOTS; step += 1) {
+    if (stopped()) return { kind: "limit" };
     const column = enteringColumn(state.tableau, costs, width, allowed);
     if (column === null) return { kind: "optimal", tableau: state.tableau };
     const row = leavingRow(state.tableau, column, width);
@@ -146,8 +147,8 @@ function solutionOf(tableau: Tableau, variables: number, width: number): number[
 /** How far from zero a phase-one total may be and still count as feasible, by the size of the right-hand sides. */
 const feasibilitySlack = (rows: LinearRow[]): number => SIMPLEX_TOLERANCE * Math.max(1, ...rows.map((row) => Math.abs(row.rhs)));
 
-/** Maximise the program's objective over x ≥ 0: optimal with x, or why there is no optimum. */
-export function solveLinear(program: LinearProgram): LinearResult {
+/** Maximise the program's objective over x ≥ 0: optimal with x, or why there is no optimum (limit when `stopped` says so). */
+export function solveLinear(program: LinearProgram, stopped: () => boolean = () => false): LinearResult {
   const variables = program.objective.length;
   const rows = program.rows.map(nonNegativeRhs);
   const { tableau, width, artificials } = initialTableau(rows, variables);
@@ -157,12 +158,13 @@ export function solveLinear(program: LinearProgram): LinearResult {
     Array.from({ length: width }, (_, column) => (isArtificial(column) ? -1 : 0)),
     width,
     () => true,
+    stopped,
   );
   if (phaseOne.kind !== "optimal") return { kind: "limit" };
   const infeasibility = artificials.reduce((total, column) => total + (solutionOf(phaseOne.tableau, width, width)[column] ?? 0), 0);
   if (infeasibility > feasibilitySlack(rows)) return { kind: "infeasible" };
   const costs = Array.from({ length: width }, (_, column) => (column < variables ? (program.objective[column] ?? 0) : 0));
-  const phaseTwo = runPhase(withoutArtificials(phaseOne.tableau, isArtificial, width), costs, width, (column) => !isArtificial(column));
+  const phaseTwo = runPhase(withoutArtificials(phaseOne.tableau, isArtificial, width), costs, width, (column) => !isArtificial(column), stopped);
   if (phaseTwo.kind !== "optimal") return phaseTwo;
   const x = solutionOf(phaseTwo.tableau, variables, width);
   return { kind: "optimal", x, value: x.reduce((total, value, index) => total + value * (program.objective[index] ?? 0), 0) };

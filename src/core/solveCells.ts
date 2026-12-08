@@ -7,7 +7,16 @@ import { valueText } from "./explainText";
 import { formulaIn, storedValue, type NamedCell, type Workbook } from "./workbookCells";
 import { answeredRequests, changingCellProblem, fullName, requestsNote, sameCell, valuesAfter, type CellValue } from "./whatIfValues";
 import { allCellsOf, constraintsOf, type ConstraintRow, type LocatedConstraints } from "./solveCellsRead";
-import { solveProblem, type SolveGoal, type SolveLimits, type SolveFound, type SolveProblem, type SolveResult } from "./solver/solveProblem";
+import {
+  sizeOf,
+  solveProblem,
+  type SidedValues,
+  type SolveGoal,
+  type SolveLimits,
+  type SolveFound,
+  type SolveProblem,
+  type SolveResult,
+} from "./solver/solveProblem";
 import { BRANCH_NODES } from "./solver/branchAndBound";
 import type { SpreadsheetSheet } from "./types";
 
@@ -83,10 +92,11 @@ function sidesOf(rows: ConstraintRow[], values: number[]): { left: number; right
 
 const allNumbers = (values: unknown[]): values is number[] => values.every((value) => typeof value === "number");
 
-/** The objective and each row's left side minus its right; null when any cell is no number. */
-function modelOutputs(located: LocatedSolve, values: unknown[]): number[] | null {
+/** The objective and each row's left side minus its right, with each row's size; null when any cell is no number. */
+function modelOutputs(located: LocatedSolve, values: unknown[]): SidedValues | null {
   if (!allNumbers(values)) return null;
-  return [values[0] ?? Number.NaN, ...sidesOf(located.rows, values).map(({ left, right }) => left - right)];
+  const sides = sidesOf(located.rows, values);
+  return { outputs: [values[0] ?? Number.NaN, ...sides.map(({ left, right }) => left - right)], sizes: sides.map(({ left, right }) => sizeOf(left, right)) };
 }
 
 const written = (located: LocatedSolve, x: number[]): CellValue[] => located.changing.map((cell, index) => ({ cell, value: x[index] ?? 0 }));
@@ -110,7 +120,7 @@ function problemOf(workbook: Workbook, located: LocatedSolve, request: SolveRequ
 
 /** Whether one row is met, within the feasibility tolerance relative to the size of its sides. */
 function meets(op: ConstraintRow["op"], sides: { left: number; right: number }): boolean {
-  const slack = SOLVE_LIMITS.feasibility * Math.max(1, Math.abs(sides.left), Math.abs(sides.right));
+  const slack = SOLVE_LIMITS.feasibility * sizeOf(sides.left, sides.right);
   if (op === "<=") return sides.left <= sides.right + slack;
   return op === ">=" ? sides.left >= sides.right - slack : Math.abs(sides.left - sides.right) <= slack;
 }
@@ -183,7 +193,7 @@ function solveOne(workbook: Workbook, request: SolveRequest, now: () => number):
   if (typeof located === "string") return `Solve not run: ${located}.`;
   const refused = cellsProblem(workbook, located, request);
   if (refused !== null) return `Solve not run: ${refused}.`;
-  const model = (x: number[]): number[] | null => modelOutputs(located, valuesAfter(workbook, written(located, x), modelCells(located)));
+  const model = (x: number[]): SidedValues | null => modelOutputs(located, valuesAfter(workbook, written(located, x), modelCells(located)));
   const result = solveProblem(problemOf(workbook, located, request), model, SOLVE_LIMITS, now);
   if (result.kind === "optimal" || result.kind === "local") return foundText(workbook, located, request, result);
   return `${headOf(workbook, located, request)}: ${notFoundText(fullName(workbook, located.objective), request, result)}. The workbook is unchanged.`;
