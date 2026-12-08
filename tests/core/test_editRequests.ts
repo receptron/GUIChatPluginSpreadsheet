@@ -37,6 +37,14 @@ describe("readEdits: readable edits", () => {
     assert.deepEqual(readEdits([{ op: "setRows", cell: "A1", rows: [row] }]).requests, [{ op: "setRows", cell: "A1", rows: [[{ v: 1 }, null, { v: 3 }]] }]);
   });
 
+  it("reads a style as written, alone or beside a value, in a set and in a row", () => {
+    const style = { bold: true, fill: "teal" };
+    assert.deepEqual(readEdits([{ op: "set", cell: "A1", s: style }]).requests, [{ op: "set", cell: "A1", write: { s: style } }]);
+    assert.deepEqual(readEdits([{ op: "setRows", cell: "A1", rows: [[{ v: 1, s: "bold" }]] }]).requests, [
+      { op: "setRows", cell: "A1", rows: [[{ v: 1, s: "bold" }]] },
+    ]);
+  });
+
   it("ignores fields an op does not take", () => {
     assert.deepEqual(readEdits([{ op: "clear", range: "A1", v: 3, rows: "x" }]).requests, [{ op: "clear", range: "A1" }]);
   });
@@ -66,7 +74,7 @@ describe("readEdits: what cannot be read", () => {
     ["an unknown op", { op: "insertRows" }, /"op" is the text "insertRows"/],
     ["an op inherited from Object", { op: "toString" }, /"op" is the text "toString"/],
     ["set without a cell", { op: "set", v: 1 }, /^edit 1 \(set\): "cell" is missing, not text\.$/],
-    ["set without v or f", { op: "set", cell: "A1" }, /neither "v" nor "f"/],
+    ["set without v or f", { op: "set", cell: "A1" }, /none of "v", "f" or "s"/],
     ["set with v null", { op: "set", cell: "A1", v: null }, /"v" is null, not text, a finite number or true\/false \(write "" to blank a cell\)/],
     ["set with an object v", { op: "set", cell: "A1", v: { x: 1 } }, /"v" is an object/],
     ["set with NaN", { op: "set", cell: "A1", v: Number.NaN }, /"v" is the number NaN/],
@@ -76,7 +84,7 @@ describe("readEdits: what cannot be read", () => {
     ["setRows with empty rows", { op: "setRows", cell: "A1", rows: [] }, /"rows" is empty/],
     ["setRows with a row that is a value", { op: "setRows", cell: "A1", rows: [1] }, /row 1 of "rows" is the number 1, not a list of cells/],
     ["setRows with a bad cell", { op: "setRows", cell: "A1", rows: [[1], [2, { v: [] }]] }, /entry 2 of row 2 cannot be written: "v" is a list/],
-    ["setRows with an empty cell object", { op: "setRows", cell: "A1", rows: [[{}]] }, /entry 1 of row 1 cannot be written: it has neither/],
+    ["setRows with an empty cell object", { op: "setRows", cell: "A1", rows: [[{}]] }, /entry 1 of row 1 cannot be written: it has none of/],
     ["appendRows without sheet", { op: "appendRows", rows: [[1]] }, /"sheet" is missing/],
     ["addSheet with rows that are text", { op: "addSheet", name: "N", rows: "a,b" }, /"rows" is the text "a,b"/],
     ["renameSheet without a new name", { op: "renameSheet", sheet: "A" }, /"name" is missing/],

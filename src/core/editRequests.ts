@@ -5,10 +5,12 @@ import { isRecord } from "../engine/guards";
 import { describeValue, type Asked } from "./askedRequests";
 import type { SpreadsheetCellValue } from "./types";
 
-/** What one cell is to hold: an omitted `v` or `f` keeps the cell's own. */
+/** What one cell is to hold: an omitted `v`, `f` or `s` keeps the cell's own. */
 export interface CellWrite {
   v?: SpreadsheetCellValue;
   f?: string;
+  /** Style as written, read the way a saved cell's is: an unreadable part is named in the reply, not refused. */
+  s?: unknown;
 }
 
 /** Rows of cells to write; a null entry leaves its cell as it is. */
@@ -50,11 +52,11 @@ const isCellValue = (value: unknown): value is SpreadsheetCellValue =>
 
 /** The write a cell object asks for, or why it asks for none. */
 function cellWriteOf(source: Record<string, unknown>): CellWrite | string {
-  const [v, f] = [source["v"], source["f"]];
+  const [v, f, s] = [source["v"], source["f"], source["s"]];
   if (v !== undefined && !isCellValue(v)) return `"v" is ${describeValue(v)}, not text, a finite number or true/false (write "" to blank a cell)`;
   if (f !== undefined && typeof f !== "string") return `"f" is ${describeValue(f)}, not a format code`;
-  if (v === undefined && f === undefined) return 'it has neither "v" nor "f"';
-  return { ...(v === undefined ? {} : { v }), ...(f === undefined ? {} : { f }) };
+  if (v === undefined && f === undefined && s === undefined) return 'it has none of "v", "f" or "s"';
+  return { ...(v === undefined ? {} : { v }), ...(f === undefined ? {} : { f }), ...(s === undefined ? {} : { s }) };
 }
 
 /** One entry of a row: a cell object, a bare value, or null to leave the cell as it is. */

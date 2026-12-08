@@ -54,6 +54,46 @@ describe("writtenCell", () => {
     assert.deepEqual(writtenCell({ v: null, f: "@" }, { v: false }), { v: false, f: "@" });
     assert.deepEqual(writtenCell({ v: 7 }, { v: 0 }), { v: 0 }, "a falsy value is still written");
   });
+
+  it("keeps the cell's own style where the write gives none, and writes the one it gives", () => {
+    const bold = { bold: true };
+    assert.deepEqual(writtenCell({ v: 1, f: "0%", s: bold }, { v: 2 }), { v: 2, f: "0%", s: bold });
+    assert.deepEqual(writtenCell({ v: 1, s: bold }, { s: { italic: true } }), { v: 1, s: { italic: true } });
+    assert.deepEqual(writtenCell(null, { s: bold }), { s: bold });
+    assert.deepEqual(writtenCell(3, { s: bold }), { v: 3, s: bold });
+  });
+});
+
+describe("applyWorkbookEdits: cell styles", () => {
+  const styled = (): SpreadsheetSheet[] => [
+    { name: "S", data: [[{ v: 1, s: { bold: true } }, { v: 2 }]] },
+    { name: "T", data: [[{ v: "=S!A1", s: { italic: true } }]] },
+  ];
+
+  it("keeps a styled cell's style through a set, a setRows and a rename's formula rewrite", () => {
+    const result = applied(
+      [
+        { op: "set", cell: "S!A1", v: 5 },
+        { op: "setRows", cell: "S!B1", rows: [[{ v: 6, s: { fill: "#FFF2CC" } }]] },
+        { op: "renameSheet", sheet: "S", name: "U" },
+      ],
+      styled(),
+    );
+    assert.deepEqual(sheetNamed(result, "U").data[0], [
+      { v: 5, s: { bold: true } },
+      { v: 6, s: { fill: "#FFF2CC" } },
+    ]);
+    assert.deepEqual(sheetNamed(result, "T").data[0]?.[0], { v: "=U!A1", s: { italic: true } });
+  });
+
+  it("styles a cell without touching its value, and clears the style with the value", () => {
+    const restyled = applied([{ op: "set", cell: "S!A1", s: { italic: true } }], styled());
+    assert.deepEqual(sheetNamed(restyled, "S").data[0]?.[0], { v: 1, s: { italic: true } });
+    const sheets: SpreadsheetSheet[] = [{ name: "S", data: [[{ s: { fill: "red" } }, { v: 1, s: { bold: true } }]] }];
+    const cleared = applied([{ op: "clear", range: "A1:B1" }], sheets);
+    assert.deepEqual(cleared.sheets[0]?.data[0], [null, null]);
+    assert.equal(cleared.cleared.length, 2, "a style-only cell held something");
+  });
 });
 
 describe("applyWorkbookEdits: set", () => {

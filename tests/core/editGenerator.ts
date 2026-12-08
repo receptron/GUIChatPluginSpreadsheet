@@ -24,6 +24,7 @@ const SHEET_NAMES = ["Data", "Sales 2025", "It's", "売上", "Q1", "Rx", "Notes"
 const ROWS = 6;
 const COLUMNS = 5;
 const FORMATS = ["0.0", "#,##0", "0%", "@"];
+const STYLES = [{ bold: true }, { fill: "#FFF2CC", border: { bottom: "thin" } }, { italic: true, color: "teal" }];
 const PAST_GRID = "XFE1";
 const MISSING_SHEET = "Nowhere";
 const RARE = 0.05;
@@ -57,8 +58,9 @@ function formulaParts(random: Random, state: ModelState): FormulaPart[] {
 function modelCell(random: Random, state: ModelState): ModelCell {
   const v = chance(random, 0.3) ? formulaParts(random, state) : plainValue(random);
   const format = chance(random, 0.25) ? pick(random, FORMATS) : undefined;
-  if (chance(random, 0.1)) return { f: pick(random, FORMATS) };
-  return format === undefined ? { v } : { v, f: format };
+  const style = chance(random, 0.2) ? { s: pick(random, STYLES) } : {};
+  if (chance(random, 0.1)) return { f: pick(random, FORMATS), ...style };
+  return { v, ...(format === undefined ? {} : { f: format }), ...style };
 }
 
 /** A random starting workbook: one to three sheets of up to ROWS × COLUMNS cells, some blank. */
@@ -89,17 +91,20 @@ export function startingModel(random: Random): ModelState {
 const editCell = (cell: ModelCell, state: ModelState): Record<string, unknown> => ({
   ...(cell.v === undefined ? {} : { v: Array.isArray(cell.v) ? formulaText(cell.v, state.names) : cell.v }),
   ...(cell.f === undefined ? {} : { f: cell.f }),
+  ...(cell.s === undefined ? {} : { s: cell.s }),
 });
 
 const merged = (existing: ModelCell | undefined, write: ModelCell): ModelCell => {
   const v = write.v ?? existing?.v;
   const f = write.f ?? existing?.f;
-  return { ...(v === undefined ? {} : { v }), ...(f === undefined ? {} : { f }) };
+  const s = write.s ?? existing?.s;
+  return { ...(v === undefined ? {} : { v }), ...(f === undefined ? {} : { f }), ...(s === undefined ? {} : { s }) };
 };
 
-/** A write: a value, a format, or both. */
+/** A write: a value, a format, a style, or several. */
 function cellWrite(random: Random, state: ModelState): ModelCell {
   const cell = modelCell(random, state);
+  if (chance(random, 0.1)) return { s: pick(random, STYLES) };
   return chance(random, 0.15) ? { f: pick(random, FORMATS) } : cell.v === undefined ? { v: 1 } : cell;
 }
 

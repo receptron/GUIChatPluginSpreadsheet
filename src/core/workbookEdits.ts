@@ -92,11 +92,14 @@ const cellValueOf = (cell: StorableCell | undefined): SpreadsheetCellValue | und
 
 const formatOf = (cell: StorableCell | undefined): string | undefined => (cell !== null && typeof cell === "object" ? cell.f : undefined);
 
-/** The cell after a write: what the write gives, and the cell's own value or format where it gives none. */
+const styleOf = (cell: StorableCell | undefined): unknown => (cell !== null && typeof cell === "object" ? cell.s : undefined);
+
+/** The cell after a write: what the write gives, and the cell's own value, format or style where it gives none. */
 export function writtenCell(existing: StorableCell | undefined, write: CellWrite): StorableCell {
   const v = write.v ?? cellValueOf(existing);
   const f = write.f ?? formatOf(existing);
-  return { ...(v === undefined ? {} : { v }), ...(f === undefined ? {} : { f }) };
+  const s = write.s ?? styleOf(existing);
+  return { ...(v === undefined ? {} : { v }), ...(f === undefined ? {} : { f }), ...(s === undefined ? {} : { s }) };
 }
 
 /** The sheet's row `row`, grown with empty rows and blank cells so that `col` is on it. */
@@ -187,7 +190,8 @@ function blankArea(state: EditState, tracked: TrackedSheet, area: CellArea): voi
     const row = area.top + offset;
     cells.slice(area.left, area.right + 1).forEach((cell, colOffset) => {
       if (cell === null) return;
-      if (!isBlankStored(cell) || formatOf(cell) !== undefined) state.cleared.push({ id: tracked.id, row, col: area.left + colOffset });
+      if (!isBlankStored(cell) || formatOf(cell) !== undefined || styleOf(cell) !== undefined)
+        state.cleared.push({ id: tracked.id, row, col: area.left + colOffset });
       cells[area.left + colOffset] = null;
     });
   });

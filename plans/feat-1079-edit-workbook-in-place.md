@@ -8,15 +8,15 @@ Every `presentSpreadsheet` call sends the whole workbook and, with `files.artifa
 
 Operations, applied in order (a later edit sees the earlier ones):
 
-| op            | fields             | effect                                                                                                               |
-| ------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| `set`         | `cell`, `v?`, `f?` | writes one cell; an omitted `v` or `f` keeps the cell's own                                                          |
-| `setRows`     | `cell`, `rows`     | writes a block whose top-left is `cell`; a `null` entry leaves that cell as it is (as Google's `values.update` does) |
-| `clear`       | `range`            | blanks the cells of the range, value and format                                                                      |
-| `appendRows`  | `sheet`, `rows`    | writes rows from column A, below the last row holding a value                                                        |
-| `addSheet`    | `name`, `rows?`    | adds a sheet at the end                                                                                              |
-| `renameSheet` | `sheet`, `name`    | renames a sheet and rewrites every formula that names it (`Old!A1`, `'Old'!A1`, `Old:Mar!A1`), as Excel does         |
-| `deleteSheet` | `sheet`            | deletes a sheet; formulas naming it are left as written and the reply's error list shows what they come to           |
+| op            | fields                   | effect                                                                                                                   |
+| ------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `set`         | `cell`, `v?`, `f?`, `s?` | writes one cell; an omitted `v`, `f` or `s` (style, added on main by #1087) keeps the cell's own; clear blanks all three |
+| `setRows`     | `cell`, `rows`           | writes a block whose top-left is `cell`; a `null` entry leaves that cell as it is (as Google's `values.update` does)     |
+| `clear`       | `range`                  | blanks the cells of the range, value and format                                                                          |
+| `appendRows`  | `sheet`, `rows`          | writes rows from column A, below the last row holding a value                                                            |
+| `addSheet`    | `name`, `rows?`          | adds a sheet at the end                                                                                                  |
+| `renameSheet` | `sheet`, `name`          | renames a sheet and rewrites every formula that names it (`Old!A1`, `'Old'!A1`, `Old:Mar!A1`), as Excel does             |
+| `deleteSheet` | `sheet`                  | deletes a sheet; formulas naming it are left as written and the reply's error list shows what they come to               |
 
 A cell without a sheet name is on the first sheet, as in `explain`.
 

@@ -11,6 +11,7 @@ export type FormulaPart = string | { sheet: number; ref: string };
 export interface ModelCell {
   v?: SpreadsheetCellValue | FormulaPart[];
   f?: string;
+  s?: Record<string, unknown>;
 }
 
 export interface ModelSheet {
@@ -43,7 +44,7 @@ export const formulaText = (parts: FormulaPart[], names: Map<number, string>): s
 
 const storedOf = (cell: ModelCell, names: Map<number, string>): StorableCell => {
   const v = Array.isArray(cell.v) ? formulaText(cell.v, names) : cell.v;
-  return { ...(v === undefined ? {} : { v }), ...(cell.f === undefined ? {} : { f: cell.f }) };
+  return { ...(v === undefined ? {} : { v }), ...(cell.f === undefined ? {} : { f: cell.f }), ...(cell.s === undefined ? {} : { s: cell.s }) };
 };
 
 /** The model's workbook, built from scratch: each sheet's rows as far as its last cell. */

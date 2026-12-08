@@ -124,7 +124,7 @@ describe("an edit refused with nothing written", () => {
   const problems: [string, SpreadsheetEditArgs, RegExp][] = [
     ["an empty edit list", editArgs([]), /"edits" is empty/],
     ["no edit list", editArgs(undefined), /"edits" is missing/],
-    ["an unreadable entry", editArgs([{ op: "set", cell: "A1" }]), /edit 1 \(set\): it has neither "v" nor "f"/],
+    ["an unreadable entry", editArgs([{ op: "set", cell: "A1" }]), /edit 1 \(set\): it has none of "v", "f" or "s"/],
     ["an edit to a missing sheet", editArgs([{ op: "set", cell: "Nope!A1", v: 1 }]), /no sheet named "Nope"/],
     ["a cell past the grid", editArgs([{ op: "set", cell: "XFE1", v: 1 }]), /past Excel's grid/],
     [
