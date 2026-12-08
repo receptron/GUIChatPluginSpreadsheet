@@ -25,19 +25,19 @@ const change = (sheet: string, axis: SheetAxisChange["axis"], kind: SheetAxisCha
   count,
 });
 
-describe("withAxisChange", () => {
-  const workbook = (): SpreadsheetSheet[] => [
-    {
-      name: "Data",
-      data: [
-        [1, 2],
-        [3, { v: 4, f: "0.0", s: { bold: true } }],
-        ["=SUM(A1:A2)", "=B2*2"],
-      ],
-    },
-    { name: "Summary", data: [["=Data!A3", "=SUM(Data!B1:B2)"]] },
-  ];
+const workbook = (): SpreadsheetSheet[] => [
+  {
+    name: "Data",
+    data: [
+      [1, 2],
+      [3, { v: 4, f: "0.0", s: { bold: true } }],
+      ["=SUM(A1:A2)", "=B2*2"],
+    ],
+  },
+  { name: "Summary", data: [["=Data!A3", "=SUM(Data!B1:B2)"]] },
+];
 
+describe("withAxisChange", () => {
   it("inserts rows, moving cells with their formats and styles and every formula on every sheet", () => {
     const [data, summary] = sheetsOrProblem(workbook(), change("data", "row", "insert", 2));
     assert.deepEqual(data?.data, [[1, 2], [], [3, { v: 4, f: "0.0", s: { bold: true } }], ["=SUM(A1:A3)", "=B3*2"]]);

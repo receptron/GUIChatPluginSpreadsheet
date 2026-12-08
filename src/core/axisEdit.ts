@@ -11,10 +11,12 @@ import type { SpreadsheetSheet, StorableCell } from "./types";
 const lastOf = (axis: SheetAxisChange["axis"]): number => (axis === "row" ? EXCEL_ROWS : EXCEL_COLUMNS);
 const axisWord = (axis: SheetAxisChange["axis"]): string => (axis === "row" ? "row" : "column");
 
+/** The 1-based index of the last written cell of a row; 0 when none is. */
+const lastIn = (cells: readonly StorableCell[] | undefined): number =>
+  (cells ?? []).reduce<number>((last, cell, index) => (isBlankStored(cell) ? last : index + 1), 0);
+
 /** The 1-based index of the last written row or column of a sheet's cells; 0 when none is written. */
 function lastWritten(data: readonly (readonly StorableCell[] | undefined)[], axis: SheetAxisChange["axis"]): number {
-  const lastIn = (cells: readonly StorableCell[] | undefined): number =>
-    (cells ?? []).reduce<number>((last, cell, index) => (isBlankStored(cell) ? last : index + 1), 0);
   if (axis === "column") return data.reduce((last, cells) => Math.max(last, lastIn(cells)), 0);
   return data.reduce((last, cells, index) => (lastIn(cells) > 0 ? index + 1 : last), 0);
 }
