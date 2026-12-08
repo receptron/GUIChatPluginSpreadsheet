@@ -20,7 +20,9 @@ Six functions Excel and Google Sheets do not have, each as scipy.stats answers i
   summary (group1, group2, meandiff = group2 − group1, p-adj, lower, upper, reject at 0.05), the p
   values and the 95% interval from the studentized range distribution as scipy's `tukey_hsd`.
   The engine has no studentized range distribution: it is added (studentized-range-math.ts) as a
-  double integral with adaptive Gauss-Kronrod quadrature (quadrature.ts), its quantile by the
+  double integral with adaptive Gauss-Kronrod quadrature (quadrature.ts; a piece stops halving
+  once its two rules differ by rounding alone, as QUADPACK's, or after a capped number of halvings,
+  which bounds the recursion), its quantile by the
   Illinois method on the log tail. Each pair costs a double integral, so the number of groups is
   capped (`MAX_TUKEY_GROUPS` in group-tests.ts).
 
