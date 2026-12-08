@@ -22,7 +22,8 @@ names are saved and loaded with it unchanged.
 - A name spelled as a built-in function is still a name where it is not called; a call of it calls the function, as in Excel.
   A LAMBDA bound to a built-in function's spelling could never be called, so it is refused and reported.
 - A name's definition reads names in its own scope: a workbook name sees workbook names, a sheet name its sheet's and the
-  workbook's, wherever the formula using it is.
+  workbook's, wherever the formula using it is. A name only another scope defines is undefined in the definition (`#NAME?`),
+  and a sheet's own LAMBDA calling itself is written `Sheet!Name(…)`, so the later call reads that sheet's name.
 
 ## How
 
@@ -58,3 +59,5 @@ An error literal (`#N/A`, `#REF!`) is skipped whole by the binding, so its lette
 
 - A union across sheets (`(Sheet1!A1,Sheet2!A1)`) answers differently from Excel whether written out or through a name; a name
   answers as its written-out text does, and the union rule is separate work.
+- A workbook LAMBDA calling itself, used on a sheet whose own name has the same spelling, calls the sheet's name at the
+  recursive call: there is no way to write a workbook-scope reference in a formula.
