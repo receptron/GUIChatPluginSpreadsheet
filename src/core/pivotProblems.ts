@@ -52,10 +52,10 @@ const NOTHING_CALCULATED: PivotAnchorValue = () => undefined;
 function storedProblem(pivot: PivotTable, earlier: readonly PivotTable[], sheet: SpreadsheetSheet, sheets: readonly SpreadsheetSheet[]): string | null {
   if (earlier.some((each) => each.at === pivot.at)) return `an earlier pivot is drawn at ${pivot.at}, so this one is not`;
   if (!anchorIsFree(normalizeData(sheet.data), pivot)) return `${pivot.at} holds something, so the pivot is not drawn`;
-  if (sourceSheet(pivot, sheets, sheet.name) === undefined) return `${pivot.source} names a sheet the workbook does not have`;
+  if (sourceSheet(pivot, sheets, sheet.name) === undefined) return `${cutText(pivot.source)} names a sheet the workbook does not have`;
   const header = storedHeader(pivot, sheets, sheet.name);
   const missing = header === null ? [] : missingFields(pivot, header);
-  return missing.length === 0 ? null : `${pivot.source}'s header row has no field ${missing.map((field) => `"${cutText(field)}"`).join(", ")}`;
+  return missing.length === 0 ? null : `${cutText(pivot.source)}'s header row has no field ${missing.map((field) => `"${cutText(field)}"`).join(", ")}`;
 }
 
 /** The problems of one sheet's pivots, each `pivot 2: …` or `pivot at H2: …`. */
@@ -69,7 +69,7 @@ function sheetPivotProblems(sheets: SpreadsheetSheet[], index: number, anchorVal
     const problem = stored ?? (error === null ? null : `it draws ${error}`);
     return problem === null ? [] : [`pivot at ${pivot.at}: ${problem}`];
   });
-  return [...problems, ...placed].map((problem) => `${sheet.name}: ${problem}`);
+  return [...problems, ...placed].map((problem) => `${cutText(sheet.name)}: ${problem}`);
 }
 
 /** Every problem of the workbook's pivots, sheet by sheet: `S: pivot 2: "rows" must list …`. */

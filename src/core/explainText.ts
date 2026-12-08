@@ -30,7 +30,8 @@ export function cellName(sheet: string, row: number, col: number, ownSheet: stri
 
 function sheetPrefix(sheet: string, ownSheet: string): string {
   if (sheet === ownSheet) return "";
-  return UNQUOTED_NAME.test(sheet) ? `${sheet}!` : `'${sheet.replace(/'/g, "''")}'!`;
+  const shown = cutText(sheet);
+  return UNQUOTED_NAME.test(shown) ? `${shown}!` : `'${shown.replace(/'/g, "''")}'!`;
 }
 
 export function areaName(area: CellArea, ownSheet: string): string {

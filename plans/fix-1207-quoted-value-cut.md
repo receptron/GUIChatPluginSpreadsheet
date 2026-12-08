@@ -22,7 +22,9 @@ with a long text in each slot (a scratch harness driving `executeSpreadsheet`, w
 - explain / dependents naming a sheet the workbook does not have;
 - a sheet that is not `{ name, data }` (its name), csv and xlsx requests (sheet name, file path);
 - `calculatedRange` (public API) and the row / column edit helpers (`axisRange`, `axisEdit`);
-- the path in an xlsx or csv size / read error.
+- the path in an xlsx or csv size / read error;
+- a sheet name written as a place (`S!A1`, `S: rule 1`) in any note. Cutting one never touches a
+  name Excel allows, which is far shorter than the limit.
 
 Already bounded but by three different rules (`cut` in explainText, the formula quote in
 calculationErrors, `shown` in sheetProblems), each cutting UTF-16 units — so a cut can split a
@@ -43,12 +45,10 @@ length; a cut text now carries a count, so the reserve uses the longest text the
 
 - The title in `Created spreadsheet: <title>`: it is the confirmation of what was saved, not a quote
   of something that could not be read.
-- A sheet name used as a place (`S!A1` in a sample): a reference must stay resolvable; a name too
-  long for Excel is already named by the sheet-name note.
 - Grapheme clusters (a combining mark or a ZWJ emoji sequence can be split between code points).
 - Quotes added by open pull requests not yet on main.
 - How many problems some notes list (merges refused, sheet names Excel does not allow, pivot
-  fields missing): that grows with how many things were written, not with one value; a separate issue.
+  fields missing): that grows with how many things were written, not with one value; #1220.
 
 ## Tests
 

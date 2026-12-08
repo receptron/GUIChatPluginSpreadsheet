@@ -32,7 +32,7 @@ export interface CalculationErrors {
   loops: string[];
 }
 
-const cellDescription = (cell: ErrorCell): string => `${cell.sheet}!${indexToColumn(cell.col)}${cell.row + 1} = ${cell.code} (${quoted(cell.formula)})`;
+const cellDescription = (cell: ErrorCell): string => `${cutText(cell.sheet)}!${indexToColumn(cell.col)}${cell.row + 1} = ${cell.code} (${quoted(cell.formula)})`;
 
 const describeOrigin = ({ cell, dependents }: ErrorOrigin): string =>
   dependents === 0 ? cellDescription(cell) : `${cellDescription(cell)}, which ${dependents} other formula cell(s) take their error from`;
@@ -55,7 +55,7 @@ function erroringCells(sheets: SpreadsheetSheet[], calculated: { data: unknown[]
   );
 }
 
-const cellName = (cell: CircularCell): string => `${cell.sheet}!${indexToColumn(cell.col)}${cell.row + 1}`;
+const cellName = (cell: CircularCell): string => `${cutText(cell.sheet)}!${indexToColumn(cell.col)}${cell.row + 1}`;
 
 const describeLoop = (cells: CircularCell[]): string => {
   const more = cells.length > ERROR_SAMPLES ? `, and ${cells.length - ERROR_SAMPLES} more` : "";
