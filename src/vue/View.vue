@@ -119,7 +119,7 @@
               :key="pivot.index"
               :class="sheetTabClasses(openPivot?.index === pivot.index)"
               :aria-expanded="openPivot?.index === pivot.index"
-              @click="togglePivot(pivot.index)"
+              @click="togglePivot(pivot)"
             >
               {{ t.pivotOpen(pivot.at) }}
             </button>

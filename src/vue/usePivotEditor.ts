@@ -45,11 +45,19 @@ function withPivotEntry(sheets: readonly SpreadsheetSheet[], sheetIndex: number,
   );
 }
 
+/** The pivot opened: its place in the sheet's `pivots` and its anchor. */
+export type OpenedPivot = Pick<ShownPivot, "index" | "at">;
+
+/** The opened pivot among `pivots`, or null once the entry at its place has another anchor or is gone: an
+ *  earlier pivot taken out shifts the places, and the editor must not go on editing whichever pivot moved up. */
+export const openedAmong = (pivots: readonly ShownPivot[], opened: OpenedPivot | null): ShownPivot | null =>
+  pivots.find((pivot) => opened !== null && pivot.index === opened.index && pivot.at === opened.at) ?? null;
+
 /** The active sheet's readable pivots, the open one and its source's fields. */
-function shownPivots({ resolvedSheets, activeSheetIndex }: PivotEditorSources, openIndex: Ref<number | null>) {
+function shownPivots({ resolvedSheets, activeSheetIndex }: PivotEditorSources, opened: Ref<OpenedPivot | null>) {
   const activeSheet = computed(() => resolvedSheets.value[activeSheetIndex.value]);
   const pivots = computed(() => readablePivots(activeSheet.value));
-  const open = computed(() => pivots.value.find((pivot) => pivot.index === openIndex.value) ?? null);
+  const open = computed(() => openedAmong(pivots.value, opened.value));
   const fields = computed(() => (open.value === null ? [] : sourceFields(open.value.entry, resolvedSheets.value, activeSheet.value?.name ?? "")));
   return { pivots, open, fields };
 }
@@ -77,14 +85,14 @@ function pivotSaver(sources: PivotEditorSources, open: Ref<ShownPivot | null>, s
 
 export function usePivotEditor(sources: PivotEditorSources) {
   const saving = ref(false);
-  const openIndex = ref<number | null>(null);
+  const opened = ref<OpenedPivot | null>(null);
   const refusal = ref("");
-  const { pivots, open, fields } = shownPivots(sources, openIndex);
+  const { pivots, open, fields } = shownPivots(sources, opened);
   watch(sources.activeSheetIndex, () => {
-    openIndex.value = null;
+    opened.value = null;
   });
-  function toggle(index: number): void {
-    openIndex.value = openIndex.value === index ? null : index;
+  function toggle(pivot: ShownPivot): void {
+    opened.value = open.value?.index === pivot.index ? null : { index: pivot.index, at: pivot.at };
     refusal.value = "";
   }
   return { pivots, open, fields, saving, refusal, toggle, apply: pivotSaver(sources, open, saving, refusal) };
