@@ -5,6 +5,7 @@ import { parseDate } from "../engine/date-parser";
 import { parseNumericString } from "../engine/numericCoercion";
 import { SPREADSHEET_ERRORS } from "../engine/spreadsheet-errors";
 import { importedFormula, type FormulaBlocker } from "./xlsxFormulaImport";
+import { withLegacyIntersections } from "./legacyIntersections";
 import type { SpreadsheetCell } from "./types";
 
 /** The parts of a SheetJS cell this reads: type, value, shown text, formula, array range and flag, format. */
@@ -66,12 +67,17 @@ function withFormat(value: string | number | boolean, cell: StoredXlsxCell): Spr
   return format === undefined ? { v: value } : { v: value, f: format };
 }
 
-/** `cell` as imported. `definedNames` are the workbook's names, upper-cased. */
+/** Whether `cell` holds a legacy formula: saved without the dynamic-array flag and not as an array formula
+ *  (Ctrl+Shift+Enter), which evaluates as an array. */
+const isLegacyFormula = (cell: StoredXlsxCell): boolean => cell.F === undefined && cell.D !== true;
+
+/** `cell` as imported. `definedNames` are the workbook's names, upper-cased. A legacy formula takes the `@`s
+ *  Excel 365 shows for it, so it is evaluated with implicit intersection as Excel evaluates it. */
 export function importedCell(cell: StoredXlsxCell, definedNames: ReadonlySet<string>): ImportedCell {
   const value = storedValue(cell);
   const saved = value === null ? null : withFormat(value, cell);
   if (typeof cell.f !== "string" || cell.f === "") return { cell: saved };
   const read = importedFormula(cell.f, definedNames);
-  if ("formula" in read) return { cell: withFormat(read.formula, cell) };
-  return { cell: saved, blocker: read.blocker, names: read.names };
+  if (!("formula" in read)) return { cell: saved, blocker: read.blocker, names: read.names };
+  return { cell: withFormat(isLegacyFormula(cell) ? withLegacyIntersections(read.formula) : read.formula, cell) };
 }

@@ -1,5 +1,5 @@
 <template>
-  <div class="ss-root w-full h-full flex flex-col" :data-appearance="appearance">
+  <div class="ss-root w-full h-full flex flex-col outline-none" :data-appearance="appearance" tabindex="-1" @keydown="handleHistoryKey">
     <div v-if="loading" class="min-h-full p-8 flex items-center justify-center">
       <div class="text-[var(--ss-muted)]">{{ t.loading }}</div>
     </div>
@@ -28,6 +28,12 @@
               />
               <span v-if="findQuery !== ''" :class="FIND_COUNT_CLASSES" aria-live="polite">{{ findStatus }}</span>
             </div>
+            <button class="undo-btn" :class="HISTORY_BUTTON_CLASSES" :disabled="!canUndo" :title="t.undo" :aria-label="t.undo" @click="undoEdit">
+              <span class="material-icons text-[18px]" aria-hidden="true">undo</span>
+            </button>
+            <button class="redo-btn" :class="HISTORY_BUTTON_CLASSES" :disabled="!canRedo" :title="t.redo" :aria-label="t.redo" @click="redoEdit">
+              <span class="material-icons text-[18px]" aria-hidden="true">redo</span>
+            </button>
             <button
               class="download-btn flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-[var(--ss-border)] bg-[var(--ss-bg-subtle)] px-3 text-[13px] font-medium text-[var(--ss-text)] transition-colors hover:border-[var(--ss-accent)] hover:text-[var(--ss-accent)]"
               @click="downloadExcel"
@@ -152,6 +158,7 @@ import {
   FIND_CLASSES,
   FIND_COUNT_CLASSES,
   FIND_INPUT_CLASSES,
+  HISTORY_BUTTON_CLASSES,
   SELECTION_STATUS_CLASSES,
   SELECTION_VALUE_CLASSES,
   SOURCE_CLASSES,
@@ -175,6 +182,10 @@ import { useConditionalLooks } from "./useConditionalLooks";
 import { useCellSelection } from "./useCellSelection";
 import { useActiveCalculation } from "./useActiveCalculation";
 import { useFind } from "./useFind";
+import { useEditHistory } from "./useEditHistory";
+import { historyShortcut } from "./historyShortcut";
+import type { Edit } from "./editHistory";
+import { readSheets } from "../core/sheetGuards";
 import { isEditableTarget } from "./editableTarget";
 import { copyIsTables } from "./copyRange";
 import { cellAddressFromId, cellIdOf, columnFromHeadingId, columnIndexFromAttribute, type CellCoord } from "./sheetHeadings";
@@ -230,6 +241,7 @@ const {
   followFile,
   stopFollowingFile,
   persistSheets,
+  latestSheets,
   adoptOwnUpdate,
   useFileVersion,
   overwriteWithMine,
@@ -239,6 +251,7 @@ const {
   messages: t,
   activeSheetIndex,
   closeCellEditor,
+  onFileReplaced: clearEditHistory,
   emitUpdate: (result) => emit("updateResult", result),
 });
 // The workbook's own functions (#114), visible to its formulas while it is calculated.
@@ -264,7 +277,36 @@ const {
   closeMiniEditor,
   saveMiniEditor,
   handleKeyboardNavigation,
-} = useMiniEditor({ editableData, activeSheetIndex, persistSheets });
+} = useMiniEditor({ editableData, activeSheetIndex, persistSheets, recordEdit: (before, after) => editHistory.record(before, after) });
+
+// Undo and redo of the card's edits (useEditHistory.ts); each step is saved like an edit.
+const editHistory = useEditHistory({ editableData, persistSheets, afterStep: showSteppedEdit });
+const { canUndo, canRedo, undo: undoEdit, redo: redoEdit } = editHistory;
+
+function clearEditHistory() {
+  editHistory.clear();
+}
+
+/** Shows where a step wrote: its sheet, and the cell editor's cell read again if it is open. */
+function showSteppedEdit(edit: Edit) {
+  const sheet = edit[0]?.sheet;
+  if (sheet !== undefined && sheet !== activeSheetIndex.value) {
+    closeMiniEditor();
+    activeSheetIndex.value = sheet;
+    return;
+  }
+  const cell = miniEditorCell.value;
+  if (miniEditorOpen.value && cell) openMiniEditor(cell.row, cell.col);
+}
+
+// A text field keeps its own undo; the card's history steps only for keys pressed on the card itself.
+function handleHistoryKey(event: KeyboardEvent) {
+  if (isEditableTarget(event.target)) return;
+  const direction = historyShortcut(event);
+  if (!direction) return;
+  event.preventDefault();
+  void (direction === "undo" ? undoEdit() : redoEdit());
+}
 
 /** Closes the cell editor if it is open, answering whether it was. */
 function closeCellEditor(): boolean {
@@ -370,6 +412,8 @@ const {
     closeCellEditor();
     forgetColumnWidths();
     sheetTabProblem.value = "";
+    // Adding, renaming, deleting or moving a sheet changes the workbook's shape, which no cell step can undo.
+    editHistory.clear();
   },
 });
 const refusal = (problem: string | null): string => (problem === null ? "" : t.value.sheetEditRefused(problem));
@@ -477,6 +521,8 @@ async function applyChanges() {
       throw new Error(t.value.dataMustBeArray);
     }
 
+    // The shown sheets can lag a cell edit whose save is still in flight; the edit is not the JSON editor's.
+    editHistory.record(latestSheets(), readSheets(parsedSheets));
     // Persist to disk (if file-backed) and emit update
     await persistSheets(parsedSheets);
 
@@ -493,6 +539,7 @@ watch(
   (sheets) => {
     // This View's own edit of an inline workbook, handed back by the host: the same workbook, still on its sheet.
     if (adoptOwnUpdate(sheets)) return;
+    editHistory.clear();
     void fetchSheets(true);
     followFile(sheets);
     // Another workbook: a sort, filter or column widths set on this one do not carry over, even when the sheet index stays 0.
@@ -500,6 +547,12 @@ watch(
     clearFilters();
     forgetColumnWidths();
   },
+);
+
+// Another result is another workbook, even one whose sheets read the same as this one's.
+watch(
+  () => props.selectedResult.uuid,
+  () => editHistory.clear(),
 );
 
 // Reset active sheet if it's out of bounds

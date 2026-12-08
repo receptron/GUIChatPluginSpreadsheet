@@ -6,6 +6,7 @@ import type { FormulaNode } from "../../src/vue/excelFormulaAst.js";
 import { isExcelSafe } from "../../src/vue/excelFormulaAllowlist.js";
 import { expression } from "./formulaAstGenerator.js";
 import { pick, seededRandom } from "../engine/seededRandom.js";
+import { formulaTokens } from "../../src/engine/formulaTokens.js";
 
 const SEED = Number(process.env.FORMULA_AST_SEED ?? Date.now() % 100000);
 const GENERATED_TREES = 3000;
@@ -89,6 +90,16 @@ describe("parseExcelFormula: references", () => {
     assert.deepEqual(parseExcelFormula("jis(A1)"), { kind: "call", name: "DBCS", args: [cell("A", 1)] });
   });
 
+  it("reads SINGLE of one argument as its @, as Excel shows it, and SINGLE of anything else as a call", () => {
+    const at = { kind: "prefix", operator: "@", operand: binary(":", cell("A", 1), cell("A", 3)) };
+    assert.deepEqual(parseExcelFormula("@A1:A3"), at);
+    assert.deepEqual(parseExcelFormula("single(A1:A3)"), at);
+    assert.deepEqual(parseExcelFormula("_xlfn.SINGLE(A1:A3)", "stored"), at);
+    assert.deepEqual(parseExcelFormula("SINGLE()"), { kind: "call", name: "SINGLE", args: [] });
+    assert.deepEqual(parseExcelFormula("SINGLE(A1,A2)"), { kind: "call", name: "SINGLE", args: [cell("A", 1), cell("A", 2)] });
+    assert.deepEqual(parseExcelFormula("SINGLE(,)"), { kind: "call", name: "SINGLE", args: [{ kind: "missing" }, { kind: "missing" }] });
+  });
+
   it("reads unions inside brackets and empty arguments", () => {
     assert.deepEqual(parseExcelFormula("(A1,B1)"), binary(",", cell("A", 1), cell("B", 1)));
     assert.deepEqual(parseExcelFormula("IF(A1,,1)"), { kind: "call", name: "IF", args: [cell("A", 1), { kind: "missing" }, number("1")] });
@@ -159,6 +170,44 @@ describe(`printExcelFormula then parseExcelFormula: generated trees read back as
     Array.from({ length: GENERATED_TREES }, () => expression(random)).forEach((tree) => {
       const printed = printExcelFormula(tree);
       assert.deepEqual(parseExcelFormula(printed, "stored"), tree, seedNote(printed));
+    });
+  });
+});
+
+/** Each node's text from where it starts, as `kind:text-from-there`, the brackets that only group it left out. */
+function startsOf(body: string): string[] {
+  const starts = new Map<FormulaNode, number>();
+  parseExcelFormula(body, "typed", starts);
+  const tokens = formulaTokens(body);
+  return [...starts].map(
+    ([node, index]) =>
+      `${node.kind}:${tokens
+        .slice(index)
+        .map((token) => token.text)
+        .join("")}`,
+  );
+}
+
+describe("parseExcelFormula: where each node's text starts", () => {
+  it("starts a node at its first token, a group's node inside its brackets, an operator's at its left operand's text", () => {
+    assert.ok(startsOf("(A1:A3)*2").includes("binary:A1:A3)*2"));
+    assert.ok(startsOf("(A1:A3)*2").includes("binary:(A1:A3)*2"));
+    assert.ok(startsOf("-@SUM( B1 )%").includes("prefix:@SUM( B1 )%"));
+    assert.ok(startsOf("-@SUM( B1 )%").includes("percent:-@SUM( B1 )%"));
+    assert.ok(startsOf("-@SUM( B1 )%").includes("cell:B1 )%"));
+    assert.ok(startsOf("Data!A:C").includes("column:Data!A:C"));
+    assert.ok(startsOf("1 + {1,2}").includes("array:{1,2}"));
+  });
+
+  it("reads the same tree whether or not it records where nodes start", () => {
+    const random = seededRandom(SEED);
+    Array.from({ length: GENERATED_TREES }, () => printExcelFormula(expression(random))).forEach((printed) => {
+      const starts = new Map<FormulaNode, number>();
+      assert.deepEqual(parseExcelFormula(printed, "stored", starts), parseExcelFormula(printed, "stored"), seedNote(printed));
+      assert.ok(
+        [...starts.values()].every((index) => index >= 0),
+        seedNote(printed),
+      );
     });
   });
 });

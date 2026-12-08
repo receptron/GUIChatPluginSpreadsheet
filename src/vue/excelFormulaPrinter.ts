@@ -75,15 +75,17 @@ function printBinary(node: BinaryNode): string {
   return `${operand(leftmost, binding)}${tail.join("")}`;
 }
 
-/** A run of prefixes or percents, printed in a loop so a long run cannot overflow the stack. */
+/** A run of signs, printed in a loop so a long run cannot overflow the stack; an `@` in it is stored as the call it
+ *  stands for, `_xlfn.SINGLE(…)`, as Excel stores it in a dynamic-array formula. */
 function printPrefixed(node: FormulaNode): string {
   const operators: string[] = [];
   let inner = node;
-  while (inner.kind === "prefix") {
+  while (inner.kind === "prefix" && inner.operator !== "@") {
     operators.push(inner.operator);
     inner = inner.operand;
   }
-  return `${operators.join("")}${operand(inner, PREFIX)}`;
+  const printed = inner.kind === "prefix" ? `${storedCallName("SINGLE")}(${printNode(inner.operand)})` : operand(inner, PREFIX);
+  return `${operators.join("")}${printed}`;
 }
 
 function printPercent(node: FormulaNode): string {
