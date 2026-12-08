@@ -5,6 +5,7 @@ import { computed, shallowRef, type Ref } from "vue";
 import type { SpreadsheetSheet } from "../core/types";
 import { readSheets } from "../core/sheetGuards";
 import { cellChanges, withCellChanges, type ChangeSide } from "./cellChanges";
+import { touchesLockedCell } from "./lockedChanges";
 import { EMPTY_HISTORY, redoStep, undoStep, withEdit, type Edit, type HistoryStep, type EditHistory } from "./editHistory";
 
 export interface EditHistorySources {
@@ -42,6 +43,8 @@ export function useEditHistory({ editableData, persistSheets, afterStep }: EditH
   async function step(next: HistoryStep | null, side: ChangeSide): Promise<void> {
     const held = heldSheets(editableData.value);
     if (!next || !held) return;
+    // The sheet was protected since the edit: a step may not write over its locked cells.
+    if (touchesLockedCell(held, next.edit)) return clear();
     const sheets = withCellChanges(held, next.edit, side);
     // A cell no longer holds what the edit left there: the history does not fit the sheets any more.
     if (!sheets) return clear();
