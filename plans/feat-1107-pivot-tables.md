@@ -42,8 +42,10 @@ table would cover written cells shows `#SPILL!` like any spill.
   field given twice, row (or column) fields that are not a leading run of the pivot's (no subtotal of
   them is drawn), an intersection with no source rows (a blank cell), or the column grand total of a
   pivot with column fields and several value fields (PIVOTBY leaves it blank).
-- Errors, from the recorded Excel cases: an error in a field argument is answered first; an error
-  written in `data_field` (not read from a cell) next; then `#REF!` for a cell that is in no pivot.
+- Errors, read left to right as written: an error written in `data_field` (not read from a cell),
+  then the first error a field argument holds, then `#REF!` for a cell that is in no pivot. The
+  recorded Excel cases show each of these alone; none pairs the first two, so their order is the
+  arguments' order.
 
 ## Pieces
 
