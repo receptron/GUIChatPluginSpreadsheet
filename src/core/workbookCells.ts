@@ -1,7 +1,7 @@
 // A workbook calculated once, and its cells as written and as calculated: what an explanation of a
 // cell and the list of cells that read one both look at.
 
-import { calculateSheet, normalizeData, type SheetData } from "../engine";
+import { calculateSheet, type SheetData } from "../engine";
 import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
 import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
 import { parseRange } from "./rangeValues";
@@ -9,6 +9,7 @@ import { EXCEL_SHEET } from "./errorOrigins";
 import { cut } from "./explainText";
 import { sheetIndexMatching } from "../engine/sheetNames";
 import type { SpreadsheetSheet } from "./types";
+import { toEngineSheet } from "./engineSheets";
 
 export interface Workbook {
   sheets: SpreadsheetSheet[];
@@ -50,7 +51,7 @@ export const sheetIndex = (workbook: Workbook, name: string): number =>
 
 /** The workbook calculated once, before display formatting, where an error is an error value. */
 export function calculatedWorkbook(sheets: SpreadsheetSheet[], functions: CustomFunctionSet): Workbook {
-  const engineSheets: SheetData[] = sheets.map((sheet) => ({ name: sheet.name, data: normalizeData(sheet.data) }));
+  const engineSheets: SheetData[] = sheets.map(toEngineSheet);
   const calculated = calculateWith(functions, () => engineSheets.map((sheet) => calculateSheet(sheet, engineSheets, { skipFormatting: true }).data));
   return { sheets, engineSheets, calculated, functions };
 }

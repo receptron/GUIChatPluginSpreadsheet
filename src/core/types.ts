@@ -31,6 +31,10 @@ export interface SpreadsheetSheet {
   functions?: CustomFunctionSpec[];
   /** Highlight rules, colour scales and data bars, in priority order (conditionalFormat.ts). */
   conditionalFormats?: unknown;
+  /** Column widths and hidden columns, row heights and hidden rows, and frozen panes (sheetLayout.ts). */
+  columns?: unknown;
+  rows?: unknown;
+  freeze?: unknown;
 }
 
 /** `sheets` is the workbook itself, or — when the host gave the plugin

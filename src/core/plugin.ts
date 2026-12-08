@@ -23,6 +23,7 @@ import { askedProfile, type ProfileRequest } from "./profileRequest";
 import { textNumbers, textNumbersNote } from "./textNumbers";
 import { conditionalFormatProblems, conditionalFormatProblemsNote } from "./conditionalFormatProblems";
 import { styleProblems, styleProblemsNote } from "./styleProblems";
+import { sheetLayoutProblems, sheetLayoutProblemsNote } from "./sheetLayoutProblems";
 import { dataProfile } from "./dataProfile";
 import { dataProfileNote } from "./dataProfileNote";
 import { calculatedWorkbook } from "./workbookCells";
@@ -106,7 +107,10 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
     const unread = askedProblemsNote(asked.problems);
     const goalSeeks = goalSeekCellsNote(goalSeekCells(sheets, asked.goalSeek, functions));
     const texts = textNumbersNote(textNumbers(sheets));
-    const styles = styleProblemsNote(styleProblems(sheets)) + conditionalFormatProblemsNote(conditionalFormatProblems(sheets));
+    const styles =
+      styleProblemsNote(styleProblems(sheets)) +
+      conditionalFormatProblemsNote(conditionalFormatProblems(sheets)) +
+      sheetLayoutProblemsNote(sheetLayoutProblems(sheets));
     return sheetNames + problems + errors + texts + styles + unread + explained + dependents + goalSeeks + profileNote(sheets, asked.profile, functions);
   } finally {
     functions.dispose();
