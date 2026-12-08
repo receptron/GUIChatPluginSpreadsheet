@@ -184,6 +184,10 @@ import CellEditorBar from "./CellEditorBar.vue";
 import FilterMenu from "./FilterMenu.vue";
 import { withColumnWidths, withResizeHandles } from "./columnWidths";
 import { useColumnResize } from "./useColumnResize";
+import { readSheetLayout } from "../core/sheetLayout";
+import { isHiddenAt, spanAt } from "../core/axisSpans";
+import { withoutColumns, withRowHeights } from "./sheetLayoutView";
+import { PINNED_COLUMN_CLASS, PINNED_ROW_CLASS, pinFrozenPanes } from "./frozenPanes";
 import {
   FILTER_COLUMN_ATTRIBUTE,
   NO_FILTER,
@@ -297,6 +301,24 @@ const styledHtml = useStyledTable({ renderedHtml, storedData, values, spills, lo
 
 // The texts are read only while a filter is set, so an unfiltered card costs no extra calculation.
 const hiddenRows = computed((): ReadonlySet<number> => (filters.value.size === 0 ? new Set() : hiddenRowsOf(texts.value, filters.value)));
+// The shown sheet's stored layout (sheetLayout.ts): its hidden rows join the filter's in what is drawn.
+const sheetLayout = computed(() => readSheetLayout(resolvedSheets.value?.[activeSheetIndex.value] ?? {}).layout);
+const layoutHiddenRows = computed((): ReadonlySet<number> => {
+  const spans = sheetLayout.value.rows;
+  if (!spans.some(({ hidden }) => hidden === true)) return new Set();
+  return new Set(values.value.map((_, row) => row).filter((row) => isHiddenAt(spans, row)));
+});
+const shownHiddenRows = computed((): ReadonlySet<number> =>
+  layoutHiddenRows.value.size === 0 ? hiddenRows.value : new Set([...hiddenRows.value, ...layoutHiddenRows.value]),
+);
+const storedWidths = computed(
+  (): ReadonlyMap<number, number> =>
+    new Map(
+      sheetLayout.value.columns.flatMap(({ first, last, size }) =>
+        size === undefined ? [] : Array.from({ length: last - first + 1 }, (_, index): [number, number] => [first + index, size]),
+      ),
+    ),
+);
 const dataRowCount = computed(() => Math.max(0, texts.value.length - 1));
 const filterMenuValues = computed(() => (filterMenuCol.value === null ? [] : columnValues(values.value, texts.value, filterMenuCol.value, locale.value)));
 function setColumnFilter(hidden: ReadonlySet<string>) {
@@ -309,7 +331,16 @@ const {
   extendTo: extendSelectionTo,
   clear: clearSelection,
   copyText: selectionCopyText,
-} = useCellSelection({ values, texts, activeSheetIndex, locale, messages: t, editingCell: miniEditorCell, editorOpen: miniEditorOpen, hiddenRows });
+} = useCellSelection({
+  values,
+  texts,
+  activeSheetIndex,
+  locale,
+  messages: t,
+  editingCell: miniEditorCell,
+  editorOpen: miniEditorOpen,
+  hiddenRows: shownHiddenRows,
+});
 
 const sortedHtml = computed(() => {
   const sort = sortState.value;
@@ -317,13 +348,27 @@ const sortedHtml = computed(() => {
   return withSortMark(withRowOrder(styledHtml.value, sortedRowOrder(values.value, sort, locale.value)), sort);
 });
 
-// A column letter's right edge resizes the column on the card only (columnWidths.ts).
-const { widths: columnWidths, startDrag, resetColumn, isResizeClick, forgetAll: forgetColumnWidths } = useColumnResize(tableContainer, activeSheetIndex);
+// A column letter's right edge resizes the column on the card only (columnWidths.ts); a sheet's stored widths are where it starts.
+const {
+  widths: columnWidths,
+  startDrag,
+  resetColumn,
+  isResizeClick,
+  forgetAll: forgetColumnWidths,
+  adoptStoredWidths,
+} = useColumnResize(tableContainer, activeSheetIndex, storedWidths);
+
+/** `html` without the shown sheet's hidden columns and with its rows at their stored heights. */
+function laidOut(html: string, part: "columns" | "rows"): string {
+  const spans = sheetLayout.value[part];
+  if (spans.length === 0) return html;
+  return part === "columns" ? withoutColumns(html, (col) => isHiddenAt(spans, col)) : withRowHeights(html, (row) => spanAt(spans, row)?.size);
+}
 
 const shownHtml = computed(() => {
-  const filtered = withFilterButtons(withoutRows(sortedHtml.value, hiddenRows.value), filters.value, t.value.filterColumn);
+  const filtered = withFilterButtons(withoutRows(laidOut(sortedHtml.value, "columns"), shownHiddenRows.value), filters.value, t.value.filterColumn);
   const withHandles = withResizeHandles(filtered);
-  return columnWidths.value ? withColumnWidths(withHandles, columnWidths.value) : withHandles;
+  return laidOut(columnWidths.value ? withColumnWidths(withHandles, columnWidths.value) : withHandles, "rows");
 });
 
 const {
@@ -333,7 +378,7 @@ const {
   current: currentFound,
   step: stepFind,
   clear: clearFind,
-} = useFind({ texts, storedData, hiddenRows });
+} = useFind({ texts, storedData, hiddenRows: shownHiddenRows });
 const findStatus = computed(() => (foundCells.value.length === 0 ? t.value.findNoMatch : t.value.findPosition(findIndex.value + 1, foundCells.value.length)));
 
 // Download as Excel file
@@ -493,13 +538,19 @@ function revealInTable(cell: CellCoord) {
   if (!container || !element) return;
   const view = container.getBoundingClientRect();
   const item = element.getBoundingClientRect();
-  // The first row's number is stuck at both edges, so its bottom and right are where the cells start showing.
+  // The cells start showing below the last row stuck at the top and right of the last column stuck at the left.
   const corner = container.querySelector("tbody th")?.getBoundingClientRect();
+  const coveredTo = (selector: string, edge: "bottom" | "right", fallback: number): number =>
+    [...container.querySelectorAll(selector)].reduce((far, stuck) => Math.max(far, stuck.getBoundingClientRect()[edge]), corner?.[edge] ?? fallback);
   const clips = cardScrollArea.value ? [cardScrollArea.value.getBoundingClientRect()] : [];
-  // A cell in the sheet's first row is stuck in view already.
-  if (cell.row > 0)
-    container.scrollTop += revealDelta(visibleSpan(verticalSpan(view), corner?.bottom ?? view.top, clips.map(verticalSpan)), verticalSpan(item));
-  container.scrollLeft += revealDelta(visibleSpan(horizontalSpan(view), corner?.right ?? view.left, clips.map(horizontalSpan)), horizontalSpan(item));
+  // A cell in the sheet's first row or a frozen one is stuck in view already.
+  if (cell.row > 0 && !element.classList.contains(PINNED_ROW_CLASS)) {
+    const top = coveredTo(`tbody th.${PINNED_ROW_CLASS}`, "bottom", view.top);
+    container.scrollTop += revealDelta(visibleSpan(verticalSpan(view), top, clips.map(verticalSpan)), verticalSpan(item));
+  }
+  if (element.classList.contains(PINNED_COLUMN_CLASS)) return;
+  const left = coveredTo(`thead th.${PINNED_COLUMN_CLASS}`, "right", view.left);
+  container.scrollLeft += revealDelta(visibleSpan(horizontalSpan(view), left, clips.map(horizontalSpan)), horizontalSpan(item));
 }
 
 watch(
@@ -513,14 +564,25 @@ watch(
 // The host's light or dark page, so the card is drawn to match it (style.css).
 const appearance = useAppearance();
 
-// Numbers line up on the right; the table is re-rendered as HTML, so they are found after each render.
-watch(shownHtml, () => markNumericCells(tableContainer.value), { flush: "post", immediate: true });
+// Numbers line up on the right; the table is re-rendered as HTML, so they are found after each render. A sheet's
+// stored widths are taken once its table is drawn at its content's widths, and its frozen panes pinned where they are drawn.
+watch(
+  shownHtml,
+  () => {
+    markNumericCells(tableContainer.value);
+    adoptStoredWidths();
+    pinFrozenPanes(tableContainer.value, sheetLayout.value.freeze);
+  },
+  { flush: "post", immediate: true },
+);
+const repinFrozenPanes = () => pinFrozenPanes(tableContainer.value, sheetLayout.value.freeze);
 
 // Add keyboard event listener on mount
 onMounted(() => {
   document.addEventListener("keydown", handleKeyboardNavigation);
   document.addEventListener("keydown", handleSelectionKey);
   document.addEventListener("copy", handleSelectionCopy);
+  window.addEventListener("resize", repinFrozenPanes);
 });
 
 // Remove keyboard event listener on unmount
@@ -528,6 +590,7 @@ onUnmounted(() => {
   document.removeEventListener("keydown", handleKeyboardNavigation);
   document.removeEventListener("keydown", handleSelectionKey);
   document.removeEventListener("copy", handleSelectionCopy);
+  window.removeEventListener("resize", repinFrozenPanes);
   stopFollowingFile();
 });
 </script>

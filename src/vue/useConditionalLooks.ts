@@ -7,9 +7,10 @@ import { readConditionalFormats } from "../core/conditionalFormat";
 import { conditionalLooks, extentOf, type RuleLook } from "../core/conditionalLooks";
 import { ruleTests, type SheetCalculation } from "../core/ruleTests";
 import type { SpreadsheetSheet } from "../core/types";
-import { calculateSheet, normalizeData, prefersDayFirst, type SheetData } from "../engine";
+import { calculateSheet, prefersDayFirst, type SheetData } from "../engine";
 import { calculateWith } from "../engine/customFunctions";
 import type { useCustomFunctions } from "./useCustomFunctions";
+import { toEngineSheet } from "../core/engineSheets";
 
 export interface ConditionalLookSources {
   resolvedSheets: Ref<SpreadsheetSheet[]>;
@@ -28,7 +29,7 @@ export function useConditionalLooks({ resolvedSheets, activeSheetIndex, customFu
     const sheetValues = values.value;
     const { formats } = readConditionalFormats(sheet.conditionalFormats, sheetValues.length);
     if (formats.length === 0) return NO_LOOKS;
-    const sheets: SheetData[] = resolvedSheets.value.map((each) => ({ name: each.name, data: normalizeData(each.data) }));
+    const sheets: SheetData[] = resolvedSheets.value.map(toEngineSheet);
     const options = { skipFormatting: true, preferDDMMYYYY: prefersDayFirst(locale.value) };
     const calculate: SheetCalculation = (scratch, all) => calculateWith(customFunctions.value, () => calculateSheet(scratch, all, options)).data;
     const holds = ruleTests(formats, { sheetName: sheet.name, sheets, extent: extentOf(sheetValues) }, calculate);

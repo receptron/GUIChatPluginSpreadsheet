@@ -5,12 +5,13 @@
 
 import { computed, type Ref } from "vue";
 import type { SpreadsheetSheet } from "../core/types";
-import { calculateSheet, normalizeData, prefersDayFirst, type SheetData } from "../engine";
+import { calculateSheet, prefersDayFirst } from "../engine";
 import { calculateWith } from "../engine/customFunctions";
 import type { CalculatedSheet } from "../engine/types";
 import type { SpillArea } from "../engine/spillAreas";
 import { displayTexts } from "./copyRange";
 import type { useCustomFunctions } from "./useCustomFunctions";
+import { toEngineSheet } from "../core/engineSheets";
 
 export interface ActiveCalculationSources {
   resolvedSheets: Ref<SpreadsheetSheet[]>;
@@ -18,8 +19,6 @@ export interface ActiveCalculationSources {
   customFunctions: ReturnType<typeof useCustomFunctions>;
   locale: Ref<string>;
 }
-
-const toEngineSheet = (sheet: SpreadsheetSheet): SheetData => ({ name: sheet.name, data: normalizeData(sheet.data) });
 
 export function useActiveCalculation({ resolvedSheets, activeSheetIndex, customFunctions, locale }: ActiveCalculationSources) {
   const calculateActive = (skipFormatting: boolean): Pick<CalculatedSheet, "data" | "spills"> => {

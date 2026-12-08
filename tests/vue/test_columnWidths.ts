@@ -9,6 +9,7 @@ import {
   headingColumns,
   widthOf,
   widthsAtDragStart,
+  widthsFromStored,
   withColumnWidths,
   withNaturalWidth,
   withResizeHandles,
@@ -92,6 +93,29 @@ describe("widthsAtDragStart", () => {
   it("keeps widths already set, ignoring a new measurement", () => {
     const sheet = withWidth(started(), 1, 300);
     assert.equal(widthsAtDragStart(sheet, { corner: 1, columns: new Map([[1, 5]]) }), sheet);
+  });
+});
+
+describe("widthsFromStored", () => {
+  it("gives the stored columns their widths and the others their measured ones, measured widths staying natural", () => {
+    const sheet = widthsFromStored(
+      measured,
+      new Map([
+        [1, 200],
+        [7, 90],
+      ]),
+    );
+    assert.deepEqual(
+      [...sheet.widths],
+      [
+        [0, 80],
+        [1, 200],
+        [2, 64],
+        [7, 90],
+      ],
+    );
+    assert.deepEqual([...sheet.natural], [...started().natural]);
+    assert.equal(sheet.corner, 36);
   });
 });
 

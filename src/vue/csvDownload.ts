@@ -4,11 +4,12 @@
 import type { Ref } from "vue";
 import type { SpreadsheetSheet } from "../core/types";
 import { csvText } from "../core/csvWrite";
-import { normalizeData, prefersDayFirst, type SheetData } from "../engine";
+import { prefersDayFirst, type SheetData } from "../engine";
 import type { CustomFunctionSet } from "../engine/customFunctions";
 import { errorMessage as formatErrorMessage } from "../engine/guards";
 import { fileStem, sheetForExport, type DownloadOptions } from "./excelDownload";
 import { csvRows } from "./sheetCsv";
+import { toEngineSheet } from "../core/engineSheets";
 
 const BOM = "\uFEFF";
 
@@ -24,7 +25,7 @@ export function csvFileOf(
   title: string | undefined,
   options: DownloadOptions & { withFormulas: boolean },
 ): CsvFile | null {
-  const engineSheets: SheetData[] = sheets.map((sheet) => ({ name: sheet.name, data: normalizeData(sheet.data) }));
+  const engineSheets: SheetData[] = sheets.map(toEngineSheet);
   const sheet = engineSheets[index];
   if (sheet === undefined) return null;
   const rows = csvRows(sheetForExport(sheet, engineSheets, options), options.withFormulas);

@@ -14,11 +14,7 @@ import { escapeHtml } from "./htmlText";
 import { TABLE_ID, withHeadings } from "./sheetHeadings";
 import { shownWorksheet } from "./shownSheet";
 import type { useCustomFunctions } from "./useCustomFunctions";
-
-// `normalizeData` is the engine's own reader for the stored cell forms (bare
-// values, `null` gaps, flat rows); `calculate` runs it internally anyway, so
-// applying it here only meets the engine's declared type at the call site.
-const toEngineSheet = (sheet: SpreadsheetSheet): SheetData => ({ name: sheet.name, data: normalizeData(sheet.data) });
+import { toEngineSheet } from "../core/engineSheets";
 
 /** What the table is rendered from. */
 export interface RenderedTableSources {
