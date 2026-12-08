@@ -56,6 +56,14 @@ const en: Messages = {
   filterBlank: "(Blanks)",
   filterMore: (count) => `${count} more; type to narrow the list`,
   filterDone: "Done",
+  addSheet: "Add sheet",
+  sheetMenu: (name) => `Sheet options: ${name}`,
+  renameSheet: "Rename",
+  deleteSheet: "Delete",
+  moveSheetLeft: "Move left",
+  moveSheetRight: "Move right",
+  confirmDeleteSheet: (name) => `Delete the sheet "${name}"? Formulas that refer to it will show #REF!.`,
+  sheetEditRefused: (reason) => `Not changed: ${reason}.`,
 };
 
 export default en;

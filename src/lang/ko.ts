@@ -55,6 +55,14 @@ const ko: Messages = {
   filterBlank: "(빈 셀)",
   filterMore: (count) => `${count}개 더 있음; 입력하여 목록을 좁히세요`,
   filterDone: "완료",
+  addSheet: "시트 추가",
+  sheetMenu: (name) => `시트 메뉴: ${name}`,
+  renameSheet: "이름 바꾸기",
+  deleteSheet: "삭제",
+  moveSheetLeft: "왼쪽으로 이동",
+  moveSheetRight: "오른쪽으로 이동",
+  confirmDeleteSheet: (name) => `"${name}" 시트를 삭제할까요? 이 시트를 참조하는 수식은 #REF!가 됩니다.`,
+  sheetEditRefused: (reason) => `변경하지 못했습니다: ${reason}.`,
 };
 
 export default ko;
