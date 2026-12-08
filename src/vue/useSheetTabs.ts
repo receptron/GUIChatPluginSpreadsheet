@@ -1,0 +1,81 @@
+// The tab bar's edits: a sheet added, renamed, deleted or moved (core/sheetEdit.ts), saved as any edit
+// is, with the active tab following its sheet whenever those sheets are shown, at once or after a save
+// conflict is resolved with "overwrite mine". A save the file refuses leaves the tabs as they were.
+// One edit at a time: an edit made while the last one is still saving would start from the sheets as
+// they were before it, and its save would undo it.
+
+import { ref, toRaw, watch, type Ref } from "vue";
+import type { SpreadsheetSheet } from "../core/types";
+import { withSheetAdded, withSheetDeleted, withSheetMoved, withSheetRenamed } from "../core/sheetEdit";
+import { activeAfterDelete, activeAfterMove } from "./sheetTabIndex";
+
+const STILL_SAVING = "the last change to the sheets is still being saved; try again in a moment";
+
+export interface SheetTabSources {
+  resolvedSheets: Ref<SpreadsheetSheet[]>;
+  activeSheetIndex: Ref<number>;
+  editableData: Ref<string>;
+  persistSheets: (sheets: SpreadsheetSheet[]) => Promise<void>;
+  /** Runs before an edit: closes the cell editor and drops what the View keyed by sheet position. */
+  beforeChange: () => void;
+}
+
+export function useSheetTabs({ resolvedSheets, activeSheetIndex, editableData, persistSheets, beforeChange }: SheetTabSources) {
+  const saving = ref(false);
+  /** The last edit's sheets and the tab to make active once they are what the View shows. */
+  const pending: { sheets: SpreadsheetSheet[] | null; active: number } = { sheets: null, active: 0 };
+
+  watch(
+    resolvedSheets,
+    (shown) => {
+      if (pending.sheets === null || toRaw(shown) !== pending.sheets) return;
+      activeSheetIndex.value = pending.active;
+      pending.sheets = null;
+    },
+    { flush: "sync" },
+  );
+
+  /** Save `sheets`, making `active` the active tab once they are shown. */
+  async function commit(sheets: SpreadsheetSheet[], active: number): Promise<void> {
+    beforeChange();
+    saving.value = true;
+    Object.assign(pending, { sheets, active });
+    editableData.value = JSON.stringify(sheets, null, 2);
+    try {
+      await persistSheets(sheets);
+    } finally {
+      saving.value = false;
+    }
+  }
+
+  async function addSheet(): Promise<void> {
+    if (saving.value) return;
+    const added = withSheetAdded(resolvedSheets.value, activeSheetIndex.value);
+    await commit(added.sheets, added.index);
+  }
+
+  /** Rename the sheet at `index`; answers why not when the name is refused. */
+  function renameSheet(index: number, name: string): string | null {
+    if (saving.value) return STILL_SAVING;
+    const renamed = withSheetRenamed(resolvedSheets.value, index, name);
+    if (typeof renamed === "string") return renamed;
+    if (name !== resolvedSheets.value[index]?.name) void commit(renamed, activeSheetIndex.value);
+    return null;
+  }
+
+  /** Delete the sheet at `index`; answers why not when it is the last one. */
+  function deleteSheet(index: number): string | null {
+    if (saving.value) return STILL_SAVING;
+    const remaining = withSheetDeleted(resolvedSheets.value, index);
+    if (typeof remaining === "string") return remaining;
+    void commit(remaining, activeAfterDelete(activeSheetIndex.value, index, remaining.length));
+    return null;
+  }
+
+  async function moveSheet(from: number, to: number): Promise<void> {
+    if (from === to || saving.value) return;
+    await commit(withSheetMoved(resolvedSheets.value, from, to), activeAfterMove(activeSheetIndex.value, from, to));
+  }
+
+  return { saving, addSheet, renameSheet, deleteSheet, moveSheet };
+}

@@ -2,11 +2,10 @@
 // equal a target. Each step writes the value into a copy of the sheets and calculates the formula
 // cell's sheet; the workbook itself is never changed, and the reply says what was found or why not.
 
-import { calculateSheet, type SheetData } from "../engine";
-import { calculateWith, NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
+import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
 import { seek, type SeekLimits, type SeekStop } from "./goalSeek";
-import { cellName } from "./explainText";
-import { calculatedWorkbook, formulaIn, isBlankStored, locateCell, storedValue, type NamedCell, type Workbook } from "./workbookCells";
+import { formulaIn, isBlankStored, locateCell, storedValue, type NamedCell, type Workbook } from "./workbookCells";
+import { answeredRequests, fullName, requestsNote, sameCell, valuesAfter } from "./whatIfValues";
 import type { SpreadsheetSheet } from "./types";
 
 /** How many goal seeks one reply runs; the rest are counted. */
@@ -21,27 +20,10 @@ export interface GoalSeekRequest {
   changing: string;
 }
 
-const fullName = (workbook: Workbook, cell: NamedCell): string => cellName(workbook.sheets[cell.sheet]?.name ?? "", cell.row, cell.col, "");
-
-/** The sheets with one cell's value replaced by `x`, every other sheet and row shared. */
-function withValue(sheets: SheetData[], cell: NamedCell, x: number): SheetData[] {
-  return sheets.map((sheet, index) => {
-    if (index !== cell.sheet) return sheet;
-    const data = Array.from({ length: Math.max(sheet.data.length, cell.row + 1) }, (_, row) => sheet.data[row] ?? []);
-    const row = Array.from({ length: Math.max(data[cell.row]?.length ?? 0, cell.col + 1) }, (_, col) => data[cell.row]?.[col] ?? { v: "" });
-    row[cell.col] = { ...row[cell.col], v: x };
-    data[cell.row] = row;
-    return { ...sheet, data };
-  });
-}
-
 /** The goal cell's value as a function of the changing cell's: a number, or null when it is none. */
 function goalFunction(workbook: Workbook, goal: NamedCell, changing: NamedCell): (x: number) => number | null {
   return (x) => {
-    const sheets = withValue(workbook.engineSheets, changing, x);
-    const target = sheets[goal.sheet];
-    if (!target) return null;
-    const value = calculateWith(workbook.functions, () => calculateSheet(target, sheets, { skipFormatting: true })).data[goal.row]?.[goal.col];
+    const [value] = valuesAfter(workbook, [{ cell: changing, value: x }], [goal]);
     return typeof value === "number" ? value : null;
   };
 }
@@ -49,8 +31,7 @@ function goalFunction(workbook: Workbook, goal: NamedCell, changing: NamedCell):
 /** Why a request cannot be run, or null when it can. */
 function refusal(workbook: Workbook, goal: NamedCell, changing: NamedCell): string | null {
   const [goalName, changingName] = [fullName(workbook, goal), fullName(workbook, changing)];
-  if (goal.sheet === changing.sheet && goal.row === changing.row && goal.col === changing.col)
-    return `the goal cell and the changing cell are both ${goalName}`;
+  if (sameCell(goal, changing)) return `the goal cell and the changing cell are both ${goalName}`;
   if (formulaIn(workbook.sheets[goal.sheet]?.data[goal.row]?.[goal.col]) === null)
     return `${goalName} holds no formula, so no value of another cell changes it`;
   const stored = workbook.sheets[changing.sheet]?.data[changing.row]?.[changing.col];
@@ -99,20 +80,13 @@ function seekOne(workbook: Workbook, request: GoalSeekRequest, now: () => number
 }
 
 /** Each goal seek asked for, at most GOAL_SEEK_REQUESTS of them. `now` is the clock the time limit reads. */
-export function goalSeekCells(
+export const goalSeekCells = (
   sheets: SpreadsheetSheet[],
   requests: GoalSeekRequest[],
   functions: CustomFunctionSet = NO_CUSTOM_FUNCTIONS,
   now: () => number = Date.now,
-): string[] {
-  if (requests.length === 0) return [];
-  const workbook = calculatedWorkbook(sheets, functions);
-  const answered = requests.slice(0, GOAL_SEEK_REQUESTS).map((request) => seekOne(workbook, request, now));
-  const more = requests.length - GOAL_SEEK_REQUESTS;
-  return more > 0 ? [...answered, `${more} more goal seek(s) not run: at most ${GOAL_SEEK_REQUESTS} a reply.`] : answered;
-}
+): string[] =>
+  answeredRequests(sheets, requests, functions, { limit: GOAL_SEEK_REQUESTS, noun: "goal seek(s)" }, (workbook, request) => seekOne(workbook, request, now));
 
 /** The text a reply carries about them, or "" when none were asked for. */
-export function goalSeekCellsNote(lines: string[]): string {
-  return lines.length === 0 ? "" : `\nGoal seeks asked for:\n${lines.map((line) => `- ${line}`).join("\n")}`;
-}
+export const goalSeekCellsNote = (lines: string[]): string => requestsNote("Goal seeks asked for", lines);
