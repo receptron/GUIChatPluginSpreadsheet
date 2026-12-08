@@ -36,9 +36,16 @@ Same shape as conditional formats (#1086) and notes (#1088): a per-sheet optiona
 - Export: `src/vue/xlsxValidations.ts` (pure XML text) writes `<dataValidations>` after the conditional
   formats; a checkbox becomes a TRUE/FALSE list (Excel's checkbox cell format is not data validation).
 
+- Rows and columns inserted or deleted, and sheets renamed or deleted (from main): a rule's range, formulas
+  and list source follow, through the conditional formats' rewrite and shift with a list of formula fields
+  that adds `source` (always a reference, with `=` or without). A relative source is read for each cell, for
+  the dropdown as for the check.
+
 ## Tests
 
 - Reading both ways; generated garbage never throws, each rule kept or named.
 - Each rule type over generated values, engine answer vs a direct TypeScript evaluation of the rule.
 - Reply notes; card marks; editor decision (pure); export read back from the package XML.
+- Range, formula and source shifts on insert and delete, and on sheet rename and delete; conditional formats'
+  rewrite and shift unchanged (old and new run side by side over generated rules).
 - Browser: demo sample with a list, a checkbox and a number rule.

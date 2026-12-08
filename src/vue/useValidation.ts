@@ -69,8 +69,8 @@ export function useValidation({ resolvedSheets, activeSheetIndex, customFunction
   });
 
   const editorChoices = computed((): ListItem[] => {
-    const rule = editorRule.value;
-    return rule && rules.value ? listChoices(rule, rules.value.from, rules.value.calculate) : [];
+    const [rule, cell] = [editorRule.value, editorCell.value];
+    return rule && cell && rules.value ? listChoices(rule, cell, rules.value.from, rules.value.calculate) : [];
   });
 
   /** What the rule at `place` does with `cell` written there. */

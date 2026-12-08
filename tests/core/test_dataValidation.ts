@@ -268,6 +268,8 @@ describe("acceptsCell", () => {
   });
 });
 
+const TOP_LEFT = { row: 0, col: 0 };
+
 describe("listChoices", () => {
   it("gives a list's values once each, or its source's values without blanks or errors", () => {
     const sheets: SheetData[] = [
@@ -275,9 +277,27 @@ describe("listChoices", () => {
       { name: "Lists", data: [[{ v: "Low" }], [{ v: "low" }], [{ v: "" }], [{ v: 3 }], [{ v: "=1/0" }], [{ v: '=UPPER("mid")' }]] },
     ];
     const from = { sheetName: "S", sheets, extent: { rows: 1, cols: 1 } };
-    assert.deepEqual(listChoices(ruleOf({ range: "A1", type: "list", values: ["a", "A", 2, 2] }), from, calculate), ["a", 2]);
-    assert.deepEqual(listChoices(ruleOf({ range: "A1", type: "list", source: "Lists!A1:A6" }), from, calculate), ["Low", 3, "MID"]);
-    assert.deepEqual(listChoices(ruleOf({ range: "A1", type: "checkbox" }), from, calculate), []);
+    assert.deepEqual(listChoices(ruleOf({ range: "A1", type: "list", values: ["a", "A", 2, 2] }), TOP_LEFT, from, calculate), ["a", 2]);
+    assert.deepEqual(listChoices(ruleOf({ range: "A1", type: "list", source: "Lists!A1:A6" }), TOP_LEFT, from, calculate), ["Low", 3, "MID"]);
+    assert.deepEqual(listChoices(ruleOf({ range: "A1", type: "checkbox" }), TOP_LEFT, from, calculate), []);
+  });
+
+  it("reads a relative source for the cell asked about, as the rule checks that cell", () => {
+    const sheets: SheetData[] = [
+      { name: "S", data: [[{ v: "x" }], [{ v: "c" }]] },
+      {
+        name: "Lists",
+        data: [
+          [{ v: "a" }, { v: "b" }],
+          [{ v: "c" }, { v: "d" }],
+        ],
+      },
+    ];
+    const from = { sheetName: "S", sheets, extent: { rows: 2, cols: 1 } };
+    const rule = ruleOf({ range: "A1:A2", type: "list", source: "Lists!A1:B1" });
+    assert.deepEqual(listChoices(rule, TOP_LEFT, from, calculate), ["a", "b"]);
+    assert.deepEqual(listChoices(rule, { row: 1, col: 0 }, from, calculate), ["c", "d"]);
+    assert.deepEqual(brokenCells([rule], from, calculate), [{ row: 0, col: 0, rule: 0 }]);
   });
 });
 

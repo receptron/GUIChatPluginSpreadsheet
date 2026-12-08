@@ -44,17 +44,17 @@ function shiftedRange(range: unknown, home: FormulaHome, change: SheetAxisChange
 }
 
 /** One rule after the change, in a list; an empty list when its range is gone. An entry that is not an object is kept. */
-function shiftedRule(rule: unknown, home: FormulaHome, change: SheetAxisChange): unknown[] {
+function shiftedRule(rule: unknown, home: FormulaHome, change: SheetAxisChange, keys: readonly FormulaKey[]): unknown[] {
   if (!isRecord(rule)) return [rule];
   const range = shiftedRange(rule["range"], home, change);
   if (range === null) return [];
   const offset = survivorOffset(rule["range"], home, change);
-  const formulas = FORMULA_KEYS.filter((key) => key in rule).map((key) => [key, shiftedFormula(rule[key], key, offset, home, change)]);
+  const formulas = keys.filter((key) => key in rule).map((key) => [key, shiftedFormula(rule[key], key, offset, home, change)]);
   return [{ ...rule, ...Object.fromEntries(formulas), ...("range" in rule ? { range } : {}) }];
 }
 
-/** `raw` (a sheet's `conditionalFormats`, standing on `home.sheet`) after `change`; anything not a list kept as it is. */
-export function shiftedConditionalFormats(raw: unknown, home: FormulaHome, change: SheetAxisChange): unknown {
+/** `raw` (a sheet's `conditionalFormats`, or with `keys` its `validations`, standing on `home.sheet`) after `change`; anything not a list kept as it is. */
+export function shiftedConditionalFormats(raw: unknown, home: FormulaHome, change: SheetAxisChange, keys: readonly FormulaKey[] = FORMULA_KEYS): unknown {
   if (!Array.isArray(raw)) return raw;
-  return raw.flatMap((rule) => shiftedRule(rule, home, change));
+  return raw.flatMap((rule) => shiftedRule(rule, home, change, keys));
 }

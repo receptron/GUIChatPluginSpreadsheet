@@ -1,13 +1,14 @@
 // Rows or columns inserted into, or deleted from, one sheet of a workbook, as Excel does it: the
 // sheet's cells (values, formats and styles) move, cells in deleted rows or columns are gone, and
 // every formula on every sheet has its references to that sheet moved with them (referenceShift.ts), conditional
-// formats and notes included (conditionalFormatShift.ts, cellNoteShift.ts). Pure.
+// formats, notes and data validation included (conditionalFormatShift.ts, cellNoteShift.ts). Pure.
 
 import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import { withReferencesShifted, type FormulaHome, type SheetAxisChange } from "../engine/referenceShift";
 import { sheetNameMatching } from "../engine/sheetNames";
 import { shiftedConditionalFormats } from "./conditionalFormatShift";
 import { shiftedNotes } from "./cellNoteShift";
+import { VALIDATION_FORMULA_KEYS } from "./conditionalFormatRewrite";
 import { withFormulasRewritten } from "./formulaRewrite";
 import { isBlankStored } from "./workbookCells";
 import type { SpreadsheetSheet, StorableCell } from "./types";
@@ -52,11 +53,13 @@ function movedCells(data: SpreadsheetSheet["data"], change: SheetAxisChange): Sp
   return data.map((cells) => spliced(cells, change, (): StorableCell => null));
 }
 
-/** A sheet's conditional formats and notes after `change`; a list the sheet does not have stays absent. */
+/** A sheet's conditional formats, notes and data validation after `change`; a list the sheet does not have stays absent. */
 function withAsidesShifted(sheet: SpreadsheetSheet, home: FormulaHome, change: SheetAxisChange): SpreadsheetSheet {
   const formats = sheet.conditionalFormats === undefined ? {} : { conditionalFormats: shiftedConditionalFormats(sheet.conditionalFormats, home, change) };
   const notes = sheet.notes === undefined ? {} : { notes: shiftedNotes(sheet.notes, home, change) };
-  return { ...sheet, ...formats, ...notes };
+  const validations =
+    sheet.validations === undefined ? {} : { validations: shiftedConditionalFormats(sheet.validations, home, change, VALIDATION_FORMULA_KEYS) };
+  return { ...sheet, ...formats, ...notes, ...validations };
 }
 
 /** The workbook after `change`, or why it cannot be made; `change.sheet` is the sheet as written (any case). */
