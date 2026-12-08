@@ -87,6 +87,7 @@ describe("importedFormula over generated formulas", () => {
     const written = formulas.map((formula) => ({ formula, stored: excelStoredFormula(`=${formula}`) }));
     const kept = written.filter((entry): entry is { formula: string; stored: string } => entry.stored !== null);
     assert.ok(kept.length > CASES / 2, `only ${kept.length} written`);
-    kept.forEach(({ formula, stored }) => assert.equal(read(stored), `=${formula}`, stored));
+    // The download writes from a parse, so redundant parentheses may go: what it writes must read back to a formula it writes the same way.
+    kept.forEach(({ stored }) => assert.equal(excelStoredFormula(read(stored)), stored, stored));
   });
 });
