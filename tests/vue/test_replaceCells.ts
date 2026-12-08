@@ -50,6 +50,9 @@ describe("replacedText", () => {
   it("keeps positions where lowering a character would change its length", () => {
     assert.equal(replacedText("İa İA", "a", "b", ANY_CASE_ANYWHERE), "İb İb");
     assert.equal(replacedText("😀A😀", "a", "b", ANY_CASE_ANYWHERE), "😀b😀");
+    // A find of part of a character's lowered form replaces the whole character, as the find box matched it.
+    assert.equal(replacedText("xİy", "i", "I", ANY_CASE_ANYWHERE), "xIy");
+    assert.equal(replacedText("xİy", "i\u0307", "I", ANY_CASE_ANYWHERE), "xIy");
   });
 });
 

@@ -11,6 +11,7 @@ The View finds text or formulas and steps through the matches, but cannot replac
 - `src/vue/findCells.ts`:
   - `MatchOptions` adds match case and entire cell. `textHolds` is the one test both the find box and replace use. With the options off, find matches exactly as before.
   - `indexAfter` gives the first match after a cell, so a find goes on from a replaced cell.
+- `src/vue/textOccurrences.ts` (new, pure): where a query occurs in a text, found the way the find box matches it (the whole text lowered) and mapped back to the text's own positions. A character whose lowered form is longer (`İ`) is covered whole by a match touching any part of it, so replace changes every cell find matches.
 - `src/vue/replaceCells.ts` (new, pure):
   - `replacedText` replaces every occurrence, left to right. The query and the replacement are text, not patterns.
   - `replacedCell` replaces in what a cell stores: a constant's text, or a formula. This is how Excel's Replace works, on a cell's contents rather than the value a formula shows. The cell's format and style are kept. A number stays a number while it reads as one, and a logical stays a logical while it is TRUE or FALSE.
@@ -34,6 +35,7 @@ The View finds text or formulas and steps through the matches, but cannot replac
 
 ## Tests
 
+- `tests/vue/test_textOccurrences.ts`: overlap, case, `İ`, sigma and characters outside the BMP. A generated property checks that a text has occurrences exactly when find matches it, and that they are in order and inside the text.
 - `tests/vue/test_replaceCells.ts` covers the text rule and each kind of stored value. It also covers refused formulas, text that becomes a formula, sheet-wide counts, and the input sheets left untouched. A generated property (seed printed, `REPLACE_CELLS_SEED` to replay) checks the text rule against a plain walk over the text. It also checks that a replace happens exactly when find matches.
 - `tests/vue/test_findCells.ts`: the options and `indexAfter`. With the options off, the new `findMatches` was run against the old one over generated sheets, and they gave the same answers.
 - `tests/vue/useReplace.test.ts` (vitest, fake host):

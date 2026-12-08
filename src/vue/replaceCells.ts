@@ -7,31 +7,25 @@ import { parseNonStringInput } from "../engine";
 import { isRecord } from "../engine/guards";
 import { parseExcelFormula } from "./excelFormulaParser";
 import { textHolds, type MatchOptions } from "./findCells";
+import { occurrences } from "./textOccurrences";
 import type { CellCoord } from "./sheetHeadings";
 
 /** A cell's replace: the cell it becomes; no match in what it stores; a match whose replace changes nothing
  *  (`t` by `T` in `T`, ignoring case); or refused because its formula would not read. */
 export type CellReplace = { kind: "replaced"; cell: StorableCell } | { kind: "unmatched" } | { kind: "unchanged" } | { kind: "refused" };
 
-// Each character lowered on its own, kept when lowering would change its length, so a position in the
-// lowered text is the same position in the text.
-const lowered = (text: string): string =>
-  Array.from(text, (character) => {
-    const lower = character.toLowerCase();
-    return lower.length === character.length ? lower : character;
-  }).join("");
-
 /** `text` with each occurrence of `query` replaced, left to right; null when it holds none. An empty query holds none. */
 export function replacedText(text: string, query: string, replacement: string, options: MatchOptions): string | null {
   if (query === "") return null;
   if (options.wholeCell) return textHolds(text, query, options) ? replacement : null;
-  const pieces = (options.matchCase ? text : lowered(text)).split(options.matchCase ? query : lowered(query));
-  if (pieces.length === 1) return null;
+  const found = occurrences(text, query, options.matchCase);
+  if (found.length === 0) return null;
   const kept: string[] = [];
-  pieces.reduce((at, piece) => {
-    kept.push(text.slice(at, at + piece.length));
-    return at + piece.length + query.length;
+  const end = found.reduce((at, { start, end: after }) => {
+    kept.push(text.slice(at, start));
+    return after;
   }, 0);
+  kept.push(text.slice(end));
   return kept.join(replacement);
 }
 
