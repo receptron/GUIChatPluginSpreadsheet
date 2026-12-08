@@ -30,6 +30,8 @@ export interface SpreadsheetSheet {
   data: StorableCell[][];
   /** Functions this workbook defines, usable from any of its sheets (#114). */
   functions?: CustomFunctionSpec[];
+  /** Highlight rules, colour scales and data bars, in priority order (conditionalFormat.ts). */
+  conditionalFormats?: unknown;
   /** Names this sheet defines: workbook names any sheet's formulas use, and with `scope: "sheet"` its own (#1080). */
   names?: DefinedNameSpec[];
 }

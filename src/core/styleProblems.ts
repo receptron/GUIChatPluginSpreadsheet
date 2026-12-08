@@ -26,9 +26,14 @@ export function styleProblems(sheets: SpreadsheetSheet[]): StyleProblems {
   return { count: found.length, samples: found.slice(0, ERROR_SAMPLES) };
 }
 
-/** The reply's sentence about them, or "" when there are none. */
-export function styleProblemsNote({ count, samples }: StyleProblems): string {
-  if (count === 0) return "";
+/** The samples as a list, saying how many more there are. */
+export function sampleList({ count, samples }: StyleProblems): string {
   const more = count > samples.length ? `, and ${count - samples.length} more` : "";
-  return ` ${count} cell style part(s) could not be read and are not drawn (a colour is #RRGGBB, #RGB or black, white, red, green, blue, yellow, cyan, magenta): ${samples.join("; ")}${more}.`;
+  return `${samples.join("; ")}${more}`;
+}
+
+/** The reply's sentence about them, or "" when there are none. */
+export function styleProblemsNote(found: StyleProblems): string {
+  if (found.count === 0) return "";
+  return ` ${found.count} cell style part(s) could not be read and are not drawn (a colour is #RRGGBB, #RGB or black, white, red, green, blue, yellow, cyan, magenta): ${sampleList(found)}.`;
 }
