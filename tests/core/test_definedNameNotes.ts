@@ -9,6 +9,7 @@ import { explainCells } from "../../src/core/explainCells.js";
 import { dependentCells } from "../../src/core/dependentCells.js";
 import { calculatedRange } from "../../src/core/rangeValues.js";
 import { calculationErrors } from "../../src/core/calculationErrors.js";
+import { sensitivityCells } from "../../src/core/sensitivityCells.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
 import { csvFileOf } from "../../src/vue/csvDownload.js";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
@@ -112,6 +113,11 @@ describe("a calculation of the stored workbook", () => {
     const errors = calculationErrors(book);
     assert.equal(errors.originCount, 1);
     assert.deepEqual(errors.origins, ["S!A1 = #N/A (=NA()), which 1 other formula cell(s) take their error from"]);
+  });
+
+  it("runs a data table over a formula that reads its input through a name", () => {
+    const book = [{ name: "S", data: [[5, "=Rate*10"]], names: [{ name: "Rate", refersTo: "=S!$A$1" }] }];
+    assert.match(sensitivityCells(book, [{ cells: ["B1"], inputs: [{ cell: "A1", values: [2] }] }])[0] ?? "", /S!A1 = 2: S!B1 = 20$/);
   });
 
   it("explains a formula through its names, listing the cells they refer to", () => {
