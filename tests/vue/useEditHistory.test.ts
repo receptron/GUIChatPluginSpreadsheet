@@ -8,6 +8,8 @@ import { useSheetFile } from "../../src/vue/useSheetFile";
 import { useEditHistory } from "../../src/vue/useEditHistory";
 import { useMiniEditor } from "../../src/vue/useMiniEditor";
 import { gridSizeOf } from "../../src/vue/editableCell";
+import { calculateSheet } from "../../src/engine";
+import { toEngineSheet } from "../../src/core/engineSheets";
 import { isRecord } from "../../src/engine/guards";
 import en from "../../src/lang/en";
 import type { SpreadsheetSheet, SpreadsheetToolData } from "../../src/core/types";
@@ -58,6 +60,13 @@ function fakeHost(sheets: SpreadsheetSheet[]) {
   return { file, runtime, agentWrites };
 }
 
+// As the View draws it: the calculated sheet, spilled tables included.
+const drawnGridOf = (sheets: SpreadsheetSheet[], index: number) => {
+  const engineSheets = sheets.map(toEngineSheet);
+  const shown = engineSheets[index];
+  return gridSizeOf(shown ? calculateSheet(shown, engineSheets, { skipFormatting: true }).data : []);
+};
+
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 async function openCard(sheets: SpreadsheetSheet[]) {
@@ -79,7 +88,7 @@ async function openCard(sheets: SpreadsheetSheet[]) {
     activeSheetIndex,
     persistSheets: card.persistSheets,
     recordEdit: history.record,
-    drawnGrid: () => gridSizeOf(card.resolvedSheets.value[activeSheetIndex.value]?.data ?? []),
+    drawnGrid: () => drawnGridOf(card.resolvedSheets.value, activeSheetIndex.value),
   });
   await card.fetchSheets(false);
   card.followFile(PATH);
@@ -214,5 +223,17 @@ describe("the cell editor on a cell past the end of a short row", () => {
     editor.openMiniEditor(0, 2);
     editor.openMiniEditor(2, 0);
     expect(editor.miniEditorOpen.value).toBe(false);
+  });
+
+  it("opens a cell a spilled table draws past the stored rows, and saves it there", async () => {
+    const { host, editor } = await openCard([{ name: "S", data: [[{ v: "=SEQUENCE(3,3)" }]] }]);
+    editor.openMiniEditor(2, 2);
+    expect(editor.miniEditorCell.value).toEqual({ row: 2, col: 2 });
+    expect(editor.miniEditorValue.value).toBe("");
+
+    editor.miniEditorValue.value = "X";
+    editor.saveMiniEditor();
+    await settle();
+    expect(host.file.sheets[0]?.data).toEqual([[{ v: "=SEQUENCE(3,3)" }], [], [null, null, { v: "X" }]]);
   });
 });
