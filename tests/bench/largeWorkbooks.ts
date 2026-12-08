@@ -116,6 +116,20 @@ const hugeExpressions = (rows: number): SheetData[] => [
   },
 ];
 
+/** SUMPRODUCT over expressions of full-height columns on a sheet with a circular reference: the last row
+ *  holds one such SUMPRODUCT inside its own range, and another sheet reads the first. */
+const loopedExpressions = (rows: number): SheetData[] => [
+  {
+    name: "Lp",
+    data: rowNumbers(rows).map((r) => [
+      r === rows ? formula(`=SUMPRODUCT(--(${fullColumn("A")}>0))`) : r,
+      (r * VALUE_STEP) % VALUE_MODULUS,
+      r === 1 ? formula(`=SUMPRODUCT((${fullColumn("A")}>5)*${fullColumn("B")})`) : null,
+    ]),
+  },
+  { name: "Lr", data: [[formula("=Lp!C1")]] },
+];
+
 /** Whole-column references on another sheet, read for their size, at one place, and summed, per row. */
 const wholeColumns = (rows: number): SheetData[] => [
   { name: "W", data: rowNumbers(rows).map((r) => [r, (r * VALUE_STEP) % VALUE_MODULUS]) },
@@ -139,6 +153,7 @@ const SHAPES: Record<string, (rows: number) => SheetData[]> = {
   crossSheets,
   spills,
   hugeExpressions,
+  loopedExpressions,
   wholeColumns,
 };
 

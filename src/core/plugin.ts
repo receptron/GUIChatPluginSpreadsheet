@@ -24,6 +24,7 @@ import { textNumbers, textNumbersNote } from "./textNumbers";
 import { dataProfile } from "./dataProfile";
 import { dataProfileNote } from "./dataProfileNote";
 import { calculatedWorkbook } from "./workbookCells";
+import { sheetsFromCsv } from "./csvImport";
 import type { CustomFunctionSet } from "../engine/customFunctions";
 
 // Re-export for convenience
@@ -33,11 +34,11 @@ export { TOOL_NAME, TOOL_DEFINITION, SYSTEM_PROMPT } from "./definition";
 // Execute Function
 // ============================================================================
 
-function parseSheets(sheets: SpreadsheetArgs["sheets"] | string): SpreadsheetSheet[] {
+function parseSheets(sheets: SpreadsheetArgs["sheets"] | string): SpreadsheetArgs["sheets"] {
   // Handle case where LLM accidentally stringifies the sheets array
   if (typeof sheets !== "string") return sheets;
   try {
-    const parsed: SpreadsheetSheet[] = JSON.parse(sheets);
+    const parsed: SpreadsheetArgs["sheets"] = JSON.parse(sheets);
     console.warn("Sheets was provided as a string and has been parsed to an array");
     return parsed;
   } catch (error) {
@@ -47,7 +48,7 @@ function parseSheets(sheets: SpreadsheetArgs["sheets"] | string): SpreadsheetShe
   }
 }
 
-function validateSheets(sheets: unknown): void {
+function validateSheets(sheets: unknown): asserts sheets is SpreadsheetSheet[] {
   if (!Array.isArray(sheets) || sheets.length === 0) {
     throw new Error("At least one sheet is required. Sheets must be an array of sheet objects.");
   }
@@ -115,12 +116,12 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
  */
 export const executeSpreadsheet = async (context: ToolContext, args: SpreadsheetArgs): Promise<ToolResult<SpreadsheetToolData, never>> => {
   const { title } = args;
-  const sheets = parseSheets(args.sheets);
+  const artifacts = artifactsFileOps(context);
+  const { sheets, note: csvNote } = await sheetsFromCsv(parseSheets(args.sheets), artifacts);
   validateSheets(sheets);
 
   const instructions = "Acknowledge that the spreadsheet has been created and is displayed to the user.";
-  const functionNote = await workbookNotes(sheets, askedOf(args));
-  const artifacts = artifactsFileOps(context);
+  const functionNote = csvNote + (await workbookNotes(sheets, askedOf(args)));
   if (!artifacts) {
     return { message: `Created spreadsheet: ${title}${functionNote}`, title, data: { sheets }, instructions };
   }

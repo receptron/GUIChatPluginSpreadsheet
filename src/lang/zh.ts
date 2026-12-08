@@ -4,6 +4,8 @@ const zh: Messages = {
   untitled: "电子表格",
   sheetCount: (count) => `${count} 个工作表`,
   excel: "Excel",
+  csv: "CSV",
+  csvTitle: "将此工作表下载为 CSV（值）。Shift+点击：下载公式而非值。",
   valuePlaceholder: "值",
   valueOrFormulaPlaceholder: "值或公式(例如 100 或 SUM(B2:B11))",
   formatPlaceholder: "格式(例如 $#,##0.00)",
