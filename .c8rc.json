@@ -2,5 +2,6 @@
   "all": true,
   "include": ["src/**"],
   "extension": [".ts", ".vue"],
-  "reporter": ["lcov", "text-summary"]
+  "reporter": ["lcov", "text-summary"],
+  "merge-async": true
 }
