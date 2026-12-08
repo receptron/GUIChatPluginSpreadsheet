@@ -27,6 +27,9 @@ leniently.
 - Export: `src/vue/xlsxNotes.ts` (pure) puts each note on its SheetJS cell as a hidden comment (`c`), which
   SheetJS writes as an Excel note; a noted blank gets a stub cell, and a styled blank keeps its note.
 
+- Rows and columns inserted or deleted (`axisEdit.ts`, from main): a note moves with its cell and goes
+  with a deleted row or column (`src/core/cellNoteShift.ts`, pure), as conditional formats do.
+
 ## Tests
 
 - `tests/core/test_cellNotes.ts`: valid and invalid entries both ways; generated entries never throw, each
@@ -35,4 +38,6 @@ leniently.
 - `tests/vue/test_noteCells.ts`: marks, tooltips, escaping, error-cell merge.
 - `tests/vue/test_xlsxNotes.ts`: written and read back with SheetJS, on values, formulas, blanks and styled
   blanks; generated notes round-trip.
+- `tests/core/test_cellNoteShift.ts`: insert and delete on each axis; generated notes come back after an
+  insert and the matching delete, and each lands on its moved cell.
 - Browser: demo sample with notes; hover tooltip, editor-bar note, no console errors, download.
