@@ -9,11 +9,11 @@ The card becomes a workbook editor: open an .xlsx or CSV file, undo and redo, fi
 - **Open files**: an .xlsx file opens as a workbook (#1134), and CSV and TSV import and export (#1125).
 - **Editing in the View**: undo and redo of cell edits (#1164), find and replace (#1211), and adding, renaming, deleting and reordering sheets from the tab bar (#1167). Inserting or deleting rows or columns moves every reference (#1162), and conditional formats with them (#1173). A formula typed with its leading `=` is stored as written (#726).
 - **Formatting**: cell styles and number-format colours (#1135), conditional formats (highlight rules, colour scales and data bars, #1152), merged cells drawn as one and kept in the Excel download (#1174), and Japanese colour names such as `[赤]` and `[色n]` (#837).
-- **Pivot tables** as workbook objects, with GETPIVOTDATA (#1181), a function per value field (#1198) and report filters (#1201).
+- **Pivot tables** as workbook objects, with GETPIVOTDATA (#1181), a function per value field (#1198) and report filters (#1201). They move with inserted and deleted rows and columns and with sheet renames (#1195).
 - **What-if data tables** for agents (#1160).
 - **Statistics**: CORREL.TEST for Pearson, Spearman and Kendall (#1119); an OLS summary, OLS.RESID and VIF (#1122); KRUSKAL.TEST, LEVENE.TEST, BARTLETT.TEST, FISHER.TEST, TTEST.1SAMP and TUKEY.HSD (#1156); LOGIT and LOGIT.PREDICT (#1158).
 - **pandas**: DROPNA and DUPLICATED (#1159). GROUPBY and PIVOTBY take several aggregations at once (#1124).
-- **Google Sheets**: IMLOG, IMTANH and IMCOTH (#1150).
+- **Google Sheets**: IMLOG, IMTANH and IMCOTH (#1150), and ISDATE, ISEMAIL and ISURL (#1154).
 - **Data profile** names duplicate data rows (#1185).
 - **Model guidance** names the Google Sheets functions (#1073) and the pandas-style analysis functions (#1117).
 
@@ -29,6 +29,7 @@ The card becomes a workbook editor: open an .xlsx or CSV file, undo and redo, fi
 - **Numbers**: 15 significant digits in literals and comparisons (#836, #862), cancellation snapped to 0 (#825, #843), subnormals flushed (#730, #735, #886, #956), number-to-text coercion (#716), the General display (#740), and the display of a number code (#1170).
 - **Functions**: AGGREGATE (#688), TEXT (#689, #814, #816, #854, #870, #877), the financial functions (#694, #696, #703, #761, #990), dates (#683, #715, #884, #1035, #1078), complex numbers (#712, #869, #1027), LAMBDA (#714, #799, #878, #1031), function errors and their order (#736, #872, #891, #1051, #1059), TEXTSPLIT and its kin (#775), REGEX (#699), CONVERT (#885, #991), and many single functions (#682, #700, #704, #709, #711, #721, #727, #728, #731, #732, #760, #762, #764, #766, #767, #769, #782, #786, #790, #792, #793, #794, #812, #813, #848, #853, #858, #859, #867, #874, #880, #889, #896, #907, #911, #919, #993, #995, #996, #997, #1006, #1010, #1015, #1017, #1022, #1025, #1032, #1043, #1049, #1053, #1060, #1067, #1074, #1144).
 - **Excel files**: the download decides its formulas with an Excel-grammar parser (#1138), and legacy .xlsx formulas open with implicit intersection (#1200). Rule formulas use the shared reference reader (#1189).
+- **The View**: a drawn cell past the end of a short row can be edited (#1214).
 
 ### Faster
 
@@ -37,8 +38,8 @@ The card becomes a workbook editor: open an .xlsx or CSV file, undo and redo, fi
 
 ### Internal
 
-- Import cycles broken and scoria, oxlint, jscpd and knip findings cleared (#916, #917, #918, #920, #923, #929, #930, #933, #939, #941, #942, #945, #947, #950, #963, #965, #969, #971). Large modules split (#954, #955, #958, #959, #961, #966). Coverage files merged one at a time so scoria's report fits the heap (#1193).
-- Tests: generated date and boolean tests (#692, #738, #795, #815), and generated pandas references (#1115). THIRD_PARTY_NOTICES lists the LENB table and the Formulon and IronCalc test material (#910).
+- Import cycles broken and scoria, oxlint, jscpd and knip findings cleared (#916, #917, #918, #920, #923, #929, #930, #933, #939, #941, #942, #945, #947, #950, #963, #965, #969, #971). Large modules split (#954, #955, #958, #959, #961, #966). The sheet and range-chain passes read the evaluator's literals as literals (#1190). Coverage files merged one at a time so scoria's report fits the heap (#1193).
+- Tests: generated date and boolean tests (#692, #738, #795, #815, #1216), generated pandas references (#1115), and the generated LOGIT and CORREL.TEST properties on separated or constant data (#1213, #1215). THIRD_PARTY_NOTICES lists the LENB table and the Formulon and IronCalc test material (#910).
 
 npm: [`@gui-chat-plugin/spreadsheet@5.9.0`](https://www.npmjs.com/package/@gui-chat-plugin/spreadsheet/v/5.9.0)
 
