@@ -13,13 +13,20 @@ import { withCellStylesXml, type SheetStyles } from "./xlsxStyles";
 import { rewrittenPackage } from "./xlsxPackage";
 import { readConditionalFormats, type ConditionalFormat } from "../core/conditionalFormat";
 import { withConditionalFormatsXml } from "./xlsxConditionalFormats";
+import type { ViewColumnFilter } from "../core/filterViews";
+import { shownTexts } from "../core/shownTexts";
+import { autoFilterOf, withAutoFilter, withFilterColumnsXml } from "./xlsxAutoFilter";
 
 const STYLES_PATH = "xl/styles.xml";
 
 export interface DownloadOptions {
   customFunctions: CustomFunctionSet;
   preferDDMMYYYY: boolean;
+  /** Each sheet's active filter, by sheet position, written as its autoFilter (xlsxAutoFilter.ts). */
+  filters?: readonly (readonly ViewColumnFilter[])[];
 }
+
+const filtersAt = (options: DownloadOptions, index: number): readonly ViewColumnFilter[] => options.filters?.[index] ?? [];
 
 /** One sheet calculated twice, without and with display formatting, beside what it stores. */
 export function sheetForExport(sheet: SheetData, sheets: SheetData[], { customFunctions, preferDDMMYYYY }: DownloadOptions): SheetForExport {
@@ -32,9 +39,12 @@ export function sheetForExport(sheet: SheetData, sheets: SheetData[], { customFu
 export function workbookForExcel(sheets: SpreadsheetSheet[], options: DownloadOptions): XLSX.WorkBook {
   const workbook = XLSX.utils.book_new();
   const engineSheets: SheetData[] = sheets.map((sheet) => ({ name: sheet.name, data: normalizeData(sheet.data) }));
-  engineSheets.forEach((sheet) => {
-    const { cells, range } = xlsxCells(sheetForExport(sheet, engineSheets, options));
-    XLSX.utils.book_append_sheet(workbook, { ...cells, "!ref": range ?? "A1" }, sheet.name);
+  engineSheets.forEach((sheet, index) => {
+    const exported = sheetForExport(sheet, engineSheets, options);
+    const { cells, range } = xlsxCells(exported);
+    const worksheet: XLSX.WorkSheet = { ...cells, "!ref": range ?? "A1" };
+    const filter = autoFilterOf(shownTexts(exported.shown), filtersAt(options, index));
+    XLSX.utils.book_append_sheet(workbook, filter === null ? worksheet : withAutoFilter(worksheet, filter), sheet.name);
   });
   return workbook;
 }
@@ -77,7 +87,8 @@ export function xlsxBytes(sheets: SpreadsheetSheet[], options: DownloadOptions):
   const written: unknown = XLSX.write(workbook, { type: "array", bookType: "xlsx" });
   const bytes = written instanceof ArrayBuffer ? new Uint8Array(written) : new Uint8Array();
   const formats = sheets.map(formatsOf);
-  return rewrittenPackage(bytes, (read) => stylePatch(read, styles, formats));
+  const filters = sheets.map((_, index) => filtersAt(options, index));
+  return rewrittenPackage(bytes, (read) => stylePatch(read, styles, formats, filters));
 }
 
 /** A sheet's conditional formats that read (conditionalFormat.ts). */
@@ -90,10 +101,11 @@ function stylePatch(
   read: (path: string) => string | null,
   styles: readonly SheetStyles[],
   formats: readonly (readonly ConditionalFormat[])[],
+  filters: readonly (readonly ViewColumnFilter[])[],
 ): ReadonlyMap<string, string> {
   const stylesXml = read(STYLES_PATH);
   if (stylesXml === null) throw new Error(`The written workbook has no ${STYLES_PATH}`);
-  const sheetXmls = styles.map((_, index) => read(sheetPath(index)) ?? "");
+  const sheetXmls = styles.map((_, index) => withFilterColumnsXml(read(sheetPath(index)) ?? "", filters[index] ?? []));
   const styled = withCellStylesXml(stylesXml, sheetXmls, styles);
   const patched = withConditionalFormatsXml(styled.stylesXml, styled.sheetXmls, formats);
   return new Map([[STYLES_PATH, patched.stylesXml], ...patched.sheetXmls.map((xml, index): [string, string] => [sheetPath(index), xml])]);
@@ -114,13 +126,17 @@ function saveBytes(bytes: Uint8Array, filename: string): void {
 const hasStyles = (sheets: SpreadsheetSheet[]): boolean =>
   sheets.some((sheet) => stylesOf(normalizeData(sheet.data), undefined).styled.size > 0 || formatsOf(sheet).length > 0);
 
+/** Whether the package has parts SheetJS does not write alone: styles, conditional formats or a filter's columns. */
+const needsPatch = (sheets: SpreadsheetSheet[], options: DownloadOptions): boolean =>
+  hasStyles(sheets) || sheets.some((_, index) => filtersAt(options, index).length > 0);
+
 /** Download `sheets` as an .xlsx file named after `title` (spreadsheet.xlsx without one). */
 export function downloadWorkbook(sheets: SpreadsheetSheet[], title: string | undefined, options: DownloadOptions): void {
   if (!sheets || sheets.length === 0) return;
   try {
     const filename = `${fileStem(title)}.xlsx`;
-    // A workbook without styles or conditional formats is written by SheetJS alone, as it always was.
-    if (hasStyles(sheets)) saveBytes(xlsxBytes(sheets, options), filename);
+    // A workbook without styles, conditional formats or a filter is written by SheetJS alone, as it always was.
+    if (needsPatch(sheets, options)) saveBytes(xlsxBytes(sheets, options), filename);
     else XLSX.writeFile(workbookForExcel(sheets, options), filename);
   } catch (error) {
     console.error("Failed to download Excel:", error);

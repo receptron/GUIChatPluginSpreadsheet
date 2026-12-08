@@ -150,4 +150,35 @@ export const samples: ToolSample[] = [
       ],
     },
   },
+  {
+    name: "Filter Views",
+    args: {
+      title: "Regional Orders",
+      sheets: [
+        {
+          name: "Orders",
+          data: [
+            [
+              { v: "Region", s: { bold: true } },
+              { v: "Product", s: { bold: true } },
+              { v: "Revenue", s: { bold: true } },
+              { v: "Margin", s: { bold: true } },
+            ],
+            [{ v: "West" }, { v: "Desk" }, { v: 1200, f: "#,##0" }, { v: 0.31, f: "0%" }],
+            [{ v: "East" }, { v: "Chair" }, { v: 860, f: "#,##0" }, { v: 0.22, f: "0%" }],
+            [{ v: "West" }, { v: "Lamp" }, { v: 240, f: "#,##0" }, { v: 0.45, f: "0%" }],
+            [{ v: "North" }, { v: "Desk" }, { v: 1100, f: "#,##0" }, { v: 0.28, f: "0%" }],
+            [{ v: "East" }, { v: "Lamp" }, { v: 310, f: "#,##0" }, { v: 0.4, f: "0%" }],
+            [{ v: "West" }, { v: "Chair" }, { v: 920, f: "#,##0" }, { v: 0.19, f: "0%" }],
+          ],
+          filterViews: [
+            { name: "West by margin", filters: [{ column: "A", values: ["West"] }], sort: { column: "D", direction: "descending" } },
+            { name: "Desks", filters: [{ column: "B", values: ["Desk"] }] },
+          ],
+          activeFilterView: "West by margin",
+          slicers: [{ column: "A", title: "Region" }],
+        },
+      ],
+    },
+  },
 ];

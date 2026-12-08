@@ -31,6 +31,10 @@ export interface SpreadsheetSheet {
   functions?: CustomFunctionSpec[];
   /** Highlight rules, colour scales and data bars, in priority order (conditionalFormat.ts). */
   conditionalFormats?: unknown;
+  /** Saved filter views, the one the sheet opens with, and slicers (filterViews.ts). */
+  filterViews?: unknown;
+  activeFilterView?: unknown;
+  slicers?: unknown;
 }
 
 /** `sheets` is the workbook itself, or — when the host gave the plugin

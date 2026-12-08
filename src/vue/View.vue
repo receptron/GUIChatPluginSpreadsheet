@@ -79,6 +79,24 @@
             @move="moveSheet"
           />
 
+          <FilterViewBar
+            v-if="sheetViews.views.length > 0 || filters.size > 0 || sortState"
+            :names="sheetViews.views.map((view) => view.name)"
+            :picked="pickedView"
+            :busy="savingView"
+            @pick="pickView"
+            @save="saveView"
+            @delete="deleteView"
+          />
+          <SlicerBar
+            v-for="slicer in sheetViews.slicers"
+            :key="slicer.col"
+            :letters="indexToCol(slicer.col)"
+            :title="slicer.title"
+            :values="slicerValues.get(slicer.col) ?? []"
+            :hidden="filters.get(slicer.col) ?? NO_HIDDEN_TEXTS"
+            @change="setFilterOf(slicer.col, $event)"
+          />
           <!-- Spreadsheet table -->
           <div v-if="sortState" :class="SORT_NOTICE_CLASSES" role="status">
             <span class="min-w-0 flex-1">{{ t.sortedNotice(indexToCol(sortState.col), sortState.direction) }}</span>
@@ -179,6 +197,9 @@ import { nextSort, sortedRowOrder, withRowOrder, withSortMark, type SortState } 
 import { revealDelta, visibleSpan, type Span } from "./revealCell";
 import CellEditorBar from "./CellEditorBar.vue";
 import FilterMenu from "./FilterMenu.vue";
+import FilterViewBar from "./FilterViewBar.vue";
+import SlicerBar from "./SlicerBar.vue";
+import { useFilterViews } from "./useFilterViews";
 import SheetTabs from "./SheetTabs.vue";
 import { useSheetTabs } from "./useSheetTabs";
 import { withColumnWidths, withResizeHandles } from "./columnWidths";
@@ -285,10 +306,6 @@ function clearFilters() {
   filters.value = NO_FILTER;
   filterMenuCol.value = null;
 }
-watch(activeSheetIndex, () => {
-  sortState.value = null;
-  clearFilters();
-});
 
 const { values, spills, texts, storedData } = useActiveCalculation({ resolvedSheets, activeSheetIndex, customFunctions, locale });
 // Each cell drawn in its style and its format's colour (styledCells.ts), before sorting moves rows.
@@ -299,9 +316,32 @@ const styledHtml = useStyledTable({ renderedHtml, storedData, values, spills, lo
 const hiddenRows = computed((): ReadonlySet<number> => (filters.value.size === 0 ? new Set() : hiddenRowsOf(texts.value, filters.value)));
 const dataRowCount = computed(() => Math.max(0, texts.value.length - 1));
 const filterMenuValues = computed(() => (filterMenuCol.value === null ? [] : columnValues(values.value, texts.value, filterMenuCol.value, locale.value)));
-function setColumnFilter(hidden: ReadonlySet<string>) {
-  if (filterMenuCol.value !== null) filters.value = withColumnFilter(filters.value, filterMenuCol.value, hidden);
+function setFilterOf(col: number, hidden: ReadonlySet<string>) {
+  filters.value = withColumnFilter(filters.value, col, hidden);
 }
+function setColumnFilter(hidden: ReadonlySet<string>) {
+  if (filterMenuCol.value !== null) setFilterOf(filterMenuCol.value, hidden);
+}
+
+// Saved filter views and slicers (useFilterViews.ts): a sheet opens with its active view, and another
+// sheet opens with its own; picking a view sets the filter and sort as setting them by hand would.
+const {
+  sheetViews,
+  picked: pickedView,
+  saving: savingView,
+  pick: pickView,
+  save: saveView,
+  remove: deleteView,
+  reopen: reopenViews,
+  activeFilters,
+} = useFilterViews({ resolvedSheets, activeSheetIndex, values, texts, locale, filters, sortState, editableData, persistSheets });
+watch(activeSheetIndex, () => {
+  filterMenuCol.value = null;
+  reopenViews(false);
+});
+const slicerValues = computed(
+  () => new Map(sheetViews.value.slicers.map(({ col }): [number, string[]] => [col, columnValues(values.value, texts.value, col, locale.value)])),
+);
 
 const {
   range: selectedRange,
@@ -366,7 +406,11 @@ function deleteTab(index: number) {
 }
 
 const downloadExcel = () =>
-  downloadWorkbook(resolvedSheets.value, props.selectedResult.title, { customFunctions: customFunctions.value, preferDDMMYYYY: prefersDayFirst(locale.value) });
+  downloadWorkbook(resolvedSheets.value, props.selectedResult.title, {
+    customFunctions: customFunctions.value,
+    preferDDMMYYYY: prefersDayFirst(locale.value),
+    filters: activeFilters(),
+  });
 
 const downloadCsv = csvDownloadHandler({ resolvedSheets, activeSheetIndex, title: () => props.selectedResult.title, customFunctions, locale });
 
@@ -482,6 +526,7 @@ watch(
     // Another workbook: a sort, filter or column widths set on this one do not carry over, even when the sheet index stays 0.
     sortState.value = null;
     clearFilters();
+    reopenViews(true);
     forgetColumnWidths();
   },
 );

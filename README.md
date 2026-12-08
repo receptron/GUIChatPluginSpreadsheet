@@ -98,6 +98,7 @@ The download button writes the workbook as an `.xlsx` file whose cells keep thei
 - **Formulas written as their answers.** A formula Excel would read differently is written as the value it calculated: one calling a function Excel lacks (Google Sheets' SPLIT, QUERY, SPARKLINE and ARRAYFORMULA, the pandas-style CUMSUM and ROLLING, the statistical tests), a workbook function, LET, LAMBDA and the functions taking one (MAP, BYROW, GROUPBY and the rest), a defined name, `@`, or a trim reference (`A1:.A10`). Excel would open these as `#NAME?`, so the file keeps what the card showed instead.
 - **Styles.** Each cell's style (see Cell styles) is written as an Excel cell style: bold, italic, text and fill colour, alignment, wrap and borders, beside its number format.
 - **Conditional formats.** Each sheet's rules (see Conditional formats) are written as Excel conditional formats, in their priority order, with stopIfTrue.
+- **Filters.** The shown sheet's filter, and each other sheet's `activeFilterView`, is written as the sheet's AutoFilter with the values each column keeps, and the rows it hides are saved hidden, as Excel saves a filtered sheet. The sort is not written (Excel sorts by moving rows), nor are the named views or slicers (see Filter views and slicers).
 - **Errors.** `#DIV/0!`, `#N/A`, `#VALUE!`, `#REF!`, `#NAME?`, `#NUM!` and `#NULL!` are written as errors. `#SPILL!`, `#CALC!` and Sheets' `#ERROR!` are written as text, since the file format has no code for them.
 - **Limits.** Text longer than Excel's cell limit (32,767 characters) is cut there. Dates are numbered as in Excel, so a date and a formula's answer are written as calculated.
 
@@ -135,6 +136,23 @@ A sheet takes an optional `conditionalFormats` list beside `name` and `data`, sa
 
 Rules are taken in Excel's order: the first in the list has the highest priority, every rule that holds draws, and where two set the same part the higher one wins. `"stopIfTrue": true` keeps every lower rule off a cell the rule holds for. A rule draws over the cell's own style, and its text colour over the number format's colour. Formula, cell-value and text rules are answered by the engine, workbook functions included; TRUE or a number other than zero holds. Blank cells compare as zero and text above every number, as in Excel; the numeric rules (top/bottom, averages, scales, bars) count only numbers. A rule that cannot be read is left out, the others still draw, and the reply to the tool call names it. A rule whose formula Excel could not read (a LAMBDA, say) is drawn on the card but left out of the download.
 
+
+## Filter views and slicers
+
+A sheet takes optional `filterViews`, `activeFilterView` and `slicers` beside `name` and `data`, saved with the workbook:
+
+```json
+{"name": "Orders", "data": [...],
+ "filterViews": [{"name": "West by margin", "filters": [{"column": "A", "values": ["West"]}], "sort": {"column": "D", "direction": "descending"}}],
+ "activeFilterView": "West by margin",
+ "slicers": [{"column": "A", "title": "Region"}]}
+```
+
+- A filter view is named filter and sort settings, as Google Sheets' filter views: row 1 is the header, and each filter lists the texts whose rows show, as the cells show them (`""` is a blank cell). Picking one above the sheet sets the column filters and sort exactly as setting them by hand would; the data and formulas do not change. The person can save what the sheet shows now under a name, or delete the picked view.
+- `activeFilterView` names the view the sheet opens with: its active filter, which the Excel download writes as an AutoFilter.
+- A slicer is a row of buttons, one per value of a column, that filters the sheet by that column: a click shows only that value, Ctrl/Cmd-click adds or removes one, and Clear shows them all. It shares the column's filter with the column's filter menu.
+- The reply to the tool call lists each view with how many data rows it shows, names a kept value no row shows, and names a part that cannot be read, which is left out.
+- Excel has no named filter views, so the download keeps only the active filter; Excel slicers need a table or pivot cache, so slicers stay on the card.
 ## CSV and TSV
 
 **Import.** A sheet in a `presentSpreadsheet` call can give `csv` in place of `data`: `{ "file": "artifacts/data/sales.csv" }` (a `.csv`, `.tsv` or `.txt` file under `artifacts/`, read through the host's `files.artifacts`), or `{ "text": "…" }`, with an optional `delimiter` (`,` tab `;` `|`; otherwise detected from the first row, and tab for a `.tsv` file). Row 1 is the file's first row. The rows become the sheet's cells before anything else reads the workbook, so the saved file holds ordinary cells and formulas on other sheets read them as usual. The reply names the rows and columns loaded, says when the file was cut short at the cell limit (`MAX_CSV_CELLS` in `src/core/csvImport.ts`), and names the line of a quote that is never closed.

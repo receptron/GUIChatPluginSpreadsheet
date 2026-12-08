@@ -5,6 +5,7 @@
 import type { ToolDefinition } from "gui-chat-protocol";
 import { MAX_CSV_CELLS, MAX_CSV_MB } from "./csvImport";
 import { CONDITIONAL_FORMATS_SCHEMA } from "./conditionalFormatSchema";
+import { ACTIVE_FILTER_VIEW_SCHEMA, FILTER_VIEWS_SCHEMA, SLICERS_SCHEMA } from "./filterViewSchema";
 
 export const TOOL_NAME = "presentSpreadsheet";
 
@@ -95,6 +96,9 @@ export const TOOL_DEFINITION: ToolDefinition = {
               },
             },
             conditionalFormats: CONDITIONAL_FORMATS_SCHEMA,
+            filterViews: FILTER_VIEWS_SCHEMA,
+            activeFilterView: ACTIVE_FILTER_VIEW_SCHEMA,
+            slicers: SLICERS_SCHEMA,
             functions: {
               type: "array",
               description:

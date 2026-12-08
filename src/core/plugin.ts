@@ -28,6 +28,8 @@ import { dataProfile } from "./dataProfile";
 import { dataProfileNote } from "./dataProfileNote";
 import { calculatedWorkbook } from "./workbookCells";
 import { sheetsFromCsv } from "./csvImport";
+import { filterViewNote } from "./filterViewNote";
+import { calculatedShownTexts } from "./shownTexts";
 import type { CustomFunctionSet } from "../engine/customFunctions";
 
 // Re-export for convenience
@@ -117,8 +119,20 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
     const dataTables = sensitivityCellsNote(sensitivityCells(sheets, asked.sensitivity, functions));
     const texts = textNumbersNote(textNumbers(sheets));
     const styles = styleProblemsNote(styleProblems(sheets)) + conditionalFormatProblemsNote(conditionalFormatProblems(sheets));
+    const views = filterViewNote(sheets, (index) => calculatedShownTexts(sheets, index, functions));
     return (
-      sheetNames + problems + errors + texts + styles + unread + explained + dependents + goalSeeks + dataTables + profileNote(sheets, asked.profile, functions)
+      sheetNames +
+      problems +
+      errors +
+      texts +
+      styles +
+      views +
+      unread +
+      explained +
+      dependents +
+      goalSeeks +
+      dataTables +
+      profileNote(sheets, asked.profile, functions)
     );
   } finally {
     functions.dispose();

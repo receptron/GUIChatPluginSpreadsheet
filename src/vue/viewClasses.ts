@@ -76,6 +76,25 @@ export const FILTER_OPTION_CLASSES = "flex min-w-0 cursor-pointer items-center g
 
 export const FILTER_CHECKBOX_CLASSES = "h-[0.9rem] w-[0.9rem] shrink-0 cursor-pointer accent-[var(--ss-accent)]";
 
+/** The saved filter views' bar (FilterViewBar.vue): a picker, a name to save under, and its buttons. */
+export const VIEW_BAR_CLASSES = "mb-2 flex flex-wrap items-center gap-2 text-[13px] text-[var(--ss-text-2)]";
+
+export const VIEW_SELECT_CLASSES = `h-7 min-w-0 max-w-56 rounded-md border border-[var(--ss-border)] bg-[var(--ss-bg)] px-2 text-[13px] text-[var(--ss-text)] ${FOCUS_RING}`;
+
+export const VIEW_NAME_CLASSES = `h-7 w-40 min-w-0 px-2 border border-[var(--ss-border)] rounded-md bg-[var(--ss-bg)] text-[var(--ss-text)] text-[13px] placeholder:text-[var(--ss-muted)] ${FOCUS_RING}`;
+
+/** A slicer (SlicerBar.vue): its title, and a button per value, pressed while the value shows. */
+export const SLICER_CLASSES =
+  "mb-2 flex flex-wrap items-center gap-1.5 rounded-md border border-[var(--ss-border)] bg-[var(--ss-bg-subtle)] px-3 py-2 text-[13px]";
+
+export const SLICER_TITLE_CLASSES = "mr-1 font-semibold text-[var(--ss-text)]";
+
+export const SLICER_BUTTON_CLASSES = "h-7 max-w-48 truncate rounded-md border px-2 transition-colors";
+
+export const SLICER_SHOWN_CLASSES = "border-[var(--ss-accent)] bg-[var(--ss-button-bg)] text-[var(--ss-on-accent)]";
+
+export const SLICER_HIDDEN_CLASSES = "border-[var(--ss-border)] bg-[var(--ss-bg)] text-[var(--ss-muted)] hover:border-[var(--ss-accent)]";
+
 const SHEET_TAB = "h-7 px-3 rounded-md cursor-pointer text-[13px] font-medium transition-colors duration-150 border-none";
 
 /** A sheet tab in the segmented control above the table. */
