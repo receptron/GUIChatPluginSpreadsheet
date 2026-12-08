@@ -33,6 +33,8 @@ export interface SpreadsheetSheet {
   conditionalFormats?: unknown;
   /** Merged blocks, each an A1 range such as `A1:D1`: the block shows its top-left cell, and its other cells are blank (mergedCells.ts). */
   merges?: string[];
+  /** Pivot tables drawn on the sheet, each recalculated from its source (pivotTables.ts). */
+  pivots?: unknown;
 }
 
 /** `sheets` is the workbook itself, or — when the host gave the plugin

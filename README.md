@@ -98,6 +98,7 @@ The download button writes the workbook as an `.xlsx` file whose cells keep thei
 - **Formulas written as their answers.** A formula Excel would read differently is written as the value it calculated: one calling a function Excel lacks (Google Sheets' SPLIT, QUERY, SPARKLINE and ARRAYFORMULA, the pandas-style CUMSUM and ROLLING, the statistical tests), a workbook function, LET, LAMBDA and the functions taking one (MAP, BYROW, GROUPBY and the rest), a defined name, `@`, or a trim reference (`A1:.A10`). Excel would open these as `#NAME?`, so the file keeps what the card showed instead.
 - **Styles.** Each cell's style (see Cell styles) is written as an Excel cell style: bold, italic, text and fill colour, alignment, wrap and borders, beside its number format.
 - **Conditional formats.** Each sheet's rules (see Conditional formats) are written as Excel conditional formats, in their priority order, with stopIfTrue.
+- **Pivot tables.** A pivot (see Pivot tables) is written as the values it draws, not as an Excel PivotTable with its PivotCache, and a `GETPIVOTDATA` over it as its answer.
 - **Errors.** `#DIV/0!`, `#N/A`, `#VALUE!`, `#REF!`, `#NAME?`, `#NUM!` and `#NULL!` are written as errors. `#SPILL!`, `#CALC!` and Sheets' `#ERROR!` are written as text, since the file format has no code for them.
 - **Limits.** Text longer than Excel's cell limit (32,767 characters) is cut there. Dates are numbered as in Excel, so a date and a formula's answer are written as calculated.
 
@@ -147,6 +148,25 @@ A sheet takes an optional `conditionalFormats` list beside `name` and `data`, sa
 - A highlight rule's `style` sets any of `fill`, `color`, `bold`, `italic`.
 
 Rules are taken in Excel's order: the first in the list has the highest priority, every rule that holds draws, and where two set the same part the higher one wins. `"stopIfTrue": true` keeps every lower rule off a cell the rule holds for. A rule draws over the cell's own style, and its text colour over the number format's colour. Formula, cell-value and text rules are answered by the engine, workbook functions included; TRUE or a number other than zero holds. Blank cells compare as zero and text above every number, as in Excel; the numeric rules (top/bottom, averages, scales, bars) count only numbers. A rule that cannot be read is left out, the others still draw, and the reply to the tool call names it. A rule whose formula Excel could not read (a LAMBDA, say) is drawn on the card but left out of the download.
+
+## Pivot tables
+
+A sheet takes an optional `pivots` list beside `name` and `data`, saved with the workbook. Each pivot is drawn at its cell by calculating `PIVOTBY` over its source (`GROUPBY` when it has no column fields), so it recalculates whenever the source changes:
+
+```json
+{"name": "Report", "data": [...], "pivots": [
+  {"source": "Data!A1:E500", "at": "B2", "rows": ["Region", "Product"], "columns": ["Quarter"], "values": [{"field": "Sales", "function": "SUM"}]}
+]}
+```
+
+- `source`: a range whose first row names the fields, on any sheet (the pivot's own when no sheet is named). Blank rows and columns at its edges are trimmed, so the range may reach past the data.
+- `at`: the pivot's top-left cell on its sheet. It must be empty; a table that would cover written cells shows `#SPILL!`, as any spill does.
+- `rows` (at least one) and `columns` (optional): field names, matched to the header without regard to case.
+- `values` (at least one): `field` and `function`: `SUM` (when left out), `COUNT`, `COUNTA`, `AVERAGE`, `MAX`, `MIN`, `PRODUCT`, `MEDIAN`, `STDEV.S`, `STDEV.P`, `VAR.S` or `VAR.P`. Every value field takes the same function, since PIVOTBY applies one function to every value column.
+
+The layout is PIVOTBY's with field headers shown, a subtotal for every row and column field but the last, and grand totals, so a pivot's cells are what the matching PIVOTBY formula answers. The stored cells never hold the pivot: the anchor stays empty in the saved workbook. A pivot that cannot be read, or whose cell holds something or another pivot's, is not drawn, and the reply to the tool call names it. The reply also names a pivot that draws an error (`#SPILL!`, or `#VALUE!` for a field the header row lacks), with the reason when the stored cells tell it: a source sheet the workbook lacks, or the missing field.
+
+`GETPIVOTDATA(data_field, pivot_table, [field1, item1], …)` reads a value out of a pivot by its labels, as in Excel: `=GETPIVOTDATA("Sales", $B$2, "Region", "East", "Quarter", "Q1")`. pivot_table is any cell of the pivot's drawn area; any other cell is `#REF!`. data_field is a value field's name or Excel's caption for it (`Sum of Sales`). Names and items are matched without regard to case, and the value is the pivot's function over the source rows they select, the number the pivot cell shows. What the pivot draws no cell for is `#REF!`: an unknown field or item, a field given twice, row (or column) fields that skip the first one (no subtotal of them is drawn), a combination no source row has, and the column grand total of several value fields under column fields, which PIVOTBY leaves blank. An error written as data_field, or held by a field argument, is answered before the pivot is looked up, as Excel does.
 
 ## CSV and TSV
 
@@ -262,7 +282,7 @@ Google Sheets names each operator as a function, and each answers what its opera
 ISBETWEEN comes from Google Sheets. ISBETWEEN(value_to_compare, lower_value, upper_value, [lower_value_is_inclusive], [upper_value_is_inclusive]) is TRUE when the value lies between the bounds, each end counted unless its flag is FALSE (`=ISBETWEEN(1.2,1.2,12.45,FALSE)` is FALSE). Its three numbers are read as ROUND reads a number, so other text is `#VALUE!`. Bounds the wrong way round hold nothing, and an array is taken element by element.
 
 ### Lookup & Reference
-`ADDRESS`, `ANCHORARRAY`, `AREAS`, `ARRAY_CONSTRAIN`, `ARRAYFORMULA`, `CHOOSE`, `CHOOSECOLS`, `CHOOSEROWS`, `COLUMN`, `COLUMNS`, `DROP`, `DROPDUPLICATES`, `EXPAND`, `FILTER`, `FLATTEN`, `GROUPBY`, `HLOOKUP`, `HSTACK`, `HYPERLINK`, `INDEX`, `INDIRECT`, `LOOKUP`, `MATCH`, `MELT`, `MERGE`, `OFFSET`, `PIVOTBY`, `QUERY`, `ROW`, `ROWS`, `SINGLE`, `SORT`, `SORTBY`, `SORTN`, `SPARKLINE`, `TAKE`, `TOCOL`, `TOROW`, `TRANSPOSE`, `TRIMRANGE`, `UNIQUE`, `VLOOKUP`, `VSTACK`, `WRAPCOLS`, `WRAPROWS`, `XLOOKUP`, `XMATCH`
+`ADDRESS`, `ANCHORARRAY`, `AREAS`, `ARRAY_CONSTRAIN`, `ARRAYFORMULA`, `CHOOSE`, `CHOOSECOLS`, `CHOOSEROWS`, `COLUMN`, `COLUMNS`, `DROP`, `DROPDUPLICATES`, `EXPAND`, `FILTER`, `FLATTEN`, `GETPIVOTDATA`, `GROUPBY`, `HLOOKUP`, `HSTACK`, `HYPERLINK`, `INDEX`, `INDIRECT`, `LOOKUP`, `MATCH`, `MELT`, `MERGE`, `OFFSET`, `PIVOTBY`, `QUERY`, `ROW`, `ROWS`, `SINGLE`, `SORT`, `SORTBY`, `SORTN`, `SPARKLINE`, `TAKE`, `TOCOL`, `TOROW`, `TRANSPOSE`, `TRIMRANGE`, `UNIQUE`, `VLOOKUP`, `VSTACK`, `WRAPCOLS`, `WRAPROWS`, `XLOOKUP`, `XMATCH`
 
 SORT and SORTBY put a blank cell of a range after every value, errors included, whichever way they sort, and show it as 0: `=SORT(A1:A3)` with A2 empty is 1, 2, 0, as Excel answers. A cell holding a formula's empty text is not blank and sorts as text.
 
