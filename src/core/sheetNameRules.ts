@@ -44,3 +44,11 @@ export function sheetNameNote(problems: readonly string[]): string {
   if (problems.length === 0) return "";
   return ` Excel does not allow these sheet names, so the workbook cannot be downloaded as Excel until they are renamed (rename the sheet and every formula that names it): ${problems.join("; ")}.`;
 }
+
+/** Why `name` cannot be given to a sheet beside sheets named `otherNames`, or null when it can. */
+export function sheetNameProblem(name: string, otherNames: readonly string[]): string | null {
+  const own = ownProblem(name);
+  if (own !== null) return `${quoted(name)} ${own}`;
+  const clash = otherNames.find((other) => other.toLowerCase() === name.toLowerCase());
+  return clash === undefined ? null : `${quoted(name)} is already the name of a sheet (${quoted(clash)}; names are compared without case)`;
+}
