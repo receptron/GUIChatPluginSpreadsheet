@@ -104,6 +104,18 @@ describe("replace in the find bar", () => {
     expect(find.current.value).toEqual({ row: 2, col: 0 });
   });
 
+  it("saves two replaces made before the first save is answered, each on the version the last one left", async () => {
+    const { host, card, find, replace } = await openCard(original());
+    find.query.value = "apple";
+    replace.replacement.value = "Plum";
+    await nextTick();
+    const first = replace.replaceCurrent();
+    const second = replace.replaceCurrent();
+    await Promise.all([first, second]);
+    expect(values(host.file.sheets)[0]).toEqual(["Plum", "Plum pie"]);
+    expect(card.saveConflict.value).toBeNull();
+  });
+
   it("does nothing without a match, and saves nothing when no cell changes", async () => {
     const { host, history, find, replace } = await openCard(original());
     await replace.replaceAll();
