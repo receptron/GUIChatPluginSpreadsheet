@@ -25,6 +25,7 @@ const ptBR: Messages = {
   invalidJsonAlert: (error) => `Formato JSON inválido: ${error}`,
   unknownError: "Erro desconhecido",
   update: "Atualizar",
+  lockedCell: "Esta célula está bloqueada: a planilha está protegida e aqui só as células desbloqueadas podem ser editadas.",
   stringType: "Texto",
   formulaType: "Fórmula",
   errorMeanings: {

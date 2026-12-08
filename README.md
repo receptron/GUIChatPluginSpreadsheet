@@ -98,6 +98,7 @@ The download button writes the workbook as an `.xlsx` file whose cells keep thei
 - **Formulas written as their answers.** A formula Excel would read differently is written as the value it calculated: one calling a function Excel lacks (Google Sheets' SPLIT, QUERY, SPARKLINE and ARRAYFORMULA, the pandas-style CUMSUM and ROLLING, the statistical tests), a workbook function, LET, LAMBDA and the functions taking one (MAP, BYROW, GROUPBY and the rest), a defined name, `@`, or a trim reference (`A1:.A10`). Excel would open these as `#NAME?`, so the file keeps what the card showed instead.
 - **Styles.** Each cell's style (see Cell styles) is written as an Excel cell style: bold, italic, text and fill colour, alignment, wrap and borders, beside its number format.
 - **Conditional formats.** Each sheet's rules (see Conditional formats) are written as Excel conditional formats, in their priority order, with stopIfTrue.
+- **Protection.** A protected sheet (see Sheet protection) is written protected as Excel's Protect Sheet dialog leaves it by default, without a password, and each unlocked cell, blank or not, in a cell format marked unlocked.
 - **Errors.** `#DIV/0!`, `#N/A`, `#VALUE!`, `#REF!`, `#NAME?`, `#NUM!` and `#NULL!` are written as errors. `#SPILL!`, `#CALC!` and Sheets' `#ERROR!` are written as text, since the file format has no code for them.
 - **Limits.** Text longer than Excel's cell limit (32,767 characters) is cut there. Dates are numbered as in Excel, so a date and a formula's answer are written as calculated.
 
@@ -134,6 +135,20 @@ A sheet takes an optional `conditionalFormats` list beside `name` and `data`, sa
 - A highlight rule's `style` sets any of `fill`, `color`, `bold`, `italic`.
 
 Rules are taken in Excel's order: the first in the list has the highest priority, every rule that holds draws, and where two set the same part the higher one wins. `"stopIfTrue": true` keeps every lower rule off a cell the rule holds for. A rule draws over the cell's own style, and its text colour over the number format's colour. Formula, cell-value and text rules are answered by the engine, workbook functions included; TRUE or a number other than zero holds. Blank cells compare as zero and text above every number, as in Excel; the numeric rules (top/bottom, averages, scales, bars) count only numbers. A rule that cannot be read is left out, the others still draw, and the reply to the tool call names it. A rule whose formula Excel could not read (a LAMBDA, say) is drawn on the card but left out of the download.
+
+## Sheet protection
+
+A sheet takes an optional `protection` beside `name` and `data`, as Excel protects a sheet: every cell is locked except those in its `unlocked` ranges.
+
+```json
+{"name": "Calculator", "data": [...], "protection": {"unlocked": ["B1:B3"]}}
+```
+
+- `true` locks every cell; `false` or leaving it out leaves the sheet unprotected.
+- `unlocked`: ranges A1 on the sheet itself (`B2:B9`, `D4`, `B:B`), or one range alone. A Google Sheets protected sheet with "except certain cells" is the same model.
+- On the card, a locked cell can still be selected and its value or formula read in the cell editor, which says why it will not save; an unlocked cell is edited as usual. The workbook's own data (Edit data) is not restricted: removing `protection` there unprotects the sheet, as Excel's Unprotect Sheet does without a password.
+- Tool calls write any cell. Protection keeps the person from typing over a model's formulas; it is not a security boundary, and neither is Excel's without a password.
+- A range that cannot be read is left out and named in the reply, and the sheet stays protected, so a typo locks an input rather than unlocking the sheet. The Excel download unlocks at most `MAX_UNLOCKED_CELLS` (`src/core/unlockedCells.ts`) cells per sheet, and the reply says when the ranges hold more.
 
 ## CSV and TSV
 

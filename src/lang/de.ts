@@ -26,6 +26,7 @@ const de: Messages = {
   invalidJsonAlert: (error) => `Ungültiges JSON-Format: ${error}`,
   unknownError: "Unbekannter Fehler",
   update: "Aktualisieren",
+  lockedCell: "Diese Zelle ist gesperrt: Das Blatt ist geschützt, und hier lassen sich nur seine nicht gesperrten Zellen bearbeiten.",
   stringType: "Zeichenkette",
   formulaType: "Formel",
   errorMeanings: {

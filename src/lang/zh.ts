@@ -24,6 +24,7 @@ const zh: Messages = {
   invalidJsonAlert: (error) => `无效的 JSON 格式: ${error}`,
   unknownError: "未知错误",
   update: "更新",
+  lockedCell: "此单元格已锁定：工作表受保护，此处只能编辑未锁定的单元格。",
   stringType: "字符串",
   formulaType: "公式",
   errorMeanings: {

@@ -25,6 +25,7 @@ const ko: Messages = {
   invalidJsonAlert: (error) => `잘못된 JSON 형식: ${error}`,
   unknownError: "알 수 없는 오류",
   update: "업데이트",
+  lockedCell: "이 셀은 잠겨 있습니다. 시트가 보호되어 있어 여기서는 잠금 해제된 셀만 편집할 수 있습니다.",
   stringType: "문자열",
   formulaType: "수식",
   errorMeanings: {

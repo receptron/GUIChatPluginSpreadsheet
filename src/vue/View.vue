@@ -130,6 +130,7 @@
         v-model:formula="miniEditorFormula"
         v-model:format="miniEditorFormat"
         :cell="miniEditorCell"
+        :locked="miniEditorLocked"
         @save="saveMiniEditor"
         @close="closeMiniEditor"
       />
@@ -256,6 +257,7 @@ const {
   miniEditorFormula,
   miniEditorFormat,
   referencedCells,
+  miniEditorLocked,
   openMiniEditor,
   closeMiniEditor,
   saveMiniEditor,

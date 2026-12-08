@@ -25,6 +25,7 @@ const fr: Messages = {
   invalidJsonAlert: (error) => `Format JSON non valide : ${error}`,
   unknownError: "Erreur inconnue",
   update: "Mettre à jour",
+  lockedCell: "Cette cellule est verrouillée : la feuille est protégée et seules ses cellules déverrouillées peuvent être modifiées ici.",
   stringType: "Texte",
   formulaType: "Formule",
   errorMeanings: {

@@ -25,6 +25,7 @@ const en: Messages = {
   invalidJsonAlert: (error) => `Invalid JSON format: ${error}`,
   unknownError: "Unknown error",
   update: "Update",
+  lockedCell: "This cell is locked: the sheet is protected, and only its unlocked cells can be edited here.",
   stringType: "String",
   formulaType: "Formula",
   errorMeanings: {

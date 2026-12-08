@@ -25,6 +25,8 @@ export interface Messages {
   invalidJsonAlert(error: string): string;
   unknownError: string;
   update: string;
+  /** Why the cell editor will not save a locked cell on a protected sheet. */
+  lockedCell: string;
   stringType: string;
   formulaType: string;
   /** What each error code means, for the tooltip on an error cell. */

@@ -8,6 +8,8 @@ import { errorMessage as formatErrorMessage } from "../engine/guards";
 import { getArrowKeyOffset, isWithinSheetBounds } from "./keyboardNav";
 import { editorFieldsFor, withStyleOf } from "./editorFields";
 import { isEditableTarget } from "./editableTarget";
+import { mayEditCell } from "../core/editableCell";
+import { protectionOf } from "../core/sheetProtection";
 
 /** What the mini editor works on: the editor's JSON, the sheet shown, and how a change is saved. */
 export interface MiniEditorSources {
@@ -28,6 +30,8 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets }:
 
   // Referenced cells state (for formula highlighting)
   const referencedCells = ref<{ row: number; col: number }[]>([]);
+  // Whether the cell shown is locked on a protected sheet: it is shown, but not saved.
+  const miniEditorLocked = ref(false);
 
   function openMiniEditor(rowIndex: number, colIndex: number) {
     try {
@@ -53,6 +57,7 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets }:
       referencedCells.value = fields.referencedCells;
 
       miniEditorCell.value = { row: rowIndex, col: colIndex };
+      miniEditorLocked.value = !mayEditCell(protectionOf(currentSheet), rowIndex, colIndex);
       miniEditorOpen.value = true;
     } catch (error) {
       console.error("Failed to open mini editor:", error);
@@ -66,6 +71,7 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets }:
     miniEditorFormula.value = "";
     miniEditorFormat.value = "";
     referencedCells.value = [];
+    miniEditorLocked.value = false;
   }
 
   function saveMiniEditor() {
@@ -78,6 +84,9 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets }:
       if (!currentSheet || !currentSheet.data) return;
 
       const { row, col } = miniEditorCell.value;
+      // Checked against the sheet as it is now: the agent may have protected it since the cell was opened.
+      miniEditorLocked.value = !mayEditCell(protectionOf(currentSheet), row, col);
+      if (miniEditorLocked.value) return;
 
       // Normalize the data in case it's malformed
       const normalizedData = normalizeData(currentSheet.data);
@@ -152,6 +161,7 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets }:
     miniEditorFormula,
     miniEditorFormat,
     referencedCells,
+    miniEditorLocked,
     openMiniEditor,
     closeMiniEditor,
     saveMiniEditor,

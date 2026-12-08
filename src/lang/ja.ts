@@ -25,6 +25,7 @@ const ja: Messages = {
   invalidJsonAlert: (error) => `不正な JSON 形式です: ${error}`,
   unknownError: "不明なエラー",
   update: "更新",
+  lockedCell: "このセルはロックされています。シートが保護されているため、ここではロック解除されたセルだけを編集できます。",
   stringType: "文字列",
   formulaType: "数式",
   errorMeanings: {

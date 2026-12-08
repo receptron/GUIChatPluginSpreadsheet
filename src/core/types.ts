@@ -31,6 +31,8 @@ export interface SpreadsheetSheet {
   functions?: CustomFunctionSpec[];
   /** Highlight rules, colour scales and data bars, in priority order (conditionalFormat.ts). */
   conditionalFormats?: unknown;
+  /** `true`, or the ranges left unlocked on a protected sheet (sheetProtection.ts). */
+  protection?: unknown;
 }
 
 /** `sheets` is the workbook itself, or — when the host gave the plugin
