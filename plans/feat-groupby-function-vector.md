@@ -34,8 +34,12 @@ each leaf a function (a name, a LAMBDA, PERCENTOF) or a value (labels). The grid
 A grid of one function is that function: the answer is the single-function answer, cell for cell.
 Unlabelled vectors label each function by its name in capitals; a LAMBDA is labelled `LAMBDA`.
 
-Pure parts: `groupFunctions.ts` (stack parsing, grid shape, the answer's lines of aggregate columns),
-`groupByLabels.ts` (`functionLabel`). The existing GROUPBY/PIVOTBY files take a `GroupFunctions`
+The text pass that turns a function name used as a value into `#VALUE!` (`functionValues.ts`) keeps the
+names inside such a stack, but only when the stack is written as GROUPBY's or PIVOTBY's function argument
+(alone in brackets, or nested in another stack that is); everywhere else they stay `#VALUE!`.
+
+Pure parts: `groupFunctions.ts` (stack parsing, grid shape),
+`groupFunctionLayout.ts` (where the aggregate columns and labels go), `groupByLabels.ts` (`functionLabel`). The existing GROUPBY/PIVOTBY files take a `GroupFunctions`
 instead of one `Aggregate`; the single-function path builds one with one aggregate and no labels.
 
 ## Choices nothing records (recorded on #680)
