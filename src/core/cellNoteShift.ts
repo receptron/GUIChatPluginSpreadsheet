@@ -1,0 +1,21 @@
+// A sheet's notes after rows or columns of one sheet are inserted or deleted: a note moves with its cell,
+// as Excel moves a note, and goes with it when its row or column is deleted. Pure.
+
+import { isRecord } from "../engine/guards";
+import { withReferencesShifted, type FormulaHome, type SheetAxisChange } from "../engine/referenceShift";
+
+const DELETED = "#REF!";
+
+/** One note after the change, in a list; an empty list when its cell is deleted. An entry it cannot read is kept as written. */
+function shiftedNote(note: unknown, home: FormulaHome, change: SheetAxisChange): unknown[] {
+  if (!isRecord(note) || typeof note["cell"] !== "string") return [note];
+  const cell = note["cell"];
+  const shifted = withReferencesShifted(`=${cell}`, home, change).slice(1);
+  if (shifted === cell) return [note];
+  return shifted.trim().endsWith(DELETED) ? [] : [{ ...note, cell: shifted }];
+}
+
+/** `raw` (a sheet's `notes`, standing on `home.sheet`) after `change`; anything not a list kept as it is. */
+export function shiftedNotes(raw: unknown, home: FormulaHome, change: SheetAxisChange): unknown {
+  return Array.isArray(raw) ? raw.flatMap((note) => shiftedNote(note, home, change)) : raw;
+}
