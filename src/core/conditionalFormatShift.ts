@@ -8,9 +8,8 @@ import { isRecord } from "../engine/guards";
 import { withReferencesOffset, withReferencesShifted, type CellOffset, type FormulaHome, type SheetAxisChange } from "../engine/referenceShift";
 import { formulaTokens } from "../engine/formulaTokens";
 import { referenceAt } from "../engine/formulaReferenceSpans";
+import { FORMULA_KEYS, rewrittenFormula, type FormulaKey } from "./conditionalFormatRewrite";
 
-type FormulaKey = "formula" | "value" | "value2";
-const FORMULA_KEYS: readonly FormulaKey[] = ["formula", "value", "value2"];
 const DELETED = "#REF!";
 // A whole column starts at row 1, a whole row at column 1: where Excel anchors its rule formula.
 const GRID_START = 1;
@@ -34,14 +33,8 @@ function survivorOffset(range: unknown, home: FormulaHome, change: SheetAxisChan
 }
 
 /** A rule's formula text moved; text not written as a formula, and a value that is no formula, kept as it is. */
-function shiftedFormula(raw: unknown, key: FormulaKey, offset: CellOffset, home: FormulaHome, change: SheetAxisChange): unknown {
-  if (typeof raw !== "string") return raw;
-  const written = raw.startsWith("=");
-  if (!written && key !== "formula") return raw;
-  const anchored = withReferencesOffset(`=${raw.replace(/^=/, "")}`, offset);
-  const shifted = withReferencesShifted(anchored, home, change);
-  return written ? shifted : shifted.slice(1);
-}
+const shiftedFormula = (raw: unknown, key: FormulaKey, offset: CellOffset, home: FormulaHome, change: SheetAxisChange): unknown =>
+  rewrittenFormula(raw, key, (formula) => withReferencesShifted(withReferencesOffset(formula, offset), home, change));
 
 /** The rule's range moved (it is on the rule's own sheet, so only the changed sheet's move); null when all its cells are deleted. */
 function shiftedRange(range: unknown, home: FormulaHome, change: SheetAxisChange): unknown {

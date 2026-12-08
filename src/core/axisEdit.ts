@@ -4,11 +4,11 @@
 // conditional formats included (conditionalFormatShift.ts). Pure.
 
 import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
-import { withReferencesShifted, type FormulaHome, type SheetAxisChange } from "../engine/referenceShift";
-import { isDefinedNameSpec, type DefinedNameSpec } from "../engine/definedNames";
+import { withReferencesShifted, type SheetAxisChange } from "../engine/referenceShift";
 import { sheetNameMatching } from "../engine/sheetNames";
 import { shiftedConditionalFormats } from "./conditionalFormatShift";
-import { formulaIn, isBlankStored } from "./workbookCells";
+import { withFormulasRewritten } from "./formulaRewrite";
+import { isBlankStored } from "./workbookCells";
 import type { SpreadsheetSheet, StorableCell } from "./types";
 
 const lastOf = (axis: SheetAxisChange["axis"]): number => (axis === "row" ? EXCEL_ROWS : EXCEL_COLUMNS);
@@ -51,33 +51,6 @@ function movedCells(data: SpreadsheetSheet["data"], change: SheetAxisChange): Sp
   return data.map((cells) => spliced(cells, change, (): StorableCell => null));
 }
 
-/** A cell with its formula's references moved; any other cell as it is. */
-function shiftedCell(cell: StorableCell, home: { sheet: string; sheetNames: readonly string[] }, change: SheetAxisChange): StorableCell {
-  const formula = formulaIn(cell);
-  if (formula === null) return cell;
-  const shifted = withReferencesShifted(formula, home, change);
-  if (shifted === formula) return cell;
-  return typeof cell === "object" && cell !== null ? { ...cell, v: shifted } : shifted;
-}
-
-/** A definition's references moved as a formula's are; a definition written without = is a constant and stays. */
-function shiftedDefinition(spec: DefinedNameSpec, home: FormulaHome, change: SheetAxisChange): DefinedNameSpec {
-  if (!spec.refersTo.trimStart().startsWith("=")) return spec;
-  const refersTo = withReferencesShifted(spec.refersTo, home, change);
-  return refersTo === spec.refersTo ? spec : { ...spec, refersTo };
-}
-
-/** `sheet` with its cells' formulas, its conditional formats and its names' definitions moved, `data` being its cells after the change. */
-function shiftedSheet(sheet: SpreadsheetSheet, data: SpreadsheetSheet["data"], home: FormulaHome, change: SheetAxisChange): SpreadsheetSheet {
-  const cellsMoved = { ...sheet, data: data.map((cells) => cells.map((cell) => shiftedCell(cell, home, change))) };
-  const formatsMoved =
-    sheet.conditionalFormats === undefined
-      ? cellsMoved
-      : { ...cellsMoved, conditionalFormats: shiftedConditionalFormats(sheet.conditionalFormats, home, change) };
-  if (!Array.isArray(sheet.names)) return formatsMoved;
-  return { ...formatsMoved, names: sheet.names.map((entry) => (isDefinedNameSpec(entry) ? shiftedDefinition(entry, home, change) : entry)) };
-}
-
 /** The workbook after `change`, or why it cannot be made; `change.sheet` is the sheet as written (any case). */
 export function withAxisChange(sheets: readonly SpreadsheetSheet[], change: SheetAxisChange): SpreadsheetSheet[] | string {
   const sheetNames = sheets.map((sheet) => sheet.name);
@@ -87,8 +60,11 @@ export function withAxisChange(sheets: readonly SpreadsheetSheet[], change: Shee
   const problem = target === undefined ? null : changeProblem(target.data, change);
   if (problem !== null) return problem;
   const named = { ...change, sheet: name };
-  return sheets.map((sheet) => {
-    const data = sheet.name === name ? movedCells(sheet.data, named) : sheet.data;
-    return shiftedSheet(sheet, data, { sheet: sheet.name, sheetNames }, named);
-  });
+  const moved = sheets.map((sheet) => (sheet.name === name ? { ...sheet, data: movedCells(sheet.data, named) } : sheet));
+  const rewritten = withFormulasRewritten(moved, (formula, sheet) => withReferencesShifted(formula, { sheet, sheetNames }, named));
+  return rewritten.map((sheet) =>
+    sheet.conditionalFormats === undefined
+      ? sheet
+      : { ...sheet, conditionalFormats: shiftedConditionalFormats(sheet.conditionalFormats, { sheet: sheet.name, sheetNames }, named) },
+  );
 }
