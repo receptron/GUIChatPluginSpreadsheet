@@ -4,6 +4,7 @@ import { executeSpreadsheet } from "../../src/core/plugin.js";
 import { calculatedRange } from "../../src/core/rangeValues.js";
 import { axisRangeOf } from "../../src/core/axisRange.js";
 import { withAxisChange } from "../../src/core/axisEdit.js";
+import { xlsxImportNote } from "../../src/core/xlsxImportNote.js";
 import { hostContext, memoryFiles } from "./memoryFiles.js";
 
 // A reply quotes back what was written, so a long value written anywhere must not make it long.
@@ -39,6 +40,8 @@ const REPLIES: [string, Record<string, unknown>][] = [
   ["a pivot filter field", { sheets: sheetWith({ pivots: [{ ...PIVOT, filters: [{ field: LONG, items: ["a"] }] }] }) }],
   ["a sheet name Excel does not allow", { sheets: [{ name: LONG, data: DATA }] }],
   ["a cell explained on a missing sheet", { sheets: sheetWith({}), explain: [`${LONG}!A1`] }],
+  ["a sheet loaded from CSV text", { sheets: [{ name: LONG, csv: { text: "a,b\n1,2" } }] }],
+  ["a function that does not compile", { sheets: sheetWith({ functions: [{ name: "F".repeat(LONG_LENGTH), params: [], body: "return 1 +" }] }) }],
 ];
 
 const THROWS: [string, Record<string, unknown>][] = [
@@ -85,6 +88,12 @@ describe("a long value written is quoted back cut short", () => {
   it("calculatedRange's errors", async () => {
     assertBounded(await errorText(async () => calculatedRange([{ name: "S", data: DATA }], LONG)));
     assertBounded(await errorText(async () => calculatedRange([{ name: "S", data: DATA }], `'${LONG}'!A1`)));
+  });
+
+  it("the note about an opened .xlsx file", () => {
+    const sheet = { name: LONG, rows: 1, totalRows: 2, columns: 1, formulas: 0, hidden: true, legacyArrays: 0 };
+    const report = { sheets: [sheet], leftOut: [LONG], keptAsValues: { external: 0, table: 0, name: 1 }, definedNames: [LONG], namesRead: [LONG], date1904: false };
+    assertBounded(xlsxImportNote(`artifacts/${LONG}.xlsx`, report, []));
   });
 
   it("a row or column edit's problems", () => {

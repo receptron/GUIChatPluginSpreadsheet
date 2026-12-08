@@ -73,7 +73,7 @@ const DELIMITER_NAMES: Readonly<Record<CsvDelimiter, string>> = { ",": "comma", 
 function loadedNote(sheet: string, delimiter: CsvDelimiter, loaded: ReturnType<typeof csvSheetData>, unclosedQuoteLine: number | null): string {
   const columns = Math.max(0, ...loaded.data.map((row) => row.length));
   const sentences = [
-    ` Sheet "${sheet}" was loaded from CSV (${DELIMITER_NAMES[delimiter]}-separated): ${loaded.keptRows} rows, ${columns} columns, row 1 as written.`,
+    ` Sheet "${cutText(sheet)}" was loaded from CSV (${DELIMITER_NAMES[delimiter]}-separated): ${loaded.keptRows} rows, ${columns} columns, row 1 as written.`,
   ];
   if (loaded.totalRows === 0) sentences.push(" The CSV was empty.");
   if (loaded.keptRows < loaded.totalRows) {

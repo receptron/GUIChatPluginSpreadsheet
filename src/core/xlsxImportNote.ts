@@ -3,23 +3,26 @@
 
 import type { FormulaBlocker } from "./xlsxFormulaImport";
 import { MAX_XLSX_CELLS, type ImportedSheetReport, type WorkbookImportReport } from "./xlsxWorkbook";
+import { cutText } from "./cutText";
 
 /** The most names a sentence lists before saying how many more there are. */
 const LISTED_NAMES = 10;
 
+const quotedName = (name: string): string => JSON.stringify(cutText(name));
+
 const quoted = (names: readonly string[]): string => {
-  const listed = names.slice(0, LISTED_NAMES).map((name) => JSON.stringify(name));
+  const listed = names.slice(0, LISTED_NAMES).map(quotedName);
   return names.length > LISTED_NAMES ? `${listed.join(", ")} and ${names.length - LISTED_NAMES} more` : listed.join(", ");
 };
 
 const counted = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
 
 const sheetSummary = (sheet: ImportedSheetReport): string =>
-  `${JSON.stringify(sheet.name)} (${counted(sheet.rows, "row", "rows")}, ${counted(sheet.columns, "column", "columns")}, ${counted(sheet.formulas, "formula", "formulas")})`;
+  `${quotedName(sheet.name)} (${counted(sheet.rows, "row", "rows")}, ${counted(sheet.columns, "column", "columns")}, ${counted(sheet.formulas, "formula", "formulas")})`;
 
 const cutNote = (sheet: ImportedSheetReport): string =>
   sheet.rows < sheet.totalRows
-    ? ` Only the first ${sheet.rows} of the ${sheet.totalRows} rows of sheet ${JSON.stringify(sheet.name)} were loaded: a sheet takes at most ${MAX_XLSX_CELLS} cells from a workbook.`
+    ? ` Only the first ${sheet.rows} of the ${sheet.totalRows} rows of sheet ${quotedName(sheet.name)} were loaded: a sheet takes at most ${MAX_XLSX_CELLS} cells from a workbook.`
     : "";
 
 const BLOCKER_TEXTS: Readonly<Record<FormulaBlocker, string>> = {
@@ -54,7 +57,7 @@ function sheetsNote(report: WorkbookImportReport): string {
 
 /** The reply's sentences about opening `file`. `dropped` are the features the file held that were not kept. */
 export function xlsxImportNote(file: string, report: WorkbookImportReport, dropped: readonly string[]): string {
-  const opened = ` Opened ${file}: ${counted(report.sheets.length, "sheet", "sheets")}, ${report.sheets.map(sheetSummary).join(", ")}.`;
+  const opened = ` Opened ${cutText(file)}: ${counted(report.sheets.length, "sheet", "sheets")}, ${report.sheets.map(sheetSummary).join(", ")}.`;
   const read = new Set(report.namesRead.map((name) => name.toUpperCase()));
   const unusedNames = report.definedNames.filter((name) => !read.has(name.toUpperCase()));
   return [
