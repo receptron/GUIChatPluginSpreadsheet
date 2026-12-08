@@ -13,11 +13,18 @@ import type { CellCoord } from "./sheetHeadings";
 /** The most cells one paste writes, the limit a CSV loads under. */
 export const MAX_PASTE_CELLS = MAX_CSV_CELLS;
 
-/** The clipboard text as rows of cell values; null for an empty field. */
-export const pastedValues = (text: string): (SpreadsheetCellValue | null)[][] => parseCsv(text, "\t").rows.map((fields) => fields.map(csvFieldValue));
+const widthOf = (rows: readonly (readonly unknown[])[]): number => rows.reduce((widest, row) => Math.max(widest, row.length), 0);
+
+/** The clipboard text as a rectangle of cell values, null for an empty field; a short or empty line is a row of the
+ *  block all the same, its missing cells empty, as Excel pastes it. */
+export function pastedValues(text: string): (SpreadsheetCellValue | null)[][] {
+  const rows = parseCsv(text, "\t").rows;
+  const width = widthOf(rows);
+  return rows.map((fields) => Array.from({ length: width }, (_, col) => csvFieldValue(fields[col] ?? "")));
+}
 
 /** How many cells the block covers: its rows by its widest row. */
-export const blockCellCount = (rows: readonly (readonly unknown[])[]): number => rows.length * rows.reduce((widest, row) => Math.max(widest, row.length), 0);
+export const blockCellCount = (rows: readonly (readonly unknown[])[]): number => rows.length * widthOf(rows);
 
 /** The format and style of the cell a paste replaces, which a text paste keeps, as Excel keeps them. */
 function keptLook(replaced: StorableCell | undefined): { f?: string; s?: unknown } {

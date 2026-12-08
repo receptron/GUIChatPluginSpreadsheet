@@ -30,6 +30,16 @@ describe("pastedValues", () => {
     ]);
   });
 
+  it("reads an empty or short line inside the block as a row of it, its missing cells empty", () => {
+    assert.deepEqual(pastedValues("top\n\nbottom"), [["top"], [null], ["bottom"]]);
+    assert.deepEqual(pastedValues("a\tb\nc\r\n\r\nd\te"), [
+      ["a", "b"],
+      ["c", null],
+      [null, null],
+      ["d", "e"],
+    ]);
+  });
+
   it("keeps a quoted cell with a tab, line break or quote in it one cell", () => {
     assert.deepEqual(pastedValues('"a\tb"\t"two\nlines"\t"say ""hi"""'), [["a\tb", "two\nlines", 'say "hi"']]);
   });
@@ -78,6 +88,15 @@ describe("pastedCell", () => {
 });
 
 describe("pasteWrites", () => {
+  it("empties the cell under an empty line of the block, keeping its look", () => {
+    const data: StorableCell[][] = [["x"], [{ v: "old", f: "0.0" }], ["y"]];
+    assert.deepEqual(withCellsWritten(data, pasteWrites(data, pastedValues("top\n\nbottom"), { row: 0, col: 0 })), [
+      [{ v: "top" }],
+      [{ f: "0.0" }],
+      [{ v: "bottom" }],
+    ]);
+  });
+
   it("writes the block from its top-left cell, growing the sheet where it reaches past it", () => {
     const data: StorableCell[][] = [
       [1, 2],
