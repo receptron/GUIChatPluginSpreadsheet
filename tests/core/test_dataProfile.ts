@@ -8,6 +8,8 @@ import { calculatedWorkbook } from "../../src/core/workbookCells.js";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
 import type { SpreadsheetArgs, SpreadsheetSheet, StorableCell } from "../../src/core/types.js";
+import { duplicateRowGroups } from "../../src/core/duplicateRows.js";
+import { pick, seededRandom } from "../engine/seededRandom.js";
 
 const sheet = (rows: StorableCell[][], name = "S"): SpreadsheetSheet => ({ name, data: rows });
 const profileOf = (sheets: SpreadsheetSheet[], request: { sheets: "all" | string[] } = { sheets: "all" }) =>
@@ -70,6 +72,38 @@ describe("dataProfile", () => {
     ]);
     assert.deepEqual(profiled.problems, ['header "Units" is given to more than one column', "column C holds data under a blank header"]);
     assert.deepEqual(repeatedHeaders(["a", "", "", "A", "b", "a"]), ["a"]);
+  });
+
+  it("reports data rows holding the same values, by calculated value, with or without a header", () => {
+    const withHeader = first([
+      sheet([
+        [{ v: "Region" }, { v: "Units" }, { v: "Revenue" }],
+        [{ v: "East" }, { v: 2 }, { v: "=B2*10" }],
+        [{ v: "West" }, { v: 3 }, { v: "=B3*10" }],
+        [{ v: "East" }, { v: 2 }, { v: "=B4*10" }],
+        [{ v: "east" }, { v: 2 }, { v: 20 }],
+        [{ v: "East" }, { v: 2 }, { v: 20 }],
+      ]),
+    ]);
+    assert.deepEqual(withHeader.problems, ["rows 2, 4 and 6 hold the same values"]);
+    const noHeader = first([sheet([[{ v: 1 }, null], [{ v: 2 }, null], [{ v: 1 }, { v: "" }], [null, null], [null, null], [{ v: 2 }]])]);
+    assert.deepEqual(noHeader.problems, ["rows 1 and 3 hold the same values", "rows 2 and 6 hold the same values"]);
+  });
+
+  it("names the first rows of a large group and counts the rest, after the header problems", () => {
+    const rows: StorableCell[][] = [[{ v: "N" }, { v: "N" }], ...Array.from({ length: 8 }, () => [{ v: 1 }, { v: 1 }])];
+    assert.deepEqual(first([sheet(rows)]).problems, ['header "N" is given to more than one column', "rows 2, 3, 4, 5, 6 and 3 more hold the same values"]);
+  });
+
+  it("groups duplicate rows in order, groups by their first row, leaving empty rows out", () => {
+    assert.deepEqual(duplicateRowGroups([]), []);
+    assert.deepEqual(duplicateRowGroups([null, null]), []);
+    assert.deepEqual(duplicateRowGroups([["b"], ["a"], ["b"], ["a"], ["b"]]), [
+      [0, 2, 4],
+      [1, 3],
+    ]);
+    assert.deepEqual(duplicateRowGroups([[1], ["1"], [true], [1]]), [[0, 3]]);
+    assert.deepEqual(duplicateRowGroups([[undefined], [""], [null]]), [[0, 1, 2]]);
   });
 
   it("profiles a limited number of columns and counts the rest", () => {
@@ -184,5 +218,45 @@ describe("presentSpreadsheet with profile", () => {
     const message = await reply({ profile: ["S", 4] });
     assert.match(message, /profile entry 2 is the number 4, not a sheet name\./);
     assert.match(message, /Sheet "S"/);
+  });
+});
+
+// No number written as text: the calculated grid keeps it as text while formulas read its number (#1184).
+const POOL: StorableCell[] = [{ v: 1 }, { v: 2 }, { v: "a" }, { v: "A" }, { v: true }, null, { v: "=1" }, { v: '="a"' }, { v: "" }];
+const DUP_SEED = Number(process.env.DUP_SEED ?? Date.now() % 1_000_000);
+
+describe(`the rows the profile calls duplicates are the ones DROPDUPLICATES drops (seed ${DUP_SEED})`, () => {
+  it("for generated tables", () => {
+    const random = seededRandom(DUP_SEED);
+    Array.from({ length: 300 }).forEach((_, trial) => {
+      const rowCount = 1 + Math.floor(random() * 8);
+      const body = Array.from({ length: rowCount }, () => [{ v: pick(random, [1, 2]) }, pick(random, POOL), pick(random, POOL)]);
+      const table = sheet([[{ v: "A" }, { v: "B" }, { v: "C" }], ...body]);
+      const workbook = calculatedWorkbook([table, sheet([[{ v: `=DROPDUPLICATES(S!A2:C${rowCount + 1})` }]], "D")], NO_CUSTOM_FUNCTIONS);
+      const [profiled] = dataProfile(workbook, { sheets: ["S"] }).sheets;
+      assert.ok(profiled);
+      const dropped = new Set(
+        profiled.problems.flatMap((line) => {
+          const rows = /^rows (.*) hold the same values$/.exec(line)?.[1];
+          return rows === undefined
+            ? []
+            : rows
+                .split(/, | and /)
+                .slice(1)
+                .map(Number);
+        }),
+      );
+      const kept = body.map((_, index) => index + 2).filter((row) => !dropped.has(row));
+      const keptValues = kept.map((row) => workbook.calculated[0]?.[row - 1]?.slice(0, 3).map((value) => (value === null || value === undefined ? "" : value)));
+      const spilled = (workbook.calculated[1] ?? [])
+        .slice(0, kept.length)
+        .map((row) => row.slice(0, 3).map((value) => (value === null || value === undefined ? "" : value)));
+      assert.deepEqual(spilled, keptValues, `trial ${trial}: ${JSON.stringify(body)}`);
+      assert.equal(
+        (workbook.calculated[1] ?? []).filter((row) => row.some((value) => value !== null && value !== undefined && value !== "")).length,
+        kept.length,
+        `trial ${trial}`,
+      );
+    });
   });
 });
