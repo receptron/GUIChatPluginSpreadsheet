@@ -14,7 +14,7 @@ const NEEDS_NAME_PREFIXES = new Set(["LET", "LAMBDA", "MAP", "REDUCE", "SCAN", "
 export const EXCEL_MAX_NESTED_CALLS = 64;
 export const EXCEL_MAX_TEXT_CONSTANT_LENGTH = 255;
 
-const ALWAYS_SAFE = new Set<FormulaNode["kind"]>(["cell", "number", "boolean", "error", "missing", "percent", "array"]);
+const ALWAYS_SAFE = new Set<FormulaNode["kind"]>(["cell", "number", "boolean", "error", "missing", "percent"]);
 const REFERENCE_OPERAND = new Set<FormulaNode["kind"]>(["cell", "call", "spill"]);
 const COMBINED_REFERENCE = new Set([":", " ", ","]);
 const LINE_KINDS: readonly ("column" | "row")[] = ["column", "row"];
@@ -60,7 +60,11 @@ const isLine = (node: FormulaNode): boolean => node.kind === "column" || node.ki
 /** Whether a whole column or row stands under `node` as anything but an end of its range. */
 const holdsLooseLine = (node: FormulaNode): boolean => !(node.kind === "binary" && node.operator === ":") && childrenOf(node).some(isLine);
 
+// Excel refuses an array constant whose rows differ in length (`{1;2,3}`) at entry.
+const isRectangular = (rows: readonly (readonly FormulaNode[])[]): boolean => rows.every((row) => row.length === rows[0].length);
+
 function isSafeKind(node: FormulaNode): boolean {
+  if (node.kind === "array") return isRectangular(node.rows);
   if (ALWAYS_SAFE.has(node.kind) || isLine(node)) return true;
   if (node.kind === "text") return node.value.length <= EXCEL_MAX_TEXT_CONSTANT_LENGTH;
   if (node.kind === "call") return EXCEL_FUNCTION_NAMES.has(node.name) && !NEEDS_NAME_PREFIXES.has(node.name);

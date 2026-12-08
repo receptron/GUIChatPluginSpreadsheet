@@ -70,7 +70,7 @@ describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
     );
   });
 
-  it("refuses range ends on different sheets, unions of values and arrays holding more than constants", () => {
+  it("refuses range ends on different sheets, unions of values and arrays that are ragged or hold more than constants", () => {
     [
       "=SUM(Data!A1:Sheet1!B1)",
       "=SUM(A1:Data!B1)",
@@ -82,6 +82,7 @@ describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
       "=SUM((1,2))",
       "=SUM(A1 1)",
       "={1,NA(),3}",
+      "={1;2,3}",
       "={}",
       "={A1}",
       "=SUM(A:INDEX(B1:B2,1))",
