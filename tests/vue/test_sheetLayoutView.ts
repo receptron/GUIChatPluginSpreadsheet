@@ -1,6 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { withoutColumns, withRowHeights } from "../../src/vue/sheetLayoutView.js";
+import * as XLSX from "xlsx";
+import { rowsToLeaveOut, withoutColumns, withRowHeights } from "../../src/vue/sheetLayoutView.js";
+import { TABLE_ID, withHeadings } from "../../src/vue/sheetHeadings.js";
 import { withoutRows } from "../../src/vue/filterView.js";
 import { withRowOrder } from "../../src/vue/sortView.js";
 import { headingColumns, withColumnWidths, withResizeHandles, widthsAtDragStart } from "../../src/vue/columnWidths.js";
@@ -55,5 +57,59 @@ describe("withRowHeights", () => {
       withRowHeights(table, () => undefined),
       table,
     );
+  });
+});
+
+// A title merged across A:D over a row of four cells, drawn as the card draws merges.
+const mergedTitle = (): string => {
+  const sheet = XLSX.utils.aoa_to_sheet([["Title"], [1, 2, 3, 4]]);
+  return withHeadings(
+    XLSX.utils.sheet_to_html({ ...sheet, "!ref": "A1:D2", "!merges": [{ s: { r: 0, c: 0 }, e: { r: 0, c: 3 } }] }, { id: TABLE_ID, editable: false }),
+  );
+};
+const letterCount = (html: string): number => (html.match(/<th scope="col"/g) ?? []).length;
+/** The columns each body row's cells stand in, colspans counted. */
+const rowWidths = (html: string): number[] =>
+  (html.match(/<tr>[\s\S]*?<\/tr>/g) ?? [])
+    .filter((row) => row.includes("<td"))
+    .map((row) => (row.match(/<td[^>]*>/g) ?? []).reduce((sum, td) => sum + Number(/colspan="(\d+)"/.exec(td)?.[1] ?? 1), 0));
+const colspanOf = (html: string, id: string): string | undefined =>
+  new RegExp(`<td[^>]*id="${TABLE_ID}-${id}"[^>]*>`).exec(html)?.[0].match(/colspan="(\d+)"/)?.[1];
+
+describe("withoutColumns over a merged cell", () => {
+  it("narrows the merged cell to the columns of its block that show, so every row stands in as many columns as the letters", () => {
+    const html = withoutColumns(mergedTitle(), (col) => col === 1 || col === 2);
+    assert.equal(colspanOf(html, "A1"), "2");
+    assert.deepEqual(rowWidths(html), [letterCount(html), letterCount(html)]);
+    assert.equal(letterCount(html), 2);
+  });
+
+  it("keeps the merged cell when its own column is hidden but another of its block shows", () => {
+    const html = withoutColumns(mergedTitle(), (col) => col === 0);
+    assert.equal(colspanOf(html, "A1"), "3");
+    assert.equal(html.includes(`id="${TABLE_ID}-A2"`), false);
+    assert.deepEqual(rowWidths(html), [3, 3]);
+  });
+
+  it("takes the merged cell out with the last column of its block", () => {
+    const html = withoutColumns(mergedTitle(), () => true);
+    assert.equal(html.includes(`id="${TABLE_ID}-A1"`), false);
+  });
+});
+
+describe("rowsToLeaveOut", () => {
+  const block = { top: 2, bottom: 4, left: 0, right: 1 };
+
+  it("draws a hidden row that cuts a block merged across rows, and leaves out the others", () => {
+    assert.deepEqual([...rowsToLeaveOut(new Set([0, 3]), [block])], [0]);
+  });
+
+  it("leaves a block out whole when every row of it is hidden", () => {
+    assert.deepEqual([...rowsToLeaveOut(new Set([2, 3, 4]), [block])], [2, 3, 4]);
+  });
+
+  it("is the hidden rows as they are when no block is merged across rows", () => {
+    assert.deepEqual([...rowsToLeaveOut(new Set([1, 2]), [{ top: 1, bottom: 1, left: 0, right: 3 }])], [1, 2]);
+    assert.deepEqual([...rowsToLeaveOut(new Set(), [block])], []);
   });
 });

@@ -12,6 +12,7 @@ import { readCellStyle, type CellStyle } from "../core/cellStyle";
 import { isRecord } from "../engine/guards";
 import { withCellStylesXml, type SheetStyles } from "./xlsxStyles";
 import { rewrittenPackage } from "./xlsxPackage";
+import { withMerges } from "./worksheetMerges";
 import { readConditionalFormats, type ConditionalFormat } from "../core/conditionalFormat";
 import { withConditionalFormatsXml } from "./xlsxConditionalFormats";
 import { readSheetLayout, type Freeze, type SheetLayout } from "../core/sheetLayout";
@@ -46,7 +47,7 @@ export function workbookForExcel(sheets: SpreadsheetSheet[], options: DownloadOp
     const { cells, range } = xlsxCells(sheetForExport(sheet, engineSheets, options));
     const ref = range ?? "A1";
     const layout = layoutEntries(readSheetLayout(sheets[index] ?? {}).layout, ref);
-    XLSX.utils.book_append_sheet(workbook, { ...cells, "!ref": ref, ...layout }, sheet.name);
+    XLSX.utils.book_append_sheet(workbook, withMerges({ ...cells, "!ref": ref, ...layout }, sheets[index]?.merges), sheet.name);
   });
   return workbook;
 }
