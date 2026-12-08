@@ -6,12 +6,13 @@
 import type { FileOps } from "gui-chat-protocol";
 // The engine index, not calculator.ts alone: it is what registers the functions.
 import { isRecord } from "../engine/guards";
-import { calculateSheet, normalizeData, parseRangeBounds, parseSingleCellRef, type SheetData, type StoredCellValue } from "../engine";
+import { calculateSheet, parseRangeBounds, parseSingleCellRef, type StoredCellValue } from "../engine";
 import { calculateWith, loadCustomFunctions, NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
 import { isSpreadsheetArtifactPath, toArtifactsRelative } from "./paths";
 import { readSheets } from "./sheetGuards";
 import { sheetIndexMatching } from "../engine/sheetNames";
 import type { SpreadsheetSheet } from "./types";
+import { toEngineSheet } from "./engineSheets";
 
 /** One cell as a chart reads it: a number to plot, a label, or nothing. */
 export type RangeCell = string | number | null;
@@ -67,8 +68,6 @@ export function rangeCellValue(storedCell: unknown, calculated: StoredCellValue 
   if (typeof calculated === "number" && numberFormatOf(storedCell)) return calculated;
   return typeof displayed === "boolean" ? String(displayed).toUpperCase() : displayed;
 }
-
-const toEngineSheet = (sheet: SpreadsheetSheet): SheetData => ({ name: sheet.name, data: normalizeData(sheet.data) });
 
 const rowsOf = ({ startRow, endRow }: Rectangle): number[] => Array.from({ length: endRow - startRow + 1 }, (_, offset) => startRow + offset);
 const colsOf = ({ startCol, endCol }: Rectangle): number[] => Array.from({ length: endCol - startCol + 1 }, (_, offset) => startCol + offset);
