@@ -13,6 +13,8 @@ export type SpreadsheetCellValue = string | number | boolean;
 export interface SpreadsheetCell {
   v: SpreadsheetCellValue; // Value - if string starts with "=", it's a formula
   f?: string; // Format code (e.g., "$#,##0.00", "0.00%", "#,##0")
+  /** Style as written: bold, colours, alignment, border (`readCellStyle` reads it; an unreadable part is ignored). */
+  s?: unknown;
 }
 
 /** A cell as a stored workbook actually holds it. The engine's `normalizeData`
@@ -20,13 +22,19 @@ export interface SpreadsheetCell {
  *  workbook read back off disk cannot promise `{ v }` for every cell. The tool
  *  SCHEMA is deliberately stricter — it says what a caller should emit, not
  *  what an existing file may contain. */
-export type StorableCell = SpreadsheetCell | { v?: null; f?: string } | SpreadsheetCellValue | null;
+export type StorableCell = SpreadsheetCell | { v?: null; f?: string; s?: unknown } | SpreadsheetCellValue | null;
 
 export interface SpreadsheetSheet {
   name: string;
   data: StorableCell[][];
   /** Functions this workbook defines, usable from any of its sheets (#114). */
   functions?: CustomFunctionSpec[];
+  /** Highlight rules, colour scales and data bars, in priority order (conditionalFormat.ts). */
+  conditionalFormats?: unknown;
+  /** Merged blocks, each an A1 range such as `A1:D1`: the block shows its top-left cell, and its other cells are blank (mergedCells.ts). */
+  merges?: string[];
+  /** Pivot tables drawn on the sheet, each recalculated from its source (pivotTables.ts). */
+  pivots?: unknown;
 }
 
 /** `sheets` is the workbook itself, or — when the host gave the plugin
@@ -51,15 +59,24 @@ export interface CsvSheet {
   functions?: CustomFunctionSpec[];
 }
 
+/** An Excel workbook a tool call opens: an .xlsx or .xlsm file under `artifacts/` in the workspace. */
+export interface XlsxSource {
+  file: string;
+}
+
 export interface SpreadsheetArgs {
   title: string;
-  sheets: (SpreadsheetSheet | CsvSheet)[];
+  /** Optional when `xlsx` opens a workbook; then these are added after its sheets. */
+  sheets?: (SpreadsheetSheet | CsvSheet)[];
+  xlsx?: XlsxSource;
   /** Cells whose value the reply explains: `Summary!B4`, or `B4` on the first sheet. */
   explain?: string[];
   /** Cells whose dependents the reply lists: the formula cells that read them, directly or through others. */
   dependents?: string[];
   /** Goal seeks: which value of `changing` makes the formula cell `cell` equal `value`. */
   goalSeek?: { cell: string; value: number; changing: string }[];
+  /** Data tables: the output cells' values for each value of one input cell, or each pair of values of two. */
+  sensitivity?: { cells: string[]; inputs: { cell: string; values: number[] }[] }[];
   /** Sheets whose data the reply profiles: `true` for every sheet, or their names. */
   profile?: boolean | string[];
 }
