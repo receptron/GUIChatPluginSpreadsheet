@@ -7,6 +7,7 @@ import type { BrowserPluginRuntime, SubscribeOptions, ToolResult } from "gui-cha
 import { useSheetFile } from "../../src/vue/useSheetFile";
 import { useEditHistory } from "../../src/vue/useEditHistory";
 import { useMiniEditor } from "../../src/vue/useMiniEditor";
+import { gridSizeOf } from "../../src/vue/editableCell";
 import { isRecord } from "../../src/engine/guards";
 import en from "../../src/lang/en";
 import type { SpreadsheetSheet, SpreadsheetToolData } from "../../src/core/types";
@@ -73,7 +74,13 @@ async function openCard(sheets: SpreadsheetSheet[]) {
     emitUpdate: () => undefined,
   });
   const history = useEditHistory({ editableData: card.editableData, persistSheets: card.persistSheets, afterStep: () => undefined });
-  const editor = useMiniEditor({ editableData: card.editableData, activeSheetIndex, persistSheets: card.persistSheets, recordEdit: history.record });
+  const editor = useMiniEditor({
+    editableData: card.editableData,
+    activeSheetIndex,
+    persistSheets: card.persistSheets,
+    recordEdit: history.record,
+    drawnGrid: () => gridSizeOf(card.resolvedSheets.value[activeSheetIndex.value]?.data ?? []),
+  });
   await card.fetchSheets(false);
   card.followFile(PATH);
   const typeIntoA1 = (text: string) => {
@@ -88,7 +95,7 @@ async function openCard(sheets: SpreadsheetSheet[]) {
     await settle();
     host.agentWrites(agents(), announce);
   };
-  return { host, card, history, typeIntoA1, trialThenAgentWrite };
+  return { host, card, history, editor, typeIntoA1, trialThenAgentWrite };
 }
 
 describe("undo and redo of the card's edits", () => {
@@ -175,5 +182,37 @@ describe("undo and redo of the card's edits", () => {
     typeIntoA1("agent");
     await settle();
     expect(history.canUndo.value).toBe(false);
+  });
+});
+
+const shortRow = (): SpreadsheetSheet[] => [{ name: "S", data: [[{ v: "A" }], [{ v: "B" }, { v: "C" }]] }];
+
+describe("the cell editor on a cell past the end of a short row", () => {
+  it("opens the drawn cell as an empty one, and saves it padding only that row", async () => {
+    const { host, editor } = await openCard(shortRow());
+    editor.openMiniEditor(0, 1);
+    expect(editor.miniEditorOpen.value).toBe(true);
+    expect(editor.miniEditorCell.value).toEqual({ row: 0, col: 1 });
+    expect(editor.miniEditorValue.value).toBe("");
+
+    editor.miniEditorValue.value = "X";
+    editor.saveMiniEditor();
+    await settle();
+    expect(host.file.sheets).toEqual([
+      {
+        name: "S",
+        data: [
+          [{ v: "A" }, { v: "X" }],
+          [{ v: "B" }, { v: "C" }],
+        ],
+      },
+    ]);
+  });
+
+  it("does not open outside the drawn grid", async () => {
+    const { editor } = await openCard(shortRow());
+    editor.openMiniEditor(0, 2);
+    editor.openMiniEditor(2, 0);
+    expect(editor.miniEditorOpen.value).toBe(false);
   });
 });

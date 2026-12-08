@@ -181,6 +181,7 @@ import { useStyledTable } from "./useStyledTable";
 import { useConditionalLooks } from "./useConditionalLooks";
 import { useCellSelection } from "./useCellSelection";
 import { useActiveCalculation } from "./useActiveCalculation";
+import { gridSizeOf } from "./editableCell";
 import { useFind } from "./useFind";
 import { useEditHistory } from "./useEditHistory";
 import { historyShortcut } from "./historyShortcut";
@@ -277,7 +278,13 @@ const {
   closeMiniEditor,
   saveMiniEditor,
   handleKeyboardNavigation,
-} = useMiniEditor({ editableData, activeSheetIndex, persistSheets, recordEdit: (before, after) => editHistory.record(before, after) });
+} = useMiniEditor({
+  editableData,
+  activeSheetIndex,
+  persistSheets,
+  recordEdit: (before, after) => editHistory.record(before, after),
+  drawnGrid: () => gridSizeOf(values.value),
+});
 
 // Undo and redo of the card's edits (useEditHistory.ts); each step is saved like an edit.
 const editHistory = useEditHistory({ editableData, persistSheets, afterStep: showSteppedEdit });
@@ -497,7 +504,6 @@ function handleTableClick(event: MouseEvent) {
     extendSelectionTo(address);
     return;
   }
-  // A plain click starts over even where the editor does not open, such as a cell past a short row.
   clearSelection();
 
   // If editor is closed, open mini editor

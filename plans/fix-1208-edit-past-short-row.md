@@ -19,7 +19,7 @@ stored rows, is drawn but cannot be edited. Excel and Sheets edit such a cell as
 | Click with the JSON editor open (`selectCellInEditor`) | yes | unchanged: a cell with no JSON has nothing to select |
 | Selection, copy, find, filter | read the calculated grid with `?.` | unchanged: already grid-wide |
 | Paste, delete, fill, cell formatting | not in the View | n/a |
-| Undo of a save that pads a row (`cellChanges`) | treats a longer row as a shape change and clears the history | **left out**: a separate rule (what undo of a grown row restores); follow-up issue |
+| Undo of a save that pads a row (`cellChanges`) | treats a longer row as a shape change and clears the history | **left out**: a separate rule (what undo of a grown row restores); follow-up #1212 |
 
 ## Design
 
