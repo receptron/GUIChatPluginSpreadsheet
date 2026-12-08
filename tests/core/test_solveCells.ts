@@ -206,12 +206,12 @@ describe("a solve that finds nothing says why", () => {
     assert.match(solveOne(sheets, { objective: "C1", goal: "min", changing: ["A1:B1"], nonNegative: false }), /S!C1 can fall without limit/);
   });
 
-  it("finds values when each constraint can be met within the feasibility tolerance, and none when not", () => {
-    const within = 1 + SOLVE_LIMITS.feasibility;
-    const beyond = 1 + SOLVE_LIMITS.feasibility * 3;
-    const request = (low: number): SolveRequest => ({ objective: "C1", goal: "max", changing: ["A1:B1"], constraints: ["A1 <= 1", `A1 >= ${low}`, "B1 <= 0"] });
-    assert.match(solveOne(sheets, request(within)), /: optimal .*Every constraint is met\./);
-    assert.match(solveOne(sheets, request(beyond)), /: no solution: no values of the changing cells meet every constraint/);
+  it("for constraints that contradict each other by less than the feasibility tolerance: the tolerance is for rounding, not a wider set", () => {
+    const close = `A1 >= ${1 + SOLVE_LIMITS.feasibility / 2}`;
+    assert.match(
+      solveOne(sheets, { objective: "C1", goal: "max", changing: ["A1:B1"], constraints: ["A1 <= 1", close, "B1 <= 0"] }),
+      /: no solution: no values of the changing cells meet every constraint/,
+    );
   });
 
   it("for whole-number constraints no values meet, though the objective has no limit without them", () => {

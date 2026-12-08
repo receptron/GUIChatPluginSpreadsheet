@@ -5,7 +5,7 @@
 import { solveWhole } from "./branchAndBound";
 import { linearModel, type LinearModel } from "./linearModel";
 import { minimizeConstrained, type ConstrainedValues } from "./augmentedLagrangian";
-import type { LinearProgram, LinearRow } from "./simplex";
+import type { LinearRow } from "./simplex";
 
 export type SolveGoal = "max" | "min" | "value";
 export type Comparison = "<=" | ">=" | "=";
@@ -35,7 +35,8 @@ export type SidedModel = (x: number[]) => SidedValues | null;
 export interface SolveLimits {
   evaluations: number;
   timeMs: number;
-  /** How far a constraint may be violated, relative to its size, and still count as met. */
+  /** How far a constraint may be violated, relative to its size, and still count as met: room for rounding in the
+   *  values a search found, not a widening of the constraints, so a linear program no values meet exactly has no solution. */
   feasibility: number;
 }
 
@@ -97,28 +98,11 @@ function linearObjective(problem: SolveProblem, model: LinearModel, columns: num
 const snapped = (problem: SolveProblem, x: number[]): number[] =>
   x.map((value, index) => (problem.whole[index] || problem.binary[index] ? Math.round(value) : value));
 
-/** The program with each row loosened by `slack`: an equality becomes a band of that width either side. */
-function loosened(program: LinearProgram, slack: number): LinearProgram {
-  const rows = program.rows.flatMap((row): LinearRow[] => {
-    if (row.op === "<=") return [{ ...row, rhs: row.rhs + slack }];
-    if (row.op === ">=") return [{ ...row, rhs: row.rhs - slack }];
-    return [
-      { ...row, op: "<=", rhs: row.rhs + slack },
-      { ...row, op: ">=", rhs: row.rhs - slack },
-    ];
-  });
-  return { objective: program.objective, rows };
-}
-
-/** The linear model solved exactly: by the simplex, with branch and bound over the whole variables. A program no
- *  values meet exactly is tried once more with its rows loosened by the feasibility tolerance, which the sides' size
- *  only widens, so values found then still count as meeting every constraint. */
-function solveLinearModel(problem: SolveProblem, model: LinearModel, limits: SolveLimits, evaluations: number, stopped: () => boolean): SolveResult {
+/** The linear model solved exactly: by the simplex, with branch and bound over the whole variables. */
+function solveLinearModel(problem: SolveProblem, model: LinearModel, evaluations: number, stopped: () => boolean): SolveResult {
   const columns = columnsOf(problem);
   const wholes = columns.filter((_, variable) => problem.whole[variable] === true || problem.binary[variable] === true);
-  const program = { objective: linearObjective(problem, model, columns), rows: linearRows(problem, model, columns) };
-  const exact = solveWhole(program, wholes, stopped);
-  const result = exact.kind === "infeasible" ? solveWhole(loosened(program, limits.feasibility), wholes, stopped) : exact;
+  const result = solveWhole({ objective: linearObjective(problem, model, columns), rows: linearRows(problem, model, columns) }, wholes, stopped);
   if (result.kind !== "optimal") return notFound(result.kind, true, evaluations);
   const x = columns.map((row) => row.reduce((total, weight, column) => total + weight * (result.x[column] ?? 0), 0));
   const solved = snapped(problem, x);
@@ -179,6 +163,6 @@ export function solveProblem(problem: SolveProblem, f: SidedModel, limits: Solve
   const stopped = (): boolean => now() - started >= limits.timeMs;
   const check = linearModel((x) => f(x)?.outputs ?? null, problem.start);
   if (check.kind === "no number") return { kind: "no number", evaluations: check.evaluations };
-  if (check.kind === "linear") return solveLinearModel(problem, check.model, limits, check.evaluations, stopped);
+  if (check.kind === "linear") return solveLinearModel(problem, check.model, check.evaluations, stopped);
   return solveNonlinear(problem, f, limits, stopped, check.evaluations);
 }

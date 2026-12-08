@@ -31,7 +31,7 @@ No new dependency.
 - Methods: Simplex LP with branch and bound, and a bounded local method for nonlinear models. Excel's Evolutionary method is left out.
 - Excel's default "Make Unconstrained Variables Non-Negative" is kept as the default.
 - Integer constraints need a linear model.
-- The feasibility tolerance follows Excel's default constraint precision.
+- The feasibility tolerance follows Excel's default constraint precision, relative to the size of a constraint's sides. It is room for rounding in the values a search found, not a wider feasible set: a linear program that no values meet exactly has no solution.
 
 ## Tests
 
