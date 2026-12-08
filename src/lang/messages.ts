@@ -33,6 +33,18 @@ export interface Messages {
   errorFrom(cell: string): string;
   /** The labels of the status line under a selection of several cells. */
   selectionLabels: SelectionLabels;
+  /** The names of the buttons that take back the card's last edit and make it again. */
+  undo: string;
+  redo: string;
+  /** The button that shows the replace bar under the find box, and the bar's controls. */
+  findReplace: string;
+  replaceWith: string;
+  replace: string;
+  replaceAll: string;
+  matchCase: string;
+  entireCell: string;
+  /** How the last replace went: `replaced` cells, and `refused` formulas left as written because the result would not read. */
+  replaceDone(replaced: number, refused: number): string;
   /** The find box's placeholder and accessible name. */
   find: string;
   /** Which match is current, 1-based, of how many. */
