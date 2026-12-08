@@ -23,18 +23,20 @@ on a coarse grid.
 
 - A pure, exact separation check for the generated data
   (`tests/engine/logitSeparation.ts`): the outcomes are separated (completely or quasi) when
-  some w ≠ 0 has (2y − 1)·xᵀw ≥ 0 on every row. For a full-rank design that set of w is a
-  pointed cone, so if it is not {0} it has an extreme ray, fixed by p − 1 independent rows on
+  some w has (2y − 1)·xᵀw ≥ 0 on every row and > 0 on one. Xw depends only on the column
+  space, so the check first keeps a basis of the columns (exact integer elimination); over a
+  basis that set of w is a pointed cone, so if it is not {0} it has an extreme ray, fixed by p − 1 independent rows on
   which it is 0. The check enumerates those row subsets, takes each one's null direction by
   cofactors, and tests both signs. The generated x lie on a quarter grid, so working in
   quarters keeps every product an exact integer.
-- The two-or-three-x test asserts `#NUM!` exactly when the data are separated, and checks the
-  score, errors and LOGIT.PREDICT on the fitted cases as before.
+- The two-or-three-x test asserts `#NUM!` only when the data are separated or the x are
+  dependent (no unique fit either way), and checks the score, errors and LOGIT.PREDICT on the
+  fitted cases as before; a vanishing score at a finite fit is itself proof the data are not
+  separated.
 - The determinant helpers move into that file, shared with the fit checks.
 - A pure-rule test pins the check on hand-built cases both ways, and against the one-x rule
-  on generated one-x data whose x varies
-  (the check assumes a design of full rank).
-
+  on generated one-x data whose x varies (the one-x rule counts an x that never varies as
+  separated, a tie; the general check does not, since no row is strictly on one side).
 - Widening found a second flake in the same file: the single-x test requires both kinds
   (separated and fitted) among its cases, and a seed's cases can all be fitted. It now checks
   its cases, then more until both kinds have appeared, up to a cap; the first cases are the same
