@@ -17,16 +17,20 @@ failure needs no format code at all:
 ## Root cause
 
 The calculator writes a formula's literals in the evaluator's form (`internalLiterals`: a `"` inside text
-becomes `\"`) before it evaluates it. `evaluateKeepingBlanks` then runs two sheet passes again on that
-text, `withSheetedChainsWritten` and `withSheetNamedOnceAtEnds`. Both read literals in Excel's form (a
-quote inside doubled), so `"a\"` reads as a closed literal and the rest of the text as formula code: a
-`:` and a `!` after it read as a range chain naming a sheet, and get rewritten.
+becomes `\"`) before it evaluates it. The evaluator then runs passes written for Excel's form on that text again:
+`withSheetedChainsWritten`, `withSheetNamedOnceAtEnds` and `withRangeChainsBounded` in
+`evaluateKeepingBlanks`, and `withSheetNamedOnceAtEnds` after a choosing call or INDEX/OFFSET/INDIRECT is
+resolved (`choiceRanges.ts`, `referenceCalls.ts`). They read a quote inside a literal as doubled, so
+`"a\"` reads as a closed literal and the rest of the text as formula code: a `:` and a `!` after it read
+as a range chain naming a sheet, and get rewritten.
 
 ## Fix
 
-A pure module that reads text in the evaluator's form for these passes: the text with each literal's
-contents blanked (length kept), so Excel's reading of it sees the same literals the evaluator does.
-`evaluateKeepingBlanks` hands that reading to both passes; the text they rewrite stays the original.
+A pure module (`evaluatorFormReading.ts`) that reads text in the evaluator's form for these passes: the
+text with each literal's contents blanked (length kept, sheet names in apostrophes kept), so Excel's
+reading of it sees the same literals the evaluator does, and tokens cut from that reading carrying the
+text's own pieces. Every call site above goes through it; the text the passes rewrite stays the original.
+The passes' Excel-form callers (the calculator before the literals are converted) are unchanged.
 
 Excel's behaviour is not in doubt here: a literal's text is never read as a reference.
 
