@@ -12,9 +12,11 @@ import {
   cursorOver,
   expect,
   FormulaSyntaxError,
+  nextIndex,
   nextIs,
   peek,
   skipLayout,
+  startingAt,
   take,
   takeIf,
   touching,
@@ -58,9 +60,10 @@ function operatorAt(cursor: FormulaCursor, operators: readonly ValueOperator[]):
 function parseLevel(cursor: FormulaCursor, level: number): FormulaNode {
   const operators = BINARY_LEVELS[level];
   if (operators === undefined) return parsePercent(cursor);
+  const begin = nextIndex(cursor);
   let node = parseLevel(cursor, level + 1);
   for (let operator = operatorAt(cursor, operators); operator !== null; operator = operatorAt(cursor, operators)) {
-    node = { kind: "binary", operator, left: node, right: parseLevel(cursor, level + 1) };
+    node = startingAt(cursor, { kind: "binary", operator, left: node, right: parseLevel(cursor, level + 1) }, begin);
   }
   return node;
 }
@@ -68,19 +71,32 @@ function parseLevel(cursor: FormulaCursor, level: number): FormulaNode {
 const parseExpression = (cursor: FormulaCursor): FormulaNode => parseLevel(cursor, 0);
 
 function parsePercent(cursor: FormulaCursor): FormulaNode {
+  const begin = nextIndex(cursor);
   let node = parsePrefixed(cursor);
-  while (takeIf(cursor, "%")) node = { kind: "percent", operand: node };
+  while (takeIf(cursor, "%")) node = startingAt(cursor, { kind: "percent", operand: node }, begin);
   return node;
 }
 
-/** The sign or `@` at the cursor, stepped past; undefined when none stands there. */
-const takePrefix = (cursor: FormulaCursor): PrefixOperator | undefined => PREFIX_OPERATORS.find((operator) => takeIf(cursor, operator));
+interface PlacedPrefix {
+  operator: PrefixOperator;
+  at: number;
+}
+
+/** The sign or `@` at the cursor with its token index, stepped past; undefined when none stands there. */
+function takePrefix(cursor: FormulaCursor): PlacedPrefix | undefined {
+  const at = nextIndex(cursor);
+  const operator = PREFIX_OPERATORS.find((candidate) => takeIf(cursor, candidate));
+  return operator === undefined ? undefined : { operator, at };
+}
 
 /** A run of signs and `@` before an operand, read in a loop so a long run cannot overflow the stack. */
 function parsePrefixed(cursor: FormulaCursor): FormulaNode {
-  const operators: PrefixOperator[] = [];
-  for (let operator = takePrefix(cursor); operator !== undefined; operator = takePrefix(cursor)) operators.push(operator);
-  return operators.reduceRight<FormulaNode>((operand, operator) => ({ kind: "prefix", operator, operand }), parseIntersection(cursor));
+  const operators: PlacedPrefix[] = [];
+  for (let prefix = takePrefix(cursor); prefix !== undefined; prefix = takePrefix(cursor)) operators.push(prefix);
+  return operators.reduceRight<FormulaNode>(
+    (operand, { operator, at }) => startingAt(cursor, { kind: "prefix", operator, operand }, at),
+    parseIntersection(cursor),
+  );
 }
 
 const isReferenceShaped = (node: FormulaNode): boolean => REFERENCE_SHAPED.has(node.kind) || (node.kind === "binary" && REFERENCE_OPERATORS.has(node.operator));
@@ -93,35 +109,52 @@ function intersectionFollows(cursor: FormulaCursor, left: FormulaNode): boolean 
 }
 
 function parseIntersection(cursor: FormulaCursor): FormulaNode {
+  const begin = nextIndex(cursor);
   let node = parseRange(cursor);
-  while (intersectionFollows(cursor, node)) node = { kind: "binary", operator: " ", left: node, right: parseRange(cursor) };
+  while (intersectionFollows(cursor, node)) node = startingAt(cursor, { kind: "binary", operator: " ", left: node, right: parseRange(cursor) }, begin);
   return node;
 }
 
-const rangeEnd = ({ node, bare }: Operand): FormulaNode => (bare ? asRangeEnd(node) : node);
+/** A range's end read at the cursor: a bare name or number as a whole column or row. */
+function rangeEnd(cursor: FormulaCursor, { node, bare }: Operand, begin: number): FormulaNode {
+  return bare ? startingAt(cursor, asRangeEnd(node), begin) : node;
+}
 
 function parseRange(cursor: FormulaCursor): FormulaNode {
+  const begin = nextIndex(cursor);
   const first = parseRangeOperand(cursor);
   if (!nextIs(cursor, ":")) return first.node;
-  let node = rangeEnd(first);
-  while (takeIf(cursor, ":")) node = { kind: "binary", operator: ":", left: node, right: rangeEnd(parseRangeOperand(cursor)) };
+  let node = rangeEnd(cursor, first, begin);
+  while (takeIf(cursor, ":")) {
+    const at = nextIndex(cursor);
+    const right = rangeEnd(cursor, parseRangeOperand(cursor), at);
+    node = startingAt(cursor, { kind: "binary", operator: ":", left: node, right }, begin);
+  }
   return node;
 }
 
 /** An atom with what binds tighter than `:` right after it, nothing between: a spill `#`, or a call on its answer. */
 function parseRangeOperand(cursor: FormulaCursor): Operand {
+  const begin = nextIndex(cursor);
   const operand = parseAtom(cursor);
   if (isOther(touching(cursor), "#")) {
     cursor.at += 1;
-    return { node: { kind: "spill", operand: operand.node }, bare: false };
+    return { node: startingAt(cursor, { kind: "spill", operand: operand.node }, begin), bare: false };
   }
   let node = operand.node;
-  while (isOther(touching(cursor), "(")) node = { kind: "invoke", callee: node, args: parseArguments(cursor) };
+  while (isOther(touching(cursor), "(")) node = startingAt(cursor, { kind: "invoke", callee: node, args: parseArguments(cursor) }, begin);
   return node === operand.node ? operand : { node, bare: false };
 }
 
 function parseAtom(cursor: FormulaCursor): Operand {
   skipLayout(cursor);
+  const begin = cursor.at;
+  const atom = unplacedAtom(cursor);
+  // A group's node is the expression inside its brackets, which records where it starts itself.
+  return isOther(cursor.tokens[begin], "(") ? atom : { ...atom, node: startingAt(cursor, atom.node, begin) };
+}
+
+function unplacedAtom(cursor: FormulaCursor): Operand {
   const sheet = readSheetPrefix(cursor);
   if (sheet !== null) return { node: sheetedReference(cursor, sheet), bare: true };
   const next = take(cursor);
@@ -152,10 +185,12 @@ function functionName(word: string, spelling: FormulaSpelling): string {
   return STORED_FUNCTION_NAMES[unprefixed] ?? unprefixed;
 }
 
-/** A call; `ANCHORARRAY` of one cell is that cell's spill (`A1#`), which a file spells so. */
+/** A call; `ANCHORARRAY` of one cell is that cell's spill (`A1#`), and `SINGLE` of one argument is its `@`, which a
+ *  file spells so. */
 function callNode(name: string, args: FormulaNode[]): FormulaNode {
   const [only] = args;
   if (name === "ANCHORARRAY" && args.length === 1 && only !== undefined && isAnchorCell(only)) return { kind: "spill", operand: only };
+  if (name === "SINGLE" && args.length === 1 && only !== undefined) return { kind: "prefix", operator: "@", operand: only };
   return { kind: "call", name, args };
 }
 
@@ -175,8 +210,9 @@ function parseArguments(cursor: FormulaCursor): FormulaNode[] {
 function bracketed(cursor: FormulaCursor, opener: string): FormulaNode {
   if (opener === "{") return arrayConstant(cursor);
   if (opener !== "(") throw new FormulaSyntaxError(`unexpected ${opener}`);
+  const begin = nextIndex(cursor);
   let node = parseExpression(cursor);
-  while (takeIf(cursor, ",")) node = { kind: "binary", operator: ",", left: node, right: parseExpression(cursor) };
+  while (takeIf(cursor, ",")) node = startingAt(cursor, { kind: "binary", operator: ",", left: node, right: parseExpression(cursor) }, begin);
   expect(cursor, ")");
   return node;
 }
@@ -207,8 +243,8 @@ function arrayElement(cursor: FormulaCursor): FormulaNode {
  * The AST of `body` (a formula without its `=`), or null when Excel's grammar cannot read it. A deep
  * nesting that would overflow the stack is also null.
  */
-export function parseExcelFormula(body: string, spelling: FormulaSpelling = "typed"): FormulaNode | null {
-  const cursor = cursorOver(body, spelling);
+export function parseExcelFormula(body: string, spelling: FormulaSpelling = "typed", starts?: Map<FormulaNode, number>): FormulaNode | null {
+  const cursor = cursorOver(body, spelling, starts);
   try {
     const node = parseExpression(cursor);
     return peek(cursor) === undefined ? node : null;
