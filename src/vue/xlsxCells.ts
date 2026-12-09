@@ -29,7 +29,7 @@ export interface XlsxCell {
 /** A sheet to write: as stored, calculated without display formatting, and as the card shows it. */
 export interface SheetForExport {
   stored: readonly (readonly unknown[])[];
-  values: readonly (readonly CellValue[])[];
+  values: readonly (readonly (CellValue | null)[])[];
   shown: readonly (readonly unknown[])[];
   spills: readonly SpillArea[];
   preferDDMMYYYY: boolean;
@@ -71,7 +71,7 @@ const ENDS_IN_HIGH_SURROGATE = /[\uD800-\uDBFF]$/;
 const withinTextLimit = (text: string): string => text.slice(0, MAX_TEXT_LENGTH).replace(ENDS_IN_HIGH_SURROGATE, "");
 
 /** A calculated value as a typed cell, or null for a blank. */
-export function typedValue(value: CellValue | undefined): XlsxCell | null {
+export function typedValue(value: CellValue | null | undefined): XlsxCell | null {
   if (isSpreadsheetErrorValue(value)) {
     const code = ERROR_CODES[value.code];
     return code === undefined ? { t: "s", v: value.code } : { t: "e", v: code };
@@ -98,7 +98,7 @@ function writtenTextFormat(stored: unknown, serial: number, preferDDMMYYYY: bool
 
 interface FormatSource {
   stored: unknown;
-  value: CellValue | undefined;
+  value: CellValue | null | undefined;
   shown: unknown;
   /** The formula that decides the cell's shown format: its own, or its table's anchor's. */
   formula: string | null;
