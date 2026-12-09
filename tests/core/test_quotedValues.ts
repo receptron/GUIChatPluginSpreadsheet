@@ -57,6 +57,9 @@ const REPLIES: [string, Record<string, unknown>][] = [
   ["a sheet name Excel does not allow", { sheets: [{ name: LONG, data: DATA }] }],
   ["a cell explained on a missing sheet", { sheets: sheetWith({}), explain: [`${LONG}!A1`] }],
   ["a sheet loaded from CSV text", { sheets: [{ name: LONG, csv: { text: "a,b\n1,2" } }] }],
+  ["a solve on a long-named sheet", { sheets: longNamed({}), solve: [{ objective: LONG_CELL("B2"), goal: "max", changing: [LONG_CELL("A1")] }] }],
+  ["a solve constraint", { sheets: sheetWith({}), solve: [{ objective: "S!B2", goal: "max", changing: ["S!A1"], constraints: [LONG] }] }],
+  ["a solve naming a missing long-named sheet", { sheets: sheetWith({}), solve: [{ objective: "S!B2", goal: "max", changing: [LONG_CELL("A1")] }] }],
   ["a function that does not compile", { sheets: sheetWith({ functions: [{ name: "F".repeat(LONG_LENGTH), params: [], body: "return 1 +" }] }) }],
 ];
 
