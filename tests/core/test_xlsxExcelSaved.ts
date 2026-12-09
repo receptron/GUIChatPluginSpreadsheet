@@ -21,12 +21,8 @@ import { readBook } from "./xlsxBooks.js";
 
 const FIXTURES = new URL("./fixtures/xlsx/", import.meta.url);
 
-// Cells Excel answers differently, by file. tables.xlsx: SUBTOTAL(9, ...) over Table4, whose custom filter (`> 20`) now
-// opens as the sheet's view. Row 6 holds 45, which meets it, yet the file hides it: Excel counts it as filtered, a
-// hidden row inside a filtered range, where here it stays hidden by hand and SUBTOTAL 1-11 counts it.
-const KNOWN_DIFFERENCES: Readonly<Record<string, readonly string[]>> = {
-  "tables.xlsx": ["filters!B8", "filters!B10"],
-};
+// Cells Excel answers differently, by file.
+const KNOWN_DIFFERENCES: Readonly<Record<string, readonly string[]>> = {};
 
 /** Whether the engine's answer is the value Excel cached for `cell`. */
 function answersCached(cell: Record<string, unknown>, actual: CellValue | undefined): boolean {

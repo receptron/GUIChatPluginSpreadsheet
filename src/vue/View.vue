@@ -485,7 +485,8 @@ const unfiltered = useActiveCalculation({ resolvedSheets, activeSheetIndex, cust
 const { workbookTexts, storedData } = unfiltered;
 // The texts are read only while a filter is set, so an unfiltered card costs no extra calculation.
 const hiddenRows = computed((): ReadonlySet<number> => (filters.value.size === 0 ? new Set() : hiddenRowsOf(unfiltered.texts.value, filters.value)));
-const shown = useShownCalculation({ resolvedSheets, activeSheetIndex, customFunctions, locale, cardFilteredRows: hiddenRows, unfiltered });
+const cardFilteredRows = computed((): ReadonlySet<number> | null => (filters.value.size === 0 ? null : hiddenRows.value));
+const shown = useShownCalculation({ resolvedSheets, activeSheetIndex, customFunctions, locale, cardFilteredRows, unfiltered });
 const { values, spills, texts } = shown;
 const renderedHtml = useRenderedTable({ resolvedSheets, activeSheetIndex, customFunctions, locale, messages: t, engineSheets: shown.engineSheets });
 // Each cell drawn in its style and its format's colour (styledCells.ts), before sorting moves rows.

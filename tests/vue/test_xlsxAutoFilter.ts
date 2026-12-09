@@ -306,6 +306,27 @@ describe("sheetsAsWritten", () => {
     assert.equal(written[2], sheets[2]);
     assert.equal(sheetsAsWritten(sheets, [{ ref: "A1", filters: [], hiddenRows: [] }])[0], sheets[0]);
   });
+
+  it("counts a row hidden by hand inside the AutoFilter's range as filtered, not one in its header or below it", () => {
+    const hiddenRows = [
+      { first: 0, last: 0 },
+      { first: 5, last: 5 },
+      { first: 8, last: 9 },
+    ];
+    const handHidden: SheetData = { name: "A", data: [], hiddenRows };
+    const [under] = sheetsAsWritten([handHidden], [{ ref: "A1:B9", filters: [], hiddenRows: [2] }]);
+    assert.deepEqual(under?.filteredRows, [
+      { first: 2, last: 2 },
+      { first: 5, last: 5 },
+      { first: 8, last: 8 },
+    ]);
+    assert.deepEqual(under?.hiddenRows, hiddenRows);
+    assert.deepEqual(sheetsAsWritten([handHidden], [{ ref: "A1:B9", filters: [], hiddenRows: [] }])[0]?.filteredRows, [
+      { first: 5, last: 5 },
+      { first: 8, last: 8 },
+    ]);
+    assert.equal(sheetsAsWritten([handHidden], [{ ref: null, filters: [], hiddenRows: [] }])[0], handHidden);
+  });
 });
 
 describe("the answers a filtered download writes", () => {

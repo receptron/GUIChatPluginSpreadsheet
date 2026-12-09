@@ -1,10 +1,13 @@
 // The workbook for the engine with the rows each sheet's filter hides, which SUBTOTAL and AGGREGATE leave out
 // (engine/filteredRows.ts). A filter matches the texts its sheet shows calculated with no row filtered: Excel applies
 // a filter once and calculates the totals after, so a total in a filtered column never decides which rows it hides.
+// While a sheet filters, its rows hidden by hand below the header count as filtered too (engine/filterRangeRows.ts).
 
 import type { SheetData } from "../engine";
 import type { CustomFunctionSet } from "../engine/customFunctions";
 import { filteredSpans } from "../engine/filteredRows";
+import { filteredWithHiddenIn } from "../engine/filterRangeRows";
+import type { RowSpan } from "../engine/types";
 import { engineSheetsOf } from "./engineSheets";
 import { holdsCondition, rowsHiddenByFilters } from "./filterViewRows";
 import { readSheetViews, type ViewColumnFilter } from "./filterViews";
@@ -14,10 +17,16 @@ import type { SpreadsheetSheet } from "./types";
 type Texts = readonly (readonly string[])[];
 type Values = readonly (readonly unknown[])[];
 
-/** `engineSheets` with `rowsBySheet[index]` as each sheet's filtered rows; a sheet with none is as it was. */
+/** The rows a filter view filters: every row below the header (filterViewRows.ts). */
+const VIEW_ROWS: RowSpan = { first: 1, last: Number.POSITIVE_INFINITY };
+
+/** `engineSheets` with `rowsBySheet[index]` as each sheet's filtered rows, beside the rows it hides by hand below the
+ *  header; a sheet given no rows (no filter) is as it was, and so is one left with no filtered row. */
 export function withFilteredRows(engineSheets: readonly SheetData[], rowsBySheet: readonly (Iterable<number> | undefined)[]): SheetData[] {
   return engineSheets.map((sheet, index) => {
-    const spans = filteredSpans(rowsBySheet[index] ?? []);
+    const rows = rowsBySheet[index];
+    if (rows === undefined) return sheet;
+    const spans = filteredWithHiddenIn(filteredSpans(rows), sheet.hiddenRows, VIEW_ROWS);
     return spans.length === 0 ? sheet : { ...sheet, filteredRows: spans };
   });
 }
