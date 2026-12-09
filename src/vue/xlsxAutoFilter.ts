@@ -28,12 +28,16 @@ export function autoFilterOf(texts: readonly (readonly string[])[], filters: rea
 
 /** `worksheet` with the autoFilter's range and its hidden rows; SheetJS writes both. */
 export function withAutoFilter(worksheet: XLSX.WorkSheet, filter: SheetAutoFilter): XLSX.WorkSheet {
-  const rows: XLSX.RowInfo[] = [...(worksheet["!rows"] ?? [])];
+  // Holes stay holes: SheetJS writes a `<row>` for every entry, and the layout's can reach the sheet's last row.
+  const rows: XLSX.RowInfo[] = [];
+  (worksheet["!rows"] ?? []).forEach((row, index) => {
+    rows[index] = row;
+  });
   filter.hiddenRows.forEach((row) => {
     rows[row] = { ...rows[row], hidden: true };
   });
   const range = filter.ref === null ? {} : { "!autofilter": { ref: filter.ref } };
-  return { ...worksheet, ...range, "!rows": Array.from(rows, (row) => row ?? {}) };
+  return { ...worksheet, ...range, "!rows": rows };
 }
 
 /** The 0-based rows `spans` cover. */
