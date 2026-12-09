@@ -114,6 +114,11 @@ describe("the defined names a download writes", () => {
     );
   });
 
+  it("writes a definition holding a 3-D reference with its sheet range kept", () => {
+    const sheets = [named("Jan", [[1, 10]], [{ name: "Quarter", refersTo: "=SUM(Jan:Mar!A1)+B1" }]), sheet("Feb", [[2]]), sheet("Mar", [[3]])];
+    assert.deepEqual(writtenOf(sheets), ["Quarter = SUM(Jan:Mar!$A$1)+Jan!$B$1"]);
+  });
+
   it("writes none for a workbook without names", () => {
     assert.deepEqual(writtenNames([sheet("Sheet1", DATA)].map(toEngineSheet)), { names: [], seen: [new Set()] });
     assert.deepEqual(downloaded([sheet("Sheet1", DATA)]).Workbook?.Names ?? [], []);
