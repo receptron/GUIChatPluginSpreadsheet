@@ -1,11 +1,12 @@
-// The shown sheet downloaded as a CSV file: its calculated values (or its formulas), quoted as
-// RFC 4180 writes them, with a byte-order mark so Excel opens text beyond ASCII correctly.
+// The shown sheet downloaded as a CSV file: its calculated values, the rows its filters hide left out of SUBTOTAL and
+// AGGREGATE (or its formulas), quoted as RFC 4180 writes them, with a byte-order mark so Excel opens text beyond ASCII correctly.
 
 import type { Ref } from "vue";
 import type { SpreadsheetSheet } from "../core/types";
 import { csvText } from "../core/csvWrite";
 import { prefersDayFirst, type SheetData } from "../engine";
-import { engineSheetsOf } from "../core/engineSheets";
+import { filteredEngineSheetsOf } from "../core/filteredEngineSheets";
+import type { ViewColumnFilter } from "../core/filterViews";
 import type { CustomFunctionSet } from "../engine/customFunctions";
 import { errorMessage as formatErrorMessage } from "../engine/guards";
 import { fileStem, sheetForExport, type DownloadOptions } from "./excelDownload";
@@ -25,7 +26,7 @@ export function csvFileOf(
   title: string | undefined,
   options: DownloadOptions & { withFormulas: boolean },
 ): CsvFile | null {
-  const engineSheets: SheetData[] = engineSheetsOf(sheets);
+  const engineSheets: SheetData[] = filteredEngineSheetsOf(sheets, options.customFunctions, options.filters ?? []);
   const sheet = engineSheets[index];
   if (sheet === undefined) return null;
   const rows = csvRows(sheetForExport(sheet, engineSheets, options), options.withFormulas);
@@ -60,6 +61,8 @@ export interface CsvDownloadSources {
   title: () => string | undefined;
   customFunctions: Ref<CustomFunctionSet>;
   locale: Ref<string>;
+  /** Each sheet's active filter in the workbook's form, whose rows SUBTOTAL and AGGREGATE leave out. */
+  filters?: () => readonly (readonly ViewColumnFilter[])[];
 }
 
 /** The CSV button's click: the shown sheet's values, or with Shift its formulas, through `download`. */
@@ -70,4 +73,5 @@ export const csvDownloadHandler =
       customFunctions: sources.customFunctions.value,
       preferDDMMYYYY: prefersDayFirst(sources.locale.value),
       withFormulas: event.shiftKey,
+      ...(sources.filters === undefined ? {} : { filters: sources.filters() }),
     });

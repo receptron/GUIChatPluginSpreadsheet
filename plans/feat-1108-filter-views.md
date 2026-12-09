@@ -37,8 +37,7 @@ AGGREGATE only with the options that leave hidden rows out (1, 3, 5, 7). The rul
 (`src/engine/filteredRows.ts`), its spans in the engine's `RowSpan`. #1101's hidden-row plumbing (#1182:
 `SheetData.hiddenRows`, `isRowHidden`) landed while this PR was in review. Wiring filtered rows into it runs through
 every calculation path (View, reply, downloads) with a second calculation pass, so it is a follow-up PR of its own
-rather than part of this one. There the rows are found from a calculation without the filter, so a total that reads
-its own column cannot loop. Until then SUBTOTAL and AGGREGATE count the rows a filter hides.
+(#1315, plans/feat-1315-filtered-subtotals.md).
 
 ## Excel download
 

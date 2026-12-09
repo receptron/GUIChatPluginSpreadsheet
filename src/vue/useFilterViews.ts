@@ -9,6 +9,7 @@ import type { SpreadsheetSheet } from "../core/types";
 import { readSheetViews, type FilterView, type SheetViews, type ViewColumnFilter } from "../core/filterViews";
 import { withViewDeleted, withViewSaved } from "../core/filterViewEdit";
 import { filtersInForm } from "../core/filterTextForms";
+import { openingFilters } from "../core/filteredEngineSheets";
 import { NO_FILTER, type FilterState } from "./filterView";
 import type { SortState } from "./sortView";
 import { filtersOfState, stateOfView, viewOfState } from "./filterViewState";
@@ -121,7 +122,7 @@ export function useFilterViews(sources: FilterViewSources) {
   const pick = (name: string | null) => applyView(state, sheetViews.value.views.find((view) => view.name === name) ?? null);
   /** Each sheet's active filter in the workbook's form: the card's own on the shown sheet. What the Excel download writes. */
   const activeFilters = () =>
-    resolvedSheets.value.map((sheet, index) => (index === activeSheetIndex.value ? savedFilters(sources) : (readSheetViews(sheet).active?.filters ?? [])));
+    openingFilters(resolvedSheets.value).map((filters, index) => (index === activeSheetIndex.value ? savedFilters(sources) : filters));
   const save = (name: string) => saveView(state, name);
   const remove = (name: string) => deleteView(state, name);
   return { sheetViews, picked: state.picked, saving: state.saving, pick, save, remove, reopen, activeFilters };
