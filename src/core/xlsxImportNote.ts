@@ -41,17 +41,13 @@ function keptAsValuesNote(report: WorkbookImportReport): string {
   return ` ${parts.join(", ")}${names} could not be kept as formulas here, so those cells hold the values Excel saved and no longer recalculate.`;
 }
 
-/** The sentences about the sheets' own changes: hidden sheets, cut sheets, legacy arrays. */
+/** The sentences about the sheets' own changes: hidden sheets, cut sheets, sheets left out. */
 function sheetsNote(report: WorkbookImportReport): string {
   const hidden = report.sheets.filter((sheet) => sheet.hidden).map((sheet) => sheet.name);
-  const legacy = report.sheets.reduce((total, sheet) => total + sheet.legacyArrays, 0);
   return [
     hidden.length > 0 ? ` Sheets hidden in Excel are shown here: ${quoted(hidden)}.` : "",
     ...report.sheets.map(cutNote),
     report.leftOut.length > 0 ? ` Chart sheets and other sheets without cells were left out: ${quoted(report.leftOut)}.` : "",
-    legacy > 0
-      ? ` ${counted(legacy, "legacy array formula", "legacy array formulas")} (Ctrl+Shift+Enter) over several cells ${legacy === 1 ? "was" : "were"} kept at the top-left cell only: its answer spills from there as far as it reaches, rather than filling the range Excel fixed for it.`
-      : "",
   ].join("");
 }
 

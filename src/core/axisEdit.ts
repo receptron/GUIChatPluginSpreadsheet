@@ -9,6 +9,7 @@ import { sheetNameMatching } from "../engine/sheetNames";
 import { shiftedConditionalFormats } from "./conditionalFormatShift";
 import { withFormulasRewritten } from "./formulaRewrite";
 import { withMergesShifted } from "./mergedCells";
+import { arrayFormulaCut, withArrayFormulasShifted } from "./arrayFormulaShift";
 import { shiftedPivots } from "./pivotShift";
 import { isBlankStored } from "./workbookCells";
 import { cutText } from "./cutText";
@@ -54,11 +55,12 @@ function movedCells(data: SpreadsheetSheet["data"], change: SheetAxisChange): Sp
   return data.map((cells) => spliced(cells, change, (): StorableCell => null));
 }
 
-/** The changed sheet's cells and merges moved; any other sheet as it is. */
+/** The changed sheet's cells, merges and array formulas moved; any other sheet as it is. */
 function movedSheet(sheet: SpreadsheetSheet, change: SheetAxisChange): SpreadsheetSheet {
   if (sheet.name !== change.sheet) return sheet;
   const data = movedCells(sheet.data, change);
-  return sheet.merges === undefined ? { ...sheet, data } : { ...sheet, data, merges: withMergesShifted(sheet.merges, change) };
+  const merged = sheet.merges === undefined ? { ...sheet, data } : { ...sheet, data, merges: withMergesShifted(sheet.merges, change) };
+  return sheet.arrayFormulas === undefined ? merged : { ...merged, arrayFormulas: withArrayFormulasShifted(sheet.arrayFormulas, change) };
 }
 
 /** A sheet's conditional formats and pivots after `change`; a list the sheet does not have stays absent. */
@@ -74,7 +76,7 @@ export function withAxisChange(sheets: readonly SpreadsheetSheet[], change: Shee
   const name = sheetNameMatching(sheetNames, change.sheet);
   if (name === null) return `there is no sheet named "${cutText(change.sheet)}"`;
   const target = sheets[sheetNames.indexOf(name)];
-  const problem = target === undefined ? null : changeProblem(target.data, change);
+  const problem = target === undefined ? null : (changeProblem(target.data, change) ?? arrayFormulaCut(target.arrayFormulas, change));
   if (problem !== null) return problem;
   const named = { ...change, sheet: name };
   const moved = sheets.map((sheet) => movedSheet(sheet, named));
