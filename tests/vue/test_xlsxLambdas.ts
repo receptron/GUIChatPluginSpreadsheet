@@ -12,6 +12,9 @@ import { importedFormula } from "../../src/core/xlsxFormulaImport.js";
 import type { DefinedNameSpec } from "../../src/engine/definedNames.js";
 import { workbookForExcel } from "../../src/vue/excelDownload.js";
 import { writtenNames } from "../../src/vue/xlsxNames.js";
+import { withoutTableNames } from "../../src/vue/xlsxTableNames.js";
+import { excelStoredFormulaWithTables } from "../../src/vue/xlsxTableFormulas.js";
+import { tableSetOf } from "../../src/engine/tables.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { sheet, type Written } from "../core/writtenSheet.js";
 import { readBook } from "../core/xlsxBooks.js";
@@ -186,5 +189,29 @@ describe("a download with named LAMBDAs read back through SheetJS and the import
       ["=HALF(TOTAL(1))", "=DOUBLE(HYP(3,4))"],
     );
     assert.deepEqual(answers(reread), answers(sheets));
+  });
+});
+
+describe("named LAMBDAs beside the tables a download writes", () => {
+  it("keeps a call of a LAMBDA in a formula kept with its structured references", () => {
+    const tables = tableSetOf([{ name: "Data", tables: [{ name: "Sales", range: "A1:A3" }], data: [[{ v: "Amount" }]] }]).tables;
+    const cell = { sheet: "Data", row: 5, col: 0 };
+    const stored = (lambdaNames: ReadonlySet<string>): string | null =>
+      excelStoredFormulaWithTables("Double(SUM(Sales[Amount]))", tables, new Set(["SALES"]), cell, { definedNames: new Set(["DOUBLE"]), lambdaNames });
+    assert.equal(stored(new Set(["DOUBLE"])), "DOUBLE(SUM(Sales[Amount]))");
+    assert.equal(stored(new Set()), null);
+  });
+
+  it("leaves a LAMBDA spelled like a written table out of the names and out of what formulas may call", () => {
+    const written = writtenNames(
+      [
+        named("S", DATA, [
+          { name: "Sales", refersTo: "=LAMBDA(x, x)" },
+          { name: "Double", refersTo: "=LAMBDA(x, x*2)" },
+        ]),
+      ].map(toEngineSheet),
+    );
+    const kept = withoutTableNames(written, new Set(["SALES"]));
+    assert.deepEqual([kept.names.map(({ Name }) => Name), kept.lambdas.map((keys) => [...keys])], [["Double"], [["DOUBLE"]]]);
   });
 });
