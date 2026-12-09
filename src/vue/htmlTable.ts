@@ -2,10 +2,11 @@
 // attributes and shown text, placed on a grid where a merged cell (`colspan` / `rowspan`) takes its top-left place.
 // A fragment holding anything else to show — text outside the table, a second or nested table — is no table. Pure.
 
-// A comment (one left open runs to the end, as a browser reads it), a declaration (`<!DOCTYPE>`, `<![endif]>`), a
-// processing instruction, a tag (quoted attribute values may hold `>`), a run of text, or a stray `<`.
-const TOKEN = /<!--[\s\S]*?(?:-->|$)|<![^>]*>|<\?[^>]*>|<(\/?)([A-Za-z][^\s/>]*)((?:[^>"']|"[^"]*"|'[^']*')*)>|[^<]+|</g;
+import { htmlTokenizer, htmlTokens } from "./htmlTokens";
+
 const ATTRIBUTE = /([^\s=/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
+// Where a style block ends: style text is raw, so the first end tag ends it, wherever it stands.
+const STYLE_END = /<\/style\s*>/gi;
 // Elements whose text is never shown.
 const HIDDEN = new Set(["style", "script", "title", "xml", "template"]);
 const CELL = new Set(["td", "th"]);
@@ -135,10 +136,10 @@ function textRun(scan: Scan, text: string): void {
 /** The rows of the fragment's table, or null when it does not hold exactly one table and nothing else to show. */
 function scannedRows(html: string): TableCell[][] | null {
   const scan: Scan = { rows: [], open: null, tables: 0, depth: 0, hidden: null, stray: false };
-  [...html.matchAll(TOKEN)].forEach(([token, closing, tagName, attributeSource = ""]) => {
+  for (const { start, end, tagName, closing, attributeSource, isText } of htmlTokens(html)) {
     if (tagName !== undefined) (closing ? closeTag : openTag)(scan, tagName.toLowerCase(), attributeSource);
-    else if (!token.startsWith("<") || token === "<") textRun(scan, token);
-  });
+    else if (isText) textRun(scan, html.slice(start, end));
+  }
   closeCell(scan);
   return scan.tables === 1 && scan.depth <= 1 && !scan.stray && scan.rows.length > 0 ? scan.rows : null;
 }
@@ -206,7 +207,22 @@ export function htmlTable(html: string, maxCells = Number.POSITIVE_INFINITY): Ht
   return rows === null ? null : placed(rows, maxCells);
 }
 
-/** The text of the fragment's `<style>` blocks, where Excel names each class's number format. */
+/** The text of the fragment's `<style>` blocks, where Excel names each class's number format: each opened by a
+ *  `style` tag (not one inside a comment or an attribute value) and ended by the next `</style>`. */
 export function styleText(html: string): string {
-  return [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)].map(([, css = ""]) => css).join("\n");
+  const tokenAt = htmlTokenizer(html);
+  const styleEnds = [...html.matchAll(STYLE_END)];
+  const blocks: string[] = [];
+  const walk = { at: 0, nextEnd: 0 };
+  while (walk.at < html.length) {
+    const { end, tagName, closing } = tokenAt(walk.at);
+    walk.at = end;
+    if (closing || tagName?.toLowerCase() !== "style") continue;
+    while ((styleEnds[walk.nextEnd]?.index ?? html.length) < end) walk.nextEnd += 1;
+    const styleEnd = styleEnds[walk.nextEnd];
+    if (styleEnd === undefined) break;
+    blocks.push(html.slice(end, styleEnd.index));
+    walk.at = styleEnd.index + styleEnd[0].length;
+  }
+  return blocks.join("\n");
 }
