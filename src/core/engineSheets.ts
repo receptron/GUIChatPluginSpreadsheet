@@ -9,7 +9,7 @@ import { tableSpecsOf } from "../engine/tables";
 import { hiddenSpans } from "./axisSpans";
 import { readSheetLayout } from "./sheetLayout";
 import type { SpreadsheetSheet } from "./types";
-import { settingsDayFirst, workbookSettingsOf, type WorkbookSettings } from "./workbookSettings";
+import { settingsDayFirst, settingsMonthFirst, workbookSettingsOf, type WorkbookSettings } from "./workbookSettings";
 import { isKnownLocale, localeNumberFormat } from "./localeNumberMarks";
 import { withLocaleNumbers } from "./localeNumberCells";
 
@@ -39,7 +39,8 @@ function settledEngineSheet(sheet: SpreadsheetSheet, settings: WorkbookSettings)
   const { locale } = settings;
   const typed = locale === undefined ? sheet : { ...sheet, data: withLocaleNumbers(sheet.data, localeNumberFormat(locale)) };
   const dayFirst = settingsDayFirst(settings);
-  return { ...toEngineSheet(typed), ...(dayFirst === null ? {} : { preferDDMMYYYY: dayFirst }) };
+  const monthFirst = settingsMonthFirst(settings) ? { monthFirstDates: true } : {};
+  return { ...toEngineSheet(typed), ...(dayFirst === null ? {} : { preferDDMMYYYY: dayFirst }), ...monthFirst };
 }
 
 /** The workbook for the engine, every sheet read as the workbook's settings say (workbookSettings.ts). */

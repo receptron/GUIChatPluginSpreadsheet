@@ -35,6 +35,10 @@ export interface SpreadsheetSheet {
   conditionalFormats?: unknown;
   /** Excel tables on this sheet, which formulas on any sheet name by structure: =SUM(Sales[Amount]) (#1090). */
   tables?: TableSpec[];
+  /** Notes on cells, `{ cell, text, author? }` as written (cellNotes.ts reads them; an unreadable one is left out). */
+  notes?: unknown;
+  /** Data validation rules: lists, checkboxes and input rules, in the order written (dataValidation.ts). */
+  validations?: unknown;
   /** Column widths and hidden columns, row heights and hidden rows, and frozen panes (sheetLayout.ts). */
   columns?: unknown;
   rows?: unknown;

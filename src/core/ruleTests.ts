@@ -33,12 +33,15 @@ function freeName(sheets: readonly SheetData[], index: number): string {
   return tries.find((name) => !taken.has(name.toLowerCase())) ?? `${SCRATCH_NAME}${index}`;
 }
 
-/** The sheet holding rule `format`'s formula moved to every cell of its range; null for a rule with no formula. */
-function ruleSheet(format: ConditionalFormat, index: number, from: RuleSheets): SheetData | null {
-  const { top, left } = format.area;
-  const formula = ruleFormulaOf(format, `${indexToColumn(left)}${top + 1}`);
-  const cells = cellsOf(format.area, from.extent);
-  if (formula === null || cells.length === 0) return null;
+/** A sheet named apart from `from`'s holding `formula`, written for `origin`, moved to each of `cells` (row by row). */
+export function formulaSheet(
+  formula: string,
+  origin: { top: number; left: number },
+  cells: readonly { row: number; col: number }[],
+  from: RuleSheets,
+  index: number,
+): SheetData {
+  const { top, left } = origin;
   const data = Array.from({ length: (cells.at(-1)?.row ?? top) + 1 }, (): SpreadsheetCell[] => []);
   cells.forEach(({ row, col }) => {
     const rowCells = data[row] ?? [];
@@ -49,9 +52,20 @@ function ruleSheet(format: ConditionalFormat, index: number, from: RuleSheets): 
 }
 
 /** The workbook's own date order, as the sheet the rules are on carries it, so a rule's formula reads dates as its sheet does. */
-function dateOrderOf({ sheets, sheetName }: RuleSheets): Pick<SheetData, "preferDDMMYYYY"> {
-  const dayFirst = sheets.find((sheet) => sheet.name === sheetName)?.preferDDMMYYYY;
-  return dayFirst === undefined ? {} : { preferDDMMYYYY: dayFirst };
+function dateOrderOf({ sheets, sheetName }: RuleSheets): Pick<SheetData, "preferDDMMYYYY" | "monthFirstDates"> {
+  const own = sheets.find((sheet) => sheet.name === sheetName);
+  const dayFirst = own?.preferDDMMYYYY === undefined ? {} : { preferDDMMYYYY: own.preferDDMMYYYY };
+  const monthFirst = own?.monthFirstDates === undefined ? {} : { monthFirstDates: own.monthFirstDates };
+  return { ...dayFirst, ...monthFirst };
+}
+
+/** The sheet holding rule `format`'s formula moved to every cell of its range; null for a rule with no formula. */
+function ruleSheet(format: ConditionalFormat, index: number, from: RuleSheets): SheetData | null {
+  const { top, left } = format.area;
+  const formula = ruleFormulaOf(format, `${indexToColumn(left)}${top + 1}`);
+  const cells = cellsOf(format.area, from.extent);
+  if (formula === null || cells.length === 0) return null;
+  return formulaSheet(formula, format.area, cells, from, index);
 }
 
 /** Each rule's answers by rule index, `holds(rule, row, col)` asking whether rule `rule` holds there. */

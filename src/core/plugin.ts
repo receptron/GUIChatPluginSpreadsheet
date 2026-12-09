@@ -26,11 +26,13 @@ import { solveCells, solveCellsNote, type SolveRequest } from "./solveCells";
 import { askedCells, askedGoalSeeks, askedProblemsNote, askedSensitivities, askedSolves } from "./askedRequests";
 import { askedProfile, type ProfileRequest } from "./profileRequest";
 import { conditionalFormatProblems, conditionalFormatProblemsNote } from "./conditionalFormatProblems";
+import { brokenValidations, brokenValidationsNote, validationProblems, validationProblemsNote } from "./validationNotes";
 import { protectionProblems, protectionProblemsNote } from "./protectionProblems";
 import { pivotProblems, pivotProblemsNote } from "./pivotProblems";
 import { pivotAnchorValues } from "./pivotAnchorValues";
 import { dataTableProblems, dataTableProblemsNote } from "./dataTableProblems";
 import { styleProblems, styleProblemsNote } from "./styleProblems";
+import { cellNoteProblems, cellNoteProblemsNote } from "./cellNoteProblems";
 import { sheetLayoutProblems, sheetLayoutProblemsNote } from "./sheetLayoutProblems";
 import { dataProfile } from "./dataProfile";
 import { dataProfileNote } from "./dataProfileNote";
@@ -139,10 +141,12 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
     const styles =
       styleProblemsNote(styleProblems(sheets)) +
       conditionalFormatProblemsNote(conditionalFormatProblems(sheets)) +
+      cellNoteProblemsNote(cellNoteProblems(sheets)) +
       sheetLayoutProblemsNote(sheetLayoutProblems(sheets)) +
       protectionProblemsNote(protectionProblems(sheets)) +
       pivotProblemsNote(pivotProblems(sheets, pivotAnchorValues(sheets, functions))) +
       dataTableProblemsNote(dataTableProblems(sheets));
+    const validations = validationProblemsNote(validationProblems(sheets)) + brokenValidationsNote(brokenValidations(sheets, functions));
     return (
       sheetNames +
       problems +
@@ -150,6 +154,7 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
       tables +
       errors +
       styles +
+      validations +
       unread +
       explained +
       dependents +

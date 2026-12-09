@@ -203,8 +203,15 @@
         v-model:formula="miniEditorFormula"
         v-model:format="miniEditorFormat"
         :cell="miniEditorCell"
+        :note="miniEditorNote"
+        :control="editorControlShown"
+        :chosen="editorChosen"
+        :checked="editorShownValue === true"
+        :message="editorRule?.message"
+        :verdict="miniEditorVerdict"
         :locked="miniEditorLocked"
         @save="saveMiniEditor"
+        @choose="saveChoice"
         @close="closeMiniEditor"
       />
     </template>
@@ -215,6 +222,7 @@
 import { computed, inject, nextTick, ref, shallowRef, watch, onMounted, onUnmounted } from "vue";
 import { PLUGIN_RUNTIME_KEY, type ToolResult } from "gui-chat-protocol/vue";
 import type { SpreadsheetToolData } from "../core/types";
+import { noteAt, readCellNotes, type CellNote } from "../core/cellNotes";
 import { indexToColumn, prefersDayFirst } from "../engine";
 import { applyCellHighlights, clearCellHighlights, highlightFound, highlightRange } from "./cellHighlights";
 import { useAppearance } from "./appearance";
@@ -252,6 +260,10 @@ import { csvDownloadHandler } from "./csvDownload";
 import { useRenderedTable } from "./useRenderedTable";
 import { useStyledTable } from "./useStyledTable";
 import { useConditionalLooks } from "./useConditionalLooks";
+import { useValidation } from "./useValidation";
+import { withMarkedCells } from "./markedCells";
+import { chosenIndex, editorControl, INVALID_ATTRIBUTE, shownValue } from "./validationEditor";
+import { storedValue } from "../core/workbookCells";
 import { useCellSelection } from "./useCellSelection";
 import { useActiveCalculation } from "./useActiveCalculation";
 import { gridSizeOf } from "./editableCell";
@@ -363,11 +375,14 @@ const {
   openMiniEditor,
   closeMiniEditor,
   saveMiniEditor,
+  saveChoice,
+  miniEditorVerdict,
   handleKeyboardNavigation,
 } = useMiniEditor({
   editableData,
   activeSheetIndex,
   persistSheets,
+  verdictOf: (place, cell) => validation.verdictOf(place, cell),
   recordEdit: (before, after) => editHistory.record(before, after),
   drawnGrid: () => gridSizeOf(values.value),
 });
@@ -413,6 +428,13 @@ function closeCellEditor(): boolean {
   return editorWasOpen;
 }
 
+// The note on the cell the editor is open on (cellNotes.ts).
+const miniEditorNote = computed((): CellNote | null => {
+  const cell = miniEditorCell.value;
+  if (!cell) return null;
+  return noteAt(readCellNotes(resolvedSheets.value[activeSheetIndex.value]?.notes).notes, cell.row, cell.col) ?? null;
+});
+
 // Short alias used in the template column header.
 const indexToCol = indexToColumn;
 
@@ -449,6 +471,16 @@ const { values, spills, texts, storedData } = useActiveCalculation({ resolvedShe
 // Each cell drawn in its style and its format's colour (styledCells.ts), before sorting moves rows.
 const looks = useConditionalLooks({ resolvedSheets, activeSheetIndex, customFunctions, locale, values });
 const styledHtml = useStyledTable({ renderedHtml, storedData, values, spills, looks });
+// Data validation (useValidation.ts): cells breaking their rule circled, and the editor's dropdown, checkbox and checks.
+const validation = useValidation({ resolvedSheets, activeSheetIndex, customFunctions, locale, values, editorCell: miniEditorCell, messages: t });
+const { brokenMarks, editorRule, editorChoices } = validation;
+const validatedHtml = computed(() => withMarkedCells(styledHtml.value, INVALID_ATTRIBUTE, brokenMarks.value));
+const editorControlShown = computed(() => editorControl(editorRule.value, editorChoices.value));
+const editorShownValue = computed(() => {
+  const cell = miniEditorCell.value;
+  return cell ? shownValue(storedValue(storedData.value[cell.row]?.[cell.col]), values.value[cell.row]?.[cell.col]) : undefined;
+});
+const editorChosen = computed(() => chosenIndex(editorChoices.value, editorShownValue.value));
 
 // The texts are read only while a filter is set, so an unfiltered card costs no extra calculation.
 const hiddenRows = computed((): ReadonlySet<number> => (filters.value.size === 0 ? new Set() : hiddenRowsOf(texts.value, filters.value)));
@@ -515,8 +547,8 @@ const {
 
 const sortedHtml = computed(() => {
   const sort = sortState.value;
-  if (!sort) return styledHtml.value;
-  return withSortMark(withRowOrder(styledHtml.value, sortedRowOrder(values.value, sort, locale.value)), sort);
+  if (!sort) return validatedHtml.value;
+  return withSortMark(withRowOrder(validatedHtml.value, sortedRowOrder(values.value, sort, locale.value)), sort);
 });
 
 // A column letter's right edge resizes the column on the card only (columnWidths.ts); a sheet's stored widths are where it starts.

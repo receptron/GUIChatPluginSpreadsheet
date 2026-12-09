@@ -17,6 +17,10 @@ import { readConditionalFormats, type ConditionalFormat } from "../core/conditio
 import { withConditionalFormatsXml } from "./xlsxConditionalFormats";
 import { tableSetOf } from "../engine/tables";
 import { cellsWithTablesWritten } from "../engine/structuredReferences";
+import { withNotes } from "./xlsxNotes";
+import { readCellNotes } from "../core/cellNotes";
+import { readValidations, type DataValidation } from "../core/dataValidation";
+import { withValidationsXml } from "./xlsxValidations";
 import { readSheetLayout, type Freeze, type SheetLayout } from "../core/sheetLayout";
 import { columnInfos, rowInfos, withFrozenPane } from "./xlsxSheetLayout";
 import { withDataTablesXml } from "./xlsxDataTables";
@@ -52,16 +56,17 @@ function layoutEntries(layout: SheetLayout, ref: string): Pick<XLSX.WorkSheet, "
   return { ...(cols.length === 0 ? {} : { "!cols": cols }), ...(rows.length === 0 ? {} : { "!rows": rows }) };
 }
 
-/** `sheets` as a SheetJS workbook ready to write. */
+/** `sheets` as a SheetJS workbook ready to write, each with its notes (xlsxNotes.ts). */
 export function workbookForExcel(sheets: SpreadsheetSheet[], options: DownloadOptions): XLSX.WorkBook {
   const workbook = XLSX.utils.book_new();
   const engineSheets: SheetData[] = engineSheetsOf(sheets);
   engineSheets.forEach((sheet, index) => {
     const { cells, range } = xlsxCells(sheetForExport(sheet, engineSheets, options));
-    const ref = range ?? "A1";
-    const layout = layoutEntries(readSheetLayout(sheets[index] ?? {}).layout, ref);
+    // Notes first: one past the data grows the range, and the layout covers the columns and rows it reaches.
+    const noted = withNotes({ ...cells, "!ref": range ?? "A1" }, readCellNotes(sheets[index]?.notes).notes);
+    const layout = layoutEntries(readSheetLayout(sheets[index] ?? {}).layout, noted["!ref"] ?? "A1");
     const protect = protectionOf(sheets[index]) === null ? {} : { "!protect": sheetProtect(allowedActionsOf(sheets[index])) };
-    XLSX.utils.book_append_sheet(workbook, withMerges({ ...cells, "!ref": ref, ...layout, ...protect }, sheets[index]?.merges), sheet.name);
+    XLSX.utils.book_append_sheet(workbook, withMerges({ ...noted, ...layout, ...protect }, sheets[index]?.merges), sheet.name);
   });
   return workbook;
 }
@@ -80,17 +85,19 @@ function stylesOf(sheet: SpreadsheetSheet | undefined, worksheet: XLSX.WorkSheet
     }),
   );
   const looks = withUnlocked(styled, protectionOf(sheet));
-  return { styled: looks, blanks: new Set([...looks.keys()].filter((ref) => worksheet?.[ref] === undefined)) };
+  // A stub carrying only a note (xlsxNotes.ts) has no value either.
+  const isBlank = (ref: string): boolean => worksheet?.[ref] === undefined || worksheet[ref].t === "z";
+  return { styled: looks, blanks: new Set([...looks.keys()].filter(isBlank)) };
 }
 
-/** `worksheet` with a placeholder in each styled blank, which the style patch empties, and its range grown to hold them. */
+/** `worksheet` with a placeholder in each styled blank, which the style patch empties, and its range grown to hold them; a blank's note stays on it. */
 function withPlaceholders(worksheet: XLSX.WorkSheet, blanks: ReadonlySet<string>): XLSX.WorkSheet {
   const range = XLSX.utils.decode_range(worksheet["!ref"] ?? "A1");
   blanks.forEach((ref) => {
     const { r, c } = XLSX.utils.decode_cell(ref);
     range.e = { r: Math.max(range.e.r, r), c: Math.max(range.e.c, c) };
   });
-  const placeholders = Object.fromEntries([...blanks].map((ref) => [ref, { t: "n", v: 0 }]));
+  const placeholders = Object.fromEntries([...blanks].map((ref) => [ref, { ...worksheet[ref], t: "n", v: 0 }]));
   return { ...worksheet, ...placeholders, "!ref": XLSX.utils.encode_range(range) };
 }
 
@@ -107,7 +114,7 @@ function withTableAnchors(worksheet: XLSX.WorkSheet, tables: readonly DataTable[
   return { ...worksheet, ...cells, "!ref": XLSX.utils.encode_range(range) };
 }
 
-/** `sheets` written as .xlsx bytes, each cell in its style and unlocked or not (xlsxStyles.ts), each sheet's conditional formats (xlsxConditionalFormats.ts), data tables (xlsxDataTables.ts) and frozen panes (xlsxSheetLayout.ts). */
+/** `sheets` written as .xlsx bytes, each cell in its style and unlocked or not (xlsxStyles.ts), each sheet's conditional formats (xlsxConditionalFormats.ts), data validation (xlsxValidations.ts), data tables (xlsxDataTables.ts) and frozen panes (xlsxSheetLayout.ts). */
 export function xlsxBytes(sheets: SpreadsheetSheet[], options: DownloadOptions): Uint8Array {
   const workbook = workbookForExcel(sheets, options);
   const tables = drawnTables(sheets);
@@ -119,9 +126,8 @@ export function xlsxBytes(sheets: SpreadsheetSheet[], options: DownloadOptions):
   });
   const written: unknown = XLSX.write(workbook, { type: "array", bookType: "xlsx" });
   const bytes = written instanceof ArrayBuffer ? new Uint8Array(written) : new Uint8Array();
-  const formats = sheets.map(formatsOf);
   const freezes = sheets.map(freezeOf);
-  return rewrittenPackage(bytes, (read) => stylePatch(read, styles, formats, tables, freezes));
+  return rewrittenPackage(bytes, (read) => stylePatch(read, styles, sheets.map(rulesOf), tables, freezes));
 }
 
 /** Each sheet's drawn data tables, in sheet order. */
@@ -130,8 +136,16 @@ function drawnTables(sheets: SpreadsheetSheet[]): DataTable[][] {
   return sheets.map((_, index) => drawn.filter((placed) => placed.sheet === index).map((placed) => placed.table));
 }
 
-/** A sheet's conditional formats that read (conditionalFormat.ts). */
-const formatsOf = (sheet: SpreadsheetSheet): ConditionalFormat[] => readConditionalFormats(sheet.conditionalFormats, normalizeData(sheet.data).length).formats;
+/** A sheet's conditional formats and data validation rules that read (conditionalFormat.ts, dataValidation.ts). */
+interface SheetRules {
+  formats: ConditionalFormat[];
+  validations: DataValidation[];
+}
+
+const rulesOf = (sheet: SpreadsheetSheet): SheetRules => {
+  const rows = normalizeData(sheet.data).length;
+  return { formats: readConditionalFormats(sheet.conditionalFormats, rows).formats, validations: readValidations(sheet.validations, rows).validations };
+};
 
 /** The rows and columns a sheet freezes (sheetLayout.ts). */
 const freezeOf = (sheet: SpreadsheetSheet): Freeze => readSheetLayout(sheet).layout.freeze;
@@ -140,11 +154,11 @@ const freezes = ({ rows, columns }: Freeze): boolean => rows > 0 || columns > 0;
 
 const sheetPath = (index: number): string => `xl/worksheets/sheet${index + 1}.xml`;
 
-/** The rewritten styles and sheet parts, read through `read`, each sheet with its data tables' formulas. */
+/** The rewritten styles and sheet parts, read through `read`, each sheet with its data tables' formulas and data validation. */
 function stylePatch(
   read: (path: string) => string | null,
   styles: readonly SheetStyles[],
-  formats: readonly (readonly ConditionalFormat[])[],
+  rules: readonly SheetRules[],
   tables: readonly (readonly DataTable[])[],
   panes: readonly Freeze[],
 ): ReadonlyMap<string, string> {
@@ -152,8 +166,13 @@ function stylePatch(
   if (stylesXml === null) throw new Error(`The written workbook has no ${STYLES_PATH}`);
   const sheetXmls = styles.map((_, index) => withDataTablesXml(read(sheetPath(index)) ?? "", tables[index] ?? []));
   const styled = withCellStylesXml(stylesXml, sheetXmls, styles);
-  const patched = withConditionalFormatsXml(styled.stylesXml, styled.sheetXmls, formats);
-  const sheetsXml = patched.sheetXmls.map((xml, index) => withFrozenPane(xml, panes[index] ?? { rows: 0, columns: 0 }));
+  const patched = withConditionalFormatsXml(
+    styled.stylesXml,
+    styled.sheetXmls,
+    rules.map(({ formats }) => formats),
+  );
+  const validated = patched.sheetXmls.map((xml, index) => withValidationsXml(xml, rules[index]?.validations ?? []));
+  const sheetsXml = validated.map((xml, index) => withFrozenPane(xml, panes[index] ?? { rows: 0, columns: 0 }));
   return new Map([[STYLES_PATH, patched.stylesXml], ...sheetsXml.map((xml, index): [string, string] => [sheetPath(index), xml])]);
 }
 
@@ -171,15 +190,17 @@ function saveBytes(bytes: Uint8Array, filename: string): void {
 
 /** Whether a sheet has what SheetJS cannot write: cell styles, conditional formats, data tables or frozen panes. */
 const needsMarkupPatch = (sheets: SpreadsheetSheet[]): boolean =>
-  sheets.some((sheet) => stylesOf(sheet, undefined).styled.size > 0 || formatsOf(sheet).length > 0 || freezes(freezeOf(sheet))) ||
-  drawnTables(sheets).some((tables) => tables.length > 0);
+  sheets.some((sheet) => {
+    const { formats, validations } = rulesOf(sheet);
+    return stylesOf(sheet, undefined).styled.size > 0 || formats.length > 0 || validations.length > 0 || freezes(freezeOf(sheet));
+  }) || drawnTables(sheets).some((tables) => tables.length > 0);
 
 /** Download `sheets` as an .xlsx file named after `title` (spreadsheet.xlsx without one). */
 export function downloadWorkbook(sheets: SpreadsheetSheet[], title: string | undefined, options: DownloadOptions): void {
   if (!sheets || sheets.length === 0) return;
   try {
     const filename = `${fileStem(title)}.xlsx`;
-    // A workbook without styles, conditional formats, unlocked cells, data tables or frozen panes is written by SheetJS alone, as it always was.
+    // A workbook without styles, conditional formats, unlocked cells, data tables, frozen panes or data validation is written by SheetJS alone, as it always was.
     if (needsMarkupPatch(sheets)) saveBytes(xlsxBytes(sheets, options), filename);
     else XLSX.writeFile(workbookForExcel(sheets, options), filename);
   } catch (error) {

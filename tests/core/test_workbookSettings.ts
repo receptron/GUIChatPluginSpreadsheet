@@ -8,6 +8,7 @@ import {
   changedSettings,
   settingsChangeOf,
   settingsDayFirst,
+  settingsMonthFirst,
   storedSettingsOf,
   withWorkbookSettings,
   workbookSettingsOf,
@@ -26,6 +27,7 @@ import { ruleTests } from "../../src/core/ruleTests.js";
 import { readConditionalFormats } from "../../src/core/conditionalFormat.js";
 import { calculateSheet } from "../../src/engine/calculator.js";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import { errorCodeOf } from "../../src/engine/spreadsheet-errors.js";
 import type { StorableCell, SpreadsheetSheet } from "../../src/core/types.js";
 import { executeSpreadsheet, pluginCore } from "../../src/core/plugin.js";
 import { hostContext, memoryFiles } from "./memoryFiles.js";
@@ -168,6 +170,22 @@ describe("settingsDayFirst", () => {
   });
 });
 
+describe("settingsMonthFirst", () => {
+  it("is MDY, or with no order an English locale that writes the month first", () => {
+    assert.equal(settingsMonthFirst({}), false);
+    assert.equal(settingsMonthFirst({ dateOrder: "MDY" }), true);
+    assert.equal(settingsMonthFirst({ dateOrder: "MDY", locale: "de-DE" }), true);
+    assert.equal(settingsMonthFirst({ dateOrder: "DMY", locale: "en-US" }), false);
+    assert.equal(settingsMonthFirst({ locale: "en-US" }), true);
+    assert.equal(settingsMonthFirst({ locale: "en" }), true);
+    assert.equal(settingsMonthFirst({ locale: "en_CA" }), true);
+    assert.equal(settingsMonthFirst({ locale: "en-GB" }), false);
+    assert.equal(settingsMonthFirst({ locale: "ja-JP" }), false);
+    assert.equal(settingsMonthFirst({ locale: "de-DE" }), false);
+    assert.equal(settingsMonthFirst({ locale: "eng" }), false);
+  });
+});
+
 describe("a locale's number format", () => {
   it("reads the decimal mark and group separator off the parts", () => {
     assert.deepEqual(numberFormatOfParts(parts(".", ",")), { decimal: ",", thousands: "." });
@@ -244,12 +262,21 @@ describe("calculating under the workbook's settings", () => {
     );
   });
 
-  it("reads it month first otherwise, as without settings: a typed date as March 4, formula text as the engine's default reading has it", () => {
+  it("reads it month first, typed or in formula text, under MDY or a month-first English locale", () => {
+    [{ dateOrder: "MDY" }, { locale: "en-GB", dateOrder: "MDY" }, { locale: "en-US" }].forEach((settings) =>
+      assert.deepEqual(
+        valuesOf(dates(settings))[0]?.[0],
+        Array.from({ length: 4 }, () => MARCH_4_2025),
+        JSON.stringify(settings),
+      ),
+    );
+  });
+
+  it("keeps the engine's default reading without an order or under a year-first locale: typed March 4, formula text refused", () => {
     const unset = valuesOf(dates())[0]?.[0];
     assert.equal(unset?.[0], MARCH_4_2025);
-    [{ dateOrder: "MDY" }, { locale: "en-GB", dateOrder: "MDY" }, { locale: "en-US" }].forEach((settings) =>
-      assert.deepEqual(valuesOf(dates(settings))[0]?.[0], unset, JSON.stringify(settings)),
-    );
+    assert.equal(errorCodeOf(unset?.[1]), "#VALUE!");
+    assert.deepEqual(valuesOf(dates({ locale: "ja-JP" }))[0]?.[0], unset);
   });
 
   it("takes the workbook's date order over the calculation's, and the calculation's without one", () => {
@@ -261,15 +288,20 @@ describe("calculating under the workbook's settings", () => {
   });
 
   it("reads a conditional format's formula in the workbook's order, over the calculation's", () => {
-    const stored: SpreadsheetSheet[] = [{ name: "S", data: [[{ v: 45750 }]], settings: { dateOrder: "DMY" } }];
     const { formats } = readConditionalFormats([{ range: "A1", type: "formula", formula: '=A1=DATEVALUE("03/04/2025")', style: { bold: true } }], 1);
-    const sheets = engineSheetsOf(stored);
-    const holds = ruleTests(
-      formats,
-      { sheetName: "S", sheets, extent: { rows: 1, cols: 1 } },
-      (scratch, all) => calculateSheet(scratch, all, { skipFormatting: true, preferDDMMYYYY: false }).data,
-    );
-    assert.equal(holds(0, 0, 0), true);
+    const cases: [string, number][] = [
+      ["DMY", APRIL_3_2025],
+      ["MDY", MARCH_4_2025],
+    ];
+    cases.forEach(([dateOrder, serial]) => {
+      const sheets = engineSheetsOf([{ name: "S", data: [[{ v: serial }]], settings: { dateOrder } }]);
+      const holds = ruleTests(
+        formats,
+        { sheetName: "S", sheets, extent: { rows: 1, cols: 1 } },
+        (scratch, all) => calculateSheet(scratch, all, { skipFormatting: true, preferDDMMYYYY: dateOrder === "MDY" }).data,
+      );
+      assert.equal(holds(0, 0, 0), true, dateOrder);
+    });
   });
 
   it("reads another sheet's dates in the order the settings on the first sheet give", () => {
