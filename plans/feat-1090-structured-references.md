@@ -44,7 +44,7 @@ sheet written when the table is on another. The header cells are read as stored,
 - `src/engine/structuredReferenceSyntax.ts` — pure: the bracketed part read into items and columns.
 - `src/engine/tables.ts` — pure: the spec shape, the table rules, the column names, the problems.
 - `src/engine/structuredReferences.ts` — pure: a formula's text with its structured references written as A1 references.
-- `calculator.ts`: the hook. `src/core`: the schema and system prompt, the reply's list of tables and problems, `explain` /
+- `calculator.ts`: the hook. `src/core`: the schema (the system prompt is left to #1274), the reply's list of tables and problems, `explain` /
   `dependents` reading through tables, and one `toEngineSheet` carrying the tables to every calculation.
 - `src/vue/excelDownload.ts`: the export's formulas with their structured references written out.
 

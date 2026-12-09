@@ -15,7 +15,7 @@ export const DEPENDENTS_LISTED = 10;
 export const DEPENDENTS_TRACED = 1_000;
 
 /** A place in the workbook. */
-interface Place {
+export interface Place {
   sheet: number;
   row: number;
   col: number;
@@ -28,7 +28,7 @@ interface FormulaCell extends Place {
 }
 
 /** A dependent, with the dependent it reads the asked cell through, or null when it reads it directly. */
-interface Dependent {
+export interface Dependent {
   cell: FormulaCell;
   through: FormulaCell | null;
 }
@@ -164,15 +164,15 @@ function walk(index: ReaderIndex, level: (FormulaCell | Place)[], found: Set<str
   );
 }
 
-/** The dependents of `start`, level by level, at most DEPENDENTS_TRACED of them. */
-function dependentsOf(workbook: Workbook, start: Place): { dependents: Dependent[]; stopped: boolean } {
+/** The dependents of the `starts`, level by level, at most DEPENDENTS_TRACED of them; a start is never its own. */
+export function dependentsOf(workbook: Workbook, starts: Place[]): { dependents: Dependent[]; stopped: boolean } {
   const dependents: Dependent[] = [];
-  const stopped = walk(readerIndex(workbook, formulaCells(workbook)), [start], new Set([keyOf(start)]), dependents);
+  const stopped = walk(readerIndex(workbook, formulaCells(workbook)), starts, new Set(starts.map(keyOf)), dependents);
   return { dependents: dependents.slice(0, DEPENDENTS_TRACED), stopped };
 }
 
 /** One dependent: `Summary!D1 = 11, from =C1/2, through Summary!C1`. */
-function dependentText(workbook: Workbook, { cell, through }: Dependent, ownSheet: string): string {
+export function dependentText(workbook: Workbook, { cell, through }: Dependent, ownSheet: string): string {
   const name = (place: Place): string => cellName(workbook.sheets[place.sheet]?.name ?? "", place.row, place.col, ownSheet);
   const value = valueText(calculatedAt(workbook, cell.sheet, cell.row, cell.col));
   const via = through === null ? "" : `, through ${name(through)}`;
@@ -184,7 +184,7 @@ function dependentsSentence(workbook: Workbook, written: string): string {
   const place = locateCell(workbook, written);
   if (typeof place === "string") return place;
   const asked = cellName(place.ownSheet, place.row, place.col, "");
-  const { dependents, stopped } = dependentsOf(workbook, place);
+  const { dependents, stopped } = dependentsOf(workbook, [place]);
   if (dependents.length === 0) return `No formula cell reads ${asked}.`;
   const count = stopped ? `more than ${DEPENDENTS_TRACED}; the walk stopped there` : `${dependents.length} in all`;
   const listed = dependents.slice(0, DEPENDENTS_LISTED).map((dependent) => dependentText(workbook, dependent, place.ownSheet));

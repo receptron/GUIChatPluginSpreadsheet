@@ -31,7 +31,8 @@ export function sheetForExport(sheet: SheetData, sheets: SheetData[], { customFu
   const calculate = (skipFormatting: boolean) => calculateWith(customFunctions, () => calculateSheet(sheet, sheets, { skipFormatting, preferDDMMYYYY }));
   const raw = calculate(true);
   const stored = cellsWithTablesWritten(sheet.data, sheet.name, tableSetOf(sheets).tables);
-  return { stored, values: raw.data, shown: calculate(false).data, spills: raw.spills ?? [], preferDDMMYYYY };
+  const exported = { stored, values: raw.data, shown: calculate(false).data, spills: raw.spills ?? [], preferDDMMYYYY };
+  return sheet.arrayFormulas === undefined ? exported : { ...exported, arrayFormulas: sheet.arrayFormulas };
 }
 
 /** `sheets` as a SheetJS workbook ready to write. */

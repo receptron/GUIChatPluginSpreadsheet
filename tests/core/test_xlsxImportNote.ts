@@ -10,7 +10,6 @@ const sheet = (name: string, extra: Partial<ImportedSheetReport> = {}): Imported
   columns: 3,
   formulas: 1,
   hidden: false,
-  legacyArrays: 0,
   ...extra,
 });
 const report = (extra: Partial<WorkbookImportReport> = {}): WorkbookImportReport => ({
@@ -35,7 +34,7 @@ describe("xlsxImportNote: the reply about an opened workbook", () => {
     const note = xlsxImportNote(
       "f",
       report({
-        sheets: [sheet("Big", { rows: 10, totalRows: 900, hidden: true, legacyArrays: 2 })],
+        sheets: [sheet("Big", { rows: 10, totalRows: 900, hidden: true })],
         leftOut: ["Chart1"],
         keptAsValues: { external: 1, table: 2, name: 3 },
         definedNames: ["Rate", "Unused"],
@@ -48,7 +47,6 @@ describe("xlsxImportNote: the reply about an opened workbook", () => {
       `Sheets hidden in Excel are shown here: "Big".`,
       `Only the first 10 of the 900 rows of sheet "Big" were loaded: a sheet takes at most ${MAX_XLSX_CELLS} cells from a workbook.`,
       `Chart sheets and other sheets without cells were left out: "Chart1".`,
-      "2 legacy array formulas (Ctrl+Shift+Enter) over several cells were kept at the top-left cell",
       `1 formula reading other workbooks, 2 formulas using Excel tables' structured references, 3 formulas using defined names ("rate") could not be kept as formulas here`,
       `The workbook's defined names are not kept: "Unused".`,
       "The file used the 1904 date system",
