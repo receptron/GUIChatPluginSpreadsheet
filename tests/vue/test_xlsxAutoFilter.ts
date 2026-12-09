@@ -157,4 +157,12 @@ describe("xlsxBytes with an active filter", () => {
       [2, 3, 4, 5],
     );
   });
+
+  it("keeps a sheet's notes beside its filter", () => {
+    const noted: SpreadsheetSheet = { ...SALES, notes: [{ cell: "A2", text: "Biggest region" }] };
+    const read = XLSX.read(xlsxBytes([noted], { ...OPTIONS, filters: [[{ col: 0, shown: ["West"] }]] }), { type: "array" });
+    const sheet = read.Sheets["Sales"];
+    assert.deepEqual(sheet?.["!autofilter"], { ref: "A1:B5" });
+    assert.equal(sheet?.["A2"]?.c?.[0]?.t, "Biggest region");
+  });
 });
