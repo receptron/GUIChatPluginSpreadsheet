@@ -8,6 +8,7 @@ import {
   changedSettings,
   settingsChangeOf,
   settingsDayFirst,
+  settingsMonthFirst,
   storedSettingsOf,
   withWorkbookSettings,
   workbookSettingsOf,
@@ -26,6 +27,7 @@ import { ruleTests } from "../../src/core/ruleTests.js";
 import { readConditionalFormats } from "../../src/core/conditionalFormat.js";
 import { calculateSheet } from "../../src/engine/calculator.js";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import { errorCodeOf } from "../../src/engine/spreadsheet-errors.js";
 import type { StorableCell, SpreadsheetSheet } from "../../src/core/types.js";
 import { executeSpreadsheet, pluginCore } from "../../src/core/plugin.js";
 import { hostContext, memoryFiles } from "./memoryFiles.js";
@@ -168,6 +170,22 @@ describe("settingsDayFirst", () => {
   });
 });
 
+describe("settingsMonthFirst", () => {
+  it("is MDY, or with no order an English locale that writes the month first", () => {
+    assert.equal(settingsMonthFirst({}), false);
+    assert.equal(settingsMonthFirst({ dateOrder: "MDY" }), true);
+    assert.equal(settingsMonthFirst({ dateOrder: "MDY", locale: "de-DE" }), true);
+    assert.equal(settingsMonthFirst({ dateOrder: "DMY", locale: "en-US" }), false);
+    assert.equal(settingsMonthFirst({ locale: "en-US" }), true);
+    assert.equal(settingsMonthFirst({ locale: "en" }), true);
+    assert.equal(settingsMonthFirst({ locale: "en_CA" }), true);
+    assert.equal(settingsMonthFirst({ locale: "en-GB" }), false);
+    assert.equal(settingsMonthFirst({ locale: "ja-JP" }), false);
+    assert.equal(settingsMonthFirst({ locale: "de-DE" }), false);
+    assert.equal(settingsMonthFirst({ locale: "eng" }), false);
+  });
+});
+
 describe("a locale's number format", () => {
   it("reads the decimal mark and group separator off the parts", () => {
     assert.deepEqual(numberFormatOfParts(parts(".", ",")), { decimal: ",", thousands: "." });
@@ -244,12 +262,21 @@ describe("calculating under the workbook's settings", () => {
     );
   });
 
-  it("reads it month first otherwise, as without settings: a typed date as March 4, formula text as the engine's default reading has it", () => {
+  it("reads it month first, typed or in formula text, under MDY or a month-first English locale", () => {
+    [{ dateOrder: "MDY" }, { locale: "en-GB", dateOrder: "MDY" }, { locale: "en-US" }].forEach((settings) =>
+      assert.deepEqual(
+        valuesOf(dates(settings))[0]?.[0],
+        Array.from({ length: 4 }, () => MARCH_4_2025),
+        JSON.stringify(settings),
+      ),
+    );
+  });
+
+  it("keeps the engine's default reading without an order or under a year-first locale: typed March 4, formula text refused", () => {
     const unset = valuesOf(dates())[0]?.[0];
     assert.equal(unset?.[0], MARCH_4_2025);
-    [{ dateOrder: "MDY" }, { locale: "en-GB", dateOrder: "MDY" }, { locale: "en-US" }].forEach((settings) =>
-      assert.deepEqual(valuesOf(dates(settings))[0]?.[0], unset, JSON.stringify(settings)),
-    );
+    assert.equal(errorCodeOf(unset?.[1]), "#VALUE!");
+    assert.deepEqual(valuesOf(dates({ locale: "ja-JP" }))[0]?.[0], unset);
   });
 
   it("takes the workbook's date order over the calculation's, and the calculation's without one", () => {
