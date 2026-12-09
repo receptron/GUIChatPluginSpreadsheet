@@ -31,6 +31,7 @@ import { pivotProblems, pivotProblemsNote } from "./pivotProblems";
 import { pivotAnchorValues } from "./pivotAnchorValues";
 import { dataTableProblems, dataTableProblemsNote } from "./dataTableProblems";
 import { styleProblems, styleProblemsNote } from "./styleProblems";
+import { cellNoteProblems, cellNoteProblemsNote } from "./cellNoteProblems";
 import { sheetLayoutProblems, sheetLayoutProblemsNote } from "./sheetLayoutProblems";
 import { dataProfile } from "./dataProfile";
 import { dataProfileNote } from "./dataProfileNote";
@@ -137,6 +138,7 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
     const styles =
       styleProblemsNote(styleProblems(sheets)) +
       conditionalFormatProblemsNote(conditionalFormatProblems(sheets)) +
+      cellNoteProblemsNote(cellNoteProblems(sheets)) +
       sheetLayoutProblemsNote(sheetLayoutProblems(sheets)) +
       protectionProblemsNote(protectionProblems(sheets)) +
       pivotProblemsNote(pivotProblems(sheets, pivotAnchorValues(sheets, functions))) +

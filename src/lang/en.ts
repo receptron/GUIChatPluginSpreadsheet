@@ -80,6 +80,7 @@ const en: Messages = {
   moveSheetRight: "Move right",
   confirmDeleteSheet: (name) => `Delete the sheet "${name}"? Formulas that refer to it will show #REF!.`,
   sheetEditRefused: (reason) => `Not changed: ${reason}.`,
+  cellNote: "Note",
   headingMenu: (rows) => `Options for ${rows}`,
   insertRowsAbove: (n) => (n === 1 ? "Insert 1 row above" : `Insert ${n} rows above`),
   insertRowsBelow: (n) => (n === 1 ? "Insert 1 row below" : `Insert ${n} rows below`),

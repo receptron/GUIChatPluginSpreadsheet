@@ -80,6 +80,7 @@ const ptBR: Messages = {
   moveSheetRight: "Mover para a direita",
   confirmDeleteSheet: (name) => `Excluir a planilha "${name}"? As fórmulas que se referem a ela mostrarão #REF!.`,
   sheetEditRefused: (reason) => `Não alterado: ${reason}.`,
+  cellNote: "Nota",
   headingMenu: (rows) => `Opções de ${rows}`,
   insertRowsAbove: (n) => (n === 1 ? "Inserir 1 linha acima" : `Inserir ${n} linhas acima`),
   insertRowsBelow: (n) => (n === 1 ? "Inserir 1 linha abaixo" : `Inserir ${n} linhas abaixo`),
