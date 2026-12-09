@@ -118,6 +118,11 @@ describe("protectedSheet", () => {
     assert.deepEqual(opened(xml)?.sheet.protection, { unlocked: ["C1"] });
   });
 
+  it("lets a later <col> set the columns it overlaps with an earlier one", () => {
+    const xml = worksheet(`<sheetProtection sheet="1"/>`, "", `<col min="1" max="3" style="1"/><col min="2" max="2" style="0"/>`);
+    assert.deepEqual(opened(xml)?.sheet.protection, { unlocked: ["A:A", "C:C"] });
+  });
+
   it("names a password and the options it cannot keep", () => {
     const xml = worksheet(
       `<sheetProtection algorithmName="SHA-512" hashValue="x" sheet="1" formatCells="0" sort="0" selectLockedCells="1" pivotTables="1"/>`,

@@ -62,6 +62,16 @@ export function between(runs: readonly Run[], first: number, last: number): Run[
   return inside.map((run): Run => [Math.max(run[0], first), Math.min(run[1], last)]);
 }
 
+/** `spans` that may overlap as disjoint ones, sorted: where they overlap, the later one sets the columns. */
+export function lastWins(spans: readonly Span[]): Span[] {
+  const cuts = [...new Set(spans.flatMap(({ run }) => [run[0], run[1] + 1]))].toSorted((a, b) => a - b);
+  return cuts.slice(0, -1).flatMap((first, index): Span[] => {
+    const setting = spans.findLast(({ run }) => run[0] <= first && first <= run[1]);
+    const last = (cuts[index + 1] ?? first + 1) - 1;
+    return setting === undefined ? [] : [{ run: [first, last], unlocked: setting.unlocked }];
+  });
+}
+
 /** `base` with each of `spans` (disjoint) setting its columns, within `width` columns. */
 export function overlaid(base: readonly Run[], spans: readonly Span[], width: number): Run[] {
   const sorted = spans.filter((span) => span.run[0] < width).sort((a, b) => a.run[0] - b.run[0]);

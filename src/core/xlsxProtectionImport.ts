@@ -6,7 +6,7 @@ import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import { parseSingleCellRef } from "../engine/formulaRefs";
 import { attributesOf, isOn, partName, worksheetParts } from "./xlsxDataTableImport";
 import { elementsOf, markupOf } from "./xmlElements";
-import { overlaid, unlockedRanges, type CellLocks, type Run, type Span } from "./xlsxUnlockedRanges";
+import { lastWins, overlaid, unlockedRanges, type CellLocks, type Run, type Span } from "./xlsxUnlockedRanges";
 import { PROTECTED_ACTIONS } from "./sheetProtection";
 import type { SpreadsheetSheet } from "./types";
 
@@ -124,7 +124,7 @@ function unlockedColumns(markup: string, formats: readonly boolean[]): Run[] {
       : [];
   });
   const base: Run[] = unlockedBy(formats, "0") ? [[0, EXCEL_COLUMNS - 1]] : [];
-  return overlaid(base, styled, EXCEL_COLUMNS);
+  return overlaid(base, lastWins(styled), EXCEL_COLUMNS);
 }
 
 /** A worksheet's locks over the loaded grid: `sheet`'s data rows and columns, and any written cell past them,

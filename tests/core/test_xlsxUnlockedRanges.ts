@@ -3,7 +3,16 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { between, MAX_IMPORTED_UNLOCKED_RANGES, overlaid, unlockedRanges, type CellLocks, type Run } from "../../src/core/xlsxUnlockedRanges.js";
+import {
+  between,
+  lastWins,
+  MAX_IMPORTED_UNLOCKED_RANGES,
+  overlaid,
+  unlockedRanges,
+  type CellLocks,
+  type Run,
+  type Span,
+} from "../../src/core/xlsxUnlockedRanges.js";
 import { readArea } from "../../src/core/conditionalFormat.js";
 import { seededRandom, type Random } from "../engine/seededRandom.js";
 
@@ -63,6 +72,23 @@ describe("between and overlaid", () => {
     assert.deepEqual(overlaid([], [{ run: [2, 4], unlocked: true }], 10), [[2, 4]]);
     assert.deepEqual(overlaid([[0, 1]], [{ run: [2, 2], unlocked: true }], 10), [[0, 2]]);
     assert.deepEqual(overlaid([[0, 9]], [{ run: [8, 20], unlocked: true }], 5), [[0, 4]]);
+  });
+});
+
+describe("lastWins", () => {
+  it("splits overlapping spans so the later one sets the columns they share", () => {
+    const spans = [
+      { run: [0, 5], unlocked: true },
+      { run: [2, 3], unlocked: false },
+      { run: [8, 9], unlocked: true },
+    ] satisfies Span[];
+    assert.deepEqual(lastWins(spans), [
+      { run: [0, 1], unlocked: true },
+      { run: [2, 3], unlocked: false },
+      { run: [4, 5], unlocked: true },
+      { run: [8, 9], unlocked: true },
+    ]);
+    assert.deepEqual(lastWins([]), []);
   });
 });
 
