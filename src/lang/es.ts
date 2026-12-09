@@ -80,6 +80,15 @@ const es: Messages = {
   valueNotSaved: "No se guardó.",
   valueSavedFlagged: "Se guardó y se marcó en la hoja.",
   chooseValue: "Elegir un valor",
+  pivotOpen: (at) => `Tabla dinámica en ${at}`,
+  pivotFieldList: "Campos",
+  pivotFilters: "Filtros",
+  pivotColumns: "Columnas",
+  pivotRows: "Filas",
+  pivotValues: "Valores",
+  pivotDropHere: "Arrastre campos aquí",
+  pivotHint: "Arrastre un campo a un área, o de vuelta a Campos para quitarlo.",
+  pivotFunctionOf: (field) => `Función de ${field}`,
 };
 
 export default es;

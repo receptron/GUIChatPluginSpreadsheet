@@ -79,6 +79,15 @@ const ptBR: Messages = {
   valueNotSaved: "Não foi salvo.",
   valueSavedFlagged: "Foi salvo e está marcado na planilha.",
   chooseValue: "Escolher um valor",
+  pivotOpen: (at) => `Tabela dinâmica em ${at}`,
+  pivotFieldList: "Campos",
+  pivotFilters: "Filtros",
+  pivotColumns: "Colunas",
+  pivotRows: "Linhas",
+  pivotValues: "Valores",
+  pivotDropHere: "Arraste campos para cá",
+  pivotHint: "Arraste um campo para uma área, ou de volta para Campos para removê-lo.",
+  pivotFunctionOf: (field) => `Função de ${field}`,
 };
 
 export default ptBR;

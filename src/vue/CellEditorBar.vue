@@ -37,7 +37,7 @@
 
       <!-- Formula inputs -->
       <template v-if="control.kind === 'fields' && type === 'object'">
-        <input v-model="formula" type="text" :class="FORM_INPUT_CLASSES" :placeholder="t.valueOrFormulaPlaceholder" @keyup.enter="emit('save')" />
+        <FormulaInput v-model="formula" :placeholder="t.valueOrFormulaPlaceholder" :label="t.formulaType" @save="emit('save')" />
         <input v-model="format" type="text" :class="FORM_INPUT_CLASSES" :placeholder="t.formatPlaceholder" @keyup.enter="emit('save')" />
       </template>
 
@@ -62,6 +62,7 @@ import type { CellNote } from "../core/cellNotes";
 import { noteText } from "./noteCells";
 import { asSentence, type EditorControl } from "./validationEditor";
 import type { Verdict } from "./useValidation";
+import FormulaInput from "./FormulaInput.vue";
 import {
   CANCEL_BUTTON_CLASSES,
   CELL_ASIDE_CLASSES,

@@ -134,7 +134,7 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets, v
     writeCell(chosenCell(choice, miniEditorFormat.value));
   }
 
-  function handleKeyboardNavigation(event: KeyboardEvent) {
+  function handleKeyboardNavigation(event: Pick<KeyboardEvent, "key" | "target" | "preventDefault">) {
     if (!miniEditorOpen.value || !miniEditorCell.value) return;
     if (isEditableTarget(event.target)) return;
 

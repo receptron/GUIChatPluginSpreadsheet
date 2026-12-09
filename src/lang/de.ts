@@ -79,6 +79,15 @@ const de: Messages = {
   valueNotSaved: "Er wurde nicht gespeichert.",
   valueSavedFlagged: "Er wurde gespeichert und im Blatt markiert.",
   chooseValue: "Wert auswählen",
+  pivotOpen: (at) => `Pivot bei ${at}`,
+  pivotFieldList: "Felder",
+  pivotFilters: "Filter",
+  pivotColumns: "Spalten",
+  pivotRows: "Zeilen",
+  pivotValues: "Werte",
+  pivotDropHere: "Felder hierher ziehen",
+  pivotHint: "Ziehen Sie ein Feld in einen Bereich oder zurück zu Felder, um es zu entfernen.",
+  pivotFunctionOf: (field) => `Funktion für ${field}`,
 };
 
 export default de;

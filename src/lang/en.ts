@@ -79,6 +79,15 @@ const en: Messages = {
   valueNotSaved: "It was not saved.",
   valueSavedFlagged: "It was saved and is marked on the sheet.",
   chooseValue: "Choose a value",
+  pivotOpen: (at) => `Pivot at ${at}`,
+  pivotFieldList: "Fields",
+  pivotFilters: "Filters",
+  pivotColumns: "Columns",
+  pivotRows: "Rows",
+  pivotValues: "Values",
+  pivotDropHere: "Drag fields here",
+  pivotHint: "Drag a field into an area, or back to Fields to take it out.",
+  pivotFunctionOf: (field) => `Function of ${field}`,
 };
 
 export default en;

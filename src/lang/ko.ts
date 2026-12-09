@@ -77,6 +77,15 @@ const ko: Messages = {
   valueNotSaved: "저장하지 않았습니다.",
   valueSavedFlagged: "저장했으며 시트에 표시했습니다.",
   chooseValue: "값 선택",
+  pivotOpen: (at) => `피벗 ${at}`,
+  pivotFieldList: "필드",
+  pivotFilters: "필터",
+  pivotColumns: "열",
+  pivotRows: "행",
+  pivotValues: "값",
+  pivotDropHere: "여기로 필드를 끌어 놓기",
+  pivotHint: "필드를 영역으로 끌어 놓으세요. 필드 목록으로 되돌리면 빠집니다.",
+  pivotFunctionOf: (field) => `계산 방식: ${field}`,
 };
 
 export default ko;

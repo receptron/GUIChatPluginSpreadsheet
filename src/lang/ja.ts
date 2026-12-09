@@ -77,6 +77,15 @@ const ja: Messages = {
   valueNotSaved: "保存しませんでした。",
   valueSavedFlagged: "保存し、シート上で印を付けました。",
   chooseValue: "値を選択",
+  pivotOpen: (at) => `ピボット ${at}`,
+  pivotFieldList: "フィールド",
+  pivotFilters: "フィルター",
+  pivotColumns: "列",
+  pivotRows: "行",
+  pivotValues: "値",
+  pivotDropHere: "ここにフィールドをドラッグ",
+  pivotHint: "フィールドを領域にドラッグします。フィールドの一覧に戻すと外れます。",
+  pivotFunctionOf: (field) => `集計方法: ${field}`,
 };
 
 export default ja;

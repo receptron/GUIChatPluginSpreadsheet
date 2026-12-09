@@ -79,6 +79,15 @@ const fr: Messages = {
   valueNotSaved: "Elle n'a pas été enregistrée.",
   valueSavedFlagged: "Elle a été enregistrée et est signalée dans la feuille.",
   chooseValue: "Choisir une valeur",
+  pivotOpen: (at) => `Tableau croisé en ${at}`,
+  pivotFieldList: "Champs",
+  pivotFilters: "Filtres",
+  pivotColumns: "Colonnes",
+  pivotRows: "Lignes",
+  pivotValues: "Valeurs",
+  pivotDropHere: "Faites glisser des champs ici",
+  pivotHint: "Faites glisser un champ dans une zone, ou vers Champs pour le retirer.",
+  pivotFunctionOf: (field) => `Fonction de ${field}`,
 };
 
 export default fr;

@@ -92,6 +92,19 @@ export interface Messages {
   valueSavedFlagged: string;
   /** The accessible name of a list cell's dropdown. */
   chooseValue: string;
+  /** The button that opens or closes the field editor of the pivot drawn at `at` (`B2`). */
+  pivotOpen(at: string): string;
+  /** The pivot field editor's list of the source's fields, and its four areas, as Excel's PivotTable Fields pane names them. */
+  pivotFieldList: string;
+  pivotFilters: string;
+  pivotColumns: string;
+  pivotRows: string;
+  pivotValues: string;
+  /** What an empty area of the pivot field editor shows. */
+  pivotDropHere: string;
+  pivotHint: string;
+  /** The label of a value field's function menu. */
+  pivotFunctionOf(field: string): string;
 }
 
 export interface SelectionLabels {
