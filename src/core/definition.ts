@@ -6,6 +6,8 @@ import type { ToolDefinition } from "gui-chat-protocol";
 import { MAX_XLSX_MB } from "./xlsxImport";
 import { MAX_XLSX_CELLS } from "./xlsxWorkbook";
 import { MAX_CSV_CELLS, MAX_CSV_MB } from "./csvImport";
+import { CSV_DECIMAL_MARKS, CSV_GROUP_SEPARATORS } from "./csvNumbers";
+import { MAX_CSV_NA_VALUES } from "./csvOptions";
 import { CONDITIONAL_FORMATS_SCHEMA } from "./conditionalFormatSchema";
 import { PIVOTS_SCHEMA } from "./pivotSchema";
 import { ITERATIVE_CALCULATION_SCHEMA } from "./iterationSchema";
@@ -47,7 +49,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
       sheets: {
         type: "array",
         description:
-          "Sheets to render as spreadsheet tabs. Each sheet includes a name and either a 2D array of cells (rows x columns) in data, or csv to load its cells from a CSV or TSV file. May be left out when xlsx opens a workbook.",
+          "Sheets to render as spreadsheet tabs. Each sheet includes a name and either a 2D array of cells (rows x columns) in data, or csv to load its cells from a CSV or TSV file. May be left out when xlsx opens a workbook. This is for a new workbook: to change a workbook already saved, give path and edits instead.",
         items: {
           type: "object",
           properties: {
@@ -84,7 +86,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
             },
             csv: {
               type: "object",
-              description: `Optional, in place of data: load the sheet's cells from CSV or TSV, e.g. {"file": "artifacts/data/sales.csv"} or {"text": "Region,Sales\\nEast,100\\n"}. Row 1 is the file's first row (its header, if it has one). Quoting follows RFC 4180. A plain number becomes a number and TRUE/FALSE a logical; a date stays its text, which reads as a date; a code with a leading zero (007) or a whole number with more digits than a number keeps exactly (a 20-digit ID) stays text, as does anything else; a field starting with = is a formula, and one starting with an apostrophe before = + - or @ (as spreadsheets guard exported text) is the text after the apostrophe. Formulas on other sheets can read it like any sheet. At most ${MAX_CSV_CELLS.toLocaleString("en-US")} cells are loaded; the reply gives the rows and columns loaded, and says when a file was cut short.`,
+              description: `Optional, in place of data: load the sheet's cells from CSV or TSV, e.g. {"file": "artifacts/data/sales.csv"} or {"text": "Region,Sales\\nEast,100\\n"}. Row 1 is the file's first row (its header, if it has one). Quoting follows RFC 4180. A plain number becomes a number and TRUE/FALSE a logical; a date stays its text, which reads as a date; a code with a leading zero (007) or a whole number with more digits than a number keeps exactly (a 20-digit ID) stays text, as does anything else; a field starting with = is a formula, and one starting with an apostrophe before = + - or @ (as spreadsheets guard exported text) is the text after the apostrophe. Formulas on other sheets can read it like any sheet. At most ${MAX_CSV_CELLS.toLocaleString("en-US")} cells are loaded; the reply gives the rows and columns loaded, and says when a file was cut short. A file's encoding is detected (UTF-8, with or without a byte-order mark, UTF-16 by its mark, else Shift_JIS as Japanese Excel saves it) and the reply says which was read. Options as pandas read_csv names them read files from other locales and reports: e.g. {"file": "artifacts/data/uriage.csv", "encoding": "cp932", "decimal": ",", "thousands": ".", "naValues": ["N/A", "-"], "skipRows": 2, "header": 1}.`,
               properties: {
                 file: {
                   type: "string",
@@ -94,7 +96,41 @@ export const TOOL_DEFINITION: ToolDefinition = {
                 delimiter: {
                   type: "string",
                   enum: [",", "\t", ";", "|"],
-                  description: "Optional. The field separator; detected from the first row when left out (a .tsv file is tab-separated).",
+                  description: "Optional. The field separator; detected from the first row taken when left out (a .tsv file is tab-separated).",
+                },
+                encoding: {
+                  type: "string",
+                  description:
+                    'Optional, for file only. The file\'s encoding, e.g. "utf-8", "shift_jis" or "cp932" (Japanese Excel), "windows-1252", "euc-jp"; detected when left out.',
+                },
+                decimal: {
+                  type: "string",
+                  enum: [...CSV_DECIMAL_MARKS],
+                  description: 'Optional. The decimal mark of numbers in the file: "." (default) or "," (1.234,56).',
+                },
+                thousands: {
+                  type: "string",
+                  enum: [...CSV_GROUP_SEPARATORS],
+                  description:
+                    "Optional. The separator between groups of three digits (1,234 or 1.234 or 1 234), other than decimal; numbers are read without one by default.",
+                },
+                naValues: {
+                  type: "array",
+                  items: { type: "string" },
+                  maxItems: MAX_CSV_NA_VALUES,
+                  description:
+                    'Optional. Fields that mark a missing value, e.g. ["N/A", "-", "なし"]; such a field becomes an empty cell. An empty field is always empty.',
+                },
+                skipRows: {
+                  type: "integer",
+                  minimum: 0,
+                  description: "Optional. How many rows at the top of the file to leave out (a title, notes above the table).",
+                },
+                header: {
+                  type: "integer",
+                  minimum: 1,
+                  description:
+                    "Optional. The row holding the column names, counted from 1 after skipRows; rows above it are left out and its fields stay text (a heading 2024 stays a heading). Without it, row 1 is read like any row.",
                 },
               },
             },
@@ -143,6 +179,36 @@ export const TOOL_DEFINITION: ToolDefinition = {
           file: { type: "string", description: `A .xlsx or .xlsm file under artifacts/ in the workspace (at most ${MAX_XLSX_MB} MB).` },
         },
         required: ["file"],
+      },
+      path: {
+        type: "string",
+        description:
+          "Instead of sheets: the saved workbook to change in place (the artifacts/spreadsheets/….json path a reply named). Give edits with it; every cell they do not name keeps its value, and the same card's file is updated.",
+      },
+      baseVersion: {
+        type: "string",
+        description:
+          "Optional, with path: the version a reply named. The edits are refused, nothing written, when the file has changed since; the reply then gives its current version.",
+      },
+      edits: {
+        type: "array",
+        description:
+          'With path: the changes, applied in order. A cell without a sheet name is on the first sheet. Ops: {"op": "set", "cell": "Data!B2", "v": 5, "f": "0.0%", "s": {"bold": true}} (an omitted v, f or s keeps the cell\'s own; "s": null removes the style); {"op": "setRows", "cell": "Data!B2", "rows": [[{"v": 1}, null]]} (a block from that cell; null leaves a cell as it is); {"op": "clear", "range": "Data!B2:D9"}; {"op": "appendRows", "sheet": "Data", "rows": [[...]]} (from column A, below the last row holding a value); {"op": "addSheet", "name": "Q2", "rows": [[...]]}; {"op": "renameSheet", "sheet": "Old", "name": "New"} (formulas naming it are rewritten); {"op": "deleteSheet", "sheet": "Old"} (references to it become #REF!). Two edits writing the same cell, or writing and clearing it, are refused. When any edit cannot be applied, nothing is written. The reply says what changed and gives the recalculated values of the cells written and of the formula cells reading them.',
+        items: {
+          type: "object",
+          properties: {
+            op: { type: "string", enum: ["set", "setRows", "clear", "appendRows", "addSheet", "renameSheet", "deleteSheet"] },
+            cell: { type: "string" },
+            range: { type: "string" },
+            sheet: { type: "string" },
+            name: { type: "string" },
+            v: { oneOf: [{ type: "string" }, { type: "number" }, { type: "boolean" }] },
+            f: { type: "string" },
+            s: { oneOf: [CELL_STYLE_SCHEMA, { type: "null", description: "Removes the cell's style." }] },
+            rows: { type: "array", items: { type: "array" } },
+          },
+          required: ["op"],
+        },
       },
       explain: {
         type: "array",
@@ -229,4 +295,4 @@ export const TOOL_DEFINITION: ToolDefinition = {
   },
 };
 
-export const SYSTEM_PROMPT = `Use ${TOOL_NAME} whenever the user needs a spreadsheet-style table, multi-step math, or dynamic what-if analysis—do not summarize in text. Build LIVE sheets where every cell is an object {"v": value, "f": format}. For formulas, set "v" to a string starting with "=" (e.g., {"v": "=B2*1.05", "f": "$#,##0.00"}). For dates, use date strings like "01/15/2025" or date formulas like "=TODAY()" or "=DATE(2025,1,15)". The spreadsheet auto-parses common date formats (MM/DD/YYYY, YYYY-MM-DD, DD-MMM-YYYY) into date serial numbers for calculations. Date arithmetic works: "=B2-TODAY()" calculates days between dates. Inside a formula, write a date as DATE(2025,1,15) or a cell reference, not in quotes: as in Excel, "01/15/2025" written in a formula is text, so comparing it with a date cell is FALSE. Never pre-calculate; let the spreadsheet compute using cell refs, functions (SUM, AVERAGE, IF, TODAY, DATE, DATEDIF, etc.), and arithmetic. Standard formats: "$#,##0.00" currency, "#,##0" integer, "0.00%" percent, "0.00" decimal, "MM/DD/YYYY" date, "DD-MMM-YYYY" date, "YYYY-MM-DD" ISO date. Format is optional for plain text/numbers. To work on data that arrives as a CSV or TSV file (an export, a log, an API dump), load it into a sheet with "csv": {"file": "artifacts/…/x.csv"} instead of writing its rows as cells, then build formulas on other sheets that read it. When the user gives an Excel file, open it with "xlsx": {"file": "artifacts/…/book.xlsx"} rather than copying its cells, then add analysis sheets in "sheets". Style the cells people read with "s": bold headers and totals, a fill for the input cells someone may change, borders, alignment, e.g. {"v": "Total", "s": {"bold": true, "border": {"top": "thin"}}}; a format colour shows negatives in red: "#,##0;[Red]-#,##0". Let the sheet point at what matters with "conditionalFormats" rather than fixed fills: a colour scale on a column of rates, data bars on amounts, a rule that highlights what breaks a limit, e.g. {"range": "D2:D20", "type": "formula", "formula": "=$D2>$C2", "style": {"fill": "#FFC7CE", "color": "#9C0006"}}. When an analysis needs a method no built-in function has, define it once in the sheet's "functions" and call it from formulas, rather than pasting a computed number: it then recalculates when the data changes. Google Sheets functions work too, so a formula written from Sheets habit calculates: text and array functions (SPLIT, JOIN, REGEXMATCH, FLATTEN, SORTN, ARRAY_CONSTRAIN, ARRAYFORMULA, QUERY), counting and statistics functions (COUNTUNIQUE, COUNTUNIQUEIFS, ISBETWEEN, AVERAGE.WEIGHTED, MARGINOFERROR), validation functions (ISDATE, ISEMAIL, ISURL), conversion functions (EPOCHTODATE, TO_DATE, TO_PERCENT, TO_DOLLARS, TO_PURE_NUMBER, TO_TEXT), operator functions (ADD, MINUS, MULTIPLY, DIVIDE, EQ, NE, GT, GTE, LT, LTE, UMINUS, UPLUS, UNARY_PERCENT) and complex-number functions (IMLOG, IMTANH, IMCOTH). pandas-style analysis takes one formula too: summary functions (DESCRIBE, VALUECOUNTS, CORRMATRIX, GROUPBY, PIVOTBY), series functions (CUMSUM, CUMPROD, FILLNA, INTERPOLATE, DIFF, PCTCHANGE, ROLLING, SHIFT, RANKS, EMA, ZSCORE, OUTLIERS, AUTOCORREL, DECOMPOSE) over a row or column, binning functions (CUT, QCUT) and table-cleaning functions (DROPNA, DUPLICATED, DROPDUPLICATES), e.g. =DESCRIBE(A1:C100, TRUE), =VALUECOUNTS(B2:B100), =FILLNA(B2:B100, "ffill"), =ROLLING(B2:B100, 7, AVERAGE), =CUT(B2:B100, {0,18,65,120}), =DROPNA(A1:C100, {2,3}, "any", TRUE), =FILTER(A2:C100, DUPLICATED(A2:C100)) to show the rows that repeat. GROUPBY and PIVOTBY take several aggregations at once as a row (or column) of functions, one column (or row) per function under its name, e.g. =GROUPBY(A2:A100, C2:C100, HSTACK(SUM, AVERAGE, COUNT)) for the total, mean and count of each group. Timestamps from logs and APIs take timestamp functions (ISO.TODATE, TZ.CONVERT): =ISO.TODATE(A2) reads ISO 8601 text such as "2024-03-10T12:00:00Z" as the instant in UTC, and =TZ.CONVERT(ISO.TODATE(A2), "UTC", "America/New_York") moves it to a time zone with daylight saving, so grouping events by the user's local day or hour is right all year. Whether a finding could be chance takes one formula as well: significance functions (CORREL.TEST, OLS, OLS.RESID, VIF, LOGIT, LOGIT.PREDICT, TTEST.1SAMP, KRUSKAL.TEST, LEVENE.TEST, BARTLETT.TEST, FISHER.TEST, TUKEY.HSD, CHISQ.CONTINGENCY, CRAMERS.V, PROPORTIONS.ZTEST, MCNEMAR.TEST), e.g. =CORREL.TEST(B2:B100, C2:C100, "spearman"), =LEVENE.TEST(A2:A100, B2:B100, C2:C100), =TUKEY.HSD(A2:A100, B2:B100, C2:C100) for which groups differ, =CHISQ.CONTINGENCY(B3:C6) for whether two categories in a table of counts are related (its p value on the second row), =PROPORTIONS.ZTEST({120,150}, {1000,1000}) for an A/B test of two conversion rates, =OLS(A1:A100, B1:C100, TRUE, TRUE) for each coefficient's t, p and interval, =LOGIT(--(B2:B100>25), C2:C100) for a yes/no outcome (a 0/1 column such as churned, or a condition made one with --), =LOGIT.PREDICT(--(B2:B100>25), C2:C100, {10;40}) for its probability at new x.`;
+export const SYSTEM_PROMPT = `Use ${TOOL_NAME} whenever the user needs a spreadsheet-style table, multi-step math, or dynamic what-if analysis—do not summarize in text. To change a workbook you already made (its reply named its saved path), call ${TOOL_NAME} with that "path" and "edits" naming only the cells and sheets that change, never the whole workbook again: resending it costs the whole workbook and risks changing cells by accident. Build LIVE sheets where every cell is an object {"v": value, "f": format}. For formulas, set "v" to a string starting with "=" (e.g., {"v": "=B2*1.05", "f": "$#,##0.00"}). For dates, use date strings like "01/15/2025" or date formulas like "=TODAY()" or "=DATE(2025,1,15)". The spreadsheet auto-parses common date formats (MM/DD/YYYY, YYYY-MM-DD, DD-MMM-YYYY) into date serial numbers for calculations. Date arithmetic works: "=B2-TODAY()" calculates days between dates. Inside a formula, write a date as DATE(2025,1,15) or a cell reference, not in quotes: as in Excel, "01/15/2025" written in a formula is text, so comparing it with a date cell is FALSE. Never pre-calculate; let the spreadsheet compute using cell refs, functions (SUM, AVERAGE, IF, TODAY, DATE, DATEDIF, etc.), and arithmetic. Standard formats: "$#,##0.00" currency, "#,##0" integer, "0.00%" percent, "0.00" decimal, "MM/DD/YYYY" date, "DD-MMM-YYYY" date, "YYYY-MM-DD" ISO date. Format is optional for plain text/numbers. To work on data that arrives as a CSV or TSV file (an export, a log, an API dump), load it into a sheet with "csv": {"file": "artifacts/…/x.csv"} instead of writing its rows as cells, then build formulas on other sheets that read it. When the user gives an Excel file, open it with "xlsx": {"file": "artifacts/…/book.xlsx"} rather than copying its cells, then add analysis sheets in "sheets". Style the cells people read with "s": bold headers and totals, a fill for the input cells someone may change, borders, alignment, e.g. {"v": "Total", "s": {"bold": true, "border": {"top": "thin"}}}; a format colour shows negatives in red: "#,##0;[Red]-#,##0". Let the sheet point at what matters with "conditionalFormats" rather than fixed fills: a colour scale on a column of rates, data bars on amounts, a rule that highlights what breaks a limit, e.g. {"range": "D2:D20", "type": "formula", "formula": "=$D2>$C2", "style": {"fill": "#FFC7CE", "color": "#9C0006"}}. When an analysis needs a method no built-in function has, define it once in the sheet's "functions" and call it from formulas, rather than pasting a computed number: it then recalculates when the data changes. Google Sheets functions work too, so a formula written from Sheets habit calculates: text and array functions (SPLIT, JOIN, REGEXMATCH, FLATTEN, SORTN, ARRAY_CONSTRAIN, ARRAYFORMULA, QUERY), counting and statistics functions (COUNTUNIQUE, COUNTUNIQUEIFS, ISBETWEEN, AVERAGE.WEIGHTED, MARGINOFERROR), validation functions (ISDATE, ISEMAIL, ISURL), conversion functions (EPOCHTODATE, TO_DATE, TO_PERCENT, TO_DOLLARS, TO_PURE_NUMBER, TO_TEXT), operator functions (ADD, MINUS, MULTIPLY, DIVIDE, EQ, NE, GT, GTE, LT, LTE, UMINUS, UPLUS, UNARY_PERCENT) and complex-number functions (IMLOG, IMTANH, IMCOTH). pandas-style analysis takes one formula too: summary functions (DESCRIBE, VALUECOUNTS, CORRMATRIX, GROUPBY, PIVOTBY), series functions (CUMSUM, CUMPROD, FILLNA, INTERPOLATE, DIFF, PCTCHANGE, ROLLING, SHIFT, RANKS, EMA, ZSCORE, OUTLIERS, AUTOCORREL, DECOMPOSE) over a row or column, binning functions (CUT, QCUT) and table-cleaning functions (DROPNA, DUPLICATED, DROPDUPLICATES), e.g. =DESCRIBE(A1:C100, TRUE), =VALUECOUNTS(B2:B100), =FILLNA(B2:B100, "ffill"), =ROLLING(B2:B100, 7, AVERAGE), =CUT(B2:B100, {0,18,65,120}), =DROPNA(A1:C100, {2,3}, "any", TRUE), =FILTER(A2:C100, DUPLICATED(A2:C100)) to show the rows that repeat. GROUPBY and PIVOTBY take several aggregations at once as a row (or column) of functions, one column (or row) per function under its name, e.g. =GROUPBY(A2:A100, C2:C100, HSTACK(SUM, AVERAGE, COUNT)) for the total, mean and count of each group. Timestamps from logs and APIs take timestamp functions (ISO.TODATE, TZ.CONVERT): =ISO.TODATE(A2) reads ISO 8601 text such as "2024-03-10T12:00:00Z" as the instant in UTC, and =TZ.CONVERT(ISO.TODATE(A2), "UTC", "America/New_York") moves it to a time zone with daylight saving, so grouping events by the user's local day or hour is right all year. Whether a finding could be chance takes one formula as well: significance functions (CORREL.TEST, OLS, OLS.RESID, VIF, LOGIT, LOGIT.PREDICT, TTEST.1SAMP, KRUSKAL.TEST, LEVENE.TEST, BARTLETT.TEST, FISHER.TEST, TUKEY.HSD, CHISQ.CONTINGENCY, CRAMERS.V, PROPORTIONS.ZTEST, MCNEMAR.TEST), e.g. =CORREL.TEST(B2:B100, C2:C100, "spearman"), =LEVENE.TEST(A2:A100, B2:B100, C2:C100), =TUKEY.HSD(A2:A100, B2:B100, C2:C100) for which groups differ, =CHISQ.CONTINGENCY(B3:C6) for whether two categories in a table of counts are related (its p value on the second row), =PROPORTIONS.ZTEST({120,150}, {1000,1000}) for an A/B test of two conversion rates, =OLS(A1:A100, B1:C100, TRUE, TRUE) for each coefficient's t, p and interval, =LOGIT(--(B2:B100>25), C2:C100) for a yes/no outcome (a 0/1 column such as churned, or a condition made one with --), =LOGIT.PREDICT(--(B2:B100>25), C2:C100, {10;40}) for its probability at new x.`;
