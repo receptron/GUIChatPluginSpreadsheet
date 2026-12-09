@@ -96,6 +96,22 @@ describe("the defined names a download writes", () => {
     assert.equal(calc?.["B1"]?.f, undefined);
   });
 
+  it("writes a name's comment, which Name Manager shows", () => {
+    const sheets = [
+      named("Sheet1", DATA, [
+        { name: "Rate", refersTo: "0.1", comment: "VAT, 2025" },
+        { name: "Plain", refersTo: "1" },
+      ]),
+    ];
+    assert.deepEqual(
+      downloaded(sheets).Workbook?.Names?.map(({ Name, Comment }) => [Name, Comment]),
+      [
+        ["Rate", "VAT, 2025"],
+        ["Plain", undefined],
+      ],
+    );
+  });
+
   it("writes none for a workbook without names", () => {
     assert.deepEqual(writtenNames([sheet("Sheet1", DATA)].map(toEngineSheet)), { names: [], seen: [new Set()] });
     assert.deepEqual(downloaded([sheet("Sheet1", DATA)]).Workbook?.Names ?? [], []);

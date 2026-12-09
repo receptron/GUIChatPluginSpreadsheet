@@ -43,10 +43,11 @@ function storedNames(table: NameTable, candidates: readonly DefinedName[]): Read
       );
 }
 
-/** `defined` as SheetJS writes it: a sheet's own name with the index of its sheet. */
+/** `defined` as SheetJS writes it, with its comment: a sheet's own name with the index of its sheet. */
 function xlsxName(defined: DefinedName, ref: string, sheets: readonly NamedSheet[]): XLSX.DefinedName {
-  if (defined.scope === "workbook") return { Name: defined.name, Ref: ref };
-  return { Name: defined.name, Ref: ref, Sheet: sheets.findIndex((sheet) => sheet.name.toUpperCase() === defined.sheet.toUpperCase()) };
+  const written = { Name: defined.name, Ref: ref, ...(defined.comment === undefined ? {} : { Comment: defined.comment }) };
+  if (defined.scope === "workbook") return written;
+  return { ...written, Sheet: sheets.findIndex((sheet) => sheet.name.toUpperCase() === defined.sheet.toUpperCase()) };
 }
 
 /** The defined names of `sheets` an Excel download writes, and the ones each sheet's formulas may keep. */
