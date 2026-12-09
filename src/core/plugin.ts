@@ -26,11 +26,13 @@ import { solveCells, solveCellsNote, type SolveRequest } from "./solveCells";
 import { askedCells, askedGoalSeeks, askedProblemsNote, askedSensitivities, askedSolves } from "./askedRequests";
 import { askedProfile, type ProfileRequest } from "./profileRequest";
 import { conditionalFormatProblems, conditionalFormatProblemsNote } from "./conditionalFormatProblems";
+import { brokenValidations, brokenValidationsNote, validationProblems, validationProblemsNote } from "./validationNotes";
 import { protectionProblems, protectionProblemsNote } from "./protectionProblems";
 import { pivotProblems, pivotProblemsNote } from "./pivotProblems";
 import { pivotAnchorValues } from "./pivotAnchorValues";
 import { dataTableProblems, dataTableProblemsNote } from "./dataTableProblems";
 import { styleProblems, styleProblemsNote } from "./styleProblems";
+import { cellNoteProblems, cellNoteProblemsNote } from "./cellNoteProblems";
 import { sheetLayoutProblems, sheetLayoutProblemsNote } from "./sheetLayoutProblems";
 import { dataProfile } from "./dataProfile";
 import { dataProfileNote } from "./dataProfileNote";
@@ -38,6 +40,7 @@ import { calculatedWorkbook } from "./workbookCells";
 import { nameListing, nameListingNote } from "./definedNameNotes";
 import { contentVersion } from "./contentVersion";
 import { executeSpreadsheetEdit } from "./editExecution";
+import { tableListing, tableListingNote } from "./tableNotes";
 import { openedWorkbook, withOpenedSheets } from "./xlsxImport";
 import { sheetsFromCsv } from "./csvImport";
 import { csvFormatOfChange, givenSettingsChange, withSettingsChange } from "./workbookSettingsCall";
@@ -127,6 +130,7 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
             .join("; ")}.`;
     const sheetNames = sheetNameNote(sheetNameProblems(sheets.map((sheet) => sheet.name)));
     const names = nameListingNote(nameListing(sheets));
+    const tables = tableListingNote(tableListing(sheets));
     const errors = calculationErrorsNote(calculationErrors(sheets, functions));
     const explained = explainCellsNote(explainCells(sheets, asked.explain, functions));
     const dependents = dependentCellsNote(dependentCells(sheets, asked.dependents, functions));
@@ -137,16 +141,20 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
     const styles =
       styleProblemsNote(styleProblems(sheets)) +
       conditionalFormatProblemsNote(conditionalFormatProblems(sheets)) +
+      cellNoteProblemsNote(cellNoteProblems(sheets)) +
       sheetLayoutProblemsNote(sheetLayoutProblems(sheets)) +
       protectionProblemsNote(protectionProblems(sheets)) +
       pivotProblemsNote(pivotProblems(sheets, pivotAnchorValues(sheets, functions))) +
       dataTableProblemsNote(dataTableProblems(sheets));
+    const validations = validationProblemsNote(validationProblems(sheets)) + brokenValidationsNote(brokenValidations(sheets, functions));
     return (
       sheetNames +
       problems +
       names +
+      tables +
       errors +
       styles +
+      validations +
       unread +
       explained +
       dependents +

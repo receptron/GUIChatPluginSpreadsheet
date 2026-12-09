@@ -37,6 +37,7 @@ function cardWith(sheets: SpreadsheetSheet[], cell: CellCoord, range: CellRange 
     editingCell: ref(cell),
     selection: computed(() => range),
     hiddenRows: computed(() => new Set<number>()),
+    dayFirst: computed(() => false),
     reopen: async () => undefined,
   });
   const column = (col: number): unknown[] => (readSheets(JSON.parse(editableData.value))?.[0]?.data ?? []).map((row) => row[col]);

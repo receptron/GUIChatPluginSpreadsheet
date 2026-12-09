@@ -59,13 +59,13 @@ function orderedSpan(a: number, b: number, count: number): IndexSpan | null {
   return first >= 0 && last < count ? { first, last } : null;
 }
 
-function columnSpan(written: unknown): IndexSpan | null {
+export function columnSpan(written: unknown): IndexSpan | null {
   const match = typeof written === "string" ? COLUMN_SPAN.exec(written.trim()) : null;
   if (!match?.[1]) return null;
   return orderedSpan(columnToIndex(match[1].toUpperCase()), columnToIndex((match[2] ?? match[1]).toUpperCase()), EXCEL_COLUMNS);
 }
 
-function rowSpan(written: unknown): IndexSpan | null {
+export function rowSpan(written: unknown): IndexSpan | null {
   const text = typeof written === "number" && Number.isInteger(written) ? String(written) : written;
   const match = typeof text === "string" ? ROW_SPAN.exec(text.trim()) : null;
   if (!match?.[1]) return null;

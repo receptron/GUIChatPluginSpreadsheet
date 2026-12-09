@@ -92,6 +92,16 @@ export interface Messages {
   confirmDeleteSheet(name: string): string;
   /** Why a sheet could not be renamed or deleted; `reason` is the rule's own sentence. */
   sheetEditRefused(reason: string): string;
+  /** The label before the note of the cell the editor is open on. */
+  cellNote: string;
+  /** Why a cell is marked or a value refused, when its validation rule gives no error text of its own. */
+  invalidValue: string;
+  /** Said after the error when the editor refused a value. */
+  valueNotSaved: string;
+  /** Said after the error when the editor saved a value its rule only warns about. */
+  valueSavedFlagged: string;
+  /** The accessible name of a list cell's dropdown. */
+  chooseValue: string;
   /** The name of a row number's or column letter's menu; `rows` names what it acts on (`5:7`, `B`). */
   headingMenu(rows: string): string;
   /** The heading menu's entries, for `n` rows or columns. */

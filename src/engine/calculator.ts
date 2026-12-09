@@ -49,9 +49,12 @@ import { fittedAnswer } from "./arrayFormulaFit";
 import { sheetCellReads } from "./sheetCellReads";
 import { sheetEvaluation } from "./sheetEvaluation";
 import { sheetFinish } from "./sheetFinish";
+import { tableSetOf } from "./tables";
+import { withStructuredReferences } from "./structuredReferences";
 import { hiddenRowReader } from "./hiddenRows";
 import { withDefinedNames } from "./definedNameExpansion";
 import { sheetNameScope } from "./definedNameScope";
+import { withNamesAndTablesWritten } from "./namesAndTablesWritten";
 import { withPivotAnchors } from "./pivotAnchors";
 import { pivotContaining, type PivotFound } from "./pivotLookup";
 import { withTablesFor, type SheetCalculation } from "./dataTableFill";
@@ -110,6 +113,13 @@ export function normalizeData(data: any): SpreadsheetCell[][] {
 // downstream parseFloat reads as 3 (issue #2332).
 type SheetCalculateOptions = CalculateOptions & { skipFormatting?: boolean };
 
+/** The date order a sheet is calculated in: the workbook's own when its sheet carries one, else the calculation's. */
+function sheetDateOrder(sheet: SheetData, options: CalculateOptions): { preferDDMMYYYY: boolean; monthFirstDates: boolean } {
+  const owned = sheet.preferDDMMYYYY !== undefined || sheet.monthFirstDates !== undefined;
+  const from = owned ? sheet : options;
+  return { preferDDMMYYYY: from.preferDDMMYYYY ?? false, monthFirstDates: from.monthFirstDates ?? false };
+}
+
 /**
  * Calculate formulas in a single sheet
  *
@@ -118,10 +128,10 @@ type SheetCalculateOptions = CalculateOptions & { skipFormatting?: boolean };
  * @returns Calculated sheet with formulas evaluated
  */
 export function calculateSheet(sheet: SheetData, allSheets?: SheetData[], options: SheetCalculateOptions = {}): CalculatedSheet {
-  const dayFirst = sheet.preferDDMMYYYY ?? options.preferDDMMYYYY ?? false;
-  const plainCalculation: SheetCalculation = (each, sheets) => calculatedAsIs(each, sheets, { skipFormatting: true, preferDDMMYYYY: dayFirst }).data;
-  const tabled = withTablesFor(sheet, allSheets, dayFirst, plainCalculation);
-  return calculatedAsIs(tabled.sheet, tabled.allSheets, { ...options, preferDDMMYYYY: dayFirst });
+  const order = sheetDateOrder(sheet, options);
+  const plainCalculation: SheetCalculation = (each, sheets) => calculatedAsIs(each, sheets, { skipFormatting: true, ...order }).data;
+  const tabled = withTablesFor(sheet, allSheets, order.preferDDMMYYYY, plainCalculation);
+  return calculatedAsIs(tabled.sheet, tabled.allSheets, { ...options, ...order });
 }
 
 /** `sheet` calculated with its data tables, if any, already filled (dataTableFill.ts). */
@@ -174,6 +184,7 @@ function openSheet(
 ): { finish: () => CalculatedSheet } {
   const { opened, trace, inProgress, knownReach, reach } = calculation;
   const preferDDMMYYYY = options.preferDDMMYYYY ?? false;
+  const monthFirstDates = options.monthFirstDates ?? false;
   const skipFormatting = options.skipFormatting ?? false;
   // Normalize malformed data structures first
   const normalizedData = withPivotAnchors(normalizeData(sheet.data), sheet.pivots, sheet.name);
@@ -193,6 +204,10 @@ function openSheet(
   // The sheet a written name reaches, spelled as the workbook spells it; a name no sheet has is kept.
   const workbookSheetNames = processedAllSheets?.map((each) => each.name) ?? [sheetName];
   const sheetNamed = (written: string): string => sheetNameMatching(workbookSheetNames, written) ?? written;
+  // Header cells as stored, before dates are read in them: a header is the column's name, as Excel keeps it.
+  const { tables } = tableSetOf(allSheets ?? [sheet]);
+  /** A formula's body with its structured references written as A1 references, before Excel's reading of it. */
+  const withTables = (body: string, cell: CellCoordinates): string => withStructuredReferences(body, tables, { sheet: sheetName, ...cell });
   const nameScope = sheetNameScope(processedAllSheets ?? [sheet], sheetName);
   /** A formula's body with the defined names it uses written in, before Excel's reading of it. */
   const withNames = (body: string): string => (nameScope === null ? body : withDefinedNames(body, nameScope));
@@ -312,7 +327,9 @@ function openSheet(
     if (tracedKey !== null) trace.stack.push(tracedKey);
     try {
       // drop the leading "="; the literals are read as Excel writes them
-      const written = withIntersectionsResolved(readAsExcel(withNames(withTypedInternalNamesUnknown(formulaText.substring(1), isEngineName))), { row, col });
+      const typedNamesRead = (text: string): string => withNames(withTypedInternalNamesUnknown(text, isEngineName));
+      const resolved = withNamesAndTablesWritten(formulaText.substring(1), typedNamesRead, (text) => withTables(text, { row, col }));
+      const written = withIntersectionsResolved(readAsExcel(resolved), { row, col });
       const body = withSheetSpansWritten(withSheetNamedOnceAtEnds(withUppercaseReferences(written)), sheetNames);
       const { value, refusal } = evaluateAnswer(
         withSpillReferencesAsCalls(internalLiterals(boundWholeReferences(body, extentOf))),
@@ -434,7 +451,7 @@ function openSheet(
   const openOther = (name: string): OpenSheet | null => {
     const targetSheet = processedAllSheets?.find((s) => s.name === name);
     if (!targetSheet || !targetSheet.data) return null;
-    openSheet(targetSheet, processedAllSheets, { preferDDMMYYYY, skipFormatting: true }, calculation);
+    openSheet(targetSheet, processedAllSheets, { ...sheetDateOrder(targetSheet, { preferDDMMYYYY, monthFirstDates }), skipFormatting: true }, calculation);
     return opened.get(name) ?? null;
   };
   const { getCellValue, isCellEmpty, sourceSheetOf, cellFormula, cellFormat, showsDateFor, writtenCellAt, shownFormatAt } = sheetCellReads({
@@ -465,6 +482,7 @@ function openSheet(
     sheetName,
     sheetNames,
     preferDDMMYYYY,
+    monthFirstDates,
     trace,
     journal,
     cellsBeingCalculated,

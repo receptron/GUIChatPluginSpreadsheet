@@ -7,8 +7,10 @@ import { EXCEL_SHEET, referencedAreas, type CellArea } from "./errorOrigins";
 import { formulaParts } from "./formulaParts";
 import { partValues } from "./partValues";
 import { areaName, cellName, cut, firstValues, kindCounts, kindOf, tableText, valueText } from "./explainText";
-import { calculatedAt, calculatedWorkbook, formulaIn, isBlankAt, isBlankStored, locateCell, sheetIndex, type Workbook } from "./workbookCells";
+import { calculatedAt, calculatedWorkbook, formulaIn, isBlankAt, isBlankStored, locateCell, sheetIndex, type NamedCell, type Workbook } from "./workbookCells";
 import type { SpreadsheetSheet } from "./types";
+import { noteAt, readCellNotes } from "./cellNotes";
+import { cutJson } from "./cutText";
 
 /** How many cells one reply explains; the rest are counted. */
 export const EXPLAIN_CELLS = 5;
@@ -109,16 +111,27 @@ function valueCellText(workbook: Workbook, sheet: number, row: number, col: numb
   return spilled ? `${name} = ${value}, part of a table a formula above or to the left spilled.` : `${name} = ${value}, a value, not a formula.`;
 }
 
-/** One cell explained, named as the agent wrote it. */
-function explainOne(workbook: Workbook, written: string): string {
-  const place = locateCell(workbook, written);
-  if (typeof place === "string") return place;
-  const { sheet, row, col, ownSheet } = place;
+/** The note on a cell, as the reply quotes it (a person may have written it there), or "". */
+function noteOf(workbook: Workbook, sheet: number, row: number, col: number): string {
+  const note = noteAt(readCellNotes(workbook.sheets[sheet]?.notes).notes, row, col);
+  if (note === undefined) return "";
+  return ` Its note${note.author === undefined ? "" : ` by ${cutJson(note.author)}`}: ${cutJson(note.text)}.`;
+}
+
+/** The value and, for a formula, what it reads and what its parts come to. */
+function explainedValue(workbook: Workbook, { sheet, row, col, ownSheet }: NamedCell): string {
   const name = cellName(ownSheet, row, col, "");
   const formula = formulaIn(workbook.sheets[sheet]?.data[row]?.[col]);
   const value = valueText(calculatedAt(workbook, sheet, row, col));
   if (formula === null) return valueCellText(workbook, sheet, row, col, name, value);
-  return `${name} = ${value}, from ${cut(formula)}.${readsOf(workbook, workbook.namesWritten(sheet, formula), ownSheet)}${partsOf(workbook, sheet, row, col, formula)}`;
+  return `${name} = ${value}, from ${cut(formula)}.${readsOf(workbook, workbook.formulaWritten(sheet, row, col, formula), ownSheet)}${partsOf(workbook, sheet, row, col, formula)}`;
+}
+
+/** One cell explained, named as the agent wrote it, with its note. */
+function explainOne(workbook: Workbook, written: string): string {
+  const place = locateCell(workbook, written);
+  if (typeof place === "string") return place;
+  return explainedValue(workbook, place) + noteOf(workbook, place.sheet, place.row, place.col);
 }
 
 /** Each cell asked about explained, at most EXPLAIN_CELLS of them. */
