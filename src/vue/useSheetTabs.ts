@@ -91,8 +91,9 @@ export function useSheetTabs({ resolvedSheets, activeSheetIndex, editableData, p
 
   /** Insert or delete rows or columns, every reference following; answers why not when the change is refused. */
   function changeRowsOrColumns(change: SheetAxisChange): string | null {
-    if (saving.value) return STILL_SAVING;
-    const changed = withAxisChange(resolvedSheets.value, change);
+    const base = editBase();
+    if (base === null) return STILL_SAVING;
+    const changed = withAxisChange(base, change);
     if (typeof changed === "string") return changed;
     void commit(changed, activeSheetIndex.value);
     return null;
