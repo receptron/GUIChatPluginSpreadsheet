@@ -1,7 +1,8 @@
 // Fill series, as Excel's fill handle extends a selection: the leading filled cells of a line are the
 // seed, and the rest of the line continues it. Numbers follow their linear best fit (a single number
-// counts on by 1); dates a whole number of months apart, on the same day, go on by months; any other
-// seed is repeated, a formula's relative references moved. Each new cell takes the format and style of
+// counts on by 1); dates a whole number of months apart, on the same day, go on by months; a date written
+// as text goes on the same way, written in its own form; other text goes by the text rules (textSeries.ts);
+// what is left is repeated, a formula's relative references moved. Each new cell takes the format and style of
 // the seed cell it continues. Pure.
 
 import type { StorableCell } from "../core/types";
@@ -9,39 +10,13 @@ import { addMonths, LAST_SERIAL } from "../engine/date-calendar";
 import { dateSerialFromText } from "../engine/dateText";
 import { isDateFormat } from "../engine/formatter";
 import { civilFromSerial } from "../engine/serialCalendar";
-import { copiedCell, isEmptyCell, storedValue, type CellWrite } from "./cellBlocks";
+import { copiedCell, isEmptyCell, storedValue, withValue, type CellWrite } from "./cellBlocks";
+import { dateTextForms, writtenDate, type DateTextForm } from "./dateTextForm";
+import { linearContinuation, takenWhile } from "./seriesLine";
 import type { CellCoord } from "./sheetHeadings";
+import { textSeriesCells } from "./textSeries";
 
-// The digits Excel keeps for a number, so float noise past them (0.30000000000000004) is not written.
-const SIGNIFICANT_DIGITS = 15;
 const MONTHS_PER_YEAR = 12;
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-const TWO_DIGITS = 2;
-const YEAR_DIGITS = 4;
-
-// Rounding the largest numbers up to 15 digits would pass the largest number; those keep every digit.
-const kept = (value: number): number => {
-  const rounded = Number(value.toPrecision(SIGNIFICANT_DIGITS));
-  return Number.isFinite(rounded) ? rounded : value;
-};
-
-/** The values up to the first one `keeps` refuses. */
-function takenWhile<T>(values: readonly T[], keeps: (value: T) => boolean): T[] {
-  const end = values.findIndex((value) => !keeps(value));
-  return end < 0 ? [...values] : values.slice(0, end);
-}
-
-/** `count` values continuing `seed` along its least-squares line, positions counted 0, 1, 2, …; one value steps by 1.
- *  The mean is summed in parts, so numbers near the largest do not overflow; the line stops where it leaves the numbers. */
-export function linearContinuation(seed: readonly number[], count: number): number[] {
-  const n = seed.length;
-  const meanX = (n - 1) / 2;
-  const meanY = seed.reduce((sum, value) => sum + value / n, 0);
-  const spread = seed.reduce((sum, _, x) => sum + (x - meanX) ** 2, 0);
-  const slope = n === 1 ? 1 : seed.reduce((sum, value, x) => sum + (x - meanX) * (value - meanY), 0) / spread;
-  const line = Array.from({ length: count }, (_, index) => kept(meanY + slope * (n + index - meanX)));
-  return takenWhile(line, Number.isFinite);
-}
 
 const monthIndex = (serial: number): number => {
   const { year, month } = civilFromSerial(serial);
@@ -72,69 +47,76 @@ function monthContinuation(seed: readonly number[], step: number, count: number)
   return onCalendar.map((day) => day + timeOfDay(first));
 }
 
-const padded = (value: number, digits: number): string => String(value).padStart(digits, "0");
-
-/** A day's serial as ISO text (`2025-01-31`). */
-const isoText = (serial: number): string => {
-  const { year, month, day } = civilFromSerial(serial);
-  return `${padded(year, YEAR_DIGITS)}-${padded(month, TWO_DIGITS)}-${padded(day, TWO_DIGITS)}`;
-};
-
-const withValue = (template: StorableCell | undefined, value: number | string): StorableCell =>
-  typeof template === "object" && template !== null ? { ...template, v: value } : value;
-
 const formatOf = (cell: StorableCell | undefined): string => (typeof cell === "object" && cell !== null && typeof cell.f === "string" ? cell.f : "");
 
-/** A seed that counts on: its values as numbers, whether they are dates, and how a value is written back. */
+/** A seed that counts on: its values as numbers, whether they are dates, and whether they go on by months alone. */
 interface CountingSeed {
   values: number[];
   dates: boolean;
-  written: (value: number) => number | string;
-}
-
-/** The seed as numbers, or as ISO date text read as days; null for any other seed. */
-function countingSeed(seed: readonly (StorableCell | undefined)[]): CountingSeed | null {
-  const values = seed.map(storedValue);
-  if (values.every((value): value is number => typeof value === "number" && Number.isFinite(value))) {
-    return { values, dates: seed.every((cell) => isDateFormat(formatOf(cell))), written: (value) => value };
-  }
-  if (!values.every((value): value is string => typeof value === "string" && ISO_DATE.test(value))) return null;
-  const serials = values.map((text) => dateSerialFromText(text));
-  if (!serials.every((serial): serial is number => serial !== null)) return null;
-  return { values: serials, dates: true, written: (serial) => isoText(Math.round(serial)) };
+  byMonth: boolean;
 }
 
 // A time of day on Excel's last date is still on the calendar, so the end is checked unrounded.
 const inCalendar = (serial: number): boolean => Math.round(serial) >= 1 && serial < LAST_SERIAL + 1;
 
-/** The values continuing a counting seed, dates kept to Excel's calendar; whole days go on in whole days. */
+/** The values continuing a counting seed, dates kept to Excel's calendar; whole days go on in whole days, and a
+ *  single month written without a day goes on by one month. */
 function continuedValues(seed: CountingSeed, count: number): number[] {
-  const step = seed.dates ? monthStep(seed.values) : null;
+  const step = seed.dates ? (monthStep(seed.values) ?? (seed.byMonth && seed.values.length === 1 ? 1 : null)) : null;
   if (step !== null) return monthContinuation(seed.values, step, count);
   const line = linearContinuation(seed.values, count);
   if (!seed.dates) return line;
   return takenWhile(seed.values.every(Number.isInteger) ? line.map(Math.round) : line, inCalendar);
 }
 
-/** The cells continuing `seed` into `count` more, or null when the seed does not count on (it is then repeated). */
-export function seriesCells(seed: readonly (StorableCell | undefined)[], count: number): StorableCell[] | null {
-  const counting = countingSeed(seed);
-  if (!counting) return null;
-  return continuedValues(counting, count).map((value, index) => withValue(seed[index % seed.length], counting.written(value)));
+const isFiniteNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+
+/** Numbers going on, written as numbers; null when a seed cell is not a number. */
+function numberValues(seed: readonly (StorableCell | undefined)[], count: number): (number | string)[] | null {
+  const values = seed.map(storedValue);
+  if (!values.every(isFiniteNumber)) return null;
+  return continuedValues({ values, dates: seed.every((cell) => isDateFormat(formatOf(cell))), byMonth: false }, count);
 }
 
-/** The writes continuing the line's leading filled cells into the rest of it; none when it has no seed or no room. */
-export function seriesWrites(data: readonly (readonly StorableCell[])[], line: readonly CellCoord[]): CellWrite[] {
+/** The texts a date form writes for the continued dates, or null when one would not read back as its date. */
+function formTexts(form: DateTextForm, serials: number[], count: number, dayFirst: boolean): string[] | null {
+  const byMonth = !form.some((run) => run.role === "day");
+  const days = continuedValues({ values: serials, dates: true, byMonth }, count);
+  const texts = days.map((day) => writtenDate(form, day));
+  return texts.every((text, index) => dateSerialFromText(text, dayFirst) === Math.floor(days[index] ?? Number.NaN)) ? texts : null;
+}
+
+/** Dates written as text going on in the seed's own form; null when a seed cell is not one, or no form writes on. */
+function dateTextValues(seed: readonly (StorableCell | undefined)[], count: number, dayFirst: boolean): string[] | null {
+  const texts = seed.map(storedValue);
+  if (!texts.every((text): text is string => typeof text === "string" && !text.startsWith("="))) return null;
+  const serials = texts.map((text) => dateSerialFromText(text, dayFirst));
+  if (!serials.every(isFiniteNumber)) return null;
+  const written = dateTextForms(texts, serials).map((form) => formTexts(form, serials, count, dayFirst));
+  return written.find((each): each is string[] => each !== null) ?? null;
+}
+
+/** The cells continuing `seed` into `count` more as numbers, dates or date text, or null when the seed is not one of
+ *  those (it then goes to the text rules, or is repeated). */
+export function seriesCells(seed: readonly (StorableCell | undefined)[], count: number, dayFirst = false): StorableCell[] | null {
+  const values = numberValues(seed, count) ?? dateTextValues(seed, count, dayFirst);
+  return values === null ? null : values.map((value, index) => withValue(seed[index % seed.length], value));
+}
+
+/** The writes continuing the line's leading filled cells into the rest of it; none when it has no seed or no room.
+ *  `dayFirst` is how the card reads a date written as text (`1/2/2025` as 1 February). */
+export function seriesWrites(data: readonly (readonly StorableCell[])[], line: readonly CellCoord[], dayFirst = false): CellWrite[] {
   const cells = line.map(({ row, col }) => data[row]?.[col]);
   const firstEmpty = cells.findIndex(isEmptyCell);
   const seedLength = firstEmpty < 0 ? cells.length : firstEmpty;
   if (seedLength === 0 || seedLength === cells.length) return [];
   const targets = line.slice(seedLength);
   const seed = cells.slice(0, seedLength);
-  const counted = seriesCells(seed, targets.length);
+  const counted = seriesCells(seed, targets.length, dayFirst);
   if (counted) return targets.slice(0, counted.length).map(({ row, col }, index) => ({ row, col, cell: counted[index] ?? null }));
+  const texts = textSeriesCells(seed, targets.length, dayFirst);
   return targets.map(({ row, col }, index) => {
     const source = line[index % seedLength] ?? { row, col };
-    return { row, col, cell: copiedCell(seed[index % seedLength], { rows: row - source.row, cols: col - source.col }) };
+    return { row, col, cell: texts?.[index] ?? copiedCell(seed[index % seedLength], { rows: row - source.row, cols: col - source.col }) };
   });
 }
