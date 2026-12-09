@@ -15,6 +15,9 @@ import { rewrittenPackage } from "./xlsxPackage";
 import { withMerges } from "./worksheetMerges";
 import { readConditionalFormats, type ConditionalFormat } from "../core/conditionalFormat";
 import { withConditionalFormatsXml } from "./xlsxConditionalFormats";
+import { withDataTablesXml } from "./xlsxDataTables";
+import { plannedTables } from "../engine/dataTableFill";
+import type { DataTable } from "../engine/dataTables";
 
 const STYLES_PATH = "xl/styles.xml";
 
@@ -68,19 +71,39 @@ function withPlaceholders(worksheet: XLSX.WorkSheet, blanks: ReadonlySet<string>
   return { ...worksheet, ...placeholders, "!ref": XLSX.utils.encode_range(range) };
 }
 
+/** `worksheet` with an empty text in each table's first result cell it leaves blank, for the data-table formula to stand in. */
+function withTableAnchors(worksheet: XLSX.WorkSheet, tables: readonly DataTable[]): XLSX.WorkSheet {
+  const range = XLSX.utils.decode_range(worksheet["!ref"] ?? "A1");
+  const anchors = tables
+    .map((table) => ({ r: table.block.top + 1, c: table.block.left + 1 }))
+    .filter((cell) => worksheet[XLSX.utils.encode_cell(cell)] === undefined);
+  anchors.forEach(({ r, c }) => {
+    range.e = { r: Math.max(range.e.r, r), c: Math.max(range.e.c, c) };
+  });
+  const cells = Object.fromEntries(anchors.map((cell) => [XLSX.utils.encode_cell(cell), { t: "s", v: "" }]));
+  return { ...worksheet, ...cells, "!ref": XLSX.utils.encode_range(range) };
+}
+
 /** `sheets` written as .xlsx bytes, each cell in its style (xlsxStyles.ts) and each sheet's conditional formats (xlsxConditionalFormats.ts). */
 export function xlsxBytes(sheets: SpreadsheetSheet[], options: DownloadOptions): Uint8Array {
   const workbook = workbookForExcel(sheets, options);
+  const tables = drawnTables(sheets);
   const styles = workbook.SheetNames.map((name, index) => stylesOf(normalizeData(sheets[index]?.data), workbook.Sheets[name]));
   workbook.SheetNames.forEach((name, index) => {
     const worksheet = workbook.Sheets[name];
     const blanks = styles[index]?.blanks;
-    if (worksheet && blanks) workbook.Sheets[name] = withPlaceholders(worksheet, blanks);
+    if (worksheet && blanks) workbook.Sheets[name] = withTableAnchors(withPlaceholders(worksheet, blanks), tables[index] ?? []);
   });
   const written: unknown = XLSX.write(workbook, { type: "array", bookType: "xlsx" });
   const bytes = written instanceof ArrayBuffer ? new Uint8Array(written) : new Uint8Array();
   const formats = sheets.map(formatsOf);
-  return rewrittenPackage(bytes, (read) => stylePatch(read, styles, formats));
+  return rewrittenPackage(bytes, (read) => stylePatch(read, styles, formats, tables));
+}
+
+/** Each sheet's drawn data tables, in sheet order. */
+function drawnTables(sheets: SpreadsheetSheet[]): DataTable[][] {
+  const { drawn } = plannedTables(sheets.map(toEngineSheet));
+  return sheets.map((_, index) => drawn.filter((placed) => placed.sheet === index).map((placed) => placed.table));
 }
 
 /** A sheet's conditional formats that read (conditionalFormat.ts). */
@@ -88,15 +111,16 @@ const formatsOf = (sheet: SpreadsheetSheet): ConditionalFormat[] => readConditio
 
 const sheetPath = (index: number): string => `xl/worksheets/sheet${index + 1}.xml`;
 
-/** The rewritten styles and sheet parts, read through `read`. */
+/** The rewritten styles and sheet parts, read through `read`, each sheet with its data tables' formulas. */
 function stylePatch(
   read: (path: string) => string | null,
   styles: readonly SheetStyles[],
   formats: readonly (readonly ConditionalFormat[])[],
+  tables: readonly (readonly DataTable[])[],
 ): ReadonlyMap<string, string> {
   const stylesXml = read(STYLES_PATH);
   if (stylesXml === null) throw new Error(`The written workbook has no ${STYLES_PATH}`);
-  const sheetXmls = styles.map((_, index) => read(sheetPath(index)) ?? "");
+  const sheetXmls = styles.map((_, index) => withDataTablesXml(read(sheetPath(index)) ?? "", tables[index] ?? []));
   const styled = withCellStylesXml(stylesXml, sheetXmls, styles);
   const patched = withConditionalFormatsXml(styled.stylesXml, styled.sheetXmls, formats);
   return new Map([[STYLES_PATH, patched.stylesXml], ...patched.sheetXmls.map((xml, index): [string, string] => [sheetPath(index), xml])]);
@@ -114,16 +138,17 @@ function saveBytes(bytes: Uint8Array, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url));
 }
 
-const hasStyles = (sheets: SpreadsheetSheet[]): boolean =>
-  sheets.some((sheet) => stylesOf(normalizeData(sheet.data), undefined).styled.size > 0 || formatsOf(sheet).length > 0);
+const needsMarkupPatch = (sheets: SpreadsheetSheet[]): boolean =>
+  sheets.some((sheet) => stylesOf(normalizeData(sheet.data), undefined).styled.size > 0 || formatsOf(sheet).length > 0) ||
+  drawnTables(sheets).some((tables) => tables.length > 0);
 
 /** Download `sheets` as an .xlsx file named after `title` (spreadsheet.xlsx without one). */
 export function downloadWorkbook(sheets: SpreadsheetSheet[], title: string | undefined, options: DownloadOptions): void {
   if (!sheets || sheets.length === 0) return;
   try {
     const filename = `${fileStem(title)}.xlsx`;
-    // A workbook without styles or conditional formats is written by SheetJS alone, as it always was.
-    if (hasStyles(sheets)) saveBytes(xlsxBytes(sheets, options), filename);
+    // A workbook without styles, conditional formats or data tables is written by SheetJS alone, as it always was.
+    if (needsMarkupPatch(sheets)) saveBytes(xlsxBytes(sheets, options), filename);
     else XLSX.writeFile(workbookForExcel(sheets, options), filename);
   } catch (error) {
     console.error("Failed to download Excel:", error);

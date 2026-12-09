@@ -10,13 +10,14 @@ import { errorOrigins, type ErrorCell, type ErrorOrigin } from "./errorOrigins";
 import type { SpreadsheetSheet } from "./types";
 import { toEngineSheet } from "./engineSheets";
 import { namesWriter, type Workbook } from "./workbookCells";
+import { cutText } from "./cutText";
 
 /** How many erroring cells a reply names; the rest are counted. */
 export const ERROR_SAMPLES = 5;
 /** A formula is quoted up to this many characters, so the reply stays short whatever was written. */
 export const FORMULA_QUOTE_LIMIT = 80;
 
-const quoted = (formula: string): string => (formula.length > FORMULA_QUOTE_LIMIT ? `${formula.slice(0, FORMULA_QUOTE_LIMIT)}…` : formula);
+const quoted = (formula: string): string => cutText(formula, FORMULA_QUOTE_LIMIT);
 
 export interface CalculationErrors {
   count: number;
@@ -32,7 +33,8 @@ export interface CalculationErrors {
   loops: string[];
 }
 
-const cellDescription = (cell: ErrorCell): string => `${cell.sheet}!${indexToColumn(cell.col)}${cell.row + 1} = ${cell.code} (${quoted(cell.formula)})`;
+const cellDescription = (cell: ErrorCell): string =>
+  `${cutText(cell.sheet)}!${indexToColumn(cell.col)}${cell.row + 1} = ${cell.code} (${quoted(cell.formula)})`;
 
 const describeOrigin = ({ cell, dependents }: ErrorOrigin): string =>
   dependents === 0 ? cellDescription(cell) : `${cellDescription(cell)}, which ${dependents} other formula cell(s) take their error from`;
@@ -55,7 +57,7 @@ function erroringCells(sheets: SpreadsheetSheet[], calculated: { data: unknown[]
   );
 }
 
-const cellName = (cell: CircularCell): string => `${cell.sheet}!${indexToColumn(cell.col)}${cell.row + 1}`;
+const cellName = (cell: CircularCell): string => `${cutText(cell.sheet)}!${indexToColumn(cell.col)}${cell.row + 1}`;
 
 const describeLoop = (cells: CircularCell[]): string => {
   const more = cells.length > ERROR_SAMPLES ? `, and ${cells.length - ERROR_SAMPLES} more` : "";

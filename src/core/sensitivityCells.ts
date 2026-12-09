@@ -3,6 +3,7 @@
 // written into a copy of the sheets and calculated; the workbook itself is never changed.
 
 import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
+import { cutText } from "./cutText";
 import { valueText } from "./explainText";
 import { formulaIn, locateCell, type NamedCell, type Workbook } from "./workbookCells";
 import { answeredRequests, changingCellProblem, fullName, requestsNote, sameCell, valuesAfter } from "./whatIfValues";
@@ -75,7 +76,7 @@ function boundsProblem(request: SensitivityRequest): string | null {
   if (request.inputs.length === 0 || request.inputs.length > SENSITIVITY_LIMITS.inputs)
     return `it names ${request.inputs.length} input cells; a data table takes one or two`;
   const long = request.inputs.find((input) => input.values.length === 0 || input.values.length > SENSITIVITY_LIMITS.values);
-  return long ? `${long.cell} is given ${long.values.length} values; each input takes 1 to ${SENSITIVITY_LIMITS.values}` : null;
+  return long ? `${cutText(long.cell)} is given ${long.values.length} values; each input takes 1 to ${SENSITIVITY_LIMITS.values}` : null;
 }
 
 /** Why an output cell cannot be tabled, or null. */
