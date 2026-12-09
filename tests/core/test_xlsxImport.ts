@@ -43,9 +43,39 @@ describe("executeSpreadsheet with xlsx: opening an Excel file", () => {
   it("opens every sheet of the file and says what was loaded and what was not kept", async () => {
     const result = await open({ xlsx: { file: FILE } });
     assert.match(result.message, /Opened artifacts\/uploads\/budget\.xlsx: 1 sheet, "Budget" \(3 rows, 2 columns, 1 formula\)\./);
-    assert.match(result.message, /Not kept from the file: comments and notes, merged cells\./);
+    assert.match(result.message, /Not kept from the file: comments and notes\./);
     const [sheet] = await savedSheets({ xlsx: { file: FILE } });
     assert.deepEqual(sheet?.data[2], [{ v: "Total" }, { v: "=SUM(B2:B2)", f: "$#,##0" }]);
+    assert.deepEqual(sheet?.merges, ["A1:B1"]);
+  });
+
+  it("keeps a file's merged cells, dropping a covered cell's value with a note as merges given in a call do", async () => {
+    const merged = xlsxBytes([
+      [
+        "Report",
+        {
+          "!ref": "A1:C3",
+          "!merges": [
+            { s: { r: 0, c: 0 }, e: { r: 0, c: 2 } },
+            { s: { r: 2, c: 1 }, e: { r: 1, c: 0 } },
+            { s: { r: 1, c: 1 }, e: { r: 1, c: 2 } },
+          ],
+          A1: { t: "s", v: "Title" },
+          C1: { t: "n", v: 7 },
+          A2: { t: "n", v: 1 },
+        },
+      ],
+    ]);
+    const files = bytesFiles({ [REL]: merged });
+    const result = await open({ xlsx: { file: FILE } }, filesContext(files));
+    assert.doesNotMatch(result.message, /merged cells/);
+    assert.match(result.message, /Sheet "Report": these covered cells' values were dropped, as a merged block keeps only its top-left cell's value: C1\./);
+    assert.match(result.message, /Sheet "Report": these merges were not made: "B2:C2" overlaps A2:B3\./);
+    const saved = [...files.store.entries()].find(([path]) => path.startsWith("spreadsheets/"));
+    assert.ok(saved);
+    const [sheet]: SpreadsheetSheet[] = JSON.parse(new TextDecoder().decode(saved[1]));
+    assert.deepEqual(sheet?.merges, ["A1:C1", "A2:B3"]);
+    assert.deepEqual(sheet?.data[0], [{ v: "Title" }, null, {}]);
   });
 
   it("adds the sheets given after the opened ones, and refuses one taking an opened sheet's name", async () => {
@@ -74,12 +104,12 @@ describe("executeSpreadsheet with xlsx: opening an Excel file", () => {
     await assert.rejects(open({}), /At least one sheet is required.*xlsx must name an Excel file/);
   });
 
-  it("refuses a request that is not { file } naming a .xlsx, .xlsm or .ods under artifacts/", async () => {
+  it("refuses a request that is not { file } naming a .xlsx, .xlsm, .xls or .ods under artifacts/", async () => {
     await assert.rejects(open({ xlsx: "budget.xlsx" }), /xlsx must be \{ "file"/);
     await assert.rejects(open({ xlsx: { path: FILE } }), /xlsx must be \{ "file"/);
     const refused = [
       "uploads/budget.xlsx",
-      "artifacts/budget.xls",
+      "artifacts/budget.xlsb",
       "artifacts/budget.csv",
       "artifacts/budget.odt",
       "artifacts/budget.fods",
@@ -88,7 +118,7 @@ describe("executeSpreadsheet with xlsx: opening an Excel file", () => {
       "artifacts\\budget.xlsx",
       "artifacts/a\\b.xlsx",
     ];
-    await Promise.all(refused.map((file) => assert.rejects(open({ xlsx: { file } }), /must be a \.xlsx, \.xlsm or \.ods file under artifacts\//, file)));
+    await Promise.all(refused.map((file) => assert.rejects(open({ xlsx: { file } }), /must be a \.xlsx, \.xlsm, \.xls or \.ods file under artifacts\//, file)));
     await assert.rejects(open({ xlsx: { file: "artifacts/uploads/missing.xlsx" } }), /does not exist/);
   });
 

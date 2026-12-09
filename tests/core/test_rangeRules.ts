@@ -68,7 +68,7 @@ describe("range rules over mixed values", () => {
   });
 });
 
-const seed = Number(process.env.RANGE_RULES_SEED ?? Date.now() % 1_000_000);
+const seed = Number(process.env["RANGE_RULES_SEED"] ?? Date.now() % 1_000_000);
 const CASES = 500;
 
 /** PERCENTILE.INC as Excel documents it: rank p·(n−1) into the sorted values, interpolated. */

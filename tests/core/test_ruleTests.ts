@@ -86,7 +86,7 @@ describe("ruleTests — formula rules through the engine", () => {
   });
 });
 
-const seed = Number(process.env.RULE_TESTS_SEED ?? Date.now() % 1_000_000);
+const seed = Number(process.env["RULE_TESTS_SEED"] ?? Date.now() % 1_000_000);
 const CASES = 40;
 const OPERATORS = [">", ">=", "<", "<=", "=", "<>", "between", "notBetween"] as const;
 

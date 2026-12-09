@@ -592,6 +592,7 @@ const {
   editingCell: miniEditorCell,
   editorOpen: miniEditorOpen,
   hiddenRows: shownHiddenRows,
+  filterOn: computed(() => filters.value.size > 0),
 });
 
 /** Opens the editor on `cell` again and, once the selection has started over, selects to `focus` again. */

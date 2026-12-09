@@ -9,6 +9,7 @@ import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.ts";
 import { indexToColumn } from "../../src/engine/parser.ts";
 import type { SheetAxisChange } from "../../src/engine/referenceShift.ts";
 import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.ts";
+import { readSheets } from "../../src/core/sheetGuards.ts";
 import { pick, seededRandom, type Random } from "../engine/seededRandom.ts";
 
 const sheetsOrProblem = (sheets: SpreadsheetSheet[], change: SheetAxisChange): SpreadsheetSheet[] => {
@@ -123,7 +124,7 @@ const insertedPlace = (row: number, col: number, insert: SheetAxisChange): [numb
   return insert.axis === "row" ? [moved(row), col] : [row, moved(col)];
 };
 
-const baseSeed = Number(process.env.AXIS_EDIT_SEED ?? Date.now() % 1_000_000);
+const baseSeed = Number(process.env["AXIS_EDIT_SEED"] ?? Date.now() % 1_000_000);
 
 describe(`withAxisChange over generated workbooks (seed ${baseSeed})`, () => {
   it("gives back every cell after inserting rows or columns and deleting the same ones", () => {
@@ -187,7 +188,8 @@ describe("withAxisChange and defined names", () => {
 
   it("keeps a stored entry that is no name as it is", () => {
     const stored: unknown = [{ name: "Bad", refersTo: 3 }, "loose", { name: "Rate", refersTo: "=A1" }];
-    const book = [{ name: "S", data: [[1]], names: stored }];
+    const book = readSheets([{ name: "S", data: [[1]], names: stored }]);
+    assert.ok(book);
     const moved = sheetsOrProblem(book, change("S", "row", "insert", 1));
     assert.deepEqual(moved[0]?.names, [{ name: "Bad", refersTo: 3 }, "loose", { name: "Rate", refersTo: "=A2" }]);
   });

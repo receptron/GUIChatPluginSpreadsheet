@@ -116,7 +116,7 @@ describe("readEdits: what cannot be read", () => {
 
   it('reads "s": null as a write, which the schema allows, to remove a style', () => {
     assert.deepEqual(readEdits([{ op: "set", cell: "A1", s: null }]).problems, []);
-    assert.match(JSON.stringify(TOOL_DEFINITION.parameters.properties["edits"]), /"s":\{"oneOf":\[.*\{"type":"null"/);
+    assert.match(JSON.stringify(TOOL_DEFINITION.parameters?.properties["edits"]), /"s":\{"oneOf":\[.*\{"type":"null"/);
   });
 
   it("refuses a list longer than the limit with one problem, reading none of it, and takes one at the limit", () => {

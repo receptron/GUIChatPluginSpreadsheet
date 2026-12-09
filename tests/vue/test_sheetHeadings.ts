@@ -67,7 +67,7 @@ describe("withHeadings on a SheetJS table", () => {
 });
 
 describe("withHeadings, generated sheets", () => {
-  const SEED = Number(process.env.SEED ?? Date.now() % 1_000_000);
+  const SEED = Number(process.env["SEED"] ?? Date.now() % 1_000_000);
   const ROUNDS = 200;
   const MAX_ROWS = 8;
   const MAX_COLS = 6;

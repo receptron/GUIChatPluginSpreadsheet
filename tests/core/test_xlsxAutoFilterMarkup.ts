@@ -1,8 +1,9 @@
-// A worksheet's own AutoFilter read from its markup (#1321): value lists read, every other kind of filter named.
+// A worksheet's own AutoFilter (#1321) and an Excel table's (#1327) read from their markup: value lists read, every
+// other kind of filter named.
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { filteredTables, sheetAutoFilterMarkup } from "../../src/core/xlsxAutoFilterMarkup.js";
+import { sheetAutoFilterMarkup, tableAutoFilterMarkup } from "../../src/core/xlsxAutoFilterMarkup.js";
 
 const sheet = (inner: string): string =>
   `<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData>${inner}</worksheet>`;
@@ -110,32 +111,36 @@ describe("sheetAutoFilterMarkup", () => {
 const table = (displayName: string, filter: string): string =>
   `<table xmlns="urn" id="1" name="T_${displayName}" displayName="${displayName}" ref="A1:B5"><autoFilter ref="A1:B5">${filter}</autoFilter></table>`;
 
-describe("filteredTables", () => {
-  it("names the tables whose own filter holds a criterion, in part order", () => {
-    const parts: Record<string, string> = {
-      "xl/tables/table1.xml": table("Plain", ""),
-      "xl/tables/table2.xml": table("Sales", values(0, '<filter val="x"/>')),
-      "xl/tables/table3.xml": table("Buttons", '<filterColumn colId="0" hiddenButton="1"/>'),
-      "xl/tables/table4.xml": table("Top", '<filterColumn colId="1"><top10 val="2"/></filterColumn>'),
-      "xl/worksheets/sheet1.xml": table("NotATable", values(0, "")),
-      "xl/tables/_rels/table1.xml.rels": table("Rels", values(0, "")),
-    };
-    assert.deepEqual(
-      filteredTables(Object.keys(parts), (part) => parts[part] ?? ""),
-      ["Sales", "Top"],
-    );
+describe("tableAutoFilterMarkup", () => {
+  it("reads a table's value list as a sheet's, named by the table's display name", () => {
+    assert.deepEqual(tableAutoFilterMarkup(table("Sales", values(1, '<filter val="x"/>')), "xl/tables/table1.xml"), {
+      table: "Sales",
+      markup: { columns: [{ col: 1, values: ["x"] }], lastRow: 4, problem: null },
+    });
   });
 
-  it("falls back to the table's name and then its part, and skips a part that is not a table", () => {
-    const parts: Record<string, string> = {
-      "xl/tables/table1.xml": `<table name="Named"><autoFilter ref="A1:B2">${values(0, "")}</autoFilter></table>`,
-      "xl/tables/table2.xml": `<table><autoFilter ref="A1:B2">${values(0, "")}</autoFilter></table>`,
-      "xl/tables/table3.xml": "",
-      "xl/tables/table4.xml": "<notTable/>",
-    };
-    assert.deepEqual(
-      filteredTables(Object.keys(parts), (part) => parts[part] ?? ""),
-      ["Named", "xl/tables/table2.xml"],
+  it("names a filter of another kind, or a range below row 1, as not read", () => {
+    assert.deepEqual(tableAutoFilterMarkup(table("Top", '<filterColumn colId="1"><top10 val="2"/></filterColumn>'), "p")?.markup, {
+      columns: null,
+      problem: "criteria",
+    });
+    const below = `<table displayName="Low" ref="B3:C9"><autoFilter ref="B3:C9">${values(0, '<filter val="x"/>')}</autoFilter></table>`;
+    assert.deepEqual(tableAutoFilterMarkup(below, "p")?.markup, { columns: null, problem: "range" });
+  });
+
+  it("is null for a table filtering no column, one with no filter, and a part that is not a table", () => {
+    assert.equal(tableAutoFilterMarkup(table("Plain", ""), "p"), null);
+    assert.equal(tableAutoFilterMarkup(table("Buttons", '<filterColumn colId="0" hiddenButton="1"/>'), "p"), null);
+    assert.equal(tableAutoFilterMarkup('<table displayName="None" ref="A1:B5"/>', "p"), null);
+    assert.equal(tableAutoFilterMarkup("", "p"), null);
+    assert.equal(tableAutoFilterMarkup(`<notTable><autoFilter ref="A1:B2">${values(0, "")}</autoFilter></notTable>`, "p"), null);
+  });
+
+  it("falls back to the table's name and then its part", () => {
+    assert.equal(tableAutoFilterMarkup(`<table name="Named"><autoFilter ref="A1:B2">${values(0, "")}</autoFilter></table>`, "p")?.table, "Named");
+    assert.equal(
+      tableAutoFilterMarkup(`<table><autoFilter ref="A1:B2">${values(0, "")}</autoFilter></table>`, "xl/tables/table2.xml")?.table,
+      "xl/tables/table2.xml",
     );
   });
 });

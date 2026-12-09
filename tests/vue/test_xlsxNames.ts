@@ -175,8 +175,8 @@ describe("the defined names a download writes", () => {
     const sheets = [{ ...named("Inputs", DATA, [{ name: "Sales", refersTo: "=A1:A3" }]), protection: true }, sheet("Report", [["=SUM(Sales)"]])];
     const workbook = workbookForExcel(sheets, OPTIONS);
     assert.deepEqual(workbook.Workbook?.Names, [{ Name: "Sales", Ref: "Inputs!$A$1:$A$3" }]);
-    assert.ok(workbook.Sheets.Inputs?.["!protect"] !== undefined);
-    assert.equal(workbook.Sheets.Report?.A1?.f, "SUM(Sales)");
+    assert.ok(workbook.Sheets["Inputs"]?.["!protect"] !== undefined);
+    assert.equal(workbook.Sheets["Report"]?.["A1"]?.f, "SUM(Sales)");
   });
 });
 
