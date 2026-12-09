@@ -38,6 +38,8 @@ export interface SpreadsheetSheet {
   /** Array formulas entered with Ctrl+Shift+Enter, each an A1 range such as `C2:C5`: the formula is in its top-left cell,
    *  its other cells are blank, and the answer fills it as Excel fits it (arrayFormulaFit.ts). */
   arrayFormulas?: string[];
+  /** What-if data tables drawn into the sheet's cells, as Excel's Data Table dialog makes them (dataTables.ts). */
+  dataTables?: unknown;
 }
 
 /** `sheets` is the workbook itself, or — when the host gave the plugin

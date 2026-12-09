@@ -10,6 +10,7 @@ import { CSV_DECIMAL_MARKS, CSV_GROUP_SEPARATORS } from "./csvNumbers";
 import { MAX_CSV_NA_VALUES } from "./csvOptions";
 import { CONDITIONAL_FORMATS_SCHEMA } from "./conditionalFormatSchema";
 import { PIVOTS_SCHEMA } from "./pivotSchema";
+import { DATA_TABLES_SCHEMA } from "./dataTableSchema";
 
 export const TOOL_NAME = "presentSpreadsheet";
 
@@ -166,6 +167,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
               },
             },
             pivots: PIVOTS_SCHEMA,
+            dataTables: DATA_TABLES_SCHEMA,
           },
           required: ["name"],
         },
@@ -237,7 +239,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
       sensitivity: {
         type: "array",
         description:
-          'Optional. What-if data tables, at most 3, as Excel\'s Data Table: the formula cells "cells" (at most 5) calculated for each value of one input cell, or for each pair of values of two input cells (a grid), e.g. [{"cells": ["Model!C1"], "inputs": [{"cell": "Inputs!B1", "values": [0.04, 0.05, 0.06]}]}]. An input cell holds a number or is blank, and takes at most 20 values. The reply lists each output\'s value for each value or pair. The workbook is not changed.',
+          'Optional. What-if data tables, at most 3, as Excel\'s Data Table: the formula cells "cells" (at most 5) calculated for each value of one input cell, or for each pair of values of two input cells (a grid), e.g. [{"cells": ["Model!C1"], "inputs": [{"cell": "Inputs!B1", "values": [0.04, 0.05, 0.06]}]}]. An input cell holds a number or is blank, and takes at most 20 values. The reply lists each output\'s value for each value or pair. The workbook is not changed; to keep a table in the sheet, give the sheet "dataTables" instead.',
         items: {
           type: "object",
           properties: {
