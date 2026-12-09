@@ -190,6 +190,20 @@ export const TOOL_DEFINITION: ToolDefinition = {
                 required: ["name", "refersTo"],
               },
             },
+            tables: {
+              type: "array",
+              description:
+                "Optional. Excel tables on this sheet (Insert > Table), so formulas name data by column: =SUM(Sales[Amount]), =[@Price]*[@Qty] in the table's own rows, =Sales[[#Totals],[Amount]]. A table's range starts with its header row, whose cells are the column names; with totalsRow its last row is the totals row. Sales or Sales[#Data] is the data rows, Sales[#All] the whole table, Sales[#Headers] and Sales[#Totals] those rows, Sales[[Jan]:[Dec]] a span of columns, Sales[@Amount] the Amount on the formula's own row; a column name with spaces or symbols goes in double brackets: Sales[[Unit Price]]. Formulas on any sheet can use a table. To add rows, widen range; every formula on the table follows. A name is a letter or _ followed by letters, digits, . and _, not a cell reference; names ignore case. The reply lists each table with its columns, and any that cannot be used.",
+              items: {
+                type: "object",
+                properties: {
+                  name: { type: "string", description: "The table name, e.g. Sales." },
+                  range: { type: "string", description: "Its cells on this sheet, header row first, e.g. A1:D20." },
+                  totalsRow: { type: "boolean", description: "Optional. Whether the range's last row is a totals row." },
+                },
+                required: ["name", "range"],
+              },
+            },
             pivots: PIVOTS_SCHEMA,
             dataTables: DATA_TABLES_SCHEMA,
           },

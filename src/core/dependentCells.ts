@@ -41,7 +41,8 @@ function formulaCells(workbook: Workbook): FormulaCell[] {
       row.flatMap((cell, colIndex) => {
         const formula = formulaIn(cell);
         if (formula === null) return [];
-        return [{ sheet: index, row: rowIndex, col: colIndex, formula, areas: referencedAreas(workbook.namesWritten(index, formula), sheet.name, sheetNames) }];
+        const areas = referencedAreas(workbook.formulaWritten(index, rowIndex, colIndex, formula), sheet.name, sheetNames);
+        return [{ sheet: index, row: rowIndex, col: colIndex, formula, areas }];
       }),
     ),
   );
