@@ -31,7 +31,7 @@ function harness(sheets: SpreadsheetSheet[], active = 0) {
     locale: ref("en-US"),
   };
   const unfiltered = useActiveCalculation(sources);
-  const cardFilteredRows = shallowRef<ReadonlySet<number>>(new Set());
+  const cardFilteredRows = shallowRef<ReadonlySet<number> | null>(null);
   return { ...sources, unfiltered, cardFilteredRows, shown: useShownCalculation({ ...sources, cardFilteredRows, unfiltered }) };
 }
 
@@ -58,6 +58,15 @@ describe("useShownCalculation", () => {
     assert.deepEqual(shown.values.value[0], [20, 3]);
     cardFilteredRows.value = new Set([1]);
     assert.deepEqual(shown.values.value[0], [20, 2]);
+  });
+
+  it("counts a row hidden by hand as filtered only while the card filters", () => {
+    const { shown, cardFilteredRows } = harness([{ ...SALES, activeFilterView: null, rows: [{ row: 3, hidden: true }] }, REPORT]);
+    assert.equal(shown.values.value[4]?.[1], 60);
+    cardFilteredRows.value = new Set();
+    assert.equal(shown.values.value[4]?.[1], 40);
+    cardFilteredRows.value = new Set([1]);
+    assert.equal(shown.values.value[4]?.[1], 30);
   });
 
   it("follows a change of the stored view, and of the shown sheet", () => {

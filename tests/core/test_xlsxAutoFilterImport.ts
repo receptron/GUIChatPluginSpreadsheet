@@ -14,6 +14,7 @@ import { readSheetViews } from "../../src/core/filterViews.js";
 import { AUTO_FILTER_VIEW, withImportedAutoFilters } from "../../src/core/xlsxAutoFilterImport.js";
 import { xlsxAutoFilterNote } from "../../src/core/xlsxAutoFilterNote.js";
 import { xlsxBytes } from "../../src/vue/excelDownload.js";
+import { calculateSheet } from "../../src/engine/index.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { bytesFiles, readBook } from "./xlsxBooks.js";
 import { handHidden, openingHidden, rowsOf } from "./openingRows.js";
@@ -373,6 +374,46 @@ describe("xlsxAutoFilterNote", () => {
     assert.match(
       note,
       /: "U" \(its sheet holds another filter, and a sheet opens with one filter view\), "W" \(top 10, colour, icon, dynamic, date or unreadable custom filters\)\.$/,
+    );
+  });
+});
+
+/** Column B's last two answers (SUBTOTAL 9 and 109) on the first of `sheets`, calculated as it opens. */
+const lastTotals = (sheets: SpreadsheetSheet[]): unknown[] => {
+  const engineSheets = filteredEngineSheetsOf(sheets, NO_CUSTOM_FUNCTIONS);
+  const data = engineSheets[0] === undefined ? [] : calculateSheet(engineSheets[0], engineSheets, { skipFormatting: true }).data;
+  return data.slice(-2).map((row) => row[1]);
+};
+
+/** The answers the file caches in column B's last two of `rows` rows on sheet "S". */
+const cachedTotals = (bytes: Uint8Array, rows: number): unknown[] => [rows - 1, rows].map((row) => readBook(bytes).Sheets["S"]?.[`B${row}`]?.v);
+
+describe("SUBTOTAL over a row hidden by hand inside the filter, downloaded and opened again", () => {
+  const SEED = 1346;
+  const CASES = 30;
+
+  it(`writes the answers the card shows, and opens again to the same ones (seed ${SEED})`, async () => {
+    const random = seededRandom(SEED);
+    await Promise.all(
+      Array.from({ length: CASES }, async (_case, index) => {
+        const body = Array.from({ length: 2 + Math.floor(random() * 6) }, () => [{ v: pick(random, ["a", "b"]) }, { v: Math.floor(random() * 100) }]);
+        const last = body.length + 1;
+        const sheet: SpreadsheetSheet = {
+          name: "S",
+          data: [[{ v: "K" }, { v: "N" }], ...body, [null, { v: `=SUBTOTAL(9,B2:B${last})` }], [null, { v: `=SUBTOTAL(109,B2:B${last})` }]],
+          filterViews: [{ name: "V", filters: [{ column: "A", values: ["a", ""] }] }],
+          activeFilterView: "V",
+          rows: body.flatMap((_, row) => (random() < 0.3 ? [{ row: String(row + 2), hidden: true }] : [])),
+        };
+        const label = `case ${index}: ${JSON.stringify(sheet)}`;
+        const shown = lastTotals([sheet]);
+        assert.equal(shown[0], shown[1], label);
+        const bytes = downloaded([sheet]);
+        assert.deepEqual(cachedTotals(bytes, sheet.data.length), shown, label);
+        const { sheets } = await opened(bytes);
+        assert.deepEqual(lastTotals(sheets), shown, label);
+        assert.deepEqual(cachedTotals(downloaded(sheets), sheet.data.length), shown, label);
+      }),
     );
   });
 });

@@ -12,8 +12,8 @@ import { displayTexts } from "./copyRange";
 import { calculatedAt, type ActiveCalculationSources, type useActiveCalculation } from "./useActiveCalculation";
 
 export interface ShownCalculationSources extends ActiveCalculationSources {
-  /** The rows the card's filter hides on the shown sheet, matched against `unfiltered`'s texts. */
-  cardFilteredRows: Ref<ReadonlySet<number>>;
+  /** The rows the card's filter hides on the shown sheet, matched against `unfiltered`'s texts; null when it filters nothing. */
+  cardFilteredRows: Ref<ReadonlySet<number> | null>;
   unfiltered: ReturnType<typeof useActiveCalculation>;
 }
 
@@ -30,7 +30,7 @@ export function useShownCalculation({ resolvedSheets, activeSheetIndex, customFu
   });
   /** The workbook for the engine with its filtered rows; null when no sheet filters a row. */
   const engineSheets = computed((): SheetData[] | null => {
-    const rows = otherSheetsRows.value.map((each, index) => (index === activeSheetIndex.value ? cardFilteredRows.value : each));
+    const rows = otherSheetsRows.value.map((each, index) => (index === activeSheetIndex.value ? (cardFilteredRows.value ?? undefined) : each));
     const filtered = withFilteredRows(engineSheetsOf(resolvedSheets.value), rows);
     return filtered.some((sheet) => sheet.filteredRows !== undefined) ? filtered : null;
   });

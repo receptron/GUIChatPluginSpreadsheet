@@ -9,6 +9,7 @@ import type { ConditionTest, ViewCondition } from "../core/filterCondition";
 import type { ViewColumnFilter } from "../core/filterViews";
 import { EXCEL_OPERATOR_NAMES } from "../core/xlsxCustomFilters";
 import { filteredSpans } from "../engine/filteredRows";
+import { filteredWithHiddenIn } from "../engine/filterRangeRows";
 import type { RowSpan, SheetData } from "../engine/types";
 import { escapeHtml } from "./htmlText";
 
@@ -51,13 +52,22 @@ export function withAutoFilter(worksheet: XLSX.WorkSheet, filter: SheetAutoFilte
 const rowsOf = (spans: readonly RowSpan[] | undefined): number[] =>
   (spans ?? []).flatMap(({ first, last }) => Array.from({ length: last - first + 1 }, (_, index) => first + index));
 
+/** `sheet` under an AutoFilter over `ref` hiding `hiddenRows`: those rows filtered, and so each row the sheet hides by
+ *  hand below the range's header, as Excel counts a hidden row inside a filtered range (engine/filterRangeRows.ts). */
+function underAutoFilter(sheet: SheetData, hiddenRows: readonly number[], ref: string): SheetData {
+  const { s, e } = XLSX.utils.decode_range(ref);
+  const spans = filteredWithHiddenIn(filteredSpans(hiddenRows), sheet.hiddenRows, { first: s.r + 1, last: e.r });
+  return spans.length === 0 ? sheet : { ...sheet, filteredRows: spans };
+}
+
 /** `engineSheets` with the rows each written filter hides as the file holds them, so the answers written are the ones
  *  Excel calculates on opening it: filtered under an AutoFilter, hidden by hand where the file keeps none (beside a table). */
 export function sheetsAsWritten(engineSheets: readonly SheetData[], filters: readonly (SheetAutoFilter | null)[]): SheetData[] {
   return engineSheets.map((sheet, index) => {
     const filter = filters[index];
-    if (!filter || filter.hiddenRows.length === 0) return sheet;
-    if (filter.ref !== null) return { ...sheet, filteredRows: filteredSpans(filter.hiddenRows) };
+    if (!filter) return sheet;
+    if (filter.ref !== null) return underAutoFilter(sheet, filter.hiddenRows, filter.ref);
+    if (filter.hiddenRows.length === 0) return sheet;
     return { ...sheet, hiddenRows: filteredSpans([...rowsOf(sheet.hiddenRows), ...filter.hiddenRows]) };
   });
 }
