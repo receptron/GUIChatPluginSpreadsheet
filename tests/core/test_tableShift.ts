@@ -11,7 +11,7 @@ import { calculatedWorkbook } from "../../src/core/workbookCells.ts";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.ts";
 import type { SheetAxisChange } from "../../src/engine/referenceShift.ts";
 import type { TableSpec } from "../../src/engine/tables.ts";
-import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.ts";
+import type { SpreadsheetSheet } from "../../src/core/types.ts";
 
 const ON_DATA = { sheet: "Data", sheetNames: ["Data", "Summary"] };
 const change = (sheet: string, axis: SheetAxisChange["axis"], kind: SheetAxisChange["kind"], at: number, count = 1): SheetAxisChange => ({
