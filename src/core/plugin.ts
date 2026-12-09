@@ -23,7 +23,9 @@ import { dependentCells, dependentCellsNote } from "./dependentCells";
 import { goalSeekCells, goalSeekCellsNote, type GoalSeekRequest } from "./goalSeekCells";
 import { sensitivityCells, sensitivityCellsNote, type SensitivityRequest } from "./sensitivityCells";
 import { solveCells, solveCellsNote, type SolveRequest } from "./solveCells";
-import { askedCells, askedGoalSeeks, askedProblemsNote, askedSensitivities, askedSolves } from "./askedRequests";
+import { askedCells, askedGoalSeeks, askedProblemsNote, askedScenarioSummaries, askedSensitivities, askedSolves } from "./askedRequests";
+import { scenarioSummaries, scenarioSummariesNote, type ScenarioSummaryRequest } from "./scenarioSummary";
+import { scenarioProblems, scenarioProblemsNote } from "./scenarioProblems";
 import { askedProfile, type ProfileRequest } from "./profileRequest";
 import { conditionalFormatProblems, conditionalFormatProblemsNote } from "./conditionalFormatProblems";
 import { brokenValidations, brokenValidationsNote, validationProblems, validationProblemsNote } from "./validationNotes";
@@ -83,12 +85,13 @@ function validateSheets(sheets: unknown): asserts sheets is SpreadsheetSheet[] {
   }
 }
 
-/** What an agent asked about: cells to explain, cells to list the dependents of, goal seeks, data tables, solves, and sheets to profile. */
+/** What an agent asked about: cells to explain, cells to list the dependents of, goal seeks, data tables, scenario summaries, solves, and sheets to profile. */
 interface AskedCells {
   explain: string[];
   dependents: string[];
   goalSeek: GoalSeekRequest[];
   sensitivity: SensitivityRequest[];
+  scenarioSummary: ScenarioSummaryRequest[];
   solve: SolveRequest[];
   profile: ProfileRequest;
   /** A line for each part of what was asked that could not be read. */
@@ -99,12 +102,14 @@ interface AskedCells {
 function askedOf(args: Omit<SpreadsheetArgs, "title" | "sheets">): AskedCells {
   const [explain, dependents, goalSeek] = [askedCells("explain", args.explain), askedCells("dependents", args.dependents), askedGoalSeeks(args.goalSeek)];
   const [sensitivity, solve, profile] = [askedSensitivities(args.sensitivity), askedSolves(args.solve), askedProfile(args.profile)];
-  const problems = [...explain.problems, ...dependents.problems, ...goalSeek.problems, ...sensitivity.problems, ...solve.problems, ...profile.problems];
+  const scenarioSummary = askedScenarioSummaries(args.scenarioSummary);
+  const problems = [explain, dependents, goalSeek, sensitivity, scenarioSummary, solve].flatMap((asked) => asked.problems).concat(profile.problems);
   return {
     explain: explain.requests,
     dependents: dependents.requests,
     goalSeek: goalSeek.requests,
     sensitivity: sensitivity.requests,
+    scenarioSummary: scenarioSummary.requests,
     solve: solve.requests,
     profile: profile.request,
     problems,
@@ -119,7 +124,7 @@ function profileNote(sheets: SpreadsheetSheet[], request: ProfileRequest, functi
 /** What the agent is told about the workbook it made, so it can fix it before the user sees it:
  *  functions it defined that cannot be used (their calls show #NAME?), and formula cells that
  *  calculate to an error; for the cells it asked about, why they have their values and which
- *  cells read them; the values its goal seeks found; its data tables; and what its solves found. The workbook holds formulas, not results, so there is no other way to know. */
+ *  cells read them; the values its goal seeks found; its data tables and scenario summaries; and what its solves found. The workbook holds formulas, not results, so there is no other way to know. */
 async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Promise<string> {
   const functions = await loadCustomFunctions(sheets);
   try {
@@ -139,6 +144,7 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
     const unread = askedProblemsNote(asked.problems);
     const goalSeeks = goalSeekCellsNote(goalSeekCells(sheets, asked.goalSeek, functions));
     const dataTables = sensitivityCellsNote(sensitivityCells(sheets, asked.sensitivity, functions));
+    const scenarios = scenarioSummariesNote(scenarioSummaries(sheets, asked.scenarioSummary, functions));
     const solves = solveCellsNote(solveCells(sheets, asked.solve, functions));
     const styles =
       styleProblemsNote(styleProblems(sheets)) +
@@ -147,7 +153,8 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
       sheetLayoutProblemsNote(sheetLayoutProblems(sheets)) +
       protectionProblemsNote(protectionProblems(sheets)) +
       pivotProblemsNote(pivotProblems(sheets, pivotAnchorValues(sheets, functions))) +
-      dataTableProblemsNote(dataTableProblems(sheets));
+      dataTableProblemsNote(dataTableProblems(sheets)) +
+      scenarioProblemsNote(scenarioProblems(sheets));
     const views = filterViewNote(
       sheets,
       (index) => calculatedShownTexts(sheets, index, functions),
@@ -168,6 +175,7 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
       dependents +
       goalSeeks +
       dataTables +
+      scenarios +
       solves +
       profileNote(sheets, asked.profile, functions)
     );
