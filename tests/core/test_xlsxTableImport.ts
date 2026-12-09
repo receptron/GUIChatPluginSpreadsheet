@@ -25,6 +25,7 @@ describe("table parts read from the package", () => {
     assert.equal(relatedPart("xl/worksheets/sheet1.xml", "../tables/table1.xml"), "xl/tables/table1.xml");
     assert.equal(relatedPart("xl/worksheets/sheet1.xml", "/xl/tables/table2.xml"), "xl/tables/table2.xml");
     assert.equal(relatedPart("xl/worksheets/sheet1.xml", "./t.xml"), "xl/worksheets/t.xml");
+    assert.equal(relatedPart("xl/worksheets/sheet1.xml", "../../xl/tables/My%20Table.xml"), "xl/tables/My Table.xml");
   });
 
   it("reads the display name, range, totals and header rows and column names, escapes and a `>` in a value read", () => {
@@ -42,6 +43,8 @@ describe("table parts read from the package", () => {
     });
     assert.equal(tablePartOf(PART('name="T"', "")), null);
     assert.equal(tablePartOf("<worksheet/>"), null);
+    const prefixed = `<!-- <table displayName="Comment" ref="Z1:Z2"> --><x:table xmlns:x="m" displayName='Quoted' ref='A1:A2'><x:tableColumns><![CDATA[<tableColumn name="no"/>]]><x:tableColumn name='one'/></x:tableColumns></x:table>`;
+    assert.deepEqual(tablePartOf(prefixed), { name: "Quoted", range: "A1:A2", totalsRow: false, header: true, columns: ["one"] });
   });
 
   it("finds a sheet's tables by its relationships of the table type only", () => {

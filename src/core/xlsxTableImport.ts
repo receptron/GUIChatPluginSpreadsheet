@@ -4,7 +4,9 @@
 // file lists; any other is reported with why, and formulas reading it keep the values Excel saved. Pure: the
 // package's parts are read through `partText`.
 
-import { attributesOf, worksheetParts } from "./xlsxDataTableImport";
+import { attributesOf, partName, worksheetParts } from "./xlsxDataTableImport";
+import { elementsOf } from "./xmlElements";
+import { plainXmlMarkup } from "./xmlLexical";
 import { workbookImport, type StoredXlsxWorkbook, type WorkbookImport } from "./xlsxWorkbook";
 import type { TablesOpened } from "./xlsxImportNote";
 import { tableSetOf, type Table, type TableSpec, type TabledSheet } from "../engine/tables";
@@ -32,21 +34,11 @@ export interface KeptTables {
 }
 
 const TABLE_RELATIONSHIP = /\/relationships\/table$/;
-// A start tag, read to its own `>`: an attribute value may hold a `>` (`name="a&lt;>b"`).
-const TABLE_TAG = /<(?:\w+:)?table\b(?:[^>"]|"[^"]*")*>/;
-const COLUMN_TAGS = /<(?:\w+:)?tableColumn\b(?:[^>"]|"[^"]*")*>/g;
 const HEX = 16;
 
 /** The part a relationship of `source` targets: relative to the source's folder, or from the package root with `/`. */
-export function relatedPart(source: string, target: string): string {
-  if (target.startsWith("/")) return target.slice(1);
-  const parts = source.split("/").slice(0, -1);
-  target.split("/").forEach((step) => {
-    if (step === "..") parts.pop();
-    else if (step !== ".") parts.push(step);
-  });
-  return parts.join("/");
-}
+export const relatedPart = (source: string, target: string): string =>
+  partName(target.startsWith("/") ? target : `/${source.slice(0, source.lastIndexOf("/") + 1)}${target}`);
 
 /** The relationships part of `part` (`xl/worksheets/sheet1.xml` → `xl/worksheets/_rels/sheet1.xml.rels`). */
 const relationshipsOf = (part: string): string => {
@@ -59,18 +51,19 @@ const unescapedName = (name: string): string => name.replace(/_x([\da-fA-F]{4})_
 
 /** The table one part's markup holds, or null when it names no table or range. */
 export function tablePartOf(xml: string): TablePart | null {
-  const root = attributesOf(TABLE_TAG.exec(xml)?.[0] ?? "");
+  const [table] = elementsOf(plainXmlMarkup(xml), "table");
+  const root = attributesOf(table?.attributes ?? "");
   const name = root.get("displayName") ?? root.get("name");
   const range = root.get("ref");
   if (name === undefined || range === undefined) return null;
-  const columns = [...xml.matchAll(COLUMN_TAGS)].map(([tag]) => unescapedName(attributesOf(tag).get("name") ?? ""));
+  const columns = elementsOf(table?.content ?? "", "tableColumn").map(({ attributes }) => unescapedName(attributesOf(attributes).get("name") ?? ""));
   const totalsRow = Number(root.get("totalsRowCount") ?? "0") > 0;
   return { name, range, totalsRow, header: root.get("headerRowCount") !== "0", columns };
 }
 
 /** The table parts of the worksheet `part`, in the order its relationships list them. */
 export function tablePartsOfSheet(part: string, partText: (part: string) => string): TablePart[] {
-  const relationships = [...partText(relationshipsOf(part)).matchAll(/<(?:\w+:)?Relationship\b[^>]*>/g)].map(([tag]) => attributesOf(tag));
+  const relationships = elementsOf(plainXmlMarkup(partText(relationshipsOf(part))), "Relationship").map(({ attributes }) => attributesOf(attributes));
   return relationships
     .filter((relationship) => TABLE_RELATIONSHIP.test(relationship.get("Type") ?? ""))
     .map((relationship) => tablePartOf(partText(relatedPart(part, relationship.get("Target") ?? ""))))
