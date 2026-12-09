@@ -111,6 +111,17 @@ describe("withAxisChange — a table's formulas after the change", () => {
       assert.notEqual(typeof changed(at)[0], "number", JSON.stringify(at)),
     );
   });
+  it("reads a range padded with spaces as the table reader does, so a deleted header row still removes the table", () => {
+    assert.deepEqual(shift(sales(" B3:D8 "), change("Data", "row", "delete", 3)), []);
+    assert.deepEqual(shift(sales(" B3:D8 ", true), change("Data", "row", "delete", 8)), [sales(" B3:D7 ", false)]);
+  });
+  it("keeps a `tables` that is not a list as it is, and still makes the change", () => {
+    const odd: SpreadsheetSheet = { name: "Data", data: [[1], [2]], tables: JSON.parse("{}") };
+    const result = withAxisChange([odd], change("Data", "row", "insert", 1));
+    assert.ok(typeof result !== "string");
+    assert.deepEqual(result[0]?.tables, {});
+    assert.deepEqual(result[0]?.data[1], [1]);
+  });
   it("moves the table through the insertRows and deleteColumns edits too", () => {
     const outcome = applyWorkbookEdits(workbook(), [
       { op: "insertRows", range: "Data!1:2" },

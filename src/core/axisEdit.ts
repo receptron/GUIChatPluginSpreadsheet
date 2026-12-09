@@ -73,7 +73,7 @@ function withAsidesShifted(sheet: SpreadsheetSheet, home: FormulaHome, change: S
   const formats = sheet.conditionalFormats === undefined ? {} : { conditionalFormats: shiftedConditionalFormats(sheet.conditionalFormats, home, change) };
   const pivots = sheet.pivots === undefined ? {} : { pivots: shiftedPivots(sheet.pivots, home, change) };
   const dataTables = sheet.dataTables === undefined ? {} : { dataTables: shiftedDataTables(sheet.dataTables, home, change) };
-  const tables = sheet.tables === undefined ? {} : { tables: shiftedTables(sheet.tables, home, change) };
+  const tables = Array.isArray(sheet.tables) ? { tables: shiftedTables(sheet.tables, home, change) } : {};
   const protection = sheet.protection === undefined ? {} : { protection: shiftedProtection(sheet.protection, home, change) };
   return { ...sheet, ...formats, ...pivots, ...dataTables, ...tables, ...protection };
 }

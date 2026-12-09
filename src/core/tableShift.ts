@@ -13,9 +13,9 @@ const DELETED = "#REF!";
 const deletesRow = (change: SheetAxisChange, home: FormulaHome, row: number): boolean =>
   change.sheet === home.sheet && change.axis === "row" && change.kind === "delete" && row >= change.at && row < change.at + change.count;
 
-/** The table's header and totals rows (1-based) as its range reads, or null when the range cannot be read. */
+/** The table's header and totals rows (1-based) as its range reads (trimmed, as tables.ts reads it), or null when it cannot be read. */
 function edgeRows(table: TableSpec): { header: number; totals: number | null } | null {
-  const bounds = parseRangeBounds(table.range);
+  const bounds = parseRangeBounds(table.range.trim());
   if (bounds === null) return null;
   return { header: bounds.startRow, totals: table.totalsRow === true ? bounds.endRow : null };
 }
