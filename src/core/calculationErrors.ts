@@ -7,15 +7,17 @@ import type { CalculatedSheet, CircularCell } from "../engine/types";
 import { calculateWith, NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
 import { indexToColumn } from "../engine/parser";
 import { errorOrigins, type ErrorCell, type ErrorOrigin } from "./errorOrigins";
+import { filteredEngineSheetsOf } from "./filteredEngineSheets";
 import type { SpreadsheetSheet } from "./types";
-import { toEngineSheet } from "./engineSheets";
+import { namesWriter, type Workbook } from "./workbookCells";
+import { cutText } from "./cutText";
 
 /** How many erroring cells a reply names; the rest are counted. */
 export const ERROR_SAMPLES = 5;
 /** A formula is quoted up to this many characters, so the reply stays short whatever was written. */
 export const FORMULA_QUOTE_LIMIT = 80;
 
-const quoted = (formula: string): string => (formula.length > FORMULA_QUOTE_LIMIT ? `${formula.slice(0, FORMULA_QUOTE_LIMIT)}…` : formula);
+const quoted = (formula: string): string => cutText(formula, FORMULA_QUOTE_LIMIT);
 
 export interface CalculationErrors {
   count: number;
@@ -31,7 +33,8 @@ export interface CalculationErrors {
   loops: string[];
 }
 
-const cellDescription = (cell: ErrorCell): string => `${cell.sheet}!${indexToColumn(cell.col)}${cell.row + 1} = ${cell.code} (${quoted(cell.formula)})`;
+const cellDescription = (cell: ErrorCell): string =>
+  `${cutText(cell.sheet)}!${indexToColumn(cell.col)}${cell.row + 1} = ${cell.code} (${quoted(cell.formula)})`;
 
 const describeOrigin = ({ cell, dependents }: ErrorOrigin): string =>
   dependents === 0 ? cellDescription(cell) : `${cellDescription(cell)}, which ${dependents} other formula cell(s) take their error from`;
@@ -42,19 +45,19 @@ const formulaOf = (cell: unknown): string | null => {
 };
 
 /** The formula cells of a calculated workbook whose value is an error, sheet by sheet in reading order. */
-function erroringCells(sheets: SpreadsheetSheet[], calculated: { data: unknown[][] }[]): ErrorCell[] {
+function erroringCells(sheets: SpreadsheetSheet[], calculated: { data: unknown[][] }[], namesWritten: Workbook["namesWritten"]): ErrorCell[] {
   return calculated.flatMap((result, index) =>
     result.data.flatMap((row, rowIndex) =>
       row.flatMap((value: unknown, colIndex) => {
         const formula = formulaOf(sheets[index]?.data[rowIndex]?.[colIndex]);
         if (formula === null || !isSpreadsheetErrorValue(value)) return [];
-        return [{ sheet: sheets[index]?.name ?? "", row: rowIndex, col: colIndex, code: value.code, formula }];
+        return [{ sheet: sheets[index]?.name ?? "", row: rowIndex, col: colIndex, code: value.code, formula, reads: namesWritten(index, formula) }];
       }),
     ),
   );
 }
 
-const cellName = (cell: CircularCell): string => `${cell.sheet}!${indexToColumn(cell.col)}${cell.row + 1}`;
+const cellName = (cell: CircularCell): string => `${cutText(cell.sheet)}!${indexToColumn(cell.col)}${cell.row + 1}`;
 
 const describeLoop = (cells: CircularCell[]): string => {
   const more = cells.length > ERROR_SAMPLES ? `, and ${cells.length - ERROR_SAMPLES} more` : "";
@@ -73,9 +76,9 @@ function distinctLoops(calculated: CalculatedSheet[]): CircularCell[][] {
  *  calculation before display formatting, where an error is an error VALUE: a formula that returns
  *  the text "#N/A" is not one. */
 export function calculationErrors(sheets: SpreadsheetSheet[], functions: CustomFunctionSet = NO_CUSTOM_FUNCTIONS): CalculationErrors {
-  const engineSheets: SheetData[] = sheets.map(toEngineSheet);
+  const engineSheets: SheetData[] = filteredEngineSheetsOf(sheets, functions);
   const calculated = calculateWith(functions, () => engineSheets.map((sheet) => calculateSheet(sheet, engineSheets, { skipFormatting: true })));
-  const found = erroringCells(sheets, calculated);
+  const found = erroringCells(sheets, calculated, namesWriter(engineSheets));
   const sheetNames = sheets.map((sheet) => sheet.name);
   const origins = errorOrigins(found, sheetNames);
   const loops = distinctLoops(calculated);

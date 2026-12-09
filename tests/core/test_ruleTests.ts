@@ -42,6 +42,11 @@ describe("ruleTests — formula rules through the engine", () => {
     assert.deepEqual(holding([sheet], 0, { range: "A2:C6", type: "formula", formula: "=$C2<$B2" }), ["2,0", "2,1", "2,2", "3,0", "3,1", "3,2"]);
   });
 
+  it("reads a workbook's defined names, as the sheet's own formulas do", () => {
+    const withLimit: SheetData = { ...sheet, names: [{ name: "Limit", refersTo: "=9" }] };
+    assert.deepEqual(holding([withLimit], 0, { range: "A2:C3", type: "formula", formula: "=$C2>Limit" }), ["1,0", "1,1", "1,2"]);
+  });
+
   it("reads ROW() and COLUMN() where the cell is", () => {
     assert.deepEqual(holding([sheet], 0, { range: "A2:C3", type: "formula", formula: "=AND(ROW()=3,COLUMN()=2)" }), ["2,1"]);
   });
@@ -81,7 +86,7 @@ describe("ruleTests — formula rules through the engine", () => {
   });
 });
 
-const seed = Number(process.env.RULE_TESTS_SEED ?? Date.now() % 1_000_000);
+const seed = Number(process.env["RULE_TESTS_SEED"] ?? Date.now() % 1_000_000);
 const CASES = 40;
 const OPERATORS = [">", ">=", "<", "<=", "=", "<>", "between", "notBetween"] as const;
 

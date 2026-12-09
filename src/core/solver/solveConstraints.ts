@@ -2,6 +2,7 @@
 // `Model!E2 = Model!F2`, `Inputs!B1 int`, `Inputs!B2:B4 bin`. Read into its parts, or a sentence
 // saying why it cannot be read.
 
+import { cutText } from "../cutText";
 import type { Comparison } from "./solveProblem";
 
 /** The right side of a comparison: a number, or the cell or range it is compared with. */
@@ -29,6 +30,6 @@ export function parseConstraint(written: string): ParsedConstraint | string {
   if (kind) return { left: (kind[1] ?? "").trim(), kind: (kind[2] ?? "").toLowerCase().startsWith("int") ? "int" : "bin" };
   const comparison = COMPARISON.exec(text);
   const op = comparison?.[2] ?? "";
-  if (!comparison || !isComparison(op)) return `"${text}" is not a constraint such as ${CONSTRAINT_SHAPES}`;
+  if (!comparison || !isComparison(op)) return `"${cutText(text)}" is not a constraint such as ${CONSTRAINT_SHAPES}`;
   return { left: (comparison[1] ?? "").trim(), op, right: sideOf((comparison[3] ?? "").trim()) };
 }

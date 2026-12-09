@@ -6,7 +6,8 @@
 
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { parse, type AttributeNode, type DirectiveNode, type ElementNode, type TemplateChildNode } from "vue/compiler-sfc";
+import { parse } from "vue/compiler-sfc";
+import type { AttributeNode, DirectiveNode, ElementNode, TemplateChildNode } from "./templateNodes";
 import { useMiniEditor } from "../../src/vue/useMiniEditor";
 import { useFormulaAssist } from "../../src/vue/useFormulaAssist";
 import { documentedFunctionNames, functionHelpFor } from "../../src/vue/functionCatalog";
@@ -256,5 +257,12 @@ describe("the templates hand the field's events to those handlers", () => {
   it("puts the field in the cell editor bar, bound to its formula and its save", () => {
     const field = templateElements("CellEditorBar.vue").find((element) => element.tag === "FormulaInput");
     expect(field && bindingsOf(field)).toMatchObject({ "model:": "formula", "on:save": "emit('save')" });
+  });
+
+  it("shows a locked cell's formula read-only: the bar passes its lock and the field puts it on the input", () => {
+    const bar = templateElements("CellEditorBar.vue").find((element) => element.tag === "FormulaInput");
+    const field = templateElements("FormulaInput.vue").find((element) => element.tag === "input");
+    expect(bar && bindingsOf(bar)).toMatchObject({ "bind:readonly": "locked" });
+    expect(field && bindingsOf(field)).toMatchObject({ "bind:readonly": "readonly" });
   });
 });

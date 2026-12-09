@@ -128,7 +128,7 @@ function generatedGrid(random: Random): string[][] {
   });
 }
 
-const baseSeed = Number(process.env.CSV_SEED ?? Date.now() % 1_000_000);
+const baseSeed = Number(process.env["CSV_SEED"] ?? Date.now() % 1_000_000);
 const ROUND_TRIPS = 3_000;
 
 describe(`a grid written as CSV reads back as the same grid (seed ${baseSeed})`, () => {

@@ -20,7 +20,8 @@ const entryAt = (zip: ZipContainer, path: string): ZipEntry | undefined => zip.F
 
 const bytesOf = (content: unknown): Uint8Array | null => (content instanceof Uint8Array ? content : Array.isArray(content) ? Uint8Array.from(content) : null);
 
-/** The package `bytes` with each part named in `rewrite` replaced by what it answers for the part's text. */
+/** The package `bytes` with each part named in `rewrite` replaced by what it answers for the part's text, or added when
+ *  the package has no such part. */
 export function rewrittenPackage(bytes: Uint8Array, rewrite: (read: (path: string) => string | null) => ReadonlyMap<string, string>): Uint8Array {
   const zip: unknown = XLSX.CFB.read(bytes, { type: "array" });
   if (!isZipContainer(zip)) throw new Error("The written workbook could not be read back as a zip package");
@@ -30,7 +31,9 @@ export function rewrittenPackage(bytes: Uint8Array, rewrite: (read: (path: strin
   };
   rewrite(read).forEach((text, path) => {
     const entry = entryAt(zip, path);
-    if (entry) entry.content = new TextEncoder().encode(text);
+    const content = new TextEncoder().encode(text);
+    if (entry) entry.content = content;
+    else XLSX.CFB.utils.cfb_add(zip, path, content);
   });
   const written: unknown = XLSX.CFB.write(zip, { fileType: "zip", type: "array" });
   const out = bytesOf(written) ?? (written instanceof ArrayBuffer ? new Uint8Array(written) : null);

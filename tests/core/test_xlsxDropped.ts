@@ -1,6 +1,48 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { droppedFeatures } from "../../src/core/xlsxDropped.js";
+import { pick, seededRandom, type Random } from "../engine/seededRandom.ts";
+
+const SHEET = "xl/worksheets/sheet1.xml";
+const ELEMENTS: readonly (readonly [feature: string, markup: string])[] = [
+  ["merged cells", '<mergeCells count="1"><mergeCell ref="A1:B1"/></mergeCells>'],
+  ["conditional formatting", '<x:conditionalFormatting sqref="A1"><x:cfRule type="expression" priority="1"/></x:conditionalFormatting>'],
+  ["data validation", '<dataValidations count="1"><dataValidation type="list" sqref="A1"/></dataValidations>'],
+];
+const NEUTRAL = ['<sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData>', "<sheetViews/>", ""];
+const HIDDEN: readonly ((markup: string) => { raw: string; plain: string })[] = [
+  (markup) => ({ raw: `<!-- ${markup} -->`, plain: "" }),
+  (markup) => ({ raw: `<?pi ${markup} ?>`, plain: "" }),
+  (markup) => ({ raw: `<![CDATA[${markup}]]>`, plain: markup.replaceAll("<", "&lt;").replaceAll(">", "&gt;") }),
+];
+const MAX_PIECES = 6;
+const SHOWN_SHARE = 0.3;
+const HIDDEN_SHARE = 0.4;
+
+/** A generated worksheet written raw (features also hidden in comments, instructions and CDATA) and plain, with the
+ *  features it holds outside them in the order the reply names them. */
+function sheetPair(random: Random): { raw: string; plain: string; features: string[] } {
+  const pieces = Array.from({ length: 1 + Math.floor(random() * MAX_PIECES) }, () => {
+    const roll = random();
+    const [feature, markup] = pick(random, ELEMENTS);
+    if (roll < SHOWN_SHARE) return { raw: markup, plain: markup, feature };
+    if (roll < SHOWN_SHARE + HIDDEN_SHARE) return { ...pick(random, HIDDEN)(markup), feature: "" };
+    const neutral = pick(random, NEUTRAL);
+    return { raw: neutral, plain: neutral, feature: "" };
+  });
+  const shown = new Set(pieces.map(({ feature }) => feature));
+  return {
+    raw: pieces.map(({ raw }) => raw).join(""),
+    plain: pieces.map(({ plain }) => plain).join(""),
+    features: ELEMENTS.map(([feature]) => feature).filter((feature) => shown.has(feature)),
+  };
+}
+
+const WORKSHEET_OPEN =
+  '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main">';
+
+/** The features named for a worksheet whose root holds `content`. */
+const sheetFeatures = (content: string): string[] => droppedFeatures([SHEET], () => `${WORKSHEET_OPEN}${content}</worksheet>`);
 
 describe("droppedFeatures: what a package holds that is not kept", () => {
   it("finds features by their parts, in a fixed order", () => {
@@ -22,11 +64,11 @@ describe("droppedFeatures: what a package holds that is not kept", () => {
     );
     assert.deepEqual(
       droppedFeatures(["xl/externalLinks/externalLink1.xml", "xl/tables/table1.xml", "xl/slicers/s.xml", "xl/connections.xml"], () => "").length,
-      4,
+      3,
     );
   });
 
-  it("finds merged cells, conditional formats, validation and protection in worksheet markup only", () => {
+  it("finds merged cells, conditional formats and validation in worksheet markup only, and keeps protection", () => {
     const texts: Record<string, string> = {
       "xl/worksheets/sheet1.xml":
         '<worksheet><mergeCells count="1"><mergeCell ref="A1:B1"/></mergeCells><x:dataValidations><x:dataValidation/></x:dataValidations></worksheet>',
@@ -35,7 +77,7 @@ describe("droppedFeatures: what a package holds that is not kept", () => {
     };
     assert.deepEqual(
       droppedFeatures(Object.keys(texts), (part) => texts[part] ?? ""),
-      ["merged cells", "conditional formatting", "data validation", "sheet protection"],
+      ["merged cells", "conditional formatting", "data validation"],
     );
     assert.deepEqual(
       droppedFeatures(["xl/sharedStrings.xml"], (part) => texts[part] ?? ""),
@@ -52,5 +94,29 @@ describe("droppedFeatures: what a package holds that is not kept", () => {
       droppedFeatures([], () => ""),
       [],
     );
+  });
+
+  it("does not count an element inside a comment, processing instruction or CDATA section", () => {
+    assert.deepEqual(sheetFeatures('<!-- <mergeCell ref="A1:B1"/> --><?pi <dataValidation/> ?><![CDATA[<conditionalFormatting>]]>'), []);
+    assert.deepEqual(sheetFeatures('<!-- x --><mergeCell ref="A1:B1"/>'), ["merged cells"]);
+  });
+
+  const seed = Number(process.env["XLSX_DROPPED_SEED"] ?? Date.now() % 1_000_000);
+  const SHEETS = 5000;
+  it(`names the features a generated sheet holds outside comments, however it is written (seed ${seed})`, () => {
+    const random = seededRandom(seed);
+    Array.from({ length: SHEETS }, () => sheetPair(random)).forEach(({ raw, plain, features }) => {
+      assert.deepEqual(sheetFeatures(raw), features, `seed ${seed}: ${raw}`);
+      assert.deepEqual(sheetFeatures(plain), features, `seed ${seed}: ${plain}`);
+    });
+  });
+
+  // The time is asserted, as a test's timeout cannot stop code that never yields.
+  it("stays linear over sections that never close", () => {
+    const REPEATS = 200_000;
+    const TIME_LIMIT_MS = 5000;
+    const started = performance.now();
+    ["<!--", "<?", "<![CDATA[", "<mergeCel"].forEach((start) => assert.deepEqual(sheetFeatures(start.repeat(REPEATS)), [], start));
+    assert.ok(performance.now() - started < TIME_LIMIT_MS, `took ${performance.now() - started} ms`);
   });
 });

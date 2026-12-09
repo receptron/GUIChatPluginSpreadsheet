@@ -1,13 +1,24 @@
-// A tool call's `xlsx: { file }`: the Excel workbook read through `files.artifacts`, parsed with SheetJS, and
-// turned into sheets (xlsxWorkbook.ts) before anything else reads the workbook, with the reply's sentences.
+// A tool call's `xlsx: { file }`: the Excel or OpenDocument workbook read through `files.artifacts`, parsed with
+// SheetJS, and turned into sheets (xlsxWorkbook.ts) before anything else reads the workbook, with the reply's sentences.
 
 import type { FileOps } from "gui-chat-protocol";
 import { errorMessage, isRecord } from "../engine/guards";
 import { isArtifactsXlsxPath, toArtifactsRelative } from "./paths";
+import { cutText } from "./cutText";
 import { droppedFeatures } from "./xlsxDropped";
+import { checkedOdsTables, openedOds } from "./odsImport";
+import { xlsContainerProblem } from "./xlsContainer";
+import { xlsWorkbookStream } from "./xlsImport";
+import { zipParts } from "./zipParts";
 import { zipUnpackedBytes } from "./zipSize";
 import { xlsxImportNote } from "./xlsxImportNote";
-import { workbookImport, type StoredXlsxWorkbook } from "./xlsxWorkbook";
+import type { StoredXlsxWorkbook } from "./xlsxWorkbook";
+import { withImportedDataTables } from "./xlsxDataTableImport";
+import { importedWithTables } from "./xlsxTableImport";
+import { withImportedProtection } from "./xlsxProtectionImport";
+import { xlsxProtectionNote } from "./xlsxProtectionNote";
+import { withImportedAutoFilters } from "./xlsxAutoFilterImport";
+import { xlsxAutoFilterNote } from "./xlsxAutoFilterNote";
 import type { SpreadsheetSheet } from "./types";
 
 /** The largest .xlsx file opened, in megabytes. */
@@ -17,8 +28,13 @@ const MAX_XLSX_BYTES = MAX_XLSX_MB * BYTES_PER_MB;
 /** The most a workbook's package may unpack to, in megabytes: a small file can unpack to far more than it holds. */
 export const MAX_XLSX_UNPACKED_MB = 256;
 const MAX_XLSX_UNPACKED_BYTES = MAX_XLSX_UNPACKED_MB * BYTES_PER_MB;
-// Every .xlsx is a zip package, which starts with the local file header "PK\x03\x04".
+// Every .xlsx and .ods is a zip package, which starts with the local file header "PK\x03\x04".
 const ZIP_SIGNATURE = [0x50, 0x4b, 0x03, 0x04];
+const ODS_FILE = /\.ods$/i;
+const XLS_FILE = /\.xls$/i;
+
+/** What a sentence calls the workbook `file` names: an .ods or .xls workbook, or an .xlsx one (an .xlsm included). */
+const formatOf = (file: string): string => (ODS_FILE.test(file) ? ".ods" : XLS_FILE.test(file) ? ".xls" : ".xlsx");
 
 export interface OpenedWorkbook {
   sheets: SpreadsheetSheet[];
@@ -29,17 +45,17 @@ export interface OpenedWorkbook {
 function requestedFile(request: unknown): string {
   const file = isRecord(request) ? request["file"] : undefined;
   if (typeof file !== "string") throw new Error('xlsx must be { "file": "artifacts/…/book.xlsx" }');
-  if (!isArtifactsXlsxPath(file)) throw new Error(`xlsx.file "${file}" must be a .xlsx or .xlsm file under artifacts/ in the workspace`);
+  if (!isArtifactsXlsxPath(file)) throw new Error(`xlsx.file "${cutText(file)}" must be a .xlsx, .xlsm, .xls or .ods file under artifacts/ in the workspace`);
   return file;
 }
 
-const tooLarge = (file: string, size: number): Error => new Error(`${file} is ${size} bytes; opening a workbook reads at most ${MAX_XLSX_BYTES}`);
+const tooLarge = (file: string, size: number): Error => new Error(`${cutText(file)} is ${size} bytes; opening a workbook reads at most ${MAX_XLSX_BYTES}`);
 
 /** The bytes of `file`, read through `files.artifacts` within the size limit. */
 async function fileBytes(file: string, artifacts: FileOps | null): Promise<Uint8Array> {
-  if (!artifacts) throw new Error(`This host does not provide files.artifacts, so xlsx.file "${file}" cannot be read`);
+  if (!artifacts) throw new Error(`This host does not provide files.artifacts, so xlsx.file "${cutText(file)}" cannot be read`);
   const relPath = toArtifactsRelative(file);
-  if (!(await artifacts.exists(relPath))) throw new Error(`xlsx.file "${file}" does not exist`);
+  if (!(await artifacts.exists(relPath))) throw new Error(`xlsx.file "${cutText(file)}" does not exist`);
   const { size } = await artifacts.stat(relPath);
   if (size > MAX_XLSX_BYTES) throw tooLarge(file, size);
   const bytes = await artifacts.readBytes(relPath);
@@ -47,11 +63,14 @@ async function fileBytes(file: string, artifacts: FileOps | null): Promise<Uint8
   return bytes;
 }
 
-/** The parsed workbook with its package's part names, and a part's text. */
+/** The parsed workbook with its package's part names, a part's text, the features not kept, and the
+ *  sentences its format adds to the reply. */
 interface ParsedPackage {
   workbook: StoredXlsxWorkbook;
   parts: string[];
   partText: (part: string) => string;
+  dropped: string[];
+  formatNote: string;
 }
 
 const isContent = (value: unknown): value is Uint8Array => value instanceof Uint8Array;
@@ -68,24 +87,52 @@ function packageParts(parsed: unknown): Pick<ParsedPackage, "parts" | "partText"
   return { parts: Object.keys(files), partText };
 }
 
-/** Throws the sentence naming `file` unless `bytes` are a zip package that unpacks within the limit. */
+/** Throws the sentence naming `file` unless `bytes` are a zip package that unpacks within the limit, or for an
+ *  .xls, a compound file. */
 function checkPackage(file: string, bytes: Uint8Array): void {
-  if (!ZIP_SIGNATURE.every((byte, index) => bytes[index] === byte)) throw new Error(`${file} is not an .xlsx workbook: it is not a zip package`);
+  const format = formatOf(file);
+  if (XLS_FILE.test(file)) {
+    const problem = xlsContainerProblem(bytes);
+    if (problem !== null) throw new Error(`${cutText(file)} is not an .xls workbook: ${problem}`);
+    return;
+  }
+  if (!ZIP_SIGNATURE.every((byte, index) => bytes[index] === byte)) throw new Error(`${cutText(file)} is not an ${format} workbook: it is not a zip package`);
   const unpacked = zipUnpackedBytes(bytes);
-  if (unpacked === null) throw new Error(`${file} could not be read as an .xlsx workbook: its zip directory is missing or damaged`);
+  if (unpacked === null) throw new Error(`${cutText(file)} could not be read as an ${format} workbook: its zip directory is missing or damaged`);
   if (unpacked > MAX_XLSX_UNPACKED_BYTES)
-    throw new Error(`${file} unpacks to ${unpacked} bytes; opening a workbook unpacks at most ${MAX_XLSX_UNPACKED_BYTES}`);
+    throw new Error(`${cutText(file)} unpacks to ${unpacked} bytes; opening a workbook unpacks at most ${MAX_XLSX_UNPACKED_BYTES}`);
 }
 
-/** `bytes` parsed as an .xlsx package, or throws a sentence naming `file`. SheetJS is loaded only when a call opens a file. */
+type SheetJs = typeof import("xlsx");
+
+/** `bytes` read by SheetJS, with the parts, dropped features and reply sentences of the file's format. */
+function readPackage(XLSX: SheetJs, file: string, bytes: Uint8Array): ParsedPackage {
+  const read = (content: Uint8Array = bytes): StoredXlsxWorkbook =>
+    XLSX.read(content, { type: "array", cellFormula: true, cellNF: true, xlfn: true, bookFiles: true, cellDates: false, cellHTML: false, cellStyles: true });
+  if (XLS_FILE.test(file)) {
+    const xls = xlsWorkbookStream(bytes);
+    return { workbook: read(xls.readable), parts: [], partText: () => "", dropped: xls.dropped, formatNote: "" };
+  }
+  if (!ODS_FILE.test(file)) {
+    const workbook = read();
+    const parts = packageParts(workbook);
+    return { workbook, ...parts, dropped: droppedFeatures(parts.parts, parts.partText), formatNote: "" };
+  }
+  // SheetJS keeps no parts of an .ods, so the package is read for them, and checked before SheetJS builds its cells.
+  const parts = zipParts(XLSX.CFB.read(bytes, { type: "array" }));
+  const tables = checkedOdsTables(parts);
+  const ods = openedOds(read(), parts, tables);
+  return { ...parts, workbook: ods.workbook, dropped: ods.dropped, formatNote: ods.note };
+}
+
+/** `bytes` parsed as an .xlsx, .xls or .ods workbook, or throws a sentence naming `file`. SheetJS is loaded only when a call opens a file. */
 async function parsedPackage(file: string, bytes: Uint8Array): Promise<ParsedPackage> {
   checkPackage(file, bytes);
   const XLSX = await import("xlsx");
   try {
-    const workbook = XLSX.read(bytes, { type: "array", cellFormula: true, cellNF: true, xlfn: true, bookFiles: true, cellDates: false, cellHTML: false });
-    return { workbook, ...packageParts(workbook) };
+    return readPackage(XLSX, file, bytes);
   } catch (error) {
-    throw new Error(`${file} could not be read as an .xlsx workbook: ${errorMessage(error, "unknown error")}`, { cause: error });
+    throw new Error(`${cutText(file)} could not be read as an ${formatOf(file)} workbook: ${errorMessage(error, "unknown error")}`, { cause: error });
   }
 }
 
@@ -93,10 +140,15 @@ async function parsedPackage(file: string, bytes: Uint8Array): Promise<ParsedPac
 export async function openedWorkbook(request: unknown, artifacts: FileOps | null): Promise<OpenedWorkbook> {
   if (request === undefined) return { sheets: [], note: "" };
   const file = requestedFile(request);
-  const { workbook, parts, partText } = await parsedPackage(file, await fileBytes(file, artifacts));
-  const { sheets, report } = workbookImport(workbook);
-  if (sheets.length === 0) throw new Error(`${file} has no worksheets to open`);
-  return { sheets, note: xlsxImportNote(file, report, droppedFeatures(parts, partText)) };
+  const { workbook, parts, partText, dropped, formatNote } = await parsedPackage(file, await fileBytes(file, artifacts));
+  const imported = importedWithTables(workbook, partText);
+  const { report } = imported;
+  const cutShort = new Set(report.sheets.filter((sheet) => sheet.rows < sheet.totalRows).map((sheet) => sheet.name));
+  const kept = withImportedProtection(withImportedDataTables(imported.sheets, partText), partText, cutShort);
+  if (kept.sheets.length === 0) throw new Error(`${cutText(file)} has no worksheets to open`);
+  const filtered = withImportedAutoFilters(kept.sheets, parts, partText);
+  const notes = [xlsxImportNote(file, report, dropped, imported.tables), formatNote, xlsxProtectionNote(kept.report), xlsxAutoFilterNote(filtered.report)];
+  return { sheets: filtered.sheets, note: notes.join("") };
 }
 
 /** The opened sheets followed by the sheets the call gave, or throws when a given sheet takes an opened one's name. */
@@ -105,6 +157,6 @@ export function withOpenedSheets(opened: readonly SpreadsheetSheet[], given: unk
   const extra: unknown[] = given === undefined ? [] : Array.isArray(given) ? given : [given];
   const openedNames = new Set(opened.map((sheet) => sheet.name.toUpperCase()));
   const clash = extra.find((sheet) => isRecord(sheet) && typeof sheet["name"] === "string" && openedNames.has(sheet["name"].toUpperCase()));
-  if (isRecord(clash)) throw new Error(`Sheet "${String(clash["name"])}" is also a sheet of the opened workbook; give it another name`);
+  if (isRecord(clash)) throw new Error(`Sheet "${cutText(String(clash["name"]))}" is also a sheet of the opened workbook; give it another name`);
   return [...opened, ...extra];
 }

@@ -162,7 +162,7 @@ describe("seek says honestly that it found nothing", () => {
   });
 });
 
-const baseSeed = Number(process.env.GOAL_SEEK_SEED ?? Date.now() % 1_000_000);
+const baseSeed = Number(process.env["GOAL_SEEK_SEED"] ?? Date.now() % 1_000_000);
 
 describe(`a found x gives the target, and a reachable target is found (seed ${baseSeed})`, () => {
   it("for generated increasing functions and targets in their range", () => {

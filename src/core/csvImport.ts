@@ -9,8 +9,11 @@ import { csvSheetData, type CsvSheetData } from "./csvCells";
 import { decodeCsvBytes, type DecodedCsv } from "./csvDecode";
 import { csvLoadNote } from "./csvImportNote";
 import { csvOptionsOf, rowsAfterSkipped, textFromFirstRowTaken, type CsvOptions } from "./csvOptions";
+import { DEFAULT_CSV_NUMBER_FORMAT, type CsvNumberFormat } from "./csvNumbers";
 import { isArtifactsCsvPath, toArtifactsRelative } from "./paths";
 import { withHolesAsNull } from "./sheetGuards";
+import { cutText } from "./cutText";
+import { sheetSentences } from "./listedFew";
 
 /** The most cells a sheet takes from a CSV; rows past it are left out, and the reply says so. */
 export const MAX_CSV_CELLS = 100_000;
@@ -31,20 +34,20 @@ interface CsvRequest {
   options: CsvOptions;
 }
 
-/** The reading options of `csv`, the sentence about a wrong one prefixed by the sheet's name. */
-function optionsOf(csv: Record<string, unknown>, fail: (problem: string) => never): CsvOptions {
+/** The reading options of `csv`, numbers in `fallback` unless it says otherwise; the sentence about a wrong one prefixed by the sheet's name. */
+function optionsOf(csv: Record<string, unknown>, fail: (problem: string) => never, fallback: CsvNumberFormat): CsvOptions {
   try {
-    return csvOptionsOf(csv);
+    return csvOptionsOf(csv, fallback);
   } catch (error) {
     return fail(error instanceof Error ? error.message : String(error));
   }
 }
 
 /** What a sheet's `csv` asks for, or throws the sentence saying what is wrong with it. */
-function csvRequestOf(sheet: Record<string, unknown>, name: string): CsvRequest {
+function csvRequestOf(sheet: Record<string, unknown>, name: string, fallback: CsvNumberFormat): CsvRequest {
   const csv = sheet["csv"];
   const fail = (problem: string): never => {
-    throw new Error(`Sheet "${name}": ${problem}`);
+    throw new Error(`Sheet "${cutText(name)}": ${problem}`);
   };
   if (sheet["data"] !== undefined) fail("give data or csv, not both");
   if (!isRecord(csv)) return fail("csv must be { file } or { text }, with an optional delimiter");
@@ -57,7 +60,7 @@ function csvRequestOf(sheet: Record<string, unknown>, name: string): CsvRequest 
     file: typeof file === "string" ? file : null,
     text: typeof text === "string" ? text : null,
     delimiter: isDelimiter(delimiter) ? delimiter : null,
-    options: optionsOf(csv, fail),
+    options: optionsOf(csv, fail, fallback),
   };
 }
 
@@ -65,14 +68,14 @@ const tooLarge = (what: string, bytes: number): Error => new Error(`${what} is $
 
 /** The bytes of a requested CSV file, read through `files.artifacts` within the size limit. */
 async function fileBytes(file: string, artifacts: FileOps | null): Promise<Uint8Array> {
-  if (!isArtifactsCsvPath(file)) throw new Error(`csv.file "${file}" must be a .csv, .tsv or .txt file under artifacts/ in the workspace`);
-  if (!artifacts) throw new Error(`This host does not provide files.artifacts, so csv.file "${file}" cannot be read; give csv.text instead`);
+  if (!isArtifactsCsvPath(file)) throw new Error(`csv.file "${cutText(file)}" must be a .csv, .tsv or .txt file under artifacts/ in the workspace`);
+  if (!artifacts) throw new Error(`This host does not provide files.artifacts, so csv.file "${cutText(file)}" cannot be read; give csv.text instead`);
   const relPath = toArtifactsRelative(file);
-  if (!(await artifacts.exists(relPath))) throw new Error(`csv.file "${file}" does not exist`);
+  if (!(await artifacts.exists(relPath))) throw new Error(`csv.file "${cutText(file)}" does not exist`);
   const { size } = await artifacts.stat(relPath);
-  if (size > MAX_CSV_BYTES) throw tooLarge(file, size);
+  if (size > MAX_CSV_BYTES) throw tooLarge(cutText(file), size);
   const bytes = await artifacts.readBytes(relPath);
-  if (bytes.length > MAX_CSV_BYTES) throw tooLarge(file, bytes.length);
+  if (bytes.length > MAX_CSV_BYTES) throw tooLarge(cutText(file), bytes.length);
   return bytes;
 }
 
@@ -92,7 +95,7 @@ async function textOf(request: CsvRequest, artifacts: FileOps | null): Promise<{
 /** The text and delimiter a request reads. */
 async function sourceOf(request: CsvRequest, artifacts: FileOps | null): Promise<CsvSource> {
   const { text, decoded } = await textOf(request, artifacts);
-  if (text.length > MAX_CSV_BYTES) throw tooLarge(`The CSV of sheet "${request.sheet}"`, text.length);
+  if (text.length > MAX_CSV_BYTES) throw tooLarge(`The CSV of sheet "${cutText(request.sheet)}"`, text.length);
   const fallback = request.file !== null && TSV_FILE.test(request.file) ? "\t" : detectDelimiter(textFromFirstRowTaken(text, request.options));
   return { text, delimiter: request.delimiter ?? fallback, decoded };
 }
@@ -118,21 +121,37 @@ async function loadedCsv(request: CsvRequest, artifacts: FileOps | null): Promis
   return { data: loaded.data, note };
 }
 
+/** Where CSV files are read from, and the number format a workbook's locale gives them by default. */
+interface CsvSources {
+  artifacts: FileOps | null;
+  numberFormat: CsvNumberFormat;
+}
+
 /** A sheet filled from its CSV, without the `csv` key, and the reply's sentence about it. */
-async function loadedSheet(sheet: Record<string, unknown>, name: string, artifacts: FileOps | null): Promise<{ sheet: Record<string, unknown>; note: string }> {
-  const { data, note } = await loadedCsv(csvRequestOf(sheet, name), artifacts);
+async function loadedSheet(sheet: Record<string, unknown>, name: string, source: CsvSources): Promise<{ sheet: Record<string, unknown>; note: string }> {
+  const { data, note } = await loadedCsv(csvRequestOf(sheet, name, source.numberFormat), source.artifacts);
   const rest = Object.fromEntries(Object.entries(sheet).filter(([key]) => key !== "csv"));
   return { sheet: { ...rest, data }, note };
 }
 
 /** The sheets with each `csv` sheet filled from its CSV, and the reply's sentences about them ("" for none).
  *  Anything that is not a `csv` sheet is passed on as it is, for the sheet checks to judge. */
-export async function sheetsFromCsv(sheets: unknown[], artifacts: FileOps | null): Promise<{ sheets: unknown[]; note: string }> {
+export async function sheetsFromCsv(
+  sheets: unknown[],
+  artifacts: FileOps | null,
+  numberFormat: CsvNumberFormat = DEFAULT_CSV_NUMBER_FORMAT,
+): Promise<{ sheets: unknown[]; note: string }> {
   const loaded = await Promise.all(
     withHolesAsNull(sheets).map(async (sheet) => {
       if (!isRecord(sheet) || sheet["csv"] === undefined) return { sheet, note: "" };
-      return loadedSheet(sheet, typeof sheet["name"] === "string" ? sheet["name"] : "", artifacts);
+      return loadedSheet(sheet, typeof sheet["name"] === "string" ? sheet["name"] : "", { artifacts, numberFormat });
     }),
   );
-  return { sheets: loaded.map((entry) => entry.sheet), note: loaded.map((entry) => entry.note).join("") };
+  return {
+    sheets: loaded.map((entry) => entry.sheet),
+    note: sheetSentences(
+      loaded.map((entry) => entry.note),
+      (count) => ` ${count} more sheet(s) were loaded from CSV.`,
+    ),
+  };
 }

@@ -6,7 +6,7 @@ import { arrayClearProblem, arrayWriteProblem, withArrayFormulasCleared } from "
 import type { CellArea } from "../../src/core/errorOrigins.js";
 
 const RANGES = ["B2:C3", "E5"];
-const area = (top: number, left: number, bottom: number, right: number): CellArea => ({ top, left, bottom, right });
+const area = (top: number, left: number, bottom: number, right: number): CellArea => ({ sheet: "S", top, left, bottom, right });
 
 describe("arrayWriteProblem", () => {
   it("refuses a value written into an array's covered cell, or a value at its top-left cell", () => {

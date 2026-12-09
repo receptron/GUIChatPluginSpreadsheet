@@ -58,7 +58,7 @@ describe("the reply", () => {
   });
 });
 
-const baseSeed = Number(process.env.SHEET_NAME_SEED ?? Date.now() % 1_000_000);
+const baseSeed = Number(process.env["SHEET_NAME_SEED"] ?? Date.now() % 1_000_000);
 const PIECES = ["a", "b", "1", " ", "-", "'", ".", "売", "#", "(", ")", "&"];
 const NAMES = 400;
 const LONGEST_NAME = SHEET_NAME_MAX_LENGTH + 4;
