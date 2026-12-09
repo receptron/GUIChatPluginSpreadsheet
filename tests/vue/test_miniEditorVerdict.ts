@@ -6,9 +6,10 @@ import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { useMiniEditor } from "../../src/vue/useMiniEditor.js";
 import type { Verdict } from "../../src/vue/useValidation.js";
 
-/** A mini editor on one sheet whose rule lets in only "Low" and "High", refusing or flagging the rest. */
-function editorWith(reject: boolean) {
-  const editableData = ref(JSON.stringify([{ name: "S", data: [[{ v: "Low", s: { bold: true } }]] }]));
+/** A mini editor on one sheet whose rule lets in only "Low" and "High", refusing or flagging the rest; `protection` on the sheet if given. */
+function editorWith(reject: boolean, protection?: unknown) {
+  const sheet = { name: "S", data: [[{ v: "Low", s: { bold: true } }]], ...(protection === undefined ? {} : { protection }) };
+  const editableData = ref(JSON.stringify([sheet]));
   const saved: SpreadsheetSheet[][] = [];
   const recorded: (SpreadsheetSheet[] | null)[] = [];
   const verdictOf = (_: { row: number; col: number }, cell: SpreadsheetCell): Verdict =>
@@ -22,7 +23,7 @@ function editorWith(reject: boolean) {
     drawnGrid: () => ({ rows: 1, cols: 1 }),
   });
   editor.openMiniEditor(0, 0);
-  return { editor, saved, recorded };
+  return { editor, saved, recorded, editableData };
 }
 
 describe("useMiniEditor with a validation rule", () => {
@@ -51,5 +52,38 @@ describe("useMiniEditor with a validation rule", () => {
     editor.saveChoice("Mid");
     editor.openMiniEditor(0, 0);
     assert.deepEqual(editor.miniEditorVerdict.value, { kind: "accepted" });
+  });
+});
+
+describe("useMiniEditor's dropdown and checkbox on a protected sheet", () => {
+  it("save nothing into a locked cell, and leave no verdict for a value the rule would refuse", () => {
+    const { editor, saved, recorded } = editorWith(true, true);
+    assert.equal(editor.miniEditorLocked.value, true);
+    editor.saveChoice("High");
+    editor.saveChoice(true);
+    editor.saveChoice("Mid");
+    assert.equal(saved.length, 0);
+    assert.equal(recorded.length, 0);
+    assert.deepEqual(editor.miniEditorVerdict.value, { kind: "accepted" });
+  });
+
+  it("save into a cell the sheet leaves unlocked, the rule still deciding", () => {
+    const { editor, saved, recorded } = editorWith(true, { unlocked: ["A1"] });
+    assert.equal(editor.miniEditorLocked.value, false);
+    editor.saveChoice("High");
+    editor.saveChoice("Mid");
+    assert.deepEqual(
+      saved.map((sheets) => sheets[0]?.data[0]?.[0]),
+      [{ v: "High", s: { bold: true } }],
+    );
+    assert.equal(recorded.length, 1);
+    assert.equal(editor.miniEditorVerdict.value.kind, "refused");
+  });
+
+  it("save nothing into a cell the agent locked after it was opened", () => {
+    const { editor, saved, editableData } = editorWith(true);
+    editableData.value = JSON.stringify([{ name: "S", data: [[{ v: "Low" }]], protection: true }]);
+    editor.saveChoice("High");
+    assert.equal(saved.length, 0);
   });
 });
