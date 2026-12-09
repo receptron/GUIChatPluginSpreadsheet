@@ -8,6 +8,52 @@ import { EXCEL_FRAGMENT, SHEETS_FRAGMENT } from "./clipboardFragments.ts";
 // Far above what placing a refused table takes once it stops early, far below what it took before.
 const QUICK_MS = 2000;
 
+type SpanPair = [colspan: number, rowspan: number];
+
+const GENERATED_TABLES = 500;
+const MAX_GENERATED_ROWS = 6;
+const MAX_GENERATED_CELLS = 5;
+const MAX_GENERATED_SPAN = 4;
+const LCG_MULTIPLIER = 1103515245;
+const LCG_INCREMENT = 12345;
+const LCG_MODULUS = 2 ** 31;
+
+const seededDraws = (seed: number) => {
+  const state = { value: seed };
+  return (below: number): number => {
+    state.value = (state.value * LCG_MULTIPLIER + LCG_INCREMENT) % LCG_MODULUS;
+    return state.value % below;
+  };
+};
+
+const generatedSpans = (draw: (below: number) => number): SpanPair[][] =>
+  Array.from({ length: 1 + draw(MAX_GENERATED_ROWS) }, () =>
+    Array.from({ length: draw(MAX_GENERATED_CELLS) }, (): SpanPair => [1 + draw(MAX_GENERATED_SPAN), 1 + draw(MAX_GENERATED_SPAN)]),
+  );
+
+const spannedHtml = (spans: SpanPair[][]): string =>
+  `<table>${spans.map((row) => `<tr>${row.map(([colspan, rowspan]) => `<td colspan=${colspan} rowspan=${rowspan}>x</td>`).join("")}</tr>`).join("")}</table>`;
+
+/** Each cell's [row, col] by the HTML standard's rule, one slot at a time: the first column from the row's last end
+ *  that no earlier row's span holds. */
+const slotBySlotPlaces = (spans: SpanPair[][]): [number, number][] => {
+  const held = new Set<string>();
+  const holdBelow = (row: number, col: number, [colspan, rowspan]: SpanPair) =>
+    Array.from({ length: Math.min(rowspan, spans.length - row) - 1 }, (_, down) => row + 1 + down).forEach((below) =>
+      Array.from({ length: colspan }, (_, across) => held.add(`${below},${col + across}`)),
+    );
+  return spans.flatMap((row, r) => {
+    const end = { col: 0 };
+    return row.map((pair): [number, number] => {
+      const candidates = Array.from({ length: held.size + 1 }, (_, offset) => end.col + offset);
+      const col = candidates.find((c) => !held.has(`${r},${c}`)) ?? end.col;
+      holdBelow(r, col, pair);
+      end.col = col + pair[0];
+      return [r, col];
+    });
+  });
+};
+
 const grid = (html: string): (string | null)[][] | null => {
   const table = htmlTable(html);
   if (!table) return null;
@@ -111,6 +157,32 @@ describe("htmlTable", () => {
     assert.deepEqual(table?.cells, []);
     assert.equal((table?.width ?? 0) * (table?.height ?? 0) > 1000, true);
     assert.equal(htmlTable("<table><tr><td>a</td><td>b</td></tr></table>", 2)?.cells.length, 2);
+  });
+
+  it("places generated spanned tables as slot-by-slot placing does", () => {
+    const draw = seededDraws(1);
+    Array.from({ length: GENERATED_TABLES }, () => generatedSpans(draw)).forEach((spans) => {
+      const placedCells = htmlTable(spannedHtml(spans))?.cells.map(({ row, col }) => [row, col]);
+      assert.deepEqual(placedCells, slotBySlotPlaces(spans), spannedHtml(spans));
+    });
+    // A shorter span overlapping a taller one does not free the taller one's columns early.
+    const overlapping: SpanPair[][] = [
+      [
+        [1, 1],
+        [1, 5],
+      ],
+      [[2, 2]],
+      [],
+      [
+        [1, 1],
+        [1, 1],
+      ],
+      [],
+    ];
+    assert.deepEqual(
+      htmlTable(spannedHtml(overlapping))?.cells.map(({ row, col }) => [row, col]),
+      slotBySlotPlaces(overlapping),
+    );
   });
 
   it("keeps an attribute value holding `>` in its tag", () => {

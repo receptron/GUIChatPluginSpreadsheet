@@ -131,46 +131,53 @@ const spanOf = (cell: TableCell, name: "colspan" | "rowspan", limit: number): nu
   return Number.isFinite(span) && span >= 1 ? Math.min(span, limit) : 1;
 };
 
-/** A merged cell's place reaching past its own row: rows `top` to before `bottom`, columns `left` to before `right`. */
-interface Span {
-  top: number;
-  bottom: number;
-  left: number;
-  right: number;
+/** Where placing writes: the cells so far, and for each column the row an earlier row's span covers it until. */
+interface Grid {
+  cells: PlacedCell[];
+  coveredUntil: number[];
+  rowCount: number;
+  maxWidth: number;
 }
 
 /** The first column from `col` on `row` that no earlier row's span covers. */
-function freeColumn(spans: readonly Span[], row: number, col: number): number {
-  const covering = spans.find((span) => span.top <= row && row < span.bottom && span.left <= col && col < span.right);
-  return covering ? freeColumn(spans, row, covering.right) : col;
+function freeColumn(coveredUntil: readonly number[], row: number, col: number): number {
+  let free = col;
+  while ((coveredUntil[free] ?? 0) > row) free += 1;
+  return free;
 }
 
-/** Places one row's cells, each in the first column from the last one's end that no span covers, noting the spans that
- *  reach below; answers where the row ends. */
-function placeRow(cellsOfRow: readonly TableCell[], row: number, rowCount: number, spans: Span[], cells: PlacedCell[]): number {
-  return cellsOfRow.reduce((rowEnd, cell) => {
-    const col = freeColumn(spans, row, rowEnd);
-    const right = col + spanOf(cell, "colspan", MAX_COLSPAN);
-    const bottom = row + Math.min(spanOf(cell, "rowspan", MAX_ROWSPAN), rowCount - row);
-    cells.push({ row, col, cell });
-    if (bottom > row + 1) spans.push({ top: row, bottom, left: col, right });
-    return right;
-  }, 0);
+function cover(coveredUntil: number[], left: number, right: number, bottom: number): void {
+  Array.from({ length: right - left }, (_, offset) => left + offset).forEach((col) => {
+    coveredUntil[col] = Math.max(coveredUntil[col] ?? 0, bottom);
+  });
+}
+
+/** Places one row's cells, each in the first column from the last one's end that no span covers, noting the columns
+ *  its span covers below; stops past the grid's widest; answers where the row ends. */
+function placeRow(cellsOfRow: readonly TableCell[], row: number, grid: Grid): number {
+  const end = { col: 0 };
+  cellsOfRow.every((cell) => {
+    const col = freeColumn(grid.coveredUntil, row, end.col);
+    end.col = col + spanOf(cell, "colspan", MAX_COLSPAN);
+    const bottom = row + Math.min(spanOf(cell, "rowspan", MAX_ROWSPAN), grid.rowCount - row);
+    grid.cells.push({ row, col, cell });
+    if (bottom > row + 1) cover(grid.coveredUntil, col, end.col, bottom);
+    return end.col <= grid.maxWidth;
+  });
+  return end.col;
 }
 
 /** The rows' cells placed on a grid, a span reaching past the last row ending there. Placing stops once the grid is
  *  known to cover more than `maxCells`, so a table too large to paste costs no more than one that fits; its cells are
  *  then left out and its width is as far as placing went. */
 function placed(rows: readonly TableCell[][], maxCells: number): HtmlTable {
-  const spans: Span[] = [];
-  const cells: PlacedCell[] = [];
-  const grid = { width: 0 };
+  const grid: Grid = { cells: [], coveredUntil: [], rowCount: rows.length, maxWidth: Math.floor(maxCells / rows.length) };
+  const size = { width: 0 };
   const fits = rows.every((cellsOfRow, row) => {
-    spans.splice(0, spans.length, ...spans.filter((span) => span.bottom > row));
-    grid.width = Math.max(grid.width, placeRow(cellsOfRow, row, rows.length, spans, cells));
-    return grid.width * rows.length <= maxCells;
+    size.width = Math.max(size.width, placeRow(cellsOfRow, row, grid));
+    return size.width * rows.length <= maxCells;
   });
-  return { cells: fits ? cells : [], width: grid.width, height: rows.length };
+  return { cells: fits ? grid.cells : [], width: size.width, height: rows.length };
 }
 
 /** The fragment's one table on its grid, or null when the fragment is not one table alone; past `maxCells`, its size
