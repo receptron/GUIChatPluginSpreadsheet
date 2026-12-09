@@ -312,7 +312,7 @@ function applyDelete(state: EditState, sheetName: string, edit: number): string[
 function axisLabel(change: SheetAxisChange): string {
   const [first, last] = [change.at, change.at + change.count - 1];
   const named = change.axis === "row" ? [first, last].map(String) : [first, last].map((column) => indexToColumn(column - 1));
-  return `${writtenSheetPrefix([change.sheet])}${named.join(":")}`;
+  return `${writtenSheetPrefix([cutText(change.sheet)])}${named.join(":")}`;
 }
 
 /** The earlier write a delete of `change` on sheet `id` by edit `edit` removes, as a sentence, or null. */

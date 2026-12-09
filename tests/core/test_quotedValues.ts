@@ -158,9 +158,9 @@ describe("a long value written is quoted back cut short", () => {
 });
 
 const SAVED = "artifacts/spreadsheets/2026/12/00112233445566aa.json";
-/** An edit of a saved one-sheet workbook `S`, at `path`, with `extra` arguments. */
-const editCall = async (edits: unknown[], extra: Partial<SpreadsheetEditArgs> = {}, path: string = SAVED): Promise<string> => {
-  const files = memoryFiles({ [SAVED.slice("artifacts/".length)]: JSON.stringify([{ name: "S", data: DATA }]) });
+/** An edit of a saved one-sheet workbook, its sheet named `sheet`, at `path`, with `extra` arguments. */
+const editCall = async (edits: unknown[], extra: Partial<SpreadsheetEditArgs> = {}, path: string = SAVED, sheet: string = "S"): Promise<string> => {
+  const files = memoryFiles({ [SAVED.slice("artifacts/".length)]: JSON.stringify([{ name: sheet, data: DATA }]) });
   const args: SpreadsheetEditArgs = { title: "T", path, edits: [], ...extra };
   Object.assign(args, { edits });
   try {
@@ -177,6 +177,7 @@ const EDITS: [string, () => Promise<string>][] = [
   ["rows written from a range", () => editCall([{ op: "setRows", cell: `A1:${LONG}`, rows: [[{ v: 1 }]] }])],
   ["rows appended to a missing long-named sheet", () => editCall([{ op: "appendRows", sheet: LONG, rows: [[{ v: 1 }]] }])],
   ["a missing long-named sheet deleted", () => editCall([{ op: "deleteSheet", sheet: LONG }])],
+  ["rows inserted on a long-named sheet", () => editCall([{ op: "insertRows", range: LONG_CELL("1:1") }], {}, SAVED, LONG)],
   ["a stale long baseVersion", () => editCall([{ op: "set", cell: "S!A1", v: 1 }], { baseVersion: LONG })],
   ["a long path with no saved workbook", () => editCall([{ op: "set", cell: "S!A1", v: 1 }], {}, `artifacts/spreadsheets/${LONG}.json`)],
 ];
