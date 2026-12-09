@@ -1,9 +1,9 @@
 // A sheet's layout in an .xlsx file: column widths and hidden columns, row heights and hidden rows as
-// SheetJS's `!cols` and `!rows`, within the sheet's used range, and frozen panes written into the
+// SheetJS's `!cols` and `!rows`, wherever they lie, and frozen panes written into the
 // sheet's `<sheetView>`, which SheetJS does not write. Pure: layout in, SheetJS entries and XML text out.
 
 import type * as XLSX from "xlsx";
-import { spanAt, type AxisSpan } from "../core/axisSpans";
+import type { AxisSpan } from "../core/axisSpans";
 import type { Freeze } from "../core/sheetLayout";
 import { indexToColumn } from "../engine/parser";
 
@@ -18,12 +18,15 @@ export const excelColumnWidth = (px: number): number => Math.round((px / DIGIT_W
 /** A height in pixels as the points Excel stores. */
 export const excelRowPoints = (px: number): number => px * POINTS_PER_PX;
 
-/** One entry per index below `count` that `spans` set something on, at its index; the others left as holes, which SheetJS skips. */
-function entriesAt<T>(spans: readonly AxisSpan[], count: number, entryOf: (span: AxisSpan) => T): T[] {
+/** One entry per index a span of `spans` (sorted, disjoint) covers, at its index; the others, and a span's that sets nothing
+ *  Excel stores (shown, at no size), left as holes, which SheetJS skips. */
+function entriesOf<T extends object>(spans: readonly AxisSpan[], entryOf: (span: AxisSpan) => T): T[] {
   const entries: T[] = [];
-  Array.from({ length: count }, (_, index) => index).forEach((index) => {
-    const span = spanAt(spans, index);
-    if (span !== undefined) entries[index] = entryOf(span);
+  spans.forEach((span) => {
+    if (Object.keys(entryOf(span)).length === 0) return;
+    Array.from({ length: span.last - span.first + 1 }, (_, offset) => span.first + offset).forEach((index) => {
+      entries[index] = entryOf(span);
+    });
   });
   return entries;
 }
@@ -38,11 +41,11 @@ const rowInfo = ({ size, hidden }: AxisSpan): XLSX.RowInfo => ({
   ...(hidden === true ? { hidden } : {}),
 });
 
-/** `!cols` for the first `count` columns. */
-export const columnInfos = (spans: readonly AxisSpan[], count: number): XLSX.ColInfo[] => entriesAt(spans, count, columnInfo);
+/** `!cols` for every column the layout sets something on. */
+export const columnInfos = (spans: readonly AxisSpan[]): XLSX.ColInfo[] => entriesOf(spans, columnInfo);
 
-/** `!rows` for the first `count` rows. */
-export const rowInfos = (spans: readonly AxisSpan[], count: number): XLSX.RowInfo[] => entriesAt(spans, count, rowInfo);
+/** `!rows` for every row the layout sets something on; SheetJS writes those past the used range as rows without cells. */
+export const rowInfos = (spans: readonly AxisSpan[]): XLSX.RowInfo[] => entriesOf(spans, rowInfo);
 
 const ACTIVE_PANE: Readonly<Record<"both" | "rows" | "columns", string>> = { both: "bottomRight", rows: "bottomLeft", columns: "topRight" };
 
