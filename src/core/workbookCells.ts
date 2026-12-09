@@ -2,7 +2,6 @@
 // cell and the list of cells that read one both look at.
 
 import { calculateSheet, type SheetData } from "../engine";
-import { engineSheetsOf } from "./engineSheets";
 import { sheetNameScope } from "../engine/definedNameScope";
 import { withDefinedNames } from "../engine/definedNameExpansion";
 import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
@@ -11,6 +10,7 @@ import { parseRange } from "./rangeValues";
 import { EXCEL_SHEET } from "./errorOrigins";
 import { cut } from "./explainText";
 import { sheetIndexMatching } from "../engine/sheetNames";
+import { filteredEngineSheetsOf } from "./filteredEngineSheets";
 import type { SpreadsheetSheet } from "./types";
 import { tableSetOf } from "../engine/tables";
 import { storedValue as storedCellValue } from "../engine/bareCells";
@@ -71,7 +71,7 @@ export function namesWriter(engineSheets: SheetData[]): Workbook["namesWritten"]
 
 /** The workbook calculated once, before display formatting, where an error is an error value. */
 export function calculatedWorkbook(sheets: SpreadsheetSheet[], functions: CustomFunctionSet): Workbook {
-  const engineSheets: SheetData[] = engineSheetsOf(sheets);
+  const engineSheets: SheetData[] = filteredEngineSheetsOf(sheets, functions);
   const calculated = calculateWith(functions, () => engineSheets.map((sheet) => calculateSheet(sheet, engineSheets, { skipFormatting: true }).data));
   return { sheets, engineSheets, calculated, functions, namesWritten: namesWriter(engineSheets), formulaWritten: formulaWriter(engineSheets) };
 }

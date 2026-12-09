@@ -12,31 +12,39 @@ export interface XmlElement {
   contentEnd: number;
 }
 
-// The rest of an opening tag: attributes (a value holds no `<`, as XML requires), then `>` or `/>`.
-const OPENING_TAG_REST = String.raw`(?=[\s/>])((?:\s+[\w.:-]+\s*=\s*(?:"[^"<]*"|'[^'<]*'))*)\s*(\/?)>`;
+// The rest of an opening tag: attributes (a name of any name characters, XML allowing letters beyond ASCII; a value
+// holds no `<`, as XML requires), then `>` or `/>`.
+const OPENING_TAG_REST = String.raw`(?=[\s/>])((?:\s+[^\s=<>/"']+\s*=\s*(?:"[^"<]*"|'[^'<]*'))*)\s*(\/?)>`;
 
-/** Where each closing tag of a name matching `names` starts, by name, in order: one pass over `text`. */
-function closingTags(text: string, names: string): Map<string, number[]> {
-  const byName = new Map<string, number[]>();
-  for (const match of text.matchAll(new RegExp(`</(${names})>`, "g"))) {
+// A namespace prefix of any name characters, then ":".
+const PREFIX = String.raw`(?:[^\s<>/:"'=!?]+:)?`;
+
+/** A closing tag's place: where it starts and where it ends, XML allowing whitespace before its `>`. */
+type Closing = readonly [start: number, end: number];
+
+/** Each closing tag of a name matching `names`, by name, in order: one pass over `text`. */
+function closingTags(text: string, names: string): Map<string, Closing[]> {
+  const byName = new Map<string, Closing[]>();
+  for (const match of text.matchAll(new RegExp(`</(${names})\\s*>`, "g"))) {
     const name = match[1] ?? "";
+    const closing: Closing = [match.index, match.index + match[0].length];
     const places = byName.get(name);
-    if (places === undefined) byName.set(name, [match.index]);
-    else places.push(match.index);
+    if (places === undefined) byName.set(name, [closing]);
+    else places.push(closing);
   }
   return byName;
 }
 
 /** Finds, for each name, the first closing tag at or after a place; places asked for a name only move forward. */
-function closingFinder(text: string, names: string): (name: string, from: number) => number {
+function closingFinder(text: string, names: string): (name: string, from: number) => Closing | undefined {
   const byName = closingTags(text, names);
   const next = new Map<string, number>();
   return (name, from) => {
     const places = byName.get(name) ?? [];
     let index = next.get(name) ?? 0;
-    while (index < places.length && (places[index] ?? 0) < from) index += 1;
+    while (index < places.length && (places[index]?.[0] ?? 0) < from) index += 1;
     next.set(name, index);
-    return places[index] ?? -1;
+    return places[index];
   };
 }
 
@@ -50,11 +58,18 @@ export function xmlElements(text: string, names: string): XmlElement[] {
     const [whole, name = "", attributes = "", slash = ""] = match;
     const start = match.index;
     const contentStart = start + whole.length;
-    const contentEnd = slash === "/" ? contentStart : closingAfter(name, contentStart);
+    const [contentEnd, end] = slash === "/" ? [contentStart, contentStart] : (closingAfter(name, contentStart) ?? [-1, -1]);
     if (contentEnd < 0) continue;
-    const end = slash === "/" ? contentStart : contentEnd + `</${name}>`.length;
     found.push({ name, attributes, start, end, contentStart, contentEnd });
     opening.lastIndex = end;
   }
   return found;
+}
+
+/** Each `name` element of `markup` (from `plainXmlMarkup`), under any namespace prefix: its attributes' text and content. */
+export function elementsOf(markup: string, name: string): { attributes: string; content: string }[] {
+  return xmlElements(markup, `${PREFIX}${name}`).map(({ attributes, contentStart, contentEnd }) => ({
+    attributes,
+    content: markup.slice(contentStart, contentEnd),
+  }));
 }
