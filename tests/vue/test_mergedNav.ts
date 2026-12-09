@@ -77,6 +77,25 @@ describe("nextCellPastMerges", () => {
     assert.ok(looked.length <= 2 * ROWS, `rows looked at: ${looked.length}`);
   });
 
+  it("finds the blocks on the step's line once, however many blocks the sheet has", () => {
+    const COLS = 600;
+    const BLOCKS = 200;
+    const counter = { reads: 0 };
+    const counted = (top: number): MergeBlock => ({
+      get top() {
+        counter.reads += 1;
+        return top;
+      },
+      bottom: top + 1,
+      left: 0,
+      right: 1,
+    });
+    const blocks = Array.from({ length: BLOCKS }, (_, index) => counted(index * 2 + 2));
+    const hiddenColumns: HiddenAxes = { isRowHidden: () => false, isColumnHidden: (col) => col > 0 && col < COLS - 1 };
+    assert.deepEqual(nextCellPastMerges("ArrowRight", at(0, 0), { rows: BLOCKS * 2 + 4, cols: COLS }, hiddenColumns, blocks), at(0, COLS - 1));
+    assert.ok(counter.reads <= 2 * BLOCKS, `block reads: ${counter.reads}`);
+  });
+
   it("answers null for other keys", () => {
     assert.equal(nextCellPastMerges("Enter", at(0, 0), GRID, nothingHidden, [block(0, 0, 1, 1)]), null);
   });
