@@ -124,7 +124,7 @@ function explainedValue(workbook: Workbook, { sheet, row, col, ownSheet }: Named
   const formula = formulaIn(workbook.sheets[sheet]?.data[row]?.[col]);
   const value = valueText(calculatedAt(workbook, sheet, row, col));
   if (formula === null) return valueCellText(workbook, sheet, row, col, name, value);
-  return `${name} = ${value}, from ${cut(formula)}.${readsOf(workbook, formula, ownSheet)}${partsOf(workbook, sheet, row, col, formula)}`;
+  return `${name} = ${value}, from ${cut(formula)}.${readsOf(workbook, workbook.namesWritten(sheet, formula), ownSheet)}${partsOf(workbook, sheet, row, col, formula)}`;
 }
 
 /** One cell explained, named as the agent wrote it, with its note. */

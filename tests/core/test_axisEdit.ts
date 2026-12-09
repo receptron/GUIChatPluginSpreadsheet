@@ -153,3 +153,46 @@ describe(`withAxisChange over generated workbooks (seed ${baseSeed})`, () => {
     });
   });
 });
+
+describe("withAxisChange and defined names", () => {
+  const named = (): SpreadsheetSheet[] => [
+    {
+      name: "Inputs",
+      data: [[0.1, 5]],
+      names: [
+        { name: "TaxRate", refersTo: "=Inputs!$A$1" },
+        { name: "Fee", refersTo: "=B1", scope: "sheet" },
+        { name: "Label", refersTo: "B1" },
+      ],
+    },
+    { name: "Report", data: [["=100*TaxRate", "=Inputs!Fee", "=Label"]] },
+  ];
+
+  it("moves a definition's references with the cells, and leaves a constant as written", () => {
+    const moved = sheetsOrProblem(named(), change("Inputs", "row", "insert", 1));
+    assert.deepEqual(
+      moved[0]?.names?.map((spec) => spec.refersTo),
+      ["=Inputs!$A$2", "=B2", "B1"],
+    );
+    assert.deepEqual(valuesOf(moved)[1]?.[0], valuesOf(named())[1]?.[0]);
+  });
+
+  it("is #REF! where the cell a definition reads is deleted", () => {
+    const moved = sheetsOrProblem(named(), change("Inputs", "column", "delete", 1));
+    assert.deepEqual(
+      moved[0]?.names?.map((spec) => spec.refersTo),
+      ["=Inputs!#REF!", "=A1", "B1"],
+    );
+  });
+
+  it("keeps a stored entry that is no name as it is", () => {
+    const stored: unknown = [{ name: "Bad", refersTo: 3 }, "loose", { name: "Rate", refersTo: "=A1" }];
+    const book = [{ name: "S", data: [[1]], names: stored }];
+    const moved = sheetsOrProblem(book, change("S", "row", "insert", 1));
+    assert.deepEqual(moved[0]?.names, [{ name: "Bad", refersTo: 3 }, "loose", { name: "Rate", refersTo: "=A2" }]);
+  });
+
+  it("leaves a sheet without names without a names field", () => {
+    assert.equal("names" in (sheetsOrProblem(named(), change("Inputs", "row", "insert", 1))[1] ?? {}), false);
+  });
+});

@@ -1,6 +1,6 @@
 // Rows or columns inserted into, or deleted from, one sheet of a workbook, as Excel does it: the
 // sheet's cells (values, formats and styles) move, cells in deleted rows or columns are gone, and
-// every formula on every sheet has its references to that sheet moved with them (referenceShift.ts), conditional
+// every formula and defined name on every sheet has its references to that sheet moved with them (referenceShift.ts), conditional
 // formats, notes, pivots and unlocked ranges included (conditionalFormatShift.ts, cellNoteShift.ts, pivotShift.ts, protectionShift.ts). A
 // protected sheet refuses the change unless its protection allows it (protectedAxisChange.ts). Pure.
 
