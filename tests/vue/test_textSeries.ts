@@ -63,7 +63,10 @@ describe("textSeriesCells: text with a number", () => {
 
   it("writes an ordinal ending right as the number goes on", () => {
     assert.deepEqual(continued(["1st Period"], 3), ["2nd Period", "3rd Period", "4th Period"]);
+    assert.deepEqual(continued(["1st"], 4), ["2nd", "3rd", "4th", "5th"]);
+    assert.deepEqual(continued(["20th"], 3), ["21st", "22nd", "23rd"]);
     assert.deepEqual(continued(["10th"], 4), ["11th", "12th", "13th", "14th"]);
+    assert.deepEqual(continued(["1stly"], 1), ["2stly"]);
     assert.deepEqual(continued(["20TH place"], 2), ["21ST place", "22ND place"]);
   });
 

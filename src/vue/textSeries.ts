@@ -16,7 +16,8 @@ const BUILT_IN_LISTS: readonly (readonly string[])[] = [DAY_NAMES_SHORT, DAY_NAM
 const QUARTERS = 4;
 const QUARTER = /^(qtr|quarter|q)(\s?)([1-4])$/i;
 const TRAILING_NUMBER = /^(.*\D)(\d+)$/s;
-const LEADING_NUMBER = /^(\d+)(st|nd|rd|th)?(\D.*)$/is;
+// An ordinal ending is one only when no letter follows it (`1st`, `1st Period`), so it is never read as plain text.
+const LEADING_NUMBER = /^(\d+)(?:(st|nd|rd|th)(?![a-z])|(?=\D))(.*)$/is;
 const TENS = 10;
 const HUNDREDS = 100;
 const TEENS = new Set([11, 12, 13]);
