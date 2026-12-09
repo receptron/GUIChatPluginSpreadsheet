@@ -133,6 +133,17 @@ describe("the defined names a download writes", () => {
     assert.deepEqual(writtenOf(sheets), ["Summed = SUM(Jan:Mar!$A$1:$A$2)", "Largest = MAX(Jan:Mar!$A$1)", "Chosen = SUM(IF(TRUE,Jan:Mar!$A$1,0))"]);
   });
 
+  it("leaves out a name reading a table, and writes a formula using it as its answer", () => {
+    const tabled: SpreadsheetSheet = {
+      ...named("S", [["Amount", "=Total", "=SUM(Sales[Amount])"], [2], [4]], [{ name: "Total", refersTo: "=SUM(Sales[Amount])" }]),
+      tables: [{ name: "Sales", range: "A1:A3" }],
+    };
+    assert.deepEqual(writtenOf([tabled]), []);
+    const written = downloaded([tabled]).Sheets["S"];
+    assert.deepEqual([written?.["B1"]?.f, written?.["B1"]?.v], [undefined, 6]);
+    assert.deepEqual([written?.["C1"]?.f, written?.["C1"]?.v], ["SUM(A2:A3)", 6]);
+  });
+
   it("writes none for a workbook without names", () => {
     assert.deepEqual(writtenNames([sheet("Sheet1", DATA)].map(toEngineSheet)), { names: [], seen: [new Set()] });
     assert.deepEqual(downloaded([sheet("Sheet1", DATA)]).Workbook?.Names ?? [], []);
