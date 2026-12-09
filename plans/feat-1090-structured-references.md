@@ -62,8 +62,8 @@ sheet written when the table is on another. The header cells are read as stored,
 
 - IronCalc's parser tests write the A1 reference each structured reference of theirs resolves to: the same answers here.
 - IronCalc's `tables.xlsx` (the workbook its `calc_test_no_export` tests read): every formula calculated with the file's tables
-  beside the value Excel cached. Each difference is explained by rows the file hides or filters (SUBTOTAL skips them; this
-  engine has no hidden rows), a table without a header row, or a text number the JSON store reads as a number. Three sheets
+  beside the value Excel cached. Each difference is explained by rows the file hides or filters (SUBTOTAL skips them; the
+  fixture carries no hidden-row layout), a table without a header row, or a text number the JSON store reads as a number. Three sheets
   free of those are kept as a fixture test.
 - formulon's and IronCalc's goldens hold no structured reference (their table formulas were dropped when they were derived);
   a workbook without tables is untouched by construction, and the existing suites stay green.

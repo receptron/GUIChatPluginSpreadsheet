@@ -1,11 +1,13 @@
 // A stored sheet as the engine calculates it: its cells in the engine's form, the names it defines, the tables it holds,
-// the pivots and data tables it draws, and its array formulas.
+// the pivots and data tables it draws, its array formulas and the rows it hides.
 
 import { normalizeData, type SheetData } from "../engine";
 import { nameSpecsOf } from "../engine/definedNames";
 import { readPivotTables } from "../engine/pivotTables";
 import { readDataTables } from "../engine/dataTables";
 import { tableSpecsOf } from "../engine/tables";
+import { hiddenSpans } from "./axisSpans";
+import { readSheetLayout } from "./sheetLayout";
 import type { SpreadsheetSheet } from "./types";
 import { settingsDayFirst, workbookSettingsOf, type WorkbookSettings } from "./workbookSettings";
 import { isKnownLocale, localeNumberFormat } from "./localeNumberMarks";
@@ -18,6 +20,7 @@ export function toEngineSheet(sheet: SpreadsheetSheet): SheetData {
   const tables = tableSpecsOf(sheet.tables);
   const dataTables = readDataTables(sheet.dataTables).tables;
   const { arrayFormulas } = sheet;
+  const hiddenRows = hiddenSpans(readSheetLayout(sheet).layout.rows);
   return {
     name: sheet.name,
     data: normalizeData(sheet.data),
@@ -26,6 +29,7 @@ export function toEngineSheet(sheet: SpreadsheetSheet): SheetData {
     ...(pivots.length === 0 ? {} : { pivots }),
     ...(dataTables.length === 0 ? {} : { dataTables }),
     ...(arrayFormulas === undefined ? {} : { arrayFormulas }),
+    ...(hiddenRows.length === 0 ? {} : { hiddenRows }),
   };
 }
 
