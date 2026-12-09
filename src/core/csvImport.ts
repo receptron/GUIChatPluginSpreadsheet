@@ -9,6 +9,7 @@ import { csvSheetData, type CsvSheetData } from "./csvCells";
 import { decodeCsvBytes, type DecodedCsv } from "./csvDecode";
 import { csvLoadNote } from "./csvImportNote";
 import { csvOptionsOf, rowsAfterSkipped, textFromFirstRowTaken, type CsvOptions } from "./csvOptions";
+import { DEFAULT_CSV_NUMBER_FORMAT, type CsvNumberFormat } from "./csvNumbers";
 import { isArtifactsCsvPath, toArtifactsRelative } from "./paths";
 import { withHolesAsNull } from "./sheetGuards";
 import { cutText } from "./cutText";
@@ -33,17 +34,17 @@ interface CsvRequest {
   options: CsvOptions;
 }
 
-/** The reading options of `csv`, the sentence about a wrong one prefixed by the sheet's name. */
-function optionsOf(csv: Record<string, unknown>, fail: (problem: string) => never): CsvOptions {
+/** The reading options of `csv`, numbers in `fallback` unless it says otherwise; the sentence about a wrong one prefixed by the sheet's name. */
+function optionsOf(csv: Record<string, unknown>, fail: (problem: string) => never, fallback: CsvNumberFormat): CsvOptions {
   try {
-    return csvOptionsOf(csv);
+    return csvOptionsOf(csv, fallback);
   } catch (error) {
     return fail(error instanceof Error ? error.message : String(error));
   }
 }
 
 /** What a sheet's `csv` asks for, or throws the sentence saying what is wrong with it. */
-function csvRequestOf(sheet: Record<string, unknown>, name: string): CsvRequest {
+function csvRequestOf(sheet: Record<string, unknown>, name: string, fallback: CsvNumberFormat): CsvRequest {
   const csv = sheet["csv"];
   const fail = (problem: string): never => {
     throw new Error(`Sheet "${cutText(name)}": ${problem}`);
@@ -59,7 +60,7 @@ function csvRequestOf(sheet: Record<string, unknown>, name: string): CsvRequest 
     file: typeof file === "string" ? file : null,
     text: typeof text === "string" ? text : null,
     delimiter: isDelimiter(delimiter) ? delimiter : null,
-    options: optionsOf(csv, fail),
+    options: optionsOf(csv, fail, fallback),
   };
 }
 
@@ -120,20 +121,30 @@ async function loadedCsv(request: CsvRequest, artifacts: FileOps | null): Promis
   return { data: loaded.data, note };
 }
 
+/** Where CSV files are read from, and the number format a workbook's locale gives them by default. */
+interface CsvSources {
+  artifacts: FileOps | null;
+  numberFormat: CsvNumberFormat;
+}
+
 /** A sheet filled from its CSV, without the `csv` key, and the reply's sentence about it. */
-async function loadedSheet(sheet: Record<string, unknown>, name: string, artifacts: FileOps | null): Promise<{ sheet: Record<string, unknown>; note: string }> {
-  const { data, note } = await loadedCsv(csvRequestOf(sheet, name), artifacts);
+async function loadedSheet(sheet: Record<string, unknown>, name: string, source: CsvSources): Promise<{ sheet: Record<string, unknown>; note: string }> {
+  const { data, note } = await loadedCsv(csvRequestOf(sheet, name, source.numberFormat), source.artifacts);
   const rest = Object.fromEntries(Object.entries(sheet).filter(([key]) => key !== "csv"));
   return { sheet: { ...rest, data }, note };
 }
 
 /** The sheets with each `csv` sheet filled from its CSV, and the reply's sentences about them ("" for none).
  *  Anything that is not a `csv` sheet is passed on as it is, for the sheet checks to judge. */
-export async function sheetsFromCsv(sheets: unknown[], artifacts: FileOps | null): Promise<{ sheets: unknown[]; note: string }> {
+export async function sheetsFromCsv(
+  sheets: unknown[],
+  artifacts: FileOps | null,
+  numberFormat: CsvNumberFormat = DEFAULT_CSV_NUMBER_FORMAT,
+): Promise<{ sheets: unknown[]; note: string }> {
   const loaded = await Promise.all(
     withHolesAsNull(sheets).map(async (sheet) => {
       if (!isRecord(sheet) || sheet["csv"] === undefined) return { sheet, note: "" };
-      return loadedSheet(sheet, typeof sheet["name"] === "string" ? sheet["name"] : "", artifacts);
+      return loadedSheet(sheet, typeof sheet["name"] === "string" ? sheet["name"] : "", { artifacts, numberFormat });
     }),
   );
   return {

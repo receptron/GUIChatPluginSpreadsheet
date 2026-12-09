@@ -8,6 +8,7 @@ import { MAX_XLSX_CELLS } from "./xlsxWorkbook";
 import { MAX_CSV_CELLS, MAX_CSV_MB } from "./csvImport";
 import { CSV_DECIMAL_MARKS, CSV_GROUP_SEPARATORS } from "./csvNumbers";
 import { MAX_CSV_NA_VALUES } from "./csvOptions";
+import { DATE_ORDERS } from "./workbookSettings";
 import { CONDITIONAL_FORMATS_SCHEMA } from "./conditionalFormatSchema";
 import { CELL_NOTES_SCHEMA } from "./cellNoteSchema";
 import { VALIDATIONS_SCHEMA } from "./validationSchema";
@@ -183,6 +184,18 @@ export const TOOL_DEFINITION: ToolDefinition = {
           file: { type: "string", description: `A .xlsx or .xlsm file under artifacts/ in the workspace (at most ${MAX_XLSX_MB} MB).` },
         },
         required: ["file"],
+      },
+      settings: {
+        type: "object",
+        description:
+          'Optional, on a new workbook or with path: how the workbook reads what is typed, as a Google Sheets spreadsheet keeps its locale. "locale" (a tag such as "de-DE", "en-GB", "ja-JP") gives the date order and the number marks: a text typed as 1.234,5 in a de-DE workbook is the number 1234.5, and CSV files read with its marks unless csv.decimal or csv.thousands say otherwise. "dateOrder" says how an ambiguous date such as 03/04/2025 reads, over the locale\'s order: "DMY" (3 April) or "MDY" (March 4). Without either, a date reads as the viewer\'s locale writes it. Formulas always write numbers as 1234.5 with commas between arguments. With path, a field given replaces the saved one, null removes it, and one left out is kept. E.g. {"locale": "de-DE"} or {"dateOrder": "DMY"}.',
+        properties: {
+          locale: { oneOf: [{ type: "string" }, { type: "null" }], description: 'A locale tag, e.g. "de-DE", "fr-FR", "en-GB"; null removes it.' },
+          dateOrder: {
+            oneOf: [{ type: "string", enum: [...DATE_ORDERS] }, { type: "null" }],
+            description: 'How 03/04/2025 reads: "DMY" (3 April) or "MDY" (March 4); null removes it.',
+          },
+        },
       },
       path: {
         type: "string",

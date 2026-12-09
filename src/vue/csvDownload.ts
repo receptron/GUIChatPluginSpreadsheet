@@ -5,7 +5,7 @@ import type { Ref } from "vue";
 import type { SpreadsheetSheet } from "../core/types";
 import { csvText } from "../core/csvWrite";
 import { prefersDayFirst, type SheetData } from "../engine";
-import { toEngineSheet } from "../core/engineSheets";
+import { engineSheetsOf } from "../core/engineSheets";
 import type { CustomFunctionSet } from "../engine/customFunctions";
 import { errorMessage as formatErrorMessage } from "../engine/guards";
 import { fileStem, sheetForExport, type DownloadOptions } from "./excelDownload";
@@ -25,7 +25,7 @@ export function csvFileOf(
   title: string | undefined,
   options: DownloadOptions & { withFormulas: boolean },
 ): CsvFile | null {
-  const engineSheets: SheetData[] = sheets.map(toEngineSheet);
+  const engineSheets: SheetData[] = engineSheetsOf(sheets);
   const sheet = engineSheets[index];
   if (sheet === undefined) return null;
   const rows = csvRows(sheetForExport(sheet, engineSheets, options), options.withFormulas);
