@@ -1,5 +1,8 @@
 // What an .xlsx file holds that a workbook here cannot: found from the names of the package's parts and the
-// markup of its worksheets, so the reply can tell the agent what opening the file left behind. Pure.
+// markup of its worksheets (comments, processing instructions and CDATA left out), so the reply can tell the agent
+// what opening the file left behind. Pure.
+
+import { plainXmlMarkup } from "./xmlLexical";
 
 /** Features recognised by a part of the package. */
 const PART_FEATURES: readonly { feature: string; part: RegExp }[] = [
@@ -26,7 +29,7 @@ const WORKSHEET_PART = /^xl\/worksheets\/[^/]+\.xml$/i;
  *  names; `partText` gives a part's text. */
 export function droppedFeatures(parts: readonly string[], partText: (part: string) => string): string[] {
   const byPart = PART_FEATURES.filter(({ part }) => parts.some((name) => part.test(name))).map(({ feature }) => feature);
-  const sheets = parts.filter((name) => WORKSHEET_PART.test(name)).map(partText);
+  const sheets = parts.filter((name) => WORKSHEET_PART.test(name)).map((name) => plainXmlMarkup(partText(name)));
   const bySheet = SHEET_FEATURES.filter(({ element }) => sheets.some((text) => element.test(text))).map(({ feature }) => feature);
   return [...byPart, ...bySheet];
 }
