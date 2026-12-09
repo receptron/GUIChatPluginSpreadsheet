@@ -6,7 +6,7 @@
 import { csvFieldValue, csvTextValue } from "../core/csvCells";
 import type { SpreadsheetCellValue } from "../core/types";
 import { isRecord } from "../engine/guards";
-import { htmlTable, styleText, type TableCell } from "./htmlTable";
+import { htmlTable, namedCharacter, styleText, type TableCell } from "./htmlTable";
 
 /** A pasted cell's value, a number with the format it was shown in, or null for an empty cell. */
 export type PastedValue = SpreadsheetCellValue | { v: number; f: string } | null;
@@ -28,11 +28,6 @@ const HEX = 16;
 // A quoted string (to its end when unclosed), a brace, or a run of other text: braces inside quotes are not rules'.
 const CSS_TOKEN = /"(?:[^"\\]|\\.)*"?|'(?:[^'\\]|\\.)*'?|[{}]|[^"'{}]+/g;
 const CLASS_NAME = /\.([\w-]+)/g;
-// CSS reads an escape naming no character (zero, a surrogate, past Unicode's last) as U+FFFD.
-const MAX_CODE_POINT = 0x10ffff;
-const SURROGATE_FIRST = 0xd800;
-const SURROGATE_LAST = 0xdfff;
-const REPLACEMENT_CHARACTER = "\uFFFD";
 const NUMBER_FORMAT = /mso-number-format\s*:\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|([^;]+))/i;
 
 // Excel's named formats as it writes them in `mso-number-format`, as the codes they stand for.
@@ -53,14 +48,8 @@ const NAMED_FORMATS: Readonly<Record<string, string>> = {
 /** CSS text with its escapes written out (`\0022` is `"`, `\,` is `,`). */
 export function cssUnescaped(text: string): string {
   return text.replace(CSS_ESCAPE, (_, hex: string | undefined, char: string | undefined) =>
-    hex === undefined ? (char ?? "") : escapedCharacter(Number.parseInt(hex, HEX)),
+    hex === undefined ? (char ?? "") : namedCharacter(Number.parseInt(hex, HEX)),
   );
-}
-
-function escapedCharacter(codePoint: number): string {
-  const named = codePoint > 0 && codePoint <= MAX_CODE_POINT;
-  const surrogate = codePoint >= SURROGATE_FIRST && codePoint <= SURROGATE_LAST;
-  return named && !surrogate ? String.fromCodePoint(codePoint) : REPLACEMENT_CHARACTER;
 }
 
 /** The format code a `mso-number-format` declaration names: null for General or an empty one, undefined when the CSS

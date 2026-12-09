@@ -208,9 +208,10 @@ describe("attributesOf", () => {
 });
 
 describe("decodedEntities", () => {
-  it("writes out named and numeric references, leaving unknown or out-of-range ones", () => {
+  it("writes out named and numeric references, leaving unknown names; a number naming no character is U+FFFD", () => {
     assert.equal(decodedEntities("a &amp; b &lt;c&gt; &quot;&apos; &nbsp;&#65;&#x42;"), `a & b <c> "'  AB`);
-    assert.equal(decodedEntities("&unknown; &#0; &#x110000; &"), "&unknown; &#0; &#x110000; &");
+    assert.equal(decodedEntities("&unknown; &#0; &#x110000; &#55296; &#xDFFF; &"), "&unknown; \uFFFD \uFFFD \uFFFD \uFFFD &");
+    assert.equal(decodedEntities("&#x10FFFF;&#xD7FF;&#xE000;"), "\u{10FFFF}\uD7FF\uE000");
   });
 });
 

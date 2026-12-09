@@ -18,6 +18,9 @@ const ENTITIES: Readonly<Record<string, string>> = { amp: "&", lt: "<", gt: ">",
 const ENTITY = /&(?:#(\d{1,7})|#[xX]([\da-fA-F]{1,6})|([A-Za-z]+));/g;
 const HEX = 16;
 const LARGEST_CODE_POINT = 0x10ffff;
+const SURROGATE_FIRST = 0xd800;
+const SURROGATE_LAST = 0xdfff;
+const REPLACEMENT_CHARACTER = "\uFFFD";
 
 export interface TableCell {
   attributes: ReadonlyMap<string, string>;
@@ -37,13 +40,18 @@ export interface HtmlTable {
   height: number;
 }
 
-const codePointText = (code: number, entity: string): string => (code > 0 && code <= LARGEST_CODE_POINT ? String.fromCodePoint(code) : entity);
+/** The character a numeric reference or CSS escape names; U+FFFD for one naming none (zero, a surrogate, past
+ *  U+10FFFF), as browsers read both. */
+export function namedCharacter(codePoint: number): string {
+  const surrogate = codePoint >= SURROGATE_FIRST && codePoint <= SURROGATE_LAST;
+  return codePoint > 0 && codePoint <= LARGEST_CODE_POINT && !surrogate ? String.fromCodePoint(codePoint) : REPLACEMENT_CHARACTER;
+}
 
 /** `text` with its character references written out; an unknown one is left as written. */
 export function decodedEntities(text: string): string {
   return text.replace(ENTITY, (entity, decimal: string | undefined, hex: string | undefined, name: string | undefined) => {
-    if (decimal !== undefined) return codePointText(Number(decimal), entity);
-    if (hex !== undefined) return codePointText(Number.parseInt(hex, HEX), entity);
+    if (decimal !== undefined) return namedCharacter(Number(decimal));
+    if (hex !== undefined) return namedCharacter(Number.parseInt(hex, HEX));
     return ENTITIES[(name ?? "").toLowerCase()] ?? entity;
   });
 }
