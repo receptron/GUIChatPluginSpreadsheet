@@ -58,13 +58,16 @@ export function tablePartOf(xml: string): TablePart | null {
   return { name, range, totalsRow, header: root.get("headerRowCount") !== "0", columns };
 }
 
-/** The names of the table parts the worksheet `part`'s relationships list, in their order. */
-export function tablePartNamesOfSheet(part: string, partText: (part: string) => string): string[] {
+/** The parts `part`'s relationships of a type matching `type` target, in their order. */
+export function relatedPartsOf(part: string, type: RegExp, partText: (part: string) => string): string[] {
   const relationships = elementsOf(plainXmlMarkup(partText(relationshipsOf(part))), "Relationship").map(({ attributes }) => attributesOf(attributes));
   return relationships
-    .filter((relationship) => TABLE_RELATIONSHIP.test(relationship.get("Type") ?? ""))
+    .filter((relationship) => type.test(relationship.get("Type") ?? ""))
     .map((relationship) => relatedPart(part, relationship.get("Target") ?? ""));
 }
+
+/** The names of the table parts the worksheet `part`'s relationships list, in their order. */
+export const tablePartNamesOfSheet = (part: string, partText: (part: string) => string): string[] => relatedPartsOf(part, TABLE_RELATIONSHIP, partText);
 
 /** The table parts of the worksheet `part`, in the order its relationships list them. */
 export function tablePartsOfSheet(part: string, partText: (part: string) => string): TablePart[] {
