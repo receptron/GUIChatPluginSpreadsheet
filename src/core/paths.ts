@@ -41,7 +41,7 @@ export function isSpreadsheetArtifactPath(value: unknown): value is string {
 export const toArtifactsRelative = (filePath: string): string => filePath.slice(ARTIFACTS_ROOT.length + 1);
 
 const CSV_FILE = /\.(?:csv|tsv|txt)$/i;
-const XLSX_FILE = /\.xls[xm]$/i;
+const XLSX_FILE = /\.(?:xls[xm]?|ods)$/i;
 
 /** True for a workspace-relative path inside `artifacts/` whose name `extension` matches, with no traversal,
  *  empty, or backslash segments: a file `files.artifacts` can read. */
@@ -53,5 +53,5 @@ function isArtifactsFileOf(value: string, extension: RegExp): boolean {
 /** A `.csv`, `.tsv` or `.txt` file under `artifacts/` a CSV import can read. */
 export const isArtifactsCsvPath = (value: string): boolean => isArtifactsFileOf(value, CSV_FILE);
 
-/** A `.xlsx` or `.xlsm` workbook under `artifacts/` that can be opened. */
+/** A `.xlsx`, `.xlsm` or `.ods` workbook under `artifacts/` that can be opened. */
 export const isArtifactsXlsxPath = (value: string): boolean => isArtifactsFileOf(value, XLSX_FILE);

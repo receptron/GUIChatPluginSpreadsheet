@@ -5,6 +5,7 @@
 import { calculateSheet, type SheetData } from "../engine";
 import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
 import { cellName } from "./explainText";
+import { withCellValue } from "../engine/sourceCell";
 import { calculatedWorkbook, enteredAt, formulaIn, isBlankStored, type NamedCell, type Workbook } from "./workbookCells";
 import type { SpreadsheetSheet } from "./types";
 
@@ -35,7 +36,7 @@ function withValue(sheets: SheetData[], cell: NamedCell, x: number): SheetData[]
     if (index !== cell.sheet) return sheet;
     const data = Array.from({ length: Math.max(sheet.data.length, cell.row + 1) }, (_, row) => sheet.data[row] ?? []);
     const row = Array.from({ length: Math.max(data[cell.row]?.length ?? 0, cell.col + 1) }, (_, col) => data[cell.row]?.[col] ?? { v: "" });
-    row[cell.col] = { ...row[cell.col], v: x };
+    row[cell.col] = withCellValue(row[cell.col], x);
     data[cell.row] = row;
     return { ...sheet, data };
   });

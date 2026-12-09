@@ -39,7 +39,7 @@ describe("calculationErrors", () => {
     const long = `=1/(${"0+".repeat(100)}0)`;
     const [sample] = calculationErrors([sheet([[long]])]).samples;
     assert.ok(sample !== undefined && sample.length < long.length);
-    assert.match(sample, new RegExp(`\\(=1/\\(0\\+.{${FORMULA_QUOTE_LIMIT - 6}}…\\)$`));
+    assert.match(sample, new RegExp(`\\(=1/\\(0\\+.{${FORMULA_QUOTE_LIMIT - 6}}… \\[${long.length - FORMULA_QUOTE_LIMIT} more characters\\]\\)$`));
   });
 
   it("names at most a few and counts the rest", () => {
