@@ -104,6 +104,12 @@ export const TOOL_DEFINITION: ToolDefinition = {
                 "Optional. Blocks of cells merged into one, as Excel's Merge & Center does, each an A1 range on this sheet: [\"A1:D1\"] for a title across four columns. Write the value in the block's top-left cell; its other cells are blank (a value written there is dropped, and the reply says so). Merges may not overlap. Sorting and filtering are off on a sheet with a block merged across rows.",
               items: { type: "string" },
             },
+            arrayFormulas: {
+              type: "array",
+              description:
+                'Optional; written when an .xlsx is opened, and kept as it is when the sheet is written back. Legacy array formulas (Ctrl+Shift+Enter), each an A1 range such as "C2:C5" whose top-left cell holds the formula and whose other cells are blank: the answer fills exactly that range, as Excel fits it (one value repeated, one row repeated down, one column across, #N/A past its size), instead of spilling. A new formula needs none: it spills.',
+              items: { type: "string" },
+            },
             functions: {
               type: "array",
               description:

@@ -173,4 +173,26 @@ describe("the cell editor on a cell past the end of a short row", () => {
     await settle();
     expect(host.file.sheets[0]?.data).toEqual([[{ v: "=SEQUENCE(3,3)" }], [], [null, null, { v: "X" }]]);
   });
+
+  it("undoes the save back to the short row, keeping earlier edits undoable, and redoes it", async () => {
+    const { host, history, editor, typeIntoA1 } = await openCard(shortRow());
+    typeIntoA1("first");
+    await settle();
+    editor.openMiniEditor(0, 1);
+    expect(editor.miniEditorCell.value).toEqual({ row: 0, col: 1 });
+    editor.miniEditorValue.value = "X";
+    editor.saveMiniEditor();
+    await settle();
+    expect(host.file.sheets[0]?.data[0]).toEqual([{ v: "first" }, { v: "X" }]);
+
+    await history.undo();
+    expect(host.file.sheets[0]?.data).toEqual([[{ v: "first" }], [{ v: "B" }, { v: "C" }]]);
+    expect(history.canUndo.value).toBe(true);
+    await history.redo();
+    expect(host.file.sheets[0]?.data[0]).toEqual([{ v: "first" }, { v: "X" }]);
+
+    await history.undo();
+    await history.undo();
+    expect(host.file.sheets).toEqual(shortRow());
+  });
 });
