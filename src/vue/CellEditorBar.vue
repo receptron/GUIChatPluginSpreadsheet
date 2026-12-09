@@ -20,7 +20,7 @@
 
       <!-- Formula inputs -->
       <template v-if="type === 'object'">
-        <input v-model="formula" type="text" :class="FORM_INPUT_CLASSES" :placeholder="t.valueOrFormulaPlaceholder" @keyup.enter="emit('save')" />
+        <FormulaInput v-model="formula" :placeholder="t.valueOrFormulaPlaceholder" :label="t.formulaType" @save="emit('save')" />
         <input v-model="format" type="text" :class="FORM_INPUT_CLASSES" :placeholder="t.formatPlaceholder" @keyup.enter="emit('save')" />
       </template>
 
@@ -39,6 +39,7 @@ import { useT } from "../lang";
 import type { CellCoord } from "./sheetHeadings";
 import type { CellNote } from "../core/cellNotes";
 import { noteText } from "./noteCells";
+import FormulaInput from "./FormulaInput.vue";
 import {
   CANCEL_BUTTON_CLASSES,
   CELL_NOTE_CLASSES,
