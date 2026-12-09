@@ -1,14 +1,13 @@
-// The shown sheet calculated for what the View reads beside the rendered table: its values and spills
-// without display formatting, for the selection's figures and the cells' format colours, and its text
-// as the card shows it, for copy and find. Both are lazy, so the sheet is calculated again only while
-// one of them is in use.
+// The shown sheet calculated with no row filtered, for what the View's filters read: the values and text a filter
+// matches and lists, in the card's form and the workbook's (useShownCalculation.ts calculates it as it is drawn).
+// Each is lazy, so the sheet is calculated again only while one of them is in use.
 
 import { computed, type Ref } from "vue";
 import type { SpreadsheetSheet } from "../core/types";
 import { calculateSheet, prefersDayFirst } from "../engine";
 import { engineSheetsOf } from "../core/engineSheets";
-import { calculateWith } from "../engine/customFunctions";
-import type { CalculatedSheet } from "../engine/types";
+import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
+import type { CalculatedSheet, SheetData } from "../engine/types";
 import type { SpillArea } from "../engine/spillAreas";
 import { displayTexts } from "./copyRange";
 import type { useCustomFunctions } from "./useCustomFunctions";
@@ -20,19 +19,33 @@ export interface ActiveCalculationSources {
   locale: Ref<string>;
 }
 
+/** How the card calculates: with or without display formatting, and in which date order. */
+export interface CardCalculation {
+  skipFormatting: boolean;
+  preferDDMMYYYY: boolean;
+}
+
+/** Sheet `index` of the engine's `sheets` calculated with the workbook's own `functions`. */
+export function calculatedAt(
+  sheets: SheetData[],
+  index: number,
+  functions: CustomFunctionSet,
+  options: CardCalculation,
+): Pick<CalculatedSheet, "data" | "spills"> {
+  const sheet = sheets[index];
+  return sheet ? calculateWith(functions, () => calculateSheet(sheet, sheets, options)) : { data: [] };
+}
+
 export function useActiveCalculation({ resolvedSheets, activeSheetIndex, customFunctions, locale }: ActiveCalculationSources) {
-  const calculateActive = (skipFormatting: boolean): Pick<CalculatedSheet, "data" | "spills"> => {
-    const sheets = engineSheetsOf(resolvedSheets.value);
-    const sheet = sheets[activeSheetIndex.value];
-    if (!sheet) return { data: [] };
-    const options = { skipFormatting, preferDDMMYYYY: prefersDayFirst(locale.value) };
-    return calculateWith(customFunctions.value, () => calculateSheet(sheet, sheets, options));
-  };
+  const calculateActive = (skipFormatting: boolean, preferDDMMYYYY = prefersDayFirst(locale.value)): Pick<CalculatedSheet, "data" | "spills"> =>
+    calculatedAt(engineSheetsOf(resolvedSheets.value), activeSheetIndex.value, customFunctions.value, { skipFormatting, preferDDMMYYYY });
   const unformatted = computed(() => calculateActive(true));
   const values = computed((): unknown[][] => unformatted.value.data);
   // The tables formulas spilled, whose cells show in their formula's format.
   const spills = computed((): readonly SpillArea[] => unformatted.value.spills ?? []);
   const texts = computed(() => displayTexts(calculateActive(false).data));
+  // The text in the form a saved filter keeps (filterTextForms.ts): the workbook's own date order, else month-first.
+  const workbookTexts = computed(() => (prefersDayFirst(locale.value) ? displayTexts(calculateActive(false, false).data) : texts.value));
   const storedData = computed((): readonly (readonly unknown[])[] => resolvedSheets.value[activeSheetIndex.value]?.data ?? []);
-  return { values, spills, texts, storedData };
+  return { values, spills, texts, workbookTexts, storedData };
 }

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as XLSX from "xlsx";
-import { workbookImport } from "../../src/core/xlsxWorkbook.js";
+import { importedWithTables } from "../../src/core/xlsxTableImport.js";
 import { toEngineSheet } from "../../src/core/engineSheets.js";
 import { calculateSheet, type CellValue, type SheetData } from "../../src/engine/index.js";
 import { isSpreadsheetErrorValue } from "../../src/engine/spreadsheet-errors.js";
@@ -17,8 +17,19 @@ import { readBook } from "./xlsxBooks.js";
 
 const FIXTURES = new URL("./fixtures/xlsx/", import.meta.url);
 
-// Cells Excel answers differently, by file; none at present.
-const KNOWN_DIFFERENCES: Readonly<Record<string, readonly string[]>> = {};
+// Cells Excel answers differently, by file. tables.xlsx: SUBTOTALs over rows a filter hides, which Excel leaves out
+// with every function number; this engine takes them for rows hidden by hand, left out only with 101-111.
+const KNOWN_DIFFERENCES: Readonly<Record<string, readonly string[]>> = {
+  "tables.xlsx": [
+    "filters!B8",
+    "filters!B10",
+    "Functions Filters!D46",
+    "Functions Filters!D47",
+    "Functions Filters!E48",
+    "Functions Filters!D50",
+    "Functions Filters!D54",
+  ],
+};
 
 /** Whether the engine's answer is the value Excel cached for `cell`. */
 function answersCached(cell: XLSX.CellObject, actual: CellValue | undefined): boolean {
@@ -26,6 +37,15 @@ function answersCached(cell: XLSX.CellObject, actual: CellValue | undefined): bo
   if (cell.t === "e") return isSpreadsheetErrorValue(actual) && actual.code === cell.w;
   if (cell.t === "s" && cell.v === "") return actual === "" || actual === null;
   return actual === cell.v;
+}
+
+/** A part's text, from the parts SheetJS kept (`bookFiles`). */
+function partTextOf(book: XLSX.WorkBook): (part: string) => string {
+  const files = Reflect.get(book, "files");
+  return (part) => {
+    const content = isRecord(files) && isRecord(files[part]) ? files[part]["content"] : undefined;
+    return content instanceof Uint8Array ? new TextDecoder().decode(content) : "";
+  };
 }
 
 /** Each formula cell of the file and each cell its array answer spilled into, with its sheet, address and cached value. */
@@ -40,7 +60,7 @@ function cachedFormulaCells(book: XLSX.WorkBook): { sheet: string; address: stri
 /** The cells of `file` whose recalculated value differs from the one Excel cached, and how many were compared. */
 function differences(file: string | URL): { differing: string[]; compared: number } {
   const book = readBook(new Uint8Array(readFileSync(file)));
-  const { sheets } = workbookImport(book);
+  const { sheets } = importedWithTables(book, partTextOf(book));
   const engineSheets: SheetData[] = sheets.map(toEngineSheet);
   const values = new Map(engineSheets.map((sheet) => [sheet.name, calculateSheet(sheet, engineSheets, { skipFormatting: true }).data]));
   const isFormula = (sheet: string, address: string): boolean => {
@@ -67,6 +87,7 @@ describe("workbooks Excel saved, opened and recalculated", () => {
     "TEXTBEFORE_TEXTAFTER.xlsx",
     "XLOOKUP.xlsx",
     "simple_functions.xlsx",
+    "tables.xlsx",
   ].forEach((file) =>
     it(`${file}: every formula answers the value Excel saved`, () => {
       const { differing, compared } = differences(new URL(file, FIXTURES));

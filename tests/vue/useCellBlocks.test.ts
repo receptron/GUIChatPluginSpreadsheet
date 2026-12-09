@@ -73,6 +73,20 @@ describe("useCellBlocks with undo", () => {
     expect(card.column(1)).toEqual([{ v: "=A1*2" }, { v: 0 }, { v: 0 }]);
   });
 
+  it("pastes the clipboard's HTML table over its text, a number in the format it was shown in", () => {
+    const card = cardWith(startingSheets(), { row: 1, col: 0 }, null);
+    const html = `<table><tr><td x:num="0.125" style="mso-number-format:Percent">12.50%</td></tr></table>`;
+    expect(card.blocks.paste("12.50%", html)).toBe(true);
+    expect(card.column(0)).toEqual([{ v: 1 }, { v: 0.125, f: "0.00%" }, { v: 6 }]);
+  });
+
+  it("pastes the text when the HTML is not one table alone, and nothing for an empty clipboard", () => {
+    const card = cardWith(startingSheets(), { row: 1, col: 0 }, null);
+    expect(card.blocks.paste("7", "<p>7</p>")).toBe(true);
+    expect(card.column(0)).toEqual([{ v: 1 }, { v: 7 }, { v: 6 }]);
+    expect(card.blocks.paste("", "")).toBe(false);
+  });
+
   it("undoes a paste that grows the sheet in one step, the rows it added taken back", async () => {
     const card = cardWith(startingSheets(), { row: 2, col: 0 }, null);
     expect(card.blocks.paste("1\n2")).toBe(true);

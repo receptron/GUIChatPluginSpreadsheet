@@ -1,0 +1,10 @@
+These .ods files were written by LibreOffice 25.8 (soffice --headless --convert-to ods).
+
+- arithmetic, CONCATENATE, DATE, DAY, defined_names, escape_strings, INDIRECT, quotes, simple_functions,
+  spill_operator, TEXTBEFORE_TEXTAFTER and XLOOKUP are LibreOffice's conversions of the Excel-saved
+  workbooks of the same names in ../xlsx, which come from the IronCalc project (see ../xlsx/NOTICE).
+  IronCalc is dual-licensed under MIT or Apache-2.0; these derived files are used here under the MIT
+  License (LICENSE-MIT). Copyright (c) 2023 EqualTo GmbH, 2023 Nicolás Hatcher.
+- generated-formulas.ods holds formulas generated for this project's tests, saved by LibreOffice;
+  generated-formulas.xlsx is the same workbook saved by LibreOffice as .xlsx. budget.ods is a small
+  workbook made for these tests, saved by LibreOffice.
