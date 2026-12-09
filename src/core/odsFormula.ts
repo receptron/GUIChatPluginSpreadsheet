@@ -12,13 +12,14 @@ const FUNCTION_PREFIX = /^(?:COM\.MICROSOFT\.|LEGACY\.)/i;
 // Functions OpenFormula names otherwise than Excel, as LibreOffice writes Excel's (checked over every function here).
 const EXCEL_NAMES: Readonly<Record<string, string>> = { FORMULA: "FORMULATEXT", FDIST: "F.DIST", FINV: "F.INV", SKEWP: "SKEW.P" };
 // A string literal, a bracketed reference (a sheet name in it may hold `]`), an error literal, a word, any other character.
-const TOKEN = /"(?:[^"]|"")*"|\[(?:[^\]']|'(?:[^']|'')*')*\]|#(?:NULL!|DIV\/0!|VALUE!|REF!|NAME\?|NUM!|N\/A|GETTING_DATA)|[A-Za-z_\\][\w.]*|[\s\S]/giy;
+const TOKEN =
+  /"(?:[^"]|"")*"|\[[^\]']*(?:'[^']*(?:''[^']*)*'(?!')[^\]']*)*\]|#(?:NULL!|DIV\/0!|VALUE!|REF!|NAME\?|NUM!|N\/A|GETTING_DATA)|[A-Za-z_\\][\w.]*|[\s\S]/giy;
 // Outside a string or reference: argument and column separator, row separator, union, intersection.
 const OPERATORS: Readonly<Record<string, string>> = { ";": ",", "|": ";", "~": ",", "!": " " };
 // A quote or bracket left as a token of its own was never closed.
 const UNCLOSED = new Set(['"', "[", "]"]);
 // One end of a reference: an optional sheet (`$` marks it absolute), then `.` and a cell, column or row.
-const END = String.raw`(?:\$?(?:'((?:[^']|'')*)'|([^.'[\]#:$][^.'[\]#:]*)))?\.(\$?[A-Z]+\$?\d+|\$?[A-Z]+|\$?\d+)`;
+const END = String.raw`(?:\$?(?:'([^']*(?:''[^']*)*)'|([^.'[\]#:$][^.'[\]#:]*)))?\.(\$?[A-Z]+\$?\d+|\$?[A-Z]+|\$?\d+)`;
 const REFERENCE = new RegExp(`^${END}(?::${END})?$`);
 const CELL = /^\$?[A-Z]+\$?\d+$/;
 const COLUMN = /^\$?[A-Z]+$/;

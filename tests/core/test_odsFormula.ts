@@ -56,6 +56,17 @@ describe("excelFormulaOfOds: an OpenFormula in Excel's syntax", () => {
   });
 });
 
+describe("excelFormulaOfOds on quotes that never close", () => {
+  // Each of these took exponential time in a backtracking reference pattern; they must answer at once.
+  const QUOTES = 5000;
+  it("answers null without backtracking over a run of quotes in a bracket", () => {
+    ["'" + "''".repeat(QUOTES), "''".repeat(QUOTES) + "'", "'a'".repeat(QUOTES) + "'"].forEach((inside) =>
+      assert.equal(excelFormulaOfOds(`of:=[${inside}`), null),
+    );
+    assert.equal(excelFormulaOfOds(`of:=[$'${"''".repeat(QUOTES)}'.A1]`), `'${"''".repeat(QUOTES)}'!A1`);
+  });
+});
+
 describe("excelReference: the inside of a bracketed reference", () => {
   it("reads a cell, a range, whole columns and rows, on this sheet or another", () => {
     assert.equal(excelReference(".A1"), "A1");

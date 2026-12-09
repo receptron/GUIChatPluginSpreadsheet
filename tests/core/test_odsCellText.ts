@@ -31,5 +31,6 @@ describe("odsCellText: a text cell's text as LibreOffice reads it back", () => {
     assert.equal(odsCellText('<text:p><text:s text:c="999999999"/></text:p>').length, 32767);
     assert.equal(odsCellText('<text:p>a<text:s text:c="0"/>b</text:p>'), "a b");
     assert.equal(odsCellText('<text:p>a<text:s text:c="x"/>b</text:p>'), "a b");
+    assert.equal(odsCellText("<text:p>a < b<text:tab/>c > d &lt;e&gt;</text:p>"), "a < b\tc > d <e>");
   });
 });

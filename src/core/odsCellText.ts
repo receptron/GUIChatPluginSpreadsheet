@@ -9,11 +9,10 @@ const MAX_CELL_TEXT = 32767;
 const NOTE = /<office:annotation\b[\s\S]*?<\/office:annotation>|<office:annotation\b[^>]*\/>/g;
 const PARAGRAPH = /<text:(p|h)\b[^>]*?(?:\/>|>([\s\S]*?)<\/text:\1>)/g;
 const WRITTEN_SPACE = /[\t\r\n ]+/g;
-const SPACES = /<text:s\b([^>]*?)\/?>/g;
 const SPACE_COUNT = /\bc\s*=\s*["'](\d+)["']/;
-const TAB = /<text:tab\b[^>]*\/?>/g;
-const LINE_BREAK = /<text:line-break\b[^>]*\/?>/g;
-const ANY_TAG = /<[^>]*>/g;
+// A tag, a `<` that opens none, or a run of text.
+const PIECE = /<[^<>]*>|<|[^<]+/g;
+const ELEMENT_NAME = /^<([^\s/>]*)/;
 
 /** The spaces a <text:s> stands for: its count, one when it has none. */
 function spaces(attributes: string): string {
@@ -21,16 +20,19 @@ function spaces(attributes: string): string {
   return " ".repeat(Math.min(Math.max(count, 1), MAX_CELL_TEXT));
 }
 
-/** One paragraph's text: written whitespace as one space, then the space, tab and break elements, other markup dropped. */
+/** What one tag stands for in a paragraph: spaces, a tab, a line break, or nothing. */
+function tagText(tag: string): string {
+  const name = ELEMENT_NAME.exec(tag)?.[1];
+  if (name === "text:s") return spaces(tag);
+  if (name === "text:tab") return "\t";
+  return name === "text:line-break" ? "\n" : "";
+}
+
+/** One paragraph's text: written whitespace as one space, the space, tab and break elements, other markup dropped. */
 const paragraphText = (markup: string): string =>
-  decodedXml(
-    markup
-      .replace(WRITTEN_SPACE, " ")
-      .replace(SPACES, (_, attributes: string) => spaces(attributes))
-      .replace(TAB, "\t")
-      .replace(LINE_BREAK, "\n")
-      .replace(ANY_TAG, ""),
-  );
+  [...markup.matchAll(PIECE)]
+    .map(([piece]) => (piece.length > 1 && piece.startsWith("<") ? tagText(piece) : decodedXml(piece.replace(WRITTEN_SPACE, " "))))
+    .join("");
 
 /** The text the markup inside a cell holds, a note on the cell left out. */
 export function odsCellText(markup: string): string {
