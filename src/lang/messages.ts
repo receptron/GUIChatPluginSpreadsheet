@@ -70,6 +70,15 @@ export interface Messages {
   /** The note under a filter menu whose list was cut: `count` values are not listed. */
   filterMore(count: number): string;
   filterDone: string;
+  /** The saved filter views' picker, and its choice for no view. */
+  filterViewLabel: string;
+  noFilterView: string;
+  viewNamePlaceholder: string;
+  saveView: string;
+  deleteView: string;
+  /** A slicer's button that shows every value again, and the slicer's name for a screen reader. */
+  slicerClear: string;
+  slicerLabel(column: string): string;
   /** The selection's buttons that copy its first row down, its first column right, and continue its leading cells as a series. */
   fillDown: string;
   fillRight: string;

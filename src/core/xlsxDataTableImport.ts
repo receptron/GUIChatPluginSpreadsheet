@@ -5,7 +5,8 @@
 import { parseRangeBounds } from "../engine/formulaRefs";
 import { blockText } from "../engine/dataTables";
 import { isRecord } from "../engine/guards";
-import { elementsOf, markupOf } from "./xmlElements";
+import { elementsOf } from "./xmlElements";
+import { plainXmlMarkup } from "./xmlLexical";
 import type { SpreadsheetSheet, StorableCell } from "./types";
 
 /** A data table as a sheet's `dataTables` writes it. */
@@ -25,7 +26,8 @@ function referenced(entity: string, digits: string): string {
   return Number.isInteger(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : entity;
 }
 
-const decoded = (text: string): string =>
+/** `text` with XML's entity and character references replaced by what they stand for. */
+export const decodedXml = (text: string): string =>
   text.replace(/&(?:amp|lt|gt|quot|apos|#(x[\da-fA-F]+|\d+));/gi, (entity, digits: string | undefined) =>
     digits === undefined ? (ENTITIES[entity] ?? entity) : referenced(entity, digits),
   );
@@ -34,7 +36,7 @@ const decoded = (text: string): string =>
 export function attributesOf(tag: string): Map<string, string> {
   const pairs = [...tag.matchAll(/([^\s=<>/"']+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map(([, name = "", doubled, single]): [string, string] => [
     name.replace(/^[^:]*:/, ""),
-    decoded(doubled ?? single ?? ""),
+    decodedXml(doubled ?? single ?? ""),
   ]);
   return new Map(pairs);
 }
@@ -65,12 +67,12 @@ export function partName(target: string): string {
 /** Each worksheet's part by sheet name, from the workbook's markup and its relationships. */
 export function worksheetParts(workbookXml: string, relationshipsXml: string): Map<string, string> {
   const targets = new Map(
-    elementsOf(markupOf(relationshipsXml), "Relationship").map(({ attributes: tag }) => {
+    elementsOf(plainXmlMarkup(relationshipsXml), "Relationship").map(({ attributes: tag }) => {
       const attributes = attributesOf(tag);
       return [attributes.get("Id") ?? "", partName(attributes.get("Target") ?? "")];
     }),
   );
-  const sheets = elementsOf(markupOf(workbookXml), "sheet").map(({ attributes }) => attributesOf(attributes));
+  const sheets = elementsOf(plainXmlMarkup(workbookXml), "sheet").map(({ attributes }) => attributesOf(attributes));
   return new Map(
     sheets.flatMap((sheet): [string, string][] => {
       const part = targets.get(sheet.get("id") ?? "");

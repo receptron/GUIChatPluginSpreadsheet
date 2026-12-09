@@ -10,6 +10,7 @@ import { CSV_DECIMAL_MARKS, CSV_GROUP_SEPARATORS } from "./csvNumbers";
 import { MAX_CSV_NA_VALUES } from "./csvOptions";
 import { DATE_ORDERS } from "./workbookSettings";
 import { CONDITIONAL_FORMATS_SCHEMA } from "./conditionalFormatSchema";
+import { ACTIVE_FILTER_VIEW_SCHEMA, FILTER_VIEWS_SCHEMA, SLICERS_SCHEMA } from "./filterViewSchema";
 import { CELL_NOTES_SCHEMA } from "./cellNoteSchema";
 import { VALIDATIONS_SCHEMA } from "./validationSchema";
 import { SHEET_LAYOUT_SCHEMA } from "./sheetLayoutSchema";
@@ -140,6 +141,9 @@ export const TOOL_DEFINITION: ToolDefinition = {
               },
             },
             conditionalFormats: CONDITIONAL_FORMATS_SCHEMA,
+            filterViews: FILTER_VIEWS_SCHEMA,
+            activeFilterView: ACTIVE_FILTER_VIEW_SCHEMA,
+            slicers: SLICERS_SCHEMA,
             notes: CELL_NOTES_SCHEMA,
             validations: VALIDATIONS_SCHEMA,
             ...SHEET_LAYOUT_SCHEMA,
@@ -214,7 +218,10 @@ export const TOOL_DEFINITION: ToolDefinition = {
         type: "object",
         description: `Optional: open an Excel workbook the user gave, e.g. {"file": "artifacts/uploads/budget.xlsx"}, instead of retyping its cells. Every worksheet becomes a sheet, in order and with its name, keeping values, formulas (which recalculate here) and number formats; sheets in "sheets" are added after them, so "sheets" may be left out. At most ${MAX_XLSX_CELLS.toLocaleString("en-US")} cells per sheet are loaded. The reply lists the sheets opened and what the file held that was not kept (charts, pivot tables, comments, styles, defined names, formulas reading other workbooks, which keep their saved values).`,
         properties: {
-          file: { type: "string", description: `A .xlsx or .xlsm file under artifacts/ in the workspace (at most ${MAX_XLSX_MB} MB).` },
+          file: {
+            type: "string",
+            description: `A .xlsx, .xlsm or .ods (OpenDocument, as LibreOffice and Google Sheets save) file under artifacts/ in the workspace (at most ${MAX_XLSX_MB} MB).`,
+          },
         },
         required: ["file"],
       },

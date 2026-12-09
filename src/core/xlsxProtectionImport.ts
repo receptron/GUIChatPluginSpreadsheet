@@ -5,7 +5,8 @@
 import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import { parseSingleCellRef } from "../engine/formulaRefs";
 import { attributesOf, booleanText, isOn, partName, worksheetParts } from "./xlsxDataTableImport";
-import { elementsOf, markupOf } from "./xmlElements";
+import { elementsOf } from "./xmlElements";
+import { plainXmlMarkup } from "./xmlLexical";
 import { lastWins, overlaid, unlockedRanges, type CellLocks, type Run, type Span } from "./xlsxUnlockedRanges";
 import { PROTECTED_ACTIONS } from "./sheetProtection";
 import type { SpreadsheetSheet } from "./types";
@@ -43,7 +44,7 @@ function formatsIn(stylesXml: string, block: string): { attributes: Map<string, 
 /** The `cellXfs` formats of styles.xml, in order: whether each is unlocked. A format's own protection counts only
  *  with `applyProtection` on; otherwise its cell style's (`xfId` in `cellStyleXfs`) does, as the format says. */
 export function unlockedFormats(stylesXml: string): boolean[] {
-  const markup = markupOf(stylesXml);
+  const markup = plainXmlMarkup(stylesXml);
   const cellStyles = formatsIn(markup, "cellStyleXfs");
   return formatsIn(markup, "cellXfs").map(({ attributes, unlocked }) =>
     isOn(attributes.get("applyProtection")) ? unlocked : cellStyles[Number(attributes.get("xfId") ?? "0")]?.unlocked === true,
@@ -168,7 +169,7 @@ interface ProtectedSheet {
 
 /** `sheet` with the protection its markup gives, or null when the markup does not protect it. */
 export function protectedSheet(sheet: SpreadsheetSheet, sheetXml: string, formats: readonly boolean[], cutShort: boolean): ProtectedSheet | null {
-  const markup = markupOf(sheetXml);
+  const markup = plainXmlMarkup(sheetXml);
   const element = tagsOf(markup, "sheetProtection")[0];
   if (element === undefined || !isOn(element.get("sheet"))) return null;
   const { ranges, cut } = unlockedRanges(cellLocks(markup, formats, sheet.data, cutShort));
@@ -197,8 +198,8 @@ export function withImportedProtection(
   partText: (part: string) => string,
   cutShort: ReadonlySet<string>,
 ): { sheets: SpreadsheetSheet[]; report: ProtectionImportReport } {
-  const relationships = markupOf(partText("xl/_rels/workbook.xml.rels"));
-  const parts = worksheetParts(markupOf(partText("xl/workbook.xml")), relationships);
+  const relationships = plainXmlMarkup(partText("xl/_rels/workbook.xml.rels"));
+  const parts = worksheetParts(plainXmlMarkup(partText("xl/workbook.xml")), relationships);
   const formats = unlockedFormats(partText(stylesPart(relationships)));
   const read = sheets.map((sheet) => {
     const part = parts.get(sheet.name);

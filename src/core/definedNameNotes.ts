@@ -1,9 +1,8 @@
 // The workbook's defined names, for the reply to the agent that wrote them: each name and what it refers to, so the
 // agent can list them without reading the file, and the names that cannot be used, with why.
 
-import { nameSpecsOf, nameTableOf, type DefinedName, type NameTable } from "../engine/definedNames";
-import { isCircularName } from "../engine/definedNameExpansion";
-import { sheetNameScope } from "../engine/definedNameScope";
+import { everyName, nameSpecsOf, nameTableOf, type DefinedName } from "../engine/definedNames";
+import { isCircularIn } from "../engine/definedNameScope";
 import { functionRegistry } from "../engine/registry";
 import { toEngineSheet } from "./engineSheets";
 import type { SpreadsheetSheet } from "./types";
@@ -23,8 +22,6 @@ export interface NameListing {
 
 const scopeText = (defined: DefinedName): string => (defined.scope === "sheet" ? ` (sheet ${defined.sheet})` : "");
 
-const everyName = (table: NameTable): DefinedName[] => [table.workbook, ...table.sheets.values()].flatMap((names) => Array.from(names.values()));
-
 /** One sentence for each entry of a sheet's `names` that is not `{ name, refersTo }`. */
 function malformedEntries(sheets: readonly SpreadsheetSheet[]): string[] {
   return sheets.flatMap((sheet) => {
@@ -41,10 +38,7 @@ export function nameListing(sheets: readonly SpreadsheetSheet[]): NameListing {
   const engineSheets = sheets.map(toEngineSheet);
   const table = nameTableOf(engineSheets, (name) => functionRegistry.isBuiltIn(name));
   const usable = everyName(table);
-  const circular = usable.filter((defined) => {
-    const scope = sheetNameScope(engineSheets, defined.sheet);
-    return scope !== null && isCircularName(defined, scope);
-  });
+  const circular = usable.filter((defined) => isCircularIn(engineSheets, defined));
   return {
     listed: usable.map((defined) => `${defined.name}${scopeText(defined)} = ${defined.body}`),
     problems: [...malformedEntries(sheets), ...table.problems.map(({ name, sheet, reason }) => `${name} on sheet "${sheet}" (${reason})`)],
