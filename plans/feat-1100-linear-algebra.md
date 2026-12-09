@@ -44,7 +44,8 @@ Sheets name, each spilling where it answers a matrix. Ground truth is numpy (`nu
   1e-10 of the largest magnitude is `#VALUE!` (numpy reads one triangle and ignores the other, which
   would answer for a matrix the author did not mean); within that, the average of the two is used.
 - MCHOLESKY of a matrix that is not positive definite (a pivot at or below 0): `#NUM!`.
-- MRANK's tol below 0 `#NUM!`; left out it is σmax·max(m, n)·ε, numpy's default.
+- MRANK's tol below 0 `#NUM!`; left out it is σmax·ε·max(m, n), numpy's default (ε taken first so
+  σmax near the largest number does not overflow it).
 - An answer past the largest number `#NUM!`.
 
 ## MNORM's ord
@@ -58,11 +59,17 @@ as a matrix (both the Euclidean length). Any other ord `#VALUE!`.
 
 ## Algorithms
 
-- MSOLVE reuses MINVERSE's LU decomposition (scaled partial pivoting) per column of B, on A and B
-  each shifted by a power of two that brings their largest entry into [1, 2): exact, so no pivot
-  changes its zeroness, and the elimination cannot overflow on finite entries near the largest
-  number (MINVERSE itself still can; that is outside this change).
-- MEIGEN: cyclic Jacobi on the matrix shifted the same way, rotating while an
+- MSOLVE reuses MINVERSE's LU decomposition (scaled partial pivoting) per column of B, after each
+  equation (a row of A with the same row of B) is shifted by the power of two that brings that row
+  of A's largest entry into [1, 2). X is unchanged and the shift exact, so entries near the largest
+  number cannot overflow the elimination (`{1E308,1E308;1E308,-1E308}·X = {1E308;0}` is 0.5, 0.5;
+  numpy itself answers 1, 0 there), and rows far apart in size cannot underflow one another
+  (`{1E308,0;0,1E-308}·X = {1E308;1E-308}` is 1, 1). Only an entry more than 2^1074 below its own
+  row's largest is lost, below that row's rounding; a matrix singular after that is `#NUM!`.
+  MINVERSE has the elimination overflow too (#1365, outside this change).
+- MEIGEN: cyclic Jacobi on the whole matrix shifted by the power of two that brings its largest
+  entry into [1, 2) (an entry more than 2^1074 below it is lost, as numpy's eigh and svd lose 1E-308
+  beside 1E308), rotating while an
   off-diagonal entry exceeds both ε·√|aₚₚaqq| and ε² times the matrix's size (below that it is
   rounding, and rotating it only shrinks it towards underflow, sweep after sweep: an exactly
   rank-one matrix hit the sweep limit without that floor), with a fixed sweep limit (`#NUM!` if
