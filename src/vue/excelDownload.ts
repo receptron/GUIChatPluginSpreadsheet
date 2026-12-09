@@ -52,7 +52,7 @@ const textsOf = (sheet: SheetData, sheets: SheetData[], customFunctions: CustomF
 /** `options` with each filter's texts as the file shows its cells: a day-first download shows dates day-first. */
 function withFiltersShown(sheets: SpreadsheetSheet[], options: DownloadOptions): DownloadOptions {
   if (!options.preferDDMMYYYY || options.filters === undefined) return options;
-  const engineSheets = sheets.map(toEngineSheet);
+  const engineSheets = engineSheetsOf(sheets);
   const filters = engineSheets.map((sheet, index) => {
     const kept = filtersAt(options, index);
     if (kept.length === 0) return kept;

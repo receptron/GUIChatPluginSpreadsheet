@@ -5,7 +5,7 @@
 import { calculateSheet, type SheetData } from "../engine";
 import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
 import { generalDisplayText } from "../engine/generalDisplayText";
-import { toEngineSheet } from "./engineSheets";
+import { engineSheetsOf } from "./engineSheets";
 import type { SpreadsheetSheet } from "./types";
 
 // SheetJS, which draws the card, shows an infinite number as #DIV/0! and NaN as #VALUE!.
@@ -20,9 +20,9 @@ const shownText = (value: unknown): string => {
 /** Each displayed value of `displayed` as the card shows it. */
 export const shownTexts = (displayed: readonly (readonly unknown[])[]): string[][] => displayed.map((cells) => cells.map(shownText));
 
-/** The texts the card shows for the sheet at `index` of `sheets`, calculated with the workbook's own functions, dates month-first: the form a saved filter keeps. */
+/** The texts the card shows for the sheet at `index` of `sheets`, calculated with the workbook's own functions and settings, dates in its own order or else month-first: the form a saved filter keeps. */
 export function calculatedShownTexts(sheets: readonly SpreadsheetSheet[], index: number, functions: CustomFunctionSet): string[][] {
-  const engineSheets: SheetData[] = sheets.map(toEngineSheet);
+  const engineSheets: SheetData[] = engineSheetsOf(sheets);
   const sheet = engineSheets[index];
   return sheet ? shownTexts(calculateWith(functions, () => calculateSheet(sheet, engineSheets).data)) : [];
 }

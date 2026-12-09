@@ -115,4 +115,19 @@ describe("xlsxBytes with an active filter", () => {
     assert.match(xml, /<filter val="a&#9;b&#10;c&#13;d"\/>/);
     assert.doesNotMatch(xml, /<filter val="[^"]*[\t\n\r]/);
   });
+
+  it("writes a filter of a workbook with its own date order in that order, whichever order the viewer reads", () => {
+    const dated: SpreadsheetSheet = {
+      name: "Dated",
+      data: [[{ v: "Date" }], [{ v: "=DATE(2025,3,4)" }], [{ v: "=DATE(2025,12,1)" }], [{ v: "=DATE(2025,3,4)" }]],
+      settings: { dateOrder: "DMY" },
+    };
+    const kept = { filters: [[{ col: 0, shown: ["04/03/2025"] }]] };
+    const hiddenRows = (bytes: Uint8Array): number[] => [...sheetXml(bytes, 0).matchAll(/<row r="(\d+)"[^>]*hidden="1"/g)].map((match) => Number(match[1]));
+    [false, true].forEach((preferDDMMYYYY) => {
+      const bytes = xlsxBytes([dated], { ...OPTIONS, preferDDMMYYYY, ...kept });
+      assert.match(sheetXml(bytes, 0), /<filter val="04\/03\/2025"\/>/, `viewer day-first ${preferDDMMYYYY}`);
+      assert.deepEqual(hiddenRows(bytes), [3], `viewer day-first ${preferDDMMYYYY}`);
+    });
+  });
 });

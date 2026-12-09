@@ -11,7 +11,9 @@ Each sheet may carry three optional fields of its own, so the merges with siblin
   Row 1 is the header, as the View's filter has always taken it.
   Dates are kept month-first, as the reply and an en-US card show them: a day-first card (ja, en-GB, de, …)
   shows a formula's date day-first, so a filter crosses between the two forms row by row (`src/core/filterTextForms.ts`),
-  in the View and at the Excel download.
+  in the View and at the Excel download. A workbook that sets its own date order (`settings`, #1236) keeps and shows
+  its dates in that order, so its texts need no crossing. A later change of that order leaves saved texts as they are
+  (the reply names a kept value no row shows) rather than rewriting them.
 - `activeFilterView`: the name of the view the card opens with. It is the sheet's active filter: the one the
   Excel download writes as autoFilter, and (once sheet layout #1101 is on main) the one whose hidden rows
   SUBTOTAL and AGGREGATE leave out.

@@ -7,7 +7,7 @@ const COLUMN = { type: "string", description: "Column letters, e.g. B." };
 export const FILTER_VIEWS_SCHEMA = {
   type: "array",
   description:
-    'Optional. Named filter views of this sheet, as Google Sheets\' filter views: the person picks one above the sheet to see its rows and order, and the data and formulas do not change. Row 1 is the header. Each has "name", "filters" (per column, the texts whose rows show, as the cells show them, e.g. {"column": "B", "values": ["West"]}; "" is a blank cell; a date month-first, "03/04/2025") and an optional "sort" ({"column": "D", "direction": "descending"}). Use it to hand over the view behind a finding ("Region = West, by margin") instead of describing the clicks. To change or delete a view, send the sheet again with the list you want; the reply lists each view and how many rows it shows.',
+    'Optional. Named filter views of this sheet, as Google Sheets\' filter views: the person picks one above the sheet to see its rows and order, and the data and formulas do not change. Row 1 is the header. Each has "name", "filters" (per column, the texts whose rows show, as the cells show them, e.g. {"column": "B", "values": ["West"]}; "" is a blank cell; a date in the workbook\'s date order (settings), else month-first, "03/04/2025") and an optional "sort" ({"column": "D", "direction": "descending"}). Use it to hand over the view behind a finding ("Region = West, by margin") instead of describing the clicks. To change or delete a view, send the sheet again with the list you want; the reply lists each view and how many rows it shows.',
   items: {
     type: "object",
     properties: {

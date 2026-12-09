@@ -1,6 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { shownTexts } from "../../src/core/shownTexts.js";
+import { calculatedShownTexts, shownTexts } from "../../src/core/shownTexts.js";
+import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { displayTexts } from "../../src/vue/copyRange.js";
 import { seededRandom, type Random } from "../engine/seededRandom.ts";
 
@@ -39,5 +41,20 @@ describe("shownTexts", () => {
       );
       assert.deepEqual(shownTexts(sheet), displayTexts(sheet), `seed ${seed}`);
     });
+  });
+});
+
+describe("calculatedShownTexts", () => {
+  const dated = (settings?: SpreadsheetSheet["settings"]): SpreadsheetSheet => ({
+    name: "Dated",
+    data: [[{ v: "Date" }], [{ v: "=DATE(2025,3,4)" }]],
+    ...(settings === undefined ? {} : { settings }),
+  });
+
+  it("shows dates month-first without settings, and in the workbook's own order with them", () => {
+    assert.deepEqual(calculatedShownTexts([dated()], 0, NO_CUSTOM_FUNCTIONS), [["Date"], ["03/04/2025"]]);
+    assert.deepEqual(calculatedShownTexts([dated({ dateOrder: "DMY" })], 0, NO_CUSTOM_FUNCTIONS), [["Date"], ["04/03/2025"]]);
+    assert.deepEqual(calculatedShownTexts([dated({ locale: "en-GB" })], 0, NO_CUSTOM_FUNCTIONS), [["Date"], ["04/03/2025"]]);
+    assert.deepEqual(calculatedShownTexts([dated({ locale: "en-GB", dateOrder: "MDY" })], 0, NO_CUSTOM_FUNCTIONS), [["Date"], ["03/04/2025"]]);
   });
 });
