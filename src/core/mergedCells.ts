@@ -7,6 +7,7 @@ import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import { columnToIndex, indexToColumn } from "../engine/parser";
 import { isBlankStored } from "./workbookCells";
 import { cutJson } from "./cutText";
+import { listedFew, sheetSentences } from "./listedFew";
 import type { SheetAxisChange } from "../engine/referenceShift";
 import type { SpreadsheetSheet, StorableCell } from "./types";
 
@@ -135,11 +136,10 @@ export function withWorkbookMerges(sheets: readonly SpreadsheetSheet[]): { sheet
 /** The most covered cells the reply names on one sheet. */
 const MAX_LISTED_CELLS = 10;
 
-const listed = (cells: readonly string[]): string =>
-  cells.length <= MAX_LISTED_CELLS ? cells.join(", ") : `${cells.slice(0, MAX_LISTED_CELLS).join(", ")} and ${cells.length - MAX_LISTED_CELLS} more`;
+const listed = (cells: readonly string[]): string => listedFew(cells, ", ", MAX_LISTED_CELLS);
 
 function reportText({ sheet, dropped, problems }: SheetMergeReport): string {
-  const refused = problems.length === 0 ? "" : ` Sheet ${cutJson(sheet)}: these merges were not made: ${problems.join("; ")}.`;
+  const refused = problems.length === 0 ? "" : ` Sheet ${cutJson(sheet)}: these merges were not made: ${listedFew(problems, "; ")}.`;
   const emptied =
     dropped.length === 0
       ? ""
@@ -148,4 +148,5 @@ function reportText({ sheet, dropped, problems }: SheetMergeReport): string {
 }
 
 /** The reply's sentences about merges, or "" when every merge was made and no covered cell held a value. */
-export const mergedCellsNote = (reports: readonly SheetMergeReport[]): string => reports.map(reportText).join("");
+export const mergedCellsNote = (reports: readonly SheetMergeReport[]): string =>
+  sheetSentences(reports.map(reportText), (count) => ` Merges on ${count} more sheet(s) were refused or dropped values the same way.`);
