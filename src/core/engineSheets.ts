@@ -1,5 +1,6 @@
 // A stored sheet as the engine calculates it: its cells in the engine's form, the names it defines, the tables it holds,
-// the pivots and data tables it draws, its array formulas and the rows it hides.
+// the pivots and data tables it draws, its array formulas, the rows it hides, and the workbook's iterative-calculation
+// setting when it holds it.
 
 import { normalizeData, type SheetData } from "../engine";
 import { nameSpecsOf } from "../engine/definedNames";
@@ -19,7 +20,7 @@ export function toEngineSheet(sheet: SpreadsheetSheet): SheetData {
   const { pivots } = readPivotTables(sheet.pivots);
   const tables = tableSpecsOf(sheet.tables);
   const dataTables = readDataTables(sheet.dataTables).tables;
-  const { arrayFormulas } = sheet;
+  const { arrayFormulas, iterativeCalculation } = sheet;
   const hiddenRows = hiddenSpans(readSheetLayout(sheet).layout.rows);
   return {
     name: sheet.name,
@@ -30,6 +31,7 @@ export function toEngineSheet(sheet: SpreadsheetSheet): SheetData {
     ...(dataTables.length === 0 ? {} : { dataTables }),
     ...(arrayFormulas === undefined ? {} : { arrayFormulas }),
     ...(hiddenRows.length === 0 ? {} : { hiddenRows }),
+    ...(iterativeCalculation === undefined ? {} : { iterativeCalculation }),
   };
 }
 

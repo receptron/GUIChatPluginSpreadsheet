@@ -10,6 +10,8 @@ import { importedCell, type ImportedCell, type StoredXlsxCell } from "./xlsxCell
 import { importedMerges } from "./xlsxMerges";
 import type { FormulaBlocker, TablesKept } from "./xlsxFormulaImport";
 import type { SpreadsheetCell, SpreadsheetSheet } from "./types";
+import { calcPrIteration } from "./xlsxIteration";
+import type { IterationSpec } from "../engine/iterationSettings";
 
 /** The most cells a sheet takes from a workbook; rows past it are left out, and the reply says so. */
 export const MAX_XLSX_CELLS = 100_000;
@@ -21,7 +23,7 @@ const BUILT_IN_NAME = /^_xlnm\./i;
 export interface StoredXlsxWorkbook {
   SheetNames: string[];
   Sheets: Record<string, Record<string, unknown>>;
-  Workbook?: { Names?: { Name?: unknown }[]; WBProps?: { date1904?: boolean }; Sheets?: { Hidden?: number }[] };
+  Workbook?: { Names?: { Name?: unknown }[]; WBProps?: { date1904?: boolean }; Sheets?: { Hidden?: number }[]; CalcPr?: unknown };
 }
 
 export interface ImportedSheetReport {
@@ -194,5 +196,15 @@ export function workbookImport(workbook: StoredXlsxWorkbook, kept = NO_TABLES): 
   const leftOut = opened.filter((entry) => entry.imported === null).map((entry) => entry.name);
   const summary = blockedSummary(imported.flatMap((entry) => entry.blocked));
   const report = { sheets: imported.map((entry) => entry.report), leftOut, definedNames: names, date1904, ...summary };
-  return { sheets: imported.map((entry) => entry.sheet), report };
+  return {
+    sheets: withIteration(
+      imported.map((entry) => entry.sheet),
+      calcPrIteration(workbook.Workbook?.CalcPr),
+    ),
+    report,
+  };
 }
+
+/** `sheets` with the workbook's iterative calculation on the first, where this workbook keeps it. */
+const withIteration = (sheets: SpreadsheetSheet[], iteration: IterationSpec | null): SpreadsheetSheet[] =>
+  iteration === null ? sheets : sheets.map((sheet, index) => (index === 0 ? { ...sheet, iterativeCalculation: iteration } : sheet));
