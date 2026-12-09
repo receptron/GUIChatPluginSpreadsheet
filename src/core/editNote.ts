@@ -5,6 +5,7 @@
 import type { CustomFunctionSet } from "../engine/customFunctions";
 import { DEPENDENTS_LISTED, DEPENDENTS_TRACED, dependentText, dependentsOf, type Place } from "./dependentCells";
 import { cellName, cut, valueText } from "./explainText";
+import { listedFew } from "./listedFew";
 import { calculatedAt, calculatedWorkbook, formulaIn, sheetIndex, type Workbook } from "./workbookCells";
 import type { EditedCell, WorkbookEditResult } from "./workbookEdits";
 
@@ -50,9 +51,8 @@ function movedLine(workbook: Workbook, starts: Place[]): string {
 
 /** The changes other than cell writes, one line each, at most EDIT_CHANGES_LISTED of them. */
 function changesText(changes: string[]): string {
-  const lines = changes.slice(0, EDIT_CHANGES_LISTED).map((change) => `\n- ${change[0]?.toUpperCase() ?? ""}${change.slice(1)}.`);
-  const more = changes.length - EDIT_CHANGES_LISTED;
-  return `${lines.join("")}${more > 0 ? `\n- And ${more} more change(s).` : ""}`;
+  const lines = changes.map((change) => `\n- ${change[0]?.toUpperCase() ?? ""}${change.slice(1)}.`);
+  return listedFew(lines, "", EDIT_CHANGES_LISTED, (more) => `\n- And ${more} more change(s).`);
 }
 
 /** The reply's account of an edit: what changed and what it moved. */
