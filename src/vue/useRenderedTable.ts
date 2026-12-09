@@ -28,16 +28,18 @@ export interface RenderedTableSources {
   locale: Ref<string>;
   /** The View's messages, for the tooltips on error cells. */
   messages: Ref<Messages>;
+  /** The workbook for the engine with the rows its filters hide (useShownCalculation.ts); null to read it as stored. */
+  engineSheets?: Ref<SheetData[] | null>;
 }
 
-export function useRenderedTable({ resolvedSheets, activeSheetIndex, customFunctions, locale, messages }: RenderedTableSources) {
+export function useRenderedTable({ resolvedSheets, activeSheetIndex, customFunctions, locale, messages, engineSheets }: RenderedTableSources) {
   // Create spreadsheet engine instance
   const engine = new SpreadsheetEngine();
 
   // Calculate formulas in the data using the spreadsheet engine
   const calculateFormulas = (stored: SpreadsheetSheet): CalculatedSheet => {
     // If we have a sheet name, we need to find all sheets for cross-sheet references
-    const allSheets = engineSheetsOf(resolvedSheets.value);
+    const allSheets = engineSheets?.value ?? engineSheetsOf(resolvedSheets.value);
 
     // The sheet for the engine, with the pivots it draws
     const sheet: SheetData = { ...(allSheets[resolvedSheets.value.indexOf(stored)] ?? toEngineSheet(stored)), name: stored.name || "Sheet1" };

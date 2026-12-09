@@ -33,6 +33,10 @@ export interface SpreadsheetSheet {
   functions?: CustomFunctionSpec[];
   /** Highlight rules, colour scales and data bars, in priority order (conditionalFormat.ts). */
   conditionalFormats?: unknown;
+  /** Saved filter views, the one the sheet opens with, and slicers (filterViews.ts). */
+  filterViews?: unknown;
+  activeFilterView?: unknown;
+  slicers?: unknown;
   /** Excel tables on this sheet, which formulas on any sheet name by structure: =SUM(Sales[Amount]) (#1090). */
   tables?: TableSpec[];
   /** Notes on cells, `{ cell, text, author? }` as written (cellNotes.ts reads them; an unreadable one is left out). */
@@ -84,7 +88,7 @@ export interface CsvSheet {
   tables?: TableSpec[];
 }
 
-/** An Excel workbook a tool call opens: an .xlsx or .xlsm file under `artifacts/` in the workspace. */
+/** A workbook a tool call opens: an .xlsx, .xlsm or .ods file under `artifacts/` in the workspace. */
 export interface XlsxSource {
   file: string;
 }
