@@ -1,0 +1,112 @@
+# The wide matrix: Linux, Windows and macOS on Node 24 and 26, plus the tests on Node 22 (engines:
+# node >=22). It runs after merge and daily rather than on pull requests, because macOS runners queue
+# for long stretches and would hold every merge. A failed scheduled run files an issue.
+# Before publishing from a branch: gh workflow run wide.yaml --ref <branch>
+
+name: Node.js CI (wide)
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - "docs/**"
+      - "plans/**"
+      - "**/*.md"
+  schedule:
+    - cron: "0 18 * * *" # 03:00 JST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Not cancelled while running: nothing else holds a result for that commit. A newer push to main does
+# replace a pending one, which the newer commit's run covers, so merges do not pile up macOS cells.
+# The event is in the group so a push never displaces the daily run.
+concurrency:
+  group: wide-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  lint_test:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [24.x, 26.x]
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Use Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node-version }}
+          # setup-node's yarn cache is slow on Windows NTFS; node_modules is cached directly below.
+          cache: ${{ runner.os == 'Windows' && '' || 'yarn' }}
+      # Trusted code only: this workflow never runs for a pull request.
+      - name: Disable Windows Defender realtime monitoring
+        if: runner.os == 'Windows'
+        run: Set-MpPreference -DisableRealtimeMonitoring $true
+        shell: powershell
+      - name: Cache node_modules (Windows)
+        if: runner.os == 'Windows'
+        uses: actions/cache@v6
+        with:
+          path: node_modules
+          key: win-node-modules-${{ matrix.node-version }}-${{ hashFiles('yarn.lock') }}
+          restore-keys: |
+            win-node-modules-${{ matrix.node-version }}-
+      - run: yarn install --frozen-lockfile --network-timeout 120000
+      - run: yarn run typecheck
+      - run: yarn run lint
+      # Windows checkouts get CRLF line endings, which prettier reports as unformatted.
+      - run: yarn run format:check
+        if: runner.os == 'Linux'
+      - run: yarn run build
+      - run: yarn run test:suites
+
+  # The published package supports Node >=22, but scoria (a devDependency) declares Node >=24, so Yarn v1
+  # refuses a normal install here. Skip the engines check only to run the package's tests on Node 22.
+  test_node22:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22.x
+          cache: yarn
+      - run: yarn install --frozen-lockfile --ignore-engines --network-timeout 120000
+      - run: yarn run build
+      - run: yarn run test:suites
+
+  # The named route for a failed daily run: one open issue collects the failures until someone closes it.
+  report_failure:
+    needs: [lint_test, test_node22]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: File or update the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: "Wide CI (daily) failed"
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          body="Daily wide CI failed on ${GITHUB_SHA::7}: $RUN_URL"
+          open=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number,title \
+            --jq "[.[] | select(.title == \"$TITLE\")][0].number // empty")
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "$body"
+          else
+            gh issue create --title "$TITLE" --body "$body"
+          fi

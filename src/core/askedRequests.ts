@@ -1,10 +1,12 @@
-// What an agent asked about in explain, dependents, goalSeek and sensitivity, read with one line for each part
+// What an agent asked about in explain, dependents, goalSeek, sensitivity and solve, read with one line for each part
 // that cannot be read: an agent reads silence as "nothing to report", so a malformed request is answered.
 
 import { isRecord } from "../engine/guards";
 import { cut } from "./explainText";
 import type { GoalSeekRequest } from "./goalSeekCells";
 import type { SensitivityInput, SensitivityRequest } from "./sensitivityCells";
+import type { SolveRequest } from "./solveCells";
+import type { SolveGoal } from "./solver/solveProblem";
 
 /** How many lines about unreadable requests one reply lists; the rest are counted. */
 export const ASKED_PROBLEMS_LISTED = 5;
@@ -118,6 +120,58 @@ export function askedSensitivities(raw: unknown): Asked<SensitivityRequest> {
   const entries = entriesOf(raw);
   const problems = entries.flatMap((entry, index) => sensitivityEntryProblem(entry, index) ?? []);
   return { requests: entries.flatMap(sensitivityRequest), problems };
+}
+
+const SOLVE_SHAPE = '{ "objective": "Model!D1", "goal": "max", "changing": ["Inputs!B1:B3"], "constraints": ["Model!E1 <= 100"] }';
+const SOLVE_GOALS = new Set(["max", "min", "value"]);
+
+const isTextList = (value: unknown): value is string[] => Array.isArray(value) && entriesOf(value).every((each) => typeof each === "string");
+const isSolveGoal = (value: unknown): value is SolveGoal => typeof value === "string" && SOLVE_GOALS.has(value);
+
+/** What is wrong with each field of one solve entry; none when it can be run. */
+function solveFieldProblems(entry: Record<string, unknown>): string[] {
+  const { objective, goal, value, changing, constraints, nonNegative } = entry;
+  return [
+    ...(typeof objective === "string" ? [] : [`"objective" is ${describeValue(objective)}, not a cell name`]),
+    ...(isSolveGoal(goal) ? [] : [`"goal" is ${describeValue(goal)}, not "max", "min" or "value"`]),
+    ...(value === undefined || isFiniteNumber(value) ? [] : [`"value" is ${describeValue(value)}, not a finite number`]),
+    ...(isTextList(changing) ? [] : [`"changing" is ${describeValue(changing)}, not a list of cells or ranges`]),
+    ...(constraints === undefined || isTextList(constraints) ? [] : [`"constraints" is ${describeValue(constraints)}, not a list of texts`]),
+    ...(nonNegative === undefined || typeof nonNegative === "boolean" ? [] : [`"nonNegative" is ${describeValue(nonNegative)}, not true or false`]),
+  ];
+}
+
+/** The line for one solve entry that cannot be run, or null when it can. */
+function solveEntryProblem(entry: unknown, index: number): string | null {
+  if (!isRecord(entry)) return `solve entry ${index + 1} is ${describeValue(entry)}, not an object such as ${SOLVE_SHAPE}.`;
+  const problems = solveFieldProblems(entry);
+  return problems.length === 0 ? null : `solve entry ${index + 1}: ${problems.join("; ")}.`;
+}
+
+/** An entry that can be run, read with only the fields a solve uses. */
+function solveRequest(entry: unknown): SolveRequest[] {
+  if (!isRecord(entry) || solveFieldProblems(entry).length > 0) return [];
+  const { objective, goal, value, changing, constraints, nonNegative } = entry;
+  if (typeof objective !== "string" || !isSolveGoal(goal) || !isTextList(changing)) return [];
+  return [
+    {
+      objective,
+      goal,
+      changing,
+      ...(isFiniteNumber(value) ? { value } : {}),
+      ...(isTextList(constraints) ? { constraints } : {}),
+      ...(typeof nonNegative === "boolean" ? { nonNegative } : {}),
+    },
+  ];
+}
+
+/** The solves asked for: a list of { objective, goal, value?, changing, constraints?, nonNegative? }. */
+export function askedSolves(raw: unknown): Asked<SolveRequest> {
+  if (isAbsent(raw)) return { requests: [], problems: [] };
+  if (!Array.isArray(raw)) return { requests: [], problems: [`solve must be a list such as [${SOLVE_SHAPE}], not ${describeValue(raw)}.`] };
+  const entries = entriesOf(raw);
+  const problems = entries.flatMap((entry, index) => solveEntryProblem(entry, index) ?? []);
+  return { requests: entries.flatMap(solveRequest), problems };
 }
 
 /** The text a reply carries about the requests it could not read, or "" when there are none. */
