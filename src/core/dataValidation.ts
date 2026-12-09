@@ -6,7 +6,8 @@ import { isRecord } from "../engine/guards";
 import { referenceBounds } from "../engine/referenceArithmetic";
 import { isAreaOnExcelGrid } from "../engine/excelGrid";
 import { readArea, type RuleArea } from "./conditionalFormat";
-import { fail, isOneOf, shown, type Read } from "./lenientRead";
+import { fail, isOneOf, type Read } from "./lenientRead";
+import { cutJson } from "./cutText";
 
 export const VALIDATION_TYPES = ["list", "checkbox", "wholeNumber", "decimal", "date", "textLength", "custom"] as const;
 export const VALIDATION_OPERATORS = ["between", "notBetween", "=", "<>", ">", ">=", "<", "<="] as const;
@@ -66,10 +67,10 @@ function readList(raw: Record<string, unknown>): Read<ValidationKind> {
   if ((values === undefined) === (source === undefined)) return fail("a list takes values or source, not both or neither");
   if (source !== undefined) {
     const read = readSource(source);
-    return read === null ? fail(`source ${shown(source)} is not a range such as =$F$2:$F$5`) : { value: { type: "list", source: read } };
+    return read === null ? fail(`source ${cutJson(source)} is not a range such as =$F$2:$F$5`) : { value: { type: "list", source: read } };
   }
   if (!Array.isArray(values) || values.length === 0 || !Array.from(values, (item: unknown) => item).every(isListItem))
-    return fail(`values ${shown(values)} is not a list of texts and numbers`);
+    return fail(`values ${cutJson(values)} is not a list of texts and numbers`);
   return { value: { type: "list", values: Array.from(values, (item: unknown) => item).filter(isListItem) } };
 }
 
@@ -78,9 +79,9 @@ const writtenOr = (raw: Record<string, unknown>, key: string, fallback: unknown)
 
 function readBounded(raw: Record<string, unknown>, type: BoundedType): Read<ValidationKind> {
   const operator = writtenOr(raw, "operator", "between");
-  if (!isOneOf(VALIDATION_OPERATORS, operator)) return fail(`operator ${shown(operator)} is not one of ${VALIDATION_OPERATORS.join(", ")}`);
+  if (!isOneOf(VALIDATION_OPERATORS, operator)) return fail(`operator ${cutJson(operator)} is not one of ${VALIDATION_OPERATORS.join(", ")}`);
   const value = readBound(raw["value"]);
-  if (value === null) return fail(`value ${shown(raw["value"])} is no number or formula`);
+  if (value === null) return fail(`value ${cutJson(raw["value"])} is no number or formula`);
   if (operator !== "between" && operator !== "notBetween") return { value: { type, operator, value } };
   const value2 = readBound(raw["value2"]);
   return value2 === null ? fail(`${operator} needs a value2 that is a number or formula`) : { value: { type, operator, value, value2 } };
@@ -91,19 +92,19 @@ function readKind(raw: Record<string, unknown>): Read<ValidationKind> {
   if (type === "list") return readList(raw);
   if (type === "checkbox") return { value: { type } };
   if (isOneOf(BOUNDED_TYPES, type)) return readBounded(raw, type);
-  if (type !== "custom") return fail(`type ${shown(type)} is not one of ${VALIDATION_TYPES.join(", ")}`);
+  if (type !== "custom") return fail(`type ${cutJson(type)} is not one of ${VALIDATION_TYPES.join(", ")}`);
   const formula = raw["formula"];
-  if (typeof formula !== "string" || formula.replace(/^=/, "").trim() === "") return fail(`formula ${shown(formula)} is not a formula`);
+  if (typeof formula !== "string" || formula.replace(/^=/, "").trim() === "") return fail(`formula ${cutJson(formula)} is not a formula`);
   return { value: { type, formula: formula.startsWith("=") ? formula : `=${formula}` } };
 }
 
 /** The optional texts and switches of a rule, or why one cannot be read. */
 function readExtras(raw: Record<string, unknown>): Read<Pick<DataValidation, "message" | "error" | "reject" | "allowBlank">> {
   const [message, error, reject, allowBlank] = [raw["message"], raw["error"], writtenOr(raw, "reject", true), writtenOr(raw, "allowBlank", true)];
-  if (message !== undefined && typeof message !== "string") return fail(`message ${shown(message)} is not text`);
-  if (error !== undefined && typeof error !== "string") return fail(`error ${shown(error)} is not text`);
-  if (typeof reject !== "boolean") return fail(`reject ${shown(reject)} is not true or false`);
-  if (typeof allowBlank !== "boolean") return fail(`allowBlank ${shown(allowBlank)} is not true or false`);
+  if (message !== undefined && typeof message !== "string") return fail(`message ${cutJson(message)} is not text`);
+  if (error !== undefined && typeof error !== "string") return fail(`error ${cutJson(error)} is not text`);
+  if (typeof reject !== "boolean") return fail(`reject ${cutJson(reject)} is not true or false`);
+  if (typeof allowBlank !== "boolean") return fail(`allowBlank ${cutJson(allowBlank)} is not true or false`);
   return { value: { ...(message === undefined ? {} : { message }), ...(error === undefined ? {} : { error }), reject, allowBlank } };
 }
 
@@ -112,7 +113,7 @@ function readRule(raw: unknown, index: number, sheetRows: number): Read<DataVali
   if (!isRecord(raw)) return fail("is not an object such as {range, type}");
   const range = raw["range"];
   const area = readArea(range, sheetRows);
-  if (typeof range !== "string" || area === null) return fail(`range ${shown(range)} is not a range on this sheet such as B2:B20`);
+  if (typeof range !== "string" || area === null) return fail(`range ${cutJson(range)} is not a range on this sheet such as B2:B20`);
   const kind = readKind(raw);
   if ("problem" in kind) return kind;
   const extras = readExtras(raw);
@@ -136,7 +137,7 @@ function withoutOverlaps(read: readonly Read<DataValidation>[]): Read<DataValida
 /** Each readable rule in the order written, and a line for each rule left out. A whole column (`B:B`) reaches row `sheetRows`. */
 export function readValidations(raw: unknown, sheetRows: number): ReadValidations {
   if (raw === undefined) return { validations: [], problems: [] };
-  if (!Array.isArray(raw)) return { validations: [], problems: [`validations must be a list, not ${shown(raw)}`] };
+  if (!Array.isArray(raw)) return { validations: [], problems: [`validations must be a list, not ${cutJson(raw)}`] };
   const read = withoutOverlaps(Array.from(raw, (entry: unknown, index) => readRule(entry, index, sheetRows)));
   return {
     validations: read.flatMap((rule) => ("value" in rule ? [rule.value] : [])),

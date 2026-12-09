@@ -21,7 +21,7 @@ const sampled = (found: string[]): StyleProblems => ({ count: found.length, samp
 
 /** Every rule left out, sheet by sheet: `S: rule 2: type "dropdown" is not one of …`. */
 export function validationProblems(sheets: SpreadsheetSheet[]): StyleProblems {
-  return sampled(sheets.flatMap((sheet) => readValidations(sheet.validations, rowsOf(sheet)).problems.map((problem) => `${sheet.name}: ${problem}`)));
+  return sampled(sheets.flatMap((sheet) => readValidations(sheet.validations, rowsOf(sheet)).problems.map((problem) => `${cut(sheet.name)}: ${problem}`)));
 }
 
 /** The reply's sentence about them, or "" when there are none. */
@@ -29,14 +29,17 @@ export function validationProblemsNote(found: StyleProblems): string {
   return found.count === 0 ? "" : ` ${found.count} data validation rule(s) could not be read and do not apply: ${sampleList(found)}.`;
 }
 
-/** A rule as the reply names it: `rule 2 (wholeNumber between 0 and 10)`. */
-function ruleName(rule: DataValidation): string {
-  if (rule.type === "list") return `rule ${rule.number} (list ${"source" in rule ? rule.source : rule.values.map((item) => JSON.stringify(item)).join(", ")})`;
-  if (rule.type === "checkbox") return `rule ${rule.number} (checkbox: TRUE or FALSE)`;
-  if (rule.type === "custom") return `rule ${rule.number} (custom ${rule.formula})`;
+/** What a rule allows, as written: `wholeNumber between 0 and 10`. */
+function ruleText(rule: DataValidation): string {
+  if (rule.type === "list") return `list ${"source" in rule ? rule.source : rule.values.map((item) => JSON.stringify(item)).join(", ")}`;
+  if (rule.type === "checkbox") return "checkbox: TRUE or FALSE";
+  if (rule.type === "custom") return `custom ${rule.formula}`;
   const bounds = rule.value2 === undefined ? `${rule.value}` : `${rule.value} and ${rule.value2}`;
-  return `rule ${rule.number} (${rule.type} ${rule.operator} ${bounds})`;
+  return `${rule.type} ${rule.operator} ${bounds}`;
 }
+
+/** A rule as the reply names it, what it allows cut short: `rule 2 (wholeNumber between 0 and 10)`. */
+const ruleName = (rule: DataValidation): string => `rule ${rule.number} (${cut(ruleText(rule))})`;
 
 /** The cells of one sheet holding a value its rules refuse, each as the reply names it. */
 function brokenInSheet(sheet: SpreadsheetSheet, values: unknown[][], sheets: SheetData[], calculate: SheetCalculation): string[] {
@@ -45,7 +48,7 @@ function brokenInSheet(sheet: SpreadsheetSheet, values: unknown[][], sheets: She
   return brokenCells(validations, from, calculate).flatMap(({ row, col, rule }) => {
     const broken = validations[rule];
     const value = cut(valueText(values[row]?.[col]));
-    return broken ? [`${sheet.name}!${indexToColumn(col)}${row + 1} = ${value}, which ${ruleName(broken)} refuses`] : [];
+    return broken ? [`${cut(sheet.name)}!${indexToColumn(col)}${row + 1} = ${value}, which ${ruleName(broken)} refuses`] : [];
   });
 }
 
