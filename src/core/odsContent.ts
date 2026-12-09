@@ -79,9 +79,9 @@ const rowRepeat = (value: string | undefined): number => Number(value ?? "") || 
 /** A cell's repeat count as SheetJS reads it (`parseInt(value, 10) || 1`). */
 const columnRepeat = (value: string | undefined): number => Number.parseInt(value ?? "", 10) || 1;
 
-/** How many cells SheetJS builds for a cell repeated `cols` times in a row repeated `rows` times: none for a count
- *  below one, Infinity for one past every number, so a count it would loop over without end is refused. */
-const builtCells = (rows: number, cols: number): number => (rows > 0 ? rows * Math.max(cols, 1) : 0);
+/** How many cells SheetJS builds for a cell repeated `cols` times in a row repeated `rows` times: its copy loop runs
+ *  `i < rows`, so a fraction counts as the next whole row, a count below one as none, and Infinity is refused. */
+const builtCells = (rows: number, cols: number): number => (rows > 0 ? Math.ceil(rows) * Math.max(cols, 1) : 0);
 
 /** An array formula's span count: a whole number of at least one, else one. */
 const repeat = (value: string | undefined): number => {

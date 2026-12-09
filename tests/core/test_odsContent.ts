@@ -107,6 +107,8 @@ describe("odsTables: each table's name, hidden flag and stored cells", () => {
     assert.equal(counted("9007199254740993", "1"), 9007199254740992);
     assert.equal(counted("Infinity", "1"), Infinity);
     assert.equal(counted("-5", "4"), 0);
+    assert.equal(counted("1.00000001", "10"), 20);
+    assert.equal(counted("0.5", "3"), 3);
     assert.equal(counted("2", "-3"), 2);
     assert.equal(counted("2", "1e9"), 2);
     assert.equal(counted("x", "3abc"), 3);
