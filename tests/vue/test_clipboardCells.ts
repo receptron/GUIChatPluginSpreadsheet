@@ -101,6 +101,13 @@ describe("msoNumberFormat cascade", () => {
     assert.equal(msoNumberFormat("mso-number-format:0.0;mso-number-format:0.00"), "0.00");
     assert.deepEqual([...classFormats(".a {mso-number-format:0.0; mso-number-format:General}")], [["a", null]]);
   });
+
+  it("leaves out comments, in a style sheet and in a style, a quoted /* kept", () => {
+    assert.deepEqual([...classFormats('/* .x {mso-number-format:"0.00";} */ .y {mso-number-format:/*c*/"0"} /* open')], [["y", "0"]]);
+    assert.equal(msoNumberFormat('mso-number-format:"0.0";/*mso-number-format:"0.00";*/'), "0.0");
+    assert.equal(msoNumberFormat('mso-number-format:"0 /* x */"'), "0 /* x */");
+    assert.equal(msoNumberFormat("mso-number-format:0/0"), "0/0");
+  });
 });
 
 describe("classFormats", () => {

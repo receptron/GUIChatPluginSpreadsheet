@@ -25,8 +25,10 @@ const TEXT_FORMAT = "@";
 const GENERAL = "general";
 const CSS_ESCAPE = /\\(?:([\da-fA-F]{1,6})\s?|(.))/g;
 const HEX = 16;
-// A quoted string (to its end when unclosed), a brace, or a run of other text: braces inside quotes are not rules'.
-const CSS_TOKEN = /"(?:[^"\\]|\\.)*"?|'(?:[^'\\]|\\.)*'?|[{}]|[^"'{}]+/g;
+// A comment, a quoted string (each to its end when unclosed), a brace, or a run of other text: braces inside quotes
+// are not rules', and a comment is no part of the sheet.
+const CSS_TOKEN = /\/\*[\s\S]*?(?:\*\/|$)|"(?:[^"\\]|\\.)*"?|'(?:[^'\\]|\\.)*'?|[{}]|[^"'{}/]+|\//g;
+const COMMENT_START = "/*";
 const CLASS_NAME = /\.([\w-]+)/g;
 const NUMBER_FORMAT = /mso-number-format\s*:\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|([^;]+))/gi;
 
@@ -52,10 +54,13 @@ export function cssUnescaped(text: string): string {
   );
 }
 
+/** CSS's tokens with its comments left out. */
+const cssTokens = (css: string): string[] => (css.match(CSS_TOKEN) ?? []).filter((token) => !token.startsWith(COMMENT_START));
+
 /** The format code the last `mso-number-format` declaration names, as the cascade takes the last: null for General or an empty one, undefined when the CSS
  *  declares none, so a cell's own General still overrides its class. */
 export function msoNumberFormat(css: string): string | null | undefined {
-  const [, double, single, bare] = [...css.matchAll(NUMBER_FORMAT)].at(-1) ?? [];
+  const [, double, single, bare] = [...cssTokens(css).join("").matchAll(NUMBER_FORMAT)].at(-1) ?? [];
   const written = double ?? single ?? bare;
   if (written === undefined) return undefined;
   const format = cssUnescaped(written.trim());
@@ -76,8 +81,7 @@ interface RuleScan {
 
 /** A style sheet's rules, innermost ones only (an `@media` block's rules, not the block). */
 function cssRules(css: string): CssRule[] {
-  const tokens = css.match(CSS_TOKEN) ?? [];
-  const scan = tokens.reduce<RuleScan>(
+  const scan = cssTokens(css).reduce<RuleScan>(
     (state, token) => {
       if (token === "}") state.rules.push({ selector: state.selector, body: state.pending.join("") });
       if (token === "{" || token === "}") state.selector = token === "{" ? state.pending.join("") : "";
