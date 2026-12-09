@@ -26,8 +26,9 @@ import { withNotes } from "./xlsxNotes";
 import { readCellNotes } from "../core/cellNotes";
 import { readValidations, type DataValidation } from "../core/dataValidation";
 import { withValidationsXml } from "./xlsxValidations";
-import { readSheetLayout, type Freeze, type SheetLayout } from "../core/sheetLayout";
-import { columnInfos, rowInfos, withFrozenPane } from "./xlsxSheetLayout";
+import { readSheetLayout, type SheetLayout } from "../core/sheetLayout";
+import { columnInfos, withFrozenPane } from "./xlsxSheetLayout";
+import { rowLayout, defaultRowSpan, withDefaultRow } from "./xlsxDefaultRow";
 import { withDataTablesXml } from "./xlsxDataTables";
 import { plannedTables } from "../engine/dataTableFill";
 import type { DataTable } from "../engine/dataTables";
@@ -79,10 +80,11 @@ function withFiltersShown(sheets: SpreadsheetSheet[], options: DownloadOptions):
   return { ...options, filters };
 }
 
-/** A worksheet's column widths, row heights and hidden flags within its used range `ref` (xlsxSheetLayout.ts). */
+/** A worksheet's column widths, row heights and hidden flags, past its used range `ref` too (xlsxSheetLayout.ts); rows set down to
+ *  the sheet's end are left to its default row (xlsxDefaultRow.ts) past the rows `ref` writes. */
 function layoutEntries(layout: SheetLayout, ref: string): Pick<XLSX.WorkSheet, "!cols" | "!rows"> {
-  const { e } = XLSX.utils.decode_range(ref);
-  const [cols, rows] = [columnInfos(layout.columns, e.c + 1), rowInfos(layout.rows, e.r + 1)];
+  const usedRows = XLSX.utils.decode_range(ref).e.r + 1;
+  const [cols, rows] = [columnInfos(layout.columns), rowLayout(layout.rows, usedRows).rows];
   return { ...(cols.length === 0 ? {} : { "!cols": cols }), ...(rows.length === 0 ? {} : { "!rows": rows }) };
 }
 
@@ -101,7 +103,7 @@ const writtenFilter = (exported: SheetForExport, filters: readonly ViewColumnFil
 /** One sheet as a worksheet: its cells, its written tables' header cells, notes (xlsxNotes.ts), layout, protection, merges and filter. */
 function worksheetOf(sheet: SpreadsheetSheet | undefined, exported: SheetForExport, tables: readonly Table[], filter: SheetAutoFilter | null): XLSX.WorkSheet {
   const { cells, range } = xlsxCells(exported);
-  // Notes first: one past the data grows the range, and the layout covers the columns and rows it reaches.
+  // Notes first: one past the data grows the range, and the rows it reaches are written one by one.
   const noted = withNotes(withTableHeaders({ ...cells, "!ref": range ?? "A1" }, tables), readCellNotes(sheet?.notes).notes);
   const layout = layoutEntries(readSheetLayout(sheet ?? {}).layout, noted["!ref"] ?? "A1");
   const protect = protectionOf(sheet) === null ? {} : { "!protect": sheetProtect(allowedActionsOf(sheet)) };
@@ -228,7 +230,7 @@ function tableParts(workbook: XLSX.WorkBook, tables: readonly (readonly Table[])
   });
 }
 
-/** `sheets` written as .xlsx bytes, each cell in its style and unlocked or not (xlsxStyles.ts), each sheet's conditional formats (xlsxConditionalFormats.ts), data validation (xlsxValidations.ts), data tables (xlsxDataTables.ts), frozen panes (xlsxSheetLayout.ts) and tables (xlsxTables.ts). */
+/** `sheets` written as .xlsx bytes, each cell in its style and unlocked or not (xlsxStyles.ts), each sheet's conditional formats (xlsxConditionalFormats.ts), data validation (xlsxValidations.ts), data tables (xlsxDataTables.ts), frozen panes (xlsxSheetLayout.ts), default rows (xlsxDefaultRow.ts) and tables (xlsxTables.ts). */
 export function xlsxBytes(sheets: SpreadsheetSheet[], kept: DownloadOptions): Uint8Array {
   const { workbook, tables: excelTables, filters } = excelWorkbook(sheets, withFiltersShown(sheets, kept), true);
   const parts = tableParts(workbook, excelTables);
@@ -241,9 +243,9 @@ export function xlsxBytes(sheets: SpreadsheetSheet[], kept: DownloadOptions): Ui
   });
   const written: unknown = XLSX.write(workbook, { type: "array", bookType: "xlsx" });
   const bytes = written instanceof ArrayBuffer ? new Uint8Array(written) : new Uint8Array();
-  const panes = sheets.map(freezeOf);
+  const layouts = sheets.map((sheet) => readSheetLayout(sheet).layout);
   return rewrittenPackage(bytes, (read) => {
-    const patched = stylePatch(read, styles, sheets.map(rulesOf), { tables, filters, panes });
+    const patched = stylePatch(read, styles, sheets.map(rulesOf), { tables, filters, layouts });
     return new Map([...patched, ...tablePartsPatch((path) => patched.get(path) ?? read(path), parts)]);
   });
 }
@@ -265,18 +267,19 @@ const rulesOf = (sheet: SpreadsheetSheet): SheetRules => {
   return { formats: readConditionalFormats(sheet.conditionalFormats, rows).formats, validations: readValidations(sheet.validations, rows).validations };
 };
 
-/** The rows and columns a sheet freezes (sheetLayout.ts). */
-const freezeOf = (sheet: SpreadsheetSheet): Freeze => readSheetLayout(sheet).layout.freeze;
-
-const freezes = ({ rows, columns }: Freeze): boolean => rows > 0 || columns > 0;
+/** Whether a sheet's layout writes markup SheetJS does not: a frozen pane, or a default row (xlsxDefaultRow.ts). */
+function needsLayoutMarkup(sheet: SpreadsheetSheet): boolean {
+  const { freeze, rows } = readSheetLayout(sheet).layout;
+  return freeze.rows > 0 || freeze.columns > 0 || defaultRowSpan(rows) !== null;
+}
 
 const sheetPath = (index: number): string => `xl/worksheets/sheet${index + 1}.xml`;
 
-/** What each sheet's part gains beyond styles and rules: its data tables' formulas, its filter's columns and its frozen pane. */
+/** What each sheet's part gains beyond styles and rules: its data tables' formulas, its filter's columns, and its layout's frozen pane and default row. */
 interface SheetMarkup {
   tables: readonly (readonly DataTable[])[];
   filters: readonly (readonly ViewColumnFilter[])[];
-  panes: readonly Freeze[];
+  layouts: readonly SheetLayout[];
 }
 
 /** The rewritten styles and sheet parts, read through `read`, each sheet with its data tables' formulas, filter columns and data validation. */
@@ -284,7 +287,7 @@ function stylePatch(
   read: (path: string) => string | null,
   styles: readonly SheetStyles[],
   rules: readonly SheetRules[],
-  { tables, filters, panes }: SheetMarkup,
+  { tables, filters, layouts }: SheetMarkup,
 ): ReadonlyMap<string, string> {
   const stylesXml = read(STYLES_PATH);
   if (stylesXml === null) throw new Error(`The written workbook has no ${STYLES_PATH}`);
@@ -296,9 +299,13 @@ function stylePatch(
     rules.map(({ formats }) => formats),
   );
   const validated = patched.sheetXmls.map((xml, index) => withValidationsXml(xml, rules[index]?.validations ?? []));
-  const sheetsXml = validated.map((xml, index) => withFrozenPane(xml, panes[index] ?? { rows: 0, columns: 0 }));
+  const sheetsXml = validated.map((xml, index) => layoutXml(xml, layouts[index]));
   return new Map([[STYLES_PATH, patched.stylesXml], ...sheetsXml.map((xml, index): [string, string] => [sheetPath(index), xml])]);
 }
+
+/** `sheetXml` with `layout`'s frozen pane and default row. */
+const layoutXml = (sheetXml: string, layout: SheetLayout | undefined): string =>
+  layout === undefined ? sheetXml : withDefaultRow(withFrozenPane(sheetXml, layout.freeze), defaultRowSpan(layout.rows));
 
 const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
@@ -312,11 +319,11 @@ function saveBytes(bytes: Uint8Array, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url));
 }
 
-/** Whether a sheet has what SheetJS cannot write: cell styles, conditional formats, data tables, frozen panes or tables. */
+/** Whether a sheet has what SheetJS cannot write: cell styles, conditional formats, data tables, frozen panes, a default row or tables. */
 const needsMarkupPatch = (sheets: SpreadsheetSheet[]): boolean =>
   sheets.some((sheet) => {
     const { formats, validations } = rulesOf(sheet);
-    return stylesOf(sheet, undefined).styled.size > 0 || formats.length > 0 || validations.length > 0 || freezes(freezeOf(sheet));
+    return stylesOf(sheet, undefined).styled.size > 0 || formats.length > 0 || validations.length > 0 || needsLayoutMarkup(sheet);
   }) ||
   drawnTables(sheets).some((tables) => tables.length > 0) ||
   tableSetOf(engineSheetsOf(sheets)).tables.size > 0;

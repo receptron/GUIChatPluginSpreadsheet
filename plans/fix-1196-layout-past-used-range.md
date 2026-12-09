@@ -10,18 +10,22 @@ did not come back.
 
 ## Rule
 
-- `columnInfos(spans)` / `rowInfos(spans)` (`xlsxSheetLayout.ts`, pure) give an entry for every index any span covers,
-  wherever it lies, and leave the others as holes. They walk the spans, not every index below a count, so a span to the
-  sheet's last row costs the indexes it covers and nothing per index it does not.
-- SheetJS writes `<col>` for each entry and, after the used range, a cell-less `<row>` for each row entry, so nothing else
-  changes in the writer.
-- Inside the used range the entries are the ones written before.
+- `columnInfos(spans)` / `rowInfos(spans)` (`xlsxSheetLayout.ts`, pure) give an entry for every index a span covers, wherever
+  it lies, and leave the others as holes; a span that sets nothing Excel stores (shown, no size) writes none. They walk the
+  spans, not every index below a count.
+- SheetJS writes `<col>` for each entry and, after the used range, a cell-less `<row>` for each row entry.
+- Rows one by one would make a span such as "every row below the table hidden" write every row of the sheet. So
+  `xlsxDefaultRow.ts` (pure) writes the longest span as the sheet's default row (`<sheetFormatPr>`: `zeroHeight` for hidden,
+  `defaultRowHeight` with `customHeight` for a height) when writing every other row explicitly takes fewer `<row>`s than
+  writing the span's rows. Rows outside the span then get their own `<row>`, with the ordinary height when the default is
+  sized, so they keep showing as before; rows inside the span that the worksheet writes for their cells carry its entry.
+- Columns stay one `<col>` per column: the sheet's columns are few enough.
 
 ## Cost accepted
 
-A span hidden or sized to the sheet's end writes one `<row>` or `<col>` per index, as SheetJS has no span form for rows. The
-file grows with the rows covered; Excel's own form for "hide every row below" (`zeroHeight`) is not read back by SheetJS, so it
-would lose the rows on opening the file here again.
+- SheetJS does not read `<sheetFormatPr>`, so opening such a file here again (or Excel's own file using the same form) does
+  not bring the default row's rows back as hidden or sized. Before this change they were not written at all.
+- The worst case still writes up to half the sheet's rows one by one (two long spans of different kinds).
 
 ## Tests
 
@@ -30,3 +34,8 @@ would lose the rows on opening the file here again.
 - Generated: spans from `readSheetLayout` over random entries; every index a span covers has the entry its span gives, every
   other index is a hole, and the part below the old count equals the old function's answer (old-vs-new differential run
   once in the scratchpad, property kept as the permanent test).
+- `tests/vue/test_xlsxDefaultRow.ts`: which span becomes the default, rows outside it, the XML both ways; generated: every
+  row near a span's ends, the used range's end and the sheet's end shows as the layout lays it out, read the way Excel reads
+  a `<row>` or the default row, and never more rows are written than one by one.
+- External check: the downloads read back by LibreOffice (headless, converted to flat ODS) show each row hidden/shown and
+  at the height the layout sets, down to the sheet's last row.
