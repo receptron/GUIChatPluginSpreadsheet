@@ -19,6 +19,7 @@ function inlineView() {
     messages: ref(en),
     activeSheetIndex: ref(0),
     closeCellEditor: () => false,
+    onFileReplaced: () => undefined,
     emitUpdate: (updated) => {
       result.value = updated;
     },

@@ -159,7 +159,7 @@ describe("the reply", () => {
     const result = await executeSpreadsheet({}, { title: "T", sheets, goalSeek: [{ cell: "Model!B1", value: 3000, changing: "Inputs!B3" }] });
     assert.match(result.message, /\nGoal seeks asked for:\n- Goal seek: Model!B1 = 3000 when Inputs!B3 = 26\.3/);
     assert.deepEqual(sheets, WORKBOOK);
-    assert.deepEqual(result.data.sheets, WORKBOOK);
+    assert.deepEqual(result.data?.sheets, WORKBOOK);
     const plain = await executeSpreadsheet({}, { title: "T", sheets: structuredClone(WORKBOOK) });
     assert.doesNotMatch(plain.message, /Goal seek/);
   });

@@ -121,6 +121,65 @@ describe("withSheetDeleted", () => {
   });
 });
 
+const tableRule = (fields: Record<string, unknown>): Record<string, unknown> => ({ type: "formula", range: "A1", style: { bold: true }, ...fields });
+const tabledBook = (): SpreadsheetSheet[] => [
+  {
+    name: "Report",
+    data: [[{ v: "=SUM(Sales[Amount])" }, { v: "=ROWS(Sales)" }, { v: "=Total" }, { v: '="Sales[Amount]"' }, { v: "=SUM(Kept[B])" }]],
+    names: [{ name: "Total", refersTo: "=SUM(Sales[Amount])" }],
+    conditionalFormats: [tableRule({ formula: "=A1>SUM(Sales[Amount])" })],
+    validations: [{ type: "list", range: "B1", source: "Sales[Region]" }],
+  },
+  {
+    ...sheet("Data", [
+      ["Region", "Amount"],
+      ["East", 10],
+      ["West", 20],
+    ]),
+    tables: [{ name: "Sales", range: "A1:B3" }],
+  },
+  {
+    ...sheet("Side", [
+      ["A", "B"],
+      [1, 2],
+    ]),
+    tables: [{ name: "Kept", range: "A1:B2" }],
+  },
+];
+/** The first sheet's first row as calculated, an error shown by its code. */
+const shownFirstRow = (sheets: SpreadsheetSheet[]): unknown[] =>
+  (valuesOf(sheets)[0]?.[0] ?? []).map((value) => (isSpreadsheetErrorValue(value) ? value.code : value));
+
+describe("deleting a sheet that holds a table (#1217)", () => {
+  it("turns every reference to the deleted sheet's tables into #REF!, as Excel does, and they answer #REF!", () => {
+    const after = sheetsOrProblem(withSheetDeleted(tabledBook(), 1));
+    const report = after[0];
+    assert.deepEqual(report?.data[0], [{ v: "=SUM(#REF!)" }, { v: "=ROWS(#REF!)" }, { v: "=Total" }, { v: '="Sales[Amount]"' }, { v: "=SUM(Kept[B])" }]);
+    assert.deepEqual(report?.names, [{ name: "Total", refersTo: "=SUM(#REF!)" }]);
+    assert.deepEqual(report?.conditionalFormats, [tableRule({ formula: "=A1>SUM(#REF!)" })]);
+    assert.deepEqual(report?.validations, [{ type: "list", range: "B1", source: "#REF!" }]);
+    assert.deepEqual(shownFirstRow(after), ["#REF!", "#REF!", "#REF!", "Sales[Amount]", 2]);
+  });
+
+  it("does not let a table of the same name added later be read in its place", () => {
+    const after = sheetsOrProblem(withSheetDeleted(tabledBook(), 1));
+    const side = after[1];
+    assert.equal(side?.name, "Side");
+    const readded = after.with(1, { ...side, name: "Side", data: side?.data ?? [], tables: [{ name: "Sales", range: "A1:B2" }] });
+    assert.deepEqual(shownFirstRow(readded).slice(0, 3), ["#REF!", "#REF!", "#REF!"]);
+  });
+
+  it("leaves references to tables alone when the deleted sheet holds none, and on a rename", () => {
+    const tabled = tabledBook();
+    const keptOnDelete = sheetsOrProblem(withSheetDeleted([...tabled.slice(0, 2), sheet("Empty", [])], 2));
+    assert.deepEqual(keptOnDelete[0]?.data, tabled[0]?.data);
+    const renamed = sheetsOrProblem(withSheetRenamed(tabled, 1, "Raw"));
+    assert.deepEqual(renamed[0]?.data, tabled[0]?.data);
+    assert.deepEqual(renamed[0]?.names, tabled[0]?.names);
+    assert.deepEqual(shownFirstRow(renamed), [30, 2, 30, "Sales[Amount]", 2]);
+  });
+});
+
 describe("withSheetMoved", () => {
   it("moves a sheet to a new position and leaves formulas alone", () => {
     const sheets = [sheet("A", [["=B!A1"]]), sheet("B", [[1]]), sheet("C", [[2]])];
@@ -162,7 +221,7 @@ const randomWorkbook = (random: Random): SpreadsheetSheet[] => NAMES.map((name) 
 
 const THREE_D_SPAN = /'[^']*:[^']*'!/;
 
-const baseSeed = Number(process.env.SHEET_EDIT_SEED ?? Date.now() % 1_000_000);
+const baseSeed = Number(process.env["SHEET_EDIT_SEED"] ?? Date.now() % 1_000_000);
 
 describe(`sheet edits over generated workbooks (seed ${baseSeed})`, () => {
   it("a rename keeps every calculated value", () => {
@@ -195,5 +254,51 @@ describe(`sheet edits over generated workbooks (seed ${baseSeed})`, () => {
         ),
       );
     });
+  });
+});
+
+describe("renaming and deleting a sheet, with defined names", () => {
+  const named = (): SpreadsheetSheet[] => [
+    { name: "Report", data: [["=TaxRate*100", "=Base", "=Inputs!Local"]] },
+    {
+      name: "Inputs",
+      data: [[0.1, 7, 3]],
+      names: [
+        { name: "TaxRate", refersTo: "=Inputs!$A$1" },
+        { name: "Base", refersTo: "=B1" },
+        { name: "Local", refersTo: "=C1", scope: "sheet" },
+        { name: "Label", refersTo: "Inputs" },
+      ],
+    },
+  ];
+
+  it("renames the sheet in a definition, and every name keeps its value", () => {
+    const renamed = sheetsOrProblem(withSheetRenamed(named(), 1, "Rates"));
+    assert.deepEqual(
+      renamed[1]?.names?.map((spec) => spec.refersTo),
+      ["=Rates!$A$1", "=B1", "=C1", "Inputs"],
+    );
+    assert.deepEqual(valuesOf(renamed)[0]?.[0], [10, 7, 3]);
+  });
+
+  it("carries the deleted sheet's workbook names to the sheet before it, reading #REF!, and drops its own names", () => {
+    const remaining = sheetsOrProblem(withSheetDeleted(named(), 1));
+    assert.deepEqual(remaining[0]?.names, [
+      { name: "TaxRate", refersTo: "=#REF!" },
+      { name: "Base", refersTo: "=#REF!" },
+      { name: "Label", refersTo: "Inputs" },
+    ]);
+  });
+
+  it("keeps the workbook's settings on the first sheet when the first sheet's names pass to its heir", () => {
+    const settings = { locale: "de-DE" };
+    const book: SpreadsheetSheet[] = [
+      { name: "Inputs", data: [[2]], settings, names: [{ name: "Rate", refersTo: "=4" }] },
+      { name: "Report", data: [["=Rate*10"]] },
+    ];
+    const deleted = withSheetDeleted(book, 0);
+    assert.ok(typeof deleted !== "string");
+    assert.deepEqual(deleted, [{ name: "Report", data: [["=Rate*10"]], settings, names: [{ name: "Rate", refersTo: "=4" }] }]);
+    assert.equal(calculatedWorkbook(deleted, NO_CUSTOM_FUNCTIONS).calculated[0]?.[0]?.[0], 40);
   });
 });

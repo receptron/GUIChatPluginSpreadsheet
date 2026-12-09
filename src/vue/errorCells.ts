@@ -28,6 +28,8 @@ export interface ErrorSheet {
   /** The cells as stored, in any form the engine reads (a flat row, bare values); read as the engine reads them. */
   data: unknown;
   workbookSheets: readonly string[];
+  /** A formula of this sheet with the defined names it uses written in; the formula itself when absent. */
+  namesWritten?: (formula: string) => string;
 }
 
 const addressOf = ({ row, col }: CellCoord): string => `${indexToColumn(col)}${row + 1}`;
@@ -44,7 +46,7 @@ export function errorMarks(positions: readonly ErrorPosition[], sheet: ErrorShee
   const stored = normalizeData(sheet.data);
   const formulaCells: ErrorCell[] = positions.flatMap(({ row, col, code }) => {
     const formula = formulaIn(stored[row]?.[col]);
-    return formula === null ? [] : [{ sheet: sheet.name, row, col, code, formula }];
+    return formula === null ? [] : [{ sheet: sheet.name, row, col, code, formula, reads: sheet.namesWritten?.(formula) ?? formula }];
   });
   const originOf = errorOriginOf(formulaCells, sheet.workbookSheets);
   const formulaCellAt = new Map(formulaCells.map((cell) => [addressOf(cell), cell]));

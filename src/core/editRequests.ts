@@ -1,0 +1,162 @@
+// The edits an agent asked for on a saved workbook, read from the tool call with one line for each
+// entry that cannot be read: an edit half understood would change cells nobody meant to change.
+
+import { isRecord } from "../engine/guards";
+import { describeValue, type Asked } from "./askedRequests";
+import type { SheetAxisChange } from "../engine/referenceShift";
+import type { SpreadsheetCellValue } from "./types";
+
+/** What one cell is to hold: an omitted `v`, `f` or `s` keeps the cell's own. */
+export interface CellWrite {
+  v?: SpreadsheetCellValue;
+  f?: string;
+  /** Style as written, read the way a saved cell's is: an unreadable part is named in the reply, not refused. */
+  s?: unknown;
+}
+
+/** Rows of cells to write; a null entry leaves its cell as it is. */
+export type RowsWrite = (CellWrite | null)[][];
+
+export type WorkbookEdit =
+  | { op: "set"; cell: string; write: CellWrite }
+  | { op: "setRows"; cell: string; rows: RowsWrite }
+  | { op: "clear"; range: string }
+  | { op: "appendRows"; sheet: string; rows: RowsWrite }
+  | { op: "addSheet"; name: string; rows: RowsWrite }
+  | { op: "renameSheet"; sheet: string; name: string }
+  | { op: "deleteSheet"; sheet: string }
+  | { op: AxisOp; range: string };
+
+/** The ops that insert or delete rows or columns, each with the axis and kind of change it makes. */
+export const AXIS_OPS = {
+  insertRows: { axis: "row", kind: "insert" },
+  deleteRows: { axis: "row", kind: "delete" },
+  insertColumns: { axis: "column", kind: "insert" },
+  deleteColumns: { axis: "column", kind: "delete" },
+} as const satisfies Record<string, Pick<SheetAxisChange, "axis" | "kind">>;
+
+export type AxisOp = keyof typeof AXIS_OPS;
+
+export const isAxisOp = (op: string): op is AxisOp => Object.hasOwn(AXIS_OPS, op);
+
+type EditOp = WorkbookEdit["op"];
+
+/** The text fields an op needs, and whether it takes rows. */
+interface OpShape {
+  texts: readonly string[];
+  rows: "none" | "required" | "optional";
+}
+
+const OP_SHAPES: Readonly<Record<EditOp, OpShape>> = {
+  set: { texts: ["cell"], rows: "none" },
+  setRows: { texts: ["cell"], rows: "required" },
+  clear: { texts: ["range"], rows: "none" },
+  appendRows: { texts: ["sheet"], rows: "required" },
+  addSheet: { texts: ["name"], rows: "optional" },
+  renameSheet: { texts: ["sheet", "name"], rows: "none" },
+  deleteSheet: { texts: ["sheet"], rows: "none" },
+  insertRows: { texts: ["range"], rows: "none" },
+  deleteRows: { texts: ["range"], rows: "none" },
+  insertColumns: { texts: ["range"], rows: "none" },
+  deleteColumns: { texts: ["range"], rows: "none" },
+};
+
+const OPS = Object.keys(OP_SHAPES).join(", ");
+
+const isEditOp = (value: unknown): value is EditOp => typeof value === "string" && Object.hasOwn(OP_SHAPES, value);
+
+const isCellValue = (value: unknown): value is SpreadsheetCellValue =>
+  typeof value === "string" || (typeof value === "number" && Number.isFinite(value)) || typeof value === "boolean";
+
+/** The write a cell object asks for, or why it asks for none. */
+function cellWriteOf(source: Record<string, unknown>): CellWrite | string {
+  const [v, f, s] = [source["v"], source["f"], source["s"]];
+  if (v !== undefined && !isCellValue(v)) return `"v" is ${describeValue(v)}, not text, a finite number or true/false (write "" to blank a cell)`;
+  if (f !== undefined && typeof f !== "string") return `"f" is ${describeValue(f)}, not a format code`;
+  if (v === undefined && f === undefined && s === undefined) return 'it has none of "v", "f" or "s"';
+  return { ...(v === undefined ? {} : { v }), ...(f === undefined ? {} : { f }), ...(s === undefined ? {} : { s }) };
+}
+
+/** One entry of a row: a cell object, a bare value, or null to leave the cell as it is. */
+function rowEntryOf(entry: unknown): CellWrite | null | string {
+  if (entry === null || entry === undefined) return null;
+  if (isCellValue(entry)) return { v: entry };
+  return isRecord(entry) ? cellWriteOf(entry) : `it is ${describeValue(entry)}`;
+}
+
+/** One row of "rows", or the reason it cannot be read. */
+function readRow(row: unknown, rowIndex: number): (CellWrite | null)[] | string {
+  if (!Array.isArray(row)) return `row ${rowIndex + 1} of "rows" is ${describeValue(row)}, not a list of cells`;
+  const entries = Array.from(row, rowEntryOf);
+  const bad = entries.findIndex((entry) => typeof entry === "string");
+  const problem = entries[bad];
+  if (typeof problem === "string") return `entry ${bad + 1} of row ${rowIndex + 1} cannot be written: ${problem}`;
+  return entries.filter((entry): entry is CellWrite | null => typeof entry !== "string");
+}
+
+/** The rows an edit gives, or the first reason they cannot be read. */
+function rowsOf(raw: unknown, required: boolean): RowsWrite | string {
+  if (!Array.isArray(raw)) return `"rows" is ${describeValue(raw)}, not a list of rows such as [[{"v": 1}, {"v": "=A1*2"}]]`;
+  if (required && raw.length === 0) return '"rows" is empty';
+  const read = Array.from(raw, readRow);
+  const problem = read.find((row): row is string => typeof row === "string");
+  return problem ?? read.filter((row): row is (CellWrite | null)[] => typeof row !== "string");
+}
+
+/** The fields an entry is missing or has wrong, as phrases. */
+function fieldProblems(entry: Record<string, unknown>, shape: OpShape): string[] {
+  const texts = shape.texts.flatMap((key) => (typeof entry[key] === "string" ? [] : [`"${key}" is ${describeValue(entry[key])}, not text`]));
+  const rows = entry["rows"];
+  if (shape.rows === "none" || (shape.rows === "optional" && rows === undefined)) return texts;
+  const read = rowsOf(rows, shape.rows === "required");
+  return typeof read === "string" ? [...texts, read] : texts;
+}
+
+const text = (entry: Record<string, unknown>, key: string): string => String(entry[key]);
+
+const rowsIn = (entry: Record<string, unknown>): RowsWrite => {
+  const read = entry["rows"] === undefined ? [] : rowsOf(entry["rows"], false);
+  return typeof read === "string" ? [] : read;
+};
+
+/** The edit an entry asks for, its fields already checked. */
+function editOf(op: EditOp, entry: Record<string, unknown>): WorkbookEdit | string {
+  if (op === "set") {
+    const write = cellWriteOf(entry);
+    return typeof write === "string" ? write : { op, cell: text(entry, "cell"), write };
+  }
+  if (op === "setRows") return { op, cell: text(entry, "cell"), rows: rowsIn(entry) };
+  if (op === "clear" || isAxisOp(op)) return { op, range: text(entry, "range") };
+  if (op === "appendRows") return { op, sheet: text(entry, "sheet"), rows: rowsIn(entry) };
+  if (op === "addSheet") return { op, name: text(entry, "name"), rows: rowsIn(entry) };
+  if (op === "renameSheet") return { op, sheet: text(entry, "sheet"), name: text(entry, "name") };
+  return { op, sheet: text(entry, "sheet") };
+}
+
+/** The edit one entry asks for, or the line saying why it cannot be read. */
+function readEdit(entry: unknown, index: number): WorkbookEdit | string {
+  const label = `edit ${index + 1}`;
+  if (!isRecord(entry)) return `${label} is ${describeValue(entry)}, not an object such as {"op": "set", "cell": "Data!B2", "v": 5}.`;
+  const op = entry["op"];
+  if (!isEditOp(op)) return `${label}: "op" is ${describeValue(op)}, not one of ${OPS}.`;
+  const problems = fieldProblems(entry, OP_SHAPES[op]);
+  const edit = problems.length === 0 ? editOf(op, entry) : problems.join("; ");
+  return typeof edit === "string" ? `${label} (${op}): ${edit}.` : edit;
+}
+
+/** The most edits one call takes; a block of cells is one setRows edit, so a longer list is a mistake. */
+export const EDITS_LIMIT = 10_000;
+
+/** The edits asked for: a list of objects, each with an "op". An empty list is a problem, not a no-op. */
+export function readEdits(raw: unknown): Asked<WorkbookEdit> {
+  if (raw === undefined || raw === null) return { requests: [], problems: ['"edits" is missing: give the list of changes to make.'] };
+  if (!Array.isArray(raw)) return { requests: [], problems: [`"edits" must be a list of edits, not ${describeValue(raw)}.`] };
+  if (raw.length === 0) return { requests: [], problems: ['"edits" is empty: there is nothing to change.'] };
+  if (raw.length > EDITS_LIMIT)
+    return { requests: [], problems: [`"edits" has ${raw.length} edits, more than ${EDITS_LIMIT}: write a block of cells as one setRows.`] };
+  const read = Array.from(raw, readEdit);
+  return {
+    requests: read.filter((edit): edit is WorkbookEdit => typeof edit !== "string"),
+    problems: read.filter((edit): edit is string => typeof edit === "string"),
+  };
+}

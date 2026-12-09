@@ -1,9 +1,20 @@
 // Dragging a column letter's right edge to resize the column, and a double-click on the edge to give it
-// back its natural width. The widths are kept per sheet for as long as the card shows this workbook.
+// back its natural width. The widths are kept per sheet for as long as the card shows this workbook; a
+// sheet that stores widths starts from them, once its table has been drawn and measured.
 
-import { computed, onUnmounted, ref, shallowRef, type Ref } from "vue";
+import { computed, nextTick, onUnmounted, ref, shallowRef, watch, type ComputedRef, type Ref } from "vue";
 import { columnIndexFromAttribute } from "./sheetHeadings";
-import { RESIZE_COLUMN_ATTRIBUTE, widthOf, widthsAtDragStart, withNaturalWidth, withWidth, type MeasuredWidths, type SheetWidths } from "./columnWidths";
+import {
+  RESIZE_COLUMN_ATTRIBUTE,
+  storedWidthsChanged,
+  widthOf,
+  widthsAtDragStart,
+  widthsFromStored,
+  withNaturalWidth,
+  withWidth,
+  type MeasuredWidths,
+  type SheetWidths,
+} from "./columnWidths";
 
 interface Drag {
   /** The sheet the drag began on, which it keeps resizing even if another sheet is shown meanwhile. */
@@ -32,8 +43,18 @@ function measure(container: HTMLElement): MeasuredWidths {
   return { corner, columns };
 }
 
-export function useColumnResize(tableContainer: Ref<HTMLElement | null>, activeSheetIndex: Ref<number>) {
+export function useColumnResize(
+  tableContainer: Ref<HTMLElement | null>,
+  activeSheetIndex: Ref<number>,
+  storedWidths: ComputedRef<ReadonlyMap<number, number>>,
+  /** Told the width a drag ends at, or null for a double-click back to the content's width, to save it. */
+  onWidthChosen: (sheetIndex: number, col: number, width_px: number | null) => void = () => undefined,
+) {
   const bySheet = shallowRef<ReadonlyMap<number, SheetWidths>>(new Map());
+  // The sheets whose stored widths the table has taken, so a double-click back to natural widths is not undone.
+  const adopted = shallowRef<ReadonlySet<number>>(new Set());
+  // What each sheet stored when last shown, so a switch that also changes it is seen.
+  const seenStored = new Map<number, string>();
   const drag = ref<Drag | null>(null);
   // A drag that ends over the letter is followed by a click, which must not sort the column.
   const swallowClick = ref(false);
@@ -60,6 +81,9 @@ export function useColumnResize(tableContainer: Ref<HTMLElement | null>, activeS
   }
 
   function onUp() {
+    const finished = drag.value;
+    const width = finished ? bySheet.value.get(finished.sheet)?.widths.get(finished.col) : undefined;
+    if (finished && width !== undefined && width !== finished.startWidth) onWidthChosen(finished.sheet, finished.col, width);
     drag.value = null;
     swallowClick.value = true;
     setTimeout(() => (swallowClick.value = false));
@@ -87,15 +111,50 @@ export function useColumnResize(tableContainer: Ref<HTMLElement | null>, activeS
     if (col === null) return false;
     const sheet = widths.value;
     if (sheet) setWidths(withNaturalWidth(sheet, col));
+    onWidthChosen(activeSheetIndex.value, col, null);
     return true;
   }
 
   /** Whether a click is the end of a drag, or on a handle, and so not the table's to act on. */
   const isResizeClick = (target: EventTarget | null): boolean => swallowClick.value || handleColumn(target) !== null;
 
+  // A drag under way ends with nothing saved: the sheet positions it was keyed by may now name other sheets.
   const forgetAll = () => {
+    drag.value = null;
+    stopListening();
     bySheet.value = new Map();
+    adopted.value = new Set();
+    seenStored.clear();
   };
 
-  return { widths, startDrag, resetColumn, isResizeClick, forgetAll };
+  /** Once the shown sheet's table is drawn at its content's widths, gives it the widths the sheet stores. */
+  function adoptStoredWidths() {
+    const [sheet, container] = [activeSheetIndex.value, tableContainer.value];
+    if (adopted.value.has(sheet) || storedWidths.value.size === 0 || !container) return;
+    adopted.value = new Set(adopted.value).add(sheet);
+    setWidths(widthsFromStored(measure(container), storedWidths.value), sheet);
+  }
+
+  // Widths the shown sheet comes to store differently (a file changed on disk, an undo) are taken afresh.
+  const storedSignature = computed(() => JSON.stringify([...storedWidths.value]));
+  watch(
+    [activeSheetIndex, storedSignature],
+    ([sheet, stored], [sheetBefore]) => {
+      const seen = seenStored.get(sheet);
+      seenStored.set(sheet, stored);
+      if (storedWidthsChanged(seen, stored, sheet !== sheetBefore)) forgetSheet(sheet);
+    },
+    { immediate: true },
+  );
+
+  function forgetSheet(sheet: number) {
+    const next = new Set(adopted.value);
+    next.delete(sheet);
+    adopted.value = next;
+    setWidths(null, sheet);
+    // The table may draw the same as before (no widths were kept), so it is not redrawn to take the stored ones.
+    if (sheet === activeSheetIndex.value) void nextTick(adoptStoredWidths);
+  }
+
+  return { widths, startDrag, resetColumn, isResizeClick, forgetAll, adoptStoredWidths };
 }

@@ -1,0 +1,800 @@
+{
+  "seed": 1228,
+  "pandas": "3.0.5",
+  "cases": [
+    {
+      "name": "options-0-utf-8",
+      "encoding": "utf-8",
+      "bytes": "MjAyNS0wMTvjg6Hjg6I76YeR6aGNDQoxJzc4OCc3MDE744Gq44GXOzEnOTU1JzIzMA0K",
+      "csv": { "delimiter": ";", "decimal": ".", "thousands": "'", "naValues": ["なし", "NULL", "N/A"], "skipRows": 0, "header": 1 },
+      "values": [
+        ["2025-01", "メモ", "金額"],
+        [1788701, null, 1955230]
+      ]
+    },
+    {
+      "name": "options-1-utf-8-sig",
+      "encoding": "utf-8-sig",
+      "bytes": "77u/UmVwb3J0DQrlh7rlipvml6UgMjAyNeW5tDHmnIgNCuazqOiomA0K5pWw6YePCemHkemhjQnjg6Hjg6INCjEgMjQzIDEzNC4zMjMJ5p2x5LqsCS02MDggOTIxDQoxIDUwNSA1NTIuNjQxCeadseS6rAktMSAxMTMgMTAyDQo5ODQgOTM2LjI1NgnlpKfpmKoJOTYgNzQ1DQoxIDQwMiA3MzMuODUzCeadseS6rAkxIDM5NCAwMzgNCi00MzUgNTUxLjYzOQnlpKfpmKoJMSA3MDIgNTAyDQotMSAyMjkgNTExLjMzMglUb2t5byBKYXBhbgk5OTQgNTQwDQo=",
+      "csv": { "delimiter": "\t", "decimal": ".", "thousands": " ", "naValues": [], "skipRows": 2, "header": 2 },
+      "values": [
+        ["数量", "金額", "メモ"],
+        [1243134.323, "東京", -608921],
+        [1505552.641, "東京", -1113102],
+        [984936.256, "大阪", 96745],
+        [1402733.853, "東京", 1394038],
+        [-435551.639, "大阪", 1702502],
+        [-1229511.332, "Tokyo Japan", 994540]
+      ]
+    },
+    {
+      "name": "options-2-cp932",
+      "encoding": "cp932",
+      "bytes": "MjAyNCyQlJfKLDIwMjUtMDENCi0zMjUnMjY1LjE0OCzu4Iu0LE5VTEwNCi02NjUnMjkwLjA3NixhbHBoYSwtNTI0JzI3MA0K",
+      "csv": { "delimiter": ",", "decimal": ".", "thousands": "'", "naValues": ["NULL", "-", "なし"], "skipRows": 0, "header": 1 },
+      "values": [
+        ["2024", "数量", "2025-01"],
+        [-325265.148, "髙橋", null],
+        [-665290.076, "alpha", -524270.0]
+      ]
+    },
+    {
+      "name": "options-3-utf-8",
+      "encoding": "utf-8",
+      "bytes": "5aOy5LiK44Os44Od44O844OIDQrlo7LkuIrjg6zjg53jg7zjg4gNCuWjsuS4iuODrOODneODvOODiA0K44Oh44OiLDIwMjUtMDEs5pWw6YePDQoxIDcxNCAzNzgsY2Fmw6ksMSAzNTUgMTU1DQo1NTcgMDkxLFRva3lvIEphcGFuLC05IDM1Mg0KLTMxNiAwNDcsYWxwaGEsMzQzIDE0OA0KLSzlo7LkuIrikaAsLTc0NSA5OTQNCg==",
+      "csv": { "delimiter": ",", "decimal": ",", "thousands": " ", "naValues": ["-", "NULL"], "skipRows": 2, "header": 2 },
+      "values": [
+        ["メモ", "2025-01", "数量"],
+        [1714378.0, "café", 1355155],
+        [557091.0, "Tokyo Japan", -9352],
+        [-316047.0, "alpha", 343148],
+        [null, "売上①", -745994]
+      ]
+    },
+    {
+      "name": "options-4-utf-8-sig",
+      "encoding": "utf-8-sig",
+      "bytes": "77u/5aOy5LiK44Os44Od44O844OIDQrlh7rlipvml6UgMjAyNeW5tDHmnIgNCjIwMjUtMDEJ5pWw6YePCWlkDQoyODLCoDM2Niw1MQnvvoPvvb3vvoQJLTHCoDY5MMKgOTM4LDI1Nw0K",
+      "csv": { "delimiter": "\t", "decimal": ",", "thousands": " ", "naValues": ["-", "N/A", "NULL"], "skipRows": 2, "header": 1 },
+      "values": [
+        ["2025-01", "数量", "id"],
+        [282366.51, "ﾃｽﾄ", -1690938.257]
+      ]
+    },
+    {
+      "name": "options-5-utf-16",
+      "encoding": "utf-16",
+      "bytes": "//7obBiKDQAKAPpRm1LlZSAAMgAwADIANQB0XjEACGcNAAoA8lgKTuww3TD8MMgwDQAKADIAMAAyADQACQAwV99XCQAyADAAMgA1AC0AMAAxAA0ACgAtADIAMAAyAC4ANAA4ADUALAA1ADAANAAJAHFnrE4JAC0AMQAuADQAOQAwAC4ANAAyADkALAAxADcADQAKAC0ANwAyADcALgA2ADEAOAAsADQAMgA5AAkATgBVAEwATAAJAC0AMQAuADYAMQAzAC4ANAAwADYALAAyADYADQAKAC0AMQA3ADEALgAwADAAMQAsADYAMAA2AAkA2ZpLagkANAA0AC4ANQA2ADQALAA1ADkADQAKAA==",
+      "csv": { "delimiter": "\t", "decimal": ",", "thousands": ".", "naValues": ["NULL", "N/A"], "skipRows": 2, "header": 2 },
+      "values": [
+        ["2024", "地域", "2025-01"],
+        [-202485.504, "東京", -1490429.17],
+        [-727618.429, null, -1613406.26],
+        [-171001.606, "髙橋", 44564.59]
+      ]
+    },
+    {
+      "name": "options-6-utf-8-sig",
+      "encoding": "utf-8-sig",
+      "bytes": "77u/5Ye65Yqb5pelIDIwMjXlubQx5pyIDQrlh7rlipvml6UgMjAyNeW5tDHmnIgNCuaVsOmHjwnjg6Hjg6IJMjAyNA0KLQnvvZ7jgb7jgacJTlVMTA0KLTUwMi4zNTQsODAJVG9reW8gSmFwYW4JLTgyMi40NjENCi0xLjAyOC45NDAsMjEJ776D7729776ECS0xLjAwMS40MjMNCi04NC4wNDksMTMJLQk3OTEuODE3DQotMS41NjkuNjcwLDIxCeWjsuS4iuKRoAktMS40ODYuODQzDQo3MjEuMzk0LDMxCeWkp+mYqgkxLjcyNC4wMjcNCjQ3OC4yNjEsMTQJTlVMTAktDQo=",
+      "csv": { "delimiter": "\t", "decimal": ",", "thousands": ".", "naValues": ["-", "NULL"], "skipRows": 1, "header": 2 },
+      "values": [
+        ["数量", "メモ", "2024"],
+        [null, "～まで", null],
+        [-502354.8, "Tokyo Japan", -822461.0],
+        [-1028940.21, "ﾃｽﾄ", -1001423.0],
+        [-84049.13, null, 791817.0],
+        [-1569670.21, "売上①", -1486843.0],
+        [721394.31, "大阪", 1724027.0],
+        [478261.14, null, null]
+      ]
+    },
+    {
+      "name": "options-7-cp932",
+      "encoding": "cp932",
+      "bytes": "j2+XzZP6IDIwMjWUTjGMjg0KUmVwb3J0DQqPb5fNk/ogMjAyNZROMYyODQqDgYOCLGlkLJJuiOYNCi03MzI5ODQstsC2xSwtMTc4MjcuODUNCi0xNjU4MTExLMO9xCw2ODI2OTcuOTcNCg==",
+      "csv": { "delimiter": ",", "decimal": ".", "thousands": null, "naValues": [], "skipRows": 2, "header": 2 },
+      "values": [
+        ["メモ", "id", "地域"],
+        [-732984, "ｶﾀｶﾅ", -17827.85],
+        [-1658111, "ﾃｽﾄ", 682697.97]
+      ]
+    },
+    {
+      "name": "options-8-cp932",
+      "encoding": "cp932",
+      "bytes": "Ti9BLO7gi7QsMzM1JzQ1My4yMQ0KMjE1JzEyMy45MSzu4Iu0LDYyMicyNzguMDANCi03MzInNjc4Ljg5LO7gi7QsMSc2NzYnNjg0Ljc4DQotMScyMjInNjc4LjA5LGFscGhhLDEyNyc0NzIuMTENCi0xJzAyNic3NDEuMTMsLSwxJzA0MSc4NzQuNDMNCi0zOTMnNjEwLjU2LLbAtsUsLTEnNDEyJzk4MC4yNg0KLSwtLDEnNTI2JzMyOC40Nw0KMSczOTcnMzcxLjY4LGFscGhhLC0xJzg0NSc0MzAuMDkNCg==",
+      "csv": { "delimiter": ",", "decimal": ".", "thousands": "'", "naValues": ["-", "#N/A", "N/A"], "skipRows": 0 },
+      "values": [
+        [null, "髙橋", 335453.21],
+        [215123.91, "髙橋", 622278.0],
+        [-732678.89, "髙橋", 1676684.78],
+        [-1222678.09, "alpha", 127472.11],
+        [-1026741.13, null, 1041874.43],
+        [-393610.56, "ｶﾀｶﾅ", -1412980.26],
+        [null, null, 1526328.47],
+        [1397371.68, "alpha", -1845430.09]
+      ]
+    },
+    {
+      "name": "options-9-utf-8",
+      "encoding": "utf-8",
+      "bytes": "UmVwb3J0DQrjg6Hjg6Is5pWw6YePLDIwMjUtMDENCjEnMzEyJzM2My4yMyzmnbHkuqwsMSc1MjUnMjQ5LjI2Nw0KLTEnODg5JzE5NS43NyxOL0EsLTk2NCc1ODEuMTk1DQo1OTInMzA5LjE3LGNhZsOpLE4vQQ0K",
+      "csv": { "delimiter": ",", "decimal": ".", "thousands": "'", "naValues": ["N/A"], "skipRows": 1, "header": 1 },
+      "values": [
+        ["メモ", "数量", "2025-01"],
+        [1312363.23, "東京", 1525249.267],
+        [-1889195.77, null, -964581.195],
+        [592309.17, "café", null]
+      ]
+    },
+    {
+      "name": "options-10-utf-16",
+      "encoding": "utf-16",
+      "bytes": "//7obBiKDQAKADIAMAAyADUALQAwADEALADRkU2YLABpAGQADQAKAC0AMQAgADAANAAxACAANQA3ADEALABxZ6xOLAAtADEAIAAyADEAMAAgADMAOQA2AC4AMAAyADMADQAKAGowVzAsAGEAbABwAGgAYQAsAGowVzANAAoALQA5ADIAOQAgADgANgA5ACwAajBXMCwAMwAzADMAIAAxADgANAAuADIANgAyAA0ACgAxACAAOQAwADEAIAAyADgANgAsAFQAbwBrAHkAbwAgAEoAYQBwAGEAbgAsADgAMAA5ACAANQA1ADAALgA3ADQANQANAAoALQAxACAAMQA1ADcAIAA2ADcANgAsAGMAYQBmAOkALAAxACAAOQA1ADcAIAAzADAAMAAuADkAOAA0AA0ACgA=",
+      "csv": { "delimiter": ",", "decimal": ".", "thousands": " ", "naValues": ["NULL", "なし"], "skipRows": 1, "header": 1 },
+      "values": [
+        ["2025-01", "金額", "id"],
+        [-1041571.0, "東京", -1210396.023],
+        [null, "alpha", null],
+        [-929869.0, null, 333184.262],
+        [1901286.0, "Tokyo Japan", 809550.745],
+        [-1157676.0, "café", 1957300.984]
+      ]
+    },
+    {
+      "name": "options-11-utf-8",
+      "encoding": "utf-8",
+      "bytes": "5aOy5LiK44Os44Od44O844OIDQoyMDI1LTAxLOaVsOmHjyzlnLDln58NCi0xJzc1MicwODYuMDEs5aOy5LiK4pGgLDMwOCc2ODINCjc5NycyNDkuNjEsYWxwaGEsLTcyMCc2MTgNCjEnNTI0JzA3NC4wNyxhbHBoYSwtMSc0OTknNjA3DQotNTg0Jzg3Mi44MizvvbbvvoDvvbbvvoUsODY0JzQ0OQ0KODkxJzQzNC41MixjYWbDqSw4NjgnOTg1DQo=",
+      "csv": { "delimiter": ",", "decimal": ".", "thousands": "'", "naValues": [], "skipRows": 1, "header": 1 },
+      "values": [
+        ["2025-01", "数量", "地域"],
+        [-1752086.01, "売上①", 308682],
+        [797249.61, "alpha", -720618],
+        [1524074.07, "alpha", -1499607],
+        [-584872.82, "ｶﾀｶﾅ", 864449],
+        [891434.52, "café", 868985]
+      ]
+    },
+    {
+      "name": "options-12-cp932",
+      "encoding": "cp932",
+      "bytes": "lISP44OMg3yBW4NnDQqUhI/jg4yDfIFbg2cNCpKNi0wNCjIwMjUtMDEskJSXyiyL4Ip6DQotMTYxMzI0LjU0OCyUhI/jh0AsMTE1MzM0MC4xOQ0KLTU3MDA0Ni45NDMsYWxwaGEsMTcwODY1MC4zMw0KTi9BLJOMi54sNTcyOTAxLjY5DQpOL0Es7uCLtCw0NzA1NC4wNA0K",
+      "csv": { "delimiter": ",", "decimal": ".", "thousands": null, "naValues": ["#N/A", "N/A", "NULL"], "skipRows": 2, "header": 2 },
+      "values": [
+        ["2025-01", "数量", "金額"],
+        [-161324.548, "売上①", 1153340.19],
+        [-570046.943, "alpha", 1708650.33],
+        [null, "東京", 572901.69],
+        [null, "髙橋", 47054.04]
+      ]
+    },
+    {
+      "name": "options-13-utf-8",
+      "encoding": "utf-8",
+      "bytes": "44Oh44OiOzIwMjQ75Zyw5Z+fDQoxwqA5NzHCoDQxNC4yNzM7YWxwaGE7LTU0MMKgNDE2DQoxMzXCoDkyOS45MDU75p2x5LqsOzHCoDY0McKgMTU0DQotMcKgNDc1wqA5MDkuNzgzO2NhZsOpOzI5wqAzNjANCi02NjDCoDg3My4yNDQ77722776A7722776FOy0xwqAxNDjCoDY2MQ0K",
+      "csv": { "delimiter": ";", "decimal": ".", "thousands": " ", "naValues": [], "skipRows": 0, "header": 1 },
+      "values": [
+        ["メモ", "2024", "地域"],
+        [1971414.273, "alpha", -540416],
+        [135929.905, "東京", 1641154],
+        [-1475909.783, "café", 29360],
+        [-660873.244, "ｶﾀｶﾅ", -1148661]
+      ]
+    },
+    {
+      "name": "options-14-cp932",
+      "encoding": "cp932",
+      "bytes": "UmVwb3J0DQqUhI/jg4yDfIFbg2cNCovginoJaWQJMjAyNA0KI04vQQnu4Iu0CTM0Niw3NTUNCjM0MSw1NDYuNzgJtsC2xQktNzcsNTY5DQojTi9BCcO9xAkxLDg5MCwxMzENCi0xLDA0Nyw2NjIuNjYJw73ECS0xLDU4Niw5MjQNCi0xLDcxMyw5ODYuNjMJk4yLngkxMDMsNDUzDQotNDYxLDkwMS4yMglhbHBoYQkxLDAwMCw5OTkNCjEsMjAxLDE0NS4wNAmBYILcgsUJLTEsNTAxLDMyNg0K",
+      "csv": { "delimiter": "\t", "decimal": ".", "thousands": ",", "naValues": ["#N/A"], "skipRows": 2, "header": 1 },
+      "values": [
+        ["金額", "id", "2024"],
+        [null, "髙橋", 346755],
+        [341546.78, "ｶﾀｶﾅ", -77569],
+        [null, "ﾃｽﾄ", 1890131],
+        [-1047662.66, "ﾃｽﾄ", -1586924],
+        [-1713986.63, "東京", 103453],
+        [-461901.22, "alpha", 1000999],
+        [1201145.04, "～まで", -1501326]
+      ]
+    },
+    {
+      "name": "options-15-utf-8",
+      "encoding": "utf-8",
+      "bytes": "5rOo6KiYDQrlo7LkuIrjg6zjg53jg7zjg4gNCuOBquOBlwnvvoPvvb3vvoQJMSw1NjYsMDM4DQotCeWjsuS4iuKRoAktODg0LDc5Ng0KLQnvvZ7jgb7jgacJLTcxNyw4NDYNCg==",
+      "csv": { "delimiter": "\t", "decimal": ".", "thousands": ",", "naValues": ["-", "なし"], "skipRows": 2 },
+      "values": [
+        [null, "ﾃｽﾄ", 1566038],
+        [null, "売上①", -884796],
+        [null, "～まで", -717846]
+      ]
+    },
+    {
+      "name": "options-16-cp932",
+      "encoding": "cp932",
+      "bytes": "j2+XzZP6IDIwMjWUTjGMjg0KlISP44OMg3yBW4NnDQoyMDI0LIOBg4Iskm6I5g0KTlVMTCyTjIueLC0xMDMnOTM4DQoiMSc3NzAnNTU0LDg3MyIsVG9reW8gSmFwYW4sTlVMTA0KIjEnNzIzJzI2NCw1OTYiLMO9xCxOVUxMDQoiMSc1MzknOTk0LDY2OSIslISP44dALC0xJzU0OScyNDMNCiItNjY3JzAwOSwzNzYiLIFggtyCxSwtMSc5MzQnMDYzDQojTi9BLIFggtyCxSw3JzY0Ng0KIjQ1Mic1OTAsMTAxIiyTjIueLDc5NCc4NTMNCg==",
+      "csv": { "delimiter": ",", "decimal": ",", "thousands": "'", "naValues": ["NULL", "#N/A", "-"], "skipRows": 2, "header": 1 },
+      "values": [
+        ["2024", "メモ", "地域"],
+        [null, "東京", -103938.0],
+        [1770554.873, "Tokyo Japan", null],
+        [1723264.596, "ﾃｽﾄ", null],
+        [1539994.669, "売上①", -1549243.0],
+        [-667009.376, "～まで", -1934063.0],
+        [null, "～まで", 7646.0],
+        [452590.101, "東京", 794853.0]
+      ]
+    },
+    {
+      "name": "options-17-utf-8-sig",
+      "encoding": "utf-8-sig",
+      "bytes": "77u/5rOo6KiYDQrlh7rlipvml6UgMjAyNeW5tDHmnIgNCuaVsOmHjzvph5HpoY07aWQNCi04NjbCoDE4MTthbHBoYTs5McKgMjM0DQoyMDPCoDk4MzsjTi9BOy0xwqA0NDjCoDU0OA0KMzAzwqA1MzY7VG9reW8gSmFwYW47McKgMzY5wqA2NTcNCjU5MsKgMDQ2O++9nuOBvuOBpzszNTfCoDEyOA0KLTHCoDgwMcKgNTAxO1Rva3lvIEphcGFuOzHCoDE2OMKgNDAxDQo=",
+      "csv": { "delimiter": ";", "decimal": ".", "thousands": " ", "naValues": ["#N/A"], "skipRows": 1, "header": 2 },
+      "values": [
+        ["数量", "金額", "id"],
+        [-866181, "alpha", 91234],
+        [203983, null, -1448548],
+        [303536, "Tokyo Japan", 1369657],
+        [592046, "～まで", 357128],
+        [-1801501, "Tokyo Japan", 1168401]
+      ]
+    },
+    {
+      "name": "options-18-utf-8",
+      "encoding": "utf-8",
+      "bytes": "LTEnNzkzJzk5OCw3MjU7772e44G+44GnOzEnNjQyJzUwNA0KLTvjgarjgZc7LTEnMDM1JzY0Mw0K",
+      "csv": { "delimiter": ";", "decimal": ",", "thousands": "'", "naValues": ["#N/A", "なし", "-"], "skipRows": 0 },
+      "values": [
+        [-1793998.725, "～まで", 1642504],
+        [null, null, -1035643]
+      ]
+    },
+    {
+      "name": "options-19-utf-8-sig",
+      "encoding": "utf-8-sig",
+      "bytes": "77u/5aOy5LiK44Os44Od44O844OIDQrlo7LkuIrjg6zjg53jg7zjg4gNCumHkemhjSzjg6Hjg6IsaWQNCi02MTknNjk5LO++g++9ve++hCwiMSc4MTgnNjM5LDAwMCINCjg5Nic4NDUsY2Fmw6ksIjIzNCc2MjAsMjU2Ig0KMSc3MDAnMTc4LOWjsuS4iuKRoCwiODgzJzk1Miw0MDciDQoxJzY1NScwNzMs772e44G+44GnLCItNTk0JzgyOSw1MjEiDQozMCc3MTgs5p2x5LqsLCItMSc2MzUnNDgyLDU1NyINCi01NjcnODg3LO+9tu++gO+9tu++hSwiODg0JzM1MCw0MDYiDQo=",
+      "csv": { "delimiter": ",", "decimal": ",", "thousands": "'", "naValues": [], "skipRows": 2, "header": 1 },
+      "values": [
+        ["金額", "メモ", "id"],
+        [-619699, "ﾃｽﾄ", 1818639.0],
+        [896845, "café", 234620.256],
+        [1700178, "売上①", 883952.407],
+        [1655073, "～まで", -594829.521],
+        [30718, "東京", -1635482.557],
+        [-567887, "ｶﾀｶﾅ", 884350.406]
+      ]
+    },
+    {
+      "name": "options-20-cp932",
+      "encoding": "cp932",
+      "bytes": "UmVwb3J0DQqSjYtMDQqQlJfKLIvginosMjAyNS0wMQ0KIjEuOTUxLjUxNiw1NCIsk4yLniwiLTEuNDkyLjk1NSw3NjgiDQo=",
+      "csv": { "delimiter": ",", "decimal": ",", "thousands": ".", "naValues": [], "skipRows": 2, "header": 1 },
+      "values": [
+        ["数量", "金額", "2025-01"],
+        [1951516.54, "東京", -1492955.768]
+      ]
+    },
+    {
+      "name": "options-21-utf-8",
+      "encoding": "utf-8",
+      "bytes": "IjQ5MCA1MjUsODgiLE4vQSzjgarjgZcNCiItNTk1IDI2Niw3OSIsYWxwaGEsIjgxMSA5ODEsNTU3Ig0K44Gq44GXLOWkp+mYqiwiLTEgOTYwIDYwNywyNDkiDQo=",
+      "csv": { "delimiter": ",", "decimal": ",", "thousands": " ", "naValues": ["なし", "N/A"], "skipRows": 0 },
+      "values": [
+        [490525.88, null, null],
+        [-595266.79, "alpha", 811981.557],
+        [null, "大阪", -1960607.249]
+      ]
+    },
+    {
+      "name": "options-22-utf-16",
+      "encoding": "utf-16",
+      "bytes": "//7yWApO7DDdMPwwyDANAAoA6GwYig0ACgAtADEALAAyADcAMwAsADMANAA0AC4AOAA1ADYAOwBhAGwAcABoAGEAOwAxACwAMQAzADQALAA0ADkAMAANAAoALQA0ADMAMAAsADQAMAA1AC4ANwA1ADIAOwDyWApOYCQ7ADcAMgAyACwANAAzADUADQAKAC0AOwB2/4D/dv+F/zsAMwAwADQALAA5ADIANAANAAoAMQAsADQANAA1ACwAMgAwADUALgAwADcAMAA7AF7/fjBnMDsAMQAsADMANAA0ACwANgAwADMADQAKADEALAA3ADAAOQAsADAAOQA4AC4ANAA2ADMAOwB2/4D/dv+F/zsALQAxACwAMwA5ADIALAA2ADAAMwANAAoALQAxADgANwAsADIANwA5AC4ANQA1ADUAOwCD/33/hP87AC0ADQAKADkANQA3ACwAOQAxADMALgA4ADcANQA7AF7/fjBnMDsAMQAsADMANAA5ACwANwAyADQADQAKADEALAAxADUANgAsADQAMwA4AC4AMAAzADIAOwDZmktqOwAtAA0ACgA=",
+      "csv": { "delimiter": ";", "decimal": ".", "thousands": ",", "naValues": ["-", "N/A"], "skipRows": 2 },
+      "values": [
+        [-1273344.856, "alpha", 1134490.0],
+        [-430405.752, "売上①", 722435.0],
+        [null, "ｶﾀｶﾅ", 304924.0],
+        [1445205.07, "～まで", 1344603.0],
+        [1709098.463, "ｶﾀｶﾅ", -1392603.0],
+        [-187279.555, "ﾃｽﾄ", null],
+        [957913.875, "～まで", 1349724.0],
+        [1156438.032, "髙橋", null]
+      ]
+    },
+    {
+      "name": "options-23-cp932",
+      "encoding": "cp932",
+      "bytes": "UmVwb3J0DQqUhI/jg4yDfIFbg2cNCjIwMjQskJSXyiyL4Ip6DQoiLTg5NjI0LDI3MSIstsC2xSwxMzE1MjY5DQotLLbAtsUsMjkzMzcNCiItMTA4NzE0Nyw2OTEiLJHljeMsMzM4NjU3DQo=",
+      "csv": { "delimiter": ",", "decimal": ",", "thousands": null, "naValues": ["なし", "#N/A", "-"], "skipRows": 2, "header": 1 },
+      "values": [
+        ["2024", "数量", "金額"],
+        [-89624.271, "ｶﾀｶﾅ", 1315269],
+        [null, "ｶﾀｶﾅ", 29337],
+        [-1087147.691, "大阪", 338657]
+      ]
+    },
+    {
+      "name": "options-24-utf-8-sig",
+      "encoding": "utf-8-sig",
+      "bytes": "77u/UmVwb3J0DQrms6joqJgNCumHkemhjTvjg6Hjg6I75Zyw5Z+fDQo2MTI0NTIuMzg75p2x5LqsOzEzMzk5Ny4wNg0KLTExMDc5OTUuMjY7776D7729776EO04vQQ0K",
+      "csv": { "delimiter": ";", "decimal": ".", "thousands": null, "naValues": ["N/A", "NULL"], "skipRows": 2, "header": 1 },
+      "values": [
+        ["金額", "メモ", "地域"],
+        [612452.38, "東京", 133997.06],
+        [-1107995.26, "ﾃｽﾄ", null]
+      ]
+    },
+    {
+      "name": "options-25-cp932",
+      "encoding": "cp932",
+      "bytes": "ko2LTA0Kko2LTA0KTi9BLGFscGhhLC00NjQnMjkzLjI0DQqCyIK1LJOMi54sLTQyOScxMTUuOTgNCi03NjQnMjgyLGFscGhhLC0xJzI1NicxMzcuNTcNCjEnMjIyJzAzMSxOL0EsLTcyJzMzMi44OA0K",
+      "csv": { "delimiter": ",", "decimal": ".", "thousands": "'", "naValues": ["N/A", "なし"], "skipRows": 2 },
+      "values": [
+        [null, "alpha", -464293.24],
+        [null, "東京", -429115.98],
+        [-764282.0, "alpha", -1256137.57],
+        [1222031.0, null, -72332.88]
+      ]
+    },
+    {
+      "name": "options-26-cp932",
+      "encoding": "cp932",
+      "bytes": "UmVwb3J0DQqQlJfKLIvginosMjAyNA0KLTEyNjY5NTguMjQslISP44dALC0NCi0xMDM5NzcyLjgyLC0sLTEyODU3NTkuMjE1DQotNTI2MTI1LjQ1LIFggtyCxSwtDQotMTAxNDY0Ny4yNCxhbHBoYSwtMTEzOTU4My4yNDYNCjY4MDkxNi4yNCwtLC00NTQ1OC4yNzQNCi0sVG9reW8gSmFwYW4sLTEyMTc0NzEuMjEwDQo5NDkzNjIuMTgslISP44dALDIzMDM3MC41MDMNCi0skeWN4ywtNzcwODY0LjQ1Ng0K",
+      "csv": { "delimiter": ",", "decimal": ".", "thousands": null, "naValues": ["-"], "skipRows": 0, "header": 2 },
+      "values": [
+        ["数量", "金額", "2024"],
+        [-1266958.24, "売上①", null],
+        [-1039772.82, null, -1285759.215],
+        [-526125.45, "～まで", null],
+        [-1014647.24, "alpha", -1139583.246],
+        [680916.24, null, -45458.274],
+        [null, "Tokyo Japan", -1217471.21],
+        [949362.18, "売上①", 230370.503],
+        [null, "大阪", -770864.456]
+      ]
+    },
+    {
+      "name": "options-27-utf-16",
+      "encoding": "utf-16",
+      "bytes": "//4wV99XLADRkU2YLABpAGQADQAKADEAJwA0ADgAOQAnADQAOQA4AC4AMQA4ACwAcWesTiwAMQAnADAAMAAzACcAOQA0ADcADQAKAC0AMQAnADMAOQAyACcAMAA5ADUALgA4ADkALABjAGEAZgDpACwALQAxACcANwAzADgAJwA2ADMAOAANAAoATgBVAEwATAAsAGEAbABwAGgAYQAsAC0ANAA0ADYAJwA4ADcAMgANAAoALQA1ADcANQAnADEANgAwAC4AOAA3ACwAVABvAGsAeQBvACAASgBhAHAAYQBuACwALQAzADUANgAnADQANQA0AA0ACgBOAFUATABMACwAg/99/4T/LABOAC8AQQANAAoALQAxACcAOQAyADUAJwAxADgANgAuADUANAAsAHFnrE4sAC0AMQAnADMANwA2ACcANgA5ADQADQAKADEAJwAyADMAMwAnADMAMAA0AC4AOAA2ACwATgAvAEEALAAtADEAJwAzADAANAAnADYANAA1AA0ACgAxACcAOAA1ADgAJwAzADUANQAuADEAMgAsAFQAbwBrAHkAbwAgAEoAYQBwAGEAbgAsAE4ALwBBAA0ACgA=",
+      "csv": { "delimiter": ",", "decimal": ".", "thousands": "'", "naValues": ["#N/A", "N/A", "NULL"], "skipRows": 0, "header": 1 },
+      "values": [
+        ["地域", "金額", "id"],
+        [1489498.18, "東京", 1003947.0],
+        [-1392095.89, "café", -1738638.0],
+        [null, "alpha", -446872.0],
+        [-575160.87, "Tokyo Japan", -356454.0],
+        [null, "ﾃｽﾄ", null],
+        [-1925186.54, "東京", -1376694.0],
+        [1233304.86, null, -1304645.0],
+        [1858355.12, "Tokyo Japan", null]
+      ]
+    },
+    {
+      "name": "options-28-utf-8-sig",
+      "encoding": "utf-8-sig",
+      "bytes": "77u/UmVwb3J0DQotMSA1MTQgMDI1LDgxO+Wkp+mYqjstMTIyIDcwMCw4NjkNCi0yMjMgODk0LDU0Oy07MSA0NzAgMzM3LDMxMQ0KLTYxNiAzNTUsMDI76auZ5qmLOzQ1MCA5OTMsMDExDQotMzYwIDE2OCw5MTvlpKfpmKo7MjU0IDYwOSwwNDgNCi05MDEgNTU3LDEzO1Rva3lvIEphcGFuOzgxNSA2NjEsNTU0DQotMSA5NTUgNzU2LDM3O+++g++9ve++hDtOL0ENCi07772e44G+44GnOzEgODU2IDAwMSw3MjkNCjE5NSA4NDQsODQ77722776A7722776FOzEzMyA2MjMsMTM3DQo=",
+      "csv": { "delimiter": ";", "decimal": ",", "thousands": " ", "naValues": ["N/A", "-", "#N/A"], "skipRows": 1 },
+      "values": [
+        [-1514025.81, "大阪", -122700.869],
+        [-223894.54, null, 1470337.311],
+        [-616355.02, "髙橋", 450993.011],
+        [-360168.91, "大阪", 254609.048],
+        [-901557.13, "Tokyo Japan", 815661.554],
+        [-1955756.37, "ﾃｽﾄ", null],
+        [null, "～まで", 1856001.729],
+        [195844.84, "ｶﾀｶﾅ", 133623.137]
+      ]
+    },
+    {
+      "name": "options-29-cp932",
+      "encoding": "cp932",
+      "bytes": "j2+XzZP6IDIwMjWUTjGMjg0KMjAyNCxpZCyDgYOCDQoxIDA5OSA1MDIuNjEwLO7gi7QsNjEzIDc5OC44OTMNCg==",
+      "csv": { "delimiter": ",", "decimal": ".", "thousands": " ", "naValues": ["なし"], "skipRows": 1, "header": 1 },
+      "values": [
+        ["2024", "id", "メモ"],
+        [1099502.61, "髙橋", 613798.893]
+      ]
+    },
+    {
+      "name": "options-30-utf-8-sig",
+      "encoding": "utf-8-sig",
+      "bytes": "77u/UmVwb3J0DQrlnLDln587aWQ76YeR6aGNDQoxLDQ3Nyw3OTkuNTQxO++9nuOBvuOBpzvjgarjgZcNCjEsNjkxLDAwOC40OTc7772e44G+44GnOy00NzAsNDIxDQoyMzEsOTk0LjM1NTtUb2t5byBKYXBhbjs5NzcsMzQ2DQo0NzEsOTExLjM2NztjYWbDqTvjgarjgZcNCi00NzUsNjMyLjU1MzvvvoPvvb3vvoQ7MzEsNTk5DQotMSwzMTIsNTc1LjQzMTtOVUxMOzEsNjU3LDU0Nw0K",
+      "csv": { "delimiter": ";", "decimal": ".", "thousands": ",", "naValues": ["NULL", "なし"], "skipRows": 0, "header": 2 },
+      "values": [
+        ["地域", "id", "金額"],
+        [1477799.541, "～まで", null],
+        [1691008.497, "～まで", -470421.0],
+        [231994.355, "Tokyo Japan", 977346.0],
+        [471911.367, "café", null],
+        [-475632.553, "ﾃｽﾄ", 31599.0],
+        [-1312575.431, null, 1657547.0]
+      ]
+    },
+    {
+      "name": "options-31-utf-8-sig",
+      "encoding": "utf-8-sig",
+      "bytes": "77u/LTEnMjYzJzQ4MCw5OTvlo7LkuIrikaA7LTQzNSc1MjMsNDcNCjEnODk3Jzg1Niw0MjvvvoPvvb3vvoQ7MScyNjAnOTc4LDE2DQoxJzE0MyczNDcsMzA7776D7729776EOzEnMzM4JzE4NCw4NQ0KLTUwMycwNjMsNjI7YWxwaGE7NTAzJzM5NiwwOQ0KNTQ5JzIyOSwyNjvlpKfpmKo7LTEnMDc2JzM2Myw5OA0K",
+      "csv": { "delimiter": ";", "decimal": ",", "thousands": "'", "naValues": [], "skipRows": 0 },
+      "values": [
+        [-1263480.99, "売上①", -435523.47],
+        [1897856.42, "ﾃｽﾄ", 1260978.16],
+        [1143347.3, "ﾃｽﾄ", 1338184.85],
+        [-503063.62, "alpha", 503396.09],
+        [549229.26, "大阪", -1076363.98]
+      ]
+    },
+    {
+      "name": "options-32-utf-8",
+      "encoding": "utf-8",
+      "bytes": "MTcwwqAyMDYs776D7729776ELDE4M8KgOTg3DQotMTMxwqA2NjEsY2Fmw6ksLTHCoDIzNMKgNjkzDQo2ODjCoDU1NyxhbHBoYSwyMjTCoDYxMQ0KMjIywqA2MDEs5aOy5LiK4pGgLDHCoDM4M8KgMTY4DQoxwqA0MjDCoDg3NCzlo7LkuIrikaAsMzg3wqAyNjINCg==",
+      "csv": { "delimiter": ",", "decimal": ".", "thousands": " ", "naValues": [], "skipRows": 0 },
+      "values": [
+        [170206, "ﾃｽﾄ", 183987],
+        [-131661, "café", -1234693],
+        [688557, "alpha", 224611],
+        [222601, "売上①", 1383168],
+        [1420874, "売上①", 387262]
+      ]
+    },
+    {
+      "name": "options-33-cp932",
+      "encoding": "cp932",
+      "bytes": "g4GDggmQlJfKCYvginoNCi00NTcgMTYzLDMyMQmR5Y3jCTEgNzI3IDg1NSwxMg0KLTEgOTk5IDQ4Niw0MTEJVG9reW8gSmFwYW4JLTEgMTU4IDY0NCw1MA0KMSA2NDAgNjMzLDcwNQktCS0xIDM3MSA5NzUsNDANCjUyOSAxNzUsMDAxCZSEj+OHQAkxIDk5MCA0ODAsODgNCjUzOCA4MTEsNjU4CS0JMSA2NzAgNDkwLDE0DQo=",
+      "csv": { "delimiter": "\t", "decimal": ",", "thousands": " ", "naValues": ["なし", "-"], "skipRows": 0, "header": 1 },
+      "values": [
+        ["メモ", "数量", "金額"],
+        [-457163.321, "大阪", 1727855.12],
+        [-1999486.411, "Tokyo Japan", -1158644.5],
+        [1640633.705, null, -1371975.4],
+        [529175.001, "売上①", 1990480.88],
+        [538811.658, null, 1670490.14]
+      ]
+    },
+    {
+      "name": "options-34-cp932",
+      "encoding": "cp932",
+      "bytes": "j2+XzZP6IDIwMjWUTjGMjg0KMSc5NzUnODAwLDI5OTu2wLbFOy05ODEnNDc1LDMxMA0KMSc4NzcnMDI1LDg1OTtOL0E7LTEnNzM1JzI1NiwwOTcNCi0xMCc1MDQsNTEzO2FscGhhOy0xJzk1OCczNzUsODIzDQotMSc2NTUnMjQ5LDQ4ODu2wLbFOzYxOSc2NTMsMzU3DQotMScyMjQnOTIyLDIwOTthbHBoYTstMSc0NzUnMjI0LDE3OA0KMSc3NTEnNTM3LDkyMDvDvcQ7LTM1NSc1MzksODI5DQotOTIwJzk5NSwwMDM7lISP44dAOy04MjgnMTc5LDA0Nw0KLTEnMzk5JzMwMSw1NDY7keWN4zsxJzgyOCcwMzIsODQ4DQo=",
+      "csv": { "delimiter": ";", "decimal": ",", "thousands": "'", "naValues": ["-", "N/A"], "skipRows": 1 },
+      "values": [
+        [1975800.299, "ｶﾀｶﾅ", -981475.31],
+        [1877025.859, null, -1735256.097],
+        [-10504.513, "alpha", -1958375.823],
+        [-1655249.488, "ｶﾀｶﾅ", 619653.357],
+        [-1224922.209, "alpha", -1475224.178],
+        [1751537.92, "ﾃｽﾄ", -355539.829],
+        [-920995.003, "売上①", -828179.047],
+        [-1399301.546, "大阪", 1828032.848]
+      ]
+    },
+    {
+      "name": "options-35-cp932",
+      "encoding": "cp932",
+      "bytes": "LTEsMDM1LDA4OTuTjIueOzk0OSw1NjYNCjgwMSw3NTc7tsC2xTszMCw2MDANCjYzOSw3NTA77uCLtDsxLDAxMyw1NTINCg==",
+      "csv": { "delimiter": ";", "decimal": ".", "thousands": ",", "naValues": [], "skipRows": 0 },
+      "values": [
+        [-1035089, "東京", 949566],
+        [801757, "ｶﾀｶﾅ", 30600],
+        [639750, "髙橋", 1013552]
+      ]
+    },
+    {
+      "name": "options-36-cp932",
+      "encoding": "cp932",
+      "bytes": "j2+XzZP6IDIwMjWUTjGMjg0KMjAyNS0wMQkyMDI0CZCUl8oNCjkxNic4NjAJk4yLngktMScwMDgnMzc1LjA5Mg0KOTk0JzIwNAmTjIueCTM3Mic2MzEuMTEyDQoxJzY5NSc5NDUJ7uCLtAk5NDUnNzc5LjAyMg0KLTEnMjExJzQ5NQlhbHBoYQktMSc1NjQnODA4LjM3MQ0KNDEyJzc3OQlUb2t5byBKYXBhbgk5NjUnNzc5Ljc3OQ0K",
+      "csv": { "delimiter": "\t", "decimal": ".", "thousands": "'", "naValues": [], "skipRows": 1, "header": 1 },
+      "values": [
+        ["2025-01", "2024", "数量"],
+        [916860, "東京", -1008375.092],
+        [994204, "東京", 372631.112],
+        [1695945, "髙橋", 945779.022],
+        [-1211495, "alpha", -1564808.371],
+        [412779, "Tokyo Japan", 965779.779]
+      ]
+    },
+    {
+      "name": "options-37-utf-8-sig",
+      "encoding": "utf-8-sig",
+      "bytes": "77u/5Ye65Yqb5pelIDIwMjXlubQx5pyIDQoyMDI1LTAxCTIwMjQJ5pWw6YePDQotMcKgMjMxwqA5NTAuMTIzCe+9tu++gO+9tu++hQkxwqA0ODjCoDUyMS4yNTkNCjgyMMKgMDgxLjk0NAnpq5nmqYsJLTHCoDAwN8KgNzg3Ljk2Mg0KMcKgMjEywqA4NzguNDYyCe+9tu++gO+9tu++hQktNTMywqA0NzYuMTY1DQo3MznCoDI0MC4zODQJ772e44G+44GnCTEyMsKgNzA3LjAxOA0KMTg5wqAzMjMuMTUyCe+9tu++gO+9tu++hQktODU2wqA5NDIuNjI3DQotMcKgOTUwwqA3MDguNjU2CeadseS6rAktMcKgODY4wqAwMDcuNTIzDQo=",
+      "csv": { "delimiter": "\t", "decimal": ".", "thousands": " ", "naValues": [], "skipRows": 1, "header": 1 },
+      "values": [
+        ["2025-01", "2024", "数量"],
+        [-1231950.123, "ｶﾀｶﾅ", 1488521.259],
+        [820081.944, "髙橋", -1007787.962],
+        [1212878.462, "ｶﾀｶﾅ", -532476.165],
+        [739240.384, "～まで", 122707.018],
+        [189323.152, "ｶﾀｶﾅ", -856942.627],
+        [-1950708.656, "東京", -1868007.523]
+      ]
+    },
+    {
+      "name": "options-38-utf-8",
+      "encoding": "utf-8",
+      "bytes": "UmVwb3J0DQrlh7rlipvml6UgMjAyNeW5tDHmnIgNCiIxLjM1Ny4wNzQsNTAwIizvvoPvvb3vvoQsIi0xLjg4NC41OTYsNTc5Ig0K",
+      "csv": { "delimiter": ",", "decimal": ",", "thousands": ".", "naValues": [], "skipRows": 2 },
+      "values": [[1357074.5, "ﾃｽﾄ", -1884596.579]]
+    },
+    {
+      "name": "options-39-cp932",
+      "encoding": "cp932",
+      "bytes": "j2+XzZP6IDIwMjWUTjGMjg0KlISP44OMg3yBW4NnDQoyMDI1LTAxO4OBg4I7km6I5g0KLTE1ODU1MzEsMDc7k4yLnjstMTc5NzQ3Nw0KLTE0MTc2ODcsNDI77uCLtDsxNDYxMjY1DQo0NDE0MDcsNDg7VG9reW8gSmFwYW47ODk5NDExDQqCyIK1O8O9xDstMzgyMzgwDQpOVUxMO7bAtsU7MjEyMDk4DQojTi9BO1Rva3lvIEphcGFuOzk3OTk1NA0KOTA3Njc1LDkxO5SEj+OHQDtOVUxMDQo=",
+      "csv": { "delimiter": ";", "decimal": ",", "thousands": null, "naValues": ["なし", "#N/A", "NULL"], "skipRows": 1, "header": 2 },
+      "values": [
+        ["2025-01", "メモ", "地域"],
+        [-1585531.07, "東京", -1797477.0],
+        [-1417687.42, "髙橋", 1461265.0],
+        [441407.48, "Tokyo Japan", 899411.0],
+        [null, "ﾃｽﾄ", -382380.0],
+        [null, "ｶﾀｶﾅ", 212098.0],
+        [null, "Tokyo Japan", 979954.0],
+        [907675.91, "売上①", null]
+      ]
+    },
+    {
+      "name": "options-40-utf-16",
+      "encoding": "utf-16",
+      "bytes": "//4yADAAMgA0ADsAaQBkADsA0ZFNmA0ACgAtADEAMgA1ADQAOAAzADEALgA4ADcANAA7AIP/ff+E/zsALQA4ADQAMgAzADYANQAuADcAMAANAAoAMQA1ADQANgAyADEANwAuADYANQAyADsAcWesTjsAOQAzADIAMgA3ADgALgAyADUADQAKAC0AMwAzADgAMgAwADMALgA0ADcANQA7APJYCk5gJDsALQA3ADcANgAzADEALgAyADIADQAKAC0AMQAyADcAMQA3ADMANwAuADAANAA2ADsAYwBhAGYA6QA7ADEANQA3ADAAMwA0ADIALgAwADIADQAKAA==",
+      "csv": { "delimiter": ";", "decimal": ".", "thousands": null, "naValues": [], "skipRows": 0, "header": 1 },
+      "values": [
+        ["2024", "id", "金額"],
+        [-1254831.874, "ﾃｽﾄ", -842365.7],
+        [1546217.652, "東京", 932278.25],
+        [-338203.475, "売上①", -77631.22],
+        [-1271737.046, "café", 1570342.02]
+      ]
+    },
+    {
+      "name": "options-41-utf-16",
+      "encoding": "utf-16",
+      "bytes": "//5SAGUAcABvAHIAdAANAAoAcGXPkSwAMgAwADIANAAsADBX31cNAAoAMQCgADMANAAwAKAAMQAwADkALABOAC8AQQAsAE4ALwBBAA0ACgA3ADEAMQCgADMAOQA1ACwA8lgKTmAkLAAiAC0AOAA2ADQAoAAxADUANwAsADIANwAiAA0ACgBOAC8AQQAsAFQAbwBrAHkAbwAgAEoAYQBwAGEAbgAsAE4ALwBBAA0ACgAxAKAAMgAwADAAoAAzADIANwAsANmaS2osACIAMQCgADcAOAAzAKAAMwA4ADAALAA5ADUAIgANAAoANAA3ADMAoAA3ADIAMwAsAE4ALwBBACwAIgAxAKAANQA4ADcAoAAxADMANgAsADIAMQAiAA0ACgBOAC8AQQAsAGMAYQBmAOkALAAiADYAMQA4AKAAMAA1ADkALAAwADkAIgANAAoALQAzADgANgCgADUANAA5ACwATgAvAEEALAAiAC0ANwA0ADMAoAA0ADQANQAsADIANgAiAA0ACgAxAKAAMAA0ADAAoAA1ADIANgAsAE4ALwBBACwATgAvAEEADQAKAA==",
+      "csv": { "delimiter": ",", "decimal": ",", "thousands": " ", "naValues": ["N/A"], "skipRows": 1, "header": 1 },
+      "values": [
+        ["数量", "2024", "地域"],
+        [1340109.0, null, null],
+        [711395.0, "売上①", -864157.27],
+        [null, "Tokyo Japan", null],
+        [1200327.0, "髙橋", 1783380.95],
+        [473723.0, null, 1587136.21],
+        [null, "café", 618059.09],
+        [-386549.0, null, -743445.26],
+        [1040526.0, null, null]
+      ]
+    },
+    {
+      "name": "options-42-utf-8",
+      "encoding": "utf-8",
+      "bytes": "aWQs6YeR6aGNLDIwMjUtMDENCi0xJzY2OScxNzks772e44G+44GnLC0xJzkyMSc5NTkuODA0DQotMzk5JzYyNixhbHBoYSwtMSc3MTEnNjAyLjg0NA0KLTEnMDMyJzM4NSzlo7LkuIrikaAsMjI0JzU3NC44NzgNCi0yMzUnNDA4LOWkp+mYqiwtMTU2JzM0NC41NzYNCg==",
+      "csv": { "delimiter": ",", "decimal": ".", "thousands": "'", "naValues": [], "skipRows": 0, "header": 1 },
+      "values": [
+        ["id", "金額", "2025-01"],
+        [-1669179, "～まで", -1921959.804],
+        [-399626, "alpha", -1711602.844],
+        [-1032385, "売上①", 224574.878],
+        [-235408, "大阪", -156344.576]
+      ]
+    },
+    {
+      "name": "options-43-utf-16",
+      "encoding": "utf-16",
+      "bytes": "//5wZc+RLAAyADAAMgA1AC0AMAAxACwA4TDiMA0ACgAiADEAoAA5ADIAMgCgADcANwA2ACwAOQAwACIALABhAGwAcABoAGEALAAxAKAAMwAzADcAoAA2ADIANwANAAoAIgAtADMAMAA2AKAAMQAzADgALAAyADYAIgAsAPJYCk5gJCwAMQCgADcAOQA5AKAAMwA2ADIADQAKACIAMQCgADEAMQA1AKAAOAAxADkALAA4ADMAIgAsAGMAYQBmAOkALAAtADgAMwA0AKAAMgAwADIADQAKAA==",
+      "csv": { "delimiter": ",", "decimal": ",", "thousands": " ", "naValues": ["なし"], "skipRows": 0, "header": 1 },
+      "values": [
+        ["数量", "2025-01", "メモ"],
+        [1922776.9, "alpha", 1337627],
+        [-306138.26, "売上①", 1799362],
+        [1115819.83, "café", -834202]
+      ]
+    },
+    {
+      "name": "options-44-utf-8",
+      "encoding": "utf-8",
+      "bytes": "LTgzOSAxMTkuODEJ6auZ5qmLCU5VTEwNCi0xIDM2OCA3MjEuMDAJ776D7729776ECS05NTMgMjc2LjkyOQ0K",
+      "csv": { "delimiter": "\t", "decimal": ".", "thousands": " ", "naValues": ["N/A", "NULL"], "skipRows": 0 },
+      "values": [
+        [-839119.81, "髙橋", null],
+        [-1368721.0, "ﾃｽﾄ", -953276.929]
+      ]
+    },
+    {
+      "name": "options-45-cp932",
+      "encoding": "cp932",
+      "bytes": "lISP44OMg3yBW4NnDQqUhI/jg4yDfIFbg2cNCpCUl8osMjAyNS0wMSyDgYOCDQoxJzYxNyc5ODEsVG9reW8gSmFwYW4sMSc1NjInMTEyDQo=",
+      "csv": { "delimiter": ",", "decimal": ",", "thousands": "'", "naValues": ["N/A", "-", "NULL"], "skipRows": 2, "header": 1 },
+      "values": [
+        ["数量", "2025-01", "メモ"],
+        [1617981, "Tokyo Japan", 1562112]
+      ]
+    },
+    {
+      "name": "options-46-cp932",
+      "encoding": "cp932",
+      "bytes": "UmVwb3J0DQqQlJfKCYOBg4IJMjAyNS0wMQ0KLTEsNDMyLDQyNAmTjIueCS0NCi00MDgsNTAxCU5VTEwJTlVMTA0KLQmTjIueCTEsMDM4LDM4My44Ng0KLTQzMiwxNDEJgWCC3ILFCS0xLDIxOCw3NDEuNzMNCi0xLDY1OCwwMDAJw73ECTk0MCw4MzMuNjENCjU5Miw4MzYJtsC2xQk3OSw2ODQuNTkNCi0xLDI1Myw3MzUJLQktOTM5LDQ4MC44NA0K",
+      "csv": { "delimiter": "\t", "decimal": ".", "thousands": ",", "naValues": ["-", "NULL"], "skipRows": 1, "header": 1 },
+      "values": [
+        ["数量", "メモ", "2025-01"],
+        [-1432424.0, "東京", null],
+        [-408501.0, null, null],
+        [null, "東京", 1038383.86],
+        [-432141.0, "～まで", -1218741.73],
+        [-1658000.0, "ﾃｽﾄ", 940833.61],
+        [592836.0, "ｶﾀｶﾅ", 79684.59],
+        [-1253735.0, null, -939480.84]
+      ]
+    },
+    {
+      "name": "options-47-utf-8",
+      "encoding": "utf-8",
+      "bytes": "5aOy5LiK44Os44Od44O844OIDQrmlbDph48J44Oh44OiCemHkemhjQ0KLTg5OCA0NzMsNTgyCe+9tu++gO+9tu++hQk5MzggOTU5LDE0DQotMSA3MTYgMDU5LDY3Mgnpq5nmqYsJLTEgNzI4IDA2NSw3OA0KMSAzMDUgNjgzLDM1OQnvvZ7jgb7jgacJNzI0IDE3MywyOA0KLTU5OCA2OTksMjAzCeWjsuS4iuKRoAkxIDc1NiAxMDksNzMNCjg4NCAwODMsMjMwCVRva3lvIEphcGFuCTEgODExIDkxNSwzNw0KLTEgNTgyIDQzOCw1OTkJYWxwaGEJLTEgODQ5IDc3NSw2Mw0KLTEgMjA4IDAzOSwyNDAJ5p2x5LqsCTk0IDA0Nyw1OA0K",
+      "csv": { "delimiter": "\t", "decimal": ",", "thousands": " ", "naValues": [], "skipRows": 0, "header": 2 },
+      "values": [
+        ["数量", "メモ", "金額"],
+        [-898473.582, "ｶﾀｶﾅ", 938959.14],
+        [-1716059.672, "髙橋", -1728065.78],
+        [1305683.359, "～まで", 724173.28],
+        [-598699.203, "売上①", 1756109.73],
+        [884083.23, "Tokyo Japan", 1811915.37],
+        [-1582438.599, "alpha", -1849775.63],
+        [-1208039.24, "東京", 94047.58]
+      ]
+    },
+    {
+      "name": "options-48-cp932",
+      "encoding": "cp932",
+      "bytes": "aWQJMjAyNS0wMQmL4Ip6DQotMSwyNDgsNjY3LjU2NQlhbHBoYQktODU2LDIyMS41MjMNCg==",
+      "csv": { "delimiter": "\t", "decimal": ".", "thousands": ",", "naValues": [], "skipRows": 0, "header": 1 },
+      "values": [
+        ["id", "2025-01", "金額"],
+        [-1248667.565, "alpha", -856221.523]
+      ]
+    },
+    {
+      "name": "options-49-utf-16",
+      "encoding": "utf-16",
+      "bytes": "//7RkU2YCQDhMOIwCQBwZc+RDQAKADkAOQA5ACwANgAwADAALgA2ADQACQDyWApOYCQJACMATgAvAEEADQAKAC0ACQB2/4D/dv+F/wkALQAyADgALAAzADcAMAANAAoALQA2ADAANwAsADIANAA5AC4ANwA5AAkA8lgKTmAkCQAzADQANAAsADMANwA3AA0ACgAxACwANAA0ADkALAAwADgAMwAuADQAOQAJAGEAbABwAGgAYQAJAC0AMQA5ADgALAA3ADYAMQANAAoALQA1ADcAMwAsADgAMAAzAC4AOAA1AAkAIwBOAC8AQQAJAC0ANgA5ACwANAA2ADYADQAKAC0AMQA1ADMALAA2ADEAMAAuADkAOAAJACdZKpYJADEAMAAsADIAMQA0AA0ACgAtADMAMAA2ACwAOQAwADIALgA4ADMACQBe/34wZzAJACMATgAvAEEADQAKAC0AMQAsADQAMgA1ACwANAA5ADEALgA3ADEACQAnWSqWCQAtADEALAA3ADYAMAAsADgANgA1AA0ACgA=",
+      "csv": { "delimiter": "\t", "decimal": ".", "thousands": ",", "naValues": ["#N/A", "-"], "skipRows": 0, "header": 1 },
+      "values": [
+        ["金額", "メモ", "数量"],
+        [999600.64, "売上①", null],
+        [null, "ｶﾀｶﾅ", -28370.0],
+        [-607249.79, "売上①", 344377.0],
+        [1449083.49, "alpha", -198761.0],
+        [-573803.85, null, -69466.0],
+        [-153610.98, "大阪", 10214.0],
+        [-306902.83, "～まで", null],
+        [-1425491.71, "大阪", -1760865.0]
+      ]
+    },
+    {
+      "name": "options-50-utf-8-sig",
+      "encoding": "utf-8-sig",
+      "bytes": "77u/5Ye65Yqb5pelIDIwMjXlubQx5pyIDQrms6joqJgNCjIwMjQJ44Oh44OiCTIwMjUtMDENCjHCoDI5OMKgMDY4LjY3CeadseS6rAktNDbCoDQ1Mi40NTgNCi0xNDLCoDQyMC44NglUb2t5byBKYXBhbgktMcKgMzkwwqA0NTcuODExDQrjgarjgZcJ44Gq44GXCS0xwqA5MTXCoDU1OS42MjkNCi01MDDCoDM3NS4wOAlUb2t5byBKYXBhbgnjgarjgZcNCg==",
+      "csv": { "delimiter": "\t", "decimal": ".", "thousands": " ", "naValues": ["NULL", "なし"], "skipRows": 2, "header": 1 },
+      "values": [
+        ["2024", "メモ", "2025-01"],
+        [1298068.67, "東京", -46452.458],
+        [-142420.86, "Tokyo Japan", -1390457.811],
+        [null, null, -1915559.629],
+        [-500375.08, "Tokyo Japan", null]
+      ]
+    },
+    {
+      "name": "options-51-utf-16",
+      "encoding": "utf-16",
+      "bytes": "//7obBiKDQAKAPpRm1LlZSAAMgAwADIANQB0XjEACGcNAAoALQAzAKAAMQAxADMALAAxADkAOQA7AF7/fjBnMDsAMQCgADEAMQAwAKAAOAA1ADAADQAKADEAoAA1ADgAMQCgADAANgA2ACwAMQA1ADkAOwDZmktqOwA1ADIANgCgADAANQA0AA0ACgBqMFcwOwB2/4D/dv+F/zsALQAxAKAAOAA0ADgAoAAxADAAMgANAAoALQA2ADcANACgADEAMAA2ACwANwA0ADIAOwCD/33/hP87AC0AMQCgADYAMAAxAKAAMQAzADAADQAKADQANwA0AKAAOAAzADcALAAyADIANAA7ACdZKpY7ADEAoAAxADQAMQCgADkAMwA4AA0ACgAxAKAAOQA3ADgAoAA4ADAANQAsADgAOAA3ADsAYwBhAGYA6QA7ADkAMQA3AKAANwAyADgADQAKADUAMQAwAKAAMAA3ADMALAAzADUAMwA7AGowVzA7AC0AOAAzADcAoAA1ADUAMgANAAoAOAA1ADkAoAA2ADkAMQAsADUANwAxADsAajBXMDsALQA1ADQAOQCgADcAMgA3AA0ACgA=",
+      "csv": { "delimiter": ";", "decimal": ",", "thousands": " ", "naValues": ["-", "なし"], "skipRows": 2 },
+      "values": [
+        [-3113.199, "～まで", 1110850],
+        [1581066.159, "髙橋", 526054],
+        [null, "ｶﾀｶﾅ", -1848102],
+        [-674106.742, "ﾃｽﾄ", -1601130],
+        [474837.224, "大阪", 1141938],
+        [1978805.887, "café", 917728],
+        [510073.353, null, -837552],
+        [859691.571, null, -549727]
+      ]
+    },
+    {
+      "name": "options-52-cp932",
+      "encoding": "cp932",
+      "bytes": "lISP44OMg3yBW4NnDQqQlJfKLIvginosMjAyNA0KMTUxJzIyNCzu4Iu0LC0xJzI4NicxNjUuMzAxDQotNTQ0JzIzNCyR5Y3jLDkyOCc2NDIuMjEwDQotMSc1MjYnNjg1LLbAtsUsMTAyJzY4MS4xNzMNCi0xJzI3NCc1ODkstsC2xSwtNDA5JzE1Ny4wOTMNCg==",
+      "csv": { "delimiter": ",", "decimal": ".", "thousands": "'", "naValues": ["NULL"], "skipRows": 1, "header": 1 },
+      "values": [
+        ["数量", "金額", "2024"],
+        [151224, "髙橋", -1286165.301],
+        [-544234, "大阪", 928642.21],
+        [-1526685, "ｶﾀｶﾅ", 102681.173],
+        [-1274589, "ｶﾀｶﾅ", -409157.093]
+      ]
+    },
+    {
+      "name": "options-53-cp932",
+      "encoding": "cp932",
+      "bytes": "lISP44OMg3yBW4NnDQqPb5fNk/ogMjAyNZROMYyODQo0MTM2MTQJVG9reW8gSmFwYW4JLTExMDE4NTINCi02NTc3MzAJgWCC3ILFCTI3Mjk5DQo2OTY5MzIJgWCC3ILFCU4vQQ0KLTEwMTY5NQmUhI/jh0AJLQ0KLTM0MDI1MgmUhI/jh0AJLTE2MDE0MDUNCg==",
+      "csv": { "delimiter": "\t", "decimal": ",", "thousands": null, "naValues": ["-", "なし", "N/A"], "skipRows": 2 },
+      "values": [
+        [413614, "Tokyo Japan", -1101852.0],
+        [-657730, "～まで", 27299.0],
+        [696932, "～まで", null],
+        [-101695, "売上①", null],
+        [-340252, "売上①", -1601405.0]
+      ]
+    },
+    {
+      "name": "options-54-cp932",
+      "encoding": "cp932",
+      "bytes": "lISP44OMg3yBW4NnDQpSZXBvcnQNCpKNi0wNCpCUl8o7g4GDgjuL4Ip6DQotNjkyIDM4MywzNjQ7tsC2xTstNTk4IDEyMw0KODM4IDUxMCwwNjQ77uCLtDsjTi9BDQotMSAwNTcgNjU1LDcxNzuTjIueOy04MzIgMTQ4DQotMSA0OTkgMDA4LDY0NDtUb2t5byBKYXBhbjszNiA1MjgNCi02MjMgMDUxLDYyMTtUb2t5byBKYXBhbjsxIDgwNSAzODcNCg==",
+      "csv": { "delimiter": ";", "decimal": ",", "thousands": " ", "naValues": ["#N/A"], "skipRows": 2, "header": 2 },
+      "values": [
+        ["数量", "メモ", "金額"],
+        [-692383.364, "ｶﾀｶﾅ", -598123.0],
+        [838510.064, "髙橋", null],
+        [-1057655.717, "東京", -832148.0],
+        [-1499008.644, "Tokyo Japan", 36528.0],
+        [-623051.621, "Tokyo Japan", 1805387.0]
+      ]
+    },
+    {
+      "name": "options-55-cp932",
+      "encoding": "cp932",
+      "bytes": "i+CKeiwyMDI1LTAxLJJuiOYNCiIxLjAzMS41OTYsNTkiLIFggtyCxSwiNTguNDgzLDMxMSINCiItOTguMzU2LDE3IiyUhI/jh0AsIjczNC42MTYsNDUwIg0KIjI0LjA2OSwxNSIsVG9reW8gSmFwYW4sIjY3OC44MzIsNjQ1Ig0KIjMwNi4yOTYsMDYiLJHljeMsIjg3Mi4wNzcsNDAxIg0KIjEuMzQ5LjYxNiwyNCIsk4yLniwiLTEuNTY0LjUyMCw3MDciDQoiMS45NTAuODk5LDI3IiyUhI/jh0AsIjEuNjY0LjA4NiwyMzYiDQoiNzExLjIxNSwxNCIsVG9reW8gSmFwYW4sIi0yNzcuNDUwLDM5MyINCg==",
+      "csv": { "delimiter": ",", "decimal": ",", "thousands": ".", "naValues": [], "skipRows": 0, "header": 1 },
+      "values": [
+        ["金額", "2025-01", "地域"],
+        [1031596.59, "～まで", 58483.311],
+        [-98356.17, "売上①", 734616.45],
+        [24069.15, "Tokyo Japan", 678832.645],
+        [306296.06, "大阪", 872077.401],
+        [1349616.24, "東京", -1564520.707],
+        [1950899.27, "売上①", 1664086.236],
+        [711215.14, "Tokyo Japan", -277450.393]
+      ]
+    },
+    {
+      "name": "options-56-utf-8-sig",
+      "encoding": "utf-8-sig",
+      "bytes": "77u/UmVwb3J0DQoyMDI1LTAxLGlkLDIwMjQNCiI5OTgnNjk3LDg1IizlpKfpmKosIi02MTMnNzIxLDYwIg0KIi0yMjInNDE0LDQxIizlpKfpmKosIi0xJzI1MCc0NDUsMzAiDQoiLTEnODA3JzQ2Miw4OSIs5aSn6ZiqLCItMScwMjInNDQ2LDA3Ig0K",
+      "csv": { "delimiter": ",", "decimal": ",", "thousands": "'", "naValues": [], "skipRows": 1, "header": 1 },
+      "values": [
+        ["2025-01", "id", "2024"],
+        [998697.85, "大阪", -613721.6],
+        [-222414.41, "大阪", -1250445.3],
+        [-1807462.89, "大阪", -1022446.07]
+      ]
+    },
+    {
+      "name": "options-57-utf-8-sig",
+      "encoding": "utf-8-sig",
+      "bytes": "77u/UmVwb3J0DQrlh7rlipvml6UgMjAyNeW5tDHmnIgNCi0zMjcnODk5LDIzCe++g++9ve++hAktMSczMzcnNTk3DQotMSc4MjYnODgxLDUzCe+9tu++gO+9tu++hQkzMDInNjczDQoxJzk3MicxMTksMDgJ7722776A7722776FCS00ODYnMzEwDQotMSc0ODUnMzkzLDc0Ce+9nuOBvuOBpwktMScwODknMDIwDQo4OScxMzIsNDcJ5p2x5LqsCTEnMTYyJzgwNw0KNjAyJzU4NCw4NQnmnbHkuqwJNDMxJzY2OQ0K",
+      "csv": { "delimiter": "\t", "decimal": ",", "thousands": "'", "naValues": [], "skipRows": 2 },
+      "values": [
+        [-327899.23, "ﾃｽﾄ", -1337597],
+        [-1826881.53, "ｶﾀｶﾅ", 302673],
+        [1972119.08, "ｶﾀｶﾅ", -486310],
+        [-1485393.74, "～まで", -1089020],
+        [89132.47, "東京", 1162807],
+        [602584.85, "東京", 431669]
+      ]
+    },
+    {
+      "name": "options-58-utf-8",
+      "encoding": "utf-8",
+      "bytes": "LTHCoDcwM8KgNzE4LjYxLO+9nuOBvuOBpyw3NDjCoDM0Mg0K",
+      "csv": { "delimiter": ",", "decimal": ".", "thousands": " ", "naValues": ["N/A"], "skipRows": 0 },
+      "values": [[-1703718.61, "～まで", 748342]]
+    },
+    {
+      "name": "options-59-cp932",
+      "encoding": "cp932",
+      "bytes": "ko2LTA0Kj2+XzZP6IDIwMjWUTjGMjg0Ki+CKeiwyMDI0LIOBg4INCiItMSc4NDEnNTcwLDE0NSIslISP44dALCItMSc0OTMnODY3LDE2Ig0KIjEnMjgyJzU3OSw3MjQiLE4vQSwiLTQ5NycxNDYsNjUiDQoiLTEnNzE2JzQ5Myw3NTYiLJHljeMsIi04ODgnNzA4LDI3Ig0KIi0xJzM4Nic1MjgsOTM5IixhbHBoYSwiNjYwJzM1OSwxNSINCiItMjA1Jzc3MCw3MzAiLMO9xCwiLTEnMjE0JzQwNSwwMyINCg==",
+      "csv": { "delimiter": ",", "decimal": ",", "thousands": "'", "naValues": ["N/A"], "skipRows": 1, "header": 2 },
+      "values": [
+        ["金額", "2024", "メモ"],
+        [-1841570.145, "売上①", -1493867.16],
+        [1282579.724, null, -497146.65],
+        [-1716493.756, "大阪", -888708.27],
+        [-1386528.939, "alpha", 660359.15],
+        [-205770.73, "ﾃｽﾄ", -1214405.03]
+      ]
+    }
+  ]
+}

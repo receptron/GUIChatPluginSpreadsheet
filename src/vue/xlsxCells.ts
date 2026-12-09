@@ -12,7 +12,9 @@ import type { CellValue } from "../engine/types";
 import { isRecord } from "../engine/guards";
 import { MAX_TEXT_LENGTH } from "../engine/textLengthCap";
 import { excelStoredFormula } from "./xlsxFormula";
+import type { LambdaArities } from "./excelFormulaAllowlist";
 import { writtenEntry } from "../engine/writtenEntry";
+import { writtenArrayRanges } from "./xlsxArrayFormulas";
 
 /** One worksheet cell, in the shape SheetJS writes: `D` marks a dynamic-array formula over `F`. */
 export interface XlsxCell {
@@ -27,10 +29,28 @@ export interface XlsxCell {
 /** A sheet to write: as stored, calculated without display formatting, and as the card shows it. */
 export interface SheetForExport {
   stored: readonly (readonly unknown[])[];
-  values: readonly (readonly CellValue[])[];
+  values: readonly (readonly (CellValue | null)[])[];
   shown: readonly (readonly unknown[])[];
   spills: readonly SpillArea[];
   preferDDMMYYYY: boolean;
+  /** The sheet's array formulas (Ctrl+Shift+Enter), each an A1 range (arrayFormulaRanges.ts). */
+  arrayFormulas?: readonly string[];
+  /** Formulas kept with their structured references, by `row,col`, for a file that carries their tables (xlsxTableFormulas.ts). */
+  tableFormulas?: ReadonlyMap<string, string>;
+  /** The upper-case spellings of the defined names the file writes that this sheet's formulas see (xlsxNames.ts). */
+  definedNames?: ReadonlySet<string>;
+  /** Those of `definedNames` that are LAMBDAs, which the sheet's formulas may only call. */
+  lambdaArities?: LambdaArities;
+}
+
+/** Where a sheet's formulas answer: each table by the cells it covers, and each array formula's range by its top-left cell; and the defined names they may keep. */
+interface AnswerAreas {
+  tables: ReadonlyMap<string, SpillArea>;
+  arrays: ReadonlyMap<string, string>;
+  /** Formulas written with their structured references, by `row,col`. */
+  kept: ReadonlyMap<string, string>;
+  definedNames?: ReadonlySet<string>;
+  lambdaArities?: LambdaArities;
 }
 
 // The error codes an .xlsx stores (MS-XLS BErr); other errors (#SPILL!, #CALC!, Sheets' #ERROR!)
@@ -51,7 +71,7 @@ const ENDS_IN_HIGH_SURROGATE = /[\uD800-\uDBFF]$/;
 const withinTextLimit = (text: string): string => text.slice(0, MAX_TEXT_LENGTH).replace(ENDS_IN_HIGH_SURROGATE, "");
 
 /** A calculated value as a typed cell, or null for a blank. */
-export function typedValue(value: CellValue | undefined): XlsxCell | null {
+export function typedValue(value: CellValue | null | undefined): XlsxCell | null {
   if (isSpreadsheetErrorValue(value)) {
     const code = ERROR_CODES[value.code];
     return code === undefined ? { t: "s", v: value.code } : { t: "e", v: code };
@@ -78,7 +98,7 @@ function writtenTextFormat(stored: unknown, serial: number, preferDDMMYYYY: bool
 
 interface FormatSource {
   stored: unknown;
-  value: CellValue | undefined;
+  value: CellValue | null | undefined;
   shown: unknown;
   /** The formula that decides the cell's shown format: its own, or its table's anchor's. */
   formula: string | null;
@@ -113,28 +133,33 @@ function spillIndex(spills: readonly SpillArea[]): ReadonlyMap<string, SpillArea
   return index;
 }
 
-/** The formula a cell holds, as Excel stores it, with the range it answers into. */
-function storedFormulaAt(formula: string | null, table: SpillArea | undefined, row: number, col: number): { f: string; F: string } | null {
-  const f = formula === null ? null : excelStoredFormula(formula);
-  if (f === null) return null;
+/** The formula a cell holds, as Excel stores it, with the range it answers into: an array formula's (no `D`), or a dynamic one's.
+ *  A formula kept with its structured references is written so only where its A1 form is written too. */
+function storedFormulaAt(formula: string | null, areas: AnswerAreas, row: number, col: number): { f: string; F: string; D?: true } | null {
+  const a1Form = formula === null ? null : excelStoredFormula(formula, { definedNames: areas.definedNames, lambdaArities: areas.lambdaArities });
+  if (a1Form === null) return null;
+  const f = areas.kept.get(`${row},${col}`) ?? a1Form;
+  const arrayRange = areas.arrays.get(`${row},${col}`);
+  if (arrayRange !== undefined) return { f, F: arrayRange };
+  const table = areas.tables.get(`${row},${col}`);
   const anchors = table !== undefined && table.anchor.row === row && table.anchor.col === col;
-  return { f, F: anchors ? rangeOf(table.area) : addressOf(row, col) };
+  return { f, F: anchors ? rangeOf(table.area) : addressOf(row, col), D: true };
 }
 
-/** One cell of `sheet` at `row`, `col`, or null for a blank. `tables` is `spillIndex(sheet.spills)`. */
-function xlsxCellAt(sheet: SheetForExport, tables: ReadonlyMap<string, SpillArea>, row: number, col: number): XlsxCell | null {
+/** One cell of `sheet` at `row`, `col`, or null for a blank. */
+function xlsxCellAt(sheet: SheetForExport, areas: AnswerAreas, row: number, col: number): XlsxCell | null {
   const stored = sheet.stored[row]?.[col];
   const value = sheet.values[row]?.[col];
   const { formula } = writtenOf(stored);
-  const table = tables.get(`${row},${col}`);
+  const table = areas.tables.get(`${row},${col}`);
   const anchor = table === undefined ? { formula: null, format: "" } : writtenOf(sheet.stored[table.anchor.row]?.[table.anchor.col]);
   const shown = sheet.shown[row]?.[col];
   const z = numberFormatOf({ stored, value, shown, formula: formula ?? anchor.formula, anchorFormat: anchor.format, preferDDMMYYYY: sheet.preferDDMMYYYY });
   const typed = typedValue(value);
   const withFormat = (cell: XlsxCell): XlsxCell => (z === undefined ? cell : { ...cell, z });
-  const kept = storedFormulaAt(formula, table, row, col);
+  const kept = storedFormulaAt(formula, areas, row, col);
   if (kept === null) return typed === null ? null : withFormat(typed);
-  return withFormat({ ...(typed ?? { t: "s", v: "" }), ...kept, D: true });
+  return withFormat({ ...(typed ?? { t: "s", v: "" }), ...kept });
 }
 
 /** Every non-blank cell of `sheet` by its A1 address, and the range they and the spills of their formulas span (null for none). */
@@ -142,8 +167,15 @@ export function xlsxCells(sheet: SheetForExport): { cells: Record<string, XlsxCe
   const rows = Math.max(sheet.stored.length, sheet.values.length);
   const width = (row: number): number => Math.max(sheet.stored[row]?.length ?? 0, sheet.values[row]?.length ?? 0);
   const tables = spillIndex(sheet.spills);
+  const answerAreas = {
+    tables,
+    arrays: writtenArrayRanges(sheet.stored, sheet.arrayFormulas, sheet.spills),
+    definedNames: sheet.definedNames,
+    lambdaArities: sheet.lambdaArities,
+    kept: sheet.tableFormulas ?? new Map<string, string>(),
+  };
   const entries = Array.from({ length: rows }, (_, row) =>
-    Array.from({ length: width(row) }, (__, col) => ({ row, col, cell: xlsxCellAt(sheet, tables, row, col) })),
+    Array.from({ length: width(row) }, (__, col) => ({ row, col, cell: xlsxCellAt(sheet, answerAreas, row, col) })),
   ).flat();
   const filled = entries.filter((entry): entry is { row: number; col: number; cell: XlsxCell } => entry.cell !== null);
   if (filled.length === 0) return { cells: {}, range: null };

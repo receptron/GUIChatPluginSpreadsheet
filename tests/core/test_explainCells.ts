@@ -4,7 +4,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { EXPLAIN_CELLS, EXPLAIN_PARTS, EXPLAIN_RANGE_COUNTED, EXPLAIN_READS, explainCells, explainCellsNote } from "../../src/core/explainCells.js";
-import { EXPLAIN_QUOTE_LIMIT, EXPLAIN_RANGE_VALUES, tableText } from "../../src/core/explainText.js";
+import { EXPLAIN_RANGE_VALUES, tableText } from "../../src/core/explainText.js";
+import { QUOTE_CHARACTER_LIMIT } from "../../src/core/cutText.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
 import { recordingName } from "../../src/core/partValues.js";
 import { loadCustomFunctions } from "../../src/engine/customFunctions.js";
@@ -123,8 +124,11 @@ describe("a cell asked about wrongly", () => {
   });
 
   it("is quoted only in part", () => {
-    const long = "x".repeat(EXPLAIN_QUOTE_LIMIT * 2);
-    assert.equal(explainOne(WORKBOOK, long), `"${"x".repeat(EXPLAIN_QUOTE_LIMIT)}…" is not one cell such as Summary!B4.`);
+    const long = "x".repeat(QUOTE_CHARACTER_LIMIT * 2);
+    assert.equal(
+      explainOne(WORKBOOK, long),
+      `"${"x".repeat(QUOTE_CHARACTER_LIMIT)}… [${QUOTE_CHARACTER_LIMIT} more characters]" is not one cell such as Summary!B4.`,
+    );
   });
 });
 
@@ -160,9 +164,9 @@ describe("the limits", () => {
   });
 
   it("show at most EXPLAIN_RANGE_VALUES of a range and cut long text", () => {
-    const rows = Array.from({ length: EXPLAIN_RANGE_VALUES + 3 }, (_, index) => [index === 0 ? "y".repeat(EXPLAIN_QUOTE_LIMIT + 5) : index]);
+    const rows = Array.from({ length: EXPLAIN_RANGE_VALUES + 3 }, (_, index) => [index === 0 ? "y".repeat(QUOTE_CHARACTER_LIMIT + 5) : index]);
     const text = explainOne([sheet("S", [...rows, ["=COUNTA(A:A)"]])], `A${rows.length + 1}`);
-    assert.match(text, new RegExp(`: "${"y".repeat(EXPLAIN_QUOTE_LIMIT)}…", 1, 2, 3, 4, …\\.$`));
+    assert.match(text, new RegExp(`: "${"y".repeat(QUOTE_CHARACTER_LIMIT)}… \\[5 more characters\\]", 1, 2, 3, 4, …\\.$`));
   });
 });
 
@@ -215,7 +219,7 @@ describe("the reply", () => {
   });
 });
 
-const baseSeed = Number(process.env.EXPLAIN_SEED ?? Date.now() % 1_000_000);
+const baseSeed = Number(process.env["EXPLAIN_SEED"] ?? Date.now() % 1_000_000);
 const CALLS = [
   "SUM(A1:A4)",
   "AVERAGE(A1:A4)",

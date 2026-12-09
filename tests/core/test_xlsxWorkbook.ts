@@ -2,6 +2,9 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { MAX_XLSX_CELLS, rowsWithin, workbookImport, type StoredXlsxWorkbook } from "../../src/core/xlsxWorkbook.js";
 import { readBook, xlsxBytes } from "./xlsxBooks.js";
+import { withWorkbookMerges } from "../../src/core/mergedCells.js";
+import { toEngineSheet } from "../../src/core/engineSheets.js";
+import { calculateSheet } from "../../src/engine/index.js";
 
 const book = (sheets: Record<string, Record<string, unknown>>, Workbook?: StoredXlsxWorkbook["Workbook"]): StoredXlsxWorkbook => ({
   SheetNames: Object.keys(sheets),
@@ -69,14 +72,22 @@ describe("workbookImport: a SheetJS workbook as sheets", () => {
     assert.equal(report.sheets[0]?.formulas, 1);
   });
 
-  it("keeps a legacy array formula at its top-left cell and counts it", () => {
+  it("keeps an array formula (Ctrl+Shift+Enter) at its top-left cell, with the range it answers", () => {
     const sheet = { C2: { t: "n", v: 123, f: "123", F: "C2:C5" }, C3: { t: "n", v: 123, F: "C2:C5" }, D1: { t: "n", v: 21, f: "SUM({1,2,3})", F: "D1" } };
-    const { sheets, report } = workbookImport(book({ S: sheet }));
+    const { sheets } = workbookImport(book({ S: sheet }));
     assert.deepEqual(sheets[0]?.data, [
       [null, null, null, { v: "=SUM({1,2,3})" }],
       [null, null, { v: "=123" }],
     ]);
-    assert.equal(report.sheets[0]?.legacyArrays, 1);
+    assert.deepEqual(sheets[0]?.arrayFormulas?.toSorted(), ["C2:C5", "D1"]);
+  });
+
+  it("records no range for a dynamic-array formula, a formula kept as its saved value, or a sheet without array formulas", () => {
+    const dynamic = { B1: { t: "n", v: 1, f: "SEQUENCE(2)", F: "B1:B2", D: true }, B2: { t: "n", v: 2, F: "B1:B2" } };
+    const kept = { A1: { t: "n", v: 3, f: "[1]Book!A1:A2", F: "A1:A2" }, A2: { t: "n", v: 4, F: "A1:A2" } };
+    const { sheets } = workbookImport(book({ D: dynamic, K: kept, P: { A1: { t: "n", v: 1 } } }));
+    sheets.forEach((sheet) => assert.equal("arrayFormulas" in sheet, false, sheet.name));
+    assert.deepEqual(sheets[1]?.data, [[{ v: 3 }], [{ v: 4 }]]);
   });
 
   it("moves the dates of a 1904 workbook to the 1900 calendar, and nothing else", () => {
@@ -101,6 +112,39 @@ describe("workbookImport: a SheetJS workbook as sheets", () => {
     const kept = Math.floor(MAX_XLSX_CELLS / COLUMNS);
     assert.equal(sheets[0]?.data.length, kept);
     assert.deepEqual(report.sheets[0] && { rows: report.sheets[0].rows, totalRows: report.sheets[0].totalRows }, { rows: kept, totalRows: ROWS });
+  });
+
+  it("keeps a sheet's merged cells, those below an uncut sheet's last value included", () => {
+    const merges = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: 3 } },
+      { s: { r: 9, c: 1 }, e: { r: 11, c: 1 } },
+    ];
+    const { sheets } = workbookImport(book({ Report: { A1: { t: "s", v: "Title" }, "!merges": merges }, Plain: { A1: { t: "n", v: 1 } } }));
+    assert.deepEqual(sheets, [
+      { name: "Report", data: [[{ v: "Title" }]], merges: ["A1:D1", "B10:B12"] },
+      { name: "Plain", data: [[{ v: 1 }]] },
+    ]);
+  });
+
+  it("keeps a sheet's array formula ranges beside its merged cells, and both still apply once the sheet is opened", () => {
+    const sheet = { A1: { t: "s", v: "Title" }, C2: { t: "n", v: 7, f: "7", F: "C2:C3" }, "!merges": [{ s: { r: 0, c: 0 }, e: { r: 0, c: 1 } }] };
+    const { sheets } = workbookImport(book({ S: sheet }));
+    assert.deepEqual(sheets[0], { name: "S", data: [[{ v: "Title" }], [null, null, { v: "=7" }]], arrayFormulas: ["C2:C3"], merges: ["A1:B1"] });
+    const merged = withWorkbookMerges(sheets).sheets;
+    assert.deepEqual([merged[0]?.arrayFormulas, merged[0]?.merges], [["C2:C3"], ["A1:B1"]]);
+    const engineSheets = merged.map(toEngineSheet);
+    const values = engineSheets[0] && calculateSheet(engineSheets[0], engineSheets, { skipFormatting: true }).data;
+    assert.equal(values?.[2]?.[2], 7, "the array formula still answers its whole range");
+  });
+
+  it("leaves out the merged cells below the rows a cut sheet loaded", () => {
+    const merges = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: 1 } },
+      { s: { r: MAX_XLSX_CELLS - 1, c: 0 }, e: { r: MAX_XLSX_CELLS, c: 0 } },
+      { s: { r: MAX_XLSX_CELLS, c: 0 }, e: { r: MAX_XLSX_CELLS, c: 1 } },
+    ];
+    const { sheets } = workbookImport(book({ Far: { A1: { t: "n", v: 1 }, A1048576: { t: "n", v: 2 }, "!merges": merges } }));
+    assert.deepEqual(sheets[0]?.merges, ["A1:B1", `A${MAX_XLSX_CELLS}:A${MAX_XLSX_CELLS + 1}`]);
   });
 
   it("counts only the formulas of the rows loaded", () => {
