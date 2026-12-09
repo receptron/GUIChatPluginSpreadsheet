@@ -3,6 +3,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { attributesOf, decodedEntities, holdsUncertainReference, htmlTable, shownText, styleText } from "../../src/vue/htmlTable.ts";
+import { seededRandom } from "../engine/seededRandom.ts";
+import { fragmentPair } from "./htmlFragmentPairs.ts";
 import { EXCEL_FRAGMENT, SHEETS_FRAGMENT } from "./clipboardFragments.ts";
 
 // Far above what placing a refused table takes once it stops early, far below what it took before.
@@ -247,5 +249,40 @@ describe("styleText", () => {
   it("is the text of every style block", () => {
     assert.equal(styleText("<style>.a{}</style><p><STYLE type=x>.b{}</STYLE>"), ".a{}\n.b{}");
     assert.equal(styleText("<p>none</p>"), "");
+  });
+
+  it("reads a style tag whole when a quoted value holds `>`, and ends the block at the next `</style>`", () => {
+    assert.equal(styleText('<style media="a>b">.x{}</style>'), ".x{}");
+    assert.equal(styleText("<style a='>'>.x{}</style >.y{}</style>"), ".x{}");
+    assert.equal(styleText("<style>\n<!--table\n.xl65{}\n-->\n</style>"), "\n<!--table\n.xl65{}\n-->\n");
+    assert.equal(styleText("<style>a<style>b</style>c"), "a<style>b");
+  });
+
+  it("opens no block from a comment, an attribute value or another element, nor one never closed", () => {
+    ["<!-- <style>.g{}</style> -->", '<p title="<style>.g{}</style>">t</p>', "<style-x>.g{}</style-x></style>", "<style>.g{}"].forEach((html) =>
+      assert.equal(styleText(html), "", html),
+    );
+  });
+
+  const seed = Number(process.env.HTML_FRAGMENT_SEED ?? Date.now() % 1_000_000);
+  const FRAGMENTS = 5000;
+  it(`reads each generated fragment as its plain writing, and as the style text written (seed ${seed})`, () => {
+    const random = seededRandom(seed);
+    Array.from({ length: FRAGMENTS }, () => fragmentPair(random)).forEach(({ raw, plain, css }) => {
+      assert.equal(styleText(raw), css.join("\n"), `seed ${seed}: ${raw}`);
+      assert.equal(styleText(plain), css.join("\n"), `seed ${seed}: ${plain}`);
+    });
+  });
+
+  // The time is asserted, as a test's timeout cannot stop code that never yields.
+  it("stays linear over style tags and quotes that never close", () => {
+    const REPEATS = 100_000;
+    const TIME_LIMIT_MS = 5000;
+    const started = performance.now();
+    ["<style>", "<style ", '<style a="', "<!--<style>", "<a ", "<!a"].forEach((unit) => {
+      assert.equal(styleText(unit.repeat(REPEATS)), "", unit);
+      assert.equal(htmlTable(unit.repeat(REPEATS)), null, unit);
+    });
+    assert.ok(performance.now() - started < TIME_LIMIT_MS, `took ${performance.now() - started} ms`);
   });
 });
