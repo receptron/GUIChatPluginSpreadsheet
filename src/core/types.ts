@@ -7,6 +7,7 @@
 
 /** Mirrors the engine's `StoredCellValue`. */
 import type { CustomFunctionSpec } from "../engine/customFunctionSpecs";
+import type { DefinedNameSpec } from "../engine/definedNames";
 
 export type SpreadsheetCellValue = string | number | boolean;
 
@@ -35,6 +36,10 @@ export interface SpreadsheetSheet {
   columns?: unknown;
   rows?: unknown;
   freeze?: unknown;
+  /** Names this sheet defines: workbook names any sheet's formulas use, and with `scope: "sheet"` its own (#1080). */
+  names?: DefinedNameSpec[];
+  /** `true`, or the ranges left unlocked on a protected sheet (sheetProtection.ts). */
+  protection?: unknown;
   /** Merged blocks, each an A1 range such as `A1:D1`: the block shows its top-left cell, and its other cells are blank (mergedCells.ts). */
   merges?: string[];
   /** Pivot tables drawn on the sheet, each recalculated from its source (pivotTables.ts). */
@@ -44,6 +49,8 @@ export interface SpreadsheetSheet {
   arrayFormulas?: string[];
   /** What-if data tables drawn into the sheet's cells, as Excel's Data Table dialog makes them (dataTables.ts). */
   dataTables?: unknown;
+  /** The workbook's reading settings, `{ locale, dateOrder }`, kept on its first sheet (workbookSettings.ts). */
+  settings?: unknown;
 }
 
 /** `sheets` is the workbook itself, or — when the host gave the plugin
@@ -97,6 +104,8 @@ export interface SpreadsheetArgs {
   }[];
   /** Sheets whose data the reply profiles: `true` for every sheet, or their names. */
   profile?: boolean | string[];
+  /** The workbook's locale and date order (workbookSettings.ts); a field null removes it. */
+  settings?: { locale?: string | null; dateOrder?: string | null };
 }
 
 /** One cell an edit writes: a cell object, a bare value, or null to leave the cell as it is. */

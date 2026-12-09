@@ -78,6 +78,8 @@ export const samples: ToolSample[] = [
             [{ v: "Monthly Payment" }, { v: "=PMT(B2/12, B3*12, -B1)", f: "$#,##0.00" }, { v: "" }, { v: 0.08, f: "0.00%" }, { v: "", f: "$#,##0.00" }],
             [{ v: "Total Interest" }, { v: "=B5*B3*12-B1", f: "$#,##0.00" }],
           ],
+          // The three inputs stay editable; the payment formulas are locked.
+          protection: { unlocked: ["B1:B3"] },
           dataTables: [{ range: "D1:E5", columnInput: "B2" }],
         },
       ],

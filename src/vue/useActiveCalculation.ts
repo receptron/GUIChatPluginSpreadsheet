@@ -6,7 +6,7 @@
 import { computed, type Ref } from "vue";
 import type { SpreadsheetSheet } from "../core/types";
 import { calculateSheet, prefersDayFirst } from "../engine";
-import { toEngineSheet } from "../core/engineSheets";
+import { engineSheetsOf } from "../core/engineSheets";
 import { calculateWith } from "../engine/customFunctions";
 import type { CalculatedSheet } from "../engine/types";
 import type { SpillArea } from "../engine/spillAreas";
@@ -22,7 +22,7 @@ export interface ActiveCalculationSources {
 
 export function useActiveCalculation({ resolvedSheets, activeSheetIndex, customFunctions, locale }: ActiveCalculationSources) {
   const calculateActive = (skipFormatting: boolean): Pick<CalculatedSheet, "data" | "spills"> => {
-    const sheets = resolvedSheets.value.map(toEngineSheet);
+    const sheets = engineSheetsOf(resolvedSheets.value);
     const sheet = sheets[activeSheetIndex.value];
     if (!sheet) return { data: [] };
     const options = { skipFormatting, preferDDMMYYYY: prefersDayFirst(locale.value) };

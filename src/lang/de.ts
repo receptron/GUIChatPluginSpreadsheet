@@ -26,6 +26,7 @@ const de: Messages = {
   invalidJsonAlert: (error) => `Ungültiges JSON-Format: ${error}`,
   unknownError: "Unbekannter Fehler",
   update: "Aktualisieren",
+  lockedCell: "Diese Zelle ist gesperrt: Das Blatt ist geschützt, und hier lassen sich nur seine nicht gesperrten Zellen bearbeiten.",
   stringType: "Zeichenkette",
   formulaType: "Formel",
   errorMeanings: {
@@ -51,7 +52,8 @@ const de: Messages = {
   replaceAll: "Alle ersetzen",
   matchCase: "Groß-/Kleinschreibung",
   entireCell: "Gesamter Zellinhalt",
-  replaceDone: (replaced, refused) => `${replaced} ersetzt${refused > 0 ? `; ${refused} Formel(n) unverändert, da das Ergebnis nicht lesbar wäre` : ""}`,
+  replaceDone: (replaced, refused, locked) =>
+    `${replaced} ersetzt${refused > 0 ? `; ${refused} Formel(n) unverändert, da das Ergebnis nicht lesbar wäre` : ""}${locked > 0 ? `; ${locked} gesperrte Zelle(n) unverändert, da das Blatt geschützt ist` : ""}`,
   findPosition: (current, total) => `${current} von ${total}`,
   findNoMatch: "Keine Treffer",
   sortedNotice: (column, direction) =>
@@ -65,6 +67,11 @@ const de: Messages = {
   filterBlank: "(Leer)",
   filterMore: (count) => `${count} weitere; tippen, um die Liste einzugrenzen`,
   filterDone: "Fertig",
+  fillDown: "Nach unten ausfüllen",
+  fillRight: "Nach rechts ausfüllen",
+  fillSeries: "Reihe ausfüllen",
+  pasteTooLarge: (cells, max) => `Die Zwischenablage enthält ${cells} Zellen; eingefügt werden höchstens ${max}.`,
+  lockedBlock: "Einige dieser Zellen sind gesperrt: Das Blatt ist geschützt, daher wurde nichts eingefügt oder ausgefüllt.",
   mergedRowsNoSort: "Dieses Blatt hat über Zeilen verbundene Zellen, daher können seine Zeilen nicht sortiert oder gefiltert werden.",
   addSheet: "Blatt hinzufügen",
   sheetMenu: (name) => `Blattoptionen: ${name}`,

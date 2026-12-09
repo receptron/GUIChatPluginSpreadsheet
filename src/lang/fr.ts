@@ -25,6 +25,7 @@ const fr: Messages = {
   invalidJsonAlert: (error) => `Format JSON non valide : ${error}`,
   unknownError: "Erreur inconnue",
   update: "Mettre à jour",
+  lockedCell: "Cette cellule est verrouillée : la feuille est protégée et seules ses cellules déverrouillées peuvent être modifiées ici.",
   stringType: "Texte",
   formulaType: "Formule",
   errorMeanings: {
@@ -50,8 +51,8 @@ const fr: Messages = {
   replaceAll: "Tout remplacer",
   matchCase: "Respecter la casse",
   entireCell: "Cellule entière",
-  replaceDone: (replaced, refused) =>
-    `${replaced} remplacée(s)${refused > 0 ? ` ; ${refused} formule(s) laissée(s) telles quelles, le résultat étant illisible` : ""}`,
+  replaceDone: (replaced, refused, locked) =>
+    `${replaced} remplacée(s)${refused > 0 ? ` ; ${refused} formule(s) laissée(s) telles quelles, le résultat étant illisible` : ""}${locked > 0 ? ` ; ${locked} cellule(s) verrouillée(s) laissée(s) telles quelles, la feuille étant protégée` : ""}`,
   findPosition: (current, total) => `${current} sur ${total}`,
   findNoMatch: "Aucun résultat",
   sortedNotice: (column, direction) =>
@@ -65,6 +66,11 @@ const fr: Messages = {
   filterBlank: "(Vides)",
   filterMore: (count) => `${count} de plus ; tapez pour réduire la liste`,
   filterDone: "Terminé",
+  fillDown: "Recopier vers le bas",
+  fillRight: "Recopier à droite",
+  fillSeries: "Remplir une série",
+  pasteTooLarge: (cells, max) => `Le presse-papiers contient ${cells} cellules ; un collage en prend au plus ${max}.`,
+  lockedBlock: "Certaines de ces cellules sont verrouillées : la feuille est protégée, rien n’a donc été collé ni recopié.",
   mergedRowsNoSort: "Cette feuille a des cellules fusionnées sur plusieurs lignes : ses lignes ne peuvent pas être triées ni filtrées.",
   addSheet: "Ajouter une feuille",
   sheetMenu: (name) => `Options de la feuille : ${name}`,

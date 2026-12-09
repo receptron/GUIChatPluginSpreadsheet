@@ -5,9 +5,12 @@
 import { withSheetChange, type SheetChange } from "../engine/sheetReferenceEdit";
 import { withRuleFormulasRewritten } from "./conditionalFormatRewrite";
 import { withFormulasRewritten } from "./formulaRewrite";
+import { definitionBody, isDefinedNameSpec, isFormulaDefinition, type DefinedNameSpec } from "../engine/definedNames";
+import { withSheetOnReferences } from "../engine/sheetlessReferences";
 import { pivotsAfterSheetChange } from "./pivotShift";
 import { sheetNameProblem } from "./sheetNameRules";
 import type { SpreadsheetSheet } from "./types";
+import { withSettingsKeptFirst } from "./workbookSettings";
 
 const NEW_SHEET_STEM = "Sheet";
 
@@ -22,7 +25,7 @@ export function newSheetName(names: readonly string[]): string {
 export function withSheetAdded(sheets: readonly SpreadsheetSheet[], after: number): { sheets: SpreadsheetSheet[]; index: number } {
   const index = Math.min(Math.max(after + 1, 0), sheets.length);
   const added: SpreadsheetSheet = { name: newSheetName(sheets.map((sheet) => sheet.name)), data: [] };
-  return { sheets: [...sheets.slice(0, index), added, ...sheets.slice(index)], index };
+  return { sheets: withSettingsKeptFirst(sheets, [...sheets.slice(0, index), added, ...sheets.slice(index)]), index };
 }
 
 const namesOf = (sheets: readonly SpreadsheetSheet[]): string[] => sheets.map((sheet) => sheet.name);
@@ -66,13 +69,30 @@ function withFunctionsInherited(remaining: SpreadsheetSheet[], deleted: Spreadsh
   return remaining.with(heir, { ...kept, functions: [...(kept.functions ?? []), ...deleted.functions] });
 }
 
+/** `sheet` with the references its names' definitions write without a sheet put on it, so they still name it once it is gone. */
+function withNamesOnItsCells(sheet: SpreadsheetSheet): SpreadsheetSheet {
+  if (!Array.isArray(sheet.names)) return sheet;
+  const qualified = (spec: DefinedNameSpec): DefinedNameSpec =>
+    isFormulaDefinition(spec.refersTo) ? { ...spec, refersTo: `=${withSheetOnReferences(definitionBody(spec.refersTo), sheet.name)}` } : spec;
+  return { ...sheet, names: sheet.names.map((entry) => (isDefinedNameSpec(entry) ? qualified(entry) : entry)) };
+}
+
+/** The remaining sheets, the deleted sheet's workbook names carried onto its heir; its own sheet names go with it, as in Excel. */
+function withNamesInherited(remaining: SpreadsheetSheet[], deleted: SpreadsheetSheet, heir: number): SpreadsheetSheet[] {
+  const kept = remaining[heir];
+  const carried = Array.isArray(deleted.names) ? deleted.names.filter((entry) => isDefinedNameSpec(entry) && entry.scope !== "sheet") : [];
+  if (carried.length === 0 || kept === undefined) return remaining;
+  return remaining.with(heir, { ...kept, names: [...(Array.isArray(kept.names) ? kept.names : []), ...carried] });
+}
+
 /** The workbook without the sheet at `index`, references to it `#REF!`, or why it cannot be (the last sheet stays). */
 export function withSheetDeleted(sheets: readonly SpreadsheetSheet[], index: number): SpreadsheetSheet[] | string {
   const sheet = sheets[index];
   if (sheet === undefined) return "there is no such sheet";
   if (sheets.length === 1) return "a workbook keeps at least one sheet";
-  const remaining = rewritten(sheets, { kind: "delete", sheet: sheet.name }).filter((_, position) => position !== index);
-  return withFunctionsInherited(remaining, sheet, heirIndex(index));
+  const all = rewritten(sheets.with(index, withNamesOnItsCells(sheet)), { kind: "delete", sheet: sheet.name });
+  const remaining = all.filter((_, position) => position !== index);
+  return withSettingsKeptFirst(sheets, withNamesInherited(withFunctionsInherited(remaining, sheet, heirIndex(index)), all[index] ?? sheet, heirIndex(index)));
 }
 
 /** The workbook with the sheet at `from` moved to position `to`; formulas are unchanged. */
@@ -80,5 +100,5 @@ export function withSheetMoved(sheets: readonly SpreadsheetSheet[], from: number
   const sheet = sheets[from];
   if (sheet === undefined || to < 0 || to >= sheets.length || from === to) return [...sheets];
   const without = sheets.filter((_, position) => position !== from);
-  return [...without.slice(0, to), sheet, ...without.slice(to)];
+  return withSettingsKeptFirst(sheets, [...without.slice(0, to), sheet, ...without.slice(to)]);
 }

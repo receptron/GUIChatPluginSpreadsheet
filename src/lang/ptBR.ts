@@ -25,6 +25,7 @@ const ptBR: Messages = {
   invalidJsonAlert: (error) => `Formato JSON inválido: ${error}`,
   unknownError: "Erro desconhecido",
   update: "Atualizar",
+  lockedCell: "Esta célula está bloqueada: a planilha está protegida e aqui só as células desbloqueadas podem ser editadas.",
   stringType: "Texto",
   formulaType: "Fórmula",
   errorMeanings: {
@@ -50,8 +51,8 @@ const ptBR: Messages = {
   replaceAll: "Substituir tudo",
   matchCase: "Diferenciar maiúsculas",
   entireCell: "Célula inteira",
-  replaceDone: (replaced, refused) =>
-    `${replaced} substituída(s)${refused > 0 ? `; ${refused} fórmula(s) mantida(s), pois o resultado não seria legível` : ""}`,
+  replaceDone: (replaced, refused, locked) =>
+    `${replaced} substituída(s)${refused > 0 ? `; ${refused} fórmula(s) mantida(s), pois o resultado não seria legível` : ""}${locked > 0 ? `; ${locked} célula(s) bloqueada(s) mantida(s), pois a planilha está protegida` : ""}`,
   findPosition: (current, total) => `${current} de ${total}`,
   findNoMatch: "Nenhum resultado",
   sortedNotice: (column, direction) =>
@@ -65,6 +66,11 @@ const ptBR: Messages = {
   filterBlank: "(Vazias)",
   filterMore: (count) => `Mais ${count}; digite para restringir a lista`,
   filterDone: "Concluir",
+  fillDown: "Preencher abaixo",
+  fillRight: "Preencher à direita",
+  fillSeries: "Preencher série",
+  pasteTooLarge: (cells, max) => `A área de transferência tem ${cells} células; uma colagem aceita no máximo ${max}.`,
+  lockedBlock: "Algumas destas células estão bloqueadas: a planilha está protegida, então nada foi colado nem preenchido.",
   mergedRowsNoSort: "Esta planilha tem células mescladas entre linhas, então suas linhas não podem ser classificadas nem filtradas.",
   addSheet: "Adicionar planilha",
   sheetMenu: (name) => `Opções da planilha: ${name}`,

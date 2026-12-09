@@ -51,6 +51,11 @@ export const SELECTION_STATUS_CLASSES = "flex flex-wrap justify-end gap-x-4 gap-
 
 export const SELECTION_VALUE_CLASSES = "font-semibold text-[var(--ss-text)]";
 
+/** The fill buttons at the start of the selection's status line. */
+export const FILL_ACTIONS_CLASSES = "mr-auto flex gap-1";
+
+export const FILL_BUTTON_CLASSES = `h-6 rounded border border-[var(--ss-border)] bg-[var(--ss-bg)] px-2 text-[var(--ss-text)] hover:bg-[var(--ss-bg-hover)] ${FOCUS_RING}`;
+
 /** The find box in the title row. */
 export const FIND_CLASSES = "ml-auto flex shrink items-center gap-2 min-w-0";
 
@@ -131,6 +136,8 @@ export const FORM_INPUT_CLASSES = `flex-1 min-w-[120px] h-8 px-2.5 border border
 const MINI_BUTTON = "border-none rounded-md cursor-pointer font-medium transition-colors duration-150";
 
 export const SAVE_BUTTON_CLASSES = `${MINI_BUTTON} h-8 px-3 text-[13px] bg-[var(--ss-button-bg)] text-[var(--ss-on-accent)] hover:bg-[var(--ss-button-bg-hover)]`;
+
+export const LOCKED_NOTICE_CLASSES = "m-0 flex items-center gap-1.5 px-4 pb-2 text-[13px] text-[var(--ss-notice-text)]";
 
 export const CANCEL_BUTTON_CLASSES = `${MINI_BUTTON} h-8 w-8 text-[1.1rem] leading-none bg-transparent text-[var(--ss-muted)] hover:text-[var(--ss-text)] hover:bg-[var(--ss-bg-hover)]`;
 

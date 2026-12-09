@@ -25,6 +25,7 @@ const en: Messages = {
   invalidJsonAlert: (error) => `Invalid JSON format: ${error}`,
   unknownError: "Unknown error",
   update: "Update",
+  lockedCell: "This cell is locked: the sheet is protected, and only its unlocked cells can be edited here.",
   stringType: "String",
   formulaType: "Formula",
   errorMeanings: {
@@ -50,8 +51,8 @@ const en: Messages = {
   replaceAll: "Replace all",
   matchCase: "Match case",
   entireCell: "Entire cell",
-  replaceDone: (replaced, refused) =>
-    `Replaced ${replaced} cell${replaced === 1 ? "" : "s"}${refused > 0 ? `; ${refused} formula${refused === 1 ? "" : "s"} left as written, as the result would not read` : ""}`,
+  replaceDone: (replaced, refused, locked) =>
+    `Replaced ${replaced} cell${replaced === 1 ? "" : "s"}${refused > 0 ? `; ${refused} formula${refused === 1 ? "" : "s"} left as written, as the result would not read` : ""}${locked > 0 ? `; ${locked} locked cell${locked === 1 ? "" : "s"} left as written, as the sheet is protected` : ""}`,
   findPosition: (current, total) => `${current} of ${total}`,
   findNoMatch: "No match",
   sortedNotice: (column, direction) =>
@@ -65,6 +66,11 @@ const en: Messages = {
   filterBlank: "(Blanks)",
   filterMore: (count) => `${count} more; type to narrow the list`,
   filterDone: "Done",
+  fillDown: "Fill down",
+  fillRight: "Fill right",
+  fillSeries: "Fill series",
+  pasteTooLarge: (cells, max) => `The clipboard holds ${cells} cells; a paste takes at most ${max}.`,
+  lockedBlock: "Some of these cells are locked: the sheet is protected, so nothing was pasted or filled.",
   mergedRowsNoSort: "This sheet has cells merged across rows, so its rows cannot be sorted or filtered.",
   addSheet: "Add sheet",
   sheetMenu: (name) => `Sheet options: ${name}`,
