@@ -58,8 +58,11 @@ as a matrix (both the Euclidean length). Any other ord `#VALUE!`.
 
 ## Algorithms
 
-- MSOLVE reuses MINVERSE's LU decomposition (scaled partial pivoting) per column of B.
-- MEIGEN: cyclic Jacobi on the matrix divided by its largest magnitude, rotating while an
+- MSOLVE reuses MINVERSE's LU decomposition (scaled partial pivoting) per column of B, on A and B
+  each shifted by a power of two that brings their largest entry into [1, 2): exact, so no pivot
+  changes its zeroness, and the elimination cannot overflow on finite entries near the largest
+  number (MINVERSE itself still can; that is outside this change).
+- MEIGEN: cyclic Jacobi on the matrix shifted the same way, rotating while an
   off-diagonal entry exceeds both ε·√|aₚₚaqq| and ε² times the matrix's size (below that it is
   rounding, and rotating it only shrinks it towards underflow, sweep after sweep: an exactly
   rank-one matrix hit the sweep limit without that floor), with a fixed sweep limit (`#NUM!` if
