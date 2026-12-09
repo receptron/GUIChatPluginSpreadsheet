@@ -111,7 +111,7 @@ function valueCellText(workbook: Workbook, sheet: number, row: number, col: numb
   return spilled ? `${name} = ${value}, part of a table a formula above or to the left spilled.` : `${name} = ${value}, a value, not a formula.`;
 }
 
-/** The note on a cell, as the reply quotes it whole (a person may have written it there), or "". */
+/** The note on a cell, as the reply quotes it (a person may have written it there), or "". */
 function noteOf(workbook: Workbook, sheet: number, row: number, col: number): string {
   const note = noteAt(readCellNotes(workbook.sheets[sheet]?.notes).notes, row, col);
   if (note === undefined) return "";
