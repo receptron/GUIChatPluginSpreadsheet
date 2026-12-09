@@ -7,18 +7,20 @@ const MONOSPACE = "font-[family-name:ui-monospace,SFMono-Regular,Consolas,'BIZ_U
 /** The table XLSX renders into the container: its cells, the column letters and row numbers
  *  (sheetHeadings.ts), the header row, alternate rows, hover, number alignment (numericCell.ts marks
  *  `.ss-num`), and the highlights cellHighlights.ts puts on cells and headings. The letters, the row
- *  numbers and the sheet's first row stay in view while the table scrolls. */
+ *  numbers, the sheet's first row and the rows and columns it freezes stay in view while the table scrolls. */
 export const TABLE_CLASSES = [
   "overflow-auto max-h-[70vh] rounded-lg border border-[var(--ss-border)] bg-[var(--ss-bg)]",
   "[&_table]:w-full [&_table]:border-separate [&_table]:border-spacing-0 [&_table]:text-[13px] [&_table]:leading-5",
   "[&_td]:border-b [&_td]:border-r [&_td]:border-[var(--ss-grid)] [&_td]:px-3 [&_td]:py-1.5 [&_td]:text-left [&_td]:whitespace-nowrap [&_td]:text-[var(--ss-text-2)]",
   "[&_td:last-child]:border-r-0 [&_tr:last-child_td]:border-b-0",
-  "[&_tbody_tr:first-child_td]:sticky [&_tbody_tr:first-child_td]:top-6 [&_tbody_tr:first-child_td]:z-[1] [&_tbody_tr:first-child_td]:bg-[var(--ss-bg-header)] [&_tbody_tr:first-child_td]:font-semibold [&_tbody_tr:first-child_td]:text-[var(--ss-text)] [&_tbody_tr:first-child_td]:border-b-[var(--ss-border)]",
+  "[&_tbody_tr:first-child_td]:sticky [&_tbody_tr:first-child_td]:top-6 [&_tbody_tr:first-child_td]:z-[2] [&_tbody_tr:first-child_td]:bg-[var(--ss-bg-header)] [&_tbody_tr:first-child_td]:font-semibold [&_tbody_tr:first-child_td]:text-[var(--ss-text)] [&_tbody_tr:first-child_td]:border-b-[var(--ss-border)]",
   // Column letters stay at the top, row numbers at the left, the corner in both; each heading is opaque so cells scroll under it.
+  // The rows and columns a sheet freezes are pinned too (frozenPanes.ts), opaque, between the cells and the headings.
+  "[&_td.ss-pinned-row]:bg-[var(--ss-bg)] [&_td.ss-pinned-col]:bg-[var(--ss-bg)]",
   "[&_th]:sticky [&_th]:bg-[var(--ss-bg-header)] [&_th]:border-[var(--ss-grid)] [&_th]:text-center [&_th]:text-[11px] [&_th]:font-medium [&_th]:tabular-nums [&_th]:text-[var(--ss-muted)] [&_th]:select-none",
-  "[&_thead_th]:top-0 [&_thead_th]:z-[3] [&_thead_th]:h-6 [&_thead_th]:border-b [&_thead_th]:border-r [&_thead_th]:border-b-[var(--ss-border)]",
-  "[&_tbody_th]:left-0 [&_tbody_th]:z-[2] [&_tbody_tr:first-child_th]:top-6 [&_tbody_tr:first-child_th]:z-[3] [&_tbody_th]:w-px [&_tbody_th]:min-w-9 [&_tbody_th]:px-2 [&_tbody_th]:border-b [&_tbody_th]:border-r [&_tbody_th]:border-r-[var(--ss-border)] [&_tbody_tr:last-child_th]:border-b-0",
-  "[&_th.ss-corner]:left-0 [&_th.ss-corner]:z-[4] [&_th.ss-corner]:w-px [&_th.ss-corner]:min-w-9 [&_th:last-child]:border-r-0",
+  "[&_thead_th]:top-0 [&_thead_th]:z-[5] [&_thead_th]:h-6 [&_thead_th]:border-b [&_thead_th]:border-r [&_thead_th]:border-b-[var(--ss-border)]",
+  "[&_tbody_th]:left-0 [&_tbody_th]:z-[4] [&_tbody_tr:first-child_th]:top-6 [&_tbody_tr:first-child_th]:z-[5] [&_tbody_th]:w-px [&_tbody_th]:min-w-9 [&_tbody_th]:px-2 [&_tbody_th]:border-b [&_tbody_th]:border-r [&_tbody_th]:border-r-[var(--ss-border)] [&_tbody_tr:last-child_th]:border-b-0",
+  "[&_th.ss-corner]:left-0 [&_th.ss-corner]:z-[7] [&_th.ss-corner]:w-px [&_th.ss-corner]:min-w-9 [&_th:last-child]:border-r-0",
   // A column letter sorts the view on click (sortView.ts); the sorted one shows its direction.
   "[&_thead_th[id]]:cursor-pointer [&_thead_th[id]:hover]:text-[var(--ss-text)] [&_th.ss-sorted]:text-[var(--ss-accent)] [&_th.ss-sorted]:font-semibold [&_th.ss-sorted-ascending]:after:content-['_▲'] [&_th.ss-sorted-descending]:after:content-['_▼']",
   // Each column letter carries a filter button at its right (filterView.ts); a filtered column's shows a funnel in the accent.
@@ -34,6 +36,10 @@ export const TABLE_CLASSES = [
   "[&_.ss-spark-line]:stroke-[var(--ss-spark)] [&_.ss-spark-column]:fill-[var(--ss-spark)] [&_.ss-spark-bar1]:fill-[var(--ss-spark)] [&_.ss-spark-bar2]:fill-[var(--ss-spark-2)] [&_.ss-spark-axis]:stroke-[var(--ss-muted)]",
   // An error value (errorCells.ts) reads as one, with its reason on hover; the editing and referenced highlights still win.
   "[&_td.ss-error]:bg-[var(--ss-error-bg)] [&_td.ss-error]:text-[var(--ss-error-text)] [&_td.ss-error]:font-medium [&_td.ss-error]:cursor-help",
+  // A noted cell (noteCells.ts) has Excel's corner triangle; relative only where the first row's sticky does not already position it.
+  "[&_td[data-note]]:relative [&_td[data-note]]:after:absolute [&_td[data-note]]:after:top-0 [&_td[data-note]]:after:right-0 [&_td[data-note]]:after:content-[''] [&_td[data-note]]:after:border-t-[7px] [&_td[data-note]]:after:border-l-[7px] [&_td[data-note]]:after:border-t-[var(--ss-note)] [&_td[data-note]]:after:border-l-transparent",
+  // A cell whose value breaks its data validation (useValidation.ts) is circled, as Excel's Circle Invalid Data does.
+  "[&_td[data-invalid]]:outline-2 [&_td[data-invalid]]:outline-dashed [&_td[data-invalid]]:outline-[var(--ss-error-text)] [&_td[data-invalid]]:-outline-offset-2",
   // Hover is marked important so it wins over the alternate-row colour whichever Tailwind emits first.
   "[&_tr:nth-child(odd):not(:first-child)]:bg-[var(--ss-bg-zebra)] [&_tr:not(:first-child):hover]:bg-[var(--ss-bg-hover)]!",
   // Find marks every match and rings the current one.
@@ -48,6 +54,11 @@ export const TABLE_CLASSES = [
 export const SELECTION_STATUS_CLASSES = "flex flex-wrap justify-end gap-x-4 gap-y-0.5 px-1 pt-1.5 text-[12px] tabular-nums text-[var(--ss-muted)]";
 
 export const SELECTION_VALUE_CLASSES = "font-semibold text-[var(--ss-text)]";
+
+/** The fill buttons at the start of the selection's status line. */
+export const FILL_ACTIONS_CLASSES = "mr-auto flex gap-1";
+
+export const FILL_BUTTON_CLASSES = `h-6 rounded border border-[var(--ss-border)] bg-[var(--ss-bg)] px-2 text-[var(--ss-text)] hover:bg-[var(--ss-bg-hover)] ${FOCUS_RING}`;
 
 /** The find box in the title row. */
 export const FIND_CLASSES = "ml-auto flex shrink items-center gap-2 min-w-0";
@@ -86,6 +97,25 @@ export const FILTER_OPTION_CLASSES = "flex min-w-0 cursor-pointer items-center g
 
 export const FILTER_CHECKBOX_CLASSES = "h-[0.9rem] w-[0.9rem] shrink-0 cursor-pointer accent-[var(--ss-accent)]";
 
+/** The saved filter views' bar (FilterViewBar.vue): a picker, a name to save under, and its buttons. */
+export const VIEW_BAR_CLASSES = "mb-2 flex flex-wrap items-center gap-2 text-[13px] text-[var(--ss-text-2)]";
+
+export const VIEW_SELECT_CLASSES = `h-7 min-w-0 max-w-56 rounded-md border border-[var(--ss-border)] bg-[var(--ss-bg)] px-2 text-[13px] text-[var(--ss-text)] ${FOCUS_RING}`;
+
+export const VIEW_NAME_CLASSES = `h-7 w-40 min-w-0 px-2 border border-[var(--ss-border)] rounded-md bg-[var(--ss-bg)] text-[var(--ss-text)] text-[13px] placeholder:text-[var(--ss-muted)] ${FOCUS_RING}`;
+
+/** A slicer (SlicerBar.vue): its title, and a button per value, pressed while the value shows. */
+export const SLICER_CLASSES =
+  "mb-2 flex flex-wrap items-center gap-1.5 rounded-md border border-[var(--ss-border)] bg-[var(--ss-bg-subtle)] px-3 py-2 text-[13px]";
+
+export const SLICER_TITLE_CLASSES = "mr-1 font-semibold text-[var(--ss-text)]";
+
+export const SLICER_BUTTON_CLASSES = "h-7 max-w-48 truncate rounded-md border px-2 transition-colors";
+
+export const SLICER_SHOWN_CLASSES = "border-[var(--ss-accent)] bg-[var(--ss-button-bg)] text-[var(--ss-on-accent)]";
+
+export const SLICER_HIDDEN_CLASSES = "border-[var(--ss-border)] bg-[var(--ss-bg)] text-[var(--ss-muted)] hover:border-[var(--ss-accent)]";
+
 const SHEET_TAB = "h-7 px-3 rounded-md cursor-pointer text-[13px] font-medium transition-colors duration-150 border-none";
 
 /** A sheet tab in the segmented control above the table. */
@@ -118,6 +148,8 @@ export const EDITOR_CLASSES = `w-full h-[40vh] p-3 bg-[var(--ss-bg)] border bord
 export const APPLY_BUTTON_CLASSES =
   "h-8 px-4 border-none bg-[var(--ss-button-bg)] text-[var(--ss-on-accent)] rounded-md cursor-pointer text-[13px] font-semibold transition-colors duration-150 hover:bg-[var(--ss-button-bg-hover)] disabled:cursor-not-allowed disabled:opacity-45";
 
+export const CELL_ASIDE_CLASSES = "m-0 px-4 pb-2 text-[13px] text-[var(--ss-text-2)] whitespace-pre-wrap break-words";
+export const CELL_VERDICT_CLASSES = "m-0 px-4 pb-2 text-[13px] text-[var(--ss-error-text)] whitespace-pre-wrap break-words";
 export const CELL_REF_CLASSES = `${MONOSPACE} font-semibold text-[var(--ss-accent)] text-[13px] min-w-8`;
 
 export const RADIO_OPTION_CLASSES = "flex items-center gap-1 cursor-pointer text-[13px] text-[var(--ss-text-2)]";
@@ -129,6 +161,8 @@ export const FORM_INPUT_CLASSES = `flex-1 min-w-[120px] h-8 px-2.5 border border
 const MINI_BUTTON = "border-none rounded-md cursor-pointer font-medium transition-colors duration-150";
 
 export const SAVE_BUTTON_CLASSES = `${MINI_BUTTON} h-8 px-3 text-[13px] bg-[var(--ss-button-bg)] text-[var(--ss-on-accent)] hover:bg-[var(--ss-button-bg-hover)]`;
+
+export const LOCKED_NOTICE_CLASSES = "m-0 flex items-center gap-1.5 px-4 pb-2 text-[13px] text-[var(--ss-notice-text)]";
 
 export const CANCEL_BUTTON_CLASSES = `${MINI_BUTTON} h-8 w-8 text-[1.1rem] leading-none bg-transparent text-[var(--ss-muted)] hover:text-[var(--ss-text)] hover:bg-[var(--ss-bg-hover)]`;
 

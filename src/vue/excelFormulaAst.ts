@@ -156,6 +156,27 @@ export function childrenOf(node: FormulaNode): FormulaNode[] {
   }
 }
 
+/** `node` with each leaf under it (a node without children: a reference, a name, a constant) replaced by `leaf` of it. */
+export function withLeavesMapped(node: FormulaNode, leaf: (node: FormulaNode) => FormulaNode): FormulaNode {
+  const mapped = (child: FormulaNode): FormulaNode => withLeavesMapped(child, leaf);
+  switch (node.kind) {
+    case "call":
+      return { ...node, args: node.args.map(mapped) };
+    case "invoke":
+      return { ...node, callee: mapped(node.callee), args: node.args.map(mapped) };
+    case "prefix":
+    case "percent":
+    case "spill":
+      return { ...node, operand: mapped(node.operand) };
+    case "binary":
+      return { ...node, left: mapped(node.left), right: mapped(node.right) };
+    case "array":
+      return { ...node, rows: node.rows.map((row) => row.map(mapped)) };
+    default:
+      return leaf(node);
+  }
+}
+
 /** Every node of the tree, `root` first. Iterative, so a deep tree cannot overflow the stack. */
 export function nodesOf(root: FormulaNode): FormulaNode[] {
   const nodes: FormulaNode[] = [];

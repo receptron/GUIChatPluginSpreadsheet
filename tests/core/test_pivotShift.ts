@@ -94,7 +94,7 @@ describe("pivotsAfterSheetChange", () => {
 
 // ---- through the workbook edits, calculated ----
 
-const cellsOf = (rows: readonly (readonly (string | number)[])[]): StorableCell[][] => rows.map((row) => row.map((value) => value));
+const cellsOf = (rows: readonly (readonly (string | number | boolean)[])[]): StorableCell[][] => rows.map((row) => row.map((value) => value));
 const book = (pivots: unknown, dataAt = 0): SpreadsheetSheet[] => [
   { name: "Data", data: [...Array.from({ length: dataAt }, (): StorableCell[] => []), ...cellsOf(SALES)] },
   { name: "P", data: [], pivots },
@@ -143,7 +143,7 @@ describe("withAxisChange, withSheetRenamed and withSheetDeleted with pivots", ()
 
 const ROUNDS = 40;
 const SPAN = 6;
-const baseSeed = Number(process.env.PIVOT_SHIFT_SEED ?? Date.now() % 1_000_000);
+const baseSeed = Number(process.env["PIVOT_SHIFT_SEED"] ?? Date.now() % 1_000_000);
 
 const between = (random: Random, low: number, high: number): number => low + Math.floor(random() * (high - low + 1));
 const SOURCE_COLS = SALES[0]?.length ?? 0;
