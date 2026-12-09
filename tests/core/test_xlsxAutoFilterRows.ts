@@ -24,7 +24,7 @@ const hiddenAmong = (rows: readonly number[]) => (row: number) => rows.includes(
 describe("autoFilterView", () => {
   it("keeps the texts of the rows the file shows and every text equal to a listed value ignoring case", () => {
     const columns: AutoFilterColumn[] = [{ col: 0, values: ["EAST", "West"] }];
-    const { filters, hidden } = autoFilterView(TEXTS, columns, hiddenAmong([4]));
+    const { filters, hidden } = autoFilterView(TEXTS, [], columns, hiddenAmong([4]));
     assert.deepEqual(filters, [{ col: 0, shown: ["West", "east", "East"] }]);
     assert.deepEqual(hidden, [4]);
   });
@@ -34,7 +34,7 @@ describe("autoFilterView", () => {
       { col: 0, values: ["West", "North"] },
       { col: 1, values: ["a"] },
     ];
-    const { filters, hidden } = autoFilterView(TEXTS, columns, hiddenAmong([2, 3, 4, 5]));
+    const { filters, hidden } = autoFilterView(TEXTS, [], columns, hiddenAmong([2, 3, 4, 5]));
     assert.deepEqual(filters, [
       { col: 0, shown: ["West", "North"] },
       { col: 1, shown: ["a"] },
@@ -43,23 +43,23 @@ describe("autoFilterView", () => {
   });
 
   it("keeps a blank row when the file lists blanks, and a row too short to reach the column reads as blank", () => {
-    const { filters, hidden } = autoFilterView([["H", "I"], ["x"], ["y", "z"]], [{ col: 1, values: [""] }], hiddenAmong([2]));
+    const { filters, hidden } = autoFilterView([["H", "I"], ["x"], ["y", "z"]], [], [{ col: 1, values: [""] }], hiddenAmong([2]));
     assert.deepEqual(filters, [{ col: 1, shown: [""] }]);
     assert.deepEqual(hidden, [2]);
   });
 
   it("shows a row the file shows even when the file's list leaves its value out", () => {
-    const { filters, hidden } = autoFilterView(TEXTS, [{ col: 0, values: ["2024/1/15"] }], hiddenAmong([2, 3]));
+    const { filters, hidden } = autoFilterView(TEXTS, [], [{ col: 0, values: ["2024/1/15"] }], hiddenAmong([2, 3]));
     assert.deepEqual(filters, [{ col: 0, shown: ["West", "North"] }]);
     assert.deepEqual(hidden, [2, 3]);
   });
 
   it("never hides the header or a row past the texts, and keeps nothing when the file hides every row and lists nothing there", () => {
-    const { filters, hidden } = autoFilterView(TEXTS, [{ col: 0, values: [] }], () => true);
+    const { filters, hidden } = autoFilterView(TEXTS, [], [{ col: 0, values: [] }], () => true);
     assert.deepEqual(filters, [{ col: 0, shown: [] }]);
     assert.deepEqual(hidden, [1, 2, 3, 4, 5]);
     assert.deepEqual(
-      autoFilterView([], [{ col: 0, values: ["x"] }], () => true),
+      autoFilterView([], [], [{ col: 0, values: ["x"] }], () => true),
       { filters: [{ col: 0, shown: [] }], hidden: [] },
     );
   });
@@ -94,7 +94,7 @@ describe("autoFilterView over generated sheets", () => {
       const byExcel = excelHides(texts, columns);
       const byHand = new Set(texts.map((__, row) => row).filter((row) => row > 0 && random() < 0.2));
       const fileHides = new Set([...byExcel, ...byHand]);
-      const { filters, hidden } = autoFilterView(texts, columns, (row) => fileHides.has(row));
+      const { filters, hidden } = autoFilterView(texts, [], columns, (row) => fileHides.has(row));
       const label = `case ${index}: ${JSON.stringify({ texts, columns, fileHides: [...fileHides] })}`;
       assert.ok(
         hidden.every((row) => fileHides.has(row)),
@@ -102,7 +102,7 @@ describe("autoFilterView over generated sheets", () => {
       );
       assert.deepEqual(
         hidden,
-        [...rowsHiddenByFilters(texts, filters)].toSorted((a, b) => a - b),
+        [...rowsHiddenByFilters(texts, filters, [])].toSorted((a, b) => a - b),
         label,
       );
       [...byExcel].forEach((row) => assert.ok(byHand.has(row) || hidden.includes(row), label));

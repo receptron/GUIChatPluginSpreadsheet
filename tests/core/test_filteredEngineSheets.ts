@@ -48,10 +48,14 @@ describe("rowsFilteredOut", () => {
   it("matches each sheet's filters against its texts, reading the texts only of a sheet with filters", () => {
     const read: number[] = [];
     const texts = [["Region"], ["West"], ["East"], ["West"]];
-    const rows = rowsFilteredOut([[{ col: 0, shown: ["West"] }], [], [{ col: 0, shown: [] }]], (index) => {
-      read.push(index);
-      return texts;
-    });
+    const rows = rowsFilteredOut(
+      [[{ col: 0, shown: ["West"] }], [], [{ col: 0, shown: [] }]],
+      (index) => {
+        read.push(index);
+        return texts;
+      },
+      () => [],
+    );
     assert.deepEqual(rows, [new Set([2]), undefined, new Set([1, 2, 3])]);
     assert.deepEqual(read, [0, 2]);
   });

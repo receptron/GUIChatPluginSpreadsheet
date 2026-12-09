@@ -2,6 +2,7 @@
 // AutoFilter and a Sheets filter view do. Only which rendered rows show changes: each cell keeps its
 // id, its row number and its stored value. The first row is the header and always shows.
 
+import type { ViewColumnFilter } from "../core/filterViews";
 import { columnToIndex } from "../engine/parser";
 import { escapeHtml } from "./htmlText";
 import { sortedRowOrder, withBodyRows } from "./sortView";
@@ -11,12 +12,23 @@ export type FilterState = ReadonlyMap<number, ReadonlySet<string>>;
 
 export const NO_FILTER: FilterState = new Map();
 
+/** A column's hidden texts set from a saved filter's condition, which remembers that filter until the column's menu
+ *  replaces the set, so the condition is what saving or downloading writes. */
+export class ConditionHiddenTexts extends Set<string> {
+  constructor(
+    texts: Iterable<string>,
+    readonly origin: ViewColumnFilter,
+  ) {
+    super(texts);
+  }
+}
+
 const textAt = (texts: readonly (readonly string[])[], row: number, col: number): string => texts[row]?.[col] ?? "";
 
-/** `filters` with `col` hiding `hidden`; an empty set takes the column's filter away. */
+/** `filters` with `col` hiding `hidden`; an empty set takes the column's filter away, unless a condition set it. */
 export function withColumnFilter(filters: FilterState, col: number, hidden: ReadonlySet<string>): FilterState {
   const next = new Map(filters);
-  if (hidden.size === 0) next.delete(col);
+  if (hidden.size === 0 && !(hidden instanceof ConditionHiddenTexts)) next.delete(col);
   else next.set(col, hidden);
   return next;
 }

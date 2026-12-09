@@ -1,19 +1,23 @@
 // A sheet's saved filter views, the one it opens with, and its slicers, as the workbook writes them. Row 1
 // is the header. A filter lists the texts whose rows show, as the card shows them, as Excel's autoFilter
-// lists the values it keeps. A part that cannot be read is left out and named, so a workbook is never
+// lists the values it keeps, and may hold a condition a row's value meets to show too (filterCondition.ts),
+// as Excel's custom filter. A part that cannot be read is left out and named, so a workbook is never
 // refused for its views.
 
 import { isRecord } from "../engine/guards";
 import { columnToIndex, indexToColumn } from "../engine/parser";
 import { EXCEL_SHEET } from "./errorOrigins";
+import type { ViewCondition } from "./filterCondition";
+import { readCondition, storedCondition } from "./filterConditionReading";
 import { readMerges, spansRows } from "./mergedCells";
 
 export type ViewSortDirection = "ascending" | "descending";
 
 export interface ViewColumnFilter {
   col: number;
-  /** The texts whose rows show; a row whose text is not here is hidden. */
+  /** The texts whose rows show; a row whose text is not here is hidden, unless it meets `condition`. */
   shown: readonly string[];
+  condition?: ViewCondition;
 }
 
 interface ViewSort {
@@ -63,15 +67,25 @@ type Reading<T> = { value: T; problem: null } | { value: null; problem: string }
 const read = <T>(value: T): Reading<T> => ({ value, problem: null });
 const refuse = (problem: string): Reading<never> => ({ value: null, problem });
 
+/** A filter's condition, none when it writes none. */
+function readFilterCondition(written: Record<string, unknown>, col: number): Reading<ViewCondition | null> {
+  if (written["condition"] === undefined) return read(null);
+  const condition = readCondition(written["condition"]);
+  return condition.value === null ? refuse(`column ${indexToColumn(col)}: ${condition.problem}`) : condition;
+}
+
 function readColumnFilter(written: unknown): Reading<ViewColumnFilter> {
   if (!isRecord(written)) return refuse(`filter ${shown(written)} is not { column, values }`);
   const col = viewColumn(written["column"]);
   if (col === null) return refuse(`column ${shown(written["column"])} is not a column such as B`);
-  const values = written["values"];
+  const condition = readFilterCondition(written, col);
+  if (condition.problem !== null) return condition;
+  // Beside a condition the texts are optional: the condition alone says which rows show.
+  const values = written["values"] === undefined && condition.value !== null ? [] : written["values"];
   // A number is refused, not turned to text: the card's text for it (`1E+21`, `0.3`) is not always JavaScript's.
   if (!Array.isArray(values) || !values.every((value) => typeof value === "string"))
     return refuse(`values ${shown(values)} of column ${indexToColumn(col)} are not a list of texts`);
-  return read({ col, shown: [...new Set(values)] });
+  return read({ col, shown: [...new Set(values)], ...(condition.value === null ? {} : { condition: condition.value }) });
 }
 
 function readSort(written: unknown): Reading<ViewSort | null> {
@@ -161,9 +175,15 @@ export function readSheetViews(fields: ViewFields): SheetViews {
   return { views, active: active.value, slicers, problems: [...viewProblems, ...(active.problem === null ? [] : [active.problem]), ...slicerProblems] };
 }
 
+/** A column's filter as the workbook writes it: its texts left out when a condition stands alone. */
+function storedFilter({ col, shown: values, condition }: ViewColumnFilter): Record<string, unknown> {
+  const texts = condition !== undefined && values.length === 0 ? {} : { values: [...values] };
+  return { column: indexToColumn(col), ...texts, ...(condition === undefined ? {} : { condition: storedCondition(condition) }) };
+}
+
 /** A view as the workbook writes it. */
 export function storedView({ name, filters, sort }: FilterView): Record<string, unknown> {
-  const written: Record<string, unknown> = { name, filters: filters.map(({ col, shown: values }) => ({ column: indexToColumn(col), values: [...values] })) };
+  const written: Record<string, unknown> = { name, filters: filters.map(storedFilter) };
   if (sort !== null) written["sort"] = { column: indexToColumn(sort.col), direction: sort.direction };
   return written;
 }

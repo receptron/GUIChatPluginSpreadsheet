@@ -11,6 +11,9 @@ const filterOf = (ref: string, columns: string): string => sheet(`<autoFilter re
 const values = (colId: number, inner: string, attributes = ""): string =>
   `<filterColumn colId="${colId}"><filters${attributes}>${inner}</filters></filterColumn>`;
 
+const custom = (inner: string, attributes = ""): string => `<filterColumn colId="1"><customFilters${attributes}>${inner}</customFilters></filterColumn>`;
+const columnsOf = (column: string) => sheetAutoFilterMarkup(filterOf("A1:C5", column))?.columns;
+
 describe("sheetAutoFilterMarkup", () => {
   it("reads value lists, a blank as the empty text, columns counted from the range's first column", () => {
     const markup = filterOf("B1:D9", values(0, '<filter val="West"/><filter val="a &amp; b"/>') + values(2, "", ' blank="1"'));
@@ -29,9 +32,13 @@ describe("sheetAutoFilterMarkup", () => {
     assert.deepEqual(sheetAutoFilterMarkup(markup), { columns: [{ col: 0, values: ["1", ""] }], lastRow: 2, problem: null });
   });
 
-  it("names every kind of filter that is not a value list", () => {
+  it("names every kind of filter that is neither a value list nor a custom filter it can read", () => {
     const kinds = [
-      '<customFilters><customFilter operator="greaterThan" val="2"/></customFilters>',
+      '<customFilters><customFilter operator="greaterThan" val="2"/><customFilter val="3"/><customFilter val="4"/></customFilters>',
+      '<customFilters><customFilter operator="between" val="2"/></customFilters>',
+      "<customFilters/>",
+      '<customFilters><customFilter val="2"/><top10 val="1"/></customFilters>',
+      '<customFilters><customFilter val="2"/></customFilters><filters><filter val="a"/></filters>',
       '<top10 val="3"/>',
       '<colorFilter dxfId="1"/>',
       '<iconFilter iconSet="3Arrows"/>',
@@ -44,6 +51,35 @@ describe("sheetAutoFilterMarkup", () => {
       const markup = filterOf("A1:C5", values(1, '<filter val="x"/>') + `<filterColumn colId="0">${kind}</filterColumn>`);
       assert.deepEqual(sheetAutoFilterMarkup(markup), { columns: null, problem: "criteria" }, kind);
     });
+  });
+
+  it("reads a value a filter codes as _xHHHH_ as the character it codes, in a value list and in a custom filter", () => {
+    assert.deepEqual(columnsOf(values(1, '<filter val="a_x0001_b"/>')), [{ col: 1, values: ["a\u0001b"] }]);
+    assert.deepEqual(columnsOf(custom('<customFilter val="a_x0001_b"/>')), [
+      { col: 1, values: [], condition: { first: { operator: "=", value: "a\u0001b" }, second: null } },
+    ]);
+  });
+
+  it("reads a custom filter's one or two tests, Excel's operator names, `equal` when none is given, and `and`", () => {
+    assert.deepEqual(columnsOf(custom('<customFilter operator="greaterThan" val="20"/>')), [
+      { col: 1, values: [], condition: { first: { operator: ">", value: "20" }, second: null } },
+    ]);
+    assert.deepEqual(columnsOf(custom('<customFilter val="a &amp; *"/><customFilter operator="notEqual"/>', ' and="1"')), [
+      {
+        col: 1,
+        values: [],
+        condition: { first: { operator: "=", value: "a & *" }, second: { join: "and", test: { operator: "<>", value: "" } } },
+      },
+    ]);
+    const names = { lessThan: "<", lessThanOrEqual: "<=", greaterThanOrEqual: ">=", equal: "=" };
+    Object.entries(names).forEach(([name, operator]) =>
+      assert.deepEqual(
+        columnsOf(custom(`<customFilter operator="${name}" val="1"/><customFilter val="2"/>`, ' and="0"'))?.[0]?.condition?.first.operator,
+        operator,
+        name,
+      ),
+    );
+    assert.equal(columnsOf(custom('<customFilter val="1"/><customFilter val="2"/>', ' and="0"'))?.[0]?.condition?.second?.join, "or");
   });
 
   it("names a column outside the range or with a colId that is not a count", () => {

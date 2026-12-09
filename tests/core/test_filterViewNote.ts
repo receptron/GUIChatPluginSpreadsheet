@@ -24,6 +24,7 @@ describe("filterViewNote", () => {
         }),
       ],
       () => TEXTS,
+      () => [],
     );
     assert.equal(
       note,
@@ -31,17 +32,64 @@ describe("filterViewNote", () => {
     );
   });
 
+  it("names each view's conditions and counts their rows from the values, read only for a view with a condition", () => {
+    const values = [
+      ["Region", "Margin"],
+      ["West", 0.3],
+      ["East", 0.1],
+      ["West", 0.3],
+    ];
+    const view = (condition: Record<string, unknown>) =>
+      sales({
+        filterViews: [
+          {
+            name: "Big",
+            filters: [
+              { column: "B", condition },
+              { column: "A", values: ["West"] },
+            ],
+          },
+        ],
+      });
+    assert.match(
+      filterViewNote(
+        [view({ operator: ">", value: "0.2", or: { operator: "=", value: "n*" } })],
+        () => TEXTS,
+        () => values,
+      ),
+      /"Big" \(shows 2 of 3 data rows; B > 0\.2 or = "n\*"\)/,
+    );
+    const read: string[] = [];
+    filterViewNote(
+      [sales({ filterViews: [{ name: "West", filters: [{ column: "A", values: ["West"] }] }] })],
+      () => TEXTS,
+      () => {
+        read.push("values");
+        return values;
+      },
+    );
+    assert.deepEqual(read, []);
+  });
+
   it("says nothing for sheets without views, and calculates no sheet then", () => {
     assert.equal(
-      filterViewNote([sales({})], () => {
-        throw new Error("not calculated");
-      }),
+      filterViewNote(
+        [sales({})],
+        () => {
+          throw new Error("not calculated");
+        },
+        () => [],
+      ),
       "",
     );
   });
 
   it("names a kept value no row shows, and the parts that could not be read", () => {
-    const note = filterViewNote([sales({ filterViews: [{ name: "Typo", filters: [{ column: "A", values: ["Wset"] }] }], slicers: "A" })], () => TEXTS);
+    const note = filterViewNote(
+      [sales({ filterViews: [{ name: "Typo", filters: [{ column: "A", values: ["Wset"] }] }], slicers: "A" })],
+      () => TEXTS,
+      () => [],
+    );
     assert.match(note, /"Typo" \(shows 0 of 3 data rows\)/);
     assert.match(
       note,
