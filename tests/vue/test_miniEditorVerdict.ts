@@ -19,6 +19,7 @@ function editorWith(reject: boolean) {
     persistSheets: async (sheets) => void saved.push(sheets),
     verdictOf,
     recordEdit: (_, after) => void recorded.push(after),
+    drawnGrid: () => ({ rows: 1, cols: 1 }),
   });
   editor.openMiniEditor(0, 0);
   return { editor, saved, recorded };
