@@ -7,6 +7,7 @@ import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import { isDateFormat } from "../engine/formatter";
 import { parseSingleCellRef, type CellCoord } from "../engine/formulaRefs";
 import { importedCell, type ImportedCell, type StoredXlsxCell } from "./xlsxCellImport";
+import { importedMerges } from "./xlsxMerges";
 import type { FormulaBlocker, TablesKept } from "./xlsxFormulaImport";
 import type { SpreadsheetCell, SpreadsheetSheet } from "./types";
 
@@ -141,7 +142,7 @@ function sheetRows(placed: readonly PlacedCell[]): { data: (SpreadsheetCell | nu
   return { data, totalRows };
 }
 
-/** One worksheet as a sheet (an empty one as one empty row), with its line of the report and the formulas it kept as values. */
+/** One worksheet as a sheet (an empty one as one empty row) with its merged cells, with its line of the report and the formulas it kept as values. */
 function importedSheet(sheet: Record<string, unknown>, hidden: boolean, reading: SheetReading): ImportedSheet {
   const name = reading.sheet;
   const placed = placedCells(sheet, reading);
@@ -156,9 +157,11 @@ function importedSheet(sheet: Record<string, unknown>, hidden: boolean, reading:
     hidden,
   };
   const blocked = loaded.flatMap(({ imported }) => (imported.blocker === undefined ? [] : [imported]));
+  const merges = importedMerges(sheet["!merges"], data.length < totalRows ? data.length : EXCEL_ROWS);
   const arrayFormulas = loaded.flatMap(({ arrayRange }) => (arrayRange === null ? [] : [arrayRange]));
   const cells = { name, data: data.length === 0 ? [[]] : data, ...hiddenAxesOf(sheet) };
-  return { sheet: arrayFormulas.length === 0 ? cells : { ...cells, arrayFormulas }, report, blocked };
+  const withArrays = arrayFormulas.length === 0 ? cells : { ...cells, arrayFormulas };
+  return { sheet: merges.length === 0 ? withArrays : { ...withArrays, merges }, report, blocked };
 }
 
 /** The workbook's own defined names (not Excel's built-in `_xlnm.` ones); an entry a malformed file left without a name is skipped. */

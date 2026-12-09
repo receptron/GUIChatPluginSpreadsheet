@@ -5,11 +5,15 @@ import { pick, seededRandom, type Random } from "../engine/seededRandom.ts";
 
 const SHEET = "xl/worksheets/sheet1.xml";
 const ELEMENTS: readonly (readonly [feature: string, markup: string])[] = [
-  ["merged cells", '<mergeCells count="1"><mergeCell ref="A1:B1"/></mergeCells>'],
   ["conditional formatting", '<x:conditionalFormatting sqref="A1"><x:cfRule type="expression" priority="1"/></x:conditionalFormatting>'],
   ["data validation", '<dataValidations count="1"><dataValidation type="list" sqref="A1"/></dataValidations>'],
 ];
-const NEUTRAL = ['<sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData>', "<sheetViews/>", ""];
+const NEUTRAL = [
+  '<sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData>',
+  "<sheetViews/>",
+  '<mergeCells count="1"><mergeCell ref="A1:B1"/></mergeCells>',
+  "",
+];
 const HIDDEN: readonly ((markup: string) => { raw: string; plain: string })[] = [
   (markup) => ({ raw: `<!-- ${markup} -->`, plain: "" }),
   (markup) => ({ raw: `<?pi ${markup} ?>`, plain: "" }),
@@ -68,7 +72,7 @@ describe("droppedFeatures: what a package holds that is not kept", () => {
     );
   });
 
-  it("finds merged cells, conditional formats and validation in worksheet markup only, and keeps protection", () => {
+  it("finds conditional formats and validation in worksheet markup only, and keeps merged cells and protection", () => {
     const texts: Record<string, string> = {
       "xl/worksheets/sheet1.xml":
         '<worksheet><mergeCells count="1"><mergeCell ref="A1:B1"/></mergeCells><x:dataValidations><x:dataValidation/></x:dataValidations></worksheet>',
@@ -77,7 +81,7 @@ describe("droppedFeatures: what a package holds that is not kept", () => {
     };
     assert.deepEqual(
       droppedFeatures(Object.keys(texts), (part) => texts[part] ?? ""),
-      ["merged cells", "conditional formatting", "data validation"],
+      ["conditional formatting", "data validation"],
     );
     assert.deepEqual(
       droppedFeatures(["xl/sharedStrings.xml"], (part) => texts[part] ?? ""),
@@ -98,7 +102,7 @@ describe("droppedFeatures: what a package holds that is not kept", () => {
 
   it("does not count an element inside a comment, processing instruction or CDATA section", () => {
     assert.deepEqual(sheetFeatures('<!-- <mergeCell ref="A1:B1"/> --><?pi <dataValidation/> ?><![CDATA[<conditionalFormatting>]]>'), []);
-    assert.deepEqual(sheetFeatures('<!-- x --><mergeCell ref="A1:B1"/>'), ["merged cells"]);
+    assert.deepEqual(sheetFeatures('<!-- x --><dataValidation type="list" sqref="A1"/>'), ["data validation"]);
   });
 
   const seed = Number(process.env["XLSX_DROPPED_SEED"] ?? Date.now() % 1_000_000);
@@ -116,7 +120,7 @@ describe("droppedFeatures: what a package holds that is not kept", () => {
     const REPEATS = 200_000;
     const TIME_LIMIT_MS = 5000;
     const started = performance.now();
-    ["<!--", "<?", "<![CDATA[", "<mergeCel"].forEach((start) => assert.deepEqual(sheetFeatures(start.repeat(REPEATS)), [], start));
+    ["<!--", "<?", "<![CDATA[", "<dataValidatio"].forEach((start) => assert.deepEqual(sheetFeatures(start.repeat(REPEATS)), [], start));
     assert.ok(performance.now() - started < TIME_LIMIT_MS, `took ${performance.now() - started} ms`);
   });
 });

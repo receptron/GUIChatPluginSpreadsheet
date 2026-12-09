@@ -3,7 +3,8 @@
 // sheets and absolute ones; each text cell's text as stored, since SheetJS trims it; a formula whose answer is
 // empty text, which SheetJS drops, put back; an array formula's range kept to its own sheet; each date counted from the file's own day zero (odsDate.ts); each sheet the file hides marked hidden, and each sheet's name
 // decoded. A formula that cannot be read is dropped, so its cell keeps the value saved in the file, and counted.
-// A sheet whose repeat counts are malformed keeps its cells as SheetJS reads them (odsContent.ts).
+// A sheet whose repeat counts are malformed keeps its cells as SheetJS reads them (odsContent.ts). Merged cells SheetJS
+// reads are left out: the .ods import does not keep them, and its reply lists them as not kept (odsDropped.ts).
 // Pure: a new workbook, the input untouched.
 
 import { isRecord } from "../engine/guards";
@@ -108,6 +109,8 @@ function correctedSheet(sheet: StoredSheet, blocks: readonly OdsCellBlock[], bud
   return { sheet: Object.fromEntries(entries.map(({ address, cell }) => [address, cell])), unreadable };
 }
 
+const withoutMerges = (sheet: StoredSheet): StoredSheet => Object.fromEntries(Object.entries(sheet).filter(([key]) => key !== "!merges"));
+
 /** `workbook` corrected from `tables`, the file's own account of its sheets, visiting at most `budget` cells of a sheet's spans. SheetJS leaves a sheet's name as the
  *  markup spells it (`O&apos;Brien`), so each is decoded first. */
 export function correctedOdsWorkbook(workbook: StoredXlsxWorkbook, tables: readonly OdsTable[], budget = MAX_ODS_STORED_CELLS): CorrectedOdsWorkbook {
@@ -116,7 +119,7 @@ export function correctedOdsWorkbook(workbook: StoredXlsxWorkbook, tables: reado
     const name = decodedXml(stored);
     const table = byName.get(name);
     const hidden = { ...workbook.Workbook?.Sheets?.[index], Hidden: table?.hidden ? 1 : 0 };
-    const sheet = workbook.Sheets[stored] ?? {};
+    const sheet = withoutMerges(workbook.Sheets[stored] ?? {});
     return { name, hidden, ...(table?.malformedRepeats ? { sheet, unreadable: 0 } : correctedSheet(sheet, table?.cells ?? [], budget)) };
   });
   const Sheets = Object.fromEntries(corrected.map((entry) => [entry.name, entry.sheet]));

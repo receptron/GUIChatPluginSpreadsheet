@@ -8,6 +8,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as XLSX from "xlsx";
 import { importedWithTables } from "../../src/core/xlsxTableImport.js";
+import { withWorkbookMerges } from "../../src/core/mergedCells.js";
 import { withImportedAutoFilters } from "../../src/core/xlsxAutoFilterImport.js";
 import { filteredEngineSheetsOf } from "../../src/core/filteredEngineSheets.js";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
@@ -54,11 +55,13 @@ function cachedFormulaCells(book: XLSX.WorkBook): { sheet: string; address: stri
   );
 }
 
-/** The cells of `file` whose recalculated value differs from the one Excel cached, and how many were compared. */
+/** The cells of `file` whose recalculated value differs from the one Excel cached, and how many were compared; the
+ *  sheets are opened as a call opens them, merged cells applied. */
 function differences(file: string | URL): { differing: string[]; compared: number } {
   const book = readBook(new Uint8Array(readFileSync(file)));
   const partText = partTextOf(book);
-  const { sheets } = withImportedAutoFilters(importedWithTables(book, partText).sheets, partText);
+  const filtered = withImportedAutoFilters(importedWithTables(book, partText).sheets, partText);
+  const { sheets } = withWorkbookMerges(filtered.sheets);
   const engineSheets = filteredEngineSheetsOf(sheets, NO_CUSTOM_FUNCTIONS);
   const values = new Map(engineSheets.map((sheet) => [sheet.name, calculateSheet(sheet, engineSheets, { skipFormatting: true }).data]));
   const isFormula = (sheet: string, address: string): boolean => {
