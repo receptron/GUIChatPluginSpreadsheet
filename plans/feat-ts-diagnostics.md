@@ -49,5 +49,5 @@ of two (pairScale.ts), which is exact.
   solved directly, OLS by the normal equations, CCF of a series with itself against AUTOCORREL, the
   ADF statistic against the normal-equation t, scale and shift invariance, and the MacKinnon p
   never falling as the statistic rises.
-- Docs: README Statistical list and Time series section, SYSTEM_PROMPT series functions, and the
-  guard list in tests/engine/test_documentedFunctions.ts.
+- Docs: README Statistical list and Time series section. SYSTEM_PROMPT is left alone (feature PRs
+  no longer edit it, #1274); the sentence proposed for it is on #1274.
