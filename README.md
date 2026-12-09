@@ -161,7 +161,7 @@ A sheet takes an optional `merges` list beside `name` and `data`: blocks of cell
 
 - The block shows its top-left cell's value; its other cells are blank, and formulas read them as blank (`=COUNTA(A1:D1)` is 1). A value written in a covered cell is dropped, as Excel keeps only the top-left value, and the reply says which cells lost theirs.
 - A range of one cell, a range off Excel's grid, or a block overlapping an earlier one is not merged, and the reply says why.
-- The card draws each block as one cell. Sorting and filtering move or hide single rows, so on a sheet with a block merged across rows the column letters do not sort and no filter buttons are drawn.
+- The card draws each block as one cell. The arrow keys move the cell editor into a block at its top-left cell and out of it past its far edge, as in Excel. Sorting and filtering move or hide single rows, so on a sheet with a block merged across rows the column letters do not sort and no filter buttons are drawn.
 - Download to Excel writes the merges, so Excel opens the file with the same blocks merged.
 
 ## Conditional formats
