@@ -16,7 +16,7 @@ AutoFilter.
   entries hidden by hand.
 - An Excel table's own filter lives in its table part (`xl/tables/tableN.xml`), not in the sheet.
 
-## The rule (pure, `src/core/xlsxAutoFilterImport.ts`)
+## The rule (pure: `xlsxAutoFilterMarkup.ts` reads, `xlsxAutoFilterRows.ts` decides, `xlsxAutoFilterImport.ts` applies)
 
 1. Read the sheet-level `<autoFilter>` through `worksheetParts` and the shared scanner (`xmlElements.ts`,
    `xmlLexical.ts`): its range and, for each column, the value list, or "not read" with the reason.
@@ -24,9 +24,9 @@ AutoFilter.
 3. The view's kept texts for a column are the texts the card shows in the rows the file shows, plus every text of
    the column that equals a listed value ignoring case. Matching against the card's own texts keeps the view in the
    form a saved filter uses (month-first dates), whatever form the file wrote.
-4. The view is read only when every row it hides is a row the file hides. Then the rows it hides leave the hidden
-   rows, and the rows the file hides that the view does not stay hidden by hand: the sheet opens showing exactly
-   the rows the file shows. Otherwise the filter is not read and the hidden rows stay as the file has them.
+4. A row the file shows has every one of its texts kept, so the view never hides it: the view hides only rows the
+   file hides. Those rows leave the rows hidden by hand; the rows the file hides that the view keeps stay hidden by
+   hand. The sheet opens showing exactly the rows the file shows.
 5. The view is named `AutoFilter` and made the sheet's `activeFilterView`; `readSheetViews` must accept it, else it
    is not read.
 
@@ -42,7 +42,7 @@ hidden as the file has them.
 ## Tests
 
 - Pure tests of the reader and the rule, both directions (malformed markup, missing parts, out-of-range columns).
-- End to end, `openedWorkbook` on IronCalc's `tables.xlsx` (table filters reported, rows kept hidden) and on
+- End to end, `openedWorkbook` on IronCalc's `tables.xlsx` (`fixtures/xlsx`; table filters reported, rows kept hidden) and on
   Formulon's Excel-saved `auto_filter_kinds.xlsx` (one AutoFilter of each kind; every sheet opens showing the rows
   the file shows; the value-list sheets open with the view, the others are reported).
 - Round trip: a sheet with an active view, written by the Excel download and opened again, has the same view and no
@@ -53,6 +53,8 @@ hidden as the file has them.
 ## Left out
 
 - Custom, top 10, colour, icon, dynamic and date-group filters (no counterpart in a view).
-- Excel tables' own filters (tables are read in #1310).
+- Excel tables' own filters (tables are read in #1310). The SUBTOTALs over filtered rows that
+  `test_xlsxExcelSaved.ts` lists as differing from Excel in `tables.xlsx` sit under two table filters (one custom,
+  one value list), so they stay listed until a table's own filter is read.
 - A filter range below row 1.
 - `SYSTEM_PROMPT` stays as it is (#1274); the sentence goes on #1274.

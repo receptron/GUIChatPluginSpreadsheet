@@ -1,0 +1,92 @@
+// A worksheet's own AutoFilter as its markup writes it: the range from `<autoFilter ref>` and, for each filtered
+// column, the values a `<filters>` list keeps. Only value lists have a counterpart in a filter view; any other kind
+// of filter (custom, top 10, colour, icon, dynamic, date group, one kept in `extLst`) makes the filter one not read.
+// Pure.
+
+import { parseRangeBounds } from "../engine/formulaRefs";
+import { attributesOf, isOn } from "./xlsxDataTableImport";
+import { elementsOf, xmlElements } from "./xmlElements";
+import { plainXmlMarkup } from "./xmlLexical";
+
+/** A filtered column: its 0-based sheet column and the values it keeps, "" standing for a blank cell. */
+export interface AutoFilterColumn {
+  col: number;
+  values: string[];
+}
+
+/** Why a sheet's AutoFilter was not read. */
+export type AutoFilterProblem = "criteria" | "range" | "view";
+
+export type AutoFilterMarkup = { columns: AutoFilterColumn[]; problem: null } | { columns: null; problem: AutoFilterProblem };
+
+// A namespace prefix, then the local name; the sheet's own filter is a child of <worksheet>, so <sheetData> and
+// <customSheetViews> (whose views hold an <autoFilter> each) are found, and their content skipped, alongside it.
+const PREFIX = String.raw`(?:[^\s<>/:"'=!?]+:)?`;
+const SHEET_LEVEL = `${PREFIX}(?:sheetData|customSheetViews|autoFilter)`;
+const ANY_ELEMENT = String.raw`${PREFIX}[^\s<>/:"'=!?]+`;
+
+const localName = (name: string): string => name.slice(name.indexOf(":") + 1);
+
+/** The local names of the elements directly inside `markup`, in order. */
+const childNames = (markup: string): string[] => xmlElements(markup, ANY_ELEMENT).map(({ name }) => localName(name));
+
+/** The values one `<filterColumn>`'s content keeps, [] when it filters nothing, or null when it is not a value list. */
+function keptValues(content: string): string[] | null {
+  const children = childNames(content);
+  if (children.length === 0) return [];
+  const filters = children.length === 1 && children[0] === "filters" ? elementsOf(content, "filters")[0] : undefined;
+  if (filters === undefined || childNames(filters.content).some((name) => name !== "filter")) return null;
+  const values = elementsOf(filters.content, "filter").map(({ attributes }) => attributesOf(attributes).get("val") ?? "");
+  return isOn(attributesOf(filters.attributes).get("blank")) ? [...values, ""] : values;
+}
+
+/** One `<filterColumn>` as a column of the sheet whose range starts at `left`; null when it cannot be read. */
+function filterColumn(attributes: string, content: string, left: number, right: number): AutoFilterColumn | null {
+  const colId = attributesOf(attributes).get("colId")?.trim() ?? "";
+  const col = /^\d+$/.test(colId) ? left + Number(colId) : -1;
+  const values = keptValues(content);
+  return col < left || col > right || values === null ? null : { col, values };
+}
+
+const isFiltering = (column: AutoFilterColumn | null): boolean => column === null || column.values.length > 0;
+
+/** The AutoFilter of `content` (an `<autoFilter>`'s) over `ref`, or null when it filters no column. */
+function readAutoFilter(ref: string, content: string): AutoFilterMarkup | null {
+  const bounds = parseRangeBounds(ref.includes(":") ? ref : `${ref}:${ref}`);
+  const columns = elementsOf(content, "filterColumn");
+  if (columns.length === 0) return null;
+  if (bounds === null || bounds.sheetPrefix !== "" || bounds.startRow !== 1) return { columns: null, problem: "range" };
+  const read = columns.map(({ attributes, content: inner }) => filterColumn(attributes, inner, bounds.startCol, bounds.endCol)).filter(isFiltering);
+  const kept = read.flatMap((column) => (column === null ? [] : [column]));
+  if (kept.length < read.length) return { columns: null, problem: "criteria" };
+  return kept.length === 0 ? null : { columns: kept, problem: null };
+}
+
+/** The worksheet's own AutoFilter, or null when it has none or one filtering no column. */
+export function sheetAutoFilterMarkup(sheetXml: string): AutoFilterMarkup | null {
+  const markup = plainXmlMarkup(sheetXml);
+  const worksheet = xmlElements(markup, `${PREFIX}worksheet`)[0];
+  const content = worksheet === undefined ? "" : markup.slice(worksheet.contentStart, worksheet.contentEnd);
+  const found = xmlElements(content, SHEET_LEVEL).find(({ name }) => localName(name) === "autoFilter");
+  return found === undefined ? null : readAutoFilter(attributesOf(found.attributes).get("ref") ?? "", content.slice(found.contentStart, found.contentEnd));
+}
+
+const TABLE_PART = /^xl\/tables\/[^/]+\.xml$/i;
+
+/** Whether a table part's own <autoFilter> filters a column (a <filterColumn> holding a criterion). */
+function filtersAColumn(tableContent: string): boolean {
+  const filter = elementsOf(tableContent, "autoFilter")[0];
+  return filter !== undefined && elementsOf(filter.content, "filterColumn").some(({ content }) => childNames(content).length > 0);
+}
+
+/** The names of the Excel tables whose own filter hides rows, from the package's `parts`; `partText` gives a part's text. */
+export function filteredTables(parts: readonly string[], partText: (part: string) => string): string[] {
+  return parts
+    .filter((part) => TABLE_PART.test(part))
+    .flatMap((part) => {
+      const table = elementsOf(plainXmlMarkup(partText(part)), "table")[0];
+      if (table === undefined || !filtersAColumn(table.content)) return [];
+      const attributes = attributesOf(table.attributes);
+      return [attributes.get("displayName") ?? attributes.get("name") ?? part];
+    });
+}
