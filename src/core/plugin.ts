@@ -17,6 +17,7 @@ import { mergedCellsNote, withWorkbookMerges } from "./mergedCells";
 import { sheetProblem } from "./sheetProblems";
 import { withHolesAsNull } from "./sheetGuards";
 import { cutText } from "./cutText";
+import { listedFew } from "./listedFew";
 import { explainCells, explainCellsNote } from "./explainCells";
 import { dependentCells, dependentCellsNote } from "./dependentCells";
 import { goalSeekCells, goalSeekCellsNote, type GoalSeekRequest } from "./goalSeekCells";
@@ -67,7 +68,9 @@ function validateSheets(sheets: unknown): asserts sheets is SpreadsheetSheet[] {
     .map(sheetProblem)
     .filter((problem): problem is string => problem !== null);
   if (problems.length > 0) {
-    throw new Error(`Invalid sheets: ${problems.join("; ")}. Each sheet is { name, data }, where data is an array of rows and each row an array of cells.`);
+    throw new Error(
+      `Invalid sheets: ${listedFew(problems, "; ")}. Each sheet is { name, data }, where data is an array of rows and each row an array of cells.`,
+    );
   }
 }
 
