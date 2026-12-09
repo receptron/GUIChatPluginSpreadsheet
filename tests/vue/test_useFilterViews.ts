@@ -74,6 +74,19 @@ describe("useFilterViews", () => {
     assert.equal(view.filters.value.size, 0);
   });
 
+  it("opens a view's condition, and hands the download and a saved view the condition, not the texts it shows", async () => {
+    const condition = { operator: ">", value: "0.15" };
+    const view = harness([{ ...ORDERS, filterViews: [{ name: "Big", filters: [{ column: "B", condition }] }], activeFilterView: "Big" }]);
+    assert.deepEqual(view.hidden(), [3]);
+    const kept = [{ col: 1, shown: [], condition: { first: { operator: ">", value: "0.15" }, second: null } }];
+    assert.deepEqual(view.views.activeFilters(), [kept]);
+    await view.views.save("Mine");
+    assert.deepEqual(view.resolvedSheets.value[0]?.filterViews, [
+      { name: "Big", filters: [{ column: "B", condition }] },
+      { name: "Mine", filters: [{ column: "B", condition }] },
+    ]);
+  });
+
   it("saves what is shown under a name, and deleting the picked view shows every row in stored order", async () => {
     const view = harness([ORDERS]);
     view.views.pick("East");

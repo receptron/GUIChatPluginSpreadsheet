@@ -7,7 +7,7 @@ import { NO_CUSTOM_FUNCTIONS } from "../engine/customFunctions";
 import { hiddenSpans, type AxisSpan } from "./axisSpans";
 import { readSheetViews, storedView } from "./filterViews";
 import { readSheetLayout } from "./sheetLayout";
-import { calculatedShownTexts } from "./shownTexts";
+import { calculatedShownTexts, calculatedValues } from "./shownTexts";
 import { worksheetParts } from "./xlsxDataTableImport";
 import { autoFilterView } from "./xlsxAutoFilterRows";
 import { sheetAutoFilterMarkup, tableAutoFilterMarkup, type AutoFilterProblem, type ReadAutoFilter, type TableFilterMarkup } from "./xlsxAutoFilterMarkup";
@@ -56,7 +56,8 @@ function withAutoFilter(sheets: readonly SpreadsheetSheet[], index: number, filt
   const spans = readSheetLayout(sheet).layout.rows;
   const texts = calculatedShownTexts(sheets, index, NO_CUSTOM_FUNCTIONS);
   const hiddenInFile = hiddenBelow(spans, texts.length);
-  const { filters, hidden } = autoFilterView(texts, filter.columns, (row) => hiddenInFile.has(row));
+  const values = filter.columns.some(({ condition }) => condition !== undefined) ? calculatedValues(sheets, index, NO_CUSTOM_FUNCTIONS) : [];
+  const { filters, hidden } = autoFilterView(texts, values, filter.columns, (row) => hiddenInFile.has(row));
   if (hidden.some((row) => row > filter.lastRow)) return "range";
   const viewed = { ...sheet, filterViews: [storedView({ name, filters, sort: null })], activeFilterView: name };
   return readSheetViews(viewed).active === null ? "view" : withRowsShownIn(viewed, hidden);

@@ -1,18 +1,23 @@
 // A worksheet's own AutoFilter as its markup writes it: the range from `<autoFilter ref>` and, for each filtered
-// column, the values a `<filters>` list keeps. Only value lists have a counterpart in a filter view; any other kind
-// of filter (custom, top 10, colour, icon, dynamic, date group, one kept in `extLst`) makes the filter one not read.
-// An Excel table's own filter, in its table part, has the same markup.
+// column, the values a `<filters>` list keeps or the condition a `<customFilters>` sets (xlsxCustomFilters.ts). Only
+// these have a counterpart in a filter view; any other kind of filter (top 10, colour, icon, dynamic, date group, one
+// kept in `extLst`) makes the filter one not read. An Excel table's own filter, in its table part, has the same markup.
 // Pure.
 
 import { parseRangeBounds } from "../engine/formulaRefs";
+import type { ViewCondition } from "./filterCondition";
+import { customFiltersCondition } from "./xlsxCustomFilters";
 import { attributesOf, isOn } from "./xlsxDataTableImport";
+import { decodedCharacters } from "./xmlCodedCharacters";
 import { elementsOf, xmlElements } from "./xmlElements";
 import { plainXmlMarkup } from "./xmlLexical";
 
-/** A filtered column: its 0-based sheet column and the values it keeps, "" standing for a blank cell. */
+/** A filtered column: its 0-based sheet column and the values it keeps, "" standing for a blank cell, or the condition its
+ *  rows meet, with no value. */
 export interface AutoFilterColumn {
   col: number;
   values: string[];
+  condition?: ViewCondition;
 }
 
 /** Why a sheet's AutoFilter was not read. */
@@ -44,16 +49,32 @@ function keptValues(content: string): string[] | null {
   const children = childNames(content);
   const filters = children.length === 1 && children[0] === "filters" ? elementsOf(content, "filters")[0] : undefined;
   if (filters === undefined || childNames(filters.content).some((name) => name !== "filter")) return null;
-  const values = elementsOf(filters.content, "filter").map(({ attributes }) => attributesOf(attributes).get("val") ?? "");
+  const values = elementsOf(filters.content, "filter").map(({ attributes }) => decodedCharacters(attributesOf(attributes).get("val") ?? ""));
   return isOn(attributesOf(filters.attributes).get("blank")) ? [...values, ""] : values;
+}
+
+/** The condition one `<filterColumn>`'s content sets, or null when it is not a custom filter that can be read. */
+function customCondition(content: string): ViewCondition | null {
+  const children = childNames(content);
+  const custom = children.length === 1 && children[0] === "customFilters" ? elementsOf(content, "customFilters")[0] : undefined;
+  if (custom === undefined || childNames(custom.content).some((name) => name !== "customFilter")) return null;
+  return customFiltersCondition(custom.attributes, elementsOf(custom.content, "customFilter"));
+}
+
+/** What one `<filterColumn>`'s content keeps: a value list or a condition; null when it is neither. */
+function keptBy(content: string): Pick<AutoFilterColumn, "values" | "condition"> | null {
+  const values = keptValues(content);
+  if (values !== null) return { values };
+  const condition = customCondition(content);
+  return condition === null ? null : { values: [], condition };
 }
 
 /** One `<filterColumn>` as a column of the sheet whose range starts at `left`; null when it cannot be read. */
 function filterColumn(attributes: string, content: string, left: number, right: number): AutoFilterColumn | null {
   const colId = attributesOf(attributes).get("colId")?.trim() ?? "";
   const col = /^\d+$/.test(colId) ? left + Number(colId) : -1;
-  const values = keptValues(content);
-  return col < left || col > right || values === null ? null : { col, values };
+  const kept = keptBy(content);
+  return col < left || col > right || kept === null ? null : { col, ...kept };
 }
 
 /** The AutoFilter of `content` (an `<autoFilter>`'s) over `ref`, or null when it filters no column. */
