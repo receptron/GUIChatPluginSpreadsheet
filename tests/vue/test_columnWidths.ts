@@ -6,6 +6,7 @@ import {
   MIN_COLUMN_WIDTH_PX,
   clampWidth,
   headingColumns,
+  storedWidthsChanged,
   widthOf,
   widthsAtDragStart,
   widthsFromStored,
@@ -206,5 +207,21 @@ describe("withResizeHandles", () => {
     assert.ok(html.includes('<th class="ss-corner"></th>'));
     assert.ok(html.includes('id="spreadsheet-table-row-1">1</th>'));
     assert.equal(withResizeHandles("<table></table>"), "<table></table>");
+  });
+});
+
+describe("storedWidthsChanged", () => {
+  const B_WIDE = JSON.stringify([[1, 140]]);
+  const NONE = JSON.stringify([]);
+  it("takes widths afresh when the sheet shown comes to store others", () => {
+    assert.equal(storedWidthsChanged(B_WIDE, NONE, false), true);
+    assert.equal(storedWidthsChanged(undefined, B_WIDE, false), true);
+  });
+  it("takes them afresh on a switch to a sheet that stores other widths than when last shown, as an undo does", () => {
+    assert.equal(storedWidthsChanged(B_WIDE, NONE, true), true);
+  });
+  it("keeps them on a switch to a sheet storing what it did, or never shown before", () => {
+    assert.equal(storedWidthsChanged(B_WIDE, B_WIDE, true), false);
+    assert.equal(storedWidthsChanged(undefined, NONE, true), false);
   });
 });
