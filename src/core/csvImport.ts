@@ -136,5 +136,11 @@ export async function sheetsFromCsv(sheets: unknown[], artifacts: FileOps | null
       return loadedSheet(sheet, typeof sheet["name"] === "string" ? sheet["name"] : "", artifacts);
     }),
   );
-  return { sheets: loaded.map((entry) => entry.sheet), note: sheetSentences(loaded.map((entry) => entry.note), (count) => ` ${count} more sheet(s) were loaded from CSV.`) };
+  return {
+    sheets: loaded.map((entry) => entry.sheet),
+    note: sheetSentences(
+      loaded.map((entry) => entry.note),
+      (count) => ` ${count} more sheet(s) were loaded from CSV.`,
+    ),
+  };
 }

@@ -6,12 +6,7 @@ import { ERROR_SAMPLES } from "./calculationErrors";
 const andMore = (count: number): string => `, and ${count} more`;
 
 /** The first `limit` of `items` joined by `separator`, then what `more` says of the rest, when there are more. */
-export function listedFew(
-  items: readonly string[],
-  separator: string,
-  limit: number = ERROR_SAMPLES,
-  more: (count: number) => string = andMore,
-): string {
+export function listedFew(items: readonly string[], separator: string, limit: number = ERROR_SAMPLES, more: (count: number) => string = andMore): string {
   const shown = items.slice(0, limit).join(separator);
   return items.length > limit ? `${shown}${more(items.length - limit)}` : shown;
 }

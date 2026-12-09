@@ -18,7 +18,11 @@ describe("listedFew", () => {
     assert.equal(listedFew(items(ERROR_SAMPLES + 1), "; "), `${items(ERROR_SAMPLES).join("; ")}, and 1 more`);
     assert.equal(listedFew(items(1_000), "; ", 2), "p1; p2, and 998 more");
   });
-  it("says what the caller gives of the rest", () => assert.equal(listedFew(items(3), " ", 1, (count) => ` +${count}`), "p1 +2"));
+  it("says what the caller gives of the rest", () =>
+    assert.equal(
+      listedFew(items(3), " ", 1, (count) => ` +${count}`),
+      "p1 +2",
+    ));
 });
 
 describe("sheetSentences", () => {
@@ -49,10 +53,7 @@ const WORKBOOKS: [string, (count: number) => unknown][] = [
   ["refused merges", (count) => [{ name: "S", data: DATA, merges: Array.from({ length: count }, (_, index) => `bad${index}`) }]],
   ["sheet names Excel does not allow", (count) => Array.from({ length: count }, (_, index) => ({ name: `a/${index}`, data: DATA }))],
   ["sheets loaded from CSV", (count) => Array.from({ length: count }, (_, index) => ({ name: `c${index}`, csv: { text: "a,b\n1,2\n" } }))],
-  [
-    "sheets whose merges were refused",
-    (count) => Array.from({ length: count }, (_, index) => ({ name: `m${index}`, data: DATA, merges: ["bad"] })),
-  ],
+  ["sheets whose merges were refused", (count) => Array.from({ length: count }, (_, index) => ({ name: `m${index}`, data: DATA, merges: ["bad"] }))],
   [
     "pivot fields missing from the header row",
     (count) => [

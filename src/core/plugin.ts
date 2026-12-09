@@ -68,7 +68,9 @@ function validateSheets(sheets: unknown): asserts sheets is SpreadsheetSheet[] {
     .map(sheetProblem)
     .filter((problem): problem is string => problem !== null);
   if (problems.length > 0) {
-    throw new Error(`Invalid sheets: ${listedFew(problems, "; ")}. Each sheet is { name, data }, where data is an array of rows and each row an array of cells.`);
+    throw new Error(
+      `Invalid sheets: ${listedFew(problems, "; ")}. Each sheet is { name, data }, where data is an array of rows and each row an array of cells.`,
+    );
   }
 }
 
