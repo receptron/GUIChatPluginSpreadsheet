@@ -1,0 +1,88 @@
+// An opened file's data tables: Excel's data-table formula (`<f t="dataTable">`), which SheetJS reads as
+// plain values, found in each worksheet's markup and read back as the sheet's `dataTables`, its result cells
+// left blank (their format kept) for the table to fill. Pure: the package's parts are read through `partText`.
+
+import { parseRangeBounds } from "../engine/formulaRefs";
+import { blockText } from "../engine/dataTables";
+import { isRecord } from "../engine/guards";
+import type { SpreadsheetSheet, StorableCell } from "./types";
+
+/** A data table as a sheet's `dataTables` writes it. */
+export interface ImportedDataTable {
+  range: string;
+  rowInput?: string;
+  columnInput?: string;
+}
+
+const ENTITIES: Readonly<Record<string, string>> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&apos;": "'" };
+
+const decoded = (text: string): string => text.replace(/&(?:amp|lt|gt|quot|apos);/g, (entity) => ENTITIES[entity] ?? entity);
+
+/** An element's attributes by name, a namespace prefix dropped (`r:id` is `id`). */
+function attributesOf(tag: string): Map<string, string> {
+  const pairs = [...tag.matchAll(/([\w:]+)="([^"]*)"/g)].map(([, name = "", value = ""]): [string, string] => [name.replace(/^\w+:/, ""), decoded(value)]);
+  return new Map(pairs);
+}
+
+/** A relationship's target as a part name: `worksheets/sheet1.xml` and `/xl/worksheets/sheet1.xml` are both `xl/worksheets/sheet1.xml`. */
+const partName = (target: string): string => (target.startsWith("/") ? target.slice(1) : `xl/${target}`);
+
+/** Each worksheet's part by sheet name, from the workbook's markup and its relationships. */
+export function worksheetParts(workbookXml: string, relationshipsXml: string): Map<string, string> {
+  const targets = new Map(
+    [...relationshipsXml.matchAll(/<(?:\w+:)?Relationship\b[^>]*>/g)].map(([tag]) => {
+      const attributes = attributesOf(tag);
+      return [attributes.get("Id") ?? "", partName(attributes.get("Target") ?? "")];
+    }),
+  );
+  const sheets = [...workbookXml.matchAll(/<(?:\w+:)?sheet\b[^>]*>/g)].map(([tag]) => attributesOf(tag));
+  return new Map(
+    sheets.flatMap((sheet): [string, string][] => {
+      const part = targets.get(sheet.get("id") ?? "");
+      const name = sheet.get("name");
+      return part === undefined || name === undefined ? [] : [[name, part]];
+    }),
+  );
+}
+
+const isOn = (value: string | undefined): boolean => value === "1" || value === "true";
+
+/** The table one `<f t="dataTable">` stands for, or null when its attributes cannot be read. */
+function tableOfFormula(attributes: ReadonlyMap<string, string>): ImportedDataTable | null {
+  const results = parseRangeBounds(attributes.get("ref") ?? "");
+  const first = attributes.get("r1");
+  if (results === null || results.sheetPrefix !== "" || results.startRow < 2 || results.startCol < 1 || first === undefined) return null;
+  const range = blockText({ top: results.startRow - 2, left: results.startCol - 1, bottom: results.endRow - 1, right: results.endCol });
+  if (isOn(attributes.get("dt2D"))) {
+    const second = attributes.get("r2");
+    return second === undefined ? null : { range, rowInput: first, columnInput: second };
+  }
+  return isOn(attributes.get("dtr")) ? { range, rowInput: first } : { range, columnInput: first };
+}
+
+/** Every data table a worksheet's markup holds, in the order its cells are written. */
+export function dataTablesInSheetXml(sheetXml: string): ImportedDataTable[] {
+  const formulas = [...sheetXml.matchAll(/<(?:\w+:)?f\b[^>]*>/g)].map(([tag]) => attributesOf(tag)).filter((attributes) => attributes.get("t") === "dataTable");
+  return formulas.map(tableOfFormula).filter((table): table is ImportedDataTable => table !== null);
+}
+
+/** A stored cell with its value taken out, its format and style kept. */
+const blanked = (cell: StorableCell): StorableCell => (isRecord(cell) ? { ...cell, v: "" } : null);
+
+/** `data` with the result cells of each table blank. */
+function withResultsBlank(data: StorableCell[][], tables: readonly ImportedDataTable[]): StorableCell[][] {
+  const blocks = tables.map((table) => parseRangeBounds(table.range)).filter((bounds) => bounds !== null);
+  const isResult = (row: number, col: number): boolean =>
+    blocks.some((block) => row >= block.startRow && row <= block.endRow - 1 && col > block.startCol && col <= block.endCol);
+  return data.map((cells, row) => cells.map((cell, col) => (isResult(row, col) ? blanked(cell) : cell)));
+}
+
+/** `sheets` with the data tables of each found in its worksheet's markup; `partText` gives a part's text ("" for none). */
+export function withImportedDataTables(sheets: readonly SpreadsheetSheet[], partText: (part: string) => string): SpreadsheetSheet[] {
+  const parts = worksheetParts(partText("xl/workbook.xml"), partText("xl/_rels/workbook.xml.rels"));
+  return sheets.map((sheet) => {
+    const part = parts.get(sheet.name);
+    const tables = part === undefined ? [] : dataTablesInSheetXml(partText(part));
+    return tables.length === 0 ? sheet : { ...sheet, data: withResultsBlank(sheet.data, tables), dataTables: tables };
+  });
+}

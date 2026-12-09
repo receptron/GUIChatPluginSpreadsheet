@@ -35,6 +35,8 @@ export interface SpreadsheetSheet {
   merges?: string[];
   /** Pivot tables drawn on the sheet, each recalculated from its source (pivotTables.ts). */
   pivots?: unknown;
+  /** What-if data tables drawn into the sheet's cells, as Excel's Data Table dialog makes them (dataTables.ts). */
+  dataTables?: unknown;
 }
 
 /** `sheets` is the workbook itself, or — when the host gave the plugin
