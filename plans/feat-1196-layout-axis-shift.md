@@ -11,8 +11,9 @@ SUBTOTAL 109 and the card hide a different row after the edit.
 
 - Each `columns`/`rows` entry's span moves as a reference's span does (`shiftedSpan`, `src/engine/axisShift.ts`): an insert at
   or before its first index moves it, an insert inside it widens it, a delete shrinks it, and an entry whose rows or columns are
-  all deleted is dropped. Its width, height and hidden flag stay as written. An entry the layout reader cannot read is kept as
-  written, so the reply still names it.
+  all deleted is dropped. Its width, height and hidden flag stay as written. An entry whose span the layout reader cannot read is
+  kept as written, so the reply still names it; one with a readable span but unreadable parts moves with its span, since the reply
+  names it by its place in the list and the agent's fix then lands on the row it was written for.
 - `freeze` counts the rows and columns frozen from the top left: an insert at or above the last frozen one adds the inserted
   count, a delete takes away the frozen ones it removes, as Excel's frozen pane moves with its cells.
 - Only the changed sheet's layout moves, in `movedSheet`, beside its merges and array formulas.
