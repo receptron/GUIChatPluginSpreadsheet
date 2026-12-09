@@ -12,8 +12,8 @@ const NOTE = "office:annotation";
 const PARAGRAPH = "text:(?:p|h)";
 const WRITTEN_SPACE = /[\t\r\n ]+/g;
 const SPACE_COUNT = /\bc\s*=\s*["'](\d+)["']/;
-// A tag, a `<` that opens none, or a run of text.
-const PIECE = /<[^<>]*>|<|[^<]+/g;
+// A tag (a quoted attribute value may hold `>`), a `<` that opens none, or a run of text.
+const PIECE = /<(?:[^<>"']|"[^"<]*"|'[^'<]*')*>|<|[^<]+/g;
 const ELEMENT_NAME = /^<([^\s/>]*)/;
 
 /** The spaces a <text:s> stands for: its count, one when it has none. */

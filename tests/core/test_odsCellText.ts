@@ -30,6 +30,11 @@ describe("odsCellText: a text cell's text as LibreOffice reads it back", () => {
     assert.equal(odsCellText("<text:p><![CDATA[<text:s/> & ]]>x</text:p>"), "<text:s/> & x");
   });
 
+  it("reads a `>` inside a quoted attribute value as part of its tag, and a stray quote in text as text", () => {
+    assert.equal(odsCellText(`<text:p><text:span text:title="a>b">x</text:span><text:a xlink:href='?q=>'>y</text:a></text:p>`), "xy");
+    assert.equal(odsCellText(`<text:p>say "hi" it's</text:p>`), `say "hi" it's`);
+  });
+
   it("reads markup that never closes at once: a stray `<` as text, an unclosed note or paragraph not taken for one", () => {
     const REPEATS = 100_000;
     assert.equal(odsCellText("<text:p>" + "<office:annotation ".repeat(REPEATS) + "</text:p>").length, 32767);
