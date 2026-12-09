@@ -71,6 +71,15 @@ describe("applyWorkbookEdits: what a sheet holds besides its cells", () => {
     );
     assert.deepEqual(result.sheets[0], { name: "U", data: [[{ v: 2 }]], conditionalFormats, functions, pivots });
   });
+
+  it("moves a pivot's source on another sheet with a renameSheet, and keeps the pivot with a #REF! source on a deleteSheet", () => {
+    const pivot = (source: string) => ({ source, at: "B2", rows: ["Item"], values: [{ field: "Amount", function: "sum" }], note: "kept" });
+    const withPivot = (): SpreadsheetSheet[] => [...workbook(), { name: "Report", data: [[null]], pivots: [pivot("Data!A1:B3")] }];
+    const reportPivots = (result: WorkbookEditResult): unknown => result.sheets.find((sheet) => sheet.name === "Report")?.pivots;
+    assert.deepEqual(reportPivots(applied([{ op: "renameSheet", sheet: "Data", name: "Raw" }], withPivot())), [pivot("Raw!A1:B3")]);
+    assert.deepEqual(reportPivots(applied([{ op: "renameSheet", sheet: "Data", name: "Raw data" }], withPivot())), [pivot("'Raw data'!A1:B3")]);
+    assert.deepEqual(reportPivots(applied([{ op: "deleteSheet", sheet: "Data" }], withPivot())), [pivot("#REF!")]);
+  });
 });
 
 describe("applyWorkbookEdits: cell styles", () => {
