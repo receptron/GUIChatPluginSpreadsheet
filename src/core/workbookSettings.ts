@@ -6,8 +6,8 @@ import { prefersDayFirst } from "../engine/date-locale";
 import { isRecord } from "../engine/guards";
 import type { SpreadsheetSheet } from "./types";
 
-export const DATE_ORDERS = ["DMY", "MDY"] as const;
-type DateOrder = (typeof DATE_ORDERS)[number];
+type DateOrder = "DMY" | "MDY";
+export const DATE_ORDERS: readonly DateOrder[] = ["DMY", "MDY"];
 
 export interface WorkbookSettings {
   locale?: string;

@@ -12,7 +12,9 @@ import {
   withWorkbookSettings,
   workbookSettingsOf,
   type LocaleCheck,
+  type WorkbookSettings,
 } from "../../src/core/workbookSettings.js";
+import type { CsvNumberFormat } from "../../src/core/csvNumbers.js";
 import { numberFormatOfParts, type NumberPart } from "../../src/core/localeNumberParts.js";
 import { isKnownLocale, localeNumberFormat } from "../../src/core/localeNumberMarks.js";
 import { readsAsFormulaMarks, withLocaleNumbers } from "../../src/core/localeNumberCells.js";
@@ -91,7 +93,7 @@ describe("stored settings", () => {
   });
 
   it("change as a call says: given replaces, null removes, left out keeps", () => {
-    const saved = { locale: "de-DE", dateOrder: "MDY" as const };
+    const saved: WorkbookSettings = { locale: "de-DE", dateOrder: "MDY" };
     assert.deepEqual(changedSettings(saved, { dateOrder: "DMY" }), { locale: "de-DE", dateOrder: "DMY" });
     assert.deepEqual(changedSettings(saved, { locale: null }), { dateOrder: "MDY" });
     assert.deepEqual(changedSettings(saved, { locale: null, dateOrder: null }), {});
@@ -172,7 +174,7 @@ describe("a locale's number format", () => {
 });
 
 describe("typed numbers in a locale's marks", () => {
-  const de = { decimal: ",", thousands: "." } as const;
+  const de: CsvNumberFormat = { decimal: ",", thousands: "." };
 
   it("are written as the formula language writes them, in a bare cell or a cell object", () => {
     const data: StorableCell[][] = [["1.234,5", { v: "-0,25", f: "0.00" }, " 12 ", "1,5"]];
@@ -316,7 +318,7 @@ describe("a tool call's settings", () => {
   });
 
   it("are a CSV's number format for the mark it leaves out, unless that is the mark it gives for the other", () => {
-    const de = { decimal: ",", thousands: "." } as const;
+    const de: CsvNumberFormat = { decimal: ",", thousands: "." };
     assert.deepEqual(csvOptionsOf({}, de).format, de);
     assert.deepEqual(csvOptionsOf({ decimal: "." }, de).format, { decimal: ".", thousands: null });
     assert.deepEqual(csvOptionsOf({ thousands: " " }, de).format, { decimal: ",", thousands: " " });
