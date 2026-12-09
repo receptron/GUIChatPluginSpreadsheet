@@ -42,7 +42,6 @@ function storedDefinition(table: NameTable, defined: DefinedName, written: Reado
   return excelStoredFormula(defined.body, { definedNames, lambdaNames, absoluteReferences: true, namedLambda: isLambdaName(defined) });
 }
 
-
 /** Each of `candidates` Excel reads as written, by its stored definition: one using a name that is dropped is dropped too. */
 function storedNames(table: NameTable, candidates: readonly DefinedName[]): ReadonlyMap<DefinedName, string> {
   const written = new Set(candidates);
