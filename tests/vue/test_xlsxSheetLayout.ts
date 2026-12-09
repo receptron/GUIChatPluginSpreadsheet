@@ -98,7 +98,7 @@ describe("generated: an entry at every index a span covers, and only there", () 
       const stored = layout.rows.filter(({ size, hidden }) => size !== undefined || hidden === true);
       const last = Math.max(0, ...stored.map((span) => span.last + 1));
       assert.equal(rows.length, last, `seed ${seed} round ${round}`);
-      Array.from({ length: last + 2 }, (_, index) => index).forEach((index) => {
+      Array.from({ length: last + 2 }, (_unused, index) => index).forEach((index) => {
         const span = stored.find(({ first, last: end }) => first <= index && index <= end);
         const expected = span && { ...(span.size === undefined ? {} : { hpt: excelRowPoints(span.size) }), ...(span.hidden ? { hidden: true } : {}) };
         assert.deepEqual(index in rows ? rows[index] : undefined, expected, `seed ${seed} round ${round} row ${index + 1}: ${JSON.stringify(entries)}`);
