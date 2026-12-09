@@ -7,14 +7,11 @@ import { seededRandom, type Random } from "../engine/seededRandom.ts";
 
 const GRID = { rows: 6, cols: 5 };
 const nothingHidden = NOTHING_HIDDEN;
-const hiding = (rows: readonly number[], cols: readonly number[]): HiddenAxes => ({
-  isRowHidden: (row) => rows.includes(row),
-  isColumnHidden: (col) => cols.includes(col),
-});
+const hiding = (rows: readonly number[], cols: readonly number[]): HiddenAxes => ({ rows: new Set(rows), columns: new Set(cols) });
 const cellHidden =
   (hidden: HiddenAxes) =>
   ({ row, col }: CellPosition): boolean =>
-    hidden.isRowHidden(row) || hidden.isColumnHidden(col);
+    hidden.rows.has(row) || hidden.columns.has(col);
 const block = (top: number, left: number, bottom: number, right: number): MergeBlock => ({ top, left, bottom, right });
 const at = (row: number, col: number): CellPosition => ({ row, col });
 
@@ -67,14 +64,19 @@ describe("nextCellPastMerges", () => {
     assert.deepEqual(nextCellPastMerges("ArrowDown", at(0, 1), grid, nothingHidden, [huge]), at(1, 0));
   });
 
-  it("looks at a block's rows once, however many of its cells a step passes", () => {
-    const ROWS = 1000;
-    const COLS = 50;
-    const looked: number[] = [];
-    const allRowsHidden: HiddenAxes = { isRowHidden: (row) => looked.push(row) > 0, isColumnHidden: () => false };
-    const tall = block(0, 1, ROWS - 1, COLS - 1);
-    assert.equal(nextCellPastMerges("ArrowRight", at(0, 0), { rows: ROWS, cols: COLS }, allRowsHidden, [tall]), null);
-    assert.ok(looked.length <= 2 * ROWS, `rows looked at: ${looked.length}`);
+  it("judges a block taller than the hidden rows without looking at its rows", () => {
+    const ROWS = 1_048_576;
+    const counter = { lookups: 0 };
+    class CountedSet extends Set<number> {
+      override has(value: number): boolean {
+        counter.lookups += 1;
+        return super.has(value);
+      }
+    }
+    const HIDDEN_ROWS = 100;
+    const hidden: HiddenAxes = { rows: new CountedSet(Array.from({ length: HIDDEN_ROWS }, (_, row) => row)), columns: new CountedSet() };
+    assert.deepEqual(nextCellPastMerges("ArrowRight", at(0, 0), { rows: ROWS, cols: 2 }, hidden, [block(0, 1, ROWS - 1, 1)]), at(0, 1));
+    assert.ok(counter.lookups <= 4, `set lookups: ${counter.lookups}`);
   });
 
   it("finds the blocks on the step's line once, however many blocks the sheet has", () => {
@@ -91,7 +93,10 @@ describe("nextCellPastMerges", () => {
       right: 1,
     });
     const blocks = Array.from({ length: BLOCKS }, (_, index) => counted(index * 2 + 2));
-    const hiddenColumns: HiddenAxes = { isRowHidden: () => false, isColumnHidden: (col) => col > 0 && col < COLS - 1 };
+    const hiddenColumns = hiding(
+      [],
+      Array.from({ length: COLS - 2 }, (_, index) => index + 1),
+    );
     assert.deepEqual(nextCellPastMerges("ArrowRight", at(0, 0), { rows: BLOCKS * 2 + 4, cols: COLS }, hiddenColumns, blocks), at(0, COLS - 1));
     assert.ok(counter.reads <= 2 * BLOCKS, `block reads: ${counter.reads}`);
   });

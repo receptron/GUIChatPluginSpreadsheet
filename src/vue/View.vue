@@ -386,10 +386,7 @@ const {
   verdictOf: (place, cell) => validation.verdictOf(place, cell),
   recordEdit: (before, after) => editHistory.record(before, after),
   drawnGrid: () => gridSizeOf(values.value),
-  hiddenAxes: {
-    isRowHidden: (row) => shownHiddenRows.value.has(row),
-    isColumnHidden: (col) => isHiddenAt(sheetLayout.value.columns, col),
-  },
+  hiddenAxes: () => ({ rows: shownHiddenRows.value, columns: shownHiddenColumns.value }),
   mergedBlocks: () => mergeBlocks.value,
 });
 
@@ -495,6 +492,11 @@ const sheetLayout = computed(() => readSheetLayout(resolvedSheets.value?.[active
 const layoutHiddenRows = computed(() => layoutRowsToLeaveOut(sheetLayout.value.rows, values.value.length, mergeBlocks.value));
 const shownHiddenRows = computed((): ReadonlySet<number> =>
   layoutHiddenRows.value.size === 0 ? hiddenRows.value : new Set([...hiddenRows.value, ...layoutHiddenRows.value]),
+);
+// The drawn columns the sheet's layout hides, which the arrow keys pass over.
+const shownHiddenColumns = computed(
+  (): ReadonlySet<number> =>
+    new Set(Array.from({ length: gridSizeOf(values.value).cols }, (_, col) => col).filter((col) => isHiddenAt(sheetLayout.value.columns, col))),
 );
 // A width the card's drag chooses is saved into the sheet's `columns`.
 const { saveColumnWidth } = useColumnWidthSave({ editableData, persistSheets });

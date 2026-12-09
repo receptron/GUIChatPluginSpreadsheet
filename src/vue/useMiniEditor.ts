@@ -27,7 +27,7 @@ export interface MiniEditorSources {
   /** The grid the table draws for the sheet shown: the cells the editor can open. */
   drawnGrid: () => GridSize;
   /** The rows and columns the table leaves out, which the arrow keys pass over. */
-  hiddenAxes?: HiddenAxes;
+  hiddenAxes?: () => HiddenAxes;
   /** The sheet shown's merged blocks, which the arrow keys step into at the top-left cell and leave whole. */
   mergedBlocks?: () => readonly MergeBlock[];
 }
@@ -41,7 +41,7 @@ export function useMiniEditor({
   verdictOf,
   recordEdit,
   drawnGrid,
-  hiddenAxes = NOTHING_HIDDEN,
+  hiddenAxes = () => NOTHING_HIDDEN,
   mergedBlocks = () => [],
 }: MiniEditorSources) {
   // Mini editor state
@@ -175,7 +175,7 @@ export function useMiniEditor({
 
     const from = miniEditorCell.value;
     try {
-      const next = nextCellPastMerges(event.key, from, drawnGrid(), hiddenAxes, mergedBlocks());
+      const next = nextCellPastMerges(event.key, from, drawnGrid(), hiddenAxes(), mergedBlocks());
       if (!next) return;
       event.preventDefault();
       openMiniEditor(next.row, next.col);

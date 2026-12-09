@@ -11,24 +11,28 @@ interface DrawnGrid {
 
 /** The rows and the columns the table leaves out. */
 export interface HiddenAxes {
-  isRowHidden: (row: number) => boolean;
-  isColumnHidden: (col: number) => boolean;
+  rows: ReadonlySet<number>;
+  columns: ReadonlySet<number>;
 }
 
-export const NOTHING_HIDDEN: HiddenAxes = { isRowHidden: () => false, isColumnHidden: () => false };
+export const NOTHING_HIDDEN: HiddenAxes = { rows: new Set(), columns: new Set() };
 
 const blockAt = (blocks: readonly MergeBlock[], { row, col }: CellPosition): MergeBlock | undefined =>
   blocks.find((block) => row >= block.top && row <= block.bottom && col >= block.left && col <= block.right);
 
 const indexesFrom = (first: number, last: number): number[] => Array.from({ length: Math.max(0, last - first + 1) }, (_, offset) => first + offset);
 
-/** Whether some index from `first` to `last`, cut to the `count` the grid has, is not hidden. */
-const showsAny = (first: number, last: number, count: number, isHidden: (index: number) => boolean): boolean =>
-  indexesFrom(first, Math.min(last, count - 1)).some((index) => !isHidden(index));
+/** Whether some index from `first` to `last`, cut to the `count` the grid has, is not `hidden`. A span longer than the hidden
+ *  indexes are many must hold a shown one, so a long block costs no more than the hidden indexes. */
+function showsAny(first: number, last: number, count: number, hidden: ReadonlySet<number>): boolean {
+  const end = Math.min(last, count - 1);
+  if (end - first + 1 > hidden.size) return true;
+  return indexesFrom(first, end).some((index) => !hidden.has(index));
+}
 
 /** Whether the table draws the block: one of its rows and one of its columns on the grid show. */
 const isDrawn = (block: MergeBlock, grid: DrawnGrid, hidden: HiddenAxes): boolean =>
-  showsAny(block.top, block.bottom, grid.rows, hidden.isRowHidden) && showsAny(block.left, block.right, grid.cols, hidden.isColumnHidden);
+  showsAny(block.top, block.bottom, grid.rows, hidden.rows) && showsAny(block.left, block.right, grid.cols, hidden.columns);
 
 const SIDEWAYS_KEYS: ReadonlySet<string> = new Set(["ArrowLeft", "ArrowRight"]);
 
@@ -71,7 +75,7 @@ export function nextCellPastMerges(key: string, from: CellPosition, grid: DrawnG
   const isDrawnOnce = (block: MergeBlock): boolean => drawn.get(block) ?? drawn.set(block, isDrawn(block, grid, hidden)).get(block) === true;
   const isPassedOver = (cell: CellPosition): boolean => {
     const block = blockOn(cell);
-    if (block === undefined) return hidden.isRowHidden(cell.row) || hidden.isColumnHidden(cell.col);
+    if (block === undefined) return hidden.rows.has(cell.row) || hidden.columns.has(cell.col);
     return block === own || !isDrawnOnce(block);
   };
   const next = nextShownCell(key, from, grid, isPassedOver);
