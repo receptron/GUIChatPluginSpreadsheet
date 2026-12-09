@@ -7,18 +7,20 @@ const MONOSPACE = "font-[family-name:ui-monospace,SFMono-Regular,Consolas,'BIZ_U
 /** The table XLSX renders into the container: its cells, the column letters and row numbers
  *  (sheetHeadings.ts), the header row, alternate rows, hover, number alignment (numericCell.ts marks
  *  `.ss-num`), and the highlights cellHighlights.ts puts on cells and headings. The letters, the row
- *  numbers and the sheet's first row stay in view while the table scrolls. */
+ *  numbers, the sheet's first row and the rows and columns it freezes stay in view while the table scrolls. */
 export const TABLE_CLASSES = [
   "overflow-auto max-h-[70vh] rounded-lg border border-[var(--ss-border)] bg-[var(--ss-bg)]",
   "[&_table]:w-full [&_table]:border-separate [&_table]:border-spacing-0 [&_table]:text-[13px] [&_table]:leading-5",
   "[&_td]:border-b [&_td]:border-r [&_td]:border-[var(--ss-grid)] [&_td]:px-3 [&_td]:py-1.5 [&_td]:text-left [&_td]:whitespace-nowrap [&_td]:text-[var(--ss-text-2)]",
   "[&_td:last-child]:border-r-0 [&_tr:last-child_td]:border-b-0",
-  "[&_tbody_tr:first-child_td]:sticky [&_tbody_tr:first-child_td]:top-6 [&_tbody_tr:first-child_td]:z-[1] [&_tbody_tr:first-child_td]:bg-[var(--ss-bg-header)] [&_tbody_tr:first-child_td]:font-semibold [&_tbody_tr:first-child_td]:text-[var(--ss-text)] [&_tbody_tr:first-child_td]:border-b-[var(--ss-border)]",
+  "[&_tbody_tr:first-child_td]:sticky [&_tbody_tr:first-child_td]:top-6 [&_tbody_tr:first-child_td]:z-[2] [&_tbody_tr:first-child_td]:bg-[var(--ss-bg-header)] [&_tbody_tr:first-child_td]:font-semibold [&_tbody_tr:first-child_td]:text-[var(--ss-text)] [&_tbody_tr:first-child_td]:border-b-[var(--ss-border)]",
   // Column letters stay at the top, row numbers at the left, the corner in both; each heading is opaque so cells scroll under it.
+  // The rows and columns a sheet freezes are pinned too (frozenPanes.ts), opaque, between the cells and the headings.
+  "[&_td.ss-pinned-row]:bg-[var(--ss-bg)] [&_td.ss-pinned-col]:bg-[var(--ss-bg)]",
   "[&_th]:sticky [&_th]:bg-[var(--ss-bg-header)] [&_th]:border-[var(--ss-grid)] [&_th]:text-center [&_th]:text-[11px] [&_th]:font-medium [&_th]:tabular-nums [&_th]:text-[var(--ss-muted)] [&_th]:select-none",
-  "[&_thead_th]:top-0 [&_thead_th]:z-[3] [&_thead_th]:h-6 [&_thead_th]:border-b [&_thead_th]:border-r [&_thead_th]:border-b-[var(--ss-border)]",
-  "[&_tbody_th]:left-0 [&_tbody_th]:z-[2] [&_tbody_tr:first-child_th]:top-6 [&_tbody_tr:first-child_th]:z-[3] [&_tbody_th]:w-px [&_tbody_th]:min-w-9 [&_tbody_th]:px-2 [&_tbody_th]:border-b [&_tbody_th]:border-r [&_tbody_th]:border-r-[var(--ss-border)] [&_tbody_tr:last-child_th]:border-b-0",
-  "[&_th.ss-corner]:left-0 [&_th.ss-corner]:z-[4] [&_th.ss-corner]:w-px [&_th.ss-corner]:min-w-9 [&_th:last-child]:border-r-0",
+  "[&_thead_th]:top-0 [&_thead_th]:z-[5] [&_thead_th]:h-6 [&_thead_th]:border-b [&_thead_th]:border-r [&_thead_th]:border-b-[var(--ss-border)]",
+  "[&_tbody_th]:left-0 [&_tbody_th]:z-[4] [&_tbody_tr:first-child_th]:top-6 [&_tbody_tr:first-child_th]:z-[5] [&_tbody_th]:w-px [&_tbody_th]:min-w-9 [&_tbody_th]:px-2 [&_tbody_th]:border-b [&_tbody_th]:border-r [&_tbody_th]:border-r-[var(--ss-border)] [&_tbody_tr:last-child_th]:border-b-0",
+  "[&_th.ss-corner]:left-0 [&_th.ss-corner]:z-[7] [&_th.ss-corner]:w-px [&_th.ss-corner]:min-w-9 [&_th:last-child]:border-r-0",
   // A column letter sorts the view on click (sortView.ts); the sorted one shows its direction.
   "[&_thead_th[id]]:cursor-pointer [&_thead_th[id]:hover]:text-[var(--ss-text)] [&_th.ss-sorted]:text-[var(--ss-accent)] [&_th.ss-sorted]:font-semibold [&_th.ss-sorted-ascending]:after:content-['_▲'] [&_th.ss-sorted-descending]:after:content-['_▼']",
   // Each column letter carries a filter button at its right (filterView.ts); a filtered column's shows a funnel in the accent.

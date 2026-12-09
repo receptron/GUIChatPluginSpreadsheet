@@ -34,6 +34,10 @@ export interface SpreadsheetSheet {
   conditionalFormats?: unknown;
   /** Notes on cells, `{ cell, text, author? }` as written (cellNotes.ts reads them; an unreadable one is left out). */
   notes?: unknown;
+  /** Column widths and hidden columns, row heights and hidden rows, and frozen panes (sheetLayout.ts). */
+  columns?: unknown;
+  rows?: unknown;
+  freeze?: unknown;
   /** Names this sheet defines: workbook names any sheet's formulas use, and with `scope: "sheet"` its own (#1080). */
   names?: DefinedNameSpec[];
   /** `true`, or the ranges left unlocked on a protected sheet (sheetProtection.ts). */

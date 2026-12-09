@@ -1,6 +1,5 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import * as XLSX from "xlsx";
 import {
   DEFAULT_COLUMN_WIDTH_PX,
   MAX_COLUMN_WIDTH_PX,
@@ -9,6 +8,7 @@ import {
   headingColumns,
   widthOf,
   widthsAtDragStart,
+  widthsFromStored,
   withColumnWidths,
   withNaturalWidth,
   withResizeHandles,
@@ -17,9 +17,8 @@ import {
 } from "../../src/vue/columnWidths.js";
 import { withFilterButtons, NO_FILTER } from "../../src/vue/filterView.js";
 import { withSortMark } from "../../src/vue/sortView.js";
-import { TABLE_ID, withHeadings } from "../../src/vue/sheetHeadings.js";
+import { renderedSheet as render } from "./renderedSheet.js";
 
-const render = (values: unknown[][]): string => withHeadings(XLSX.utils.sheet_to_html(XLSX.utils.aoa_to_sheet(values), { id: TABLE_ID, editable: false }));
 const table = render([
   ["h", "k", "m"],
   ["a", 1, 2],
@@ -92,6 +91,29 @@ describe("widthsAtDragStart", () => {
   it("keeps widths already set, ignoring a new measurement", () => {
     const sheet = withWidth(started(), 1, 300);
     assert.equal(widthsAtDragStart(sheet, { corner: 1, columns: new Map([[1, 5]]) }), sheet);
+  });
+});
+
+describe("widthsFromStored", () => {
+  it("gives the stored columns their widths and the others their measured ones, measured widths staying natural", () => {
+    const sheet = widthsFromStored(
+      measured,
+      new Map([
+        [1, 200],
+        [7, 90],
+      ]),
+    );
+    assert.deepEqual(
+      [...sheet.widths],
+      [
+        [0, 80],
+        [1, 200],
+        [2, 64],
+        [7, 90],
+      ],
+    );
+    assert.deepEqual([...sheet.natural], [...started().natural]);
+    assert.equal(sheet.corner, 36);
   });
 });
 
