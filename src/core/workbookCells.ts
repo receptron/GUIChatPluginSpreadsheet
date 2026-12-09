@@ -3,6 +3,8 @@
 
 import { calculateSheet, type SheetData } from "../engine";
 import { engineSheetsOf } from "./engineSheets";
+import { sheetNameScope } from "../engine/definedNameScope";
+import { withDefinedNames } from "../engine/definedNameExpansion";
 import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
 import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
 import { parseRange } from "./rangeValues";
@@ -13,6 +15,7 @@ import type { SpreadsheetSheet } from "./types";
 import { tableSetOf } from "../engine/tables";
 import { storedValue as storedCellValue } from "../engine/bareCells";
 import { withStructuredReferences } from "../engine/structuredReferences";
+import { withNamesAndTablesWritten } from "../engine/namesAndTablesWritten";
 
 export interface Workbook {
   sheets: SpreadsheetSheet[];
@@ -20,9 +23,11 @@ export interface Workbook {
   /** Each sheet's calculated values, errors as error values. */
   calculated: unknown[][][];
   functions: CustomFunctionSet;
-  /** The formula of the cell at `row`, `col` of sheet `sheet` (its `=` kept) with its structured references written as the
-   *  A1 references they stand for, as the engine reads it. */
-  tablesWritten: (sheet: number, row: number, col: number, formula: string) => string;
+  /** A formula of sheet `sheet` (its `=` kept) with the defined names it uses written in, as the engine reads it. */
+  namesWritten: (sheet: number, formula: string) => string;
+  /** The formula of the cell at `row`, `col` of sheet `sheet` (its `=` kept) with its defined names and structured
+   *  references written out, as the engine reads it. */
+  formulaWritten: (sheet: number, row: number, col: number, formula: string) => string;
 }
 
 /** What is written in a cell: its `v`, or the cell itself when it is written as a bare value. */
@@ -55,19 +60,32 @@ export const sheetIndex = (workbook: Workbook, name: string): number =>
     name,
   );
 
+/** How a formula of each sheet of `engineSheets` is written with the defined names it uses written in. */
+export function namesWriter(engineSheets: SheetData[]): Workbook["namesWritten"] {
+  const scopes = engineSheets.map((sheet) => sheetNameScope(engineSheets, sheet.name));
+  return (sheet, formula) => {
+    const scope = scopes[sheet] ?? null;
+    return scope === null ? formula : `=${withDefinedNames(formula.slice(1), scope)}`;
+  };
+}
+
 /** The workbook calculated once, before display formatting, where an error is an error value. */
 export function calculatedWorkbook(sheets: SpreadsheetSheet[], functions: CustomFunctionSet): Workbook {
   const engineSheets: SheetData[] = engineSheetsOf(sheets);
   const calculated = calculateWith(functions, () => engineSheets.map((sheet) => calculateSheet(sheet, engineSheets, { skipFormatting: true }).data));
-  return { sheets, engineSheets, calculated, functions, tablesWritten: tablesWriter(engineSheets) };
+  return { sheets, engineSheets, calculated, functions, namesWritten: namesWriter(engineSheets), formulaWritten: formulaWriter(engineSheets) };
 }
 
-/** How a formula of `engineSheets` is written with its structured references resolved where it stands. */
-function tablesWriter(engineSheets: SheetData[]): Workbook["tablesWritten"] {
+/** How a formula of `engineSheets` is written with its defined names and structured references resolved where it stands. */
+function formulaWriter(engineSheets: SheetData[]): Workbook["formulaWritten"] {
   const { tables } = tableSetOf(engineSheets);
+  const writeNames = namesWriter(engineSheets);
   return (sheet, row, col, formula) => {
     const name = engineSheets[sheet]?.name;
-    return name === undefined ? formula : `=${withStructuredReferences(formula.slice(1), tables, { sheet: name, row, col })}`;
+    if (name === undefined) return formula;
+    const names = (text: string): string => writeNames(sheet, `=${text}`).slice(1);
+    const structured = (text: string): string => withStructuredReferences(text, tables, { sheet: name, row, col });
+    return `=${withNamesAndTablesWritten(formula.slice(1), names, structured)}`;
   };
 }
 

@@ -36,6 +36,10 @@ and every formula referring to the table follows.
   header, grows with ones inserted among its rows (at the totals row too: the new rows are data), shrinks with deleted ones,
   and is removed when its header row or all of it is deleted. A deleted totals row leaves the table without one
   (`src/core/tableShift.ts`).
+- With defined names (#1080): a formula's own structured references are written before its names, so a name spelled like a
+  table or a column cannot reach into `Sales[Amount]`, and those a name's definition brings in (`Total` defined as
+  `=SUM(Sales[Amount])`) are written after them (`src/engine/namesAndTablesWritten.ts`, used by the calculation and by
+  `explain` / `dependents`). A defined name spelled like a table is read as the table, where Excel refuses the pair.
 - Workbooks without tables are untouched: the rewrite does nothing when no sheet defines one, and brackets outside any table's
   reach are left as written.
 
