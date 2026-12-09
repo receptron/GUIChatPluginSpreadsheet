@@ -12,7 +12,7 @@ import { isSpreadsheetArtifactPath, toArtifactsRelative } from "./paths";
 import { readSheets } from "./sheetGuards";
 import { sheetIndexMatching } from "../engine/sheetNames";
 import type { SpreadsheetSheet } from "./types";
-import { toEngineSheet } from "./engineSheets";
+import { engineSheetsOf, toEngineSheet } from "./engineSheets";
 
 /** One cell as a chart reads it: a number to plot, a label, or nothing. */
 export type RangeCell = string | number | null;
@@ -92,7 +92,7 @@ export function calculatedRange(sheets: SpreadsheetSheet[], range: string, funct
         );
   const sheet = sheets[index];
   if (index < 0 || !sheet) throw new Error(`the spreadsheet has no sheet named "${rectangle.sheetName ?? ""}"`);
-  const engineSheets = sheets.map(toEngineSheet);
+  const engineSheets = engineSheetsOf(sheets);
   const target = engineSheets[index] ?? toEngineSheet(sheet);
   // Both passes: the raw one keeps a formatted number plottable, the display one gives a date its text.
   // One calculateWith for both passes: they are one read, and share one time budget.

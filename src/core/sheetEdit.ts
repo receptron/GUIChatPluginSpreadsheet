@@ -66,13 +66,20 @@ function withFunctionsInherited(remaining: SpreadsheetSheet[], deleted: Spreadsh
   return remaining.with(heir, { ...kept, functions: [...(kept.functions ?? []), ...deleted.functions] });
 }
 
+/** The remaining sheets, the deleted sheet's workbook settings kept on the first when no other sheet holds any (workbookSettings.ts). */
+function withSettingsInherited(remaining: SpreadsheetSheet[], deleted: SpreadsheetSheet): SpreadsheetSheet[] {
+  const first = remaining[0];
+  if (deleted.settings === undefined || first === undefined || remaining.some((sheet) => sheet.settings !== undefined)) return remaining;
+  return remaining.with(0, { ...first, settings: deleted.settings });
+}
+
 /** The workbook without the sheet at `index`, references to it `#REF!`, or why it cannot be (the last sheet stays). */
 export function withSheetDeleted(sheets: readonly SpreadsheetSheet[], index: number): SpreadsheetSheet[] | string {
   const sheet = sheets[index];
   if (sheet === undefined) return "there is no such sheet";
   if (sheets.length === 1) return "a workbook keeps at least one sheet";
   const remaining = rewritten(sheets, { kind: "delete", sheet: sheet.name }).filter((_, position) => position !== index);
-  return withFunctionsInherited(remaining, sheet, heirIndex(index));
+  return withSettingsInherited(withFunctionsInherited(remaining, sheet, heirIndex(index)), sheet);
 }
 
 /** The workbook with the sheet at `from` moved to position `to`; formulas are unchanged. */

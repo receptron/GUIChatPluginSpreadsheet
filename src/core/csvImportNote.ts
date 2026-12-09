@@ -5,7 +5,7 @@ import type { CsvDelimiter } from "./csvParse";
 import type { CsvSheetData } from "./csvCells";
 import type { DecodedCsv } from "./csvDecode";
 import type { CsvOptions } from "./csvOptions";
-import { looksDecimalComma } from "./csvNumbers";
+import { isDefaultNumberFormat, looksDecimalComma } from "./csvNumbers";
 
 const DELIMITER_NAMES: Readonly<Record<CsvDelimiter, string>> = { ",": "comma", "\t": "tab", ";": "semicolon", "|": "vertical bar" };
 
@@ -51,13 +51,13 @@ function encodingSaid(decoded: DecodedCsv | null): string {
 function readingSaid({ options, dataFields }: CsvLoad): string {
   const { format, formatGiven, naValues } = options;
   const sentences: string[] = [];
-  if (formatGiven)
+  if (formatGiven || !isDefaultNumberFormat(format))
     sentences.push(
-      ` Numbers were read with ${JSON.stringify(format.decimal)} as the decimal mark${format.thousands === null ? "" : ` and ${JSON.stringify(format.thousands)} between thousands`}.`,
+      ` Numbers were read with ${JSON.stringify(format.decimal)} as the decimal mark${format.thousands === null ? "" : ` and ${JSON.stringify(format.thousands)} between thousands`}${formatGiven ? "" : ", as the workbook's locale writes them"}.`,
     );
   const markers = new Set(naValues);
   if (markers.size > 0) sentences.push(` ${dataFields.filter((field) => markers.has(field)).length} fields matching csv.naValues were left empty.`);
-  const decimalComma = formatGiven ? undefined : dataFields.find(looksDecimalComma);
+  const decimalComma = formatGiven || format.decimal === "," ? undefined : dataFields.find(looksDecimalComma);
   if (decimalComma !== undefined) {
     sentences.push(
       ` Fields such as ${JSON.stringify(decimalComma)} look like numbers written with a decimal comma and stayed text; give csv.decimal "," (and csv.thousands ".") to read them as numbers.`,
