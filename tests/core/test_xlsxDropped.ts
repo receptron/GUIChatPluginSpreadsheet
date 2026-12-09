@@ -26,7 +26,7 @@ describe("droppedFeatures: what a package holds that is not kept", () => {
     );
   });
 
-  it("finds merged cells, conditional formats, validation and protection in worksheet markup only", () => {
+  it("finds merged cells, conditional formats and validation in worksheet markup only, and keeps protection", () => {
     const texts: Record<string, string> = {
       "xl/worksheets/sheet1.xml":
         '<worksheet><mergeCells count="1"><mergeCell ref="A1:B1"/></mergeCells><x:dataValidations><x:dataValidation/></x:dataValidations></worksheet>',
@@ -35,7 +35,7 @@ describe("droppedFeatures: what a package holds that is not kept", () => {
     };
     assert.deepEqual(
       droppedFeatures(Object.keys(texts), (part) => texts[part] ?? ""),
-      ["merged cells", "conditional formatting", "data validation", "sheet protection"],
+      ["merged cells", "conditional formatting", "data validation"],
     );
     assert.deepEqual(
       droppedFeatures(["xl/sharedStrings.xml"], (part) => texts[part] ?? ""),
