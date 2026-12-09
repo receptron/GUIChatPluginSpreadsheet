@@ -192,7 +192,7 @@ describe("readLoadReply and readSaveReply", () => {
 const MAX_PAUSE_TURNS = 4;
 const STEPS_PER_VIEW = 6;
 const RUNS = 30;
-const baseSeed = Number(process.env.SAVE_VERSION_SEED ?? Date.now() % 1_000_000);
+const baseSeed = Number(process.env["SAVE_VERSION_SEED"] ?? Date.now() % 1_000_000);
 
 /** A store that records, for each write, the version the file was at just before it. */
 function auditedStore(random: () => number) {

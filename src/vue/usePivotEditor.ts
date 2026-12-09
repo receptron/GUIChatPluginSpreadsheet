@@ -1,11 +1,13 @@
 // The pivot field editor's state: the active sheet's pivots, the one whose fields are open, its source's
 // fields, and a change to it saved as any edit is (pivotFieldMoves.ts). One change at a time: a change made
-// while the last is still saving would start from the sheets before it, and its save would undo it.
+// while the last is still saving would start from the sheets before it, and its save would undo it. A change
+// starts from the sheets last sent, so a cell edit still saving is kept.
 
 import { computed, ref, watch, type Ref } from "vue";
 import { isRecord } from "../engine/guards";
 import { readPivotTables } from "../engine/pivotTables";
 import { storedHeader } from "../core/pivotSourceHeader";
+import { pivotChangeRefusal } from "../core/pivotChangeRefusal";
 import type { SpreadsheetSheet } from "../core/types";
 
 /** A readable pivot of the active sheet: its sheet's name, its place in the sheet's `pivots`, its anchor and its stored entry. */
@@ -21,6 +23,8 @@ export interface PivotEditorSources {
   activeSheetIndex: Ref<number>;
   editableData: Ref<string>;
   persistSheets: (sheets: SpreadsheetSheet[]) => Promise<void>;
+  /** The sheets as last sent: the latest save still in flight, else the ones shown. */
+  latestSheets: () => SpreadsheetSheet[];
   /** Runs before an accepted change is saved. */
   beforeSave: () => void;
 }
@@ -68,15 +72,24 @@ function shownPivots({ resolvedSheets, activeSheetIndex }: PivotEditorSources, o
 
 type PivotChange = (entry: Record<string, unknown>) => Record<string, unknown> | string;
 
+const PIVOT_MOVED = "the pivot changed while the last edit was saving; try again";
+
+/** The open pivot as the sheets last sent hold it, or null when it is no longer there. */
+function sentPivot(sources: PivotEditorSources, open: ShownPivot): { sheets: SpreadsheetSheet[]; pivot: ShownPivot } | null {
+  const sheets = sources.latestSheets();
+  const pivot = openedAmong(readablePivots(sheets[sources.activeSheetIndex.value]), open);
+  return pivot === null ? null : { sheets, pivot };
+}
+
 /** Saves the open pivot as a change leaves it, one save at a time; a reason the change gives is kept instead. */
 function pivotSaver(sources: PivotEditorSources, open: Ref<ShownPivot | null>, saving: Ref<boolean>, refusal: Ref<string>) {
   return async (change: PivotChange): Promise<void> => {
-    const pivot = open.value;
-    if (pivot === null || saving.value) return;
-    const changed = change(pivot.entry);
+    if (open.value === null || saving.value) return;
+    const sent = sentPivot(sources, open.value);
+    const changed = sent === null ? PIVOT_MOVED : (pivotChangeRefusal(sent.sheets[sources.activeSheetIndex.value]) ?? change(sent.pivot.entry));
     refusal.value = typeof changed === "string" ? changed : "";
-    if (typeof changed === "string") return;
-    const sheets = withPivotEntry(sources.resolvedSheets.value, sources.activeSheetIndex.value, pivot.index, changed);
+    if (sent === null || typeof changed === "string") return;
+    const sheets = withPivotEntry(sent.sheets, sources.activeSheetIndex.value, sent.pivot.index, changed);
     sources.beforeSave();
     saving.value = true;
     sources.editableData.value = JSON.stringify(sheets, null, 2);
@@ -93,6 +106,8 @@ export function usePivotEditor(sources: PivotEditorSources) {
   const opened = ref<OpenedPivot | null>(null);
   const refusal = ref("");
   const { pivots, open, fields } = shownPivots(sources, opened);
+  // Shown as soon as the pivot is open, so the person knows before trying; a change is refused again when saved.
+  const locked = computed(() => (open.value === null ? "" : (pivotChangeRefusal(sources.resolvedSheets.value[sources.activeSheetIndex.value]) ?? "")));
   watch(sources.activeSheetIndex, () => {
     opened.value = null;
   });
@@ -100,5 +115,6 @@ export function usePivotEditor(sources: PivotEditorSources) {
     opened.value = open.value?.index === pivot.index ? null : { sheet: pivot.sheet, index: pivot.index, at: pivot.at };
     refusal.value = "";
   }
-  return { pivots, open, fields, saving, refusal, toggle, apply: pivotSaver(sources, open, saving, refusal) };
+  const shownRefusal = computed(() => refusal.value || locked.value);
+  return { pivots, open, fields, saving, refusal: shownRefusal, toggle, apply: pivotSaver(sources, open, saving, refusal) };
 }

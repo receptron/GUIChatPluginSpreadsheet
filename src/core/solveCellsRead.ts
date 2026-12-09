@@ -29,7 +29,7 @@ type Rectangle = NonNullable<ReturnType<typeof parseRange>>;
 function rangeCells(workbook: Workbook, place: Rectangle, written: string, cap: number): NamedCell[] | string {
   const sheet = place.sheetName === null ? 0 : sheetIndex(workbook, place.sheetName);
   const ownSheet = workbook.sheets[sheet]?.name;
-  if (sheet < 0 || ownSheet === undefined) return `${cut(written)}: the workbook has no sheet named "${place.sheetName ?? ""}"`;
+  if (sheet < 0 || ownSheet === undefined) return `${cut(written)}: the workbook has no sheet named "${cut(place.sheetName ?? "")}"`;
   if (place.endRow >= EXCEL_SHEET.rows || place.endCol >= EXCEL_SHEET.columns) return `"${cut(written)}" reaches past Excel's last row or column`;
   const [height, width] = [place.endRow - place.startRow + 1, place.endCol - place.startCol + 1];
   if (height * width > cap) return `${cut(written)} holds ${height * width} cells; at most ${cap}`;

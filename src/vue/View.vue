@@ -77,7 +77,7 @@
             <label :class="REPLACE_OPTION_CLASSES"><input v-model="findMatchCase" type="checkbox" />{{ t.matchCase }}</label>
             <label :class="REPLACE_OPTION_CLASSES"><input v-model="findWholeCell" type="checkbox" />{{ t.entireCell }}</label>
             <span v-if="lastReplaceCount" :class="FIND_COUNT_CLASSES" aria-live="polite">{{
-              t.replaceDone(lastReplaceCount.replaced, lastReplaceCount.refused)
+              t.replaceDone(lastReplaceCount.replaced, lastReplaceCount.refused, lastReplaceCount.locked)
             }}</span>
           </div>
 
@@ -115,6 +115,24 @@
             @move="moveSheet"
           />
 
+          <FilterViewBar
+            v-if="!mergedAcrossRows && (sheetViews.views.length > 0 || filters.size > 0 || sortState)"
+            :names="sheetViews.views.map((view) => view.name)"
+            :picked="pickedView"
+            :busy="savingView"
+            @pick="pickView"
+            @save="saveView"
+            @delete="deleteView"
+          />
+          <SlicerBar
+            v-for="slicer in mergedAcrossRows ? [] : sheetViews.slicers"
+            :key="slicer.col"
+            :letters="indexToCol(slicer.col)"
+            :title="slicer.title"
+            :values="slicerValues.get(slicer.col) ?? []"
+            :hidden="filters.get(slicer.col) ?? NO_HIDDEN_TEXTS"
+            @change="setFilterOf(slicer.col, $event)"
+          />
           <!-- Spreadsheet table -->
           <div v-if="sortState" :class="SORT_NOTICE_CLASSES" role="status">
             <span class="min-w-0 flex-1">{{ t.sortedNotice(indexToCol(sortState.col), sortState.direction) }}</span>
@@ -142,9 +160,23 @@
             @mousedown="handleTableMouseDown"
             @click="handleTableClick"
             @dblclick="resetColumn($event.target)"
+            @contextmenu="openHeadingMenu"
             v-html="shownHtml"
           ></div>
+          <HeadingMenu
+            v-if="headingMenu !== null"
+            :target="headingMenu.target"
+            :place="headingMenu.place"
+            :busy="savingSheets"
+            @choose="chooseHeadingAction"
+            @close="headingMenu = null"
+          />
           <div v-if="selectionSummaryItems.length > 0" :class="SELECTION_STATUS_CLASSES" role="status">
+            <span :class="FILL_ACTIONS_CLASSES">
+              <button class="fill-down-btn" :class="FILL_BUTTON_CLASSES" title="Ctrl+D" @click="fillCells('down')">{{ t.fillDown }}</button>
+              <button class="fill-right-btn" :class="FILL_BUTTON_CLASSES" title="Ctrl+R" @click="fillCells('right')">{{ t.fillRight }}</button>
+              <button class="fill-series-btn" :class="FILL_BUTTON_CLASSES" @click="fillSeries">{{ t.fillSeries }}</button>
+            </span>
             <span v-for="item in selectionSummaryItems" :key="item.label">
               {{ item.label }}: <span :class="SELECTION_VALUE_CLASSES">{{ item.value }}</span>
             </span>
@@ -189,7 +221,15 @@
         v-model:formula="miniEditorFormula"
         v-model:format="miniEditorFormat"
         :cell="miniEditorCell"
+        :note="miniEditorNote"
+        :control="editorControlShown"
+        :chosen="editorChosen"
+        :checked="editorShownValue === true"
+        :message="editorRule?.message"
+        :verdict="miniEditorVerdict"
+        :locked="miniEditorLocked"
         @save="saveMiniEditor"
+        @choose="saveChoice"
         @close="closeMiniEditor"
       />
     </template>
@@ -197,9 +237,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, ref, shallowRef, watch, onMounted, onUnmounted } from "vue";
+import { computed, inject, nextTick, ref, shallowRef, watch, onMounted, onUnmounted } from "vue";
 import { PLUGIN_RUNTIME_KEY, type ToolResult } from "gui-chat-protocol/vue";
 import type { SpreadsheetToolData } from "../core/types";
+import { noteAt, readCellNotes, type CellNote } from "../core/cellNotes";
 import { indexToColumn, prefersDayFirst } from "../engine";
 import { applyCellHighlights, clearCellHighlights, highlightFound, highlightRange } from "./cellHighlights";
 import { useAppearance } from "./appearance";
@@ -210,6 +251,8 @@ import {
   FIND_CLASSES,
   FIND_COUNT_CLASSES,
   FIND_INPUT_CLASSES,
+  FILL_ACTIONS_CLASSES,
+  FILL_BUTTON_CLASSES,
   ICON_BUTTON_CLASSES,
   REPLACE_BAR_CLASSES,
   REPLACE_BUTTON_CLASSES,
@@ -233,32 +276,50 @@ import { selectCellInEditor } from "./editorSelection";
 import { downloadWorkbook } from "./excelDownload";
 import { csvDownloadHandler } from "./csvDownload";
 import { useRenderedTable } from "./useRenderedTable";
+import { useShownCalculation } from "./useShownCalculation";
 import { useStyledTable } from "./useStyledTable";
 import { useConditionalLooks } from "./useConditionalLooks";
+import { useValidation } from "./useValidation";
+import { withMarkedCells } from "./markedCells";
+import { chosenIndex, editorControl, INVALID_ATTRIBUTE, shownValue } from "./validationEditor";
+import { storedValue } from "../core/workbookCells";
 import { useCellSelection } from "./useCellSelection";
 import { useActiveCalculation } from "./useActiveCalculation";
 import { gridSizeOf } from "./editableCell";
+import { gridWithBlocks } from "./mergedNav";
 import { useFind } from "./useFind";
 import { useEditHistory } from "./useEditHistory";
 import { useReplace } from "./useReplace";
 import { historyShortcut } from "./historyShortcut";
-import type { Edit } from "./editHistory";
+import { editedSheet, type Edit } from "./editHistory";
 import { readSheets } from "../core/sheetGuards";
 import { isEditableTarget } from "./editableTarget";
 import { copyIsTables } from "./copyRange";
+import { useCellBlocks } from "./useCellBlocks";
+import { fillShortcut } from "./fillShortcut";
 import { cellAddressFromId, cellIdOf, columnFromHeadingId, columnIndexFromAttribute, type CellCoord } from "./sheetHeadings";
 import { nextSort, sortedRowOrder, withRowOrder, withSortMark, type SortState } from "./sortView";
 import { revealDelta, visibleSpan, type Span } from "./revealCell";
 import CellEditorBar from "./CellEditorBar.vue";
 import FilterMenu from "./FilterMenu.vue";
+import FilterViewBar from "./FilterViewBar.vue";
+import SlicerBar from "./SlicerBar.vue";
+import { useFilterViews } from "./useFilterViews";
 import { readMerges, spansRows } from "../core/mergedCells";
 import SheetTabs from "./SheetTabs.vue";
+import HeadingMenu from "./HeadingMenu.vue";
+import { headingChange, headingTargetOf, placeAfterChange, type HeadingAction, type HeadingTarget } from "./headingTarget";
 import PivotFieldEditor from "./PivotFieldEditor.vue";
 import { usePivotEditor } from "./usePivotEditor";
 import { pivotAreas, withFieldMoved, withValueFunction } from "./pivotFieldMoves";
 import { useSheetTabs } from "./useSheetTabs";
-import { withColumnWidths, withResizeHandles } from "./columnWidths";
+import { RESIZE_COLUMN_ATTRIBUTE, withColumnWidths, withResizeHandles } from "./columnWidths";
 import { useColumnResize } from "./useColumnResize";
+import { useColumnWidthSave } from "./useColumnWidthSave";
+import { readSheetLayout } from "../core/sheetLayout";
+import { isHiddenAt, spanAt } from "../core/axisSpans";
+import { layoutRowsToLeaveOut, withoutColumns, withRowHeights } from "./sheetLayoutView";
+import { PINNED_COLUMN_CLASS, PINNED_ROW_CLASS, pinFrozenPanes } from "./frozenPanes";
 import {
   FILTER_COLUMN_ATTRIBUTE,
   NO_FILTER,
@@ -334,16 +395,22 @@ const {
   miniEditorFormula,
   miniEditorFormat,
   referencedCells,
+  miniEditorLocked,
   openMiniEditor,
   closeMiniEditor,
   saveMiniEditor,
+  saveChoice,
+  miniEditorVerdict,
   handleKeyboardNavigation,
 } = useMiniEditor({
   editableData,
   activeSheetIndex,
   persistSheets,
+  verdictOf: (place, cell) => validation.verdictOf(place, cell),
   recordEdit: (before, after) => editHistory.record(before, after),
-  drawnGrid: () => gridSizeOf(values.value),
+  drawnGrid: () => drawnGridSize.value,
+  hiddenAxes: () => ({ rows: shownHiddenRows.value, columns: shownHiddenColumns.value }),
+  mergedBlocks: () => mergeBlocks.value,
 });
 
 // Undo and redo of the card's edits (useEditHistory.ts); each step is saved like an edit.
@@ -356,7 +423,7 @@ function clearEditHistory() {
 
 /** Shows where a step wrote: its sheet, and the cell editor's cell read again if it is open. */
 function showSteppedEdit(edit: Edit) {
-  const sheet = edit[0]?.sheet;
+  const sheet = editedSheet(edit);
   if (sheet !== undefined && sheet !== activeSheetIndex.value) {
     closeMiniEditor();
     activeSheetIndex.value = sheet;
@@ -387,11 +454,15 @@ function closeCellEditor(): boolean {
   return editorWasOpen;
 }
 
+// The note on the cell the editor is open on (cellNotes.ts).
+const miniEditorNote = computed((): CellNote | null => {
+  const cell = miniEditorCell.value;
+  if (!cell) return null;
+  return noteAt(readCellNotes(resolvedSheets.value[activeSheetIndex.value]?.notes).notes, cell.row, cell.col) ?? null;
+});
+
 // Short alias used in the template column header.
 const indexToCol = indexToColumn;
-
-// Render the active sheet as HTML table
-const renderedHtml = useRenderedTable({ resolvedSheets, activeSheetIndex, customFunctions, locale, messages: t });
 
 // A click on a column letter sorts the shown rows; only their order on screen changes (sortView.ts).
 const sortState = ref<SortState | null>(null);
@@ -404,32 +475,107 @@ function clearFilters() {
   filterMenuCol.value = null;
 }
 // Sorting or filtering moves or hides single rows, which would cut a block merged across rows, so a sheet with one has neither, as Excel refuses.
-const mergedAcrossRows = computed(() => spansRows(readMerges(resolvedSheets.value[activeSheetIndex.value]?.merges).blocks));
+const mergeBlocks = computed(() => readMerges(resolvedSheets.value[activeSheetIndex.value]?.merges).blocks);
+const mergedAcrossRows = computed(() => spansRows(mergeBlocks.value));
 const sortRefused = ref(false);
-// A sort or filter set before the sheet gained such a block would go on cutting it.
-watch(mergedAcrossRows, (merged) => {
-  if (!merged) return;
-  sortState.value = null;
-  clearFilters();
-});
-watch(activeSheetIndex, () => {
-  sortState.value = null;
-  sortRefused.value = false;
-  clearFilters();
-});
 
-const { values, spills, texts, storedData } = useActiveCalculation({ resolvedSheets, activeSheetIndex, customFunctions, locale });
+// The shown sheet calculated with no row filtered, which its filters match and list, and as the card draws it, the rows
+// the filters hide left out of SUBTOTAL and AGGREGATE (useShownCalculation.ts).
+const unfiltered = useActiveCalculation({ resolvedSheets, activeSheetIndex, customFunctions, locale });
+const { workbookTexts, storedData } = unfiltered;
+// The texts are read only while a filter is set, so an unfiltered card costs no extra calculation.
+const hiddenRows = computed((): ReadonlySet<number> => (filters.value.size === 0 ? new Set() : hiddenRowsOf(unfiltered.texts.value, filters.value)));
+const shown = useShownCalculation({ resolvedSheets, activeSheetIndex, customFunctions, locale, cardFilteredRows: hiddenRows, unfiltered });
+const { values, spills, texts } = shown;
+const renderedHtml = useRenderedTable({ resolvedSheets, activeSheetIndex, customFunctions, locale, messages: t, engineSheets: shown.engineSheets });
 // Each cell drawn in its style and its format's colour (styledCells.ts), before sorting moves rows.
 const looks = useConditionalLooks({ resolvedSheets, activeSheetIndex, customFunctions, locale, values });
 const styledHtml = useStyledTable({ renderedHtml, storedData, values, spills, looks });
+// Data validation (useValidation.ts): cells breaking their rule circled, and the editor's dropdown, checkbox and checks.
+const validation = useValidation({ resolvedSheets, activeSheetIndex, customFunctions, locale, values, editorCell: miniEditorCell, messages: t });
+const { brokenMarks, editorRule, editorChoices } = validation;
+const validatedHtml = computed(() => withMarkedCells(styledHtml.value, INVALID_ATTRIBUTE, brokenMarks.value));
+const editorControlShown = computed(() => editorControl(editorRule.value, editorChoices.value));
+const editorShownValue = computed(() => {
+  const cell = miniEditorCell.value;
+  return cell ? shownValue(storedValue(storedData.value[cell.row]?.[cell.col]), values.value[cell.row]?.[cell.col]) : undefined;
+});
+const editorChosen = computed(() => chosenIndex(editorChoices.value, editorShownValue.value));
 
-// The texts are read only while a filter is set, so an unfiltered card costs no extra calculation.
-const hiddenRows = computed((): ReadonlySet<number> => (filters.value.size === 0 ? new Set() : hiddenRowsOf(texts.value, filters.value)));
+// The shown sheet's stored layout (sheetLayout.ts): its hidden rows join the filter's in what is drawn.
+const sheetLayout = computed(() => readSheetLayout(resolvedSheets.value?.[activeSheetIndex.value] ?? {}).layout);
+const layoutHiddenRows = computed(() => layoutRowsToLeaveOut(sheetLayout.value.rows, values.value.length, mergeBlocks.value));
+const shownHiddenRows = computed((): ReadonlySet<number> =>
+  layoutHiddenRows.value.size === 0 ? hiddenRows.value : new Set([...hiddenRows.value, ...layoutHiddenRows.value]),
+);
+// The grid the table draws, grown to hold the merged blocks, and the columns of it the sheet's layout hides: the arrow keys
+// move over it and pass the hidden ones.
+const drawnGridSize = computed(() => gridWithBlocks(gridSizeOf(values.value), mergeBlocks.value));
+const shownHiddenColumns = computed(
+  (): ReadonlySet<number> =>
+    new Set(Array.from({ length: drawnGridSize.value.cols }, (_, col) => col).filter((col) => isHiddenAt(sheetLayout.value.columns, col))),
+);
+// A width the card's drag chooses is saved into the sheet's `columns`, and can be undone.
+const { saveColumnWidth } = useColumnWidthSave({ editableData, persistSheets, recordEdit: (before, after) => editHistory.record(before, after) });
+const storedWidths = computed(
+  (): ReadonlyMap<number, number> =>
+    new Map(
+      sheetLayout.value.columns.flatMap(({ first, last, size }) =>
+        size === undefined ? [] : Array.from({ length: last - first + 1 }, (_, index): [number, number] => [first + index, size]),
+      ),
+    ),
+);
 const dataRowCount = computed(() => Math.max(0, texts.value.length - 1));
-const filterMenuValues = computed(() => (filterMenuCol.value === null ? [] : columnValues(values.value, texts.value, filterMenuCol.value, locale.value)));
-function setColumnFilter(hidden: ReadonlySet<string>) {
-  if (filterMenuCol.value !== null) filters.value = withColumnFilter(filters.value, filterMenuCol.value, hidden);
+const filterMenuValues = computed(() =>
+  filterMenuCol.value === null ? [] : columnValues(unfiltered.values.value, unfiltered.texts.value, filterMenuCol.value, locale.value),
+);
+function setFilterOf(col: number, hidden: ReadonlySet<string>) {
+  filters.value = withColumnFilter(filters.value, col, hidden);
 }
+function setColumnFilter(hidden: ReadonlySet<string>) {
+  if (filterMenuCol.value !== null) setFilterOf(filterMenuCol.value, hidden);
+}
+
+// Saved filter views and slicers (useFilterViews.ts): a sheet opens with its active view, and another
+// sheet opens with its own; picking a view sets the filter and sort as setting them by hand would.
+const {
+  sheetViews,
+  picked: pickedView,
+  saving: savingView,
+  pick: pickView,
+  save: saveView,
+  remove: deleteView,
+  reopen: reopenViews,
+  activeFilters,
+} = useFilterViews({
+  resolvedSheets,
+  activeSheetIndex,
+  values: unfiltered.values,
+  texts: unfiltered.texts,
+  workbookTexts,
+  locale,
+  filters,
+  sortState,
+  editableData,
+  persistSheets,
+});
+watch(activeSheetIndex, () => {
+  filterMenuCol.value = null;
+  sortRefused.value = false;
+  reopenViews(false);
+});
+// A view, sort or filter set before the sheet gained such a block would go on cutting it.
+watch(mergedAcrossRows, (merged) => {
+  if (!merged) return;
+  pickView(null);
+  clearFilters();
+});
+const slicerValues = computed(
+  () =>
+    new Map(
+      sheetViews.value.slicers.map(({ col }): [number, string[]] => [col, columnValues(unfiltered.values.value, unfiltered.texts.value, col, locale.value)]),
+    ),
+);
 
 const {
   range: selectedRange,
@@ -437,22 +583,71 @@ const {
   extendTo: extendSelectionTo,
   clear: clearSelection,
   copyText: selectionCopyText,
-} = useCellSelection({ values, texts, activeSheetIndex, locale, messages: t, editingCell: miniEditorCell, editorOpen: miniEditorOpen, hiddenRows });
+} = useCellSelection({
+  values,
+  texts,
+  activeSheetIndex,
+  locale,
+  messages: t,
+  editingCell: miniEditorCell,
+  editorOpen: miniEditorOpen,
+  hiddenRows: shownHiddenRows,
+  filterOn: computed(() => filters.value.size > 0),
+});
+
+/** Opens the editor on `cell` again and, once the selection has started over, selects to `focus` again. */
+async function reopenEditor(cell: CellCoord, focus: CellCoord | null) {
+  openMiniEditor(cell.row, cell.col);
+  await nextTick();
+  if (focus) extendSelectionTo(focus);
+}
+
+// Paste, fill down / right and fill series write a block of cells as one save (useCellBlocks.ts).
+const {
+  paste: pasteBlock,
+  fill: fillCells,
+  fillSeries,
+} = useCellBlocks({
+  editableData,
+  activeSheetIndex,
+  persistSheets,
+  recordEdit: (before, after) => editHistory.record(before, after),
+  messages: t,
+  editingCell: miniEditorCell,
+  selection: selectedRange,
+  hiddenRows,
+  dayFirst: computed(() => prefersDayFirst(locale.value)),
+  reopen: reopenEditor,
+});
 
 const sortedHtml = computed(() => {
   const sort = sortState.value;
-  if (!sort) return styledHtml.value;
-  return withSortMark(withRowOrder(styledHtml.value, sortedRowOrder(values.value, sort, locale.value)), sort);
+  if (!sort) return validatedHtml.value;
+  return withSortMark(withRowOrder(validatedHtml.value, sortedRowOrder(values.value, sort, locale.value)), sort);
 });
 
-// A column letter's right edge resizes the column on the card only (columnWidths.ts).
-const { widths: columnWidths, startDrag, resetColumn, isResizeClick, forgetAll: forgetColumnWidths } = useColumnResize(tableContainer, activeSheetIndex);
+// A column letter's right edge resizes the column on the card only (columnWidths.ts); a sheet's stored widths are where it starts.
+const {
+  widths: columnWidths,
+  startDrag,
+  resetColumn,
+  isResizeClick,
+  forgetAll: forgetColumnWidths,
+  adoptStoredWidths,
+} = useColumnResize(tableContainer, activeSheetIndex, storedWidths, saveColumnWidth);
+
+/** `html` without the shown sheet's hidden columns and with its rows at their stored heights. */
+function laidOut(html: string, part: "columns" | "rows"): string {
+  const spans = sheetLayout.value[part];
+  if (spans.length === 0) return html;
+  return part === "columns" ? withoutColumns(html, (col) => isHiddenAt(spans, col)) : withRowHeights(html, (row) => spanAt(spans, row)?.size);
+}
 
 const shownHtml = computed(() => {
-  const rows = withoutRows(sortedHtml.value, hiddenRows.value);
+  const rows = withoutRows(laidOut(sortedHtml.value, "columns"), shownHiddenRows.value);
   const filtered = mergedAcrossRows.value ? rows : withFilterButtons(rows, filters.value, t.value.filterColumn);
   const withHandles = withResizeHandles(filtered);
-  return columnWidths.value ? withColumnWidths(withHandles, columnWidths.value) : withHandles;
+  return laidOut(columnWidths.value ? withColumnWidths(withHandles, columnWidths.value) : withHandles, "rows");
 });
 
 const {
@@ -466,8 +661,9 @@ const {
   current: currentFound,
   step: stepFind,
   goOnAfter: findAfter,
+  stayAt: findStayAt,
   clear: clearFind,
-} = useFind({ texts, storedData, hiddenRows });
+} = useFind({ texts, storedData, hiddenRows: shownHiddenRows });
 
 // Replace in the matches (replaceCells.ts); each replace is saved as an edit, so it can be undone.
 const {
@@ -511,17 +707,21 @@ const {
   renameSheet,
   deleteSheet,
   moveSheet,
+  changeRowsOrColumns,
 } = useSheetTabs({
   resolvedSheets,
   activeSheetIndex,
   editableData,
   persistSheets,
+  latestSheets,
   beforeChange: () => {
     closeCellEditor();
     forgetColumnWidths();
     sheetTabProblem.value = "";
     // Adding, renaming, deleting or moving a sheet changes the workbook's shape, which no cell step can undo.
     editHistory.clear();
+    // The tab shown after the edit may be another sheet at the same position, which opens with its own view.
+    reopenViews(true);
   },
 });
 const refusal = (problem: string | null): string => (problem === null ? "" : t.value.sheetEditRefused(problem));
@@ -530,6 +730,36 @@ function renameTab(index: number, name: string) {
 }
 function deleteTab(index: number) {
   sheetTabProblem.value = refusal(deleteSheet(index));
+}
+
+// A right-click on a row number or column letter offers inserting and deleting rows or columns (headingTarget.ts).
+const headingMenu = ref<{ target: HeadingTarget; place: { x: number; y: number } } | null>(null);
+// A heading's filter button and resize handle keep the browser's own menu: they are controls, not the heading.
+const HEADING_CONTROLS = `[${FILTER_COLUMN_ATTRIBUTE}], [${RESIZE_COLUMN_ATTRIBUTE}]`;
+function openHeadingMenu(event: MouseEvent) {
+  const element = event.target instanceof Element ? event.target : null;
+  const heading = element !== null && element.closest(HEADING_CONTROLS) === null ? element.closest("th") : null;
+  const target = heading ? headingTargetOf(heading.id, selectedRange.value) : null;
+  if (target === null) return;
+  event.preventDefault();
+  headingMenu.value = { target, place: { x: event.clientX, y: event.clientY } };
+}
+// Rows and columns move, so what the View keeps by position (the shown sort, filters, the selection) no longer points where it did;
+// the find stays on its match where that cell went.
+function chooseHeadingAction(action: HeadingAction) {
+  const menu = headingMenu.value;
+  headingMenu.value = null;
+  const sheet = sheetNames.value[activeSheetIndex.value];
+  if (menu === null || sheet === undefined) return;
+  const change = headingChange(menu.target, action, sheet);
+  const found = currentFound.value;
+  const problem = changeRowsOrColumns(change);
+  sheetTabProblem.value = refusal(problem);
+  if (problem !== null) return;
+  if (found !== null) findStayAt(placeAfterChange(found, change));
+  sortState.value = null;
+  clearFilters();
+  clearSelection();
 }
 
 // A pivot's field editor saves its entry as any edit is; an open cell editor is closed first, as the tab bar does.
@@ -546,6 +776,7 @@ const {
   activeSheetIndex,
   editableData,
   persistSheets,
+  latestSheets,
   // A pivot's entry is part of the workbook's shape, which no cell step can undo.
   beforeSave: () => editHistory.clear(),
 });
@@ -555,9 +786,20 @@ function changePivot(change: Parameters<typeof applyPivot>[0]) {
 }
 
 const downloadExcel = () =>
-  downloadWorkbook(resolvedSheets.value, props.selectedResult.title, { customFunctions: customFunctions.value, preferDDMMYYYY: prefersDayFirst(locale.value) });
+  downloadWorkbook(resolvedSheets.value, props.selectedResult.title, {
+    customFunctions: customFunctions.value,
+    preferDDMMYYYY: prefersDayFirst(locale.value),
+    filters: activeFilters(),
+  });
 
-const downloadCsv = csvDownloadHandler({ resolvedSheets, activeSheetIndex, title: () => props.selectedResult.title, customFunctions, locale });
+const downloadCsv = csvDownloadHandler({
+  resolvedSheets,
+  activeSheetIndex,
+  title: () => props.selectedResult.title,
+  customFunctions,
+  locale,
+  filters: activeFilters,
+});
 
 function handleDataEdit() {
   // Just update the local state, don't apply yet
@@ -593,6 +835,22 @@ function handleSelectionCopy(event: ClipboardEvent) {
   if (text === null) return;
   event.clipboardData.setData("text/plain", text);
   event.preventDefault();
+}
+
+// Ctrl/Cmd+V on the card with a cell chosen pastes the clipboard's cells from there, from the table Excel and Sheets put
+// in its HTML when there is one; a text field keeps its own paste.
+function handleCellPaste(event: ClipboardEvent) {
+  if (isEditableTarget(event.target) || !miniEditorOpen.value) return;
+  const clipboard = event.clipboardData;
+  if (pasteBlock(clipboard?.getData("text/plain") ?? "", clipboard?.getData("text/html") ?? "")) event.preventDefault();
+}
+
+// Ctrl/Cmd+D and Ctrl/Cmd+R fill on the card, not the browser's bookmark and reload, while a cell is chosen.
+function handleFillKey(event: KeyboardEvent) {
+  const direction = fillShortcut(event);
+  if (!direction || isEditableTarget(event.target) || !miniEditorOpen.value) return;
+  event.preventDefault();
+  fillCells(direction);
 }
 
 function handleFilterButtonClick(target: EventTarget | null): boolean {
@@ -655,8 +913,9 @@ async function applyChanges() {
     // Persist to disk (if file-backed) and emit update
     await persistSheets(parsedSheets);
 
-    // Reset to first sheet after update
+    // Reset to first sheet after update, opening with the view the edited workbook names for it.
     activeSheetIndex.value = 0;
+    reopenViews(false);
   } catch (error) {
     alert(t.value.invalidJsonAlert(formatErrorMessage(error, t.value.unknownError)));
   }
@@ -674,6 +933,7 @@ watch(
     // Another workbook: a sort, filter or column widths set on this one do not carry over, even when the sheet index stays 0.
     sortState.value = null;
     clearFilters();
+    reopenViews(true);
     forgetColumnWidths();
   },
 );
@@ -721,13 +981,19 @@ function revealInTable(cell: CellCoord) {
   if (!container || !element) return;
   const view = container.getBoundingClientRect();
   const item = element.getBoundingClientRect();
-  // The first row's number is stuck at both edges, so its bottom and right are where the cells start showing.
+  // The cells start showing below the last row stuck at the top and right of the last column stuck at the left.
   const corner = container.querySelector("tbody th")?.getBoundingClientRect();
+  const coveredTo = (selector: string, edge: "bottom" | "right", fallback: number): number =>
+    [...container.querySelectorAll(selector)].reduce((far, stuck) => Math.max(far, stuck.getBoundingClientRect()[edge]), corner?.[edge] ?? fallback);
   const clips = cardScrollArea.value ? [cardScrollArea.value.getBoundingClientRect()] : [];
-  // A cell in the sheet's first row is stuck in view already.
-  if (cell.row > 0)
-    container.scrollTop += revealDelta(visibleSpan(verticalSpan(view), corner?.bottom ?? view.top, clips.map(verticalSpan)), verticalSpan(item));
-  container.scrollLeft += revealDelta(visibleSpan(horizontalSpan(view), corner?.right ?? view.left, clips.map(horizontalSpan)), horizontalSpan(item));
+  // A cell in the sheet's first row or a frozen one is stuck in view already.
+  if (cell.row > 0 && !element.classList.contains(PINNED_ROW_CLASS)) {
+    const top = coveredTo(`tbody th.${PINNED_ROW_CLASS}`, "bottom", view.top);
+    container.scrollTop += revealDelta(visibleSpan(verticalSpan(view), top, clips.map(verticalSpan)), verticalSpan(item));
+  }
+  if (element.classList.contains(PINNED_COLUMN_CLASS)) return;
+  const left = coveredTo(`thead th.${PINNED_COLUMN_CLASS}`, "right", view.left);
+  container.scrollLeft += revealDelta(visibleSpan(horizontalSpan(view), left, clips.map(horizontalSpan)), horizontalSpan(item));
 }
 
 watch(
@@ -741,14 +1007,29 @@ watch(
 // The host's light or dark page, so the card is drawn to match it (style.css).
 const appearance = useAppearance();
 
-// Numbers line up on the right; the table is re-rendered as HTML, so they are found after each render.
-watch(shownHtml, () => markNumericCells(tableContainer.value), { flush: "post", immediate: true });
+// Numbers line up on the right; the table is re-rendered as HTML, so they are found after each render. A sheet's
+// stored widths are taken once its table is drawn at its content's widths, and its frozen panes pinned where they are drawn,
+// again when only the freeze changes.
+const freezeSignature = computed(() => JSON.stringify(sheetLayout.value.freeze));
+watch(
+  [shownHtml, freezeSignature],
+  () => {
+    markNumericCells(tableContainer.value);
+    adoptStoredWidths();
+    pinFrozenPanes(tableContainer.value, sheetLayout.value.freeze);
+  },
+  { flush: "post", immediate: true },
+);
+const repinFrozenPanes = () => pinFrozenPanes(tableContainer.value, sheetLayout.value.freeze);
 
 // Add keyboard event listener on mount
 onMounted(() => {
   document.addEventListener("keydown", handleKeyboardNavigation);
   document.addEventListener("keydown", handleSelectionKey);
   document.addEventListener("copy", handleSelectionCopy);
+  window.addEventListener("resize", repinFrozenPanes);
+  document.addEventListener("paste", handleCellPaste);
+  document.addEventListener("keydown", handleFillKey);
 });
 
 // Remove keyboard event listener on unmount
@@ -756,6 +1037,9 @@ onUnmounted(() => {
   document.removeEventListener("keydown", handleKeyboardNavigation);
   document.removeEventListener("keydown", handleSelectionKey);
   document.removeEventListener("copy", handleSelectionCopy);
+  window.removeEventListener("resize", repinFrozenPanes);
+  document.removeEventListener("paste", handleCellPaste);
+  document.removeEventListener("keydown", handleFillKey);
   stopFollowingFile();
 });
 </script>

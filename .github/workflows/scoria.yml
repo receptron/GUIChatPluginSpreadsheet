@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request supersedes its earlier runs, queued upload job included; main runs finish.
+concurrency:
+  group: scoria-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # Measures with scoria, uploads the findings to code scanning and publishes the README badge.
   # The project's code runs only in the workflow's read-only job; see the workflow for how the
