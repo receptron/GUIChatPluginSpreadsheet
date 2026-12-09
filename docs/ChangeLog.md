@@ -14,6 +14,7 @@ The card becomes a workbook editor: open an .xlsx or CSV file, undo and redo, fi
 - **Statistics**: CORREL.TEST for Pearson, Spearman and Kendall (#1119); an OLS summary, OLS.RESID and VIF (#1122); KRUSKAL.TEST, LEVENE.TEST, BARTLETT.TEST, FISHER.TEST, TTEST.1SAMP and TUKEY.HSD (#1156); LOGIT and LOGIT.PREDICT (#1158).
 - **pandas**: DROPNA and DUPLICATED (#1159). GROUPBY and PIVOTBY take several aggregations at once (#1124).
 - **Google Sheets**: IMLOG, IMTANH and IMCOTH (#1150), and ISDATE, ISEMAIL and ISURL (#1154).
+- **ISO 8601 timestamps and time zones**: ISO.TODATE and TZ.CONVERT (#1157).
 - **Data profile** names duplicate data rows (#1185).
 - **Model guidance** names the Google Sheets functions (#1073) and the pandas-style analysis functions (#1117).
 
