@@ -66,4 +66,4 @@ not a number (every resample alike) is `#NUM!` (scipy answers NaN with a warning
   properties: d turns sign with the groups swapped and is unchanged by shifting and scaling both
   groups together (its sign follows the scale's), g is d times the correction, a higher confidence
   widens the percentile interval, and the basic interval mirrors it about the estimate.
-- Docs: README Statistical list and a paragraph, SYSTEM_PROMPT significance list, the guard.
+- Docs: README Statistical list and a paragraph. SYSTEM_PROMPT is left to #1274 (feature PRs no longer edit it); the sentence is proposed there.
