@@ -397,8 +397,10 @@ describe("a tool call's settings", () => {
   });
 
   it("leave a CSV's own decimal and thousands in charge", async () => {
-    const csv = { text: "x\n1.5\n", decimal: "." };
-    const result = await executeSpreadsheet({}, { title: "T", settings: { locale: "de-DE" }, sheets: [{ name: "C", csv }] });
+    const result = await executeSpreadsheet(
+      {},
+      { title: "T", settings: { locale: "de-DE" }, sheets: [{ name: "C", csv: { text: "x\n1.5\n", decimal: "." } }] },
+    );
     assert.deepEqual(sheetsOf(result.data?.sheets)[0]?.data[1], [{ v: 1.5 }]);
   });
 
