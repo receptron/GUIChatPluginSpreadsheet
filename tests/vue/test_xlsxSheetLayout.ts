@@ -7,6 +7,8 @@ import { workbookForExcel, xlsxBytes } from "../../src/vue/excelDownload.js";
 import { rewrittenPackage } from "../../src/vue/xlsxPackage.js";
 import { columnInfos, excelColumnWidth, excelRowPoints, paneXml, rowInfos, withFrozenPane } from "../../src/vue/xlsxSheetLayout.js";
 import { readSheetLayout } from "../../src/core/sheetLayout.js";
+import { workbookImport } from "../../src/core/xlsxWorkbook.js";
+import { readBook } from "../core/xlsxBooks.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { seededRandom } from "../engine/seededRandom.js";
 
@@ -56,25 +58,65 @@ describe("columnInfos and rowInfos", () => {
     rows: [{ row: 2, height: 30, hidden: true }],
   });
 
-  it("give each column and row in the used range what the layout sets, leaving the others as holes", () => {
-    const cols = columnInfos(layout.columns, 5);
-    assert.equal(cols.length, 5);
+  it("give each column and row the layout sets what it sets, leaving the others as holes", () => {
+    const cols = columnInfos(layout.columns);
+    assert.equal(cols.length, 26);
     assert.deepEqual(
-      [0, 1, 2, 3, 4].map((col) => (col in cols ? cols[col] : "hole")),
+      [0, 1, 2, 3, 25].map((col) => (col in cols ? cols[col] : "hole")),
       ["hole", { width: excelColumnWidth(140) }, "hole", { hidden: true }, { hidden: true }],
     );
-    const rows = rowInfos(layout.rows, 3);
+    const rows = rowInfos(layout.rows);
     assert.deepEqual(
-      [0, 1, 2].map((row) => (row in rows ? rows[row] : "hole")),
-      ["hole", { hpt: 22.5, hidden: true }, "hole"],
+      [0, 1].map((row) => (row in rows ? rows[row] : "hole")),
+      ["hole", { hpt: 22.5, hidden: true }],
     );
+    assert.equal(rows.length, 2);
+  });
+
+  it("reach the sheet's last row and column, a fresh entry at each", () => {
+    const { layout: far } = readSheetLayout({ columns: [{ column: "XFD", hidden: true }], rows: [{ row: "1048570:1048576", height: 20 }] });
+    const [cols, rows] = [columnInfos(far.columns), rowInfos(far.rows)];
+    assert.deepEqual([cols.length, cols[16_383], 16_382 in cols], [16_384, { hidden: true }, false]);
+    assert.deepEqual([rows.length, rows[1_048_575], rows[1_048_568]], [1_048_576, { hpt: 15 }, undefined]);
+    assert.notEqual(rows[1_048_575], rows[1_048_574]);
   });
 
   it("is empty for no layout", () => {
-    assert.deepEqual(columnInfos([], 5), []);
-    assert.deepEqual(rowInfos([], 5), []);
+    assert.deepEqual(columnInfos([]), []);
+    assert.deepEqual(rowInfos([]), []);
   });
 });
+
+describe("generated: an entry at every index a span covers, and only there", () => {
+  it("matches each index to the span covering it, a span that only shows its rows writing none", () => {
+    const seed = 1196;
+    const random = seededRandom(seed);
+    Array.from({ length: 300 }).forEach((_, round) => {
+      const entries = Array.from({ length: Math.floor(random() * 5) }, () => generatedRowEntry(random));
+      const { layout } = readSheetLayout({ rows: entries });
+      const rows = rowInfos(layout.rows);
+      const stored = layout.rows.filter(({ size, hidden }) => size !== undefined || hidden === true);
+      const last = Math.max(0, ...stored.map((span) => span.last + 1));
+      assert.equal(rows.length, last, `seed ${seed} round ${round}`);
+      Array.from({ length: last + 2 }, (_unused, index) => index).forEach((index) => {
+        const span = stored.find(({ first, last: end }) => first <= index && index <= end);
+        const expected = span && { ...(span.size === undefined ? {} : { hpt: excelRowPoints(span.size) }), ...(span.hidden ? { hidden: true } : {}) };
+        assert.deepEqual(index in rows ? rows[index] : undefined, expected, `seed ${seed} round ${round} row ${index + 1}: ${JSON.stringify(entries)}`);
+      });
+    });
+  });
+});
+
+/** A `rows` entry over a short span somewhere in the first rows, setting a height, a hidden flag or both. */
+function generatedRowEntry(random: () => number): Record<string, unknown> {
+  const [first, length] = [1 + Math.floor(random() * 60), Math.floor(random() * 8)];
+  const parts = Math.floor(random() * 3);
+  return {
+    row: `${first}:${first + length}`,
+    ...(parts === 1 ? {} : { height: 1 + Math.floor(random() * 80) }),
+    ...(parts === 2 ? {} : { hidden: random() < 0.5 }),
+  };
+}
 
 describe("the download's layout, read back", () => {
   const sheets: SpreadsheetSheet[] = [
@@ -103,15 +145,25 @@ describe("the download's layout, read back", () => {
   const bytes = xlsxBytes(sheets, OPTIONS);
   const read = XLSX.read(bytes, { type: "array", cellStyles: true });
 
-  it("keeps each width, height and hidden flag within the used range, as SheetJS reads them back", () => {
+  it("keeps each width, height and hidden flag, past the used range too, as SheetJS reads them back", () => {
     const cols = read.Sheets["S"]?.["!cols"] ?? [];
     assert.equal(Math.round((cols[0]?.width ?? 0) * DIGIT_WIDTH_PX), 160);
-    assert.equal(cols[3]?.hidden, true);
-    assert.equal(cols.length, 4);
+    assert.deepEqual([cols[3]?.hidden, cols[16]?.hidden, cols[15]?.hidden], [true, true, undefined]);
     const rows = read.Sheets["S"]?.["!rows"] ?? [];
     assert.equal(Math.round((rows[0]?.hpt ?? 0) * PX_PER_POINT), 32);
-    assert.equal(rows[2]?.hidden, true);
-    assert.equal(rows.length <= 4, true);
+    assert.deepEqual([rows[2]?.hidden, rows[39]?.hidden, rows[38]?.hidden], [true, true, undefined]);
+  });
+
+  it("hides the column and row past the used range again when the file is opened", () => {
+    const opened = workbookImport(readBook(bytes)).sheets.find(({ name }) => name === "S");
+    assert.deepEqual(opened?.columns, [
+      { column: "D", hidden: true },
+      { column: "Q", hidden: true },
+    ]);
+    assert.deepEqual(opened?.rows, [
+      { row: "3", hidden: true },
+      { row: "40", hidden: true },
+    ]);
   });
 
   it("writes the frozen pane only on the sheet that freezes one", () => {
