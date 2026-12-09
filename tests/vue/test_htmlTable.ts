@@ -73,6 +73,10 @@ describe("htmlTable", () => {
       "<table><tr><td><table><tr><td>in</td></tr></table></td></tr></table>",
       "<table></table>",
       "<td>no table</td>",
+      "<br><table><tr><td>1</td></tr></table>",
+      "<table><tr><td>1</td></tr></table><hr>",
+      "<img src=x.png><table><tr><td>1</td></tr></table>",
+      "<table><tr><td>1</td></tr><br></table>",
       "<!-- unclosed <table><tr><td>1</td></tr></table>",
     ].forEach((html) => assert.equal(htmlTable(html), null, html));
   });

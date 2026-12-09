@@ -9,6 +9,8 @@ const ATTRIBUTE = /([^\s=/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
 // Elements whose text is never shown.
 const HIDDEN = new Set(["style", "script", "title", "xml", "template"]);
 const CELL = new Set(["td", "th"]);
+// Elements shown without text of their own: one outside a cell means the fragment holds more than the table.
+const SHOWN_EMPTY = new Set(["br", "hr", "img", "input", "button", "select", "textarea", "svg", "canvas", "video", "audio", "iframe", "object", "embed"]);
 // The HTML standard's limits on a span.
 const MAX_COLSPAN = 1000;
 const MAX_ROWSPAN = 65534;
@@ -92,7 +94,8 @@ function openTag(scan: Scan, name: string, attributeSource: string): void {
     closeCell(scan);
     if (scan.rows.length === 0) scan.rows.push([]);
     scan.open = { attributes: attributesOf(attributeSource), parts: [] };
-  } else if (name === "br") scan.open?.parts.push("\n");
+  } else if (name === "br" && scan.open) scan.open.parts.push("\n");
+  else if (!scan.open && SHOWN_EMPTY.has(name)) scan.stray = true;
 }
 
 function closeTag(scan: Scan, name: string): void {
