@@ -182,6 +182,23 @@ describe("the names a download writes after the workbook's rows and sheets are e
     assert.deepEqual(writtenOf(moved), ["Sales = Data!$A$2:$A$4"]);
   });
 
+  it("writes a name's range grown by rows inserted inside it, and shrunk by rows deleted from it", () => {
+    const grown = edited(withAxisChange(book(), { sheet: "Data", axis: "row", kind: "insert", at: 2, count: 2 }));
+    assert.deepEqual(writtenOf(grown), ["Sales = Data!$A$1:$A$5"]);
+    const shrunk = edited(withAxisChange(book(), { sheet: "Data", axis: "row", kind: "delete", at: 2, count: 1 }));
+    assert.deepEqual(writtenOf(shrunk), ["Sales = Data!$A$1:$A$2"]);
+    assert.equal(downloaded(shrunk).Sheets["Calc"]?.["A1"]?.f, "SUM(Sales)");
+  });
+
+  it("leaves out a name whose rows are all deleted (Data!#REF!), writing the formula using it as its #REF! answer", () => {
+    const gone = edited(withAxisChange(book(), { sheet: "Data", axis: "row", kind: "delete", at: 1, count: 3 }));
+    assert.deepEqual(gone[0]?.names, [{ name: "Sales", refersTo: "=Data!#REF!" }]);
+    assert.deepEqual(writtenOf(gone), []);
+    const calc = downloaded(gone).Sheets["Calc"]?.["A1"];
+    assert.equal(calc?.f, undefined);
+    assert.equal(calc?.w, "#REF!");
+  });
+
   it("writes a name's definition on its sheet's new name after a rename", () => {
     const renamed = edited(withSheetRenamed(book(), 0, "Figures"));
     assert.deepEqual(writtenOf(renamed), ["Sales = Figures!$A$1:$A$3"]);
