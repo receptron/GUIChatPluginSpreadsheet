@@ -14,7 +14,8 @@ or quarter anchors; this is the period grid it lacks.
 - `dates`: one column (or one cell) of dates, in any order; a blank or text that is not a number is
   #VALUE!, an error cell is that error, a date before 0 #NUM!.
 - `values`: one or more columns with a row per date; each column is aggregated on its own, and its cells
-  reach the function as they are (blanks and text included), as GROUPBY gives them.
+  reach the function as they are (blanks and text included), as GROUPBY gives them, in date order (rows of
+  one date as written), as pandas sorts by the dates before it aggregates.
 - `rule`: pandas' offset aliases, an optional whole multiple first:
   - fixed lengths `D`, `h`, `min`, `s` (`"7D"`, `"6h"`): periods from midnight of the first date's day
     (pandas' `origin="start_day"`), labelled by their start;
