@@ -33,6 +33,8 @@ export interface SpreadsheetSheet {
   conditionalFormats?: unknown;
   /** Notes on cells, `{ cell, text, author? }` as written (cellNotes.ts reads them; an unreadable one is left out). */
   notes?: unknown;
+  /** `true`, or the ranges left unlocked on a protected sheet (sheetProtection.ts). */
+  protection?: unknown;
   /** Merged blocks, each an A1 range such as `A1:D1`: the block shows its top-left cell, and its other cells are blank (mergedCells.ts). */
   merges?: string[];
   /** Pivot tables drawn on the sheet, each recalculated from its source (pivotTables.ts). */

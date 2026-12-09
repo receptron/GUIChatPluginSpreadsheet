@@ -11,6 +11,7 @@ import { MAX_CSV_NA_VALUES } from "./csvOptions";
 import { DATE_ORDERS } from "./workbookSettings";
 import { CONDITIONAL_FORMATS_SCHEMA } from "./conditionalFormatSchema";
 import { CELL_NOTES_SCHEMA } from "./cellNoteSchema";
+import { PROTECTION_SCHEMA } from "./protectionSchema";
 import { PIVOTS_SCHEMA } from "./pivotSchema";
 import { DATA_TABLES_SCHEMA } from "./dataTableSchema";
 
@@ -138,6 +139,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
             },
             conditionalFormats: CONDITIONAL_FORMATS_SCHEMA,
             notes: CELL_NOTES_SCHEMA,
+            protection: PROTECTION_SCHEMA,
             merges: {
               type: "array",
               description:

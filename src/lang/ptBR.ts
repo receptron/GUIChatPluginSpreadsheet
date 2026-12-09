@@ -25,6 +25,7 @@ const ptBR: Messages = {
   invalidJsonAlert: (error) => `Formato JSON inválido: ${error}`,
   unknownError: "Erro desconhecido",
   update: "Atualizar",
+  lockedCell: "Esta célula está bloqueada: a planilha está protegida e aqui só as células desbloqueadas podem ser editadas.",
   stringType: "Texto",
   formulaType: "Fórmula",
   errorMeanings: {
@@ -50,8 +51,8 @@ const ptBR: Messages = {
   replaceAll: "Substituir tudo",
   matchCase: "Diferenciar maiúsculas",
   entireCell: "Célula inteira",
-  replaceDone: (replaced, refused) =>
-    `${replaced} substituída(s)${refused > 0 ? `; ${refused} fórmula(s) mantida(s), pois o resultado não seria legível` : ""}`,
+  replaceDone: (replaced, refused, locked) =>
+    `${replaced} substituída(s)${refused > 0 ? `; ${refused} fórmula(s) mantida(s), pois o resultado não seria legível` : ""}${locked > 0 ? `; ${locked} célula(s) bloqueada(s) mantida(s), pois a planilha está protegida` : ""}`,
   findPosition: (current, total) => `${current} de ${total}`,
   findNoMatch: "Nenhum resultado",
   sortedNotice: (column, direction) =>
