@@ -7,6 +7,7 @@ import { isAreaOnExcelGrid } from "../engine/excelGrid";
 import { referenceBounds } from "../engine/referenceArithmetic";
 import { readCellStyle, type CellStyle } from "./cellStyle";
 import { readColour, type StyleColour } from "./styleColour";
+import { cutJson } from "./cutText";
 
 /** A rule's cells: 0-based, inclusive. */
 export interface RuleArea {
@@ -64,7 +65,6 @@ const HIGHLIGHT_KEYS = ["fill", "color", "bold", "italic"] as const;
 
 type Read<T> = { value: T } | { problem: string };
 const fail = (problem: string): { problem: string } => ({ problem });
-const shown = (raw: unknown): string => JSON.stringify(raw) ?? String(raw);
 const isOneOf = <T extends string>(choices: readonly T[], raw: unknown): raw is T => choices.some((choice) => choice === raw);
 
 /** A1 range on the rule's own sheet, on Excel's grid, as its area; a whole column (`B:B`) reaches the sheet's last row. */
@@ -82,9 +82,9 @@ const readValue = (raw: unknown): RuleValue | null => (typeof raw === "number" &
 
 function readCellValue(raw: Record<string, unknown>): Read<RuleKind> {
   const operator = raw["operator"];
-  if (!isOneOf(COMPARISONS, operator)) return fail(`operator ${shown(operator)} is not one of ${COMPARISONS.join(", ")}`);
+  if (!isOneOf(COMPARISONS, operator)) return fail(`operator ${cutJson(operator)} is not one of ${COMPARISONS.join(", ")}`);
   const value = readValue(raw["value"]);
-  if (value === null) return fail(`value ${shown(raw["value"])} is no number, text or formula`);
+  if (value === null) return fail(`value ${cutJson(raw["value"])} is no number, text or formula`);
   if (operator !== "between" && operator !== "notBetween") return { value: { type: "cellValue", operator, value } };
   const value2 = readValue(raw["value2"]);
   return value2 === null ? fail(`${operator} needs a value2`) : { value: { type: "cellValue", operator, value, value2 } };
@@ -95,7 +95,7 @@ function readRank(raw: Record<string, unknown>, type: "top" | "bottom"): Read<Ru
   const percent = raw["percent"] === true;
   const limit = percent ? PERCENT_MAX : MAX_RANK;
   if (typeof rank !== "number" || !Number.isInteger(rank) || rank < 1 || rank > limit)
-    return fail(`rank ${shown(rank)} is not a whole number from 1 to ${limit}`);
+    return fail(`rank ${cutJson(rank)} is not a whole number from 1 to ${limit}`);
   return { value: { type, rank, percent } };
 }
 
@@ -123,23 +123,23 @@ const defaultStops = (count: number): Threshold[] =>
 
 function readScale(raw: Record<string, unknown>): Read<RuleKind> {
   const written = raw["colors"];
-  if (written !== undefined && !Array.isArray(written)) return fail(`colors ${shown(written)} is not a list of colours`);
+  if (written !== undefined && !Array.isArray(written)) return fail(`colors ${cutJson(written)} is not a list of colours`);
   const colours = Array.isArray(written) ? written.map(readColour) : (DEFAULT_SCALE[3] ?? []);
   if (colours.length !== 2 && colours.length !== 3) return fail("colors needs two or three colours");
-  if (!colours.every((colour): colour is StyleColour => colour !== null)) return fail(`colors ${shown(written)} holds a value that is no colour`);
+  if (!colours.every((colour): colour is StyleColour => colour !== null)) return fail(`colors ${cutJson(written)} holds a value that is no colour`);
   const writtenStops = raw["stops"];
   if (writtenStops !== undefined && (!Array.isArray(writtenStops) || writtenStops.length !== colours.length))
     return fail("stops needs one threshold per colour");
   const fallback = defaultStops(colours.length);
   const stops = fallback.map((stop, index) => readThreshold(Array.isArray(writtenStops) ? writtenStops[index] : undefined, stop));
-  if (!stops.every((stop): stop is Threshold => stop !== null)) return fail(`stops ${shown(writtenStops)} holds a threshold that cannot be read`);
-  if (!inOrder(stops)) return fail(`stops ${shown(writtenStops)} do not run from low to high`);
+  if (!stops.every((stop): stop is Threshold => stop !== null)) return fail(`stops ${cutJson(writtenStops)} holds a threshold that cannot be read`);
+  if (!inOrder(stops)) return fail(`stops ${cutJson(writtenStops)} do not run from low to high`);
   return { value: { type: "colorScale", colors: colours, stops } };
 }
 
 function readBar(raw: Record<string, unknown>): Read<RuleKind> {
   const color = raw["color"] === undefined ? DEFAULT_BAR_COLOUR : readColour(raw["color"]);
-  if (color === null) return fail(`color ${shown(raw["color"])} cannot be read`);
+  if (color === null) return fail(`color ${cutJson(raw["color"])} cannot be read`);
   const min = readThreshold(raw["min"], { type: "min" });
   const max = readThreshold(raw["max"], { type: "max" });
   if (min === null || max === null) return fail("min or max is a threshold that cannot be read");
@@ -147,7 +147,7 @@ function readBar(raw: Record<string, unknown>): Read<RuleKind> {
 }
 
 const textOf = (raw: unknown, name: string): Read<string> =>
-  typeof raw === "string" && raw !== "" ? { value: raw } : fail(`${name} ${shown(raw)} is no text`);
+  typeof raw === "string" && raw !== "" ? { value: raw } : fail(`${name} ${cutJson(raw)} is no text`);
 
 function readKind(raw: Record<string, unknown>): Read<RuleKind> {
   const type = raw["type"];
@@ -164,7 +164,7 @@ function readKind(raw: Record<string, unknown>): Read<RuleKind> {
     const text = textOf(raw["text"], "text");
     return "value" in text ? { value: { type, text: text.value } } : text;
   }
-  return fail(`type ${shown(type)} is no rule type`);
+  return fail(`type ${cutJson(type)} is no rule type`);
 }
 
 /** The highlight style a rule draws, with a line for each part of it that is not drawn. */
@@ -185,9 +185,9 @@ function readRuleStyle(raw: unknown, kind: RuleKind): { style: RuleStyle; proble
 
 /** One rule (null when it cannot be read), with a line for each part of it left out. */
 function readFormat(raw: unknown, sheetRows: number): { format: ConditionalFormat | null; problems: string[] } {
-  if (!isRecord(raw)) return { format: null, problems: [`${shown(raw)} is not a rule object`] };
+  if (!isRecord(raw)) return { format: null, problems: [`${cutJson(raw)} is not a rule object`] };
   const area = readArea(raw["range"], sheetRows);
-  if (area === null) return { format: null, problems: [`range ${shown(raw["range"])} is no A1 range on this sheet`] };
+  if (area === null) return { format: null, problems: [`range ${cutJson(raw["range"])} is no A1 range on this sheet`] };
   const kind = readKind(raw);
   if ("problem" in kind) return { format: null, problems: [kind.problem] };
   const { style, problems } = readRuleStyle(raw["style"], kind.value);
