@@ -9,7 +9,7 @@ in the View has no way to it yet. This PR adds the header menu, as Google Sheets
 - Right-click on a row number or a column letter opens a menu: insert rows above / below (columns left / right) and delete.
   When the cell selection covers the clicked row or column, the menu acts on all the selection's rows or columns, as Excel
   inserts as many rows as are selected; otherwise on the one clicked.
-- `src/vue/headingMenu.ts` (pure): the rows or columns a right-click names (heading id + selection), and the menu's
+- `src/vue/headingTarget.ts` (pure): the rows or columns a right-click names (heading id + selection), and the menu's
   entries, each a `SheetAxisChange`. `src/vue/sheetHeadings.ts` gains `rowFromHeadingId`, the twin of `columnFromHeadingId`.
 - `src/vue/useSheetTabs.ts` gains `changeRowsOrColumns`: the chosen change through `withAxisChange`, saved as the tab
   bar's edits are (the same commit, one at a time, editor closed first). The edit history is cleared, as for a tab edit or a pivot change: the workbook's shape changed,
@@ -24,6 +24,6 @@ in the View has no way to it yet. This PR adds the header menu, as Google Sheets
 
 ## Proof
 
-- Unit tests of `headingMenu.ts` in both directions (row and column headings, selection covering or not, ids that are no heading).
+- Unit tests of `headingTarget.ts` in both directions (row and column headings, selection covering or not, ids that are no heading).
 - `useSheetTabs` tests: the change is saved with references moved; a refused one saves nothing and says why; a second change while one saves is refused.
 - Real browser on the demo: right-click a row number and a column letter, insert and delete, formulas re-pointed, no console errors; screenshot kept.

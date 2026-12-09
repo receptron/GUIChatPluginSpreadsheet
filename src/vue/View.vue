@@ -142,8 +142,17 @@
             @mousedown="handleTableMouseDown"
             @click="handleTableClick"
             @dblclick="resetColumn($event.target)"
+            @contextmenu="openHeadingMenu"
             v-html="shownHtml"
           ></div>
+          <HeadingMenu
+            v-if="headingMenu !== null"
+            :target="headingMenu.target"
+            :place="headingMenu.place"
+            :busy="savingSheets"
+            @choose="chooseHeadingAction"
+            @close="headingMenu = null"
+          />
           <div v-if="selectionSummaryItems.length > 0" :class="SELECTION_STATUS_CLASSES" role="status">
             <span v-for="item in selectionSummaryItems" :key="item.label">
               {{ item.label }}: <span :class="SELECTION_VALUE_CLASSES">{{ item.value }}</span>
@@ -253,6 +262,8 @@ import CellEditorBar from "./CellEditorBar.vue";
 import FilterMenu from "./FilterMenu.vue";
 import { readMerges, spansRows } from "../core/mergedCells";
 import SheetTabs from "./SheetTabs.vue";
+import HeadingMenu from "./HeadingMenu.vue";
+import { headingChange, headingTargetOf, type HeadingAction, type HeadingTarget } from "./headingTarget";
 import PivotFieldEditor from "./PivotFieldEditor.vue";
 import { usePivotEditor } from "./usePivotEditor";
 import { pivotAreas, withFieldMoved, withValueFunction } from "./pivotFieldMoves";
@@ -511,6 +522,7 @@ const {
   renameSheet,
   deleteSheet,
   moveSheet,
+  changeRowsOrColumns,
 } = useSheetTabs({
   resolvedSheets,
   activeSheetIndex,
@@ -530,6 +542,29 @@ function renameTab(index: number, name: string) {
 }
 function deleteTab(index: number) {
   sheetTabProblem.value = refusal(deleteSheet(index));
+}
+
+// A right-click on a row number or column letter offers inserting and deleting rows or columns (headingTarget.ts).
+const headingMenu = ref<{ target: HeadingTarget; place: { x: number; y: number } } | null>(null);
+function openHeadingMenu(event: MouseEvent) {
+  const heading = event.target instanceof Element ? event.target.closest("th") : null;
+  const target = heading ? headingTargetOf(heading.id, selectedRange.value) : null;
+  if (target === null) return;
+  event.preventDefault();
+  headingMenu.value = { target, place: { x: event.clientX, y: event.clientY } };
+}
+// Rows and columns move, so what the View keeps by position (the shown sort, filters, the selection) no longer points where it did.
+function chooseHeadingAction(action: HeadingAction) {
+  const menu = headingMenu.value;
+  headingMenu.value = null;
+  const sheet = sheetNames.value[activeSheetIndex.value];
+  if (menu === null || sheet === undefined) return;
+  const problem = changeRowsOrColumns(headingChange(menu.target, action, sheet));
+  sheetTabProblem.value = refusal(problem);
+  if (problem !== null) return;
+  sortState.value = null;
+  clearFilters();
+  clearSelection();
 }
 
 // A pivot's field editor saves its entry as any edit is; an open cell editor is closed first, as the tab bar does.
