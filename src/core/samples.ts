@@ -4,6 +4,26 @@
 
 import type { ToolSample } from "gui-chat-protocol";
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const STORES = ["Osaka", "Kyoto", "Kobe", "Nara", "Sakai", "Himeji", "Wakayama", "Otsu", "Ashiya", "Uji", "Akashi", "Kusatsu"];
+const LETTERS = "ABCDEFGHIJKLMN";
+// Made-up figures that vary from cell to cell.
+const SALES_BASE = 300;
+const SALES_STEP = 37;
+const SALES_SPREAD = 500;
+const SUBTOTAL_FIRST_ROW = 2;
+const subtotalCell = (column: string, functionNumber: number) => ({
+  v: `=SUBTOTAL(${functionNumber},${column}${SUBTOTAL_FIRST_ROW}:${column}${SUBTOTAL_FIRST_ROW + STORES.length - 1})`,
+  f: "#,##0",
+  s: { bold: true },
+});
+/** A store's row: its name, a figure per month, the year's total and a lowercase key. */
+function storeRow(store: string, index: number) {
+  const row = index + SUBTOTAL_FIRST_ROW;
+  const months = MONTHS.map((_, month) => ({ v: SALES_BASE + (((index * MONTHS.length + month) * SALES_STEP) % SALES_SPREAD), f: "#,##0" }));
+  return [{ v: store }, ...months, { v: `=SUM(B${row}:M${row})`, f: "#,##0" }, { v: `=LOWER(A${row})` }];
+}
+
 export const samples: ToolSample[] = [
   {
     name: "Simple Budget",
@@ -180,6 +200,35 @@ export const samples: ToolSample[] = [
           ],
           activeFilterView: "West by margin",
           slicers: [{ column: "A", title: "Region" }],
+        },
+      ],
+    },
+  },
+  {
+    name: "Sheet Layout",
+    args: {
+      title: "Monthly Sales by Store",
+      sheets: [
+        {
+          name: "Sales",
+          data: [
+            [
+              { v: "Store", s: { bold: true } },
+              ...MONTHS.map((month) => ({ v: month, s: { bold: true } })),
+              { v: "Total", s: { bold: true } },
+              { v: "Key", s: { bold: true } },
+            ],
+            ...STORES.map(storeRow),
+            [{ v: "Shown stores", s: { bold: true } }, ...MONTHS.map((_, month) => subtotalCell(LETTERS[month + 1] ?? "B", 109)), subtotalCell("N", 109)],
+            [{ v: "All stores", s: { bold: true } }, ...MONTHS.map((_, month) => subtotalCell(LETTERS[month + 1] ?? "B", 9)), subtotalCell("N", 9)],
+          ],
+          columns: [
+            { column: "A", width: 160 },
+            { column: "B:M", width: 72 },
+            { column: "O", hidden: true },
+          ],
+          rows: [{ row: "5:6", hidden: true }],
+          freeze: { rows: 1, columns: 1 },
         },
       ],
     },

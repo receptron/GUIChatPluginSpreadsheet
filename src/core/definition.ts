@@ -11,6 +11,7 @@ import { MAX_CSV_NA_VALUES } from "./csvOptions";
 import { DATE_ORDERS } from "./workbookSettings";
 import { CONDITIONAL_FORMATS_SCHEMA } from "./conditionalFormatSchema";
 import { ACTIVE_FILTER_VIEW_SCHEMA, FILTER_VIEWS_SCHEMA, SLICERS_SCHEMA } from "./filterViewSchema";
+import { SHEET_LAYOUT_SCHEMA } from "./sheetLayoutSchema";
 import { PROTECTION_SCHEMA } from "./protectionSchema";
 import { PIVOTS_SCHEMA } from "./pivotSchema";
 import { DATA_TABLES_SCHEMA } from "./dataTableSchema";
@@ -141,6 +142,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
             filterViews: FILTER_VIEWS_SCHEMA,
             activeFilterView: ACTIVE_FILTER_VIEW_SCHEMA,
             slicers: SLICERS_SCHEMA,
+            ...SHEET_LAYOUT_SCHEMA,
             protection: PROTECTION_SCHEMA,
             merges: {
               type: "array",
