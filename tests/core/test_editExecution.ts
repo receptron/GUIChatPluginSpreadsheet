@@ -9,6 +9,8 @@ import { executeSpreadsheetDispatch } from "../../src/core/dispatch.js";
 import type { SpreadsheetEdit, SpreadsheetEditArgs, SpreadsheetSheet } from "../../src/core/types.js";
 import { hostContext, memoryFiles } from "./memoryFiles.js";
 import { EDIT_CHANGES_LISTED, EDITED_CELLS_LISTED } from "../../src/core/editNote.js";
+import { EDITS_LIMIT } from "../../src/core/editRequests.js";
+import { EDIT_PROBLEMS_LISTED } from "../../src/core/editProblems.js";
 
 const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
 
@@ -209,12 +211,10 @@ describe("an edit refused with nothing written", () => {
   it("keeps a refusal of many or long malformed edits bounded, writing nothing", async () => {
     const files = filesWith();
     const before = files.store.get(relPath);
-    const many = Array.from({ length: 20000 }, () => ({ op: "bad" }));
+    const many = Array.from({ length: EDITS_LIMIT }, () => ({ op: "bad" }));
     const manyRefusal = pluginCore.execute(hostContext(files), editArgs(many));
-    await assert.rejects(
-      manyRefusal,
-      (error: unknown) => error instanceof Error && error.message.length < 5000 && /and 19990 more problem\(s\)/.test(error.message),
-    );
+    const unlisted = new RegExp(`and ${EDITS_LIMIT - EDIT_PROBLEMS_LISTED} more problem\\(s\\)`);
+    await assert.rejects(manyRefusal, (error: unknown) => error instanceof Error && error.message.length < 5000 && unlisted.test(error.message));
     const longName = [
       { op: "set", cell: "A1", v: 1 },
       { op: "deleteSheet", sheet: "q".repeat(100000) },

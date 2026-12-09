@@ -2,7 +2,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { readEdits } from "../../src/core/editRequests.js";
+import { EDITS_LIMIT, readEdits } from "../../src/core/editRequests.js";
 import { TOOL_DEFINITION } from "../../src/core/definition.js";
 
 describe("readEdits: readable edits", () => {
@@ -116,5 +116,17 @@ describe("readEdits: what cannot be read", () => {
   it('reads "s": null as a write, which the schema allows, to remove a style', () => {
     assert.deepEqual(readEdits([{ op: "set", cell: "A1", s: null }]).problems, []);
     assert.match(JSON.stringify(TOOL_DEFINITION.parameters.properties["edits"]), /"s":\{"oneOf":\[.*\{"type":"null"/);
+  });
+
+  it("refuses a list longer than the limit with one problem, reading none of it, and takes one at the limit", () => {
+    const sparse: unknown[] = [];
+    sparse.length = EDITS_LIMIT + 1;
+    assert.deepEqual(readEdits(sparse), {
+      requests: [],
+      problems: [`"edits" has ${EDITS_LIMIT + 1} edits, more than ${EDITS_LIMIT}: write a block of cells as one setRows.`],
+    });
+    const atLimit = Array.from({ length: EDITS_LIMIT }, () => ({ op: "clear", range: "A1" }));
+    assert.deepEqual(readEdits(atLimit).problems, []);
+    assert.equal(readEdits(atLimit).requests.length, EDITS_LIMIT);
   });
 });

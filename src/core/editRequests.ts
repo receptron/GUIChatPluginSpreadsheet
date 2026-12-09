@@ -126,11 +126,16 @@ function readEdit(entry: unknown, index: number): WorkbookEdit | string {
   return typeof edit === "string" ? `${label} (${op}): ${edit}.` : edit;
 }
 
+/** The most edits one call takes; a block of cells is one setRows edit, so a longer list is a mistake. */
+export const EDITS_LIMIT = 10_000;
+
 /** The edits asked for: a list of objects, each with an "op". An empty list is a problem, not a no-op. */
 export function readEdits(raw: unknown): Asked<WorkbookEdit> {
   if (raw === undefined || raw === null) return { requests: [], problems: ['"edits" is missing: give the list of changes to make.'] };
   if (!Array.isArray(raw)) return { requests: [], problems: [`"edits" must be a list of edits, not ${describeValue(raw)}.`] };
   if (raw.length === 0) return { requests: [], problems: ['"edits" is empty: there is nothing to change.'] };
+  if (raw.length > EDITS_LIMIT)
+    return { requests: [], problems: [`"edits" has ${raw.length} edits, more than ${EDITS_LIMIT}: write a block of cells as one setRows.`] };
   const read = Array.from(raw, readEdit);
   return {
     requests: read.filter((edit): edit is WorkbookEdit => typeof edit !== "string"),
