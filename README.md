@@ -275,9 +275,15 @@ A letter that is no format code is written as it stands (`=TEXT(45292,"TTTT")` i
 Text in a formula is written in double quotes, a quote inside it as two (`="say ""hi"""` is say "hi"); a backslash is an ordinary character (`="C:\"&A1`).
 
 ### Date & Time
-`DATE`, `DATEDIF`, `DATEVALUE`, `DAY`, `DAYS`, `DAYS360`, `EDATE`, `EOMONTH`, `EPOCHTODATE`, `HOUR`, `ISOWEEKNUM`, `MINUTE`, `MONTH`, `NETWORKDAYS`, `NETWORKDAYS.INTL`, `NOW`, `SECOND`, `TIME`, `TIMEVALUE`, `TODAY`, `WEEKDAY`, `WEEKNUM`, `WORKDAY`, `WORKDAY.INTL`, `YEAR`, `YEARFRAC`
+`DATE`, `DATEDIF`, `DATEVALUE`, `DAY`, `DAYS`, `DAYS360`, `EDATE`, `EOMONTH`, `EPOCHTODATE`, `HOUR`, `ISO.TODATE`, `ISOWEEKNUM`, `MINUTE`, `MONTH`, `NETWORKDAYS`, `NETWORKDAYS.INTL`, `NOW`, `SECOND`, `TIME`, `TIMEVALUE`, `TODAY`, `TZ.CONVERT`, `WEEKDAY`, `WEEKNUM`, `WORKDAY`, `WORKDAY.INTL`, `YEAR`, `YEARFRAC`
 
 EPOCHTODATE(timestamp, [unit]) comes from Google Sheets. It turns a Unix timestamp, in seconds (unit 1, the default), milliseconds (2) or microseconds (3), into the date and time in UTC, shown as `M/D/YYYY H:MM:SS`: `=EPOCHTODATE(1655906710)` shows 6/22/2022 14:05:10. Fractional milliseconds are dropped. A negative timestamp, or another unit (a fractional one such as 1.5 included), is `#NUM!`.
+
+ISO.TODATE and TZ.CONVERT read the timestamps logs and APIs write, beyond Excel and Google Sheets.
+
+- ISO.TODATE(text) reads ISO 8601 text, `YYYY-MM-DD` then optionally the letter T (or a space), `HH:MM`, `:SS` and a fraction of a second, then, after a time, optionally the letter Z or an offset (`+09:00`, `-0400`, `-05`), as the instant in UTC: `=ISO.TODATE("2024-03-10T21:00:00+09:00")` shows 2024-03-10 12:00:00. Without an offset the time is read as written. Any other text, a day the calendar lacks, or a number is `#VALUE!`; an instant an offset moves past 9999-12-31 is `#NUM!`.
+- TZ.CONVERT(datetime, from_zone, to_zone) moves a date-time between time zones named as IANA does (`"UTC"`, `"America/New_York"`, `"Asia/Tokyo"`, in any case, or a fixed `"+05:30"`), following daylight saving: `=TZ.CONVERT(ISO.TODATE("2024-03-10T12:00:00Z"), "UTC", "America/New_York")` shows 2024-03-10 08:00:00. A time the clocks skip moves forward by the gap and a time they repeat is its first instant, as JavaScript's Temporal does. An unknown zone is `#VALUE!`, and a moment before serial 0 or after 9999-12-31 `#NUM!`. The rules come from the runtime's time-zone database (no network, never the machine's own zone), so a rule changed after that database was built is not known.
+- Both show their date-time as `YYYY-MM-DD HH:MM:SS` where the cell has no format of its own.
 
 A formula without a format code shows its number as a date only when the number is a date by origin: the formula starts with DATE, TODAY, EDATE, EOMONTH, WORKDAY or WORKDAY.INTL, or its first reference is a date (a cell with a date format, typed as a date, or itself such a formula, on any sheet). A total that lands on 52,345 stays a number. A formula that starts with TO_DOLLARS, TO_PERCENT, TO_DATE or EPOCHTODATE shows in that function's format instead, and one that starts with TO_PURE_NUMBER never shows a date. Give a formula a format code to choose its display yourself.
 
