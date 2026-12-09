@@ -8,6 +8,7 @@ import { cellName, areaName } from "./explainText";
 import { formulaIn, isBlankStored } from "./workbookCells";
 import { parseRange } from "./rangeValues";
 import { withSheetDeleted, withSheetRenamed } from "./sheetEdit";
+import { arrayClearProblem, arrayWriteProblem, withArrayFormulasCleared } from "./arrayFormulaEdit";
 import { sheetNameProblem } from "./sheetNameRules";
 import type { CellWrite, RowsWrite, WorkbookEdit } from "./editRequests";
 import type { CellArea } from "./errorOrigins";
@@ -134,7 +135,11 @@ function writeRows(state: EditState, tracked: TrackedSheet, at: { row: number; c
   const writes = rows.flatMap((cells, rowOffset) =>
     cells.flatMap((write, colOffset) => (write === null ? [] : [{ place: { id: tracked.id, row: at.row + rowOffset, col: at.col + colOffset }, write }])),
   );
-  const problems = writes.flatMap(({ place }) => writeConflict(state, place, edit) ?? []);
+  const problems = writes.flatMap(({ place, write }) => {
+    const arrayProblem = arrayWriteProblem(tracked.sheet.arrayFormulas, place.row, place.col, write);
+    const placed = arrayProblem === null ? null : `${cellName(tracked.sheet.name, place.row, place.col, "")}: ${arrayProblem}`;
+    return placed ?? writeConflict(state, place, edit) ?? [];
+  });
   if (problems.length > 0) return problems;
   writes.forEach(({ place, write }) => {
     const cells = rowReaching(tracked.sheet, place.row, place.col);
@@ -199,12 +204,21 @@ function blankArea(state: EditState, tracked: TrackedSheet, area: CellArea): voi
   });
 }
 
+/** Drops the array formulas a clear of `area` covers whole; a sheet left with none loses the field. */
+function keepArrayFormulasOutside(sheet: SpreadsheetSheet, area: CellArea): void {
+  if (sheet.arrayFormulas === undefined) return;
+  const kept = withArrayFormulasCleared(sheet.arrayFormulas, area);
+  if (kept.length > 0) sheet.arrayFormulas = kept;
+  else delete sheet.arrayFormulas;
+}
+
 function applyClear(state: EditState, range: string, edit: number): string[] {
   const named = areaNamed(state, range);
   if (typeof named === "string") return [named];
-  const conflict = clearConflict(state, named.tracked.id, named.area, edit);
+  const conflict = clearConflict(state, named.tracked.id, named.area, edit) ?? arrayClearProblem(named.tracked.sheet.arrayFormulas, named.area);
   if (conflict !== null) return [conflict];
   blankArea(state, named.tracked, named.area);
+  keepArrayFormulasOutside(named.tracked.sheet, named.area);
   state.clears.push({ id: named.tracked.id, area: named.area, edit });
   state.changes.push(`cleared ${areaName(named.area, "")}`);
   return [];

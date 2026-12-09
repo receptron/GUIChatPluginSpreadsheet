@@ -571,3 +571,28 @@ describe("applyWorkbookEdits: problems", () => {
     });
   });
 });
+
+describe("applyWorkbookEdits: array formulas", () => {
+  const arrayed = (): SpreadsheetSheet[] => [{ name: "S", data: [[{ v: "=SEQUENCE(2)" }], [null], [5]], arrayFormulas: ["A1:A2"] }];
+
+  it("refuses a value written into part of an array, naming the cell and the array, and writes nothing", () => {
+    const problems = refused([{ op: "set", cell: "S!A2", v: 9 }], arrayed());
+    assert.match(problems[0] ?? "", /^edit 1 \(set\): S!A2: it would change part of the array formula over A1:A2/);
+    assert.match(refused([{ op: "setRows", cell: "S!A1", rows: [[1], [2]] }], arrayed())[0] ?? "", /S!A1: .*over A1:A2/);
+  });
+
+  it("re-enters the array with a formula at its top-left cell, and styles a part of it", () => {
+    const reentered = applied([{ op: "set", cell: "S!A1", v: "=SEQUENCE(2)*2" }], arrayed());
+    assert.deepEqual(sheetNamed(reentered, "S").arrayFormulas, ["A1:A2"]);
+    const styled = applied([{ op: "set", cell: "S!A2", s: { bold: true } }], arrayed());
+    assert.deepEqual(sheetNamed(styled, "S").data[1]?.[0], { s: { bold: true } });
+  });
+
+  it("drops an array a clear covers whole, so a later formula there is an ordinary one, and refuses a clear of part", () => {
+    const cleared = applied([{ op: "clear", range: "S!A1:A3" }], arrayed());
+    assert.equal(sheetNamed(cleared, "S").arrayFormulas, undefined);
+    assert.match(refused([{ op: "clear", range: "S!A2:A3" }], arrayed())[0] ?? "", /^edit 1 \(clear\): it would change part of the array formula over A1:A2/);
+    const outside = applied([{ op: "clear", range: "S!A3" }], arrayed());
+    assert.deepEqual(sheetNamed(outside, "S").arrayFormulas, ["A1:A2"]);
+  });
+});
