@@ -6,19 +6,23 @@ import type * as XLSX from "xlsx";
 import { everyName, isLambdaBody, namesSeenBy, namesSeenFrom, nameTableOf, type DefinedName, type NamedSheet, type NameTable } from "../engine/definedNames";
 import { isCircularIn } from "../engine/definedNameScope";
 import { functionRegistry } from "../engine/registry";
+import { definedNameKey } from "./excelFormulaAllowlist";
 import { excelStoredFormula } from "./xlsxFormula";
 
 /** The names a workbook's download writes, and what each sheet's formulas may use of them. */
 export interface WrittenNames {
   /** Each name written, as SheetJS writes `Workbook.Names`. */
   names: XLSX.DefinedName[];
-  /** For each sheet, by index, the upper-case spellings of the written names its formulas see. */
+  /** For each sheet, by index, the written names its formulas see, spelled as definedNameKey spells them. */
   seen: ReadonlySet<string>[];
 }
 
-/** The spellings of `seen` whose name is among `written`. */
-const writtenSpellings = (seen: ReadonlyMap<string, DefinedName>, written: ReadonlySet<DefinedName>): ReadonlySet<string> =>
-  new Set([...seen].filter(([, defined]) => written.has(defined)).map(([spelling]) => spelling));
+/** The keys of the names of `written` a formula seeing `seen` reads: those seen, and every sheet's own written with its sheet. */
+function writtenSpellings(seen: ReadonlyMap<string, DefinedName>, written: ReadonlySet<DefinedName>): ReadonlySet<string> {
+  const unqualified = [...seen].filter(([, defined]) => written.has(defined)).map(([spelling]) => spelling);
+  const qualified = [...written].filter((defined) => defined.scope === "sheet").map((defined) => definedNameKey(defined.name, { first: defined.sheet }));
+  return new Set([...unqualified, ...qualified].filter((key): key is string => key !== null));
+}
 
 /** `defined`'s definition as Excel stores it, with the names of `written` readable in it; null when Excel would not read it so. */
 const storedDefinition = (table: NameTable, defined: DefinedName, written: ReadonlySet<DefinedName>): string | null =>

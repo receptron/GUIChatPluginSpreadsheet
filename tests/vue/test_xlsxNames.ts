@@ -82,6 +82,20 @@ describe("the defined names a download writes", () => {
     );
   });
 
+  it("writes a definition and keeps a formula that name a sheet's own name with its sheet, from any sheet", () => {
+    const sheets = [
+      named("Inputs", DATA, [
+        { name: "Local", refersTo: "7", scope: "sheet" },
+        { name: "Alias", refersTo: "=Inputs!Local*2" },
+      ]),
+      sheet("Calc", [["=Inputs!Local+Alias", "=Calc!Local"]]),
+    ];
+    assert.deepEqual(writtenOf(sheets), ["Alias = Inputs!Local*2", "Local@0 = 7"]);
+    const calc = downloaded(sheets).Sheets["Calc"];
+    assert.deepEqual([calc?.["A1"]?.f, calc?.["A1"]?.v], ["Inputs!Local+Alias", 21]);
+    assert.equal(calc?.["B1"]?.f, undefined);
+  });
+
   it("writes none for a workbook without names", () => {
     assert.deepEqual(writtenNames([sheet("Sheet1", DATA)].map(toEngineSheet)), { names: [], seen: [new Set()] });
     assert.deepEqual(downloaded([sheet("Sheet1", DATA)]).Workbook?.Names ?? [], []);

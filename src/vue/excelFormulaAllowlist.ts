@@ -65,8 +65,17 @@ const holdsLooseLine = (node: FormulaNode): boolean => !(node.kind === "binary" 
 // Excel refuses an array constant whose rows differ in length (`{1;2,3}`) at entry.
 const isRectangular = (rows: readonly (readonly FormulaNode[])[]): boolean => rows.every((row) => row.length === rows[0].length);
 
-/** Whether `node` is a defined name the file defines for the formula's sheet, written without a sheet. */
-const isWrittenName = (node: NameNode, definedNames: ReadonlySet<string>): boolean => node.sheet === undefined && definedNames.has(node.name.toUpperCase());
+/** How `definedNames` spells a name node: `NAME`, or `SHEET!NAME` for a sheet's own name written with its sheet; null for a 3-D one. */
+export function definedNameKey(name: string, sheet: SheetPrefix | undefined): string | null {
+  if (sheet === undefined) return name.toUpperCase();
+  return sheet.last === undefined ? `${sheet.first.toUpperCase()}!${name.toUpperCase()}` : null;
+}
+
+/** Whether `node` is a defined name the file defines and the formula sees. */
+function isWrittenName(node: NameNode, definedNames: ReadonlySet<string>): boolean {
+  const key = definedNameKey(node.name, node.sheet);
+  return key !== null && definedNames.has(key);
+}
 
 function isSafeKind(node: FormulaNode, definedNames: ReadonlySet<string>): boolean {
   if (node.kind === "array") return isRectangular(node.rows);
@@ -99,7 +108,7 @@ function callDepth(root: FormulaNode): number {
 /**
  * Whether every node of `root` is one Excel reads as this engine does: references on its grid, its own
  * functions, operators where it takes them (`@` among them, written as `_xlfn.SINGLE`), spills of a cell,
- * and constants within its limits. Not a name, unless `definedNames` (upper-case) holds it as one the file defines, or a column or row outside a range.
+ * and constants within its limits. Not a name, unless `definedNames` holds it (definedNameKey) as one the file defines, or a column or row outside a range.
  */
 export const isExcelSafe = (root: FormulaNode, definedNames: ReadonlySet<string> = NO_NAMES): boolean =>
   !isLine(root) && nodesOf(root).every((node) => isSafeNode(node, definedNames)) && callDepth(root) <= EXCEL_MAX_NESTED_CALLS;
