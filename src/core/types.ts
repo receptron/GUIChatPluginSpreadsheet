@@ -39,6 +39,11 @@ export interface SpreadsheetSheet {
   merges?: string[];
   /** Pivot tables drawn on the sheet, each recalculated from its source (pivotTables.ts). */
   pivots?: unknown;
+  /** Array formulas entered with Ctrl+Shift+Enter, each an A1 range such as `C2:C5`: the formula is in its top-left cell,
+   *  its other cells are blank, and the answer fills it as Excel fits it (arrayFormulaFit.ts). */
+  arrayFormulas?: string[];
+  /** What-if data tables drawn into the sheet's cells, as Excel's Data Table dialog makes them (dataTables.ts). */
+  dataTables?: unknown;
 }
 
 /** `sheets` is the workbook itself, or — when the host gave the plugin
@@ -93,6 +98,25 @@ export interface SpreadsheetArgs {
   /** Sheets whose data the reply profiles: `true` for every sheet, or their names. */
   profile?: boolean | string[];
 }
+
+/** One cell an edit writes: a cell object, a bare value, or null to leave the cell as it is. */
+export type SpreadsheetEditCell = { v?: SpreadsheetCellValue; f?: string; s?: unknown } | SpreadsheetCellValue | null;
+
+/** One change to a saved workbook. A cell without a sheet name is on the first sheet. */
+export type SpreadsheetEdit =
+  | { op: "set"; cell: string; v?: SpreadsheetCellValue; f?: string; s?: unknown }
+  | { op: "setRows"; cell: string; rows: SpreadsheetEditCell[][] }
+  | { op: "clear"; range: string }
+  | { op: "appendRows"; sheet: string; rows: SpreadsheetEditCell[][] }
+  | { op: "addSheet"; name: string; rows?: SpreadsheetEditCell[][] }
+  | { op: "renameSheet"; sheet: string; name: string }
+  | { op: "deleteSheet"; sheet: string }
+  /** Rows or columns as Excel selects them: `Data!5:7`, `B:C`, `Data!4`; every formula on every sheet follows. */
+  | { op: "insertRows" | "deleteRows" | "insertColumns" | "deleteColumns"; range: string };
+
+/** An edit of the workbook saved at `path`, instead of a new one: only the cells and sheets that change.
+ *  With `baseVersion`, the edit is refused when the file is no longer that version. */
+export type SpreadsheetEditArgs = Omit<SpreadsheetArgs, "sheets" | "xlsx"> & { path: string; edits: SpreadsheetEdit[]; baseVersion?: string };
 
 /** What the View sends through `useRuntime().dispatch`. A save with `baseVersion` is written
  *  only while the file still holds that version, so it cannot overwrite a change made since. */

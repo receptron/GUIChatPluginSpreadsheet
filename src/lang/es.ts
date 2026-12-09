@@ -82,6 +82,22 @@ const es: Messages = {
   moveSheetRight: "Mover a la derecha",
   confirmDeleteSheet: (name) => `¿Eliminar la hoja «${name}»? Las fórmulas que la usan mostrarán #REF!.`,
   sheetEditRefused: (reason) => `No se cambió: ${reason}.`,
+  headingMenu: (rows) => `Opciones de ${rows}`,
+  insertRowsAbove: (n) => (n === 1 ? "Insertar 1 fila arriba" : `Insertar ${n} filas arriba`),
+  insertRowsBelow: (n) => (n === 1 ? "Insertar 1 fila debajo" : `Insertar ${n} filas debajo`),
+  deleteRows: (n) => (n === 1 ? "Eliminar fila" : `Eliminar ${n} filas`),
+  insertColumnsLeft: (n) => (n === 1 ? "Insertar 1 columna a la izquierda" : `Insertar ${n} columnas a la izquierda`),
+  insertColumnsRight: (n) => (n === 1 ? "Insertar 1 columna a la derecha" : `Insertar ${n} columnas a la derecha`),
+  deleteColumns: (n) => (n === 1 ? "Eliminar columna" : `Eliminar ${n} columnas`),
+  pivotOpen: (at) => `Tabla dinámica en ${at}`,
+  pivotFieldList: "Campos",
+  pivotFilters: "Filtros",
+  pivotColumns: "Columnas",
+  pivotRows: "Filas",
+  pivotValues: "Valores",
+  pivotDropHere: "Arrastre campos aquí",
+  pivotHint: "Arrastre un campo a un área, o de vuelta a Campos para quitarlo.",
+  pivotFunctionOf: (field) => `Función de ${field}`,
 };
 
 export default es;

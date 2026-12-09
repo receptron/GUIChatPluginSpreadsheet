@@ -78,6 +78,22 @@ const zh: Messages = {
   moveSheetRight: "右移",
   confirmDeleteSheet: (name) => `删除工作表“${name}”？引用它的公式将显示 #REF!。`,
   sheetEditRefused: (reason) => `未更改：${reason}。`,
+  headingMenu: (rows) => `${rows} 的选项`,
+  insertRowsAbove: (n) => `在上方插入 ${n} 行`,
+  insertRowsBelow: (n) => `在下方插入 ${n} 行`,
+  deleteRows: (n) => `删除 ${n} 行`,
+  insertColumnsLeft: (n) => `在左侧插入 ${n} 列`,
+  insertColumnsRight: (n) => `在右侧插入 ${n} 列`,
+  deleteColumns: (n) => `删除 ${n} 列`,
+  pivotOpen: (at) => `数据透视表 ${at}`,
+  pivotFieldList: "字段",
+  pivotFilters: "筛选",
+  pivotColumns: "列",
+  pivotRows: "行",
+  pivotValues: "值",
+  pivotDropHere: "将字段拖到此处",
+  pivotHint: "将字段拖到区域中；拖回字段列表即可移除。",
+  pivotFunctionOf: (field) => `汇总方式： ${field}`,
 };
 
 export default zh;

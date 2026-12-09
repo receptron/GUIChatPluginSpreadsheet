@@ -81,6 +81,22 @@ const ptBR: Messages = {
   moveSheetRight: "Mover para a direita",
   confirmDeleteSheet: (name) => `Excluir a planilha "${name}"? As fórmulas que se referem a ela mostrarão #REF!.`,
   sheetEditRefused: (reason) => `Não alterado: ${reason}.`,
+  headingMenu: (rows) => `Opções de ${rows}`,
+  insertRowsAbove: (n) => (n === 1 ? "Inserir 1 linha acima" : `Inserir ${n} linhas acima`),
+  insertRowsBelow: (n) => (n === 1 ? "Inserir 1 linha abaixo" : `Inserir ${n} linhas abaixo`),
+  deleteRows: (n) => (n === 1 ? "Excluir linha" : `Excluir ${n} linhas`),
+  insertColumnsLeft: (n) => (n === 1 ? "Inserir 1 coluna à esquerda" : `Inserir ${n} colunas à esquerda`),
+  insertColumnsRight: (n) => (n === 1 ? "Inserir 1 coluna à direita" : `Inserir ${n} colunas à direita`),
+  deleteColumns: (n) => (n === 1 ? "Excluir coluna" : `Excluir ${n} colunas`),
+  pivotOpen: (at) => `Tabela dinâmica em ${at}`,
+  pivotFieldList: "Campos",
+  pivotFilters: "Filtros",
+  pivotColumns: "Colunas",
+  pivotRows: "Linhas",
+  pivotValues: "Valores",
+  pivotDropHere: "Arraste campos para cá",
+  pivotHint: "Arraste um campo para uma área, ou de volta para Campos para removê-lo.",
+  pivotFunctionOf: (field) => `Função de ${field}`,
 };
 
 export default ptBR;

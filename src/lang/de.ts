@@ -81,6 +81,22 @@ const de: Messages = {
   moveSheetRight: "Nach rechts",
   confirmDeleteSheet: (name) => `Blatt „${name}“ löschen? Formeln, die darauf verweisen, zeigen #REF!.`,
   sheetEditRefused: (reason) => `Nicht geändert: ${reason}.`,
+  headingMenu: (rows) => `Optionen für ${rows}`,
+  insertRowsAbove: (n) => (n === 1 ? "1 Zeile oberhalb einfügen" : `${n} Zeilen oberhalb einfügen`),
+  insertRowsBelow: (n) => (n === 1 ? "1 Zeile unterhalb einfügen" : `${n} Zeilen unterhalb einfügen`),
+  deleteRows: (n) => (n === 1 ? "Zeile löschen" : `${n} Zeilen löschen`),
+  insertColumnsLeft: (n) => (n === 1 ? "1 Spalte links einfügen" : `${n} Spalten links einfügen`),
+  insertColumnsRight: (n) => (n === 1 ? "1 Spalte rechts einfügen" : `${n} Spalten rechts einfügen`),
+  deleteColumns: (n) => (n === 1 ? "Spalte löschen" : `${n} Spalten löschen`),
+  pivotOpen: (at) => `Pivot bei ${at}`,
+  pivotFieldList: "Felder",
+  pivotFilters: "Filter",
+  pivotColumns: "Spalten",
+  pivotRows: "Zeilen",
+  pivotValues: "Werte",
+  pivotDropHere: "Felder hierher ziehen",
+  pivotHint: "Ziehen Sie ein Feld in einen Bereich oder zurück zu Felder, um es zu entfernen.",
+  pivotFunctionOf: (field) => `Funktion für ${field}`,
 };
 
 export default de;

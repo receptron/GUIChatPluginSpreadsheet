@@ -91,6 +91,28 @@ export interface Messages {
   confirmDeleteSheet(name: string): string;
   /** Why a sheet could not be renamed or deleted; `reason` is the rule's own sentence. */
   sheetEditRefused(reason: string): string;
+  /** The name of a row number's or column letter's menu; `rows` names what it acts on (`5:7`, `B`). */
+  headingMenu(rows: string): string;
+  /** The heading menu's entries, for `n` rows or columns. */
+  insertRowsAbove(n: number): string;
+  insertRowsBelow(n: number): string;
+  deleteRows(n: number): string;
+  insertColumnsLeft(n: number): string;
+  insertColumnsRight(n: number): string;
+  deleteColumns(n: number): string;
+  /** The button that opens or closes the field editor of the pivot drawn at `at` (`B2`). */
+  pivotOpen(at: string): string;
+  /** The pivot field editor's list of the source's fields, and its four areas, as Excel's PivotTable Fields pane names them. */
+  pivotFieldList: string;
+  pivotFilters: string;
+  pivotColumns: string;
+  pivotRows: string;
+  pivotValues: string;
+  /** What an empty area of the pivot field editor shows. */
+  pivotDropHere: string;
+  pivotHint: string;
+  /** The label of a value field's function menu. */
+  pivotFunctionOf(field: string): string;
 }
 
 export interface SelectionLabels {

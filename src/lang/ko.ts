@@ -79,6 +79,22 @@ const ko: Messages = {
   moveSheetRight: "오른쪽으로 이동",
   confirmDeleteSheet: (name) => `"${name}" 시트를 삭제할까요? 이 시트를 참조하는 수식은 #REF!가 됩니다.`,
   sheetEditRefused: (reason) => `변경하지 못했습니다: ${reason}.`,
+  headingMenu: (rows) => `${rows} 옵션`,
+  insertRowsAbove: (n) => `위에 ${n}행 삽입`,
+  insertRowsBelow: (n) => `아래에 ${n}행 삽입`,
+  deleteRows: (n) => `${n}행 삭제`,
+  insertColumnsLeft: (n) => `왼쪽에 ${n}열 삽입`,
+  insertColumnsRight: (n) => `오른쪽에 ${n}열 삽입`,
+  deleteColumns: (n) => `${n}열 삭제`,
+  pivotOpen: (at) => `피벗 ${at}`,
+  pivotFieldList: "필드",
+  pivotFilters: "필터",
+  pivotColumns: "열",
+  pivotRows: "행",
+  pivotValues: "값",
+  pivotDropHere: "여기로 필드를 끌어 놓기",
+  pivotHint: "필드를 영역으로 끌어 놓으세요. 필드 목록으로 되돌리면 빠집니다.",
+  pivotFunctionOf: (field) => `계산 방식: ${field}`,
 };
 
 export default ko;
