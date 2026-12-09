@@ -2,7 +2,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { attributesOf, decodedEntities, htmlTable, shownText, styleText } from "../../src/vue/htmlTable.ts";
+import { attributesOf, decodedEntities, holdsUnknownReference, htmlTable, shownText, styleText } from "../../src/vue/htmlTable.ts";
 import { EXCEL_FRAGMENT, SHEETS_FRAGMENT } from "./clipboardFragments.ts";
 
 // Far above what placing a refused table takes once it stops early, far below what it took before.
@@ -185,6 +185,15 @@ describe("htmlTable", () => {
     );
   });
 
+  it("falls back to the text when a cell holds a named reference it does not know", () => {
+    assert.equal(htmlTable("<table><tr><td>caf&eacute;</td></tr></table>"), null);
+    assert.deepEqual(grid("<table><tr><td>a&amp;b &#233;</td></tr></table>"), [["a&b é"]]);
+  });
+
+  it("ignores an end tag closing no open table, as an HTML parser does", () => {
+    assert.deepEqual(grid("</table><table><tr><td>1</td></tr></table></table>"), [["1"]]);
+  });
+
   it("keeps an attribute value holding `>` in its tag", () => {
     assert.deepEqual(grid(`<table><tr><td title="a>b">1</td></tr></table>`), [["1"]]);
   });
@@ -212,6 +221,14 @@ describe("decodedEntities", () => {
     assert.equal(decodedEntities("a &amp; b &lt;c&gt; &quot;&apos; &nbsp;&#65;&#x42;"), `a & b <c> "'  AB`);
     assert.equal(decodedEntities("&unknown; &#0; &#x110000; &#55296; &#xDFFF; &"), "&unknown; \uFFFD \uFFFD \uFFFD \uFFFD &");
     assert.equal(decodedEntities("&#x10FFFF;&#xD7FF;&#xE000;"), "\u{10FFFF}\uD7FF\uE000");
+  });
+});
+
+describe("holdsUnknownReference", () => {
+  it("is true for a named reference outside the known ones, false for known names, numbers and bare ampersands", () => {
+    assert.equal(holdsUnknownReference("caf&eacute;"), true);
+    assert.equal(holdsUnknownReference("&AMP; &lt; &#233; &#xE9; AT&T &;"), false);
+    assert.equal(holdsUnknownReference(""), false);
   });
 });
 

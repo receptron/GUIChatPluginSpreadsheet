@@ -56,6 +56,12 @@ export function decodedEntities(text: string): string {
   });
 }
 
+/** Whether `text` holds a named reference this reader does not know (`&eacute;`): a cell's text is then read from the
+ *  clipboard's plain text, which holds the character itself. */
+export function holdsUnknownReference(text: string): boolean {
+  return [...text.matchAll(ENTITY)].some(([, , , name]) => name !== undefined && !(name.toLowerCase() in ENTITIES));
+}
+
 /** A tag's attributes, names in small letters, values decoded; an attribute written bare has the empty value. */
 export function attributesOf(source: string): Map<string, string> {
   return new Map(
@@ -111,14 +117,16 @@ function closeTag(scan: Scan, name: string): void {
     if (scan.hidden === name) scan.hidden = null;
   } else if (name === "table") {
     closeCell(scan);
-    scan.depth -= 1;
+    scan.depth = Math.max(0, scan.depth - 1);
   } else if (name === "tr" || CELL.has(name)) closeCell(scan);
 }
 
 function textRun(scan: Scan, text: string): void {
   if (scan.hidden !== null) return;
-  if (scan.open) scan.open.parts.push(decodedEntities(text.replace(/[\r\n]/g, " ")));
-  else if (decodedEntities(text).trim() !== "") scan.stray = true;
+  if (scan.open) {
+    scan.open.parts.push(decodedEntities(text.replace(/[\r\n]/g, " ")));
+    if (holdsUnknownReference(text)) scan.stray = true;
+  } else if (decodedEntities(text).trim() !== "") scan.stray = true;
 }
 
 /** The rows of the fragment's table, or null when it does not hold exactly one table and nothing else to show. */
