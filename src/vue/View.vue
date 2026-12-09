@@ -263,7 +263,7 @@ import FilterMenu from "./FilterMenu.vue";
 import { readMerges, spansRows } from "../core/mergedCells";
 import SheetTabs from "./SheetTabs.vue";
 import HeadingMenu from "./HeadingMenu.vue";
-import { headingChange, headingTargetOf, type HeadingAction, type HeadingTarget } from "./headingTarget";
+import { headingChange, headingTargetOf, placeAfterChange, type HeadingAction, type HeadingTarget } from "./headingTarget";
 import PivotFieldEditor from "./PivotFieldEditor.vue";
 import { usePivotEditor } from "./usePivotEditor";
 import { pivotAreas, withFieldMoved, withValueFunction } from "./pivotFieldMoves";
@@ -477,6 +477,7 @@ const {
   current: currentFound,
   step: stepFind,
   goOnAfter: findAfter,
+  stayAt: findStayAt,
   clear: clearFind,
 } = useFind({ texts, storedData, hiddenRows });
 
@@ -557,15 +558,19 @@ function openHeadingMenu(event: MouseEvent) {
   event.preventDefault();
   headingMenu.value = { target, place: { x: event.clientX, y: event.clientY } };
 }
-// Rows and columns move, so what the View keeps by position (the shown sort, filters, the selection) no longer points where it did.
+// Rows and columns move, so what the View keeps by position (the shown sort, filters, the selection) no longer points where it did;
+// the find stays on its match where that cell went.
 function chooseHeadingAction(action: HeadingAction) {
   const menu = headingMenu.value;
   headingMenu.value = null;
   const sheet = sheetNames.value[activeSheetIndex.value];
   if (menu === null || sheet === undefined) return;
-  const problem = changeRowsOrColumns(headingChange(menu.target, action, sheet));
+  const change = headingChange(menu.target, action, sheet);
+  const found = currentFound.value;
+  const problem = changeRowsOrColumns(change);
   sheetTabProblem.value = refusal(problem);
   if (problem !== null) return;
+  if (found !== null) findStayAt(placeAfterChange(found, change));
   sortState.value = null;
   clearFilters();
   clearSelection();

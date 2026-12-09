@@ -2,9 +2,10 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { headingChange, headingLabel, headingTargetOf, type HeadingTarget } from "../../src/vue/headingTarget.ts";
+import { headingChange, headingLabel, headingTargetOf, placeAfterChange, type HeadingTarget } from "../../src/vue/headingTarget.ts";
 import { columnHeadingIdOf, rowHeadingIdOf } from "../../src/vue/sheetHeadings.ts";
 import { rangeBetween } from "../../src/vue/selection.ts";
+import type { SheetAxisChange } from "../../src/engine/referenceShift.ts";
 
 const rowsAt = (first: number, count: number): HeadingTarget => ({ axis: "row", first, count });
 const columnsAt = (first: number, count: number): HeadingTarget => ({ axis: "column", first, count });
@@ -48,5 +49,22 @@ describe("headingLabel", () => {
     assert.equal(headingLabel(rowsAt(4, 3)), "5:7");
     assert.equal(headingLabel(columnsAt(1, 1)), "B");
     assert.equal(headingLabel(columnsAt(25, 2)), "Z:AA");
+  });
+});
+
+const rows = (kind: "insert" | "delete", at: number, count: number): SheetAxisChange =>
+  headingChange(rowsAt(at - 1, count), kind === "insert" ? "insertBefore" : "delete", "S");
+
+describe("placeAfterChange", () => {
+  it("moves a cell with its row or column", () => {
+    assert.deepEqual(placeAfterChange({ row: 4, col: 1 }, rows("insert", 2, 2)), { row: 6, col: 1 });
+    assert.deepEqual(placeAfterChange({ row: 0, col: 1 }, rows("insert", 2, 2)), { row: 0, col: 1 });
+    assert.deepEqual(placeAfterChange({ row: 4, col: 1 }, rows("delete", 1, 2)), { row: 2, col: 1 });
+    assert.deepEqual(placeAfterChange({ row: 1, col: 5 }, headingChange(columnsAt(1, 2), "delete", "S")), { row: 1, col: 3 });
+  });
+
+  it("answers the cell that came after a deleted one", () => {
+    assert.deepEqual(placeAfterChange({ row: 3, col: 1 }, rows("delete", 3, 3)), { row: 2, col: 1 });
+    assert.deepEqual(placeAfterChange({ row: 1, col: 2 }, headingChange(columnsAt(1, 2), "delete", "S")), { row: 1, col: 1 });
   });
 });

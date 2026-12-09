@@ -3,9 +3,10 @@
 // inserts as many as are selected, else the one clicked. Indexes are 0-based here, 1-based in a change. Pure.
 
 import { indexToColumn } from "../engine/parser";
+import { movedPlace } from "../core/axisEditTracking";
 import type { SheetAxisChange } from "../engine/referenceShift";
 import type { CellRange } from "./selection";
-import { columnFromHeadingId, rowFromHeadingId } from "./sheetHeadings";
+import { columnFromHeadingId, rowFromHeadingId, type CellCoord } from "./sheetHeadings";
 
 /** Rows or columns a heading menu acts on: the first one, 0-based, and how many. */
 export interface HeadingTarget {
@@ -45,4 +46,11 @@ export function headingLabel(target: HeadingTarget): string {
   const name = (index: number): string => (target.axis === "row" ? String(index + 1) : indexToColumn(index));
   const [first, last] = [name(target.first), name(target.first + target.count - 1)];
   return target.count === 1 ? first : `${first}:${last}`;
+}
+
+/** Where `cell` is after `change`: moved with its row or column, or, when that was deleted, the cell that came after it. */
+export function placeAfterChange(cell: CellCoord, change: SheetAxisChange): CellCoord {
+  const moved = movedPlace(cell, change);
+  if (moved !== null) return moved;
+  return change.axis === "row" ? { ...cell, row: change.at - 1 } : { ...cell, col: change.at - 1 };
 }
