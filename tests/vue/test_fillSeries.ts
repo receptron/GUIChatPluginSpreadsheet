@@ -52,15 +52,18 @@ describe("monthStep", () => {
     assert.equal(monthStep([JAN_15, FEB_15]), 1);
     assert.equal(monthStep([JAN_15, FEB_15, MAR_15]), 1);
     assert.equal(monthStep([MAR_15, JAN_15]), -2);
+    // Date-times at the same time of day go by months too.
+    assert.equal(monthStep([JAN_15 + 0.5, FEB_15 + 0.5]), 1);
   });
 
-  it("is null for one date, uneven months, another day, a fraction of a day, or a serial off the calendar", () => {
+  it("is null for one date, uneven months, another day, another time of day, or a serial off the calendar", () => {
     assert.equal(monthStep([JAN_15]), null);
     assert.equal(monthStep([]), null);
     assert.equal(monthStep([JAN_15, FEB_15, FEB_15 + 59]), null);
     assert.equal(monthStep([JAN_15, FEB_15 + 1]), null);
     assert.equal(monthStep([JAN_15, JAN_15]), null);
-    assert.equal(monthStep([JAN_15 + 0.5, FEB_15 + 0.5]), null);
+    assert.equal(monthStep([JAN_15, FEB_15 + 0.5]), null);
+    assert.equal(monthStep([JAN_15 + 0.25, FEB_15 + 0.5]), null);
     assert.equal(monthStep([0, 31]), null);
     assert.equal(monthStep([-5, 26]), null);
   });
@@ -108,6 +111,8 @@ describe("seriesCells", () => {
     // The best-fit line of +0, +2, +3 days reaches +4.67 and +6.17; a date series writes whole days.
     assert.deepEqual(seriesCells([dated(JAN_15), dated(JAN_15 + 2), dated(JAN_15 + 3)], 2), [dated(JAN_15 + 5), dated(JAN_15 + 6)]);
     assert.deepEqual(seriesCells([dated(JAN_15 + 0.5), dated(JAN_15 + 1.5)], 1), [dated(JAN_15 + 2.5)]);
+    // Date-times a month apart at the same time of day go on by months at that time.
+    assert.deepEqual(seriesCells([dated(JAN_15 + 0.5), dated(FEB_15 + 0.5)], 1), [dated(MAR_15 + 0.5)]);
     // The same uneven seed without a date format follows the line exactly.
     assert.deepEqual(seriesCells([1, 3, 4], 1), [5.66666666666667]);
   });

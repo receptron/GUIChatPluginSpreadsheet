@@ -48,22 +48,28 @@ const monthIndex = (serial: number): number => {
   return year * MONTHS_PER_YEAR + month;
 };
 
-/** The months between consecutive dates when every one is a whole day on the same day of the month the same
- *  non-zero number of months on from the last; null otherwise, or for fewer than two dates. */
+const timeOfDay = (serial: number): number => serial - Math.floor(serial);
+const onCalendarDay = (serial: number): boolean => Number.isFinite(serial) && serial >= 1 && Math.floor(serial) <= LAST_SERIAL;
+
+/** The months between consecutive dates when every one is on the same day of the month at the same time of day, the
+ *  same non-zero number of months on from the last; null otherwise, or for fewer than two dates. */
 export function monthStep(serials: readonly number[]): number | null {
   const [first, second] = serials;
-  if (first === undefined || second === undefined || !serials.every((serial) => Number.isInteger(serial) && serial >= 1 && serial <= LAST_SERIAL)) return null;
+  if (first === undefined || second === undefined || !serials.every(onCalendarDay)) return null;
+  if (!serials.every((serial) => timeOfDay(serial) === timeOfDay(first))) return null;
   const day = civilFromSerial(first).day;
   const step = monthIndex(second) - monthIndex(first);
   const even = serials.every((serial, index) => civilFromSerial(serial).day === day && monthIndex(serial) - monthIndex(first) === step * index);
   return step !== 0 && even ? step : null;
 }
 
-/** `count` dates going on from the seed by `step` months, each counted from the first; cut short where a date leaves Excel's calendar. */
+/** `count` dates going on from the seed by `step` months, each counted from the first at its time of day; cut short
+ *  where a date leaves Excel's calendar. */
 function monthContinuation(seed: readonly number[], step: number, count: number): number[] {
   const first = seed[0] ?? 0;
-  const dates = Array.from({ length: count }, (_, index) => addMonths(first, step * (seed.length + index)));
-  return takenWhile(dates, (date) => typeof date === "number").filter((date): date is number => typeof date === "number");
+  const days = Array.from({ length: count }, (_, index) => addMonths(Math.floor(first), step * (seed.length + index)));
+  const onCalendar = takenWhile(days, (day) => typeof day === "number").filter((day): day is number => typeof day === "number");
+  return onCalendar.map((day) => day + timeOfDay(first));
 }
 
 const padded = (value: number, digits: number): string => String(value).padStart(digits, "0");
