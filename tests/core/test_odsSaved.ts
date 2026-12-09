@@ -10,10 +10,8 @@ import { checkedOdsTables, openedOds } from "../../src/core/odsImport.js";
 import { odsTables } from "../../src/core/odsContent.js";
 import { excelFormulaOfOds } from "../../src/core/odsFormula.js";
 import { zipParts } from "../../src/core/zipParts.js";
-import { workbookImport, type StoredXlsxWorkbook } from "../../src/core/xlsxWorkbook.js";
-import { toEngineSheet } from "../../src/core/engineSheets.js";
-import { calculateSheet, type SheetData } from "../../src/engine/index.js";
-import { readBook } from "./xlsxBooks.js";
+import type { StoredXlsxWorkbook } from "../../src/core/xlsxWorkbook.js";
+import { calculatedCells, readBook } from "./xlsxBooks.js";
 
 const ODS = new URL("./fixtures/ods/", import.meta.url);
 const XLSX_FIXTURES = new URL("./fixtures/xlsx/", import.meta.url);
@@ -40,23 +38,11 @@ function odsBook(bytes: Uint8Array): StoredXlsxWorkbook {
   return openedOds(readBook(bytes), parts, checkedOdsTables(parts)).workbook;
 }
 
-/** Every calculated cell of `book`, by sheet and place, as JSON. */
-function calculated(book: StoredXlsxWorkbook): Map<string, string> {
-  const engineSheets: SheetData[] = workbookImport(book).sheets.map(toEngineSheet);
-  return new Map(
-    engineSheets.flatMap((sheet) =>
-      calculateSheet(sheet, engineSheets, { skipFormatting: true }).data.flatMap((row, rowIndex) =>
-        row.map((value, col): [string, string] => [`${sheet.name}!${rowIndex}:${col}`, JSON.stringify(value)]),
-      ),
-    ),
-  );
-}
-
 describe("Excel workbooks LibreOffice saved as .ods", () => {
   CONVERTED.forEach((name) =>
     it(`${name}.ods recalculates to what ${name}.xlsx does`, () => {
-      const fromOds = calculated(odsBook(bytesOf(new URL(`${name}.ods`, ODS))));
-      const fromXlsx = calculated(readBook(bytesOf(new URL(`${name}.xlsx`, XLSX_FIXTURES))));
+      const fromOds = calculatedCells(odsBook(bytesOf(new URL(`${name}.ods`, ODS))));
+      const fromXlsx = calculatedCells(readBook(bytesOf(new URL(`${name}.xlsx`, XLSX_FIXTURES))));
       const differing = [...fromXlsx].filter(([place, value]) => fromOds.get(place) !== value).map(([place]) => place);
       assert.ok(fromXlsx.size > 0, name);
       assert.deepEqual(differing, []);

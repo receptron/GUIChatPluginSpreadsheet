@@ -88,7 +88,7 @@ export interface CsvSheet {
   tables?: TableSpec[];
 }
 
-/** A workbook a tool call opens: an .xlsx, .xlsm or .ods file under `artifacts/` in the workspace. */
+/** A workbook a tool call opens: an .xlsx, .xlsm, .xls or .ods file under `artifacts/` in the workspace. */
 export interface XlsxSource {
   file: string;
 }

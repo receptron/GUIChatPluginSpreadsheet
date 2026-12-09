@@ -1,0 +1,11 @@
+These .xls files were written by LibreOffice 25.8.
+
+- arithmetic, CONCATENATE, DATE, DAY, escape_strings, quotes and XLOOKUP are LibreOffice's conversions
+  (soffice --headless --convert-to xls) of the Excel-saved workbooks of the same names in ../xlsx, which
+  come from the IronCalc project (see ../xlsx/NOTICE). IronCalc is dual-licensed under MIT or Apache-2.0;
+  these derived files are used here under the MIT License (LICENSE-MIT). Copyright (c) 2023 EqualTo GmbH,
+  2023 Nicolás Hatcher.
+- plain, merged, note, condfmt, validation, protect, chart, image, shape, pivot, external, hidden and
+  features are small workbooks made for these tests through LibreOffice's UNO API and saved with its
+  "MS Excel 97" filter: plain holds 1 and =A1*2, each other one that and one feature more (features
+  holds them all; external refers to a workbook named other.xls, which is not included).

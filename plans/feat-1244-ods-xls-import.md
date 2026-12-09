@@ -73,7 +73,16 @@ So SheetJS is never given the file. The import reads it first:
   external references, row and column records) is renamed to a type SheetJS skips, so offsets stay valid. A
   record the import needs is checked: its strings fit in it, one shared-string table, a reference token
   (`PtgExp`) only where Excel writes one (first in a cell formula), reference lists that fit, and per sheet a
-  bound on array formulas times formula records. A file failing a check is refused as damaged.
+  bound on array formulas times formula records. A file failing a check is refused as damaged. The per-record
+  checks live in `xlsRecordChecks.ts`. SheetJS looks each character of a string up among its record's
+  CONTINUE boundaries, so the stream also has a bound on each record's bytes times its CONTINUE records, set to
+  what a workbook of the largest size Excel could write reaches. Cell formulas of the Excel 3 and 4 record
+  kinds (which some writers still use) and add-in function names (EXTERNNAME) are kept, found by comparing the
+  import of the whole file with the import of the checked stream over Apache POI's .xls test files. A
+  password-protected workbook (FILEPASS) is refused.
+- `xlsContainer.ts` (pure): whether a file named .xls is a compound file, a web page or XML file, or a zip
+  package, each with its own sentence. `xlsImport.ts` (pure) ties the container, the stream and the dropped
+  features together for `xlsxImport.ts`.
 - SheetJS reads the checked `Workbook` stream directly (its raw-BIFF path), so its OLE and property readers
   never run.
 - `.xls` must be an OLE compound file (`D0 CF 11 E0 …`) holding a BIFF8 (Excel 97-2003) `Workbook` stream;
@@ -81,7 +90,8 @@ So SheetJS is never given the file. The import reads it first:
   files. No unpacked-size check: the format is not compressed.
 - `xlsDropped.ts` (pure): from the same records, the features not kept (merged cells, notes, conditional
   formats, validation, sheet protection, charts, pictures and other drawing objects, pivot tables, external
-  workbooks via SUPBOOK, Excel 4 macro sheets) and the `_VBA_PROJECT_CUR` storage for macros.
+  workbooks via SUPBOOK, Excel 4 macro sheets) and the `_VBA_PROJECT_CUR` and `_SX_DB_CUR` storages. The
+  wording and order follow the .xlsx list, with "shapes and form controls" for drawing objects.
 
 ## Tests
 
