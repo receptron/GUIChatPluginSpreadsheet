@@ -39,8 +39,10 @@ describe("withColumnWidthWritten", () => {
     assert.equal(widthAt(written, 2), 70);
   });
 
-  it("keeps an entry for the column that sets no width, which is not the drag's to replace", () => {
-    assert.deepEqual(withColumnWidthWritten(sheetWith([{ column: "B" }]), 1, 90)?.columns, [{ column: "B" }, { column: "B", width: 90 }]);
+  it("keeps an entry for the column the layout cannot read as a width, which is not the drag's to replace", () => {
+    [{ column: "B" }, { column: "B", width: "wide" }, { column: "B", width: -5 }, { column: "B", width: 1e9 }, { column: "ZZZZ", width: 50 }].forEach((entry) =>
+      assert.deepEqual(withColumnWidthWritten(sheetWith([entry]), 1, 90)?.columns, [entry, { column: "B", width: 90 }], JSON.stringify(entry)),
+    );
     const sheet = sheetWith([{ column: "B" }]);
     assert.equal(withColumnWidthWritten(sheet, 1, null), sheet);
   });

@@ -8,7 +8,7 @@ Excel download and the agent never see it, though the sheet layout (#1101) store
 ## Rule
 
 - A drag that ends at a new width writes `{"column": "<letter>", "width": <px>}` into the sheet's `columns`, in whole pixels
-  within what the layout reads. The column's earlier entries that set only its width are dropped, so repeated drags do not
+  within what the layout reads. The column's earlier entries that the layout reads, without a problem, as its width and nothing else are dropped (an entry it cannot read stays, so the reply still names it), so repeated drags do not
   grow the list; ranges and entries setting more than a width stay, and the new entry, being later, wins.
 - A double-click on the edge, which gives the column its content's width back, drops those same entries. A range entry still
   widening the column stays, so the column comes back at that width on the next load.

@@ -3,17 +3,18 @@
 
 import { isRecord } from "../engine/guards";
 import { indexToColumn } from "../engine/parser";
-import { columnSpan, WIDEST_COLUMN_PX } from "./sheetLayout";
+import { readSheetLayout, WIDEST_COLUMN_PX } from "./sheetLayout";
 import { protectionOf } from "./sheetProtection";
 import type { SpreadsheetSheet } from "./types";
 
 const WIDTH_ONLY_KEYS: ReadonlySet<string> = new Set(["column", "width"]);
 
-/** Whether `entry` sets a width and nothing else, for the one column `col` (0-based). */
+/** Whether the layout reads `entry`, cleanly, as a width for the one column `col` (0-based) and nothing else. */
 function isOwnWidthEntry(entry: unknown, col: number): boolean {
-  if (!isRecord(entry) || !("width" in entry) || !Object.keys(entry).every((key) => WIDTH_ONLY_KEYS.has(key))) return false;
-  const span = columnSpan(entry["column"]);
-  return span !== null && span.first === col && span.last === col;
+  if (!isRecord(entry) || !Object.keys(entry).every((key) => WIDTH_ONLY_KEYS.has(key))) return false;
+  const read = readSheetLayout({ columns: [entry] });
+  const [span] = read.layout.columns;
+  return read.problems.length === 0 && read.layout.columns.length === 1 && span?.first === col && span.last === col && span.size !== undefined;
 }
 
 /** `sheet` with column `col` (0-based) given `width_px`, or, given null, its own width entries dropped so it takes its content's
