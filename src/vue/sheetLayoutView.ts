@@ -1,11 +1,12 @@
 // The shown sheet drawn as its workbook lays it out: its hidden columns taken out of the table (a merged cell
 // narrowed to the columns of its block that show) and each
-// row at its stored height (hidden rows go with the filter's, filterView.ts). Only the drawing changes:
+// row at its stored height, a short one cut as Excel cuts it (hidden rows go with the filter's, filterView.ts). Only the drawing changes:
 // every cell that shows keeps its id.
 
 import { hiddenSpans, type AxisSpan } from "../core/axisSpans";
 import type { MergeBlock } from "../core/mergedCells";
 import { columnToIndex } from "../engine/parser";
+import { rowAttributes } from "./rowFit";
 import { TABLE_ID } from "./sheetHeadings";
 
 const DATA_CELL = new RegExp(String.raw`<td\b[^>]*\bid="${TABLE_ID}-([A-Z]+)[1-9]\d*"[^>]*>[\s\S]*?</td>`, "g");
@@ -50,10 +51,10 @@ export function layoutRowsToLeaveOut(spans: readonly AxisSpan[], valueRows: numb
 
 const rowsFrom = (first: number, last: number): number[] => Array.from({ length: Math.max(0, last - first + 1) }, (_, offset) => first + offset);
 
-/** `html` with each row `heightOf` gives a height drawn at least that tall; the others as they are. */
+/** `html` with each row `heightOf` gives a height drawn at that height (rowFit.ts); the others as they are. */
 export function withRowHeights(html: string, heightOf: (row: number) => number | undefined): string {
   return html.replace(ROW_START, (whole, head: string, number: string) => {
     const px = heightOf(Number(number) - 1);
-    return px === undefined ? whole : `<tr style="height:${px}px">${head}`;
+    return px === undefined ? whole : `<tr ${rowAttributes(px)}>${head}`;
   });
 }
