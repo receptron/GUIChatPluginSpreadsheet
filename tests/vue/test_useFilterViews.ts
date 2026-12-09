@@ -186,3 +186,44 @@ describe("useFilterViews when the sheet changes while a save is on its way", () 
     assert.deepEqual(saved[1], { name: "Again", filters: [{ column: "A", values: ["03/04/2025"] }] });
   });
 });
+
+describe("useFilterViews when the card's locale changes", () => {
+  const swapDayMonth = (text: string): string => text.replace(/^(\d\d)\/(\d\d)\//, "$2/$1/");
+  const DATED: SpreadsheetSheet = {
+    name: "Dated",
+    data: [["Date"], ["03/04/2025"], ["12/01/2025"], ["03/04/2025"]],
+    filterViews: [{ name: "March", filters: [{ column: "A", values: ["03/04/2025"] }] }],
+    activeFilterView: "March",
+  };
+
+  it("keeps the rows the picked view shows when dates start reading day-first, and back", async () => {
+    const locale = ref("ja");
+    const resolvedSheets = ref([DATED]);
+    const values = computed(() => (resolvedSheets.value[0]?.data ?? []).map((row) => (Array.isArray(row) ? [...row] : [])));
+    const workbookTexts = computed(() => displayTexts(values.value));
+    const texts = computed(() => workbookTexts.value.map((row) => row.map((text) => (locale.value === "ja" ? swapDayMonth(text) : text))));
+    const filters = shallowRef<FilterState>(NO_FILTER);
+    const sortState = ref<SortState | null>(null);
+    const views = useFilterViews({
+      resolvedSheets,
+      activeSheetIndex: ref(0),
+      values,
+      texts,
+      workbookTexts,
+      locale,
+      filters,
+      sortState,
+      editableData: ref(""),
+      persistSheets: async () => {},
+    });
+    const hidden = (): number[] => [...hiddenRowsOf(texts.value, filters.value)];
+    assert.equal(views.picked.value, "March");
+    assert.deepEqual(hidden(), [2]);
+    locale.value = "en";
+    await nextTick();
+    assert.deepEqual(hidden(), [2]);
+    locale.value = "ja";
+    await nextTick();
+    assert.deepEqual(hidden(), [2]);
+  });
+});

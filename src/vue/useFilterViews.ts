@@ -65,6 +65,17 @@ function useViewOpening(state: ViewState): (waitForSheets: boolean) => void {
   };
 }
 
+/** Keep the rows a filter shows when the card's locale changes how its dates read: the filter's texts are the
+ *  card's, so they cross from the old card form to the new. The texts are read only while a filter is set. */
+function useLocaleCarry({ values, texts, locale, filters }: FilterViewSources) {
+  const shown = () => (filters.value.size > 0 ? { texts: texts.value, locale: locale.value } : null);
+  watch(shown, (now, before) => {
+    if (now === null || before === null || now.locale === before.locale) return;
+    const kept = filtersInForm(filtersOfState(filters.value, values.value, before.texts, before.locale), before.texts, now.texts);
+    filters.value = stateOfView({ name: "", filters: kept, sort: null }, values.value, now.texts, now.locale).filters;
+  });
+}
+
 /** Save `sheets` edited on the sheet at `index`, answering whether they are what the View shows now on
  *  that same sheet: a refused or failed save, or a move to another sheet meanwhile, leaves the picker alone. */
 async function commit({ sources, saving }: ViewState, sheets: SpreadsheetSheet[], index: number): Promise<boolean> {
@@ -106,6 +117,7 @@ export function useFilterViews(sources: FilterViewSources) {
   const sheetViews = computed(() => readSheetViews(resolvedSheets.value[activeSheetIndex.value] ?? {}));
   const state: ViewState = { sources, sheetViews, picked: ref<string | null>(null), saving: shallowRef(false) };
   const reopen = useViewOpening(state);
+  useLocaleCarry(sources);
   const pick = (name: string | null) => applyView(state, sheetViews.value.views.find((view) => view.name === name) ?? null);
   /** Each sheet's active filter in the workbook's form: the card's own on the shown sheet. What the Excel download writes. */
   const activeFilters = () =>
