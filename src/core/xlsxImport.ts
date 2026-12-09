@@ -19,6 +19,8 @@ import { withImportedProtection } from "./xlsxProtectionImport";
 import { xlsxProtectionNote } from "./xlsxProtectionNote";
 import { withImportedAutoFilters } from "./xlsxAutoFilterImport";
 import { xlsxAutoFilterNote } from "./xlsxAutoFilterNote";
+import { withImportedSlicers } from "./xlsxSlicerImport";
+import { droppedAfterSlicers, xlsxSlicerNote } from "./xlsxSlicerNote";
 import { splitPanesNote, withImportedLayout } from "./xlsxLayoutImport";
 import type { SpreadsheetSheet } from "./types";
 
@@ -149,14 +151,16 @@ export async function openedWorkbook(request: unknown, artifacts: FileOps | null
   if (kept.sheets.length === 0) throw new Error(`${cutText(file)} has no worksheets to open`);
   const laidOut = withImportedLayout(kept.sheets, partText);
   const filtered = withImportedAutoFilters(laidOut.sheets, partText);
+  const sliced = withImportedSlicers(filtered.sheets, partText);
   const notes = [
-    xlsxImportNote(file, report, dropped, imported.tables, formatOf(file) === ".xlsx"),
+    xlsxImportNote(file, report, droppedAfterSlicers(dropped, sliced.report), imported.tables, formatOf(file) === ".xlsx"),
     formatNote,
     splitPanesNote(laidOut.splitPanes),
     xlsxProtectionNote(kept.report),
     xlsxAutoFilterNote(filtered.report),
+    xlsxSlicerNote(sliced.report),
   ];
-  return { sheets: filtered.sheets, note: notes.join("") };
+  return { sheets: sliced.sheets, note: notes.join("") };
 }
 
 /** The opened sheets followed by the sheets the call gave, or throws when a given sheet takes an opened one's name. */
