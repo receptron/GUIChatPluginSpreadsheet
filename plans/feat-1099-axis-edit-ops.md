@@ -30,7 +30,19 @@ tool part; the View's header menu is a separate PR (it can be reverted on its ow
 - An insert or delete refused by the engine (grid edge, cutting a legacy array formula) refuses the call, as every other
   problem does.
 - Stored ranges that open sibling PRs add (notes, data validation, tables, defined names, layout, filter views, protection)
-  are not on main; each adjusts itself through `withAxisChange` when it lands.
+  are not on main; each adjusts itself when it lands. Tables (#1176, PR #1169) and sheet layout (#1196, PR #1182) are owned
+  by those PRs and not implemented here.
+
+## Where other stored objects hook in
+
+Every per-sheet list already moves in one place: `withAsidesShifted` in `src/core/axisEdit.ts`, which calls one pure
+`shifted<List>(list, home, change)` per field (`shiftedConditionalFormats`, `shiftedPivots` from `src/core/pivotShift.ts`,
+`shiftedDataTables`); the changed sheet's own geometry (`merges`, `arrayFormulas`) moves in `movedSheet`. A table's range
+(#1176) adds a `shiftedTables` beside `shiftedPivots` in `withAsidesShifted`, built on `withReferencesShifted` for its A1
+range; sheet layout (#1196) adds its widths, heights and hidden rows or columns to `movedSheet` (they belong to the changed
+sheet only), spliced by the same `spliced` the cells use, and its frozen panes through `shiftedSpan`. Both then reach the
+edit ops of this PR and the View with no further change, since both call `withAxisChange`. Pivots are not touched here:
+they already follow through `shiftedPivots`.
 
 ## Proof
 

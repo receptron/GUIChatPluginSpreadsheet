@@ -3,8 +3,8 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { applyWorkbookEdits, writtenCell, type WorkbookEditOutcome, type WorkbookEditResult } from "../../src/core/workbookEdits.js";
-import { readEdits, type WorkbookEdit } from "../../src/core/editRequests.js";
+import { applyWorkbookEdits, writtenCell, type WorkbookEditResult } from "../../src/core/workbookEdits.js";
+import { editCallsOn } from "./editCalls.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 
 const workbook = (): SpreadsheetSheet[] => [
@@ -19,24 +19,7 @@ const workbook = (): SpreadsheetSheet[] => [
   { name: "Summary", data: [[{ v: "Total" }, { v: "=SUM(Data!B2:B3)" }]] },
 ];
 
-/** The edits read from what a tool call would send; a test of a malformed entry is in test_editRequests. */
-const edits = (raw: unknown[]): WorkbookEdit[] => {
-  const read = readEdits(raw);
-  assert.deepEqual(read.problems, [], "the edits are readable");
-  return read.requests;
-};
-
-const applied = (raw: unknown[], sheets: SpreadsheetSheet[] = workbook()): WorkbookEditResult => {
-  const outcome = applyWorkbookEdits(sheets, edits(raw));
-  assert.ok(outcome.ok, `expected the edits to apply: ${outcome.ok ? "" : outcome.problems.join(" | ")}`);
-  return outcome;
-};
-
-const refused = (raw: unknown[], sheets: SpreadsheetSheet[] = workbook()): string[] => {
-  const outcome: WorkbookEditOutcome = applyWorkbookEdits(sheets, edits(raw));
-  assert.equal(outcome.ok, false, "expected the edits to be refused");
-  return outcome.ok ? [] : outcome.problems;
-};
+const { edits, applied, refused } = editCallsOn(workbook);
 
 const sheetNamed = (result: WorkbookEditResult, name: string): SpreadsheetSheet => {
   const sheet = result.sheets.find((each) => each.name === name);
