@@ -175,7 +175,7 @@ describe("withAxisChange and conditional formats", () => {
 
 const SMALL = 8;
 const ROUNDS = 300;
-const baseSeed = Number(process.env.FORMAT_SHIFT_SEED ?? Date.now() % 1_000_000);
+const baseSeed = Number(process.env["FORMAT_SHIFT_SEED"] ?? Date.now() % 1_000_000);
 
 interface Box {
   top: number;

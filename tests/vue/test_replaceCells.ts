@@ -59,7 +59,7 @@ describe("replacedText", () => {
 const ALPHABET = ["a", "A", "b", "B", ".", " ", "$", "é", "É"];
 const GENERATED_TEXTS = 2000;
 const MAX_TEXT_LENGTH = 8;
-const baseSeed = Number(process.env.REPLACE_CELLS_SEED ?? Date.now() % 1_000_000);
+const baseSeed = Number(process.env["REPLACE_CELLS_SEED"] ?? Date.now() % 1_000_000);
 
 const generatedText = (random: Random, longest: number): string =>
   Array.from({ length: Math.floor(random() * (longest + 1)) }, () => pick(random, ALPHABET)).join("");

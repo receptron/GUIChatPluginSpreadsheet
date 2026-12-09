@@ -199,7 +199,7 @@ describe("withCellStylesXml", () => {
   });
 });
 
-const seed = Number(process.env.XLSX_STYLE_SEED ?? Date.now() % 1_000_000);
+const seed = Number(process.env["XLSX_STYLE_SEED"] ?? Date.now() % 1_000_000);
 const CELLS = 60;
 
 function generatedStyle(random: Random): CellStyle {

@@ -60,7 +60,7 @@ describe("occurrences", () => {
 
 const ALPHABET = ["a", "A", "i", "I", "İ", "̇", "Σ", "σ", "ς", "ß", "😀", "\ud83d", " ", "x"];
 const GENERATED_PAIRS = 5000;
-const baseSeed = Number(process.env.TEXT_OCCURRENCES_SEED ?? Date.now() % 1_000_000);
+const baseSeed = Number(process.env["TEXT_OCCURRENCES_SEED"] ?? Date.now() % 1_000_000);
 
 const isOrderedWithin = (found: readonly TextRange[], length: number): boolean =>
   found.every(({ start, end }, index) => start < end && end <= length && start >= (found[index - 1]?.end ?? 0));

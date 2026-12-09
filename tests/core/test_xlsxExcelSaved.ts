@@ -28,11 +28,12 @@ const KNOWN_DIFFERENCES: Readonly<Record<string, readonly string[]>> = {
 };
 
 /** Whether the engine's answer is the value Excel cached for `cell`. */
-function answersCached(cell: XLSX.CellObject, actual: CellValue | undefined): boolean {
-  if (cell.t === "n") return typeof actual === "number" && Math.abs(actual - Number(cell.v)) <= RELATIVE_TOLERANCE * Math.max(1, Math.abs(Number(cell.v)));
-  if (cell.t === "e") return isSpreadsheetErrorValue(actual) && actual.code === cell.w;
-  if (cell.t === "s" && cell.v === "") return actual === "" || actual === null;
-  return actual === cell.v;
+function answersCached(cell: Record<string, unknown>, actual: CellValue | undefined): boolean {
+  if (cell["t"] === "n")
+    return typeof actual === "number" && Math.abs(actual - Number(cell["v"])) <= RELATIVE_TOLERANCE * Math.max(1, Math.abs(Number(cell["v"])));
+  if (cell["t"] === "e") return isSpreadsheetErrorValue(actual) && actual.code === cell["w"];
+  if (cell["t"] === "s" && cell["v"] === "") return actual === "" || actual === null;
+  return actual === cell["v"];
 }
 
 /** A part's text, from the parts SheetJS kept (`bookFiles`). */
@@ -45,7 +46,7 @@ function partTextOf(book: XLSX.WorkBook): (part: string) => string {
 }
 
 /** Each formula cell of the file and each cell its array answer spilled into, with its sheet, address and cached value. */
-function cachedFormulaCells(book: XLSX.WorkBook): { sheet: string; address: string; cell: XLSX.CellObject }[] {
+function cachedFormulaCells(book: XLSX.WorkBook): { sheet: string; address: string; cell: Record<string, unknown> }[] {
   return book.SheetNames.flatMap((sheet) =>
     Object.entries(book.Sheets[sheet] ?? {}).flatMap(([address, cell]) =>
       !address.startsWith("!") && isRecord(cell) && (typeof cell["f"] === "string" || typeof cell["F"] === "string") ? [{ sheet, address, cell }] : [],
@@ -62,7 +63,7 @@ function differences(file: string | URL): { differing: string[]; compared: numbe
   const values = new Map(engineSheets.map((sheet) => [sheet.name, calculateSheet(sheet, engineSheets, { skipFormatting: true }).data]));
   const isFormula = (sheet: string, address: string): boolean => {
     const at = parseSingleCellRef(address);
-    const stored = at === null ? null : sheets.find((each) => each.name === sheet)?.data[at.row]?.[at.col];
+    const stored: unknown = at === null ? null : sheets.find((each) => each.name === sheet)?.data[at.row]?.[at.col];
     return stored === null || stored === undefined || (isRecord(stored) && typeof stored["v"] === "string" && stored["v"].startsWith("="));
   };
   const compared = cachedFormulaCells(book).filter(({ sheet, address }) => isFormula(sheet, address));

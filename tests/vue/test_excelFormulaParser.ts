@@ -2,21 +2,21 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { parseExcelFormula } from "../../src/vue/excelFormulaParser.js";
 import { printExcelFormula } from "../../src/vue/excelFormulaPrinter.js";
-import type { FormulaNode } from "../../src/vue/excelFormulaAst.js";
+import type { BinaryOperator, CellNode, FormulaNode } from "../../src/vue/excelFormulaAst.js";
 import { isExcelSafe } from "../../src/vue/excelFormulaAllowlist.js";
 import { expression } from "./formulaAstGenerator.js";
 import { pick, seededRandom } from "../engine/seededRandom.js";
 import { formulaTokens } from "../../src/engine/formulaTokens.js";
 
-const SEED = Number(process.env.FORMULA_AST_SEED ?? Date.now() % 100000);
+const SEED = Number(process.env["FORMULA_AST_SEED"] ?? Date.now() % 100000);
 const GENERATED_TREES = 3000;
 const GENERATED_GARBAGE = 3000;
 const LONG_RUN = 20000;
 const seedNote = (text: string): string => `${text} (FORMULA_AST_SEED=${SEED})`;
 
-const cell = (column: string, row: number): FormulaNode => ({ kind: "cell", column, row, columnAbsolute: false, rowAbsolute: false });
+const cell = (column: string, row: number): CellNode => ({ kind: "cell", column, row, columnAbsolute: false, rowAbsolute: false });
 const number = (text: string): FormulaNode => ({ kind: "number", text });
-const binary = (operator: string, left: FormulaNode, right: FormulaNode): unknown => ({ kind: "binary", operator, left, right });
+const binary = (operator: BinaryOperator, left: FormulaNode, right: FormulaNode): FormulaNode => ({ kind: "binary", operator, left, right });
 const sheetOf = (body: string): unknown => {
   const tree = parseExcelFormula(body);
   return tree?.kind === "cell" ? tree.sheet : tree;

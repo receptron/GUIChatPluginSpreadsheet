@@ -219,7 +219,7 @@ describe("the reply", () => {
   });
 });
 
-const baseSeed = Number(process.env.EXPLAIN_SEED ?? Date.now() % 1_000_000);
+const baseSeed = Number(process.env["EXPLAIN_SEED"] ?? Date.now() % 1_000_000);
 const CALLS = [
   "SUM(A1:A4)",
   "AVERAGE(A1:A4)",

@@ -321,7 +321,7 @@ describe("the solves asked for", () => {
     const sheets = structuredClone(PRODUCT_MIX);
     const result = await executeSpreadsheet({}, { title: "T", sheets, solve: [MIX] });
     assert.match(result.message, /\nSolves asked for:\n- Solve: maximise Plan!B4 by changing Plan!B2:D2: optimal/);
-    assert.deepEqual(result.data.sheets, PRODUCT_MIX);
+    assert.deepEqual(result.data?.sheets, PRODUCT_MIX);
     assert.doesNotMatch((await executeSpreadsheet({}, { title: "T", sheets: structuredClone(PRODUCT_MIX) })).message, /Solve/);
   });
 });

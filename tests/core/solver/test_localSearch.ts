@@ -63,8 +63,8 @@ describe("minimizeConstrained", () => {
 
   it("says infeasible when the constraints contradict each other", () => {
     const result = minimizeConstrained(([x = 0]) => ({ objective: x * x, inequalities: [x - 1, 2 - x], equalities: [] }), [0], CONSTRAINED);
-    assert.ok(result.kind === "infeasible" || result.kind === "limit", JSON.stringify(result));
     assert.ok(result.kind !== "local");
+    assert.ok(result.kind === "infeasible" || result.kind === "limit", JSON.stringify(result));
   });
 
   it("measures a violation against the constraint's size", () => {

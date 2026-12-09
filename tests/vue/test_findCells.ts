@@ -160,7 +160,7 @@ describe("indexAfter", () => {
 
 const GENERATED_PAIRS = 5000;
 const PIECES = ["a", "A", "İ", "ß", "Σ", "ς", "é", ".", " ", "=", "SUM(", "1", ""];
-const baseSeed = Number(process.env.FIND_CELLS_SEED ?? Date.now() % 1_000_000);
+const baseSeed = Number(process.env["FIND_CELLS_SEED"] ?? Date.now() % 1_000_000);
 
 describe(`textHolds with the options off (seed ${baseSeed})`, () => {
   it("matches as the find box always has: the query inside the text, both lowered", () => {

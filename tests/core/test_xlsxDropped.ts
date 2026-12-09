@@ -101,7 +101,7 @@ describe("droppedFeatures: what a package holds that is not kept", () => {
     assert.deepEqual(sheetFeatures('<!-- x --><mergeCell ref="A1:B1"/>'), ["merged cells"]);
   });
 
-  const seed = Number(process.env.XLSX_DROPPED_SEED ?? Date.now() % 1_000_000);
+  const seed = Number(process.env["XLSX_DROPPED_SEED"] ?? Date.now() % 1_000_000);
   const SHEETS = 5000;
   it(`names the features a generated sheet holds outside comments, however it is written (seed ${seed})`, () => {
     const random = seededRandom(seed);
