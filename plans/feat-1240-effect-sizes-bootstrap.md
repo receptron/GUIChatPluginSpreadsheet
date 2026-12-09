@@ -56,10 +56,14 @@ not a number (every resample alike) is `#NUM!` (scipy answers NaN with a warning
     distribution computed with numpy, and the interval from scipy's own `_bca_interval` and numpy's
     percentile, so the interval rule is scipy's and the draws are the engine's;
   - a loose check that `scipy.stats.bootstrap` itself (its own random draws, many resamples) lands
-    near the engine's interval for the mean.
+    near the engine's interval for the mean;
+  - data where a resample's mean sits within rounding of the estimate are left out of the fixture:
+    BCa counts which side of the estimate each resample falls, and numpy's pairwise sum can put it
+    on the other side from exact arithmetic (the engine's AVERAGE agreed with exact arithmetic on
+    the case found).
 - `tests/engine/test_effectSizes.ts`: the fixture, the argument rules both ways, determinism
   (same seed same answer, another seed another), and generated samples (printed seed) against
-  properties: d is antisymmetric and unchanged by shifting and scaling both groups together, g
-  shrinks d toward 0, the percentile interval holds θ̂'s bootstrap median, a higher confidence
-  widens it.
+  properties: d turns sign with the groups swapped and is unchanged by shifting and scaling both
+  groups together (its sign follows the scale's), g is d times the correction, a higher confidence
+  widens the percentile interval, and the basic interval mirrors it about the estimate.
 - Docs: README Statistical list and a paragraph, SYSTEM_PROMPT significance list, the guard.
