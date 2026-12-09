@@ -33,10 +33,13 @@ const isDrawn = (block: MergeBlock, grid: DrawnGrid, hidden: HiddenAxes): boolea
  *  and a cell landed on inside a block gives way to the block's top-left cell. */
 export function nextCellPastMerges(key: string, from: CellPosition, grid: DrawnGrid, hidden: HiddenAxes, blocks: readonly MergeBlock[]): CellPosition | null {
   const own = blockAt(blocks, from);
+  // Each block's rows and columns are looked at once, however many of its cells the step passes.
+  const drawn = new Map<MergeBlock, boolean>();
+  const isDrawnOnce = (block: MergeBlock): boolean => drawn.get(block) ?? drawn.set(block, isDrawn(block, grid, hidden)).get(block) === true;
   const isPassedOver = (cell: CellPosition): boolean => {
     const block = blockAt(blocks, cell);
     if (block === undefined) return hidden.isRowHidden(cell.row) || hidden.isColumnHidden(cell.col);
-    return block === own || !isDrawn(block, grid, hidden);
+    return block === own || !isDrawnOnce(block);
   };
   const next = nextShownCell(key, from, grid, isPassedOver);
   const landed = next === null ? undefined : blockAt(blocks, next);

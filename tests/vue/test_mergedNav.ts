@@ -67,6 +67,16 @@ describe("nextCellPastMerges", () => {
     assert.deepEqual(nextCellPastMerges("ArrowDown", at(0, 1), grid, nothingHidden, [huge]), at(1, 0));
   });
 
+  it("looks at a block's rows once, however many of its cells a step passes", () => {
+    const ROWS = 1000;
+    const COLS = 50;
+    const looked: number[] = [];
+    const allRowsHidden: HiddenAxes = { isRowHidden: (row) => looked.push(row) > 0, isColumnHidden: () => false };
+    const tall = block(0, 1, ROWS - 1, COLS - 1);
+    assert.equal(nextCellPastMerges("ArrowRight", at(0, 0), { rows: ROWS, cols: COLS }, allRowsHidden, [tall]), null);
+    assert.ok(looked.length <= 2 * ROWS, `rows looked at: ${looked.length}`);
+  });
+
   it("answers null for other keys", () => {
     assert.equal(nextCellPastMerges("Enter", at(0, 0), GRID, nothingHidden, [block(0, 0, 1, 1)]), null);
   });
