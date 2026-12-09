@@ -1,9 +1,9 @@
 // The generated check prints its seed; rerun one with XML_PART_SEED=<seed>.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { dataTablesInSheetXml, worksheetParts } from "../../src/core/xlsxDataTableImport.ts";
-import { openingTags } from "../../src/core/xmlElements.ts";
-import { plainXmlMarkup, xmlAttributes } from "../../src/core/xmlLexical.ts";
+import { attributesOf, dataTablesInSheetXml, worksheetParts } from "../../src/core/xlsxDataTableImport.ts";
+import { xmlElements } from "../../src/core/xmlElements.ts";
+import { plainXmlMarkup } from "../../src/core/xmlLexical.ts";
 import { seededRandom } from "../engine/seededRandom.ts";
 import { partPair } from "./xmlPartPairs.ts";
 
@@ -43,7 +43,7 @@ describe("reading data-table tags: a quoted `>` and markup in comments", () => {
   it(`reads each generated part's tags as the generator wrote them (seed ${baseSeed})`, () => {
     const random = seededRandom(baseSeed);
     Array.from({ length: PARTS }, () => partPair(random)).forEach(({ raw, tags }) => {
-      const read = openingTags(plainXmlMarkup(raw), String.raw`[\w:]+`).map(({ name, attributes }) => ({ name, attributes: [...xmlAttributes(attributes)] }));
+      const read = xmlElements(plainXmlMarkup(raw), String.raw`[\w:]+`).map(({ name, attributes }) => ({ name, attributes: [...attributesOf(attributes)] }));
       assert.deepEqual(read, tags, `seed ${baseSeed}: ${raw}`);
     });
   });

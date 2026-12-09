@@ -136,14 +136,14 @@ function excelWorkbook(sheets: SpreadsheetSheet[], options: DownloadOptions, wit
   const tables = withTables ? writtenTables(sheets, engineSheets, exports) : engineSheets.map((): Table[] => []);
   const filters = exports.map((exported, index) => writtenFilter(exported, filtersAt(options, index), tables[index] ?? []));
   const written = new Set(tables.flat().map((table) => table.name.toUpperCase()));
-  const { names, seen } = withoutTableNames(writtenNames(engineSheets), written);
+  const { names, seen, lambdas } = withoutTableNames(writtenNames(engineSheets), written);
   const all = tableSetOf(engineSheets).tables;
   engineSheets.forEach((sheet, index) => {
     const exported = exports[index];
     if (exported === undefined) return;
-    const definedNames = seen[index];
-    const tableFormulas = keptTableFormulas(sheet.data, sheet.name, { tables: all, written, definedNames });
-    const worksheet = worksheetOf(sheets[index], { ...exported, definedNames, tableFormulas }, tables[index] ?? [], filters[index] ?? null);
+    const [definedNames, lambdaArities] = [seen[index], lambdas[index]];
+    const tableFormulas = keptTableFormulas(sheet.data, sheet.name, { tables: all, written, definedNames, lambdaArities });
+    const worksheet = worksheetOf(sheets[index], { ...exported, definedNames, lambdaArities, tableFormulas }, tables[index] ?? [], filters[index] ?? null);
     XLSX.utils.book_append_sheet(workbook, worksheet, sheet.name);
   });
   if (names.length > 0) workbook.Workbook = { ...workbook.Workbook, Names: names };

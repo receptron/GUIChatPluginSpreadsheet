@@ -2,7 +2,8 @@
 // back: paragraphs joined by line breaks, spaces kept where written (SheetJS trims them, so "Hello " loses its
 // space and a lone space is an empty cell), <text:s> as that many spaces, tabs and line breaks. Pure.
 
-import { decodedXml, plainXmlMarkup } from "./xmlLexical";
+import { decodedXml } from "./xlsxDataTableImport";
+import { plainXmlMarkup } from "./xmlLexical";
 import { xmlElements } from "./xmlElements";
 
 /** The longest text an Excel cell holds; a space run is never written longer, so a malformed count cannot blow up. */

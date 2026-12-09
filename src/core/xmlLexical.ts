@@ -1,7 +1,6 @@
 // An XML text reduced to elements, attributes and escaped text before it is scanned for elements: comments and
 // processing instructions left out, and CDATA sections written as escaped text, so markup inside none of them is
-// read as markup. One pass; a section never closed, and all after it, kept as written. Also XML's references
-// decoded, and an element's attributes read. Pure.
+// read as markup. One pass; a section never closed, and all after it, kept as written. Pure.
 
 interface Section {
   start: string;
@@ -35,25 +34,4 @@ export function plainXmlMarkup(text: string): string {
   }
   kept.push(text.slice(at.from));
   return kept.join("");
-}
-
-const ENTITIES: Readonly<Record<string, string>> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&apos;": "'" };
-const HEX = 16;
-const ATTRIBUTE = /(?:[\w.-]+:)?([\w.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
-
-/** A character reference's character (`&#38;`, `&#x26;`), or the reference itself when it names none. */
-function referenced(entity: string, digits: string): string {
-  const code = digits.startsWith("x") || digits.startsWith("X") ? Number.parseInt(digits.slice(1), HEX) : Number(digits);
-  return Number.isInteger(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : entity;
-}
-
-/** `text` with XML's entity and character references replaced by what they stand for. */
-export const decodedXml = (text: string): string =>
-  text.replace(/&(?:amp|lt|gt|quot|apos|#(x[\da-fA-F]+|\d+));/gi, (entity, digits: string | undefined) =>
-    digits === undefined ? (ENTITIES[entity] ?? entity) : referenced(entity, digits),
-  );
-
-/** An element's attributes, from the text after its name, by local name (`r:id` is `id`), values decoded. */
-export function xmlAttributes(text: string): Map<string, string> {
-  return new Map([...text.matchAll(ATTRIBUTE)].map(([, name = "", double, single]) => [name, decodedXml(double ?? single ?? "")]));
 }

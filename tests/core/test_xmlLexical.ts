@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { decodedXml, plainXmlMarkup, xmlAttributes } from "../../src/core/xmlLexical.js";
+import { plainXmlMarkup } from "../../src/core/xmlLexical.js";
 
 describe("plainXmlMarkup", () => {
   it("leaves out each closed comment, markup inside it included", () => {
@@ -35,26 +35,5 @@ describe("plainXmlMarkup", () => {
       assert.equal(plainXmlMarkup(text), text);
       assert.ok(performance.now() - started < TIME_LIMIT_MS, `took ${performance.now() - started} ms`);
     });
-  });
-});
-
-describe("decodedXml and xmlAttributes", () => {
-  it("decodes entity and character references, leaving one that names no character as written", () => {
-    assert.equal(decodedXml("&amp;&lt;&gt;&quot;&apos;&#38;&#x26;&#X3C;"), "&<>\"'&&<");
-    ["&#x110000;", "&nbsp;", "&#;", "&amp", "plain"].forEach((text) => assert.equal(decodedXml(text), text));
-  });
-
-  it("reads attributes by local name in either quotes, spaces around `=` allowed, values decoded", () => {
-    assert.deepEqual(
-      [...xmlAttributes(' name="In>Out" r:id = \'rId1\' x:a.b-c="&amp;" empty=""')],
-      [
-        ["name", "In>Out"],
-        ["id", "rId1"],
-        ["a.b-c", "&"],
-        ["empty", ""],
-      ],
-    );
-    assert.deepEqual([...xmlAttributes("")], []);
-    assert.deepEqual([...xmlAttributes(' unquoted=1 half="x')], []);
   });
 });

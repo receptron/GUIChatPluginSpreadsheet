@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { openingTags, xmlElements } from "../../src/core/xmlElements.js";
+import { elementsOf, xmlElements } from "../../src/core/xmlElements.js";
+import { plainXmlMarkup } from "../../src/core/xmlLexical.js";
 
 const contents = (text: string, names: string): [string, string][] =>
   xmlElements(text, names).map(({ name, contentStart, contentEnd }) => [name, text.slice(contentStart, contentEnd)]);
@@ -28,6 +29,13 @@ describe("xmlElements: elements by name, found in one pass", () => {
     assert.deepEqual(contents("", "b"), []);
   });
 
+  it("ends an element after its closing tag, whitespace before the tag's > included", () => {
+    assert.deepEqual(
+      xmlElements("<b>x</b  ><b/>", "b").map(({ end }) => end),
+      [10, 14],
+    );
+  });
+
   it("does not take an attribute value holding `<` for one, as XML forbids it", () => {
     assert.deepEqual(contents('<b a="<">x</b><b>y</b>', "b"), [["b", "y"]]);
   });
@@ -49,26 +57,34 @@ describe("xmlElements: elements by name, found in one pass", () => {
   });
 });
 
-describe("openingTags: opening and self-closing tags by name, closed or not", () => {
-  it("finds each tag with its attribute text and place, a quoted `>` kept inside the tag", () => {
-    const text = '<a x="1>2"><b/><a y=\'>\' /></a><ab z="1"/><x:a>';
-    assert.deepEqual(openingTags(text, String.raw`(?:\w+:)?a`), [
-      { name: "a", attributes: ' x="1>2"', start: 0 },
-      { name: "a", attributes: " y='>'", start: 15 },
-      { name: "x:a", attributes: "", start: 41 },
-    ]);
+describe("elementsOf: elements of a package part by name, under any namespace prefix", () => {
+  it("drops comments, CDATA sections and processing instructions, so nothing inside them is an element", () => {
+    const xml = `<?xml version="1.0"?><w><!-- <c r="A1"/> --><t><![CDATA[<c r="B1"/>]]></t><?pi <c r="C1"/>?><c r="D1"/></w>`;
+    assert.deepEqual(elementsOf(plainXmlMarkup(xml), "c"), [{ attributes: ' r="D1"', content: "" }]);
   });
 
-  it("leaves out closing tags, and a tag whose attributes are not well formed", () => {
-    assert.deepEqual(openingTags('</a><a x=1/><a x="<"/><a x="1"', "a"), []);
-    assert.deepEqual(openingTags("", "a"), []);
+  it("reads a quoted attribute value holding > or / whole, in either quote", () => {
+    const xml = `<w><c a="x>y" b='p/>q'>v</c></w>`;
+    assert.deepEqual(elementsOf(plainXmlMarkup(xml), "c"), [{ attributes: ` a="x>y" b='p/>q'`, content: "v" }]);
   });
 
-  it("stays linear over tags that never close", () => {
-    const REPEATS = 200_000;
-    const TIME_LIMIT_MS = 5000;
-    const started = performance.now();
-    ["<a ", '<a x="', "<a x='>", '<a x="1" ', " "].forEach((unit) => assert.deepEqual(openingTags(`<a${unit.repeat(REPEATS)}`, "a"), []));
-    assert.ok(performance.now() - started < TIME_LIMIT_MS, `took ${performance.now() - started} ms`);
+  it("matches the name exactly, with any namespace prefix, and skips an element left unclosed", () => {
+    const xml = `<w><x:c r="A1"/><c:metadata/><cx/><cols/><c r="B1">`;
+    assert.deepEqual(
+      elementsOf(plainXmlMarkup(xml), "c").map(({ attributes }) => attributes),
+      [' r="A1"'],
+    );
+  });
+
+  it('takes a namespace prefix holding "-", "." or letters beyond ASCII', () => {
+    const xml = `<w><x-foo:c r="A1"/><a.b:c r="B1"/><é:c r="C1"/></w>`;
+    assert.deepEqual(
+      elementsOf(plainXmlMarkup(xml), "c").map(({ attributes }) => attributes),
+      [' r="A1"', ' r="B1"', ' r="C1"'],
+    );
+  });
+
+  it("gives an element's content up to its own end tag, an end tag spaced before > included", () => {
+    assert.deepEqual(elementsOf(`<row r="1"><c r="A1"><v>1</v></c ></row>`, "row"), [{ attributes: ' r="1"', content: '<c r="A1"><v>1</v></c >' }]);
   });
 });
