@@ -8,6 +8,7 @@ import { toEngineSheet } from "../../src/core/engineSheets.js";
 import { calculationErrors, calculationErrorsNote } from "../../src/core/calculationErrors.js";
 import { executeSpreadsheetDispatch } from "../../src/core/dispatch.js";
 import { calcPrIteration } from "../../src/core/xlsxIteration.js";
+import { applyWorkbookEdits } from "../../src/core/workbookEdits.js";
 import { workbookImport } from "../../src/core/xlsxWorkbook.js";
 import { xlsxBytes as downloadedBytes } from "../../src/vue/excelDownload.js";
 import { withIterationCalcPr } from "../../src/vue/xlsxCalcPr.js";
@@ -60,6 +61,14 @@ describe("a save", () => {
     await executeSpreadsheetDispatch(files, { kind: "saveSpreadsheet", path, sheets });
     const loaded = await executeSpreadsheetDispatch(files, { kind: "loadSpreadsheet", path });
     assert.deepEqual(loaded.data?.sheets, sheets);
+  });
+});
+
+describe("an edit in place", () => {
+  it("keeps the setting on the sheet it edits", () => {
+    const outcome = applyWorkbookEdits([sheet([["=A1+1", 1]], SETTING)], [{ op: "set", cell: "S!B1", write: { v: 2 } }]);
+    assert.ok(outcome.ok);
+    assert.deepEqual(outcome.sheets[0]?.iterativeCalculation, SETTING);
   });
 });
 
