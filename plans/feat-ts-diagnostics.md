@@ -19,7 +19,10 @@ against both official lists), each as statsmodels computes it.
   regression `"c"` (default), `"ct"`, `"ctt"`, `"n"`; autolag `"aic"` (default), `"bic"`,
   `"t-stat"`, `"none"`. maxlag defaults to Schwert's 12·(n/100)^¼ capped at n/2 − terms − 1.
   Lag selection fits every candidate over the rows the most lags leave, then refits the chosen
-  one over all its rows, as statsmodels does.
+  one over all its rows, as statsmodels does. One deliberate difference: a lag that leaves no
+  residual degree of freedom (only `"n"` at maxlag n/2 − 1 on an even-length series) is #NUM!
+  with `"none"`, and an autolag search skips it. statsmodels reports a t of 0 there, and its AIC
+  of −∞ picks that lag every time.
 - MacKinnon: the p value (MacKinnon 1994) and critical values (MacKinnon 2010) for N = 1 are
   copied from the published coefficients statsmodels holds, scaled as statsmodels scales them, so
   they reproduce exactly (mackinnon-math.ts).
