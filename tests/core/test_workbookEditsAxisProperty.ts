@@ -20,6 +20,9 @@ const SHEETS = ["Data", "Sum"];
 const SPAN = 6;
 const MOST_EDITS = 5;
 const MOST_COUNT = 2;
+const COVERAGE_SEED = 1;
+const LEAST_APPLIED = CASES / 4;
+const LEAST_REFUSED = CASES / 20;
 
 const index = (random: Random, size: number): number => Math.floor(random() * size);
 
@@ -140,29 +143,45 @@ const trimmed = (sheets: SpreadsheetSheet[]): Record<string, unknown>[] =>
 const readingOrder = (a: { sheet: string; row: number; col: number }, b: typeof a): number =>
   SHEETS.indexOf(a.sheet) - SHEETS.indexOf(b.sheet) || a.row - b.row || a.col - b.col;
 
+interface Outcomes {
+  applied: number;
+  refused: number;
+}
+
+/** Runs CASES generated calls from `seed`, each checked against the model; how many were applied and refused. */
+function checkedCalls(seed: number): Outcomes {
+  const random = seededRandom(seed);
+  const applied = Array.from({ length: CASES }, (_, k) => k).filter((caseIndex) => {
+    const start = randomWorkbook(random);
+    const raw = Array.from({ length: index(random, MOST_EDITS) + 1 }, () => randomEdit(random));
+    const read = readEdits(raw);
+    assert.deepEqual(read.problems, []);
+    const model: Model = { sheets: structuredClone(start), writes: [], clears: [], refused: false };
+    read.requests.forEach((edit, at) => step(model, edit, at));
+    const outcome = applyWorkbookEdits(start, read.requests);
+    const context = `case ${caseIndex} (seed ${seed}): ${JSON.stringify(raw)} on ${JSON.stringify(start)}`;
+    assert.equal(outcome.ok, !model.refused, `${context}\n${outcome.ok ? "applied" : outcome.problems.join(" | ")}`);
+    if (!outcome.ok) return false;
+    assert.deepEqual(trimmed(outcome.sheets), trimmed(model.sheets), context);
+    const written = model.writes.map(({ sheet, row, col }) => ({ sheet, row, col }));
+    assert.deepEqual(outcome.written, written.toSorted(readingOrder), `${context}: written cells`);
+    return true;
+  }).length;
+  return { applied, refused: CASES - applied };
+}
+
 describe(`axis edits among writes and clears (seed ${SEED})`, () => {
   it(`agree with the edits applied one call each, and are refused exactly when two edits meet, over ${CASES} generated calls`, () => {
     console.log(`AXIS_EDITS_SEED=${SEED}`);
-    const random = seededRandom(SEED);
-    const applied = Array.from({ length: CASES }, (_, k) => k).filter((caseIndex) => {
-      const start = randomWorkbook(random);
-      const raw = Array.from({ length: index(random, MOST_EDITS) + 1 }, () => randomEdit(random));
-      const read = readEdits(raw);
-      assert.deepEqual(read.problems, []);
-      const model: Model = { sheets: structuredClone(start), writes: [], clears: [], refused: false };
-      read.requests.forEach((edit, at) => step(model, edit, at));
-      const outcome = applyWorkbookEdits(start, read.requests);
-      const context = `case ${caseIndex} (seed ${SEED}): ${JSON.stringify(raw)} on ${JSON.stringify(start)}`;
-      assert.equal(outcome.ok, !model.refused, `${context}\n${outcome.ok ? "applied" : outcome.problems.join(" | ")}`);
-      if (!outcome.ok) return false;
-      assert.deepEqual(trimmed(outcome.sheets), trimmed(model.sheets), context);
-      const written = model.writes.map(({ sheet, row, col }) => ({ sheet, row, col }));
-      assert.deepEqual(outcome.written, written.toSorted(readingOrder), `${context}: written cells`);
-      return true;
-    }).length;
-    const refusedCalls = CASES - applied;
-    console.log(`calls applied ${applied}, refused ${refusedCalls}`);
-    assert.ok(applied > CASES / 4 && refusedCalls > CASES / 20, "both directions are exercised");
+    const { applied, refused } = checkedCalls(SEED);
+    console.log(`calls applied ${applied}, refused ${refused}`);
+    assert.ok(applied > 0 && refused > 0, "both outcomes occur");
+  });
+
+  // The refused share is the generator's, not the clock's: a bound on a clock seed's count fails by chance.
+  it(`refuse a share of the calls and apply most, from the fixed seed ${COVERAGE_SEED}`, () => {
+    const { applied, refused } = checkedCalls(COVERAGE_SEED);
+    assert.ok(applied > LEAST_APPLIED && refused > LEAST_REFUSED, `calls applied ${applied}, refused ${refused}`);
   });
 
   it(`give the workbook back when the rows or columns inserted are deleted again, over ${CASES} generated workbooks`, () => {
