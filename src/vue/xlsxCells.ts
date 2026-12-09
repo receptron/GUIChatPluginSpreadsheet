@@ -34,6 +34,8 @@ export interface SheetForExport {
   preferDDMMYYYY: boolean;
   /** The sheet's array formulas (Ctrl+Shift+Enter), each an A1 range (arrayFormulaRanges.ts). */
   arrayFormulas?: readonly string[];
+  /** Formulas kept with their structured references, by `row,col`, for a file that carries their tables (xlsxTableFormulas.ts). */
+  tableFormulas?: ReadonlyMap<string, string>;
   /** The upper-case spellings of the defined names the file writes that this sheet's formulas see (xlsxNames.ts). */
   definedNames?: ReadonlySet<string>;
   /** Those of `definedNames` that are LAMBDAs, which the sheet's formulas may only call. */
@@ -44,6 +46,8 @@ export interface SheetForExport {
 interface AnswerAreas {
   tables: ReadonlyMap<string, SpillArea>;
   arrays: ReadonlyMap<string, string>;
+  /** Formulas written with their structured references, by `row,col`. */
+  kept: ReadonlyMap<string, string>;
   definedNames?: ReadonlySet<string>;
   lambdaNames?: ReadonlySet<string>;
 }
@@ -128,10 +132,12 @@ function spillIndex(spills: readonly SpillArea[]): ReadonlyMap<string, SpillArea
   return index;
 }
 
-/** The formula a cell holds, as Excel stores it, with the range it answers into: an array formula's (no `D`), or a dynamic one's. */
+/** The formula a cell holds, as Excel stores it, with the range it answers into: an array formula's (no `D`), or a dynamic one's.
+ *  A formula kept with its structured references is written so only where its A1 form is written too. */
 function storedFormulaAt(formula: string | null, areas: AnswerAreas, row: number, col: number): { f: string; F: string; D?: true } | null {
-  const f = formula === null ? null : excelStoredFormula(formula, { definedNames: areas.definedNames, lambdaNames: areas.lambdaNames });
-  if (f === null) return null;
+  const a1Form = formula === null ? null : excelStoredFormula(formula, { definedNames: areas.definedNames, lambdaNames: areas.lambdaNames });
+  if (a1Form === null) return null;
+  const f = areas.kept.get(`${row},${col}`) ?? a1Form;
   const arrayRange = areas.arrays.get(`${row},${col}`);
   if (arrayRange !== undefined) return { f, F: arrayRange };
   const table = areas.tables.get(`${row},${col}`);
@@ -165,6 +171,7 @@ export function xlsxCells(sheet: SheetForExport): { cells: Record<string, XlsxCe
     arrays: writtenArrayRanges(sheet.stored, sheet.arrayFormulas, sheet.spills),
     definedNames: sheet.definedNames,
     lambdaNames: sheet.lambdaNames,
+    kept: sheet.tableFormulas ?? new Map<string, string>(),
   };
   const entries = Array.from({ length: rows }, (_, row) =>
     Array.from({ length: width(row) }, (__, col) => ({ row, col, cell: xlsxCellAt(sheet, answerAreas, row, col) })),
