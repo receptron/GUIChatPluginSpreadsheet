@@ -18,8 +18,9 @@ const TOKEN =
 const OPERATORS: Readonly<Record<string, string>> = { ";": ",", "|": ";", "~": ",", "!": " " };
 // A quote or bracket left as a token of its own was never closed.
 const UNCLOSED = new Set(['"', "[", "]"]);
-// One end of a reference: an optional sheet (`$` marks it absolute), then `.` and a cell, column or row.
-const END = String.raw`(?:\$?(?:'([^']*(?:''[^']*)*)'|([^.'[\]#:$][^.'[\]#:]*)))?\.(\$?[A-Z]+\$?\d+|\$?[A-Z]+|\$?\d+)`;
+// One end of a reference: an optional sheet (`$` marks it absolute), then `.` and a cell, column or row, its letters
+// in either case as LibreOffice reads them.
+const END = String.raw`(?:\$?(?:'([^']*(?:''[^']*)*)'|([^.'[\]#:$][^.'[\]#:]*)))?\.(\$?[A-Za-z]+\$?\d+|\$?[A-Za-z]+|\$?\d+)`;
 const REFERENCE = new RegExp(`^${END}(?::${END})?$`);
 const CELL = /^\$?[A-Z]+\$?\d+$/;
 const COLUMN = /^\$?[A-Z]+$/;
@@ -33,13 +34,13 @@ const kindOf = (address: string): string => (CELL.test(address) ? "cell" : COLUM
 
 const endOf = (quoted: string | undefined, bare: string | undefined, address: string): ReferenceEnd => ({
   sheet: quoted === undefined ? (bare ?? null) : quoted.replaceAll("''", "'"),
-  address,
+  address: address.toUpperCase(),
 });
 
 /** The sheet part an Excel reference starts with: `Data!`, `'My data'!`, `First:Last!` across sheets, or none. */
 function sheetPrefix(first: string | null, last: string | null): string {
   if (first === null) return "";
-  if (last === null || last === first) return `${quotedSheetName(first)}!`;
+  if (last === null || last.toUpperCase() === first.toUpperCase()) return `${quotedSheetName(first)}!`;
   const bare = quotedSheetName(first) === first && quotedSheetName(last) === last;
   const span = `${first}:${last}`;
   return bare ? `${span}!` : `'${span.replaceAll("'", "''")}'!`;

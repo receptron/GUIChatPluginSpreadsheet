@@ -21,6 +21,7 @@ const READ: readonly [string, string][] = [
   ["of:=FORMULA([.A1])&FDIST(1;2;3)&FINV(0.5;2;3)&SKEWP(1;2)", "FORMULATEXT(A1)&F.DIST(1,2,3)&F.INV(0.5,2,3)&SKEW.P(1,2)"],
   ["of:=IFERROR(#N/A;#DIV/0!)", "IFERROR(#N/A,#DIV/0!)"],
   ["of:=Rate*2", "Rate*2"],
+  ["of:=[.a1]&[$other.a1]&SUM([.b2:.c3])", "A1&other!A1&SUM(B2:C3)"],
   ["of:=FORMULA+1", "FORMULA+1"],
   ["of:=TRUE()", "TRUE()"],
   ["of:==[.A1]", "A1"],
@@ -74,10 +75,13 @@ describe("excelReference: the inside of a bracketed reference", () => {
     assert.equal(excelReference("Data.A1:Data.B2"), "Data!A1:B2");
     assert.equal(excelReference("'1st'.A1"), "'1st'!A1");
     assert.equal(excelReference("'TRUE'.A1"), "'TRUE'!A1");
+    assert.equal(excelReference(".a1:.$b$2"), "A1:$B$2");
+    assert.equal(excelReference("$other.xfd1:.c"), null);
+    assert.equal(excelReference("$Data.a1:$data.b2"), "Data!A1:B2");
   });
 
   it("refuses ends of different kinds, a sheet only on the second end, and malformed text", () => {
-    ["", ".", ".A1:.1", ".A:.1", ".A1:$Data.B2", "Data", ".a1", "$.A1", "'Data.A1", ".A1:", ":.A1"].forEach((inside) =>
+    ["", ".", ".A1:.1", ".A:.1", ".A1:$Data.B2", "Data", ".1a", "$.a1", "'Data.A1", ".A1:", ":.A1"].forEach((inside) =>
       assert.equal(excelReference(inside), null, inside),
     );
   });
@@ -104,7 +108,10 @@ function generatedReference(random: Random): [string, string] {
   const dollar = (): string => (random() < 0.3 ? "$" : "");
   const first = `${dollar()}${pick(random, ["A", "B", "XFD"])}${dollar()}${1 + Math.floor(random() * MAX_ROW)}`;
   const last = `${dollar()}${pick(random, ["C", "AA"])}${dollar()}${1 + Math.floor(random() * MAX_ROW)}`;
-  return random() < 0.5 ? [`[${odsSheet}.${first}]`, `${excelSheet}${first}`] : [`[${odsSheet}.${first}:.${last}]`, `${excelSheet}${first}:${last}`];
+  const spelled = (address: string): string => (random() < 0.3 ? address.toLowerCase() : address);
+  return random() < 0.5
+    ? [`[${odsSheet}.${spelled(first)}]`, `${excelSheet}${first}`]
+    : [`[${odsSheet}.${spelled(first)}:.${spelled(last)}]`, `${excelSheet}${first}:${last}`];
 }
 
 /** A formula of references, literals and calls in both spellings. */
