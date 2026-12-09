@@ -4,7 +4,7 @@
 
 import { isRecord } from "../engine/guards";
 import { readColour, type StyleColour } from "./styleColour";
-import { cutText } from "./cutText";
+import { cutJson, cutText } from "./cutText";
 
 export const BORDER_LINES = ["thin", "medium", "thick", "double"] as const;
 export type BorderLine = (typeof BORDER_LINES)[number];
@@ -45,8 +45,6 @@ const readBoolean = (raw: unknown): boolean | null => (typeof raw === "boolean" 
 
 const isBorderSide = oneOf(BORDER_SIDES);
 
-const shown = (raw: unknown): string => cutText(JSON.stringify(raw) ?? String(raw));
-
 /** The sides an object gives a readable line; null when it gives none. Other keys and lines are named by `borderProblems`. */
 function bySide(raw: Record<string, unknown>): CellBorder | null {
   const border: CellBorder = {};
@@ -61,7 +59,7 @@ function bySide(raw: Record<string, unknown>): CellBorder | null {
 const borderProblems = (raw: Record<string, unknown>): string[] =>
   Object.entries(raw).flatMap(([key, value]) => {
     if (isBorderSide(key) === null) return [`border "${cutText(key)}" is no side`];
-    return isBorderLine(value) === null ? [`border.${key} ${shown(value)} cannot be read`] : [];
+    return isBorderLine(value) === null ? [`border.${key} ${cutJson(value)} cannot be read`] : [];
   });
 
 /** Each side `raw` gives a line, from one line for all four or an object by side; null when unreadable. */
@@ -116,14 +114,14 @@ function problemsOf(raw: Record<string, unknown>, parts: ReadParts): string[] {
     if (!STYLE_KEYS.includes(key)) return [`"${cutText(key)}" is no style property`];
     if (key === "border" && isRecord(value) && Object.keys(value).length > 0) return borderProblems(value);
     const read = Object.entries(parts).find(([part]) => part === key)?.[1];
-    return read === null && value !== undefined ? [`${key} ${shown(value)} cannot be read`] : [];
+    return read === null && value !== undefined ? [`${key} ${cutJson(value)} cannot be read`] : [];
   });
 }
 
 /** `raw` read as a cell style: null for none, or when nothing in it can be read. */
 export function readCellStyle(raw: unknown): ReadStyle {
   if (raw === undefined || raw === null) return { style: null, problems: [] };
-  if (!isRecord(raw)) return { style: null, problems: [`the style ${shown(raw)} is not an object`] };
+  if (!isRecord(raw)) return { style: null, problems: [`the style ${cutJson(raw)} is not an object`] };
   const parts = readParts(raw);
   const style = withoutEmpty(parts);
   return { style: Object.keys(style).length === 0 ? null : style, problems: problemsOf(raw, parts) };

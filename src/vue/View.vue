@@ -149,6 +149,28 @@
               {{ item.label }}: <span :class="SELECTION_VALUE_CLASSES">{{ item.value }}</span>
             </span>
           </div>
+          <div v-if="pivots.length > 0" class="mt-2 flex flex-wrap items-center gap-1">
+            <button
+              v-for="pivot in pivots"
+              :key="pivot.index"
+              :class="sheetTabClasses(openPivot?.index === pivot.index)"
+              :aria-expanded="openPivot?.index === pivot.index"
+              @click="togglePivot(pivot)"
+            >
+              {{ t.pivotOpen(pivot.at) }}
+            </button>
+          </div>
+          <PivotFieldEditor
+            v-if="openPivot !== null"
+            :key="openPivot.index"
+            :at="openPivot.at"
+            :fields="pivotFields"
+            :areas="pivotAreas(openPivot.entry)"
+            :busy="savingPivot"
+            :refusal="pivotRefusal"
+            @move="(move) => changePivot((entry) => withFieldMoved(entry, move))"
+            @function="(index, aggregation) => changePivot((entry) => withValueFunction(entry, index, aggregation))"
+          />
         </div>
       </div>
 
@@ -199,6 +221,7 @@ import {
   SORT_NOTICE_CLASSES,
   SORT_RESET_CLASSES,
   TABLE_CLASSES,
+  sheetTabClasses,
 } from "./viewClasses";
 import { isCrossOriginHttpUrl } from "./htmlText";
 import { useT } from "../lang";
@@ -214,6 +237,7 @@ import { useStyledTable } from "./useStyledTable";
 import { useConditionalLooks } from "./useConditionalLooks";
 import { useCellSelection } from "./useCellSelection";
 import { useActiveCalculation } from "./useActiveCalculation";
+import { gridSizeOf } from "./editableCell";
 import { useFind } from "./useFind";
 import { useEditHistory } from "./useEditHistory";
 import { useReplace } from "./useReplace";
@@ -229,6 +253,9 @@ import CellEditorBar from "./CellEditorBar.vue";
 import FilterMenu from "./FilterMenu.vue";
 import { readMerges, spansRows } from "../core/mergedCells";
 import SheetTabs from "./SheetTabs.vue";
+import PivotFieldEditor from "./PivotFieldEditor.vue";
+import { usePivotEditor } from "./usePivotEditor";
+import { pivotAreas, withFieldMoved, withValueFunction } from "./pivotFieldMoves";
 import { useSheetTabs } from "./useSheetTabs";
 import { withColumnWidths, withResizeHandles } from "./columnWidths";
 import { useColumnResize } from "./useColumnResize";
@@ -311,7 +338,13 @@ const {
   closeMiniEditor,
   saveMiniEditor,
   handleKeyboardNavigation,
-} = useMiniEditor({ editableData, activeSheetIndex, persistSheets, recordEdit: (before, after) => editHistory.record(before, after) });
+} = useMiniEditor({
+  editableData,
+  activeSheetIndex,
+  persistSheets,
+  recordEdit: (before, after) => editHistory.record(before, after),
+  drawnGrid: () => gridSizeOf(values.value),
+});
 
 // Undo and redo of the card's edits (useEditHistory.ts); each step is saved like an edit.
 const editHistory = useEditHistory({ editableData, persistSheets, afterStep: showSteppedEdit });
@@ -499,6 +532,28 @@ function deleteTab(index: number) {
   sheetTabProblem.value = refusal(deleteSheet(index));
 }
 
+// A pivot's field editor saves its entry as any edit is; an open cell editor is closed first, as the tab bar does.
+const {
+  pivots,
+  open: openPivot,
+  fields: pivotFields,
+  saving: savingPivot,
+  refusal: pivotRefusal,
+  toggle: togglePivot,
+  apply: applyPivot,
+} = usePivotEditor({
+  resolvedSheets,
+  activeSheetIndex,
+  editableData,
+  persistSheets,
+  // A pivot's entry is part of the workbook's shape, which no cell step can undo.
+  beforeSave: () => editHistory.clear(),
+});
+function changePivot(change: Parameters<typeof applyPivot>[0]) {
+  closeCellEditor();
+  void applyPivot(change);
+}
+
 const downloadExcel = () =>
   downloadWorkbook(resolvedSheets.value, props.selectedResult.title, { customFunctions: customFunctions.value, preferDDMMYYYY: prefersDayFirst(locale.value) });
 
@@ -572,7 +627,6 @@ function handleTableClick(event: MouseEvent) {
     extendSelectionTo(address);
     return;
   }
-  // A plain click starts over even where the editor does not open, such as a cell past a short row.
   clearSelection();
 
   // If editor is closed, open mini editor

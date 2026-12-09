@@ -6,8 +6,8 @@ import { shiftedSpan } from "../engine/axisShift";
 import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import { columnToIndex, indexToColumn } from "../engine/parser";
 import { isBlankStored } from "./workbookCells";
-import { cutText } from "./cutText";
-import { listedFew } from "./listedFew";
+import { cutJson } from "./cutText";
+import { listedFew, sheetSentences } from "./listedFew";
 import type { SheetAxisChange } from "../engine/referenceShift";
 import type { SpreadsheetSheet, StorableCell } from "./types";
 
@@ -51,8 +51,6 @@ function blockOf(written: unknown): MergeBlock | string {
 const overlaps = (left: MergeBlock, right: MergeBlock): boolean =>
   left.top <= right.bottom && right.top <= left.bottom && left.left <= right.right && right.left <= left.right;
 
-const quoted = (written: unknown): string => cutText(JSON.stringify(written) ?? String(written));
-
 /** The blocks of `merges`, in order; an entry that is not a block, or overlaps an earlier one, is left out and said why. */
 export function readMerges(merges: unknown): ReadMerges {
   if (merges === undefined) return { blocks: [], problems: [] };
@@ -60,9 +58,9 @@ export function readMerges(merges: unknown): ReadMerges {
   return merges.reduce<ReadMerges>(
     (read, written) => {
       const block = blockOf(written);
-      if (typeof block === "string") return { ...read, problems: [...read.problems, `${quoted(written)} ${block}`] };
+      if (typeof block === "string") return { ...read, problems: [...read.problems, `${cutJson(written)} ${block}`] };
       const earlier = read.blocks.find((other) => overlaps(other, block));
-      if (earlier !== undefined) return { ...read, problems: [...read.problems, `${quoted(written)} overlaps ${blockText(earlier)}`] };
+      if (earlier !== undefined) return { ...read, problems: [...read.problems, `${cutJson(written)} overlaps ${blockText(earlier)}`] };
       return { ...read, blocks: [...read.blocks, block] };
     },
     { blocks: [], problems: [] },
@@ -138,17 +136,17 @@ export function withWorkbookMerges(sheets: readonly SpreadsheetSheet[]): { sheet
 /** The most covered cells the reply names on one sheet. */
 const MAX_LISTED_CELLS = 10;
 
-const listed = (cells: readonly string[]): string =>
-  cells.length <= MAX_LISTED_CELLS ? cells.join(", ") : `${cells.slice(0, MAX_LISTED_CELLS).join(", ")} and ${cells.length - MAX_LISTED_CELLS} more`;
+const listed = (cells: readonly string[]): string => listedFew(cells, ", ", MAX_LISTED_CELLS);
 
 function reportText({ sheet, dropped, problems }: SheetMergeReport): string {
-  const refused = problems.length === 0 ? "" : ` Sheet ${quoted(sheet)}: these merges were not made: ${listedFew(problems, "; ")}.`;
+  const refused = problems.length === 0 ? "" : ` Sheet ${cutJson(sheet)}: these merges were not made: ${listedFew(problems, "; ")}.`;
   const emptied =
     dropped.length === 0
       ? ""
-      : ` Sheet ${quoted(sheet)}: these covered cells' values were dropped, as a merged block keeps only its top-left cell's value: ${listed(dropped)}.`;
+      : ` Sheet ${cutJson(sheet)}: these covered cells' values were dropped, as a merged block keeps only its top-left cell's value: ${listed(dropped)}.`;
   return refused + emptied;
 }
 
 /** The reply's sentences about merges, or "" when every merge was made and no covered cell held a value. */
-export const mergedCellsNote = (reports: readonly SheetMergeReport[]): string => reports.map(reportText).join("");
+export const mergedCellsNote = (reports: readonly SheetMergeReport[]): string =>
+  sheetSentences(reports.map(reportText), (count) => ` Merges on ${count} more sheet(s) were refused or dropped values the same way.`);

@@ -4,11 +4,12 @@
 import type { FileOps } from "gui-chat-protocol";
 import { errorMessage, isRecord } from "../engine/guards";
 import { isArtifactsXlsxPath, toArtifactsRelative } from "./paths";
+import { cutText } from "./cutText";
 import { droppedFeatures } from "./xlsxDropped";
 import { zipUnpackedBytes } from "./zipSize";
 import { xlsxImportNote } from "./xlsxImportNote";
-import { cutText } from "./cutText";
 import { workbookImport, type StoredXlsxWorkbook } from "./xlsxWorkbook";
+import { withImportedDataTables } from "./xlsxDataTableImport";
 import type { SpreadsheetSheet } from "./types";
 
 /** The largest .xlsx file opened, in megabytes. */
@@ -95,7 +96,9 @@ export async function openedWorkbook(request: unknown, artifacts: FileOps | null
   if (request === undefined) return { sheets: [], note: "" };
   const file = requestedFile(request);
   const { workbook, parts, partText } = await parsedPackage(file, await fileBytes(file, artifacts));
-  const { sheets, report } = workbookImport(workbook);
+  const imported = workbookImport(workbook);
+  const { report } = imported;
+  const sheets = withImportedDataTables(imported.sheets, partText);
   if (sheets.length === 0) throw new Error(`${cutText(file)} has no worksheets to open`);
   return { sheets, note: xlsxImportNote(file, report, droppedFeatures(parts, partText)) };
 }

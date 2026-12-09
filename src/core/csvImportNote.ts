@@ -1,0 +1,84 @@
+// The reply's sentences about a sheet loaded from CSV: its size, the encoding read and why, the
+// options applied, and what looks like an option that was not given. Pure.
+
+import type { CsvDelimiter } from "./csvParse";
+import type { CsvSheetData } from "./csvCells";
+import type { DecodedCsv } from "./csvDecode";
+import type { CsvOptions } from "./csvOptions";
+import { looksDecimalComma } from "./csvNumbers";
+import { cutJson, cutText } from "./cutText";
+
+const DELIMITER_NAMES: Readonly<Record<CsvDelimiter, string>> = { ",": "comma", "\t": "tab", ";": "semicolon", "|": "vertical bar" };
+
+/** What the note says about one loaded CSV. */
+export interface CsvLoad {
+  sheet: string;
+  delimiter: CsvDelimiter;
+  loaded: CsvSheetData;
+  unclosedQuoteLine: number | null;
+  /** How a file's bytes were decoded; null for text given in the call. */
+  decoded: DecodedCsv | null;
+  options: CsvOptions;
+  /** The rows the file has, before any were left out. */
+  fileRows: number;
+  /** The data fields loaded (the header's aside). */
+  dataFields: readonly string[];
+  maxCells: number;
+}
+
+const ENCODING_NAMES: Readonly<Record<string, string>> = { "utf-8": "UTF-8", shift_jis: "Shift_JIS (CP932)", "utf-16le": "UTF-16LE", "utf-16be": "UTF-16BE" };
+const encodingName = (encoding: string): string => ENCODING_NAMES[encoding] ?? encoding;
+
+/** What row 1 of the sheet is. */
+function rowOneSaid({ skipRows, header }: CsvOptions): string {
+  if (header !== null) return `row 1 is the header (row ${skipRows + header} of the file), kept as text`;
+  return skipRows === 0 ? "row 1 as written" : `row 1 is row ${skipRows + 1} of the file`;
+}
+
+/** The sentence about the encoding read, "" for a file that is plain UTF-8 (or text given in the call). */
+function encodingSaid(decoded: DecodedCsv | null): string {
+  if (decoded === null) return "";
+  const name = encodingName(decoded.encoding);
+  if (decoded.source === "given") return ` It was read as ${name}, as csv.encoding asked.`;
+  if (decoded.source === "not utf-8")
+    return ` Its bytes are not UTF-8, so it was read as ${name} (detected); give csv.encoding to read it as another encoding.`;
+  if (decoded.source === "undecodable") {
+    return ` Its bytes are neither UTF-8 nor Shift_JIS, so it was read as UTF-8 with the bytes it cannot read shown as �; give csv.encoding (e.g. "windows-1252") to read it.`;
+  }
+  return decoded.source === "byte-order mark" && decoded.encoding !== "utf-8" ? ` It was read as ${name}, as its byte-order mark says.` : "";
+}
+
+/** The sentences about the number format and missing-value markers applied, or the decimal comma the fields suggest. */
+function readingSaid({ options, dataFields }: CsvLoad): string {
+  const { format, formatGiven, naValues } = options;
+  const sentences: string[] = [];
+  if (formatGiven)
+    sentences.push(
+      ` Numbers were read with ${JSON.stringify(format.decimal)} as the decimal mark${format.thousands === null ? "" : ` and ${JSON.stringify(format.thousands)} between thousands`}.`,
+    );
+  const markers = new Set(naValues);
+  if (markers.size > 0) sentences.push(` ${dataFields.filter((field) => markers.has(field)).length} fields matching csv.naValues were left empty.`);
+  const decimalComma = formatGiven ? undefined : dataFields.find(looksDecimalComma);
+  if (decimalComma !== undefined) {
+    sentences.push(
+      ` Fields such as ${cutJson(decimalComma)} look like numbers written with a decimal comma and stayed text; give csv.decimal "," (and csv.thousands ".") to read them as numbers.`,
+    );
+  }
+  return sentences.join("");
+}
+
+/** The reply's sentences about one loaded sheet. */
+export function csvLoadNote(load: CsvLoad): string {
+  const { sheet, delimiter, loaded, unclosedQuoteLine, options } = load;
+  const columns = Math.max(0, ...loaded.data.map((row) => row.length));
+  const sentences = [
+    ` Sheet "${cutText(sheet)}" was loaded from CSV (${DELIMITER_NAMES[delimiter]}-separated): ${loaded.keptRows} rows, ${columns} columns, ${rowOneSaid(options)}.`,
+  ];
+  if (loaded.totalRows === 0) sentences.push(load.fileRows === 0 ? " The CSV was empty." : ` No rows were left: the file has only ${load.fileRows}.`);
+  if (loaded.keptRows < loaded.totalRows) {
+    sentences.push(` Only the first ${loaded.keptRows} of its ${loaded.totalRows} rows were loaded: a sheet takes at most ${load.maxCells} cells from a CSV.`);
+  }
+  if (unclosedQuoteLine !== null) sentences.push(` A quote opened on line ${unclosedQuoteLine} is never closed, so the rest of the file is one field.`);
+  sentences.push(encodingSaid(load.decoded), readingSaid(load));
+  return sentences.join("");
+}

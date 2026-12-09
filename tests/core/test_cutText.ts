@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { cutText, longestCutText, QUOTE_CHARACTER_LIMIT } from "../../src/core/cutText.js";
+import { cutJson, cutText, longestCutText, QUOTE_CHARACTER_LIMIT } from "../../src/core/cutText.js";
 
 const GRINNING = "\u{1F600}";
 const HIGH_SURROGATE = "\uD83D";
@@ -83,5 +83,27 @@ describe(`cutText over generated texts (seed ${SEED})`, () => {
       assert.equal(cut.replace(CUT_MARK, ""), all.slice(0, QUOTE_CHARACTER_LIMIT).join(""), text);
       assert.ok(cut.length <= longest, text);
     });
+  });
+});
+
+describe("cutJson", () => {
+  it("shows a text within the limit as its whole JSON text", () => {
+    const atLimit = "x".repeat(QUOTE_CHARACTER_LIMIT);
+    assert.equal(cutJson(atLimit), JSON.stringify(atLimit));
+    assert.equal(cutJson('a"b\\c'), JSON.stringify('a"b\\c'));
+    assert.equal(cutJson(""), '""');
+  });
+  it("cuts a longer text inside its quotes", () => {
+    const long = "x".repeat(QUOTE_CHARACTER_LIMIT + 2);
+    assert.equal(cutJson(long), JSON.stringify(`${"x".repeat(QUOTE_CHARACTER_LIMIT)}… [2 more characters]`));
+  });
+  it("shows anything else as its JSON text, cut", () => {
+    assert.equal(cutJson(5), "5");
+    assert.equal(cutJson(null), "null");
+    assert.equal(cutJson(undefined), "undefined");
+    assert.equal(cutJson({ a: 1 }), '{"a":1}');
+    const long = Array.from({ length: QUOTE_CHARACTER_LIMIT }, (_, index) => index);
+    assert.equal(cutJson(long), cutText(JSON.stringify(long)));
+    assert.match(cutJson(long), /… \[\d+ more characters\]$/);
   });
 });

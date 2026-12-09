@@ -3,9 +3,10 @@
 // written into a copy of the sheets and calculated; the workbook itself is never changed.
 
 import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
+import { cutText } from "./cutText";
 import { valueText } from "./explainText";
-import { enteredAt, formulaIn, isBlankStored, locateCell, type NamedCell, type Workbook } from "./workbookCells";
-import { answeredRequests, fullName, requestsNote, sameCell, valuesAfter } from "./whatIfValues";
+import { formulaIn, locateCell, type NamedCell, type Workbook } from "./workbookCells";
+import { answeredRequests, changingCellProblem, fullName, requestsNote, sameCell, valuesAfter } from "./whatIfValues";
 import type { SpreadsheetSheet } from "./types";
 
 /** How many data tables one reply runs; the rest are counted. */
@@ -75,17 +76,7 @@ function boundsProblem(request: SensitivityRequest): string | null {
   if (request.inputs.length === 0 || request.inputs.length > SENSITIVITY_LIMITS.inputs)
     return `it names ${request.inputs.length} input cells; a data table takes one or two`;
   const long = request.inputs.find((input) => input.values.length === 0 || input.values.length > SENSITIVITY_LIMITS.values);
-  return long ? `${long.cell} is given ${long.values.length} values; each input takes 1 to ${SENSITIVITY_LIMITS.values}` : null;
-}
-
-/** Why an input cell cannot be changed, or null when it holds a number or is blank. */
-function inputProblem(workbook: Workbook, cell: NamedCell): string | null {
-  const stored = workbook.sheets[cell.sheet]?.data[cell.row]?.[cell.col];
-  const name = fullName(workbook, cell);
-  if (formulaIn(stored) !== null) return `${name} holds a formula; a data table changes a cell that holds a number`;
-  const entered = enteredAt(workbook, cell);
-  if (isBlankStored(stored) || typeof entered === "number") return null;
-  return `${name} holds ${typeof entered === "string" ? "text" : "a value that is not a number"}, not a number`;
+  return long ? `${cutText(long.cell)} is given ${long.values.length} values; each input takes 1 to ${SENSITIVITY_LIMITS.values}` : null;
 }
 
 /** Why an output cell cannot be tabled, or null. */
@@ -100,7 +91,10 @@ function cellsProblem(workbook: Workbook, located: LocatedSensitivity): string |
   const inputs = located.inputs.map((input) => input.cell);
   const [first, second] = inputs;
   if (first && second && sameCell(first, second)) return `both input cells are ${fullName(workbook, first)}`;
-  const problems = [...inputs.map((cell) => inputProblem(workbook, cell)), ...located.outputs.map((cell) => outputProblem(workbook, cell, inputs))];
+  const problems = [
+    ...inputs.map((cell) => changingCellProblem(workbook, cell, "a data table")),
+    ...located.outputs.map((cell) => outputProblem(workbook, cell, inputs)),
+  ];
   return problems.find((problem) => problem !== null) ?? null;
 }
 

@@ -1,0 +1,90 @@
+// The reading options a sheet's `csv` asks for, as pandas `read_csv` names them: encoding, decimal,
+// thousands, naValues, skipRows, header. Each check throws the sentence saying what is wrong. Pure.
+
+import { isCsvEncoding } from "./csvDecode";
+import {
+  CSV_DECIMAL_MARKS,
+  CSV_GROUP_SEPARATORS,
+  DEFAULT_CSV_NUMBER_FORMAT,
+  type CsvDecimalMark,
+  type CsvGroupSeparator,
+  type CsvNumberFormat,
+} from "./csvNumbers";
+
+export interface CsvOptions {
+  /** The encoding asked for, or null to detect it. */
+  encoding: string | null;
+  format: CsvNumberFormat;
+  /** Whether `decimal` or `thousands` was given rather than taken from the default. */
+  formatGiven: boolean;
+  naValues: string[];
+  skipRows: number;
+  /** The row, counted after `skipRows` from 1, holding the column names; null for none. */
+  header: number | null;
+}
+
+/** The most missing-value markers a request lists. */
+export const MAX_CSV_NA_VALUES = 100;
+
+const listed = (values: readonly string[]): string => values.map((value) => JSON.stringify(value)).join(", ");
+const isDecimalMark = (value: unknown): value is CsvDecimalMark => CSV_DECIMAL_MARKS.some((mark) => mark === value);
+const isGroupSeparator = (value: unknown): value is CsvGroupSeparator => CSV_GROUP_SEPARATORS.some((mark) => mark === value);
+const isCount = (value: unknown, least: number): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= least;
+const isStringList = (value: unknown): value is string[] => Array.isArray(value) && value.every((entry) => typeof entry === "string");
+
+function encodingOf(value: unknown): string | null {
+  if (value === undefined) return null;
+  if (typeof value !== "string" || !isCsvEncoding(value))
+    throw new Error('csv.encoding must name an encoding such as "utf-8", "shift_jis" (cp932) or "windows-1252"');
+  return value;
+}
+
+function formatOf(csv: Record<string, unknown>, fallback: CsvNumberFormat): CsvNumberFormat {
+  const [decimal, thousands] = [csv["decimal"], csv["thousands"]];
+  if (decimal !== undefined && !isDecimalMark(decimal)) throw new Error(`csv.decimal must be one of ${listed(CSV_DECIMAL_MARKS)}`);
+  if (thousands !== undefined && thousands !== null && !isGroupSeparator(thousands))
+    throw new Error(`csv.thousands must be one of ${listed(CSV_GROUP_SEPARATORS)}`);
+  const format = { decimal: decimal ?? fallback.decimal, thousands: thousands === undefined ? fallback.thousands : thousands };
+  if (format.decimal === format.thousands) throw new Error("csv.decimal and csv.thousands must differ");
+  return format;
+}
+
+function naValuesOf(value: unknown): string[] {
+  if (value === undefined) return [];
+  if (!isStringList(value) || value.length > MAX_CSV_NA_VALUES)
+    throw new Error(`csv.naValues must be a list of at most ${MAX_CSV_NA_VALUES} strings, e.g. ["N/A", "-"]`);
+  return value;
+}
+
+function countOf(value: unknown, name: string, least: number): number | null {
+  if (value === undefined) return null;
+  if (!isCount(value, least)) throw new Error(`csv.${name} must be a whole number of at least ${least}`);
+  return value;
+}
+
+/** The options `csv` asks for; `fallback` is the number format when neither decimal nor thousands is given. */
+export function csvOptionsOf(csv: Record<string, unknown>, fallback: CsvNumberFormat = DEFAULT_CSV_NUMBER_FORMAT): CsvOptions {
+  return {
+    encoding: encodingOf(csv["encoding"]),
+    format: formatOf(csv, fallback),
+    formatGiven: csv["decimal"] !== undefined || csv["thousands"] !== undefined,
+    naValues: naValuesOf(csv["naValues"]),
+    skipRows: countOf(csv["skipRows"], "skipRows", 0) ?? 0,
+    header: countOf(csv["header"], "header", 1),
+  };
+}
+
+/** How many leading rows a sheet leaves out: those skipped, and those between them and the header. */
+const rowsLeftOut = ({ skipRows, header }: Pick<CsvOptions, "skipRows" | "header">): number => skipRows + (header ?? 1) - 1;
+
+/** The rows a sheet takes: those after `skipRows`, starting at the header when there is one. */
+export const rowsAfterSkipped = <Row>(rows: readonly Row[], options: Pick<CsvOptions, "skipRows" | "header">): Row[] => rows.slice(rowsLeftOut(options));
+
+const LINE_END = /\r\n|\r|\n/g;
+
+/** The text from the first row a sheet takes, counting lines, to detect the delimiter on that row rather than on a title above it. */
+export function textFromFirstRowTaken(text: string, options: Pick<CsvOptions, "skipRows" | "header">): string {
+  const lineEnd = new RegExp(LINE_END.source, "g");
+  const reached = Array.from({ length: rowsLeftOut(options) }).every(() => lineEnd.exec(text) !== null);
+  return reached ? text.slice(lineEnd.lastIndex) : "";
+}
