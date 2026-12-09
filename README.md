@@ -251,7 +251,7 @@ A host whose own guidance lists the functions a formula may call can check that 
 ## Supported Functions
 
 ### Mathematical
-`ABS`, `ACOS`, `ACOSH`, `ACOT`, `ACOTH`, `AGGREGATE`, `ARABIC`, `ASIN`, `ASINH`, `ATAN`, `ATAN2`, `ATANH`, `BASE`, `CEILING`, `CEILING.MATH`, `CEILING.PRECISE`, `COMBIN`, `COMBINA`, `COS`, `COSH`, `COT`, `COTH`, `CSC`, `CSCH`, `DECIMAL`, `DEGREES`, `ECMA.CEILING`, `EVEN`, `EXP`, `FACT`, `FACTDOUBLE`, `FLOOR`, `FLOOR.MATH`, `FLOOR.PRECISE`, `GCD`, `INT`, `ISO.CEILING`, `LCM`, `LN`, `LOG`, `LOG10`, `MDETERM`, `MINVERSE`, `MMULT`, `MOD`, `MROUND`, `MULTINOMIAL`, `MUNIT`, `ODD`, `PERCENTOF`, `PERMUT`, `PI`, `POWER`, `PRODUCT`, `QUOTIENT`, `RADIANS`, `RAND`, `RANDARRAY`, `RANDBETWEEN`, `ROMAN`, `ROUND`, `ROUNDDOWN`, `ROUNDUP`, `SEC`, `SECH`, `SEQUENCE`, `SERIESSUM`, `SIGN`, `SIN`, `SINH`, `SQRT`, `SQRTPI`, `SUBTOTAL`, `SUMPRODUCT`, `SUMSQ`, `SUMX2MY2`, `SUMX2PY2`, `SUMXMY2`, `TAN`, `TANH`, `TRUNC`
+`ABS`, `ACOS`, `ACOSH`, `ACOT`, `ACOTH`, `AGGREGATE`, `ARABIC`, `ASIN`, `ASINH`, `ATAN`, `ATAN2`, `ATANH`, `BASE`, `CEILING`, `CEILING.MATH`, `CEILING.PRECISE`, `COMBIN`, `COMBINA`, `COS`, `COSH`, `COT`, `COTH`, `CSC`, `CSCH`, `DECIMAL`, `DEGREES`, `ECMA.CEILING`, `EVEN`, `EXP`, `FACT`, `FACTDOUBLE`, `FLOOR`, `FLOOR.MATH`, `FLOOR.PRECISE`, `GCD`, `GRADIENT`, `INT`, `ISO.CEILING`, `LCM`, `LN`, `LOG`, `LOG10`, `MDETERM`, `MINVERSE`, `MMULT`, `MOD`, `MROUND`, `MULTINOMIAL`, `MUNIT`, `ODD`, `PERCENTOF`, `PERMUT`, `PI`, `POWER`, `PRODUCT`, `QUOTIENT`, `RADIANS`, `RAND`, `RANDARRAY`, `RANDBETWEEN`, `ROMAN`, `ROUND`, `ROUNDDOWN`, `ROUNDUP`, `SEC`, `SECH`, `SEQUENCE`, `SERIESSUM`, `SIGN`, `SIN`, `SINH`, `SQRT`, `SQRTPI`, `SUBTOTAL`, `SUMPRODUCT`, `SUMSQ`, `SUMX2MY2`, `SUMX2PY2`, `SUMXMY2`, `TAN`, `TANH`, `TRAPEZOID`, `TRUNC`
 
 Angles are in radians (`=SIN(RADIANS(30))`). `ATAN2(x, y)` takes x first, as in Excel. ROUND, ROUNDUP, ROUNDDOWN, FLOOR, CEILING, POWER, SQRT, MOD, INT, TRUNC, EXP, LN, LOG and LOG10 read an argument as Excel does: an error is the answer, text that is a number is that number (`"12.5"`, `"50%"`) and text that is a date its serial (`"2024-01-10"`, with no space around it), TRUE and FALSE are 1 and 0, a blank cell or an empty argument is 0, and any other text is `#VALUE!` (`=ROUND("a",1)`). REPLACE reads its start and count the same way. An argument that is a flag (NORM.DIST's cumulative, TEXTJOIN's ignore_empty, UNIQUE's by_col and exactly_once, SORT's by_col, TOCOL's and TOROW's scan_by_column, DAYS360's method, FIXED's no_commas, LINEST's, LOGEST's, TREND's and GROWTH's const and stats) reads as IF reads its condition: a number is TRUE unless 0, TRUE and FALSE written as text are as written, a blank is FALSE, and other text is `#VALUE!`.
 
@@ -564,6 +564,14 @@ An argument written empty in a call (`f(1,)`) leaves its parameter out: `ISOMITT
   - `#N/A`: values and timeline of different sizes.
 
 Monthly or weekly totals need no function of their own: group by each date's month end, `=GROUPBY(MAP(A2:A100, LAMBDA(d, EOMONTH(d, 0))), B2:B100, SUM)` (or by each week's first day). `EOMONTH` takes one date, so `MAP` gives it each one.
+
+## Integration and gradient
+
+`TRAPEZOID(y, [x])` and `GRADIENT(y, [x])` are not Excel functions; they compute what numpy's `trapezoid` and `gradient` do over sampled points. y and x are series read as the time series functions read them (one row or one column of numbers; a blank or text that is not a number is `#VALUE!`), x of the same length as y, and unit spacing when x is left out. x need not be evenly spaced, and need not increase.
+
+- `TRAPEZOID` is the area under the points by the trapezoidal rule: the sum over neighbouring points of (x₂ − x₁)·(y₁ + y₂)/2. A step backwards counts negatively, as in numpy, and one point is 0. `=TRAPEZOID({1,2,3}, {0,1,2})` is 4.
+- `GRADIENT` is the rate of change at each point, spilled along the series: one-sided differences at the two ends and second-order central differences inside, the formula for uneven steps when x is uneven (numpy's default `edge_order=1`). `=GRADIENT({1,4,9,16})` is 3, 4, 6, 7. It needs at least two points (`#VALUE!` otherwise); a point whose rate divides by a step of 0 (a repeated x) is `#DIV/0!`, where numpy writes inf or nan.
+- x of another length than y is `#N/A`, and a result past the largest number `#NUM!`.
 
 ## Workbook functions
 
