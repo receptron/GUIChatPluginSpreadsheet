@@ -5,15 +5,16 @@
 import { readDataTables } from "../engine/dataTables";
 import { plannedTables } from "../engine/dataTableFill";
 import { ERROR_SAMPLES } from "./calculationErrors";
+import { cutText } from "./cutText";
 import { engineSheetsOf } from "./engineSheets";
 import { sampleList, type StyleProblems } from "./styleProblems";
 import type { SpreadsheetSheet } from "./types";
 
 /** Every problem of the workbook's data tables: `S: data table 2: …` for one not read, `S: data table at C2:D5: …` for one not drawn. */
 export function dataTableProblems(sheets: readonly SpreadsheetSheet[]): StyleProblems {
-  const unread = sheets.flatMap((sheet) => readDataTables(sheet.dataTables).problems.map((problem) => `${sheet.name}: ${problem}`));
+  const unread = sheets.flatMap((sheet) => readDataTables(sheet.dataTables).problems.map((problem) => `${cutText(sheet.name)}: ${problem}`));
   const { skipped } = plannedTables(engineSheetsOf(sheets));
-  const undrawn = skipped.map(({ sheet, table, reason }) => `${sheets[sheet]?.name ?? ""}: data table at ${table.range}: ${reason}`);
+  const undrawn = skipped.map(({ sheet, table, reason }) => `${cutText(sheets[sheet]?.name ?? "")}: data table at ${table.range}: ${reason}`);
   const found = [...unread, ...undrawn];
   return { count: found.length, samples: found.slice(0, ERROR_SAMPLES) };
 }

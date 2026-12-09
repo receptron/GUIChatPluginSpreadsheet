@@ -11,6 +11,7 @@ import { readEdits, type WorkbookEdit } from "./editRequests";
 import { applyWorkbookEdits, type EditedCell, type WorkbookEditOutcome, type WorkbookEditResult } from "./workbookEdits";
 import { editNote } from "./editNote";
 import { editProblemsText } from "./editProblems";
+import { cutText } from "./cutText";
 import { mergedCellsNote, withWorkbookMerges, type SheetMergeReport } from "./mergedCells";
 import { indexToColumn } from "../engine/parser";
 import type { SpreadsheetEditArgs, SpreadsheetSheet, SpreadsheetToolData } from "./types";
@@ -47,11 +48,11 @@ async function editFile(artifacts: FileOps, path: string, request: EditRequest, 
   const relPath = toArtifactsRelative(path);
   return lockFor(relPath)(async (): Promise<FileEdit> => {
     const current = await currentText(artifacts, relPath);
-    if (current === null) throw new Error(`There is no saved workbook at ${path}.`);
+    if (current === null) throw new Error(`There is no saved workbook at ${cutText(path)}.`);
     const version = await contentVersion(current);
     if (isStaleBase(baseVersion, version)) return { kind: "conflict", version };
     const outcome = editedSheets(parseSheetsText(current, path), request.edits);
-    if (!outcome.ok) throw new Error(`Did not edit ${path}, and nothing was written: ${editProblemsText(outcome.problems, "; ")}.`);
+    if (!outcome.ok) throw new Error(`Did not edit ${cutText(path)}, and nothing was written: ${editProblemsText(outcome.problems, "; ")}.`);
     checks.validate(outcome.sheets);
     // As a create does: a value written into a merged block's covered cell is dropped, and said so.
     const merged = withWorkbookMerges(outcome.sheets);
@@ -81,7 +82,7 @@ async function changeNote(result: WorkbookEditResult): Promise<string> {
 
 const conflictMessage = (path: string, baseVersion: string, version: string): string =>
   [
-    `Did not edit spreadsheet ${path}: it changed since version ${baseVersion} (the user or another call edited it), and nothing was written.`,
+    `Did not edit spreadsheet ${cutText(path)}: it changed since version ${cutText(baseVersion)} (the user or another call edited it), and nothing was written.`,
     `Its version is now ${version}: read the file, then send the edits again with that baseVersion, or without baseVersion to apply them to the file as it is now.`,
   ].join(" ");
 
@@ -100,13 +101,13 @@ export async function executeSpreadsheetEdit(
     throw new Error("path must be the saved workbook's .json file under artifacts/spreadsheets/, as the reply that created it names it.");
   const settings = givenSettingsChange(args.settings);
   const edits = editsAsked(args.edits, settings);
-  if (edits.problems.length > 0) throw new Error(`Did not edit ${path}, and nothing was written: ${editProblemsText(edits.problems, " ")}`);
+  if (edits.problems.length > 0) throw new Error(`Did not edit ${cutText(path)}, and nothing was written: ${editProblemsText(edits.problems, " ")}`);
   const edited = await editFile(artifacts, path, { edits: edits.requests, settings }, baseVersion, checks);
   if (edited.kind === "conflict") return { message: conflictMessage(path, baseVersion ?? "", edited.version) };
   const title = args.title || path;
   const [change, notes] = [await changeNote(edited.result), await checks.notes(edited.result.sheets)];
   return {
-    message: `Edited spreadsheet: ${title}. Saved to ${path} (version ${edited.version}).${change}${edited.mergeNote}${edited.settingsNote}${notes}`,
+    message: `Edited spreadsheet: ${title}. Saved to ${cutText(path)} (version ${edited.version}).${change}${edited.mergeNote}${edited.settingsNote}${notes}`,
     title,
     data: { sheets: path },
     instructions: "Acknowledge that the spreadsheet has been edited and the edited version is displayed to the user.",
