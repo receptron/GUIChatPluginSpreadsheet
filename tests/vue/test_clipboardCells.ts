@@ -108,11 +108,41 @@ describe("classFormats", () => {
     );
     assert.deepEqual([...classFormats("")], []);
   });
+
+  it("gives a selector list's format to each of its classes, keeps braces inside quotes, reads rules inside @media", () => {
+    assert.deepEqual(
+      [...classFormats('.a, td.b .c {mso-number-format:"0.00";}')],
+      [
+        ["a", "0.00"],
+        ["c", "0.00"],
+      ],
+    );
+    assert.deepEqual(
+      [...classFormats('.x {mso-number-format:"0 {x}";} .y {mso-number-format:"0";}')],
+      [
+        ["x", "0 {x}"],
+        ["y", "0"],
+      ],
+    );
+    assert.deepEqual([...classFormats('@media print { .p {mso-number-format:"0%";} }')], [["p", "0%"]]);
+  });
+
+  it("reads malformed CSS without throwing: an unclosed quote, a stray brace, a rule never closed", () => {
+    assert.deepEqual([...classFormats('} .a {mso-number-format:"0;} .b {mso-number-format:"0";}')], []);
+    assert.deepEqual([...classFormats(".a {mso-number-format:0")], []);
+    assert.deepEqual([...classFormats("{{{ }}} .a {mso-number-format:0}")], [["a", "0"]]);
+    assert.deepEqual([...classFormats(".a {color:red} mso-number-format:0 }")], []);
+  });
 });
 
 describe("cssUnescaped", () => {
   it("writes out hex escapes with their optional space, and escaped characters", () => {
     assert.equal(cssUnescaped("\\0022$\\0022 x\\,y\\\\"), '"$"x,y\\');
     assert.equal(cssUnescaped("\\22 a"), '"a');
+  });
+
+  it("reads an escape naming no character (zero, a surrogate, past U+10FFFF) as U+FFFD", () => {
+    assert.equal(cssUnescaped("\\FFFFFF\\0 \\D800\\10FFFF"), "\uFFFD\uFFFD\uFFFD\u{10FFFF}");
+    assert.equal(msoNumberFormat('mso-number-format:"\\FFFFFF"'), "\uFFFD");
   });
 });

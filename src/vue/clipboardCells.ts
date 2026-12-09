@@ -25,7 +25,14 @@ const TEXT_FORMAT = "@";
 const GENERAL = "general";
 const CSS_ESCAPE = /\\(?:([\da-fA-F]{1,6})\s?|(.))/g;
 const HEX = 16;
-const CLASS_RULE = /\.([\w-]+)[^{}]*\{([^}]*)\}/g;
+// A quoted string (to its end when unclosed), a brace, or a run of other text: braces inside quotes are not rules'.
+const CSS_TOKEN = /"(?:[^"\\]|\\.)*"?|'(?:[^'\\]|\\.)*'?|[{}]|[^"'{}]+/g;
+const CLASS_NAME = /\.([\w-]+)/g;
+// CSS reads an escape naming no character (zero, a surrogate, past Unicode's last) as U+FFFD.
+const MAX_CODE_POINT = 0x10ffff;
+const SURROGATE_FIRST = 0xd800;
+const SURROGATE_LAST = 0xdfff;
+const REPLACEMENT_CHARACTER = "\uFFFD";
 const NUMBER_FORMAT = /mso-number-format\s*:\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|([^;]+))/i;
 
 // Excel's named formats as it writes them in `mso-number-format`, as the codes they stand for.
@@ -46,8 +53,14 @@ const NAMED_FORMATS: Readonly<Record<string, string>> = {
 /** CSS text with its escapes written out (`\0022` is `"`, `\,` is `,`). */
 export function cssUnescaped(text: string): string {
   return text.replace(CSS_ESCAPE, (_, hex: string | undefined, char: string | undefined) =>
-    hex === undefined ? (char ?? "") : String.fromCodePoint(Number.parseInt(hex, HEX)),
+    hex === undefined ? (char ?? "") : escapedCharacter(Number.parseInt(hex, HEX)),
   );
+}
+
+function escapedCharacter(codePoint: number): string {
+  const named = codePoint > 0 && codePoint <= MAX_CODE_POINT;
+  const surrogate = codePoint >= SURROGATE_FIRST && codePoint <= SURROGATE_LAST;
+  return named && !surrogate ? String.fromCodePoint(codePoint) : REPLACEMENT_CHARACTER;
 }
 
 /** The format code a `mso-number-format` declaration names: null for General or an empty one, undefined when the CSS
@@ -61,12 +74,44 @@ export function msoNumberFormat(css: string): string | null | undefined {
   return NAMED_FORMATS[format.toLowerCase()] ?? format;
 }
 
+interface CssRule {
+  selector: string;
+  body: string;
+}
+
+interface RuleScan {
+  rules: CssRule[];
+  selector: string;
+  pending: string[];
+}
+
+/** A style sheet's rules, innermost ones only (an `@media` block's rules, not the block). */
+function cssRules(css: string): CssRule[] {
+  const tokens = css.match(CSS_TOKEN) ?? [];
+  const scan = tokens.reduce<RuleScan>(
+    (state, token) => {
+      if (token === "}") state.rules.push({ selector: state.selector, body: state.pending.join("") });
+      if (token === "{" || token === "}") state.selector = token === "{" ? state.pending.join("") : "";
+      if (token === "{" || token === "}") state.pending = [];
+      else state.pending.push(token);
+      return state;
+    },
+    { rules: [], selector: "", pending: [] },
+  );
+  return scan.rules;
+}
+
+/** The class each of a selector list's selectors ends on (`.a, td.b .c` -> a, c). */
+function selectedClasses(selector: string): string[] {
+  return selector.split(",").flatMap((part) => [...part.matchAll(CLASS_NAME)].slice(-1).map(([, name = ""]) => name));
+}
+
 /** Each class's number format in a `<style>` block's rules, null for a class declaring General. */
 export function classFormats(css: string): Map<string, string | null> {
   return new Map(
-    [...css.matchAll(CLASS_RULE)].flatMap(([, name = "", body = ""]): [string, string | null][] => {
+    cssRules(css).flatMap(({ selector, body }): [string, string | null][] => {
       const format = msoNumberFormat(body);
-      return format === undefined ? [] : [[name, format]];
+      return format === undefined ? [] : selectedClasses(selector).map((name): [string, string | null] => [name, format]);
     }),
   );
 }
