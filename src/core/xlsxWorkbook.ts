@@ -32,8 +32,6 @@ export interface ImportedSheetReport {
   columns: number;
   formulas: number;
   hidden: boolean;
-  /** Legacy array formulas (Ctrl+Shift+Enter) over several cells, kept at their top-left cell. */
-  legacyArrays: number;
 }
 
 export interface WorkbookImportReport {
@@ -55,9 +53,9 @@ export interface WorkbookImport {
 
 interface PlacedCell extends CellCoord {
   imported: ImportedCell;
-  /** Whether the cell keeps a formula, and whether it is a legacy array formula over several cells. */
+  /** Whether the cell keeps a formula, and the range it answers when it is an array formula (Ctrl+Shift+Enter). */
   formula: boolean;
-  legacyArray: boolean;
+  arrayRange: string | null;
 }
 
 interface ImportedSheet {
@@ -71,8 +69,8 @@ const isStoredCell = (value: unknown): value is StoredXlsxCell => isRecord(value
 /** Whether `cell` is a part of an array formula's answer other than the cell holding the formula. */
 const isSpilledPart = (cell: StoredXlsxCell): boolean => typeof cell.F === "string" && typeof cell.f !== "string";
 
-/** Whether `cell` holds a legacy array formula (no dynamic-array flag) answering into several cells. */
-const isLegacyArray = (cell: StoredXlsxCell): boolean => typeof cell.f === "string" && typeof cell.F === "string" && cell.F.includes(":") && cell.D !== true;
+/** The range of the array formula (Ctrl+Shift+Enter: no dynamic-array flag) `cell` holds, or null for none. */
+const arrayRangeOf = (cell: StoredXlsxCell): string | null => (typeof cell.f === "string" && typeof cell.F === "string" && cell.D !== true ? cell.F : null);
 
 /** `imported` with a date serial of a 1904 workbook moved to the 1900 calendar. */
 function in1900Calendar(imported: ImportedCell): ImportedCell {
@@ -102,7 +100,7 @@ function placedCells(sheet: Record<string, unknown>, definedNames: ReadonlySet<s
     const own = imported[index] ?? (cell.F !== undefined && savedArrays.has(cell.F) ? importedCell(cell, definedNames) : null);
     if (own === null) return [];
     const formula = typeof cell.f === "string" && cell.f !== "" && own.blocker === undefined;
-    return [{ row, col, imported: date1904 ? in1900Calendar(own) : own, formula, legacyArray: formula && isLegacyArray(cell) }];
+    return [{ row, col, imported: date1904 ? in1900Calendar(own) : own, formula, arrayRange: formula ? arrayRangeOf(cell) : null }];
   });
 }
 
@@ -144,10 +142,11 @@ function importedSheet(name: string, sheet: Record<string, unknown>, hidden: boo
     columns: largest(data.map((row) => row.length)),
     formulas: loaded.filter((cell) => cell.formula).length,
     hidden,
-    legacyArrays: loaded.filter((cell) => cell.legacyArray).length,
   };
   const blocked = loaded.flatMap(({ imported }) => (imported.blocker === undefined ? [] : [imported]));
-  return { sheet: { name, data: data.length === 0 ? [[]] : data }, report, blocked };
+  const arrayFormulas = loaded.flatMap(({ arrayRange }) => (arrayRange === null ? [] : [arrayRange]));
+  const cells = { name, data: data.length === 0 ? [[]] : data };
+  return { sheet: arrayFormulas.length === 0 ? cells : { ...cells, arrayFormulas }, report, blocked };
 }
 
 /** The workbook's own defined names (not Excel's built-in `_xlnm.` ones); an entry a malformed file left without a name is skipped. */

@@ -37,6 +37,9 @@ export interface SpreadsheetSheet {
   pivots?: unknown;
   /** The workbook's iterative calculation, as Excel's option: `{ enabled, maxIterations?, maxChange? }`; the first sheet holding one sets it (iterationSettings.ts). */
   iterativeCalculation?: unknown;
+  /** Array formulas entered with Ctrl+Shift+Enter, each an A1 range such as `C2:C5`: the formula is in its top-left cell,
+   *  its other cells are blank, and the answer fills it as Excel fits it (arrayFormulaFit.ts). */
+  arrayFormulas?: string[];
 }
 
 /** `sheets` is the workbook itself, or — when the host gave the plugin
