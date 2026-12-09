@@ -1,6 +1,7 @@
 // An Excel workbook as SheetJS reads it, turned into this plugin's sheets: each worksheet in order with its
 // cells, and an account of what was cut, left out, or kept as a saved value. Pure: the parsed workbook in.
 
+import { hiddenAxesOf } from "./xlsxHiddenAxes";
 import { isRecord } from "../engine/guards";
 import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import { isDateFormat } from "../engine/formatter";
@@ -143,7 +144,7 @@ function importedSheet(name: string, sheet: Record<string, unknown>, hidden: boo
   };
   const blocked = loaded.flatMap(({ imported }) => (imported.blocker === undefined ? [] : [imported]));
   const arrayFormulas = loaded.flatMap(({ arrayRange }) => (arrayRange === null ? [] : [arrayRange]));
-  const cells = { name, data: data.length === 0 ? [[]] : data };
+  const cells = { name, data: data.length === 0 ? [[]] : data, ...hiddenAxesOf(sheet) };
   return { sheet: arrayFormulas.length === 0 ? cells : { ...cells, arrayFormulas }, report, blocked };
 }
 

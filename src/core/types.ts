@@ -32,6 +32,10 @@ export interface SpreadsheetSheet {
   functions?: CustomFunctionSpec[];
   /** Highlight rules, colour scales and data bars, in priority order (conditionalFormat.ts). */
   conditionalFormats?: unknown;
+  /** Column widths and hidden columns, row heights and hidden rows, and frozen panes (sheetLayout.ts). */
+  columns?: unknown;
+  rows?: unknown;
+  freeze?: unknown;
   /** Names this sheet defines: workbook names any sheet's formulas use, and with `scope: "sheet"` its own (#1080). */
   names?: DefinedNameSpec[];
   /** `true`, or the ranges left unlocked on a protected sheet (sheetProtection.ts). */
