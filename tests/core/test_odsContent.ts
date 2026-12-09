@@ -110,6 +110,8 @@ describe("odsTables: each table's name, hidden flag and stored cells", () => {
       ],
     );
     assert.deepEqual(odsTables(""), []);
+    const REPEATS = 100_000;
+    assert.deepEqual(odsTables('<style:style style:family="table">'.repeat(REPEATS) + '<table:table table:name="S"/>'), []);
     const unclosed = book(
       '<table:table table:name="S"><table:table-row><table:table-cell table:formula="of:=1"/></table:table-row></table:table><!-- <table:table table:name="T">',
     );

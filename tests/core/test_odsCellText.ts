@@ -25,6 +25,13 @@ describe("odsCellText: a text cell's text as LibreOffice reads it back", () => {
     assert.equal(odsCellText("<office:annotation><dc:creator>me</dc:creator><text:p>note</text:p></office:annotation><text:p>value</text:p>"), "value");
   });
 
+  it("reads markup that never closes at once: a stray `<` as text, an unclosed note or paragraph not taken for one", () => {
+    const REPEATS = 100_000;
+    assert.equal(odsCellText("<text:p>" + "<office:annotation ".repeat(REPEATS) + "</text:p>").length, 32767);
+    assert.equal(odsCellText("<office:annotation>".repeat(REPEATS) + "<text:p>a</text:p>"), "a");
+    assert.equal(odsCellText("<text:p>".repeat(REPEATS)), "");
+  });
+
   it("answers empty text for no paragraphs, and caps a malformed space count", () => {
     assert.equal(odsCellText(""), "");
     assert.equal(odsCellText("plain text outside a paragraph"), "");

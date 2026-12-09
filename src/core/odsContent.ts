@@ -5,6 +5,7 @@
 import { odsCellText } from "./odsCellText";
 import { odsDateSerial } from "./odsDate";
 import { decodedXml } from "./xlsxDataTableImport";
+import { xmlElements } from "./xmlElements";
 
 /** What a cell stores, once for a block of cells: a cell repeated across columns, in a row repeated down rows.
  *  `text` is a text cell's text (a formula's text answer included). */
@@ -34,7 +35,7 @@ const ELEMENT = /<(\/?)(?:[\w.-]+:)?(table-row|table-cell|covered-table-cell|tab
 const ATTRIBUTE = /(?:[\w.-]+:)?([\w.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
 const COMMENT_START = "<!--";
 const COMMENT_END = "-->";
-const TABLE_STYLE = /<(?:[\w.-]+:)?style\b([^>]*?)(?<!\/)>([\s\S]*?)<\/(?:[\w.-]+:)?style>/g;
+const STYLE = String.raw`(?:[\w.-]+:)?style`;
 const HIDDEN_TABLE = /\bdisplay\s*=\s*["']false["']/;
 
 interface Tag {
@@ -75,7 +76,10 @@ const repeat = (value: string | undefined): number => {
 
 /** The names of the table styles that hide a table (`table:display="false"`). */
 function hidingStyles(content: string): Set<string> {
-  const styles = [...content.matchAll(TABLE_STYLE)].map(([, attributes = "", body = ""]) => ({ attributes: attributesOf(attributes), body }));
+  const styles = xmlElements(content, STYLE).map(({ attributes, contentStart, contentEnd }) => ({
+    attributes: attributesOf(attributes),
+    body: content.slice(contentStart, contentEnd),
+  }));
   return new Set(
     styles
       .filter(({ attributes, body }) => attributes.get("family") === "table" && HIDDEN_TABLE.test(body))

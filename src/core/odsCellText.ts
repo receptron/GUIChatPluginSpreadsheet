@@ -3,11 +3,12 @@
 // space and a lone space is an empty cell), <text:s> as that many spaces, tabs and line breaks. Pure.
 
 import { decodedXml } from "./xlsxDataTableImport";
+import { xmlElements } from "./xmlElements";
 
 /** The longest text an Excel cell holds; a space run is never written longer, so a malformed count cannot blow up. */
 const MAX_CELL_TEXT = 32767;
-const NOTE = /<office:annotation\b[\s\S]*?<\/office:annotation>|<office:annotation\b[^>]*\/>/g;
-const PARAGRAPH = /<text:(p|h)\b[^>]*?(?:\/>|>([\s\S]*?)<\/text:\1>)/g;
+const NOTE = "office:annotation";
+const PARAGRAPH = "text:(?:p|h)";
 const WRITTEN_SPACE = /[\t\r\n ]+/g;
 const SPACE_COUNT = /\bc\s*=\s*["'](\d+)["']/;
 // A tag, a `<` that opens none, or a run of text.
@@ -34,8 +35,16 @@ const paragraphText = (markup: string): string =>
     .map(([piece]) => (piece.length > 1 && piece.startsWith("<") ? tagText(piece) : decodedXml(piece.replace(WRITTEN_SPACE, " "))))
     .join("");
 
+/** `markup` with the notes on the cell left out. */
+function withoutNotes(markup: string): string {
+  const notes = xmlElements(markup, NOTE);
+  const kept = notes.map((note, index) => markup.slice(notes[index - 1]?.end ?? 0, note.start));
+  return [...kept, markup.slice(notes.at(-1)?.end ?? 0)].join("");
+}
+
 /** The text the markup inside a cell holds, a note on the cell left out. */
 export function odsCellText(markup: string): string {
-  const paragraphs = [...markup.replace(NOTE, "").matchAll(PARAGRAPH)].map(([, , inner = ""]) => paragraphText(inner));
+  const text = withoutNotes(markup);
+  const paragraphs = xmlElements(text, PARAGRAPH).map(({ contentStart, contentEnd }) => paragraphText(text.slice(contentStart, contentEnd)));
   return paragraphs.join("\n").slice(0, MAX_CELL_TEXT);
 }

@@ -45,5 +45,7 @@ describe("odsDroppedFeatures: what an .ods holds that is not kept", () => {
     const cellStyle = '<style:style style:family="table-cell"><style:map style:condition="cell-content()=1" style:apply-style-name="Good"/></style:style>';
     assert.deepEqual(odsDroppedFeatures(["content.xml"], texts(cellStyle)), ["conditional formatting"]);
     assert.deepEqual(odsDroppedFeatures(["content.xml"], texts('<table:table-cell table:number-rows-spanned="12"/>')), ["merged cells"]);
+    const REPEATS = 100_000;
+    assert.deepEqual(odsDroppedFeatures(["content.xml"], texts('<style:map a="'.repeat(REPEATS))), []);
   });
 });
