@@ -9,6 +9,11 @@ interface DrawnGrid {
   cols: number;
 }
 
+/** The grid the table draws for data of `dataGrid`'s size: grown to hold every merged block, as the drawn range is grown
+ *  (worksheetMerges.ts), so a block past the data's end is reached too. */
+export const gridWithBlocks = (dataGrid: DrawnGrid, blocks: readonly MergeBlock[]): DrawnGrid =>
+  blocks.reduce((grid, block) => ({ rows: Math.max(grid.rows, block.bottom + 1), cols: Math.max(grid.cols, block.right + 1) }), dataGrid);
+
 /** The rows and the columns the table leaves out. */
 export interface HiddenAxes {
   rows: ReadonlySet<number>;

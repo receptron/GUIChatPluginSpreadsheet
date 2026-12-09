@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { NOTHING_HIDDEN, nextCellPastMerges, type HiddenAxes } from "../../src/vue/mergedNav.ts";
+import { NOTHING_HIDDEN, gridWithBlocks, nextCellPastMerges, type HiddenAxes } from "../../src/vue/mergedNav.ts";
 import { nextShownCell, type CellPosition } from "../../src/vue/keyboardNav.ts";
 import type { MergeBlock } from "../../src/core/mergedCells.ts";
 import { seededRandom, type Random } from "../engine/seededRandom.ts";
@@ -116,6 +116,15 @@ describe("nextCellPastMerges", () => {
     );
     assert.deepEqual(nextCellPastMerges("ArrowRight", at(0, 0), { rows: BLOCKS * 2 + 4, cols: COLS }, hiddenColumns, blocks), at(0, COLS - 1));
     assert.ok(counter.reads <= 2 * BLOCKS, `block reads: ${counter.reads}`);
+  });
+
+  it("reaches a block past the data's end on the grid the table draws", () => {
+    const blocks = [block(0, 1, 2, 2)];
+    const drawn = gridWithBlocks({ rows: 1, cols: 1 }, blocks);
+    assert.deepEqual(drawn, { rows: 3, cols: 3 });
+    assert.deepEqual(nextCellPastMerges("ArrowRight", at(0, 0), drawn, nothingHidden, blocks), at(0, 1));
+    assert.deepEqual(gridWithBlocks(GRID, []), GRID);
+    assert.deepEqual(gridWithBlocks(GRID, [block(0, 0, 1, 1)]), GRID);
   });
 
   it("answers null for other keys", () => {
