@@ -4,9 +4,16 @@
 
 import { pick, type Random } from "../engine/seededRandom.ts";
 
+/** A tag the part holds outside comments, processing instructions and CDATA: its name and its attributes by local name. */
+export interface WrittenTag {
+  name: string;
+  attributes: [string, string][];
+}
+
 export interface PartPair {
   raw: string;
   plain: string;
+  tags: WrittenTag[];
 }
 
 const ELEMENTS = ["Relationship", "sheet", "f", "x:f", "x:sheet", "sheets", "Relationships", "c", "v", "fx"];
@@ -35,7 +42,13 @@ const SELF_CLOSING_SHARE = 0.5;
 const LEXICAL_SHARE = 0.2;
 
 const escapedText = (text: string, gt: string): string => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", gt);
-const joined = (pairs: readonly PartPair[]): PartPair => ({ raw: pairs.map(({ raw }) => raw).join(""), plain: pairs.map(({ plain }) => plain).join("") });
+interface Written {
+  raw: string;
+  plain: string;
+}
+
+const joined = (pieces: readonly Written[]): Written => ({ raw: pieces.map(({ raw }) => raw).join(""), plain: pieces.map(({ plain }) => plain).join("") });
+const localName = (name: string): string => name.replace(/^[\w.-]+:/, "");
 
 /** A value quoted as a file may write it, `>` left raw or not, in either quotes. */
 function rawValue(random: Random, value: string): string {
@@ -43,33 +56,36 @@ function rawValue(random: Random, value: string): string {
   return random() < SINGLE_QUOTE_SHARE ? `'${escaped.replaceAll("'", "&apos;")}'` : `"${escaped.replaceAll('"', "&quot;")}"`;
 }
 
-function attribute(random: Random, name: string): PartPair {
+function attribute(random: Random, name: string): Written & { value: string } {
   const value = random() < TYPICAL_SHARE ? pick(random, TYPICAL[name] ?? ANY_VALUES) : pick(random, ANY_VALUES);
   const equals = random() < SPACED_SHARE ? " = " : "=";
-  return { raw: ` ${name}${equals}${rawValue(random, value)}`, plain: ` ${name}="${escapedText(value, "&gt;").replaceAll('"', "&quot;")}"` };
+  return { raw: ` ${name}${equals}${rawValue(random, value)}`, plain: ` ${name}="${escapedText(value, "&gt;").replaceAll('"', "&quot;")}"`, value };
 }
 
 function element(random: Random): PartPair {
   const name = pick(random, ELEMENTS);
   const names = [...Object.keys(TYPICAL), "xmlns:r", "si"].filter(() => random() < ATTRIBUTE_SHARE);
-  const attributes = joined(names.map((attributeName) => attribute(random, attributeName)));
-  if (random() < SELF_CLOSING_SHARE) return { raw: `<${name}${attributes.raw}/>`, plain: `<${name}${attributes.plain}/>` };
+  const written = names.map((attributeName) => attribute(random, attributeName));
+  const attributes = joined(written);
+  const tags = [{ name, attributes: written.map(({ value }, index): [string, string] => [localName(names[index] ?? ""), value]) }];
+  if (random() < SELF_CLOSING_SHARE) return { raw: `<${name}${attributes.raw}/>`, plain: `<${name}${attributes.plain}/>`, tags };
   const text = pick(random, TEXTS);
-  return { raw: `<${name}${attributes.raw}>${text}</${name}>`, plain: `<${name}${attributes.plain}>${text}</${name}>` };
+  return { raw: `<${name}${attributes.raw}>${text}</${name}>`, plain: `<${name}${attributes.plain}>${text}</${name}>`, tags };
 }
 
 /** A comment, processing instruction or CDATA section holding a tag; plainly, nothing or escaped text. */
 function lexical(random: Random): PartPair {
   const tag = pick(random, FAKE_TAGS);
   return pick(random, [
-    { raw: `<!-- ${tag} -->`, plain: "" },
-    { raw: `<?pi ${tag} ?>`, plain: "" },
-    { raw: `<![CDATA[${tag}]]>`, plain: escapedText(tag, "&gt;") },
+    { raw: `<!-- ${tag} -->`, plain: "", tags: [] },
+    { raw: `<?pi ${tag} ?>`, plain: "", tags: [] },
+    { raw: `<![CDATA[${tag}]]>`, plain: escapedText(tag, "&gt;"), tags: [] },
   ]);
 }
 
 /** One generated part, raw and plain. */
 export function partPair(random: Random): PartPair {
   const count = 1 + Math.floor(random() * MAX_PIECES);
-  return joined(Array.from({ length: count }, () => (random() < LEXICAL_SHARE ? lexical(random) : element(random))));
+  const pieces = Array.from({ length: count }, () => (random() < LEXICAL_SHARE ? lexical(random) : element(random)));
+  return { ...joined(pieces), tags: pieces.flatMap(({ tags }) => tags) };
 }

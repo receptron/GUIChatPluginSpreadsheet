@@ -2,6 +2,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { dataTablesInSheetXml, worksheetParts } from "../../src/core/xlsxDataTableImport.ts";
+import { openingTags } from "../../src/core/xmlElements.ts";
+import { plainXmlMarkup, xmlAttributes } from "../../src/core/xmlLexical.ts";
 import { seededRandom } from "../engine/seededRandom.ts";
 import { partPair } from "./xmlPartPairs.ts";
 
@@ -38,6 +40,14 @@ describe("reading data-table tags: a quoted `>` and markup in comments", () => {
 
   const baseSeed = Number(process.env.XML_PART_SEED ?? Date.now() % 1_000_000);
   const PARTS = 5000;
+  it(`reads each generated part's tags as the generator wrote them (seed ${baseSeed})`, () => {
+    const random = seededRandom(baseSeed);
+    Array.from({ length: PARTS }, () => partPair(random)).forEach(({ raw, tags }) => {
+      const read = openingTags(plainXmlMarkup(raw), String.raw`[\w:]+`).map(({ name, attributes }) => ({ name, attributes: [...xmlAttributes(attributes)] }));
+      assert.deepEqual(read, tags, `seed ${baseSeed}: ${raw}`);
+    });
+  });
+
   it(`reads each generated part as its plain writing (seed ${baseSeed})`, () => {
     const random = seededRandom(baseSeed);
     const read = Array.from({ length: PARTS }, () => partPair(random)).filter(({ raw, plain }) => {
