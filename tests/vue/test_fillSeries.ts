@@ -2,7 +2,8 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { linearContinuation, monthStep, seriesCells, seriesWrites } from "../../src/vue/fillSeries.ts";
+import { monthStep, seriesCells, seriesWrites } from "../../src/vue/fillSeries.ts";
+import { linearContinuation } from "../../src/vue/seriesLine.ts";
 import { withCellsWritten } from "../../src/vue/cellBlocks.ts";
 import { LAST_SERIAL } from "../../src/engine/date-calendar.ts";
 import type { StorableCell } from "../../src/core/types.ts";
@@ -136,9 +137,79 @@ describe("seriesCells", () => {
     assert.deepEqual(seriesCells([dated(LAST_DAY - 3), dated(LAST_DAY - 1), dated(LAST_DAY - 1)], 3), [dated(LAST_DAY)]);
   });
 
-  it("is null for a seed that does not count on: text, logicals, formulas, other date text, or a mix", () => {
-    [["a"], [true], ["=A1"], ["1/15/2025"], [1, "a"], ["2025-01-15", 3], ["2025-13-45"], [Number.NaN]].forEach((seed) =>
-      assert.equal(seriesCells(seed, 2), null, JSON.stringify(seed)),
+  it("is null for a seed that is not numbers or dates: text, logicals, formulas, a mix, or text that is no date", () => {
+    [["a"], ["Item 1"], ["Mon"], [true], ["=A1"], ["=DATE(2025,1,15)"], [1, "a"], ["2025-01-15", 3], ["2025-13-45"], ["1/32/2025"], [Number.NaN]].forEach(
+      (seed) => assert.equal(seriesCells(seed, 2), null, JSON.stringify(seed)),
+    );
+  });
+
+  it("goes on with a date written as text in the seed's own form, by days or by months", () => {
+    const cases: [string[], string[]][] = [
+      [["1/15/2025"], ["1/16/2025", "1/17/2025"]],
+      [["1/30/2025"], ["1/31/2025", "2/1/2025"]],
+      [["01/30/2025"], ["01/31/2025", "02/01/2025"]],
+      [["15-Jan-2025"], ["16-Jan-2025", "17-Jan-2025"]],
+      [["31-JAN-2025"], ["1-FEB-2025", "2-FEB-2025"]],
+      [["January 31, 2025"], ["February 1, 2025", "February 2, 2025"]],
+      [["2025-12-30"], ["2025-12-31", "2026-01-01"]],
+      [["2025/1/31"], ["2025/2/1", "2025/2/2"]],
+      [["2025年1月31日"], ["2025年2月1日", "2025年2月2日"]],
+      [
+        ["1/15/2025", "2/15/2025"],
+        ["3/15/2025", "4/15/2025"],
+      ],
+      [
+        ["1/31/2025", "1/24/2025"],
+        ["1/17/2025", "1/10/2025"],
+      ],
+      [["Jan 2025"], ["Feb 2025", "Mar 2025"]],
+      [
+        ["2025-01", "2025-03"],
+        ["2025-05", "2025-07"],
+      ],
+    ];
+    cases.forEach(([seed, expected]) => assert.deepEqual(seriesCells(seed, 2), expected, JSON.stringify(seed)));
+  });
+
+  it("reads a date written as text day first when the card does", () => {
+    assert.deepEqual(seriesCells(["31/01/2025"], 2, true), ["01/02/2025", "02/02/2025"]);
+    assert.deepEqual(seriesCells(["1/2/2025"], 2, true), ["2/2/2025", "3/2/2025"]);
+    assert.deepEqual(seriesCells(["1/2/2025"], 2, false), ["1/3/2025", "1/4/2025"]);
+    assert.equal(seriesCells(["31/01/2025"], 2, false), null);
+  });
+
+  it("keeps a date text's format and style, and stops where a date leaves Excel's calendar", () => {
+    assert.deepEqual(seriesCells([{ v: "1/15/2025", s: { b: true } }], 1), [{ v: "1/16/2025", s: { b: true } }]);
+    assert.deepEqual(seriesCells(["12/30/9999"], 3), ["12/31/9999"]);
+  });
+
+  it("is null for date text it cannot write back: unevenly dated, a time that changes, or a form that will not read again", () => {
+    assert.equal(seriesCells(["1/15/2025", "Jan 2025"], 2), null);
+    assert.equal(seriesCells(["1/15/2025 10:00", "1/16/2025 11:00"], 2), null);
+    assert.equal(seriesCells(["2025-01", "2025-02-15"], 2), null);
+  });
+});
+
+describe("date text going on (generated)", () => {
+  const forms: ((y: number, m: number, d: number) => string)[] = [
+    (y, m, d) => `${m}/${d}/${y}`,
+    (y, m, d) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`,
+    (y, m, d) => `${d}-${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m - 1]}-${y}`,
+  ];
+  it("writes each next day in the seed's form, reading back as consecutive days", () => {
+    const days = [1, 9, 10, 27, 28, 29, 30, 31];
+    forms.forEach((form) =>
+      [2024, 2025].forEach((year) =>
+        [1, 2, 9, 12].forEach((month) =>
+          days
+            .filter((day) => day <= new Date(Date.UTC(year, month, 0)).getUTCDate())
+            .forEach((day) => {
+              const next = new Date(Date.UTC(year, month - 1, day + 1));
+              const expected = form(next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate());
+              assert.deepEqual(seriesCells([form(year, month, day)], 1), [expected], form(year, month, day));
+            }),
+        ),
+      ),
     );
   });
 });
@@ -162,6 +233,18 @@ describe("seriesWrites", () => {
 
   it("takes the seed only up to the first empty cell and writes over the rest", () => {
     assert.deepEqual(continued([1, null, 9], 4), [1, 2, 3, 4]);
+  });
+
+  it("counts text on by the text rules, repeating the seed cells that do not count, a formula's references moved", () => {
+    assert.deepEqual(continued(["Mon", "", ""], 3), ["Mon", "Tue", "Wed"]);
+    assert.deepEqual(continued(["Item 1", "=A1", "", "", ""], 5), ["Item 1", "=A1", "Item 2", "=A3", "Item 3"]);
+    assert.deepEqual(continued(["1/30/2025", "", ""], 3), ["1/30/2025", "1/31/2025", "2/1/2025"]);
+  });
+
+  it("reads date text as the card does: day first when told", () => {
+    const data = [["1/2/2025"], [""]];
+    assert.deepEqual(seriesWrites(data, line(2), true), [{ row: 1, col: 0, cell: "2/2/2025" }]);
+    assert.deepEqual(seriesWrites(data, line(2), false), [{ row: 1, col: 0, cell: "1/3/2025" }]);
   });
 
   it("writes nothing when the line starts empty or has no room", () => {

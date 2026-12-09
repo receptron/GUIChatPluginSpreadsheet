@@ -16,6 +16,8 @@ import { rewrittenPackage } from "./xlsxPackage";
 import { withMerges } from "./worksheetMerges";
 import { readConditionalFormats, type ConditionalFormat } from "../core/conditionalFormat";
 import { withConditionalFormatsXml } from "./xlsxConditionalFormats";
+import { tableSetOf } from "../engine/tables";
+import { cellsWithTablesWritten } from "../engine/structuredReferences";
 import { withNotes } from "./xlsxNotes";
 import { readCellNotes } from "../core/cellNotes";
 import { readValidations, type DataValidation } from "../core/dataValidation";
@@ -35,14 +37,16 @@ export interface DownloadOptions {
   preferDDMMYYYY: boolean;
 }
 
-/** One sheet calculated twice, without and with display formatting, beside what it stores. */
+/** One sheet calculated twice, without and with display formatting, beside what it stores. The file carries no tables
+ *  yet, so a formula's structured references are written as the A1 references they stand for. */
 export function sheetForExport(sheet: SheetData, sheets: SheetData[], options: DownloadOptions): SheetForExport {
   const { customFunctions } = options;
   // The workbook's own date order, when it sets one, reads its dates as the calculation does.
   const preferDDMMYYYY = sheet.preferDDMMYYYY ?? options.preferDDMMYYYY;
   const calculate = (skipFormatting: boolean) => calculateWith(customFunctions, () => calculateSheet(sheet, sheets, { skipFormatting, preferDDMMYYYY }));
   const raw = calculate(true);
-  const exported = { stored: sheet.data, values: raw.data, shown: calculate(false).data, spills: raw.spills ?? [], preferDDMMYYYY };
+  const stored = cellsWithTablesWritten(sheet.data, sheet.name, tableSetOf(sheets).tables);
+  const exported = { stored, values: raw.data, shown: calculate(false).data, spills: raw.spills ?? [], preferDDMMYYYY };
   return sheet.arrayFormulas === undefined ? exported : { ...exported, arrayFormulas: sheet.arrayFormulas };
 }
 
