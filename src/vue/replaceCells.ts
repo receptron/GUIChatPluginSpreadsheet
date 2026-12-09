@@ -10,6 +10,8 @@ import { excelStoredFormula } from "./xlsxFormula";
 import { storedTextOf, textHolds, type MatchOptions } from "./findCells";
 import { occurrences } from "./textOccurrences";
 import type { CellCoord } from "./sheetHeadings";
+import { mayEditCell } from "../core/editableCell";
+import { protectionOf } from "../core/sheetProtection";
 
 /** A cell's replace: the cell it becomes; no match in what it stores; a match whose replace changes nothing
  *  (`t` by `T` in `T`, ignoring case); or refused because its formula would not read. */
@@ -75,11 +77,21 @@ export function replacedCell(cell: StorableCell | undefined, query: string, repl
   return { kind: "replaced", cell: isRecord(cell) ? { ...cell, v: now } : now };
 }
 
-/** A replace over some cells of a sheet: the sheets after it, and how many cells were replaced or refused. */
+/** A replace over some cells of a sheet: the sheets after it, and how many cells were replaced, refused, or left as locked. */
 export interface SheetReplace {
   sheets: SpreadsheetSheet[];
   replaced: number;
   refused: number;
+  locked: number;
+}
+
+/** A cell's replace on `sheet`: a cell its protection locks is left as it is wherever the replace would change it, as in Excel. */
+type SheetCellReplace = CellReplace | { kind: "locked" };
+
+function replacedOnSheet(sheet: SpreadsheetSheet, at: CellCoord, query: string, replacement: string, options: MatchOptions): SheetCellReplace {
+  const outcome = replacedCell(sheet.data[at.row]?.[at.col], query, replacement, options);
+  const changes = outcome.kind === "replaced" || outcome.kind === "refused";
+  return changes && !mayEditCell(protectionOf(sheet), at.row, at.col) ? { kind: "locked" } : outcome;
 }
 
 // Built by index, as `map` would skip a hole in the row and leave the cell unwritten.
@@ -96,14 +108,15 @@ export function replacedInSheet(
   options: MatchOptions,
 ): SheetReplace {
   const sheet = sheets[sheetIndex];
-  if (!sheet) return { sheets: [...sheets], replaced: 0, refused: 0 };
-  const outcomes = cells.map((at) => ({ at, outcome: replacedCell(sheet.data[at.row]?.[at.col], query, replacement, options) }));
+  if (!sheet) return { sheets: [...sheets], replaced: 0, refused: 0, locked: 0 };
+  const outcomes = cells.map((at) => ({ at, outcome: replacedOnSheet(sheet, at, query, replacement, options) }));
   // Rows are copied as they are written, so the sheets given stay as they were.
   const data = [...sheet.data];
   outcomes.forEach(({ at, outcome }) => {
     const row = data[at.row];
     if (outcome.kind === "replaced" && row) data[at.row] = withCellAt(row, at.col, outcome.cell);
   });
-  const count = (kind: CellReplace["kind"]): number => outcomes.filter(({ outcome }) => outcome.kind === kind).length;
-  return { sheets: sheets.map((each, index) => (index === sheetIndex ? { ...sheet, data } : each)), replaced: count("replaced"), refused: count("refused") };
+  const count = (kind: SheetCellReplace["kind"]): number => outcomes.filter(({ outcome }) => outcome.kind === kind).length;
+  const written = sheets.map((each, index) => (index === sheetIndex ? { ...sheet, data } : each));
+  return { sheets: written, replaced: count("replaced"), refused: count("refused"), locked: count("locked") };
 }
