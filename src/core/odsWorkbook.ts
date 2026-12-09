@@ -11,7 +11,7 @@ import { parseSingleCellRef } from "../engine/formulaRefs";
 import { cellAddress } from "../engine/dataTables";
 import { excelFormulaOfOds } from "./odsFormula";
 import { MAX_ODS_STORED_CELLS, type OdsCellBlock, type OdsTable } from "./odsContent";
-import { decodedXml } from "./xlsxDataTableImport";
+import { decodedXml } from "./xmlLexical";
 import type { StoredXlsxWorkbook } from "./xlsxWorkbook";
 
 export interface CorrectedOdsWorkbook {

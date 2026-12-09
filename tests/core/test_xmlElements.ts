@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { xmlElements } from "../../src/core/xmlElements.js";
+import { openingTags, xmlElements } from "../../src/core/xmlElements.js";
 
 const contents = (text: string, names: string): [string, string][] =>
   xmlElements(text, names).map(({ name, contentStart, contentEnd }) => [name, text.slice(contentStart, contentEnd)]);
@@ -45,6 +45,30 @@ describe("xmlElements: elements by name, found in one pass", () => {
     const text = Array.from({ length: NAMES }, (_, index) => `<p${index}:style style:family="table">`).join("");
     const started = performance.now();
     assert.equal(xmlElements(`${text}<s:style></s:style>`, String.raw`(?:[\w.-]+:)?style`).length, 1);
+    assert.ok(performance.now() - started < TIME_LIMIT_MS, `took ${performance.now() - started} ms`);
+  });
+});
+
+describe("openingTags: opening and self-closing tags by name, closed or not", () => {
+  it("finds each tag with its attribute text and place, a quoted `>` kept inside the tag", () => {
+    const text = '<a x="1>2"><b/><a y=\'>\' /></a><ab z="1"/><x:a>';
+    assert.deepEqual(openingTags(text, String.raw`(?:\w+:)?a`), [
+      { name: "a", attributes: ' x="1>2"', start: 0 },
+      { name: "a", attributes: " y='>'", start: 15 },
+      { name: "x:a", attributes: "", start: 41 },
+    ]);
+  });
+
+  it("leaves out closing tags, and a tag whose attributes are not well formed", () => {
+    assert.deepEqual(openingTags('</a><a x=1/><a x="<"/><a x="1"', "a"), []);
+    assert.deepEqual(openingTags("", "a"), []);
+  });
+
+  it("stays linear over tags that never close", () => {
+    const REPEATS = 200_000;
+    const TIME_LIMIT_MS = 5000;
+    const started = performance.now();
+    ["<a ", '<a x="', "<a x='>", '<a x="1" ', " "].forEach((unit) => assert.deepEqual(openingTags(`<a${unit.repeat(REPEATS)}`, "a"), []));
     assert.ok(performance.now() - started < TIME_LIMIT_MS, `took ${performance.now() - started} ms`);
   });
 });

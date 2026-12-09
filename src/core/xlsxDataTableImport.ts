@@ -6,6 +6,8 @@ import { parseRangeBounds } from "../engine/formulaRefs";
 import { blockText } from "../engine/dataTables";
 import { isRecord } from "../engine/guards";
 import type { SpreadsheetSheet, StorableCell } from "./types";
+import { openingTags } from "./xmlElements";
+import { plainXmlMarkup, xmlAttributes } from "./xmlLexical";
 
 /** A data table as a sheet's `dataTables` writes it. */
 export interface ImportedDataTable {
@@ -14,27 +16,10 @@ export interface ImportedDataTable {
   columnInput?: string;
 }
 
-const ENTITIES: Readonly<Record<string, string>> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&apos;": "'" };
-
-const HEX = 16;
-
-/** A character reference's character (`&#38;`, `&#x26;`), or the reference itself when it names none. */
-function referenced(entity: string, digits: string): string {
-  const code = digits.startsWith("x") || digits.startsWith("X") ? Number.parseInt(digits.slice(1), HEX) : Number(digits);
-  return Number.isInteger(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : entity;
-}
-
-/** `text` with XML's entity and character references replaced by what they stand for. */
-export const decodedXml = (text: string): string =>
-  text.replace(/&(?:amp|lt|gt|quot|apos|#(x[\da-fA-F]+|\d+));/gi, (entity, digits: string | undefined) =>
-    digits === undefined ? (ENTITIES[entity] ?? entity) : referenced(entity, digits),
-  );
-
-/** An element's attributes by name, a namespace prefix dropped (`r:id` is `id`). */
-function attributesOf(tag: string): Map<string, string> {
-  const pairs = [...tag.matchAll(/([\w:]+)="([^"]*)"/g)].map(([, name = "", value = ""]): [string, string] => [name.replace(/^\w+:/, ""), decodedXml(value)]);
-  return new Map(pairs);
-}
+/** The attributes of each opening or self-closing tag of `name` (any namespace prefix) in `xml`, a tag inside a
+ *  comment, processing instruction or CDATA section left out, and a quoted value read whole, `>` and all. */
+const tagAttributes = (xml: string, name: string): Map<string, string>[] =>
+  openingTags(plainXmlMarkup(xml), String.raw`(?:\w+:)?${name}`).map(({ attributes }) => xmlAttributes(attributes));
 
 /** A relationship's target as a part name: `worksheets/sheet1.xml` and `/xl/worksheets/sheet1.xml` are both `xl/worksheets/sheet1.xml`. */
 const partName = (target: string): string => (target.startsWith("/") ? target.slice(1) : `xl/${target}`);
@@ -42,12 +27,9 @@ const partName = (target: string): string => (target.startsWith("/") ? target.sl
 /** Each worksheet's part by sheet name, from the workbook's markup and its relationships. */
 export function worksheetParts(workbookXml: string, relationshipsXml: string): Map<string, string> {
   const targets = new Map(
-    [...relationshipsXml.matchAll(/<(?:\w+:)?Relationship\b[^>]*>/g)].map(([tag]) => {
-      const attributes = attributesOf(tag);
-      return [attributes.get("Id") ?? "", partName(attributes.get("Target") ?? "")];
-    }),
+    tagAttributes(relationshipsXml, "Relationship").map((attributes) => [attributes.get("Id") ?? "", partName(attributes.get("Target") ?? "")]),
   );
-  const sheets = [...workbookXml.matchAll(/<(?:\w+:)?sheet\b[^>]*>/g)].map(([tag]) => attributesOf(tag));
+  const sheets = tagAttributes(workbookXml, "sheet");
   return new Map(
     sheets.flatMap((sheet): [string, string][] => {
       const part = targets.get(sheet.get("id") ?? "");
@@ -77,7 +59,7 @@ function tableOfFormula(attributes: ReadonlyMap<string, string>): ImportedDataTa
 
 /** Every data table a worksheet's markup holds, in the order its cells are written. */
 export function dataTablesInSheetXml(sheetXml: string): ImportedDataTable[] {
-  const formulas = [...sheetXml.matchAll(/<(?:\w+:)?f\b[^>]*>/g)].map(([tag]) => attributesOf(tag)).filter((attributes) => attributes.get("t") === "dataTable");
+  const formulas = tagAttributes(sheetXml, "f").filter((attributes) => attributes.get("t") === "dataTable");
   return formulas.map(tableOfFormula).filter((table): table is ImportedDataTable => table !== null);
 }
 

@@ -4,9 +4,8 @@
 // SheetJS reads them, whatever they hold; a table with one that is not a whole number is marked. Pure.
 
 import { odsCellText } from "./odsCellText";
-import { plainXmlMarkup } from "./xmlLexical";
+import { plainXmlMarkup, xmlAttributes } from "./xmlLexical";
 import { odsDateSerial } from "./odsDate";
-import { decodedXml } from "./xlsxDataTableImport";
 import { xmlElements } from "./xmlElements";
 
 /** What a cell stores, once for a block of cells: a cell repeated across columns, in a row repeated down rows.
@@ -42,7 +41,6 @@ export interface OdsTable {
 
 // The elements that place cells, with their attributes; a value in quotes may hold `>`.
 const ELEMENT = /<(\/?)(?:[\w.-]+:)?(table-row|table-cell|covered-table-cell|table)((?:\s+[\w.:-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>/g;
-const ATTRIBUTE = /(?:[\w.-]+:)?([\w.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
 const STYLE = String.raw`(?:[\w.-]+:)?style`;
 const HIDDEN_TABLE = /\bdisplay\s*=\s*["']false["']/;
 
@@ -71,11 +69,6 @@ interface Walk {
   open: OpenCell | null;
 }
 
-/** An element's attributes by local name, values decoded. */
-function attributesOf(text: string): Map<string, string> {
-  return new Map([...text.matchAll(ATTRIBUTE)].map(([, name = "", double, single]) => [name, decodedXml(double ?? single ?? "")]));
-}
-
 /** A row's repeat count as SheetJS reads it (`+value || 1`), so places and counted cells follow what it builds. */
 const rowRepeat = (value: string | undefined): number => Number(value ?? "") || 1;
 
@@ -95,7 +88,7 @@ const repeat = (value: string | undefined): number => {
 /** The names of the table styles that hide a table (`table:display="false"`). */
 function hidingStyles(content: string): Set<string> {
   const styles = xmlElements(content, STYLE).map(({ attributes, contentStart, contentEnd }) => ({
-    attributes: attributesOf(attributes),
+    attributes: xmlAttributes(attributes),
     body: content.slice(contentStart, contentEnd),
   }));
   return new Set(
@@ -196,7 +189,7 @@ export function odsTables(content: string): OdsTable[] {
       closing: slash === "/",
       selfClosing: selfClose === "/",
       element,
-      attributes: attributesOf(attributes),
+      attributes: xmlAttributes(attributes),
       start: match.index,
       end: match.index + whole.length,
     };

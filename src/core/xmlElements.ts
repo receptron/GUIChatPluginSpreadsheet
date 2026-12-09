@@ -15,6 +15,23 @@ export interface XmlElement {
 // The rest of an opening tag: attributes (a value holds no `<`, as XML requires), then `>` or `/>`.
 const OPENING_TAG_REST = String.raw`(?=[\s/>])((?:\s+[\w.:-]+\s*=\s*(?:"[^"<]*"|'[^'<]*'))*)\s*(\/?)>`;
 
+/** An opening or self-closing tag: its name, its attribute text, and where it starts in the text. */
+export interface XmlOpeningTag {
+  name: string;
+  attributes: string;
+  start: number;
+}
+
+/** Each opening or self-closing tag whose qualified name matches `names` (a pattern source), in order, whether or
+ *  not it is closed; a tag whose attributes are not well formed is left out. */
+export function openingTags(text: string, names: string): XmlOpeningTag[] {
+  return [...text.matchAll(new RegExp(`<(${names})${OPENING_TAG_REST}`, "g"))].map(({ 1: name = "", 2: attributes = "", index }) => ({
+    name,
+    attributes,
+    start: index,
+  }));
+}
+
 /** Where each closing tag of a name matching `names` starts, by name, in order: one pass over `text`. */
 function closingTags(text: string, names: string): Map<string, number[]> {
   const byName = new Map<string, number[]>();
