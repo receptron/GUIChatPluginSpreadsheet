@@ -1,7 +1,7 @@
 // Rows or columns inserted into, or deleted from, one sheet of a workbook, as Excel does it: the
 // sheet's cells (values, formats and styles) move, cells in deleted rows or columns are gone, and
 // every formula on every sheet has its references to that sheet moved with them (referenceShift.ts), conditional
-// formats and notes included (conditionalFormatShift.ts, cellNoteShift.ts). Pure.
+// formats, notes and pivots included (conditionalFormatShift.ts, cellNoteShift.ts, pivotShift.ts). Pure.
 
 import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import { withReferencesShifted, type FormulaHome, type SheetAxisChange } from "../engine/referenceShift";
@@ -10,6 +10,7 @@ import { shiftedConditionalFormats } from "./conditionalFormatShift";
 import { lastNoted, shiftedNotes } from "./cellNoteShift";
 import { withFormulasRewritten } from "./formulaRewrite";
 import { withMergesShifted } from "./mergedCells";
+import { shiftedPivots } from "./pivotShift";
 import { isBlankStored } from "./workbookCells";
 import type { SpreadsheetSheet, StorableCell } from "./types";
 
@@ -60,11 +61,12 @@ function movedSheet(sheet: SpreadsheetSheet, change: SheetAxisChange): Spreadshe
   return sheet.merges === undefined ? { ...sheet, data } : { ...sheet, data, merges: withMergesShifted(sheet.merges, change) };
 }
 
-/** A sheet's conditional formats and notes after `change`; a list the sheet does not have stays absent. */
+/** A sheet's conditional formats, notes and pivots after `change`; a list the sheet does not have stays absent. */
 function withAsidesShifted(sheet: SpreadsheetSheet, home: FormulaHome, change: SheetAxisChange): SpreadsheetSheet {
   const formats = sheet.conditionalFormats === undefined ? {} : { conditionalFormats: shiftedConditionalFormats(sheet.conditionalFormats, home, change) };
   const notes = sheet.notes === undefined ? {} : { notes: shiftedNotes(sheet.notes, home, change) };
-  return { ...sheet, ...formats, ...notes };
+  const pivots = sheet.pivots === undefined ? {} : { pivots: shiftedPivots(sheet.pivots, home, change) };
+  return { ...sheet, ...formats, ...notes, ...pivots };
 }
 
 /** The workbook after `change`, or why it cannot be made; `change.sheet` is the sheet as written (any case). */
