@@ -2,6 +2,9 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { MAX_XLSX_CELLS, rowsWithin, workbookImport, type StoredXlsxWorkbook } from "../../src/core/xlsxWorkbook.js";
 import { readBook, xlsxBytes } from "./xlsxBooks.js";
+import { withWorkbookMerges } from "../../src/core/mergedCells.js";
+import { toEngineSheet } from "../../src/core/engineSheets.js";
+import { calculateSheet } from "../../src/engine/index.js";
 
 const book = (sheets: Record<string, Record<string, unknown>>, Workbook?: StoredXlsxWorkbook["Workbook"]): StoredXlsxWorkbook => ({
   SheetNames: Object.keys(sheets),
@@ -121,6 +124,17 @@ describe("workbookImport: a SheetJS workbook as sheets", () => {
       { name: "Report", data: [[{ v: "Title" }]], merges: ["A1:D1", "B10:B12"] },
       { name: "Plain", data: [[{ v: 1 }]] },
     ]);
+  });
+
+  it("keeps a sheet's array formula ranges beside its merged cells, and both still apply once the sheet is opened", () => {
+    const sheet = { A1: { t: "s", v: "Title" }, C2: { t: "n", v: 7, f: "7", F: "C2:C3" }, "!merges": [{ s: { r: 0, c: 0 }, e: { r: 0, c: 1 } }] };
+    const { sheets } = workbookImport(book({ S: sheet }));
+    assert.deepEqual(sheets[0], { name: "S", data: [[{ v: "Title" }], [null, null, { v: "=7" }]], arrayFormulas: ["C2:C3"], merges: ["A1:B1"] });
+    const merged = withWorkbookMerges(sheets).sheets;
+    assert.deepEqual([merged[0]?.arrayFormulas, merged[0]?.merges], [["C2:C3"], ["A1:B1"]]);
+    const engineSheets = merged.map(toEngineSheet);
+    const values = engineSheets[0] && calculateSheet(engineSheets[0], engineSheets, { skipFormatting: true }).data;
+    assert.equal(values?.[2]?.[2], 7, "the array formula still answers its whole range");
   });
 
   it("leaves out the merged cells below the rows a cut sheet loaded", () => {
