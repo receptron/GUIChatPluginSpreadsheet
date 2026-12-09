@@ -14,7 +14,9 @@ Excel download and the agent never see it, though the sheet layout (#1101) store
   widening the column stays, so the column comes back at that width on the next load.
 - Nothing is written to a protected sheet (Excel refuses resizing a protected sheet's columns unless its protection allows it,
   which the workbook's `allow` cannot say yet), when `columns` is there but not a list, or when nothing changes.
-- The write is undoable and persisted as a cell edit is.
+- The write is persisted as a cell edit is, but not recorded for undo: the card's undo history holds cell edits only, and
+  recording a layout-only change clears it, which would throw away the cell edits that can still be undone. Undoing a resize
+  needs the history to hold layout changes (a follow-up).
 
 ## Where
 

@@ -468,8 +468,8 @@ const layoutHiddenRows = computed(() => layoutRowsToLeaveOut(sheetLayout.value.r
 const shownHiddenRows = computed((): ReadonlySet<number> =>
   layoutHiddenRows.value.size === 0 ? hiddenRows.value : new Set([...hiddenRows.value, ...layoutHiddenRows.value]),
 );
-// A width the card's drag chooses is saved into the sheet's `columns`, undoable as a cell edit is.
-const { saveColumnWidth } = useColumnWidthSave({ editableData, persistSheets, recordEdit: (before, after) => editHistory.record(before, after) });
+// A width the card's drag chooses is saved into the sheet's `columns`.
+const { saveColumnWidth } = useColumnWidthSave({ editableData, persistSheets });
 const storedWidths = computed(
   (): ReadonlyMap<number, number> =>
     new Map(
