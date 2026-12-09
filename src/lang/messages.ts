@@ -25,6 +25,8 @@ export interface Messages {
   invalidJsonAlert(error: string): string;
   unknownError: string;
   update: string;
+  /** Why the cell editor will not save a locked cell on a protected sheet. */
+  lockedCell: string;
   stringType: string;
   formulaType: string;
   /** What each error code means, for the tooltip on an error cell. */
@@ -43,8 +45,8 @@ export interface Messages {
   replaceAll: string;
   matchCase: string;
   entireCell: string;
-  /** How the last replace went: `replaced` cells, and `refused` formulas left as written because the result would not read. */
-  replaceDone(replaced: number, refused: number): string;
+  /** How the last replace went: `replaced` cells, `refused` formulas left as written because the result would not read, and `locked` cells left as the sheet is protected. */
+  replaceDone(replaced: number, refused: number, locked: number): string;
   /** The find box's placeholder and accessible name. */
   find: string;
   /** Which match is current, 1-based, of how many. */
@@ -68,6 +70,14 @@ export interface Messages {
   /** The note under a filter menu whose list was cut: `count` values are not listed. */
   filterMore(count: number): string;
   filterDone: string;
+  /** The selection's buttons that copy its first row down, its first column right, and continue its leading cells as a series. */
+  fillDown: string;
+  fillRight: string;
+  fillSeries: string;
+  /** Why a paste was refused: the clipboard's block has `cells` cells, more than `max`. */
+  pasteTooLarge(cells: number, max: number): string;
+  /** Why a paste or fill was refused: a cell it would write is locked on a protected sheet. */
+  lockedBlock: string;
   /** Why clicking a column letter did not sort: the sheet has cells merged across rows. */
   mergedRowsNoSort: string;
   /** The button after the sheet tabs that adds a sheet. */

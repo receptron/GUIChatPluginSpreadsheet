@@ -3,15 +3,19 @@
  * only (one font, no fills, borders or alignment), so the written `styles.xml` gains a font, fill,
  * border and cell format for each distinct style, and each styled cell of a sheet's XML points at its
  * own, its number format kept. A styled blank, which SheetJS does not write, is written by it as a
- * placeholder and emptied here. Pure: XML text in, XML text out.
+ * placeholder and emptied here. A cell a protected sheet leaves unlocked gets `<protection locked="0"/>`
+ * in its cell format the same way. Pure: XML text in, XML text out.
  */
 
 import type { BorderSide, CellStyle } from "../core/cellStyle";
 import { colourHex, type StyleColour } from "../core/styleColour";
 
+/** What a cell's format carries: its style, and whether a protected sheet leaves it unlocked. */
+export type CellLook = CellStyle & { unlocked?: true };
+
 /** The styled cells of one sheet, by A1 address, and those of them that are blank. */
 export interface SheetStyles {
-  styled: ReadonlyMap<string, CellStyle>;
+  styled: ReadonlyMap<string, CellLook>;
   blanks: ReadonlySet<string>;
 }
 
@@ -87,17 +91,22 @@ function indexIn(list: string[], existing: number, xml: string): number {
   return existing + list.length - 1;
 }
 
-function xfXml(table: StyleTable, numberFormatId: string, style: CellStyle): string {
+const UNLOCKED_XML = '<protection locked="0"/>';
+
+function xfXml(table: StyleTable, numberFormatId: string, style: CellLook): string {
   const fontId = style.bold || style.italic || style.color ? indexIn(table.fonts, table.counts.fonts, fontXml(style)) : 0;
   const fillId = style.fill === undefined ? 0 : indexIn(table.fills, table.counts.fills, fillXml(style.fill));
   const borderId = style.border === undefined ? 0 : indexIn(table.borders, table.counts.borders, borderXml(style));
   const alignment = alignmentXml(style);
-  const opening = `<xf numFmtId="${numberFormatId}" fontId="${fontId}" fillId="${fillId}" borderId="${borderId}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"`;
-  return alignment === "" ? `${opening}/>` : `${opening} applyAlignment="1">${alignment}</xf>`;
+  const applied = [...(alignment === "" ? [] : [' applyAlignment="1"']), ...(style.unlocked ? [' applyProtection="1"'] : [])].join("");
+  const opening = `<xf numFmtId="${numberFormatId}" fontId="${fontId}" fillId="${fillId}" borderId="${borderId}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"${applied}`;
+  // CT_Xf orders its children: alignment, then protection.
+  const children = `${alignment}${style.unlocked ? UNLOCKED_XML : ""}`;
+  return children === "" ? `${opening}/>` : `${opening}>${children}</xf>`;
 }
 
 /** The cell format for a cell that had format `baseIndex`, now also in `style`. */
-function xfFor(table: StyleTable, baseIndex: number, style: CellStyle): number {
+function xfFor(table: StyleTable, baseIndex: number, style: CellLook): number {
   const numberFormatId = NUMBER_FORMAT_ID.exec(table.baseXfs[baseIndex] ?? "")?.[1] ?? "0";
   const key = `${numberFormatId}|${JSON.stringify(style)}`;
   const known = table.xfIndex.get(key);
