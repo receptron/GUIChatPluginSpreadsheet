@@ -66,8 +66,10 @@ describe("the defined names a download writes", () => {
       { name: "Chained", refersTo: "=Taxed*2" },
       { name: "Spilled", refersTo: "=Sheet1!A1#" },
       { name: "Kept", refersTo: "=2" },
+      { name: "Broken", refersTo: "=#REF!" },
+      { name: "UsesLoop", refersTo: "=Loop" },
     ];
-    assert.deepEqual(writtenOf([named("Sheet1", DATA, names)]), ["Spilled = _xlfn.ANCHORARRAY(Sheet1!$A$1)", "Kept = 2"]);
+    assert.deepEqual(writtenOf([named("Sheet1", DATA, names)]), ["Spilled = _xlfn.ANCHORARRAY(Sheet1!$A$1)", "Kept = 2", "Broken = #REF!"]);
   });
 
   it("lets each sheet's formulas keep the written names they see, a sheet's own unwritten name hiding the workbook's", () => {
