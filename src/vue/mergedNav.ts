@@ -32,14 +32,32 @@ const isDrawn = (block: MergeBlock, grid: DrawnGrid, hidden: HiddenAxes): boolea
 
 const SIDEWAYS_KEYS: ReadonlySet<string> = new Set(["ArrowLeft", "ArrowRight"]);
 
-/** The blocks crossing the line an arrow key walks from `from` (its row sideways, its column otherwise), by position along
- *  it on the grid. Blocks do not overlap, so each position holds one at most. */
-function blocksAlong(key: string, from: CellPosition, grid: DrawnGrid, blocks: readonly MergeBlock[]): ReadonlyMap<number, MergeBlock> {
+/** A block's span along a line: its first and last position on it. */
+interface Span {
+  first: number;
+  last: number;
+  block: MergeBlock;
+}
+
+/** The span holding `index` among `spans` sorted by start and not overlapping, found by halving. */
+function spanAt(spans: readonly Span[], index: number, low = 0, high = spans.length - 1): MergeBlock | undefined {
+  if (low > high) return undefined;
+  const middle = Math.floor((low + high) / 2);
+  const span = spans[middle];
+  if (span === undefined) return undefined;
+  if (index < span.first) return spanAt(spans, index, low, middle - 1);
+  return index > span.last ? spanAt(spans, index, middle + 1, high) : span.block;
+}
+
+/** The block at a position along the line an arrow key walks from `from` (its row sideways, its column otherwise). Only the
+ *  blocks crossing that line are kept, sorted, so a step's lookups cost no more than the blocks on it. */
+function blockAlong(key: string, from: CellPosition, blocks: readonly MergeBlock[]): (cell: CellPosition) => MergeBlock | undefined {
   const sideways = SIDEWAYS_KEYS.has(key);
-  const crossing = blocks.filter((block) => (sideways ? from.row >= block.top && from.row <= block.bottom : from.col >= block.left && from.col <= block.right));
-  const span = (block: MergeBlock): number[] =>
-    sideways ? indexesFrom(block.left, Math.min(block.right, grid.cols - 1)) : indexesFrom(block.top, Math.min(block.bottom, grid.rows - 1));
-  return new Map(crossing.flatMap((block) => span(block).map((index): [number, MergeBlock] => [index, block])));
+  const spans = blocks
+    .filter((block) => (sideways ? from.row >= block.top && from.row <= block.bottom : from.col >= block.left && from.col <= block.right))
+    .map((block): Span => (sideways ? { first: block.left, last: block.right, block } : { first: block.top, last: block.bottom, block }))
+    .sort((one, other) => one.first - other.first);
+  return (cell) => spanAt(spans, sideways ? cell.col : cell.row);
 }
 
 /** Where an arrow key takes the cell editor from `from`, with `blocks` merged: as nextShownCell, but a block is passed over
@@ -47,9 +65,8 @@ function blocksAlong(key: string, from: CellPosition, grid: DrawnGrid, blocks: r
  *  and a cell landed on inside a block gives way to the block's top-left cell. */
 export function nextCellPastMerges(key: string, from: CellPosition, grid: DrawnGrid, hidden: HiddenAxes, blocks: readonly MergeBlock[]): CellPosition | null {
   const own = blockAt(blocks, from);
-  // The step walks one row or column: its blocks are found by position, and each one's rows and columns are looked at once.
-  const along = blocksAlong(key, from, grid, blocks);
-  const blockOn = (cell: CellPosition): MergeBlock | undefined => along.get(SIDEWAYS_KEYS.has(key) ? cell.col : cell.row);
+  // The step walks one row or column: its blocks are found along it, and each one's rows and columns are looked at once.
+  const blockOn = blockAlong(key, from, blocks);
   const drawn = new Map<MergeBlock, boolean>();
   const isDrawnOnce = (block: MergeBlock): boolean => drawn.get(block) ?? drawn.set(block, isDrawn(block, grid, hidden)).get(block) === true;
   const isPassedOver = (cell: CellPosition): boolean => {
