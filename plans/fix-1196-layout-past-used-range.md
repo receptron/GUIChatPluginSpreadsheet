@@ -18,7 +18,8 @@ did not come back.
   `xlsxDefaultRow.ts` (pure) writes the longest span as the sheet's default row (`<sheetFormatPr>`: `zeroHeight` for hidden,
   `defaultRowHeight` with `customHeight` for a height) when writing every other row explicitly takes fewer `<row>`s than
   writing the span's rows. Rows outside the span then get their own `<row>`, with the ordinary height when the default is
-  sized, so they keep showing as before; rows inside the span that the worksheet writes for their cells carry its entry.
+  sized, so they keep showing as before. Rows inside the span get no entry; a `<row>` the worksheet writes there for its cells
+  is marked `hidden` in the XML when the default row is hidden, since Excel applies `zeroHeight` only to rows the file leaves out.
 - Columns stay one `<col>` per column: the sheet's columns are few enough.
 
 ## Cost accepted

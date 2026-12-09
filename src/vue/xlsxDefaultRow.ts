@@ -1,14 +1,15 @@
 // A span of rows long enough to be most of the sheet, written as Excel writes "every row from here down": the sheet's default
 // row in `<sheetFormatPr>` (`zeroHeight` hides it, `customHeight` sizes it) instead of one `<row>` per row, which for a span to
 // the sheet's end writes every row the sheet has. Every row outside the span then needs its own `<row>`, or it would take the
-// default too, so the form is used only when that writes fewer rows. Pure.
+// default too, so the form is used only when that writes fewer rows; a row inside it the worksheet writes for its cells is
+// marked hidden in the XML when the default row is. Pure.
 
 import type * as XLSX from "xlsx";
 import type { AxisSpan } from "../core/axisSpans";
 import { EXCEL_ROWS } from "../core/sheetLayout";
 import { excelRowPoints, rowInfos } from "./xlsxSheetLayout";
 
-// The height of a row Excel has not sized, for the Calibri 11 the download's cells are written in.
+// The height of a row Excel has not sized, for the default font the download's cells are written in.
 const ORDINARY_ROW_POINTS = 15;
 
 /** The `!rows` to write and the span the sheet's default row stands for, or null when every row is written one by one. */
@@ -39,13 +40,11 @@ const indexesOutside = ({ first, last }: AxisSpan): number[] => [
   ...Array.from({ length: EXCEL_ROWS - 1 - last }, (_, offset) => last + 1 + offset),
 ];
 
-/** `!rows` for `spans` on a sheet whose first `usedRows` the worksheet writes, with defaultRowSpan's span as the default row. */
-export function rowLayout(spans: readonly AxisSpan[], usedRows: number): RowLayout {
+/** `!rows` for `spans`, with defaultRowSpan's span left to the sheet's default row (withDefaultRow). */
+export function rowLayout(spans: readonly AxisSpan[]): RowLayout {
   const defaultRow = defaultRowSpan(spans);
   if (defaultRow === null) return { rows: rowInfos(spans), defaultRow: null };
-  // Rows the worksheet writes for their cells carry the span's entry; its other rows are left to the default.
-  const inUsedRange = { ...defaultRow, last: Math.min(defaultRow.last, Math.max(defaultRow.first, usedRows) - 1) };
-  const rows = rowInfos(spans.map((span) => (span === defaultRow ? inUsedRange : span)));
+  const rows = rowInfos(spans.filter((span) => span !== defaultRow));
   indexesOutside(defaultRow).forEach((index) => {
     rows[index] = outsideDefault(rows[index], defaultRow);
   });
@@ -62,11 +61,25 @@ const SHEET_FORMAT = /<sheetFormatPr\b[^>]*\/>/;
 // What follows <sheetFormatPr> in CT_Worksheet's order, and every sheet SheetJS writes has.
 const AFTER_SHEET_FORMAT = /<(?:cols|sheetData)\b/;
 
+const ROW = /<row r="(\d+)"([^>]*?)(\/?)>/g;
+
+/** `sheetXml` with each `<row>` inside a hidden `defaultRow` hidden: a row written for its cells shows otherwise, as Excel
+ *  reads `zeroHeight` only for rows the file leaves out. */
+function withRowsHiddenIn(sheetXml: string, { first, last, hidden }: AxisSpan): string {
+  if (hidden !== true) return sheetXml;
+  return sheetXml.replace(ROW, (whole, number: string, attributes: string, closed: string) => {
+    const index = Number(number) - 1;
+    const inside = index >= first && index <= last && !/\bhidden=/.test(attributes);
+    return inside ? `<row r="${number}"${attributes} hidden="1"${closed}>` : whole;
+  });
+}
+
 /** `sheetXml` with `defaultRow` as its sheet's default row; as it is without one. */
 export function withDefaultRow(sheetXml: string, defaultRow: AxisSpan | null): string {
   if (defaultRow === null) return sheetXml;
   const format = sheetFormatXml(defaultRow);
-  if (SHEET_FORMAT.test(sheetXml)) return sheetXml.replace(SHEET_FORMAT, format);
-  const at = AFTER_SHEET_FORMAT.exec(sheetXml)?.index;
-  return at === undefined ? sheetXml : `${sheetXml.slice(0, at)}${format}${sheetXml.slice(at)}`;
+  const rowsHidden = withRowsHiddenIn(sheetXml, defaultRow);
+  if (SHEET_FORMAT.test(rowsHidden)) return rowsHidden.replace(SHEET_FORMAT, format);
+  const at = AFTER_SHEET_FORMAT.exec(rowsHidden)?.index;
+  return at === undefined ? rowsHidden : `${rowsHidden.slice(0, at)}${format}${rowsHidden.slice(at)}`;
 }

@@ -80,11 +80,10 @@ function withFiltersShown(sheets: SpreadsheetSheet[], options: DownloadOptions):
   return { ...options, filters };
 }
 
-/** A worksheet's column widths, row heights and hidden flags, past its used range `ref` too (xlsxSheetLayout.ts); rows set down to
- *  the sheet's end are left to its default row (xlsxDefaultRow.ts) past the rows `ref` writes. */
-function layoutEntries(layout: SheetLayout, ref: string): Pick<XLSX.WorkSheet, "!cols" | "!rows"> {
-  const usedRows = XLSX.utils.decode_range(ref).e.r + 1;
-  const [cols, rows] = [columnInfos(layout.columns), rowLayout(layout.rows, usedRows).rows];
+/** A worksheet's column widths, row heights and hidden flags, past its used range too (xlsxSheetLayout.ts); a span that is most
+ *  of the sheet is left to its default row (xlsxDefaultRow.ts). */
+function layoutEntries(layout: SheetLayout): Pick<XLSX.WorkSheet, "!cols" | "!rows"> {
+  const [cols, rows] = [columnInfos(layout.columns), rowLayout(layout.rows).rows];
   return { ...(cols.length === 0 ? {} : { "!cols": cols }), ...(rows.length === 0 ? {} : { "!rows": rows }) };
 }
 
@@ -103,9 +102,8 @@ const writtenFilter = (exported: SheetForExport, filters: readonly ViewColumnFil
 /** One sheet as a worksheet: its cells, its written tables' header cells, notes (xlsxNotes.ts), layout, protection, merges and filter. */
 function worksheetOf(sheet: SpreadsheetSheet | undefined, exported: SheetForExport, tables: readonly Table[], filter: SheetAutoFilter | null): XLSX.WorkSheet {
   const { cells, range } = xlsxCells(exported);
-  // Notes first: one past the data grows the range, and the rows it reaches are written one by one.
   const noted = withNotes(withTableHeaders({ ...cells, "!ref": range ?? "A1" }, tables), readCellNotes(sheet?.notes).notes);
-  const layout = layoutEntries(readSheetLayout(sheet ?? {}).layout, noted["!ref"] ?? "A1");
+  const layout = layoutEntries(readSheetLayout(sheet ?? {}).layout);
   const protect = protectionOf(sheet) === null ? {} : { "!protect": sheetProtect(allowedActionsOf(sheet)) };
   const worksheet = withMerges({ ...noted, ...layout, ...protect }, sheet?.merges);
   return filter === null ? worksheet : withAutoFilter(worksheet, filter);
