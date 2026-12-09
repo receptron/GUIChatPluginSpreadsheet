@@ -313,6 +313,7 @@ import { pivotAreas, withFieldMoved, withValueFunction } from "./pivotFieldMoves
 import { useSheetTabs } from "./useSheetTabs";
 import { RESIZE_COLUMN_ATTRIBUTE, withColumnWidths, withResizeHandles } from "./columnWidths";
 import { useColumnResize } from "./useColumnResize";
+import { useColumnWidthSave } from "./useColumnWidthSave";
 import { readSheetLayout } from "../core/sheetLayout";
 import { isHiddenAt, spanAt } from "../core/axisSpans";
 import { layoutRowsToLeaveOut, withoutColumns, withRowHeights } from "./sheetLayoutView";
@@ -501,6 +502,8 @@ const layoutHiddenRows = computed(() => layoutRowsToLeaveOut(sheetLayout.value.r
 const shownHiddenRows = computed((): ReadonlySet<number> =>
   layoutHiddenRows.value.size === 0 ? hiddenRows.value : new Set([...hiddenRows.value, ...layoutHiddenRows.value]),
 );
+// A width the card's drag chooses is saved into the sheet's `columns`.
+const { saveColumnWidth } = useColumnWidthSave({ editableData, persistSheets });
 const storedWidths = computed(
   (): ReadonlyMap<number, number> =>
     new Map(
@@ -601,7 +604,7 @@ const {
   isResizeClick,
   forgetAll: forgetColumnWidths,
   adoptStoredWidths,
-} = useColumnResize(tableContainer, activeSheetIndex, storedWidths);
+} = useColumnResize(tableContainer, activeSheetIndex, storedWidths, saveColumnWidth);
 
 /** `html` without the shown sheet's hidden columns and with its rows at their stored heights. */
 function laidOut(html: string, part: "columns" | "rows"): string {
