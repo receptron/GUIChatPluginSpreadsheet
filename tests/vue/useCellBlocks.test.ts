@@ -68,12 +68,17 @@ describe("useCellBlocks with undo", () => {
     expect(card.column(1)).toEqual([{ v: "=A1*2" }, { v: 0 }, { v: 0 }]);
   });
 
-  it("clears the history for a paste that grows the sheet, as for any edit that changes its shape", () => {
+  it("undoes a paste that grows the sheet in one step, the rows it added taken back", async () => {
     const card = cardWith(startingSheets(), { row: 2, col: 0 }, null);
-    card.blocks.fill("down");
-    expect(card.history.canUndo.value).toBe(true);
-    card.blocks.paste("1\n2");
+    expect(card.blocks.paste("1\n2")).toBe(true);
+    expect(card.column(0)).toEqual([{ v: 1 }, { v: 5 }, { v: 1 }, { v: 2 }]);
+
+    await card.history.undo();
+    expect(card.column(0)).toEqual([{ v: 1 }, { v: 5 }, { v: 6 }]);
     expect(card.history.canUndo.value).toBe(false);
+
+    await card.history.redo();
+    expect(card.column(0)).toEqual([{ v: 1 }, { v: 5 }, { v: 1 }, { v: 2 }]);
   });
 
   it("pastes from a drawn cell past the end of a short row, the row filled out to it", () => {
