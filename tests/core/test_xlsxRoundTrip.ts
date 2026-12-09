@@ -13,7 +13,7 @@ import { excelStoredFormula } from "../../src/vue/xlsxFormula.js";
 import { calculateSheet, normalizeData, type SheetData } from "../../src/engine/index.js";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
 import { isRecord } from "../../src/engine/guards.js";
-import { isSpreadsheetErrorValue } from "../../src/engine/spreadsheet-errors.js";
+import { isSpreadsheetErrorValue, NA_ERROR } from "../../src/engine/spreadsheet-errors.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { expression } from "../engine/formulaGenerator.js";
 import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
@@ -37,7 +37,11 @@ const comparable = (value: unknown): unknown => {
 /** Every sheet's values, calculated without display formatting; a blank, "" and a format-only cell read alike, as do an error without a
  *  file code and its text. */
 function calculatedValues(sheets: SpreadsheetSheet[]): unknown[][][] {
-  const engineSheets: SheetData[] = sheets.map((sheet) => ({ name: sheet.name, data: normalizeData(sheet.data) }));
+  const engineSheets: SheetData[] = sheets.map(({ name, data, arrayFormulas }) => ({
+    name,
+    data: normalizeData(data),
+    ...(arrayFormulas ? { arrayFormulas } : {}),
+  }));
   return engineSheets.map((sheet) => calculateSheet(sheet, engineSheets, { skipFormatting: true }).data.map((row) => row.map(comparable)));
 }
 
@@ -107,6 +111,43 @@ describe("round trip: Download to Excel, then open the file", () => {
     assert.deepEqual([formulaOf(cellAt(opened[0], 1, 1)), formulaOf(cellAt(opened[0], 1, 2))], ["=@A1:A3*2", "=@ROW(A2:A3)"]);
     assertRoundTrips(opened, "legacy");
     assert.deepEqual(calculatedValues(opened)[0]?.[1], [2, 4, 2]);
+  });
+
+  it("writes an opened Ctrl+Shift+Enter array formula back over its range, so it opens again as the same array", () => {
+    const cse = xlsxBytes([
+      [
+        "S",
+        {
+          A1: { t: "n", v: 1 },
+          A2: { t: "n", v: 2 },
+          C1: { t: "n", v: 2, f: "A1:A2*2", F: "C1:C3" },
+          C2: { t: "n", v: 4 },
+          C3: { t: "e", v: 42 },
+          D1: { t: "n", v: 7, f: "7", F: "D1:E1" },
+          E1: { t: "n", v: 7 },
+          "!ref": "A1:E3",
+        },
+      ],
+    ]);
+    const opened = workbookImport(readBook(cse)).sheets;
+    assert.deepEqual(opened[0]?.arrayFormulas?.toSorted(), ["C1:C3", "D1:E1"]);
+    assert.deepEqual(
+      calculatedValues(opened)[0]?.map((row) => row.slice(2, 5)),
+      [[2, 7, 7], [4], [NA_ERROR]],
+    );
+    assert.deepEqual(roundTrip(opened)[0]?.arrayFormulas?.toSorted(), ["C1:C3", "D1:E1"]);
+    assertRoundTrips(opened, "array formulas");
+  });
+
+  // Excel cannot hold an array formula over a range another value or table covers, so the formula goes as a
+  // dynamic-array one with its cells kept; it is no longer an array formula there.
+  it("writes an array formula blocked by a value or by another table as a dynamic-array formula", () => {
+    const byValue: SpreadsheetSheet[] = [{ name: "S", data: [[{ v: "=5" }], [{ v: "typed" }]], arrayFormulas: ["A1:A2"] }];
+    const byTable: SpreadsheetSheet[] = [{ name: "S", data: [[null, { v: "=SEQUENCE(2)" }], [{ v: "=1" }]], arrayFormulas: ["A2:B3"] }];
+    const [openedByValue, openedByTable] = [roundTrip(byValue), roundTrip(byTable)];
+    [openedByValue, openedByTable].forEach((opened, index) => assert.equal(opened[0]?.arrayFormulas, undefined, `workbook ${index}`));
+    assert.deepEqual([formulaOf(cellAt(openedByValue[0], 0, 0)), cellAt(openedByValue[0], 1, 0)], ["=5", { v: "typed" }]);
+    assert.deepEqual([formulaOf(cellAt(openedByTable[0], 0, 1)), formulaOf(cellAt(openedByTable[0], 1, 0))], ["=SEQUENCE(2)", "=1"]);
   });
 
   it("brings generated workbooks back with the same cells", () => {

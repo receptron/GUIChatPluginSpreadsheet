@@ -69,14 +69,22 @@ describe("workbookImport: a SheetJS workbook as sheets", () => {
     assert.equal(report.sheets[0]?.formulas, 1);
   });
 
-  it("keeps a legacy array formula at its top-left cell and counts it", () => {
+  it("keeps an array formula (Ctrl+Shift+Enter) at its top-left cell, with the range it answers", () => {
     const sheet = { C2: { t: "n", v: 123, f: "123", F: "C2:C5" }, C3: { t: "n", v: 123, F: "C2:C5" }, D1: { t: "n", v: 21, f: "SUM({1,2,3})", F: "D1" } };
-    const { sheets, report } = workbookImport(book({ S: sheet }));
+    const { sheets } = workbookImport(book({ S: sheet }));
     assert.deepEqual(sheets[0]?.data, [
       [null, null, null, { v: "=SUM({1,2,3})" }],
       [null, null, { v: "=123" }],
     ]);
-    assert.equal(report.sheets[0]?.legacyArrays, 1);
+    assert.deepEqual(sheets[0]?.arrayFormulas?.toSorted(), ["C2:C5", "D1"]);
+  });
+
+  it("records no range for a dynamic-array formula, a formula kept as its saved value, or a sheet without array formulas", () => {
+    const dynamic = { B1: { t: "n", v: 1, f: "SEQUENCE(2)", F: "B1:B2", D: true }, B2: { t: "n", v: 2, F: "B1:B2" } };
+    const kept = { A1: { t: "n", v: 3, f: "[1]Book!A1:A2", F: "A1:A2" }, A2: { t: "n", v: 4, F: "A1:A2" } };
+    const { sheets } = workbookImport(book({ D: dynamic, K: kept, P: { A1: { t: "n", v: 1 } } }));
+    sheets.forEach((sheet) => assert.equal("arrayFormulas" in sheet, false, sheet.name));
+    assert.deepEqual(sheets[1]?.data, [[{ v: 3 }], [{ v: 4 }]]);
   });
 
   it("moves the dates of a 1904 workbook to the 1900 calendar, and nothing else", () => {

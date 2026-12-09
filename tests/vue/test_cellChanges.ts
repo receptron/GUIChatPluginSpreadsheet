@@ -47,14 +47,47 @@ describe("cellChanges", () => {
     assert.equal(cellChanges(book([[null]]), book([[""]]))?.length, 1);
   });
 
-  it("answers null when the workbook's shape changed", () => {
+  it("answers null when the workbook's shape changed other than by growing", () => {
     assert.equal(cellChanges(book([[1]]), book([[1]], [[2]])), null);
     assert.equal(cellChanges(book([[1]], [[2]]), book([[1]])), null);
-    assert.equal(cellChanges(book([[1]]), book([[1], [2]])), null);
-    assert.equal(cellChanges(book([[1]]), book([[1, 2]])), null);
+    assert.equal(cellChanges(book([[1], [2]]), book([[1]])), null);
     assert.equal(cellChanges(book([[1, 2]]), book([[1]])), null);
+    assert.equal(cellChanges(book([[1, 2], [3]]), book([[1], [3, 4]])), null);
     assert.equal(cellChanges(book([[1]]), [{ name: "Renamed", data: [[1]] }]), null);
     assert.equal(cellChanges(book([[1]]), [{ name: "S0", data: [[1]], functions: [] }]), null);
+  });
+
+  it("records a cell written past the end of a short row, with the row's lengths", () => {
+    const grown = { rows: { before: 2, after: 2 }, rowLength: { before: 1, after: 3 } };
+    assert.deepEqual(
+      cellChanges(
+        book([["A"], ["B", "C"]]),
+        book([
+          ["A", null, "X"],
+          ["B", "C"],
+        ]),
+      ),
+      [{ sheet: 0, row: 0, col: 2, before: null, after: "X", grown }],
+    );
+  });
+
+  it("records a cell written past the last row, with the row count", () => {
+    const grown = { rows: { before: 1, after: 3 }, rowLength: { before: 0, after: 2 } };
+    assert.deepEqual(cellChanges(book([[1]]), book([[1], [], [null, 9]])), [{ sheet: 0, row: 2, col: 1, before: null, after: 9, grown }]);
+  });
+
+  it("marks only the sheet that grew", () => {
+    const changes = cellChanges(book([[1]], [[2]]), book([[5]], [[2, 3]]));
+    assert.deepEqual(
+      changes?.map((change) => change.grown !== undefined),
+      [false, true],
+    );
+  });
+
+  it("answers null when a row grew with no changed cell in it", () => {
+    assert.equal(cellChanges(book([[1]]), book([[1, null]])), null);
+    assert.equal(cellChanges(book([[1]]), book([[1], []])), null);
+    assert.equal(cellChanges(book([[1], [2]]), book([[1, null], [3]])), null);
   });
 });
 
@@ -107,5 +140,30 @@ describe("withCellChanges", () => {
 
   it("matches a hole against a null side", () => {
     assert.deepEqual(withCellChanges(book([holed([1, 2], 0)]), [change(5, null)], "before"), book([[5, 2]]));
+  });
+
+  it("cuts a grown row and sheet back on undo, and pads them again on redo", () => {
+    const original = book([["A"], ["B", "C"]]);
+    const edited = book([
+      ["A", null, "X"],
+      ["B", "C"],
+    ]);
+    const changes = cellChanges(original, edited) ?? [];
+    assert.deepEqual(withCellChanges(edited, changes, "before"), original);
+    assert.deepEqual(withCellChanges(original, changes, "after"), edited);
+
+    const short = book([[1]]);
+    const below = book([[1], [], [null, 9]]);
+    const added = cellChanges(short, below) ?? [];
+    assert.deepEqual(withCellChanges(below, added, "before"), short);
+    assert.deepEqual(withCellChanges(short, added, "after"), below);
+  });
+
+  it("refuses a grown step when the row or sheet no longer has the length it left", () => {
+    const changes = cellChanges(book([["A"]]), book([["A", "X"]])) ?? [];
+    assert.equal(withCellChanges(book([["A", "X", 5]]), changes, "before"), null);
+    assert.equal(withCellChanges(book([["A", "X"], [5]]), changes, "before"), null);
+    assert.equal(withCellChanges(book([["A", 5]]), changes, "after"), null);
+    assert.equal(withCellChanges(book([["A"], [5]]), changes, "after"), null);
   });
 });
