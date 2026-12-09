@@ -2,7 +2,7 @@
 // sheet's cells (values, formats and styles) move, cells in deleted rows or columns are gone, and
 // every formula and defined name on every sheet has its references to that sheet moved with them (referenceShift.ts), conditional
 // formats, notes, pivots, tables, data validation, unlocked ranges and the sheet's layout included (conditionalFormatShift.ts,
-// cellNoteShift.ts, pivotShift.ts, tableShift.ts, protectionShift.ts, sheetLayoutShift.ts). A protected sheet refuses the
+// cellNoteShift.ts, pivotShift.ts, tableShift.ts, protectionShift.ts, sheetLayoutShift.ts), and filter views and slicers (filterViewShift.ts). A protected sheet refuses the
 // change unless its protection allows it (protectedAxisChange.ts). Pure.
 
 import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
@@ -17,6 +17,7 @@ import { shiftedLayout } from "./sheetLayoutShift";
 import { arrayFormulaCut, withArrayFormulasShifted } from "./arrayFormulaShift";
 import { shiftedPivots } from "./pivotShift";
 import { shiftedDataTables } from "./dataTableShift";
+import { withFilterViewsShifted } from "./filterViewShift";
 import { shiftedTables } from "./tableShift";
 import { shiftedProtection } from "./protectionShift";
 import { axisChangeRefusal } from "./protectedAxisChange";
@@ -70,7 +71,8 @@ function movedSheet(sheet: SpreadsheetSheet, change: SheetAxisChange): Spreadshe
   const data = movedCells(sheet.data, change);
   const merged = sheet.merges === undefined ? { ...sheet, data } : { ...sheet, data, merges: withMergesShifted(sheet.merges, change) };
   const laidOut = { ...merged, ...shiftedLayout(sheet, change) };
-  return sheet.arrayFormulas === undefined ? laidOut : { ...laidOut, arrayFormulas: withArrayFormulasShifted(sheet.arrayFormulas, change) };
+  const arrays = sheet.arrayFormulas === undefined ? laidOut : { ...laidOut, arrayFormulas: withArrayFormulasShifted(sheet.arrayFormulas, change) };
+  return withFilterViewsShifted(arrays, change);
 }
 
 /** A sheet's conditional formats, notes, pivots, data tables, Excel tables, data validation and unlocked ranges after `change`; one the sheet does not have stays absent. */

@@ -31,7 +31,7 @@ const DEFAULT_TABLE_STYLE = "TableStyleMedium2";
 const MAIN_NAMESPACE = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 
 /** The cells `table` covers, its header and totals rows included. */
-const tableArea = (table: Table): CellArea => ({ top: table.headerRow, left: table.firstCol, bottom: lastRowOf(table), right: lastColOf(table) });
+export const tableArea = (table: Table): CellArea => ({ top: table.headerRow, left: table.firstCol, bottom: lastRowOf(table), right: lastColOf(table) });
 
 const meets = (one: CellArea, other: CellArea): boolean =>
   one.top <= other.bottom && other.top <= one.bottom && one.left <= other.right && other.left <= one.right;

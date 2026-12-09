@@ -21,11 +21,11 @@ export interface ActiveCalculationSources {
 }
 
 export function useActiveCalculation({ resolvedSheets, activeSheetIndex, customFunctions, locale }: ActiveCalculationSources) {
-  const calculateActive = (skipFormatting: boolean): Pick<CalculatedSheet, "data" | "spills"> => {
+  const calculateActive = (skipFormatting: boolean, preferDDMMYYYY = prefersDayFirst(locale.value)): Pick<CalculatedSheet, "data" | "spills"> => {
     const sheets = engineSheetsOf(resolvedSheets.value);
     const sheet = sheets[activeSheetIndex.value];
     if (!sheet) return { data: [] };
-    const options = { skipFormatting, preferDDMMYYYY: prefersDayFirst(locale.value) };
+    const options = { skipFormatting, preferDDMMYYYY };
     return calculateWith(customFunctions.value, () => calculateSheet(sheet, sheets, options));
   };
   const unformatted = computed(() => calculateActive(true));
@@ -33,6 +33,8 @@ export function useActiveCalculation({ resolvedSheets, activeSheetIndex, customF
   // The tables formulas spilled, whose cells show in their formula's format.
   const spills = computed((): readonly SpillArea[] => unformatted.value.spills ?? []);
   const texts = computed(() => displayTexts(calculateActive(false).data));
+  // The text in the form a saved filter keeps (filterTextForms.ts): the workbook's own date order, else month-first.
+  const workbookTexts = computed(() => (prefersDayFirst(locale.value) ? displayTexts(calculateActive(false, false).data) : texts.value));
   const storedData = computed((): readonly (readonly unknown[])[] => resolvedSheets.value[activeSheetIndex.value]?.data ?? []);
-  return { values, spills, texts, storedData };
+  return { values, spills, texts, workbookTexts, storedData };
 }

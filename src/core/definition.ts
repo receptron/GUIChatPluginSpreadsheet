@@ -10,6 +10,7 @@ import { CSV_DECIMAL_MARKS, CSV_GROUP_SEPARATORS } from "./csvNumbers";
 import { MAX_CSV_NA_VALUES } from "./csvOptions";
 import { DATE_ORDERS } from "./workbookSettings";
 import { CONDITIONAL_FORMATS_SCHEMA } from "./conditionalFormatSchema";
+import { ACTIVE_FILTER_VIEW_SCHEMA, FILTER_VIEWS_SCHEMA, SLICERS_SCHEMA } from "./filterViewSchema";
 import { CELL_NOTES_SCHEMA } from "./cellNoteSchema";
 import { VALIDATIONS_SCHEMA } from "./validationSchema";
 import { SHEET_LAYOUT_SCHEMA } from "./sheetLayoutSchema";
@@ -140,6 +141,9 @@ export const TOOL_DEFINITION: ToolDefinition = {
               },
             },
             conditionalFormats: CONDITIONAL_FORMATS_SCHEMA,
+            filterViews: FILTER_VIEWS_SCHEMA,
+            activeFilterView: ACTIVE_FILTER_VIEW_SCHEMA,
+            slicers: SLICERS_SCHEMA,
             notes: CELL_NOTES_SCHEMA,
             validations: VALIDATIONS_SCHEMA,
             ...SHEET_LAYOUT_SCHEMA,
