@@ -89,9 +89,17 @@ describe("withIterationCalcPr", () => {
     );
   });
 
-  it("replaces a calcPr the part had", () => {
-    assert.equal(withIterationCalcPr('<workbook><calcPr calcId="1"/></workbook>', settings), `<workbook>${element}</workbook>`);
-    assert.equal(withIterationCalcPr('<workbook><calcPr calcId="1"></calcPr></workbook>', settings), `<workbook>${element}</workbook>`);
+  it("sets the iteration attributes of a calcPr the part had, keeping its others", () => {
+    const iteration = 'iterate="1" iterateCount="7" iterateDelta="0.25"';
+    assert.equal(withIterationCalcPr('<workbook><calcPr calcId="1"/></workbook>', settings), `<workbook><calcPr calcId="1" ${iteration}/></workbook>`);
+    assert.equal(
+      withIterationCalcPr('<workbook><calcPr calcId="999" calcMode="manual"></calcPr></workbook>', settings),
+      `<workbook><calcPr calcId="999" calcMode="manual" ${iteration}/></workbook>`,
+    );
+    assert.equal(
+      withIterationCalcPr(`<workbook><calcPr iterate="0" calcId="2" iterateCount='5' iterateDelta="1" /></workbook>`, settings),
+      `<workbook><calcPr calcId="2" ${iteration}/></workbook>`,
+    );
   });
 });
 
