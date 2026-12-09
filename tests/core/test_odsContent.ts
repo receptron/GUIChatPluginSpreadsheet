@@ -65,12 +65,13 @@ describe("odsTables: each table's name, hidden flag and stored cells", () => {
     ]);
   });
 
-  it("marks a table hidden by its style, decodes names, and leaves out an empty table and comments", () => {
+  it("marks a table hidden by its style, decodes names, and leaves out an empty table, comments, CDATA and instructions", () => {
     const content = book(
       [
         '<table:table table:name="A &amp; B" table:style-name="ta2"><table:table-row><table:table-cell/></table:table-row></table:table>',
         '<table:table table:name="Empty"/>',
         '<!-- <table:table table:name="Commented"></table:table> -->',
+        '<![CDATA[<table:table table:name="Data"></table:table>]]><?pi <table:table table:name="Instruction"></table:table> ?>',
         '<table:table table:name="C" table:style-name="ce1"></table:table>',
       ].join(""),
     );

@@ -25,8 +25,9 @@ describe("odsCellText: a text cell's text as LibreOffice reads it back", () => {
     assert.equal(odsCellText("<office:annotation><dc:creator>me</dc:creator><text:p>note</text:p></office:annotation><text:p>value</text:p>"), "value");
   });
 
-  it("leaves out a comment, a closing tag inside it included", () => {
+  it("leaves out a comment, a closing tag inside it included, and reads CDATA as text", () => {
     assert.equal(odsCellText("<text:p>a<!-- </text:p> -->b</text:p>"), "ab");
+    assert.equal(odsCellText("<text:p><![CDATA[<text:s/> & ]]>x</text:p>"), "<text:s/> & x");
   });
 
   it("reads markup that never closes at once: a stray `<` as text, an unclosed note or paragraph not taken for one", () => {

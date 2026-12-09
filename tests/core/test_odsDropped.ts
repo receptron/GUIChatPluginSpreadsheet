@@ -38,6 +38,8 @@ describe("odsDroppedFeatures: what an .ods holds that is not kept", () => {
 
   it("does not take markup inside a comment for a feature", () => {
     assert.deepEqual(odsDroppedFeatures(["content.xml"], texts('<!-- <table:data-pilot-table/> <style:map style:condition="cell-content()=1"/> -->')), []);
+    const chartInComment = '<!-- <manifest:file-entry manifest:full-path="Object 1/" manifest:media-type="application/vnd.oasis.opendocument.chart"/> -->';
+    assert.deepEqual(odsDroppedFeatures(["content.xml"], texts("<![CDATA[<table:data-pilot-table/>]]>", chartInComment)), []);
   });
 
   it("does not take a number format's sections, a one-cell span or an unprotected sheet for features", () => {

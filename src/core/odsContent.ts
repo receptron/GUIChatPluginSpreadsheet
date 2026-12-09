@@ -3,7 +3,7 @@
 // SheetJS places cells (a row or cell repeated covers that many rows or columns). Pure: the part's text in.
 
 import { odsCellText } from "./odsCellText";
-import { withoutXmlComments } from "./xmlComments";
+import { plainXmlMarkup } from "./xmlLexical";
 import { odsDateSerial } from "./odsDate";
 import { decodedXml } from "./xlsxDataTableImport";
 import { xmlElements } from "./xmlElements";
@@ -174,7 +174,7 @@ function step(walk: Walk, text: string, tag: Tag, hiding: ReadonlySet<string>): 
 
 /** Each table of `content` (an .ods file's content.xml) in order, with its hidden flag and stored cells. */
 export function odsTables(content: string): OdsTable[] {
-  const text = withoutXmlComments(content);
+  const text = plainXmlMarkup(content);
   const hiding = hidingStyles(text);
   const walk: Walk = { tables: [], row: -1, col: -1, rows: 1, open: null };
   [...text.matchAll(ELEMENT)].forEach((match) => {

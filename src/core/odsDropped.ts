@@ -2,7 +2,7 @@
 // manifest, and the markup of content.xml, so the reply can tell the agent what opening the file left behind.
 // Pure; the order and the wording follow the .xlsx list (xlsxDropped.ts).
 
-import { withoutXmlComments } from "./xmlComments";
+import { plainXmlMarkup } from "./xmlLexical";
 import { xmlElements } from "./xmlElements";
 
 const CONTENT = "content.xml";
@@ -32,8 +32,8 @@ const CONTENT_FEATURES: readonly { feature: string; markup: RegExp; maps?: RegEx
 /** The features the package holds that a workbook here does not keep, in a fixed order. `parts` are its part
  *  names; `partText` gives a part's text. */
 export function odsDroppedFeatures(parts: readonly string[], partText: (part: string) => string): string[] {
-  const manifest = partText(MANIFEST);
-  const content = withoutXmlComments(partText(CONTENT));
+  const manifest = plainXmlMarkup(partText(MANIFEST));
+  const content = plainXmlMarkup(partText(CONTENT));
   const byPart = PART_FEATURES.filter(
     ({ part, manifest: entry }) => (part !== undefined && parts.some((name) => part.test(name))) || (entry !== undefined && entry.test(manifest)),
   ).map(({ feature }) => feature);
