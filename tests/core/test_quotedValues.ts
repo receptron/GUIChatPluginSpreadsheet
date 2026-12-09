@@ -7,6 +7,8 @@ import { withAxisChange } from "../../src/core/axisEdit.js";
 import { xlsxImportNote } from "../../src/core/xlsxImportNote.js";
 import { hostContext, memoryFiles } from "./memoryFiles.js";
 import { executeSpreadsheetDispatch } from "../../src/core/dispatch.js";
+import { pluginCore } from "../../src/core/plugin.js";
+import type { SpreadsheetEditArgs } from "../../src/core/types.js";
 
 // A reply quotes back what was written, so a long value written anywhere must not make it long.
 const LONG_LENGTH = 5_000;
@@ -28,6 +30,7 @@ const longNamed = (extra: Record<string, unknown>, data: unknown = DATA): Record
 const LONG_CELL = (cell: string): string => `'${LONG}'!${cell}`;
 
 const REPLIES: [string, Record<string, unknown>][] = [
+  ["a data table that cannot be read on a long-named sheet", { sheets: longNamed({ dataTables: [5] }) }],
   ["a style problem on a long-named sheet", { sheets: longNamed({}, [[{ v: 1, s: { color: "teal-ish" } }]]) }],
   ["a conditional-format problem on a long-named sheet", { sheets: longNamed({ conditionalFormats: [rule({ type: "nope" })] }) }],
   ["a pivot problem on a long-named sheet", { sheets: longNamed({ pivots: [{ ...PIVOT, source: LONG_CELL("A1:B2"), rows: ["missing"] }] }) }],
@@ -152,4 +155,32 @@ describe("a long value written is quoted back cut short", () => {
       return true;
     });
   });
+});
+
+const SAVED = "artifacts/spreadsheets/2026/12/00112233445566aa.json";
+/** An edit of a saved one-sheet workbook `S`, at `path`, with `extra` arguments. */
+const editCall = async (edits: unknown[], extra: Partial<SpreadsheetEditArgs> = {}, path: string = SAVED): Promise<string> => {
+  const files = memoryFiles({ [SAVED.slice("artifacts/".length)]: JSON.stringify([{ name: "S", data: DATA }]) });
+  const args: SpreadsheetEditArgs = { title: "T", path, edits: [], ...extra };
+  Object.assign(args, { edits });
+  try {
+    return (await pluginCore.execute(hostContext(files), args)).message;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+};
+const EDITS: [string, () => Promise<string>][] = [
+  ["a sheet added with a long name", () => editCall([{ op: "addSheet", name: LONG, rows: [[{ v: 1 }]] }])],
+  ["a sheet renamed to a long name", () => editCall([{ op: "renameSheet", sheet: "S", name: LONG }])],
+  ["a cell that is no cell", () => editCall([{ op: "set", cell: LONG, v: 1 }])],
+  ["a cell on a missing long-named sheet", () => editCall([{ op: "set", cell: LONG_CELL("A1"), v: 1 }])],
+  ["rows written from a range", () => editCall([{ op: "setRows", cell: `A1:${LONG}`, rows: [[{ v: 1 }]] }])],
+  ["rows appended to a missing long-named sheet", () => editCall([{ op: "appendRows", sheet: LONG, rows: [[{ v: 1 }]] }])],
+  ["a missing long-named sheet deleted", () => editCall([{ op: "deleteSheet", sheet: LONG }])],
+  ["a stale long baseVersion", () => editCall([{ op: "set", cell: "S!A1", v: 1 }], { baseVersion: LONG })],
+  ["a long path with no saved workbook", () => editCall([{ op: "set", cell: "S!A1", v: 1 }], {}, `artifacts/spreadsheets/${LONG}.json`)],
+];
+
+describe("an edit of a saved workbook quotes a long value back cut short", () => {
+  EDITS.forEach(([label, run]) => it(label, async () => assertBounded(await run())));
 });
