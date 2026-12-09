@@ -1,5 +1,6 @@
 // Elements of an XML text found by a scan that stays linear on malformed input: a lazy "anything up to the
-// closing tag" pattern rescans the rest of the text from every opening tag left unclosed. Pure.
+// closing tag" pattern, or a search for it from each opening tag, rescans the rest of the text from every opening
+// tag left unclosed, so every closing tag is found in one pass first. Pure.
 
 /** One element: its name and attribute text, where it starts and ends in the text, and where its content does. */
 export interface XmlElement {
@@ -14,24 +15,46 @@ export interface XmlElement {
 // The rest of an opening tag: attributes (a value holds no `<`, as XML requires), then `>` or `/>`.
 const OPENING_TAG_REST = String.raw`(?=[\s/>])((?:\s+[\w.:-]+\s*=\s*(?:"[^"<]*"|'[^'<]*'))*)\s*(\/?)>`;
 
+/** Where each closing tag of a name matching `names` starts, by name, in order: one pass over `text`. */
+function closingTags(text: string, names: string): Map<string, number[]> {
+  const byName = new Map<string, number[]>();
+  for (const match of text.matchAll(new RegExp(`</(${names})>`, "g"))) {
+    const name = match[1] ?? "";
+    const places = byName.get(name);
+    if (places === undefined) byName.set(name, [match.index]);
+    else places.push(match.index);
+  }
+  return byName;
+}
+
+/** Finds, for each name, the first closing tag at or after a place; places asked for a name only move forward. */
+function closingFinder(text: string, names: string): (name: string, from: number) => number {
+  const byName = closingTags(text, names);
+  const next = new Map<string, number>();
+  return (name, from) => {
+    const places = byName.get(name) ?? [];
+    let index = next.get(name) ?? 0;
+    while (index < places.length && (places[index] ?? 0) < from) index += 1;
+    next.set(name, index);
+    return places[index] ?? -1;
+  };
+}
+
 /** Each element whose qualified name matches `names` (a pattern source), in order, an element's content skipped
  *  once found; an element never closed is left out, and so is each later one of its name. */
 export function xmlElements(text: string, names: string): XmlElement[] {
   const opening = new RegExp(`<(${names})${OPENING_TAG_REST}`, "g");
-  const unclosed = new Set<string>();
+  const closingAfter = closingFinder(text, names);
   const found: XmlElement[] = [];
   for (let match = opening.exec(text); match !== null; match = opening.exec(text)) {
     const [whole, name = "", attributes = "", slash = ""] = match;
-    const contentStart = match.index + whole.length;
-    const closing = `</${name}>`;
-    const contentEnd = slash === "/" || unclosed.has(name) ? -1 : text.indexOf(closing, contentStart);
     const start = match.index;
-    if (slash === "/") found.push({ name, attributes, start, end: contentStart, contentStart, contentEnd: contentStart });
-    else if (contentEnd < 0) unclosed.add(name);
-    else {
-      found.push({ name, attributes, start, end: contentEnd + closing.length, contentStart, contentEnd });
-      opening.lastIndex = contentEnd + closing.length;
-    }
+    const contentStart = start + whole.length;
+    const contentEnd = slash === "/" ? contentStart : closingAfter(name, contentStart);
+    if (contentEnd < 0) continue;
+    const end = slash === "/" ? contentStart : contentEnd + `</${name}>`.length;
+    found.push({ name, attributes, start, end, contentStart, contentEnd });
+    opening.lastIndex = end;
   }
   return found;
 }

@@ -92,9 +92,12 @@ describe("correctedOdsWorkbook: SheetJS's reading corrected from content.xml", (
 });
 
 describe("correctedOdsWorkbook at scale", () => {
-  // A lookup that searched every repeated block for every cell took quadratic time here.
-  const ROWS = 100_000;
-  it("corrects many repeated blocks in one pass", { timeout: 60_000 }, () => {
+  // A lookup that searched every repeated block for every cell took quadratic time here. The time is asserted, as a
+  // test's timeout cannot stop code that never yields.
+  const ROWS = 200_000;
+  const TIME_LIMIT_MS = 40_000;
+  it("corrects many repeated blocks in one pass", () => {
+    const started = performance.now();
     const cells = Array.from({ length: ROWS }, (_, index) => ({ row: 2 * index, col: 0, rows: 2, cols: 1, formula: "of:=[.B1]" }));
     const sheet = Object.fromEntries(Array.from({ length: 2 * ROWS }, (_, row) => [`A${row + 1}`, { t: "n", v: 1, f: "B1" }]));
     const { workbook, unreadable } = correctedOdsWorkbook({ SheetNames: ["S"], Sheets: { S: sheet } }, [
@@ -102,6 +105,7 @@ describe("correctedOdsWorkbook at scale", () => {
     ]);
     assert.equal(unreadable, 0);
     assert.deepEqual(workbook.Sheets["S"]?.[`A${2 * ROWS}`], { t: "n", v: 1, f: "B1" });
+    assert.ok(performance.now() - started < TIME_LIMIT_MS, `took ${performance.now() - started} ms`);
   });
 
   it("visits at most the cell budget, whatever spans a table that skipped the count check claims", () => {

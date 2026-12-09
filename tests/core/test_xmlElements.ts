@@ -36,4 +36,15 @@ describe("xmlElements: elements by name, found in one pass", () => {
     const REPEATS = 200_000;
     ["<b ", "<b>", '<b a="', "<b a='1'"].forEach((unit) => assert.deepEqual(xmlElements(unit.repeat(REPEATS), "b"), []));
   });
+
+  // A search for each name's closing tag from each opener takes minutes here; one pass takes well under a second.
+  // The time is asserted, as a test's timeout cannot stop code that never yields.
+  it("stays linear over openers of many different names that never close", () => {
+    const NAMES = 100_000;
+    const TIME_LIMIT_MS = 15_000;
+    const text = Array.from({ length: NAMES }, (_, index) => `<p${index}:style style:family="table">`).join("");
+    const started = performance.now();
+    assert.equal(xmlElements(`${text}<s:style></s:style>`, String.raw`(?:[\w.-]+:)?style`).length, 1);
+    assert.ok(performance.now() - started < TIME_LIMIT_MS, `took ${performance.now() - started} ms`);
+  });
 });
