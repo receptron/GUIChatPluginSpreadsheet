@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
 import { xlsxBytes } from "../../src/vue/excelDownload.js";
-import { autoFilterOf, filterBesideTables, sheetsAsWritten, withFilterColumnsXml } from "../../src/vue/xlsxAutoFilter.js";
+import { autoFilterOf, filterBesideTables, sheetsAsWritten, withAutoFilter, withFilterColumnsXml } from "../../src/vue/xlsxAutoFilter.js";
 import { csvFileOf } from "../../src/vue/csvDownload.js";
 import type { SheetData } from "../../src/engine/types.js";
 import { rewrittenPackage } from "../../src/vue/xlsxPackage.js";
@@ -39,6 +39,24 @@ describe("autoFilterOf", () => {
     assert.equal(autoFilterOf(texts, [], []), null);
     assert.equal(autoFilterOf(texts, [{ col: 5, shown: [] }], [])?.ref, "A1:F4");
     assert.equal(autoFilterOf([], [{ col: 0, shown: [] }], [])?.ref, "A1");
+  });
+});
+
+describe("withAutoFilter", () => {
+  it("marks the filter's rows hidden and leaves the layout's holes as holes", () => {
+    const layoutRows: XLSX.RowInfo[] = [];
+    layoutRows[1] = { hpt: 30 };
+    layoutRows[1_048_575] = { hidden: true };
+    const written = withAutoFilter({ "!ref": "A1:A4", "!rows": layoutRows }, { ref: "A1:A4", filters: [], hiddenRows: [1, 3] });
+    const rows = written["!rows"] ?? [];
+    assert.deepEqual(Object.keys(rows), ["1", "3", "1048575"]);
+    assert.deepEqual([rows[1], rows[3], rows[1_048_575]], [{ hpt: 30, hidden: true }, { hidden: true }, { hidden: true }]);
+    assert.deepEqual(written["!autofilter"], { ref: "A1:A4" });
+  });
+
+  it("writes no range for hidden rows alone, and no rows where there were none", () => {
+    const written = withAutoFilter({ "!ref": "A1:A2" }, { ref: null, filters: [], hiddenRows: [] });
+    assert.deepEqual([written["!autofilter"], written["!rows"]], [undefined, []]);
   });
 });
 

@@ -197,7 +197,7 @@ describe("the Excel download opened again", () => {
     assert.deepEqual(openingHidden(sheets, 0), [1, 2, 3, 4]);
   });
 
-  it("keeps a row hidden by hand that the filter keeps", async () => {
+  it("keeps a row hidden by hand that the filter keeps, and one past the data", async () => {
     const sheet: SpreadsheetSheet = {
       ...SALES,
       rows: [
@@ -206,8 +206,11 @@ describe("the Excel download opened again", () => {
       ],
     };
     const { sheets } = await opened(downloaded([sheet]));
-    assert.deepEqual(sheets[0]?.rows, [{ row: "2", hidden: true }]);
-    assert.deepEqual(openingHidden(sheets, 0), [1, 2, 4]);
+    assert.deepEqual(sheets[0]?.rows, [
+      { row: "2", hidden: true },
+      { row: "9", hidden: true },
+    ]);
+    assert.deepEqual(openingHidden(sheets, 0), [1, 2, 4, 8]);
   });
 });
 
