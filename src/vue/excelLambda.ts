@@ -1,6 +1,6 @@
 /**
  * A named LAMBDA as an Excel file stores it: `_xlfn.LAMBDA(_xlpm.x,_xlpm.x*2)`, each parameter, where it is declared
- * and wherever it is read, under `_xlpm.`. Only a LAMBDA whose parameters are plain names and whose body Excel reads as
+ * and wherever it is read, under `_xlpm.`. Only a LAMBDA whose parameters are plain names Excel takes and whose body Excel reads as
  * this engine does (excelFormulaAllowlist.ts) is written; the engine's own optional `[y]` parameters never parse here. Pure.
  */
 
@@ -9,8 +9,12 @@ import { withLeavesMapped, type FormulaNode, type NameNode } from "./excelFormul
 
 const PARAMETER_PREFIX = "_xlpm.";
 
-// Excel refuses `R` and `C` as names, reading them as the current row and column in R1C1.
-const R1C1_LETTERS = new Set(["R", "C"]);
+// Excel refuses a name it could read as an R1C1 reference (`R`, `C`, `RC`, `R1C`, `R2C3`), and a LAMBDA parameter
+// with a period in it.
+const R1C1_LIKE = /^(?:R\d*(?:C\d*)?|C\d*)$/i;
+
+/** Whether Excel takes `name` (as written) as a LAMBDA parameter. */
+const isExcelParameter = (name: string): boolean => !R1C1_LIKE.test(name) && !name.includes(".");
 
 /** The parameters of a LAMBDA: the names before its last argument, each a plain name, none twice. */
 function parametersOf(args: readonly FormulaNode[]): NameNode[] | null {
@@ -18,7 +22,7 @@ function parametersOf(args: readonly FormulaNode[]): NameNode[] | null {
   const names = declared.filter((node): node is NameNode => node.kind === "name" && node.sheet === undefined);
   const keys = new Set(names.map((node) => node.name.toUpperCase()));
   const plain = names.length === declared.length && keys.size === names.length;
-  return plain && ![...keys].some((key) => R1C1_LETTERS.has(key)) ? names : null;
+  return plain && names.every((node) => isExcelParameter(node.name)) ? names : null;
 }
 
 /** `node` under `_xlpm.` when it is a plain name of `parameters` (upper-case). */

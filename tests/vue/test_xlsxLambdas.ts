@@ -65,11 +65,13 @@ describe("named LAMBDAs in a download", () => {
     const names = [
       { name: "Rate", refersTo: "0.5" },
       { name: "Twice", refersTo: "=LAMBDA(rate, rate*2)" },
+      { name: "AddUp", refersTo: "=LAMBDA(rows, rcount, rows+rcount)" },
       { name: "Scaled", refersTo: "=LAMBDA(x, x*Rate+A1)" },
     ];
     assert.deepEqual(writtenOf([named("S", DATA, names)]), [
       "Rate = 0.5",
       "Twice = _xlfn.LAMBDA(_xlpm.rate,_xlpm.rate*2)",
+      "AddUp = _xlfn.LAMBDA(_xlpm.rows,_xlpm.rcount,_xlpm.rows+_xlpm.rcount)",
       "Scaled = _xlfn.LAMBDA(_xlpm.x,_xlpm.x*Rate+S!$A$1)",
     ]);
   });
@@ -80,6 +82,9 @@ describe("named LAMBDAs in a download", () => {
       { name: "WithLet", refersTo: "=LAMBDA(x, LET(y, x, y))" },
       { name: "Nested", refersTo: "=LAMBDA(x, LAMBDA(y, y)(x))" },
       { name: "RowLetter", refersTo: "=LAMBDA(r, r+1)" },
+      { name: "RowColumn", refersTo: "=LAMBDA(R1C, R1C+1)" },
+      { name: "Column2", refersTo: "=LAMBDA(c2, c2+1)" },
+      { name: "Dotted", refersTo: "=LAMBDA(foo.bar, foo.bar+1)" },
       { name: "Twice", refersTo: "=LAMBDA(x, x, 1)" },
       { name: "CallsParameter", refersTo: "=LAMBDA(f, f(1))" },
       { name: "Recursive", refersTo: "=LAMBDA(n, IF(n<1, 0, Recursive(n-1)))" },
