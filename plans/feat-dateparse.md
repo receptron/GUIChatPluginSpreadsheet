@@ -28,7 +28,7 @@ with the pattern CPython's `_strptime` compiles for it, so the reading is strpti
 | `m`, `mm` after an hour / before a second | `%M` | |
 | `s`, `ss` | `%S` | 0–59 (strptime's 60 and 61 fail in `datetime`) |
 | `.0`… after seconds | `.%f` | one to six digits |
-| `AM/PM`, `A/P` | `%p` | any case |
+| `AM/PM`, `A/P`, `上午/下午` | `%p` | any case; the meridiems TEXT writes |
 | text, quoted text, `\x` | literal | any case; a space matches one or more spaces |
 
 Anything else the reader can read (era, Buddhist year, elapsed `[h]`, a month initial `mmmmm`, a
