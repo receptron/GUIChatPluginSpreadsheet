@@ -15,7 +15,7 @@ Each sheet may carry three optional fields of its own, so the merges with siblin
   its dates in that order, so its texts need no crossing. A later change of that order leaves saved texts as they are
   (the reply names a kept value no row shows) rather than rewriting them.
 - `activeFilterView`: the name of the view the card opens with. It is the sheet's active filter: the one the
-  Excel download writes as autoFilter, and (once sheet layout #1101 is on main) the one whose hidden rows
+  Excel download writes as autoFilter, and (in a follow-up, see below) the one whose hidden rows
   SUBTOTAL and AGGREGATE leave out.
 - `slicers`: `[{ "column": "B", "title"? }]`, buttons above the sheet that filter that column.
 
@@ -34,8 +34,11 @@ A part that cannot be read is left out and named in the reply; a workbook is nev
 
 Excel leaves filtered-out rows out of SUBTOTAL with every function number (1–11 and 101–111) and out of
 AGGREGATE only with the options that leave hidden rows out (1, 3, 5, 7). The rule lives in its own pure file
-(`src/engine/filteredRows.ts`). It is wired into the calculation once #1101's hidden-row plumbing is on main;
-the rows are found from a calculation without the filter, so a total that reads its own column cannot loop.
+(`src/engine/filteredRows.ts`), its spans in the engine's `RowSpan`. #1101's hidden-row plumbing (#1182:
+`SheetData.hiddenRows`, `isRowHidden`) landed while this PR was in review. Wiring filtered rows into it runs through
+every calculation path (View, reply, downloads) with a second calculation pass, so it is a follow-up PR of its own
+rather than part of this one. There the rows are found from a calculation without the filter, so a total that reads
+its own column cannot loop. Until then SUBTOTAL and AGGREGATE count the rows a filter hides.
 
 ## Excel download
 
