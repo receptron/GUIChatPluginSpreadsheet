@@ -4,7 +4,7 @@
 import * as XLSX from "xlsx";
 import type { SpreadsheetSheet } from "../core/types";
 import { calculateSheet, normalizeData, type SheetData } from "../engine";
-import { toEngineSheet } from "../core/engineSheets";
+import { engineSheetsOf } from "../core/engineSheets";
 import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
 import { errorMessage as formatErrorMessage } from "../engine/guards";
 import { xlsxCells, type SheetForExport } from "./xlsxCells";
@@ -29,7 +29,10 @@ export interface DownloadOptions {
 }
 
 /** One sheet calculated twice, without and with display formatting, beside what it stores. */
-export function sheetForExport(sheet: SheetData, sheets: SheetData[], { customFunctions, preferDDMMYYYY }: DownloadOptions): SheetForExport {
+export function sheetForExport(sheet: SheetData, sheets: SheetData[], options: DownloadOptions): SheetForExport {
+  const { customFunctions } = options;
+  // The workbook's own date order, when it sets one, reads its dates as the calculation does.
+  const preferDDMMYYYY = sheet.preferDDMMYYYY ?? options.preferDDMMYYYY;
   const calculate = (skipFormatting: boolean) => calculateWith(customFunctions, () => calculateSheet(sheet, sheets, { skipFormatting, preferDDMMYYYY }));
   const raw = calculate(true);
   const exported = { stored: sheet.data, values: raw.data, shown: calculate(false).data, spills: raw.spills ?? [], preferDDMMYYYY };
@@ -39,7 +42,7 @@ export function sheetForExport(sheet: SheetData, sheets: SheetData[], { customFu
 /** `sheets` as a SheetJS workbook ready to write. */
 export function workbookForExcel(sheets: SpreadsheetSheet[], options: DownloadOptions): XLSX.WorkBook {
   const workbook = XLSX.utils.book_new();
-  const engineSheets: SheetData[] = sheets.map(toEngineSheet);
+  const engineSheets: SheetData[] = engineSheetsOf(sheets);
   engineSheets.forEach((sheet, index) => {
     const { cells, range } = xlsxCells(sheetForExport(sheet, engineSheets, options));
     const protect = protectionOf(sheets[index]) === null ? {} : { "!protect": sheetProtect(allowedActionsOf(sheets[index])) };
@@ -107,7 +110,7 @@ export function xlsxBytes(sheets: SpreadsheetSheet[], options: DownloadOptions):
 
 /** Each sheet's drawn data tables, in sheet order. */
 function drawnTables(sheets: SpreadsheetSheet[]): DataTable[][] {
-  const { drawn } = plannedTables(sheets.map(toEngineSheet));
+  const { drawn } = plannedTables(engineSheetsOf(sheets));
   return sheets.map((_, index) => drawn.filter((placed) => placed.sheet === index).map((placed) => placed.table));
 }
 
