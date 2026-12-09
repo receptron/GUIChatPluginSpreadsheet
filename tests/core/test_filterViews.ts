@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readSheetViews, storedView, viewColumn, type FilterView, type ViewSortDirection } from "../../src/core/filterViews.js";
+import type { ConditionOperator, ConditionTest, ViewCondition } from "../../src/core/filterCondition.js";
 import { pick, seededRandom, type Random } from "../engine/seededRandom.ts";
 
 describe("viewColumn", () => {
@@ -111,9 +112,20 @@ describe("readSheetViews", () => {
 const DIRECTIONS: readonly ViewSortDirection[] = ["ascending", "descending"];
 const TEXTS = ["", "West", "East", "1,000", "TRUE", "#N/A", 'a"b', "日本"];
 
+const OPERATORS: readonly ConditionOperator[] = ["=", "<>", "<", "<=", ">", ">="];
+const conditionTest = (random: Random): ConditionTest => ({ operator: pick(random, OPERATORS), value: pick(random, [...TEXTS, "20", "-1.5", "a*"]) });
+
+function generatedCondition(random: Random): ViewCondition {
+  const second = random() < 0.5 ? null : { join: pick(random, ["and", "or"] as const), test: conditionTest(random) };
+  return { first: conditionTest(random), second };
+}
+
 function generatedView(random: Random, index: number): FilterView {
   const columns = [...new Set(Array.from({ length: Math.floor(random() * 4) }, () => Math.floor(random() * 30)))];
-  const filters = columns.map((col) => ({ col, shown: [...new Set(Array.from({ length: Math.floor(random() * 4) }, () => pick(random, TEXTS)))] }));
+  const filters = columns.map((col) => {
+    const shown = [...new Set(Array.from({ length: Math.floor(random() * 4) }, () => pick(random, TEXTS)))];
+    return random() < 0.4 ? { col, shown, condition: generatedCondition(random) } : { col, shown };
+  });
   const sort = random() < 0.5 ? null : { col: Math.floor(random() * 30), direction: pick(random, DIRECTIONS) };
   return { name: `View ${index}`, filters, sort };
 }
@@ -127,6 +139,50 @@ describe("storedView", () => {
       assert.deepEqual(read.problems, [], `seed ${seed}`);
       assert.deepEqual(read.views[0], view, `seed ${seed}`);
     });
+  });
+});
+
+const filtersOf = (filters: unknown[]) => readSheetViews({ filterViews: [{ name: "V", filters }] });
+
+describe("a filter's condition", () => {
+  it("reads one test or two under and / or, a number value as its text, = when no operator is given, values optional", () => {
+    const read = filtersOf([
+      { column: "D", condition: { operator: ">", value: 20, and: { operator: "<=", value: "50" } } },
+      { column: "E", condition: { value: "a*", or: { operator: "<>", value: "" } }, values: [""] },
+    ]);
+    assert.deepEqual(read.problems, []);
+    assert.deepEqual(read.views[0]?.filters, [
+      { col: 3, shown: [], condition: { first: { operator: ">", value: "20" }, second: { join: "and", test: { operator: "<=", value: "50" } } } },
+      { col: 4, shown: [""], condition: { first: { operator: "=", value: "a*" }, second: { join: "or", test: { operator: "<>", value: "" } } } },
+    ]);
+    assert.deepEqual(storedView(read.views[0] ?? { name: "", filters: [], sort: null })["filters"], [
+      { column: "D", condition: { operator: ">", value: "20", and: { operator: "<=", value: "50" } } },
+      { column: "E", values: [""], condition: { operator: "=", value: "a*", or: { operator: "<>", value: "" } } },
+    ]);
+  });
+
+  it("leaves out and names a filter whose condition cannot be read, and still asks for values without one", () => {
+    const read = filtersOf([
+      { column: "A", condition: "> 20" },
+      { column: "B", condition: { operator: "contains", value: "x" } },
+      { column: "C", condition: { operator: ">", value: true } },
+      { column: "D", condition: { operator: ">", value: Number.POSITIVE_INFINITY } },
+      { column: "E", condition: { operator: ">", value: "1", and: { operator: "<" }, or: { operator: ">", value: "2" } } },
+      { column: "F", condition: { operator: ">", value: "1", and: "x" } },
+      { column: "G", condition: { operator: ">", value: "1" }, values: [1] },
+      { column: "H" },
+    ]);
+    assert.deepEqual(read.views[0]?.filters, []);
+    assert.deepEqual(read.problems, [
+      'filterViews entry 1: "V": column A: condition "> 20" is not { operator, value }',
+      'filterViews entry 1: "V": column B: condition operator "contains" is not one of = <> < <= > >=',
+      'filterViews entry 1: "V": column C: condition value true is not a text or a number',
+      'filterViews entry 1: "V": column D: condition value null is not a text or a number',
+      'filterViews entry 1: "V": column E: condition {"operator":">","value":"1","and":{"operator":"<"},"or":{"operator":">","value":"2"}} has both "and" and "or"',
+      'filterViews entry 1: "V": column F: condition "x" is not { operator, value }',
+      'filterViews entry 1: "V": values [1] of column G are not a list of texts',
+      'filterViews entry 1: "V": values missing of column H are not a list of texts',
+    ]);
   });
 });
 

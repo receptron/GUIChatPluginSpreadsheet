@@ -26,10 +26,41 @@ describe("withFilteredRows", () => {
     assert.deepEqual(withFilteredRows([], [new Set([1])]), []);
   });
 
-  it("keeps a sheet's hand-hidden rows beside its filtered ones, and drops what is no row", () => {
-    const [sheet] = withFilteredRows([{ ...bare("A"), hiddenRows: [{ first: 4, last: 4 }] }], [[-1, 2.5, 6]]);
-    assert.deepEqual(sheet?.hiddenRows, [{ first: 4, last: 4 }]);
-    assert.deepEqual(sheet?.filteredRows, [{ first: 6, last: 6 }]);
+  it("counts a sheet's hand-hidden rows below the header as filtered while it filters, and drops what is no row", () => {
+    const hiddenRows = [
+      { first: 0, last: 0 },
+      { first: 4, last: 4 },
+    ];
+    const [sheet] = withFilteredRows([{ ...bare("A"), hiddenRows }], [[-1, 2.5, 6]]);
+    assert.deepEqual(sheet?.hiddenRows, hiddenRows);
+    assert.deepEqual(sheet?.filteredRows, [
+      { first: 4, last: 4 },
+      { first: 6, last: 6 },
+    ]);
+    assert.deepEqual(withFilteredRows([{ ...bare("A"), hiddenRows }], [[]])[0]?.filteredRows, [{ first: 4, last: 4 }]);
+  });
+
+  it("leaves a sheet without a filter as it was, whatever it hides by hand, for generated sheets", () => {
+    const seed = 1346;
+    const random = seededRandom(seed);
+    Array.from({ length: 200 }).forEach(() => {
+      const hiddenRows = Array.from({ length: Math.floor(random() * 4) }, () => {
+        const first = Math.floor(random() * 10);
+        return { first, last: first + Math.floor(random() * 3) };
+      });
+      const sheets = [{ ...bare("A"), hiddenRows }, bare("B")];
+      const filtered = withFilteredRows(sheets, [undefined, undefined]);
+      assert.ok(
+        filtered.every((sheet, index) => sheet === sheets[index]),
+        `seed ${seed}`,
+      );
+      const rows = new Set(Array.from({ length: Math.floor(random() * 4) }, () => Math.floor(random() * 12)));
+      const [withFilter] = withFilteredRows(sheets, [rows]);
+      Array.from({ length: 16 }, (_, row) => row).forEach((row) => {
+        const expected = rows.has(row) || (row > 0 && isRowHiddenIn(hiddenRows, row));
+        assert.equal(isRowHiddenIn(withFilter?.filteredRows, row), expected, `seed ${seed}, row ${row}`);
+      });
+    });
   });
 
   it("filters exactly the rows it is given, for generated sets", () => {
@@ -48,10 +79,14 @@ describe("rowsFilteredOut", () => {
   it("matches each sheet's filters against its texts, reading the texts only of a sheet with filters", () => {
     const read: number[] = [];
     const texts = [["Region"], ["West"], ["East"], ["West"]];
-    const rows = rowsFilteredOut([[{ col: 0, shown: ["West"] }], [], [{ col: 0, shown: [] }]], (index) => {
-      read.push(index);
-      return texts;
-    });
+    const rows = rowsFilteredOut(
+      [[{ col: 0, shown: ["West"] }], [], [{ col: 0, shown: [] }]],
+      (index) => {
+        read.push(index);
+        return texts;
+      },
+      () => [],
+    );
     assert.deepEqual(rows, [new Set([2]), undefined, new Set([1, 2, 3])]);
     assert.deepEqual(read, [0, 2]);
   });

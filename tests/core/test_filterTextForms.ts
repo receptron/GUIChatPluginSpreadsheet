@@ -58,9 +58,16 @@ describe("filtersInForm", () => {
         .map((row) => row[0] ?? "");
       const filter = [{ col: 0, shown: [...new Set([...kept, pick(random, ["", "none"])])] }];
       const saved = filtersInForm(filter, dayFirst, monthFirst);
-      assert.deepEqual(rowsHiddenByFilters(monthFirst, saved), rowsHiddenByFilters(dayFirst, filter), `round ${round}`);
+      assert.deepEqual(rowsHiddenByFilters(monthFirst, saved, []), rowsHiddenByFilters(dayFirst, filter, []), `round ${round}`);
       assert.deepEqual(filtersInForm(saved, monthFirst, dayFirst), filter, `round ${round}`);
     });
+  });
+
+  it("carries a condition as it is, which reads values and not texts", () => {
+    const condition = { first: { operator: ">=" as const, value: "45658" }, second: null };
+    const workbook = [["Date"], ["01/02/2025"]];
+    const card = [["Date"], ["02/01/2025"]];
+    assert.deepEqual(filtersInForm([{ col: 0, shown: ["01/02/2025"], condition }], workbook, card), [{ col: 0, shown: ["02/01/2025"], condition }]);
   });
 
   it("keeps every row a text keeps when a typed text and a date read alike in one form", () => {
@@ -68,7 +75,7 @@ describe("filtersInForm", () => {
     const card = [["Date"], ["03/04/2025"], ["04/03/2025"], ["12/01/2025"]];
     const onCard = filtersInForm([{ col: 0, shown: ["03/04/2025"] }], workbook, card);
     assert.deepEqual(onCard, [{ col: 0, shown: ["03/04/2025", "04/03/2025"] }]);
-    assert.deepEqual([...rowsHiddenByFilters(card, onCard)], [3]);
+    assert.deepEqual([...rowsHiddenByFilters(card, onCard, [])], [3]);
   });
 
   it("never hides in the other form a row the filter keeps, typed texts and dates mixed (generated)", () => {
@@ -91,8 +98,8 @@ describe("filtersInForm", () => {
             .map((row) => row[0] ?? ""),
         },
       ];
-      const hiddenTo = rowsHiddenByFilters(to, filtersInForm(filter, from, to));
-      [...hiddenTo].forEach((row) => assert.ok(rowsHiddenByFilters(from, filter).has(row), `round ${round}: row ${row}`));
+      const hiddenTo = rowsHiddenByFilters(to, filtersInForm(filter, from, to), []);
+      [...hiddenTo].forEach((row) => assert.ok(rowsHiddenByFilters(from, filter, []).has(row), `round ${round}: row ${row}`));
     });
   });
 });
