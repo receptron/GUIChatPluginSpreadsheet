@@ -61,9 +61,9 @@ function layoutEntries(layout: SheetLayout, ref: string): Pick<XLSX.WorkSheet, "
 export function workbookForExcel(sheets: SpreadsheetSheet[], options: DownloadOptions): XLSX.WorkBook {
   const workbook = XLSX.utils.book_new();
   const engineSheets: SheetData[] = engineSheetsOf(sheets);
-  const { names, seen } = writtenNames(engineSheets);
+  const { names, seen, lambdas } = writtenNames(engineSheets);
   engineSheets.forEach((sheet, index) => {
-    const { cells, range } = xlsxCells({ ...sheetForExport(sheet, engineSheets, options), definedNames: seen[index] });
+    const { cells, range } = xlsxCells({ ...sheetForExport(sheet, engineSheets, options), definedNames: seen[index], lambdaNames: lambdas[index] });
     // Notes first: one past the data grows the range, and the layout covers the columns and rows it reaches.
     const noted = withNotes({ ...cells, "!ref": range ?? "A1" }, readCellNotes(sheets[index]?.notes).notes);
     const layout = layoutEntries(readSheetLayout(sheets[index] ?? {}).layout, noted["!ref"] ?? "A1");

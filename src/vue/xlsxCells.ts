@@ -36,6 +36,8 @@ export interface SheetForExport {
   arrayFormulas?: readonly string[];
   /** The upper-case spellings of the defined names the file writes that this sheet's formulas see (xlsxNames.ts). */
   definedNames?: ReadonlySet<string>;
+  /** Those of `definedNames` that are LAMBDAs, which the sheet's formulas may only call. */
+  lambdaNames?: ReadonlySet<string>;
 }
 
 /** Where a sheet's formulas answer: each table by the cells it covers, and each array formula's range by its top-left cell; and the defined names they may keep. */
@@ -43,6 +45,7 @@ interface AnswerAreas {
   tables: ReadonlyMap<string, SpillArea>;
   arrays: ReadonlyMap<string, string>;
   definedNames?: ReadonlySet<string>;
+  lambdaNames?: ReadonlySet<string>;
 }
 
 // The error codes an .xlsx stores (MS-XLS BErr); other errors (#SPILL!, #CALC!, Sheets' #ERROR!)
@@ -127,7 +130,7 @@ function spillIndex(spills: readonly SpillArea[]): ReadonlyMap<string, SpillArea
 
 /** The formula a cell holds, as Excel stores it, with the range it answers into: an array formula's (no `D`), or a dynamic one's. */
 function storedFormulaAt(formula: string | null, areas: AnswerAreas, row: number, col: number): { f: string; F: string; D?: true } | null {
-  const f = formula === null ? null : excelStoredFormula(formula, { definedNames: areas.definedNames });
+  const f = formula === null ? null : excelStoredFormula(formula, { definedNames: areas.definedNames, lambdaNames: areas.lambdaNames });
   if (f === null) return null;
   const arrayRange = areas.arrays.get(`${row},${col}`);
   if (arrayRange !== undefined) return { f, F: arrayRange };
@@ -157,7 +160,12 @@ export function xlsxCells(sheet: SheetForExport): { cells: Record<string, XlsxCe
   const rows = Math.max(sheet.stored.length, sheet.values.length);
   const width = (row: number): number => Math.max(sheet.stored[row]?.length ?? 0, sheet.values[row]?.length ?? 0);
   const tables = spillIndex(sheet.spills);
-  const answerAreas = { tables, arrays: writtenArrayRanges(sheet.stored, sheet.arrayFormulas, sheet.spills), definedNames: sheet.definedNames };
+  const answerAreas = {
+    tables,
+    arrays: writtenArrayRanges(sheet.stored, sheet.arrayFormulas, sheet.spills),
+    definedNames: sheet.definedNames,
+    lambdaNames: sheet.lambdaNames,
+  };
   const entries = Array.from({ length: rows }, (_, row) =>
     Array.from({ length: width(row) }, (__, col) => ({ row, col, cell: xlsxCellAt(sheet, answerAreas, row, col) })),
   ).flat();
