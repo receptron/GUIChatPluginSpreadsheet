@@ -173,4 +173,14 @@ describe("xlsxBytes with an active filter", () => {
     assert.ok(validation > 0, "validation written");
     assert.ok(xml.indexOf("</autoFilter>") > 0 && xml.indexOf("</autoFilter>") < validation, "autoFilter before dataValidations");
   });
+
+  it("writes the filter's database name beside the workbook's own defined names", () => {
+    const named: SpreadsheetSheet = { ...SALES, names: [{ name: "Amounts", refersTo: "=Sales!$B$2:$B$4" }] };
+    const read = XLSX.read(xlsxBytes([named], { ...OPTIONS, filters: [[{ col: 0, shown: ["West"] }]] }), { type: "array" });
+    const names = read.Workbook?.Names ?? [];
+    assert.match(names.find((name) => name.Name === "Amounts")?.Ref ?? "", /Sales!\$B\$2:\$B\$4/);
+    assert.match(names.find((name) => name.Name === "_xlnm._FilterDatabase")?.Ref ?? "", /Sales!\$A\$1:\$B\$5/);
+    assert.equal(names.filter((name) => name.Name === "_xlnm._FilterDatabase").length, 1);
+    assert.deepEqual(read.Sheets["Sales"]?.["!autofilter"], { ref: "A1:B5" });
+  });
 });
