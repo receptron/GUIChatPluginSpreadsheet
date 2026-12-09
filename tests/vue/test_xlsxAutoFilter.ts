@@ -165,4 +165,12 @@ describe("xlsxBytes with an active filter", () => {
     assert.deepEqual(sheet?.["!autofilter"], { ref: "A1:B5" });
     assert.equal(sheet?.["A2"]?.c?.[0]?.t, "Biggest region");
   });
+
+  it("writes a filter before the sheet's data validation, as the sheet part's schema orders them", () => {
+    const validated: SpreadsheetSheet = { ...SALES, validations: [{ range: "B2:B4", type: "wholeNumber", operator: ">=", value: 0 }] };
+    const xml = sheetXml(xlsxBytes([validated], { ...OPTIONS, filters: [[{ col: 0, shown: ["West"] }]] }), 0);
+    const validation = xml.indexOf("<dataValidations");
+    assert.ok(validation > 0, "validation written");
+    assert.ok(xml.indexOf("</autoFilter>") > 0 && xml.indexOf("</autoFilter>") < validation, "autoFilter before dataValidations");
+  });
 });
