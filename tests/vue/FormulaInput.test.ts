@@ -7,7 +7,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { parse } from "vue/compiler-sfc";
-import type { AttributeNode, DirectiveNode, ElementNode, TemplateChildNode } from "@vue/compiler-core";
+import type { AttributeNode, DirectiveNode, ElementNode, TemplateChildNode } from "./templateNodes";
 import { useMiniEditor } from "../../src/vue/useMiniEditor";
 import { useFormulaAssist } from "../../src/vue/useFormulaAssist";
 import { documentedFunctionNames, functionHelpFor } from "../../src/vue/functionCatalog";

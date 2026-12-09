@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createSSRApp, h, ref } from "vue";
 import { renderToString } from "vue/server-renderer";
 import { parse } from "vue/compiler-sfc";
-import type { ElementNode, TemplateChildNode } from "@vue/compiler-core";
+import type { ElementNode, TemplateChildNode } from "./templateNodes";
 import { readFileSync } from "node:fs";
 import View from "../../src/vue/View.vue";
 import en from "../../src/lang/en";
