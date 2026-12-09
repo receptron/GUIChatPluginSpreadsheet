@@ -51,15 +51,16 @@ export const samples: ToolSample[] = [
         {
           name: "Calculator",
           data: [
-            [{ v: "Loan Amount" }, { v: 250000, f: "$#,##0" }],
-            [{ v: "Interest Rate" }, { v: 0.065, f: "0.00%" }],
-            [{ v: "Term (Years)" }, { v: 30 }],
-            [{ v: "" }, { v: "" }],
-            [{ v: "Monthly Payment" }, { v: "=PMT(B2/12, B3*12, -B1)", f: "$#,##0.00" }],
+            [{ v: "Loan Amount" }, { v: 250000, f: "$#,##0" }, { v: "" }, { v: "Rate" }, { v: "=B5", f: "$#,##0.00" }],
+            [{ v: "Interest Rate" }, { v: 0.065, f: "0.00%" }, { v: "" }, { v: 0.05, f: "0.00%" }, { v: "", f: "$#,##0.00" }],
+            [{ v: "Term (Years)" }, { v: 30 }, { v: "" }, { v: 0.06, f: "0.00%" }, { v: "", f: "$#,##0.00" }],
+            [{ v: "" }, { v: "" }, { v: "" }, { v: 0.07, f: "0.00%" }, { v: "", f: "$#,##0.00" }],
+            [{ v: "Monthly Payment" }, { v: "=PMT(B2/12, B3*12, -B1)", f: "$#,##0.00" }, { v: "" }, { v: 0.08, f: "0.00%" }, { v: "", f: "$#,##0.00" }],
             [{ v: "Total Interest" }, { v: "=B5*B3*12-B1", f: "$#,##0.00" }],
           ],
           // The three inputs stay editable; the payment formulas are locked.
           protection: { unlocked: ["B1:B3"] },
+          dataTables: [{ range: "D1:E5", columnInput: "B2" }],
         },
       ],
     },
