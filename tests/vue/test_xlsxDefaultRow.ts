@@ -194,9 +194,8 @@ describe("the download with a default row", () => {
   });
 
   it("writes a lone far cell inside a sized default row without a row element for each row before it", () => {
-    const data: unknown[][] = [[1]];
-    data[EXCEL_ROWS - 1] = [2];
-    const sheet = { name: "S", data: Array.from(data, (row) => row ?? []), rows: [{ row: "1:1048576", height: 40 }] };
+    const data = Array.from({ length: EXCEL_ROWS }, (_unused, index) => (index === 0 ? [1] : index === EXCEL_ROWS - 1 ? [2] : []));
+    const sheet = { name: "S", data, rows: [{ row: "1:1048576", height: 40 }] };
     const xml = sheetXmlOf(xlsxBytes([sheet], options));
     assert.match(xml, /<sheetFormatPr defaultRowHeight="30" customHeight="1"\/>/);
     assert.equal((xml.match(/<row /g) ?? []).length, 2);
