@@ -112,6 +112,20 @@ describe("readableXlsStream against files built to make SheetJS's reading take t
     assert.ok(opened.elapsed_ms < ELAPSED_LIMIT_MS, `${opened.elapsed_ms} ms`);
   });
 
+  it("counts array formulas and formula cells per sheet, as SheetJS scans each sheet's own arrays", () => {
+    const side = Math.floor(Math.sqrt(MAX_ARRAY_LOOKUPS));
+    const sheetBof = record(0x0809, [...u16(0x0600), ...u16(0x0010), ...Array.from({ length: 12 }, () => 0)]);
+    const sheet = [
+      ...sheetBof,
+      ...Array.from({ length: side }, (_, index) => arrayRecord(60000, index % 200, ptgInt(1))).flat(),
+      ...formulaRecords(side),
+      ...record(0x000a, []),
+    ];
+    const globals = [...record(0x0809, [...u16(0x0600), ...u16(0x0005), ...Array.from({ length: 12 }, () => 0)]), ...record(0x000a, [])];
+    assert.ok("readable" in readableXlsStream(Uint8Array.from([...globals, ...sheet, ...sheet])));
+    assert.match(refusalOf(Uint8Array.from([...globals, ...sheet.slice(0, -4), ...sheet.slice(sheetBof.length)])), /array formulas/);
+  });
+
   it("refuses records split into more pieces than a workbook of the largest size holds", () => {
     const pieces = 100_000;
     const continued = new Uint8Array(pieces * 14);
