@@ -145,6 +145,18 @@ describe("useFilterViews when the rows shown change while a save is on its way",
   });
 });
 
+describe("useFilterViews after a tab edit", () => {
+  it("opens the sheet the edit leaves at the same position with its own view, as deleting the first sheet does", async () => {
+    const view = harness([ORDERS, PLAIN]);
+    view.views.reopen(true);
+    view.resolvedSheets.value = [PLAIN];
+    await nextTick();
+    assert.equal(view.views.picked.value, null);
+    assert.equal(view.filters.value.size, 0);
+    assert.equal(view.sortState.value, null);
+  });
+});
+
 describe("useFilterViews when the sheet changes while a save is on its way", () => {
   it("leaves the other sheet's picker alone", async () => {
     const view = harness([ORDERS, PLAIN]);

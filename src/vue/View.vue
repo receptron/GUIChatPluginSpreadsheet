@@ -536,6 +536,8 @@ const {
     sheetTabProblem.value = "";
     // Adding, renaming, deleting or moving a sheet changes the workbook's shape, which no cell step can undo.
     editHistory.clear();
+    // The tab shown after the edit may be another sheet at the same position, which opens with its own view.
+    reopenViews(true);
   },
 });
 const refusal = (problem: string | null): string => (problem === null ? "" : t.value.sheetEditRefused(problem));
