@@ -5,7 +5,8 @@ import { ref, type Ref } from "vue";
 import type { SpreadsheetSheet, SpreadsheetCell } from "../core/types";
 import { extractCellReferences, buildCellFromInput, normalizeData } from "../engine";
 import { errorMessage as formatErrorMessage } from "../engine/guards";
-import { getArrowKeyOffset, isWithinSheetBounds } from "./keyboardNav";
+import { getArrowKeyOffset } from "./keyboardNav";
+import { isInGrid, storedCellAt, withCellWritten, type GridSize } from "./editableCell";
 import { editorFieldsFor, withStyleOf } from "./editorFields";
 import { isEditableTarget } from "./editableTarget";
 import { readSheets } from "../core/sheetGuards";
@@ -17,9 +18,11 @@ export interface MiniEditorSources {
   persistSheets: (sheets: SpreadsheetSheet[]) => Promise<void>;
   /** Told of each saved cell edit, the sheets before it and after, so it can be undone. */
   recordEdit: (before: SpreadsheetSheet[] | null, after: SpreadsheetSheet[] | null) => void;
+  /** The grid the table draws for the sheet shown: the cells the editor can open. */
+  drawnGrid: () => GridSize;
 }
 
-export function useMiniEditor({ editableData, activeSheetIndex, persistSheets, recordEdit }: MiniEditorSources) {
+export function useMiniEditor({ editableData, activeSheetIndex, persistSheets, recordEdit, drawnGrid }: MiniEditorSources) {
   // Mini editor state
   const miniEditorOpen = ref(false);
   const miniEditorCell = ref<{ row: number; col: number } | null>(null);
@@ -37,18 +40,11 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets, r
       const sheets = JSON.parse(editableData.value);
       const currentSheet = sheets[activeSheetIndex.value];
 
-      if (!currentSheet || !currentSheet.data) {
+      if (!currentSheet || !currentSheet.data || !isInGrid(drawnGrid(), rowIndex, colIndex)) {
         return;
       }
 
-      // Normalize the data in case it's malformed
-      const normalizedData = normalizeData(currentSheet.data);
-
-      if (!normalizedData[rowIndex] || normalizedData[rowIndex][colIndex] === undefined) {
-        return;
-      }
-
-      const fields = editorFieldsFor(normalizedData[rowIndex][colIndex]);
+      const fields = editorFieldsFor(storedCellAt(normalizeData(currentSheet.data), rowIndex, colIndex));
       miniEditorType.value = fields.type;
       miniEditorValue.value = fields.value;
       miniEditorFormula.value = fields.formula;
@@ -86,16 +82,6 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets, r
       // Normalize the data in case it's malformed
       const normalizedData = normalizeData(currentSheet.data);
 
-      // Ensure the row exists
-      while (normalizedData.length <= row) {
-        normalizedData.push([]);
-      }
-
-      // Ensure the row is an array
-      if (!Array.isArray(normalizedData[row])) {
-        normalizedData[row] = [];
-      }
-
       // Build the new cell value (delegates formula/number detection
       // and format attachment to the pure helper).
       const newCellValue: SpreadsheetCell = buildCellFromInput({
@@ -105,11 +91,7 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets, r
         format: miniEditorFormat.value,
       });
 
-      // Update the cell in normalized data
-      normalizedData[row][col] = withStyleOf(normalizedData[row][col], newCellValue);
-
-      // Update the sheet with normalized data
-      currentSheet.data = normalizedData;
+      currentSheet.data = withCellWritten(normalizedData, { row, col }, withStyleOf(storedCellAt(normalizedData, row, col), newCellValue));
 
       // Update editableData
       editableData.value = JSON.stringify(sheets, null, 2);
@@ -140,8 +122,7 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets, r
     if (!next) return;
 
     try {
-      const sheets = JSON.parse(editableData.value);
-      if (!isWithinSheetBounds(sheets[activeSheetIndex.value], next.row, next.col)) return;
+      if (!isInGrid(drawnGrid(), next.row, next.col)) return;
       event.preventDefault();
       openMiniEditor(next.row, next.col);
     } catch (error) {
