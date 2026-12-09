@@ -15,6 +15,10 @@ export interface CellWrite extends CellCoord {
 /** The value a stored cell holds, whether written bare (`5`, `"=A1"`) or as `{ v }`; undefined for none. */
 export const storedValue = (cell: StorableCell | undefined): unknown => (typeof cell === "object" && cell !== null ? cell.v : cell);
 
+/** `value` in the place of `template`'s, its format and style kept. */
+export const withValue = (template: StorableCell | undefined, value: number | string): StorableCell =>
+  typeof template === "object" && template !== null ? { ...template, v: value } : value;
+
 /** Whether the cell holds nothing a person would see: no cell, null, or an empty text. */
 export const isEmptyCell = (cell: StorableCell | undefined): boolean => {
   const value = storedValue(cell);

@@ -20,7 +20,7 @@ const UNPROTECTED: ReadProtection = { protection: null, problems: [] };
 const KEYS: ReadonlySet<string> = new Set(["unlocked", "allow"]);
 
 /** What a protected sheet can still let the person do, as Excel's Protect Sheet options name them. */
-export const PROTECTED_ACTIONS = ["insertRows", "deleteRows", "insertColumns", "deleteColumns"] as const;
+export const PROTECTED_ACTIONS = ["insertRows", "deleteRows", "insertColumns", "deleteColumns", "pivotTables"] as const;
 export type ProtectedAction = (typeof PROTECTED_ACTIONS)[number];
 
 const isProtectedAction = (raw: unknown): raw is ProtectedAction => PROTECTED_ACTIONS.some((action) => action === raw);
