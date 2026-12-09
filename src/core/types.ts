@@ -9,6 +9,7 @@
 import type { CustomFunctionSpec } from "../engine/customFunctionSpecs";
 import type { TableSpec } from "../engine/tables";
 import type { DefinedNameSpec } from "../engine/definedNames";
+import type { CsvDecimalMark, CsvGroupSeparator } from "./csvNumbers";
 
 export type SpreadsheetCellValue = string | number | boolean;
 
@@ -77,6 +78,13 @@ export interface CsvSource {
   text?: string;
   /** `,` `\t` `;` or `|`; detected from the first record when not given. */
   delimiter?: string;
+  /** The reading options csvOptions.ts checks, as pandas `read_csv` names them. */
+  encoding?: string;
+  decimal?: CsvDecimalMark;
+  thousands?: CsvGroupSeparator | null;
+  naValues?: string[];
+  skipRows?: number;
+  header?: number | null;
 }
 
 /** A sheet a tool call fills from CSV; its `data` is built from the rows before anything reads it. */

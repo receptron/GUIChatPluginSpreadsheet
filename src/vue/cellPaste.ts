@@ -9,7 +9,7 @@ import { parseCsv } from "../core/csvParse";
 import type { SpreadsheetCellValue, StorableCell } from "../core/types";
 import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import type { CellWrite } from "./cellBlocks";
-import { clipboardBlock, type PastedBlock, type PastedValue } from "./clipboardCells";
+import { clipboardBlock, placedValue, type PastedBlock, type PastedValue, type PlacedValue } from "./clipboardCells";
 import type { CellCoord } from "./sheetHeadings";
 
 /** The most cells one paste writes, the limit a CSV loads under. */
@@ -44,7 +44,7 @@ function keptLook(replaced: StorableCell | undefined): { f?: string; s?: unknown
 
 /** What a pasted value leaves in the cell it replaces: the value with that cell's look, a number shown in a format taking
  *  that format; an empty field leaves the look alone. */
-export function pastedCell(replaced: StorableCell | undefined, value: PastedValue): StorableCell {
+export function pastedCell(replaced: StorableCell | undefined, value: PlacedValue): StorableCell {
   const look = keptLook(replaced);
   if (typeof value === "object" && value !== null) return { ...look, ...value };
   if (value !== null) return { v: value, ...look };
@@ -61,7 +61,8 @@ export function shownRowsFrom(first: number, count: number, hidden: ReadonlySet<
 }
 
 /** The writes that paste `values` with its top-left cell at `at` over `data`, its rows on the shown rows only, as a copy
- *  of a filtered range leaves the hidden rows out; cells past the grid's edge are left out. */
+ *  of a filtered range leaves the hidden rows out, each formula written for the cell it lands on; cells past the grid's
+ *  edge are left out. */
 export function pasteWrites(
   data: readonly (readonly StorableCell[])[],
   values: readonly (readonly PastedValue[])[],
@@ -73,6 +74,6 @@ export function pasteWrites(
     fields
       .map((value, colOffset) => ({ row: rows[rowOffset] ?? EXCEL_ROWS, col: at.col + colOffset, value }))
       .filter(onGrid)
-      .map(({ row, col, value }) => ({ row, col, cell: pastedCell(data[row]?.[col], value) })),
+      .map(({ row, col, value }) => ({ row, col, cell: pastedCell(data[row]?.[col], placedValue(value, { row, col })) })),
   );
 }

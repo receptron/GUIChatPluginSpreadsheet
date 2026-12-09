@@ -21,7 +21,7 @@ function dateText(serial: number): string {
 
 /** A calculated value's text; `format` is the number format the cell shows in, if any. Text a spreadsheet would
  *  run as a formula is guarded with an apostrophe; numbers (`-5`) are never touched. */
-export function csvValueText(value: CellValue | undefined, format: string | undefined): string {
+export function csvValueText(value: CellValue | null | undefined, format: string | undefined): string {
   if (isSpreadsheetErrorValue(value)) return value.code;
   if (typeof value === "boolean") return value ? "TRUE" : "FALSE";
   if (typeof value === "string") return guardedCsvText(value);
