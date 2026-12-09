@@ -2,7 +2,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { blockCellCount, MAX_PASTE_CELLS, pastedCell, pastedValues, pasteWrites, shownRowsFrom } from "../../src/vue/cellPaste.ts";
+import { blockCellCount, MAX_PASTE_CELLS, pastedBlock, pastedCell, pastedValues, pasteWrites, shownRowsFrom } from "../../src/vue/cellPaste.ts";
 import { rangeAsTsv } from "../../src/vue/copyRange.ts";
 import { withCellsWritten } from "../../src/vue/cellBlocks.ts";
 import type { StorableCell } from "../../src/core/types.ts";
@@ -90,6 +90,11 @@ describe("pastedCell", () => {
     assert.deepEqual(pastedCell(null, 0), { v: 0 });
   });
 
+  it("writes a number pasted with its format in that format, keeping the replaced cell's style", () => {
+    assert.deepEqual(pastedCell({ v: 1, f: "0%", s: { bold: true } }, { v: 0.5, f: "0.00" }), { v: 0.5, f: "0.00", s: { bold: true } });
+    assert.deepEqual(pastedCell(null, { v: 45672, f: "m/d/yyyy" }), { v: 45672, f: "m/d/yyyy" });
+  });
+
   it("empties the cell for an empty field, leaving its look", () => {
     assert.equal(pastedCell({ v: 1 }, null), null);
     assert.equal(pastedCell(3, null), null);
@@ -146,5 +151,22 @@ describe("pasteWrites", () => {
       pasteWrites([], values, { row: 1_048_575, col: 16_383 }).map(({ row, col }) => [row, col]),
       [[1_048_575, 16_383]],
     );
+  });
+});
+
+describe("pastedBlock", () => {
+  it("takes the table of the HTML when it holds one alone, else the text", () => {
+    const table = '<table><tr><td x:num="1.25" style="mso-number-format:Fixed">1.3</td></tr></table>';
+    assert.deepEqual(pastedBlock("1.3", table), { rows: [[{ v: 1.25, f: "0.00" }]], cellCount: 1 });
+    assert.deepEqual(pastedBlock("a\tb", ""), { rows: [["a", "b"]], cellCount: 2 });
+    assert.deepEqual(pastedBlock("a\tb", "<p>a b</p>"), { rows: [["a", "b"]], cellCount: 2 });
+    assert.deepEqual(pastedBlock("", ""), { rows: [], cellCount: 0 });
+  });
+
+  it("counts a table past the paste's limit without laying out its cells", () => {
+    const rows = Array.from({ length: 101 }, () => "<tr><td colspan=1000>x</td></tr>").join("");
+    const block = pastedBlock("x", `<table>${rows}</table>`);
+    assert.equal(block.cellCount > MAX_PASTE_CELLS, true);
+    assert.deepEqual(block.rows, []);
   });
 });

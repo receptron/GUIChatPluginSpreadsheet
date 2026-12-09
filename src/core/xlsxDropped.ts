@@ -8,7 +8,6 @@ const PART_FEATURES: readonly { feature: string; part: RegExp }[] = [
   { feature: "images", part: /^xl\/media\//i },
   { feature: "comments and notes", part: /^xl\/(?:comments[^/]*\.xml|threadedComments\/)/i },
   { feature: "macros", part: /^xl\/vbaProject\.bin$/i },
-  { feature: "Excel tables (their cells are kept; their names, styles and structured references are not)", part: /^xl\/tables\//i },
   { feature: "links to other workbooks", part: /^xl\/externalLinks\//i },
   { feature: "slicers", part: /^xl\/slicers?\//i },
   { feature: "data connections and queries", part: /^xl\/(?:connections\.xml$|queryTables\/)/i },
