@@ -133,6 +133,25 @@ describe("formula field completion, through the card", () => {
     expect(await savedB1()).toEqual({ v: "=A1*3" });
   });
 
+  it("saves on an Enter release after the field lost the focus since the accepting press", async () => {
+    const { assist, type, savedB1 } = await openField();
+    type("=sumif");
+    assist.onKeydown(keyEvent("Enter"));
+    assist.close();
+    assist.onKeyup(keyEvent("Enter"), "=SUMIF(".length);
+    expect(await savedB1()).toEqual({ v: "=SUMIF(" });
+  });
+
+  it("does not save when an accepting Enter is held and repeats before its release", async () => {
+    const { assist, type, editor, savedB1 } = await openField();
+    type("=sumif");
+    assist.onKeydown(keyEvent("Enter"));
+    assist.onKeydown({ ...keyEvent("Enter"), repeat: true });
+    assist.onKeyup(keyEvent("Enter"), "=SUMIF(".length);
+    expect(editor.miniEditorFormula.value).toBe("=SUMIF(");
+    expect(await savedB1()).toEqual({ v: 2 });
+  });
+
   it("keeps the list closed after accepting, whatever caret the release reports", async () => {
     const { assist, type } = await openField();
     type("=su");

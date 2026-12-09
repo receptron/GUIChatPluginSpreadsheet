@@ -11,6 +11,8 @@ import { suggestFunctions, typedNameAt, withSuggestionAccepted } from "./functio
 export interface AssistKeyEvent {
   key: string;
   isComposing?: boolean;
+  /** Set on the presses a held key repeats. */
+  repeat?: boolean;
   preventDefault: () => void;
   stopPropagation: () => void;
 }
@@ -32,6 +34,7 @@ export function useFormulaAssist({ formula, functionNames, helpFor, placeCaret, 
   const listWanted = ref(false);
   const highlighted = ref(0);
   // The formula an Enter press made by accepting a name: its release must not also save that formula.
+  // A release reaches the field only while it keeps the focus, so leaving the field forgets it.
   const acceptedByEnter = ref<string | null>(null);
 
   const caret = computed(() => (caretRead.value?.text === formula.value ? caretRead.value.position : null));
@@ -68,8 +71,10 @@ export function useFormulaAssist({ formula, functionNames, helpFor, placeCaret, 
     placeCaret(accepted.caret);
   }
 
+  /** The field lost the focus: the list closes, and a release elsewhere is no longer awaited. */
   const close = (): void => {
     listWanted.value = false;
+    acceptedByEnter.value = null;
   };
 
   const step = (by: number): void => {
@@ -95,7 +100,7 @@ export function useFormulaAssist({ formula, functionNames, helpFor, placeCaret, 
 
   /** Takes the list's keys while it is open; any other key, or any key with it closed, is left alone. */
   function onKeydown(event: AssistKeyEvent): void {
-    if (event.key === "Enter") acceptedByEnter.value = null;
+    if (event.key === "Enter" && event.repeat !== true) acceptedByEnter.value = null;
     const action = LIST_KEYS[event.key];
     if (event.isComposing === true || suggestions.value.length === 0 || action === undefined) return;
     event.preventDefault();
