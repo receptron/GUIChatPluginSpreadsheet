@@ -10,6 +10,7 @@ import { indexToColumn } from "../../src/engine/parser.ts";
 import type { SpreadsheetSheet } from "../../src/core/types.ts";
 import { pick, seededRandom } from "../engine/seededRandom.ts";
 import { axisChange } from "./axisChanges.ts";
+import type { SheetAxisChange } from "../../src/engine/referenceShift.ts";
 
 const HOME = { sheet: "S", sheetNames: ["S", "T"] };
 const change = axisChange;

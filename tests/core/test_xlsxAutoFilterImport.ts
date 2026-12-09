@@ -9,16 +9,14 @@ import "../../src/engine/functions/index.js";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
 import { openedWorkbook } from "../../src/core/xlsxImport.js";
 import { workbookImport } from "../../src/core/xlsxWorkbook.js";
-import { readSheetLayout } from "../../src/core/sheetLayout.js";
-import { hiddenSpans } from "../../src/core/axisSpans.js";
-import { filteredEngineSheetsOf, openingFilters, rowsFilteredOut } from "../../src/core/filteredEngineSheets.js";
-import { calculatedShownTexts } from "../../src/core/shownTexts.js";
+import { filteredEngineSheetsOf, openingFilters } from "../../src/core/filteredEngineSheets.js";
 import { readSheetViews } from "../../src/core/filterViews.js";
 import { AUTO_FILTER_VIEW, withImportedAutoFilters } from "../../src/core/xlsxAutoFilterImport.js";
 import { xlsxAutoFilterNote } from "../../src/core/xlsxAutoFilterNote.js";
 import { xlsxBytes } from "../../src/vue/excelDownload.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { bytesFiles, readBook } from "./xlsxBooks.js";
+import { handHidden, openingHidden, rowsOf } from "./openingRows.js";
 import { pick, seededRandom } from "../engine/seededRandom.ts";
 
 const FIXTURES = new URL("./fixtures/xlsx-filters/", import.meta.url);
@@ -27,20 +25,6 @@ const fixture = (name: string, folder: URL = FIXTURES): Uint8Array => new Uint8A
 
 const opened = async (bytes: Uint8Array): Promise<{ sheets: SpreadsheetSheet[]; note: string }> =>
   openedWorkbook({ file: "artifacts/book.xlsx" }, bytesFiles({ "book.xlsx": bytes }));
-
-const rowsOf = (spans: readonly { first: number; last: number }[]): number[] =>
-  spans.flatMap(({ first, last }) => Array.from({ length: last - first + 1 }, (_, offset) => first + offset));
-
-/** The rows hidden by hand in `sheet`. */
-const handHidden = (sheet: SpreadsheetSheet): number[] => rowsOf(hiddenSpans(readSheetLayout(sheet).layout.rows));
-
-/** Every row `sheets[index]` opens hiding: by hand, or by the filter it opens with. */
-function openingHidden(sheets: readonly SpreadsheetSheet[], index: number): number[] {
-  const sheet = sheets[index];
-  if (sheet === undefined) return [];
-  const filtered = rowsFilteredOut(openingFilters(sheets), (at) => calculatedShownTexts(sheets, at, NO_CUSTOM_FUNCTIONS))[index] ?? new Set<number>();
-  return [...new Set([...handHidden(sheet), ...filtered])].toSorted((a, b) => a - b);
-}
 
 /** The rows each sheet hides when the file is read without its AutoFilter: every hidden row, hidden by hand. */
 const hiddenWithoutFilters = (bytes: Uint8Array): number[][] => workbookImport(readBook(bytes)).sheets.map(handHidden);
@@ -96,13 +80,33 @@ describe("an Excel-saved workbook with one AutoFilter of each kind", () => {
 });
 
 describe("IronCalc's tables.xlsx", () => {
-  it("names the tables whose own filter is not read, and keeps their rows hidden", async () => {
+  // The view keeps "" too: the rows below the table show with column A blank, and a view filters every row.
+  it("opens Table16's value list as its sheet's view, names Table4's custom filter, and shows the rows Excel shows", async () => {
     const bytes = fixture("tables.xlsx", IRONCALC);
     const { sheets, note } = await opened(bytes);
-    assert.match(note, / The filters of Excel tables are not read; their rows stay hidden as the file has them: "Table4", "Table16"\./);
+    assert.match(
+      note,
+      / The filter of each Excel table here opens as its sheet's active filter view, named after the table: "Table16" on "Functions Filters"\./,
+    );
+    assert.match(
+      note,
+      / Filters of Excel tables not read, their rows kept hidden as the file has them: "Table4" \(custom, top 10, colour, icon, dynamic or date filters\)\./,
+    );
     assert.doesNotMatch(note, /AutoFilter/);
-    assert.deepEqual(sheets.map(handHidden), hiddenWithoutFilters(bytes));
-    assert.ok(sheets.every((sheet) => sheet.filterViews === undefined && sheet.activeFilterView === undefined));
+    const before = hiddenWithoutFilters(bytes);
+    sheets.forEach((sheet, index) => assert.deepEqual(openingHidden(sheets, index), before[index], sheet.name));
+    const withView = sheets.filter((sheet) => sheet.activeFilterView !== undefined);
+    assert.deepEqual(
+      withView.map(({ name, activeFilterView, filterViews }) => ({ name, activeFilterView, filterViews })),
+      [
+        {
+          name: "Functions Filters",
+          activeFilterView: "Table16",
+          filterViews: [{ name: "Table16", filters: [{ column: "A", values: ["Germany", "Spain", ""] }] }],
+        },
+      ],
+    );
+    assert.equal(withView[0]?.rows, undefined);
   });
 });
 
@@ -224,7 +228,7 @@ describe("a filter range that stops above the sheet's last rows", () => {
   const SHEET: SpreadsheetSheet = { name: "S", data: [[{ v: "H" }], [{ v: "a" }], [{ v: "x" }]], rows: [{ row: "3", hidden: true }] };
   const read = (ref: string) => {
     const parts = partsWith(ref);
-    return withImportedAutoFilters([SHEET], Object.keys(parts), (part) => parts[part] ?? "");
+    return withImportedAutoFilters([SHEET], (part) => parts[part] ?? "");
   };
 
   it("is not read when the view would hide a row below it, which Excel's filter leaves hidden by hand", () => {
@@ -243,7 +247,7 @@ describe("a filter range that stops above the sheet's last rows", () => {
 
 describe("xlsxAutoFilterNote", () => {
   it("says nothing when the file holds no filter, and lists the first few of many", () => {
-    assert.equal(xlsxAutoFilterNote({ read: [], notRead: [], tables: [] }), "");
+    assert.equal(xlsxAutoFilterNote({ read: [], notRead: [], tablesRead: [], tablesNotRead: [] }), "");
     const many = Array.from({ length: 12 }, (_, index) => `S${index}`);
     const note = xlsxAutoFilterNote({
       read: many,
@@ -251,13 +255,21 @@ describe("xlsxAutoFilterNote", () => {
         { sheet: "R", problem: "range" },
         { sheet: "V", problem: "view" },
       ],
-      tables: ["T"],
+      tablesRead: [{ table: "T", sheet: "S" }],
+      tablesNotRead: [
+        { table: "U", problem: "another" },
+        { table: "W", problem: "criteria" },
+      ],
     });
     assert.match(note, /"S9", and 2 more opens as/);
     assert.match(
       note,
       /"R" \(its range does not start at row 1, the header row of a view, or stops above rows the filter would hide\), "V" \(the sheet cannot open with a filter view\)\./,
     );
-    assert.match(note, /: "T"\.$/);
+    assert.match(note, /named after the table: "T" on "S"\./);
+    assert.match(
+      note,
+      /: "U" \(its sheet holds another filter, and a sheet opens with one filter view\), "W" \(custom, top 10, colour, icon, dynamic or date filters\)\.$/,
+    );
   });
 });

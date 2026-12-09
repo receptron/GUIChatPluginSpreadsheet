@@ -38,7 +38,7 @@ describe("reading data-table tags: a quoted `>` and markup in comments", () => {
     );
   });
 
-  const baseSeed = Number(process.env.XML_PART_SEED ?? Date.now() % 1_000_000);
+  const baseSeed = Number(process.env["XML_PART_SEED"] ?? Date.now() % 1_000_000);
   const PARTS = 5000;
   it(`reads each generated part's tags as the generator wrote them (seed ${baseSeed})`, () => {
     const random = seededRandom(baseSeed);

@@ -46,7 +46,8 @@ describe("readSheetProtection", () => {
   it("reads a sheet's own protection against its own rows", () => {
     const sheet = { name: "S", data: [[1], [2], [3]], protection: { unlocked: ["A:A"] } };
     assert.deepEqual(protectionOf(sheet), { unlocked: [{ top: 0, left: 0, bottom: 2, right: 0 }] });
-    assert.equal(protectionOf({ name: "S", data: [] }), null);
+    const unprotected = { name: "S", data: [] };
+    assert.equal(protectionOf(unprotected), null);
     assert.equal(protectionOf(undefined), null);
     assert.deepEqual(readProtectionOf({ data: "not rows", protection: { unlocked: ["A:A"] } }).protection, {
       unlocked: [{ top: 0, left: 0, bottom: 0, right: 0 }],
