@@ -9,7 +9,7 @@ No second list of names or signatures.
 ## Pure rules
 
 - `src/vue/functionSuggestions.ts`: the name being typed at the caret (a word right after an operator,
-  a parenthesis, a separator or the `=`; not inside quoted text, not a sheet-qualified reference,
+  a parenthesis, a separator or the `=`; not inside quoted text, not after a sheet's `!` or a range's `:`,
   not glued to a number or another word), the candidates for it (names starting with it, any case,
   sorted, capped), and the text after accepting one (the typed word replaced by the name, an
   opening parenthesis added unless one follows, the caret after it).
