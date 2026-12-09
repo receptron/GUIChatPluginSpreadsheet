@@ -29,7 +29,9 @@ definition:
   absolute 1e-10, so weights of order 1e-12 make every point a hit; the answer would change with
   the unit of the weights. The tolerance stays that wide so that a k typed to 15 digits (Excel's
   precision, e.g. 0.333333333333333 for a third) still lands; a running weight within that share of
-  pW counts as equal. At k = 0, pW is 0 and never lands on s_1, however small s_1 is.
+  pW counts as equal. k = 0 and k = 1 answer the first and last values outright, as the definition does; a weight
+  below 1e-10 of the total can otherwise sit within the tolerance of its neighbour's running weight
+  (or vanish from W in rounding), so only the ends are decided apart from it.
 
 The reference generator removes weight-0 pairs before calling statsmodels and draws weights where
 its tolerance and the relative one agree, so the fixture is the definition.
