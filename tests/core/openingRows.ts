@@ -4,7 +4,7 @@ import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
 import { hiddenSpans } from "../../src/core/axisSpans.js";
 import { readSheetLayout } from "../../src/core/sheetLayout.js";
 import { openingFilters, rowsFilteredOut } from "../../src/core/filteredEngineSheets.js";
-import { calculatedShownTexts } from "../../src/core/shownTexts.js";
+import { calculatedShownTexts, calculatedValues } from "../../src/core/shownTexts.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 
 export const rowsOf = (spans: readonly { first: number; last: number }[]): number[] =>
@@ -15,7 +15,11 @@ export const handHidden = (sheet: SpreadsheetSheet): number[] => rowsOf(hiddenSp
 
 /** The 0-based rows the filter `sheets[index]` opens with hides. */
 export const openingFiltered = (sheets: readonly SpreadsheetSheet[], index: number): Set<number> =>
-  rowsFilteredOut(openingFilters(sheets), (at) => calculatedShownTexts(sheets, at, NO_CUSTOM_FUNCTIONS))[index] ?? new Set<number>();
+  rowsFilteredOut(
+    openingFilters(sheets),
+    (at) => calculatedShownTexts(sheets, at, NO_CUSTOM_FUNCTIONS),
+    (at) => calculatedValues(sheets, at, NO_CUSTOM_FUNCTIONS),
+  )[index] ?? new Set<number>();
 
 /** Every row `sheets[index]` opens hiding: by hand, or by the filter it opens with. */
 export function openingHidden(sheets: readonly SpreadsheetSheet[], index: number): number[] {

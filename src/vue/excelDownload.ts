@@ -97,7 +97,7 @@ interface ExcelWorkbook {
 
 /** A sheet's active filter as the file can hold it beside the tables written on it (xlsxAutoFilter.ts). */
 const writtenFilter = (exported: SheetForExport, filters: readonly ViewColumnFilter[], tables: readonly Table[]): SheetAutoFilter | null =>
-  filterBesideTables(autoFilterOf(shownTexts(exported.shown), filters), tables.map(tableArea));
+  filterBesideTables(autoFilterOf(shownTexts(exported.shown), filters, exported.values), tables.map(tableArea));
 
 /** One sheet as a worksheet: its cells, its written tables' header cells, notes (xlsxNotes.ts), layout, protection, merges and filter. */
 function worksheetOf(sheet: SpreadsheetSheet | undefined, exported: SheetForExport, tables: readonly Table[], filter: SheetAutoFilter | null): XLSX.WorkSheet {

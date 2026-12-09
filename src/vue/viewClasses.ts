@@ -101,6 +101,13 @@ export const FILTER_OPTION_CLASSES = "flex min-w-0 cursor-pointer items-center g
 
 export const FILTER_CHECKBOX_CLASSES = "h-[0.9rem] w-[0.9rem] shrink-0 cursor-pointer accent-[var(--ss-accent)]";
 
+/** The filter menu's condition editor: a row of operator pickers, values and buttons. */
+export const FILTER_CONDITION_CLASSES = "flex flex-wrap items-center gap-1.5";
+
+export const FILTER_CONDITION_FIELD_CLASSES = `h-7 min-w-0 px-1.5 border border-[var(--ss-border)] rounded-md bg-[var(--ss-bg)] text-[var(--ss-text)] text-[13px] ${FOCUS_RING}`;
+
+export const FILTER_CONDITION_VALUE_CLASSES = `${FILTER_CONDITION_FIELD_CLASSES} w-24`;
+
 /** The saved filter views' bar (FilterViewBar.vue): a picker, a name to save under, and its buttons. */
 export const VIEW_BAR_CLASSES = "mb-2 flex flex-wrap items-center gap-2 text-[13px] text-[var(--ss-text-2)]";
 

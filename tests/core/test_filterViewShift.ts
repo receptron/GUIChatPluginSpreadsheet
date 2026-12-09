@@ -71,6 +71,18 @@ describe("withFilterViewsShifted", () => {
     assert.deepEqual(sortGone.slicers, [{ column: "A", title: "Region" }]);
   });
 
+  it("moves a filter's condition with its column, and drops it with the column", () => {
+    const condition = { operator: ">", value: "20", and: { operator: "<", value: "50" } };
+    const sheet: SpreadsheetSheet = { ...ORDERS, filterViews: [{ name: "Big", filters: [{ column: "C", condition, values: [""] }] }] };
+    assert.deepEqual(withFilterViewsShifted(sheet, columns(1, 1, "insert")).filterViews, [
+      { name: "Big", filters: [{ column: "D", condition, values: [""] }] },
+    ]);
+    assert.deepEqual(withFilterViewsShifted(sheet, columns(3, 1, "delete")).filterViews, [{ name: "Big", filters: [] }]);
+    assert.deepEqual(readSheetViews(withFilterViewsShifted(sheet, columns(2, 1, "delete"))).views[0]?.filters, [
+      { col: 1, shown: [""], condition: { first: { operator: ">", value: "20" }, second: { join: "and", test: { operator: "<", value: "50" } } } },
+    ]);
+  });
+
   it("leaves views alone for a row change, a change on another sheet, and a sheet without views", () => {
     assert.equal(withFilterViewsShifted(ORDERS, { ...columns(1, 1, "delete"), axis: "row" }), ORDERS);
     assert.equal(withFilterViewsShifted(ORDERS, { ...columns(1, 1, "delete"), sheet: "Other" }), ORDERS);
@@ -114,7 +126,7 @@ describe("withAxisChange over generated sheets with views", () => {
 
   const hidden = (sheet: SpreadsheetSheet): number[] => {
     const texts = sheet.data.map((row) => (Array.isArray(row) ? row.map((cell) => (typeof cell === "string" ? cell : "")) : []));
-    return [...rowsHiddenByFilters(texts, readSheetViews(sheet).active?.filters ?? [])];
+    return [...rowsHiddenByFilters(texts, readSheetViews(sheet).active?.filters ?? [], [])];
   };
 
   it("hides the same rows after inserting columns, and after deleting columns no filter names; insert then delete gives the views back", () => {

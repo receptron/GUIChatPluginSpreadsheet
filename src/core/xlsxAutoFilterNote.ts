@@ -9,7 +9,7 @@ import { AUTO_FILTER_VIEW, type AutoFilterImportReport, type TableFilterProblem 
 const LISTED = 10;
 
 const WHY: Readonly<Record<TableFilterProblem, string>> = {
-  criteria: "custom, top 10, colour, icon, dynamic or date filters",
+  criteria: "top 10, colour, icon, dynamic, date or unreadable custom filters",
   range: "its range does not start at row 1, the header row of a view, or stops above rows the filter would hide",
   view: "the sheet cannot open with a filter view",
   another: "its sheet holds another filter, and a sheet opens with one filter view",

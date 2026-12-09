@@ -19,11 +19,12 @@ function columnPairs(from: Texts, to: Texts, col: number): Map<string, Set<strin
 }
 
 /** `filters` with each kept text as its cells show it in `to`, so every row kept in `from` is kept in `to` (two
- *  cells that read alike in `to` show together); a text no row of `from` shows stays as written. */
+ *  cells that read alike in `to` show together); a text no row of `from` shows stays as written, and a condition,
+ *  which reads values, as it is. */
 export function filtersInForm(filters: readonly ViewColumnFilter[], from: Texts, to: Texts): ViewColumnFilter[] {
   if (from === to) return [...filters];
-  return filters.map(({ col, shown }) => {
-    const pairs = columnPairs(from, to, col);
-    return { col, shown: [...new Set(shown.flatMap((text) => [...(pairs.get(text) ?? [text])]))] };
+  return filters.map((filter) => {
+    const pairs = columnPairs(from, to, filter.col);
+    return { ...filter, shown: [...new Set(filter.shown.flatMap((text) => [...(pairs.get(text) ?? [text])]))] };
   });
 }
