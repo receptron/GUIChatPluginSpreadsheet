@@ -4,7 +4,7 @@ import type * as XLSX from "xlsx";
 import { EXCEL_ROWS, readSheetLayout } from "../../src/core/sheetLayout.js";
 import type { AxisSpan } from "../../src/core/axisSpans.js";
 import { rowLayout, sheetFormatXml, defaultRowSpan, withDefaultRow } from "../../src/vue/xlsxDefaultRow.js";
-import { excelRowPoints } from "../../src/vue/xlsxSheetLayout.js";
+import { excelRowPoints } from "../../src/core/excelUnits.js";
 import { seededRandom, type Random } from "../engine/seededRandom.js";
 import "../../src/engine/functions/index.js";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
@@ -102,25 +102,41 @@ describe("sheetFormatXml and withDefaultRow", () => {
   it("puts it before the columns or the sheet data, or in place of one written", () => {
     const span: AxisSpan = { first: 3, last: LAST_ROW, hidden: true };
     const format = sheetFormatXml(span);
-    assert.equal(withDefaultRow("<sheetViews/><cols><col/></cols><sheetData/>", span), `<sheetViews/>${format}<cols><col/></cols><sheetData/>`);
-    assert.equal(withDefaultRow("<sheetViews/><sheetData><row/></sheetData>", span), `<sheetViews/>${format}<sheetData><row/></sheetData>`);
-    assert.equal(withDefaultRow('<sheetFormatPr defaultRowHeight="16"/><sheetData/>', span), `${format}<sheetData/>`);
+    assert.equal(withDefaultRow("<sheetViews/><cols><col/></cols><sheetData/>", [span]), `<sheetViews/>${format}<cols><col/></cols><sheetData/>`);
+    assert.equal(withDefaultRow("<sheetViews/><sheetData><row/></sheetData>", [span]), `<sheetViews/>${format}<sheetData><row/></sheetData>`);
+    assert.equal(withDefaultRow('<sheetFormatPr defaultRowHeight="16"/><sheetData/>', [span]), `${format}<sheetData/>`);
   });
 
   it("hides each row a hidden default one holds that the worksheet wrote for its cells, and no other", () => {
     const span: AxisSpan = { first: 2, last: LAST_ROW, hidden: true };
     const xml = '<sheetData><row r="2"><c r="A2"/></row><row r="3"><c r="A3"/></row><row r="4" hidden="1"/><row r="1048576"></row></sheetData>';
     assert.equal(
-      withDefaultRow(xml, span),
+      withDefaultRow(xml, [span]),
       `${sheetFormatXml(span)}<sheetData><row r="2"><c r="A2"/></row><row r="3" hidden="1"><c r="A3"/></row><row r="4" hidden="1"/><row r="1048576" hidden="1"></row></sheetData>`,
     );
     const sized: AxisSpan = { first: 2, last: LAST_ROW, size: 40 };
-    assert.equal(withDefaultRow(xml, sized), `${sheetFormatXml(sized)}${xml}`);
+    assert.equal(withDefaultRow(xml, [sized]), `${sheetFormatXml(sized)}${xml}`);
+  });
+
+  it("writes a row outside a sized default one at the ordinary height without customHeight, unless it has a height of its own", () => {
+    const spans: AxisSpan[] = [
+      { first: 0, last: 0, hidden: true },
+      { first: 1, last: 1, size: 20 },
+      { first: 3, last: LAST_ROW, size: 40 },
+    ];
+    const xml =
+      '<sheetData><row r="1" hidden="1" ht="15" customHeight="1"/><row r="2" ht="15" customHeight="1"/><row r="3" ht="15" customHeight="1"/><row r="4"><c r="A4"/></row></sheetData>';
+    const written =
+      '<sheetData><row r="1" hidden="1" ht="15"/><row r="2" ht="15" customHeight="1"/><row r="3" ht="15"/><row r="4"><c r="A4"/></row></sheetData>';
+    assert.equal(withDefaultRow(xml, spans), `${sheetFormatXml({ first: 3, last: LAST_ROW, size: 40 })}${written}`);
+    const hidden: AxisSpan = { first: 3, last: LAST_ROW, hidden: true };
+    const sizedRow = '<sheetData><row r="1" ht="15" customHeight="1"/></sheetData>';
+    assert.equal(withDefaultRow(sizedRow, [hidden]), `${sheetFormatXml(hidden)}${sizedRow}`);
   });
 
   it("leaves the sheet as it is without a default row, or without a place for one", () => {
-    assert.equal(withDefaultRow("<sheetData/>", null), "<sheetData/>");
-    assert.equal(withDefaultRow("<worksheet/>", { first: 0, last: LAST_ROW, hidden: true }), "<worksheet/>");
+    assert.equal(withDefaultRow("<sheetData/>", []), "<sheetData/>");
+    assert.equal(withDefaultRow("<worksheet/>", [{ first: 0, last: LAST_ROW, hidden: true }]), "<worksheet/>");
   });
 });
 

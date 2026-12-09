@@ -41,12 +41,28 @@ export function hiddenAxesOf(sheet: Record<string, unknown>): { rows?: HiddenRow
   return { ...(rows.length === 0 ? {} : { rows }), ...(columns.length === 0 ? {} : { columns }) };
 }
 
-/** The `rows` entries writing `spans` (sorted and disjoint, from the sheet's layout): a span's height and hidden flag. */
-export const rowEntriesOf = (spans: readonly AxisSpan[]): Record<string, unknown>[] =>
+/** How an axis's entries name a span and its size. */
+interface EntryForm {
+  key: "row" | "column";
+  size: "height" | "width";
+  name: (index: number) => string;
+}
+
+const ROW_ENTRY: EntryForm = { key: "row", size: "height", name: rowName };
+const COLUMN_ENTRY: EntryForm = { key: "column", size: "width", name: indexToColumn };
+
+/** The entries writing `spans` (sorted and disjoint, from the sheet's layout) in `form`: a span's size and hidden flag. */
+const entriesOf = (spans: readonly AxisSpan[], form: EntryForm): Record<string, unknown>[] =>
   spans.flatMap(({ first, last, size, hidden }) => {
-    const parts = { ...(size === undefined ? {} : { height: size }), ...(hidden === true ? { hidden } : {}) };
-    return Object.keys(parts).length === 0 ? [] : [{ row: spanName({ first, last }, rowName), ...parts }];
+    const parts = { ...(size === undefined ? {} : { [form.size]: size }), ...(hidden === true ? { hidden } : {}) };
+    return Object.keys(parts).length === 0 ? [] : [{ [form.key]: spanName({ first, last }, form.name), ...parts }];
   });
+
+/** The `rows` entries writing `spans`: a span's height and hidden flag. */
+export const rowEntriesOf = (spans: readonly AxisSpan[]): Record<string, unknown>[] => entriesOf(spans, ROW_ENTRY);
+
+/** The `columns` entries writing `spans`: a span's width and hidden flag. */
+export const columnEntriesOf = (spans: readonly AxisSpan[]): Record<string, unknown>[] => entriesOf(spans, COLUMN_ENTRY);
 
 /** The pieces of `span` around the sorted indexes `shown` inside it: those indexes no longer hidden, a size kept. */
 function splitAround(span: AxisSpan, shown: readonly number[]): AxisSpan[] {

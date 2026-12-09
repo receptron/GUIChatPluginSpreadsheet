@@ -6,17 +6,7 @@ import type * as XLSX from "xlsx";
 import type { AxisSpan } from "../core/axisSpans";
 import type { Freeze } from "../core/sheetLayout";
 import { indexToColumn } from "../engine/parser";
-
-// Excel measures a column in widths of the default font's widest digit (Calibri 11's is 7 pixels), kept to 1/256.
-const DIGIT_WIDTH_PX = 7;
-const WIDTH_STEPS = 256;
-const POINTS_PER_PX = 0.75;
-
-/** A width in pixels as the `width` Excel stores. */
-export const excelColumnWidth = (px: number): number => Math.round((px / DIGIT_WIDTH_PX) * WIDTH_STEPS) / WIDTH_STEPS;
-
-/** A height in pixels as the points Excel stores. */
-export const excelRowPoints = (px: number): number => px * POINTS_PER_PX;
+import { excelColumnWidth, excelRowPoints } from "../core/excelUnits";
 
 /** One entry per index a span of `spans` (sorted, disjoint) covers, at its index; the others, and a span's that sets nothing
  *  Excel stores (shown, at no size), left as holes, which SheetJS skips. */

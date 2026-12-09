@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert";
 import * as XLSX from "xlsx";
-import { hiddenAxesOf, hiddenRuns } from "../../src/core/xlsxHiddenAxes.js";
+import { columnEntriesOf, hiddenAxesOf, hiddenRuns, rowEntriesOf } from "../../src/core/xlsxHiddenAxes.js";
 import { workbookImport } from "../../src/core/xlsxWorkbook.js";
 import { readSheetLayout } from "../../src/core/sheetLayout.js";
 import { readBook } from "./xlsxBooks.js";
@@ -90,5 +90,28 @@ describe("opening an .xlsx that hides rows and columns", () => {
   it("adds no layout to a sheet that hides nothing", () => {
     const opened = workbookImport(readBook(written(cells))).sheets[0];
     assert.deepEqual([opened && "rows" in opened, opened && "columns" in opened], [false, false]);
+  });
+});
+
+describe("rowEntriesOf and columnEntriesOf", () => {
+  it("write each span that sets something as an entry naming its rows or columns, with its size and hidden flag", () => {
+    const spans = [
+      { first: 0, last: 0, size: 30 },
+      { first: 2, last: 4, hidden: true },
+      { first: 6, last: 6, hidden: false },
+      { first: 27, last: 27, size: 12, hidden: true },
+    ];
+    assert.deepStrictEqual(rowEntriesOf(spans), [
+      { row: "1", height: 30 },
+      { row: "3:5", hidden: true },
+      { row: "28", height: 12, hidden: true },
+    ]);
+    assert.deepStrictEqual(columnEntriesOf(spans), [
+      { column: "A", width: 30 },
+      { column: "C:E", hidden: true },
+      { column: "AB", width: 12, hidden: true },
+    ]);
+    const { layout } = readSheetLayout({ rows: rowEntriesOf(spans), columns: columnEntriesOf(spans) });
+    assert.deepStrictEqual([layout.rows, layout.columns], [spans.filter(({ hidden }) => hidden !== false), spans.filter(({ hidden }) => hidden !== false)]);
   });
 });
