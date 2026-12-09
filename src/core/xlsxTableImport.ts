@@ -125,7 +125,8 @@ export function importedWithTables(workbook: StoredXlsxWorkbook, partText: (part
   const plain = workbookImport(workbook);
   if (parts.size === 0) return { ...plain, tables: { read: [], refused: [] } };
   const kept = keptTables(plain.sheets, parts);
-  const imported = workbookImport(workbook, kept.tables);
+  const refused = new Set(kept.refused.map((table) => table.name.toUpperCase()).filter((name) => !kept.tables.has(name)));
+  const imported = workbookImport(workbook, { tables: kept.tables, refused });
   const sheets = imported.sheets.map((sheet) => {
     const specs = kept.specs.get(sheet.name) ?? [];
     return specs.length === 0 ? sheet : { ...sheet, tables: specs };

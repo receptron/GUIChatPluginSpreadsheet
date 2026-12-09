@@ -13,9 +13,14 @@ export type FormulaBlocker = "external" | "table" | "name";
 /** A formula read back; `resolved` is its A1 form when it keeps structured references. */
 export type ImportedFormula = { formula: string; resolved?: string } | { blocker: FormulaBlocker; names: string[] };
 
-/** The tables an opened workbook keeps, by upper-case name, and the cell a formula is in. */
-export interface TableReading {
+/** The tables an opened workbook keeps, by upper-case name, and the upper-case names of the file's tables it does not. */
+export interface TablesKept {
   tables: ReadonlyMap<string, Table>;
+  refused: ReadonlySet<string>;
+}
+
+/** The kept tables, and the cell a formula is in. */
+export interface TableReading extends TablesKept {
   cell: FormulaCell;
 }
 
@@ -132,6 +137,8 @@ export function importedFormula(stored: string, definedNames: ReadonlySet<string
   const resolved = tablesResolved(stored, reading);
   const bracket = bracketBlocker(resolved ?? tokens);
   if (bracket !== null) return { blocker: bracket, names: [] };
+  // A table not kept, named alone (`ROWS(Raw)`), would answer #NAME? here; the value Excel saved is kept instead.
+  if (reading !== undefined && namesRead(resolved ?? tokens, reading.refused).length > 0) return { blocker: "table", names: [] };
   const names = namesRead(resolved ?? tokens, definedNames);
   if (names.length > 0) return { blocker: "name", names };
   const formula = engineSpelling(tokens);

@@ -7,8 +7,7 @@ import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import { isDateFormat } from "../engine/formatter";
 import { parseSingleCellRef, type CellCoord } from "../engine/formulaRefs";
 import { importedCell, type ImportedCell, type StoredXlsxCell } from "./xlsxCellImport";
-import type { FormulaBlocker } from "./xlsxFormulaImport";
-import type { Table } from "../engine/tables";
+import type { FormulaBlocker, TablesKept } from "./xlsxFormulaImport";
 import type { SpreadsheetCell, SpreadsheetSheet } from "./types";
 
 /** The most cells a sheet takes from a workbook; rows past it are left out, and the reply says so. */
@@ -68,11 +67,11 @@ interface ImportedSheet {
 interface SheetReading {
   definedNames: ReadonlySet<string>;
   date1904: boolean;
-  tables: ReadonlyMap<string, Table>;
+  kept: TablesKept;
   sheet: string;
 }
 
-const NO_TABLES: ReadonlyMap<string, Table> = new Map();
+const NO_TABLES: TablesKept = { tables: new Map(), refused: new Set() };
 
 const isStoredCell = (value: unknown): value is StoredXlsxCell => isRecord(value) && typeof value["t"] === "string";
 
@@ -102,10 +101,10 @@ function storedCells(sheet: Record<string, unknown>): (CellCoord & { cell: Store
 
 /** Each cell of `sheet` that is not blank, with its place. The spilled parts of an array formula are left for the
  *  engine to spill into, unless the formula is kept as its saved value: then they keep theirs too. */
-function placedCells(sheet: Record<string, unknown>, { definedNames, date1904, tables, sheet: name }: SheetReading): PlacedCell[] {
+function placedCells(sheet: Record<string, unknown>, { definedNames, date1904, kept, sheet: name }: SheetReading): PlacedCell[] {
   const stored = storedCells(sheet);
   const read = ({ row, col, cell }: CellCoord & { cell: StoredXlsxCell }): ImportedCell =>
-    importedCell(cell, definedNames, { tables, cell: { sheet: name, row, col } });
+    importedCell(cell, definedNames, { ...kept, cell: { sheet: name, row, col } });
   const imported = stored.map((entry) => (isSpilledPart(entry.cell) ? null : read(entry)));
   const savedArrays = new Set(stored.flatMap(({ cell }, index) => (imported[index]?.blocker !== undefined && cell.F !== undefined ? [cell.F] : [])));
   return stored.flatMap(({ row, col, cell }, index) => {
@@ -177,8 +176,8 @@ function blockedSummary(blocked: readonly ImportedCell[]): { keptAsValues: Recor
 }
 
 /** `workbook` as sheets in its order, chart sheets left out, with the report of what changed on the way; a structured
- *  reference to one of `tables` (by upper-case name) is kept. */
-export function workbookImport(workbook: StoredXlsxWorkbook, tables = NO_TABLES): WorkbookImport {
+ *  reference to one of `kept.tables` is kept, and a formula naming one of `kept.refused` keeps its saved value. */
+export function workbookImport(workbook: StoredXlsxWorkbook, kept = NO_TABLES): WorkbookImport {
   const names = definedNamesOf(workbook);
   const upperNames = new Set(names.map((name) => name.toUpperCase()));
   const date1904 = workbook.Workbook?.WBProps?.date1904 === true;
@@ -186,7 +185,7 @@ export function workbookImport(workbook: StoredXlsxWorkbook, tables = NO_TABLES)
     const sheet = workbook.Sheets[name];
     const isWorksheet = sheet !== undefined && (sheet["!type"] === undefined || sheet["!type"] === "sheet");
     const hidden = Boolean(workbook.Workbook?.Sheets?.[index]?.Hidden);
-    return { name, imported: isWorksheet ? importedSheet(sheet, hidden, { definedNames: upperNames, date1904, tables, sheet: name }) : null };
+    return { name, imported: isWorksheet ? importedSheet(sheet, hidden, { definedNames: upperNames, date1904, kept, sheet: name }) : null };
   });
   const imported = opened.flatMap((entry) => (entry.imported === null ? [] : [entry.imported]));
   const leftOut = opened.filter((entry) => entry.imported === null).map((entry) => entry.name);

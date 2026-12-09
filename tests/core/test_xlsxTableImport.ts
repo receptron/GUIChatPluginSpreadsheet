@@ -126,7 +126,7 @@ describe("a formula reading a kept table", () => {
       ],
     },
   ]);
-  const reading = (row: number, col: number) => ({ tables, cell: { sheet: "Data", row, col } });
+  const reading = (row: number, col: number) => ({ tables, refused: new Set(["RAW"]), cell: { sheet: "Data", row, col } });
   const legacy = (f: string, row: number, col: number) => importedCell({ t: "n", v: 0, f }, NO_NAMES, reading(row, col)).cell;
 
   it("is kept in Excel's stored spelling, with its A1 form beside it", () => {
@@ -144,6 +144,8 @@ describe("a formula reading a kept table", () => {
     assert.deepEqual(importedFormula("SUM(Other[Amount])", NO_NAMES, reading(1, 4)), { blocker: "table", names: [] });
     assert.deepEqual(importedFormula("SUM(Sales[Amount])", NO_NAMES), { blocker: "table", names: [] });
     assert.deepEqual(importedFormula("Sales[@Amount]+[1]Sheet1!A1", NO_NAMES, reading(1, 4)), { blocker: "external", names: [] });
+    assert.deepEqual(importedFormula("ROWS(Raw)+ROWS(Sales)", NO_NAMES, reading(1, 4)), { blocker: "table", names: [] });
+    assert.deepEqual(importedFormula("ROWS(Sales)+Raw!A1", NO_NAMES, reading(1, 4)), { formula: "=ROWS(Sales)+Raw!A1" });
   });
 
   it("reads a defined name outside the brackets only: a column spelled like a name is the column", () => {
