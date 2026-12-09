@@ -125,6 +125,7 @@ The download button writes the workbook as an `.xlsx` file whose cells keep thei
 - **Conditional formats.** Each sheet's rules (see Conditional formats) are written as Excel conditional formats, in their priority order, with stopIfTrue.
 - **Filters.** The shown sheet's filter, and each other sheet's `activeFilterView`, is written as the sheet's AutoFilter with the values each column keeps, and the rows it hides are saved hidden, as Excel saves a filtered sheet. The sort is not written (Excel sorts by moving rows), nor are the named views or slicers (see Filter views and slicers).
 - **Notes.** Each sheet's notes (see Notes on cells) are written as Excel notes, shown when the cell is pointed at.
+- **Data validation.** Each sheet's rules (see Data validation) are written as Excel data validation, with their input message, error text and Stop or Warning style. A checkbox is written as a TRUE/FALSE list.
 - **Layout.** Each sheet's column widths, row heights and hidden columns and rows (see Sheet layout) are written for the columns and rows its cells reach, and its frozen rows and columns as Excel's frozen panes.
 - **Protection.** A protected sheet (see Sheet protection) is written protected as Excel's Protect Sheet dialog leaves it by default, without a password, with the actions its `allow` lists, and each unlocked cell, blank or not, in a cell format marked unlocked.
 - **Pivot tables.** A pivot (see Pivot tables) is written as the values it draws, not as an Excel PivotTable with its PivotCache, and a `GETPIVOTDATA` over it as its answer.
@@ -193,6 +194,26 @@ A sheet takes an optional `notes` list, saved with the workbook, shown on the ca
 - Asking the tool to `explain` a cell ends its explanation with the cell's note, so a note a person wrote in the saved file can be read back.
 
 A note that cannot be read (a range or another sheet's cell, empty text) is left out, the others are kept, and the reply names it. Since notes sit beside the cells, not in them, editing a cell's value keeps its note. Inserting or deleting rows or columns moves a note with its cell, deleting its row or column removes it, and an insert that would push a note past the sheet's last row or column is refused, as for written cells.
+
+## Data validation
+
+A sheet takes an optional `validations` list, saved with the workbook, applied by the card's editor, checked in the reply and written to the Excel download as Excel data validation:
+
+```json
+{"name": "Inputs", "data": [...], "validations": [
+  {"range": "B2", "type": "list", "values": ["Low", "Base", "High"], "message": "Pick a scenario"},
+  {"range": "B3", "type": "decimal", "value": 0, "value2": 1, "error": "A rate from 0 to 1"},
+  {"range": "B4", "type": "checkbox"}
+]}
+```
+
+- `range`: A1 on the sheet itself (`B2:B20`, `C5`, `B:B`). A cell takes one rule, as in Excel: a rule overlapping an earlier one is left out.
+- `type`: `list` (`values`, texts and numbers, or `source`, a range such as `=$F$2:$F$5` or `=Lists!A1:A5`), `checkbox` (TRUE or FALSE), `wholeNumber`, `decimal`, `date`, `textLength` (`operator` `between` (the default) `notBetween` `=` `<>` `>` `>=` `<` `<=`, `value`, `value2`; a bound is a number or a formula such as `=$B$1` or `=DATE(2025,1,1)`), `custom` (`formula`, written for the range's top-left cell; relative references move cell by cell as in Excel).
+- `message`: shown in the editor when the cell is picked. `error`: shown when a value is refused.
+- `reject`: `true` (the default, Excel's Stop) refuses a value the rule does not allow; `false` (Warning) saves it and flags it.
+- `allowBlank`: `true` (the default, Excel's Ignore blank) lets a blank pass; `false` refuses one, except under a custom formula, which decides for itself.
+
+The editor offers a dropdown for a list cell and a checkbox for a checkbox cell, and checks a typed value before saving it. A list compares without case and without wildcards, as Excel's does. Rules are answered by the engine, workbook functions included; TRUE or a number other than zero lets a value in, and an error refuses it. A cell whose value already breaks its rule is circled on the card with the rule's error as its tooltip, and the reply to the tool call names it. A rule that cannot be read is left out, the others still apply, and the reply names it. A rule Excel could not hold (a formula it lacks, a list item with a comma or a quote, a list longer than Excel's limit) applies on the card but is left out of the download. A list source with relative references is read cell by cell, for the dropdown as for the check, as in Excel. Inserting or deleting rows or columns moves a rule's range, formulas and source with their cells (a rule whose every cell is deleted goes), and renaming or deleting a sheet rewrites the formulas and sources that name it. On a protected sheet (see Sheet protection), a locked cell's dropdown and checkbox are shown disabled and save nothing, as its fields do.
 
 ## Sheet layout
 

@@ -302,6 +302,46 @@ describe("executeSpreadsheet — conditional formats", () => {
   });
 });
 
+describe("executeSpreadsheet — data validation", () => {
+  const rules = [
+    { range: "B1:B3", type: "wholeNumber", value: 0, value2: 10 },
+    { range: "C1", type: "dropdown" },
+    { range: "A1:A3", type: "list", values: ["Low", "High"] },
+  ];
+  const validated: SpreadsheetSheet[] = [
+    {
+      name: "S",
+      data: [
+        [{ v: "low" }, { v: 1.5 }],
+        [{ v: "Mid" }, { v: "=B1*20" }],
+        [{ v: "" }, { v: "" }],
+      ],
+      validations: rules,
+    },
+  ];
+
+  it("names a rule it cannot read, and each cell its rule refuses with the value and the rule", async () => {
+    const message = (await executeSpreadsheet({}, { title: "t", sheets: validated })).message ?? "";
+    assert.match(message, /1 data validation rule\(s\) could not be read and do not apply: S: rule 2: type "dropdown" is not one of list, checkbox/);
+    assert.match(
+      message,
+      /3 cell\(s\) hold a value their data validation refuses: S!B1 = 1\.5, which rule 1 \(wholeNumber between 0 and 10\) refuses; S!B2 = 30, which rule 1 \(wholeNumber between 0 and 10\) refuses; S!A2 = "Mid", which rule 3 \(list "Low", "High"\) refuses\./,
+    );
+  });
+
+  it("says nothing extra when every rule reads and every value passes", async () => {
+    const passing: SpreadsheetSheet[] = [{ name: "S", data: [[{ v: "High" }, { v: 3 }]], validations: [rules[0], rules[2]] }];
+    assert.equal((await executeSpreadsheet({}, { title: "t", sheets: passing })).message, "Created spreadsheet: t");
+  });
+
+  it("keeps the rules in the saved workbook as written", async () => {
+    const files = memoryFiles();
+    await executeSpreadsheet(hostContext(files), { title: "t", sheets: validated });
+    const saved = JSON.parse([...files.store.values()][0] ?? "[]");
+    assert.deepEqual(saved[0].validations, rules);
+  });
+});
+
 // A sheet's layout is kept as written, an entry that cannot be read is said in the reply, and the
 // reply's calculation errors are checked over the rows the sheet hides as the card calculates them.
 describe("executeSpreadsheet — sheet layout", () => {

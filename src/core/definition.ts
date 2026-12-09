@@ -12,6 +12,7 @@ import { DATE_ORDERS } from "./workbookSettings";
 import { CONDITIONAL_FORMATS_SCHEMA } from "./conditionalFormatSchema";
 import { ACTIVE_FILTER_VIEW_SCHEMA, FILTER_VIEWS_SCHEMA, SLICERS_SCHEMA } from "./filterViewSchema";
 import { CELL_NOTES_SCHEMA } from "./cellNoteSchema";
+import { VALIDATIONS_SCHEMA } from "./validationSchema";
 import { SHEET_LAYOUT_SCHEMA } from "./sheetLayoutSchema";
 import { PROTECTION_SCHEMA } from "./protectionSchema";
 import { PIVOTS_SCHEMA } from "./pivotSchema";
@@ -144,6 +145,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
             activeFilterView: ACTIVE_FILTER_VIEW_SCHEMA,
             slicers: SLICERS_SCHEMA,
             notes: CELL_NOTES_SCHEMA,
+            validations: VALIDATIONS_SCHEMA,
             ...SHEET_LAYOUT_SCHEMA,
             protection: PROTECTION_SCHEMA,
             merges: {
