@@ -127,13 +127,13 @@ async function parsedPackage(file: string, bytes: Uint8Array): Promise<ParsedPac
 export async function openedWorkbook(request: unknown, artifacts: FileOps | null): Promise<OpenedWorkbook> {
   if (request === undefined) return { sheets: [], note: "" };
   const file = requestedFile(request);
-  const { workbook, parts, partText, dropped, formatNote } = await parsedPackage(file, await fileBytes(file, artifacts));
+  const { workbook, partText, dropped, formatNote } = await parsedPackage(file, await fileBytes(file, artifacts));
   const imported = importedWithTables(workbook, partText);
   const { report } = imported;
   const cutShort = new Set(report.sheets.filter((sheet) => sheet.rows < sheet.totalRows).map((sheet) => sheet.name));
   const kept = withImportedProtection(withImportedDataTables(imported.sheets, partText), partText, cutShort);
   if (kept.sheets.length === 0) throw new Error(`${cutText(file)} has no worksheets to open`);
-  const filtered = withImportedAutoFilters(kept.sheets, parts, partText);
+  const filtered = withImportedAutoFilters(kept.sheets, partText);
   const notes = [xlsxImportNote(file, report, dropped, imported.tables), formatNote, xlsxProtectionNote(kept.report), xlsxAutoFilterNote(filtered.report)];
   return { sheets: filtered.sheets, note: notes.join("") };
 }

@@ -50,8 +50,8 @@ rows show; it has no condition. Two ways were weighed:
   wildcards). That touches the schema the model writes, `filterViewRows.ts`, the editor, column shifts, the
   download's `<customFilters>` and the reply notes: not a small extension.
 
-So Table4 stays reported as not read, its rows stay hidden by hand, and the two cells stay listed. Follow-up issue
-filed for conditions in filter views.
+So Table4 stays reported as not read, its rows stay hidden by hand, and the two cells stay listed. Follow-up: #1334
+(conditions in filter views).
 
 ## Left out
 
