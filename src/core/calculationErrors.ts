@@ -9,6 +9,7 @@ import { indexToColumn } from "../engine/parser";
 import { errorOrigins, type ErrorCell, type ErrorOrigin } from "./errorOrigins";
 import type { SpreadsheetSheet } from "./types";
 import { toEngineSheet } from "./engineSheets";
+import type { IterationOutcome } from "../engine/iterativeCalculation";
 
 /** How many erroring cells a reply names; the rest are counted. */
 export const ERROR_SAMPLES = 5;
@@ -29,6 +30,8 @@ export interface CalculationErrors {
   loopCount: number;
   /** The first loops, each its cells: `S!A1, S!B1`. */
   loops: string[];
+  /** How the circular references were iterated, when iterative calculation is on and there are some. */
+  iteration?: IterationOutcome;
 }
 
 const cellDescription = (cell: ErrorCell): string => `${cell.sheet}!${indexToColumn(cell.col)}${cell.row + 1} = ${cell.code} (${quoted(cell.formula)})`;
@@ -86,7 +89,23 @@ export function calculationErrors(sheets: SpreadsheetSheet[], functions: CustomF
     origins: origins.slice(0, ERROR_SAMPLES).map(describeOrigin),
     loopCount: loops.length,
     loops: loops.slice(0, ERROR_SAMPLES).map(describeLoop),
+    ...iterationOf(calculated),
   };
+}
+
+/** The sheets' iterations as one: converged only when every sheet's did, after the most iterations any took. */
+function iterationOf(calculated: CalculatedSheet[]): { iteration?: IterationOutcome } {
+  const outcomes = calculated.flatMap((sheet) => (sheet.iteration ? [sheet.iteration] : []));
+  if (outcomes.length === 0) return {};
+  return { iteration: { converged: outcomes.every((each) => each.converged), iterations: Math.max(...outcomes.map((each) => each.iterations)) } };
+}
+
+/** The sentence about iterated circular references, or "" when none were iterated. */
+function iterationNote({ iteration }: CalculationErrors): string {
+  if (!iteration) return "";
+  const lead = " Iterative calculation is on, so circular references are calculated by iteration:";
+  if (iteration.converged) return `${lead} they converged in ${iteration.iterations} iteration(s).`;
+  return `${lead} they did not converge within the maximum of ${iteration.iterations} iteration(s), so their cells show the last iteration's values.`;
 }
 
 /** The sentence about circular references, or "" when there is none. */
@@ -100,7 +119,7 @@ function circularNote({ loopCount, loops }: CalculationErrors): string {
  *  error from another, it names the cells the errors start from instead of the first few; each
  *  circular reference is named with its cells. */
 export function calculationErrorsNote(errors: CalculationErrors): string {
-  return errorCellsNote(errors) + circularNote(errors);
+  return errorCellsNote(errors) + circularNote(errors) + iterationNote(errors);
 }
 
 function errorCellsNote({ count, samples, originCount, origins }: CalculationErrors): string {

@@ -8,6 +8,7 @@ import { MAX_XLSX_CELLS } from "./xlsxWorkbook";
 import { MAX_CSV_CELLS, MAX_CSV_MB } from "./csvImport";
 import { CONDITIONAL_FORMATS_SCHEMA } from "./conditionalFormatSchema";
 import { PIVOTS_SCHEMA } from "./pivotSchema";
+import { ITERATIVE_CALCULATION_SCHEMA } from "./iterationSchema";
 
 export const TOOL_NAME = "presentSpreadsheet";
 
@@ -124,6 +125,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
               },
             },
             pivots: PIVOTS_SCHEMA,
+            iterativeCalculation: ITERATIVE_CALCULATION_SCHEMA,
           },
           required: ["name"],
         },

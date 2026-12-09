@@ -35,6 +35,8 @@ export interface SpreadsheetSheet {
   merges?: string[];
   /** Pivot tables drawn on the sheet, each recalculated from its source (pivotTables.ts). */
   pivots?: unknown;
+  /** The workbook's iterative calculation, as Excel's option: `{ enabled, maxIterations?, maxChange? }`; the first sheet holding one sets it (iterationSettings.ts). */
+  iterativeCalculation?: unknown;
 }
 
 /** `sheets` is the workbook itself, or — when the host gave the plugin
