@@ -267,13 +267,30 @@ describe("a condition downloaded and opened again", () => {
     assert.deepEqual(sheets[0]?.filterViews, [{ name: "AutoFilter", filters: [{ column: "B", values: ["20"], condition }] }]);
     assert.deepEqual(openingHidden(sheets, 0), [3]);
   });
+
+  it("reads back a character XML cannot hold, which the file codes as _xHHHH_, in a condition and in a value list", async () => {
+    const coded = "a\u0001b";
+    const data = [
+      [{ v: "K" }, { v: "C" }],
+      [{ v: coded }, { v: coded }],
+      [{ v: "z" }, { v: "z" }],
+    ];
+    const filters = [
+      { column: "A", values: [coded] },
+      { column: "B", condition: { operator: "=", value: coded } },
+    ];
+    const sheet: SpreadsheetSheet = { name: "S", data, filterViews: [{ name: "V", filters }], activeFilterView: "V" };
+    const { sheets } = await opened(downloaded([sheet]));
+    assert.deepEqual(sheets[0]?.filterViews, [{ name: "AutoFilter", filters }]);
+    assert.deepEqual(openingHidden(sheets, 0), [2]);
+  });
 });
 
 describe("conditions downloaded and opened again over generated sheets", () => {
   const SEED = 1334;
   const CASES = 40;
-  const CELLS = [1, 5, 20, 20.5, -3, "a", "B", "ab", ""];
-  const CRITERIA = ["5", "20", "-3", "a", "a*", "?", "b", " "];
+  const CELLS = [1, 5, 20, 20.5, -3, "a", "B", "ab", "", "a\u0001"];
+  const CRITERIA = ["5", "20", "-3", "a", "a*", "?", "b", " ", "a\u0001"];
   const OPERATORS = ["=", "<>", "<", "<=", ">", ">="];
 
   it(`opens showing the rows the original shows, with the same conditions (seed ${SEED})`, async () => {

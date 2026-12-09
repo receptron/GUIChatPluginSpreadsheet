@@ -8,6 +8,7 @@ import { parseRangeBounds } from "../engine/formulaRefs";
 import type { ViewCondition } from "./filterCondition";
 import { customFiltersCondition } from "./xlsxCustomFilters";
 import { attributesOf, isOn } from "./xlsxDataTableImport";
+import { decodedCharacters } from "./xmlCodedCharacters";
 import { elementsOf, xmlElements } from "./xmlElements";
 import { plainXmlMarkup } from "./xmlLexical";
 
@@ -48,7 +49,7 @@ function keptValues(content: string): string[] | null {
   const children = childNames(content);
   const filters = children.length === 1 && children[0] === "filters" ? elementsOf(content, "filters")[0] : undefined;
   if (filters === undefined || childNames(filters.content).some((name) => name !== "filter")) return null;
-  const values = elementsOf(filters.content, "filter").map(({ attributes }) => attributesOf(attributes).get("val") ?? "");
+  const values = elementsOf(filters.content, "filter").map(({ attributes }) => decodedCharacters(attributesOf(attributes).get("val") ?? ""));
   return isOn(attributesOf(filters.attributes).get("blank")) ? [...values, ""] : values;
 }
 

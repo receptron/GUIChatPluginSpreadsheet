@@ -7,6 +7,7 @@
 import { attributesOf, partName, worksheetParts } from "./xlsxDataTableImport";
 import { elementsOf } from "./xmlElements";
 import { plainXmlMarkup } from "./xmlLexical";
+import { decodedCharacters } from "./xmlCodedCharacters";
 import { workbookImport, type StoredXlsxWorkbook, type WorkbookImport } from "./xlsxWorkbook";
 import type { TablesOpened } from "./xlsxImportNote";
 import { tableSetOf, type Table, type TableSpec, type TabledSheet } from "../engine/tables";
@@ -34,7 +35,6 @@ export interface KeptTables {
 }
 
 const TABLE_RELATIONSHIP = /\/relationships\/table$/;
-const HEX = 16;
 
 /** The part a relationship of `source` targets: relative to the source's folder, or from the package root with `/`. */
 export const relatedPart = (source: string, target: string): string =>
@@ -46,9 +46,6 @@ const relationshipsOf = (part: string): string => {
   return `${part.slice(0, cut + 1)}_rels/${part.slice(cut + 1)}.rels`;
 };
 
-/** A name as Excel escapes it in markup, read back: `_x000a_` is a line break. */
-const unescapedName = (name: string): string => name.replace(/_x([\da-fA-F]{4})_/g, (_, code: string) => String.fromCharCode(Number.parseInt(code, HEX)));
-
 /** The table one part's markup holds, or null when it names no table or range. */
 export function tablePartOf(xml: string): TablePart | null {
   const [table] = elementsOf(plainXmlMarkup(xml), "table");
@@ -56,7 +53,7 @@ export function tablePartOf(xml: string): TablePart | null {
   const name = root.get("displayName") ?? root.get("name");
   const range = root.get("ref");
   if (name === undefined || range === undefined) return null;
-  const columns = elementsOf(table?.content ?? "", "tableColumn").map(({ attributes }) => unescapedName(attributesOf(attributes).get("name") ?? ""));
+  const columns = elementsOf(table?.content ?? "", "tableColumn").map(({ attributes }) => decodedCharacters(attributesOf(attributes).get("name") ?? ""));
   const totalsRow = Number(root.get("totalsRowCount") ?? "0") > 0;
   return { name, range, totalsRow, header: root.get("headerRowCount") !== "0", columns };
 }

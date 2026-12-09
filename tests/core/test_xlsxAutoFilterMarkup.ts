@@ -53,6 +53,13 @@ describe("sheetAutoFilterMarkup", () => {
     });
   });
 
+  it("reads a value a filter codes as _xHHHH_ as the character it codes, in a value list and in a custom filter", () => {
+    assert.deepEqual(columnsOf(values(1, '<filter val="a_x0001_b"/>')), [{ col: 1, values: ["a\u0001b"] }]);
+    assert.deepEqual(columnsOf(custom('<customFilter val="a_x0001_b"/>')), [
+      { col: 1, values: [], condition: { first: { operator: "=", value: "a\u0001b" }, second: null } },
+    ]);
+  });
+
   it("reads a custom filter's one or two tests, Excel's operator names, `equal` when none is given, and `and`", () => {
     assert.deepEqual(columnsOf(custom('<customFilter operator="greaterThan" val="20"/>')), [
       { col: 1, values: [], condition: { first: { operator: ">", value: "20" }, second: null } },

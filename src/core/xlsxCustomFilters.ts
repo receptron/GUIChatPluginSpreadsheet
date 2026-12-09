@@ -4,6 +4,7 @@
 
 import { CONDITION_OPERATORS, type ConditionOperator, type ConditionTest, type ViewCondition } from "./filterCondition";
 import { attributesOf, isOn } from "./xlsxDataTableImport";
+import { decodedCharacters } from "./xmlCodedCharacters";
 
 /** Each operator under the name Excel's markup gives it. */
 export const EXCEL_OPERATOR_NAMES: Readonly<Record<ConditionOperator, string>> = {
@@ -23,7 +24,7 @@ const OPERATORS_BY_NAME: ReadonlyMap<string, ConditionOperator> = new Map(
 function customTest(attributes: string): ConditionTest | null {
   const read = attributesOf(attributes);
   const operator = OPERATORS_BY_NAME.get(read.get("operator") ?? EXCEL_OPERATOR_NAMES["="]);
-  return operator === undefined ? null : { operator, value: read.get("val") ?? "" };
+  return operator === undefined ? null : { operator, value: decodedCharacters(read.get("val") ?? "") };
 }
 
 const MOST_TESTS = 2;
