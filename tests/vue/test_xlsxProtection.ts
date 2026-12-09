@@ -92,6 +92,14 @@ describe("xlsxBytes with sheet protection", () => {
     assert.match(locked.get(sheetPath(0)) ?? "", /<sheetProtection sheet="1" objects="1" scenarios="1"\/>/);
     assert.equal(cellXfs(locked.get(STYLES) ?? "").some(isUnlocked), false);
   });
+
+  it("writes each action `allow` lists as Excel's attribute that allows it, and no other", () => {
+    const allowing = partsOf(xlsxBytes([{ name: "L", data: [[{ v: 1 }]], protection: { allow: ["insertRows", "deleteColumns"] } }], OPTIONS), 1);
+    const tag = /<sheetProtection [^>]*\/>/.exec(allowing.get(sheetPath(0)) ?? "")?.[0] ?? "";
+    assert.match(tag, /insertRows="0"/);
+    assert.match(tag, /deleteColumns="0"/);
+    assert.doesNotMatch(tag, /deleteRows|insertColumns/);
+  });
 });
 
 const seed = Number(process.env.XLSX_PROTECTION_SEED ?? Date.now() % 1_000_000);

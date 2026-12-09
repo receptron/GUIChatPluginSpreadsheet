@@ -17,7 +17,13 @@ export interface ReadProtection {
 }
 
 const UNPROTECTED: ReadProtection = { protection: null, problems: [] };
-const KEYS: ReadonlySet<string> = new Set(["unlocked"]);
+const KEYS: ReadonlySet<string> = new Set(["unlocked", "allow"]);
+
+/** What a protected sheet can still let the person do, as Excel's Protect Sheet options name them. */
+export const PROTECTED_ACTIONS = ["insertRows", "deleteRows", "insertColumns", "deleteColumns"] as const;
+export type ProtectedAction = (typeof PROTECTED_ACTIONS)[number];
+
+const isProtectedAction = (raw: unknown): raw is ProtectedAction => PROTECTED_ACTIONS.some((action) => action === raw);
 
 const shown = (raw: unknown): string => JSON.stringify(raw) ?? String(raw);
 
@@ -34,6 +40,13 @@ function readUnlocked(raw: unknown, sheetRows: number): ReadProtection & { prote
   };
 }
 
+/** The lines for each entry of `raw` (a protection's `allow`) that names no action a protected sheet can allow. */
+function allowProblems(raw: unknown): string[] {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw)) return [`allow ${shown(raw)} is not a list, so nothing is allowed`];
+  return raw.filter((entry) => !isProtectedAction(entry)).map((entry) => `allow ${shown(entry)} is not one of ${PROTECTED_ACTIONS.join(", ")}`);
+}
+
 /** `raw` read as a sheet's protection: null when the sheet is not protected. */
 export function readSheetProtection(raw: unknown, sheetRows: number): ReadProtection {
   if (raw === undefined || raw === null || raw === false) return UNPROTECTED;
@@ -43,7 +56,7 @@ export function readSheetProtection(raw: unknown, sheetRows: number): ReadProtec
   const unknown = Object.keys(raw)
     .filter((key) => !KEYS.has(key))
     .map((key) => `"${key}" is no protection property`);
-  return { protection: read.protection, problems: [...unknown, ...read.problems] };
+  return { protection: read.protection, problems: [...unknown, ...allowProblems(raw["allow"]), ...read.problems] };
 }
 
 /** A sheet's own protection read, its whole columns reaching its last row. */
@@ -52,3 +65,9 @@ export const readProtectionOf = (sheet: { protection?: unknown; data?: unknown }
 
 /** The protection `sheet` gives; null when it is not protected. */
 export const protectionOf = (sheet: { protection?: unknown; data?: unknown } | undefined): SheetProtection | null => readProtectionOf(sheet).protection;
+
+/** The actions `sheet`'s protection allows; none when it is not protected or allows none. An unknown entry allows nothing. */
+export function allowedActionsOf(sheet: { protection?: unknown } | undefined): ReadonlySet<ProtectedAction> {
+  const raw = isRecord(sheet?.protection) ? sheet.protection["allow"] : undefined;
+  return new Set(Array.isArray(raw) ? raw.filter(isProtectedAction) : []);
+}

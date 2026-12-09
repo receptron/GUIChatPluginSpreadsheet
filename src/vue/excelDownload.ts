@@ -18,8 +18,8 @@ import { withConditionalFormatsXml } from "./xlsxConditionalFormats";
 import { withDataTablesXml } from "./xlsxDataTables";
 import { plannedTables } from "../engine/dataTableFill";
 import type { DataTable } from "../engine/dataTables";
-import { SHEET_PROTECT, withUnlocked } from "./xlsxProtection";
-import { protectionOf } from "../core/sheetProtection";
+import { sheetProtect, withUnlocked } from "./xlsxProtection";
+import { allowedActionsOf, protectionOf } from "../core/sheetProtection";
 
 const STYLES_PATH = "xl/styles.xml";
 
@@ -42,7 +42,7 @@ export function workbookForExcel(sheets: SpreadsheetSheet[], options: DownloadOp
   const engineSheets: SheetData[] = sheets.map(toEngineSheet);
   engineSheets.forEach((sheet, index) => {
     const { cells, range } = xlsxCells(sheetForExport(sheet, engineSheets, options));
-    const protect = protectionOf(sheets[index]) === null ? {} : { "!protect": SHEET_PROTECT };
+    const protect = protectionOf(sheets[index]) === null ? {} : { "!protect": sheetProtect(allowedActionsOf(sheets[index])) };
     XLSX.utils.book_append_sheet(workbook, withMerges({ ...cells, "!ref": range ?? "A1", ...protect }, sheets[index]?.merges), sheet.name);
   });
   return workbook;
