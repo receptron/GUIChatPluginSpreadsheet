@@ -1,7 +1,6 @@
-# This workflow runs lint / typecheck / build / test across
-# Linux + Windows + macOS on Node 24.x and 26.x (engines: node >=22; CI runs 24+
-# because scoria, a devDependency, needs it).
-# Reference: ../mulmoclaude/.github/workflows/pull_request.yaml
+# The pull request gate, kept under ten minutes from push to the last check: platform-independent
+# checks once on ubuntu, the tests sharded on ubuntu and Windows. macOS and the Node 22 / 26 matrix
+# run in wide.yaml, on push to main and daily.
 
 name: Node.js CI
 
@@ -9,93 +8,127 @@ on:
   pull_request:
     branches:
       - main
-  push:
-    branches:
-      - main
 
 permissions:
   contents: read
 
+# A newer push to a pull request supersedes its earlier runs; cancelling them frees the runners it waits for.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Keep in step with the `shard:` lists below, which a matrix cannot compute from env.
+env:
+  TEST_SHARD_COUNT: "3"
+
 jobs:
-  lint_test:
-    runs-on: ${{ matrix.os }}
+  # eslint, vue-tsc, prettier and vite answer the same on every runner, so they run once.
+  checks:
+    name: Lint, typecheck, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/changed-scope
+        id: scope
+      - uses: actions/setup-node@v6
+        if: steps.scope.outputs.code == 'true'
+        with:
+          node-version: 24.x
+          cache: yarn
+      - if: steps.scope.outputs.code == 'true'
+        run: yarn install --frozen-lockfile --network-timeout 120000
+      - if: steps.scope.outputs.code == 'true'
+        run: yarn run typecheck
+      - if: steps.scope.outputs.code == 'true'
+        run: yarn run lint
+      - if: steps.scope.outputs.code == 'true'
+        run: yarn run format:check
+      - if: steps.scope.outputs.code == 'true'
+        run: yarn run build
+      - name: Version the package with a timestamp
+        if: steps.scope.outputs.code == 'true'
+        shell: bash
+        run: |
+          TIMESTAMP=$(date +%Y%m%d%H%M%S)
+          VERSION=$(node -p "require('./package.json').version")
+          npm version "${VERSION}-${TIMESTAMP}" --no-git-tag-version
+      - if: steps.scope.outputs.code == 'true'
+        run: npm pack
+      - uses: actions/upload-artifact@v7
+        if: steps.scope.outputs.code == 'true'
+        with:
+          name: npm-package
+          path: "*.tgz"
+
+  # Always runs, docs-only changes included: test_documentedFunctions.ts reads README.md.
+  test:
+    name: Test (ubuntu, shard ${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.x
+          cache: yarn
+      - run: yarn install --frozen-lockfile --network-timeout 120000
+      - uses: ./.github/actions/run-tests
+        with:
+          shard: ${{ matrix.shard }}
+          shard-count: ${{ env.TEST_SHARD_COUNT }}
+
+  # Test-only: path and fs portability bugs are caught before merge. Defender stays on, because a pull
+  # request supplies the code it would otherwise run unscanned.
+  test_windows:
+    name: Test (windows, shard ${{ matrix.shard }})
+    runs-on: windows-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        node-version: [24.x, 26.x]
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        shard: [1, 2, 3]
     steps:
-    - uses: actions/checkout@v7
-    - name: Use Node.js ${{ matrix.node-version }}
-      uses: actions/setup-node@v6
-      with:
-        node-version: ${{ matrix.node-version }}
-        # setup-node's yarn cache is slow on Windows NTFS; cache
-        # node_modules directly below instead.
-        cache: ${{ runner.os == 'Windows' && '' || 'yarn' }}
-    - name: Disable Windows Defender realtime monitoring
-      if: runner.os == 'Windows'
-      run: Set-MpPreference -DisableRealtimeMonitoring $true
-      shell: powershell
-    - name: Cache node_modules (Windows)
-      if: runner.os == 'Windows'
-      uses: actions/cache@v6
-      with:
-        path: node_modules
-        key: win-node-modules-${{ matrix.node-version }}-${{ hashFiles('yarn.lock') }}
-        restore-keys: |
-          win-node-modules-${{ matrix.node-version }}-
-    - run: yarn install --frozen-lockfile --network-timeout 120000
-    - run: yarn run typecheck
-    - run: yarn run lint
-    # Windows checkouts get CRLF line endings, which prettier reports as unformatted.
-    - run: yarn run format:check
-      if: runner.os == 'Linux'
-    - run: yarn run build
-    - run: yarn run test
-    - run: yarn run test:all
-    - run: yarn run test:calculator
-    - run: yarn run test:evaluator
-    - run: yarn run test:fixtures
-    - run: yarn run test:functions
-    - run: yarn run test:scripts
-    # Sanity-check `npm pack` only once (Linux + Node 24) to avoid
-    # 6-way artifact-name collisions; lint/build coverage is what
-    # the cross-OS matrix is actually for.
-    - name: Update version with timestamp
-      if: matrix.os == 'ubuntu-latest' && matrix.node-version == '24.x'
-      shell: bash
-      run: |
-        TIMESTAMP=$(date +%Y%m%d%H%M%S)
-        VERSION=$(node -p "require('./package.json').version")
-        NEW_VERSION="${VERSION}-${TIMESTAMP}"
-        npm version $NEW_VERSION --no-git-tag-version
-    - name: npm pack
-      if: matrix.os == 'ubuntu-latest' && matrix.node-version == '24.x'
-      run: npm pack
-    - name: Upload artifact
-      if: matrix.os == 'ubuntu-latest' && matrix.node-version == '24.x'
-      uses: actions/upload-artifact@v7
-      with:
-        name: npm-package
-        path: "*.tgz"
-
-  # The published package supports Node >=22, but scoria (a devDependency) declares
-  # Node >=24, so Yarn v1 refuses a normal install here. Skip the engines check only
-  # to run the package's tests on the oldest supported Node.
-  test_node22:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-    - uses: actions/checkout@v7
-      with:
-        persist-credentials: false
-    - uses: actions/setup-node@v6
-      with:
-        node-version: 22.x
-        cache: yarn
-    - run: yarn install --frozen-lockfile --ignore-engines --network-timeout 120000
-    - run: yarn run build
-    - run: yarn run test:suites
-    - run: yarn run test:fixtures
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/changed-scope
+        id: scope
+      - uses: actions/setup-node@v6
+        if: steps.scope.outputs.code == 'true'
+        id: setup-node
+        with:
+          node-version: 24.x
+      # Restoring yarn's download cache onto NTFS is slower than a fresh install; cache the tree instead.
+      # Only shard 1 saves it, so three shards do not race to upload the same key.
+      - uses: actions/cache@v6
+        if: steps.scope.outputs.code == 'true' && matrix.shard == 1
+        with:
+          path: node_modules
+          key: win-node-modules-${{ steps.setup-node.outputs.node-version }}-${{ hashFiles('yarn.lock') }}
+          restore-keys: |
+            win-node-modules-${{ steps.setup-node.outputs.node-version }}-
+      - uses: actions/cache/restore@v6
+        if: steps.scope.outputs.code == 'true' && matrix.shard != 1
+        with:
+          path: node_modules
+          key: win-node-modules-${{ steps.setup-node.outputs.node-version }}-${{ hashFiles('yarn.lock') }}
+          restore-keys: |
+            win-node-modules-${{ steps.setup-node.outputs.node-version }}-
+      - if: steps.scope.outputs.code == 'true'
+        run: yarn install --frozen-lockfile --network-timeout 120000
+      - uses: ./.github/actions/run-tests
+        if: steps.scope.outputs.code == 'true'
+        with:
+          shard: ${{ matrix.shard }}
+          shard-count: ${{ env.TEST_SHARD_COUNT }}
