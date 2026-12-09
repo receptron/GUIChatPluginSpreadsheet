@@ -27,12 +27,13 @@ export function useFilterMenuCondition({ filters, menuCol, values, texts, locale
     return hidden instanceof ConditionHiddenTexts ? hidden.origin : null;
   };
   const keptBy = (condition: ViewCondition, col: number): Set<string> => textsMeeting(condition, col, values.value, texts.value);
+  /** Column `col`'s texts some row shows by meeting its condition, which a tick or a slicer click cannot hide. */
+  const conditionKeptOf = (col: number): ReadonlySet<string> => {
+    const condition = conditionedFilter(col)?.condition;
+    return condition === undefined ? NO_TEXTS : keptBy(condition, col);
+  };
   const menuCondition = computed((): ViewCondition | null => (menuCol.value === null ? null : (conditionedFilter(menuCol.value)?.condition ?? null)));
-  /** The menu column's texts some row shows by meeting its condition, which a tick cannot hide. */
-  const conditionKept = computed((): ReadonlySet<string> => {
-    const condition = menuCondition.value;
-    return condition === null || menuCol.value === null ? NO_TEXTS : keptBy(condition, menuCol.value);
-  });
+  const conditionKept = computed((): ReadonlySet<string> => (menuCol.value === null ? NO_TEXTS : conditionKeptOf(menuCol.value)));
 
   const setFilter = (col: number, filter: ViewColumnFilter) => {
     filters.value = withColumnFilter(filters.value, col, hiddenTexts(filter, values.value, texts.value, locale.value));
@@ -50,5 +51,5 @@ export function useFilterMenuCondition({ filters, menuCol, values, texts, locale
     if (condition !== null) setFilter(col, withAppliedCondition(conditionedFilter(col), col, condition));
     else filters.value = withColumnFilter(filters.value, col, new Set(filters.value.get(col) ?? NO_TEXTS));
   }
-  return { menuCondition, conditionKept, setHiddenOf, setMenuCondition };
+  return { menuCondition, conditionKept, conditionKeptOf, setHiddenOf, setMenuCondition };
 }

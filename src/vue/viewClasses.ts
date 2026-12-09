@@ -121,7 +121,7 @@ export const SLICER_CLASSES =
 
 export const SLICER_TITLE_CLASSES = "mr-1 font-semibold text-[var(--ss-text)]";
 
-export const SLICER_BUTTON_CLASSES = "h-7 max-w-48 truncate rounded-md border px-2 transition-colors";
+export const SLICER_BUTTON_CLASSES = "h-7 max-w-48 truncate rounded-md border px-2 transition-colors disabled:cursor-default disabled:opacity-70";
 
 export const SLICER_SHOWN_CLASSES = "border-[var(--ss-accent)] bg-[var(--ss-button-bg)] text-[var(--ss-on-accent)]";
 
