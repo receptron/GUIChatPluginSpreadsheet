@@ -66,6 +66,20 @@ describe("correctedOdsWorkbook: SheetJS's reading corrected from content.xml", (
     assert.equal(JSON.stringify(input), before);
   });
 
+  it("gives a repeated array cell its range at the anchor only, as LibreOffice reads it", () => {
+    const copied = { t: "n", v: 1, f: "1", F: "A1:A1" };
+    const sheet = { "!ref": "A1:B2", A1: copied, B1: copied, A2: copied, B2: copied };
+    const repeated: OdsTable = {
+      name: "S",
+      hidden: false,
+      storedCells: 8,
+      cells: [{ row: 0, col: 0, rows: 2, cols: 2, formula: "of:=1", matrix: { rows: 1, cols: 1 } }],
+    };
+    const { workbook } = correctedOdsWorkbook({ SheetNames: ["S"], Sheets: { S: sheet } }, [repeated]);
+    assert.deepEqual(workbook.Sheets["S"]?.["A1"], copied);
+    ["B1", "A2", "B2"].forEach((address) => assert.deepEqual(workbook.Sheets["S"]?.[address], { t: "n", v: 1, f: "1" }));
+  });
+
   it("drops a formula it has no stored text for, and passes a workbook with no tables through", () => {
     const { workbook, unreadable } = correctedOdsWorkbook(parsed(), []);
     assert.equal(unreadable, 4);
