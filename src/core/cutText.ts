@@ -31,5 +31,4 @@ export function cutText(text: string, limit: number = QUOTE_CHARACTER_LIMIT): st
 export const longestCutText = (limit: number = QUOTE_CHARACTER_LIMIT): string => `${WIDEST_CHARACTER.repeat(limit)}${cutMark(Number.MAX_SAFE_INTEGER)}`;
 
 /** A written value shown as JSON: a text is cut inside its quotes, anything else as its JSON text. */
-export const cutJson = (raw: unknown): string =>
-  typeof raw === "string" ? JSON.stringify(cutText(raw)) : cutText(JSON.stringify(raw) ?? String(raw));
+export const cutJson = (raw: unknown): string => (typeof raw === "string" ? JSON.stringify(cutText(raw)) : cutText(JSON.stringify(raw) ?? String(raw)));

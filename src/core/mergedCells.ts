@@ -50,7 +50,6 @@ function blockOf(written: unknown): MergeBlock | string {
 const overlaps = (left: MergeBlock, right: MergeBlock): boolean =>
   left.top <= right.bottom && right.top <= left.bottom && left.left <= right.right && right.left <= left.right;
 
-
 /** The blocks of `merges`, in order; an entry that is not a block, or overlaps an earlier one, is left out and said why. */
 export function readMerges(merges: unknown): ReadMerges {
   if (merges === undefined) return { blocks: [], problems: [] };

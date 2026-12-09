@@ -45,7 +45,6 @@ const readBoolean = (raw: unknown): boolean | null => (typeof raw === "boolean" 
 
 const isBorderSide = oneOf(BORDER_SIDES);
 
-
 /** The sides an object gives a readable line; null when it gives none. Other keys and lines are named by `borderProblems`. */
 function bySide(raw: Record<string, unknown>): CellBorder | null {
   const border: CellBorder = {};
