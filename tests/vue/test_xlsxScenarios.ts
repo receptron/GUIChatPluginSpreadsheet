@@ -14,6 +14,7 @@ const SCENARIOS = [
   { name: "Text", values: { B4: "<x>", B5: true, B6: false } },
 ];
 const read = readScenarios(SCENARIOS).scenarios;
+const FIRST_PRINTABLE = 0x20;
 
 describe("scenariosXml", () => {
   it("writes each scenario as Excel saves it, its text escaped", () => {
@@ -77,5 +78,16 @@ describe("scenarios downloaded and opened again", () => {
       reopened.map((sheet) => sheet.scenarios),
       [SCENARIOS, undefined],
     );
+  });
+
+  it("keeps characters XML cannot hold, and line breaks, writing none of them raw", async () => {
+    const odd = [{ name: "bad\u0001 'q'", values: { A1: "x\u0002\ty", A2: "two\nlines\r" }, comment: "c\u0003\uFFFE" }];
+    const xml = scenariosXml(readScenarios(odd).scenarios);
+    assert.deepEqual(
+      [...xml].filter((char) => (char.codePointAt(0) ?? 0) < FIRST_PRINTABLE || char === "\uFFFE"),
+      [],
+    );
+    const reopened = await downloadedAndOpened([{ name: "S", data: [[1], [2]], scenarios: odd }]);
+    assert.deepEqual(reopened[0]?.scenarios, odd);
   });
 });

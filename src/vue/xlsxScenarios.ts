@@ -5,16 +5,15 @@
  */
 
 import type { Scenario, ScenarioValue } from "../core/scenarios";
+import { xmlText } from "./xmlAttributeText";
 
-const escaped = (text: string): string => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-
-const valueXml = (value: ScenarioValue["value"]): string => (typeof value === "boolean" ? (value ? "TRUE" : "FALSE") : escaped(String(value)));
+const valueXml = (value: ScenarioValue["value"]): string => (typeof value === "boolean" ? (value ? "TRUE" : "FALSE") : xmlText(String(value)));
 
 /** One `<scenario>` as Excel saves it. */
 function scenarioXml(scenario: Scenario): string {
-  const comment = scenario.comment === "" ? "" : ` comment="${escaped(scenario.comment)}"`;
+  const comment = scenario.comment === "" ? "" : ` comment="${xmlText(scenario.comment)}"`;
   const cells = scenario.values.map(({ address, value }) => `<inputCells r="${address}" val="${valueXml(value)}"/>`).join("");
-  return `<scenario name="${escaped(scenario.name)}" count="${scenario.values.length}"${comment}>${cells}</scenario>`;
+  return `<scenario name="${xmlText(scenario.name)}" count="${scenario.values.length}"${comment}>${cells}</scenario>`;
 }
 
 /** The `<scenarios>` element for `scenarios`, or "" for none. */

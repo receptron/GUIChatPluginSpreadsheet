@@ -4,6 +4,7 @@
 
 import { attributesOf, worksheetParts } from "./xlsxDataTableImport";
 import { plainXmlMarkup } from "./xmlLexical";
+import { decodedCharacters } from "./xmlCodedCharacters";
 import type { SpreadsheetCellValue, SpreadsheetSheet } from "./types";
 
 /** A scenario as a sheet's `scenarios` writes it. */
@@ -21,10 +22,13 @@ function valueOf(text: string): SpreadsheetCellValue {
   return NUMBER.test(text.trim()) ? Number(text) : text;
 }
 
+/** An element's attributes, each `_xHHHH_` read as the character it codes, as Excel reads them. */
+const textsOf = (tag: string): Map<string, string> => new Map([...attributesOf(tag)].map(([name, value]) => [name, decodedCharacters(value)]));
+
 /** One `<scenario>` element's scenario. */
 function scenarioOf(element: string): ImportedScenario {
-  const attributes = attributesOf(/<(?:\w+:)?scenario\b[^>]*>/.exec(element)?.[0] ?? "");
-  const cells = [...element.matchAll(/<(?:\w+:)?inputCells\b[^>]*>/g)].map(([tag]) => attributesOf(tag));
+  const attributes = textsOf(/<(?:\w+:)?scenario\b[^>]*>/.exec(element)?.[0] ?? "");
+  const cells = [...element.matchAll(/<(?:\w+:)?inputCells\b[^>]*>/g)].map(([tag]) => textsOf(tag));
   const values = Object.fromEntries(cells.map((cell) => [cell.get("r") ?? "", valueOf(cell.get("val") ?? "")]));
   const comment = attributes.get("comment");
   return { name: attributes.get("name") ?? "", values, ...(comment === undefined || comment === "" ? {} : { comment }) };
