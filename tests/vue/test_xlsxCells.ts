@@ -3,10 +3,11 @@ import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
 import "../../src/engine/functions/index.js";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
-import { DIV_ZERO_ERROR, NA_ERROR, SpreadsheetError } from "../../src/engine/spreadsheet-errors.js";
+import { DIV_ZERO_ERROR, NA_ERROR, SpreadsheetError, type SpreadsheetErrorCode } from "../../src/engine/spreadsheet-errors.js";
 import { numberFormatOf, typedValue, xlsxCells, type SheetForExport } from "../../src/vue/xlsxCells.js";
 import { workbookForExcel } from "../../src/vue/excelDownload.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
+import { readSheets } from "../../src/core/sheetGuards.js";
 
 const sheetOf = (overrides: Partial<SheetForExport>): SheetForExport => ({
   stored: [],
@@ -27,12 +28,21 @@ describe("typedValue", () => {
   });
 
   it("writes each error an .xlsx stores as its code (MS-XLS BErr)", () => {
-    const codes = { "#NULL!": 0, "#DIV/0!": 7, "#VALUE!": 15, "#REF!": 23, "#NAME?": 29, "#NUM!": 36, "#N/A": 42 };
-    Object.entries(codes).forEach(([text, code]) => assert.deepEqual(typedValue(new SpreadsheetError(text)), { t: "e", v: code }, text));
+    const codes: [SpreadsheetErrorCode, number][] = [
+      ["#NULL!", 0],
+      ["#DIV/0!", 7],
+      ["#VALUE!", 15],
+      ["#REF!", 23],
+      ["#NAME?", 29],
+      ["#NUM!", 36],
+      ["#N/A", 42],
+    ];
+    codes.forEach(([text, code]) => assert.deepEqual(typedValue(new SpreadsheetError(text)), { t: "e", v: code }, text));
   });
 
   it("writes an error Excel's file cannot hold as its text", () => {
-    ["#SPILL!", "#CALC!", "#ERROR!"].forEach((text) => assert.deepEqual(typedValue(new SpreadsheetError(text)), { t: "s", v: text }, text));
+    const unstorable: SpreadsheetErrorCode[] = ["#SPILL!", "#CALC!", "#ERROR!"];
+    unstorable.forEach((text) => assert.deepEqual(typedValue(new SpreadsheetError(text)), { t: "s", v: text }, text));
   });
 
   it("leaves blanks, empty text and non-finite numbers out, and cuts text at Excel's limit", () => {
@@ -114,6 +124,30 @@ describe("xlsxCells", () => {
     assert.equal(cells["A1"]?.F, "A1:C1");
   });
 
+  it("writes an array formula (Ctrl+Shift+Enter) on its top-left cell over its whole range, without the dynamic-array flag", () => {
+    const sheet = sheetOf({
+      stored: [
+        [{ v: "=123" }, { v: "=1" }],
+        [null, { v: "=2" }],
+      ],
+      values: [
+        [123, 1],
+        [123, 2],
+      ],
+      shown: [
+        [123, 1],
+        [123, 2],
+      ],
+      spills: [{ anchor: { row: 0, col: 0 }, area: { top: 0, left: 0, bottom: 1, right: 0 } }],
+      arrayFormulas: ["A1:A2", "B1"],
+    });
+    const { cells } = xlsxCells(sheet);
+    assert.deepEqual(cells["A1"], { t: "n", v: 123, f: "123", F: "A1:A2" });
+    assert.deepEqual(cells["A2"], { t: "n", v: 123 });
+    assert.deepEqual(cells["B1"], { t: "n", v: 1, f: "1", F: "B1" });
+    assert.deepEqual(cells["B2"], { t: "n", v: 2, f: "2", F: "B2", D: true });
+  });
+
   it("writes a formula Excel lacks as its value, a blank answer as nothing", () => {
     const sheet = sheetOf({ stored: [[{ v: '=SPLIT("a,b",",")' }, null, { v: "=SPARKLINE(A1:B1)" }]], values: [["a", "b", ""]], shown: [["a", "b", ""]] });
     const { cells } = xlsxCells(sheet);
@@ -181,5 +215,44 @@ describe("the downloaded file, read back by SheetJS's reader", () => {
     assert.deepEqual(read["Early"]?.["A1"], { t: "n", v: 1, f: undefined, z: "yyyy-mm-dd" });
     assert.deepEqual(read["Early"]?.["B1"], { t: "n", v: 61, f: undefined, z: "yyyy-mm-dd" });
     assert.deepEqual(read["Other"]?.["B1"], { t: "s", v: "1x", f: 'Data!A1&"x"', z: undefined });
+  });
+
+  it("writes a structured reference as the A1 reference it stands for, the file carrying no tables (#1090)", () => {
+    const sheets: SpreadsheetSheet[] = [
+      {
+        name: "Data",
+        tables: [{ name: "Sales", range: "A1:B3" }],
+        data: [
+          [{ v: "Region" }, { v: "Amount" }],
+          [{ v: "East" }, { v: 10 }],
+          [{ v: "West" }, { v: 30 }],
+          [{ v: "=Sales[@Region]" }, { v: "=[@Amount]" }],
+        ],
+      },
+      { name: "My Report", data: [[{ v: "=SUM(Sales[Amount])" }, { v: '="Sales[Amount]"' }]] },
+    ];
+    const read = readBack(sheets);
+    assert.deepEqual(read["Data"]?.["A4"], { t: "e", v: 15, f: "#VALUE!", z: undefined });
+    assert.deepEqual(read["Data"]?.["B4"], { t: "e", v: 29, f: undefined, z: undefined });
+    assert.deepEqual(read["My Report"]?.["A1"], { t: "n", v: 40, f: "SUM(Data!B2:B3)", z: undefined });
+    assert.deepEqual(read["My Report"]?.["B1"], { t: "s", v: "Sales[Amount]", f: '"Sales[Amount]"', z: undefined });
+  });
+
+  it("writes a structured reference out of a formula stored as a bare value", () => {
+    const bare = readSheets([{ name: "S", tables: [{ name: "T", range: "A1:A3" }], data: [["x", "=SUM(T[x])"], [2], [4]] }]) ?? [];
+    assert.deepEqual(readBack(bare)["S"]?.["B1"], { t: "n", v: 6, f: "SUM(A2:A3)", z: undefined });
+  });
+
+  it("writes a formula with a 3-D reference no function reads as its answer, and one a function reads as a formula", () => {
+    const month = (name: string, value: number, formulas: string[] = []): SpreadsheetSheet => ({
+      name,
+      data: [[{ v: value }, ...formulas.map((v) => ({ v }))]],
+    });
+    const sheets = [month("Jan", 1, ["=Jan:Mar!A1", "=Jan:Mar!A1+1", "=SUM(Jan:Mar!A1)", "=SUM(IF(TRUE,Jan:Mar!A1,0))"]), month("Feb", 2), month("Mar", 3)];
+    const jan = readBack(sheets)["Jan"];
+    assert.deepEqual(jan?.["B1"], { t: "e", v: 23, f: undefined, z: undefined });
+    assert.deepEqual(jan?.["C1"], { t: "e", v: 23, f: undefined, z: undefined });
+    assert.deepEqual(jan?.["D1"], { t: "n", v: 6, f: "SUM(Jan:Mar!A1)", z: undefined });
+    assert.deepEqual(jan?.["E1"], { t: "n", v: 6, f: "SUM(IF(TRUE,Jan:Mar!A1,0))", z: undefined });
   });
 });

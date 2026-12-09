@@ -4,10 +4,11 @@
 import * as XLSX from "xlsx";
 import type { SpreadsheetSheet } from "../core/types";
 import { calculateSheet, normalizeData, type SheetData } from "../engine";
-import { toEngineSheet } from "../core/engineSheets";
+import { engineSheetsOf } from "../core/engineSheets";
 import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
 import { errorMessage as formatErrorMessage } from "../engine/guards";
 import { xlsxCells, type SheetForExport } from "./xlsxCells";
+import { writtenNames } from "./xlsxNames";
 import { readCellStyle, type CellStyle } from "../core/cellStyle";
 import { isRecord } from "../engine/guards";
 import { withCellStylesXml, type SheetStyles } from "./xlsxStyles";
@@ -15,37 +16,168 @@ import { rewrittenPackage } from "./xlsxPackage";
 import { withMerges } from "./worksheetMerges";
 import { readConditionalFormats, type ConditionalFormat } from "../core/conditionalFormat";
 import { withConditionalFormatsXml } from "./xlsxConditionalFormats";
+import type { ViewColumnFilter } from "../core/filterViews";
+import { shownTexts } from "../core/shownTexts";
+import { filtersInForm } from "../core/filterTextForms";
+import { autoFilterOf, filterBesideTables, sheetsAsWritten, withAutoFilter, withFilterColumnsXml, type SheetAutoFilter } from "./xlsxAutoFilter";
+import { tableSetOf, type Table } from "../engine/tables";
+import { cellsWithTablesWritten } from "../engine/structuredReferences";
+import { withNotes } from "./xlsxNotes";
+import { readCellNotes } from "../core/cellNotes";
+import { readValidations, type DataValidation } from "../core/dataValidation";
+import { withValidationsXml } from "./xlsxValidations";
+import { readSheetLayout, type SheetLayout } from "../core/sheetLayout";
+import { columnInfos, withFrozenPane } from "./xlsxSheetLayout";
+import { rowLayout, defaultRowSpan, withDefaultRow } from "./xlsxDefaultRow";
+import { withDataTablesXml } from "./xlsxDataTables";
+import { plannedTables } from "../engine/dataTableFill";
+import type { DataTable } from "../engine/dataTables";
+import { sheetProtect, withUnlocked } from "./xlsxProtection";
+import { allowedActionsOf, protectionOf } from "../core/sheetProtection";
+import { readMerges } from "../core/mergedCells";
+import { isWritableTable, tableArea, tablePartXml, totalsCells, withTableHeaders, type CellArea } from "./xlsxTables";
+import { keptTableFormulas } from "./xlsxTableFormulas";
+import { withoutTableNames } from "./xlsxTableNames";
+import { tablePartsPatch, type SheetTableParts } from "./xlsxTableParts";
 
 const STYLES_PATH = "xl/styles.xml";
 
 export interface DownloadOptions {
   customFunctions: CustomFunctionSet;
   preferDDMMYYYY: boolean;
+  /** Each sheet's active filter, by sheet position, in the workbook's form (filterTextForms.ts), written as its autoFilter (xlsxAutoFilter.ts). */
+  filters?: readonly (readonly ViewColumnFilter[])[];
 }
 
-/** One sheet calculated twice, without and with display formatting, beside what it stores. */
-export function sheetForExport(sheet: SheetData, sheets: SheetData[], { customFunctions, preferDDMMYYYY }: DownloadOptions): SheetForExport {
+const filtersAt = (options: DownloadOptions, index: number): readonly ViewColumnFilter[] => options.filters?.[index] ?? [];
+
+/** One sheet calculated twice, without and with display formatting, beside what it stores, a formula's structured
+ *  references written as the A1 references they stand for (a file carrying the tables keeps them: xlsxTableFormulas.ts). */
+export function sheetForExport(sheet: SheetData, sheets: SheetData[], options: DownloadOptions): SheetForExport {
+  const { customFunctions } = options;
+  // The workbook's own date order, when it sets one, reads its dates as the calculation does.
+  const preferDDMMYYYY = sheet.preferDDMMYYYY ?? options.preferDDMMYYYY;
   const calculate = (skipFormatting: boolean) => calculateWith(customFunctions, () => calculateSheet(sheet, sheets, { skipFormatting, preferDDMMYYYY }));
   const raw = calculate(true);
-  return { stored: sheet.data, values: raw.data, shown: calculate(false).data, spills: raw.spills ?? [], preferDDMMYYYY };
+  const stored = cellsWithTablesWritten(sheet.data, sheet.name, tableSetOf(sheets).tables);
+  const exported = { stored, values: raw.data, shown: calculate(false).data, spills: raw.spills ?? [], preferDDMMYYYY };
+  return sheet.arrayFormulas === undefined ? exported : { ...exported, arrayFormulas: sheet.arrayFormulas };
 }
 
-/** `sheets` as a SheetJS workbook ready to write. */
-export function workbookForExcel(sheets: SpreadsheetSheet[], options: DownloadOptions): XLSX.WorkBook {
-  const workbook = XLSX.utils.book_new();
-  const engineSheets: SheetData[] = sheets.map(toEngineSheet);
-  engineSheets.forEach((sheet, index) => {
-    const { cells, range } = xlsxCells(sheetForExport(sheet, engineSheets, options));
-    XLSX.utils.book_append_sheet(workbook, withMerges({ ...cells, "!ref": range ?? "A1" }, sheets[index]?.merges), sheet.name);
+/** `sheet`'s text as the download writes it, with dates in `preferDDMMYYYY`'s order. */
+const textsOf = (sheet: SheetData, sheets: SheetData[], customFunctions: CustomFunctionSet, preferDDMMYYYY: boolean): string[][] =>
+  shownTexts(calculateWith(customFunctions, () => calculateSheet(sheet, sheets, { preferDDMMYYYY }).data));
+
+/** `options` with each filter's texts as the file shows its cells: a day-first download shows dates day-first. */
+function withFiltersShown(sheets: SpreadsheetSheet[], options: DownloadOptions): DownloadOptions {
+  if (!options.preferDDMMYYYY || options.filters === undefined) return options;
+  const engineSheets = engineSheetsOf(sheets);
+  const filters = engineSheets.map((sheet, index) => {
+    const kept = filtersAt(options, index);
+    if (kept.length === 0) return kept;
+    return filtersInForm(kept, textsOf(sheet, engineSheets, options.customFunctions, false), textsOf(sheet, engineSheets, options.customFunctions, true));
   });
-  return workbook;
+  return { ...options, filters };
 }
+
+/** A worksheet's column widths, row heights and hidden flags, past its used range too (xlsxSheetLayout.ts); a span that is most
+ *  of the sheet is left to its default row (xlsxDefaultRow.ts). */
+function layoutEntries(layout: SheetLayout): Pick<XLSX.WorkSheet, "!cols" | "!rows"> {
+  const [cols, rows] = [columnInfos(layout.columns), rowLayout(layout.rows).rows];
+  return { ...(cols.length === 0 ? {} : { "!cols": cols }), ...(rows.length === 0 ? {} : { "!rows": rows }) };
+}
+
+/** A SheetJS workbook ready to write, with the tables it carries as table parts and the filter columns each sheet's
+ *  AutoFilter lists, each sheet's in sheet order. */
+interface ExcelWorkbook {
+  workbook: XLSX.WorkBook;
+  tables: Table[][];
+  filters: (readonly ViewColumnFilter[])[];
+}
+
+/** A sheet's active filter as the file can hold it beside the tables written on it (xlsxAutoFilter.ts). */
+const writtenFilter = (exported: SheetForExport, filters: readonly ViewColumnFilter[], tables: readonly Table[]): SheetAutoFilter | null =>
+  filterBesideTables(autoFilterOf(shownTexts(exported.shown), filters), tables.map(tableArea));
+
+/** One sheet as a worksheet: its cells, its written tables' header cells, notes (xlsxNotes.ts), layout, protection, merges and filter. */
+function worksheetOf(sheet: SpreadsheetSheet | undefined, exported: SheetForExport, tables: readonly Table[], filter: SheetAutoFilter | null): XLSX.WorkSheet {
+  const { cells, range } = xlsxCells(exported);
+  const noted = withNotes(withTableHeaders({ ...cells, "!ref": range ?? "A1" }, tables), readCellNotes(sheet?.notes).notes);
+  const layout = layoutEntries(readSheetLayout(sheet ?? {}).layout);
+  const protect = protectionOf(sheet) === null ? {} : { "!protect": sheetProtect(allowedActionsOf(sheet)) };
+  const worksheet = withMerges({ ...noted, ...layout, ...protect }, sheet?.merges);
+  return filter === null ? worksheet : withAutoFilter(worksheet, filter);
+}
+
+/** What a table on each sheet must not meet to be written: merged blocks, spills and drawn data tables. */
+function obstaclesOf(sheets: SpreadsheetSheet[], exports: readonly SheetForExport[]): CellArea[][] {
+  const dataTables = drawnTables(sheets);
+  return sheets.map((sheet, index) => [
+    ...readMerges(sheet.merges).blocks,
+    ...(exports[index]?.spills ?? []).map((spill) => spill.area),
+    ...(dataTables[index] ?? []).map((table) => table.block),
+  ]);
+}
+
+/** The tables of `engineSheets` written as table parts, each sheet's in sheet order. */
+function writtenTables(sheets: SpreadsheetSheet[], engineSheets: readonly SheetData[], exports: readonly SheetForExport[]): Table[][] {
+  const obstacles = obstaclesOf(sheets, exports);
+  const sheetIndex = (table: Table): number => engineSheets.findIndex((sheet) => sheet.name.toUpperCase() === table.sheet.toUpperCase());
+  const written = [...tableSetOf(engineSheets).tables.values()].filter((table) => isWritableTable(table, obstacles[sheetIndex(table)] ?? []));
+  return engineSheets.map((_, index) => written.filter((table) => sheetIndex(table) === index));
+}
+
+/** Each sheet calculated for the file, beside the tables and the filter written on it. */
+interface SheetsForExport {
+  engineSheets: SheetData[];
+  exports: SheetForExport[];
+  tables: Table[][];
+  filters: (SheetAutoFilter | null)[];
+}
+
+/** `sheets` calculated for the file: a filter matches the texts calculated with no row filtered, and the answers
+ *  written are calculated with the rows the written filters hide left out (sheetsAsWritten). */
+function sheetsForExport(sheets: SpreadsheetSheet[], options: DownloadOptions, withTables: boolean): SheetsForExport {
+  const unfiltered: SheetData[] = engineSheetsOf(sheets);
+  const unfilteredExports = unfiltered.map((sheet) => sheetForExport(sheet, unfiltered, options));
+  const tables = withTables ? writtenTables(sheets, unfiltered, unfilteredExports) : unfiltered.map((): Table[] => []);
+  const filters = unfilteredExports.map((exported, index) => writtenFilter(exported, filtersAt(options, index), tables[index] ?? []));
+  const engineSheets = sheetsAsWritten(unfiltered, filters);
+  const filtered = engineSheets.some((sheet, index) => sheet !== unfiltered[index]);
+  const exports = filtered ? engineSheets.map((sheet) => sheetForExport(sheet, engineSheets, options)) : unfilteredExports;
+  return { engineSheets, exports, tables, filters };
+}
+
+/** `sheets` as a SheetJS workbook, with the defined names Excel reads as this engine does (xlsxNames.ts), and with their
+ *  tables when `withTables` (written as table parts by xlsxBytes alone). */
+function excelWorkbook(sheets: SpreadsheetSheet[], options: DownloadOptions, withTables: boolean): ExcelWorkbook {
+  const workbook = XLSX.utils.book_new();
+  const { engineSheets, exports, tables, filters } = sheetsForExport(sheets, options, withTables);
+  const written = new Set(tables.flat().map((table) => table.name.toUpperCase()));
+  const { names, seen, lambdas } = withoutTableNames(writtenNames(engineSheets), written);
+  const all = tableSetOf(engineSheets).tables;
+  engineSheets.forEach((sheet, index) => {
+    const exported = exports[index];
+    if (exported === undefined) return;
+    const [definedNames, lambdaArities] = [seen[index], lambdas[index]];
+    const tableFormulas = keptTableFormulas(sheet.data, sheet.name, { tables: all, written, definedNames, lambdaArities });
+    const worksheet = worksheetOf(sheets[index], { ...exported, definedNames, lambdaArities, tableFormulas }, tables[index] ?? [], filters[index] ?? null);
+    XLSX.utils.book_append_sheet(workbook, worksheet, sheet.name);
+  });
+  if (names.length > 0) workbook.Workbook = { ...workbook.Workbook, Names: names };
+  return { workbook, tables, filters: filters.map((filter) => filter?.filters ?? []) };
+}
+
+/** `sheets` as a SheetJS workbook ready to write, with its defined names and active filters, carrying no tables: a structured reference is written as its A1 reference. */
+export const workbookForExcel = (sheets: SpreadsheetSheet[], options: DownloadOptions): XLSX.WorkBook =>
+  excelWorkbook(sheets, withFiltersShown(sheets, options), false).workbook;
 
 /** A file name's stem from `title`: letters and digits kept, lowercased, anything else `_`; "spreadsheet" without one. */
 export const fileStem = (title: string | undefined): string => (title ? title.replace(/[^a-z0-9]/gi, "_").toLowerCase() : "spreadsheet");
 
-/** Each styled cell of `stored` by A1 address, and those of them `worksheet` leaves blank. */
-function stylesOf(stored: readonly (readonly unknown[])[], worksheet: XLSX.WorkSheet | undefined): SheetStyles {
+/** Each styled or unlocked cell of `sheet` by A1 address, and those of them `worksheet` leaves blank. */
+function stylesOf(sheet: SpreadsheetSheet | undefined, worksheet: XLSX.WorkSheet | undefined): SheetStyles {
+  const stored = normalizeData(sheet?.data);
   const styled = new Map<string, CellStyle>();
   stored.forEach((row, r) =>
     (Array.isArray(row) ? row : []).forEach((cell: unknown, c) => {
@@ -53,53 +185,125 @@ function stylesOf(stored: readonly (readonly unknown[])[], worksheet: XLSX.WorkS
       if (style) styled.set(XLSX.utils.encode_cell({ r, c }), style);
     }),
   );
-  return { styled, blanks: new Set([...styled.keys()].filter((ref) => worksheet?.[ref] === undefined)) };
+  const looks = withUnlocked(styled, protectionOf(sheet));
+  // A stub carrying only a note (xlsxNotes.ts) has no value either.
+  const isBlank = (ref: string): boolean => worksheet?.[ref] === undefined || worksheet[ref].t === "z";
+  return { styled: looks, blanks: new Set([...looks.keys()].filter(isBlank)) };
 }
 
-/** `worksheet` with a placeholder in each styled blank, which the style patch empties, and its range grown to hold them. */
+/** `worksheet` with a placeholder in each styled blank, which the style patch empties, and its range grown to hold them; a blank's note stays on it. */
 function withPlaceholders(worksheet: XLSX.WorkSheet, blanks: ReadonlySet<string>): XLSX.WorkSheet {
   const range = XLSX.utils.decode_range(worksheet["!ref"] ?? "A1");
   blanks.forEach((ref) => {
     const { r, c } = XLSX.utils.decode_cell(ref);
     range.e = { r: Math.max(range.e.r, r), c: Math.max(range.e.c, c) };
   });
-  const placeholders = Object.fromEntries([...blanks].map((ref) => [ref, { t: "n", v: 0 }]));
+  const placeholders = Object.fromEntries([...blanks].map((ref) => [ref, { ...worksheet[ref], t: "n", v: 0 }]));
   return { ...worksheet, ...placeholders, "!ref": XLSX.utils.encode_range(range) };
 }
 
-/** `sheets` written as .xlsx bytes, each cell in its style (xlsxStyles.ts) and each sheet's conditional formats (xlsxConditionalFormats.ts). */
-export function xlsxBytes(sheets: SpreadsheetSheet[], options: DownloadOptions): Uint8Array {
-  const workbook = workbookForExcel(sheets, options);
-  const styles = workbook.SheetNames.map((name, index) => stylesOf(normalizeData(sheets[index]?.data), workbook.Sheets[name]));
+/** `worksheet` with an empty text in each table's first result cell it leaves blank, for the data-table formula to stand in. */
+function withTableAnchors(worksheet: XLSX.WorkSheet, tables: readonly DataTable[]): XLSX.WorkSheet {
+  const range = XLSX.utils.decode_range(worksheet["!ref"] ?? "A1");
+  const anchors = tables
+    .map((table) => ({ r: table.block.top + 1, c: table.block.left + 1 }))
+    .filter((cell) => worksheet[XLSX.utils.encode_cell(cell)] === undefined);
+  anchors.forEach(({ r, c }) => {
+    range.e = { r: Math.max(range.e.r, r), c: Math.max(range.e.c, c) };
+  });
+  const cells = Object.fromEntries(anchors.map((cell) => [XLSX.utils.encode_cell(cell), { t: "s", v: "" }]));
+  return { ...worksheet, ...cells, "!ref": XLSX.utils.encode_range(range) };
+}
+
+/** Each sheet's written tables as table parts, numbered through the workbook, each with its totals cells as written. */
+function tableParts(workbook: XLSX.WorkBook, tables: readonly (readonly Table[])[]): SheetTableParts[] {
+  const firstIds = tables.map((_, index) => tables.slice(0, index).reduce((count, sheetTables) => count + sheetTables.length, 1));
+  return tables.map((sheetTables, sheetIndex) => {
+    const worksheet = workbook.Sheets[workbook.SheetNames[sheetIndex] ?? ""] ?? {};
+    const parts = sheetTables.map((table, offset) => {
+      const id = (firstIds[sheetIndex] ?? 1) + offset;
+      return { id, xml: tablePartXml(table, id, totalsCells(worksheet, table)) };
+    });
+    return { sheetIndex, parts };
+  });
+}
+
+/** `sheets` written as .xlsx bytes, each cell in its style and unlocked or not (xlsxStyles.ts), each sheet's conditional formats (xlsxConditionalFormats.ts), data validation (xlsxValidations.ts), data tables (xlsxDataTables.ts), frozen panes (xlsxSheetLayout.ts), default rows (xlsxDefaultRow.ts) and tables (xlsxTables.ts). */
+export function xlsxBytes(sheets: SpreadsheetSheet[], kept: DownloadOptions): Uint8Array {
+  const { workbook, tables: excelTables, filters } = excelWorkbook(sheets, withFiltersShown(sheets, kept), true);
+  const parts = tableParts(workbook, excelTables);
+  const tables = drawnTables(sheets);
+  const styles = workbook.SheetNames.map((name, index) => stylesOf(sheets[index], workbook.Sheets[name]));
   workbook.SheetNames.forEach((name, index) => {
     const worksheet = workbook.Sheets[name];
     const blanks = styles[index]?.blanks;
-    if (worksheet && blanks) workbook.Sheets[name] = withPlaceholders(worksheet, blanks);
+    if (worksheet && blanks) workbook.Sheets[name] = withTableAnchors(withPlaceholders(worksheet, blanks), tables[index] ?? []);
   });
   const written: unknown = XLSX.write(workbook, { type: "array", bookType: "xlsx" });
   const bytes = written instanceof ArrayBuffer ? new Uint8Array(written) : new Uint8Array();
-  const formats = sheets.map(formatsOf);
-  return rewrittenPackage(bytes, (read) => stylePatch(read, styles, formats));
+  const layouts = sheets.map((sheet) => readSheetLayout(sheet).layout);
+  return rewrittenPackage(bytes, (read) => {
+    const patched = stylePatch(read, styles, sheets.map(rulesOf), { tables, filters, layouts });
+    return new Map([...patched, ...tablePartsPatch((path) => patched.get(path) ?? read(path), parts)]);
+  });
 }
 
-/** A sheet's conditional formats that read (conditionalFormat.ts). */
-const formatsOf = (sheet: SpreadsheetSheet): ConditionalFormat[] => readConditionalFormats(sheet.conditionalFormats, normalizeData(sheet.data).length).formats;
+/** Each sheet's drawn data tables, in sheet order. */
+function drawnTables(sheets: SpreadsheetSheet[]): DataTable[][] {
+  const { drawn } = plannedTables(engineSheetsOf(sheets));
+  return sheets.map((_, index) => drawn.filter((placed) => placed.sheet === index).map((placed) => placed.table));
+}
+
+/** A sheet's conditional formats and data validation rules that read (conditionalFormat.ts, dataValidation.ts). */
+interface SheetRules {
+  formats: ConditionalFormat[];
+  validations: DataValidation[];
+}
+
+const rulesOf = (sheet: SpreadsheetSheet): SheetRules => {
+  const rows = normalizeData(sheet.data).length;
+  return { formats: readConditionalFormats(sheet.conditionalFormats, rows).formats, validations: readValidations(sheet.validations, rows).validations };
+};
+
+/** Whether a sheet's layout writes markup SheetJS does not: a frozen pane, or a default row (xlsxDefaultRow.ts). */
+function needsLayoutMarkup(sheet: SpreadsheetSheet): boolean {
+  const { freeze, rows } = readSheetLayout(sheet).layout;
+  return freeze.rows > 0 || freeze.columns > 0 || defaultRowSpan(rows) !== null;
+}
 
 const sheetPath = (index: number): string => `xl/worksheets/sheet${index + 1}.xml`;
 
-/** The rewritten styles and sheet parts, read through `read`. */
+/** What each sheet's part gains beyond styles and rules: its data tables' formulas, its filter's columns, and its layout's frozen pane and default row. */
+interface SheetMarkup {
+  tables: readonly (readonly DataTable[])[];
+  filters: readonly (readonly ViewColumnFilter[])[];
+  layouts: readonly SheetLayout[];
+}
+
+/** The rewritten styles and sheet parts, read through `read`, each sheet with its data tables' formulas, filter columns and data validation. */
 function stylePatch(
   read: (path: string) => string | null,
   styles: readonly SheetStyles[],
-  formats: readonly (readonly ConditionalFormat[])[],
+  rules: readonly SheetRules[],
+  { tables, filters, layouts }: SheetMarkup,
 ): ReadonlyMap<string, string> {
   const stylesXml = read(STYLES_PATH);
   if (stylesXml === null) throw new Error(`The written workbook has no ${STYLES_PATH}`);
-  const sheetXmls = styles.map((_, index) => read(sheetPath(index)) ?? "");
+  const sheetXmls = styles.map((_, index) => withFilterColumnsXml(withDataTablesXml(read(sheetPath(index)) ?? "", tables[index] ?? []), filters[index] ?? []));
   const styled = withCellStylesXml(stylesXml, sheetXmls, styles);
-  const patched = withConditionalFormatsXml(styled.stylesXml, styled.sheetXmls, formats);
-  return new Map([[STYLES_PATH, patched.stylesXml], ...patched.sheetXmls.map((xml, index): [string, string] => [sheetPath(index), xml])]);
+  const patched = withConditionalFormatsXml(
+    styled.stylesXml,
+    styled.sheetXmls,
+    rules.map(({ formats }) => formats),
+  );
+  const validated = patched.sheetXmls.map((xml, index) => withValidationsXml(xml, rules[index]?.validations ?? []));
+  const sheetsXml = validated.map((xml, index) => layoutXml(xml, layouts[index]));
+  return new Map([[STYLES_PATH, patched.stylesXml], ...sheetsXml.map((xml, index): [string, string] => [sheetPath(index), xml])]);
 }
+
+/** `sheetXml` with `layout`'s frozen pane and default row. */
+const layoutXml = (sheetXml: string, layout: SheetLayout | undefined): string =>
+  layout === undefined ? sheetXml : withDefaultRow(withFrozenPane(sheetXml, layout.freeze), defaultRowSpan(layout.rows));
 
 const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
@@ -113,16 +317,26 @@ function saveBytes(bytes: Uint8Array, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url));
 }
 
-const hasStyles = (sheets: SpreadsheetSheet[]): boolean =>
-  sheets.some((sheet) => stylesOf(normalizeData(sheet.data), undefined).styled.size > 0 || formatsOf(sheet).length > 0);
+/** Whether a sheet has what SheetJS cannot write: cell styles, conditional formats, data tables, frozen panes, a default row or tables. */
+const needsMarkupPatch = (sheets: SpreadsheetSheet[]): boolean =>
+  sheets.some((sheet) => {
+    const { formats, validations } = rulesOf(sheet);
+    return stylesOf(sheet, undefined).styled.size > 0 || formats.length > 0 || validations.length > 0 || needsLayoutMarkup(sheet);
+  }) ||
+  drawnTables(sheets).some((tables) => tables.length > 0) ||
+  tableSetOf(engineSheetsOf(sheets)).tables.size > 0;
+
+/** Whether the package has parts SheetJS does not write alone: styles, conditional formats, unlocked cells, data tables, frozen panes or a filter's columns. */
+const needsPatch = (sheets: SpreadsheetSheet[], options: DownloadOptions): boolean =>
+  needsMarkupPatch(sheets) || sheets.some((_, index) => filtersAt(options, index).length > 0);
 
 /** Download `sheets` as an .xlsx file named after `title` (spreadsheet.xlsx without one). */
 export function downloadWorkbook(sheets: SpreadsheetSheet[], title: string | undefined, options: DownloadOptions): void {
   if (!sheets || sheets.length === 0) return;
   try {
     const filename = `${fileStem(title)}.xlsx`;
-    // A workbook without styles or conditional formats is written by SheetJS alone, as it always was.
-    if (hasStyles(sheets)) saveBytes(xlsxBytes(sheets, options), filename);
+    // A workbook without styles, conditional formats, unlocked cells, data tables, frozen panes, data validation, tables or a filter is written by SheetJS alone, as it always was.
+    if (needsPatch(sheets, options)) saveBytes(xlsxBytes(sheets, options), filename);
     else XLSX.writeFile(workbookForExcel(sheets, options), filename);
   } catch (error) {
     console.error("Failed to download Excel:", error);

@@ -6,7 +6,7 @@ import { pick, seededRandom } from "../engine/seededRandom.ts";
 import { ruleFormulaCase, ruleOffset } from "./ruleFormulaGenerator.ts";
 
 // Rerun a generated failure with RULE_FORMULA_SEED=<seed>.
-const SEED = Number(process.env.RULE_FORMULA_SEED ?? Date.now() % 1_000_000);
+const SEED = Number(process.env["RULE_FORMULA_SEED"] ?? Date.now() % 1_000_000);
 const GENERATED_CASES = 3000;
 const RULE_SHEETS = ["S", "My Sheet", "it's", "Data"];
 

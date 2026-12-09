@@ -1,12 +1,14 @@
 // An Excel workbook as SheetJS reads it, turned into this plugin's sheets: each worksheet in order with its
 // cells, and an account of what was cut, left out, or kept as a saved value. Pure: the parsed workbook in.
 
+import { hiddenAxesOf } from "./xlsxHiddenAxes";
 import { isRecord } from "../engine/guards";
 import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import { isDateFormat } from "../engine/formatter";
 import { parseSingleCellRef, type CellCoord } from "../engine/formulaRefs";
 import { importedCell, type ImportedCell, type StoredXlsxCell } from "./xlsxCellImport";
-import type { FormulaBlocker } from "./xlsxFormulaImport";
+import { importedMerges } from "./xlsxMerges";
+import type { FormulaBlocker, TablesKept } from "./xlsxFormulaImport";
 import type { SpreadsheetCell, SpreadsheetSheet } from "./types";
 
 /** The most cells a sheet takes from a workbook; rows past it are left out, and the reply says so. */
@@ -30,8 +32,6 @@ export interface ImportedSheetReport {
   columns: number;
   formulas: number;
   hidden: boolean;
-  /** Legacy array formulas (Ctrl+Shift+Enter) over several cells, kept at their top-left cell. */
-  legacyArrays: number;
 }
 
 export interface WorkbookImportReport {
@@ -53,9 +53,9 @@ export interface WorkbookImport {
 
 interface PlacedCell extends CellCoord {
   imported: ImportedCell;
-  /** Whether the cell keeps a formula, and whether it is a legacy array formula over several cells. */
+  /** Whether the cell keeps a formula, and the range it answers when it is an array formula (Ctrl+Shift+Enter). */
   formula: boolean;
-  legacyArray: boolean;
+  arrayRange: string | null;
 }
 
 interface ImportedSheet {
@@ -64,13 +64,23 @@ interface ImportedSheet {
   blocked: ImportedCell[];
 }
 
+/** What a sheet's cells are read with: the workbook's names (upper-cased), its date system, its kept tables, and the sheet's name. */
+interface SheetReading {
+  definedNames: ReadonlySet<string>;
+  date1904: boolean;
+  kept: TablesKept;
+  sheet: string;
+}
+
+const NO_TABLES: TablesKept = { tables: new Map(), refused: new Set() };
+
 const isStoredCell = (value: unknown): value is StoredXlsxCell => isRecord(value) && typeof value["t"] === "string";
 
 /** Whether `cell` is a part of an array formula's answer other than the cell holding the formula. */
 const isSpilledPart = (cell: StoredXlsxCell): boolean => typeof cell.F === "string" && typeof cell.f !== "string";
 
-/** Whether `cell` holds a legacy array formula (no dynamic-array flag) answering into several cells. */
-const isLegacyArray = (cell: StoredXlsxCell): boolean => typeof cell.f === "string" && typeof cell.F === "string" && cell.F.includes(":") && cell.D !== true;
+/** The range of the array formula (Ctrl+Shift+Enter: no dynamic-array flag) `cell` holds, or null for none. */
+const arrayRangeOf = (cell: StoredXlsxCell): string | null => (typeof cell.f === "string" && typeof cell.F === "string" && cell.D !== true ? cell.F : null);
 
 /** `imported` with a date serial of a 1904 workbook moved to the 1900 calendar. */
 function in1900Calendar(imported: ImportedCell): ImportedCell {
@@ -92,15 +102,17 @@ function storedCells(sheet: Record<string, unknown>): (CellCoord & { cell: Store
 
 /** Each cell of `sheet` that is not blank, with its place. The spilled parts of an array formula are left for the
  *  engine to spill into, unless the formula is kept as its saved value: then they keep theirs too. */
-function placedCells(sheet: Record<string, unknown>, definedNames: ReadonlySet<string>, date1904: boolean): PlacedCell[] {
+function placedCells(sheet: Record<string, unknown>, { definedNames, date1904, kept, sheet: name }: SheetReading): PlacedCell[] {
   const stored = storedCells(sheet);
-  const imported = stored.map(({ cell }) => (isSpilledPart(cell) ? null : importedCell(cell, definedNames)));
+  const read = ({ row, col, cell }: CellCoord & { cell: StoredXlsxCell }): ImportedCell =>
+    importedCell(cell, definedNames, { ...kept, cell: { sheet: name, row, col } });
+  const imported = stored.map((entry) => (isSpilledPart(entry.cell) ? null : read(entry)));
   const savedArrays = new Set(stored.flatMap(({ cell }, index) => (imported[index]?.blocker !== undefined && cell.F !== undefined ? [cell.F] : [])));
   return stored.flatMap(({ row, col, cell }, index) => {
-    const own = imported[index] ?? (cell.F !== undefined && savedArrays.has(cell.F) ? importedCell(cell, definedNames) : null);
+    const own = imported[index] ?? (cell.F !== undefined && savedArrays.has(cell.F) ? read({ row, col, cell }) : null);
     if (own === null) return [];
     const formula = typeof cell.f === "string" && cell.f !== "" && own.blocker === undefined;
-    return [{ row, col, imported: date1904 ? in1900Calendar(own) : own, formula, legacyArray: formula && isLegacyArray(cell) }];
+    return [{ row, col, imported: date1904 ? in1900Calendar(own) : own, formula, arrayRange: formula ? arrayRangeOf(cell) : null }];
   });
 }
 
@@ -130,9 +142,10 @@ function sheetRows(placed: readonly PlacedCell[]): { data: (SpreadsheetCell | nu
   return { data, totalRows };
 }
 
-/** One worksheet as a sheet (an empty one as one empty row), with its line of the report and the formulas it kept as values. */
-function importedSheet(name: string, sheet: Record<string, unknown>, hidden: boolean, definedNames: ReadonlySet<string>, date1904: boolean): ImportedSheet {
-  const placed = placedCells(sheet, definedNames, date1904);
+/** One worksheet as a sheet (an empty one as one empty row) with its merged cells, with its line of the report and the formulas it kept as values. */
+function importedSheet(sheet: Record<string, unknown>, hidden: boolean, reading: SheetReading): ImportedSheet {
+  const name = reading.sheet;
+  const placed = placedCells(sheet, reading);
   const { data, totalRows } = sheetRows(placed);
   const loaded = placed.filter(({ row }) => row < data.length);
   const report: ImportedSheetReport = {
@@ -142,10 +155,13 @@ function importedSheet(name: string, sheet: Record<string, unknown>, hidden: boo
     columns: largest(data.map((row) => row.length)),
     formulas: loaded.filter((cell) => cell.formula).length,
     hidden,
-    legacyArrays: loaded.filter((cell) => cell.legacyArray).length,
   };
   const blocked = loaded.flatMap(({ imported }) => (imported.blocker === undefined ? [] : [imported]));
-  return { sheet: { name, data: data.length === 0 ? [[]] : data }, report, blocked };
+  const merges = importedMerges(sheet["!merges"], data.length < totalRows ? data.length : EXCEL_ROWS);
+  const arrayFormulas = loaded.flatMap(({ arrayRange }) => (arrayRange === null ? [] : [arrayRange]));
+  const cells = { name, data: data.length === 0 ? [[]] : data, ...hiddenAxesOf(sheet) };
+  const withArrays = arrayFormulas.length === 0 ? cells : { ...cells, arrayFormulas };
+  return { sheet: merges.length === 0 ? withArrays : { ...withArrays, merges }, report, blocked };
 }
 
 /** The workbook's own defined names (not Excel's built-in `_xlnm.` ones); an entry a malformed file left without a name is skipped. */
@@ -162,8 +178,9 @@ function blockedSummary(blocked: readonly ImportedCell[]): { keptAsValues: Recor
   return { keptAsValues: { external: count("external"), table: count("table"), name: count("name") }, namesRead };
 }
 
-/** `workbook` as sheets in its order, chart sheets left out, with the report of what changed on the way. */
-export function workbookImport(workbook: StoredXlsxWorkbook): WorkbookImport {
+/** `workbook` as sheets in its order, chart sheets left out, with the report of what changed on the way; a structured
+ *  reference to one of `kept.tables` is kept, and a formula naming one of `kept.refused` keeps its saved value. */
+export function workbookImport(workbook: StoredXlsxWorkbook, kept = NO_TABLES): WorkbookImport {
   const names = definedNamesOf(workbook);
   const upperNames = new Set(names.map((name) => name.toUpperCase()));
   const date1904 = workbook.Workbook?.WBProps?.date1904 === true;
@@ -171,7 +188,7 @@ export function workbookImport(workbook: StoredXlsxWorkbook): WorkbookImport {
     const sheet = workbook.Sheets[name];
     const isWorksheet = sheet !== undefined && (sheet["!type"] === undefined || sheet["!type"] === "sheet");
     const hidden = Boolean(workbook.Workbook?.Sheets?.[index]?.Hidden);
-    return { name, imported: isWorksheet ? importedSheet(name, sheet, hidden, upperNames, date1904) : null };
+    return { name, imported: isWorksheet ? importedSheet(sheet, hidden, { definedNames: upperNames, date1904, kept, sheet: name }) : null };
   });
   const imported = opened.flatMap((entry) => (entry.imported === null ? [] : [entry.imported]));
   const leftOut = opened.filter((entry) => entry.imported === null).map((entry) => entry.name);

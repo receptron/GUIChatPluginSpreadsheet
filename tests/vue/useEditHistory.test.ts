@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { useMiniEditor } from "../../src/vue/useMiniEditor";
+import { useColumnWidthSave } from "../../src/vue/useColumnWidthSave";
 import { gridSizeOf } from "../../src/vue/editableCell";
 import { calculateSheet } from "../../src/engine";
 import { toEngineSheet } from "../../src/core/engineSheets";
@@ -61,6 +62,29 @@ describe("undo and redo of the card's edits", () => {
     await history.redo();
     expect(cellA1(host.file.sheets)).toEqual({ v: "trial" });
     expect(history.canRedo.value).toBe(false);
+  });
+
+  it("undoes a saved column width as its own step, keeping the cell edit before it to undo next", async () => {
+    const { host, card, history, typeIntoA1 } = await openCard(original());
+    const widths = useColumnWidthSave({ editableData: card.editableData, persistSheets: card.persistSheets, recordEdit: history.record });
+    typeIntoA1("trial");
+    await settle();
+    widths.saveColumnWidth(0, 1, 140);
+    await settle();
+    expect(host.file.sheets[0]?.columns).toEqual([{ column: "B", width: 140 }]);
+
+    await history.undo();
+    expect(host.file.sheets[0]?.columns).toBeUndefined();
+    expect(cellA1(host.file.sheets)).toEqual({ v: "trial" });
+    expect(history.canUndo.value).toBe(true);
+
+    await history.undo();
+    expect(host.file.sheets).toEqual(original());
+
+    await history.redo();
+    await history.redo();
+    expect(cellA1(host.file.sheets)).toEqual({ v: "trial" });
+    expect(host.file.sheets[0]?.columns).toEqual([{ column: "B", width: 140 }]);
   });
 
   it("steps back through edits made and undone in quick succession", async () => {
@@ -172,5 +196,27 @@ describe("the cell editor on a cell past the end of a short row", () => {
     editor.saveMiniEditor();
     await settle();
     expect(host.file.sheets[0]?.data).toEqual([[{ v: "=SEQUENCE(3,3)" }], [], [null, null, { v: "X" }]]);
+  });
+
+  it("undoes the save back to the short row, keeping earlier edits undoable, and redoes it", async () => {
+    const { host, history, editor, typeIntoA1 } = await openCard(shortRow());
+    typeIntoA1("first");
+    await settle();
+    editor.openMiniEditor(0, 1);
+    expect(editor.miniEditorCell.value).toEqual({ row: 0, col: 1 });
+    editor.miniEditorValue.value = "X";
+    editor.saveMiniEditor();
+    await settle();
+    expect(host.file.sheets[0]?.data[0]).toEqual([{ v: "first" }, { v: "X" }]);
+
+    await history.undo();
+    expect(host.file.sheets[0]?.data).toEqual([[{ v: "first" }], [{ v: "B" }, { v: "C" }]]);
+    expect(history.canUndo.value).toBe(true);
+    await history.redo();
+    expect(host.file.sheets[0]?.data[0]).toEqual([{ v: "first" }, { v: "X" }]);
+
+    await history.undo();
+    await history.undo();
+    expect(host.file.sheets).toEqual(shortRow());
   });
 });

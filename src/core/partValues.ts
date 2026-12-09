@@ -8,6 +8,7 @@ import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions
 import { classifyThrownError } from "../engine/formulaError";
 import { spreadsheetError } from "../engine/spreadsheet-errors";
 import type { CellCoordinates } from "../engine/cellCoordinates";
+import { withCellValue } from "../engine/sourceCell";
 
 const RECORDING_NAME = "Z.EXPLAIN.PARTS";
 
@@ -48,7 +49,7 @@ function withRecordingCell(sheets: SheetData[], sheet: number, at: CellCoordinat
     if (index !== sheet) return each;
     const data = each.data.map((row) => [...row]);
     const row = data[at.row] ?? [];
-    row[at.col] = { ...row[at.col], v: call };
+    row[at.col] = withCellValue(row[at.col], call);
     data[at.row] = row;
     return { ...each, data };
   });
