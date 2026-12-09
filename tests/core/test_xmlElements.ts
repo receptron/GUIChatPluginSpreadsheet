@@ -10,6 +10,10 @@ describe("markupOf and elementsOf", () => {
     assert.deepEqual(elementsOf(markupOf(xml), "c"), [{ attributes: ' r="D1"', content: "" }]);
   });
 
+  it("strips until nothing is left to strip, so no comment opener survives in malformed text", () => {
+    assert.equal(markupOf("<w><!<!---->-- x --><c/></w>"), "<w><c/></w>");
+  });
+
   it("reads a quoted attribute value holding > or / whole, in either quote", () => {
     const xml = `<w><c a="x>y" b='p/>q'>v</c></w>`;
     assert.deepEqual(elementsOf(markupOf(xml), "c"), [{ attributes: ` a="x>y" b='p/>q'`, content: "v" }]);

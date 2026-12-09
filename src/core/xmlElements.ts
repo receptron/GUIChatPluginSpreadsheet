@@ -10,8 +10,17 @@ const ATTRIBUTES = `((?:[^>"'/]|"[^"]*"|'[^']*'|/(?!>))*)`;
 // A namespace prefix: any name characters (XML allows "-", "." and letters beyond ASCII), then ":".
 const PREFIX = `(?:[^\\s<>/:"'=!?]+:)?`;
 
-/** `xml` without its comments, CDATA sections and processing instructions. */
-export const markupOf = (xml: string): string => xml.replace(NOT_MARKUP, "");
+/** `xml` without its comments, CDATA sections and processing instructions. Stripped again until nothing changes,
+ *  so malformed text such as `<!<!---->--` cannot leave a comment opener behind; one pass suffices for well-formed XML. */
+export function markupOf(xml: string): string {
+  let markup = xml;
+  let previous = "";
+  while (markup !== previous) {
+    previous = markup;
+    markup = markup.replace(NOT_MARKUP, "");
+  }
+  return markup;
+}
 
 /** Each `name` element of `markup` (from `markupOf`), any namespace prefix: its attributes' text, and its
  *  content ("" when it closes itself). An element left unclosed is skipped. */
