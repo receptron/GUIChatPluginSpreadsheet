@@ -5,7 +5,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { forEachBiffRecord } from "../../src/core/biffRecords.js";
-import { EXCEL_95_REFUSAL, MAX_ARRAY_LOOKUPS, MAX_CONTINUED_BYTES, readableXlsStream } from "../../src/core/xlsStream.js";
+import { EXCEL_95_REFUSAL, MAX_ARRAY_LOOKUPS, MAX_EXTERN_SHEET_RECORDS, MAX_CONTINUED_BYTES, readableXlsStream } from "../../src/core/xlsStream.js";
 import { xlsWorkbookStream } from "../../src/core/xlsImport.js";
 import { readBook } from "./xlsxBooks.js";
 import { arrayRecord, formulaRecord, plainStream, ptgExp, ptgInt, record, sharedFormulaRecord, streamWithSheetRecords, u16, xlsFile } from "./biffBooks.js";
@@ -130,6 +130,23 @@ describe("readableXlsStream against files built to make SheetJS's reading take t
     const globals = [...record(0x0809, [...u16(0x0600), ...u16(0x0005), ...Array.from({ length: 12 }, () => 0)]), ...record(0x000a, [])];
     assert.ok("readable" in readableXlsStream(Uint8Array.from([...globals, ...sheet, ...sheet])));
     assert.match(refusalOf(Uint8Array.from([...globals, ...sheet.slice(0, -4), ...sheet.slice(sheetBof.length)])), /array formulas/);
+  });
+
+  it("refuses a workbook of many sheet reference tables, each of which SheetJS copies everything read so far at", () => {
+    const externSheet = record(0x0017, [...u16(1), ...u16(0), ...u16(0), ...u16(0)]);
+    const withTables = (count: number): Uint8Array =>
+      Uint8Array.from([
+        ...bofOf(0x0005),
+        ...Array.from({ length: count }, () => externSheet).flat(),
+        ...record(0x000a, []),
+        ...bofOf(0x0010),
+        ...record(0x000a, []),
+      ]);
+    const { outcome, elapsed_ms } = timedOpen(withTables(80000));
+    assert.match(outcome, /sheet reference tables/);
+    assert.ok(elapsed_ms < ELAPSED_LIMIT_MS, `${elapsed_ms} ms`);
+    assert.ok("readable" in readableXlsStream(withTables(MAX_EXTERN_SHEET_RECORDS)));
+    assert.match(refusalOf(withTables(MAX_EXTERN_SHEET_RECORDS + 1)), /sheet reference tables/);
   });
 
   it("refuses a sheet whose column records cover more columns than a sheet has, which SheetJS steps through one by one", () => {

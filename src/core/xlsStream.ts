@@ -12,6 +12,7 @@ export const EXCEL_95_REFUSAL = "it was saved by Excel 95 or earlier; only Excel
 const BOF = 0x0809;
 const EOF = 0x000a;
 const SST = 0x00fc;
+const EXTERN_SHEET = 0x0017;
 // A cell formula: SheetJS reads the kinds of Excel 3 and 4 the same way, and some writers still use them.
 const FORMULAS: readonly number[] = [0x0006, 0x0206, 0x0406];
 const cellFormulaFits = formulaFits(20, true, true);
@@ -41,7 +42,7 @@ const KEPT: ReadonlyMap<number, RecordCheck | null> = new Map<number, RecordChec
   [0x0042, null], // CodePage
   [0x0018, nameFits], // Lbl: a defined name
   [0x01ae, externalBookFits], // SupBook
-  [0x0017, holds(2)], // ExternSheet
+  [EXTERN_SHEET, holds(2)],
   [0x0023, shortStringFits(6)], // ExternName: an add-in function's name
   [0x0200, null], // Dimensions
   [0x0208, null], // Row
@@ -71,6 +72,9 @@ export const MAX_CONTINUED_BYTES = 35_000_000_000;
 /** The most columns a sheet's ColInfo records may cover together: SheetJS steps through every column of each
  *  one. Excel 97's 256 columns, and the one past them Excel writes to cover the rest of a row. */
 export const MAX_SHEET_COLUMN_SPAN = 257;
+/** The most ExternSheet records a workbook may hold: SheetJS copies every sheet reference read so far at each one.
+ *  Excel writes one, continued when it is long. */
+export const MAX_EXTERN_SHEET_RECORDS = 16;
 
 interface Walk {
   depth: number;
@@ -78,6 +82,7 @@ interface Walk {
   formulas: number;
   columns: number;
   strings: number;
+  externSheets: number;
   continued: number;
 }
 
@@ -103,12 +108,14 @@ function counted(walk: Walk, record: BiffRecord): void {
   if (record.type === ARRAY) walk.arrays += 1;
   if (FORMULAS.includes(record.type)) walk.formulas += 1;
   if (record.type === SST) walk.strings += 1;
+  if (record.type === EXTERN_SHEET) walk.externSheets += 1;
   walk.continued += record.body.length * (record.continues.length + 1);
 }
 
 /** Why the walk so far makes SheetJS's work too large, or null. */
 function walkProblem(walk: Walk): string | null {
   if (walk.strings > 1) return "it has more than one shared string table";
+  if (walk.externSheets > MAX_EXTERN_SHEET_RECORDS) return `it has more than ${MAX_EXTERN_SHEET_RECORDS} sheet reference tables`;
   if (walk.arrays * walk.formulas > MAX_ARRAY_LOOKUPS)
     return `a sheet's ${walk.arrays} array formulas and ${walk.formulas} formula cells take more than ${MAX_ARRAY_LOOKUPS} lookups to read`;
   if (walk.columns > MAX_SHEET_COLUMN_SPAN) return `a sheet's column records cover more than ${MAX_SHEET_COLUMN_SPAN} columns`;
@@ -134,7 +141,7 @@ export function readableXlsStream(stream: Uint8Array): XlsStream {
   const version = versionProblem(stream);
   if (version !== null) return { refusal: version };
   const out = Uint8Array.from(stream);
-  const walk: Walk = { depth: 0, arrays: 0, formulas: 0, columns: 0, strings: 0, continued: 0 };
+  const walk: Walk = { depth: 0, arrays: 0, formulas: 0, columns: 0, strings: 0, externSheets: 0, continued: 0 };
   let offset = 0;
   while (offset + HEADER_BYTES <= stream.length) {
     const record = biffRecordAt(stream, offset);
