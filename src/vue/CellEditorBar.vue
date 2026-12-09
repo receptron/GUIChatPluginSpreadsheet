@@ -35,6 +35,9 @@
       <button v-if="!locked" :class="SAVE_BUTTON_CLASSES" @click="emit('save')">{{ t.update }}</button>
       <button :class="CANCEL_BUTTON_CLASSES" @click="emit('close')">✕</button>
     </div>
+    <p v-if="note" role="note" aria-live="polite" :class="CELL_NOTE_CLASSES">
+      <span class="font-semibold">{{ t.cellNote }}:</span> {{ noteText(note) }}
+    </p>
     <p v-if="locked" role="alert" :class="LOCKED_NOTICE_CLASSES">
       <span class="material-icons text-[16px]" aria-hidden="true">lock</span>
       {{ t.lockedCell }}
@@ -46,9 +49,12 @@
 import { indexToColumn } from "../engine";
 import { useT } from "../lang";
 import type { CellCoord } from "./sheetHeadings";
+import type { CellNote } from "../core/cellNotes";
+import { noteText } from "./noteCells";
 import FormulaInput from "./FormulaInput.vue";
 import {
   CANCEL_BUTTON_CLASSES,
+  CELL_NOTE_CLASSES,
   CELL_REF_CLASSES,
   FORM_INPUT_CLASSES,
   LOCKED_NOTICE_CLASSES,
@@ -60,6 +66,8 @@ import {
 defineProps<{
   /** The cell being edited, or null before one is picked. */
   cell: CellCoord | null;
+  /** The note on that cell, shown under the inputs; keyboard navigation reaches it as hover does not. */
+  note?: CellNote | null;
   /** Whether that cell is locked on a protected sheet: shown, but not saved. */
   locked?: boolean;
 }>();

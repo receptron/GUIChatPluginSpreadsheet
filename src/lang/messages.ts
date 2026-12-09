@@ -92,6 +92,8 @@ export interface Messages {
   confirmDeleteSheet(name: string): string;
   /** Why a sheet could not be renamed or deleted; `reason` is the rule's own sentence. */
   sheetEditRefused(reason: string): string;
+  /** The label before the note of the cell the editor is open on. */
+  cellNote: string;
   /** The name of a row number's or column letter's menu; `rows` names what it acts on (`5:7`, `B`). */
   headingMenu(rows: string): string;
   /** The heading menu's entries, for `n` rows or columns. */

@@ -123,6 +123,7 @@ The download button writes the workbook as an `.xlsx` file whose cells keep thei
 - **Formulas written as their answers.** A formula Excel would read differently is written as the value it calculated: one calling a function Excel lacks (Google Sheets' SPLIT, QUERY, SPARKLINE and ARRAYFORMULA, the pandas-style CUMSUM and ROLLING, the statistical tests), a workbook function, LET, LAMBDA and the functions taking one (MAP, BYROW, GROUPBY and the rest), a defined name, or a trim reference (`A1:.A10`). Excel would open these as `#NAME?`, so the file keeps what the card showed instead.
 - **Styles.** Each cell's style (see Cell styles) is written as an Excel cell style: bold, italic, text and fill colour, alignment, wrap and borders, beside its number format.
 - **Conditional formats.** Each sheet's rules (see Conditional formats) are written as Excel conditional formats, in their priority order, with stopIfTrue.
+- **Notes.** Each sheet's notes (see Notes on cells) are written as Excel notes, shown when the cell is pointed at.
 - **Layout.** Each sheet's column widths, row heights and hidden columns and rows (see Sheet layout) are written for the columns and rows its cells reach, and its frozen rows and columns as Excel's frozen panes.
 - **Protection.** A protected sheet (see Sheet protection) is written protected as Excel's Protect Sheet dialog leaves it by default, without a password, with the actions its `allow` lists, and each unlocked cell, blank or not, in a cell format marked unlocked.
 - **Pivot tables.** A pivot (see Pivot tables) is written as the values it draws, not as an Excel PivotTable with its PivotCache, and a `GETPIVOTDATA` over it as its answer.
@@ -176,6 +177,21 @@ A sheet takes an optional `conditionalFormats` list beside `name` and `data`, sa
 - A highlight rule's `style` sets any of `fill`, `color`, `bold`, `italic`.
 
 Rules are taken in Excel's order: the first in the list has the highest priority, every rule that holds draws, and where two set the same part the higher one wins. `"stopIfTrue": true` keeps every lower rule off a cell the rule holds for. A rule draws over the cell's own style, and its text colour over the number format's colour. Formula, cell-value and text rules are answered by the engine, workbook functions included; TRUE or a number other than zero holds. Blank cells compare as zero and text above every number, as in Excel; the numeric rules (top/bottom, averages, scales, bars) count only numbers. A rule that cannot be read is left out, the others still draw, and the reply to the tool call names it. A rule whose formula Excel could not read (a LAMBDA, say) is drawn on the card but left out of the download.
+
+## Notes on cells
+
+A sheet takes an optional `notes` list, saved with the workbook, shown on the card and written to the Excel download:
+
+```json
+"notes": [{"cell": "B3", "text": "Growth rate from the 2024 annual report, p. 12", "author": "Analyst"}]
+```
+
+- `cell` is one cell of that sheet (`B3`, `$B$3`); `text` is the note; `author` is optional. One note per cell: a second note on the same cell is left out.
+- The card marks a noted cell with a red corner, as Excel marks a note, and shows the note on hover (after the reason, on an error cell). The cell editor, opened by a click or moved with the keyboard, shows the note of its cell under its inputs. A note on a cell past the sheet's data is not drawn on the card, but it is written to Excel.
+- The download writes each note as an Excel note (a legacy comment, hidden until pointed at), with its author.
+- Asking the tool to `explain` a cell ends its explanation with the cell's note, so a note a person wrote in the saved file can be read back.
+
+A note that cannot be read (a range or another sheet's cell, empty text) is left out, the others are kept, and the reply names it. Since notes sit beside the cells, not in them, editing a cell's value keeps its note. Inserting or deleting rows or columns moves a note with its cell, deleting its row or column removes it, and an insert that would push a note past the sheet's last row or column is refused, as for written cells.
 
 ## Sheet layout
 

@@ -79,6 +79,7 @@ const ja: Messages = {
   moveSheetRight: "右へ移動",
   confirmDeleteSheet: (name) => `シート「${name}」を削除しますか？ このシートを参照する数式は #REF! になります。`,
   sheetEditRefused: (reason) => `変更できません: ${reason}。`,
+  cellNote: "メモ",
   headingMenu: (rows) => `${rows} のオプション`,
   insertRowsAbove: (n) => `上に ${n} 行挿入`,
   insertRowsBelow: (n) => `下に ${n} 行挿入`,
