@@ -60,10 +60,12 @@ as a matrix (both the Euclidean length). Any other ord `#VALUE!`.
 
 - MSOLVE reuses MINVERSE's LU decomposition (scaled partial pivoting) per column of B.
 - MEIGEN: cyclic Jacobi on the matrix divided by its largest magnitude, rotating while an
-  off-diagonal entry exceeds ε·√|aₚₚaqq|, with a fixed sweep limit. Accurate to relative ε, simple,
-  and its cost grows with the cube of the size.
+  off-diagonal entry exceeds both ε·√|aₚₚaqq| and ε² times the matrix's size (below that it is
+  rounding, and rotating it only shrinks it towards underflow, sweep after sweep: an exactly
+  rank-one matrix hit the sweep limit without that floor), with a fixed sweep limit (`#NUM!` if
+  reached). Simple, and its cost grows with the cube of the size.
 - MSVD (and MRANK, MNORM's 2, -2 and "nuc"): one-sided Jacobi (Hestenes) on the columns of A, or of
-  Aᵀ when it is wider than tall, with the same threshold and limit.
+  Aᵀ when it is wider than tall, with the same threshold (on the squared lengths) and limit.
 - MCHOLESKY: the Cholesky–Banachiewicz recurrence.
 
 ## Files
