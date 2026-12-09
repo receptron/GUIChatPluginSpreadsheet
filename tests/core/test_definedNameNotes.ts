@@ -77,6 +77,8 @@ describe("the reply's list of defined names", () => {
           { name: "Pong", refersTo: "=Ping" },
           { name: "Factorial", refersTo: "=LAMBDA(n, IF(n<2, 1, n*Factorial(n-1)))" },
           { name: "UsesFact", refersTo: "=Factorial(3)" },
+          { name: "Broken", refersTo: "=#REF!" },
+          { name: "UsesPing", refersTo: "=Ping" },
         ],
       ),
     ];
