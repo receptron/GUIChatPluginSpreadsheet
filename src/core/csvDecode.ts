@@ -1,6 +1,8 @@
 // A CSV file's bytes as text: in the encoding asked for, or the one its bytes show (a byte-order mark,
 // valid UTF-8, else valid Shift_JIS as Japanese Excel writes it). Uses the platform's TextDecoder. Pure.
 
+import { cutText } from "./cutText";
+
 /** How the bytes were read: the decoder's encoding name and why it was chosen. */
 type CsvEncodingSource = "given" | "byte-order mark" | "utf-8" | "not utf-8" | "undecodable";
 
@@ -70,6 +72,6 @@ function detected(bytes: Uint8Array): DecodedCsv {
 export function decodeCsvBytes(bytes: Uint8Array, encoding: string | null): DecodedCsv {
   if (encoding === null) return detected(bytes);
   const decoder = decoderFor(encoding, false);
-  if (decoder === null) throw new Error(`csv.encoding "${encoding}" is not an encoding this platform can read`);
+  if (decoder === null) throw new Error(`csv.encoding "${cutText(encoding)}" is not an encoding this platform can read`);
   return { text: decoder.decode(bytes), encoding: decoder.encoding, source: "given" };
 }

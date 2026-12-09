@@ -3,6 +3,7 @@
 // copy of the sheets and calculates; the workbook itself is never changed.
 
 import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
+import { cutText } from "./cutText";
 import { valueText } from "./explainText";
 import { enteredAt, formulaIn, type NamedCell, type Workbook } from "./workbookCells";
 import { answeredRequests, changingCellProblem, fullName, requestsNote, sameCell, valuesAfter, type CellValue } from "./whatIfValues";
@@ -147,7 +148,7 @@ function checkAt(workbook: Workbook, located: LocatedSolve, result: SolveFound):
 function headOf(workbook: Workbook, located: LocatedSolve, request: SolveRequest): string {
   const objective = fullName(workbook, located.objective);
   const aim = request.goal === "value" ? `make ${objective} = ${request.value ?? ""}` : `${request.goal === "max" ? "maximise" : "minimise"} ${objective}`;
-  return `Solve: ${aim} by changing ${request.changing.join(", ")}`;
+  return `Solve: ${aim} by changing ${request.changing.map((written) => cutText(written)).join(", ")}`;
 }
 
 /** How the answer was found, by its kind. */

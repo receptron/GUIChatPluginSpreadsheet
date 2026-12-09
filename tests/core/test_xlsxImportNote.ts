@@ -24,6 +24,12 @@ const report = (extra: Partial<WorkbookImportReport> = {}): WorkbookImportReport
 const STYLES = " Cell styles (fonts, fills, borders) and column widths are not kept; values, formulas and number formats are.";
 
 describe("xlsxImportNote: the reply about an opened workbook", () => {
+  it("names the Excel tables read, and those kept as plain cells with why", () => {
+    const note = xlsxImportNote("f", report(), [], { read: ["Sales", "Items"], refused: [{ name: "Raw", reason: "it has no header row" }] });
+    assert.match(note, / Excel tables read as the sheets' tables: "Sales", "Items"\. Excel tables kept as plain cells: "Raw" \(it has no header row\)\./);
+    assert.doesNotMatch(xlsxImportNote("f", report(), []), /Excel tables/);
+  });
+
   it("names each sheet with its size, and says styles are not kept", () => {
     assert.equal(xlsxImportNote("artifacts/a.xlsx", report(), []), ` Opened artifacts/a.xlsx: 1 sheet, "Data" (2 rows, 3 columns, 1 formula).${STYLES}`);
     const two = report({ sheets: [sheet("A", { rows: 1, columns: 1, formulas: 0 }), sheet("B")] });
@@ -56,6 +62,6 @@ describe("xlsxImportNote: the reply about an opened workbook", () => {
 
   it("lists at most ten names, then how many more", () => {
     const names = Array.from({ length: 12 }, (_, index) => `N${index}`);
-    assert.match(xlsxImportNote("f", report({ definedNames: names }), []), /"N9" and 2 more\./);
+    assert.match(xlsxImportNote("f", report({ definedNames: names }), []), /"N9", and 2 more\./);
   });
 });

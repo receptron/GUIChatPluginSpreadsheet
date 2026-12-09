@@ -7,6 +7,9 @@
 
 /** Mirrors the engine's `StoredCellValue`. */
 import type { CustomFunctionSpec } from "../engine/customFunctionSpecs";
+import type { TableSpec } from "../engine/tables";
+import type { DefinedNameSpec } from "../engine/definedNames";
+import type { CsvDecimalMark, CsvGroupSeparator } from "./csvNumbers";
 
 export type SpreadsheetCellValue = string | number | boolean;
 
@@ -31,6 +34,24 @@ export interface SpreadsheetSheet {
   functions?: CustomFunctionSpec[];
   /** Highlight rules, colour scales and data bars, in priority order (conditionalFormat.ts). */
   conditionalFormats?: unknown;
+  /** Saved filter views, the one the sheet opens with, and slicers (filterViews.ts). */
+  filterViews?: unknown;
+  activeFilterView?: unknown;
+  slicers?: unknown;
+  /** Excel tables on this sheet, which formulas on any sheet name by structure: =SUM(Sales[Amount]) (#1090). */
+  tables?: TableSpec[];
+  /** Notes on cells, `{ cell, text, author? }` as written (cellNotes.ts reads them; an unreadable one is left out). */
+  notes?: unknown;
+  /** Data validation rules: lists, checkboxes and input rules, in the order written (dataValidation.ts). */
+  validations?: unknown;
+  /** Column widths and hidden columns, row heights and hidden rows, and frozen panes (sheetLayout.ts). */
+  columns?: unknown;
+  rows?: unknown;
+  freeze?: unknown;
+  /** Names this sheet defines: workbook names any sheet's formulas use, and with `scope: "sheet"` its own (#1080). */
+  names?: DefinedNameSpec[];
+  /** `true`, or the ranges left unlocked on a protected sheet (sheetProtection.ts). */
+  protection?: unknown;
   /** Merged blocks, each an A1 range such as `A1:D1`: the block shows its top-left cell, and its other cells are blank (mergedCells.ts). */
   merges?: string[];
   /** Pivot tables drawn on the sheet, each recalculated from its source (pivotTables.ts). */
@@ -38,6 +59,10 @@ export interface SpreadsheetSheet {
   /** Array formulas entered with Ctrl+Shift+Enter, each an A1 range such as `C2:C5`: the formula is in its top-left cell,
    *  its other cells are blank, and the answer fills it as Excel fits it (arrayFormulaFit.ts). */
   arrayFormulas?: string[];
+  /** What-if data tables drawn into the sheet's cells, as Excel's Data Table dialog makes them (dataTables.ts). */
+  dataTables?: unknown;
+  /** The workbook's reading settings, `{ locale, dateOrder }`, kept on its first sheet (workbookSettings.ts). */
+  settings?: unknown;
 }
 
 /** `sheets` is the workbook itself, or — when the host gave the plugin
@@ -53,6 +78,13 @@ export interface CsvSource {
   text?: string;
   /** `,` `\t` `;` or `|`; detected from the first record when not given. */
   delimiter?: string;
+  /** The reading options csvOptions.ts checks, as pandas `read_csv` names them. */
+  encoding?: string;
+  decimal?: CsvDecimalMark;
+  thousands?: CsvGroupSeparator | null;
+  naValues?: string[];
+  skipRows?: number;
+  header?: number | null;
 }
 
 /** A sheet a tool call fills from CSV; its `data` is built from the rows before anything reads it. */
@@ -60,9 +92,11 @@ export interface CsvSheet {
   name: string;
   csv: CsvSource;
   functions?: CustomFunctionSpec[];
+  /** Excel tables on this sheet, which formulas on any sheet name by structure: =SUM(Sales[Amount]) (#1090). */
+  tables?: TableSpec[];
 }
 
-/** An Excel workbook a tool call opens: an .xlsx or .xlsm file under `artifacts/` in the workspace. */
+/** A workbook a tool call opens: an .xlsx, .xlsm, .xls or .ods file under `artifacts/` in the workspace. */
 export interface XlsxSource {
   file: string;
 }
@@ -91,6 +125,8 @@ export interface SpreadsheetArgs {
   }[];
   /** Sheets whose data the reply profiles: `true` for every sheet, or their names. */
   profile?: boolean | string[];
+  /** The workbook's locale and date order (workbookSettings.ts); a field null removes it. */
+  settings?: { locale?: string | null; dateOrder?: string | null };
 }
 
 /** One cell an edit writes: a cell object, a bare value, or null to leave the cell as it is. */
@@ -104,7 +140,9 @@ export type SpreadsheetEdit =
   | { op: "appendRows"; sheet: string; rows: SpreadsheetEditCell[][] }
   | { op: "addSheet"; name: string; rows?: SpreadsheetEditCell[][] }
   | { op: "renameSheet"; sheet: string; name: string }
-  | { op: "deleteSheet"; sheet: string };
+  | { op: "deleteSheet"; sheet: string }
+  /** Rows or columns as Excel selects them: `Data!5:7`, `B:C`, `Data!4`; every formula on every sheet follows. */
+  | { op: "insertRows" | "deleteRows" | "insertColumns" | "deleteColumns"; range: string };
 
 /** An edit of the workbook saved at `path`, instead of a new one: only the cells and sheets that change.
  *  With `baseVersion`, the edit is refused when the file is no longer that version. */

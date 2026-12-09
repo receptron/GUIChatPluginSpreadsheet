@@ -2,14 +2,20 @@
 // cell and the list of cells that read one both look at.
 
 import { calculateSheet, type SheetData } from "../engine";
-import { toEngineSheet } from "./engineSheets";
+import { sheetNameScope } from "../engine/definedNameScope";
+import { withDefinedNames } from "../engine/definedNameExpansion";
 import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
 import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
 import { parseRange } from "./rangeValues";
 import { EXCEL_SHEET } from "./errorOrigins";
 import { cut } from "./explainText";
 import { sheetIndexMatching } from "../engine/sheetNames";
+import { filteredEngineSheetsOf } from "./filteredEngineSheets";
 import type { SpreadsheetSheet } from "./types";
+import { tableSetOf } from "../engine/tables";
+import { storedValue as storedCellValue } from "../engine/bareCells";
+import { withStructuredReferences } from "../engine/structuredReferences";
+import { withNamesAndTablesWritten } from "../engine/namesAndTablesWritten";
 
 export interface Workbook {
   sheets: SpreadsheetSheet[];
@@ -17,13 +23,15 @@ export interface Workbook {
   /** Each sheet's calculated values, errors as error values. */
   calculated: unknown[][][];
   functions: CustomFunctionSet;
+  /** A formula of sheet `sheet` (its `=` kept) with the defined names it uses written in, as the engine reads it. */
+  namesWritten: (sheet: number, formula: string) => string;
+  /** The formula of the cell at `row`, `col` of sheet `sheet` (its `=` kept) with its defined names and structured
+   *  references written out, as the engine reads it. */
+  formulaWritten: (sheet: number, row: number, col: number, formula: string) => string;
 }
 
 /** What is written in a cell: its `v`, or the cell itself when it is written as a bare value. */
-export const storedValue = (cell: unknown): unknown => {
-  if (typeof cell !== "object" || cell === null) return cell;
-  return "v" in cell ? cell.v : undefined;
-};
+export const storedValue = storedCellValue;
 export const isBlankStored = (cell: unknown): boolean => {
   const value = storedValue(cell);
   return value === undefined || value === null || value === "";
@@ -52,11 +60,33 @@ export const sheetIndex = (workbook: Workbook, name: string): number =>
     name,
   );
 
+/** How a formula of each sheet of `engineSheets` is written with the defined names it uses written in. */
+export function namesWriter(engineSheets: SheetData[]): Workbook["namesWritten"] {
+  const scopes = engineSheets.map((sheet) => sheetNameScope(engineSheets, sheet.name));
+  return (sheet, formula) => {
+    const scope = scopes[sheet] ?? null;
+    return scope === null ? formula : `=${withDefinedNames(formula.slice(1), scope)}`;
+  };
+}
+
 /** The workbook calculated once, before display formatting, where an error is an error value. */
 export function calculatedWorkbook(sheets: SpreadsheetSheet[], functions: CustomFunctionSet): Workbook {
-  const engineSheets: SheetData[] = sheets.map(toEngineSheet);
+  const engineSheets: SheetData[] = filteredEngineSheetsOf(sheets, functions);
   const calculated = calculateWith(functions, () => engineSheets.map((sheet) => calculateSheet(sheet, engineSheets, { skipFormatting: true }).data));
-  return { sheets, engineSheets, calculated, functions };
+  return { sheets, engineSheets, calculated, functions, namesWritten: namesWriter(engineSheets), formulaWritten: formulaWriter(engineSheets) };
+}
+
+/** How a formula of `engineSheets` is written with its defined names and structured references resolved where it stands. */
+function formulaWriter(engineSheets: SheetData[]): Workbook["formulaWritten"] {
+  const { tables } = tableSetOf(engineSheets);
+  const writeNames = namesWriter(engineSheets);
+  return (sheet, row, col, formula) => {
+    const name = engineSheets[sheet]?.name;
+    if (name === undefined) return formula;
+    const names = (text: string): string => writeNames(sheet, `=${text}`).slice(1);
+    const structured = (text: string): string => withStructuredReferences(text, tables, { sheet: name, row, col });
+    return `=${withNamesAndTablesWritten(formula.slice(1), names, structured)}`;
+  };
 }
 
 /** A cell an agent named, found in the workbook. */
@@ -81,6 +111,6 @@ export function locateCell(workbook: Workbook, written: string): NamedCell | str
   if (!isOnExcelSheet(place.startRow, place.startCol)) return `"${cut(written)}" is not a cell: ${EXCEL_SHEET_TEXT}.`;
   const sheet = place.sheetName === null ? 0 : sheetIndex(workbook, place.sheetName);
   const ownSheet = workbook.sheets[sheet]?.name;
-  if (sheet < 0 || ownSheet === undefined) return `${cut(written)}: the workbook has no sheet named "${place.sheetName ?? ""}".`;
+  if (sheet < 0 || ownSheet === undefined) return `${cut(written)}: the workbook has no sheet named "${cut(place.sheetName ?? "")}".`;
   return { sheet, row: place.startRow, col: place.startCol, ownSheet };
 }

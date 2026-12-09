@@ -82,7 +82,7 @@ function randomBlocks(random: Random): MergeBlock[] {
   return picked;
 }
 
-const baseSeed = Number(process.env.MERGES_SEED ?? Date.now() % 1_000_000);
+const baseSeed = Number(process.env["MERGES_SEED"] ?? Date.now() % 1_000_000);
 
 describe(`merges round-trip over generated blocks (seed ${baseSeed})`, () => {
   it("reads back from the downloaded file exactly the merges the sheet lists", () => {

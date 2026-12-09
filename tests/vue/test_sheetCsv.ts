@@ -134,7 +134,7 @@ const asStored = (cell: StorableCell): unknown => {
   return typeof cell.v === "string" ? (writtenNumber(cell.v)?.value ?? cell.v) : (cell.v ?? null);
 };
 
-const baseSeed = Number(process.env.CSV_SEED ?? Date.now() % 1_000_000);
+const baseSeed = Number(process.env["CSV_SEED"] ?? Date.now() % 1_000_000);
 const SHEETS = 200;
 
 describe(`a sheet exported as CSV imports back to the same values (seed ${baseSeed})`, () => {

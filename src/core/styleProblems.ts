@@ -5,6 +5,7 @@ import { indexToColumn } from "../engine/parser";
 import { isRecord } from "../engine/guards";
 import { ERROR_SAMPLES } from "./calculationErrors";
 import { readCellStyle } from "./cellStyle";
+import { cutText } from "./cutText";
 import type { SpreadsheetSheet } from "./types";
 
 export interface StyleProblems {
@@ -14,7 +15,7 @@ export interface StyleProblems {
 }
 
 const problemsAt = (sheet: string, row: number, col: number, cell: unknown): string[] =>
-  isRecord(cell) ? readCellStyle(cell["s"]).problems.map((problem) => `${sheet}!${indexToColumn(col)}${row + 1}: ${problem}`) : [];
+  isRecord(cell) ? readCellStyle(cell["s"]).problems.map((problem) => `${cutText(sheet)}!${indexToColumn(col)}${row + 1}: ${problem}`) : [];
 
 /** Every unreadable part of a cell style in the workbook, sheet by sheet in reading order. */
 export function styleProblems(sheets: SpreadsheetSheet[]): StyleProblems {

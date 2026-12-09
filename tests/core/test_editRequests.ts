@@ -72,7 +72,8 @@ describe("readEdits: what cannot be read", () => {
     ["not an object", 5, /^edit 1 is the number 5, not an object/],
     ["a list", [], /^edit 1 is a list/],
     ["without op", { cell: "A1" }, /"op" is missing, not one of set, setRows/],
-    ["an unknown op", { op: "insertRows" }, /"op" is the text "insertRows"/],
+    ["an unknown op", { op: "insertRow" }, /"op" is the text "insertRow"/],
+    ["insertColumns without a range", { op: "insertColumns", sheet: "Data" }, /^edit 1 \(insertColumns\): "range" is missing, not text\.$/],
     ["an op inherited from Object", { op: "toString" }, /"op" is the text "toString"/],
     ["set without a cell", { op: "set", v: 1 }, /^edit 1 \(set\): "cell" is missing, not text\.$/],
     ["set without v or f", { op: "set", cell: "A1" }, /none of "v", "f" or "s"/],
@@ -115,7 +116,7 @@ describe("readEdits: what cannot be read", () => {
 
   it('reads "s": null as a write, which the schema allows, to remove a style', () => {
     assert.deepEqual(readEdits([{ op: "set", cell: "A1", s: null }]).problems, []);
-    assert.match(JSON.stringify(TOOL_DEFINITION.parameters.properties["edits"]), /"s":\{"oneOf":\[.*\{"type":"null"/);
+    assert.match(JSON.stringify(TOOL_DEFINITION.parameters?.properties["edits"]), /"s":\{"oneOf":\[.*\{"type":"null"/);
   });
 
   it("refuses a list longer than the limit with one problem, reading none of it, and takes one at the limit", () => {
