@@ -54,7 +54,7 @@ describe("replace in the find bar", () => {
       ["=SUM(B3)", 3],
       ["pear", "=LEN(A1)"],
     ]);
-    expect(replace.lastCount.value).toEqual({ replaced: 2, refused: 0 });
+    expect(replace.lastCount.value).toEqual({ replaced: 2, refused: 0, locked: 0 });
 
     await history.undo();
     expect(host.file.sheets).toEqual(original());
@@ -81,7 +81,7 @@ describe("replace in the find bar", () => {
     replace.replacement.value = "";
     await replace.replaceAll();
     expect(values(host.file.sheets)).toEqual(values(original()));
-    expect(replace.lastCount.value).toEqual({ replaced: 0, refused: 2 });
+    expect(replace.lastCount.value).toEqual({ replaced: 0, refused: 2, locked: 0 });
 
     find.query.value = "B3";
     replace.replacement.value = "B2";
