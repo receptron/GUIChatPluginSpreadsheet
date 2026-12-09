@@ -151,7 +151,10 @@
             :letters="indexToCol(filterMenuCol)"
             :values="filterMenuValues"
             :hidden="filters.get(filterMenuCol) ?? NO_HIDDEN_TEXTS"
+            :condition="filterMenuCondition"
+            :condition-kept="filterMenuConditionKept"
             @change="setColumnFilter"
+            @condition="setColumnCondition"
             @close="filterMenuCol = null"
           />
           <div
@@ -302,6 +305,7 @@ import { nextSort, sortedRowOrder, withRowOrder, withSortMark, type SortState } 
 import { revealDelta, visibleSpan, type Span } from "./revealCell";
 import CellEditorBar from "./CellEditorBar.vue";
 import FilterMenu from "./FilterMenu.vue";
+import { useFilterMenuCondition } from "./useFilterMenuCondition";
 import FilterViewBar from "./FilterViewBar.vue";
 import SlicerBar from "./SlicerBar.vue";
 import { useFilterViews } from "./useFilterViews";
@@ -320,16 +324,7 @@ import { readSheetLayout } from "../core/sheetLayout";
 import { isHiddenAt, spanAt } from "../core/axisSpans";
 import { layoutRowsToLeaveOut, withoutColumns, withRowHeights } from "./sheetLayoutView";
 import { PINNED_COLUMN_CLASS, PINNED_ROW_CLASS, pinFrozenPanes } from "./frozenPanes";
-import {
-  FILTER_COLUMN_ATTRIBUTE,
-  NO_FILTER,
-  columnValues,
-  hiddenRowsOf,
-  withColumnFilter,
-  withFilterButtons,
-  withoutRows,
-  type FilterState,
-} from "./filterView";
+import { FILTER_COLUMN_ATTRIBUTE, NO_FILTER, columnValues, hiddenRowsOf, withFilterButtons, withoutRows, type FilterState } from "./filterView";
 
 // Import all spreadsheet functions to populate the function registry
 import "../engine/functions";
@@ -530,9 +525,12 @@ const dataRowCount = computed(() => Math.max(0, texts.value.length - 1));
 const filterMenuValues = computed(() =>
   filterMenuCol.value === null ? [] : columnValues(unfiltered.values.value, unfiltered.texts.value, filterMenuCol.value, locale.value),
 );
-function setFilterOf(col: number, hidden: ReadonlySet<string>) {
-  filters.value = withColumnFilter(filters.value, col, hidden);
-}
+const {
+  menuCondition: filterMenuCondition,
+  conditionKept: filterMenuConditionKept,
+  setHiddenOf: setFilterOf,
+  setMenuCondition: setColumnCondition,
+} = useFilterMenuCondition({ filters, menuCol: filterMenuCol, values: unfiltered.values, texts: unfiltered.texts, locale });
 function setColumnFilter(hidden: ReadonlySet<string>) {
   if (filterMenuCol.value !== null) setFilterOf(filterMenuCol.value, hidden);
 }

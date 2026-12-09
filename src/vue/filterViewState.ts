@@ -1,12 +1,12 @@
 // A saved filter view as the View's own filter and sort (filterView.ts, sortView.ts), and back. Picking a
 // view sets exactly the state a person would set by hand: each filtered column hides the values of its
 // column the view does not keep, so the same rows show. A column with a condition hides a text when no row
-// showing it meets the condition, and keeps the condition until its menu changes it.
+// showing it meets the condition, and keeps the condition while its menu edits the list (filterConditionEdit.ts).
 
-import { meetsCondition } from "../core/filterCondition";
 import type { FilterView, ViewColumnFilter } from "../core/filterViews";
 import { ConditionHiddenTexts, NO_FILTER, columnValues, withColumnFilter, type FilterState } from "./filterView";
 import type { SortState } from "./sortView";
+import { textsMeeting } from "./filterConditionEdit";
 
 export interface ViewState {
   filters: FilterState;
@@ -19,12 +19,11 @@ type Texts = readonly (readonly string[])[];
 /** The texts of column `col` some data row keeps under `filter`: those it lists, and those of the rows meeting its condition. */
 function keptTexts({ col, shown, condition }: ViewColumnFilter, values: Grid, texts: Texts): Set<string> {
   if (condition === undefined) return new Set(shown);
-  const met = texts.slice(1).flatMap((row, index) => (meetsCondition(condition, values[index + 1]?.[col]) ? [row[col] ?? ""] : []));
-  return new Set([...shown, ...met]);
+  return new Set([...shown, ...textsMeeting(condition, col, values, texts)]);
 }
 
 /** The texts of its column `filter` hides, remembering the filter when it holds a condition. */
-function hiddenTexts(filter: ViewColumnFilter, values: Grid, texts: Texts, locale: string): ReadonlySet<string> {
+export function hiddenTexts(filter: ViewColumnFilter, values: Grid, texts: Texts, locale: string): ReadonlySet<string> {
   const kept = keptTexts(filter, values, texts);
   const hidden = columnValues(values, texts, filter.col, locale).filter((text) => !kept.has(text));
   return filter.condition === undefined ? new Set(hidden) : new ConditionHiddenTexts(hidden, filter);
