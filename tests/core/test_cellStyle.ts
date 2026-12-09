@@ -121,7 +121,8 @@ function writtenStyle(random: Random): { written: Record<string, unknown>; expec
     const name = pick(random, COLOUR_NAMES);
     written["color"] = random() < 0.5 ? name.toUpperCase() : colourHex(name).toUpperCase();
     const hex = colourHex(name);
-    expected.color = typeof written["color"] === "string" && written["color"].startsWith("#") && isHexColour(hex) ? hex : name;
+    assert.ok(isHexColour(hex), `${name} has a hex colour`);
+    expected.color = typeof written["color"] === "string" && written["color"].startsWith("#") ? hex : name;
   }
   if (random() < 0.5) {
     const side = pick(random, BORDER_SIDES);

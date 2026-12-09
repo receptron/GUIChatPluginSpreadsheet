@@ -84,7 +84,8 @@ describe("shiftedLayout: rows and columns entries", () => {
   it("keeps an entry the change does not move exactly as written", () => {
     const entry = { row: 2, hidden: true, note: "kept" };
     const { rows } = shiftedLayout(sheetWith({ rows: [entry] }), rowChange("insert", 5));
-    assert.equal(isList(rows) ? rows[0] : rows, entry);
+    assert.ok(isList(rows), "the rows stay a list");
+    assert.equal(rows[0], entry);
   });
 
   it("adds no layout field to a sheet without one", () => {
