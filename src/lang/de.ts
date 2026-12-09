@@ -75,6 +75,15 @@ const de: Messages = {
   confirmDeleteSheet: (name) => `Blatt „${name}“ löschen? Formeln, die darauf verweisen, zeigen #REF!.`,
   sheetEditRefused: (reason) => `Nicht geändert: ${reason}.`,
   cellNote: "Notiz",
+  pivotOpen: (at) => `Pivot bei ${at}`,
+  pivotFieldList: "Felder",
+  pivotFilters: "Filter",
+  pivotColumns: "Spalten",
+  pivotRows: "Zeilen",
+  pivotValues: "Werte",
+  pivotDropHere: "Felder hierher ziehen",
+  pivotHint: "Ziehen Sie ein Feld in einen Bereich oder zurück zu Felder, um es zu entfernen.",
+  pivotFunctionOf: (field) => `Funktion für ${field}`,
 };
 
 export default de;

@@ -73,6 +73,15 @@ const ko: Messages = {
   confirmDeleteSheet: (name) => `"${name}" 시트를 삭제할까요? 이 시트를 참조하는 수식은 #REF!가 됩니다.`,
   sheetEditRefused: (reason) => `변경하지 못했습니다: ${reason}.`,
   cellNote: "메모",
+  pivotOpen: (at) => `피벗 ${at}`,
+  pivotFieldList: "필드",
+  pivotFilters: "필터",
+  pivotColumns: "열",
+  pivotRows: "행",
+  pivotValues: "값",
+  pivotDropHere: "여기로 필드를 끌어 놓기",
+  pivotHint: "필드를 영역으로 끌어 놓으세요. 필드 목록으로 되돌리면 빠집니다.",
+  pivotFunctionOf: (field) => `계산 방식: ${field}`,
 };
 
 export default ko;

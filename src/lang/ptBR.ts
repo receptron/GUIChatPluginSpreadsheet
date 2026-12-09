@@ -75,6 +75,15 @@ const ptBR: Messages = {
   confirmDeleteSheet: (name) => `Excluir a planilha "${name}"? As fórmulas que se referem a ela mostrarão #REF!.`,
   sheetEditRefused: (reason) => `Não alterado: ${reason}.`,
   cellNote: "Nota",
+  pivotOpen: (at) => `Tabela dinâmica em ${at}`,
+  pivotFieldList: "Campos",
+  pivotFilters: "Filtros",
+  pivotColumns: "Colunas",
+  pivotRows: "Linhas",
+  pivotValues: "Valores",
+  pivotDropHere: "Arraste campos para cá",
+  pivotHint: "Arraste um campo para uma área, ou de volta para Campos para removê-lo.",
+  pivotFunctionOf: (field) => `Função de ${field}`,
 };
 
 export default ptBR;
