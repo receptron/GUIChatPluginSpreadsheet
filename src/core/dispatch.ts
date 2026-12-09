@@ -5,6 +5,7 @@
 
 import { createSerialLock, type FileOps, type SerialLock, type ToolResult } from "gui-chat-protocol";
 import { isRecord } from "../engine/guards";
+import { cutText } from "./cutText";
 import { isSpreadsheetArtifactPath, toArtifactsRelative } from "./paths";
 import { readSheets } from "./sheetGuards";
 import { contentVersion, isStaleBase } from "./contentVersion";
@@ -30,13 +31,13 @@ export function artifactsFileOps(context: unknown): FileOps | null {
 
 function parseSheetsText(raw: string, path: string): SpreadsheetSheet[] {
   const sheets = readSheets(JSON.parse(raw));
-  if (!sheets) throw new Error(`${path} does not hold an array of sheets`);
+  if (!sheets) throw new Error(`${cutText(path)} does not hold an array of sheets`);
   return sheets;
 }
 
 async function loadSheets(artifacts: FileOps, path: string): Promise<ToolResult<SpreadsheetFileData, never>> {
   const raw = await artifacts.read(toArtifactsRelative(path));
-  return { message: `Loaded spreadsheet ${path}`, data: { sheets: parseSheetsText(raw, path), version: await contentVersion(raw) } };
+  return { message: `Loaded spreadsheet ${cutText(path)}`, data: { sheets: parseSheetsText(raw, path), version: await contentVersion(raw) } };
 }
 
 // One lock per file: a save reads the file, compares and writes, and a second save
@@ -58,7 +59,7 @@ async function currentText(artifacts: FileOps, relPath: string): Promise<string 
 
 function conflictResult(path: string, current: string, version: string): ToolResult<SpreadsheetFileData, never> {
   return {
-    message: `Did not save spreadsheet ${path}: it changed since it was read`,
+    message: `Did not save spreadsheet ${cutText(path)}: it changed since it was read`,
     data: { sheets: parseSheetsText(current, path), version, conflict: true },
   };
 }
@@ -76,7 +77,7 @@ async function saveSheets(
     if (current !== null && currentVersion !== null && isStaleBase(baseVersion, currentVersion)) return conflictResult(path, current, currentVersion);
     const text = JSON.stringify(sheets);
     await artifacts.write(relPath, text);
-    return { message: `Saved spreadsheet ${path}`, data: { sheets: path, version: await contentVersion(text) } };
+    return { message: `Saved spreadsheet ${cutText(path)}`, data: { sheets: path, version: await contentVersion(text) } };
   });
 }
 

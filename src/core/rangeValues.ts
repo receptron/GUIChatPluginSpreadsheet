@@ -115,7 +115,7 @@ const asStored = (value: unknown): StoredCellValue | undefined =>
 export async function readCalculatedRange(artifacts: FileOps, path: string, range: string): Promise<RangeCell[][]> {
   if (!isSpreadsheetArtifactPath(path)) throw new Error("path must be a .json file under artifacts/spreadsheets/");
   const sheets = readSheets(JSON.parse(await artifacts.read(toArtifactsRelative(path))));
-  if (!sheets) throw new Error(`${path} does not hold an array of sheets`);
+  if (!sheets) throw new Error(`${cutText(path)} does not hold an array of sheets`);
   const functions = await loadCustomFunctions(sheets);
   try {
     return calculatedRange(sheets, range, functions);

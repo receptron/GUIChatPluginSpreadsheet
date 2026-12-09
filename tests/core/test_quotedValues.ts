@@ -1,11 +1,12 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
-import { calculatedRange } from "../../src/core/rangeValues.js";
+import { calculatedRange, readCalculatedRange } from "../../src/core/rangeValues.js";
 import { axisRangeOf } from "../../src/core/axisRange.js";
 import { withAxisChange } from "../../src/core/axisEdit.js";
 import { xlsxImportNote } from "../../src/core/xlsxImportNote.js";
 import { hostContext, memoryFiles } from "./memoryFiles.js";
+import { executeSpreadsheetDispatch } from "../../src/core/dispatch.js";
 
 // A reply quotes back what was written, so a long value written anywhere must not make it long.
 const LONG_LENGTH = 5_000;
@@ -130,5 +131,24 @@ describe("a long value written is quoted back cut short", () => {
     const change = withAxisChange([{ name: "S", data: DATA }], { sheet: LONG, axis: "row", kind: "insert", at: 0, count: 1 });
     assert.ok(typeof change === "string");
     assertBounded(change);
+  });
+
+  it("a spreadsheet file's path when saved, loaded, refused or unreadable", async () => {
+    const path = `artifacts/spreadsheets/${LONG}.json`;
+    const files = memoryFiles();
+    const saved = await executeSpreadsheetDispatch(files, { kind: "saveSpreadsheet", path, sheets: [{ name: "S", data: DATA }] });
+    assertBounded(saved.message ?? "");
+    assertBounded((await executeSpreadsheetDispatch(files, { kind: "loadSpreadsheet", path })).message ?? "");
+    const stale = await executeSpreadsheetDispatch(files, { kind: "saveSpreadsheet", path, sheets: [], baseVersion: "stale" });
+    assertBounded(stale.message ?? "");
+    files.store.set(`spreadsheets/${LONG}.json`, "{}");
+    await assert.rejects(executeSpreadsheetDispatch(files, { kind: "loadSpreadsheet", path }), (error: Error) => {
+      assertBounded(error.message);
+      return true;
+    });
+    await assert.rejects(readCalculatedRange(files, path, "S!A1"), (error: Error) => {
+      assertBounded(error.message);
+      return true;
+    });
   });
 });
