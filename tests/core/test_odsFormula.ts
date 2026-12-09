@@ -22,6 +22,8 @@ const READ: readonly [string, string][] = [
   ["of:=IFERROR(#N/A;#DIV/0!)", "IFERROR(#N/A,#DIV/0!)"],
   ["of:=Rate*2", "Rate*2"],
   ["of:=[.a1]&[$other.a1]&SUM([.b2:.c3])", "A1&other!A1&SUM(B2:C3)"],
+  // Sheet names as LibreOffice writes them: one with a dot quoted, others bare, letters of any script.
+  ["of:=[$'Data.2024'.A1]+[$基準.A1]+[$Data_x.A1]", "Data.2024!A1+基準!A1+Data_x!A1"],
   ["of:=FORMULA+1", "FORMULA+1"],
   ["of:=TRUE()", "TRUE()"],
   ["of:==[.A1]", "A1"],
