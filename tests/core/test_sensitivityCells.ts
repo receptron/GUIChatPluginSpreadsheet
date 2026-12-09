@@ -16,12 +16,13 @@ import { loadCustomFunctions } from "../../src/engine/customFunctions.js";
 import { calculatedWorkbook, locateCell, type NamedCell, type Workbook } from "../../src/core/workbookCells.js";
 import { valueText } from "../../src/core/explainText.js";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
-import type { SpreadsheetSheet } from "../../src/core/types.js";
+import type { SpreadsheetCellValue, SpreadsheetSheet } from "../../src/core/types.js";
 import { sheet } from "./writtenSheet.js";
 import { pick, seededRandom } from "../engine/seededRandom.js";
 
-const tableOne = (sheets: SpreadsheetSheet[], cells: string[], inputs: { cell: string; values: number[] }[]): string =>
-  sensitivityCells(sheets, [{ cells, inputs }])[0] ?? "";
+type Input = { cell: string; values: SpreadsheetCellValue[] };
+
+const tableOne = (sheets: SpreadsheetSheet[], cells: string[], inputs: Input[]): string => sensitivityCells(sheets, [{ cells, inputs }])[0] ?? "";
 
 const LOAN_MONTHS = 360;
 const LOAN = 200_000;
@@ -115,27 +116,64 @@ describe("a data table over two inputs", () => {
   });
 });
 
-const refused = (cells: string[], inputs: { cell: string; values: number[] }[]): string => tableOne(WORKBOOK, cells, inputs);
-const rate = (values: number[] = [1]): { cell: string; values: number[] } => ({ cell: "Inputs!B1", values });
+const refused = (cells: string[], inputs: Input[]): string => tableOne(WORKBOOK, cells, inputs);
+const rate = (values: SpreadsheetCellValue[] = [1]): Input => ({ cell: "Inputs!B1", values });
 
-describe("an input cell holding a number written as text (#1184)", () => {
-  it("is changed like one holding the number, and a code is refused", () => {
-    const written = (input: string): string => tableOne([sheet("S", [[input, "=A1*2"]])], ["S!B1"], [{ cell: "S!A1", values: [1, 2] }]);
-    assert.equal(written("15"), tableOne([sheet("S", [[15, "=A1*2"]])], ["S!B1"], [{ cell: "S!A1", values: [1, 2] }]));
-    assert.equal(written("007"), "Data table not run: S!A1 holds text, not a number.");
+/** A data table over S!A1, holding `input`, of S!B1 = A1*2. */
+const doubled = (input: SpreadsheetCellValue): string => tableOne([sheet("S", [[input, "=A1*2"]])], ["S!B1"], [{ cell: "S!A1", values: [1, 2] }]);
+
+describe("an input cell holding text, a number written as text, or a logical", () => {
+  it("is changed like one holding a number: the value written replaces it", () => {
+    const expected = doubled(15);
+    assert.match(expected, /S!A1 = 2: S!B1 = 4$/);
+    [" 15", "15", "007", "abc", true, ""].forEach((input) => assert.equal(doubled(input), expected, String(input)));
+  });
+});
+
+describe("a data table over text and logical values", () => {
+  const REGIONS = [
+    sheet("Inputs", [["East"], [true]]),
+    sheet("Model", [['=IFERROR(MATCH(Inputs!A1,{"East","West"},0),"none")', '=IF(Inputs!A2,"on","off")&Inputs!A1']]),
+  ];
+
+  it("lists each output for each value, each value shown as the reply shows a value", () => {
+    assert.equal(
+      tableOne(REGIONS, ["Model!A1", "Model!B1"], [{ cell: "Inputs!A1", values: ["West", "North", 3, false] }]),
+      [
+        "Data table of Model!A1, Model!B1 over Inputs!A1 (the workbook is unchanged):",
+        '  - Inputs!A1 = "West": Model!A1 = 2, Model!B1 = "onWest"',
+        '  - Inputs!A1 = "North": Model!A1 = "none", Model!B1 = "onNorth"',
+        '  - Inputs!A1 = 3: Model!A1 = "none", Model!B1 = "on3"',
+        '  - Inputs!A1 = FALSE: Model!A1 = "none", Model!B1 = "onFALSE"',
+      ].join("\n"),
+    );
+  });
+
+  it("gives a grid over a text input and a logical one", () => {
+    assert.equal(
+      tableOne(
+        REGIONS,
+        ["Model!B1"],
+        [
+          { cell: "Inputs!A1", values: ["East", "West"] },
+          { cell: "Inputs!A2", values: [true, false] },
+        ],
+      ),
+      [
+        "Data table of Model!B1 over Inputs!A1 and Inputs!A2 (the workbook is unchanged):",
+        "  - Model!B1, by Inputs!A1 (rows) and Inputs!A2 = TRUE, FALSE (columns):",
+        '    - Inputs!A1 = "East": "onEast", "offEast"',
+        '    - Inputs!A1 = "West": "onWest", "offWest"',
+      ].join("\n"),
+    );
   });
 });
 
 describe("a data table that cannot run says why", () => {
-  it("for input cells that are not numbers, or the same cell twice", () => {
-    assert.equal(refused(["Model!A1"], [{ cell: "Inputs!B4", values: [1] }]), "Data table not run: Inputs!B4 holds text, not a number.");
+  it("for input cells that hold a formula, or the same cell twice", () => {
     assert.equal(
       refused(["Model!A1"], [{ cell: "Inputs!B5", values: [1] }]),
-      "Data table not run: Inputs!B5 holds a formula; a data table changes a cell that holds a number.",
-    );
-    assert.equal(
-      tableOne([sheet("S", [[true, "=A1*1"]])], ["B1"], [{ cell: "A1", values: [1] }]),
-      "Data table not run: S!A1 holds a value that is not a number, not a number.",
+      "Data table not run: Inputs!B5 holds a formula; a data table changes a cell that holds a value.",
     );
     assert.equal(refused(["Model!A1"], [rate(), { cell: "inputs!b1", values: [1] }]), "Data table not run: both input cells are Inputs!B1.");
   });
@@ -213,20 +251,36 @@ describe("valueCombinations", () => {
   });
 });
 
-const TEMPLATES = ["={a}+{b}*{c}", "={a}^2-{b}", "=IF({a}>{b},{c},-{c})", "=1/({a}-{b})", "=MAX({a},{b})*SQRT({c})", '={a}&"x"', "=ROUND({a}/3,2)+Model!A1"];
+const TEMPLATES = [
+  "={a}+{b}*{c}",
+  "={a}^2-{b}",
+  "=IF({a}>{b},{c},-{c})",
+  "=1/({a}-{b})",
+  "=MAX({a},{b})*SQRT({c})",
+  '={a}&"x"',
+  "=ROUND({a}/3,2)+Model!A1",
+  '=IF({a}="East",{b},{c})',
+  '=IFERROR(MATCH({a},{"East","West",TRUE,3},0),-1)',
+  "=IF({a},LEN({b}),N({c}))",
+  "=ISTEXT({a})+ISLOGICAL({b})*2",
+  "=COUNTA({a},{b},{c})",
+];
 const INPUT_NAMES = ["Inputs!A1", "Inputs!A2", "Inputs!A3"];
 const SMALL_VALUES = [-2, -1, 0, 1, 2, 3, 0.5];
+const TEXT_VALUES = ["East", "West", "", "3", " 2 ", "TRUE"];
+const LOGICAL_VALUES = [true, false];
+const INPUT_VALUES: readonly SpreadsheetCellValue[] = [...SMALL_VALUES, ...TEXT_VALUES, ...LOGICAL_VALUES];
 const MODELS = 40;
 
 /** A model of a few formulas over three input cells, on a sheet of their own. */
 function generatedModel(random: () => number): SpreadsheetSheet[] {
   const formula = (): string => pick(random, TEMPLATES).replace(/\{[abc]\}/g, () => pick(random, INPUT_NAMES));
   const firstRow = ["=Inputs!A1*Inputs!A2", formula(), formula(), formula()];
-  return [sheet("Inputs", [[pick(random, SMALL_VALUES)], [pick(random, SMALL_VALUES)], [""]]), sheet("Model", [firstRow])];
+  return [sheet("Inputs", [[pick(random, INPUT_VALUES)], [pick(random, INPUT_VALUES)], [""]]), sheet("Model", [firstRow])];
 }
 
 /** The workbook's value at `output` after writing `values` into the sheets as written, calculated afresh. */
-function freshValue(sheets: SpreadsheetSheet[], written: { cell: NamedCell; value: number }[], output: NamedCell): unknown {
+function freshValue(sheets: SpreadsheetSheet[], written: { cell: NamedCell; value: SpreadsheetCellValue }[], output: NamedCell): unknown {
   const copy = structuredClone(sheets);
   written.forEach(({ cell, value }) => {
     const data = copy[cell.sheet]?.data;
@@ -250,23 +304,26 @@ describe(`over generated models (seed ${SEED}; rerun with SENSITIVITY_SEED)`, ()
   it("each value equals the output calculated after writing the input values into the workbook", () => {
     const seed = SEED;
     const random = seededRandom(seed);
+    const reached = new Set<string>();
     Array.from({ length: MODELS }).forEach((_, model) => {
       const sheets = generatedModel(random);
       const workbook = calculatedWorkbook(sheets, NO_CUSTOM_FUNCTIONS);
       const inputs = [pick(random, INPUT_NAMES), pick(random, INPUT_NAMES)].filter((name, index, all) => all.indexOf(name) === index);
       const request: LocatedSensitivity = {
         outputs: ["Model!B1", "Model!C1", "Model!D1"].map((name) => located(workbook, name)),
-        inputs: inputs.map((name) => ({ cell: located(workbook, name), values: [pick(random, SMALL_VALUES), pick(random, SMALL_VALUES)] })),
+        inputs: inputs.map((name) => ({ cell: located(workbook, name), values: [pick(random, INPUT_VALUES), pick(random, INPUT_VALUES)] })),
       };
       const table = sensitivityTable(workbook, request, () => 0);
       assert.equal(table.skipped, 0);
       table.rows.forEach((row) => {
         const written = request.inputs.map((input, index) => ({ cell: input.cell, value: row.at[index] ?? 0 }));
+        row.at.forEach((value) => reached.add(typeof value));
         request.outputs.forEach((output, index) => {
           assert.equal(valueText(row.values[index]), valueText(freshValue(sheets, written, output)), `seed ${seed}, model ${model}, at ${row.at.join(", ")}`);
         });
       });
     });
+    assert.deepEqual([...reached].toSorted(), ["boolean", "number", "string"], `seed ${seed}: every kind of value tried`);
   });
 });
 

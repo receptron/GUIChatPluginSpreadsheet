@@ -14,6 +14,9 @@ import {
 import { executeSpreadsheet } from "../../src/core/plugin.js";
 import { QUOTE_CHARACTER_LIMIT } from "../../src/core/cutText.js";
 import type { SpreadsheetArgs, SpreadsheetSheet } from "../../src/core/types.js";
+import { pick, seededRandom } from "../engine/seededRandom.js";
+
+const NOT_VALUES = "not a list of finite numbers, texts not starting with = and true/false";
 
 const NOTHING = { requests: [], problems: [] };
 const GOAL_SEEK_SHAPE = '{ "cell": "Model!C1", "value": 100, "changing": "Inputs!B1" }';
@@ -218,8 +221,8 @@ describe("askedSensitivities", () => {
     assert.deepEqual(asked.requests, []);
     assert.deepEqual(asked.problems, [
       'sensitivity entry 1: "cells" is the text "B1", not a list of cell names; "inputs" is an object, not a list.',
-      'sensitivity entry 2: "cells" is a list, not a list of cell names; input 1 is null, not an object such as { "cell": "Inputs!B1", "values": [0.04] }; input 2\'s "cell" is the number 4, not a cell name; input 2\'s "values" is a list, not a list of finite numbers.',
-      'sensitivity entry 3: input 1\'s "values" is a list, not a list of finite numbers.',
+      `sensitivity entry 2: "cells" is a list, not a list of cell names; input 1 is null, not an object such as { "cell": "Inputs!B1", "values": [0.04] }; input 2's "cell" is the number 4, not a cell name; input 2's "values" is a list, ${NOT_VALUES}.`,
+      `sensitivity entry 3: input 1's "values" is a list, ${NOT_VALUES}.`,
     ]);
   });
 });
@@ -256,5 +259,25 @@ describe("askedSolves", () => {
       'solve entry 1: "objective" is the number 4, not a cell name; "goal" is the text "maximise", not "max", "min" or "value"; "value" is the text "5", not a finite number; "changing" is the text "A1", not a list of cells or ranges; "constraints" is the text "D1 <= 3", not a list of texts; "nonNegative" is the text "yes", not true or false.',
       'solve entry 2: "changing" is a list, not a list of cells or ranges; "constraints" is a list, not a list of texts.',
     ]);
+  });
+});
+
+const ENTRIES: readonly unknown[] = [0, -1.5, 1e300, Number.NaN, Number.POSITIVE_INFINITY, "East", "", "=A1", " =A1", "007", true, false, null, [1], { v: 1 }];
+const LISTS = 300;
+const MAX_VALUES = 5;
+const SEED = Number(process.env["ASKED_SEED"] ?? Date.now() % 1_000_000) || 1;
+const isValue = (entry: unknown): boolean =>
+  (typeof entry === "number" && Number.isFinite(entry)) || typeof entry === "boolean" || (typeof entry === "string" && !entry.startsWith("="));
+
+describe(`a data table's values over generated lists (seed ${SEED}; rerun with ASKED_SEED)`, () => {
+  it("are run as given exactly when every one is a finite number, a text not starting with =, or a logical", () => {
+    const random = seededRandom(SEED);
+    Array.from({ length: LISTS }).forEach((_, round) => {
+      const values = Array.from({ length: Math.floor(random() * (MAX_VALUES + 1)) }, () => pick(random, ENTRIES));
+      const asked = askedSensitivities([{ cells: ["B1"], inputs: [{ cell: "A1", values }] }]);
+      const label = `seed ${SEED}, list ${round}: ${JSON.stringify(values)}`;
+      if (values.every(isValue)) assert.deepEqual(asked, { requests: [{ cells: ["B1"], inputs: [{ cell: "A1", values }] }], problems: [] }, label);
+      else assert.deepEqual(asked, { requests: [], problems: [`sensitivity entry 1: input 1's "values" is a list, ${NOT_VALUES}.`] }, label);
+    });
   });
 });

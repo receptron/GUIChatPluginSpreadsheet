@@ -1,4 +1,4 @@
-// The step every what-if answer takes: write numbers into copies of a workbook's cells, calculate,
+// The step every what-if answer takes: write values into copies of a workbook's cells, calculate,
 // and read other cells. The workbook itself is never changed.
 // Also how a reply answers a list of such requests: a few run, the rest counted.
 
@@ -20,14 +20,22 @@ export const fullName = (workbook: Workbook, cell: NamedCell): string => cellNam
 
 export const sameCell = (a: NamedCell, b: NamedCell): boolean => a.sheet === b.sheet && a.row === b.row && a.col === b.col;
 
+const storedAt = (workbook: Workbook, cell: NamedCell): unknown => workbook.sheets[cell.sheet]?.data[cell.row]?.[cell.col];
+
+/** Why `changer` cannot write into a cell holding a formula, naming what it changes (`holds`), or null without one. */
+const formulaProblem = (workbook: Workbook, cell: NamedCell, changer: string, holds: string): string | null =>
+  formulaIn(storedAt(workbook, cell)) === null ? null : `${fullName(workbook, cell)} holds a formula; ${changer} changes a cell that holds ${holds}`;
+
+/** Why a cell cannot be one that `changer` writes any value into, or null when it holds a value or is blank: a formula there is the model, not an input. */
+export const inputCellProblem = (workbook: Workbook, cell: NamedCell, changer: string): string | null => formulaProblem(workbook, cell, changer, "a value");
+
 /** Why a cell cannot be one that `changer` writes numbers into, or null when it holds a number or is blank. */
 export function changingCellProblem(workbook: Workbook, cell: NamedCell, changer: string): string | null {
-  const stored = workbook.sheets[cell.sheet]?.data[cell.row]?.[cell.col];
-  const name = fullName(workbook, cell);
-  if (formulaIn(stored) !== null) return `${name} holds a formula; ${changer} changes a cell that holds a number`;
+  const formula = formulaProblem(workbook, cell, changer, "a number");
+  if (formula !== null) return formula;
   const entered = enteredAt(workbook, cell);
-  if (isBlankStored(stored) || typeof entered === "number") return null;
-  return `${name} holds ${typeof entered === "string" ? "text" : "a value that is not a number"}, not a number`;
+  if (isBlankStored(storedAt(workbook, cell)) || typeof entered === "number") return null;
+  return `${fullName(workbook, cell)} holds ${typeof entered === "string" ? "text" : "a value that is not a number"}, not a number`;
 }
 
 /** The sheets with one cell's value replaced by `x`, every other sheet and row shared. */
