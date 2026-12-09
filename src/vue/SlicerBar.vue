@@ -7,7 +7,8 @@
       type="button"
       :class="[SLICER_BUTTON_CLASSES, button.shown ? SLICER_SHOWN_CLASSES : SLICER_HIDDEN_CLASSES]"
       :aria-pressed="button.shown"
-      :title="button.text === '' ? t.filterBlank : button.text"
+      :disabled="button.kept"
+      :title="titleOf(button)"
       @click="emit('change', slicerClick(values, hidden, button.text, $event.ctrlKey || $event.metaKey))"
     >
       <span :class="button.text === '' ? 'italic' : ''">{{ button.text === "" ? t.filterBlank : button.text }}</span>
@@ -20,7 +21,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useT } from "../lang";
-import { slicerButtons, slicerClick } from "./slicerState";
+import { slicerButtons, slicerClick, type SlicerButton } from "./slicerState";
 import { SLICER_BUTTON_CLASSES, SLICER_CLASSES, SLICER_HIDDEN_CLASSES, SLICER_SHOWN_CLASSES, SLICER_TITLE_CLASSES, SORT_RESET_CLASSES } from "./viewClasses";
 
 const props = defineProps<{
@@ -31,6 +32,8 @@ const props = defineProps<{
   values: readonly string[];
   /** The texts whose rows are hidden now. */
   hidden: ReadonlySet<string>;
+  /** The texts some row shows by meeting the column's condition, which a click cannot hide. */
+  kept: ReadonlySet<string>;
 }>();
 
 const emit = defineEmits<{
@@ -38,5 +41,9 @@ const emit = defineEmits<{
 }>();
 
 const t = useT();
-const buttons = computed(() => slicerButtons(props.values, props.hidden));
+const buttons = computed(() => slicerButtons(props.values, props.hidden, props.kept));
+const titleOf = ({ text, kept }: SlicerButton): string => {
+  const label = text === "" ? t.value.filterBlank : text;
+  return kept ? `${label}\n${t.value.filterConditionKept}` : label;
+};
 </script>
