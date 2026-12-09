@@ -1,0 +1,150 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import * as XLSX from "xlsx";
+import "../../src/engine/functions/index.js";
+import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import { calculateSheet } from "../../src/engine/index.js";
+import { workbookImport } from "../../src/core/xlsxWorkbook.js";
+import { toEngineSheet } from "../../src/core/engineSheets.js";
+import { withAxisChange } from "../../src/core/axisEdit.js";
+import { withSheetRenamed } from "../../src/core/sheetEdit.js";
+import type { DefinedNameSpec } from "../../src/engine/definedNames.js";
+import { workbookForExcel } from "../../src/vue/excelDownload.js";
+import { writtenNames } from "../../src/vue/xlsxNames.js";
+import type { SpreadsheetSheet } from "../../src/core/types.js";
+import { sheet, type Written } from "../core/writtenSheet.js";
+import { readBook } from "../core/xlsxBooks.js";
+
+const OPTIONS = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false };
+
+const named = (name: string, rows: Written[][], names: DefinedNameSpec[]): SpreadsheetSheet => ({ ...sheet(name, rows), names });
+
+/** The names written for `sheets`, as `Name = Ref` with the index of a sheet's own name's sheet. */
+const writtenOf = (sheets: SpreadsheetSheet[]): string[] =>
+  writtenNames(sheets.map(toEngineSheet)).names.map(({ Name, Ref, Sheet }) => `${Name}${Sheet === undefined ? "" : `@${Sheet}`} = ${Ref}`);
+
+/** `sheets` downloaded and read back as SheetJS reads a file. */
+const downloaded = (sheets: SpreadsheetSheet[]): XLSX.WorkBook =>
+  readBook(new Uint8Array(XLSX.write(workbookForExcel(sheets, OPTIONS), { type: "array", bookType: "xlsx" })));
+
+const DATA: Written[][] = [[4], [8], [3]];
+
+// A blank reads back as an empty cell, which the engine answers as "" where the stored workbook had null.
+const answerText = (value: unknown): string => JSON.stringify(value ?? "");
+
+describe("the defined names a download writes", () => {
+  it("writes a reference, a constant and a formula, on the sheet that defines them and with every reference absolute", () => {
+    const names = [
+      { name: "Sales", refersTo: "=Sheet1!$A$1:$A$3" },
+      { name: "First", refersTo: "=A1" },
+      { name: "Whole", refersTo: "=B:B" },
+      { name: "Rate", refersTo: "0.08" },
+      { name: "Label", refersTo: 'Q1 "final"' },
+      { name: "Taxed", refersTo: "=SUM(Sales)*(1+Rate)" },
+    ];
+    assert.deepEqual(writtenOf([named("Sheet1", DATA, names)]), [
+      "Sales = Sheet1!$A$1:$A$3",
+      "First = Sheet1!$A$1",
+      "Whole = Sheet1!$B:$B",
+      "Rate = 0.08",
+      'Label = "Q1 ""final"""',
+      "Taxed = SUM(Sales)*(1+Rate)",
+    ]);
+  });
+
+  it("writes a sheet's own name with its sheet's index, and a workbook name without one", () => {
+    const sheets = [named("Inputs", DATA, [{ name: "Rate", refersTo: "0.1" }]), named("Calc", [[1]], [{ name: "Rate", refersTo: "0.2", scope: "sheet" }])];
+    assert.deepEqual(writtenOf(sheets), ["Rate = 0.1", "Rate@1 = 0.2"]);
+  });
+
+  it("leaves out a named LAMBDA, a circular name, a refused one, and any name whose definition uses one left out", () => {
+    const names = [
+      { name: "Tax", refersTo: "=LAMBDA(x, x*0.1)" },
+      { name: "Loop", refersTo: "=Loop+1" },
+      { name: "A1", refersTo: "=1" },
+      { name: "Taxed", refersTo: "=Tax(5)" },
+      { name: "Chained", refersTo: "=Taxed*2" },
+      { name: "Spilled", refersTo: "=Sheet1!A1#" },
+      { name: "Kept", refersTo: "=2" },
+    ];
+    assert.deepEqual(writtenOf([named("Sheet1", DATA, names)]), ["Spilled = _xlfn.ANCHORARRAY(Sheet1!$A$1)", "Kept = 2"]);
+  });
+
+  it("lets each sheet's formulas keep the written names they see, a sheet's own unwritten name hiding the workbook's", () => {
+    const sheets = [
+      named("Inputs", DATA, [{ name: "Factor", refersTo: "0.1" }]),
+      named("Calc", [[1]], [{ name: "Factor", refersTo: "=LAMBDA(x, x)", scope: "sheet" }]),
+      sheet("Other", [[1]]),
+    ];
+    assert.deepEqual(
+      writtenNames(sheets.map(toEngineSheet)).seen.map((spellings) => [...spellings]),
+      [["FACTOR"], [], ["FACTOR"]],
+    );
+  });
+
+  it("writes none for a workbook without names", () => {
+    assert.deepEqual(writtenNames([sheet("Sheet1", DATA)].map(toEngineSheet)), { names: [], seen: [new Set()] });
+    assert.deepEqual(downloaded([sheet("Sheet1", DATA)]).Workbook?.Names ?? [], []);
+  });
+});
+
+describe("a download of a workbook with defined names", () => {
+  const book = (): SpreadsheetSheet[] => [
+    named(
+      "Sheet1",
+      [...DATA, ["=SUM(Sales)*Rate", "=Tax(A1)", "=sales*2"]],
+      [
+        { name: "Sales", refersTo: "=Sheet1!$A$1:$A$3" },
+        { name: "Rate", refersTo: "0.5" },
+        { name: "Tax", refersTo: "=LAMBDA(x, x*Rate)" },
+      ],
+    ),
+    named("Sheet2", [["=Rate*10", "=Sales"]], [{ name: "Rate", refersTo: "3", scope: "sheet" }]),
+  ];
+
+  it("names them in the file, and keeps the formulas that use them with their answers", () => {
+    const read = downloaded(book());
+    assert.deepEqual(
+      read.Workbook?.Names?.map(({ Name, Ref, Sheet }) => ({ Name, Ref, Sheet })),
+      [
+        { Name: "Sales", Ref: "Sheet1!$A$1:$A$3", Sheet: undefined },
+        { Name: "Rate", Ref: "0.5", Sheet: undefined },
+        { Name: "Rate", Ref: "3", Sheet: 1 },
+      ],
+    );
+    const first = read.Sheets["Sheet1"];
+    assert.deepEqual([first?.["A4"]?.f, first?.["A4"]?.v], ["SUM(Sales)*Rate", 7.5]);
+    assert.deepEqual([first?.["B4"]?.f, first?.["B4"]?.v], [undefined, 2]);
+    assert.deepEqual([first?.["C4"]?.f, first?.["C4"]?.v], ["sales*2", 8]);
+    assert.deepEqual([read.Sheets["Sheet2"]?.["A1"]?.f, read.Sheets["Sheet2"]?.["A1"]?.v], ["Rate*10", 30]);
+  });
+
+  it("calculates, read back with its names, to the answers the workbook had", () => {
+    const read = downloaded(book());
+    const specOf = ({ Name, Ref, Sheet }: XLSX.DefinedName): DefinedNameSpec =>
+      Sheet === undefined ? { name: Name, refersTo: `=${Ref}` } : { name: Name, refersTo: `=${Ref}`, scope: "sheet" };
+    const namesOn = (index: number): DefinedNameSpec[] => (read.Workbook?.Names ?? []).filter(({ Sheet }) => (Sheet ?? 0) === index).map(specOf);
+    const reread = workbookImport(read).sheets.map((imported, index) => ({ ...imported, names: namesOn(index) }));
+    const answers = (sheets: SpreadsheetSheet[]): unknown[][][] => {
+      const engineSheets = sheets.map(toEngineSheet);
+      return engineSheets.map((engineSheet) => calculateSheet(engineSheet, engineSheets, { skipFormatting: true }).data.map((row) => row.map(answerText)));
+    };
+    assert.deepEqual(answers(reread), answers(book()));
+  });
+});
+
+describe("the names a download writes after the workbook's rows and sheets are edited", () => {
+  const edited = (result: SpreadsheetSheet[] | string): SpreadsheetSheet[] => (typeof result === "string" ? assert.fail(result) : result);
+  const book = (): SpreadsheetSheet[] => [named("Data", DATA, [{ name: "Sales", refersTo: "=Data!$A$1:$A$3" }]), sheet("Calc", [["=SUM(Sales)"]])];
+
+  it("writes a name's definition moved with a row inserted above its cells", () => {
+    const moved = edited(withAxisChange(book(), { sheet: "Data", axis: "row", kind: "insert", at: 1, count: 1 }));
+    assert.deepEqual(writtenOf(moved), ["Sales = Data!$A$2:$A$4"]);
+  });
+
+  it("writes a name's definition on its sheet's new name after a rename", () => {
+    const renamed = edited(withSheetRenamed(book(), 0, "Figures"));
+    assert.deepEqual(writtenOf(renamed), ["Sales = Figures!$A$1:$A$3"]);
+    assert.equal(downloaded(renamed).Sheets["Calc"]?.["A1"]?.f, "SUM(Sales)");
+  });
+});

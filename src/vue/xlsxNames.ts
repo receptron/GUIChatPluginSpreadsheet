@@ -1,0 +1,58 @@
+// The defined names an Excel download writes: each name Excel reads as this engine does, its definition in Excel's
+// grammar with its references absolute, and for each sheet the spellings its formulas may keep. A named LAMBDA is
+// left out (Excel stores its parameters under `_xlpm.`, which the export does not write), as is a circular name.
+
+import type * as XLSX from "xlsx";
+import { everyName, isLambdaBody, namesSeenBy, namesSeenFrom, nameTableOf, type DefinedName, type NamedSheet, type NameTable } from "../engine/definedNames";
+import { isCircularIn } from "../engine/definedNameScope";
+import { functionRegistry } from "../engine/registry";
+import { excelStoredFormula } from "./xlsxFormula";
+
+/** The names a workbook's download writes, and what each sheet's formulas may use of them. */
+export interface WrittenNames {
+  /** Each name written, as SheetJS writes `Workbook.Names`. */
+  names: XLSX.DefinedName[];
+  /** For each sheet, by index, the upper-case spellings of the written names its formulas see. */
+  seen: ReadonlySet<string>[];
+}
+
+/** The spellings of `seen` whose name is among `written`. */
+const writtenSpellings = (seen: ReadonlyMap<string, DefinedName>, written: ReadonlySet<DefinedName>): ReadonlySet<string> =>
+  new Set([...seen].filter(([, defined]) => written.has(defined)).map(([spelling]) => spelling));
+
+/** `defined`'s definition as Excel stores it, with the names of `written` readable in it; null when Excel would not read it so. */
+const storedDefinition = (table: NameTable, defined: DefinedName, written: ReadonlySet<DefinedName>): string | null =>
+  excelStoredFormula(defined.body, { definedNames: writtenSpellings(namesSeenBy(table, defined), written), absoluteReferences: true });
+
+/** Each of `candidates` Excel reads as written, by its stored definition: one using a name that is dropped is dropped too. */
+function storedNames(table: NameTable, candidates: readonly DefinedName[]): ReadonlyMap<DefinedName, string> {
+  const written = new Set(candidates);
+  const stored = candidates.flatMap((defined): [DefinedName, string][] => {
+    const ref = storedDefinition(table, defined, written);
+    return ref === null ? [] : [[defined, ref]];
+  });
+  return stored.length === candidates.length
+    ? new Map(stored)
+    : storedNames(
+        table,
+        stored.map(([defined]) => defined),
+      );
+}
+
+/** `defined` as SheetJS writes it: a sheet's own name with the index of its sheet. */
+function xlsxName(defined: DefinedName, ref: string, sheets: readonly NamedSheet[]): XLSX.DefinedName {
+  if (defined.scope === "workbook") return { Name: defined.name, Ref: ref };
+  return { Name: defined.name, Ref: ref, Sheet: sheets.findIndex((sheet) => sheet.name.toUpperCase() === defined.sheet.toUpperCase()) };
+}
+
+/** The defined names of `sheets` an Excel download writes, and the ones each sheet's formulas may keep. */
+export function writtenNames(sheets: readonly NamedSheet[]): WrittenNames {
+  const table = nameTableOf(sheets, (name) => functionRegistry.isBuiltIn(name));
+  const candidates = everyName(table).filter((defined) => !isLambdaBody(defined.body) && !isCircularIn(sheets, defined));
+  const stored = storedNames(table, candidates);
+  const written = new Set(stored.keys());
+  return {
+    names: [...stored].map(([defined, ref]) => xlsxName(defined, ref, sheets)),
+    seen: sheets.map((sheet) => writtenSpellings(namesSeenFrom(table, sheet.name), written)),
+  };
+}

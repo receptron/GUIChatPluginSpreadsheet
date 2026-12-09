@@ -8,6 +8,7 @@ import { toEngineSheet } from "../core/engineSheets";
 import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
 import { errorMessage as formatErrorMessage } from "../engine/guards";
 import { xlsxCells, type SheetForExport } from "./xlsxCells";
+import { writtenNames } from "./xlsxNames";
 import { readCellStyle, type CellStyle } from "../core/cellStyle";
 import { isRecord } from "../engine/guards";
 import { withCellStylesXml, type SheetStyles } from "./xlsxStyles";
@@ -31,14 +32,16 @@ export function sheetForExport(sheet: SheetData, sheets: SheetData[], { customFu
   return sheet.arrayFormulas === undefined ? exported : { ...exported, arrayFormulas: sheet.arrayFormulas };
 }
 
-/** `sheets` as a SheetJS workbook ready to write. */
+/** `sheets` as a SheetJS workbook ready to write, with the defined names Excel reads as this engine does (xlsxNames.ts). */
 export function workbookForExcel(sheets: SpreadsheetSheet[], options: DownloadOptions): XLSX.WorkBook {
   const workbook = XLSX.utils.book_new();
   const engineSheets: SheetData[] = sheets.map(toEngineSheet);
+  const { names, seen } = writtenNames(engineSheets);
   engineSheets.forEach((sheet, index) => {
-    const { cells, range } = xlsxCells(sheetForExport(sheet, engineSheets, options));
+    const { cells, range } = xlsxCells({ ...sheetForExport(sheet, engineSheets, options), definedNames: seen[index] });
     XLSX.utils.book_append_sheet(workbook, withMerges({ ...cells, "!ref": range ?? "A1" }, sheets[index]?.merges), sheet.name);
   });
+  if (names.length > 0) workbook.Workbook = { ...workbook.Workbook, Names: names };
   return workbook;
 }
 
