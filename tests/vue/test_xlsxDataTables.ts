@@ -55,6 +55,19 @@ describe("reading a file's data tables", () => {
     );
   });
 
+  it('reads a sheet name holding >, and resolves a target\'s "..", "." and escapes against xl/', () => {
+    const workbook = '<workbook><sheets><sheet name="A>B" r:id="rId1"/><sheet name="C" é:id="rId2"/></sheets></workbook>';
+    const rels =
+      '<Relationships><!-- <Relationship Id="rId2" Target="x.xml"/> --><Relationship Id="rId1" Target="../xl/worksheets/./sheet%201.xml"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/></Relationships>';
+    assert.deepEqual(
+      [...worksheetParts(workbook, rels)],
+      [
+        ["A>B", "xl/worksheets/sheet 1.xml"],
+        ["C", "xl/worksheets/sheet2.xml"],
+      ],
+    );
+  });
+
   it("reads each orientation and a single result cell, and skips a formula it cannot read", () => {
     const xml = [
       '<c r="D3"><f t="dataTable" ref="D3:D5" dt2D="0" dtr="0" r1="B3"/><v>1</v></c>',
