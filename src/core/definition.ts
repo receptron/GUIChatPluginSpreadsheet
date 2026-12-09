@@ -188,6 +188,31 @@ export const TOOL_DEFINITION: ToolDefinition = {
           required: ["cells", "inputs"],
         },
       },
+      solve: {
+        type: "array",
+        description:
+          'Optional. Solves, at most 3, as Excel\'s Solver: maximise, minimise or reach a value in the formula cell "objective" by changing the cells "changing" (cells or ranges holding numbers or blank, at most 50), under "constraints", e.g. [{"objective": "Model!D1", "goal": "max", "changing": ["Inputs!B1:B3"], "constraints": ["Model!E1:E5 <= Model!F1:F5", "Inputs!B1 >= 10", "Inputs!B2 int"]}]. A linear model is solved exactly (simplex, with branch and bound for int and bin); any other is searched from the cells\' current values for a local optimum. The reply gives the values found, the objective then, and whether they are optimal, a local optimum, or why none were found. The workbook is not changed: write the values yourself if you want them.',
+        items: {
+          type: "object",
+          properties: {
+            objective: { type: "string", description: "The formula cell to optimise, e.g. Model!D1." },
+            goal: { type: "string", enum: ["max", "min", "value"], description: 'Maximise, minimise, or reach "value".' },
+            value: { type: "number", description: 'The value to reach, for the goal "value".' },
+            changing: { type: "array", items: { type: "string" }, description: 'The cells or ranges to change, e.g. ["Inputs!B1:B3"].' },
+            constraints: {
+              type: "array",
+              items: { type: "string" },
+              description:
+                'Each a cell or range compared with a number, a cell or a range of the same size ("Model!E1 <= 100", "Model!E1:E5 <= Model!F1:F5", "Model!G1 = 0"), or changing cells marked whole or 0/1 ("Inputs!B2 int", "Inputs!B3:B4 bin").',
+            },
+            nonNegative: {
+              type: "boolean",
+              description: "Default true, as in Excel: a changing cell with no lower bound of its own (cell >= …, cell = …, bin) must be 0 or more.",
+            },
+          },
+          required: ["objective", "goal", "changing"],
+        },
+      },
       profile: {
         oneOf: [{ type: "boolean" }, { type: "array", items: { type: "string" } }],
         description:

@@ -81,6 +81,15 @@ export interface SpreadsheetArgs {
   goalSeek?: { cell: string; value: number; changing: string }[];
   /** Data tables: the output cells' values for each value of one input cell, or each pair of values of two. */
   sensitivity?: { cells: string[]; inputs: { cell: string; values: number[] }[] }[];
+  /** Solves: maximise, minimise or reach a value in `objective` by changing cells, under constraints such as "Model!E1 <= 100". */
+  solve?: {
+    objective: string;
+    goal: "max" | "min" | "value";
+    value?: number;
+    changing: string[];
+    constraints?: string[];
+    nonNegative?: boolean;
+  }[];
   /** Sheets whose data the reply profiles: `true` for every sheet, or their names. */
   profile?: boolean | string[];
 }
