@@ -5,7 +5,7 @@ import { computed, ref, type Ref } from "vue";
 import type { SpreadsheetSheet, SpreadsheetCell } from "../core/types";
 import { extractCellReferences, buildCellFromInput, normalizeData } from "../engine";
 import { errorMessage as formatErrorMessage, isRecord } from "../engine/guards";
-import { getArrowKeyOffset } from "./keyboardNav";
+import { nextShownCell, type CellPosition } from "./keyboardNav";
 import { isInGrid, storedCellAt, withCellWritten, type GridSize } from "./editableCell";
 import { editorFieldsFor, withStyleOf } from "./editorFields";
 import { isEditableTarget } from "./editableTarget";
@@ -22,9 +22,11 @@ export interface MiniEditorSources {
   recordEdit: (before: SpreadsheetSheet[] | null, after: SpreadsheetSheet[] | null) => void;
   /** The grid the table draws for the sheet shown: the cells the editor can open. */
   drawnGrid: () => GridSize;
+  /** Whether a cell of that grid is in a row or column the table leaves out, which the arrow keys pass over. */
+  isHiddenCell?: (cell: CellPosition) => boolean;
 }
 
-export function useMiniEditor({ editableData, activeSheetIndex, persistSheets, recordEdit, drawnGrid }: MiniEditorSources) {
+export function useMiniEditor({ editableData, activeSheetIndex, persistSheets, recordEdit, drawnGrid, isHiddenCell = () => false }: MiniEditorSources) {
   // Mini editor state
   const miniEditorOpen = ref(false);
   const miniEditorCell = ref<{ row: number; col: number } | null>(null);
@@ -137,12 +139,10 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets, r
     if (!miniEditorOpen.value || !miniEditorCell.value) return;
     if (isEditableTarget(event.target)) return;
 
-    const { row, col } = miniEditorCell.value;
-    const next = getArrowKeyOffset(event.key, row, col);
-    if (!next) return;
-
+    const from = miniEditorCell.value;
     try {
-      if (!isInGrid(drawnGrid(), next.row, next.col)) return;
+      const next = nextShownCell(event.key, from, drawnGrid(), isHiddenCell);
+      if (!next) return;
       event.preventDefault();
       openMiniEditor(next.row, next.col);
     } catch (error) {
