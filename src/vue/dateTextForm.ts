@@ -8,6 +8,8 @@ import { inLetterCase, letterCaseOf, type LetterCase } from "./letterCase";
 
 const RUNS = /\d+|[A-Za-z]+|[^\dA-Za-z]+/g;
 const DIGITS = /^\d+$/;
+// More runs than the longest date the engine reads (`Wednesday, September 10, 2025 10:30:15 AM`), so the search stays small.
+const MAX_RUNS = 24;
 // A date written year first with no one-digit part (`2025-12-19`) is taken as zero-padded, as ISO dates are.
 const YEAR_FIRST = /^\d{4}\D/;
 const YEAR_DIGITS = 4;
@@ -104,8 +106,10 @@ const holdsEachPartOnce = (form: DateTextForm): boolean => [YEARS, MONTHS, DAYS]
 const isWhole = (form: DateTextForm, civil: Civil): boolean =>
   holding(form, YEARS) === 1 && holding(form, MONTHS) === 1 && (holding(form, DAYS) === 1 || (holding(form, DAYS) === 0 && civil.day === 1));
 
-/** Every way to write `text`, the date of `serial`, again: each run a part it can hold or kept, one year and month. */
+/** Every way to write `text`, the date of `serial`, again: each run a part it can hold or kept, one year and month; none
+ *  for a text longer than any date is written in. */
 function formsOf(text: string, serial: number): DateTextForm[] {
+  if ((text.match(RUNS) ?? []).length > MAX_RUNS) return [];
   const civil = civilFromSerial(Math.floor(serial));
   const forms = runChoices(text, civil).reduce<Run[][]>(
     (partial, choices) => partial.flatMap((form) => choices.map((choice) => [...form, choice])).filter(holdsEachPartOnce),

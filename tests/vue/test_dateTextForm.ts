@@ -52,9 +52,12 @@ describe("dateTextForms", () => {
 
   it("stays quick on a long text of runs that could each be a part of the date", () => {
     const started = performance.now();
-    const forms = dateTextForms(["1/1/2001" + " 1".repeat(14)], [36892]);
+    const forms = dateTextForms(["1/1/2001" + " 1".repeat(9)], [36892]);
     assert.equal(forms.length > 0, true);
     assert.equal(performance.now() - started < QUICK_MS, true);
+    const tooLong = performance.now();
+    assert.deepEqual(dateTextForms(["1/1/2001" + " 1".repeat(100)], [36892]), []);
+    assert.equal(performance.now() - tooLong < QUICK_MS, true);
   });
 
   it("needs one year and one month in the text", () => {
