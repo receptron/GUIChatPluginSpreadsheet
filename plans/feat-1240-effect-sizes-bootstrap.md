@@ -44,8 +44,8 @@ here; the formula is in its documentation and source).
     percentile interval at the adjusted points.
 - Spills one row: lower, upper.
 
-A statistic that answers an error or text for the data or a resample answers that error (text
-`#VALUE!`). Fewer than two numbers is `#DIV/0!` (scipy refuses a sample of one). A BCa point that is
+A statistic that answers an error for the data or a resample answers that error; text or a
+logical value is `#VALUE!`, and an array `#CALC!`, as ROLLING's function answers it. Fewer than two numbers is `#DIV/0!` (scipy refuses a sample of one). A BCa point that is
 not a number (every resample alike) is `#NUM!` (scipy answers NaN with a warning).
 
 ## Verification
