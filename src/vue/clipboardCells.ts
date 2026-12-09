@@ -28,7 +28,7 @@ const HEX = 16;
 // A quoted string (to its end when unclosed), a brace, or a run of other text: braces inside quotes are not rules'.
 const CSS_TOKEN = /"(?:[^"\\]|\\.)*"?|'(?:[^'\\]|\\.)*'?|[{}]|[^"'{}]+/g;
 const CLASS_NAME = /\.([\w-]+)/g;
-const NUMBER_FORMAT = /mso-number-format\s*:\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|([^;]+))/i;
+const NUMBER_FORMAT = /mso-number-format\s*:\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|([^;]+))/gi;
 
 // Excel's named formats as it writes them in `mso-number-format`, as the codes they stand for.
 const NAMED_FORMATS: Readonly<Record<string, string>> = {
@@ -52,10 +52,10 @@ export function cssUnescaped(text: string): string {
   );
 }
 
-/** The format code a `mso-number-format` declaration names: null for General or an empty one, undefined when the CSS
+/** The format code the last `mso-number-format` declaration names, as the cascade takes the last: null for General or an empty one, undefined when the CSS
  *  declares none, so a cell's own General still overrides its class. */
 export function msoNumberFormat(css: string): string | null | undefined {
-  const [, double, single, bare] = css.match(NUMBER_FORMAT) ?? [];
+  const [, double, single, bare] = [...css.matchAll(NUMBER_FORMAT)].at(-1) ?? [];
   const written = double ?? single ?? bare;
   if (written === undefined) return undefined;
   const format = cssUnescaped(written.trim());

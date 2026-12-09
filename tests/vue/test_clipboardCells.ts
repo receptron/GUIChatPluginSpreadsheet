@@ -96,6 +96,13 @@ describe("msoNumberFormat", () => {
   });
 });
 
+describe("msoNumberFormat cascade", () => {
+  it("takes the last declaration, in a style and in a class rule", () => {
+    assert.equal(msoNumberFormat("mso-number-format:0.0;mso-number-format:0.00"), "0.00");
+    assert.deepEqual([...classFormats(".a {mso-number-format:0.0; mso-number-format:General}")], [["a", null]]);
+  });
+});
+
 describe("classFormats", () => {
   it("maps each class rule declaring a format, General as null, skipping element rules and classes declaring none", () => {
     const css = `table {mso-displayed-decimal-separator:"\\.";} .xl65 {mso-number-format:"0\\.00";} .xl66 {color:red;} .xl67 {mso-number-format:General;}`;
