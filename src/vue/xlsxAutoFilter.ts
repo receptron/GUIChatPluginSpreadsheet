@@ -6,6 +6,8 @@
 import * as XLSX from "xlsx";
 import { rowsHiddenByFilters } from "../core/filterViewRows";
 import type { ViewColumnFilter } from "../core/filterViews";
+import { filteredSpans } from "../engine/filteredRows";
+import type { RowSpan, SheetData } from "../engine/types";
 import { escapeHtml } from "./htmlText";
 
 export interface SheetAutoFilter {
@@ -32,6 +34,21 @@ export function withAutoFilter(worksheet: XLSX.WorkSheet, filter: SheetAutoFilte
   });
   const range = filter.ref === null ? {} : { "!autofilter": { ref: filter.ref } };
   return { ...worksheet, ...range, "!rows": Array.from(rows, (row) => row ?? {}) };
+}
+
+/** The 0-based rows `spans` cover. */
+const rowsOf = (spans: readonly RowSpan[] | undefined): number[] =>
+  (spans ?? []).flatMap(({ first, last }) => Array.from({ length: last - first + 1 }, (_, index) => first + index));
+
+/** `engineSheets` with the rows each written filter hides as the file holds them, so the answers written are the ones
+ *  Excel calculates on opening it: filtered under an AutoFilter, hidden by hand where the file keeps none (beside a table). */
+export function sheetsAsWritten(engineSheets: readonly SheetData[], filters: readonly (SheetAutoFilter | null)[]): SheetData[] {
+  return engineSheets.map((sheet, index) => {
+    const filter = filters[index];
+    if (!filter || filter.hiddenRows.length === 0) return sheet;
+    if (filter.ref !== null) return { ...sheet, filteredRows: filteredSpans(filter.hiddenRows) };
+    return { ...sheet, hiddenRows: filteredSpans([...rowsOf(sheet.hiddenRows), ...filter.hiddenRows]) };
+  });
 }
 
 /** 0-based bounds of a block of cells, both ends included. */

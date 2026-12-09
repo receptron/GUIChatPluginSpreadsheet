@@ -18,7 +18,7 @@ export function xlsxBytes(sheets: readonly (readonly [string, BookSheet])[], wor
 
 /** `bytes` read as the import reads a file. */
 export const readBook = (bytes: Uint8Array): XLSX.WorkBook =>
-  XLSX.read(bytes, { type: "array", cellFormula: true, cellNF: true, xlfn: true, cellStyles: true });
+  XLSX.read(bytes, { type: "array", cellFormula: true, cellNF: true, xlfn: true, cellStyles: true, bookFiles: true });
 
 /** Every calculated cell of `book`, by sheet and place, as JSON. */
 export function calculatedCells(book: StoredXlsxWorkbook): Map<string, string> {

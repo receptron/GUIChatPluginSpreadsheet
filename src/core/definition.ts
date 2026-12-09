@@ -216,7 +216,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
       },
       xlsx: {
         type: "object",
-        description: `Optional: open an Excel workbook the user gave, e.g. {"file": "artifacts/uploads/budget.xlsx"}, instead of retyping its cells. Every worksheet becomes a sheet, in order and with its name, keeping values, formulas (which recalculate here) and number formats; sheets in "sheets" are added after them, so "sheets" may be left out. At most ${MAX_XLSX_CELLS.toLocaleString("en-US")} cells per sheet are loaded. The reply lists the sheets opened and what the file held that was not kept (charts, pivot tables, comments, styles, defined names, formulas reading other workbooks, which keep their saved values).`,
+        description: `Optional: open an Excel workbook the user gave, e.g. {"file": "artifacts/uploads/budget.xlsx"}, instead of retyping its cells. Every worksheet becomes a sheet, in order and with its name, keeping values, formulas (which recalculate here), number formats and Excel tables (as the sheets' tables, with their structured references); sheets in "sheets" are added after them, so "sheets" may be left out. At most ${MAX_XLSX_CELLS.toLocaleString("en-US")} cells per sheet are loaded. The reply lists the sheets opened and what the file held that was not kept (charts, pivot tables, comments, styles, defined names, formulas reading other workbooks, which keep their saved values).`,
         properties: {
           file: {
             type: "string",

@@ -5,6 +5,8 @@
 import { parseRangeBounds } from "../engine/formulaRefs";
 import { blockText } from "../engine/dataTables";
 import { isRecord } from "../engine/guards";
+import { elementsOf } from "./xmlElements";
+import { plainXmlMarkup } from "./xmlLexical";
 import type { SpreadsheetSheet, StorableCell } from "./types";
 
 /** A data table as a sheet's `dataTables` writes it. */
@@ -30,24 +32,47 @@ export const decodedXml = (text: string): string =>
     digits === undefined ? (ENTITIES[entity] ?? entity) : referenced(entity, digits),
   );
 
-/** An element's attributes by name, a namespace prefix dropped (`r:id` is `id`). */
-function attributesOf(tag: string): Map<string, string> {
-  const pairs = [...tag.matchAll(/([\w:]+)="([^"]*)"/g)].map(([, name = "", value = ""]): [string, string] => [name.replace(/^\w+:/, ""), decodedXml(value)]);
+/** An element's attributes by name, a namespace prefix of any name characters dropped (`r:id` is `id`); XML quotes a value with " or '. */
+export function attributesOf(tag: string): Map<string, string> {
+  const pairs = [...tag.matchAll(/([^\s=<>/"']+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map(([, name = "", doubled, single]): [string, string] => [
+    name.replace(/^[^:]*:/, ""),
+    decodedXml(doubled ?? single ?? ""),
+  ]);
   return new Map(pairs);
 }
 
-/** A relationship's target as a part name: `worksheets/sheet1.xml` and `/xl/worksheets/sheet1.xml` are both `xl/worksheets/sheet1.xml`. */
-const partName = (target: string): string => (target.startsWith("/") ? target.slice(1) : `xl/${target}`);
+/** A target's URI escapes (`%20`) decoded; one that does not decode is kept as written. */
+function unescaped(target: string): string {
+  try {
+    return decodeURIComponent(target);
+  } catch {
+    return target;
+  }
+}
+
+/** A workbook relationship's target as a part name, resolved against `xl/`: `worksheets/sheet1.xml`,
+ *  `/xl/worksheets/sheet1.xml` and `../xl/worksheets/./sheet1.xml` are all `xl/worksheets/sheet1.xml`. */
+export function partName(target: string): string {
+  const path = unescaped(target);
+  const segments = (path.startsWith("/") ? path : `xl/${path}`).split("/");
+  return segments
+    .reduce<string[]>((resolved, segment) => {
+      if (segment === "..") resolved.pop();
+      else if (segment !== "." && segment !== "") resolved.push(segment);
+      return resolved;
+    }, [])
+    .join("/");
+}
 
 /** Each worksheet's part by sheet name, from the workbook's markup and its relationships. */
 export function worksheetParts(workbookXml: string, relationshipsXml: string): Map<string, string> {
   const targets = new Map(
-    [...relationshipsXml.matchAll(/<(?:\w+:)?Relationship\b[^>]*>/g)].map(([tag]) => {
+    elementsOf(plainXmlMarkup(relationshipsXml), "Relationship").map(({ attributes: tag }) => {
       const attributes = attributesOf(tag);
       return [attributes.get("Id") ?? "", partName(attributes.get("Target") ?? "")];
     }),
   );
-  const sheets = [...workbookXml.matchAll(/<(?:\w+:)?sheet\b[^>]*>/g)].map(([tag]) => attributesOf(tag));
+  const sheets = elementsOf(plainXmlMarkup(workbookXml), "sheet").map(({ attributes }) => attributesOf(attributes));
   return new Map(
     sheets.flatMap((sheet): [string, string][] => {
       const part = targets.get(sheet.get("id") ?? "");
@@ -57,7 +82,10 @@ export function worksheetParts(workbookXml: string, relationshipsXml: string): M
   );
 }
 
-const isOn = (value: string | undefined): boolean => value === "1" || value === "true";
+/** An `xsd:boolean` attribute's value, its surrounding whitespace collapsed as the schema type says. */
+export const booleanText = (value: string | undefined): string | undefined => value?.trim();
+
+export const isOn = (value: string | undefined): boolean => ["1", "true"].includes(booleanText(value) ?? "");
 
 /** A `ref` as a range: Excel writes one result cell without a colon. */
 const asRange = (ref: string): string => (ref.includes(":") ? ref : `${ref}:${ref}`);
@@ -77,7 +105,9 @@ function tableOfFormula(attributes: ReadonlyMap<string, string>): ImportedDataTa
 
 /** Every data table a worksheet's markup holds, in the order its cells are written. */
 export function dataTablesInSheetXml(sheetXml: string): ImportedDataTable[] {
-  const formulas = [...sheetXml.matchAll(/<(?:\w+:)?f\b[^>]*>/g)].map(([tag]) => attributesOf(tag)).filter((attributes) => attributes.get("t") === "dataTable");
+  const formulas = elementsOf(plainXmlMarkup(sheetXml), "f")
+    .map(({ attributes }) => attributesOf(attributes))
+    .filter((attributes) => attributes.get("t") === "dataTable");
   return formulas.map(tableOfFormula).filter((table): table is ImportedDataTable => table !== null);
 }
 
