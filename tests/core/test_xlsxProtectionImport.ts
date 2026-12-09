@@ -118,6 +118,12 @@ describe("protectedSheet", () => {
     assert.deepEqual(opened(xml)?.sheet.protection, { unlocked: ["C1"] });
   });
 
+  it("reads a boolean with whitespace around it, as xsd:boolean collapses it", () => {
+    const xml = worksheet(`<sheetProtection sheet=" 1 " insertRows="\t0 "/>`, `<row r=" 1 "><c r="B1" s=" 1 "/></row>`);
+    assert.deepEqual(opened(xml)?.sheet.protection, { unlocked: ["B1"], allow: ["insertRows"] });
+    assert.deepEqual(unlockedFormats(`<cellXfs><xf applyProtection=" true "><protection locked=" 0 "/></xf></cellXfs>`), [true]);
+  });
+
   it("lets a later <col> set the columns it overlaps with an earlier one", () => {
     const xml = worksheet(`<sheetProtection sheet="1"/>`, "", `<col min="1" max="3" style="1"/><col min="2" max="2" style="0"/>`);
     assert.deepEqual(opened(xml)?.sheet.protection, { unlocked: ["A:A", "C:C"] });

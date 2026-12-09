@@ -4,7 +4,7 @@
 
 import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import { parseSingleCellRef } from "../engine/formulaRefs";
-import { attributesOf, isOn, partName, worksheetParts } from "./xlsxDataTableImport";
+import { attributesOf, booleanText, isOn, partName, worksheetParts } from "./xlsxDataTableImport";
 import { elementsOf, markupOf } from "./xmlElements";
 import { lastWins, overlaid, unlockedRanges, type CellLocks, type Run, type Span } from "./xlsxUnlockedRanges";
 import { PROTECTED_ACTIONS } from "./sheetProtection";
@@ -25,7 +25,7 @@ export interface ProtectionImportReport {
 const ALLOWS_NOT_KEPT = ["formatCells", "formatColumns", "formatRows", "insertHyperlinks", "sort", "autoFilter"] as const;
 const LIMITS_NOT_KEPT = ["selectLockedCells", "selectUnlockedCells"] as const;
 
-const isOff = (value: string | undefined): boolean => value === "0" || value === "false";
+const isOff = (value: string | undefined): boolean => ["0", "false"].includes(booleanText(value) ?? "");
 
 /** The attributes of each `element` in `markup`. */
 const tagsOf = (markup: string, element: string): Map<string, string>[] => elementsOf(markup, element).map(({ attributes }) => attributesOf(attributes));

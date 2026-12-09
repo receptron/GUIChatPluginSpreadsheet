@@ -80,7 +80,10 @@ export function worksheetParts(workbookXml: string, relationshipsXml: string): M
   );
 }
 
-export const isOn = (value: string | undefined): boolean => value === "1" || value === "true";
+/** An `xsd:boolean` attribute's value, its surrounding whitespace collapsed as the schema type says. */
+export const booleanText = (value: string | undefined): string | undefined => value?.trim();
+
+export const isOn = (value: string | undefined): boolean => ["1", "true"].includes(booleanText(value) ?? "");
 
 /** A `ref` as a range: Excel writes one result cell without a colon. */
 const asRange = (ref: string): string => (ref.includes(":") ? ref : `${ref}:${ref}`);
