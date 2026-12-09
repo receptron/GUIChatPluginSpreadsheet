@@ -33,7 +33,7 @@ export const FILTER_VIEWS_SCHEMA = {
 export const ACTIVE_FILTER_VIEW_SCHEMA = {
   type: "string",
   description:
-    "Optional. The name of the filter view the sheet opens with: its active filter, which the Excel download writes as the sheet's AutoFilter and whose hidden rows SUBTOTAL leaves out, as Excel does for filtered rows.",
+    "Optional. The name of the filter view the sheet opens with: its active filter, which the Excel download writes as the sheet's AutoFilter. SUBTOTAL and AGGREGATE still count the rows it hides; only rows hidden with `rows` are left out.",
 };
 
 export const SLICERS_SCHEMA = {
