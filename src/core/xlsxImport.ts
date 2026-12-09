@@ -10,6 +10,8 @@ import { zipUnpackedBytes } from "./zipSize";
 import { xlsxImportNote } from "./xlsxImportNote";
 import { workbookImport, type StoredXlsxWorkbook } from "./xlsxWorkbook";
 import { withImportedDataTables } from "./xlsxDataTableImport";
+import { withImportedProtection } from "./xlsxProtectionImport";
+import { xlsxProtectionNote } from "./xlsxProtectionNote";
 import type { SpreadsheetSheet } from "./types";
 
 /** The largest .xlsx file opened, in megabytes. */
@@ -98,9 +100,10 @@ export async function openedWorkbook(request: unknown, artifacts: FileOps | null
   const { workbook, parts, partText } = await parsedPackage(file, await fileBytes(file, artifacts));
   const imported = workbookImport(workbook);
   const { report } = imported;
-  const sheets = withImportedDataTables(imported.sheets, partText);
-  if (sheets.length === 0) throw new Error(`${cutText(file)} has no worksheets to open`);
-  return { sheets, note: xlsxImportNote(file, report, droppedFeatures(parts, partText)) };
+  const cutShort = new Set(report.sheets.filter((sheet) => sheet.rows < sheet.totalRows).map((sheet) => sheet.name));
+  const kept = withImportedProtection(withImportedDataTables(imported.sheets, partText), partText, cutShort);
+  if (kept.sheets.length === 0) throw new Error(`${cutText(file)} has no worksheets to open`);
+  return { sheets: kept.sheets, note: xlsxImportNote(file, report, droppedFeatures(parts, partText)) + xlsxProtectionNote(kept.report) };
 }
 
 /** The opened sheets followed by the sheets the call gave, or throws when a given sheet takes an opened one's name. */

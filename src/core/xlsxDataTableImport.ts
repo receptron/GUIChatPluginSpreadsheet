@@ -30,13 +30,13 @@ const decoded = (text: string): string =>
   );
 
 /** An element's attributes by name, a namespace prefix dropped (`r:id` is `id`). */
-function attributesOf(tag: string): Map<string, string> {
+export function attributesOf(tag: string): Map<string, string> {
   const pairs = [...tag.matchAll(/([\w:]+)="([^"]*)"/g)].map(([, name = "", value = ""]): [string, string] => [name.replace(/^\w+:/, ""), decoded(value)]);
   return new Map(pairs);
 }
 
 /** A relationship's target as a part name: `worksheets/sheet1.xml` and `/xl/worksheets/sheet1.xml` are both `xl/worksheets/sheet1.xml`. */
-const partName = (target: string): string => (target.startsWith("/") ? target.slice(1) : `xl/${target}`);
+export const partName = (target: string): string => (target.startsWith("/") ? target.slice(1) : `xl/${target}`);
 
 /** Each worksheet's part by sheet name, from the workbook's markup and its relationships. */
 export function worksheetParts(workbookXml: string, relationshipsXml: string): Map<string, string> {
@@ -56,7 +56,7 @@ export function worksheetParts(workbookXml: string, relationshipsXml: string): M
   );
 }
 
-const isOn = (value: string | undefined): boolean => value === "1" || value === "true";
+export const isOn = (value: string | undefined): boolean => value === "1" || value === "true";
 
 /** A `ref` as a range: Excel writes one result cell without a colon. */
 const asRange = (ref: string): string => (ref.includes(":") ? ref : `${ref}:${ref}`);
