@@ -18,6 +18,8 @@ import { withConditionalFormatsXml } from "./xlsxConditionalFormats";
 import { withDataTablesXml } from "./xlsxDataTables";
 import { plannedTables } from "../engine/dataTableFill";
 import type { DataTable } from "../engine/dataTables";
+import { sheetProtect, withUnlocked } from "./xlsxProtection";
+import { allowedActionsOf, protectionOf } from "../core/sheetProtection";
 
 const STYLES_PATH = "xl/styles.xml";
 
@@ -43,7 +45,8 @@ export function workbookForExcel(sheets: SpreadsheetSheet[], options: DownloadOp
   const engineSheets: SheetData[] = engineSheetsOf(sheets);
   engineSheets.forEach((sheet, index) => {
     const { cells, range } = xlsxCells(sheetForExport(sheet, engineSheets, options));
-    XLSX.utils.book_append_sheet(workbook, withMerges({ ...cells, "!ref": range ?? "A1" }, sheets[index]?.merges), sheet.name);
+    const protect = protectionOf(sheets[index]) === null ? {} : { "!protect": sheetProtect(allowedActionsOf(sheets[index])) };
+    XLSX.utils.book_append_sheet(workbook, withMerges({ ...cells, "!ref": range ?? "A1", ...protect }, sheets[index]?.merges), sheet.name);
   });
   return workbook;
 }
@@ -51,8 +54,9 @@ export function workbookForExcel(sheets: SpreadsheetSheet[], options: DownloadOp
 /** A file name's stem from `title`: letters and digits kept, lowercased, anything else `_`; "spreadsheet" without one. */
 export const fileStem = (title: string | undefined): string => (title ? title.replace(/[^a-z0-9]/gi, "_").toLowerCase() : "spreadsheet");
 
-/** Each styled cell of `stored` by A1 address, and those of them `worksheet` leaves blank. */
-function stylesOf(stored: readonly (readonly unknown[])[], worksheet: XLSX.WorkSheet | undefined): SheetStyles {
+/** Each styled or unlocked cell of `sheet` by A1 address, and those of them `worksheet` leaves blank. */
+function stylesOf(sheet: SpreadsheetSheet | undefined, worksheet: XLSX.WorkSheet | undefined): SheetStyles {
+  const stored = normalizeData(sheet?.data);
   const styled = new Map<string, CellStyle>();
   stored.forEach((row, r) =>
     (Array.isArray(row) ? row : []).forEach((cell: unknown, c) => {
@@ -60,7 +64,8 @@ function stylesOf(stored: readonly (readonly unknown[])[], worksheet: XLSX.WorkS
       if (style) styled.set(XLSX.utils.encode_cell({ r, c }), style);
     }),
   );
-  return { styled, blanks: new Set([...styled.keys()].filter((ref) => worksheet?.[ref] === undefined)) };
+  const looks = withUnlocked(styled, protectionOf(sheet));
+  return { styled: looks, blanks: new Set([...looks.keys()].filter((ref) => worksheet?.[ref] === undefined)) };
 }
 
 /** `worksheet` with a placeholder in each styled blank, which the style patch empties, and its range grown to hold them. */
@@ -87,11 +92,11 @@ function withTableAnchors(worksheet: XLSX.WorkSheet, tables: readonly DataTable[
   return { ...worksheet, ...cells, "!ref": XLSX.utils.encode_range(range) };
 }
 
-/** `sheets` written as .xlsx bytes, each cell in its style (xlsxStyles.ts) and each sheet's conditional formats (xlsxConditionalFormats.ts). */
+/** `sheets` written as .xlsx bytes, each cell in its style and unlocked or not (xlsxStyles.ts) and each sheet's conditional formats (xlsxConditionalFormats.ts). */
 export function xlsxBytes(sheets: SpreadsheetSheet[], options: DownloadOptions): Uint8Array {
   const workbook = workbookForExcel(sheets, options);
   const tables = drawnTables(sheets);
-  const styles = workbook.SheetNames.map((name, index) => stylesOf(normalizeData(sheets[index]?.data), workbook.Sheets[name]));
+  const styles = workbook.SheetNames.map((name, index) => stylesOf(sheets[index], workbook.Sheets[name]));
   workbook.SheetNames.forEach((name, index) => {
     const worksheet = workbook.Sheets[name];
     const blanks = styles[index]?.blanks;
@@ -142,15 +147,14 @@ function saveBytes(bytes: Uint8Array, filename: string): void {
 }
 
 const needsMarkupPatch = (sheets: SpreadsheetSheet[]): boolean =>
-  sheets.some((sheet) => stylesOf(normalizeData(sheet.data), undefined).styled.size > 0 || formatsOf(sheet).length > 0) ||
-  drawnTables(sheets).some((tables) => tables.length > 0);
+  sheets.some((sheet) => stylesOf(sheet, undefined).styled.size > 0 || formatsOf(sheet).length > 0) || drawnTables(sheets).some((tables) => tables.length > 0);
 
 /** Download `sheets` as an .xlsx file named after `title` (spreadsheet.xlsx without one). */
 export function downloadWorkbook(sheets: SpreadsheetSheet[], title: string | undefined, options: DownloadOptions): void {
   if (!sheets || sheets.length === 0) return;
   try {
     const filename = `${fileStem(title)}.xlsx`;
-    // A workbook without styles, conditional formats or data tables is written by SheetJS alone, as it always was.
+    // A workbook without styles, conditional formats, unlocked cells or data tables is written by SheetJS alone, as it always was.
     if (needsMarkupPatch(sheets)) saveBytes(xlsxBytes(sheets, options), filename);
     else XLSX.writeFile(workbookForExcel(sheets, options), filename);
   } catch (error) {

@@ -26,6 +26,7 @@ const es: Messages = {
   invalidJsonAlert: (error) => `Formato JSON no válido: ${error}`,
   unknownError: "Error desconocido",
   update: "Actualizar",
+  lockedCell: "Esta celda está bloqueada: la hoja está protegida y aquí solo se pueden editar sus celdas desbloqueadas.",
   stringType: "Texto",
   formulaType: "Fórmula",
   errorMeanings: {
@@ -51,8 +52,8 @@ const es: Messages = {
   replaceAll: "Reemplazar todo",
   matchCase: "Coincidir mayúsculas",
   entireCell: "Celda completa",
-  replaceDone: (replaced, refused) =>
-    `${replaced} reemplazadas${refused > 0 ? `; ${refused} fórmula(s) sin cambios, porque el resultado no se podría leer` : ""}`,
+  replaceDone: (replaced, refused, locked) =>
+    `${replaced} reemplazadas${refused > 0 ? `; ${refused} fórmula(s) sin cambios, porque el resultado no se podría leer` : ""}${locked > 0 ? `; ${locked} celda(s) bloqueada(s) sin cambios, porque la hoja está protegida` : ""}`,
   findPosition: (current, total) => `${current} de ${total}`,
   findNoMatch: "Sin coincidencias",
   sortedNotice: (column, direction) =>
@@ -66,6 +67,11 @@ const es: Messages = {
   filterBlank: "(Vacías)",
   filterMore: (count) => `${count} más; escriba para acotar la lista`,
   filterDone: "Listo",
+  fillDown: "Rellenar hacia abajo",
+  fillRight: "Rellenar hacia la derecha",
+  fillSeries: "Rellenar serie",
+  pasteTooLarge: (cells, max) => `El portapapeles tiene ${cells} celdas; se pegan como máximo ${max}.`,
+  lockedBlock: "Algunas de estas celdas están bloqueadas: la hoja está protegida, así que no se pegó ni se rellenó nada.",
   mergedRowsNoSort: "Esta hoja tiene celdas combinadas entre filas, por lo que sus filas no se pueden ordenar ni filtrar.",
   addSheet: "Agregar hoja",
   sheetMenu: (name) => `Opciones de hoja: ${name}`,

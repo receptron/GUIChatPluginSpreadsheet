@@ -82,6 +82,26 @@ describe("applyWorkbookEdits: what a sheet holds besides its cells", () => {
   });
 });
 
+describe("applyWorkbookEdits: defined names", () => {
+  it("rewrites a name's definition with a renamed sheet, and carries a deleted sheet's workbook names to its heir, its cells as #REF!", () => {
+    const sheets: SpreadsheetSheet[] = [
+      { name: "S", data: [[{ v: 1 }], [{ v: 2 }]], names: [{ name: "Sales", refersTo: "=S!$A$1:$A$2" }] },
+      { name: "T", data: [[{ v: "=SUM(Sales)" }]], names: [{ name: "Rate", refersTo: "=$A$1" }] },
+    ];
+    const result = applied(
+      [
+        { op: "renameSheet", sheet: "S", name: "U" },
+        { op: "deleteSheet", sheet: "T" },
+      ],
+      sheets,
+    );
+    assert.deepEqual(result.sheets[0]?.names, [
+      { name: "Sales", refersTo: "=U!$A$1:$A$2" },
+      { name: "Rate", refersTo: "=#REF!" },
+    ]);
+  });
+});
+
 describe("applyWorkbookEdits: cell styles", () => {
   const styled = (): SpreadsheetSheet[] => [
     { name: "S", data: [[{ v: 1, s: { bold: true } }, { v: 2 }]] },
