@@ -56,7 +56,7 @@ describe("reading a file's data tables", () => {
   });
 
   it('reads a sheet name holding >, and resolves a target\'s "..", "." and escapes against xl/', () => {
-    const workbook = '<workbook><sheets><sheet name="A>B" r:id="rId1"/><sheet name="C" r:id="rId2"/></sheets></workbook>';
+    const workbook = '<workbook><sheets><sheet name="A>B" r:id="rId1"/><sheet name="C" é:id="rId2"/></sheets></workbook>';
     const rels =
       '<Relationships><!-- <Relationship Id="rId2" Target="x.xml"/> --><Relationship Id="rId1" Target="../xl/worksheets/./sheet%201.xml"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/></Relationships>';
     assert.deepEqual(

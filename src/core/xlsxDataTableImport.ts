@@ -30,10 +30,10 @@ const decoded = (text: string): string =>
     digits === undefined ? (ENTITIES[entity] ?? entity) : referenced(entity, digits),
   );
 
-/** An element's attributes by name, a namespace prefix dropped (`r:id` is `id`); XML quotes a value with " or '. */
+/** An element's attributes by name, a namespace prefix of any name characters dropped (`r:id` is `id`); XML quotes a value with " or '. */
 export function attributesOf(tag: string): Map<string, string> {
-  const pairs = [...tag.matchAll(/([\w:]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map(([, name = "", doubled, single]): [string, string] => [
-    name.replace(/^\w+:/, ""),
+  const pairs = [...tag.matchAll(/([^\s=<>/"']+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map(([, name = "", doubled, single]): [string, string] => [
+    name.replace(/^[^:]*:/, ""),
     decoded(doubled ?? single ?? ""),
   ]);
   return new Map(pairs);
