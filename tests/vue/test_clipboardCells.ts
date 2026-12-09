@@ -70,6 +70,9 @@ describe("pastedValueOf", () => {
     assert.deepEqual(pastedValueOf(cell({ "x:num": "1", class: "a b" }, "1"), classes), { v: 1, f: "0.000" });
     assert.deepEqual(pastedValueOf(cell({ "x:num": "1", class: "a", style: "mso-number-format:Fixed" }, "1"), classes), { v: 1, f: "0.00" });
     assert.deepEqual(pastedValueOf(cell({ "x:num": "1", class: "zz" }, "1"), classes), 1);
+    assert.equal(pastedValueOf(cell({ "x:num": "1", class: "a", style: "mso-number-format:General" }, "1"), classes), 1);
+    assert.equal(pastedValueOf(cell({ "x:num": "1", class: "a", "data-sheets-numberformat": '{"1":1,"2":"General"}' }, "1"), classes), 1);
+    assert.equal(pastedValueOf(cell({ "x:num": "1", class: "a g" }, "1"), new Map([...classes, ["g", null]])), 1);
   });
 
   it("keeps a format off what is not a number, and a cell formatted as text as its shown text", () => {
@@ -87,15 +90,22 @@ describe("msoNumberFormat", () => {
     assert.equal(msoNumberFormat('mso-number-format:"Long Time"'), "h:mm:ss AM/PM");
   });
 
-  it("is null for General, an empty format, or none", () => {
-    ["mso-number-format:General", 'mso-number-format:""', "color:red", ""].forEach((css) => assert.equal(msoNumberFormat(css), null, css));
+  it("is null for General or an empty format, undefined when none is declared", () => {
+    ["mso-number-format:General", 'mso-number-format:""'].forEach((css) => assert.equal(msoNumberFormat(css), null, css));
+    ["color:red", ""].forEach((css) => assert.equal(msoNumberFormat(css), undefined, css));
   });
 });
 
 describe("classFormats", () => {
-  it("maps each class rule naming a format, skipping element rules and General", () => {
+  it("maps each class rule declaring a format, General as null, skipping element rules and classes declaring none", () => {
     const css = `table {mso-displayed-decimal-separator:"\\.";} .xl65 {mso-number-format:"0\\.00";} .xl66 {color:red;} .xl67 {mso-number-format:General;}`;
-    assert.deepEqual([...classFormats(css)], [["xl65", "0.00"]]);
+    assert.deepEqual(
+      [...classFormats(css)],
+      [
+        ["xl65", "0.00"],
+        ["xl67", null],
+      ],
+    );
     assert.deepEqual([...classFormats("")], []);
   });
 });

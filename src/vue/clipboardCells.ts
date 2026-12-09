@@ -50,34 +50,42 @@ export function cssUnescaped(text: string): string {
   );
 }
 
-/** The format code a `mso-number-format` declaration names, null for General or none. */
-export function msoNumberFormat(css: string): string | null {
+/** The format code a `mso-number-format` declaration names: null for General or an empty one, undefined when the CSS
+ *  declares none, so a cell's own General still overrides its class. */
+export function msoNumberFormat(css: string): string | null | undefined {
   const [, double, single, bare] = css.match(NUMBER_FORMAT) ?? [];
   const written = double ?? single ?? bare;
-  if (written === undefined) return null;
+  if (written === undefined) return undefined;
   const format = cssUnescaped(written.trim());
   if (format === "" || format.toLowerCase() === GENERAL) return null;
   return NAMED_FORMATS[format.toLowerCase()] ?? format;
 }
 
-/** Each class's number format in a `<style>` block's rules. */
-export function classFormats(css: string): Map<string, string> {
+/** Each class's number format in a `<style>` block's rules, null for a class declaring General. */
+export function classFormats(css: string): Map<string, string | null> {
   return new Map(
-    [...css.matchAll(CLASS_RULE)].flatMap(([, name = "", body = ""]): [string, string][] => {
+    [...css.matchAll(CLASS_RULE)].flatMap(([, name = "", body = ""]): [string, string | null][] => {
       const format = msoNumberFormat(body);
-      return format === null ? [] : [[name, format]];
+      return format === undefined ? [] : [[name, format]];
     }),
   );
 }
 
-/** The cell's number format: its own style's, else its last class's that names one. */
-function formatOf(cell: TableCell, formats: ReadonlyMap<string, string>): string | null {
+/** The number format Sheets declared for the cell: null for General, undefined for none. */
+function sheetsFormat(cell: TableCell): string | null | undefined {
+  const pattern = jsonRecord(cell.attributes.get("data-sheets-numberformat"))?.["2"];
+  if (typeof pattern !== "string") return undefined;
+  return pattern === "" || pattern.toLowerCase() === GENERAL ? null : pattern;
+}
+
+/** The cell's number format: its own style's, else Sheets', else its last class's that declares one; null for General. */
+function formatOf(cell: TableCell, formats: ReadonlyMap<string, string | null>): string | null {
   const own = msoNumberFormat(cell.attributes.get("style") ?? "");
-  if (own !== null) return own;
-  const sheets = jsonRecord(cell.attributes.get("data-sheets-numberformat"))?.["2"];
-  if (typeof sheets === "string" && sheets !== "" && sheets.toLowerCase() !== GENERAL) return sheets;
+  if (own !== undefined) return own;
+  const sheets = sheetsFormat(cell);
+  if (sheets !== undefined) return sheets;
   const classes = (cell.attributes.get("class") ?? "").split(/\s+/);
-  return classes.reduce<string | null>((found, name) => formats.get(name) ?? found, null);
+  return classes.reduce<string | null>((found, name) => (formats.has(name) ? (formats.get(name) ?? null) : found), null);
 }
 
 function jsonRecord(text: string | undefined): Record<string, unknown> | null {
@@ -118,7 +126,7 @@ function excelValue(cell: TableCell): SpreadsheetCellValue | null | undefined {
 
 /** The value a cell pastes: what Sheets or Excel wrote, else its shown text read as the text paste reads it; a number
  *  shown in a format other than General carries it; a cell formatted as text keeps its shown text. */
-export function pastedValueOf(cell: TableCell, formats: ReadonlyMap<string, string>): PastedValue {
+export function pastedValueOf(cell: TableCell, formats: ReadonlyMap<string, string | null>): PastedValue {
   const format = formatOf(cell, formats);
   if (format === TEXT_FORMAT) return csvTextValue(cell.text);
   const value = sheetsValue(cell) ?? excelValue(cell) ?? csvFieldValue(cell.text);
