@@ -1,7 +1,7 @@
 // Rows or columns inserted into, or deleted from, one sheet of a workbook, as Excel does it: the
 // sheet's cells (values, formats and styles) move, cells in deleted rows or columns are gone, and
 // every formula and defined name on every sheet has its references to that sheet moved with them (referenceShift.ts), conditional
-// formats, pivots and unlocked ranges included (conditionalFormatShift.ts, pivotShift.ts, protectionShift.ts). A protected
+// formats, pivots, unlocked ranges and the sheet's layout included (conditionalFormatShift.ts, pivotShift.ts, protectionShift.ts, sheetLayoutShift.ts). A protected
 // sheet refuses the change unless its protection allows it (protectedAxisChange.ts). Pure.
 
 import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
@@ -10,6 +10,7 @@ import { sheetNameMatching } from "../engine/sheetNames";
 import { shiftedConditionalFormats } from "./conditionalFormatShift";
 import { withFormulasRewritten } from "./formulaRewrite";
 import { withMergesShifted } from "./mergedCells";
+import { shiftedLayout } from "./sheetLayoutShift";
 import { arrayFormulaCut, withArrayFormulasShifted } from "./arrayFormulaShift";
 import { shiftedPivots } from "./pivotShift";
 import { shiftedDataTables } from "./dataTableShift";
@@ -59,12 +60,13 @@ function movedCells(data: SpreadsheetSheet["data"], change: SheetAxisChange): Sp
   return data.map((cells) => spliced(cells, change, (): StorableCell => null));
 }
 
-/** The changed sheet's cells, merges and array formulas moved; any other sheet as it is. */
+/** The changed sheet's cells, merges, layout (sheetLayoutShift.ts) and array formulas moved; any other sheet as it is. */
 function movedSheet(sheet: SpreadsheetSheet, change: SheetAxisChange): SpreadsheetSheet {
   if (sheet.name !== change.sheet) return sheet;
   const data = movedCells(sheet.data, change);
   const merged = sheet.merges === undefined ? { ...sheet, data } : { ...sheet, data, merges: withMergesShifted(sheet.merges, change) };
-  return sheet.arrayFormulas === undefined ? merged : { ...merged, arrayFormulas: withArrayFormulasShifted(sheet.arrayFormulas, change) };
+  const laidOut = { ...merged, ...shiftedLayout(sheet, change) };
+  return sheet.arrayFormulas === undefined ? laidOut : { ...laidOut, arrayFormulas: withArrayFormulasShifted(sheet.arrayFormulas, change) };
 }
 
 /** A sheet's conditional formats, pivots, data tables and unlocked ranges after `change`; one the sheet does not have stays absent. */
