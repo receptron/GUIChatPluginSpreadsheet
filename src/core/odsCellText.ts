@@ -29,11 +29,31 @@ function tagText(tag: string): string {
   return name === "text:line-break" ? "\n" : "";
 }
 
-/** One paragraph's text: written whitespace as one space, the space, tab and break elements, other markup dropped. */
-const paragraphText = (markup: string): string =>
-  [...markup.matchAll(PIECE)]
-    .map(([piece]) => (piece.length > 1 && piece.startsWith("<") ? tagText(piece) : decodedXml(piece.replace(WRITTEN_SPACE, " "))))
-    .join("");
+/** One paragraph's pieces of text: written whitespace as one space, the space, tab and break elements, other markup dropped. */
+function* paragraphPieces(markup: string): Generator<string> {
+  for (const [piece] of markup.matchAll(PIECE))
+    yield piece.length > 1 && piece.startsWith("<") ? tagText(piece) : decodedXml(piece.replace(WRITTEN_SPACE, " "));
+}
+
+/** The pieces of the paragraphs in `text`, a line break between paragraphs. */
+function* cellPieces(text: string): Generator<string> {
+  for (const [index, { contentStart, contentEnd }] of xmlElements(text, PARAGRAPH).entries()) {
+    if (index > 0) yield "\n";
+    yield* paragraphPieces(text.slice(contentStart, contentEnd));
+  }
+}
+
+/** `pieces` joined and cut to the longest cell text, taking no more of them than that needs. */
+function capped(pieces: Iterable<string>): string {
+  const kept: string[] = [];
+  const taken = { length: 0 };
+  for (const piece of pieces) {
+    if (taken.length >= MAX_CELL_TEXT) break;
+    kept.push(piece.slice(0, MAX_CELL_TEXT - taken.length));
+    taken.length += kept.at(-1)?.length ?? 0;
+  }
+  return kept.join("");
+}
 
 /** `markup` with the notes on the cell left out. */
 function withoutNotes(markup: string): string {
@@ -44,7 +64,5 @@ function withoutNotes(markup: string): string {
 
 /** The text the markup inside a cell holds, a note on the cell left out. */
 export function odsCellText(markup: string): string {
-  const text = withoutNotes(markup);
-  const paragraphs = xmlElements(text, PARAGRAPH).map(({ contentStart, contentEnd }) => paragraphText(text.slice(contentStart, contentEnd)));
-  return paragraphs.join("\n").slice(0, MAX_CELL_TEXT);
+  return capped(cellPieces(withoutNotes(markup)));
 }

@@ -30,6 +30,7 @@ describe("odsCellText: a text cell's text as LibreOffice reads it back", () => {
     assert.equal(odsCellText("<text:p>" + "<office:annotation ".repeat(REPEATS) + "</text:p>").length, 32767);
     assert.equal(odsCellText("<office:annotation>".repeat(REPEATS) + "<text:p>a</text:p>"), "a");
     assert.equal(odsCellText("<text:p>".repeat(REPEATS)), "");
+    assert.equal(odsCellText(`<text:p>${'<text:s text:c="32767"/>'.repeat(REPEATS)}</text:p>`), " ".repeat(32767));
   });
 
   it("answers empty text for no paragraphs, and caps a malformed space count", () => {
