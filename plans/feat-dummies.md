@@ -34,4 +34,4 @@ against Microsoft's alphabetical list and Google's function list).
 - `tests/engine/test_dummies.ts`: the fixture, the rules above both ways, a generated property
   (each row sums to 1, or 0 for a blank, before drop_first), and OLS fed directly by DUMMIES matching
   OLS over the same 0/1 columns written out by hand.
-- README, SYSTEM_PROMPT and the documented-functions list.
+- README. The SYSTEM_PROMPT sentence and its guard-list entry go to #1274, which adds them with the others in one batch.
