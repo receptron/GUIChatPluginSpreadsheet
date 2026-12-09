@@ -32,7 +32,7 @@ with the pattern CPython's `_strptime` compiles for it, so the reading is strpti
 | text, quoted text, `\x` | literal | any case; a space matches one or more spaces |
 
 Anything else the reader can read (era, Buddhist year, elapsed `[h]`, a month initial `mmmmm`, a
-part written twice) is `#VALUE!`, as is a code the reader declines.
+part written twice, a month by number and by name included) is `#VALUE!`, as is a code the reader declines.
 
 ## Rules
 
@@ -40,7 +40,7 @@ part written twice) is `#VALUE!`, as is a code the reader declines.
   fields → serial through `serialOfWrittenDay`. The whole text must match (no trimming), as with
   strptime.
 - A missing year is the current year (as DATEVALUE reads `5-Jul`), a missing month or day the
-  first; a format without a date part answers the time of day alone (as TIMEVALUE).
+  first; a format without a date part answers the time of day alone (as TIMEVALUE); a weekday name is no date part, and a meridiem without an hour reads nothing.
 - `#VALUE!` for text that does not match, a day the calendar lacks, a year outside 1900–9999, or
   an unreadable format. A number argument is read as its text (`20240305`).
 - Lifts over arrays; the answer shows as a date where the cell has no format (dateDisplay.ts).
