@@ -20,6 +20,11 @@ describe("namesWithoutReadCaches", () => {
     assert.deepEqual(namesWithoutReadCaches(["Slicer_Product"], ["Slicer_Product1", "Slicer_Produc", ""]), ["Slicer_Product"]);
   });
 
+  it("drops the entry spelled as the cache before one spelled otherwise, which is a sheet's own name", () => {
+    assert.deepEqual(namesWithoutReadCaches(["slicer_product", "Slicer_Product"], ["Slicer_Product"]), ["slicer_product"]);
+    assert.deepEqual(namesWithoutReadCaches(["Slicer_Product", "SLICER_PRODUCT"], ["slicer_product"]), ["SLICER_PRODUCT"]);
+  });
+
   it("drops one entry per cache, however many slicers read it, so a sheet-scoped namesake stays", () => {
     assert.deepEqual(namesWithoutReadCaches(["Slicer_A", "Slicer_A"], ["Slicer_A", "slicer_a"]), ["Slicer_A"]);
     assert.deepEqual(namesWithoutReadCaches(["Slicer_A", "Slicer_B", "Slicer_A"], ["Slicer_A", "Slicer_B"]), ["Slicer_A"]);
@@ -44,10 +49,18 @@ describe("withoutReadCacheNames", () => {
   });
 });
 
-/** `names` without the first entry matching each distinct cache, found by place. */
+/** `names` without, for each distinct cache (its first spelling), the first entry spelled as it, else the first
+ *  matching it ignoring case. */
 function removedOnce(names: readonly string[], caches: readonly string[]): string[] {
-  const distinct = [...new Set(caches.map((cache) => cache.toUpperCase()))];
-  const places = new Set(distinct.map((cache) => names.findIndex((name) => name.toUpperCase() === cache)).filter((place) => place >= 0));
+  const firstSpellings = new Map<string, string>();
+  caches.forEach((cache) => firstSpellings.set(cache.toUpperCase(), firstSpellings.get(cache.toUpperCase()) ?? cache));
+  const ranked = (cache: string): number[] =>
+    names
+      .map((name, place) => ({ place, rank: name === cache ? 0 : name.toUpperCase() === cache.toUpperCase() ? 1 : 2 }))
+      .filter(({ rank }) => rank < 2)
+      .toSorted((one, other) => one.rank - other.rank || one.place - other.place)
+      .map(({ place }) => place);
+  const places = new Set([...firstSpellings.values()].flatMap((cache) => ranked(cache).slice(0, 1)));
   return names.filter((_, place) => !places.has(place));
 }
 

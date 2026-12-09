@@ -302,12 +302,19 @@ describe("an Excel-saved workbook with a table slicer", () => {
     assert.doesNotMatch(note, /defined names are not kept/);
   });
 
-  /** The fixture's note with its slicer cache part rewritten by `rewrite`. */
-  async function noteWithCache(rewrite: (cache: string) => string): Promise<string> {
-    const path = "xl/slicerCaches/slicerCache1.xml";
+  /** The fixture's note with its part `path` rewritten by `rewrite`. */
+  async function noteWithPart(path: string, rewrite: (xml: string) => string): Promise<string> {
     const changed = rewrittenPackage(bytes, (read) => new Map([[path, rewrite(read(path) ?? "")]]));
     return (await openedWorkbook({ file: "artifacts/book.xlsx" }, bytesFiles({ "book.xlsx": changed }))).note;
   }
+
+  const noteWithCache = (rewrite: (cache: string) => string): Promise<string> => noteWithPart("xl/slicerCaches/slicerCache1.xml", rewrite);
+
+  it("still names a sheet's own name spelled otherwise than the cache, listed before the cache's", async () => {
+    const own = '<definedName name="スライサー_PRODUCT" localSheetId="0">Sheet1!$A$1</definedName>';
+    const note = await noteWithPart("xl/workbook.xml", (xml) => xml.replace("<definedNames>", `<definedNames>${own}`));
+    assert.match(note, /The workbook's defined names are not kept: "スライサー_PRODUCT"\./);
+  });
 
   it("still names the cache's defined name as not kept when its slicer is not read", async () => {
     const missingTable = await noteWithCache((cache) => cache.replace('tableId="1"', 'tableId="9"'));
