@@ -17,8 +17,10 @@ Part of #1114.
   window).
 - Duration text follows pandas' fixed offsets: one or more `<number><unit>` parts, the number optional
   (`"D"` is one day) and possibly a decimal, units `D` (or `d`), `h`, `min`, `s`, `ms`. `"H"`, `"T"`,
-  `"W"`, `"MS"` and a duration of zero or less are refused (pandas refuses the first ones; a zero or
-  negative window is an artefact there, kept as #NUM! here).
+  `"W"`, `"MS"` and a duration of zero or less are no duration (pandas refuses the first ones; a zero or
+  negative window is an artefact there). Such text reads as a count window, as it always has.
+- A count window keeps every answer it had: with a fifth or sixth argument it is still the
+  too-many-arguments error (#ERROR!).
 - Dates are serial numbers (date cells or date text, as the series functions read numbers), compared at
   millisecond resolution so hours and minutes are exact. They must be monotonic, increasing or
   decreasing, as pandas requires; otherwise #VALUE!.
