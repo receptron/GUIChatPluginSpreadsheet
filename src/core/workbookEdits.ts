@@ -275,7 +275,9 @@ function applyRename(state: EditState, sheetName: string, name: string, edit: nu
   if (typeof renamed === "string") return [renamed];
   adopt(state, state.sheets, renamed);
   state.sheetChanges.set(tracked.id, edit);
-  state.changes.push(`renamed sheet "${cutText(tracked.sheet.name)}" to "${cutText(name)}", rewriting ${formulasChanged(before, renamed)} formula(s) that named it`);
+  state.changes.push(
+    `renamed sheet "${cutText(tracked.sheet.name)}" to "${cutText(name)}", rewriting ${formulasChanged(before, renamed)} formula(s) that named it`,
+  );
   return [];
 }
 

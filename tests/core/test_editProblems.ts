@@ -30,7 +30,10 @@ describe("editProblemsText", () => {
   it("cuts a long problem, and keeps one at the bound whole", () => {
     const atBound = "x".repeat(EDIT_PROBLEM_CHARS);
     assert.equal(editProblemsText([atBound], " "), atBound);
-    assert.equal(editProblemsText(["y".repeat(EDIT_PROBLEM_CHARS * 100)], " "), `${"y".repeat(EDIT_PROBLEM_CHARS)}… [${EDIT_PROBLEM_CHARS * 99} more characters]`);
+    assert.equal(
+      editProblemsText(["y".repeat(EDIT_PROBLEM_CHARS * 100)], " "),
+      `${"y".repeat(EDIT_PROBLEM_CHARS)}… [${EDIT_PROBLEM_CHARS * 99} more characters]`,
+    );
   });
 
   it("stays bounded however many and however long the problems are", () => {
