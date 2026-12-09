@@ -1,7 +1,8 @@
-// How the card draws a row at a stored height below what its cells need (viewClasses.ts: a 6px padding above and below a
-// 20px line, and a 1px border under each cell). A table row grows to its cells, so the height alone draws taller; Excel
-// draws the row at its height and cuts the text. The padding gives way first, then the line, and the cells clip. Pure.
+// How the card draws a row at a stored height below what its cells need (the padding, line height and bottom border
+// viewClasses.ts gives each cell). A table row grows to its cells, so the height alone draws taller; Excel draws the row at
+// its height and cuts the text. The padding gives way first, then the line, and the cells clip. Pure.
 
+// viewClasses.ts's `py-1.5`, `leading-5` and `border-b` on a cell.
 export const CELL_PADDING_PX = 6;
 export const CELL_LINE_PX = 20;
 const CELL_BORDER_PX = 1;
