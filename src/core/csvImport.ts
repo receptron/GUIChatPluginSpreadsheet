@@ -13,6 +13,7 @@ import { DEFAULT_CSV_NUMBER_FORMAT, type CsvNumberFormat } from "./csvNumbers";
 import { isArtifactsCsvPath, toArtifactsRelative } from "./paths";
 import { withHolesAsNull } from "./sheetGuards";
 import { cutText } from "./cutText";
+import { sheetSentences } from "./listedFew";
 
 /** The most cells a sheet takes from a CSV; rows past it are left out, and the reply says so. */
 export const MAX_CSV_CELLS = 100_000;
@@ -146,5 +147,11 @@ export async function sheetsFromCsv(
       return loadedSheet(sheet, typeof sheet["name"] === "string" ? sheet["name"] : "", { artifacts, numberFormat });
     }),
   );
-  return { sheets: loaded.map((entry) => entry.sheet), note: loaded.map((entry) => entry.note).join("") };
+  return {
+    sheets: loaded.map((entry) => entry.sheet),
+    note: sheetSentences(
+      loaded.map((entry) => entry.note),
+      (count) => ` ${count} more sheet(s) were loaded from CSV.`,
+    ),
+  };
 }
