@@ -516,6 +516,7 @@ const {
   activeSheetIndex,
   editableData,
   persistSheets,
+  latestSheets,
   beforeChange: () => {
     closeCellEditor();
     forgetColumnWidths();
@@ -546,6 +547,7 @@ const {
   activeSheetIndex,
   editableData,
   persistSheets,
+  latestSheets,
   // A pivot's entry is part of the workbook's shape, which no cell step can undo.
   beforeSave: () => editHistory.clear(),
 });
