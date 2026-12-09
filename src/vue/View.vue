@@ -272,7 +272,7 @@ import { RESIZE_COLUMN_ATTRIBUTE, withColumnWidths, withResizeHandles } from "./
 import { useColumnResize } from "./useColumnResize";
 import { readSheetLayout } from "../core/sheetLayout";
 import { isHiddenAt, spanAt } from "../core/axisSpans";
-import { rowsToLeaveOut, withoutColumns, withRowHeights } from "./sheetLayoutView";
+import { layoutRowsToLeaveOut, withoutColumns, withRowHeights } from "./sheetLayoutView";
 import { PINNED_COLUMN_CLASS, PINNED_ROW_CLASS, pinFrozenPanes } from "./frozenPanes";
 import {
   FILTER_COLUMN_ATTRIBUTE,
@@ -443,11 +443,7 @@ const styledHtml = useStyledTable({ renderedHtml, storedData, values, spills, lo
 const hiddenRows = computed((): ReadonlySet<number> => (filters.value.size === 0 ? new Set() : hiddenRowsOf(texts.value, filters.value)));
 // The shown sheet's stored layout (sheetLayout.ts): its hidden rows join the filter's in what is drawn.
 const sheetLayout = computed(() => readSheetLayout(resolvedSheets.value?.[activeSheetIndex.value] ?? {}).layout);
-const layoutHiddenRows = computed((): ReadonlySet<number> => {
-  const spans = sheetLayout.value.rows;
-  if (!spans.some(({ hidden }) => hidden === true)) return new Set();
-  return rowsToLeaveOut(new Set(values.value.map((_, row) => row).filter((row) => isHiddenAt(spans, row))), mergeBlocks.value);
-});
+const layoutHiddenRows = computed(() => layoutRowsToLeaveOut(sheetLayout.value.rows, values.value.length, mergeBlocks.value));
 const shownHiddenRows = computed((): ReadonlySet<number> =>
   layoutHiddenRows.value.size === 0 ? hiddenRows.value : new Set([...hiddenRows.value, ...layoutHiddenRows.value]),
 );

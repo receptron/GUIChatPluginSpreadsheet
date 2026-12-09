@@ -3,6 +3,7 @@
 // row at its stored height (hidden rows go with the filter's, filterView.ts). Only the drawing changes:
 // every cell that shows keeps its id.
 
+import { hiddenSpans, type AxisSpan } from "../core/axisSpans";
 import type { MergeBlock } from "../core/mergedCells";
 import { columnToIndex } from "../engine/parser";
 import { TABLE_ID } from "./sheetHeadings";
@@ -39,6 +40,15 @@ export function rowsToLeaveOut(hidden: ReadonlySet<number>, blocks: readonly Mer
 
 const isWhollyIn = (rows: ReadonlySet<number>, top: number, bottom: number): boolean =>
   Array.from({ length: bottom - top + 1 }, (_, offset) => top + offset).every((row) => rows.has(row));
+
+/** The rows the layout's `spans` hide among those drawn: the `valueRows` the sheet calculates and any a merged block reaches past them. */
+export function layoutRowsToLeaveOut(spans: readonly AxisSpan[], valueRows: number, blocks: readonly MergeBlock[]): ReadonlySet<number> {
+  const drawnRows = blocks.reduce((far, { bottom }) => Math.max(far, bottom + 1), valueRows);
+  const hidden = hiddenSpans(spans).flatMap(({ first, last }) => rowsFrom(first, Math.min(last, drawnRows - 1)));
+  return hidden.length === 0 ? new Set() : rowsToLeaveOut(new Set(hidden), blocks);
+}
+
+const rowsFrom = (first: number, last: number): number[] => Array.from({ length: Math.max(0, last - first + 1) }, (_, offset) => first + offset);
 
 /** `html` with each row `heightOf` gives a height drawn at least that tall; the others as they are. */
 export function withRowHeights(html: string, heightOf: (row: number) => number | undefined): string {

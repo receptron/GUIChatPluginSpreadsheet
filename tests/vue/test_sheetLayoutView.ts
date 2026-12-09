@@ -1,7 +1,10 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
-import { rowsToLeaveOut, withoutColumns, withRowHeights } from "../../src/vue/sheetLayoutView.js";
+import { layoutRowsToLeaveOut, rowsToLeaveOut, withoutColumns, withRowHeights } from "../../src/vue/sheetLayoutView.js";
+import { isHiddenAt, resolvedSpans, type AxisSpan } from "../../src/core/axisSpans.js";
+import type { MergeBlock } from "../../src/core/mergedCells.js";
+import { seededRandom, type Random } from "../engine/seededRandom.js";
 import { TABLE_ID, withHeadings } from "../../src/vue/sheetHeadings.js";
 import { withoutRows } from "../../src/vue/filterView.js";
 import { withRowOrder } from "../../src/vue/sortView.js";
@@ -111,5 +114,77 @@ describe("rowsToLeaveOut", () => {
   it("is the hidden rows as they are when no block is merged across rows", () => {
     assert.deepEqual([...rowsToLeaveOut(new Set([1, 2]), [{ top: 1, bottom: 1, left: 0, right: 3 }])], [1, 2]);
     assert.deepEqual([...rowsToLeaveOut(new Set(), [block])], []);
+  });
+});
+
+describe("layoutRowsToLeaveOut", () => {
+  const hide = (first: number, last: number): AxisSpan => ({ first, last, hidden: true });
+  const block = (top: number, bottom: number): MergeBlock => ({ top, left: 0, bottom, right: 0 });
+  const sorted = (rows: ReadonlySet<number>): number[] => [...rows].toSorted((a, b) => a - b);
+
+  it("leaves out a wholly hidden merged block that reaches past the calculated rows", () => {
+    assert.deepEqual(sorted(layoutRowsToLeaveOut([hide(0, 2)], 1, [block(0, 2)])), [0, 1, 2]);
+  });
+
+  it("keeps such a block whole while one of its rows shows", () => {
+    assert.deepEqual(sorted(layoutRowsToLeaveOut([hide(0, 1)], 1, [block(0, 2)])), []);
+  });
+
+  it("leaves out only drawn rows: a span past the drawn rows hides nothing more", () => {
+    assert.deepEqual(sorted(layoutRowsToLeaveOut([hide(2, 1_048_575)], 4, [])), [2, 3]);
+    assert.deepEqual(sorted(layoutRowsToLeaveOut([hide(5, 9)], 4, [block(0, 6)])), []);
+    assert.deepEqual(sorted(layoutRowsToLeaveOut([hide(4, 9)], 4, [block(4, 6)])), [4, 5, 6]);
+  });
+
+  it("leaves out nothing without hidden rows, rows or spans", () => {
+    assert.deepEqual(sorted(layoutRowsToLeaveOut([], 5, [block(0, 3)])), []);
+    assert.deepEqual(
+      sorted(
+        layoutRowsToLeaveOut(
+          [
+            { first: 0, last: 4, size: 30 },
+            { first: 1, last: 1, hidden: false },
+          ],
+          5,
+          [],
+        ),
+      ),
+      [],
+    );
+    assert.deepEqual(sorted(layoutRowsToLeaveOut([hide(0, 3)], 0, [])), []);
+  });
+
+  /** The rule as it read the calculated rows alone, which holds wherever no block reaches past them. */
+  const calculatedRowsRule = (spans: readonly AxisSpan[], valueRows: number, blocks: readonly MergeBlock[]): ReadonlySet<number> =>
+    rowsToLeaveOut(new Set(Array.from({ length: valueRows }, (_, row) => row).filter((row) => isHiddenAt(spans, row))), blocks);
+
+  const generated = (random: Random) => {
+    const below = (limit: number): number => Math.floor(random() * limit);
+    const valueRows = below(12);
+    // The layout reader hands the View resolved, disjoint spans (sheetLayout.ts).
+    const spans = resolvedSpans(
+      Array.from({ length: below(4) }, (): AxisSpan => {
+        const first = below(14);
+        return { first, last: first + below(4), hidden: random() < 0.8 };
+      }),
+    );
+    const blocks = Array.from({ length: valueRows === 0 ? 0 : below(3) }, (): MergeBlock => {
+      const top = below(valueRows);
+      return block(top, Math.min(top + below(3), valueRows - 1));
+    });
+    return { valueRows, spans, blocks };
+  };
+
+  it("agrees with the calculated-rows rule wherever no merged block reaches past the calculated rows", () => {
+    const SEED = 1101;
+    const CASES = 2000;
+    const random = seededRandom(SEED);
+    Array.from({ length: CASES }, () => generated(random)).forEach(({ valueRows, spans, blocks }, index) =>
+      assert.deepEqual(
+        sorted(layoutRowsToLeaveOut(spans, valueRows, blocks)),
+        sorted(calculatedRowsRule(spans, valueRows, blocks)),
+        `seed ${SEED} case ${index}`,
+      ),
+    );
   });
 });
