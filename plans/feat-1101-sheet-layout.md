@@ -40,3 +40,4 @@ A later entry wins over an earlier one for the part it sets, so `{"row": "2:9", 
 - Recorded Excel cases: the subtotal and aggregate goldens hide no row; they must still match as before.
 - Export: written widths, heights, hidden flags and panes read back from the package.
 - Browser: the demo with a layout sample, checked for hidden rows and columns, widths and frozen panes.
+- Import: an opened .xlsx keeps its hidden rows and columns (`src/core/xlsxHiddenAxes.ts`, read with SheetJS `cellStyles`), so a downloaded workbook opens again with the same SUBTOTAL 101–111 answers; widths, heights and panes are not read back.
