@@ -8,6 +8,8 @@ import { readEdits } from "../../src/core/editRequests.js";
 import { editCallsOn } from "./editCalls.js";
 import { formulasRewritten, indexBefore, movedArea, movedPlace } from "../../src/core/axisEditTracking.js";
 import { EXCEL_ROWS } from "../../src/engine/excelGrid.js";
+import { calculatedWorkbook } from "../../src/core/workbookCells.js";
+import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
 import type { SheetAxisChange } from "../../src/engine/referenceShift.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 
@@ -80,6 +82,67 @@ describe("insertColumns and deleteColumns", () => {
     const result = applied([{ op: "deleteColumns", range: "Data!B" }]);
     assert.deepEqual(result.sheets[0]?.data[3], [{ v: "Total" }]);
     assert.equal(valueAt(result, 1, 0, 0), "=Data!#REF!");
+  });
+});
+
+describe("axis edits and defined names", () => {
+  const named = (): SpreadsheetSheet[] => {
+    const [data, summary] = workbook();
+    const names = [
+      { name: "Units", refersTo: "=Data!$B$2:$B$3" },
+      { name: "Total", refersTo: "=Data!$B$4" },
+      { name: "Rate", refersTo: "=0.5" },
+    ];
+    return [
+      { ...(data ?? { name: "Data", data: [] }), names },
+      { ...(summary ?? { name: "Summary", data: [] }), data: [[{ v: "=SUM(Units)" }, { v: "=Total*Rate" }]] },
+    ];
+  };
+  const definitions = (result: WorkbookEditResult): unknown[] => (result.sheets[0]?.names ?? []).map((spec) => spec.refersTo);
+  const summaryValues = (result: WorkbookEditResult): unknown[] => calculatedWorkbook(result.sheets, NO_CUSTOM_FUNCTIONS).calculated[1]?.[0] ?? [];
+
+  it("grows a name's range when rows are inserted inside it, and moves a name past the insert", () => {
+    const result = applied(
+      [
+        { op: "insertRows", range: "Data!3:3" },
+        { op: "set", cell: "Data!B3", v: 4 },
+      ],
+      named(),
+    );
+    assert.deepEqual(definitions(result), ["=Data!$B$2:$B$4", "=Data!$B$5", "=0.5"]);
+    assert.deepEqual(summaryValues(result), [20, 10]);
+  });
+
+  it("leaves a name alone when rows are inserted below it", () => {
+    assert.deepEqual(definitions(applied([{ op: "insertRows", range: "Data!6:7" }], named())), ["=Data!$B$2:$B$3", "=Data!$B$4", "=0.5"]);
+  });
+
+  it("shrinks a name's range when some of its rows are deleted", () => {
+    const result = applied([{ op: "deleteRows", range: "Data!3:3" }], named());
+    assert.deepEqual(definitions(result), ["=Data!$B$2:$B$2", "=Data!$B$3", "=0.5"]);
+    assert.deepEqual(summaryValues(result), [7, 3.5]);
+  });
+
+  it("makes a name #REF! when every cell it refers to is deleted, and calculates #REF! where it is read", () => {
+    const result = applied([{ op: "deleteRows", range: "Data!2:3" }], named());
+    assert.deepEqual(definitions(result), ["=Data!#REF!", "=Data!$B$2", "=0.5"]);
+    // The total's own formula summed the deleted rows, so it is #REF! too, as in Excel.
+    assert.deepEqual(
+      summaryValues(result).map((value) => String(value)),
+      ["#REF!", "#REF!"],
+    );
+  });
+
+  it("moves a name with inserted columns, and makes it #REF! when its column is deleted", () => {
+    assert.deepEqual(definitions(applied([{ op: "insertColumns", range: "Data!A:A" }], named())), ["=Data!$C$2:$C$3", "=Data!$C$4", "=0.5"]);
+    assert.deepEqual(definitions(applied([{ op: "deleteColumns", range: "Data!B:B" }], named())), ["=Data!#REF!", "=Data!#REF!", "=0.5"]);
+  });
+
+  it("leaves a name on another sheet's cells alone when this sheet's rows move", () => {
+    const sheets = named();
+    const result = applied([{ op: "insertRows", range: "Summary!1:1" }], sheets);
+    assert.deepEqual(definitions(result), ["=Data!$B$2:$B$3", "=Data!$B$4", "=0.5"]);
+    assert.deepEqual(calculatedWorkbook(result.sheets, NO_CUSTOM_FUNCTIONS).calculated[1]?.[1], [16, 8]);
   });
 });
 
