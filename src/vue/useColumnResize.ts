@@ -115,7 +115,10 @@ export function useColumnResize(
   /** Whether a click is the end of a drag, or on a handle, and so not the table's to act on. */
   const isResizeClick = (target: EventTarget | null): boolean => swallowClick.value || handleColumn(target) !== null;
 
+  // A drag under way ends with nothing saved: the sheet positions it was keyed by may now name other sheets.
   const forgetAll = () => {
+    drag.value = null;
+    stopListening();
     bySheet.value = new Map();
     adopted.value = new Set();
   };
