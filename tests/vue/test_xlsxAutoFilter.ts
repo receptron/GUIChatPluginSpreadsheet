@@ -107,4 +107,12 @@ describe("xlsxBytes with an active filter", () => {
       [3],
     );
   });
+
+  it("writes a tab, line feed and carriage return in a filter as character references, which an attribute keeps", () => {
+    const shown = "a\tb\nc\rd";
+    const bytes = xlsxBytes([{ name: "S", data: [[{ v: "H" }], [{ v: shown }], [{ v: "x" }]] }], { ...OPTIONS, filters: [[{ col: 0, shown: [shown] }]] });
+    const xml = sheetXml(bytes, 0);
+    assert.match(xml, /<filter val="a&#9;b&#10;c&#13;d"\/>/);
+    assert.doesNotMatch(xml, /<filter val="[^"]*[\t\n\r]/);
+  });
 });

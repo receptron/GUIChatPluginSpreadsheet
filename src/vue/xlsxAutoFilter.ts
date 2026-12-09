@@ -44,15 +44,20 @@ const HEX = 16;
 
 const isOutsideXml = (code: number): boolean => (code < FIRST_PRINTABLE && !XML_CONTROLS_ALLOWED.has(code)) || NON_CHARACTERS.has(code);
 
+// An attribute value reads a literal tab, line feed or carriage return as a space, so each is a character reference.
+const ATTRIBUTE_WHITESPACE: ReadonlyMap<string, string> = new Map([
+  ["\t", "&#9;"],
+  ["\n", "&#10;"],
+  ["\r", "&#13;"],
+]);
+
+const outsideXmlEscaped = (char: string): string => {
+  const code = char.codePointAt(0) ?? 0;
+  return isOutsideXml(code) ? `_x${code.toString(HEX).toUpperCase().padStart(HEX_WIDTH, "0")}_` : char;
+};
+
 const xmlText = (text: string): string =>
-  escapeHtml(
-    [...text]
-      .map((char) => {
-        const code = char.codePointAt(0) ?? 0;
-        return isOutsideXml(code) ? `_x${code.toString(HEX).toUpperCase().padStart(HEX_WIDTH, "0")}_` : char;
-      })
-      .join(""),
-  );
+  [...escapeHtml([...text].map(outsideXmlEscaped).join(""))].map((char) => ATTRIBUTE_WHITESPACE.get(char) ?? char).join("");
 
 function filterColumnXml({ col, shown }: ViewColumnFilter): string {
   const blank = shown.includes("") ? ' blank="1"' : "";
