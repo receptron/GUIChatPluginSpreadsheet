@@ -9,6 +9,8 @@ import { calculationErrors, calculationErrorsNote } from "../../src/core/calcula
 import { executeSpreadsheetDispatch } from "../../src/core/dispatch.js";
 import { calcPrIteration } from "../../src/core/xlsxIteration.js";
 import { applyWorkbookEdits } from "../../src/core/workbookEdits.js";
+import { sheetsFromCsv } from "../../src/core/csvImport.js";
+import type { CsvSheet } from "../../src/core/types.js";
 import { workbookImport } from "../../src/core/xlsxWorkbook.js";
 import { xlsxBytes as downloadedBytes } from "../../src/vue/excelDownload.js";
 import { withIterationCalcPr } from "../../src/vue/xlsxCalcPr.js";
@@ -69,6 +71,16 @@ describe("an edit in place", () => {
     const outcome = applyWorkbookEdits([sheet([["=A1+1", 1]], SETTING)], [{ op: "set", cell: "S!B1", write: { v: 2 } }]);
     assert.ok(outcome.ok);
     assert.deepEqual(outcome.sheets[0]?.iterativeCalculation, SETTING);
+  });
+});
+
+describe("a sheet loaded from CSV", () => {
+  it("keeps the setting given beside its csv", async () => {
+    const given: CsvSheet = { name: "S", csv: { text: "1,=A1+1\n" }, iterativeCalculation: SETTING };
+    const { sheets } = await sheetsFromCsv([given], null);
+    const [loaded] = sheets;
+    assert.ok(loaded !== null && typeof loaded === "object" && "iterativeCalculation" in loaded);
+    assert.deepEqual(loaded.iterativeCalculation, SETTING);
   });
 });
 

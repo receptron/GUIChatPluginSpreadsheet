@@ -62,6 +62,8 @@ export interface CsvSheet {
   name: string;
   csv: CsvSource;
   functions?: CustomFunctionSpec[];
+  /** As on a sheet given with `data`: the workbook's iterative calculation. */
+  iterativeCalculation?: unknown;
 }
 
 /** An Excel workbook a tool call opens: an .xlsx or .xlsm file under `artifacts/` in the workspace. */
