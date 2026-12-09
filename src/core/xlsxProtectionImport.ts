@@ -77,13 +77,19 @@ const rowNumber = (text: string): number | null => {
   return text !== "" && Number.isInteger(row) && row >= 1 ? row - 1 : null;
 };
 
-const columnOf = (text: string): number | null => parseSingleCellRef(text)?.col ?? null;
+/** The column a cell's `r` names, when it names a cell of `row` itself; null for any other `r`. */
+const columnIn =
+  (row: number) =>
+  (text: string): number | null => {
+    const at = parseSingleCellRef(text);
+    return at !== null && at.row === row ? at.col : null;
+  };
 
 /** One row's cells, in the order written. */
-function rowCells(inner: string): WrittenRow["cells"] {
+function rowCells(inner: string, row: number): WrittenRow["cells"] {
   const placed = tagsOf(inner, "c").reduce<{ cells: WrittenRow["cells"]; last: number }>(
     (walk, cell) => {
-      const col = placeOf(cell.get("r"), columnOf, walk.last, EXCEL_COLUMNS);
+      const col = placeOf(cell.get("r"), columnIn(row), walk.last, EXCEL_COLUMNS);
       if (col === null) return walk;
       walk.cells.push({ col, format: cell.get("s") });
       return { cells: walk.cells, last: col };
@@ -101,7 +107,7 @@ function writtenRows(sheetXml: string): WrittenRow[] {
       const attributes = attributesOf(tag);
       const row = placeOf(attributes.get("r"), rowNumber, walk.last, EXCEL_ROWS);
       if (row === null) return walk;
-      walk.rows.push({ row, attributes, cells: rowCells(inner) });
+      walk.rows.push({ row, attributes, cells: rowCells(inner, row) });
       return { rows: walk.rows, last: row };
     },
     { rows: [], last: -1 },

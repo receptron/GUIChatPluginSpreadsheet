@@ -88,6 +88,8 @@ describe("protectedSheet", () => {
       `<row r="1"><c r="XFD1" s="0"/><c s="1"/><c r="XFE1" s="1"/></row><row r="1048577"><c r="A1048577" s="1"/></row>`,
     );
     assert.equal(opened(offGrid)?.sheet.protection, true);
+    const otherRow = worksheet(`<sheetProtection sheet="1"/>`, `<row r="1"><c r="A0" s="1"/><c r="B0" s="1"/><c r="C2" s="1"/><c r="D1048577" s="1"/></row>`);
+    assert.equal(opened(otherRow)?.sheet.protection, true);
   });
 
   it("reads attributes quoted with single quotes, as XML allows", () => {
