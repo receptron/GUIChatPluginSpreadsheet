@@ -3,6 +3,7 @@
 // space and a lone space is an empty cell), <text:s> as that many spaces, tabs and line breaks. Pure.
 
 import { decodedXml } from "./xlsxDataTableImport";
+import { withoutXmlComments } from "./xmlComments";
 import { xmlElements } from "./xmlElements";
 
 /** The longest text an Excel cell holds; a space run is never written longer, so a malformed count cannot blow up. */
@@ -62,7 +63,7 @@ function withoutNotes(markup: string): string {
   return [...kept, markup.slice(notes.at(-1)?.end ?? 0)].join("");
 }
 
-/** The text the markup inside a cell holds, a note on the cell left out. */
+/** The text the markup inside a cell holds, a note on the cell and any comment left out. */
 export function odsCellText(markup: string): string {
-  return capped(cellPieces(withoutNotes(markup)));
+  return capped(cellPieces(withoutNotes(withoutXmlComments(markup))));
 }

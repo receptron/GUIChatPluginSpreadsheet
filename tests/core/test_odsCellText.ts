@@ -25,6 +25,10 @@ describe("odsCellText: a text cell's text as LibreOffice reads it back", () => {
     assert.equal(odsCellText("<office:annotation><dc:creator>me</dc:creator><text:p>note</text:p></office:annotation><text:p>value</text:p>"), "value");
   });
 
+  it("leaves out a comment, a closing tag inside it included", () => {
+    assert.equal(odsCellText("<text:p>a<!-- </text:p> -->b</text:p>"), "ab");
+  });
+
   it("reads markup that never closes at once: a stray `<` as text, an unclosed note or paragraph not taken for one", () => {
     const REPEATS = 100_000;
     assert.equal(odsCellText("<text:p>" + "<office:annotation ".repeat(REPEATS) + "</text:p>").length, 32767);

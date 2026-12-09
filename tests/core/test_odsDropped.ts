@@ -36,6 +36,10 @@ describe("odsDroppedFeatures: what an .ods holds that is not kept", () => {
     ]);
   });
 
+  it("does not take markup inside a comment for a feature", () => {
+    assert.deepEqual(odsDroppedFeatures(["content.xml"], texts('<!-- <table:data-pilot-table/> <style:map style:condition="cell-content()=1"/> -->')), []);
+  });
+
   it("does not take a number format's sections, a one-cell span or an unprotected sheet for features", () => {
     const content = [
       '<number:number-style style:name="N1"><style:map style:condition="value()&gt;=0" style:apply-style-name="N1P0"/></number:number-style>',

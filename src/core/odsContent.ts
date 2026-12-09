@@ -3,6 +3,7 @@
 // SheetJS places cells (a row or cell repeated covers that many rows or columns). Pure: the part's text in.
 
 import { odsCellText } from "./odsCellText";
+import { withoutXmlComments } from "./xmlComments";
 import { odsDateSerial } from "./odsDate";
 import { decodedXml } from "./xlsxDataTableImport";
 import { xmlElements } from "./xmlElements";
@@ -38,8 +39,6 @@ export interface OdsTable {
 // The elements that place cells, with their attributes; a value in quotes may hold `>`.
 const ELEMENT = /<(\/?)(?:[\w.-]+:)?(table-row|table-cell|covered-table-cell|table)((?:\s+[\w.:-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>/g;
 const ATTRIBUTE = /(?:[\w.-]+:)?([\w.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
-const COMMENT_START = "<!--";
-const COMMENT_END = "-->";
 const STYLE = String.raw`(?:[\w.-]+:)?style`;
 const HIDDEN_TABLE = /\bdisplay\s*=\s*["']false["']/;
 
@@ -173,23 +172,9 @@ function step(walk: Walk, text: string, tag: Tag, hiding: ReadonlySet<string>): 
   else placeCell(walk, tag);
 }
 
-/** `content` with each closed comment left out, in one pass from the start. */
-function withoutComments(content: string): string {
-  const kept: string[] = [];
-  const at = { from: 0, start: content.indexOf(COMMENT_START) };
-  const endOf = (start: number): number => content.indexOf(COMMENT_END, start + COMMENT_START.length);
-  while (at.start >= 0 && endOf(at.start) >= 0) {
-    kept.push(content.slice(at.from, at.start));
-    at.from = endOf(at.start) + COMMENT_END.length;
-    at.start = content.indexOf(COMMENT_START, at.from);
-  }
-  kept.push(content.slice(at.from));
-  return kept.join("");
-}
-
 /** Each table of `content` (an .ods file's content.xml) in order, with its hidden flag and stored cells. */
 export function odsTables(content: string): OdsTable[] {
-  const text = withoutComments(content);
+  const text = withoutXmlComments(content);
   const hiding = hidingStyles(text);
   const walk: Walk = { tables: [], row: -1, col: -1, rows: 1, open: null };
   [...text.matchAll(ELEMENT)].forEach((match) => {
