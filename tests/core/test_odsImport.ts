@@ -26,6 +26,12 @@ describe("checkedOdsTables: an .ods refused before its repeats make too many cel
       () => checkedOdsTables(parts(repeatedCells(2147483647, 2147483647))),
       /repeated cells come to \d+(e\+\d+)? cells; opening an \.ods reads at most 1000000/,
     );
+    [`9007199254740992`, "1e9", "Infinity"].forEach((rows) =>
+      assert.throws(
+        () => checkedOdsTables(parts(repeatedCells(1, 1).replace('number-rows-repeated="1"', `number-rows-repeated="${rows}"`))),
+        /repeated cells come to/,
+      ),
+    );
     const halfAndOne = repeatedCells(1, MAX_ODS_STORED_CELLS / 2 + 1);
     assert.throws(() => checkedOdsTables(parts(halfAndOne + halfAndOne)), /come to 1000002 cells/);
   });

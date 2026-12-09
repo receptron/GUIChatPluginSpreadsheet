@@ -73,7 +73,17 @@ function attributesOf(text: string): Map<string, string> {
   return new Map([...text.matchAll(ATTRIBUTE)].map(([, name = "", double, single]) => [name, decodedXml(double ?? single ?? "")]));
 }
 
-/** A repeat count: a whole number of at least one, else one. */
+/** A row's repeat count as SheetJS reads it (`+value || 1`), so places and counted cells follow what it builds. */
+const rowRepeat = (value: string | undefined): number => Number(value ?? "") || 1;
+
+/** A cell's repeat count as SheetJS reads it (`parseInt(value, 10) || 1`). */
+const columnRepeat = (value: string | undefined): number => Number.parseInt(value ?? "", 10) || 1;
+
+/** How many cells SheetJS builds for a cell repeated `cols` times in a row repeated `rows` times: none for a count
+ *  below one, Infinity for one past every number, so a count it would loop over without end is refused. */
+const builtCells = (rows: number, cols: number): number => (rows > 0 ? rows * Math.max(cols, 1) : 0);
+
+/** An array formula's span count: a whole number of at least one, else one. */
 const repeat = (value: string | undefined): number => {
   const count = Number.parseInt(value ?? "", 10);
   return Number.isSafeInteger(count) && count >= 1 ? count : 1;
@@ -100,7 +110,8 @@ function tableOrRow(walk: Walk, tag: Tag, hiding: ReadonlySet<string>): void {
     Object.assign(walk, { row: -1, col: -1, rows: 1, open: null });
   }
   if (element === "table-row" && closing) Object.assign(walk, { row: walk.row + walk.rows, rows: 1 });
-  if (element === "table-row" && !closing) Object.assign(walk, { row: Math.max(walk.row, 0), col: -1, rows: repeat(attributes.get("number-rows-repeated")) });
+  if (element === "table-row" && !closing)
+    Object.assign(walk, { row: Math.max(walk.row, 0), col: -1, rows: rowRepeat(attributes.get("number-rows-repeated")) });
 }
 
 /** Finishes the open text cell at its closing tag: its text is its attributes' when given, else its paragraphs'. */
@@ -130,7 +141,7 @@ const holdsAnything = ({ selfClosing, attributes }: Tag): boolean => !selfClosin
 /** Places one cell, keeping its block when it stores a formula or text. */
 function placeCell(walk: Walk, tag: Tag): void {
   const { attributes } = tag;
-  const cols = repeat(attributes.get("number-columns-repeated"));
+  const cols = columnRepeat(attributes.get("number-columns-repeated"));
   const formula = attributes.get("formula");
   const stringValue = attributes.get("string-value");
   const serial = attributes.get("value-type") === "date" ? odsDateSerial(attributes.get("date-value") ?? "") : null;
@@ -147,7 +158,7 @@ function placeCell(walk: Walk, tag: Tag): void {
   walk.col += cols;
   const table = walk.tables.at(-1);
   if (table !== undefined && holdsAnything(tag))
-    table.storedCells += walk.rows * cols + (block.matrix === undefined ? 0 : block.matrix.rows * block.matrix.cols);
+    table.storedCells += builtCells(walk.rows, cols) + (block.matrix === undefined ? 0 : block.matrix.rows * block.matrix.cols);
   if (tag.element !== "table-cell") return;
   const isText = isTextCell(tag);
   if (isText && !tag.selfClosing) walk.open = { block, markupStart: tag.end, stringValue };

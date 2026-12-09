@@ -96,20 +96,34 @@ describe("odsTables: each table's name, hidden flag and stored cells", () => {
     const [first, second] = odsTables(content);
     assert.equal(first?.storedCells, 3 * (4 + 1 + 1 + 2));
     assert.equal(second?.storedCells, 2147483647 * 2147483647);
+    const counted = (rows: string, cols: string): number | undefined =>
+      odsTables(
+        book(
+          `<table:table table:name="C"><table:table-row table:number-rows-repeated="${rows}"><table:table-cell table:number-columns-repeated="${cols}"><text:p>x</text:p></table:table-cell></table:table-row></table:table>`,
+        ),
+      )[0]?.storedCells;
+    // Counts as SheetJS reads them: rows by Number (an exponent, past 2^53, Infinity), columns by parseInt.
+    assert.equal(counted("1e9", "1"), 1e9);
+    assert.equal(counted("9007199254740993", "1"), 9007199254740992);
+    assert.equal(counted("Infinity", "1"), Infinity);
+    assert.equal(counted("-5", "4"), 0);
+    assert.equal(counted("2", "-3"), 2);
+    assert.equal(counted("2", "1e9"), 2);
+    assert.equal(counted("x", "3abc"), 3);
     const matrix = book(
       '<table:table table:name="M"><table:table-row><table:table-cell table:formula="of:=[.B1:.B9]" table:number-matrix-columns-spanned="2" table:number-matrix-rows-spanned="1000"/></table:table-row></table:table>',
     );
     assert.equal(odsTables(matrix)[0]?.storedCells, 1 + 2 * 1000);
   });
 
-  it("reads `>` inside an attribute, a malformed repeat as one, and nothing from text that is not a workbook", () => {
+  it("reads `>` inside an attribute, malformed repeats as SheetJS does (a row's `x` as one, a cell's `-2` moving back), and nothing from text that is not a workbook", () => {
     const content = book(
       '<table:table table:name="S"><table:table-row table:number-rows-repeated="x"><table:table-cell table:number-columns-repeated="-2"/><table:table-cell table:formula="of:=[.A1]>0"/></table:table-row><table:table-row><table:table-cell table:formula="of:=1"/></table:table-row></table:table>',
     );
     assert.deepEqual(
       odsTables(content)[0]?.cells.map(({ row, col, formula }) => [row, col, formula]),
       [
-        [0, 1, "of:=[.A1]>0"],
+        [0, -2, "of:=[.A1]>0"],
         [1, 0, "of:=1"],
       ],
     );
