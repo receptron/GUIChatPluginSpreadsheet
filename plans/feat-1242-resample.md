@@ -17,9 +17,9 @@ or quarter anchors; this is the period grid it lacks.
   reach the function as they are (blanks and text included), as GROUPBY gives them, in date order (rows of
   one date as written), as pandas sorts by the dates before it aggregates.
 - `rule`: pandas' offset aliases, an optional whole multiple first:
-  - fixed lengths `D`, `h`, `min`, `s` (`"7D"`, `"6h"`): periods from midnight of the first date's day
+  - fixed lengths `D`, `h`, `min` (any case), `s`, `ms` (`"7D"`, `"6h"`): periods from midnight of the first date's day
     (pandas' `origin="start_day"`), labelled by their start;
-  - weeks `W` (ending Sunday) and `W-MON` … `W-SAT`: labelled by their last day, the first period ending
+  - weeks `W` (ending Sunday) and `W-MON` … `W-SAT`, in any case as pandas reads them: labelled by their last day, the first period ending
     on the first anchor day on or after the first date;
   - months `MS` / `ME`, quarters `QS` / `QE` and years `YS` / `YE`, with a month anchor for quarters and
     years (`QS-FEB`, `QE-NOV`, `YS-APR`, `YE-MAR`; default January start, December end): `S` labelled by
