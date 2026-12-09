@@ -74,6 +74,20 @@ describe("notes in the downloaded workbook", () => {
     assert.equal(comments.get("D5")?.value, undefined);
   });
 
+  it("writes the layout of a column and a row a note past the data reaches, as for a written cell", () => {
+    const sheet: SpreadsheetSheet = {
+      name: "Wide",
+      data: [[{ v: 1 }]],
+      notes: [{ cell: "D5", text: "past the data" }],
+      columns: [{ column: "D", hidden: true }],
+      rows: [{ row: 5, height: 40 }],
+    };
+    const worksheet = workbookForExcel([sheet], OPTIONS).Sheets["Wide"];
+    assert.equal(worksheet?.["!cols"]?.[3]?.hidden, true);
+    assert.ok(worksheet?.["!rows"]?.[4]?.hpt !== undefined);
+    assert.equal(worksheet?.["!ref"], "A1:D5");
+  });
+
   it("keeps notes through the style patch, a styled blank's note included", () => {
     const styled: SpreadsheetSheet = {
       ...SHEET,
