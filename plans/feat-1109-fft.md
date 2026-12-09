@@ -48,6 +48,9 @@ It answers n//2 + 1 rows of two columns, the frequency k·fs/n and the power.
 - Either way every bin but the zero frequency and (n even) the Nyquist one is doubled, to fold the
   negative frequencies in.
 - `detrend` "constant" (default), "linear" (the least-squares line on the index taken off) or "none".
+  The trend is taken off the series brought near 1 by a power of two (exact) and shifted back, so a
+  series near the largest number whose detrended power is finite is not `#NUM!` (scipy overflows in
+  its own arithmetic there, answering inf for a constant `[1E200, 1E200]`; the engine answers 0).
 
 ## Errors
 
