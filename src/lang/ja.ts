@@ -74,6 +74,15 @@ const ja: Messages = {
   moveSheetRight: "右へ移動",
   confirmDeleteSheet: (name) => `シート「${name}」を削除しますか？ このシートを参照する数式は #REF! になります。`,
   sheetEditRefused: (reason) => `変更できません: ${reason}。`,
+  pivotOpen: (at) => `ピボット ${at}`,
+  pivotFieldList: "フィールド",
+  pivotFilters: "フィルター",
+  pivotColumns: "列",
+  pivotRows: "行",
+  pivotValues: "値",
+  pivotDropHere: "ここにフィールドをドラッグ",
+  pivotHint: "フィールドを領域にドラッグします。フィールドの一覧に戻すと外れます。",
+  pivotFunctionOf: (field) => `集計方法: ${field}`,
 };
 
 export default ja;

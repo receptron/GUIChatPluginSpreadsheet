@@ -28,14 +28,7 @@
 
       <!-- Formula inputs -->
       <template v-if="type === 'object'">
-        <input
-          v-model="formula"
-          type="text"
-          :readonly="locked"
-          :class="FORM_INPUT_CLASSES"
-          :placeholder="t.valueOrFormulaPlaceholder"
-          @keyup.enter="emit('save')"
-        />
+        <FormulaInput v-model="formula" :readonly="locked" :placeholder="t.valueOrFormulaPlaceholder" :label="t.formulaType" @save="emit('save')" />
         <input v-model="format" type="text" :readonly="locked" :class="FORM_INPUT_CLASSES" :placeholder="t.formatPlaceholder" @keyup.enter="emit('save')" />
       </template>
 
@@ -53,6 +46,7 @@
 import { indexToColumn } from "../engine";
 import { useT } from "../lang";
 import type { CellCoord } from "./sheetHeadings";
+import FormulaInput from "./FormulaInput.vue";
 import {
   CANCEL_BUTTON_CLASSES,
   CELL_REF_CLASSES,

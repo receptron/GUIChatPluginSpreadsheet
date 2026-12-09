@@ -76,6 +76,15 @@ const es: Messages = {
   moveSheetRight: "Mover a la derecha",
   confirmDeleteSheet: (name) => `¿Eliminar la hoja «${name}»? Las fórmulas que la usan mostrarán #REF!.`,
   sheetEditRefused: (reason) => `No se cambió: ${reason}.`,
+  pivotOpen: (at) => `Tabla dinámica en ${at}`,
+  pivotFieldList: "Campos",
+  pivotFilters: "Filtros",
+  pivotColumns: "Columnas",
+  pivotRows: "Filas",
+  pivotValues: "Valores",
+  pivotDropHere: "Arrastre campos aquí",
+  pivotHint: "Arrastre un campo a un área, o de vuelta a Campos para quitarlo.",
+  pivotFunctionOf: (field) => `Función de ${field}`,
 };
 
 export default es;
