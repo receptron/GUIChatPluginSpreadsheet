@@ -1,0 +1,32 @@
+name: Run the tests
+description: >-
+  Runs one shard of test:engine (node:test splits the files by index). Shard 1 also runs the vitest
+  suite and the script suites, which take seconds. Together the shards run every test script once.
+
+inputs:
+  shard:
+    description: This shard's index, from 1.
+    required: true
+  shard-count:
+    description: How many shards the files are split into.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: test:engine, shard ${{ inputs.shard }} of ${{ inputs.shard-count }}
+      shell: bash
+      env:
+        SHARD: ${{ inputs.shard }}/${{ inputs.shard-count }}
+      run: yarn tsx --test --test-shard="$SHARD" "tests/**/test_*.ts"
+    - name: vitest and the script suites
+      if: inputs.shard == '1'
+      shell: bash
+      run: |
+        set -euo pipefail
+        yarn run test
+        yarn run test:fixtures
+        yarn run test:calculator
+        yarn run test:evaluator
+        yarn run test:functions
+        yarn run test:scripts
