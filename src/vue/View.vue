@@ -268,7 +268,7 @@ import PivotFieldEditor from "./PivotFieldEditor.vue";
 import { usePivotEditor } from "./usePivotEditor";
 import { pivotAreas, withFieldMoved, withValueFunction } from "./pivotFieldMoves";
 import { useSheetTabs } from "./useSheetTabs";
-import { withColumnWidths, withResizeHandles } from "./columnWidths";
+import { RESIZE_COLUMN_ATTRIBUTE, withColumnWidths, withResizeHandles } from "./columnWidths";
 import { useColumnResize } from "./useColumnResize";
 import {
   FILTER_COLUMN_ATTRIBUTE,
@@ -547,8 +547,11 @@ function deleteTab(index: number) {
 
 // A right-click on a row number or column letter offers inserting and deleting rows or columns (headingTarget.ts).
 const headingMenu = ref<{ target: HeadingTarget; place: { x: number; y: number } } | null>(null);
+// A heading's filter button and resize handle keep the browser's own menu: they are controls, not the heading.
+const HEADING_CONTROLS = `[${FILTER_COLUMN_ATTRIBUTE}], [${RESIZE_COLUMN_ATTRIBUTE}]`;
 function openHeadingMenu(event: MouseEvent) {
-  const heading = event.target instanceof Element ? event.target.closest("th") : null;
+  const element = event.target instanceof Element ? event.target : null;
+  const heading = element !== null && element.closest(HEADING_CONTROLS) === null ? element.closest("th") : null;
   const target = heading ? headingTargetOf(heading.id, selectedRange.value) : null;
   if (target === null) return;
   event.preventDefault();
