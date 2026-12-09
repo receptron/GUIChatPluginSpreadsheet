@@ -9,6 +9,8 @@ const JAN_15 = 45672;
 const FEB_1 = 45689;
 const MAY_5 = 45782;
 const DEC_19 = 46010;
+// Far above what the search takes once pruned, far below what it took before.
+const QUICK_MS = 2000;
 
 const rewritten = (text: string, serial: number, other: number): string | undefined => {
   const [form] = dateTextForms([text], [serial]);
@@ -46,6 +48,13 @@ describe("dateTextForms", () => {
     assert.deepEqual(dateTextForms(["1/15/2025"], []), []);
     assert.deepEqual(dateTextForms(["1/15/2025", "1/16/2025"], [JAN_15]), []);
     assert.deepEqual(dateTextForms(["1/15/2025", "1/17/2025"], [JAN_15, JAN_15 + 1]), []);
+  });
+
+  it("stays quick on a long text of runs that could each be a part of the date", () => {
+    const started = performance.now();
+    const forms = dateTextForms(["1/1/2001" + " 1".repeat(14)], [36892]);
+    assert.equal(forms.length > 0, true);
+    assert.equal(performance.now() - started < QUICK_MS, true);
   });
 
   it("needs one year and one month in the text", () => {

@@ -97,6 +97,9 @@ const MONTHS: ReadonlySet<Role | null> = new Set(["month", "monthShort", "monthF
 const DAYS: ReadonlySet<Role | null> = new Set(["day"]);
 const holding = (form: DateTextForm, roles: ReadonlySet<Role | null>): number => form.filter((each) => roles.has(each.role)).length;
 
+/** Whether a form so far holds no part of the date twice; pruning as runs are added keeps the search polynomial. */
+const holdsEachPartOnce = (form: DateTextForm): boolean => [YEARS, MONTHS, DAYS].every((roles) => holding(form, roles) <= 1);
+
 /** Whether `form` writes one year and one month, and one day unless the date is its month's first (a month alone). */
 const isWhole = (form: DateTextForm, civil: Civil): boolean =>
   holding(form, YEARS) === 1 && holding(form, MONTHS) === 1 && (holding(form, DAYS) === 1 || (holding(form, DAYS) === 0 && civil.day === 1));
@@ -104,7 +107,10 @@ const isWhole = (form: DateTextForm, civil: Civil): boolean =>
 /** Every way to write `text`, the date of `serial`, again: each run a part it can hold or kept, one year and month. */
 function formsOf(text: string, serial: number): DateTextForm[] {
   const civil = civilFromSerial(Math.floor(serial));
-  const forms = runChoices(text, civil).reduce<Run[][]>((partial, choices) => partial.flatMap((form) => choices.map((choice) => [...form, choice])), [[]]);
+  const forms = runChoices(text, civil).reduce<Run[][]>(
+    (partial, choices) => partial.flatMap((form) => choices.map((choice) => [...form, choice])).filter(holdsEachPartOnce),
+    [[]],
+  );
   return forms.filter((form) => isWhole(form, civil));
 }
 
