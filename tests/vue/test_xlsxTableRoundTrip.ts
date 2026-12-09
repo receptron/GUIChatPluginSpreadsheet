@@ -16,7 +16,7 @@ import { tableSetOf } from "../../src/engine/tables.js";
 import { calculateSheet } from "../../src/engine/index.js";
 import { indexToColumn } from "../../src/engine/parser.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
-import { bytesFiles } from "../core/xlsxBooks.js";
+import { bytesFiles, packageParts } from "../core/xlsxBooks.js";
 import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
 
 const OPTIONS = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false };
@@ -40,16 +40,6 @@ const SHEETS: SpreadsheetSheet[] = [
   },
   { name: "My Report", data: [["=SUM(Sales[Amount])", "=SUM(Sales[Unit Price])", "=COUNTA(Sales[#Headers])", "=ROWS(Sales[#All])", '="Sales[Amount]"']] },
 ];
-
-/** The package's parts as text, by path. */
-function packageParts(bytes: Uint8Array): Map<string, string> {
-  const files: unknown = Reflect.get(XLSX.read(bytes, { type: "array", bookFiles: true }), "files");
-  const decoded = Object.entries(files ?? {}).map(([path, entry]): [string, string] => {
-    const content: unknown = Reflect.get(entry ?? {}, "content");
-    return [path.replace(/^\//, ""), content instanceof Uint8Array ? new TextDecoder().decode(content) : ""];
-  });
-  return new Map(decoded);
-}
 
 const readFormulas = (bytes: Uint8Array): XLSX.WorkBook => XLSX.read(bytes, { type: "array", cellFormula: true });
 
