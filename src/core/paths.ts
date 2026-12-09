@@ -41,7 +41,7 @@ export function isSpreadsheetArtifactPath(value: unknown): value is string {
 export const toArtifactsRelative = (filePath: string): string => filePath.slice(ARTIFACTS_ROOT.length + 1);
 
 const CSV_FILE = /\.(?:csv|tsv|txt)$/i;
-const XLSX_FILE = /\.(?:xls[xm]|ods)$/i;
+const XLSX_FILE = /\.(?:xls[xm]?|ods)$/i;
 
 /** True for a workspace-relative path inside `artifacts/` whose name `extension` matches, with no traversal,
  *  empty, or backslash segments: a file `files.artifacts` can read. */
