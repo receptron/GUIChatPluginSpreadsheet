@@ -93,6 +93,16 @@ describe("correctedOdsWorkbook: SheetJS's reading corrected from content.xml", (
     assert.deepEqual([workbook.Sheets["S"], workbook.Workbook?.Sheets?.[0]?.Hidden, unreadable], [sheet, 1, 0]);
   });
 
+  it("leaves out the merged cells SheetJS read, which the .ods import does not keep, on every sheet", () => {
+    const merges = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 1 } }];
+    const sheet = { "!ref": "A1:B1", "!merges": merges, A1: { t: "n", v: 1 } };
+    const malformed: OdsTable = { name: "M", hidden: false, storedCells: 1, malformedRepeats: true, cells: [] };
+    const read: OdsTable = { name: "S", hidden: false, storedCells: 1, cells: [] };
+    const { workbook } = correctedOdsWorkbook({ SheetNames: ["S", "M", "N"], Sheets: { S: sheet, M: sheet, N: sheet } }, [read, malformed]);
+    ["S", "M", "N"].forEach((name) => assert.deepEqual(workbook.Sheets[name], { "!ref": "A1:B1", A1: { t: "n", v: 1 } }, name));
+    assert.deepEqual(sheet["!merges"], merges);
+  });
+
   it("drops a formula it has no stored text for, and passes a workbook with no tables through", () => {
     const { workbook, unreadable } = correctedOdsWorkbook(parsed(), []);
     assert.equal(unreadable, 4);
