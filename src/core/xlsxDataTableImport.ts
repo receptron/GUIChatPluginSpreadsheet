@@ -47,9 +47,12 @@ export function worksheetParts(workbookXml: string, relationshipsXml: string): M
 
 const isOn = (value: string | undefined): boolean => value === "1" || value === "true";
 
+/** A `ref` as a range: Excel writes one result cell without a colon. */
+const asRange = (ref: string): string => (ref.includes(":") ? ref : `${ref}:${ref}`);
+
 /** The table one `<f t="dataTable">` stands for, or null when its attributes cannot be read. */
 function tableOfFormula(attributes: ReadonlyMap<string, string>): ImportedDataTable | null {
-  const results = parseRangeBounds(attributes.get("ref") ?? "");
+  const results = parseRangeBounds(asRange(attributes.get("ref") ?? ""));
   const first = attributes.get("r1");
   if (results === null || results.sheetPrefix !== "" || results.startRow < 2 || results.startCol < 1 || first === undefined) return null;
   const range = blockText({ top: results.startRow - 2, left: results.startCol - 1, bottom: results.endRow - 1, right: results.endCol });

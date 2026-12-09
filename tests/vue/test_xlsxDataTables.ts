@@ -53,7 +53,7 @@ describe("reading a file's data tables", () => {
     );
   });
 
-  it("reads each orientation, and skips a formula it cannot read", () => {
+  it("reads each orientation and a single result cell, and skips a formula it cannot read", () => {
     const xml = [
       '<c r="D3"><f t="dataTable" ref="D3:D5" dt2D="0" dtr="0" r1="B3"/><v>1</v></c>',
       '<c r="D9"><f t="dataTable" ref="D9:F9" dtr="1" r1="B3"/></c>',
@@ -61,11 +61,13 @@ describe("reading a file's data tables", () => {
       '<c r="A1"><f t="dataTable" ref="A1:B2" r1="C3"/></c>',
       '<c r="D20"><f t="dataTable" ref="D20:E21" dt2D="true" r1="B4"/></c>',
       '<c r="E1"><f>SUM(A1:A3)</f></c>',
+      '<c r="H2"><f t="dataTable" ref="H2" dt2D="0" dtr="0" r1="J1"/></c>',
     ].join("");
     assert.deepEqual(dataTablesInSheetXml(xml), [
       { range: "C2:D5", columnInput: "B3" },
       { range: "C8:F9", rowInput: "B3" },
       { range: "C11:E14", rowInput: "B4", columnInput: "B3" },
+      { range: "G1:H2", columnInput: "J1" },
     ]);
   });
 
@@ -108,10 +110,11 @@ const PMT_SHEETS: SpreadsheetSheet[] = [
     dataTables: [{ range: "C2:E5", rowInput: "B4", columnInput: "B3" }],
   },
   { name: "One", data: [[null, { v: "=A5*2" }, { v: "=A5+1" }], [1], [2], [3], [0]], dataTables: [{ range: "A1:C4", columnInput: "A5" }] },
+  { name: "Blank", data: [[null, { v: '=""' }], [1]], dataTables: [{ range: "A1:B2", columnInput: "C1" }] },
 ];
 
 describe("a data table downloaded and opened again", () => {
-  it("is the same table, drawing the same values", async () => {
+  it("is the same table, drawing the same values, a blank first result included", async () => {
     const bytes = xlsxBytes(PMT_SHEETS, { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false });
     const files = bytesFiles({ "book.xlsx": bytes });
     await executeSpreadsheet(filesContext(files), { title: "t", xlsx: { file: "artifacts/book.xlsx" } });
@@ -137,5 +140,6 @@ describe("a data table downloaded and opened again", () => {
         [6, 4],
       ],
     );
+    assert.equal(after[2]?.[1]?.[1], "");
   });
 });

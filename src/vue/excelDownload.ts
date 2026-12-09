@@ -71,19 +71,32 @@ function withPlaceholders(worksheet: XLSX.WorkSheet, blanks: ReadonlySet<string>
   return { ...worksheet, ...placeholders, "!ref": XLSX.utils.encode_range(range) };
 }
 
+/** `worksheet` with an empty text in each table's first result cell it leaves blank, for the data-table formula to stand in. */
+function withTableAnchors(worksheet: XLSX.WorkSheet, tables: readonly DataTable[]): XLSX.WorkSheet {
+  const range = XLSX.utils.decode_range(worksheet["!ref"] ?? "A1");
+  const anchors = tables
+    .map((table) => ({ r: table.block.top + 1, c: table.block.left + 1 }))
+    .filter((cell) => worksheet[XLSX.utils.encode_cell(cell)] === undefined);
+  anchors.forEach(({ r, c }) => {
+    range.e = { r: Math.max(range.e.r, r), c: Math.max(range.e.c, c) };
+  });
+  const cells = Object.fromEntries(anchors.map((cell) => [XLSX.utils.encode_cell(cell), { t: "s", v: "" }]));
+  return { ...worksheet, ...cells, "!ref": XLSX.utils.encode_range(range) };
+}
+
 /** `sheets` written as .xlsx bytes, each cell in its style (xlsxStyles.ts) and each sheet's conditional formats (xlsxConditionalFormats.ts). */
 export function xlsxBytes(sheets: SpreadsheetSheet[], options: DownloadOptions): Uint8Array {
   const workbook = workbookForExcel(sheets, options);
+  const tables = drawnTables(sheets);
   const styles = workbook.SheetNames.map((name, index) => stylesOf(normalizeData(sheets[index]?.data), workbook.Sheets[name]));
   workbook.SheetNames.forEach((name, index) => {
     const worksheet = workbook.Sheets[name];
     const blanks = styles[index]?.blanks;
-    if (worksheet && blanks) workbook.Sheets[name] = withPlaceholders(worksheet, blanks);
+    if (worksheet && blanks) workbook.Sheets[name] = withTableAnchors(withPlaceholders(worksheet, blanks), tables[index] ?? []);
   });
   const written: unknown = XLSX.write(workbook, { type: "array", bookType: "xlsx" });
   const bytes = written instanceof ArrayBuffer ? new Uint8Array(written) : new Uint8Array();
   const formats = sheets.map(formatsOf);
-  const tables = drawnTables(sheets);
   return rewrittenPackage(bytes, (read) => stylePatch(read, styles, formats, tables));
 }
 
