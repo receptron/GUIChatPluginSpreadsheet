@@ -21,6 +21,7 @@ import { withImportedAutoFilters } from "./xlsxAutoFilterImport";
 import { xlsxAutoFilterNote } from "./xlsxAutoFilterNote";
 import { withImportedSlicers } from "./xlsxSlicerImport";
 import { droppedAfterSlicers, xlsxSlicerNote } from "./xlsxSlicerNote";
+import { withoutReadCacheNames } from "./slicerCacheNames";
 import { splitPanesNote, withImportedLayout } from "./xlsxLayoutImport";
 import { withImportedScenarios } from "./xlsxScenarioImport";
 import type { SpreadsheetSheet } from "./types";
@@ -154,7 +155,13 @@ export async function openedWorkbook(request: unknown, artifacts: FileOps | null
   const filtered = withImportedAutoFilters(laidOut.sheets, partText);
   const sliced = withImportedSlicers(filtered.sheets, partText);
   const notes = [
-    xlsxImportNote(file, report, droppedAfterSlicers(dropped, sliced.report), imported.tables, formatOf(file) === ".xlsx"),
+    xlsxImportNote(
+      file,
+      withoutReadCacheNames(report, sliced.report),
+      droppedAfterSlicers(dropped, sliced.report),
+      imported.tables,
+      formatOf(file) === ".xlsx",
+    ),
     formatNote,
     splitPanesNote(laidOut.splitPanes),
     xlsxProtectionNote(kept.report),
