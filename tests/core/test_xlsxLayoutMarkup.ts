@@ -6,6 +6,8 @@ import { EXCEL_COLUMNS, EXCEL_ROWS, TALLEST_ROW_PX, WIDEST_COLUMN_PX } from "../
 const LAST_ROW = EXCEL_ROWS - 1;
 const sheet = (children: string, rows = ""): string =>
   `<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${children}<sheetData>${rows}</sheetData></worksheet>`;
+/** An extension before the sheet data holding a `<sheetData>` of its own with `inner`. */
+const inExtension = (inner: string): string => `<extLst><ext uri="u"><y:sheetData xmlns:y="e">${inner}</y:sheetData></ext></extLst>`;
 const columnsOf = (xml: string): unknown => markupLayout(xml).columns;
 const rowsOf = (xml: string): unknown => markupLayout(xml).rows;
 const paneOf = (xml: string): Pick<MarkupLayout, "freeze" | "splitPane"> => {
@@ -98,6 +100,13 @@ describe("markupLayout: rows", () => {
       { first: 1, last: 1, hidden: true },
       { first: 2, last: 2, size: TALLEST_ROW_PX },
     ]);
+  });
+
+  it("reads the rows of the worksheet's own <sheetData>, not of one an element before it holds", () => {
+    const own = '<row r="2" ht="30" customHeight="1"/>';
+    assert.deepEqual(rowsOf(sheet(inExtension('<row r="5" hidden="1"/>'), own)), [{ first: 1, last: 1, size: 40 }]);
+    assert.deepEqual(rowsOf(sheet(inExtension('<x:row r="5" hidden="1"/><x:c/>'), own)), [{ first: 1, last: 1, size: 40 }]);
+    assert.deepEqual(rowsOf(sheet('<dimension ref="A1"/><sheetViews><sheetView/></sheetViews>', own)), [{ first: 1, last: 1, size: 40 }]);
   });
 
   it("numbers a row without r after the row before it, and skips a row off the sheet", () => {

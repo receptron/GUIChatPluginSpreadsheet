@@ -36,12 +36,21 @@ export const childElements = (markup: string): ChildElement[] =>
 /** The first child of `children` named `name`, if any. */
 export const childNamed = (children: readonly ChildElement[], name: string): ChildElement | undefined => children.find((child) => child.name === name);
 
+/** Whether an element starting at `start` in `content` is directly inside it: every tag before it is in an element
+ *  closed before it, so none is still open around it. */
+function isDirectChild(content: string, start: number): boolean {
+  const before = content.slice(0, start);
+  const closed = xmlElements(before, ANY_ELEMENT);
+  const between = closed.map(({ start: from }, index) => before.slice(closed[index - 1]?.end ?? 0, from));
+  return ![...between, before.slice(closed.at(-1)?.end ?? 0)].some((text) => text.includes("<"));
+}
+
 /** The direct children of the `<worksheet>` in `sheetXml`, its `<sheetData>` apart; none for a part without one. */
 export function worksheetMarkup(sheetXml: string): WorksheetMarkup {
   const markup = plainXmlMarkup(sheetXml);
   const worksheet = xmlElements(markup, `${XML_PREFIX}worksheet`)[0];
   const content = worksheet === undefined ? "" : markup.slice(worksheet.contentStart, worksheet.contentEnd);
-  const cells = xmlElements(content, `${XML_PREFIX}sheetData`)[0];
+  const cells = xmlElements(content, `${XML_PREFIX}sheetData`).find(({ start }) => isDirectChild(content, start));
   if (cells === undefined) return { children: childElements(content), sheetData: "" };
   const rest = content.slice(0, cells.start) + content.slice(cells.end);
   return { children: childElements(rest), sheetData: content.slice(cells.contentStart, cells.contentEnd) };
