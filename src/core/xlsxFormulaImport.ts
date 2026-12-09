@@ -122,7 +122,7 @@ const engineSpelling = (tokens: readonly FormulaToken[]): string =>
 /** `stored` with its structured references to `reading`'s tables written as A1 references, or null when it holds
  *  none. Read on the text, not the tokens: an escaped column name (`T[['[Not me']]]`) reads to the tokens as a quoted sheet. */
 function tablesResolved(stored: string, reading: TableReading | undefined): FormulaToken[] | null {
-  if (reading === undefined || !stored.includes("[")) return null;
+  if (reading === undefined || reading.tables.size === 0) return null;
   const resolved = withStructuredReferences(stored, reading.tables, reading.cell);
   return resolved === stored ? null : formulaTokens(resolved);
 }

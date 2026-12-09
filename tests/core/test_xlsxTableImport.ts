@@ -148,7 +148,9 @@ describe("a formula reading a kept table", () => {
     assert.deepEqual(importedFormula("SUM(Sales[Amount])", NO_NAMES), { blocker: "table", names: [] });
     assert.deepEqual(importedFormula("Sales[@Amount]+[1]Sheet1!A1", NO_NAMES, reading(1, 4)), { blocker: "external", names: [] });
     assert.deepEqual(importedFormula("ROWS(Raw)+ROWS(Sales)", NO_NAMES, reading(1, 4)), { blocker: "table", names: [] });
-    assert.deepEqual(importedFormula("ROWS(Sales)+Raw!A1", NO_NAMES, reading(1, 4)), { formula: "=ROWS(Sales)+Raw!A1" });
+    assert.deepEqual(importedFormula("ROWS(Sales)+Raw!A1", NO_NAMES, reading(1, 4)), { formula: "=ROWS(Sales)+Raw!A1", resolved: "=ROWS(A2:C4)+Raw!A1" });
+    assert.deepEqual(importedFormula("Sales", NO_NAMES, reading(1, 4)), { formula: "=Sales", resolved: "=A2:C4" });
+    assert.deepEqual(importedFormula("Sales!A1+1", NO_NAMES, reading(1, 4)), { formula: "=Sales!A1+1" });
   });
 
   it("reads a defined name outside the brackets only: a column spelled like a name is the column", () => {
@@ -158,6 +160,8 @@ describe("a formula reading a kept table", () => {
 
   it("saved without the dynamic-array flag, takes Excel 365's `@` on its A1 form, or keeps its references when it needs none", () => {
     assert.deepEqual(legacy("Sales[Amount]", 2, 4), { v: "=@B2:B4" });
+    assert.deepEqual(legacy("Sales", 2, 4), { v: "=@A2:C4" });
+    assert.deepEqual(legacy("ROWS(Sales)", 2, 4), { v: "=ROWS(Sales)" });
     assert.deepEqual(legacy("SUM(Sales[Amount])*Sales[[#This Row],[Amount]]", 2, 4), { v: "=SUM(Sales[Amount])*Sales[[#This Row],[Amount]]" });
   });
 });
