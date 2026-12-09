@@ -5,26 +5,41 @@ import { computed, ref, type Ref } from "vue";
 import type { SpreadsheetSheet, SpreadsheetCell } from "../core/types";
 import { extractCellReferences, buildCellFromInput, normalizeData } from "../engine";
 import { errorMessage as formatErrorMessage, isRecord } from "../engine/guards";
-import { getArrowKeyOffset } from "./keyboardNav";
+import { nextShownCell, type CellPosition } from "./keyboardNav";
 import { isInGrid, storedCellAt, withCellWritten, type GridSize } from "./editableCell";
 import { editorFieldsFor, withStyleOf } from "./editorFields";
 import { isEditableTarget } from "./editableTarget";
+import type { Verdict } from "./useValidation";
+import { chosenCell } from "./validationEditor";
 import { mayEditCell } from "../core/editableCell";
 import { protectionOf } from "../core/sheetProtection";
 import { readSheets } from "../core/sheetGuards";
 
-/** What the mini editor works on: the editor's JSON, the sheet shown, and how a change is saved. */
+/** What the mini editor works on: the editor's JSON, the sheet shown, how a change is saved, and what the cell's validation rule says of a value. */
 export interface MiniEditorSources {
   editableData: Ref<string>;
   activeSheetIndex: Ref<number>;
   persistSheets: (sheets: SpreadsheetSheet[]) => Promise<void>;
+  verdictOf?: (place: { row: number; col: number }, cell: SpreadsheetCell) => Verdict;
   /** Told of each saved cell edit, the sheets before it and after, so it can be undone. */
   recordEdit: (before: SpreadsheetSheet[] | null, after: SpreadsheetSheet[] | null) => void;
   /** The grid the table draws for the sheet shown: the cells the editor can open. */
   drawnGrid: () => GridSize;
+  /** Whether a cell of that grid is in a row or column the table leaves out, which the arrow keys pass over. */
+  isHiddenCell?: (cell: CellPosition) => boolean;
 }
 
-export function useMiniEditor({ editableData, activeSheetIndex, persistSheets, recordEdit, drawnGrid }: MiniEditorSources) {
+const ACCEPTED: Verdict = { kind: "accepted" };
+
+export function useMiniEditor({
+  editableData,
+  activeSheetIndex,
+  persistSheets,
+  verdictOf,
+  recordEdit,
+  drawnGrid,
+  isHiddenCell = () => false,
+}: MiniEditorSources) {
   // Mini editor state
   const miniEditorOpen = ref(false);
   const miniEditorCell = ref<{ row: number; col: number } | null>(null);
@@ -36,6 +51,9 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets, r
 
   // Referenced cells state (for formula highlighting)
   const referencedCells = ref<{ row: number; col: number }[]>([]);
+  // What the cell's validation rule said of the last value saved there.
+  const miniEditorVerdict = ref<Verdict>(ACCEPTED);
+
   // Whether the cell shown is locked on the sheet shown, as the data is now: it is shown, but not saved.
   const miniEditorLocked = computed(() => {
     const place = miniEditorCell.value;
@@ -70,6 +88,7 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets, r
       referencedCells.value = fields.referencedCells;
 
       miniEditorCell.value = { row: rowIndex, col: colIndex };
+      miniEditorVerdict.value = ACCEPTED;
       miniEditorOpen.value = true;
     } catch (error) {
       console.error("Failed to open mini editor:", error);
@@ -83,10 +102,17 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets, r
     miniEditorFormula.value = "";
     miniEditorFormat.value = "";
     referencedCells.value = [];
+    miniEditorVerdict.value = ACCEPTED;
   }
 
-  function saveMiniEditor() {
-    if (!miniEditorCell.value) return;
+  /** Write `edited` into the edited cell, keeping the style of the cell it replaces, unless its validation rule refuses it. */
+  function writeCell(edited: SpreadsheetCell) {
+    const place = miniEditorCell.value;
+    // Checked against the sheet as it is now, before the rule: the agent may have protected it since the cell was opened.
+    if (place === null || isLocked(place.row, place.col)) return;
+    const verdict = verdictOf?.(place, edited) ?? ACCEPTED;
+    miniEditorVerdict.value = verdict;
+    if (verdict.kind === "refused") return;
 
     try {
       const before = readSheets(JSON.parse(editableData.value));
@@ -95,23 +121,12 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets, r
 
       if (!currentSheet || !currentSheet.data) return;
 
-      const { row, col } = miniEditorCell.value;
-      // Checked against the sheet as it is now: the agent may have protected it since the cell was opened.
-      if (!mayEditCell(protectionOf(currentSheet), row, col)) return;
+      const { row, col } = place;
 
       // Normalize the data in case it's malformed
       const normalizedData = normalizeData(currentSheet.data);
 
-      // Build the new cell value (delegates formula/number detection
-      // and format attachment to the pure helper).
-      const newCellValue: SpreadsheetCell = buildCellFromInput({
-        type: miniEditorType.value,
-        value: miniEditorValue.value,
-        formula: miniEditorFormula.value,
-        format: miniEditorFormat.value,
-      });
-
-      currentSheet.data = withCellWritten(normalizedData, { row, col }, withStyleOf(storedCellAt(normalizedData, row, col), newCellValue));
+      currentSheet.data = withCellWritten(normalizedData, { row, col }, withStyleOf(storedCellAt(normalizedData, row, col), edited));
 
       // Update editableData
       editableData.value = JSON.stringify(sheets, null, 2);
@@ -121,8 +136,8 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets, r
       void persistSheets(sheets);
 
       // Update referenced cells if the saved cell contains a formula
-      if (typeof newCellValue.v === "string" && newCellValue.v.startsWith("=")) {
-        referencedCells.value = extractCellReferences(newCellValue.v);
+      if (typeof edited.v === "string" && edited.v.startsWith("=")) {
+        referencedCells.value = extractCellReferences(edited.v);
       } else {
         referencedCells.value = [];
       }
@@ -133,16 +148,31 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets, r
     }
   }
 
+  // The fields as typed: formula and number detection and the format are the pure helper's.
+  function saveMiniEditor() {
+    writeCell(
+      buildCellFromInput({
+        type: miniEditorType.value,
+        value: miniEditorValue.value,
+        formula: miniEditorFormula.value,
+        format: miniEditorFormat.value,
+      }),
+    );
+  }
+
+  /** Save a choice from a list's dropdown or a checkbox as the cell's value, in the format the editor shows. */
+  function saveChoice(choice: string | number | boolean) {
+    writeCell(chosenCell(choice, miniEditorFormat.value));
+  }
+
   function handleKeyboardNavigation(event: Pick<KeyboardEvent, "key" | "target" | "preventDefault">) {
     if (!miniEditorOpen.value || !miniEditorCell.value) return;
     if (isEditableTarget(event.target)) return;
 
-    const { row, col } = miniEditorCell.value;
-    const next = getArrowKeyOffset(event.key, row, col);
-    if (!next) return;
-
+    const from = miniEditorCell.value;
     try {
-      if (!isInGrid(drawnGrid(), next.row, next.col)) return;
+      const next = nextShownCell(event.key, from, drawnGrid(), isHiddenCell);
+      if (!next) return;
       event.preventDefault();
       openMiniEditor(next.row, next.col);
     } catch (error) {
@@ -162,6 +192,8 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets, r
     openMiniEditor,
     closeMiniEditor,
     saveMiniEditor,
+    saveChoice,
+    miniEditorVerdict,
     handleKeyboardNavigation,
   };
 }
