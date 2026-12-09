@@ -34,6 +34,7 @@ import { styleProblems, styleProblemsNote } from "./styleProblems";
 import { dataProfile } from "./dataProfile";
 import { dataProfileNote } from "./dataProfileNote";
 import { calculatedWorkbook } from "./workbookCells";
+import { nameListing, nameListingNote } from "./definedNameNotes";
 import { contentVersion } from "./contentVersion";
 import { executeSpreadsheetEdit } from "./editExecution";
 import { openedWorkbook, withOpenedSheets } from "./xlsxImport";
@@ -124,6 +125,7 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
             .map(({ name, reason }) => `${cutText(name)} (${reason})`)
             .join("; ")}.`;
     const sheetNames = sheetNameNote(sheetNameProblems(sheets.map((sheet) => sheet.name)));
+    const names = nameListingNote(nameListing(sheets));
     const errors = calculationErrorsNote(calculationErrors(sheets, functions));
     const explained = explainCellsNote(explainCells(sheets, asked.explain, functions));
     const dependents = dependentCellsNote(dependentCells(sheets, asked.dependents, functions));
@@ -140,6 +142,7 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
     return (
       sheetNames +
       problems +
+      names +
       errors +
       styles +
       unread +
