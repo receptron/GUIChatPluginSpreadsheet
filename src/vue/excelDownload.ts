@@ -19,7 +19,7 @@ import { withConditionalFormatsXml } from "./xlsxConditionalFormats";
 import type { ViewColumnFilter } from "../core/filterViews";
 import { shownTexts } from "../core/shownTexts";
 import { filtersInForm } from "../core/filterTextForms";
-import { autoFilterOf, filterBesideTables, withAutoFilter, withFilterColumnsXml, type SheetAutoFilter } from "./xlsxAutoFilter";
+import { autoFilterOf, filterBesideTables, sheetsAsWritten, withAutoFilter, withFilterColumnsXml, type SheetAutoFilter } from "./xlsxAutoFilter";
 import { tableSetOf, type Table } from "../engine/tables";
 import { cellsWithTablesWritten } from "../engine/structuredReferences";
 import { withNotes } from "./xlsxNotes";
@@ -127,14 +127,32 @@ function writtenTables(sheets: SpreadsheetSheet[], engineSheets: readonly SheetD
   return engineSheets.map((_, index) => written.filter((table) => sheetIndex(table) === index));
 }
 
+/** Each sheet calculated for the file, beside the tables and the filter written on it. */
+interface SheetsForExport {
+  engineSheets: SheetData[];
+  exports: SheetForExport[];
+  tables: Table[][];
+  filters: (SheetAutoFilter | null)[];
+}
+
+/** `sheets` calculated for the file: a filter matches the texts calculated with no row filtered, and the answers
+ *  written are calculated with the rows the written filters hide left out (sheetsAsWritten). */
+function sheetsForExport(sheets: SpreadsheetSheet[], options: DownloadOptions, withTables: boolean): SheetsForExport {
+  const unfiltered: SheetData[] = engineSheetsOf(sheets);
+  const unfilteredExports = unfiltered.map((sheet) => sheetForExport(sheet, unfiltered, options));
+  const tables = withTables ? writtenTables(sheets, unfiltered, unfilteredExports) : unfiltered.map((): Table[] => []);
+  const filters = unfilteredExports.map((exported, index) => writtenFilter(exported, filtersAt(options, index), tables[index] ?? []));
+  const engineSheets = sheetsAsWritten(unfiltered, filters);
+  const filtered = engineSheets.some((sheet, index) => sheet !== unfiltered[index]);
+  const exports = filtered ? engineSheets.map((sheet) => sheetForExport(sheet, engineSheets, options)) : unfilteredExports;
+  return { engineSheets, exports, tables, filters };
+}
+
 /** `sheets` as a SheetJS workbook, with the defined names Excel reads as this engine does (xlsxNames.ts), and with their
  *  tables when `withTables` (written as table parts by xlsxBytes alone). */
 function excelWorkbook(sheets: SpreadsheetSheet[], options: DownloadOptions, withTables: boolean): ExcelWorkbook {
   const workbook = XLSX.utils.book_new();
-  const engineSheets: SheetData[] = engineSheetsOf(sheets);
-  const exports = engineSheets.map((sheet) => sheetForExport(sheet, engineSheets, options));
-  const tables = withTables ? writtenTables(sheets, engineSheets, exports) : engineSheets.map((): Table[] => []);
-  const filters = exports.map((exported, index) => writtenFilter(exported, filtersAt(options, index), tables[index] ?? []));
+  const { engineSheets, exports, tables, filters } = sheetsForExport(sheets, options, withTables);
   const written = new Set(tables.flat().map((table) => table.name.toUpperCase()));
   const { names, seen } = withoutTableNames(writtenNames(engineSheets), written);
   const all = tableSetOf(engineSheets).tables;
