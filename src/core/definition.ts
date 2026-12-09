@@ -6,6 +6,8 @@ import type { ToolDefinition } from "gui-chat-protocol";
 import { MAX_XLSX_MB } from "./xlsxImport";
 import { MAX_XLSX_CELLS } from "./xlsxWorkbook";
 import { MAX_CSV_CELLS, MAX_CSV_MB } from "./csvImport";
+import { CSV_DECIMAL_MARKS, CSV_GROUP_SEPARATORS } from "./csvNumbers";
+import { MAX_CSV_NA_VALUES } from "./csvOptions";
 import { CONDITIONAL_FORMATS_SCHEMA } from "./conditionalFormatSchema";
 import { PIVOTS_SCHEMA } from "./pivotSchema";
 
@@ -83,7 +85,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
             },
             csv: {
               type: "object",
-              description: `Optional, in place of data: load the sheet's cells from CSV or TSV, e.g. {"file": "artifacts/data/sales.csv"} or {"text": "Region,Sales\\nEast,100\\n"}. Row 1 is the file's first row (its header, if it has one). Quoting follows RFC 4180. A plain number becomes a number and TRUE/FALSE a logical; a date stays its text, which reads as a date; a code with a leading zero (007) or a whole number with more digits than a number keeps exactly (a 20-digit ID) stays text, as does anything else; a field starting with = is a formula, and one starting with an apostrophe before = + - or @ (as spreadsheets guard exported text) is the text after the apostrophe. Formulas on other sheets can read it like any sheet. At most ${MAX_CSV_CELLS.toLocaleString("en-US")} cells are loaded; the reply gives the rows and columns loaded, and says when a file was cut short.`,
+              description: `Optional, in place of data: load the sheet's cells from CSV or TSV, e.g. {"file": "artifacts/data/sales.csv"} or {"text": "Region,Sales\\nEast,100\\n"}. Row 1 is the file's first row (its header, if it has one). Quoting follows RFC 4180. A plain number becomes a number and TRUE/FALSE a logical; a date stays its text, which reads as a date; a code with a leading zero (007) or a whole number with more digits than a number keeps exactly (a 20-digit ID) stays text, as does anything else; a field starting with = is a formula, and one starting with an apostrophe before = + - or @ (as spreadsheets guard exported text) is the text after the apostrophe. Formulas on other sheets can read it like any sheet. At most ${MAX_CSV_CELLS.toLocaleString("en-US")} cells are loaded; the reply gives the rows and columns loaded, and says when a file was cut short. A file's encoding is detected (UTF-8, with or without a byte-order mark, UTF-16 by its mark, else Shift_JIS as Japanese Excel saves it) and the reply says which was read. Options as pandas read_csv names them read files from other locales and reports: e.g. {"file": "artifacts/data/uriage.csv", "encoding": "cp932", "decimal": ",", "thousands": ".", "naValues": ["N/A", "-"], "skipRows": 2, "header": 1}.`,
               properties: {
                 file: {
                   type: "string",
@@ -93,7 +95,41 @@ export const TOOL_DEFINITION: ToolDefinition = {
                 delimiter: {
                   type: "string",
                   enum: [",", "\t", ";", "|"],
-                  description: "Optional. The field separator; detected from the first row when left out (a .tsv file is tab-separated).",
+                  description: "Optional. The field separator; detected from the first row taken when left out (a .tsv file is tab-separated).",
+                },
+                encoding: {
+                  type: "string",
+                  description:
+                    'Optional, for file only. The file\'s encoding, e.g. "utf-8", "shift_jis" or "cp932" (Japanese Excel), "windows-1252", "euc-jp"; detected when left out.',
+                },
+                decimal: {
+                  type: "string",
+                  enum: [...CSV_DECIMAL_MARKS],
+                  description: 'Optional. The decimal mark of numbers in the file: "." (default) or "," (1.234,56).',
+                },
+                thousands: {
+                  type: "string",
+                  enum: [...CSV_GROUP_SEPARATORS],
+                  description:
+                    "Optional. The separator between groups of three digits (1,234 or 1.234 or 1 234), other than decimal; numbers are read without one by default.",
+                },
+                naValues: {
+                  type: "array",
+                  items: { type: "string" },
+                  maxItems: MAX_CSV_NA_VALUES,
+                  description:
+                    'Optional. Fields that mark a missing value, e.g. ["N/A", "-", "なし"]; such a field becomes an empty cell. An empty field is always empty.',
+                },
+                skipRows: {
+                  type: "integer",
+                  minimum: 0,
+                  description: "Optional. How many rows at the top of the file to leave out (a title, notes above the table).",
+                },
+                header: {
+                  type: "integer",
+                  minimum: 1,
+                  description:
+                    "Optional. The row holding the column names, counted from 1 after skipRows; rows above it are left out and its fields stay text (a heading 2024 stays a heading). Without it, row 1 is read like any row.",
                 },
               },
             },
