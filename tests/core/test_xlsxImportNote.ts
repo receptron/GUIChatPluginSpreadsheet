@@ -10,7 +10,6 @@ const sheet = (name: string, extra: Partial<ImportedSheetReport> = {}): Imported
   columns: 3,
   formulas: 1,
   hidden: false,
-  legacyArrays: 0,
   ...extra,
 });
 const report = (extra: Partial<WorkbookImportReport> = {}): WorkbookImportReport => ({
@@ -25,6 +24,12 @@ const report = (extra: Partial<WorkbookImportReport> = {}): WorkbookImportReport
 const STYLES = " Cell styles (fonts, fills, borders) and column widths are not kept; values, formulas and number formats are.";
 
 describe("xlsxImportNote: the reply about an opened workbook", () => {
+  it("names the Excel tables read, and those kept as plain cells with why", () => {
+    const note = xlsxImportNote("f", report(), [], { read: ["Sales", "Items"], refused: [{ name: "Raw", reason: "it has no header row" }] });
+    assert.match(note, / Excel tables read as the sheets' tables: "Sales", "Items"\. Excel tables kept as plain cells: "Raw" \(it has no header row\)\./);
+    assert.doesNotMatch(xlsxImportNote("f", report(), []), /Excel tables/);
+  });
+
   it("names each sheet with its size, and says styles are not kept", () => {
     assert.equal(xlsxImportNote("artifacts/a.xlsx", report(), []), ` Opened artifacts/a.xlsx: 1 sheet, "Data" (2 rows, 3 columns, 1 formula).${STYLES}`);
     const two = report({ sheets: [sheet("A", { rows: 1, columns: 1, formulas: 0 }), sheet("B")] });
@@ -35,7 +40,7 @@ describe("xlsxImportNote: the reply about an opened workbook", () => {
     const note = xlsxImportNote(
       "f",
       report({
-        sheets: [sheet("Big", { rows: 10, totalRows: 900, hidden: true, legacyArrays: 2 })],
+        sheets: [sheet("Big", { rows: 10, totalRows: 900, hidden: true })],
         leftOut: ["Chart1"],
         keptAsValues: { external: 1, table: 2, name: 3 },
         definedNames: ["Rate", "Unused"],
@@ -48,7 +53,6 @@ describe("xlsxImportNote: the reply about an opened workbook", () => {
       `Sheets hidden in Excel are shown here: "Big".`,
       `Only the first 10 of the 900 rows of sheet "Big" were loaded: a sheet takes at most ${MAX_XLSX_CELLS} cells from a workbook.`,
       `Chart sheets and other sheets without cells were left out: "Chart1".`,
-      "2 legacy array formulas (Ctrl+Shift+Enter) over several cells were kept at the top-left cell",
       `1 formula reading other workbooks, 2 formulas using Excel tables' structured references, 3 formulas using defined names ("rate") could not be kept as formulas here`,
       `The workbook's defined names are not kept: "Unused".`,
       "The file used the 1904 date system",
@@ -58,6 +62,6 @@ describe("xlsxImportNote: the reply about an opened workbook", () => {
 
   it("lists at most ten names, then how many more", () => {
     const names = Array.from({ length: 12 }, (_, index) => `N${index}`);
-    assert.match(xlsxImportNote("f", report({ definedNames: names }), []), /"N9" and 2 more\./);
+    assert.match(xlsxImportNote("f", report({ definedNames: names }), []), /"N9", and 2 more\./);
   });
 });

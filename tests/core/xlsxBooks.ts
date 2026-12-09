@@ -2,6 +2,9 @@
 
 import * as XLSX from "xlsx";
 import type { FileOps, ToolContext } from "gui-chat-protocol";
+import { workbookImport, type StoredXlsxWorkbook } from "../../src/core/xlsxWorkbook.js";
+import { toEngineSheet } from "../../src/core/engineSheets.js";
+import { calculateSheet, type SheetData } from "../../src/engine/index.js";
 
 export type BookSheet = Record<string, XLSX.CellObject | string | XLSX.Range[] | undefined>;
 
@@ -14,7 +17,20 @@ export function xlsxBytes(sheets: readonly (readonly [string, BookSheet])[], wor
 }
 
 /** `bytes` read as the import reads a file. */
-export const readBook = (bytes: Uint8Array): XLSX.WorkBook => XLSX.read(bytes, { type: "array", cellFormula: true, cellNF: true, xlfn: true });
+export const readBook = (bytes: Uint8Array): XLSX.WorkBook =>
+  XLSX.read(bytes, { type: "array", cellFormula: true, cellNF: true, xlfn: true, cellStyles: true, bookFiles: true });
+
+/** Every calculated cell of `book`, by sheet and place, as JSON. */
+export function calculatedCells(book: StoredXlsxWorkbook): Map<string, string> {
+  const engineSheets: SheetData[] = workbookImport(book).sheets.map(toEngineSheet);
+  return new Map(
+    engineSheets.flatMap((sheet) =>
+      calculateSheet(sheet, engineSheets, { skipFormatting: true }).data.flatMap((row, rowIndex) =>
+        row.map((value, col): [string, string] => [`${sheet.name}!${rowIndex}:${col}`, JSON.stringify(value)]),
+      ),
+    ),
+  );
+}
 
 /** In-memory `files.artifacts` holding binary files, keyed by the artifacts-relative path. */
 export function bytesFiles(initial: Record<string, Uint8Array> = {}): FileOps & { store: Map<string, Uint8Array> } {

@@ -98,8 +98,24 @@ describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
     assert.equal(excelStoredFormula("=123456789012345"), "123456789012345");
   });
 
+  it("refuses a 3-D reference no function reads, where this engine's error is its own, and keeps one a function reads", () => {
+    [
+      "=Jan:Mar!A1",
+      "=Jan:Mar!A1+1",
+      "=INDEX(Jan:Mar!A1:A2,1)",
+      "='Jan:Mar'!A1:B2",
+      "=(Jan:Mar!A1)",
+      "=SUM(A1)+Jan:Mar!B2",
+      '=CONCAT(FALSE:Sheet2!E2,"@")',
+    ].forEach((formula) => assert.equal(excelStoredFormula(formula), null, formula));
+    ["=SUM(Jan:Mar!A1)", "=MAX(Jan:Mar!A1:B2)", "=SUM(IF(TRUE,Jan:Mar!A1,0))", "=SUM(CHOOSE(1,Jan:Mar!A1,B1))", "=Jan!A1+1"].forEach((formula) =>
+      assert.equal(excelStoredFormula(formula), formula.slice(1), formula),
+    );
+    assert.equal(excelStoredFormula("=STDEV.S(Jan:Mar!A1:B2)"), "_xlfn.STDEV.S(Jan:Mar!A1:B2)");
+  });
+
   it("keeps references, sheet names, ranges and literals as written", () => {
-    assert.equal(excelStoredFormula("=Jan:Mar!A1+SUM(A:A)+SUM(1:3)+'Q1 ''24'!B2"), "Jan:Mar!A1+SUM(A:A)+SUM(1:3)+'Q1 ''24'!B2");
+    assert.equal(excelStoredFormula("=SUM(Jan:Mar!A1)+SUM(A:A)+SUM(1:3)+'Q1 ''24'!B2"), "SUM(Jan:Mar!A1)+SUM(A:A)+SUM(1:3)+'Q1 ''24'!B2");
     assert.equal(excelStoredFormula('=IF(A1="XLOOKUP(@#",1,#N/A)'), 'IF(A1="XLOOKUP(@#",1,#N/A)');
     assert.equal(excelStoredFormula('="a""b"&TEXT(A1,"0.0%")'), '"a""b"&TEXT(A1,"0.0%")');
     assert.equal(excelStoredFormula("=IFERROR(1/0,#DIV/0!)"), "IFERROR(1/0,#DIV/0!)");
@@ -144,6 +160,22 @@ describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
     ["=LET(x,1,x)", "=LAMBDA(x,x)(1)", "=BYROW(A1:B2,LAMBDA(r,SUM(r)))", "=GROUPBY(A1:A9,B1:B9,SUM)"].forEach((formula) =>
       assert.equal(excelStoredFormula(formula), null, formula),
     );
+  });
+
+  it("keeps a defined name only when the file defines it for the formula, written without a sheet", () => {
+    const definedNames = new Set(["SALES"]);
+    assert.equal(excelStoredFormula("=SUM(Sales)"), null);
+    assert.equal(excelStoredFormula("=SUM(sales)*2", { definedNames }), "SUM(sales)*2");
+    assert.equal(excelStoredFormula("=SUM(Costs)", { definedNames }), null);
+    assert.equal(excelStoredFormula("=SUM(Sheet1!Sales)", { definedNames }), null);
+  });
+
+  it("makes every reference absolute when asked, as a defined name's definition is written", () => {
+    assert.equal(
+      excelStoredFormula("=SUM(A1:B$2, $C3, D:D, 4:4, Data!E5#)", { absoluteReferences: true }),
+      "SUM($A$1:$B$2,$C$3,$D:$D,$4:$4,_xlfn.ANCHORARRAY(Data!$E$5))",
+    );
+    assert.equal(excelStoredFormula("=A1+1"), "A1+1");
   });
 
   it("writes @ as the call Excel stores it as in a dynamic-array formula, _xlfn.SINGLE", () => {

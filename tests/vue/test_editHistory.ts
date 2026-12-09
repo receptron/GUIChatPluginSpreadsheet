@@ -3,9 +3,10 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { EMPTY_HISTORY, MAX_UNDO_EDITS, redoStep, undoStep, withEdit, type Edit, type EditHistory } from "../../src/vue/editHistory.ts";
-import { cellChanges, withCellChanges, type ChangeSide } from "../../src/vue/cellChanges.ts";
+import { EMPTY_HISTORY, MAX_UNDO_EDITS, isLayoutEdit, redoStep, undoStep, withEdit, type Edit, type EditHistory } from "../../src/vue/editHistory.ts";
+import { cellChanges, withCellChanges, type CellChange, type ChangeSide } from "../../src/vue/cellChanges.ts";
 import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.ts";
+import { withCellWritten } from "../../src/vue/editableCell.ts";
 import { pick, seededRandom, type Random } from "../engine/seededRandom.ts";
 
 const edit = (value: number): Edit => [{ sheet: 0, row: 0, col: 0, before: value - 1, after: value }];
@@ -51,7 +52,7 @@ describe("undoStep and redoStep", () => {
 // Generated: a workbook, a run of cell edits recorded as the View records them, then stepping.
 const GENERATED_RUNS = 200;
 const EDITS_PER_RUN = 12;
-const baseSeed = Number(process.env.EDIT_HISTORY_SEED ?? Date.now() % 1_000_000);
+const baseSeed = Number(process.env["EDIT_HISTORY_SEED"] ?? Date.now() % 1_000_000);
 
 const CELLS: readonly StorableCell[] = [null, 0, 1, -2.5, "", "a", "A", "=A1+1", true, false, { v: 1 }, { v: 1, f: "0%" }, { v: "x", s: { bold: true } }, {}];
 
@@ -63,18 +64,43 @@ function generatedBook(random: Random): SpreadsheetSheet[] {
   }));
 }
 
+// One cell editor save of a drawn cell past a row's end or the last row: the rows padded up to it.
+// The editor never saves a null, which would lengthen a row and change no cell.
+const GROWING_EDIT_CHANCE = 0.3;
+const GROWTH_REACH = 2;
+const SAVED_CELLS = CELLS.filter((cell) => cell !== null);
+
+function grownBook(random: Random, sheets: SpreadsheetSheet[]): SpreadsheetSheet[] {
+  const index = Math.floor(random() * sheets.length);
+  return sheets.map((sheet, at) => {
+    if (at !== index) return sheet;
+    const row = Math.floor(random() * (sheet.data.length + GROWTH_REACH));
+    const col = Math.floor(random() * ((sheet.data[row]?.length ?? 0) + GROWTH_REACH));
+    return { ...sheet, data: withCellWritten(sheet.data, { row, col }, pick(random, SAVED_CELLS)).map((cells) => Array.from(cells ?? [])) };
+  });
+}
+
 function editedBook(random: Random, sheets: SpreadsheetSheet[]): SpreadsheetSheet[] {
+  if (random() < GROWING_EDIT_CHANCE) return grownBook(random, sheets);
   const copy: SpreadsheetSheet[] = JSON.parse(JSON.stringify(sheets));
   Array.from({ length: 1 + Math.floor(random() * 2) }).forEach(() => {
-    const sheet = pick(random, copy);
-    const row = pick(random, sheet.data);
+    // Over a stored cell: an empty row a growth added has none, and writing one there grows it too.
+    const rows = pick(random, copy).data.filter((cells) => cells.length > 0);
+    if (rows.length === 0) return;
+    const row = pick(random, rows);
     row[Math.floor(random() * row.length)] = pick(random, CELLS);
   });
   return copy;
 }
 
+/** The cell changes of an edit these runs record, which are all cell edits. */
+function cellEdit(edit: Edit): readonly CellChange[] {
+  assert.ok(!isLayoutEdit(edit), "the runs record cell edits only");
+  return edit;
+}
+
 const stepped = (sheets: SpreadsheetSheet[] | null, step: Edit, side: ChangeSide): SpreadsheetSheet[] | null =>
-  sheets ? withCellChanges(sheets, step, side) : null;
+  sheets ? withCellChanges(sheets, cellEdit(step), side) : null;
 
 function undoAll(history: EditHistory, sheets: SpreadsheetSheet[]): { history: EditHistory; sheets: SpreadsheetSheet[] | null } {
   const step = undoStep(history);
@@ -117,7 +143,7 @@ describe(`undo and redo over generated edit runs (seed ${baseSeed})`, () => {
       const distinct = books.filter((sheets, index) => index === 0 || JSON.stringify(sheets) !== JSON.stringify(books[index - 1]));
       const step = undoStep(history);
       if (!step) return assert.equal(distinct.length, 1, `seed ${baseSeed}`);
-      assert.deepEqual(withCellChanges(distinct.at(-1) ?? [], step.edit, "before"), distinct.at(-2), `seed ${baseSeed}`);
+      assert.deepEqual(withCellChanges(distinct.at(-1) ?? [], cellEdit(step.edit), "before"), distinct.at(-2), `seed ${baseSeed}`);
     });
   });
 

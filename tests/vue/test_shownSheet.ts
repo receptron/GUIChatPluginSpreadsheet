@@ -8,7 +8,7 @@ import { shownWorksheet } from "../../src/vue/shownSheet.ts";
 import { generalDisplayText } from "../../src/engine/generalDisplayText.ts";
 import { seededRandom } from "../engine/seededRandom.ts";
 
-const SEED = Number(process.env.SHOWN_SHEET_SEED ?? Date.now() % 1_000_000);
+const SEED = Number(process.env["SHOWN_SHEET_SEED"] ?? Date.now() % 1_000_000);
 const ROUNDS = 2000;
 const MAX_EXPONENT = 30;
 const MAX_DIGITS = 17;

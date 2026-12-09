@@ -122,7 +122,7 @@ describe("the reply", () => {
 
   it("lists at most ten covered cells of a sheet", () => {
     const dropped = Array.from({ length: 12 }, (_, index) => `A${index + 2}`);
-    assert.match(mergedCellsNote([{ sheet: "S", dropped, problems: [] }]), /A11 and 2 more\.$/);
+    assert.match(mergedCellsNote([{ sheet: "S", dropped, problems: [] }]), /A11, and 2 more\.$/);
   });
 });
 

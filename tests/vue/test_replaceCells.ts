@@ -59,7 +59,7 @@ describe("replacedText", () => {
 const ALPHABET = ["a", "A", "b", "B", ".", " ", "$", "é", "É"];
 const GENERATED_TEXTS = 2000;
 const MAX_TEXT_LENGTH = 8;
-const baseSeed = Number(process.env.REPLACE_CELLS_SEED ?? Date.now() % 1_000_000);
+const baseSeed = Number(process.env["REPLACE_CELLS_SEED"] ?? Date.now() % 1_000_000);
 
 const generatedText = (random: Random, longest: number): string =>
   Array.from({ length: Math.floor(random() * (longest + 1)) }, () => pick(random, ALPHABET)).join("");
@@ -232,8 +232,8 @@ describe("replacedInSheet", () => {
 
   it("skips cells past the stored data, such as a spilled value, and a missing sheet", () => {
     const sheets = sheet([["=SEQUENCE(2)"]]);
-    assert.deepEqual(replacedInSheet(sheets, 1, [{ row: 1, col: 0 }], "2", "3", ANY_CASE_ANYWHERE), { sheets, replaced: 0, refused: 0 });
-    assert.deepEqual(replacedInSheet(sheets, 5, [{ row: 0, col: 0 }], "2", "3", ANY_CASE_ANYWHERE), { sheets, replaced: 0, refused: 0 });
+    assert.deepEqual(replacedInSheet(sheets, 1, [{ row: 1, col: 0 }], "2", "3", ANY_CASE_ANYWHERE), { sheets, replaced: 0, refused: 0, locked: 0 });
+    assert.deepEqual(replacedInSheet(sheets, 5, [{ row: 0, col: 0 }], "2", "3", ANY_CASE_ANYWHERE), { sheets, replaced: 0, refused: 0, locked: 0 });
   });
 
   it("leaves the sheets it was given as they were", () => {

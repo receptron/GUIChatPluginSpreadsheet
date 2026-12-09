@@ -4,15 +4,15 @@
 import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
 import { indexToColumn } from "../engine/parser";
 import type { CellArea } from "./errorOrigins";
+import { cutText } from "./cutText";
 
-/** Text, and a formula, is quoted up to this many characters. */
-export const EXPLAIN_QUOTE_LIMIT = 60;
 /** A range or a table shows this many of its values, in reading order. */
 export const EXPLAIN_RANGE_VALUES = 5;
 
 const UNQUOTED_NAME = /^[\p{L}_][\p{L}\p{N}_.]*$/u;
 
-export const cut = (text: string): string => (text.length > EXPLAIN_QUOTE_LIMIT ? `${text.slice(0, EXPLAIN_QUOTE_LIMIT)}…` : text);
+/** Text, and a formula, quoted up to QUOTE_CHARACTER_LIMIT characters. */
+export const cut = (text: string): string => cutText(text);
 
 /** One calculated value as an agent reads it: `12`, `"Widget "`, `TRUE`, `#N/A`. */
 export function valueText(value: unknown): string {
@@ -30,7 +30,8 @@ export function cellName(sheet: string, row: number, col: number, ownSheet: stri
 
 function sheetPrefix(sheet: string, ownSheet: string): string {
   if (sheet === ownSheet) return "";
-  return UNQUOTED_NAME.test(sheet) ? `${sheet}!` : `'${sheet.replace(/'/g, "''")}'!`;
+  const shown = cutText(sheet);
+  return UNQUOTED_NAME.test(shown) ? `${shown}!` : `'${shown.replace(/'/g, "''")}'!`;
 }
 
 export function areaName(area: CellArea, ownSheet: string): string {

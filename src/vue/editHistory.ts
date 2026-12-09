@@ -1,8 +1,31 @@
-// The undo and redo stacks of a card's cell edits. Each edit is the list of cells it changed (cellChanges.ts).
+// The undo and redo stacks of a card's edits. Each edit is the list of cells it changed (cellChanges.ts), or the layout fields
+// it changed (layoutChanges.ts), as a dragged column width does.
 
-import type { CellChange } from "./cellChanges";
+import type { SpreadsheetSheet } from "../core/types";
+import { cellChanges, type CellChange } from "./cellChanges";
+import { layoutChanges, type LayoutChange } from "./layoutChanges";
 
-export type Edit = readonly CellChange[];
+/** An edit to the sheets' layout fields alone. */
+export interface LayoutEdit {
+  layout: readonly LayoutChange[];
+}
+
+export type Edit = readonly CellChange[] | LayoutEdit;
+
+export const isLayoutEdit = (edit: Edit): edit is LayoutEdit => "layout" in edit;
+
+const changeCount = (edit: Edit): number => (isLayoutEdit(edit) ? edit.layout.length : edit.length);
+
+/** The first sheet an edit changed, by position; undefined when it changed none. */
+export const editedSheet = (edit: Edit): number | undefined => (isLayoutEdit(edit) ? edit.layout[0]?.sheet : edit[0]?.sheet);
+
+/** The edit from `before` to `after`: its cells, or else its layout fields; null when it changed something else too. */
+export function editBetween(before: readonly SpreadsheetSheet[], after: readonly SpreadsheetSheet[]): Edit | null {
+  const cells = cellChanges(before, after);
+  if (cells !== null) return cells;
+  const layout = layoutChanges(before, after);
+  return layout === null ? null : { layout };
+}
 
 export interface EditHistory {
   /** Edits that can be undone, the latest last. */
@@ -17,9 +40,9 @@ export const EMPTY_HISTORY: EditHistory = { done: [], undone: [] };
 export const MAX_UNDO_EDITS = 100;
 
 /** `history` after `edit` was made: it can be undone, and what was undone can no longer be redone.
- *  An edit that changed no cell leaves the history as it was. */
+ *  An edit that changed nothing leaves the history as it was. */
 export function withEdit(history: EditHistory, edit: Edit, limit: number = MAX_UNDO_EDITS): EditHistory {
-  if (edit.length === 0) return history;
+  if (changeCount(edit) === 0) return history;
   return { done: [...history.done, edit].slice(-limit), undone: [] };
 }
 
