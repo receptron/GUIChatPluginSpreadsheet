@@ -84,7 +84,16 @@ async function parsedPackage(file: string, bytes: Uint8Array): Promise<ParsedPac
   checkPackage(file, bytes);
   const XLSX = await import("xlsx");
   try {
-    const workbook = XLSX.read(bytes, { type: "array", cellFormula: true, cellNF: true, xlfn: true, bookFiles: true, cellDates: false, cellHTML: false });
+    const workbook = XLSX.read(bytes, {
+      type: "array",
+      cellFormula: true,
+      cellNF: true,
+      xlfn: true,
+      bookFiles: true,
+      cellDates: false,
+      cellHTML: false,
+      cellStyles: true,
+    });
     return { workbook, ...packageParts(workbook) };
   } catch (error) {
     throw new Error(`${cutText(file)} could not be read as an .xlsx workbook: ${errorMessage(error, "unknown error")}`, { cause: error });

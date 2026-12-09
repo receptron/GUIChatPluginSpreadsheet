@@ -1,7 +1,8 @@
-// Column widths a person set by dragging a column letter's edge, for the shown sheet only and never
-// saved into the workbook. Until the first drag the table sizes its columns to their content; from
-// then on every column has a width, the ones not dragged keeping the width they had, and the table is
-// laid out fixed so a column can be made narrower than its text, which is cut with an ellipsis.
+// Column widths the workbook stores and those a person sets by dragging a column letter's edge, which
+// last only while the card shows the workbook. Until the first drag a sheet without stored widths sizes
+// its columns to their content; once a column has a width every column has one, the others keeping the
+// width they had, and the table is laid out fixed so a column can be narrower than its text, which is
+// cut with an ellipsis.
 
 import { columnToIndex } from "../engine/parser";
 
@@ -37,6 +38,12 @@ export function widthsAtDragStart(current: SheetWidths | null, measured: Measure
   // A column wider than a drag may make it keeps its width, so the drag starts where the column is.
   const columns = new Map([...measured.columns].map(([col, px]) => [col, clampWidth(px, Number.POSITIVE_INFINITY)]));
   return { widths: columns, natural: columns, corner: clampWidth(measured.corner, Number.POSITIVE_INFINITY) };
+}
+
+/** The widths of a sheet that stores some: those it stores, and for the other columns the width they were measured at. */
+export function widthsFromStored(measured: MeasuredWidths, stored: ReadonlyMap<number, number>): SheetWidths {
+  const atStart = widthsAtDragStart(null, measured);
+  return { ...atStart, widths: new Map([...atStart.widths, ...stored]) };
 }
 
 /** The width `col` shows at in `sheet`. */
