@@ -26,6 +26,7 @@ const de: Messages = {
   invalidJsonAlert: (error) => `Ungültiges JSON-Format: ${error}`,
   unknownError: "Unbekannter Fehler",
   update: "Aktualisieren",
+  lockedCell: "Diese Zelle ist gesperrt: Das Blatt ist geschützt, und hier lassen sich nur seine nicht gesperrten Zellen bearbeiten.",
   stringType: "Zeichenkette",
   formulaType: "Formel",
   errorMeanings: {
@@ -51,7 +52,8 @@ const de: Messages = {
   replaceAll: "Alle ersetzen",
   matchCase: "Groß-/Kleinschreibung",
   entireCell: "Gesamter Zellinhalt",
-  replaceDone: (replaced, refused) => `${replaced} ersetzt${refused > 0 ? `; ${refused} Formel(n) unverändert, da das Ergebnis nicht lesbar wäre` : ""}`,
+  replaceDone: (replaced, refused, locked) =>
+    `${replaced} ersetzt${refused > 0 ? `; ${refused} Formel(n) unverändert, da das Ergebnis nicht lesbar wäre` : ""}${locked > 0 ? `; ${locked} gesperrte Zelle(n) unverändert, da das Blatt geschützt ist` : ""}`,
   findPosition: (current, total) => `${current} von ${total}`,
   findNoMatch: "Keine Treffer",
   sortedNotice: (column, direction) =>
@@ -78,6 +80,13 @@ const de: Messages = {
   moveSheetRight: "Nach rechts",
   confirmDeleteSheet: (name) => `Blatt „${name}“ löschen? Formeln, die darauf verweisen, zeigen #REF!.`,
   sheetEditRefused: (reason) => `Nicht geändert: ${reason}.`,
+  headingMenu: (rows) => `Optionen für ${rows}`,
+  insertRowsAbove: (n) => (n === 1 ? "1 Zeile oberhalb einfügen" : `${n} Zeilen oberhalb einfügen`),
+  insertRowsBelow: (n) => (n === 1 ? "1 Zeile unterhalb einfügen" : `${n} Zeilen unterhalb einfügen`),
+  deleteRows: (n) => (n === 1 ? "Zeile löschen" : `${n} Zeilen löschen`),
+  insertColumnsLeft: (n) => (n === 1 ? "1 Spalte links einfügen" : `${n} Spalten links einfügen`),
+  insertColumnsRight: (n) => (n === 1 ? "1 Spalte rechts einfügen" : `${n} Spalten rechts einfügen`),
+  deleteColumns: (n) => (n === 1 ? "Spalte löschen" : `${n} Spalten löschen`),
   pivotOpen: (at) => `Pivot bei ${at}`,
   pivotFieldList: "Felder",
   pivotFilters: "Filter",

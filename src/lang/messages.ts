@@ -25,6 +25,8 @@ export interface Messages {
   invalidJsonAlert(error: string): string;
   unknownError: string;
   update: string;
+  /** Why the cell editor will not save a locked cell on a protected sheet. */
+  lockedCell: string;
   stringType: string;
   formulaType: string;
   /** What each error code means, for the tooltip on an error cell. */
@@ -43,8 +45,8 @@ export interface Messages {
   replaceAll: string;
   matchCase: string;
   entireCell: string;
-  /** How the last replace went: `replaced` cells, and `refused` formulas left as written because the result would not read. */
-  replaceDone(replaced: number, refused: number): string;
+  /** How the last replace went: `replaced` cells, `refused` formulas left as written because the result would not read, and `locked` cells left as the sheet is protected. */
+  replaceDone(replaced: number, refused: number, locked: number): string;
   /** The find box's placeholder and accessible name. */
   find: string;
   /** Which match is current, 1-based, of how many. */
@@ -88,6 +90,15 @@ export interface Messages {
   confirmDeleteSheet(name: string): string;
   /** Why a sheet could not be renamed or deleted; `reason` is the rule's own sentence. */
   sheetEditRefused(reason: string): string;
+  /** The name of a row number's or column letter's menu; `rows` names what it acts on (`5:7`, `B`). */
+  headingMenu(rows: string): string;
+  /** The heading menu's entries, for `n` rows or columns. */
+  insertRowsAbove(n: number): string;
+  insertRowsBelow(n: number): string;
+  deleteRows(n: number): string;
+  insertColumnsLeft(n: number): string;
+  insertColumnsRight(n: number): string;
+  deleteColumns(n: number): string;
   /** The button that opens or closes the field editor of the pivot drawn at `at` (`B2`). */
   pivotOpen(at: string): string;
   /** The pivot field editor's list of the source's fields, and its four areas, as Excel's PivotTable Fields pane names them. */

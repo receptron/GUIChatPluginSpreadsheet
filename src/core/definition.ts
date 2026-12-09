@@ -8,8 +8,11 @@ import { MAX_XLSX_CELLS } from "./xlsxWorkbook";
 import { MAX_CSV_CELLS, MAX_CSV_MB } from "./csvImport";
 import { CSV_DECIMAL_MARKS, CSV_GROUP_SEPARATORS } from "./csvNumbers";
 import { MAX_CSV_NA_VALUES } from "./csvOptions";
+import { DATE_ORDERS } from "./workbookSettings";
 import { CONDITIONAL_FORMATS_SCHEMA } from "./conditionalFormatSchema";
+import { PROTECTION_SCHEMA } from "./protectionSchema";
 import { PIVOTS_SCHEMA } from "./pivotSchema";
+import { DATA_TABLES_SCHEMA } from "./dataTableSchema";
 
 export const TOOL_NAME = "presentSpreadsheet";
 
@@ -134,6 +137,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
               },
             },
             conditionalFormats: CONDITIONAL_FORMATS_SCHEMA,
+            protection: PROTECTION_SCHEMA,
             merges: {
               type: "array",
               description:
@@ -166,6 +170,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
               },
             },
             pivots: PIVOTS_SCHEMA,
+            dataTables: DATA_TABLES_SCHEMA,
           },
           required: ["name"],
         },
@@ -177,6 +182,18 @@ export const TOOL_DEFINITION: ToolDefinition = {
           file: { type: "string", description: `A .xlsx or .xlsm file under artifacts/ in the workspace (at most ${MAX_XLSX_MB} MB).` },
         },
         required: ["file"],
+      },
+      settings: {
+        type: "object",
+        description:
+          'Optional, on a new workbook or with path: how the workbook reads what is typed, as a Google Sheets spreadsheet keeps its locale. "locale" (a tag such as "de-DE", "en-GB", "ja-JP") gives the date order and the number marks: a text typed as 1.234,5 in a de-DE workbook is the number 1234.5, and CSV files read with its marks unless csv.decimal or csv.thousands say otherwise. "dateOrder" says how an ambiguous date such as 03/04/2025 reads, over the locale\'s order: "DMY" (3 April) or "MDY" (March 4). Without either, a date reads as the viewer\'s locale writes it. Formulas always write numbers as 1234.5 with commas between arguments. With path, a field given replaces the saved one, null removes it, and one left out is kept. E.g. {"locale": "de-DE"} or {"dateOrder": "DMY"}.',
+        properties: {
+          locale: { oneOf: [{ type: "string" }, { type: "null" }], description: 'A locale tag, e.g. "de-DE", "fr-FR", "en-GB"; null removes it.' },
+          dateOrder: {
+            oneOf: [{ type: "string", enum: [...DATE_ORDERS] }, { type: "null" }],
+            description: 'How 03/04/2025 reads: "DMY" (3 April) or "MDY" (March 4); null removes it.',
+          },
+        },
       },
       path: {
         type: "string",
@@ -191,11 +208,26 @@ export const TOOL_DEFINITION: ToolDefinition = {
       edits: {
         type: "array",
         description:
-          'With path: the changes, applied in order. A cell without a sheet name is on the first sheet. Ops: {"op": "set", "cell": "Data!B2", "v": 5, "f": "0.0%", "s": {"bold": true}} (an omitted v, f or s keeps the cell\'s own; "s": null removes the style); {"op": "setRows", "cell": "Data!B2", "rows": [[{"v": 1}, null]]} (a block from that cell; null leaves a cell as it is); {"op": "clear", "range": "Data!B2:D9"}; {"op": "appendRows", "sheet": "Data", "rows": [[...]]} (from column A, below the last row holding a value); {"op": "addSheet", "name": "Q2", "rows": [[...]]}; {"op": "renameSheet", "sheet": "Old", "name": "New"} (formulas naming it are rewritten); {"op": "deleteSheet", "sheet": "Old"} (references to it become #REF!). Two edits writing the same cell, or writing and clearing it, are refused. When any edit cannot be applied, nothing is written. The reply says what changed and gives the recalculated values of the cells written and of the formula cells reading them.',
+          'With path: the changes, applied in order. A cell without a sheet name is on the first sheet. Ops: {"op": "set", "cell": "Data!B2", "v": 5, "f": "0.0%", "s": {"bold": true}} (an omitted v, f or s keeps the cell\'s own; "s": null removes the style); {"op": "setRows", "cell": "Data!B2", "rows": [[{"v": 1}, null]]} (a block from that cell; null leaves a cell as it is); {"op": "clear", "range": "Data!B2:D9"}; {"op": "appendRows", "sheet": "Data", "rows": [[...]]} (from column A, below the last row holding a value); {"op": "addSheet", "name": "Q2", "rows": [[...]]}; {"op": "renameSheet", "sheet": "Old", "name": "New"} (formulas naming it are rewritten); {"op": "deleteSheet", "sheet": "Old"} (references to it become #REF!); {"op": "insertRows", "range": "Data!5:7"} (three new rows where rows 5 to 7 were; also "deleteRows", and "insertColumns" / "deleteColumns" with columns such as "Data!B:C"): every formula on every sheet, merged cells, conditional formats and pivots follow, ranges grow or shrink, and a reference to a deleted cell becomes #REF!, as in Excel; a later edit names cells where they are after it. Two edits writing the same cell, writing and clearing it, or writing a cell and deleting its row or column, are refused. When any edit cannot be applied, nothing is written. The reply says what changed and gives the recalculated values of the cells written and of the formula cells reading them.',
         items: {
           type: "object",
           properties: {
-            op: { type: "string", enum: ["set", "setRows", "clear", "appendRows", "addSheet", "renameSheet", "deleteSheet"] },
+            op: {
+              type: "string",
+              enum: [
+                "set",
+                "setRows",
+                "clear",
+                "appendRows",
+                "addSheet",
+                "renameSheet",
+                "deleteSheet",
+                "insertRows",
+                "deleteRows",
+                "insertColumns",
+                "deleteColumns",
+              ],
+            },
             cell: { type: "string" },
             range: { type: "string" },
             sheet: { type: "string" },
@@ -237,7 +269,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
       sensitivity: {
         type: "array",
         description:
-          'Optional. What-if data tables, at most 3, as Excel\'s Data Table: the formula cells "cells" (at most 5) calculated for each value of one input cell, or for each pair of values of two input cells (a grid), e.g. [{"cells": ["Model!C1"], "inputs": [{"cell": "Inputs!B1", "values": [0.04, 0.05, 0.06]}]}]. An input cell holds a number or is blank, and takes at most 20 values. The reply lists each output\'s value for each value or pair. The workbook is not changed.',
+          'Optional. What-if data tables, at most 3, as Excel\'s Data Table: the formula cells "cells" (at most 5) calculated for each value of one input cell, or for each pair of values of two input cells (a grid), e.g. [{"cells": ["Model!C1"], "inputs": [{"cell": "Inputs!B1", "values": [0.04, 0.05, 0.06]}]}]. An input cell holds a number or is blank, and takes at most 20 values. The reply lists each output\'s value for each value or pair. The workbook is not changed; to keep a table in the sheet, give the sheet "dataTables" instead.',
         items: {
           type: "object",
           properties: {

@@ -39,11 +39,23 @@ function encodingOf(value: unknown): string | null {
   return value;
 }
 
-function formatOf(csv: Record<string, unknown>, fallback: CsvNumberFormat): CsvNumberFormat {
+/** `fallback` for the mark `csv` leaves out, unless it is the mark `csv` gives for the other, where the default is taken. */
+function fallbackBeside(fallback: CsvNumberFormat, decimal: CsvDecimalMark | undefined, thousands: CsvGroupSeparator | null | undefined): CsvNumberFormat {
+  const keepsDecimal = thousands === undefined || thousands !== fallback.decimal;
+  const keepsThousands = decimal === undefined || decimal !== fallback.thousands;
+  return {
+    decimal: keepsDecimal ? fallback.decimal : DEFAULT_CSV_NUMBER_FORMAT.decimal,
+    thousands: keepsThousands ? fallback.thousands : DEFAULT_CSV_NUMBER_FORMAT.thousands,
+  };
+}
+
+/** The format `csv` asks for, each mark it leaves out taken from `given` as `fallbackBeside` allows. */
+function formatOf(csv: Record<string, unknown>, given: CsvNumberFormat): CsvNumberFormat {
   const [decimal, thousands] = [csv["decimal"], csv["thousands"]];
   if (decimal !== undefined && !isDecimalMark(decimal)) throw new Error(`csv.decimal must be one of ${listed(CSV_DECIMAL_MARKS)}`);
   if (thousands !== undefined && thousands !== null && !isGroupSeparator(thousands))
     throw new Error(`csv.thousands must be one of ${listed(CSV_GROUP_SEPARATORS)}`);
+  const fallback = fallbackBeside(given, decimal, thousands);
   const format = { decimal: decimal ?? fallback.decimal, thousands: thousands === undefined ? fallback.thousands : thousands };
   if (format.decimal === format.thousands) throw new Error("csv.decimal and csv.thousands must differ");
   return format;

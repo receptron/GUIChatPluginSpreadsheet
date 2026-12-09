@@ -16,6 +16,8 @@ import { sheetNameNote, sheetNameProblems } from "./sheetNameRules";
 import { mergedCellsNote, withWorkbookMerges } from "./mergedCells";
 import { sheetProblem } from "./sheetProblems";
 import { withHolesAsNull } from "./sheetGuards";
+import { cutText } from "./cutText";
+import { listedFew } from "./listedFew";
 import { explainCells, explainCellsNote } from "./explainCells";
 import { dependentCells, dependentCellsNote } from "./dependentCells";
 import { goalSeekCells, goalSeekCellsNote, type GoalSeekRequest } from "./goalSeekCells";
@@ -24,8 +26,10 @@ import { solveCells, solveCellsNote, type SolveRequest } from "./solveCells";
 import { askedCells, askedGoalSeeks, askedProblemsNote, askedSensitivities, askedSolves } from "./askedRequests";
 import { askedProfile, type ProfileRequest } from "./profileRequest";
 import { conditionalFormatProblems, conditionalFormatProblemsNote } from "./conditionalFormatProblems";
+import { protectionProblems, protectionProblemsNote } from "./protectionProblems";
 import { pivotProblems, pivotProblemsNote } from "./pivotProblems";
 import { pivotAnchorValues } from "./pivotAnchorValues";
+import { dataTableProblems, dataTableProblemsNote } from "./dataTableProblems";
 import { styleProblems, styleProblemsNote } from "./styleProblems";
 import { dataProfile } from "./dataProfile";
 import { dataProfileNote } from "./dataProfileNote";
@@ -34,6 +38,7 @@ import { contentVersion } from "./contentVersion";
 import { executeSpreadsheetEdit } from "./editExecution";
 import { openedWorkbook, withOpenedSheets } from "./xlsxImport";
 import { sheetsFromCsv } from "./csvImport";
+import { csvFormatOfChange, givenSettingsChange, withSettingsChange } from "./workbookSettingsCall";
 import type { CustomFunctionSet } from "../engine/customFunctions";
 
 // Re-export for convenience
@@ -65,7 +70,9 @@ function validateSheets(sheets: unknown): asserts sheets is SpreadsheetSheet[] {
     .map(sheetProblem)
     .filter((problem): problem is string => problem !== null);
   if (problems.length > 0) {
-    throw new Error(`Invalid sheets: ${problems.join("; ")}. Each sheet is { name, data }, where data is an array of rows and each row an array of cells.`);
+    throw new Error(
+      `Invalid sheets: ${listedFew(problems, "; ")}. Each sheet is { name, data }, where data is an array of rows and each row an array of cells.`,
+    );
   }
 }
 
@@ -114,7 +121,7 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
         ? ""
         : ` These functions could not be used and calls to them show #NAME?: ${functions.problems
             .slice(0, ERROR_SAMPLES)
-            .map(({ name, reason }) => `${name} (${reason})`)
+            .map(({ name, reason }) => `${cutText(name)} (${reason})`)
             .join("; ")}.`;
     const sheetNames = sheetNameNote(sheetNameProblems(sheets.map((sheet) => sheet.name)));
     const errors = calculationErrorsNote(calculationErrors(sheets, functions));
@@ -127,7 +134,9 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
     const styles =
       styleProblemsNote(styleProblems(sheets)) +
       conditionalFormatProblemsNote(conditionalFormatProblems(sheets)) +
-      pivotProblemsNote(pivotProblems(sheets, pivotAnchorValues(sheets, functions)));
+      protectionProblemsNote(protectionProblems(sheets)) +
+      pivotProblemsNote(pivotProblems(sheets, pivotAnchorValues(sheets, functions))) +
+      dataTableProblemsNote(dataTableProblems(sheets));
     return (
       sheetNames +
       problems +
@@ -152,15 +161,17 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
  */
 export const executeSpreadsheet = async (context: ToolContext, args: SpreadsheetArgs): Promise<ToolResult<SpreadsheetToolData, never>> => {
   const { title } = args;
+  const settingsChange = givenSettingsChange(args.settings);
   const artifacts = artifactsFileOps(context);
   const opened = await openedWorkbook(args.xlsx, artifacts);
   const given = withOpenedSheets(opened.sheets, parseSheets(args.sheets));
-  const { sheets: loaded, note: csvNote } = await sheetsFromCsv(Array.isArray(given) ? given : [], artifacts);
+  const { sheets: loaded, note: csvNote } = await sheetsFromCsv(Array.isArray(given) ? given : [], artifacts, csvFormatOfChange(settingsChange));
   validateSheets(loaded);
-  const { sheets, reports: merges } = withWorkbookMerges(loaded);
+  const { sheets: merged, reports: merges } = withWorkbookMerges(loaded);
+  const { sheets, note: settingsNote } = withSettingsChange(merged, settingsChange);
 
   const instructions = "Acknowledge that the spreadsheet has been created and is displayed to the user.";
-  const functionNote = opened.note + csvNote + mergedCellsNote(merges) + (await workbookNotes(sheets, askedOf(args)));
+  const functionNote = opened.note + csvNote + mergedCellsNote(merges) + settingsNote + (await workbookNotes(sheets, askedOf(args)));
   if (!artifacts) {
     return { message: `Created spreadsheet: ${title}${functionNote}`, title, data: { sheets }, instructions };
   }

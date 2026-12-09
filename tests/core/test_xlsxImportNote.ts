@@ -56,6 +56,6 @@ describe("xlsxImportNote: the reply about an opened workbook", () => {
 
   it("lists at most ten names, then how many more", () => {
     const names = Array.from({ length: 12 }, (_, index) => `N${index}`);
-    assert.match(xlsxImportNote("f", report({ definedNames: names }), []), /"N9" and 2 more\./);
+    assert.match(xlsxImportNote("f", report({ definedNames: names }), []), /"N9", and 2 more\./);
   });
 });

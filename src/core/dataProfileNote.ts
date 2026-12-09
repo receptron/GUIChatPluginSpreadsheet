@@ -7,7 +7,8 @@ import { indexToColumn } from "../engine/parser";
 import { ERROR_SAMPLES } from "./calculationErrors";
 import { columnKind, type ColumnProfile } from "./columnProfile";
 import type { DataProfile, ProfiledColumn, SheetProfile, UsedRange } from "./dataProfile";
-import { cut, EXPLAIN_QUOTE_LIMIT, valueText } from "./explainText";
+import { cut, valueText } from "./explainText";
+import { longestCutText } from "./cutText";
 import { runningTotals } from "../engine/runningTotals";
 
 /** The profile stops adding sheets past this many characters; the first sheet is always written. */
@@ -53,11 +54,14 @@ function columnText({ col, header, profile }: ProfiledColumn): string {
   return `${name}: ${[kindText(profile), ...counts(profile), ...summaries(profile)].join(", ")}.`;
 }
 
-/** A few names quoted, and how many more there are. */
-const namedFew = (names: string[]): string => {
-  const named = names.slice(0, ERROR_SAMPLES).map((name) => `"${cut(name)}"`);
-  return names.length > named.length ? `${named.join(", ")}, and ${names.length - named.length} more` : named.join(", ");
+/** A few texts, each quoted as it is, and how many more there are. */
+const fewQuoted = (quotes: string[]): string => {
+  const named = quotes.slice(0, ERROR_SAMPLES).map((quote) => `"${quote}"`);
+  return quotes.length > named.length ? `${named.join(", ")}, and ${quotes.length - named.length} more` : named.join(", ");
 };
+
+/** A few names quoted, and how many more there are. */
+const namedFew = (names: string[]): string => fewQuoted(names.map(cut));
 
 /** The sentence about columns not profiled: past PROFILE_COLUMNS, or past the length left. */
 const moreColumnsText = (count: number, firstCol: number, lastCol: number): string =>
@@ -116,14 +120,14 @@ function fitted(sheets: SheetProfile[], room: number): { shown: string[]; leftOu
   return { shown, leftOut: sheets.slice(shown.length).map((sheet) => sheet.name) };
 }
 
-const leftOutText = (leftOut: string[]): string =>
-  leftOut.length === 0
+/** The sentence about sheets left out, from their names already cut. */
+const leftOutText = (cutNames: string[]): string =>
+  cutNames.length === 0
     ? ""
-    : ` ${plural(leftOut.length, "more sheet")} not profiled, to keep this reply short: ${namedFew(leftOut)}; name them in profile to see them.`;
+    : ` ${plural(cutNames.length, "more sheet")} not profiled, to keep this reply short: ${fewQuoted(cutNames)}; name them in profile to see them.`;
 
-const LONG_NAME = "x".repeat(EXPLAIN_QUOTE_LIMIT + 1);
 /** The longest the sentence about sheets left out can be, for a profile of `count` sheets. */
-const longestLeftOut = (count: number): number => leftOutText(Array.from({ length: count }, () => LONG_NAME)).length;
+const longestLeftOut = (count: number): number => leftOutText(Array.from({ length: count }, () => longestCutText())).length;
 
 const unknownText = (names: string[]): string => (names.length === 0 ? "" : ` profile names no sheet of this workbook: ${namedFew(names)}.`);
 
@@ -136,5 +140,5 @@ export function dataProfileNote(profile: DataProfile): string {
   if (profile.sheets.length === 0) return unknown;
   const room = PROFILE_CHAR_LIMIT - PROFILE_LEAD.length - longestLeftOut(profile.sheets.length) - unknown.length;
   const { shown, leftOut } = fitted(profile.sheets, room);
-  return `${PROFILE_LEAD}${shown.map((text) => ` ${text}`).join("")}${leftOutText(leftOut)}${unknown}`;
+  return `${PROFILE_LEAD}${shown.map((text) => ` ${text}`).join("")}${leftOutText(leftOut.map(cut))}${unknown}`;
 }

@@ -2,7 +2,7 @@
 // cell and the list of cells that read one both look at.
 
 import { calculateSheet, type SheetData } from "../engine";
-import { toEngineSheet } from "./engineSheets";
+import { engineSheetsOf } from "./engineSheets";
 import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
 import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
 import { parseRange } from "./rangeValues";
@@ -54,7 +54,7 @@ export const sheetIndex = (workbook: Workbook, name: string): number =>
 
 /** The workbook calculated once, before display formatting, where an error is an error value. */
 export function calculatedWorkbook(sheets: SpreadsheetSheet[], functions: CustomFunctionSet): Workbook {
-  const engineSheets: SheetData[] = sheets.map(toEngineSheet);
+  const engineSheets: SheetData[] = engineSheetsOf(sheets);
   const calculated = calculateWith(functions, () => engineSheets.map((sheet) => calculateSheet(sheet, engineSheets, { skipFormatting: true }).data));
   return { sheets, engineSheets, calculated, functions };
 }
@@ -81,6 +81,6 @@ export function locateCell(workbook: Workbook, written: string): NamedCell | str
   if (!isOnExcelSheet(place.startRow, place.startCol)) return `"${cut(written)}" is not a cell: ${EXCEL_SHEET_TEXT}.`;
   const sheet = place.sheetName === null ? 0 : sheetIndex(workbook, place.sheetName);
   const ownSheet = workbook.sheets[sheet]?.name;
-  if (sheet < 0 || ownSheet === undefined) return `${cut(written)}: the workbook has no sheet named "${place.sheetName ?? ""}".`;
+  if (sheet < 0 || ownSheet === undefined) return `${cut(written)}: the workbook has no sheet named "${cut(place.sheetName ?? "")}".`;
   return { sheet, row: place.startRow, col: place.startCol, ownSheet };
 }
