@@ -11,6 +11,7 @@
       :value="formula"
       :class="FORM_INPUT_CLASSES"
       :placeholder="placeholder"
+      :readonly="readonly"
       @input="typedIn(input?.value ?? formula, caretOf(input))"
       @keydown="onKeydown"
       @keyup="onKeyup($event, caretOf(input))"
@@ -51,6 +52,8 @@ defineProps<{
   placeholder: string;
   /** What the list of function names is announced as. */
   label: string;
+  /** Shown but not typed into: a cell its sheet locks. */
+  readonly?: boolean;
 }>();
 
 const emit = defineEmits<{

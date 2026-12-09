@@ -19,10 +19,11 @@ export interface ReplaceSources {
   saveEdit: (before: readonly SpreadsheetSheet[], after: SpreadsheetSheet[]) => Promise<void>;
 }
 
-/** How the last replace went: the cells it replaced, and the formulas it left alone because they would not read. */
+/** How the last replace went: the cells it replaced, the formulas it left alone because they would not read, and the cells it left as their sheet locks them. */
 export interface ReplaceCount {
   replaced: number;
   refused: number;
+  locked: number;
 }
 
 export function useReplace(sources: ReplaceSources) {
@@ -42,7 +43,7 @@ export function useReplace(sources: ReplaceSources) {
     const held = heldSheets(sources.editableData.value);
     if (!held || cells.length === 0) return;
     const done = replacedInSheet(held, sources.activeSheetIndex.value, cells, sources.query.value, replacement.value, sources.options.value);
-    lastCount.value = { replaced: done.replaced, refused: done.refused };
+    lastCount.value = { replaced: done.replaced, refused: done.refused, locked: done.locked };
     if (done.replaced > 0) await sources.saveEdit(held, done.sheets);
   }
 

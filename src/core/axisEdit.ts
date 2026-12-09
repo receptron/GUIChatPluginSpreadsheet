@@ -1,7 +1,8 @@
 // Rows or columns inserted into, or deleted from, one sheet of a workbook, as Excel does it: the
 // sheet's cells (values, formats and styles) move, cells in deleted rows or columns are gone, and
 // every formula on every sheet has its references to that sheet moved with them (referenceShift.ts), conditional
-// formats, pivots and tables included (conditionalFormatShift.ts, pivotShift.ts, tableShift.ts). Pure.
+// formats, pivots, tables and unlocked ranges included (conditionalFormatShift.ts, pivotShift.ts, tableShift.ts,
+// protectionShift.ts). A protected sheet refuses the change unless its protection allows it (protectedAxisChange.ts). Pure.
 
 import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import { withReferencesShifted, type FormulaHome, type SheetAxisChange } from "../engine/referenceShift";
@@ -13,6 +14,8 @@ import { arrayFormulaCut, withArrayFormulasShifted } from "./arrayFormulaShift";
 import { shiftedPivots } from "./pivotShift";
 import { shiftedDataTables } from "./dataTableShift";
 import { shiftedTables } from "./tableShift";
+import { shiftedProtection } from "./protectionShift";
+import { axisChangeRefusal } from "./protectedAxisChange";
 import { isBlankStored } from "./workbookCells";
 import { cutText } from "./cutText";
 import type { SpreadsheetSheet, StorableCell } from "./types";
@@ -65,13 +68,14 @@ function movedSheet(sheet: SpreadsheetSheet, change: SheetAxisChange): Spreadshe
   return sheet.arrayFormulas === undefined ? merged : { ...merged, arrayFormulas: withArrayFormulasShifted(sheet.arrayFormulas, change) };
 }
 
-/** A sheet's conditional formats, pivots, data tables and Excel tables after `change`; a list the sheet does not have stays absent. */
+/** A sheet's conditional formats, pivots, data tables, Excel tables and unlocked ranges after `change`; one the sheet does not have stays absent. */
 function withAsidesShifted(sheet: SpreadsheetSheet, home: FormulaHome, change: SheetAxisChange): SpreadsheetSheet {
   const formats = sheet.conditionalFormats === undefined ? {} : { conditionalFormats: shiftedConditionalFormats(sheet.conditionalFormats, home, change) };
   const pivots = sheet.pivots === undefined ? {} : { pivots: shiftedPivots(sheet.pivots, home, change) };
   const dataTables = sheet.dataTables === undefined ? {} : { dataTables: shiftedDataTables(sheet.dataTables, home, change) };
   const tables = sheet.tables === undefined ? {} : { tables: shiftedTables(sheet.tables, home, change) };
-  return { ...sheet, ...formats, ...pivots, ...dataTables, ...tables };
+  const protection = sheet.protection === undefined ? {} : { protection: shiftedProtection(sheet.protection, home, change) };
+  return { ...sheet, ...formats, ...pivots, ...dataTables, ...tables, ...protection };
 }
 
 /** The workbook after `change`, or why it cannot be made; `change.sheet` is the sheet as written (any case). */
@@ -80,7 +84,8 @@ export function withAxisChange(sheets: readonly SpreadsheetSheet[], change: Shee
   const name = sheetNameMatching(sheetNames, change.sheet);
   if (name === null) return `there is no sheet named "${cutText(change.sheet)}"`;
   const target = sheets[sheetNames.indexOf(name)];
-  const problem = target === undefined ? null : (changeProblem(target.data, change) ?? arrayFormulaCut(target.arrayFormulas, change));
+  const problem =
+    target === undefined ? null : (changeProblem(target.data, change) ?? axisChangeRefusal(target, change) ?? arrayFormulaCut(target.arrayFormulas, change));
   if (problem !== null) return problem;
   const named = { ...change, sheet: name };
   const moved = sheets.map((sheet) => movedSheet(sheet, named));
