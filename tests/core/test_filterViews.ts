@@ -17,7 +17,7 @@ describe("readSheetViews", () => {
   it("reads views, the one the sheet opens with, and slicers", () => {
     const read = readSheetViews({
       filterViews: [
-        { name: " West ", filters: [{ column: "b", values: ["West", 2024, true, ""] }], sort: { column: "D", direction: "descending" } },
+        { name: " West ", filters: [{ column: "b", values: ["West", "2024", "TRUE", ""] }], sort: { column: "D", direction: "descending" } },
         { name: "All" },
       ],
       activeFilterView: "west",
@@ -49,6 +49,7 @@ describe("readSheetViews", () => {
             { column: "7", values: [] },
             { column: "B", values: "West" },
             { column: "C", values: [null] },
+            { column: "E", values: ["x", 1, true] },
             { column: "D", values: ["k"] },
           ],
         },
@@ -75,6 +76,7 @@ describe("readSheetViews", () => {
       'filterViews entry 3: "a": column "7" is not a column such as B',
       'filterViews entry 3: "a": values "West" of column B are not a list of texts',
       'filterViews entry 3: "a": values [null] of column C are not a list of texts',
+      'filterViews entry 3: "a": values ["x",1,true] of column E are not a list of texts',
       'filterViews entry 4: "A" names a view given before',
       'filterViews entry 5: "b": filters "B" is not a list',
       'filterViews entry 5: "b": sort direction "up" is not "ascending" or "descending"',

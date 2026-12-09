@@ -59,13 +59,6 @@ export function viewColumn(written: unknown): number | null {
   return col < EXCEL_SHEET.columns ? col : null;
 }
 
-/** A value written in a filter, as the card would show it unformatted; null for anything else. */
-function shownText(value: unknown): string | null {
-  if (typeof value === "string") return value;
-  if (typeof value === "number" && Number.isFinite(value)) return String(value);
-  return typeof value === "boolean" ? String(value).toUpperCase() : null;
-}
-
 type Reading<T> = { value: T; problem: null } | { value: null; problem: string };
 const read = <T>(value: T): Reading<T> => ({ value, problem: null });
 const refuse = (problem: string): Reading<never> => ({ value: null, problem });
@@ -75,9 +68,10 @@ function readColumnFilter(written: unknown): Reading<ViewColumnFilter> {
   const col = viewColumn(written["column"]);
   if (col === null) return refuse(`column ${shown(written["column"])} is not a column such as B`);
   const values = written["values"];
-  const texts = Array.isArray(values) ? values.map(shownText) : null;
-  if (texts === null || texts.some((text) => text === null)) return refuse(`values ${shown(values)} of column ${indexToColumn(col)} are not a list of texts`);
-  return read({ col, shown: [...new Set(texts.filter((text): text is string => text !== null))] });
+  // A number is refused, not turned to text: the card's text for it (`1E+21`, `0.3`) is not always JavaScript's.
+  if (!Array.isArray(values) || !values.every((value) => typeof value === "string"))
+    return refuse(`values ${shown(values)} of column ${indexToColumn(col)} are not a list of texts`);
+  return read({ col, shown: [...new Set(values)] });
 }
 
 function readSort(written: unknown): Reading<ViewSort | null> {
