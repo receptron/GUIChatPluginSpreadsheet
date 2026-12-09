@@ -19,6 +19,7 @@ import "./resample";
 import "./series-fill";
 import "./interpolation";
 import "./series-order";
+import "./series-groups";
 import "./binning";
 import "./outliers";
 import "./table-profile";
