@@ -33,6 +33,8 @@ function selectionOver(hiddenRows: number[], filterOn: boolean) {
   return selection;
 }
 
+const shown = (hidden: number[], filterOn: boolean) => selectionOver(hidden, filterOn).summary.value.map(({ label, value }) => `${label} ${value}`);
+
 describe("useCellSelection's copy", () => {
   it("copies rows hidden by hand when no filter is on", () => {
     expect(selectionOver([2], false).copyText()).toBe("h\tk\na\t1\nb\t2\nc\t3");
@@ -43,7 +45,6 @@ describe("useCellSelection's copy", () => {
   });
 
   it("leaves the hidden rows out of the status line either way", () => {
-    const shown = (hidden: number[], filterOn: boolean) => selectionOver(hidden, filterOn).summary.value.map(({ label, value }) => `${label} ${value}`);
     expect(shown([1, 2], false)).toEqual(shown([1, 2], true));
     expect(shown([1, 2], false)).not.toEqual(shown([], false));
   });
