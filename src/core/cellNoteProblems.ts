@@ -5,10 +5,11 @@ import { ERROR_SAMPLES } from "./calculationErrors";
 import { readCellNotes } from "./cellNotes";
 import { sampleList, type StyleProblems } from "./styleProblems";
 import type { SpreadsheetSheet } from "./types";
+import { cutText } from "./cutText";
 
 /** Every note or part of one left out, sheet by sheet: `S: note 2: cell "B3:C4" is not one cell …`. */
 export function cellNoteProblems(sheets: SpreadsheetSheet[]): StyleProblems {
-  const found = sheets.flatMap((sheet) => readCellNotes(sheet.notes).problems.map((problem) => `${sheet.name}: ${problem}`));
+  const found = sheets.flatMap((sheet) => readCellNotes(sheet.notes).problems.map((problem) => `${cutText(sheet.name)}: ${problem}`));
   return { count: found.length, samples: found.slice(0, ERROR_SAMPLES) };
 }
 

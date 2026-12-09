@@ -5,6 +5,7 @@
 import { isRecord } from "../engine/guards";
 import { isOnExcelGrid } from "../engine/excelGrid";
 import { columnToIndex, indexToColumn } from "../engine/parser";
+import { cutJson } from "./cutText";
 
 export interface CellNote {
   row: number;
@@ -19,8 +20,6 @@ export interface ReadNotes {
 }
 
 const ONE_CELL = /^\s*\$?([A-Za-z]{1,3})\$?(\d+)\s*$/;
-
-const shown = (raw: unknown): string => JSON.stringify(raw) ?? String(raw);
 
 /** One A1 cell on Excel's grid (`B3`, `$B$3`) as 0-based row and column; null for anything else. */
 export function readNoteCell(raw: unknown): { row: number; col: number } | null {
@@ -42,13 +41,13 @@ type Read = { note: CellNote; problems: string[] } | { problem: string };
 function readEntry(raw: unknown): Read {
   if (!isRecord(raw)) return { problem: "is not an object such as {cell, text}" };
   const place = readNoteCell(raw["cell"]);
-  if (place === null) return { problem: `cell ${shown(raw["cell"])} is not one cell on this sheet such as B3` };
+  if (place === null) return { problem: `cell ${cutJson(raw["cell"])} is not one cell on this sheet such as B3` };
   const text = raw["text"];
-  if (typeof text !== "string" || text.trim() === "") return { problem: `text ${shown(text)} is not text` };
+  if (typeof text !== "string" || text.trim() === "") return { problem: `text ${cutJson(text)} is not text` };
   const author = raw["author"];
   if (author === undefined) return { note: { ...place, text }, problems: [] };
   if (typeof author === "string") return { note: { ...place, text, author }, problems: [] };
-  return { note: { ...place, text }, problems: [`author ${shown(author)} is not text and is left out`] };
+  return { note: { ...place, text }, problems: [`author ${cutJson(author)} is not text and is left out`] };
 }
 
 interface Gathered {
@@ -81,7 +80,7 @@ function gather(gathered: Gathered, entry: unknown, index: number): Gathered {
 /** Each readable note in the order written, one per cell (the first written wins), and a line for each part left out. */
 export function readCellNotes(raw: unknown): ReadNotes {
   if (raw === undefined) return { notes: [], problems: [] };
-  if (!Array.isArray(raw)) return { notes: [], problems: [`notes must be a list, not ${shown(raw)}`] };
+  if (!Array.isArray(raw)) return { notes: [], problems: [`notes must be a list, not ${cutJson(raw)}`] };
   const empty: Gathered = { notes: [], problems: [], firstAt: new Map() };
   const { notes, problems } = Array.from(raw, (entry: unknown) => entry).reduce(gather, empty);
   return { notes, problems };
