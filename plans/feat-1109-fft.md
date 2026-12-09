@@ -29,7 +29,12 @@ The input is read the same way: each cell a number or complex text the IM functi
 - Any length from 1 (the ToolPak needs a power of two up to 4096; numpy takes any n): a power of
   two by the iterative radix-2 transform, any other n by Bluestein's chirp-z method over the next
   power of two at or above 2n − 1, its chirp angle reduced (k² mod 2n) so it stays accurate for
-  large k.
+  large k; twiddles and chirps are worked from the angle within its quadrant, so a quarter, half and
+  three quarters of a turn are exact and `FFT({1,2,3,4})` answers exactly `10, -2+2i, -2, -2-2i`.
+- A part at or below n·ε times the largest part of the answer is answered as 0: it is the
+  transform's own rounding, and without this `IFFT(FFT(x))` of a real x would read `1-8.9E-17i`.
+  A part past the largest number keeps the floor at 0, so the overflow answers `#NUM!`.
+- One cell is read as a column (the ToolPak lays its answer down a column).
 
 ## Periodogram
 
@@ -47,8 +52,8 @@ It answers n//2 + 1 rows of two columns, the frequency k·fs/n and the power.
 ## Errors
 
 - Values not a single row or column `#VALUE!`; a blank or a logical cell `#VALUE!`; text that is not
-  a complex number `#NUM!` (as IMSUM reads it); an error cell that error. PERIODOGRAM reads only
-  numbers (text `#VALUE!`).
+  a complex number `#NUM!` (as IMSUM reads it); an error cell that error. PERIODOGRAM reads its
+  series as the time series functions do (`seriesArg`: a number or text that is one).
 - `fs` at or below 0 `#NUM!`; any other `scaling` or `detrend` `#VALUE!`.
 - An answer past the largest number `#NUM!`.
 
