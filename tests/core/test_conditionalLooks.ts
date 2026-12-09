@@ -109,7 +109,7 @@ describe("cellsOf and extentOf", () => {
   });
 });
 
-const seed = Number(process.env.CONDITIONAL_LOOKS_SEED ?? Date.now() % 1_000_000);
+const seed = Number(process.env["CONDITIONAL_LOOKS_SEED"] ?? Date.now() % 1_000_000);
 const CASES = 300;
 const STYLES: RuleStyle[] = [{ fill: "red" }, { fill: "#00ff00", bold: true }, { color: "blue" }, { italic: true }, { bold: false, color: "#123456" }];
 const CELL_VALUES: unknown[] = [0, 1, 2, 2, 5, -3, "", "a", "A", true, { code: "#N/A" }];

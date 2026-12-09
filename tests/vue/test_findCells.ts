@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { ANY_CASE_ANYWHERE, findMatches, indexAfter, stepMatch, storedTextOf, textHolds } from "../../src/vue/findCells.js";
+import { ANY_CASE_ANYWHERE, findMatches, indexAfter, indexFrom, stepMatch, storedTextOf, textHolds } from "../../src/vue/findCells.js";
 import { pick, seededRandom } from "../engine/seededRandom.js";
 
 describe("findMatches", () => {
@@ -160,7 +160,7 @@ describe("indexAfter", () => {
 
 const GENERATED_PAIRS = 5000;
 const PIECES = ["a", "A", "İ", "ß", "Σ", "ς", "é", ".", " ", "=", "SUM(", "1", ""];
-const baseSeed = Number(process.env.FIND_CELLS_SEED ?? Date.now() % 1_000_000);
+const baseSeed = Number(process.env["FIND_CELLS_SEED"] ?? Date.now() % 1_000_000);
 
 describe(`textHolds with the options off (seed ${baseSeed})`, () => {
   it("matches as the find box always has: the query inside the text, both lowered", () => {
@@ -174,5 +174,24 @@ describe(`textHolds with the options off (seed ${baseSeed})`, () => {
         `seed ${baseSeed}: ${haystack} / ${needle}`,
       );
     });
+  });
+});
+
+describe("indexFrom", () => {
+  const matches = [
+    { row: 0, col: 2 },
+    { row: 1, col: 0 },
+    { row: 1, col: 3 },
+  ];
+
+  it("stays on a match at the cell, else the first one after it", () => {
+    assert.equal(indexFrom(matches, { row: 1, col: 0 }), 1);
+    assert.equal(indexFrom(matches, { row: 0, col: 3 }), 1);
+    assert.equal(indexFrom(matches, { row: 1, col: 3 }), 2);
+  });
+
+  it("wraps to the first past the last, and answers 0 with no match", () => {
+    assert.equal(indexFrom(matches, { row: 1, col: 4 }), 0);
+    assert.equal(indexFrom([], { row: 0, col: 0 }), 0);
   });
 });

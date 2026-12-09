@@ -66,7 +66,7 @@ describe("displayTexts", () => {
 });
 
 describe("displayTexts, generated sheets", () => {
-  const SEED = Number(process.env.SEED ?? Date.now() % 1_000_000);
+  const SEED = Number(process.env["SEED"] ?? Date.now() % 1_000_000);
   const ROUNDS = 200;
   const MAX_ROWS = 6;
   const MAX_COLS = 5;

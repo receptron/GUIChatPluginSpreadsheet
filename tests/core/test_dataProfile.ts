@@ -172,7 +172,7 @@ describe("dataProfileNote", () => {
   });
 
   it("stays within its length for one sheet of long columns, cutting columns and naming them", () => {
-    const rows = [Array.from({ length: PROFILE_COLUMNS }, (_, col) => ({ v: long("Header", col) }))].concat(
+    const rows = [Array.from({ length: PROFILE_COLUMNS }, (_, col): { v: string | number } => ({ v: long("Header", col) }))].concat(
       Array.from({ length: 3 }, (_, row) => Array.from({ length: PROFILE_COLUMNS }, (_cell, col) => ({ v: row === 0 ? col : long(`Value ${row}`, col) }))),
     );
     const note = dataProfileNote(profileOf([sheet(rows)]));
@@ -195,6 +195,16 @@ describe("dataProfileNote", () => {
       const note = dataProfileNote({ ...profiled, unknownSheets: Array.from({ length: 9 }, () => longName) });
       assert.ok(note.length <= PROFILE_CHAR_LIMIT, `${count} sheets: ${note.length} characters`);
       assert.match(note, /Sheet "N+/);
+    });
+  });
+
+  it("stays within its length when the sheets left out have long names of characters two UTF-16 units wide", () => {
+    const longName = "\u{1F600}".repeat(100_000);
+    [2, 30].forEach((count) => {
+      const sheets = Array.from({ length: count }, (_, index) => sheet([[{ v: longName }], [{ v: index }]], `${index}${longName}`));
+      const note = dataProfileNote(profileOf(sheets));
+      assert.ok(note.length <= PROFILE_CHAR_LIMIT, `${count} sheets: ${note.length} characters`);
+      assert.match(note, /more characters\]"/);
     });
   });
 
@@ -246,7 +256,7 @@ const POOL: StorableCell[] = [
   { v: '="a"' },
   { v: "" },
 ];
-const DUP_SEED = Number(process.env.DUP_SEED ?? Date.now() % 1_000_000);
+const DUP_SEED = Number(process.env["DUP_SEED"] ?? Date.now() % 1_000_000);
 
 describe(`the rows the profile calls duplicates are the ones DROPDUPLICATES drops, empty rows apart (seed ${DUP_SEED})`, () => {
   it("for generated tables", () => {

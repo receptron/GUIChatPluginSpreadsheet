@@ -4,7 +4,7 @@
 import { parseDate } from "../engine/date-parser";
 import { parseNumericString } from "../engine/numericCoercion";
 import { SPREADSHEET_ERRORS } from "../engine/spreadsheet-errors";
-import { importedFormula, type FormulaBlocker } from "./xlsxFormulaImport";
+import { importedFormula, type FormulaBlocker, type TableReading } from "./xlsxFormulaImport";
 import { withLegacyIntersections } from "./legacyIntersections";
 import type { SpreadsheetCell } from "./types";
 
@@ -71,13 +71,22 @@ function withFormat(value: string | number | boolean, cell: StoredXlsxCell): Spr
  *  (Ctrl+Shift+Enter), which evaluates as an array. */
 const isLegacyFormula = (cell: StoredXlsxCell): boolean => cell.F === undefined && cell.D !== true;
 
-/** `cell` as imported. `definedNames` are the workbook's names, upper-cased. A legacy formula takes the `@`s
- *  Excel 365 shows for it, so it is evaluated with implicit intersection as Excel evaluates it. */
-export function importedCell(cell: StoredXlsxCell, definedNames: ReadonlySet<string>): ImportedCell {
+/** A legacy formula with the `@`s Excel 365 shows for it. One keeping structured references is kept so when its
+ *  A1 form takes none; otherwise its A1 form takes them, since where an `@` goes is found on that form. */
+function legacyFormula(formula: string, resolved: string | undefined): string {
+  if (resolved === undefined) return withLegacyIntersections(formula);
+  const intersected = withLegacyIntersections(resolved);
+  return intersected === resolved ? formula : intersected;
+}
+
+/** `cell` as imported. `definedNames` are the workbook's names, upper-cased; `reading` the kept tables and the cell's
+ *  place. A legacy formula takes the `@`s Excel 365 shows for it, so it is evaluated with implicit intersection as
+ *  Excel evaluates it. */
+export function importedCell(cell: StoredXlsxCell, definedNames: ReadonlySet<string>, reading?: TableReading): ImportedCell {
   const value = storedValue(cell);
   const saved = value === null ? null : withFormat(value, cell);
   if (typeof cell.f !== "string" || cell.f === "") return { cell: saved };
-  const read = importedFormula(cell.f, definedNames);
+  const read = importedFormula(cell.f, definedNames, reading);
   if (!("formula" in read)) return { cell: saved, blocker: read.blocker, names: read.names };
-  return { cell: withFormat(isLegacyFormula(cell) ? withLegacyIntersections(read.formula) : read.formula, cell) };
+  return { cell: withFormat(isLegacyFormula(cell) ? legacyFormula(read.formula, read.resolved) : read.formula, cell) };
 }

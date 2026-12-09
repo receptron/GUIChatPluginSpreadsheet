@@ -4,7 +4,7 @@
 //   node --cpu-prof --import tsx/esm tests/bench/largeWorkbooks.ts lookups 1000 calculate
 
 import { calculateWorkbook } from "../../src/engine/index.ts";
-import type { SheetData, SpreadsheetCell } from "../../src/engine/types.ts";
+import type { SourceCell, SpreadsheetCell } from "../../src/engine/types.ts";
 import { executeSpreadsheet } from "../../src/core/plugin.ts";
 
 const DEFAULT_SIZES = "250,500,1000,2000";
@@ -12,11 +12,17 @@ const CHAINED_SHEETS = 4;
 const VALUE_MODULUS = 13;
 const VALUE_STEP = 7;
 
+/** A sheet both the engine and the tool read: a name and its cells. */
+interface BenchSheet {
+  name: string;
+  data: SourceCell[][];
+}
+
 const formula = (text: string): SpreadsheetCell => ({ v: text });
 const rowNumbers = (rows: number): number[] => Array.from({ length: rows }, (_, index) => index + 1);
 
 /** A running total, a sum per row and a SUMIFS over the whole column. */
-const columnFormulas = (rows: number): SheetData[] => [
+const columnFormulas = (rows: number): BenchSheet[] => [
   {
     name: "S",
     data: rowNumbers(rows).map((r) => [
@@ -30,7 +36,7 @@ const columnFormulas = (rows: number): SheetData[] => [
 ];
 
 /** Sheet L: each row's key, from the last down, looked up by VLOOKUP and XLOOKUP in sheet T's table. */
-const lookupSheet = (rows: number): SheetData => ({
+const lookupSheet = (rows: number): BenchSheet => ({
   name: "L",
   data: rowNumbers(rows).map((r) => [
     `k${rows - r + 1}`,
@@ -40,12 +46,12 @@ const lookupSheet = (rows: number): SheetData => ({
 });
 
 /** VLOOKUP and XLOOKUP per row over a table on another sheet. */
-const lookups = (rows: number): SheetData[] => [{ name: "T", data: rowNumbers(rows).map((r) => [`k${r}`, r * 2]) }, lookupSheet(rows)];
+const lookups = (rows: number): BenchSheet[] => [{ name: "T", data: rowNumbers(rows).map((r) => [`k${r}`, r * 2]) }, lookupSheet(rows)];
 
 const KEY_GROUPS = 50;
 
 /** COUNTIF, SUMIFS and AVERAGEIFS per row, each matching the row's own key exactly. */
-const criteriaPerRow = (rows: number): SheetData[] => [
+const criteriaPerRow = (rows: number): BenchSheet[] => [
   {
     name: "C",
     data: rowNumbers(rows).map((r) => [
@@ -59,13 +65,13 @@ const criteriaPerRow = (rows: number): SheetData[] => [
 ];
 
 /** VLOOKUP and XLOOKUP per row over a table whose keys are formulas. */
-const formulaKeyLookups = (rows: number): SheetData[] => [
+const formulaKeyLookups = (rows: number): BenchSheet[] => [
   { name: "T", data: rowNumbers(rows).map(() => [formula('="k"&ROW()'), formula("=ROW()*2")]) },
   lookupSheet(rows),
 ];
 
 /** COUNTIF and SUMIFS per row over keys and amounts that are formulas. */
-const formulaKeyCriteria = (rows: number): SheetData[] => [
+const formulaKeyCriteria = (rows: number): BenchSheet[] => [
   { name: "K", data: rowNumbers(rows).map(() => [formula(`="g"&MOD(ROW(),${KEY_GROUPS})`), formula("=ROW()*2")]) },
   {
     name: "Q",
@@ -78,14 +84,14 @@ const formulaKeyCriteria = (rows: number): SheetData[] => [
 ];
 
 /** A chain of sheets, each reading the one before. */
-const crossSheets = (rows: number): SheetData[] =>
+const crossSheets = (rows: number): BenchSheet[] =>
   Array.from({ length: CHAINED_SHEETS }, (_, s) => ({
     name: `P${s}`,
     data: rowNumbers(rows).map((r) => [s === 0 ? r : formula(`=P${s - 1}!A${r}*2`), formula(`=A${r}+1`)]),
   }));
 
 /** Spilled tables read through `#`. */
-const spills = (rows: number): SheetData[] => [
+const spills = (rows: number): BenchSheet[] => [
   {
     name: "Sp",
     data: rowNumbers(rows).map((r) =>
@@ -98,7 +104,7 @@ const LAST_ROW = 1_048_576;
 const fullColumn = (letter: string): string => `${letter}1:${letter}${LAST_ROW}`;
 
 /** SUMPRODUCT over expressions of full-height columns, the data filling only the first rows. */
-const hugeExpressions = (rows: number): SheetData[] => [
+const hugeExpressions = (rows: number): BenchSheet[] => [
   {
     name: "H",
     data: rowNumbers(rows).map((r) =>
@@ -118,7 +124,7 @@ const hugeExpressions = (rows: number): SheetData[] => [
 
 /** SUMPRODUCT over expressions of full-height columns whose blank rows add a fraction, in the first rows. */
 const FRACTIONAL_FORMULAS = 5;
-const fractionalExpressions = (rows: number): SheetData[] => [
+const fractionalExpressions = (rows: number): BenchSheet[] => [
   {
     name: "Fr",
     data: rowNumbers(rows).map((r) => [
@@ -131,7 +137,7 @@ const fractionalExpressions = (rows: number): SheetData[] => [
 
 /** SUMPRODUCT over expressions of full-height columns on a sheet with a circular reference: the last row
  *  holds one such SUMPRODUCT inside its own range, and another sheet reads the first. */
-const loopedExpressions = (rows: number): SheetData[] => [
+const loopedExpressions = (rows: number): BenchSheet[] => [
   {
     name: "Lp",
     data: rowNumbers(rows).map((r) => [
@@ -144,7 +150,7 @@ const loopedExpressions = (rows: number): SheetData[] => [
 ];
 
 /** FILTERs over full columns keeping only rows above the sheet's end: the filtered rows spilled, summed and counted. */
-const filteredColumns = (rows: number): SheetData[] => [
+const filteredColumns = (rows: number): BenchSheet[] => [
   {
     name: "F",
     data: rowNumbers(rows).map((r) => [
@@ -158,7 +164,7 @@ const filteredColumns = (rows: number): SheetData[] => [
 ];
 
 /** Whole-column references on another sheet, read for their size, at one place, and summed, per row. */
-const wholeColumns = (rows: number): SheetData[] => [
+const wholeColumns = (rows: number): BenchSheet[] => [
   { name: "W", data: rowNumbers(rows).map((r) => [r, (r * VALUE_STEP) % VALUE_MODULUS]) },
   {
     name: "R",
@@ -171,7 +177,7 @@ const wholeColumns = (rows: number): SheetData[] => [
   },
 ];
 
-const SHAPES: Record<string, (rows: number) => SheetData[]> = {
+const SHAPES: Record<string, (rows: number) => BenchSheet[]> = {
   columnFormulas,
   lookups,
   criteriaPerRow,

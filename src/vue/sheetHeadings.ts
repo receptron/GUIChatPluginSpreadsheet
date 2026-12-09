@@ -43,6 +43,14 @@ export function columnFromHeadingId(id: string): number | null {
   return letters ? columnToIndex(letters) : null;
 }
 
+const ROW_HEADING_ID = new RegExp(`^${CELL_ID_PREFIX}row-([1-9]\\d*)$`);
+
+/** The 0-based row a row number's id names, or null for any other id. */
+export function rowFromHeadingId(id: string): number | null {
+  const number = ROW_HEADING_ID.exec(id)?.[1];
+  return number ? Number(number) - 1 : null;
+}
+
 /** The column index a heading control's attribute holds (a filter button's, a resize handle's), or null
  *  for anything that is not a whole number. */
 export function columnIndexFromAttribute(attribute: string | null): number | null {

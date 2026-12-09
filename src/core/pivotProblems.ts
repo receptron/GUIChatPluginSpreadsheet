@@ -3,38 +3,17 @@
 // fields its source's header row does not name, and, when no such reason can be told from the stored
 // cells, one whose anchor calculates to an error. The card shows only an error or nothing for them.
 
-import { normalizeData, parseRangeBounds } from "../engine";
 import { errorCodeOf } from "../engine/spreadsheet-errors";
-import { isEmptyCell } from "../engine/cellEmpty";
-import { isRecord } from "../engine/guards";
+import { normalizeData } from "../engine";
 import { anchorIsFree } from "../engine/pivotAnchors";
 import { readPivotTables, type PivotTable } from "../engine/pivotTables";
-import { sheetNameMatching } from "../engine/sheetNames";
-import { splitSheetReference } from "../engine/sheetReference";
 import { cellIdentity } from "../engine/functions/array-functions-math";
 import { ERROR_SAMPLES } from "./calculationErrors";
+import { sourceSheet, storedHeader } from "./pivotSourceHeader";
 import { sampleList, type StyleProblems } from "./styleProblems";
+import { cutText } from "./cutText";
+import { listedFew } from "./listedFew";
 import type { SpreadsheetSheet } from "./types";
-
-/** The sheet `pivot`'s source lies on, or undefined when it names a sheet the workbook lacks. */
-function sourceSheet(pivot: PivotTable, sheets: readonly SpreadsheetSheet[], ownSheet: string): SpreadsheetSheet | undefined {
-  const qualified = splitSheetReference(pivot.source);
-  const names = sheets.map((sheet) => sheet.name);
-  const name = qualified ? sheetNameMatching(names, qualified.sheetName) : ownSheet;
-  return sheets.find((each) => each.name === name);
-}
-
-/** The header row's stored values, or null when it cannot be told from them: a formula, or no such sheet. */
-function storedHeader(pivot: PivotTable, sheets: readonly SpreadsheetSheet[], ownSheet: string): unknown[] | null {
-  const bounds = parseRangeBounds(splitSheetReference(pivot.source)?.ref ?? pivot.source);
-  const sheet = sourceSheet(pivot, sheets, ownSheet);
-  if (bounds === null || sheet === undefined) return null;
-  const row = normalizeData(sheet.data)[bounds.startRow - 1] ?? [];
-  const cells = Array.from({ length: bounds.endCol - bounds.startCol + 1 }, (_, offset): unknown => row[bounds.startCol + offset]);
-  const values = cells.map((cell) => (isRecord(cell) ? cell["v"] : cell));
-  const unreadable = values.every((_, index) => isEmptyCell(cells[index])) || values.some((value) => typeof value === "string" && value.startsWith("="));
-  return unreadable ? null : values;
-}
 
 /** The fields `pivot` names that its header row does not hold. */
 function missingFields(pivot: PivotTable, header: readonly unknown[]): string[] {
@@ -51,10 +30,15 @@ const NOTHING_CALCULATED: PivotAnchorValue = () => undefined;
 function storedProblem(pivot: PivotTable, earlier: readonly PivotTable[], sheet: SpreadsheetSheet, sheets: readonly SpreadsheetSheet[]): string | null {
   if (earlier.some((each) => each.at === pivot.at)) return `an earlier pivot is drawn at ${pivot.at}, so this one is not`;
   if (!anchorIsFree(normalizeData(sheet.data), pivot)) return `${pivot.at} holds something, so the pivot is not drawn`;
-  if (sourceSheet(pivot, sheets, sheet.name) === undefined) return `${pivot.source} names a sheet the workbook does not have`;
+  if (sourceSheet(pivot, sheets, sheet.name) === undefined) return `${cutText(pivot.source)} names a sheet the workbook does not have`;
   const header = storedHeader(pivot, sheets, sheet.name);
   const missing = header === null ? [] : missingFields(pivot, header);
-  return missing.length === 0 ? null : `${pivot.source}'s header row has no field ${missing.map((field) => `"${field}"`).join(", ")}`;
+  return missing.length === 0
+    ? null
+    : `${cutText(pivot.source)}'s header row has no field ${listedFew(
+        missing.map((field) => `"${cutText(field)}"`),
+        ", ",
+      )}`;
 }
 
 /** The problems of one sheet's pivots, each `pivot 2: …` or `pivot at H2: …`. */
@@ -68,7 +52,7 @@ function sheetPivotProblems(sheets: SpreadsheetSheet[], index: number, anchorVal
     const problem = stored ?? (error === null ? null : `it draws ${error}`);
     return problem === null ? [] : [`pivot at ${pivot.at}: ${problem}`];
   });
-  return [...problems, ...placed].map((problem) => `${sheet.name}: ${problem}`);
+  return [...problems, ...placed].map((problem) => `${cutText(sheet.name)}: ${problem}`);
 }
 
 /** Every problem of the workbook's pivots, sheet by sheet: `S: pivot 2: "rows" must list …`. */
