@@ -109,7 +109,7 @@ describe("xlsxBytes with sheet protection", () => {
   });
 });
 
-const seed = Number(process.env.XLSX_PROTECTION_SEED ?? Date.now() % 1_000_000);
+const seed = Number(process.env["XLSX_PROTECTION_SEED"] ?? Date.now() % 1_000_000);
 const CASES = 40;
 const ROWS = 5;
 const COLS = 4;

@@ -59,7 +59,7 @@ describe("the Conditional Formats sample downloaded", () => {
   it("writes its rules into the sheet and keeps its values readable", () => {
     const sample = samples.find((each) => each.name === "Conditional Formats");
     assert.ok(sample);
-    const bytes = xlsxBytes(sample.args.sheets, { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false });
+    const bytes = xlsxBytes(sample.args["sheets"], { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false });
     const workbook = XLSX.read(bytes, { type: "array" });
     assert.equal(workbook.Sheets["Stores"]?.["C2"]?.v, 910);
     const cfb = XLSX.CFB.read(bytes, { type: "array" });

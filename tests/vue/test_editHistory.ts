@@ -52,7 +52,7 @@ describe("undoStep and redoStep", () => {
 // Generated: a workbook, a run of cell edits recorded as the View records them, then stepping.
 const GENERATED_RUNS = 200;
 const EDITS_PER_RUN = 12;
-const baseSeed = Number(process.env.EDIT_HISTORY_SEED ?? Date.now() % 1_000_000);
+const baseSeed = Number(process.env["EDIT_HISTORY_SEED"] ?? Date.now() % 1_000_000);
 
 const CELLS: readonly StorableCell[] = [null, 0, 1, -2.5, "", "a", "A", "=A1+1", true, false, { v: 1 }, { v: 1, f: "0%" }, { v: "x", s: { bold: true } }, {}];
 

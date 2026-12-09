@@ -106,7 +106,7 @@ describe("readCellStyle", () => {
   });
 });
 
-const seed = Number(process.env.CELL_STYLE_SEED ?? Date.now() % 1_000_000);
+const seed = Number(process.env["CELL_STYLE_SEED"] ?? Date.now() % 1_000_000);
 const CASES = 400;
 
 /** A style written as a tool call could write it, and the style it should read as. */

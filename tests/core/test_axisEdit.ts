@@ -123,7 +123,7 @@ const insertedPlace = (row: number, col: number, insert: SheetAxisChange): [numb
   return insert.axis === "row" ? [moved(row), col] : [row, moved(col)];
 };
 
-const baseSeed = Number(process.env.AXIS_EDIT_SEED ?? Date.now() % 1_000_000);
+const baseSeed = Number(process.env["AXIS_EDIT_SEED"] ?? Date.now() % 1_000_000);
 
 describe(`withAxisChange over generated workbooks (seed ${baseSeed})`, () => {
   it("gives back every cell after inserting rows or columns and deleting the same ones", () => {

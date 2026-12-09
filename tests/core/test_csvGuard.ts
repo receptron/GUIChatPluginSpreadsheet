@@ -33,7 +33,7 @@ describe("unguardedCsvText", () => {
 });
 
 const PIECES = ["'", "=", "+", "-", "@", "\t", "\r", "a", " ", "1", "\n"];
-const baseSeed = Number(process.env.CSV_SEED ?? Date.now() % 1_000_000);
+const baseSeed = Number(process.env["CSV_SEED"] ?? Date.now() % 1_000_000);
 
 describe(`guarded text reads back as itself (seed ${baseSeed})`, () => {
   it("for generated texts", () => {

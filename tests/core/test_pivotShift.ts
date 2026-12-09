@@ -143,7 +143,7 @@ describe("withAxisChange, withSheetRenamed and withSheetDeleted with pivots", ()
 
 const ROUNDS = 40;
 const SPAN = 6;
-const baseSeed = Number(process.env.PIVOT_SHIFT_SEED ?? Date.now() % 1_000_000);
+const baseSeed = Number(process.env["PIVOT_SHIFT_SEED"] ?? Date.now() % 1_000_000);
 
 const between = (random: Random, low: number, high: number): number => low + Math.floor(random() * (high - low + 1));
 const SOURCE_COLS = SALES[0]?.length ?? 0;

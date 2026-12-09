@@ -256,7 +256,7 @@ const POOL: StorableCell[] = [
   { v: '="a"' },
   { v: "" },
 ];
-const DUP_SEED = Number(process.env.DUP_SEED ?? Date.now() % 1_000_000);
+const DUP_SEED = Number(process.env["DUP_SEED"] ?? Date.now() % 1_000_000);
 
 describe(`the rows the profile calls duplicates are the ones DROPDUPLICATES drops, empty rows apart (seed ${DUP_SEED})`, () => {
   it("for generated tables", () => {

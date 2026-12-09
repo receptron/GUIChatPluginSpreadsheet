@@ -133,7 +133,7 @@ describe("the reply", () => {
   });
 });
 
-const baseSeed = Number(process.env.DEPENDENTS_SEED ?? Date.now() % 1_000_000);
+const baseSeed = Number(process.env["DEPENDENTS_SEED"] ?? Date.now() % 1_000_000);
 
 describe(`every formula that reaches the cell through others is listed, and nothing else (seed ${baseSeed})`, () => {
   it("for generated chains of formulas over a column of numbers", () => {

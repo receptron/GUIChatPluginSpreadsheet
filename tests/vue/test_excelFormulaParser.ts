@@ -8,7 +8,7 @@ import { expression } from "./formulaAstGenerator.js";
 import { pick, seededRandom } from "../engine/seededRandom.js";
 import { formulaTokens } from "../../src/engine/formulaTokens.js";
 
-const SEED = Number(process.env.FORMULA_AST_SEED ?? Date.now() % 100000);
+const SEED = Number(process.env["FORMULA_AST_SEED"] ?? Date.now() % 100000);
 const GENERATED_TREES = 3000;
 const GENERATED_GARBAGE = 3000;
 const LONG_RUN = 20000;

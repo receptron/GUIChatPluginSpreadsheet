@@ -147,7 +147,7 @@ describe("withFilterButtons", () => {
 });
 
 describe("hiddenRowsOf and withoutRows, generated sheets", () => {
-  const SEED = Number(process.env.SEED ?? Date.now() % 1_000_000);
+  const SEED = Number(process.env["SEED"] ?? Date.now() % 1_000_000);
   const ROUNDS = 300;
   const MAX_ROWS = 12;
   const MAX_COLS = 3;

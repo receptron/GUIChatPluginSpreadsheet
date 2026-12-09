@@ -102,7 +102,7 @@ describe("errorOrigins", () => {
   });
 });
 
-const baseSeed = Number(process.env.ORIGINS_SEED ?? Date.now() % 1_000_000);
+const baseSeed = Number(process.env["ORIGINS_SEED"] ?? Date.now() % 1_000_000);
 
 describe(`generated chains (seed ${baseSeed})`, () => {
   it("each cell's origin is the head of its chain", () => {
@@ -155,7 +155,7 @@ describe("errorOriginOf", () => {
   const COLUMNS = ["A", "B", "C", "D"];
   const ROWS = 4;
   const ROUNDS = 500;
-  const seed = Number(process.env.ORIGINS_SEED ?? Date.now() % 1_000_000);
+  const seed = Number(process.env["ORIGINS_SEED"] ?? Date.now() % 1_000_000);
 
   const randomCells = (random: () => number): ErrorCell[] => {
     const reference = (): string => `${random() < 0.3 ? `${pick(random, SHEETS)}!` : ""}${pick(random, COLUMNS)}${1 + Math.floor(random() * ROWS)}`;

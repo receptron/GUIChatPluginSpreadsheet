@@ -63,7 +63,7 @@ describe("sheetProblem names", () => {
   rejected.forEach(([label, sheet, expected]) => it(label, () => assert.equal(sheetProblem(sheet, 1), expected)));
 });
 
-const baseSeed = Number(process.env.SHEET_PROBLEM_SEED ?? Date.now() % 1_000_000);
+const baseSeed = Number(process.env["SHEET_PROBLEM_SEED"] ?? Date.now() % 1_000_000);
 const GENERATED_SHEETS = 3000;
 const MAX_ROWS = 3;
 const MAX_CELLS = 3;
