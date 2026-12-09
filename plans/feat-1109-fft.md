@@ -34,6 +34,9 @@ The input is read the same way: each cell a number or complex text the IM functi
 - A part at or below n·ε times the largest part of the answer is answered as 0: it is the
   transform's own rounding, and without this `IFFT(FFT(x))` of a real x would read `1-8.9E-17i`.
   A part past the largest number keeps the floor at 0, so the overflow answers `#NUM!`.
+- A series far from 1 (past 2^±240) is transformed brought near 1 by a power of two and shifted
+  back (exact; the transform is linear), so a subnormal series keeps its digits through Bluestein's
+  chirps.
 - One cell is read as a column (the ToolPak lays its answer down a column).
 
 ## Periodogram
@@ -48,9 +51,11 @@ It answers n//2 + 1 rows of two columns, the frequency k·fs/n and the power.
 - Either way every bin but the zero frequency and (n even) the Nyquist one is doubled, to fold the
   negative frequencies in.
 - `detrend` "constant" (default), "linear" (the least-squares line on the index taken off) or "none".
-  The trend is taken off the series brought near 1 by a power of two (exact) and shifted back, so a
-  series near the largest number whose detrended power is finite is not `#NUM!` (scipy overflows in
-  its own arithmetic there, answering inf for a constant `[1E200, 1E200]`; the engine answers 0).
+- The series is worked brought near 1 by a power of two, its trend taken off and transformed there,
+  and each power is |Xₖ|² divided by n and by fs's mantissa (or n), then shifted by a power of two,
+  so no step overflows or underflows where the power itself is finite: `[1E200, -1E200]` at fs 1E100
+  is 2E300, as scipy, and a constant `[1E200, 1E200]` with linear detrend is 0 (scipy overflows in
+  its own least squares there and answers inf). The frequency is (k/n)·fs.
 
 ## Errors
 
