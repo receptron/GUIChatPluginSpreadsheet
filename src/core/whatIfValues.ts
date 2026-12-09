@@ -7,12 +7,12 @@ import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions
 import { cellName } from "./explainText";
 import { withCellValue } from "../engine/sourceCell";
 import { calculatedWorkbook, enteredAt, formulaIn, isBlankStored, type NamedCell, type Workbook } from "./workbookCells";
-import type { SpreadsheetSheet } from "./types";
+import type { SpreadsheetCellValue, SpreadsheetSheet } from "./types";
 
-/** A number to write into one cell. */
+/** A value to write into one cell. */
 export interface CellValue {
   cell: NamedCell;
-  value: number;
+  value: SpreadsheetCellValue;
 }
 
 /** A cell's name with its sheet's always: `Inputs!B1`. */
@@ -31,7 +31,7 @@ export function changingCellProblem(workbook: Workbook, cell: NamedCell, changer
 }
 
 /** The sheets with one cell's value replaced by `x`, every other sheet and row shared. */
-function withValue(sheets: SheetData[], cell: NamedCell, x: number): SheetData[] {
+function withValue(sheets: SheetData[], cell: NamedCell, x: SpreadsheetCellValue): SheetData[] {
   return sheets.map((sheet, index) => {
     if (index !== cell.sheet) return sheet;
     const data = Array.from({ length: Math.max(sheet.data.length, cell.row + 1) }, (_, row) => sheet.data[row] ?? []);

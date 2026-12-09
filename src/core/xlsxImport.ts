@@ -22,6 +22,7 @@ import { xlsxAutoFilterNote } from "./xlsxAutoFilterNote";
 import { withImportedSlicers } from "./xlsxSlicerImport";
 import { droppedAfterSlicers, xlsxSlicerNote } from "./xlsxSlicerNote";
 import { splitPanesNote, withImportedLayout } from "./xlsxLayoutImport";
+import { withImportedScenarios } from "./xlsxScenarioImport";
 import type { SpreadsheetSheet } from "./types";
 
 /** The largest .xlsx file opened, in megabytes. */
@@ -147,7 +148,7 @@ export async function openedWorkbook(request: unknown, artifacts: FileOps | null
   const imported = importedWithTables(workbook, partText);
   const { report } = imported;
   const cutShort = new Set(report.sheets.filter((sheet) => sheet.rows < sheet.totalRows).map((sheet) => sheet.name));
-  const kept = withImportedProtection(withImportedDataTables(imported.sheets, partText), partText, cutShort);
+  const kept = withImportedProtection(withImportedScenarios(withImportedDataTables(imported.sheets, partText), partText), partText, cutShort);
   if (kept.sheets.length === 0) throw new Error(`${cutText(file)} has no worksheets to open`);
   const laidOut = withImportedLayout(kept.sheets, partText);
   const filtered = withImportedAutoFilters(laidOut.sheets, partText);

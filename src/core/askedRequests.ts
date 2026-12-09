@@ -1,10 +1,11 @@
-// What an agent asked about in explain, dependents, goalSeek, sensitivity and solve, read with one line for each part
+// What an agent asked about in explain, dependents, goalSeek, sensitivity, scenarioSummary and solve, read with one line for each part
 // that cannot be read: an agent reads silence as "nothing to report", so a malformed request is answered.
 
 import { isRecord } from "../engine/guards";
 import { cut } from "./explainText";
 import type { GoalSeekRequest } from "./goalSeekCells";
 import type { SensitivityInput, SensitivityRequest } from "./sensitivityCells";
+import type { ScenarioSummaryRequest } from "./scenarioSummary";
 import type { SolveRequest } from "./solveCells";
 import type { SolveGoal } from "./solver/solveProblem";
 
@@ -181,4 +182,41 @@ export function askedProblemsNote(problems: string[]): string {
   const more = problems.length - ASKED_PROBLEMS_LISTED;
   const tail = more > 0 ? [`- and ${more} more.`] : [];
   return `\nWhat was asked that could not be read, so it is not answered below:\n${[...listed, ...tail].join("\n")}`;
+}
+
+const SCENARIO_SUMMARY_SHAPE = '{ "sheet": "Model", "cells": ["Model!B5"], "scenarios": { "Best case": { "B2": 0.04 } } }';
+
+/** What is wrong with each field of one scenario summary entry; none when it can be run. */
+function scenarioSummaryFieldProblems(entry: Record<string, unknown>): string[] {
+  const [sheet, cells, scenarios] = [entry["sheet"], entry["cells"], entry["scenarios"]];
+  const sheetProblem = typeof sheet === "string" ? [] : [`"sheet" is ${describeValue(sheet)}, not a sheet name`];
+  const listed = Array.isArray(cells) && entriesOf(cells).every((cell) => typeof cell === "string");
+  const named = isAbsent(scenarios) || isRecord(scenarios) ? [] : [`"scenarios" is ${describeValue(scenarios)}, not an object of names and their values`];
+  return [...sheetProblem, ...(listed ? [] : [`"cells" is ${describeValue(cells)}, not a list of cell names`]), ...named];
+}
+
+/** The line for one scenario summary entry that cannot be run, or null when it can. */
+function scenarioSummaryEntryProblem(entry: unknown, index: number): string | null {
+  if (!isRecord(entry)) return `scenarioSummary entry ${index + 1} is ${describeValue(entry)}, not an object such as ${SCENARIO_SUMMARY_SHAPE}.`;
+  const problems = scenarioSummaryFieldProblems(entry);
+  return problems.length === 0 ? null : `scenarioSummary entry ${index + 1}: ${problems.join("; ")}.`;
+}
+
+/** A summary that can be run, read with only the fields it uses. */
+function scenarioSummaryRequest(entry: unknown): ScenarioSummaryRequest[] {
+  if (!isRecord(entry) || scenarioSummaryFieldProblems(entry).length > 0) return [];
+  const [sheet, cells, scenarios] = [entry["sheet"], entry["cells"], entry["scenarios"]];
+  const texts = Array.isArray(cells) ? cells.filter((cell): cell is string => typeof cell === "string") : [];
+  const given = isRecord(scenarios) ? { scenarios: Object.entries(scenarios).map(([name, values]) => ({ name, values })) } : {};
+  return typeof sheet === "string" ? [{ sheet, cells: texts, ...given }] : [];
+}
+
+/** The scenario summaries asked for: a list of { sheet, cells }. */
+export function askedScenarioSummaries(raw: unknown): Asked<ScenarioSummaryRequest> {
+  if (isAbsent(raw)) return { requests: [], problems: [] };
+  if (!Array.isArray(raw))
+    return { requests: [], problems: [`scenarioSummary must be a list such as [${SCENARIO_SUMMARY_SHAPE}], not ${describeValue(raw)}.`] };
+  const entries = entriesOf(raw);
+  const problems = entries.flatMap((entry, index) => scenarioSummaryEntryProblem(entry, index) ?? []);
+  return { requests: entries.flatMap(scenarioSummaryRequest), problems };
 }

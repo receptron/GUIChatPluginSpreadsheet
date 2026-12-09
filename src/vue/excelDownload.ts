@@ -32,6 +32,8 @@ import { readSheetLayout, type SheetLayout } from "../core/sheetLayout";
 import { columnInfos, withFrozenPane } from "./xlsxSheetLayout";
 import { rowLayout, defaultRowSpan, withDefaultRow } from "./xlsxDefaultRow";
 import { withDataTablesXml } from "./xlsxDataTables";
+import { withScenariosXml } from "./xlsxScenarios";
+import { readScenarios, type Scenario } from "../core/scenarios";
 import { plannedTables } from "../engine/dataTableFill";
 import type { DataTable } from "../engine/dataTables";
 import { sheetProtect, withUnlocked } from "./xlsxProtection";
@@ -231,7 +233,7 @@ function tableParts(workbook: XLSX.WorkBook, tables: readonly (readonly Table[])
   });
 }
 
-/** `sheets` written as .xlsx bytes, each cell in its style and unlocked or not (xlsxStyles.ts), each sheet's conditional formats (xlsxConditionalFormats.ts), data validation (xlsxValidations.ts), data tables (xlsxDataTables.ts), frozen panes (xlsxSheetLayout.ts), default rows (xlsxDefaultRow.ts) and tables (xlsxTables.ts). */
+/** `sheets` written as .xlsx bytes, each cell in its style and unlocked or not (xlsxStyles.ts), each sheet's conditional formats (xlsxConditionalFormats.ts), data validation (xlsxValidations.ts), data tables (xlsxDataTables.ts), scenarios (xlsxScenarios.ts), frozen panes (xlsxSheetLayout.ts), default rows (xlsxDefaultRow.ts) and tables (xlsxTables.ts). */
 export function xlsxBytes(sheets: SpreadsheetSheet[], kept: DownloadOptions): Uint8Array {
   const { workbook, tables: excelTables, filters } = excelWorkbook(sheets, withFiltersShown(sheets, kept), true);
   const parts = tableParts(workbook, excelTables);
@@ -245,9 +247,10 @@ export function xlsxBytes(sheets: SpreadsheetSheet[], kept: DownloadOptions): Ui
   const written: unknown = XLSX.write(workbook, { type: "array", bookType: "xlsx" });
   const bytes = written instanceof ArrayBuffer ? new Uint8Array(written) : new Uint8Array();
   const layouts = sheets.map((sheet) => readSheetLayout(sheet).layout);
+  const scenarios = sheets.map(scenariosOf);
   const iteration = workbookIterationSettings(sheets);
   return rewrittenPackage(bytes, (read) => {
-    const patched = stylePatch(read, styles, sheets.map(rulesOf), { tables, filters, layouts });
+    const patched = stylePatch(read, styles, sheets.map(rulesOf), { tables, filters, layouts, scenarios });
     const withParts = new Map([...patched, ...tablePartsPatch((path) => patched.get(path) ?? read(path), parts)]);
     return new Map([...withParts, ...iterationPatch((path) => withParts.get(path) ?? read(path), iteration)]);
   });
@@ -258,6 +261,9 @@ function iterationPatch(read: (path: string) => string | null, settings: Iterati
   const workbookXml = settings ? read(WORKBOOK_PATH) : null;
   return settings && workbookXml !== null ? [[WORKBOOK_PATH, withIterationCalcPr(workbookXml, settings)]] : [];
 }
+
+/** A sheet's scenarios that read (scenarios.ts). */
+const scenariosOf = (sheet: SpreadsheetSheet): Scenario[] => readScenarios(sheet.scenarios).scenarios;
 
 /** Each sheet's drawn data tables, in sheet order. */
 function drawnTables(sheets: SpreadsheetSheet[]): DataTable[][] {
@@ -284,23 +290,28 @@ function needsLayoutMarkup(sheet: SpreadsheetSheet): boolean {
 
 const sheetPath = (index: number): string => `xl/worksheets/sheet${index + 1}.xml`;
 
-/** What each sheet's part gains beyond styles and rules: its data tables' formulas, its filter's columns, and its layout's frozen pane and default row. */
+/** What each sheet's part gains beyond styles and rules: its data tables' formulas, its scenarios, its filter's columns, and its layout's frozen pane and default row. */
 interface SheetMarkup {
   tables: readonly (readonly DataTable[])[];
   filters: readonly (readonly ViewColumnFilter[])[];
   layouts: readonly SheetLayout[];
+  scenarios: readonly (readonly Scenario[])[];
 }
 
-/** The rewritten styles and sheet parts, read through `read`, each sheet with its data tables' formulas, filter columns and data validation. */
+/** A sheet part as SheetJS wrote it, with its data tables' formulas, its scenarios and its filter's columns. */
+const sheetMarkupXml = (sheetXml: string, index: number, { tables, filters, scenarios }: SheetMarkup): string =>
+  withFilterColumnsXml(withScenariosXml(withDataTablesXml(sheetXml, tables[index] ?? []), scenarios[index] ?? []), filters[index] ?? []);
+
+/** The rewritten styles and sheet parts, read through `read`, each sheet with its data tables' formulas, scenarios, filter columns and data validation. */
 function stylePatch(
   read: (path: string) => string | null,
   styles: readonly SheetStyles[],
   rules: readonly SheetRules[],
-  { tables, filters, layouts }: SheetMarkup,
+  markup: SheetMarkup,
 ): ReadonlyMap<string, string> {
   const stylesXml = read(STYLES_PATH);
   if (stylesXml === null) throw new Error(`The written workbook has no ${STYLES_PATH}`);
-  const sheetXmls = styles.map((_, index) => withFilterColumnsXml(withDataTablesXml(read(sheetPath(index)) ?? "", tables[index] ?? []), filters[index] ?? []));
+  const sheetXmls = styles.map((_, index) => sheetMarkupXml(read(sheetPath(index)) ?? "", index, markup));
   const styled = withCellStylesXml(stylesXml, sheetXmls, styles);
   const patched = withConditionalFormatsXml(
     styled.stylesXml,
@@ -308,7 +319,7 @@ function stylePatch(
     rules.map(({ formats }) => formats),
   );
   const validated = patched.sheetXmls.map((xml, index) => withValidationsXml(xml, rules[index]?.validations ?? []));
-  const sheetsXml = validated.map((xml, index) => layoutXml(xml, layouts[index]));
+  const sheetsXml = validated.map((xml, index) => layoutXml(xml, markup.layouts[index]));
   return new Map([[STYLES_PATH, patched.stylesXml], ...sheetsXml.map((xml, index): [string, string] => [sheetPath(index), xml])]);
 }
 
@@ -328,11 +339,13 @@ function saveBytes(bytes: Uint8Array, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url));
 }
 
-/** Whether a sheet has what SheetJS cannot write: cell styles, conditional formats, data tables, frozen panes, a default row or tables. */
+/** Whether a sheet has what SheetJS cannot write: cell styles, conditional formats, data tables, scenarios, frozen panes, a default row or tables. */
 const needsMarkupPatch = (sheets: SpreadsheetSheet[]): boolean =>
   sheets.some((sheet) => {
     const { formats, validations } = rulesOf(sheet);
-    return stylesOf(sheet, undefined).styled.size > 0 || formats.length > 0 || validations.length > 0 || needsLayoutMarkup(sheet);
+    return (
+      stylesOf(sheet, undefined).styled.size > 0 || formats.length > 0 || validations.length > 0 || needsLayoutMarkup(sheet) || scenariosOf(sheet).length > 0
+    );
   }) ||
   drawnTables(sheets).some((tables) => tables.length > 0) ||
   tableSetOf(engineSheetsOf(sheets)).tables.size > 0;
@@ -346,7 +359,7 @@ export function downloadWorkbook(sheets: SpreadsheetSheet[], title: string | und
   if (!sheets || sheets.length === 0) return;
   try {
     const filename = `${fileStem(title)}.xlsx`;
-    // A workbook without styles, conditional formats, unlocked cells, iterative calculation, data tables, frozen panes, data validation, tables or a filter is written by SheetJS alone, as it always was.
+    // A workbook without styles, conditional formats, unlocked cells, iterative calculation, data tables, scenarios, frozen panes, data validation, tables or a filter is written by SheetJS alone, as it always was.
     if (needsPatch(sheets, options)) saveBytes(xlsxBytes(sheets, options), filename);
     else XLSX.writeFile(workbookForExcel(sheets, options), filename);
   } catch (error) {

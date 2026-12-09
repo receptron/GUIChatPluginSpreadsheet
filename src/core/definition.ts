@@ -18,6 +18,7 @@ import { PROTECTION_SCHEMA } from "./protectionSchema";
 import { PIVOTS_SCHEMA } from "./pivotSchema";
 import { ITERATIVE_CALCULATION_SCHEMA } from "./iterationSchema";
 import { DATA_TABLES_SCHEMA } from "./dataTableSchema";
+import { SCENARIOS_SCHEMA } from "./scenarioSchema";
 
 export const TOOL_NAME = "presentSpreadsheet";
 
@@ -212,6 +213,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
             pivots: PIVOTS_SCHEMA,
             iterativeCalculation: ITERATIVE_CALCULATION_SCHEMA,
             dataTables: DATA_TABLES_SCHEMA,
+            scenarios: SCENARIOS_SCHEMA,
           },
           required: ["name"],
         },
@@ -332,6 +334,24 @@ export const TOOL_DEFINITION: ToolDefinition = {
             },
           },
           required: ["cells", "inputs"],
+        },
+      },
+      scenarioSummary: {
+        type: "array",
+        description:
+          'Optional. Scenario summaries, at most 3, as Excel\'s Scenario Summary: the result cells "cells" (at most 32) with the sheet\'s cells as they are, then with each scenario\'s values written in: the sheet\'s own "scenarios", or those given here by name, e.g. [{"sheet": "Model", "cells": ["Model!B5", "Model!B6"], "scenarios": {"Best case": {"B2": 0.04}, "Worst case": {"B2": 0.07}}}]. The workbook is not changed.',
+        items: {
+          type: "object",
+          properties: {
+            sheet: { type: "string", description: "The sheet whose scenarios to summarise." },
+            cells: { type: "array", items: { type: "string" }, description: 'The result cells, e.g. ["Model!B5"].' },
+            scenarios: {
+              type: "object",
+              description:
+                'Optional. Scenarios to summarise instead of the sheet\'s own: each name and its changing cells on the sheet with their values (numbers, text or true/false), e.g. {"Best case": {"B2": 0.04}}.',
+            },
+          },
+          required: ["sheet", "cells"],
         },
       },
       solve: {

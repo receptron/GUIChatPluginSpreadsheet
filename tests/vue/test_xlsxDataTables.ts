@@ -5,13 +5,11 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import "../../src/engine/functions/index.js";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
-import { xlsxBytes } from "../../src/vue/excelDownload.js";
 import { dataTableFormulaXml, withDataTablesXml } from "../../src/vue/xlsxDataTables.js";
 import { readDataTables, type DataTable } from "../../src/engine/dataTables.js";
 import { dataTablesInSheetXml, withImportedDataTables, worksheetParts } from "../../src/core/xlsxDataTableImport.js";
-import { executeSpreadsheet } from "../../src/core/plugin.js";
 import { calculatedWorkbook } from "../../src/core/workbookCells.js";
-import { bytesFiles, filesContext } from "../core/xlsxBooks.js";
+import { downloadedAndOpened } from "./xlsxReopened.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 
 const tableOf = (raw: Record<string, string>): DataTable => {
@@ -130,13 +128,7 @@ const PMT_SHEETS: SpreadsheetSheet[] = [
 
 describe("a data table downloaded and opened again", () => {
   it("is the same table, drawing the same values, a blank first result included", async () => {
-    const bytes = xlsxBytes(PMT_SHEETS, { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false });
-    const files = bytesFiles({ "book.xlsx": bytes });
-    await executeSpreadsheet(filesContext(files), { title: "t", xlsx: { file: "artifacts/book.xlsx" } });
-    const saved = [...files.store].find(([path]) => path.endsWith(".json"))?.[1];
-    const opened: unknown = JSON.parse(new TextDecoder().decode(saved));
-    assert.ok(Array.isArray(opened));
-    const sheets: SpreadsheetSheet[] = opened;
+    const sheets = await downloadedAndOpened(PMT_SHEETS);
     assert.deepEqual(
       sheets.map((sheet) => sheet.dataTables),
       PMT_SHEETS.map((sheet) => sheet.dataTables),

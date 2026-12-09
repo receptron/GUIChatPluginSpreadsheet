@@ -1,8 +1,8 @@
 // Rows or columns inserted into, or deleted from, one sheet of a workbook, as Excel does it: the
 // sheet's cells (values, formats and styles) move, cells in deleted rows or columns are gone, and
 // every formula and defined name on every sheet has its references to that sheet moved with them (referenceShift.ts), conditional
-// formats, notes, pivots, tables, data validation, unlocked ranges and the sheet's layout included (conditionalFormatShift.ts,
-// cellNoteShift.ts, pivotShift.ts, tableShift.ts, protectionShift.ts, sheetLayoutShift.ts), and filter views and slicers (filterViewShift.ts). A protected sheet refuses the
+// formats, notes, pivots, tables, data validation, scenarios, unlocked ranges and the sheet's layout included (conditionalFormatShift.ts,
+// cellNoteShift.ts, pivotShift.ts, tableShift.ts, scenarioShift.ts, protectionShift.ts, sheetLayoutShift.ts), and filter views and slicers (filterViewShift.ts). A protected sheet refuses the
 // change unless its protection allows it (protectedAxisChange.ts). Pure.
 
 import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
@@ -17,6 +17,7 @@ import { shiftedLayout } from "./sheetLayoutShift";
 import { arrayFormulaCut, withArrayFormulasShifted } from "./arrayFormulaShift";
 import { shiftedPivots } from "./pivotShift";
 import { shiftedDataTables } from "./dataTableShift";
+import { shiftedScenarios } from "./scenarioShift";
 import { withFilterViewsShifted } from "./filterViewShift";
 import { shiftedTables } from "./tableShift";
 import { shiftedProtection } from "./protectionShift";
@@ -75,7 +76,7 @@ function movedSheet(sheet: SpreadsheetSheet, change: SheetAxisChange): Spreadshe
   return withFilterViewsShifted(arrays, change);
 }
 
-/** A sheet's conditional formats, notes, pivots, data tables, Excel tables, data validation and unlocked ranges after `change`; one the sheet does not have stays absent. */
+/** A sheet's conditional formats, notes, pivots, data tables, Excel tables, data validation, scenarios and unlocked ranges after `change`; one the sheet does not have stays absent. */
 function withAsidesShifted(sheet: SpreadsheetSheet, home: FormulaHome, change: SheetAxisChange): SpreadsheetSheet {
   const formats = sheet.conditionalFormats === undefined ? {} : { conditionalFormats: shiftedConditionalFormats(sheet.conditionalFormats, home, change) };
   const notes = sheet.notes === undefined ? {} : { notes: shiftedNotes(sheet.notes, home, change) };
@@ -85,7 +86,8 @@ function withAsidesShifted(sheet: SpreadsheetSheet, home: FormulaHome, change: S
   const dataTables = sheet.dataTables === undefined ? {} : { dataTables: shiftedDataTables(sheet.dataTables, home, change) };
   const tables = Array.isArray(sheet.tables) ? { tables: shiftedTables(sheet.tables, home, change) } : {};
   const protection = sheet.protection === undefined ? {} : { protection: shiftedProtection(sheet.protection, home, change) };
-  return { ...sheet, ...formats, ...notes, ...pivots, ...dataTables, ...tables, ...validations, ...protection };
+  const scenarios = sheet.scenarios === undefined ? {} : { scenarios: shiftedScenarios(sheet.scenarios, home, change) };
+  return { ...sheet, ...formats, ...notes, ...pivots, ...dataTables, ...tables, ...validations, ...protection, ...scenarios };
 }
 
 /** The workbook after `change`, or why it cannot be made; `change.sheet` is the sheet as written (any case). */
