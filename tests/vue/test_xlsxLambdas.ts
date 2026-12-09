@@ -16,6 +16,7 @@ import { withoutTableNames } from "../../src/vue/xlsxTableNames.js";
 import { excelStoredFormulaWithTables } from "../../src/vue/xlsxTableFormulas.js";
 import { tableSetOf } from "../../src/engine/tables.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
+import { isRecord } from "../../src/engine/guards.js";
 import { sheet, type Written } from "../core/writtenSheet.js";
 import { readBook } from "../core/xlsxBooks.js";
 
@@ -218,7 +219,7 @@ describe("a download with named LAMBDAs read back through SheetJS and the import
       ["Hyp = =LAMBDA(a,b,SQRT(a^2+b^2))", "Double = =LAMBDA(x,x*2)", "Total = =LAMBDA(k,SUM(Data!$A$1:$A$3)*k+DOUBLE(k))", "Half = =LAMBDA(x,x/2)"],
     );
     assert.deepEqual(
-      reread[1]?.data[0]?.map((cell) => cell.v),
+      reread[1]?.data[0]?.map((cell) => (isRecord(cell) ? cell["v"] : cell)),
       ["=HALF(TOTAL(1))", "=DOUBLE(HYP(3,4))"],
     );
     assert.deepEqual(answers(reread), answers(sheets));

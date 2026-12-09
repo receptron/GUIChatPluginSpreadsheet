@@ -768,7 +768,7 @@ yarn dev
 # Build
 yarn build
 
-# Type check
+# Type check (src, demo, and tests through tsconfig.tests.json)
 yarn typecheck
 
 # Lint

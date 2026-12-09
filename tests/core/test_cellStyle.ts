@@ -109,6 +109,8 @@ describe("readCellStyle", () => {
 const seed = Number(process.env["CELL_STYLE_SEED"] ?? Date.now() % 1_000_000);
 const CASES = 400;
 
+const isHexColour = (text: string): text is `#${string}` => text.startsWith("#");
+
 /** A style written as a tool call could write it, and the style it should read as. */
 function writtenStyle(random: Random): { written: Record<string, unknown>; expected: CellStyle } {
   const written: Record<string, unknown> = {};
@@ -118,7 +120,8 @@ function writtenStyle(random: Random): { written: Record<string, unknown>; expec
   if (random() < 0.5) {
     const name = pick(random, COLOUR_NAMES);
     written["color"] = random() < 0.5 ? name.toUpperCase() : colourHex(name).toUpperCase();
-    expected.color = typeof written["color"] === "string" && written["color"].startsWith("#") ? colourHex(name) : name;
+    const hex = colourHex(name);
+    expected.color = typeof written["color"] === "string" && written["color"].startsWith("#") && isHexColour(hex) ? hex : name;
   }
   if (random() < 0.5) {
     const side = pick(random, BORDER_SIDES);

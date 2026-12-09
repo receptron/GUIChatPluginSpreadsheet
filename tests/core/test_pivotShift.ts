@@ -94,7 +94,7 @@ describe("pivotsAfterSheetChange", () => {
 
 // ---- through the workbook edits, calculated ----
 
-const cellsOf = (rows: readonly (readonly (string | number)[])[]): StorableCell[][] => rows.map((row) => row.map((value) => value));
+const cellsOf = (rows: readonly (readonly (string | number | boolean)[])[]): StorableCell[][] => rows.map((row) => row.map((value) => value));
 const book = (pivots: unknown, dataAt = 0): SpreadsheetSheet[] => [
   { name: "Data", data: [...Array.from({ length: dataAt }, (): StorableCell[] => []), ...cellsOf(SALES)] },
   { name: "P", data: [], pivots },

@@ -288,7 +288,7 @@ describe("the reply", () => {
       /\nData tables asked for:\n- Data table of Model!C1 over Inputs!B1 \(the workbook is unchanged\):\n {2}- Inputs!B1 = 0\.06: Model!C1 = "high"/,
     );
     assert.deepEqual(sheets, WORKBOOK);
-    assert.deepEqual(result.data.sheets, WORKBOOK);
+    assert.deepEqual(result.data?.sheets, WORKBOOK);
     const plain = await executeSpreadsheet({}, { title: "T", sheets: structuredClone(WORKBOOK) });
     assert.doesNotMatch(plain.message, /Data table/);
   });

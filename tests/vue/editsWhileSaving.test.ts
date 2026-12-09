@@ -50,7 +50,8 @@ describe("a change made while a cell edit is still saving", () => {
     await pivots.apply(addSales);
     await settle();
     expect(cellC1(host.file.sheets)).toEqual({ v: "note" });
-    expect(host.file.sheets[0]?.pivots?.[0]).toMatchObject({ values: [{ field: "Sales" }, { field: "Sales" }] });
+    const written = host.file.sheets[0]?.pivots;
+    expect(Array.isArray(written) ? written[0] : written).toMatchObject({ values: [{ field: "Sales" }, { field: "Sales" }] });
   });
   it("keeps the cell edit under a tab rename and a tab added", async () => {
     const { host, tabs, typeIntoC1 } = await openCard();

@@ -230,10 +230,11 @@ describe("typed numbers in a locale's marks", () => {
 
   it("leave a sheet as it is under marks the formula language already reads", () => {
     const data: StorableCell[][] = [["1.234,5", "1,200"]];
-    [
+    const formats: CsvNumberFormat[] = [
       { decimal: ".", thousands: "," },
       { decimal: ".", thousands: null },
-    ].forEach((format) => {
+    ];
+    formats.forEach((format) => {
       assert.equal(readsAsFormulaMarks(format), true);
       assert.equal(withLocaleNumbers(data, format), data);
     });
@@ -396,10 +397,8 @@ describe("a tool call's settings", () => {
   });
 
   it("leave a CSV's own decimal and thousands in charge", async () => {
-    const result = await executeSpreadsheet(
-      {},
-      { title: "T", settings: { locale: "de-DE" }, sheets: [{ name: "C", csv: { text: "x\n1.5\n", decimal: "." } }] },
-    );
+    const csv = { text: "x\n1.5\n", decimal: "." };
+    const result = await executeSpreadsheet({}, { title: "T", settings: { locale: "de-DE" }, sheets: [{ name: "C", csv }] });
     assert.deepEqual(sheetsOf(result.data?.sheets)[0]?.data[1], [{ v: 1.5 }]);
   });
 

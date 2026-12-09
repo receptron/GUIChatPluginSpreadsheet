@@ -8,6 +8,7 @@ import { cellStyles } from "../../src/vue/styledCells.js";
 import { cellIdOf } from "../../src/vue/sheetHeadings.js";
 import { xlsxBytes } from "../../src/vue/excelDownload.js";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import { readSheets } from "../../src/core/sheetGuards.js";
 
 describe("mergedLook", () => {
   it("lays a rule's fill, colour, bold and italic over the cell's style, keeping its alignment and borders", () => {
@@ -59,7 +60,9 @@ describe("the Conditional Formats sample downloaded", () => {
   it("writes its rules into the sheet and keeps its values readable", () => {
     const sample = samples.find((each) => each.name === "Conditional Formats");
     assert.ok(sample);
-    const bytes = xlsxBytes(sample.args["sheets"], { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false });
+    const sheets = readSheets(sample.args["sheets"]);
+    assert.ok(sheets);
+    const bytes = xlsxBytes(sheets, { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false });
     const workbook = XLSX.read(bytes, { type: "array" });
     assert.equal(workbook.Sheets["Stores"]?.["C2"]?.v, 910);
     const cfb = XLSX.CFB.read(bytes, { type: "array" });

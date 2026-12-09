@@ -119,7 +119,7 @@ describe(`formulaParts over generated calls (seed ${baseSeed})`, () => {
   it("gives the same parts whichever form each reference argument is written in", () => {
     const random = seededRandom(baseSeed);
     Array.from({ length: CASES }).forEach(() => {
-      const slots = Array.from({ length: 1 + Math.floor(random() * 4) }, () =>
+      const slots = Array.from({ length: 1 + Math.floor(random() * 4) }, (): { area: string } | { calculation: string } =>
         random() < 0.5 ? { area: pick(random, AREAS) } : { calculation: pick(random, CALCULATIONS) },
       );
       const written = (form: (area: string) => string): string =>

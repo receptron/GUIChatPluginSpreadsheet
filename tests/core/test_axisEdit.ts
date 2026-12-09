@@ -9,6 +9,7 @@ import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.ts";
 import { indexToColumn } from "../../src/engine/parser.ts";
 import type { SheetAxisChange } from "../../src/engine/referenceShift.ts";
 import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.ts";
+import { readSheets } from "../../src/core/sheetGuards.ts";
 import { pick, seededRandom, type Random } from "../engine/seededRandom.ts";
 
 const sheetsOrProblem = (sheets: SpreadsheetSheet[], change: SheetAxisChange): SpreadsheetSheet[] => {
@@ -187,7 +188,8 @@ describe("withAxisChange and defined names", () => {
 
   it("keeps a stored entry that is no name as it is", () => {
     const stored: unknown = [{ name: "Bad", refersTo: 3 }, "loose", { name: "Rate", refersTo: "=A1" }];
-    const book = [{ name: "S", data: [[1]], names: stored }];
+    const book = readSheets([{ name: "S", data: [[1]], names: stored }]);
+    assert.ok(book);
     const moved = sheetsOrProblem(book, change("S", "row", "insert", 1));
     assert.deepEqual(moved[0]?.names, [{ name: "Bad", refersTo: 3 }, "loose", { name: "Rate", refersTo: "=A2" }]);
   });

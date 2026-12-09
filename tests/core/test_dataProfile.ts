@@ -172,7 +172,7 @@ describe("dataProfileNote", () => {
   });
 
   it("stays within its length for one sheet of long columns, cutting columns and naming them", () => {
-    const rows = [Array.from({ length: PROFILE_COLUMNS }, (_, col) => ({ v: long("Header", col) }))].concat(
+    const rows = [Array.from({ length: PROFILE_COLUMNS }, (_, col): { v: string | number } => ({ v: long("Header", col) }))].concat(
       Array.from({ length: 3 }, (_, row) => Array.from({ length: PROFILE_COLUMNS }, (_cell, col) => ({ v: row === 0 ? col : long(`Value ${row}`, col) }))),
     );
     const note = dataProfileNote(profileOf([sheet(rows)]));

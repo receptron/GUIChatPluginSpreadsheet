@@ -128,7 +128,8 @@ describe("the reply", () => {
     assert.match(result.message, /\nThe cells asked about:\n- Summary!B1 = 11, from =A1\/2\. /);
     assert.match(result.message, /\nThe cells that read the cells asked about:\n- Cells that read Data!B1 \(6 in all\): Summary!A1 = 22, /);
     assert.deepEqual(sheets, WORKBOOK);
-    const plain = await executeSpreadsheet({}, { title: "T", sheets: structuredClone(WORKBOOK), dependents: "Data!B1" });
+    const notAList: Record<string, unknown> = { dependents: "Data!B1" };
+    const plain = await executeSpreadsheet({}, { title: "T", sheets: structuredClone(WORKBOOK), ...notAList });
     assert.doesNotMatch(plain.message, /cells that read/);
   });
 });

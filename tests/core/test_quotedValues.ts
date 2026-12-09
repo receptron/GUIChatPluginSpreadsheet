@@ -9,6 +9,7 @@ import { hostContext, memoryFiles } from "./memoryFiles.js";
 import { executeSpreadsheetDispatch } from "../../src/core/dispatch.js";
 import { pluginCore } from "../../src/core/plugin.js";
 import type { SpreadsheetEditArgs } from "../../src/core/types.js";
+import type { ToolContext } from "gui-chat-protocol";
 
 // A reply quotes back what was written, so a long value written anywhere must not make it long.
 const LONG_LENGTH = 5_000;
@@ -90,7 +91,7 @@ const THROWS: [string, Record<string, unknown>][] = [
   ["an xlsx file under artifacts", { xlsx: { file: `artifacts/${LONG}.xlsx` } }],
 ];
 
-const CONTEXTS: [string, () => unknown][] = [
+const CONTEXTS: [string, () => ToolContext][] = [
   ["inline", () => ({})],
   ["with files.artifacts", () => hostContext(memoryFiles())],
 ];

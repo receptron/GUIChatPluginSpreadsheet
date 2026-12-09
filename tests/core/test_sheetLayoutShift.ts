@@ -16,6 +16,8 @@ const rowChange = (kind: "insert" | "delete", at: number, count = 1): SheetAxisC
 const columnChange = (kind: "insert" | "delete", at: number, count = 1): SheetAxisChange => ({ sheet: "S", axis: "column", kind, at, count });
 const sheetWith = (layout: Pick<SpreadsheetSheet, "columns" | "rows" | "freeze">): SpreadsheetSheet => ({ name: "S", data: [[1]], ...layout });
 
+const isList = (value: unknown): value is readonly unknown[] => Array.isArray(value);
+
 describe("shiftedLayout: rows and columns entries", () => {
   it("moves an entry below an insert, widens one the insert falls inside, and leaves one above it", () => {
     const rows = [
@@ -81,7 +83,8 @@ describe("shiftedLayout: rows and columns entries", () => {
 
   it("keeps an entry the change does not move exactly as written", () => {
     const entry = { row: 2, hidden: true, note: "kept" };
-    assert.equal(shiftedLayout(sheetWith({ rows: [entry] }), rowChange("insert", 5)).rows?.[0], entry);
+    const { rows } = shiftedLayout(sheetWith({ rows: [entry] }), rowChange("insert", 5));
+    assert.equal(isList(rows) ? rows[0] : rows, entry);
   });
 
   it("adds no layout field to a sheet without one", () => {

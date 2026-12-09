@@ -8,7 +8,7 @@ import "../../src/engine/functions/index.js";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
 import { xlsxBytes } from "../../src/vue/excelDownload.js";
 import { rewrittenPackage } from "../../src/vue/xlsxPackage.js";
-import type { SpreadsheetSheet } from "../../src/core/types.js";
+import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.js";
 import { protectionOf } from "../../src/core/sheetProtection.js";
 import { mayEditCell } from "../../src/core/editableCell.js";
 import { BORDER_LINES, BORDER_SIDES } from "../../src/core/cellStyle.js";
@@ -124,7 +124,7 @@ function generatedStyle(random: Random): Record<string, unknown> | undefined {
   };
 }
 
-function generatedCell(random: Random): unknown {
+function generatedCell(random: Random): StorableCell {
   const value = random() < 0.3 ? null : random() < 0.5 ? Math.round(random() * 100) : "t";
   const style = generatedStyle(random);
   const format = random() < 0.3 ? { f: "0.00%" } : {};
