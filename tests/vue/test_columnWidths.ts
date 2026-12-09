@@ -1,14 +1,15 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import * as XLSX from "xlsx";
 import {
   DEFAULT_COLUMN_WIDTH_PX,
   MAX_COLUMN_WIDTH_PX,
   MIN_COLUMN_WIDTH_PX,
   clampWidth,
   headingColumns,
+  storedWidthsChanged,
   widthOf,
   widthsAtDragStart,
+  widthsFromStored,
   withColumnWidths,
   withNaturalWidth,
   withResizeHandles,
@@ -17,9 +18,8 @@ import {
 } from "../../src/vue/columnWidths.js";
 import { withFilterButtons, NO_FILTER } from "../../src/vue/filterView.js";
 import { withSortMark } from "../../src/vue/sortView.js";
-import { TABLE_ID, withHeadings } from "../../src/vue/sheetHeadings.js";
+import { renderedSheet as render } from "./renderedSheet.js";
 
-const render = (values: unknown[][]): string => withHeadings(XLSX.utils.sheet_to_html(XLSX.utils.aoa_to_sheet(values), { id: TABLE_ID, editable: false }));
 const table = render([
   ["h", "k", "m"],
   ["a", 1, 2],
@@ -92,6 +92,29 @@ describe("widthsAtDragStart", () => {
   it("keeps widths already set, ignoring a new measurement", () => {
     const sheet = withWidth(started(), 1, 300);
     assert.equal(widthsAtDragStart(sheet, { corner: 1, columns: new Map([[1, 5]]) }), sheet);
+  });
+});
+
+describe("widthsFromStored", () => {
+  it("gives the stored columns their widths and the others their measured ones, measured widths staying natural", () => {
+    const sheet = widthsFromStored(
+      measured,
+      new Map([
+        [1, 200],
+        [7, 90],
+      ]),
+    );
+    assert.deepEqual(
+      [...sheet.widths],
+      [
+        [0, 80],
+        [1, 200],
+        [2, 64],
+        [7, 90],
+      ],
+    );
+    assert.deepEqual([...sheet.natural], [...started().natural]);
+    assert.equal(sheet.corner, 36);
   });
 });
 
@@ -184,5 +207,21 @@ describe("withResizeHandles", () => {
     assert.ok(html.includes('<th class="ss-corner"></th>'));
     assert.ok(html.includes('id="spreadsheet-table-row-1">1</th>'));
     assert.equal(withResizeHandles("<table></table>"), "<table></table>");
+  });
+});
+
+describe("storedWidthsChanged", () => {
+  const B_WIDE = JSON.stringify([[1, 140]]);
+  const NONE = JSON.stringify([]);
+  it("takes widths afresh when the sheet shown comes to store others", () => {
+    assert.equal(storedWidthsChanged(B_WIDE, NONE, false), true);
+    assert.equal(storedWidthsChanged(undefined, B_WIDE, false), true);
+  });
+  it("takes them afresh on a switch to a sheet that stores other widths than when last shown, as an undo does", () => {
+    assert.equal(storedWidthsChanged(B_WIDE, NONE, true), true);
+  });
+  it("keeps them on a switch to a sheet storing what it did, or never shown before", () => {
+    assert.equal(storedWidthsChanged(B_WIDE, B_WIDE, true), false);
+    assert.equal(storedWidthsChanged(undefined, NONE, true), false);
   });
 });

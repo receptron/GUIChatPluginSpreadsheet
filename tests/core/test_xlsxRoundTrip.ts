@@ -8,9 +8,10 @@ import { samples } from "../../src/core/samples.js";
 import { readSheets } from "../../src/core/sheetGuards.js";
 import { blockText, withWorkbookMerges } from "../../src/core/mergedCells.js";
 import { workbookImport } from "../../src/core/xlsxWorkbook.js";
+import { toEngineSheet } from "../../src/core/engineSheets.js";
 import { workbookForExcel } from "../../src/vue/excelDownload.js";
 import { excelStoredFormula } from "../../src/vue/xlsxFormula.js";
-import { calculateSheet, normalizeData, type SheetData } from "../../src/engine/index.js";
+import { calculateSheet, type SheetData } from "../../src/engine/index.js";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
 import { isRecord } from "../../src/engine/guards.js";
 import { isSpreadsheetErrorValue, NA_ERROR } from "../../src/engine/spreadsheet-errors.js";
@@ -37,11 +38,7 @@ const comparable = (value: unknown): unknown => {
 /** Every sheet's values, calculated without display formatting; a blank, "" and a format-only cell read alike, as do an error without a
  *  file code and its text. */
 function calculatedValues(sheets: SpreadsheetSheet[]): unknown[][][] {
-  const engineSheets: SheetData[] = sheets.map(({ name, data, arrayFormulas }) => ({
-    name,
-    data: normalizeData(data),
-    ...(arrayFormulas ? { arrayFormulas } : {}),
-  }));
+  const engineSheets: SheetData[] = sheets.map(toEngineSheet);
   return engineSheets.map((sheet) => calculateSheet(sheet, engineSheets, { skipFormatting: true }).data.map((row) => row.map(comparable)));
 }
 
