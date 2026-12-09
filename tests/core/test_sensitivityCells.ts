@@ -18,6 +18,7 @@ import { valueText } from "../../src/core/explainText.js";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { sheet } from "./writtenSheet.js";
+import { pick, seededRandom } from "../engine/seededRandom.js";
 
 const tableOne = (sheets: SpreadsheetSheet[], cells: string[], inputs: { cell: string; values: number[] }[]): string =>
   sensitivityCells(sheets, [{ cells, inputs }])[0] ?? "";
@@ -212,22 +213,6 @@ describe("valueCombinations", () => {
   });
 });
 
-/** A small seeded generator, so a failing model can be rebuilt from the seed printed with it. */
-const generator = (seed: number): (() => number) => {
-  const state = { value: seed };
-  const MODULUS = 2 ** 31 - 1;
-  const MULTIPLIER = 48_271;
-  return () => {
-    state.value = (state.value * MULTIPLIER) % MODULUS;
-    return state.value / MODULUS;
-  };
-};
-const pick = <T>(random: () => number, choices: T[]): T => {
-  const choice = choices[Math.floor(random() * choices.length)];
-  if (choice === undefined) throw new Error("nothing to pick from");
-  return choice;
-};
-
 const TEMPLATES = ["={a}+{b}*{c}", "={a}^2-{b}", "=IF({a}>{b},{c},-{c})", "=1/({a}-{b})", "=MAX({a},{b})*SQRT({c})", '={a}&"x"', "=ROUND({a}/3,2)+Model!A1"];
 const INPUT_NAMES = ["Inputs!A1", "Inputs!A2", "Inputs!A3"];
 const SMALL_VALUES = [-2, -1, 0, 1, 2, 3, 0.5];
@@ -264,7 +249,7 @@ const SEED = Number(process.env["SENSITIVITY_SEED"] ?? Date.now() % 1_000_000) |
 describe(`over generated models (seed ${SEED}; rerun with SENSITIVITY_SEED)`, () => {
   it("each value equals the output calculated after writing the input values into the workbook", () => {
     const seed = SEED;
-    const random = generator(seed);
+    const random = seededRandom(seed);
     Array.from({ length: MODELS }).forEach((_, model) => {
       const sheets = generatedModel(random);
       const workbook = calculatedWorkbook(sheets, NO_CUSTOM_FUNCTIONS);
