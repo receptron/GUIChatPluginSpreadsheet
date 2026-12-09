@@ -4,11 +4,20 @@
 
 import { formulaTokens, isOther, type FormulaToken } from "../engine/formulaTokens";
 import { isRegisteredFunction } from "./functionList";
+import { withStructuredReferences, type FormulaCell } from "../engine/structuredReferences";
+import type { Table } from "../engine/tables";
 
 /** Why a stored formula cannot be kept: it reads another workbook, an Excel table, or a defined name. */
 export type FormulaBlocker = "external" | "table" | "name";
 
-export type ImportedFormula = { formula: string } | { blocker: FormulaBlocker; names: string[] };
+/** A formula read back; `resolved` is its A1 form when it keeps structured references. */
+export type ImportedFormula = { formula: string; resolved?: string } | { blocker: FormulaBlocker; names: string[] };
+
+/** The tables an opened workbook keeps, by upper-case name, and the cell a formula is in. */
+export interface TableReading {
+  tables: ReadonlyMap<string, Table>;
+  cell: FormulaCell;
+}
 
 // `_xlfn.XLOOKUP`, `_xlfn._xlws.SORT`, a LAMBDA parameter `_xlpm.x`, a function passed by name `_xleta.SUM`.
 const STORED_PREFIXES = /^(?:_xlfn\.|_xlws\.|_xlpm\.|_xleta\.)+/i;
@@ -99,19 +108,32 @@ function namesRead(tokens: readonly FormulaToken[], definedNames: ReadonlySet<st
   return [...new Set(read.map((token) => withoutPrefix(token).text))];
 }
 
+/** `tokens` in this engine's spelling, with `=`. */
+const engineSpelling = (tokens: readonly FormulaToken[]): string =>
+  `=${withOperators(withoutPrefixes(tokens))
+    .map((token) => token.text)
+    .join("")}`;
+
+/** `stored` with its structured references to `reading`'s tables written as A1 references, or null when it holds
+ *  none. Read on the text, not the tokens: an escaped column name (`T[['[Not me']]]`) reads to the tokens as a quoted sheet. */
+function tablesResolved(stored: string, reading: TableReading | undefined): FormulaToken[] | null {
+  if (reading === undefined || !stored.includes("[")) return null;
+  const resolved = withStructuredReferences(stored, reading.tables, reading.cell);
+  return resolved === stored ? null : formulaTokens(resolved);
+}
+
 /**
  * `stored`, a formula as a file's `<f>` holds it (without `=`), as this engine reads it (with `=`), or why it
- * cannot be read here. `definedNames` are the workbook's names, upper-cased.
+ * cannot be read here. `definedNames` are the workbook's names, upper-cased; a structured reference to one of the
+ * tables of `reading` is kept, and `resolved` is then the formula with those written as A1 references.
  */
-export function importedFormula(stored: string, definedNames: ReadonlySet<string>): ImportedFormula {
+export function importedFormula(stored: string, definedNames: ReadonlySet<string>, reading?: TableReading): ImportedFormula {
   const tokens = formulaTokens(stored);
-  const bracket = bracketBlocker(tokens);
+  const resolved = tablesResolved(stored, reading);
+  const bracket = bracketBlocker(resolved ?? tokens);
   if (bracket !== null) return { blocker: bracket, names: [] };
-  const names = namesRead(tokens, definedNames);
+  const names = namesRead(resolved ?? tokens, definedNames);
   if (names.length > 0) return { blocker: "name", names };
-  return {
-    formula: `=${withOperators(withoutPrefixes(tokens))
-      .map((token) => token.text)
-      .join("")}`,
-  };
+  const formula = engineSpelling(tokens);
+  return resolved === null ? { formula } : { formula, resolved: engineSpelling(resolved) };
 }

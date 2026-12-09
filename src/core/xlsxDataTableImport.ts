@@ -30,7 +30,7 @@ const decoded = (text: string): string =>
   );
 
 /** An element's attributes by name, a namespace prefix dropped (`r:id` is `id`). */
-function attributesOf(tag: string): Map<string, string> {
+export function attributesOf(tag: string): Map<string, string> {
   const pairs = [...tag.matchAll(/([\w:]+)="([^"]*)"/g)].map(([, name = "", value = ""]): [string, string] => [name.replace(/^\w+:/, ""), decoded(value)]);
   return new Map(pairs);
 }

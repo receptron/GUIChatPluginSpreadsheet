@@ -5,6 +5,15 @@ import type { FormulaBlocker } from "./xlsxFormulaImport";
 import { MAX_XLSX_CELLS, type ImportedSheetReport, type WorkbookImportReport } from "./xlsxWorkbook";
 import { cutText } from "./cutText";
 import { listedFew, sheetSentences } from "./listedFew";
+import type { RefusedTable } from "./xlsxTableImport";
+
+/** The file's Excel tables: those read as sheets' tables, and those not kept with why. */
+export interface TablesOpened {
+  read: string[];
+  refused: RefusedTable[];
+}
+
+const NO_TABLES: TablesOpened = { read: [], refused: [] };
 
 /** The most names a sentence lists before saying how many more there are. */
 const LISTED_NAMES = 10;
@@ -39,6 +48,15 @@ function keptAsValuesNote(report: WorkbookImportReport): string {
   return ` ${parts.join(", ")}${names} could not be kept as formulas here, so those cells hold the values Excel saved and no longer recalculate.`;
 }
 
+/** The sentences about the file's Excel tables: those read, and those kept as plain cells with why. */
+function tablesNote({ read, refused }: TablesOpened): string {
+  const refusals = refused.map(({ name, reason }) => `${quotedName(name)} (${cutText(reason)})`);
+  return [
+    read.length > 0 ? ` Excel tables read as the sheets' tables: ${quoted(read)}.` : "",
+    refused.length > 0 ? ` Excel tables kept as plain cells: ${listedFew(refusals, ", ", LISTED_NAMES)}.` : "",
+  ].join("");
+}
+
 /** The sentences about the sheets' own changes: hidden sheets, cut sheets, sheets left out. */
 function sheetsNote(report: WorkbookImportReport): string {
   const hidden = report.sheets.filter((sheet) => sheet.hidden).map((sheet) => sheet.name);
@@ -49,14 +67,15 @@ function sheetsNote(report: WorkbookImportReport): string {
   ].join("");
 }
 
-/** The reply's sentences about opening `file`. `dropped` are the features the file held that were not kept. */
-export function xlsxImportNote(file: string, report: WorkbookImportReport, dropped: readonly string[]): string {
+/** The reply's sentences about opening `file`. `dropped` are the features the file held that were not kept; `tables` its Excel tables. */
+export function xlsxImportNote(file: string, report: WorkbookImportReport, dropped: readonly string[], tables = NO_TABLES): string {
   const opened = ` Opened ${cutText(file)}: ${counted(report.sheets.length, "sheet", "sheets")}, ${listedFew(report.sheets.map(sheetSummary), ", ", LISTED_NAMES)}.`;
   const read = new Set(report.namesRead.map((name) => name.toUpperCase()));
   const unusedNames = report.definedNames.filter((name) => !read.has(name.toUpperCase()));
   return [
     opened,
     sheetsNote(report),
+    tablesNote(tables),
     keptAsValuesNote(report),
     unusedNames.length > 0 ? ` The workbook's defined names are not kept: ${quoted(unusedNames)}.` : "",
     report.date1904 ? " The file used the 1904 date system; its dates were moved to the 1900 system, so they show the same days." : "",
