@@ -1,5 +1,5 @@
 // A saved workbook with an agent's edits applied, in order: cells written or cleared, rows appended,
-// sheets added, renamed or deleted. All or nothing: when any edit cannot be applied, the problems are
+// sheets added, renamed or deleted, rows and columns inserted or deleted. All or nothing: when any edit cannot be applied, the problems are
 // returned and no workbook, so a half-applied call never reaches the file. Pure.
 
 import { isAreaOnExcelGrid } from "../engine/excelGrid";
@@ -10,7 +10,14 @@ import { parseRange } from "./rangeValues";
 import { withSheetDeleted, withSheetRenamed } from "./sheetEdit";
 import { arrayClearProblem, arrayWriteProblem, withArrayFormulasCleared } from "./arrayFormulaEdit";
 import { sheetNameProblem } from "./sheetNameRules";
-import type { CellWrite, RowsWrite, WorkbookEdit } from "./editRequests";
+import { cutText } from "./cutText";
+import { withAxisChange } from "./axisEdit";
+import { axisRangeOf } from "./axisRange";
+import { formulasRewritten, movedArea, movedPlace } from "./axisEditTracking";
+import { indexToColumn } from "../engine/parser";
+import { writtenSheetPrefix } from "../engine/sheetNames";
+import type { SheetAxisChange } from "../engine/referenceShift";
+import { AXIS_OPS, type AxisOp, type CellWrite, type RowsWrite, type WorkbookEdit } from "./editRequests";
 import type { CellArea } from "./errorOrigins";
 import type { SpreadsheetCellValue, SpreadsheetSheet, StorableCell } from "./types";
 
@@ -53,8 +60,8 @@ interface EditState {
   /** Which edit wrote each cell, by `id:row:col`. */
   writes: Map<string, { place: TrackedPlace; edit: number }>;
   clears: { id: number; area: CellArea; edit: number }[];
-  /** Which edit last renamed each sheet, by id. */
-  renames: Map<number, number>;
+  /** Which edit last renamed each sheet, or inserted or deleted its rows or columns, by id. */
+  sheetChanges: Map<number, number>;
   cleared: TrackedPlace[];
   changes: string[];
 }
@@ -78,11 +85,11 @@ function sheetNamed(state: EditState, written: string | null): TrackedSheet | nu
 /** The sheet and area a written range names, or the reason it names none. */
 function areaNamed(state: EditState, written: string): { tracked: TrackedSheet; area: CellArea } | string {
   const place = parseRange(written.trim());
-  if (place === null) return `"${written}" is not a cell or range such as Data!B2 or Data!B2:D9`;
+  if (place === null) return `"${cutText(written)}" is not a cell or range such as Data!B2 or Data!B2:D9`;
   const corners = { startRow: place.startRow + 1, endRow: place.endRow + 1, startCol: place.startCol, endCol: place.endCol };
-  if (!isAreaOnExcelGrid(corners)) return `"${written}" lies past Excel's grid (rows 1 to 1048576, columns A to XFD)`;
+  if (!isAreaOnExcelGrid(corners)) return `"${cutText(written)}" lies past Excel's grid (rows 1 to 1048576, columns A to XFD)`;
   const tracked = sheetNamed(state, place.sheetName);
-  if (tracked === null) return `the workbook has no sheet named "${place.sheetName ?? ""}"`;
+  if (tracked === null) return `the workbook has no sheet named "${cutText(place.sheetName ?? "")}"`;
   return { tracked, area: { sheet: tracked.sheet.name, top: place.startRow, bottom: place.endRow, left: place.startCol, right: place.endCol } };
 }
 
@@ -166,8 +173,8 @@ function applyWriteAt(state: EditState, cell: string, rows: RowsWrite, edit: num
   const named = areaNamed(state, cell);
   if (typeof named === "string") return [named];
   const { tracked, area } = named;
-  if (area.top !== area.bottom || area.left !== area.right) return [`"${cell}" is a range; name the one cell the rows start at`];
-  if (!blockOnGrid(area.top, area.left, rows)) return [`the rows written from "${cell}" run past Excel's grid`];
+  if (area.top !== area.bottom || area.left !== area.right) return [`"${cutText(cell)}" is a range; name the one cell the rows start at`];
+  if (!blockOnGrid(area.top, area.left, rows)) return [`the rows written from "${cutText(cell)}" run past Excel's grid`];
   return writeRows(state, tracked, { row: area.top, col: area.left }, rows, edit);
 }
 
@@ -177,9 +184,9 @@ const rowAfterValues = (sheet: SpreadsheetSheet): number =>
 
 function applyAppend(state: EditState, sheetName: string, rows: RowsWrite, edit: number): string[] {
   const tracked = sheetNamed(state, sheetName);
-  if (tracked === null) return [`the workbook has no sheet named "${sheetName}"`];
+  if (tracked === null) return [`the workbook has no sheet named "${cutText(sheetName)}"`];
   const row = rowAfterValues(tracked.sheet);
-  if (!blockOnGrid(row, 0, rows)) return [`the rows appended to "${sheetName}" run past Excel's grid`];
+  if (!blockOnGrid(row, 0, rows)) return [`the rows appended to "${cutText(sheetName)}" run past Excel's grid`];
   return writeRows(state, tracked, { row, col: 0 }, rows, edit);
 }
 
@@ -230,11 +237,11 @@ function applyAddSheet(state: EditState, name: string, rows: RowsWrite, edit: nu
     sheetsOf(state).map((sheet) => sheet.name),
   );
   if (problem !== null) return [problem];
-  if (!blockOnGrid(0, 0, rows)) return [`the rows of sheet "${name}" run past Excel's grid`];
+  if (!blockOnGrid(0, 0, rows)) return [`the rows of sheet "${cutText(name)}" run past Excel's grid`];
   const tracked: TrackedSheet = { id: state.nextId, sheet: { name, data: [[]] } };
   state.nextId += 1;
   state.sheets.push(tracked);
-  state.changes.push(`added sheet "${name}"`);
+  state.changes.push(`added sheet "${cutText(name)}"`);
   return writeRows(state, tracked, { row: 0, col: 0 }, rows, edit);
 }
 
@@ -260,31 +267,33 @@ function adopt(state: EditState, kept: TrackedSheet[], next: SpreadsheetSheet[])
 
 function applyRename(state: EditState, sheetName: string, name: string, edit: number): string[] {
   const tracked = sheetNamed(state, sheetName);
-  if (tracked === null) return [`the workbook has no sheet named "${sheetName}"`];
+  if (tracked === null) return [`the workbook has no sheet named "${cutText(sheetName)}"`];
   // The very same name changes nothing, as the tab bar's rename has it, so it touches no sheet.
   if (tracked.sheet.name === name) return [];
   const before = sheetsOf(state);
   const renamed = withSheetRenamed(before, before.indexOf(tracked.sheet), name);
   if (typeof renamed === "string") return [renamed];
   adopt(state, state.sheets, renamed);
-  state.renames.set(tracked.id, edit);
-  state.changes.push(`renamed sheet "${tracked.sheet.name}" to "${name}", rewriting ${formulasChanged(before, renamed)} formula(s) that named it`);
+  state.sheetChanges.set(tracked.id, edit);
+  state.changes.push(
+    `renamed sheet "${cutText(tracked.sheet.name)}" to "${cutText(name)}", rewriting ${formulasChanged(before, renamed)} formula(s) that named it`,
+  );
   return [];
 }
 
 /** The earlier write, clear or rename of sheet `id`, as a sentence, when edit `edit` deletes it; or null. */
 function deleteConflict(state: EditState, id: number, edit: number): string | null {
   const written = [...state.writes.values()].find(({ place }) => place.id === id)?.edit;
-  const other = written ?? state.clears.find((clear) => clear.id === id)?.edit ?? state.renames.get(id);
+  const other = written ?? state.clears.find((clear) => clear.id === id)?.edit ?? state.sheetChanges.get(id);
   return other === undefined
     ? null
-    : `edits ${other + 1} and ${edit + 1} conflict: edit ${other + 1} changes sheet "${nameOf(state, id)}" and edit ${edit + 1} deletes it`;
+    : `edits ${other + 1} and ${edit + 1} conflict: edit ${other + 1} changes sheet "${cutText(nameOf(state, id))}" and edit ${edit + 1} deletes it`;
 }
 
 function applyDelete(state: EditState, sheetName: string, edit: number): string[] {
   const tracked = sheetNamed(state, sheetName);
-  if (tracked === null) return [`the workbook has no sheet named "${sheetName}"`];
-  if (state.sheets.length === 1) return [`"${tracked.sheet.name}" is the workbook's only sheet, and a workbook needs one`];
+  if (tracked === null) return [`the workbook has no sheet named "${cutText(sheetName)}"`];
+  if (state.sheets.length === 1) return [`"${cutText(tracked.sheet.name)}" is the workbook's only sheet, and a workbook needs one`];
   const conflict = deleteConflict(state, tracked.id, edit);
   if (conflict !== null) return [conflict];
   const kept = state.sheets.filter((each) => each.id !== tracked.id);
@@ -295,7 +304,54 @@ function applyDelete(state: EditState, sheetName: string, edit: number): string[
     remaining,
   );
   adopt(state, kept, remaining);
-  state.changes.push(`deleted sheet "${tracked.sheet.name}", turning ${turned} formula(s) that named it to #REF!`);
+  state.changes.push(`deleted sheet "${cutText(tracked.sheet.name)}", turning ${turned} formula(s) that named it to #REF!`);
+  return [];
+}
+
+/** The rows or columns a change covers, as Excel names them: `Data!5:7`, `'Q 1'!B:C`. */
+function axisLabel(change: SheetAxisChange): string {
+  const [first, last] = [change.at, change.at + change.count - 1];
+  const named = change.axis === "row" ? [first, last].map(String) : [first, last].map((column) => indexToColumn(column - 1));
+  return `${writtenSheetPrefix([cutText(change.sheet)])}${named.join(":")}`;
+}
+
+/** The earlier write a delete of `change` on sheet `id` by edit `edit` removes, as a sentence, or null. */
+function axisDeleteConflict(state: EditState, id: number, change: SheetAxisChange, edit: number): string | null {
+  if (change.kind !== "delete") return null;
+  const hit = [...state.writes.values()].find(({ place }) => place.id === id && movedPlace(place, change) === null);
+  if (hit === undefined) return null;
+  const cell = cellName(nameOf(state, id), hit.place.row, hit.place.col, "");
+  return `edits ${hit.edit + 1} and ${edit + 1} conflict: edit ${hit.edit + 1} writes ${cell} and edit ${edit + 1} deletes it`;
+}
+
+/** Moves the call's own record of written and cleared cells on sheet `id` with `change`. */
+function followAxisChange(state: EditState, id: number, change: SheetAxisChange): void {
+  const writes = [...state.writes.values()].flatMap((entry) => {
+    const place = entry.place.id === id ? movedPlace(entry.place, change) : entry.place;
+    return place === null ? [] : [{ ...entry, place }];
+  });
+  state.writes = new Map(writes.map((entry) => [placeKey(entry.place), entry]));
+  state.clears = state.clears.flatMap((clear) => (clear.id === id ? movedArea(clear.area, change).map((area) => ({ id, area, edit: clear.edit })) : [clear]));
+  state.cleared = state.cleared.flatMap((place) => (place.id === id ? (movedPlace(place, change) ?? []) : [place]));
+}
+
+/** An insertRows, deleteRows, insertColumns or deleteColumns: every reference follows (axisEdit.ts). */
+function applyAxisEdit(state: EditState, op: AxisOp, range: string, edit: number): string[] {
+  const read = axisRangeOf(range, AXIS_OPS[op].axis);
+  if (typeof read === "string") return [read];
+  const tracked = sheetNamed(state, read.sheet);
+  if (tracked === null) return [`the workbook has no sheet named "${cutText(read.sheet ?? "")}"`];
+  const change: SheetAxisChange = { ...AXIS_OPS[op], sheet: tracked.sheet.name, at: read.at, count: read.count };
+  const conflict = axisDeleteConflict(state, tracked.id, change, edit);
+  if (conflict !== null) return [conflict];
+  const before = sheetsOf(state);
+  const after = withAxisChange(before, change);
+  if (typeof after === "string") return [after];
+  adopt(state, state.sheets, after);
+  followAxisChange(state, tracked.id, change);
+  state.sheetChanges.set(tracked.id, edit);
+  const done = `${change.kind === "insert" ? "inserted" : "deleted"} ${change.count} ${change.axis}(s) at ${axisLabel(change)}`;
+  state.changes.push(`${done}, rewriting ${formulasRewritten(before, after, change)} formula(s)`);
   return [];
 }
 
@@ -308,7 +364,8 @@ function applyEdit(state: EditState, edit: WorkbookEdit, index: number): string[
     if (edit.op === "appendRows") return applyAppend(state, edit.sheet, edit.rows, index);
     if (edit.op === "addSheet") return applyAddSheet(state, edit.name, edit.rows, index);
     if (edit.op === "renameSheet") return applyRename(state, edit.sheet, edit.name, index);
-    return applyDelete(state, edit.sheet, index);
+    if (edit.op === "deleteSheet") return applyDelete(state, edit.sheet, index);
+    return applyAxisEdit(state, edit.op, edit.range, index);
   })();
   return problems.map((problem) => `${editLabel(edit, index)}: ${problem}`);
 }
@@ -326,7 +383,7 @@ function finalCells(state: EditState, places: TrackedPlace[]): EditedCell[] {
 export function applyWorkbookEdits(sheets: SpreadsheetSheet[], edits: WorkbookEdit[]): WorkbookEditOutcome {
   if (edits.length === 0) return { ok: false, problems: ["there are no edits: nothing would change"] };
   const tracked = structuredClone(sheets).map((sheet, id) => ({ id, sheet }));
-  const state: EditState = { sheets: tracked, nextId: tracked.length, writes: new Map(), clears: [], renames: new Map(), cleared: [], changes: [] };
+  const state: EditState = { sheets: tracked, nextId: tracked.length, writes: new Map(), clears: [], sheetChanges: new Map(), cleared: [], changes: [] };
   const problems = edits.flatMap((edit, index) => applyEdit(state, edit, index));
   if (problems.length > 0) return { ok: false, problems };
   const written = finalCells(

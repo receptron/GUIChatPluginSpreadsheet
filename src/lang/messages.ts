@@ -84,6 +84,15 @@ export interface Messages {
   sheetEditRefused(reason: string): string;
   /** The label before the note of the cell the editor is open on. */
   cellNote: string;
+  /** The name of a row number's or column letter's menu; `rows` names what it acts on (`5:7`, `B`). */
+  headingMenu(rows: string): string;
+  /** The heading menu's entries, for `n` rows or columns. */
+  insertRowsAbove(n: number): string;
+  insertRowsBelow(n: number): string;
+  deleteRows(n: number): string;
+  insertColumnsLeft(n: number): string;
+  insertColumnsRight(n: number): string;
+  deleteColumns(n: number): string;
   /** The button that opens or closes the field editor of the pivot drawn at `at` (`B2`). */
   pivotOpen(at: string): string;
   /** The pivot field editor's list of the source's fields, and its four areas, as Excel's PivotTable Fields pane names them. */

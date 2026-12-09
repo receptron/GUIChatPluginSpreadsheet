@@ -40,6 +40,8 @@ export interface SpreadsheetSheet {
   /** Array formulas entered with Ctrl+Shift+Enter, each an A1 range such as `C2:C5`: the formula is in its top-left cell,
    *  its other cells are blank, and the answer fills it as Excel fits it (arrayFormulaFit.ts). */
   arrayFormulas?: string[];
+  /** What-if data tables drawn into the sheet's cells, as Excel's Data Table dialog makes them (dataTables.ts). */
+  dataTables?: unknown;
 }
 
 /** `sheets` is the workbook itself, or — when the host gave the plugin
@@ -106,7 +108,9 @@ export type SpreadsheetEdit =
   | { op: "appendRows"; sheet: string; rows: SpreadsheetEditCell[][] }
   | { op: "addSheet"; name: string; rows?: SpreadsheetEditCell[][] }
   | { op: "renameSheet"; sheet: string; name: string }
-  | { op: "deleteSheet"; sheet: string };
+  | { op: "deleteSheet"; sheet: string }
+  /** Rows or columns as Excel selects them: `Data!5:7`, `B:C`, `Data!4`; every formula on every sheet follows. */
+  | { op: "insertRows" | "deleteRows" | "insertColumns" | "deleteColumns"; range: string };
 
 /** An edit of the workbook saved at `path`, instead of a new one: only the cells and sheets that change.
  *  With `baseVersion`, the edit is refused when the file is no longer that version. */

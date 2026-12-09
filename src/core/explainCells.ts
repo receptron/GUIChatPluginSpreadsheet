@@ -65,7 +65,7 @@ function rangeRead(workbook: Workbook, sheet: number, area: CellArea, ownSheet: 
 
 function areaRead(workbook: Workbook, area: CellArea, ownSheet: string): string {
   const sheet = sheetIndex(workbook, area.sheet);
-  if (sheet < 0) return `${areaName(area, ownSheet)}: the workbook has no sheet named "${area.sheet}"`;
+  if (sheet < 0) return `${areaName(area, ownSheet)}: the workbook has no sheet named "${cut(area.sheet)}"`;
   const clipped = clippedArea(workbook, sheet, area);
   const single = clipped.top === clipped.bottom && clipped.left === clipped.right;
   return single ? cellRead(workbook, sheet, clipped.top, clipped.left, ownSheet) : rangeRead(workbook, sheet, clipped, ownSheet);
