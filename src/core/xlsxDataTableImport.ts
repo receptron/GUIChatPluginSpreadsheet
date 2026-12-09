@@ -16,7 +16,18 @@ export interface ImportedDataTable {
 
 const ENTITIES: Readonly<Record<string, string>> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&apos;": "'" };
 
-const decoded = (text: string): string => text.replace(/&(?:amp|lt|gt|quot|apos);/g, (entity) => ENTITIES[entity] ?? entity);
+const HEX = 16;
+
+/** A character reference's character (`&#38;`, `&#x26;`), or the reference itself when it names none. */
+function referenced(entity: string, digits: string): string {
+  const code = digits.startsWith("x") || digits.startsWith("X") ? Number.parseInt(digits.slice(1), HEX) : Number(digits);
+  return Number.isInteger(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : entity;
+}
+
+const decoded = (text: string): string =>
+  text.replace(/&(?:amp|lt|gt|quot|apos|#(x[\da-fA-F]+|\d+));/gi, (entity, digits: string | undefined) =>
+    digits === undefined ? (ENTITIES[entity] ?? entity) : referenced(entity, digits),
+  );
 
 /** An element's attributes by name, a namespace prefix dropped (`r:id` is `id`). */
 function attributesOf(tag: string): Map<string, string> {

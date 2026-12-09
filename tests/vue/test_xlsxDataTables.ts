@@ -40,15 +40,17 @@ describe("dataTableFormulaXml", () => {
 });
 
 describe("reading a file's data tables", () => {
-  it("finds each worksheet's part through the workbook's relationships, in any order", () => {
-    const workbook = '<workbook><sheets><sheet name="A &amp; B" sheetId="1" r:id="rId2"/><sheet name="C" sheetId="2" r:id="rId1"/></sheets></workbook>';
+  it("finds each worksheet's part through the workbook's relationships, in any order, its name's references read", () => {
+    const workbook =
+      '<workbook><sheets><sheet name="A &amp; B" sheetId="1" r:id="rId2"/><sheet name="C" sheetId="2" r:id="rId1"/><sheet name="D&#x26;E&#38;&#X3C;" r:id="rId3"/></sheets></workbook>';
     const rels =
-      '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Target="/xl/worksheets/sheet2.xml"/></Relationships>';
+      '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Target="/xl/worksheets/sheet2.xml"/><Relationship Id="rId3" Target="worksheets/sheet3.xml"/></Relationships>';
     assert.deepEqual(
       [...worksheetParts(workbook, rels)],
       [
         ["A & B", "xl/worksheets/sheet2.xml"],
         ["C", "xl/worksheets/sheet1.xml"],
+        ["D&E&<", "xl/worksheets/sheet3.xml"],
       ],
     );
   });
