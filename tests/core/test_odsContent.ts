@@ -96,6 +96,10 @@ describe("odsTables: each table's name, hidden flag and stored cells", () => {
     const [first, second] = odsTables(content);
     assert.equal(first?.storedCells, 3 * (4 + 1 + 1 + 2));
     assert.equal(second?.storedCells, 2147483647 * 2147483647);
+    const matrix = book(
+      '<table:table table:name="M"><table:table-row><table:table-cell table:formula="of:=[.B1:.B9]" table:number-matrix-columns-spanned="2" table:number-matrix-rows-spanned="1000"/></table:table-row></table:table>',
+    );
+    assert.equal(odsTables(matrix)[0]?.storedCells, 1 + 2 * 1000);
   });
 
   it("reads `>` inside an attribute, a malformed repeat as one, and nothing from text that is not a workbook", () => {

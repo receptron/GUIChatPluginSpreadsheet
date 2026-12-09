@@ -2,7 +2,7 @@
 // hidden sheets from content.xml (odsWorkbook.ts), what the file holds that is not kept (odsDropped.ts), and
 // the reply's sentences on what ODS loses besides. Pure: the parsed workbook and the package's parts in.
 
-import { odsTables, type OdsTable } from "./odsContent";
+import { MAX_ODS_STORED_CELLS, odsTables, type OdsTable } from "./odsContent";
 import { odsDroppedFeatures } from "./odsDropped";
 import { correctedOdsWorkbook } from "./odsWorkbook";
 import type { PackageParts } from "./zipParts";
@@ -15,9 +15,6 @@ export interface OpenedOds {
 }
 
 const CONTENT = "content.xml";
-/** The most cells an .ods may make SheetJS build. A repeat count turns a few bytes into any number of cells, built
- *  before the import's own limit cuts a sheet, so a file past this is refused; a sheet is cut to far fewer anyway. */
-export const MAX_ODS_STORED_CELLS = 1_000_000;
 
 /** The tables of the package's content.xml, or throws when their repeats would make SheetJS build too many cells. */
 export function checkedOdsTables({ partText }: PackageParts): OdsTable[] {

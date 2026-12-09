@@ -22,11 +22,16 @@ export interface OdsCellBlock {
   matrix?: { rows: number; cols: number };
 }
 
+/** The most cells an .ods may stand for. A repeat count turns a few bytes into any number of cells, which SheetJS
+ *  builds before the import's own limit cuts a sheet, so a file past this is refused; a sheet is cut to far fewer anyway. */
+export const MAX_ODS_STORED_CELLS = 1_000_000;
+
 export interface OdsTable {
   name: string;
   hidden: boolean;
   cells: OdsCellBlock[];
-  /** How many cells SheetJS makes for the table: each cell holding anything, once per row and column it repeats over. */
+  /** How many cells the table stands for: each cell holding anything, once per row and column it repeats over (as
+   *  SheetJS builds them), and each array formula's range. */
   storedCells: number;
 }
 
@@ -141,7 +146,8 @@ function placeCell(walk: Walk, tag: Tag): void {
   };
   walk.col += cols;
   const table = walk.tables.at(-1);
-  if (table !== undefined && holdsAnything(tag)) table.storedCells += walk.rows * cols;
+  if (table !== undefined && holdsAnything(tag))
+    table.storedCells += walk.rows * cols + (block.matrix === undefined ? 0 : block.matrix.rows * block.matrix.cols);
   if (tag.element !== "table-cell") return;
   const isText = isTextCell(tag);
   if (isText && !tag.selfClosing) walk.open = { block, markupStart: tag.end, stringValue };

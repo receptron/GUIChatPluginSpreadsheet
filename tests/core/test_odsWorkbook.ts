@@ -76,3 +76,25 @@ describe("correctedOdsWorkbook: SheetJS's reading corrected from content.xml", (
     });
   });
 });
+
+describe("correctedOdsWorkbook at scale", () => {
+  // A lookup that searched every repeated block for every cell took quadratic time here.
+  const ROWS = 100_000;
+  it("corrects many repeated blocks in one pass", { timeout: 60_000 }, () => {
+    const cells = Array.from({ length: ROWS }, (_, index) => ({ row: 2 * index, col: 0, rows: 2, cols: 1, formula: "of:=[.B1]" }));
+    const sheet = Object.fromEntries(Array.from({ length: 2 * ROWS }, (_, row) => [`A${row + 1}`, { t: "n", v: 1, f: "B1" }]));
+    const { workbook, unreadable } = correctedOdsWorkbook({ SheetNames: ["S"], Sheets: { S: sheet } }, [
+      { name: "S", hidden: false, cells, storedCells: 2 * ROWS },
+    ]);
+    assert.equal(unreadable, 0);
+    assert.deepEqual(workbook.Sheets["S"]?.[`A${2 * ROWS}`], { t: "n", v: 1, f: "B1" });
+  });
+
+  it("visits at most the cell budget, whatever spans a table that skipped the count check claims", () => {
+    const BUDGET = 1000;
+    const huge = { row: 0, col: 0, rows: 2147483647, cols: 16384, formula: "of:=1", matrix: { rows: 2147483647, cols: 16384 } };
+    const claimed = [{ name: "S", hidden: false, cells: [huge, huge, huge], storedCells: 0 }];
+    const { workbook } = correctedOdsWorkbook({ SheetNames: ["S"], Sheets: { S: {} } }, claimed, BUDGET);
+    assert.equal(Object.keys(workbook.Sheets["S"] ?? {}).length, BUDGET);
+  });
+});

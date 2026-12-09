@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { checkedOdsTables, MAX_ODS_STORED_CELLS, odsNote } from "../../src/core/odsImport.js";
+import { checkedOdsTables, odsNote } from "../../src/core/odsImport.js";
+import { MAX_ODS_STORED_CELLS } from "../../src/core/odsContent.js";
 
 describe("odsNote: what the reply adds for an .ods file", () => {
   it("counts formulas kept as saved values, in the singular and plural, and always speaks of number formats", () => {
