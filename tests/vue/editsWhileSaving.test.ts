@@ -1,7 +1,7 @@
 // A tab or pivot change made while a cell edit is still saving (#1278), wired as the View wires them and saved
 // through useSheetFile to the fake host: the change starts from the sheets last sent, so the cell edit is kept.
 
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 import { useMiniEditor } from "../../src/vue/useMiniEditor";
 import { usePivotEditor } from "../../src/vue/usePivotEditor";
 import { useSheetTabs } from "../../src/vue/useSheetTabs";
@@ -50,7 +50,9 @@ describe("a change made while a cell edit is still saving", () => {
     await pivots.apply(addSales);
     await settle();
     expect(cellC1(host.file.sheets)).toEqual({ v: "note" });
-    expect(host.file.sheets[0]?.pivots?.[0]).toMatchObject({ values: [{ field: "Sales" }, { field: "Sales" }] });
+    const written = host.file.sheets[0]?.pivots;
+    assert(Array.isArray(written), "the pivots stay a list");
+    expect(written[0]).toMatchObject({ values: [{ field: "Sales" }, { field: "Sales" }] });
   });
   it("keeps the cell edit under a tab rename and a tab added", async () => {
     const { host, tabs, typeIntoC1 } = await openCard();

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
 import "../../src/engine/functions/index.js";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
-import { DIV_ZERO_ERROR, NA_ERROR, SpreadsheetError } from "../../src/engine/spreadsheet-errors.js";
+import { DIV_ZERO_ERROR, NA_ERROR, SpreadsheetError, type SpreadsheetErrorCode } from "../../src/engine/spreadsheet-errors.js";
 import { numberFormatOf, typedValue, xlsxCells, type SheetForExport } from "../../src/vue/xlsxCells.js";
 import { workbookForExcel } from "../../src/vue/excelDownload.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
@@ -28,12 +28,21 @@ describe("typedValue", () => {
   });
 
   it("writes each error an .xlsx stores as its code (MS-XLS BErr)", () => {
-    const codes = { "#NULL!": 0, "#DIV/0!": 7, "#VALUE!": 15, "#REF!": 23, "#NAME?": 29, "#NUM!": 36, "#N/A": 42 };
-    Object.entries(codes).forEach(([text, code]) => assert.deepEqual(typedValue(new SpreadsheetError(text)), { t: "e", v: code }, text));
+    const codes: [SpreadsheetErrorCode, number][] = [
+      ["#NULL!", 0],
+      ["#DIV/0!", 7],
+      ["#VALUE!", 15],
+      ["#REF!", 23],
+      ["#NAME?", 29],
+      ["#NUM!", 36],
+      ["#N/A", 42],
+    ];
+    codes.forEach(([text, code]) => assert.deepEqual(typedValue(new SpreadsheetError(text)), { t: "e", v: code }, text));
   });
 
   it("writes an error Excel's file cannot hold as its text", () => {
-    ["#SPILL!", "#CALC!", "#ERROR!"].forEach((text) => assert.deepEqual(typedValue(new SpreadsheetError(text)), { t: "s", v: text }, text));
+    const unstorable: SpreadsheetErrorCode[] = ["#SPILL!", "#CALC!", "#ERROR!"];
+    unstorable.forEach((text) => assert.deepEqual(typedValue(new SpreadsheetError(text)), { t: "s", v: text }, text));
   });
 
   it("leaves blanks, empty text and non-finite numbers out, and cuts text at Excel's limit", () => {

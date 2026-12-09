@@ -5,6 +5,7 @@
 import { computed, ref, watch, type ComputedRef, type Ref } from "vue";
 import type { Messages } from "../lang/messages";
 import { rangeAsTsv } from "./copyRange";
+import { rowsACopyLeavesOut } from "./copiedRows";
 import { withHiddenRowsEmpty } from "./filterView";
 import { isMultiCell, rangeBetween, selectionStats, selectionSummary, type CellRange, type SummaryItem } from "./selection";
 import type { CellCoord } from "./sheetHeadings";
@@ -19,11 +20,14 @@ export interface CellSelectionSources {
   /** The cell the editor is open on, which anchors the selection. */
   editingCell: Ref<CellCoord | null>;
   editorOpen: Ref<boolean>;
-  /** Rows a filter hides (filterView.ts); the status line and a copy leave them out, as Excel does. */
+  /** Rows the card hides, a filter's and the layout's; the status line leaves them out, and a copy too while a filter is on (copiedRows.ts). */
   hiddenRows: ComputedRef<ReadonlySet<number>>;
+  /** Whether the card's filter is on. */
+  filterOn: ComputedRef<boolean>;
 }
 
-export function useCellSelection({ values, texts, activeSheetIndex, locale, messages, editingCell, editorOpen, hiddenRows }: CellSelectionSources) {
+export function useCellSelection(sources: CellSelectionSources) {
+  const { values, texts, activeSheetIndex, locale, messages, editingCell, editorOpen, hiddenRows, filterOn } = sources;
   const focus = ref<CellCoord | null>(null);
 
   const range = computed((): CellRange | null => {
@@ -39,7 +43,7 @@ export function useCellSelection({ values, texts, activeSheetIndex, locale, mess
   });
 
   /** The selection as tab-separated text, each cell as the card shows it; null with no selection. */
-  const copyText = (): string | null => (range.value ? rangeAsTsv(texts.value, range.value, hiddenRows.value) : null);
+  const copyText = (): string | null => (range.value ? rangeAsTsv(texts.value, range.value, rowsACopyLeavesOut(filterOn.value, hiddenRows.value)) : null);
 
   const clear = () => {
     focus.value = null;

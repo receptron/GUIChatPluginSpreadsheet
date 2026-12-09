@@ -21,9 +21,9 @@ function compoundFile(streams: Record<string, Uint8Array>): Uint8Array {
 /** What SheetJS's own reader finds at the root: the entries' names and each stream's bytes. */
 function sheetJsRoot(bytes: Uint8Array): Map<string, Uint8Array | null> {
   const container = XLSX.CFB.read(bytes, { type: "array" });
-  const rootNames = container.FullPaths.filter((path) => /^[^/]+\/[^/]+\/?$/.test(path)).map((path) => path.split("/")[1] ?? "");
+  const rootNames = container.FullPaths.filter((path: string) => /^[^/]+\/[^/]+\/?$/.test(path)).map((path: string) => path.split("/")[1] ?? "");
   return new Map(
-    rootNames.map((name) => {
+    rootNames.map((name: string) => {
       const content = XLSX.CFB.find(container, `/${name}`)?.content;
       return [name, content instanceof Uint8Array ? content : null];
     }),

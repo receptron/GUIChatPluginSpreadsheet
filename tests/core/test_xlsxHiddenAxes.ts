@@ -67,6 +67,13 @@ describe("hiddenAxesOf", () => {
   });
 });
 
+/** A list of two entries, the first left empty, which SheetJS skips as it skips a null one. */
+const secondOnly = <T>(entry: T): T[] => {
+  const list: T[] = [];
+  list[1] = entry;
+  return list;
+};
+
 describe("opening an .xlsx that hides rows and columns", () => {
   const written = (sheet: XLSX.WorkSheet): Uint8Array => {
     const workbook = XLSX.utils.book_new();
@@ -76,7 +83,7 @@ describe("opening an .xlsx that hides rows and columns", () => {
   const cells = { A1: { t: "n", v: 1 }, A2: { t: "n", v: 2 }, A3: { t: "n", v: 3 }, B1: { t: "n", v: 4 }, "!ref": "A1:B3" };
 
   it("keeps them as the sheet's rows and columns", () => {
-    const opened = workbookImport(readBook(written({ ...cells, "!rows": [null, { hidden: true }], "!cols": [null, { hidden: true }] }))).sheets[0];
+    const opened = workbookImport(readBook(written({ ...cells, "!rows": secondOnly({ hidden: true }), "!cols": secondOnly({ hidden: true }) }))).sheets[0];
     assert.deepEqual([opened?.rows, opened?.columns], [[{ row: "2", hidden: true }], [{ column: "B", hidden: true }]]);
   });
 

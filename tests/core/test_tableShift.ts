@@ -136,7 +136,7 @@ describe("withAxisChange — a table's formulas after the change", () => {
 // ---- generated: inserting rows or columns and deleting the same ones gives the tables back ----
 
 const ROUNDS = 60;
-const baseSeed = Number(process.env.TABLE_SHIFT_SEED ?? Date.now() % 1_000_000);
+const baseSeed = Number(process.env["TABLE_SHIFT_SEED"] ?? Date.now() % 1_000_000);
 const between = (random: Random, low: number, high: number): number => low + Math.floor(random() * (high - low + 1));
 const columnLetter = (index: number): string => String.fromCharCode("A".charCodeAt(0) + index - 1);
 

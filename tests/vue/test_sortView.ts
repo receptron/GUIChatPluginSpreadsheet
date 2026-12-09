@@ -83,7 +83,7 @@ const RANK = (value: unknown): number => {
 };
 
 describe("sortedRowOrder and withRowOrder, generated sheets", () => {
-  const SEED = Number(process.env.SEED ?? Date.now() % 1_000_000);
+  const SEED = Number(process.env["SEED"] ?? Date.now() % 1_000_000);
   const ROUNDS = 300;
   const MAX_ROWS = 12;
   const VALUES: unknown[] = [null, "", 0, -3, 2.5, 100, "a", "B", "b", "item 10", "item 9", true, false, new SpreadsheetError("#N/A")];

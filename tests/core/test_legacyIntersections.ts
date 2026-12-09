@@ -11,7 +11,7 @@ import { nodesOf, type FormulaNode } from "../../src/vue/excelFormulaAst.js";
 import { formulaTokens } from "../../src/engine/formulaTokens.js";
 import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
 
-const SEED = Number(process.env.LEGACY_FORMULA_SEED ?? Date.now() % 100000);
+const SEED = Number(process.env["LEGACY_FORMULA_SEED"] ?? Date.now() % 100000);
 const GENERATED_FORMULAS = 3000;
 const MAX_DEPTH = 4;
 const seedNote = (formula: string): string => `${formula} (LEGACY_FORMULA_SEED=${SEED})`;
