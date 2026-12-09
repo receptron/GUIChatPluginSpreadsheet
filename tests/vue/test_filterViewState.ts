@@ -51,7 +51,7 @@ describe("stateOfView", () => {
       );
       assert.deepEqual(
         rows,
-        [...rowsHiddenByFilters(texts, view.filters)].toSorted((a, b) => a - b),
+        [...rowsHiddenByFilters(texts, view.filters, [])].toSorted((a, b) => a - b),
         `seed ${seed}`,
       );
       assert.deepEqual(state.sort, view.sort, `seed ${seed}`);
@@ -82,5 +82,55 @@ describe("viewOfState", () => {
     const filters = withColumnFilter(NO_FILTER, 0, new Set(["b"]));
     assert.deepEqual(filtersOfState(filters, values, texts, "en"), [{ col: 0, shown: ["a", ""] }]);
     assert.deepEqual(viewOfState("x", { filters: NO_FILTER, sort: null }, values, texts, "en"), { name: "x", filters: [], sort: null });
+  });
+});
+
+describe("a view with a condition on the card", () => {
+  const values = [
+    ["h", "n"],
+    ["West", 30],
+    ["East", 10],
+    ["West", 5],
+    [null, 25],
+  ];
+  const texts = displayTexts(values);
+  const above20 = { first: { operator: ">" as const, value: "20" }, second: null };
+  const view: FilterView = { name: "Big", filters: [{ col: 1, shown: [], condition: above20 }], sort: null };
+
+  it("hides the texts no row meeting it shows, and saves the condition back while the column is left alone", () => {
+    const state = stateOfView(view, values, texts, "en");
+    assert.deepEqual([...hiddenRowsOf(texts, state.filters)], [2, 3]);
+    assert.deepEqual(filtersOfState(state.filters, values, texts, "en"), view.filters);
+    const elsewhere = withColumnFilter(state.filters, 0, new Set(["East"]));
+    assert.deepEqual(filtersOfState(elsewhere, values, texts, "en"), [{ col: 0, shown: ["West", ""] }, view.filters[0]]);
+  });
+
+  it("turns the column into a value list once its menu changes it, and keeps a condition that hides nothing", () => {
+    const state = stateOfView(view, values, texts, "en");
+    const edited = withColumnFilter(state.filters, 1, toggledValue(state.filters.get(1) ?? new Set(), "5"));
+    assert.deepEqual(filtersOfState(edited, values, texts, "en"), [{ col: 1, shown: ["5", "25", "30"] }]);
+    const all = { ...view, filters: [{ col: 1, shown: [], condition: { first: { operator: "<>" as const, value: "x" }, second: null } }] };
+    const kept = stateOfView(all, values, texts, "en");
+    assert.equal(kept.filters.get(1)?.size, 0);
+    assert.deepEqual(filtersOfState(kept.filters, values, texts, "en"), all.filters);
+  });
+
+  it("never hides on the card a row the view keeps, and hides the rest unless a kept row reads alike (generated)", () => {
+    const seed = 1334;
+    const random = seededRandom(seed);
+    const operators = ["=", "<>", "<", "<=", ">", ">="] as const;
+    Array.from({ length: 400 }).forEach((_, round) => {
+      const sheet = generatedSheet(random);
+      const shown = displayTexts(sheet);
+      const condition = { first: { operator: pick(random, operators), value: pick(random, ["1", "2", "west", "W*", ""]) }, second: null };
+      const conditioned: FilterView = { name: "c", filters: [{ col: Math.floor(random() * WIDTH), shown: [], condition }], sort: null };
+      const card = hiddenRowsOf(shown, stateOfView(conditioned, sheet, shown, "en").filters);
+      const rule = rowsHiddenByFilters(shown, conditioned.filters, sheet);
+      [...card].forEach((row) => assert.ok(rule.has(row), `seed ${seed} round ${round}: row ${row}`));
+      const keptTexts = new Set(shown.flatMap((cells, row) => (row > 0 && !rule.has(row) ? [cells[conditioned.filters[0]?.col ?? 0] ?? ""] : [])));
+      [...rule]
+        .filter((row) => !keptTexts.has(shown[row]?.[conditioned.filters[0]?.col ?? 0] ?? ""))
+        .forEach((row) => assert.ok(card.has(row), `seed ${seed} round ${round}: row ${row}`));
+    });
   });
 });

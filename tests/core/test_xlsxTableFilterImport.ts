@@ -92,13 +92,8 @@ describe("an Excel table's own filter, opened", () => {
     ]);
   });
 
-  it("is not read when it is not a value list, or when its view would hide a row below the table's filter", () => {
-    const custom = tablePart(
-      "Sales",
-      "A1:B4",
-      "A1:B4",
-      '<filterColumn colId="0"><customFilters><customFilter operator="greaterThan" val="20"/></customFilters></filterColumn>',
-    );
+  it("is not read when it is neither a value list nor a custom filter, or when its view would hide a row below the table's filter", () => {
+    const custom = tablePart("Sales", "A1:B4", "A1:B4", '<filterColumn colId="0"><top10 val="1" filterVal="20"/></filterColumn>');
     const short = tablePart("Sales", "A1:B3", "A1:B3", values(0, ["a"]));
     const results = [custom, short].map((table) => withImportedAutoFilters([SHEET], packageOf([table])));
     results.forEach(({ sheets }) => assert.equal(sheets[0], SHEET));

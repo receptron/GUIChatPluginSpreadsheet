@@ -7,7 +7,7 @@ import { prefersDayFirst } from "../engine";
 import type { SheetData } from "../engine/types";
 import { engineSheetsOf } from "../core/engineSheets";
 import { openingFilters, rowsFilteredOut, withFilteredRows } from "../core/filteredEngineSheets";
-import { calculatedShownTexts } from "../core/shownTexts";
+import { calculatedShownTexts, calculatedValues } from "../core/shownTexts";
 import { displayTexts } from "./copyRange";
 import { calculatedAt, type ActiveCalculationSources, type useActiveCalculation } from "./useActiveCalculation";
 
@@ -22,7 +22,11 @@ export function useShownCalculation({ resolvedSheets, activeSheetIndex, customFu
   const otherSheetsRows = computed(() => {
     const sheets = resolvedSheets.value;
     const filters = openingFilters(sheets).map((each, index) => (index === activeSheetIndex.value ? [] : each));
-    return rowsFilteredOut(filters, (index) => calculatedShownTexts(sheets, index, customFunctions.value));
+    return rowsFilteredOut(
+      filters,
+      (index) => calculatedShownTexts(sheets, index, customFunctions.value),
+      (index) => calculatedValues(sheets, index, customFunctions.value),
+    );
   });
   /** The workbook for the engine with its filtered rows; null when no sheet filters a row. */
   const engineSheets = computed((): SheetData[] | null => {

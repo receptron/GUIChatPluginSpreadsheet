@@ -6,12 +6,13 @@ import type { SheetData } from "../engine";
 import type { CustomFunctionSet } from "../engine/customFunctions";
 import { filteredSpans } from "../engine/filteredRows";
 import { engineSheetsOf } from "./engineSheets";
-import { rowsHiddenByFilters } from "./filterViewRows";
+import { holdsCondition, rowsHiddenByFilters } from "./filterViewRows";
 import { readSheetViews, type ViewColumnFilter } from "./filterViews";
-import { calculatedShownTexts } from "./shownTexts";
+import { calculatedShownTexts, calculatedValues } from "./shownTexts";
 import type { SpreadsheetSheet } from "./types";
 
 type Texts = readonly (readonly string[])[];
+type Values = readonly (readonly unknown[])[];
 
 /** `engineSheets` with `rowsBySheet[index]` as each sheet's filtered rows; a sheet with none is as it was. */
 export function withFilteredRows(engineSheets: readonly SheetData[], rowsBySheet: readonly (Iterable<number> | undefined)[]): SheetData[] {
@@ -21,9 +22,16 @@ export function withFilteredRows(engineSheets: readonly SheetData[], rowsBySheet
   });
 }
 
-/** The rows `filtersBySheet` hide on each sheet, matched against `textsOf(index)`, read only for a sheet with filters. */
-export const rowsFilteredOut = (filtersBySheet: readonly (readonly ViewColumnFilter[])[], textsOf: (index: number) => Texts): (Set<number> | undefined)[] =>
-  filtersBySheet.map((filters, index) => (filters.length === 0 ? undefined : rowsHiddenByFilters(textsOf(index), filters)));
+/** The rows `filtersBySheet` hide on each sheet, matched against `textsOf(index)`, read only for a sheet with filters, and
+ *  `valuesOf(index)`, read only for one with a condition. */
+export const rowsFilteredOut = (
+  filtersBySheet: readonly (readonly ViewColumnFilter[])[],
+  textsOf: (index: number) => Texts,
+  valuesOf: (index: number) => Values,
+): (Set<number> | undefined)[] =>
+  filtersBySheet.map((filters, index) =>
+    filters.length === 0 ? undefined : rowsHiddenByFilters(textsOf(index), filters, holdsCondition(filters) ? valuesOf(index) : []),
+  );
 
 /** The filters each sheet opens with: its active view's, none for a sheet without one. */
 export const openingFilters = (sheets: readonly SpreadsheetSheet[]): (readonly ViewColumnFilter[])[] =>
@@ -36,6 +44,10 @@ export function filteredEngineSheetsOf(
   functions: CustomFunctionSet,
   filtersBySheet: readonly (readonly ViewColumnFilter[])[] = openingFilters(sheets),
 ): SheetData[] {
-  const rows = rowsFilteredOut(filtersBySheet, (index) => calculatedShownTexts(sheets, index, functions));
+  const rows = rowsFilteredOut(
+    filtersBySheet,
+    (index) => calculatedShownTexts(sheets, index, functions),
+    (index) => calculatedValues(sheets, index, functions),
+  );
   return withFilteredRows(engineSheetsOf(sheets), rows);
 }

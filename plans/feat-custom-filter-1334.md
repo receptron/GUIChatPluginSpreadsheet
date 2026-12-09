@@ -45,5 +45,8 @@ A filter view's column filter may hold a condition beside its kept texts, so an 
 
 - `tests/core/test_filterCondition.ts`: exhaustive cases and generated inputs against a simple reference.
 - `auto_filter_kinds.xlsx`: every custom-filter sheet opens as the active view showing the rows Excel shows.
-- `tables.xlsx`: `filters!B8` and `filters!B10` leave `KNOWN_DIFFERENCES`.
+- `tables.xlsx`: Table4's `> 20` filter is read, but `filters!B8` and `filters!B10` stay in `KNOWN_DIFFERENCES`.
+  Row 6 (45) meets `> 20`, yet the file hides it: a stale filter. Excel counts every hidden row inside a filtered
+  range as filtered, so SUBTOTAL skips it; here it stays hidden by hand and is counted. That is a separate rule,
+  left to a follow-up issue.
 - Round trip: a condition view downloaded and opened again reads back the same view and rows.

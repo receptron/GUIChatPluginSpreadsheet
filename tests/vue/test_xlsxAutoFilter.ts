@@ -35,10 +35,10 @@ const SALES: SpreadsheetSheet = {
 describe("autoFilterOf", () => {
   it("covers the used range from the header, and lists the rows the filter hides", () => {
     const texts = [["R", "A"], ["West", "1"], ["East"], ["West", "3", "x"]];
-    assert.deepEqual(autoFilterOf(texts, [{ col: 0, shown: ["West"] }]), { ref: "A1:C4", filters: [{ col: 0, shown: ["West"] }], hiddenRows: [2] });
-    assert.equal(autoFilterOf(texts, []), null);
-    assert.equal(autoFilterOf(texts, [{ col: 5, shown: [] }])?.ref, "A1:F4");
-    assert.equal(autoFilterOf([], [{ col: 0, shown: [] }])?.ref, "A1");
+    assert.deepEqual(autoFilterOf(texts, [{ col: 0, shown: ["West"] }], []), { ref: "A1:C4", filters: [{ col: 0, shown: ["West"] }], hiddenRows: [2] });
+    assert.equal(autoFilterOf(texts, [], []), null);
+    assert.equal(autoFilterOf(texts, [{ col: 5, shown: [] }], [])?.ref, "A1:F4");
+    assert.equal(autoFilterOf([], [{ col: 0, shown: [] }], [])?.ref, "A1");
   });
 });
 
@@ -57,7 +57,39 @@ describe("withFilterColumnsXml", () => {
   });
 });
 
+describe("withFilterColumnsXml with a condition", () => {
+  it("writes it as Excel's custom filter, operators by Excel's names, and=\"1\" only for and, the kept texts left out", () => {
+    const xml = withFilterColumnsXml('<autoFilter ref="A1:C4"/>', [
+      { col: 1, shown: [""], condition: { first: { operator: ">=", value: "20" }, second: { join: "and", test: { operator: "<>", value: 'a"&*' } } } },
+      { col: 2, shown: [], condition: { first: { operator: "<", value: "x" }, second: { join: "or", test: { operator: "<=", value: "\t" } } } },
+      { col: 0, shown: [], condition: { first: { operator: "=", value: "a*" }, second: null } },
+    ]);
+    assert.equal(
+      xml,
+      '<autoFilter ref="A1:C4">' +
+        '<filterColumn colId="0"><customFilters><customFilter operator="equal" val="a*"/></customFilters></filterColumn>' +
+        '<filterColumn colId="1"><customFilters and="1"><customFilter operator="greaterThanOrEqual" val="20"/><customFilter operator="notEqual" val="a&quot;&amp;*"/></customFilters></filterColumn>' +
+        '<filterColumn colId="2"><customFilters><customFilter operator="lessThan" val="x"/><customFilter operator="lessThanOrEqual" val="&#9;"/></customFilters></filterColumn>' +
+        "</autoFilter>",
+    );
+  });
+});
+
 describe("xlsxBytes with an active filter", () => {
+  it("writes a condition as Excel's custom filter, hiding the rows that do not meet it", () => {
+    const condition = { first: { operator: ">" as const, value: "6" }, second: { join: "and" as const, test: { operator: "<>" as const, value: "20" } } };
+    const bytes = xlsxBytes([SALES], { ...OPTIONS, filters: [[{ col: 1, shown: [], condition }]] });
+    const xml = sheetXml(bytes, 0);
+    assert.match(
+      xml,
+      /<filterColumn colId="1"><customFilters and="1"><customFilter operator="greaterThan" val="6"\/><customFilter operator="notEqual" val="20"\/><\/customFilters><\/filterColumn>/,
+    );
+    assert.deepEqual(
+      [...xml.matchAll(/<row r="(\d+)"[^>]*hidden="1"/g)].map((match) => Number(match[1])),
+      [3, 4],
+    );
+  });
+
   it("writes the autoFilter, its columns and the hidden rows, as Excel saves a filtered sheet, matching shown text", () => {
     const bytes = xlsxBytes([SALES, { name: "Other", data: [[{ v: 1 }]] }], { ...OPTIONS, filters: [[{ col: 1, shown: ["1,000", "5"] }]] });
     const read = XLSX.read(bytes, { type: "array" });
