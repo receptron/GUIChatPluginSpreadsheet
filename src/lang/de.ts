@@ -52,7 +52,8 @@ const de: Messages = {
   replaceAll: "Alle ersetzen",
   matchCase: "Groß-/Kleinschreibung",
   entireCell: "Gesamter Zellinhalt",
-  replaceDone: (replaced, refused) => `${replaced} ersetzt${refused > 0 ? `; ${refused} Formel(n) unverändert, da das Ergebnis nicht lesbar wäre` : ""}`,
+  replaceDone: (replaced, refused, locked) =>
+    `${replaced} ersetzt${refused > 0 ? `; ${refused} Formel(n) unverändert, da das Ergebnis nicht lesbar wäre` : ""}${locked > 0 ? `; ${locked} gesperrte Zelle(n) unverändert, da das Blatt geschützt ist` : ""}`,
   findPosition: (current, total) => `${current} von ${total}`,
   findNoMatch: "Keine Treffer",
   sortedNotice: (column, direction) =>

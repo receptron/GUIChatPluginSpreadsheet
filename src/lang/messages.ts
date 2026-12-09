@@ -45,8 +45,8 @@ export interface Messages {
   replaceAll: string;
   matchCase: string;
   entireCell: string;
-  /** How the last replace went: `replaced` cells, and `refused` formulas left as written because the result would not read. */
-  replaceDone(replaced: number, refused: number): string;
+  /** How the last replace went: `replaced` cells, `refused` formulas left as written because the result would not read, and `locked` cells left as the sheet is protected. */
+  replaceDone(replaced: number, refused: number, locked: number): string;
   /** The find box's placeholder and accessible name. */
   find: string;
   /** Which match is current, 1-based, of how many. */

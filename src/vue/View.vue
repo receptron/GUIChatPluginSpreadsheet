@@ -77,7 +77,7 @@
             <label :class="REPLACE_OPTION_CLASSES"><input v-model="findMatchCase" type="checkbox" />{{ t.matchCase }}</label>
             <label :class="REPLACE_OPTION_CLASSES"><input v-model="findWholeCell" type="checkbox" />{{ t.entireCell }}</label>
             <span v-if="lastReplaceCount" :class="FIND_COUNT_CLASSES" aria-live="polite">{{
-              t.replaceDone(lastReplaceCount.replaced, lastReplaceCount.refused)
+              t.replaceDone(lastReplaceCount.replaced, lastReplaceCount.refused, lastReplaceCount.locked)
             }}</span>
           </div>
 

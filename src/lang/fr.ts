@@ -51,8 +51,8 @@ const fr: Messages = {
   replaceAll: "Tout remplacer",
   matchCase: "Respecter la casse",
   entireCell: "Cellule entière",
-  replaceDone: (replaced, refused) =>
-    `${replaced} remplacée(s)${refused > 0 ? ` ; ${refused} formule(s) laissée(s) telles quelles, le résultat étant illisible` : ""}`,
+  replaceDone: (replaced, refused, locked) =>
+    `${replaced} remplacée(s)${refused > 0 ? ` ; ${refused} formule(s) laissée(s) telles quelles, le résultat étant illisible` : ""}${locked > 0 ? ` ; ${locked} cellule(s) verrouillée(s) laissée(s) telles quelles, la feuille étant protégée` : ""}`,
   findPosition: (current, total) => `${current} sur ${total}`,
   findNoMatch: "Aucun résultat",
   sortedNotice: (column, direction) =>

@@ -232,8 +232,8 @@ describe("replacedInSheet", () => {
 
   it("skips cells past the stored data, such as a spilled value, and a missing sheet", () => {
     const sheets = sheet([["=SEQUENCE(2)"]]);
-    assert.deepEqual(replacedInSheet(sheets, 1, [{ row: 1, col: 0 }], "2", "3", ANY_CASE_ANYWHERE), { sheets, replaced: 0, refused: 0 });
-    assert.deepEqual(replacedInSheet(sheets, 5, [{ row: 0, col: 0 }], "2", "3", ANY_CASE_ANYWHERE), { sheets, replaced: 0, refused: 0 });
+    assert.deepEqual(replacedInSheet(sheets, 1, [{ row: 1, col: 0 }], "2", "3", ANY_CASE_ANYWHERE), { sheets, replaced: 0, refused: 0, locked: 0 });
+    assert.deepEqual(replacedInSheet(sheets, 5, [{ row: 0, col: 0 }], "2", "3", ANY_CASE_ANYWHERE), { sheets, replaced: 0, refused: 0, locked: 0 });
   });
 
   it("leaves the sheets it was given as they were", () => {

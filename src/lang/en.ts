@@ -51,8 +51,8 @@ const en: Messages = {
   replaceAll: "Replace all",
   matchCase: "Match case",
   entireCell: "Entire cell",
-  replaceDone: (replaced, refused) =>
-    `Replaced ${replaced} cell${replaced === 1 ? "" : "s"}${refused > 0 ? `; ${refused} formula${refused === 1 ? "" : "s"} left as written, as the result would not read` : ""}`,
+  replaceDone: (replaced, refused, locked) =>
+    `Replaced ${replaced} cell${replaced === 1 ? "" : "s"}${refused > 0 ? `; ${refused} formula${refused === 1 ? "" : "s"} left as written, as the result would not read` : ""}${locked > 0 ? `; ${locked} locked cell${locked === 1 ? "" : "s"} left as written, as the sheet is protected` : ""}`,
   findPosition: (current, total) => `${current} of ${total}`,
   findNoMatch: "No match",
   sortedNotice: (column, direction) =>

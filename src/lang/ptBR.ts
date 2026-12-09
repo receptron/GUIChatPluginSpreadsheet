@@ -51,8 +51,8 @@ const ptBR: Messages = {
   replaceAll: "Substituir tudo",
   matchCase: "Diferenciar maiúsculas",
   entireCell: "Célula inteira",
-  replaceDone: (replaced, refused) =>
-    `${replaced} substituída(s)${refused > 0 ? `; ${refused} fórmula(s) mantida(s), pois o resultado não seria legível` : ""}`,
+  replaceDone: (replaced, refused, locked) =>
+    `${replaced} substituída(s)${refused > 0 ? `; ${refused} fórmula(s) mantida(s), pois o resultado não seria legível` : ""}${locked > 0 ? `; ${locked} célula(s) bloqueada(s) mantida(s), pois a planilha está protegida` : ""}`,
   findPosition: (current, total) => `${current} de ${total}`,
   findNoMatch: "Nenhum resultado",
   sortedNotice: (column, direction) =>

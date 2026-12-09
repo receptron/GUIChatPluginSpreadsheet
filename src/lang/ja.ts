@@ -51,7 +51,8 @@ const ja: Messages = {
   replaceAll: "すべて置換",
   matchCase: "大文字と小文字を区別",
   entireCell: "セル内容が完全に同一",
-  replaceDone: (replaced, refused) => `${replaced} 件を置換${refused > 0 ? `。数式 ${refused} 件は置換すると読めなくなるため元のまま` : ""}`,
+  replaceDone: (replaced, refused, locked) =>
+    `${replaced} 件を置換${refused > 0 ? `。数式 ${refused} 件は置換すると読めなくなるため元のまま` : ""}${locked > 0 ? `。シートが保護されているため、ロックされたセル ${locked} 件は元のまま` : ""}`,
   findPosition: (current, total) => `${current} / ${total} 件`,
   findNoMatch: "一致なし",
   sortedNotice: (column, direction) => `列 ${column} で${direction === "ascending" ? "昇順" : "降順"}に並べた表示です。データは変わっていません。`,
