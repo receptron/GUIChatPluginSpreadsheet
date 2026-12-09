@@ -35,6 +35,9 @@ export interface SpreadsheetSheet {
   merges?: string[];
   /** Pivot tables drawn on the sheet, each recalculated from its source (pivotTables.ts). */
   pivots?: unknown;
+  /** Array formulas entered with Ctrl+Shift+Enter, each an A1 range such as `C2:C5`: the formula is in its top-left cell,
+   *  its other cells are blank, and the answer fills it as Excel fits it (arrayFormulaFit.ts). */
+  arrayFormulas?: string[];
 }
 
 /** `sheets` is the workbook itself, or — when the host gave the plugin
@@ -77,6 +80,15 @@ export interface SpreadsheetArgs {
   goalSeek?: { cell: string; value: number; changing: string }[];
   /** Data tables: the output cells' values for each value of one input cell, or each pair of values of two. */
   sensitivity?: { cells: string[]; inputs: { cell: string; values: number[] }[] }[];
+  /** Solves: maximise, minimise or reach a value in `objective` by changing cells, under constraints such as "Model!E1 <= 100". */
+  solve?: {
+    objective: string;
+    goal: "max" | "min" | "value";
+    value?: number;
+    changing: string[];
+    constraints?: string[];
+    nonNegative?: boolean;
+  }[];
   /** Sheets whose data the reply profiles: `true` for every sheet, or their names. */
   profile?: boolean | string[];
 }
