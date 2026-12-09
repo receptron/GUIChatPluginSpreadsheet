@@ -38,7 +38,11 @@ function sheetPair(random: Random): { raw: string; plain: string; features: stri
   };
 }
 
-const sheetFeatures = (text: string): string[] => droppedFeatures([SHEET], () => text);
+const WORKSHEET_OPEN =
+  '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main">';
+
+/** The features named for a worksheet whose root holds `content`. */
+const sheetFeatures = (content: string): string[] => droppedFeatures([SHEET], () => `${WORKSHEET_OPEN}${content}</worksheet>`);
 
 describe("droppedFeatures: what a package holds that is not kept", () => {
   it("finds features by their parts, in a fixed order", () => {
