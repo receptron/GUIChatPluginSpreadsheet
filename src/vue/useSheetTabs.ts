@@ -2,12 +2,14 @@
 // is, with the active tab following its sheet whenever those sheets are shown, at once or after a save
 // conflict is resolved with "overwrite mine". A save the file refuses leaves the tabs as they were.
 // One edit at a time: an edit made while the last one is still saving would start from the sheets as
-// they were before it, and its save would undo it.
+// they were before it, and its save would undo it. An edit starts from the sheets last sent, so a cell
+// edit still saving is kept; while a save still in flight changes which sheets the tabs name, it waits.
 
 import { ref, toRaw, watch, type Ref } from "vue";
 import type { SpreadsheetSheet } from "../core/types";
 import { withSheetAdded, withSheetDeleted, withSheetMoved, withSheetRenamed } from "../core/sheetEdit";
 import { activeAfterDelete, activeAfterMove } from "./sheetTabIndex";
+import { tabEditBase } from "./tabEditBase";
 
 const STILL_SAVING = "the last change to the sheets is still being saved; try again in a moment";
 
@@ -16,12 +18,15 @@ export interface SheetTabSources {
   activeSheetIndex: Ref<number>;
   editableData: Ref<string>;
   persistSheets: (sheets: SpreadsheetSheet[]) => Promise<void>;
+  /** The sheets as last sent: the latest save still in flight, else the ones shown. */
+  latestSheets: () => SpreadsheetSheet[];
   /** Runs before an edit: closes the cell editor and drops what the View keyed by sheet position. */
   beforeChange: () => void;
 }
 
-export function useSheetTabs({ resolvedSheets, activeSheetIndex, editableData, persistSheets, beforeChange }: SheetTabSources) {
+export function useSheetTabs({ resolvedSheets, activeSheetIndex, editableData, persistSheets, latestSheets, beforeChange }: SheetTabSources) {
   const saving = ref(false);
+  const editBase = (): SpreadsheetSheet[] | null => (saving.value ? null : tabEditBase(latestSheets(), resolvedSheets.value));
   /** The last edit's sheets and the tab to make active once they are what the View shows. */
   const pending: { sheets: SpreadsheetSheet[] | null; active: number } = { sheets: null, active: 0 };
 
@@ -49,32 +54,36 @@ export function useSheetTabs({ resolvedSheets, activeSheetIndex, editableData, p
   }
 
   async function addSheet(): Promise<void> {
-    if (saving.value) return;
-    const added = withSheetAdded(resolvedSheets.value, activeSheetIndex.value);
+    const base = editBase();
+    if (base === null) return;
+    const added = withSheetAdded(base, activeSheetIndex.value);
     await commit(added.sheets, added.index);
   }
 
   /** Rename the sheet at `index`; answers why not when the name is refused. */
   function renameSheet(index: number, name: string): string | null {
-    if (saving.value) return STILL_SAVING;
-    const renamed = withSheetRenamed(resolvedSheets.value, index, name);
+    const base = editBase();
+    if (base === null) return STILL_SAVING;
+    const renamed = withSheetRenamed(base, index, name);
     if (typeof renamed === "string") return renamed;
-    if (name !== resolvedSheets.value[index]?.name) void commit(renamed, activeSheetIndex.value);
+    if (name !== base[index]?.name) void commit(renamed, activeSheetIndex.value);
     return null;
   }
 
   /** Delete the sheet at `index`; answers why not when it is the last one. */
   function deleteSheet(index: number): string | null {
-    if (saving.value) return STILL_SAVING;
-    const remaining = withSheetDeleted(resolvedSheets.value, index);
+    const base = editBase();
+    if (base === null) return STILL_SAVING;
+    const remaining = withSheetDeleted(base, index);
     if (typeof remaining === "string") return remaining;
     void commit(remaining, activeAfterDelete(activeSheetIndex.value, index, remaining.length));
     return null;
   }
 
   async function moveSheet(from: number, to: number): Promise<void> {
-    if (from === to || saving.value) return;
-    await commit(withSheetMoved(resolvedSheets.value, from, to), activeAfterMove(activeSheetIndex.value, from, to));
+    const base = editBase();
+    if (from === to || base === null) return;
+    await commit(withSheetMoved(base, from, to), activeAfterMove(activeSheetIndex.value, from, to));
   }
 
   return { saving, addSheet, renameSheet, deleteSheet, moveSheet };

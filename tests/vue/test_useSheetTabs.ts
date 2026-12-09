@@ -21,7 +21,14 @@ function harness(names: string[]) {
         resolve();
       }),
     );
-  const tabs = useSheetTabs({ resolvedSheets, activeSheetIndex, editableData, persistSheets, beforeChange: () => undefined });
+  const tabs = useSheetTabs({
+    resolvedSheets,
+    activeSheetIndex,
+    editableData,
+    persistSheets,
+    latestSheets: () => resolvedSheets.value,
+    beforeChange: () => undefined,
+  });
   const settle = async (shown: boolean): Promise<void> => {
     landing.shift()?.(shown);
     await new Promise((resolve) => setImmediate(resolve));

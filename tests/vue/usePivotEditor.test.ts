@@ -31,7 +31,14 @@ function wired() {
   };
   const history = useEditHistory({ editableData, persistSheets, afterStep: () => undefined });
   history.record(workbook("before"), workbook("after"));
-  const editor = usePivotEditor({ resolvedSheets, activeSheetIndex: ref(0), editableData, persistSheets, beforeSave: () => history.clear() });
+  const editor = usePivotEditor({
+    resolvedSheets,
+    activeSheetIndex: ref(0),
+    editableData,
+    persistSheets,
+    latestSheets: () => resolvedSheets.value,
+    beforeSave: () => history.clear(),
+  });
   const opened = editor.pivots.value[0];
   if (opened === undefined) throw new Error("the pivot is not shown");
   editor.toggle(opened);

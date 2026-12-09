@@ -81,6 +81,6 @@ export function locateCell(workbook: Workbook, written: string): NamedCell | str
   if (!isOnExcelSheet(place.startRow, place.startCol)) return `"${cut(written)}" is not a cell: ${EXCEL_SHEET_TEXT}.`;
   const sheet = place.sheetName === null ? 0 : sheetIndex(workbook, place.sheetName);
   const ownSheet = workbook.sheets[sheet]?.name;
-  if (sheet < 0 || ownSheet === undefined) return `${cut(written)}: the workbook has no sheet named "${place.sheetName ?? ""}".`;
+  if (sheet < 0 || ownSheet === undefined) return `${cut(written)}: the workbook has no sheet named "${cut(place.sheetName ?? "")}".`;
   return { sheet, row: place.startRow, col: place.startCol, ownSheet };
 }
