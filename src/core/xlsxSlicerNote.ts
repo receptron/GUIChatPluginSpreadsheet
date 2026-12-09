@@ -13,7 +13,7 @@ const LISTED = 10;
 const SLICERS_FEATURE = "slicers";
 
 const WHY: Readonly<Record<SlicerProblem, string>> = {
-  pivot: "a pivot table's slicer; a slicer here filters a sheet's column",
+  source: "it filters a pivot table or other source, not a table; a slicer here filters a sheet's column",
   missing: "the file does not hold its cache, table or column",
   header: "its table's header is not on row 1, the header row of a view",
   taken: "its column has a slicer already",

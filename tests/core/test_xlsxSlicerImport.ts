@@ -52,6 +52,10 @@ const tableCache = (name: string, tableId: string, column: string): string =>
 const pivotCache = (name: string): string =>
   `<slicerCacheDefinition name="${name}" sourceName="${name}"><pivotTables><pivotTable tabId="1" name="P"/></pivotTables><data><tabular pivotCacheId="1"><items count="0"/></tabular></data></slicerCacheDefinition>`;
 
+/** An OLAP slicer cache: an OLAP data source, no table. */
+const olapCache = (name: string): string =>
+  `<slicerCacheDefinition name="${name}" sourceName="[Date].[Year]"><data><olap pivotCacheId="2"><levels count="1"><level uniqueName="[Date].[Year].[Year]" sourceCaption="Year" count="0"/></levels></olap></data></slicerCacheDefinition>`;
+
 /** The parts of one sheet at `index` (1-based): its worksheet, its relationships, its tables and slicer part. */
 function sheetParts({ tables = [], slicers = [] }: SheetSpec, index: number): [string, string][] {
   const tableRels = tables.map((_, at) => relationship(at + 1, TABLE_TYPE, `../tables/table${index}_${at + 1}.xml`));
@@ -140,11 +144,13 @@ describe("withImportedSlicers", () => {
     ]);
   });
 
-  it("does not read a pivot table's slicer", () => {
+  it("does not read a slicer of a pivot table or an OLAP source", () => {
     const partText = packageOf([{ name: "S", tables: [SALES], slicers: [["Region", "p", "Region"]] }], [pivotCache("p")]);
     const { sheets, report } = withImportedSlicers(sheetsNamed("S"), partText);
     assert.equal(sheets[0]?.slicers, undefined);
-    assert.deepEqual(report, { read: [], notRead: [{ slicer: "Region", problem: "pivot" }] });
+    assert.deepEqual(report, { read: [], notRead: [{ slicer: "Region", problem: "source" }] });
+    const olap = packageOf([{ name: "S", slicers: [["Year", "o", "Year"]] }], [olapCache("o")]);
+    assert.deepEqual(withImportedSlicers(sheetsNamed("S"), olap).report.notRead, [{ slicer: "Year", problem: "source" }]);
   });
 
   it("does not read a slicer whose cache, table or column the file does not hold", () => {
@@ -264,8 +270,8 @@ describe("xlsxSlicerNote and droppedAfterSlicers", () => {
   it("names the slicers read and those not read, with why", () => {
     assert.equal(xlsxSlicerNote({ read: [read], notRead: [] }), ' Excel table slicers open as slicers of their table\'s sheet: "Product" on "S" column A.');
     assert.equal(
-      xlsxSlicerNote({ read: [], notRead: [{ slicer: "Region", problem: "pivot" }] }),
-      " Slicers not read: \"Region\" (a pivot table's slicer; a slicer here filters a sheet's column).",
+      xlsxSlicerNote({ read: [], notRead: [{ slicer: "Region", problem: "source" }] }),
+      ' Slicers not read: "Region" (it filters a pivot table or other source, not a table; a slicer here filters a sheet\'s column).',
     );
     assert.equal(xlsxSlicerNote({ read: [], notRead: [] }), "");
   });
@@ -273,7 +279,7 @@ describe("xlsxSlicerNote and droppedAfterSlicers", () => {
   it("leaves slicers out of the features not kept once a slicer was found, and keeps them otherwise", () => {
     const dropped = ["charts", "slicers", "macros"];
     assert.deepEqual(droppedAfterSlicers(dropped, { read: [read], notRead: [] }), ["charts", "macros"]);
-    assert.deepEqual(droppedAfterSlicers(dropped, { read: [], notRead: [{ slicer: "R", problem: "pivot" }] }), ["charts", "macros"]);
+    assert.deepEqual(droppedAfterSlicers(dropped, { read: [], notRead: [{ slicer: "R", problem: "source" }] }), ["charts", "macros"]);
     assert.deepEqual(droppedAfterSlicers(dropped, { read: [], notRead: [] }), dropped);
     assert.deepEqual(droppedAfterSlicers([], { read: [read], notRead: [] }), []);
   });

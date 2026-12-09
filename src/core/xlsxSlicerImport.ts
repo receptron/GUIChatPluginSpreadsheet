@@ -1,6 +1,6 @@
 // An opened file's Excel table slicers read as slicers of the sheet holding the table (filterViews.ts). A worksheet's
 // slicer parts give each slicer's caption and cache; the cache names a table by its id and a column of it by the
-// column's id (x15:tableSlicerCache), and a cache without one belongs to a pivot table. What the slicer selects is the
+// column's id (x15:tableSlicerCache), and a cache without one filters a pivot table or an OLAP source. What the slicer selects is the
 // table's own filter, read by xlsxAutoFilterImport.ts. A view's header is row 1, so a table whose header is elsewhere
 // is not read. Pure: the package's parts come through `partText`.
 
@@ -13,9 +13,9 @@ import { elementsOf } from "./xmlElements";
 import { plainXmlMarkup } from "./xmlLexical";
 import type { SpreadsheetSheet } from "./types";
 
-/** Why a slicer was not read: a pivot table's, its cache, table or column missing, its table's header not on row 1, or
+/** Why a slicer was not read: it filters another source than a table (a pivot table, OLAP data), its cache, table or column missing, its table's header not on row 1, or
  *  its column holding a slicer already. */
-export type SlicerProblem = "pivot" | "missing" | "header" | "taken";
+export type SlicerProblem = "source" | "missing" | "header" | "taken";
 
 export interface SlicerImportReport {
   /** Slicers read, by caption (else name), with the sheet and column they filter. */
@@ -100,7 +100,7 @@ function placeOf(
 ): { sheet: string; col: number } | SlicerProblem {
   const cache = caches.get(slicer.cache);
   if (cache === undefined) return "missing";
-  if (cache === null) return "pivot";
+  if (cache === null) return "source";
   const table = tables.get(cache.tableId);
   const index = table?.columnIds.indexOf(cache.columnId) ?? -1;
   if (table === undefined || index < 0) return "missing";
