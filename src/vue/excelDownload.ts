@@ -22,7 +22,7 @@ import type { ViewColumnFilter } from "../core/filterViews";
 import { shownTexts } from "../core/shownTexts";
 import { filtersInForm } from "../core/filterTextForms";
 import { autoFilterOf, filterBesideTables, sheetsAsWritten, withAutoFilter, withFilterColumnsXml, type SheetAutoFilter } from "./xlsxAutoFilter";
-import { tableSetOf, type Table } from "../engine/tables";
+import { lastColOf, tableSetOf, type Table } from "../engine/tables";
 import { cellsWithTablesWritten } from "../engine/structuredReferences";
 import { withNotes } from "./xlsxNotes";
 import { readCellNotes } from "../core/cellNotes";
@@ -43,6 +43,8 @@ import { isWritableTable, tableArea, tablePartXml, totalsCells, withTableHeaders
 import { keptTableFormulas } from "./xlsxTableFormulas";
 import { withoutTableNames } from "./xlsxTableNames";
 import { tablePartsPatch, type SheetTableParts } from "./xlsxTableParts";
+import { slicerPartsPatch, type SheetSlicers } from "./xlsxSlicers";
+import { slicerPlan } from "../core/slicerExport";
 
 const STYLES_PATH = "xl/styles.xml";
 const WORKBOOK_PATH = "xl/workbook.xml";
@@ -233,7 +235,7 @@ function tableParts(workbook: XLSX.WorkBook, tables: readonly (readonly Table[])
   });
 }
 
-/** `sheets` written as .xlsx bytes, each cell in its style and unlocked or not (xlsxStyles.ts), each sheet's conditional formats (xlsxConditionalFormats.ts), data validation (xlsxValidations.ts), data tables (xlsxDataTables.ts), scenarios (xlsxScenarios.ts), frozen panes (xlsxSheetLayout.ts), default rows (xlsxDefaultRow.ts) and tables (xlsxTables.ts). */
+/** `sheets` written as .xlsx bytes, each cell in its style and unlocked or not (xlsxStyles.ts), each sheet's conditional formats (xlsxConditionalFormats.ts), data validation (xlsxValidations.ts), data tables (xlsxDataTables.ts), scenarios (xlsxScenarios.ts), frozen panes (xlsxSheetLayout.ts), default rows (xlsxDefaultRow.ts), tables (xlsxTables.ts) and their slicers (xlsxSlicers.ts). */
 export function xlsxBytes(sheets: SpreadsheetSheet[], kept: DownloadOptions): Uint8Array {
   const { workbook, tables: excelTables, filters } = excelWorkbook(sheets, withFiltersShown(sheets, kept), true);
   const parts = tableParts(workbook, excelTables);
@@ -249,10 +251,43 @@ export function xlsxBytes(sheets: SpreadsheetSheet[], kept: DownloadOptions): Ui
   const layouts = sheets.map((sheet) => readSheetLayout(sheet).layout);
   const scenarios = sheets.map(scenariosOf);
   const iteration = workbookIterationSettings(sheets);
-  return rewrittenPackage(bytes, (read) => {
-    const patched = stylePatch(read, styles, sheets.map(rulesOf), { tables, filters, layouts, scenarios });
-    const withParts = new Map([...patched, ...tablePartsPatch((path) => patched.get(path) ?? read(path), parts)]);
-    return new Map([...withParts, ...iterationPatch((path) => withParts.get(path) ?? read(path), iteration)]);
+  const slicers = sheetSlicers(sheets, excelTables, parts);
+  const tableNames = excelTables.flat().map((table) => table.name);
+  return rewrittenPackage(bytes, (read) =>
+    chainedPatches(read, [
+      (current) => stylePatch(current, styles, sheets.map(rulesOf), { tables, filters, layouts, scenarios }),
+      (current) => tablePartsPatch(current, parts),
+      (current) => iterationPatch(current, iteration),
+      (current) => slicerPartsPatch(current, slicers, tableNames),
+    ]),
+  );
+}
+
+/** What rewrites a package's parts: the parts it writes, by path, reading the package through `read`. */
+type PackagePatch = (read: (path: string) => string | null) => Iterable<readonly [string, string]>;
+
+/** The parts `patches` write, each reading the parts those before it wrote. */
+function chainedPatches(read: (path: string) => string | null, patches: readonly PackagePatch[]): ReadonlyMap<string, string> {
+  const written = new Map<string, string>();
+  patches.forEach((patch) => [...patch((path) => written.get(path) ?? read(path))].forEach(([path, text]) => written.set(path, text)));
+  return written;
+}
+
+// Columns left empty between a sheet's tables and the slicers drawn beside them.
+const SLICER_GAP_COLUMNS = 1;
+
+/** Each sheet's slicers the file holds (slicerExport.ts), on the tables written as `parts`, drawn right of those tables. */
+function sheetSlicers(sheets: SpreadsheetSheet[], tables: readonly (readonly Table[])[], parts: readonly SheetTableParts[]): SheetSlicers[] {
+  return sheets.map((sheet, sheetIndex) => {
+    const sheetTables = tables[sheetIndex] ?? [];
+    const ids = parts[sheetIndex]?.parts.map((part) => part.id) ?? [];
+    const slicers = slicerPlan(sheet, sheetTables).written.map(({ col, title, table }) => ({
+      title,
+      tableId: ids[sheetTables.indexOf(table)] ?? 0,
+      columnId: col - table.firstCol + 1,
+      columnName: table.columns[col - table.firstCol] ?? "",
+    }));
+    return { sheetIndex, anchorCol: Math.max(0, ...sheetTables.map(lastColOf)) + 1 + SLICER_GAP_COLUMNS, slicers };
   });
 }
 

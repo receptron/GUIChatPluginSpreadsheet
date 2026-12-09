@@ -1,7 +1,7 @@
 // What the reply tells an agent about the filter views it saved: each sheet's views with how many data
-// rows each shows, its conditions, its sort and the one the sheet opens with, its slicers, a kept value no row shows (a
-// typo hides every row), and the parts that could not be read. The rows are counted from the texts the
-// card shows, which `textsOf` gives for a sheet, and for a condition from its values, which `valuesOf` gives.
+// rows each shows, its conditions, its sort and the one the sheet opens with, its slicers and those the Excel download
+// leaves out (slicerExport.ts), a kept value no row shows (a typo hides every row), and the parts that could not be
+// read. The rows are counted from the texts the card shows, which `textsOf` gives for a sheet, and for a condition from its values, which `valuesOf` gives.
 
 import { indexToColumn } from "../engine/parser";
 import { ERROR_SAMPLES } from "./calculationErrors";
@@ -9,6 +9,7 @@ import { readSheetViews, type FilterView, type SheetViews } from "./filterViews"
 import { criterionNumber, type ConditionTest, type ViewCondition } from "./filterCondition";
 import { holdsCondition, rowsHiddenByFilters } from "./filterViewRows";
 import { sampleList } from "./styleProblems";
+import { leftOutText, slicersLeftOut, type SheetSlicerPlan } from "./slicerExport";
 import type { SpreadsheetSheet } from "./types";
 
 const quoted = (text: string): string => JSON.stringify(text);
@@ -54,15 +55,15 @@ function viewText(view: FilterView, views: SheetViews, { texts, values }: SheetC
   return `${quoted(view.name)} (shows ${shownRows} of ${total} data rows${conditionsText(view)}${sort}${opens})`;
 }
 
-function slicerText({ slicers }: SheetViews): string {
+function slicerText({ slicers }: SheetViews, leftOut: SheetSlicerPlan["leftOut"]): string {
   if (slicers.length === 0) return "";
   const named = slicers.map(({ col, title }) => (title === null ? indexToColumn(col) : `${indexToColumn(col)} (${title})`));
-  return `slicers on ${named.join(", ")}`;
+  return `slicers on ${named.join(", ")}${leftOutText(leftOut)}`;
 }
 
 /** One sheet's sentence part, or "" when it has no views and no slicers. */
-function sheetText(name: string, views: SheetViews, cells: SheetCells): string {
-  const parts = [views.views.map((view) => viewText(view, views, cells)).join(", "), slicerText(views)].filter((part) => part !== "");
+function sheetText(name: string, views: SheetViews, cells: SheetCells, leftOut: SheetSlicerPlan["leftOut"]): string {
+  const parts = [views.views.map((view) => viewText(view, views, cells)).join(", "), slicerText(views, leftOut)].filter((part) => part !== "");
   return parts.length === 0 ? "" : `${quoted(name)} has ${parts.join("; ")}`;
 }
 
@@ -85,8 +86,9 @@ export function filterViewNote(sheets: readonly SpreadsheetSheet[], textsOf: (in
       () => valuesOf(index),
     ),
   );
+  const leftOut = slicersLeftOut(sheets);
   const listed = sheets
-    .map((sheet, index) => sheetText(sheet.name, read[index] ?? readSheetViews({}), cellsBySheet[index] ?? NO_CELLS))
+    .map((sheet, index) => sheetText(sheet.name, read[index] ?? readSheetViews({}), cellsBySheet[index] ?? NO_CELLS, leftOut[index] ?? []))
     .filter((text) => text !== "");
   const problems = sheets.flatMap((sheet, index) => {
     const views = read[index]?.views ?? [];

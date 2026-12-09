@@ -99,10 +99,12 @@ describe("withImportedSlicers", () => {
     assert.deepEqual(report, { read: [{ slicer: "Product", sheet: "S", column: "A" }], notRead: [] });
   });
 
-  it("finds the column by its id, from the table's first column, and titles by the name without a caption", () => {
+  it("finds the column by its id, from the table's first column, and writes no title without a caption, naming it by its name", () => {
     const wide: TableSpec = { id: "4", ref: "C1:E9", columnIds: ["3", "7", "9"] };
     const partText = packageOf([{ name: "S", tables: [wide], slicers: [["Units", "Slicer_Units", null]] }], [tableCache("Slicer_Units", "4", "7")]);
-    assert.deepEqual(withImportedSlicers(sheetsNamed("S"), partText).sheets[0]?.slicers, [{ column: "D", title: "Units" }]);
+    const { sheets, report } = withImportedSlicers(sheetsNamed("S"), partText);
+    assert.deepEqual(sheets[0]?.slicers, [{ column: "D" }]);
+    assert.deepEqual(report.read, [{ slicer: "Units", sheet: "S", column: "D" }]);
   });
 
   it("writes no title for a slicer with neither caption nor name", () => {
@@ -215,7 +217,7 @@ describe("withImportedSlicers", () => {
       [tableCache("c", "1", "1")],
     );
     const twice = withImportedSlicers(sheetsNamed("S"), partText);
-    assert.deepEqual(twice.sheets[0]?.slicers, [{ column: "A", title: "One" }]);
+    assert.deepEqual(twice.sheets[0]?.slicers, [{ column: "A" }]);
     assert.deepEqual(twice.report.notRead, [{ slicer: "Two", problem: "taken" }]);
     const own: SpreadsheetSheet[] = [{ name: "S", data: [[{ v: "h" }]], slicers: [{ column: "A", title: "Mine" }] }];
     assert.deepEqual(withImportedSlicers(own, partText).sheets[0]?.slicers, [{ column: "A", title: "Mine" }]);
@@ -254,7 +256,7 @@ describe("withImportedSlicers over generated table places", () => {
       const index = below(columnIds.length);
       const ref = `${indexToColumn(firstCol)}${firstRow + 1}:${indexToColumn(firstCol + columnIds.length - 1)}${firstRow + MAX_FIRST + 1}`;
       const table: TableSpec = { id: "7", ref, columnIds, header };
-      const partText = packageOf([{ name: "S", tables: [table], slicers: [["X", "c", null]] }], [tableCache("c", "7", columnIds[index] ?? "")]);
+      const partText = packageOf([{ name: "S", tables: [table], slicers: [["X", "c", "X"]] }], [tableCache("c", "7", columnIds[index] ?? "")]);
       const { sheets, report } = withImportedSlicers(sheetsNamed("S"), partText);
       const readable = header && firstRow === 0;
       const expected = readable ? [{ column: indexToColumn(firstCol + index), title: "X" }] : undefined;

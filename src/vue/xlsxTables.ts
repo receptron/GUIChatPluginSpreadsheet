@@ -36,7 +36,10 @@ export const tableArea = (table: Table): CellArea => ({ top: table.headerRow, le
 const meets = (one: CellArea, other: CellArea): boolean =>
   one.top <= other.bottom && other.top <= one.bottom && one.left <= other.right && other.left <= one.right;
 
-const isWritableName = (name: string, limit: number): boolean => name.length <= limit && !CONTROL_CHARACTER.test(name) && !CODED_CHARACTER.test(name);
+/** Whether an Excel part holds `text` as written: it has no control character and no `_xHHHH_` code. */
+export const isPartText = (text: string): boolean => !CONTROL_CHARACTER.test(text) && !CODED_CHARACTER.test(text);
+
+const isWritableName = (name: string, limit: number): boolean => name.length <= limit && isPartText(name);
 
 /** Whether Excel can hold `table` as a table part on a sheet with `obstacles`: it meets none, and its names are within Excel's limits. */
 export function isWritableTable(table: Table, obstacles: TableObstacles): boolean {

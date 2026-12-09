@@ -28,7 +28,7 @@ describe("filterViewNote", () => {
     );
     assert.equal(
       note,
-      ' Filter views (the person picks one above the sheet; the data is unchanged): "Sales" has "West" (shows 2 of 3 data rows; sorted by B descending; the sheet opens with it), "All" (shows 3 of 3 data rows); slicers on A (Region), B.',
+      ' Filter views (the person picks one above the sheet; the data is unchanged): "Sales" has "West" (shows 2 of 3 data rows; sorted by B descending; the sheet opens with it), "All" (shows 3 of 3 data rows); slicers on A (Region), B; the Excel download leaves out the slicers on A (no table with its header on row 1 holds the column, and Excel\'s slicers filter a table), B (no table with its header on row 1 holds the column, and Excel\'s slicers filter a table).',
     );
   });
 
