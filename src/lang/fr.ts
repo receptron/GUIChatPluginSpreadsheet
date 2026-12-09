@@ -70,6 +70,7 @@ const fr: Messages = {
   fillRight: "Recopier à droite",
   fillSeries: "Remplir une série",
   pasteTooLarge: (cells, max) => `Le presse-papiers contient ${cells} cellules ; un collage en prend au plus ${max}.`,
+  lockedBlock: "Certaines de ces cellules sont verrouillées : la feuille est protégée, rien n’a donc été collé ni recopié.",
   mergedRowsNoSort: "Cette feuille a des cellules fusionnées sur plusieurs lignes : ses lignes ne peuvent pas être triées ni filtrées.",
   addSheet: "Ajouter une feuille",
   sheetMenu: (name) => `Options de la feuille : ${name}`,

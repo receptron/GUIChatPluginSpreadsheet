@@ -2,7 +2,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { copiedCell, effectiveWrites, isEmptyCell, storedValue, withCellsWritten } from "../../src/vue/cellBlocks.ts";
+import { copiedCell, effectiveWrites, isEmptyCell, storedValue, withCellsWritten, writesLockedCell } from "../../src/vue/cellBlocks.ts";
 import type { StorableCell } from "../../src/core/types.ts";
 
 const holed = (cells: StorableCell[], index: number): StorableCell[] => {
@@ -102,5 +102,45 @@ describe("effectiveWrites", () => {
       { row: 5, col: 6, cell: 3 },
     ];
     assert.deepEqual(effectiveWrites(data, writes), [writes[0], writes[3]]);
+  });
+});
+
+describe("writesLockedCell", () => {
+  // B2:C3, 0-based rows 1-2 and columns 1-2, unlocked on a protected sheet.
+  const protectedSheet = { unlocked: [{ top: 1, left: 1, bottom: 2, right: 2 }] };
+
+  it("allows every write on a sheet that is not protected, and no writes at all on any sheet", () => {
+    assert.equal(
+      writesLockedCell(null, [
+        { row: 0, col: 0 },
+        { row: 1048575, col: 16383 },
+      ]),
+      false,
+    );
+    assert.equal(writesLockedCell(protectedSheet, []), false);
+    assert.equal(writesLockedCell({ unlocked: [] }, []), false);
+  });
+
+  it("allows writes that all land inside unlocked ranges, their corners included", () => {
+    const corners = [
+      { row: 1, col: 1 },
+      { row: 1, col: 2 },
+      { row: 2, col: 1 },
+      { row: 2, col: 2 },
+    ];
+    assert.equal(writesLockedCell(protectedSheet, corners), false);
+  });
+
+  it("refuses when any write lands on a locked cell, just past an unlocked range or anywhere on a sheet with none", () => {
+    assert.equal(
+      writesLockedCell(protectedSheet, [
+        { row: 1, col: 1 },
+        { row: 3, col: 1 },
+      ]),
+      true,
+    );
+    assert.equal(writesLockedCell(protectedSheet, [{ row: 1, col: 3 }]), true);
+    assert.equal(writesLockedCell(protectedSheet, [{ row: 0, col: 1 }]), true);
+    assert.equal(writesLockedCell({ unlocked: [] }, [{ row: 1, col: 1 }]), true);
   });
 });

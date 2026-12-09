@@ -19,6 +19,9 @@ Part of #1114.
   best fit (one number counts on by 1), dates a month apart by months, other dates by whole days, ISO date text likewise; any other seed is repeated,
   formulas moved.
 
+- **Protected sheets**: a paste or fill that would write any cell the sheet locks is refused whole, with a message,
+  as Excel refuses it (`mayEditCell` on every planned write).
+
 ## How
 
 - Formulas are moved with the engine's `withReferencesOffset` (`src/engine/referenceShift.ts`, landed with the

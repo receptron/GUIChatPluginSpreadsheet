@@ -71,6 +71,7 @@ const es: Messages = {
   fillRight: "Rellenar hacia la derecha",
   fillSeries: "Rellenar serie",
   pasteTooLarge: (cells, max) => `El portapapeles tiene ${cells} celdas; se pegan como máximo ${max}.`,
+  lockedBlock: "Algunas de estas celdas están bloqueadas: la hoja está protegida, así que no se pegó ni se rellenó nada.",
   mergedRowsNoSort: "Esta hoja tiene celdas combinadas entre filas, por lo que sus filas no se pueden ordenar ni filtrar.",
   addSheet: "Agregar hoja",
   sheetMenu: (name) => `Opciones de hoja: ${name}`,

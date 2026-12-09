@@ -70,6 +70,7 @@ const en: Messages = {
   fillRight: "Fill right",
   fillSeries: "Fill series",
   pasteTooLarge: (cells, max) => `The clipboard holds ${cells} cells; a paste takes at most ${max}.`,
+  lockedBlock: "Some of these cells are locked: the sheet is protected, so nothing was pasted or filled.",
   mergedRowsNoSort: "This sheet has cells merged across rows, so its rows cannot be sorted or filtered.",
   addSheet: "Add sheet",
   sheetMenu: (name) => `Sheet options: ${name}`,

@@ -68,6 +68,7 @@ const zh: Messages = {
   fillRight: "向右填充",
   fillSeries: "填充序列",
   pasteTooLarge: (cells, max) => `剪贴板中有 ${cells} 个单元格；一次最多粘贴 ${max} 个。`,
+  lockedBlock: "其中一些单元格已锁定：工作表受保护，因此未进行粘贴或填充。",
   mergedRowsNoSort: "此工作表有跨行合并的单元格，因此无法对其行排序或筛选。",
   addSheet: "添加工作表",
   sheetMenu: (name) => `工作表选项：${name}`,

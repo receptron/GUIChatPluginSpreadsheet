@@ -1,6 +1,6 @@
 // Paste and fill wired to undo as the View wires them: each block is recorded as one edit, which a step takes back whole.
 
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { computed, ref } from "vue";
 import { useCellBlocks } from "../../src/vue/useCellBlocks";
 import { useEditHistory } from "../../src/vue/useEditHistory";
@@ -42,6 +42,10 @@ function cardWith(sheets: SpreadsheetSheet[], cell: CellCoord, range: CellRange 
   const column = (col: number): unknown[] => (readSheets(JSON.parse(editableData.value))?.[0]?.data ?? []).map((row) => row[col]);
   return { blocks, history, saved, column };
 }
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe("useCellBlocks with undo", () => {
   it("records a fill down as one step that undo takes back whole and redo makes again", async () => {
@@ -87,6 +91,23 @@ describe("useCellBlocks with undo", () => {
     expect(card.blocks.paste("x")).toBe(true);
     expect(card.column(2)).toEqual([{ v: 3 }, { v: "x" }]);
     expect(card.column(1)).toEqual([{ v: 2 }, null]);
+  });
+
+  it("refuses a whole paste or fill that would write a cell a protected sheet locks, and writes one that stays in its unlocked cells", () => {
+    const alerted = vi.fn();
+    vi.stubGlobal("alert", alerted);
+    const sheets: SpreadsheetSheet[] = [{ ...startingSheets()[0], name: "S", protection: { unlocked: ["B2:B3"] } }];
+    const pasted = cardWith(sheets, { row: 1, col: 0 }, null);
+    expect(pasted.blocks.paste("7\t8")).toBe(true);
+    expect(alerted).toHaveBeenCalledWith(en.lockedBlock);
+    expect(pasted.saved).toHaveLength(0);
+    expect(pasted.column(1)).toEqual([{ v: "=A1*2" }, { v: 0 }, { v: 0 }]);
+    expect(pasted.history.canUndo.value).toBe(false);
+
+    const filled = cardWith(sheets, { row: 0, col: 1 }, { top: 0, left: 1, bottom: 2, right: 1 });
+    expect(filled.blocks.fill("down")).toBe(true);
+    expect(filled.column(1)).toEqual([{ v: "=A1*2" }, { v: "=A2*2" }, { v: "=A3*2" }]);
+    expect(alerted).toHaveBeenCalledTimes(1);
   });
 
   it("records nothing for a block that writes nothing", () => {

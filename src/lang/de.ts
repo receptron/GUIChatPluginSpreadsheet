@@ -71,6 +71,7 @@ const de: Messages = {
   fillRight: "Nach rechts ausfüllen",
   fillSeries: "Reihe ausfüllen",
   pasteTooLarge: (cells, max) => `Die Zwischenablage enthält ${cells} Zellen; eingefügt werden höchstens ${max}.`,
+  lockedBlock: "Einige dieser Zellen sind gesperrt: Das Blatt ist geschützt, daher wurde nichts eingefügt oder ausgefüllt.",
   mergedRowsNoSort: "Dieses Blatt hat über Zeilen verbundene Zellen, daher können seine Zeilen nicht sortiert oder gefiltert werden.",
   addSheet: "Blatt hinzufügen",
   sheetMenu: (name) => `Blattoptionen: ${name}`,

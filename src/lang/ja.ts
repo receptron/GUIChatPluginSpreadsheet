@@ -69,6 +69,7 @@ const ja: Messages = {
   fillRight: "右方向にコピー",
   fillSeries: "連続データ",
   pasteTooLarge: (cells, max) => `クリップボードには ${cells} 個のセルがあります。貼り付けられるのは ${max} 個までです。`,
+  lockedBlock: "一部のセルがロックされています。シートが保護されているため、貼り付けもコピーも行いませんでした。",
   mergedRowsNoSort: "このシートには行をまたいで結合したセルがあるため、行の並べ替えやフィルターはできません。",
   addSheet: "シートを追加",
   sheetMenu: (name) => `シートの操作: ${name}`,

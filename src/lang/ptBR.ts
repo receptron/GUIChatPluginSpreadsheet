@@ -70,6 +70,7 @@ const ptBR: Messages = {
   fillRight: "Preencher à direita",
   fillSeries: "Preencher série",
   pasteTooLarge: (cells, max) => `A área de transferência tem ${cells} células; uma colagem aceita no máximo ${max}.`,
+  lockedBlock: "Algumas destas células estão bloqueadas: a planilha está protegida, então nada foi colado nem preenchido.",
   mergedRowsNoSort: "Esta planilha tem células mescladas entre linhas, então suas linhas não podem ser classificadas nem filtradas.",
   addSheet: "Adicionar planilha",
   sheetMenu: (name) => `Opções da planilha: ${name}`,

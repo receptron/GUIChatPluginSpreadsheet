@@ -1,6 +1,8 @@
-// Cells written into a sheet's data as a block (a paste, a fill), and a cell copied to another place
-// with its formula's references moved, as Excel copies one. Pure.
+// Cells written into a sheet's data as a block (a paste, a fill), refused where a protected sheet locks a cell,
+// and a cell copied to another place with its formula's references moved, as Excel copies one. Pure.
 
+import { mayEditCell } from "../core/editableCell";
+import type { SheetProtection } from "../core/sheetProtection";
 import type { StorableCell } from "../core/types";
 import { withReferencesOffset, type CellOffset } from "../engine/referenceShift";
 import type { CellCoord } from "./sheetHeadings";
@@ -27,6 +29,10 @@ export function copiedCell(cell: StorableCell | undefined, offset: CellOffset): 
   if (typeof cell !== "object") return isFormulaText(cell) ? withReferencesOffset(cell, offset) : cell;
   return isFormulaText(cell.v) ? { ...cell, v: withReferencesOffset(cell.v, offset) } : { ...cell };
 }
+
+/** Whether any write lands on a cell `protection` locks; Excel then refuses the whole paste or fill. */
+export const writesLockedCell = (protection: SheetProtection | null, writes: readonly CellCoord[]): boolean =>
+  writes.some(({ row, col }) => !mayEditCell(protection, row, col));
 
 /** `data` with each write made, the rows and rows' cells it needs added as empty; `data` itself is left as it was. */
 export function withCellsWritten(data: readonly (readonly StorableCell[])[], writes: readonly CellWrite[]): StorableCell[][] {

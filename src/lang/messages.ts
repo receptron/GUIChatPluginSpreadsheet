@@ -76,6 +76,8 @@ export interface Messages {
   fillSeries: string;
   /** Why a paste was refused: the clipboard's block has `cells` cells, more than `max`. */
   pasteTooLarge(cells: number, max: number): string;
+  /** Why a paste or fill was refused: a cell it would write is locked on a protected sheet. */
+  lockedBlock: string;
   /** Why clicking a column letter did not sort: the sheet has cells merged across rows. */
   mergedRowsNoSort: string;
   /** The button after the sheet tabs that adds a sheet. */
