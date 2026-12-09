@@ -218,7 +218,10 @@ export const TOOL_DEFINITION: ToolDefinition = {
         type: "object",
         description: `Optional: open an Excel workbook the user gave, e.g. {"file": "artifacts/uploads/budget.xlsx"}, instead of retyping its cells. Every worksheet becomes a sheet, in order and with its name, keeping values, formulas (which recalculate here) and number formats; sheets in "sheets" are added after them, so "sheets" may be left out. At most ${MAX_XLSX_CELLS.toLocaleString("en-US")} cells per sheet are loaded. The reply lists the sheets opened and what the file held that was not kept (charts, pivot tables, comments, styles, defined names, formulas reading other workbooks, which keep their saved values).`,
         properties: {
-          file: { type: "string", description: `A .xlsx or .xlsm file under artifacts/ in the workspace (at most ${MAX_XLSX_MB} MB).` },
+          file: {
+            type: "string",
+            description: `A .xlsx, .xlsm or .ods (OpenDocument, as LibreOffice and Google Sheets save) file under artifacts/ in the workspace (at most ${MAX_XLSX_MB} MB).`,
+          },
         },
         required: ["file"],
       },
