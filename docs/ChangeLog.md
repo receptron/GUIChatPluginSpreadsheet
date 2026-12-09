@@ -1,5 +1,49 @@
 # ChangeLog
 
+## @gui-chat-plugin/spreadsheet@5.9.0 — 2026-12-09
+
+The card becomes a workbook editor: open an .xlsx or CSV file, undo and redo, find and replace, add and reorder sheets, merge cells, and give cells styles and conditional formats. Pivot tables are workbook objects that GETPIVOTDATA reads, and agents get what-if data tables. Statistics grows into hypothesis tests, OLS and logistic regression, and more pandas functions. A number written as text is now one number everywhere. Most of the rest are answers that now match Excel's recorded ones, including Mac ja-JP Excel's text, dates and codes. *Changed behaviour* lists what a workbook can notice.
+
+### Added
+
+- **Open files**: an .xlsx file opens as a workbook (#1134), and CSV and TSV import and export (#1125).
+- **Editing in the View**: undo and redo of cell edits (#1164), find and replace (#1211), and adding, renaming, deleting and reordering sheets from the tab bar (#1167). Inserting or deleting rows or columns moves every reference (#1162), and conditional formats with them (#1173). A formula typed with its leading `=` is stored as written (#726).
+- **Formatting**: cell styles and number-format colours (#1135), conditional formats (highlight rules, colour scales and data bars, #1152), merged cells drawn as one and kept in the Excel download (#1174), and Japanese colour names such as `[赤]` and `[色n]` (#837).
+- **Pivot tables** as workbook objects, with GETPIVOTDATA (#1181), a function per value field (#1198) and report filters (#1201). They move with inserted and deleted rows and columns and with sheet renames (#1195).
+- **What-if data tables** for agents (#1160).
+- **Statistics**: CORREL.TEST for Pearson, Spearman and Kendall (#1119); an OLS summary, OLS.RESID and VIF (#1122); KRUSKAL.TEST, LEVENE.TEST, BARTLETT.TEST, FISHER.TEST, TTEST.1SAMP and TUKEY.HSD (#1156); LOGIT and LOGIT.PREDICT (#1158).
+- **pandas**: DROPNA and DUPLICATED (#1159). GROUPBY and PIVOTBY take several aggregations at once (#1124).
+- **Google Sheets**: IMLOG, IMTANH and IMCOTH (#1150), and ISDATE, ISEMAIL and ISURL (#1154).
+- **ISO 8601 timestamps and time zones**: ISO.TODATE and TZ.CONVERT (#1157).
+- **Data profile** names duplicate data rows (#1185).
+- **Model guidance** names the Google Sheets functions (#1073) and the pandas-style analysis functions (#1117).
+
+### Changed behaviour
+
+- **A number written as text** (#1187): `"15"`, `"1,200"` and `"25%"` are entered as the number formulas read, in the format that shows them as written. The grid, `explain`, the profile and the downloads agree with formulas. A code (`007`, an ID with more digits than a number keeps) and text in the Text format (`@`) stay text, and formulas read them as text. The reply's note about numbers written as text is gone.
+- **Reading text as numbers, dates and times** follows Excel (#690, #765, #771, #777, #783, #797, #839, #1003, #1123): currency and percent signs, comma groups, mixed fractions, month-name and numeric-month dates, and other scripts' digits.
+- **Japanese Excel**: Japanese text compares as Mac ja-JP Excel does (#784). Also era and weekday codes (#768), `[DBNum1]`–`[DBNum4]` (#773), `G/標準` (#826), locale tags and calendars (#844, #935, #960, #1007, #1008), CODE and CHAR by JIS X 0208 and cp932 (#828, #834, #840), the B functions' widths (#901), ASC (#902), TRIM of U+3000 (#895), DOLLAR's yen form (#943), and GROUPBY and PIVOTBY labels (#1036).
+- **Blank cells and blank array elements** read as Excel reads them across arguments, arrays, lookups, criteria, aggregates, database functions and LAMBDA helpers (#679, #758, #838, #903, #926/#934, #948, #974, #975, #976, #981, #983, #985, #1041, #1062, #1076, #1131, #1148, #1177, #1206).
+- **Lookups**: answers match Excel's recorded answers (#701), a number never pairs with number-like text (#742), and INDEX, XLOOKUP, TAKE and DROP answer references (#892, #904, #1147). VLOOKUP and HLOOKUP read arguments in Excel's order (#818). INDEX takes one index on a 2-D table (#823) and a value as a 1×1 table (#849).
+- **Criteria and database functions**: a logical or error criterion matches the cells holding it (#695, #1020). A formula's `""` is empty text (#745). Ordering and `<>` against a number compare number cells only (#1045). Wildcards skip error cells (#979), and `~` escapes as Excel does (#1011). Also field names and headers (#796, #810, #1058), and a criterion holding its own formula (#754).
+- **References and the formula grammar**: range chains (#835, #1037, #1050), 3-D and sheet-qualified spans (#1044, #1055/#1063, #1064/#1065), spaces beside `:` (#931), values and brackets beside `:` (#1009, #1018, #1023), trim ranges (#851), whole references across sheets (#763, #817), INDIRECT R1C1 wrapping (#720), sheet names in other scripts (#864), and LET and LAMBDA names (#873).
+- **Numbers**: 15 significant digits in literals and comparisons (#836, #862), cancellation snapped to 0 (#825, #843), subnormals flushed (#730, #735, #886, #956), number-to-text coercion (#716), the General display (#740), and the display of a number code (#1170).
+- **Functions**: AGGREGATE (#688), TEXT (#689, #814, #816, #854, #870, #877), the financial functions (#694, #696, #703, #761, #990), dates (#683, #715, #884, #1035, #1078), complex numbers (#712, #869, #1027), LAMBDA (#714, #799, #878, #1031), function errors and their order (#736, #872, #891, #1051, #1059), TEXTSPLIT and its kin (#775), REGEX (#699), CONVERT (#885, #991), and many single functions (#682, #700, #704, #709, #711, #721, #727, #728, #731, #732, #760, #762, #764, #766, #767, #769, #782, #786, #790, #792, #793, #794, #812, #813, #848, #853, #858, #859, #867, #874, #880, #889, #896, #907, #911, #919, #993, #995, #996, #997, #1006, #1010, #1015, #1017, #1022, #1025, #1032, #1043, #1049, #1053, #1060, #1067, #1074, #1144).
+- **Excel files**: the download decides its formulas with an Excel-grammar parser (#1138), and legacy .xlsx formulas open with implicit intersection (#1200). Rule formulas use the shared reference reader (#1189).
+- **The View**: a drawn cell past the end of a short row can be edited (#1214).
+
+### Faster
+
+- Criteria, COUNTBLANK, database functions, SORT, matrix functions, SUMPRODUCT and FILTER over a range covering most of the sheet answer at once (#684, #744, #750, #842, #977, #1126, #1137, #1151, #1155). This closes #676.
+- Ordering criteria are answered from a sorted index (#1146). Only the spill candidates that can reach a read are walked (#1120). Range reads are kept for the rest of a calculation (#1072). One-value arguments are read before a data range is scanned (#806). The runaway guard reads empty alternatives correctly (#804).
+
+### Internal
+
+- Import cycles broken and scoria, oxlint, jscpd and knip findings cleared (#916, #917, #918, #920, #923, #929, #930, #933, #939, #941, #942, #945, #947, #950, #963, #965, #969, #971). Large modules split (#954, #955, #958, #959, #961, #966). The sheet and range-chain passes read the evaluator's literals as literals (#1190). Coverage files merged one at a time so scoria's report fits the heap (#1193).
+- Tests: generated date and boolean tests (#692, #738, #795, #815, #1216), generated pandas references (#1115), and the generated LOGIT and CORREL.TEST properties on separated or constant data (#1213, #1215). THIRD_PARTY_NOTICES lists the LENB table and the Formulon and IronCalc test material (#910).
+
+npm: [`@gui-chat-plugin/spreadsheet@5.9.0`](https://www.npmjs.com/package/@gui-chat-plugin/spreadsheet/v/5.9.0)
+
 ## @gui-chat-plugin/spreadsheet@5.8.0 — 2026-12-06
 
 More of pandas joins as formulas (SHIFT, RANKS, DROPDUPLICATES, MELT, MERGE), and Google Sheets' ARRAYFORMULA. Download to Excel now writes typed cells and formulas instead of text. Text compares as Excel compares it, including full and half width and kana, and GROUPBY and PIVOTBY lay out their results as Excel recorded them. Many smaller answers now match Excel: empty and near-whole arguments, operators over text, -0, and formulas Excel refuses. Lookups and criteria over ranges that hold formulas are indexed, and an aggregate over a range covering most of the sheet no longer runs out of memory. *Changed behaviour* lists what a workbook can notice.
