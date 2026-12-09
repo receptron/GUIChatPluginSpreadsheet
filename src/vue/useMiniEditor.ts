@@ -5,7 +5,8 @@ import { computed, ref, type Ref } from "vue";
 import type { SpreadsheetSheet, SpreadsheetCell } from "../core/types";
 import { extractCellReferences, buildCellFromInput, normalizeData } from "../engine";
 import { errorMessage as formatErrorMessage, isRecord } from "../engine/guards";
-import { nextShownCell, type CellPosition } from "./keyboardNav";
+import { NOTHING_HIDDEN, nextCellPastMerges, type HiddenAxes } from "./mergedNav";
+import type { MergeBlock } from "../core/mergedCells";
 import { isInGrid, storedCellAt, withCellWritten, type GridSize } from "./editableCell";
 import { editorFieldsFor, withStyleOf } from "./editorFields";
 import { isEditableTarget } from "./editableTarget";
@@ -25,8 +26,10 @@ export interface MiniEditorSources {
   recordEdit: (before: SpreadsheetSheet[] | null, after: SpreadsheetSheet[] | null) => void;
   /** The grid the table draws for the sheet shown: the cells the editor can open. */
   drawnGrid: () => GridSize;
-  /** Whether a cell of that grid is in a row or column the table leaves out, which the arrow keys pass over. */
-  isHiddenCell?: (cell: CellPosition) => boolean;
+  /** The rows and columns the table leaves out, which the arrow keys pass over. */
+  hiddenAxes?: () => HiddenAxes;
+  /** The sheet shown's merged blocks, which the arrow keys step into at the top-left cell and leave whole. */
+  mergedBlocks?: () => readonly MergeBlock[];
 }
 
 const ACCEPTED: Verdict = { kind: "accepted" };
@@ -38,7 +41,8 @@ export function useMiniEditor({
   verdictOf,
   recordEdit,
   drawnGrid,
-  isHiddenCell = () => false,
+  hiddenAxes = () => NOTHING_HIDDEN,
+  mergedBlocks = () => [],
 }: MiniEditorSources) {
   // Mini editor state
   const miniEditorOpen = ref(false);
@@ -171,7 +175,7 @@ export function useMiniEditor({
 
     const from = miniEditorCell.value;
     try {
-      const next = nextShownCell(event.key, from, drawnGrid(), isHiddenCell);
+      const next = nextCellPastMerges(event.key, from, drawnGrid(), hiddenAxes(), mergedBlocks());
       if (!next) return;
       event.preventDefault();
       openMiniEditor(next.row, next.col);

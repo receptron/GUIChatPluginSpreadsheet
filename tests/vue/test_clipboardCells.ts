@@ -2,7 +2,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { classFormats, clipboardBlock, cssUnescaped, msoNumberFormat, pastedValueOf } from "../../src/vue/clipboardCells.ts";
+import { classFormats, clipboardBlock, cssUnescaped, msoNumberFormat, pastedValueOf, placedValue } from "../../src/vue/clipboardCells.ts";
 import { EXCEL_FRAGMENT, SHEETS_FRAGMENT } from "./clipboardFragments.ts";
 
 const LIMIT = 1000;
@@ -21,11 +21,11 @@ describe("clipboardBlock", () => {
     });
   });
 
-  it("pastes Sheets' values in their formats, text kept as text, a formula as its value", () => {
+  it("pastes Sheets' values in their formats, text kept as text, a formula as its R1C1 text beside its value", () => {
     assert.deepEqual(clipboardBlock(SHEETS_FRAGMENT, LIMIT), {
       rows: [
         [{ v: 1234.5678, f: "#,##0.00" }, "007"],
-        [true, 4],
+        [true, { r1c1: "=R[-1]C[-1]*2", value: 4, format: null }],
       ],
       cellCount: 4,
     });
@@ -79,6 +79,49 @@ describe("pastedValueOf", () => {
     assert.equal(pastedValueOf(cell({ style: "mso-number-format:Percent" }, "n/a"), NO_CLASSES), "n/a");
     assert.equal(pastedValueOf(cell({ "x:num": "5", style: 'mso-number-format:"\\@"' }, "005"), NO_CLASSES), "005");
     assert.equal(pastedValueOf(cell({ "data-sheets-numberformat": '{"1":1,"2":"General"}', "x:num": "5" }, "5"), NO_CLASSES), 5);
+  });
+});
+
+describe("pastedValueOf: formulas", () => {
+  const percent = '{"1":2,"2":"0%"}';
+
+  it("carries a Sheets formula with its value and its format", () => {
+    assert.deepEqual(pastedValueOf(cell({ "data-sheets-value": '{"1":3,"3":0.5}', "data-sheets-formula": "=R[-1]C/2" }, "0.5"), NO_CLASSES), {
+      r1c1: "=R[-1]C/2",
+      value: 0.5,
+      format: null,
+    });
+    const formatted = cell({ "data-sheets-value": '{"1":3,"3":0.5}', "data-sheets-numberformat": percent, "data-sheets-formula": "=RC[1]" }, "50%");
+    assert.deepEqual(pastedValueOf(formatted, NO_CLASSES), { r1c1: "=RC[1]", value: { v: 0.5, f: "0%" }, format: "0%" });
+  });
+
+  it("pastes the value for a formula attribute that writes no formula, and for Excel's x:fmla", () => {
+    assert.equal(pastedValueOf(cell({ "data-sheets-value": '{"1":3,"3":2}', "data-sheets-formula": "" }, "2"), NO_CLASSES), 2);
+    assert.equal(pastedValueOf(cell({ "data-sheets-value": '{"1":3,"3":2}', "data-sheets-formula": "R1C1" }, "2"), NO_CLASSES), 2);
+    assert.equal(pastedValueOf(cell({ "x:num": "3", "x:fmla": "=A1+1" }, "3"), NO_CLASSES), 3);
+  });
+});
+
+const formula = (r1c1: string, format: string | null = null) => ({ r1c1, value: 9, format });
+
+describe("placedValue", () => {
+  it("writes a Sheets formula for the cell it lands on, in its format", () => {
+    assert.equal(placedValue(formula("=R[-1]C[-1]*2"), { row: 6, col: 3 }), "=C6*2");
+    assert.equal(placedValue(formula("=SUM(R1C1:R[-1]C)"), { row: 2, col: 0 }), "=SUM($A$1:A2)");
+    assert.deepEqual(placedValue(formula("=RC[1]", "0%"), { row: 0, col: 0 }), { v: "=B1", f: "0%" });
+  });
+
+  it("writes #REF! where a reference lands off the grid, as a pasted formula's does", () => {
+    assert.equal(placedValue(formula("=R[-1]C+1"), { row: 0, col: 0 }), "=#REF!+1");
+  });
+
+  it("writes the value when the formula names a reference no cell holds", () => {
+    assert.equal(placedValue(formula("=R0C1"), { row: 4, col: 4 }), 9);
+    assert.deepEqual(placedValue({ r1c1: "=C0", value: { v: 1, f: "0.0" }, format: "0.0" }, { row: 0, col: 0 }), { v: 1, f: "0.0" });
+  });
+
+  it("passes every other value through", () => {
+    [null, 1, "x", true, "=A1", { v: 2, f: "0.0" }].forEach((value) => assert.deepEqual(placedValue(value, { row: 3, col: 3 }), value));
   });
 });
 

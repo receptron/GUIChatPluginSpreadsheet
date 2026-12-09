@@ -286,6 +286,7 @@ import { storedValue } from "../core/workbookCells";
 import { useCellSelection } from "./useCellSelection";
 import { useActiveCalculation } from "./useActiveCalculation";
 import { gridSizeOf } from "./editableCell";
+import { gridWithBlocks } from "./mergedNav";
 import { useFind } from "./useFind";
 import { useEditHistory } from "./useEditHistory";
 import { useReplace } from "./useReplace";
@@ -407,8 +408,9 @@ const {
   persistSheets,
   verdictOf: (place, cell) => validation.verdictOf(place, cell),
   recordEdit: (before, after) => editHistory.record(before, after),
-  drawnGrid: () => gridSizeOf(values.value),
-  isHiddenCell: ({ row, col }) => shownHiddenRows.value.has(row) || isHiddenAt(sheetLayout.value.columns, col),
+  drawnGrid: () => drawnGridSize.value,
+  hiddenAxes: () => ({ rows: shownHiddenRows.value, columns: shownHiddenColumns.value }),
+  mergedBlocks: () => mergeBlocks.value,
 });
 
 // Undo and redo of the card's edits (useEditHistory.ts); each step is saved like an edit.
@@ -505,6 +507,13 @@ const sheetLayout = computed(() => readSheetLayout(resolvedSheets.value?.[active
 const layoutHiddenRows = computed(() => layoutRowsToLeaveOut(sheetLayout.value.rows, values.value.length, mergeBlocks.value));
 const shownHiddenRows = computed((): ReadonlySet<number> =>
   layoutHiddenRows.value.size === 0 ? hiddenRows.value : new Set([...hiddenRows.value, ...layoutHiddenRows.value]),
+);
+// The grid the table draws, grown to hold the merged blocks, and the columns of it the sheet's layout hides: the arrow keys
+// move over it and pass the hidden ones.
+const drawnGridSize = computed(() => gridWithBlocks(gridSizeOf(values.value), mergeBlocks.value));
+const shownHiddenColumns = computed(
+  (): ReadonlySet<number> =>
+    new Set(Array.from({ length: drawnGridSize.value.cols }, (_, col) => col).filter((col) => isHiddenAt(sheetLayout.value.columns, col))),
 );
 // A width the card's drag chooses is saved into the sheet's `columns`, and can be undone.
 const { saveColumnWidth } = useColumnWidthSave({ editableData, persistSheets, recordEdit: (before, after) => editHistory.record(before, after) });
