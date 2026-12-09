@@ -8,7 +8,7 @@ import { calculateWith, NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../e
 import { indexToColumn } from "../engine/parser";
 import { errorOrigins, type ErrorCell, type ErrorOrigin } from "./errorOrigins";
 import type { SpreadsheetSheet } from "./types";
-import { toEngineSheet } from "./engineSheets";
+import { engineSheetsOf } from "./engineSheets";
 import { namesWriter, type Workbook } from "./workbookCells";
 import { cutText } from "./cutText";
 
@@ -76,7 +76,7 @@ function distinctLoops(calculated: CalculatedSheet[]): CircularCell[][] {
  *  calculation before display formatting, where an error is an error VALUE: a formula that returns
  *  the text "#N/A" is not one. */
 export function calculationErrors(sheets: SpreadsheetSheet[], functions: CustomFunctionSet = NO_CUSTOM_FUNCTIONS): CalculationErrors {
-  const engineSheets: SheetData[] = sheets.map(toEngineSheet);
+  const engineSheets: SheetData[] = engineSheetsOf(sheets);
   const calculated = calculateWith(functions, () => engineSheets.map((sheet) => calculateSheet(sheet, engineSheets, { skipFormatting: true })));
   const found = erroringCells(sheets, calculated, namesWriter(engineSheets));
   const sheetNames = sheets.map((sheet) => sheet.name);

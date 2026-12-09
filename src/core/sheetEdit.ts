@@ -10,6 +10,7 @@ import { withSheetOnReferences } from "../engine/sheetlessReferences";
 import { pivotsAfterSheetChange } from "./pivotShift";
 import { sheetNameProblem } from "./sheetNameRules";
 import type { SpreadsheetSheet } from "./types";
+import { withSettingsKeptFirst } from "./workbookSettings";
 
 const NEW_SHEET_STEM = "Sheet";
 
@@ -24,7 +25,7 @@ export function newSheetName(names: readonly string[]): string {
 export function withSheetAdded(sheets: readonly SpreadsheetSheet[], after: number): { sheets: SpreadsheetSheet[]; index: number } {
   const index = Math.min(Math.max(after + 1, 0), sheets.length);
   const added: SpreadsheetSheet = { name: newSheetName(sheets.map((sheet) => sheet.name)), data: [] };
-  return { sheets: [...sheets.slice(0, index), added, ...sheets.slice(index)], index };
+  return { sheets: withSettingsKeptFirst(sheets, [...sheets.slice(0, index), added, ...sheets.slice(index)]), index };
 }
 
 const namesOf = (sheets: readonly SpreadsheetSheet[]): string[] => sheets.map((sheet) => sheet.name);
@@ -91,7 +92,7 @@ export function withSheetDeleted(sheets: readonly SpreadsheetSheet[], index: num
   if (sheets.length === 1) return "a workbook keeps at least one sheet";
   const all = rewritten(sheets.with(index, withNamesOnItsCells(sheet)), { kind: "delete", sheet: sheet.name });
   const remaining = all.filter((_, position) => position !== index);
-  return withNamesInherited(withFunctionsInherited(remaining, sheet, heirIndex(index)), all[index] ?? sheet, heirIndex(index));
+  return withSettingsKeptFirst(sheets, withNamesInherited(withFunctionsInherited(remaining, sheet, heirIndex(index)), all[index] ?? sheet, heirIndex(index)));
 }
 
 /** The workbook with the sheet at `from` moved to position `to`; formulas are unchanged. */
@@ -99,5 +100,5 @@ export function withSheetMoved(sheets: readonly SpreadsheetSheet[], from: number
   const sheet = sheets[from];
   if (sheet === undefined || to < 0 || to >= sheets.length || from === to) return [...sheets];
   const without = sheets.filter((_, position) => position !== from);
-  return [...without.slice(0, to), sheet, ...without.slice(to)];
+  return withSettingsKeptFirst(sheets, [...without.slice(0, to), sheet, ...without.slice(to)]);
 }

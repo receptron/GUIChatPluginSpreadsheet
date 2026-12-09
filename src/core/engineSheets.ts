@@ -5,6 +5,9 @@ import { nameSpecsOf } from "../engine/definedNames";
 import { readPivotTables } from "../engine/pivotTables";
 import { readDataTables } from "../engine/dataTables";
 import type { SpreadsheetSheet } from "./types";
+import { settingsDayFirst, workbookSettingsOf, type WorkbookSettings } from "./workbookSettings";
+import { isKnownLocale, localeNumberFormat } from "./localeNumberMarks";
+import { withLocaleNumbers } from "./localeNumberCells";
 
 /** `sheet` for the engine. `normalizeData` folds the stored cell forms (bare values, `null` gaps, flat rows). */
 export function toEngineSheet(sheet: SpreadsheetSheet): SheetData {
@@ -21,4 +24,19 @@ export function toEngineSheet(sheet: SpreadsheetSheet): SheetData {
     ...(tables.length === 0 ? {} : { dataTables: tables }),
     ...(arrayFormulas === undefined ? {} : { arrayFormulas }),
   };
+}
+
+/** `sheet` for the engine read as `settings` say: typed numbers in the locale's marks, and the date order the
+ *  engine then takes over the calculation's own. */
+function settledEngineSheet(sheet: SpreadsheetSheet, settings: WorkbookSettings): SheetData {
+  const { locale } = settings;
+  const typed = locale === undefined ? sheet : { ...sheet, data: withLocaleNumbers(sheet.data, localeNumberFormat(locale)) };
+  const dayFirst = settingsDayFirst(settings);
+  return { ...toEngineSheet(typed), ...(dayFirst === null ? {} : { preferDDMMYYYY: dayFirst }) };
+}
+
+/** The workbook for the engine, every sheet read as the workbook's settings say (workbookSettings.ts). */
+export function engineSheetsOf(sheets: readonly SpreadsheetSheet[]): SheetData[] {
+  const settings = workbookSettingsOf(sheets, isKnownLocale);
+  return sheets.map((sheet) => settledEngineSheet(sheet, settings));
 }

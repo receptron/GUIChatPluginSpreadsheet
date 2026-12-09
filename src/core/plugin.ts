@@ -38,6 +38,7 @@ import { contentVersion } from "./contentVersion";
 import { executeSpreadsheetEdit } from "./editExecution";
 import { openedWorkbook, withOpenedSheets } from "./xlsxImport";
 import { sheetsFromCsv } from "./csvImport";
+import { csvFormatOfChange, givenSettingsChange, withSettingsChange } from "./workbookSettingsCall";
 import type { CustomFunctionSet } from "../engine/customFunctions";
 
 // Re-export for convenience
@@ -161,15 +162,17 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
  */
 export const executeSpreadsheet = async (context: ToolContext, args: SpreadsheetArgs): Promise<ToolResult<SpreadsheetToolData, never>> => {
   const { title } = args;
+  const settingsChange = givenSettingsChange(args.settings);
   const artifacts = artifactsFileOps(context);
   const opened = await openedWorkbook(args.xlsx, artifacts);
   const given = withOpenedSheets(opened.sheets, parseSheets(args.sheets));
-  const { sheets: loaded, note: csvNote } = await sheetsFromCsv(Array.isArray(given) ? given : [], artifacts);
+  const { sheets: loaded, note: csvNote } = await sheetsFromCsv(Array.isArray(given) ? given : [], artifacts, csvFormatOfChange(settingsChange));
   validateSheets(loaded);
-  const { sheets, reports: merges } = withWorkbookMerges(loaded);
+  const { sheets: merged, reports: merges } = withWorkbookMerges(loaded);
+  const { sheets, note: settingsNote } = withSettingsChange(merged, settingsChange);
 
   const instructions = "Acknowledge that the spreadsheet has been created and is displayed to the user.";
-  const functionNote = opened.note + csvNote + mergedCellsNote(merges) + (await workbookNotes(sheets, askedOf(args)));
+  const functionNote = opened.note + csvNote + mergedCellsNote(merges) + settingsNote + (await workbookNotes(sheets, askedOf(args)));
   if (!artifacts) {
     return { message: `Created spreadsheet: ${title}${functionNote}`, title, data: { sheets }, instructions };
   }
