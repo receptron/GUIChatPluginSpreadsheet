@@ -4,17 +4,18 @@
  * this engine does (excelFormulaAllowlist.ts) is written; the engine's own optional `[y]` parameters never parse here. Pure.
  */
 
+import { MAX_NAME_CHARACTERS } from "../engine/definedNames";
 import { isExcelSafe } from "./excelFormulaAllowlist";
 import { withLeavesMapped, type FormulaNode, type NameNode } from "./excelFormulaAst";
 
 const PARAMETER_PREFIX = "_xlpm.";
 
-// Excel refuses a name it could read as an R1C1 reference (`R`, `C`, `RC`, `R1C`, `R2C3`), and a LAMBDA parameter
-// with a period in it.
+// Excel refuses a name it could read as an R1C1 reference (`R`, `C`, `RC`, `R1C`, `R2C3`) or longer than a name may be,
+// and a LAMBDA parameter with a period in it.
 const R1C1_LIKE = /^(?:R\d*(?:C\d*)?|C\d*)$/i;
 
 /** Whether Excel takes `name` (as written) as a LAMBDA parameter. */
-const isExcelParameter = (name: string): boolean => !R1C1_LIKE.test(name) && !name.includes(".");
+const isExcelParameter = (name: string): boolean => !R1C1_LIKE.test(name) && !name.includes(".") && [...name].length <= MAX_NAME_CHARACTERS;
 
 /** The parameters of a LAMBDA: the names before its last argument, each a plain name, none twice. */
 function parametersOf(args: readonly FormulaNode[]): NameNode[] | null {
