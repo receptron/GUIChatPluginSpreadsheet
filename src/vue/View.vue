@@ -115,6 +115,24 @@
             @move="moveSheet"
           />
 
+          <FilterViewBar
+            v-if="!mergedAcrossRows && (sheetViews.views.length > 0 || filters.size > 0 || sortState)"
+            :names="sheetViews.views.map((view) => view.name)"
+            :picked="pickedView"
+            :busy="savingView"
+            @pick="pickView"
+            @save="saveView"
+            @delete="deleteView"
+          />
+          <SlicerBar
+            v-for="slicer in mergedAcrossRows ? [] : sheetViews.slicers"
+            :key="slicer.col"
+            :letters="indexToCol(slicer.col)"
+            :title="slicer.title"
+            :values="slicerValues.get(slicer.col) ?? []"
+            :hidden="filters.get(slicer.col) ?? NO_HIDDEN_TEXTS"
+            @change="setFilterOf(slicer.col, $event)"
+          />
           <!-- Spreadsheet table -->
           <div v-if="sortState" :class="SORT_NOTICE_CLASSES" role="status">
             <span class="min-w-0 flex-1">{{ t.sortedNotice(indexToCol(sortState.col), sortState.direction) }}</span>
@@ -282,6 +300,9 @@ import { nextSort, sortedRowOrder, withRowOrder, withSortMark, type SortState } 
 import { revealDelta, visibleSpan, type Span } from "./revealCell";
 import CellEditorBar from "./CellEditorBar.vue";
 import FilterMenu from "./FilterMenu.vue";
+import FilterViewBar from "./FilterViewBar.vue";
+import SlicerBar from "./SlicerBar.vue";
+import { useFilterViews } from "./useFilterViews";
 import { readMerges, spansRows } from "../core/mergedCells";
 import SheetTabs from "./SheetTabs.vue";
 import HeadingMenu from "./HeadingMenu.vue";
@@ -457,19 +478,8 @@ function clearFilters() {
 const mergeBlocks = computed(() => readMerges(resolvedSheets.value[activeSheetIndex.value]?.merges).blocks);
 const mergedAcrossRows = computed(() => spansRows(mergeBlocks.value));
 const sortRefused = ref(false);
-// A sort or filter set before the sheet gained such a block would go on cutting it.
-watch(mergedAcrossRows, (merged) => {
-  if (!merged) return;
-  sortState.value = null;
-  clearFilters();
-});
-watch(activeSheetIndex, () => {
-  sortState.value = null;
-  sortRefused.value = false;
-  clearFilters();
-});
 
-const { values, spills, texts, storedData } = useActiveCalculation({ resolvedSheets, activeSheetIndex, customFunctions, locale });
+const { values, spills, texts, workbookTexts, storedData } = useActiveCalculation({ resolvedSheets, activeSheetIndex, customFunctions, locale });
 // Each cell drawn in its style and its format's colour (styledCells.ts), before sorting moves rows.
 const looks = useConditionalLooks({ resolvedSheets, activeSheetIndex, customFunctions, locale, values });
 const styledHtml = useStyledTable({ renderedHtml, storedData, values, spills, looks });
@@ -504,9 +514,39 @@ const storedWidths = computed(
 );
 const dataRowCount = computed(() => Math.max(0, texts.value.length - 1));
 const filterMenuValues = computed(() => (filterMenuCol.value === null ? [] : columnValues(values.value, texts.value, filterMenuCol.value, locale.value)));
-function setColumnFilter(hidden: ReadonlySet<string>) {
-  if (filterMenuCol.value !== null) filters.value = withColumnFilter(filters.value, filterMenuCol.value, hidden);
+function setFilterOf(col: number, hidden: ReadonlySet<string>) {
+  filters.value = withColumnFilter(filters.value, col, hidden);
 }
+function setColumnFilter(hidden: ReadonlySet<string>) {
+  if (filterMenuCol.value !== null) setFilterOf(filterMenuCol.value, hidden);
+}
+
+// Saved filter views and slicers (useFilterViews.ts): a sheet opens with its active view, and another
+// sheet opens with its own; picking a view sets the filter and sort as setting them by hand would.
+const {
+  sheetViews,
+  picked: pickedView,
+  saving: savingView,
+  pick: pickView,
+  save: saveView,
+  remove: deleteView,
+  reopen: reopenViews,
+  activeFilters,
+} = useFilterViews({ resolvedSheets, activeSheetIndex, values, texts, workbookTexts, locale, filters, sortState, editableData, persistSheets });
+watch(activeSheetIndex, () => {
+  filterMenuCol.value = null;
+  sortRefused.value = false;
+  reopenViews(false);
+});
+// A view, sort or filter set before the sheet gained such a block would go on cutting it.
+watch(mergedAcrossRows, (merged) => {
+  if (!merged) return;
+  pickView(null);
+  clearFilters();
+});
+const slicerValues = computed(
+  () => new Map(sheetViews.value.slicers.map(({ col }): [number, string[]] => [col, columnValues(values.value, texts.value, col, locale.value)])),
+);
 
 const {
   range: selectedRange,
@@ -650,6 +690,8 @@ const {
     sheetTabProblem.value = "";
     // Adding, renaming, deleting or moving a sheet changes the workbook's shape, which no cell step can undo.
     editHistory.clear();
+    // The tab shown after the edit may be another sheet at the same position, which opens with its own view.
+    reopenViews(true);
   },
 });
 const refusal = (problem: string | null): string => (problem === null ? "" : t.value.sheetEditRefused(problem));
@@ -714,7 +756,11 @@ function changePivot(change: Parameters<typeof applyPivot>[0]) {
 }
 
 const downloadExcel = () =>
-  downloadWorkbook(resolvedSheets.value, props.selectedResult.title, { customFunctions: customFunctions.value, preferDDMMYYYY: prefersDayFirst(locale.value) });
+  downloadWorkbook(resolvedSheets.value, props.selectedResult.title, {
+    customFunctions: customFunctions.value,
+    preferDDMMYYYY: prefersDayFirst(locale.value),
+    filters: activeFilters(),
+  });
 
 const downloadCsv = csvDownloadHandler({ resolvedSheets, activeSheetIndex, title: () => props.selectedResult.title, customFunctions, locale });
 
@@ -828,8 +874,9 @@ async function applyChanges() {
     // Persist to disk (if file-backed) and emit update
     await persistSheets(parsedSheets);
 
-    // Reset to first sheet after update
+    // Reset to first sheet after update, opening with the view the edited workbook names for it.
     activeSheetIndex.value = 0;
+    reopenViews(false);
   } catch (error) {
     alert(t.value.invalidJsonAlert(formatErrorMessage(error, t.value.unknownError)));
   }
@@ -847,6 +894,7 @@ watch(
     // Another workbook: a sort, filter or column widths set on this one do not carry over, even when the sheet index stays 0.
     sortState.value = null;
     clearFilters();
+    reopenViews(true);
     forgetColumnWidths();
   },
 );
