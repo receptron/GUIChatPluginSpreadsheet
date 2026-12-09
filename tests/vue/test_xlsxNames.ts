@@ -118,6 +118,14 @@ describe("the defined names a download writes", () => {
     assert.deepEqual(writtenNames([sheet("Sheet1", DATA)].map(toEngineSheet)), { names: [], seen: [new Set()] });
     assert.deepEqual(downloaded([sheet("Sheet1", DATA)]).Workbook?.Names ?? [], []);
   });
+
+  it("writes the names of a workbook whose sheet is protected, beside the sheet's protection", () => {
+    const sheets = [{ ...named("Inputs", DATA, [{ name: "Sales", refersTo: "=A1:A3" }]), protection: true }, sheet("Report", [["=SUM(Sales)"]])];
+    const workbook = workbookForExcel(sheets, OPTIONS);
+    assert.deepEqual(workbook.Workbook?.Names, [{ Name: "Sales", Ref: "Inputs!$A$1:$A$3" }]);
+    assert.ok(workbook.Sheets.Inputs?.["!protect"] !== undefined);
+    assert.equal(workbook.Sheets.Report?.A1?.f, "SUM(Sales)");
+  });
 });
 
 describe("a download of a workbook with defined names", () => {
