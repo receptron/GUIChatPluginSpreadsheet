@@ -138,4 +138,23 @@ describe("xlsxBytes with an active filter", () => {
     assert.ok(xml.indexOf("<autoFilter") > protection, "autoFilter after protection");
     assert.match(xml, /<filterColumn colId="0"><filters><filter val="West"\/><\/filters><\/filterColumn>/);
   });
+
+  it("writes a filter beside the sheet's layout: rows the layout hides and rows the filter hides are both hidden, the pane frozen", () => {
+    const laidOut: SpreadsheetSheet = { ...SALES, rows: [{ row: "3", hidden: true }], columns: [{ column: "A", width: 120 }], freeze: { rows: 1, columns: 0 } };
+    const bytes = xlsxBytes([laidOut], { ...OPTIONS, filters: [[{ col: 0, shown: ["West", ""] }]] });
+    const xml = sheetXml(bytes, 0);
+    assert.deepEqual(
+      [...xml.matchAll(/<row r="(\d+)"[^>]*hidden="1"/g)].map((match) => Number(match[1])),
+      [3],
+    );
+    assert.match(xml, /<pane [^>]*ySplit="1"/);
+    assert.ok(xml.indexOf("<pane") < xml.indexOf("<sheetData"), "pane in sheetViews before the data");
+    assert.match(xml, /<autoFilter ref="A1:B5"><filterColumn colId="0"><filters blank="1"><filter val="West"\/><\/filters><\/filterColumn><\/autoFilter>/);
+    assert.match(xml, /<col [^>]*min="1" max="1"[^>]*customWidth="1"/);
+    const filteredToo = xlsxBytes([laidOut], { ...OPTIONS, filters: [[{ col: 0, shown: ["East"] }]] });
+    assert.deepEqual(
+      [...sheetXml(filteredToo, 0).matchAll(/<row r="(\d+)"[^>]*hidden="1"/g)].map((match) => Number(match[1])),
+      [2, 3, 4, 5],
+    );
+  });
 });
