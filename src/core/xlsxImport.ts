@@ -94,7 +94,7 @@ type SheetJs = typeof import("xlsx");
 /** `bytes` read by SheetJS, with the parts, dropped features and reply sentences of the file's format. */
 function readPackage(XLSX: SheetJs, file: string, bytes: Uint8Array): ParsedPackage {
   const read = (): StoredXlsxWorkbook =>
-    XLSX.read(bytes, { type: "array", cellFormula: true, cellNF: true, xlfn: true, bookFiles: true, cellDates: false, cellHTML: false });
+    XLSX.read(bytes, { type: "array", cellFormula: true, cellNF: true, xlfn: true, bookFiles: true, cellDates: false, cellHTML: false, cellStyles: true });
   if (!ODS_FILE.test(file)) {
     const workbook = read();
     const parts = packageParts(workbook);
