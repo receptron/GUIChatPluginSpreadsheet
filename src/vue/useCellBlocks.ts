@@ -11,7 +11,7 @@ import { errorMessage as formatErrorMessage } from "../engine/guards";
 import type { Messages } from "../lang/messages";
 import { effectiveWrites, withCellsWritten, writesLockedCell, type CellWrite } from "./cellBlocks";
 import { copyFillWrites, fillLines, fillRange, type FillDirection } from "./cellFill";
-import { blockCellCount, MAX_PASTE_CELLS, pasteWrites, pastedValues } from "./cellPaste";
+import { MAX_PASTE_CELLS, pasteWrites, pastedBlock } from "./cellPaste";
 import { seriesWrites } from "./fillSeries";
 import type { CellRange } from "./selection";
 import type { CellCoord } from "./sheetHeadings";
@@ -76,17 +76,17 @@ export function useCellBlocks(sources: CellBlockSources) {
   }
 
   /** Pastes tab-separated text with its top-left cell at the selection's; answers whether it was the card's to paste. */
-  function paste(text: string): boolean {
+  function paste(text: string, html = ""): boolean {
     const cell = editingCell.value;
-    if (!cell || text === "") return false;
-    const values = pastedValues(text);
-    const cells = blockCellCount(values);
-    if (cells > MAX_PASTE_CELLS) {
-      alert(messages.value.pasteTooLarge(cells, MAX_PASTE_CELLS));
+    if (!cell || (text === "" && html === "")) return false;
+    const { rows, cellCount } = pastedBlock(text, html);
+    if (cellCount > MAX_PASTE_CELLS) {
+      alert(messages.value.pasteTooLarge(cellCount, MAX_PASTE_CELLS));
       return true;
     }
+    if (rows.length === 0) return false;
     const range = selection.value;
-    writeBlock((data) => pasteWrites(data, values, range ? { row: range.top, col: range.left } : cell, hiddenRows.value));
+    writeBlock((data) => pasteWrites(data, rows, range ? { row: range.top, col: range.left } : cell, hiddenRows.value));
     return true;
   }
 

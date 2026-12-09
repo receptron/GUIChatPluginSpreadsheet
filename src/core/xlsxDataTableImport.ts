@@ -105,7 +105,9 @@ function tableOfFormula(attributes: ReadonlyMap<string, string>): ImportedDataTa
 
 /** Every data table a worksheet's markup holds, in the order its cells are written. */
 export function dataTablesInSheetXml(sheetXml: string): ImportedDataTable[] {
-  const formulas = [...sheetXml.matchAll(/<(?:\w+:)?f\b[^>]*>/g)].map(([tag]) => attributesOf(tag)).filter((attributes) => attributes.get("t") === "dataTable");
+  const formulas = elementsOf(plainXmlMarkup(sheetXml), "f")
+    .map(({ attributes }) => attributesOf(attributes))
+    .filter((attributes) => attributes.get("t") === "dataTable");
   return formulas.map(tableOfFormula).filter((table): table is ImportedDataTable => table !== null);
 }
 
