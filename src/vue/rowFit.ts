@@ -2,7 +2,7 @@
 // viewClasses.ts gives each cell). A table row grows to its cells, so the height alone draws taller; Excel draws the row at
 // its height and cuts the text. The padding gives way first, then the line, and the cells clip. Pure.
 
-// viewClasses.ts's `py-1.5`, `leading-5` and `border-b` on a cell.
+// Mirror the padding, line-height and bottom-border classes viewClasses.ts gives a cell.
 export const CELL_PADDING_PX = 6;
 export const CELL_LINE_PX = 20;
 const CELL_BORDER_PX = 1;
