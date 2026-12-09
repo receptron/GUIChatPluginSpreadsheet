@@ -30,6 +30,8 @@ export const TABLE_CLASSES = [
   "[&_.ss-col-resize]:absolute [&_.ss-col-resize]:right-0 [&_.ss-col-resize]:top-0 [&_.ss-col-resize]:z-[1] [&_.ss-col-resize]:h-full [&_.ss-col-resize]:w-1.5 [&_.ss-col-resize]:cursor-col-resize [&_.ss-col-resize:hover]:bg-[var(--ss-accent)]",
   "[&_table.ss-fixed]:table-fixed [&_table.ss-fixed_td]:overflow-hidden [&_table.ss-fixed_td]:text-ellipsis [&_table.ss-fixed_th]:overflow-hidden",
   "[&_th.heading-active]:font-semibold [&_th.heading-active]:text-[var(--ss-accent)] [&_thead_th.heading-active]:shadow-[inset_0_-2px_0_var(--ss-accent)] [&_tbody_th.heading-active]:shadow-[inset_-2px_0_0_var(--ss-accent)]",
+  // A row stored shorter than its cells need (rowFit.ts) draws at its height: padding and line give way and the text is cut.
+  "[&_tr.ss-short-row>*]:py-[var(--ss-row-pad)] [&_tr.ss-short-row>*]:leading-[var(--ss-row-line)] [&_tr.ss-short-row>*]:overflow-hidden",
   "[&_td.ss-num]:text-right [&_td.ss-num]:tabular-nums",
   // A SPARKLINE chart (sparklineSvg.ts) fills its cell; its default colours follow the theme.
   "[&_td[data-sparkline]]:py-1 [&_svg.ss-sparkline]:block [&_svg.ss-sparkline]:h-5 [&_svg.ss-sparkline]:w-full [&_svg.ss-sparkline]:min-w-24 [&_svg.ss-sparkline]:overflow-hidden",
