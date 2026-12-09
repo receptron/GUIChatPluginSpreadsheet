@@ -136,6 +136,8 @@ const MINI_BUTTON = "border-none rounded-md cursor-pointer font-medium transitio
 
 export const SAVE_BUTTON_CLASSES = `${MINI_BUTTON} h-8 px-3 text-[13px] bg-[var(--ss-button-bg)] text-[var(--ss-on-accent)] hover:bg-[var(--ss-button-bg-hover)]`;
 
+export const LOCKED_NOTICE_CLASSES = "m-0 flex items-center gap-1.5 px-4 pb-2 text-[13px] text-[var(--ss-notice-text)]";
+
 export const CANCEL_BUTTON_CLASSES = `${MINI_BUTTON} h-8 w-8 text-[1.1rem] leading-none bg-transparent text-[var(--ss-muted)] hover:text-[var(--ss-text)] hover:bg-[var(--ss-bg-hover)]`;
 
 /** A pivot's field editor (PivotFieldEditor.vue), below the table. */

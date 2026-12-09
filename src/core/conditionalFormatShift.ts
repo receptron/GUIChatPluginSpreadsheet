@@ -37,7 +37,7 @@ const shiftedFormula = (raw: unknown, key: FormulaKey, offset: CellOffset, home:
   rewrittenFormula(raw, key, (formula) => withReferencesShifted(withReferencesOffset(formula, offset), home, change));
 
 /** The rule's range moved (it is on the rule's own sheet, so only the changed sheet's move); null when all its cells are deleted. */
-function shiftedRange(range: unknown, home: FormulaHome, change: SheetAxisChange): unknown {
+export function shiftedRange(range: unknown, home: FormulaHome, change: SheetAxisChange): unknown {
   if (typeof range !== "string") return range;
   const shifted = withReferencesShifted(`=${range}`, home, change).slice(1);
   return shifted !== range && shifted.trim().endsWith(DELETED) ? null : shifted;

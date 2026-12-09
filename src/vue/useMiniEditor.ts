@@ -1,16 +1,18 @@
 // The mini editor below the table: the cell it edits, what it shows for that cell, the cells a formula
 // there refers to, and writing the edited cell back into the sheets.
 
-import { ref, type Ref } from "vue";
+import { computed, ref, type Ref } from "vue";
 import type { SpreadsheetSheet, SpreadsheetCell } from "../core/types";
 import { extractCellReferences, buildCellFromInput, normalizeData } from "../engine";
-import { errorMessage as formatErrorMessage } from "../engine/guards";
+import { errorMessage as formatErrorMessage, isRecord } from "../engine/guards";
 import { getArrowKeyOffset } from "./keyboardNav";
 import { isInGrid, storedCellAt, withCellWritten, type GridSize } from "./editableCell";
 import { editorFieldsFor, withStyleOf } from "./editorFields";
 import { isEditableTarget } from "./editableTarget";
 import type { Verdict } from "./useValidation";
 import { chosenCell } from "./validationEditor";
+import { mayEditCell } from "../core/editableCell";
+import { protectionOf } from "../core/sheetProtection";
 import { readSheets } from "../core/sheetGuards";
 
 /** What the mini editor works on: the editor's JSON, the sheet shown, how a change is saved, and what the cell's validation rule says of a value. */
@@ -41,6 +43,23 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets, v
   const referencedCells = ref<{ row: number; col: number }[]>([]);
   // What the cell's validation rule said of the last value saved there.
   const miniEditorVerdict = ref<Verdict>(ACCEPTED);
+
+  // Whether the cell shown is locked on the sheet shown, as the data is now: it is shown, but not saved.
+  const miniEditorLocked = computed(() => {
+    const place = miniEditorCell.value;
+    return miniEditorOpen.value && place !== null && isLocked(place.row, place.col);
+  });
+
+  /** Whether the cell is locked on the active sheet; data that does not parse locks nothing, as it cannot be saved either. */
+  function isLocked(row: number, col: number): boolean {
+    try {
+      const sheets: unknown = JSON.parse(editableData.value);
+      const sheet = Array.isArray(sheets) && isRecord(sheets[activeSheetIndex.value]) ? sheets[activeSheetIndex.value] : undefined;
+      return !mayEditCell(protectionOf(sheet), row, col);
+    } catch {
+      return false;
+    }
+  }
 
   function openMiniEditor(rowIndex: number, colIndex: number) {
     try {
@@ -78,8 +97,10 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets, v
 
   /** Write `edited` into the edited cell, keeping the style of the cell it replaces, unless its validation rule refuses it. */
   function writeCell(edited: SpreadsheetCell) {
-    if (!miniEditorCell.value) return;
-    const verdict = verdictOf?.(miniEditorCell.value, edited) ?? ACCEPTED;
+    const place = miniEditorCell.value;
+    // Checked against the sheet as it is now, before the rule: the agent may have protected it since the cell was opened.
+    if (place === null || isLocked(place.row, place.col)) return;
+    const verdict = verdictOf?.(place, edited) ?? ACCEPTED;
     miniEditorVerdict.value = verdict;
     if (verdict.kind === "refused") return;
 
@@ -90,7 +111,7 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets, v
 
       if (!currentSheet || !currentSheet.data) return;
 
-      const { row, col } = miniEditorCell.value;
+      const { row, col } = place;
 
       // Normalize the data in case it's malformed
       const normalizedData = normalizeData(currentSheet.data);
@@ -159,6 +180,7 @@ export function useMiniEditor({ editableData, activeSheetIndex, persistSheets, v
     miniEditorFormula,
     miniEditorFormat,
     referencedCells,
+    miniEditorLocked,
     openMiniEditor,
     closeMiniEditor,
     saveMiniEditor,

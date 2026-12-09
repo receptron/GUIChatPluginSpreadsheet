@@ -4,23 +4,23 @@
       <span v-if="cell" :class="CELL_REF_CLASSES"> {{ indexToColumn(cell.col) }}{{ cell.row + 1 }} </span>
 
       <!-- A list rule's dropdown, or a checkbox rule's checkbox: picking saves (validationEditor.ts) -->
-      <select v-if="control.kind === 'list'" :aria-label="t.chooseValue" :class="FORM_INPUT_CLASSES" :value="chosen" @change="pick">
+      <select v-if="control.kind === 'list'" :aria-label="t.chooseValue" :class="FORM_INPUT_CLASSES" :value="chosen" :disabled="locked" @change="pick">
         <option v-if="chosen < 0" :value="-1" disabled></option>
         <option v-for="(choice, index) in control.choices" :key="index" :value="index">{{ choice }}</option>
       </select>
       <label v-else-if="control.kind === 'checkbox'" :class="RADIO_OPTION_CLASSES">
-        <input type="checkbox" :class="RADIO_INPUT_CLASSES" :checked="checked" @change="toggle" />
+        <input type="checkbox" :class="RADIO_INPUT_CLASSES" :checked="checked" :disabled="locked" @change="toggle" />
         {{ checked ? "TRUE" : "FALSE" }}
       </label>
 
       <!-- Type Selector -->
       <div v-if="control.kind === 'fields'" class="flex gap-3 border-r border-r-[var(--ss-border)] pr-3">
         <label :class="RADIO_OPTION_CLASSES">
-          <input v-model="type" type="radio" value="string" :class="RADIO_INPUT_CLASSES" />
+          <input v-model="type" type="radio" value="string" :disabled="locked" :class="RADIO_INPUT_CLASSES" />
           {{ t.stringType }}
         </label>
         <label :class="RADIO_OPTION_CLASSES">
-          <input v-model="type" type="radio" value="object" :class="RADIO_INPUT_CLASSES" />
+          <input v-model="type" type="radio" value="object" :disabled="locked" :class="RADIO_INPUT_CLASSES" />
           {{ t.formulaType }}
         </label>
       </div>
@@ -30,6 +30,7 @@
         v-if="control.kind === 'fields' && type === 'string'"
         v-model="value"
         type="text"
+        :readonly="locked"
         :class="FORM_INPUT_CLASSES"
         :placeholder="t.valuePlaceholder"
         @keyup.enter="emit('save')"
@@ -37,11 +38,11 @@
 
       <!-- Formula inputs -->
       <template v-if="control.kind === 'fields' && type === 'object'">
-        <FormulaInput v-model="formula" :placeholder="t.valueOrFormulaPlaceholder" :label="t.formulaType" @save="emit('save')" />
-        <input v-model="format" type="text" :class="FORM_INPUT_CLASSES" :placeholder="t.formatPlaceholder" @keyup.enter="emit('save')" />
+        <FormulaInput v-model="formula" :readonly="locked" :placeholder="t.valueOrFormulaPlaceholder" :label="t.formulaType" @save="emit('save')" />
+        <input v-model="format" type="text" :readonly="locked" :class="FORM_INPUT_CLASSES" :placeholder="t.formatPlaceholder" @keyup.enter="emit('save')" />
       </template>
 
-      <button v-if="control.kind === 'fields'" :class="SAVE_BUTTON_CLASSES" @click="emit('save')">{{ t.update }}</button>
+      <button v-if="control.kind === 'fields' && !locked" :class="SAVE_BUTTON_CLASSES" @click="emit('save')">{{ t.update }}</button>
       <button :class="CANCEL_BUTTON_CLASSES" @click="emit('close')">✕</button>
     </div>
     <p v-if="note" role="note" aria-live="polite" :class="CELL_ASIDE_CLASSES">
@@ -50,6 +51,10 @@
     <p v-if="message" :class="CELL_ASIDE_CLASSES">{{ message }}</p>
     <p v-if="verdict.kind !== 'accepted'" role="alert" :class="CELL_VERDICT_CLASSES">
       {{ asSentence(verdict.text) }} {{ verdict.kind === "refused" ? t.valueNotSaved : t.valueSavedFlagged }}
+    </p>
+    <p v-if="locked" role="alert" :class="LOCKED_NOTICE_CLASSES">
+      <span class="material-icons text-[16px]" aria-hidden="true">lock</span>
+      {{ t.lockedCell }}
     </p>
   </div>
 </template>
@@ -69,6 +74,7 @@ import {
   CELL_REF_CLASSES,
   CELL_VERDICT_CLASSES,
   FORM_INPUT_CLASSES,
+  LOCKED_NOTICE_CLASSES,
   RADIO_INPUT_CLASSES,
   RADIO_OPTION_CLASSES,
   SAVE_BUTTON_CLASSES,
@@ -78,6 +84,8 @@ const props = withDefaults(
   defineProps<{
     /** The cell being edited, or null before one is picked. */
     cell: CellCoord | null;
+    /** Whether that cell is locked on a protected sheet: shown, but not saved. */
+    locked?: boolean;
     /** The note on that cell, shown under the inputs; keyboard navigation reaches it as hover does not. */
     note?: CellNote | null;
     /** The text fields, or the dropdown or checkbox of the cell's validation rule. */
@@ -91,7 +99,7 @@ const props = withDefaults(
     /** What the rule said of the last value saved here. */
     verdict?: Verdict;
   }>(),
-  { note: null, control: () => ({ kind: "fields" }), chosen: -1, checked: false, message: "", verdict: () => ({ kind: "accepted" }) },
+  { note: null, locked: false, control: () => ({ kind: "fields" }), chosen: -1, checked: false, message: "", verdict: () => ({ kind: "accepted" }) },
 );
 
 const emit = defineEmits<{

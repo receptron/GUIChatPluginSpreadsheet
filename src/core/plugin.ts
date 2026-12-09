@@ -27,6 +27,7 @@ import { askedCells, askedGoalSeeks, askedProblemsNote, askedSensitivities, aske
 import { askedProfile, type ProfileRequest } from "./profileRequest";
 import { conditionalFormatProblems, conditionalFormatProblemsNote } from "./conditionalFormatProblems";
 import { brokenValidations, brokenValidationsNote, validationProblems, validationProblemsNote } from "./validationNotes";
+import { protectionProblems, protectionProblemsNote } from "./protectionProblems";
 import { pivotProblems, pivotProblemsNote } from "./pivotProblems";
 import { pivotAnchorValues } from "./pivotAnchorValues";
 import { dataTableProblems, dataTableProblemsNote } from "./dataTableProblems";
@@ -136,6 +137,7 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
       styleProblemsNote(styleProblems(sheets)) +
       conditionalFormatProblemsNote(conditionalFormatProblems(sheets)) +
       cellNoteProblemsNote(cellNoteProblems(sheets)) +
+      protectionProblemsNote(protectionProblems(sheets)) +
       pivotProblemsNote(pivotProblems(sheets, pivotAnchorValues(sheets, functions))) +
       dataTableProblemsNote(dataTableProblems(sheets));
     const validations = validationProblemsNote(validationProblems(sheets)) + brokenValidationsNote(brokenValidations(sheets, functions));
