@@ -56,10 +56,13 @@ export function decodedEntities(text: string): string {
   });
 }
 
-/** Whether `text` holds a named reference this reader does not know (`&eacute;`): a cell's text is then read from the
- *  clipboard's plain text, which holds the character itself. */
-export function holdsUnknownReference(text: string): boolean {
-  return [...text.matchAll(ENTITY)].some(([, , , name]) => name !== undefined && !(name.toLowerCase() in ENTITIES));
+/** Whether `text` may hold a reference read otherwise than a browser would (an unknown name, no `;`): anything after
+ *  `&` but the six names and numbers ended by `;`. A cell's text is then left to the clipboard's plain text. */
+export function holdsUncertainReference(text: string): boolean {
+  const certainRemoved = text.replace(ENTITY, (entity, _decimal, _hex, name: string | undefined) =>
+    name === undefined || name.toLowerCase() in ENTITIES ? "" : entity,
+  );
+  return /&[#A-Za-z]/.test(certainRemoved);
 }
 
 /** A tag's attributes, names in small letters, values decoded; an attribute written bare has the empty value. */
@@ -125,7 +128,7 @@ function textRun(scan: Scan, text: string): void {
   if (scan.hidden !== null) return;
   if (scan.open) {
     scan.open.parts.push(decodedEntities(text.replace(/[\r\n]/g, " ")));
-    if (holdsUnknownReference(text)) scan.stray = true;
+    if (holdsUncertainReference(text)) scan.stray = true;
   } else if (decodedEntities(text).trim() !== "") scan.stray = true;
 }
 

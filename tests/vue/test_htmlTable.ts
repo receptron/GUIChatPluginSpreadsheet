@@ -2,7 +2,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { attributesOf, decodedEntities, holdsUnknownReference, htmlTable, shownText, styleText } from "../../src/vue/htmlTable.ts";
+import { attributesOf, decodedEntities, holdsUncertainReference, htmlTable, shownText, styleText } from "../../src/vue/htmlTable.ts";
 import { EXCEL_FRAGMENT, SHEETS_FRAGMENT } from "./clipboardFragments.ts";
 
 // Far above what placing a refused table takes once it stops early, far below what it took before.
@@ -185,8 +185,9 @@ describe("htmlTable", () => {
     );
   });
 
-  it("falls back to the text when a cell holds a named reference it does not know", () => {
+  it("falls back to the text when a cell holds a reference it may read otherwise than a browser", () => {
     assert.equal(htmlTable("<table><tr><td>caf&eacute;</td></tr></table>"), null);
+    assert.equal(htmlTable("<table><tr><td>&amp</td></tr></table>"), null);
     assert.deepEqual(grid("<table><tr><td>a&amp;b &#233;</td></tr></table>"), [["a&b é"]]);
   });
 
@@ -224,11 +225,14 @@ describe("decodedEntities", () => {
   });
 });
 
-describe("holdsUnknownReference", () => {
-  it("is true for a named reference outside the known ones, false for known names, numbers and bare ampersands", () => {
-    assert.equal(holdsUnknownReference("caf&eacute;"), true);
-    assert.equal(holdsUnknownReference("&AMP; &lt; &#233; &#xE9; AT&T &;"), false);
-    assert.equal(holdsUnknownReference(""), false);
+describe("holdsUncertainReference", () => {
+  it("is true for an unknown name or a reference without its `;`", () => {
+    ["caf&eacute;", "&amp", "&#65", "&#x41", "AT&T", "&#12345678;"].forEach((text) => assert.equal(holdsUncertainReference(text), true, text));
+  });
+
+  it("is false for the known names, numbers ended by `;`, and an ampersand before no letter", () => {
+    assert.equal(holdsUncertainReference("&AMP; &lt; &#233; &#xE9; a & b &; &1"), false);
+    assert.equal(holdsUncertainReference(""), false);
   });
 });
 
