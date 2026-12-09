@@ -1,7 +1,7 @@
 // Rows or columns inserted into, or deleted from, one sheet of a workbook, as Excel does it: the
 // sheet's cells (values, formats and styles) move, cells in deleted rows or columns are gone, and
 // every formula on every sheet has its references to that sheet moved with them (referenceShift.ts), conditional
-// formats and pivots included (conditionalFormatShift.ts, pivotShift.ts). Pure.
+// formats and pivots included (conditionalFormatShift.ts, pivotShift.ts), and filter views and slicers (filterViewShift.ts). Pure.
 
 import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import { withReferencesShifted, type FormulaHome, type SheetAxisChange } from "../engine/referenceShift";
@@ -12,6 +12,7 @@ import { withMergesShifted } from "./mergedCells";
 import { arrayFormulaCut, withArrayFormulasShifted } from "./arrayFormulaShift";
 import { shiftedPivots } from "./pivotShift";
 import { shiftedDataTables } from "./dataTableShift";
+import { withFilterViewsShifted } from "./filterViewShift";
 import { isBlankStored } from "./workbookCells";
 import { cutText } from "./cutText";
 import type { SpreadsheetSheet, StorableCell } from "./types";
@@ -61,7 +62,8 @@ function movedSheet(sheet: SpreadsheetSheet, change: SheetAxisChange): Spreadshe
   if (sheet.name !== change.sheet) return sheet;
   const data = movedCells(sheet.data, change);
   const merged = sheet.merges === undefined ? { ...sheet, data } : { ...sheet, data, merges: withMergesShifted(sheet.merges, change) };
-  return sheet.arrayFormulas === undefined ? merged : { ...merged, arrayFormulas: withArrayFormulasShifted(sheet.arrayFormulas, change) };
+  const arrays = sheet.arrayFormulas === undefined ? merged : { ...merged, arrayFormulas: withArrayFormulasShifted(sheet.arrayFormulas, change) };
+  return withFilterViewsShifted(arrays, change);
 }
 
 /** A sheet's conditional formats, pivots and data tables after `change`; a list the sheet does not have stays absent. */
