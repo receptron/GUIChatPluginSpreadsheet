@@ -62,4 +62,37 @@ describe("filtersInForm", () => {
       assert.deepEqual(filtersInForm(saved, monthFirst, dayFirst), filter, `round ${round}`);
     });
   });
+
+  it("keeps every row a text keeps when a typed text and a date read alike in one form", () => {
+    const workbook = [["Date"], ["03/04/2025"], ["03/04/2025"], ["01/12/2025"]];
+    const card = [["Date"], ["03/04/2025"], ["04/03/2025"], ["12/01/2025"]];
+    const onCard = filtersInForm([{ col: 0, shown: ["03/04/2025"] }], workbook, card);
+    assert.deepEqual(onCard, [{ col: 0, shown: ["03/04/2025", "04/03/2025"] }]);
+    assert.deepEqual([...rowsHiddenByFilters(card, onCard)], [3]);
+  });
+
+  it("never hides in the other form a row the filter keeps, typed texts and dates mixed (generated)", () => {
+    const random = seededRandom(1191);
+    Array.from({ length: 300 }, (_, round) => round).forEach((round) => {
+      const cells = Array.from({ length: 1 + Math.floor(random() * 8) }, () => [
+        pick(random, ["01", "03", "04", "12"]),
+        pick(random, ["01", "03", "04", "12"]),
+        random() < 0.3,
+      ]);
+      const workbook = [["Date"], ...cells.map(([day, month, typed]) => [typed ? `${day}/${month}/2025` : `${month}/${day}/2025`])];
+      const card = [["Date"], ...cells.map(([day, month]) => [`${day}/${month}/2025`])];
+      const [from, to] = random() < 0.5 ? [workbook, card] : [card, workbook];
+      const filter = [
+        {
+          col: 0,
+          shown: from
+            .slice(1)
+            .filter(() => random() < 0.5)
+            .map((row) => row[0] ?? ""),
+        },
+      ];
+      const hiddenTo = rowsHiddenByFilters(to, filtersInForm(filter, from, to));
+      [...hiddenTo].forEach((row) => assert.ok(rowsHiddenByFilters(from, filter).has(row), `round ${round}: row ${row}`));
+    });
+  });
 });
