@@ -6,7 +6,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as XLSX from "xlsx";
-import { openedOds } from "../../src/core/odsImport.js";
+import { checkedOdsTables, openedOds } from "../../src/core/odsImport.js";
 import { odsTables } from "../../src/core/odsContent.js";
 import { excelFormulaOfOds } from "../../src/core/odsFormula.js";
 import { zipParts } from "../../src/core/zipParts.js";
@@ -36,7 +36,8 @@ const bytesOf = (url: URL): Uint8Array => new Uint8Array(readFileSync(url));
 
 /** An .ods file read as the import reads it. */
 function odsBook(bytes: Uint8Array): StoredXlsxWorkbook {
-  return openedOds(readBook(bytes), zipParts(XLSX.CFB.read(bytes, { type: "array" }))).workbook;
+  const parts = zipParts(XLSX.CFB.read(bytes, { type: "array" }));
+  return openedOds(readBook(bytes), parts, checkedOdsTables(parts)).workbook;
 }
 
 /** Every calculated cell of `book`, by sheet and place, as JSON. */

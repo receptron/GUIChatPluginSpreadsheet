@@ -25,12 +25,15 @@ export interface OdsTable {
   name: string;
   hidden: boolean;
   cells: OdsCellBlock[];
+  /** How many cells SheetJS makes for the table: each cell holding anything, once per row and column it repeats over. */
+  storedCells: number;
 }
 
 // The elements that place cells, with their attributes; a value in quotes may hold `>`.
 const ELEMENT = /<(\/?)(?:[\w.-]+:)?(table-row|table-cell|covered-table-cell|table)((?:\s+[\w.:-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>/g;
 const ATTRIBUTE = /(?:[\w.-]+:)?([\w.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
-const COMMENT = /<!--[\s\S]*?-->/g;
+const COMMENT_START = "<!--";
+const COMMENT_END = "-->";
 const TABLE_STYLE = /<(?:[\w.-]+:)?style\b([^>]*?)(?<!\/)>([\s\S]*?)<\/(?:[\w.-]+:)?style>/g;
 const HIDDEN_TABLE = /\bdisplay\s*=\s*["']false["']/;
 
@@ -84,7 +87,7 @@ function hidingStyles(content: string): Set<string> {
 function tableOrRow(walk: Walk, tag: Tag, hiding: ReadonlySet<string>): void {
   const { element, closing, attributes } = tag;
   if (element === "table" && !closing) {
-    walk.tables.push({ name: attributes.get("name") ?? "", hidden: hiding.has(attributes.get("style-name") ?? ""), cells: [] });
+    walk.tables.push({ name: attributes.get("name") ?? "", hidden: hiding.has(attributes.get("style-name") ?? ""), cells: [], storedCells: 0 });
     Object.assign(walk, { row: -1, col: -1, rows: 1, open: null });
   }
   if (element === "table-row" && closing) Object.assign(walk, { row: walk.row + walk.rows, rows: 1 });
@@ -112,6 +115,9 @@ const isTextCell = (tag: Tag): boolean => {
   return tag.element === "table-cell" && (type === "string" || (type === undefined && !tag.selfClosing));
 };
 
+/** Whether SheetJS may make a cell of `tag`: one with a type, a formula, or content. Only an empty self-closed cell is skipped. */
+const holdsAnything = ({ selfClosing, attributes }: Tag): boolean => !selfClosing || attributes.has("value-type") || attributes.has("formula");
+
 /** Places one cell, keeping its block when it stores a formula or text. */
 function placeCell(walk: Walk, tag: Tag): void {
   const { attributes } = tag;
@@ -130,11 +136,13 @@ function placeCell(walk: Walk, tag: Tag): void {
     ...(matrix === null || formula === undefined ? {} : { matrix }),
   };
   walk.col += cols;
+  const table = walk.tables.at(-1);
+  if (table !== undefined && holdsAnything(tag)) table.storedCells += walk.rows * cols;
   if (tag.element !== "table-cell") return;
   const isText = isTextCell(tag);
   if (isText && !tag.selfClosing) walk.open = { block, markupStart: tag.end, stringValue };
   if (isText && tag.selfClosing && stringValue !== undefined) block.text = stringValue;
-  if (formula !== undefined || walk.open?.block === block || block.text !== undefined || serial !== null) walk.tables.at(-1)?.cells.push(block);
+  if (formula !== undefined || walk.open?.block === block || block.text !== undefined || serial !== null) table?.cells.push(block);
 }
 
 /** Moves `walk` over one element of `text`. */
@@ -144,9 +152,23 @@ function step(walk: Walk, text: string, tag: Tag, hiding: ReadonlySet<string>): 
   else placeCell(walk, tag);
 }
 
+/** `content` with each closed comment left out, in one pass from the start. */
+function withoutComments(content: string): string {
+  const kept: string[] = [];
+  const at = { from: 0, start: content.indexOf(COMMENT_START) };
+  const endOf = (start: number): number => content.indexOf(COMMENT_END, start + COMMENT_START.length);
+  while (at.start >= 0 && endOf(at.start) >= 0) {
+    kept.push(content.slice(at.from, at.start));
+    at.from = endOf(at.start) + COMMENT_END.length;
+    at.start = content.indexOf(COMMENT_START, at.from);
+  }
+  kept.push(content.slice(at.from));
+  return kept.join("");
+}
+
 /** Each table of `content` (an .ods file's content.xml) in order, with its hidden flag and stored cells. */
 export function odsTables(content: string): OdsTable[] {
-  const text = content.replace(COMMENT, "");
+  const text = withoutComments(content);
   const hiding = hidingStyles(text);
   const walk: Walk = { tables: [], row: -1, col: -1, rows: 1, open: null };
   [...text.matchAll(ELEMENT)].forEach((match) => {

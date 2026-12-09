@@ -24,6 +24,7 @@ const tables: OdsTable[] = [
   {
     name: "O'Brien",
     hidden: false,
+    storedCells: 6,
     cells: [
       { row: 0, col: 0, rows: 1, cols: 1, formula: "of:=[$Data.B4]+1" },
       { row: 0, col: 1, rows: 1, cols: 1, text: "Hello " },
@@ -33,7 +34,7 @@ const tables: OdsTable[] = [
       { row: 3, col: 0, rows: 1, cols: 2, formula: 'of:=""' },
     ],
   },
-  { name: "Data", hidden: true, cells: [{ row: 1, col: 1, rows: 1, cols: 1, formula: "of:=1+1", matrix: { rows: 2, cols: 1 } }] },
+  { name: "Data", hidden: true, storedCells: 1, cells: [{ row: 1, col: 1, rows: 1, cols: 1, formula: "of:=1+1", matrix: { rows: 2, cols: 1 } }] },
 ];
 
 describe("correctedOdsWorkbook: SheetJS's reading corrected from content.xml", () => {

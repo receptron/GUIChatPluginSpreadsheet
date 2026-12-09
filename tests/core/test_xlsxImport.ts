@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
+import * as XLSX from "xlsx";
 import type { ToolContext } from "gui-chat-protocol";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
 import { MAX_XLSX_MB, MAX_XLSX_UNPACKED_MB, withOpenedSheets } from "../../src/core/xlsxImport.js";
@@ -147,6 +148,24 @@ describe("executeSpreadsheet with xlsx: opening an OpenDocument (.ods) file", ()
     const context = filesContext(bytesFiles({ "a.ods": garbage, "b.ods": Uint8Array.from([0x50, 0x4b, 0x03, 0x04, ...garbage]) }));
     await assert.rejects(open({ xlsx: { file: "artifacts/a.ods" } }, context), /artifacts\/a\.ods is not an \.ods workbook: it is not a zip package/);
     await assert.rejects(open({ xlsx: { file: "artifacts/b.ods" } }, context), /artifacts\/b\.ods could not be read as an \.ods workbook/);
+  });
+
+  it("refuses a small .ods whose repeated cells would make the parser build too many, before parsing it", async () => {
+    const container = XLSX.CFB.read(ods, { type: "array" });
+    const content = XLSX.CFB.find(container, "content.xml");
+    assert.ok(content);
+    const repeated =
+      '<table:table-row table:number-rows-repeated="1000000"><table:table-cell table:number-columns-repeated="16384"><text:p>1</text:p></table:table-cell></table:table-row>';
+    content.content = new TextEncoder().encode(
+      new TextDecoder().decode(Uint8Array.from(content.content)).replace("<table:table-row", `${repeated}<table:table-row`),
+    );
+    content.size = content.content.length;
+    const bomb = new Uint8Array(XLSX.CFB.write(container, { fileType: "zip", type: "array" }));
+    const context = filesContext(bytesFiles({ "repeats.ods": bomb }));
+    await assert.rejects(
+      open({ xlsx: { file: "artifacts/repeats.ods" } }, context),
+      /artifacts\/repeats\.ods could not be read as an \.ods workbook: its repeated cells come to \d+ cells/,
+    );
   });
 
   it("refuses a small .ods whose package declares it unpacks past the limit", async () => {

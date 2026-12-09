@@ -6,7 +6,7 @@ import { errorMessage, isRecord } from "../engine/guards";
 import { isArtifactsXlsxPath, toArtifactsRelative } from "./paths";
 import { cutText } from "./cutText";
 import { droppedFeatures } from "./xlsxDropped";
-import { openedOds } from "./odsImport";
+import { checkedOdsTables, openedOds } from "./odsImport";
 import { zipParts } from "./zipParts";
 import { zipUnpackedBytes } from "./zipSize";
 import { xlsxImportNote } from "./xlsxImportNote";
@@ -93,14 +93,17 @@ type SheetJs = typeof import("xlsx");
 
 /** `bytes` read by SheetJS, with the parts, dropped features and reply sentences of the file's format. */
 function readPackage(XLSX: SheetJs, file: string, bytes: Uint8Array): ParsedPackage {
-  const workbook = XLSX.read(bytes, { type: "array", cellFormula: true, cellNF: true, xlfn: true, bookFiles: true, cellDates: false, cellHTML: false });
+  const read = (): StoredXlsxWorkbook =>
+    XLSX.read(bytes, { type: "array", cellFormula: true, cellNF: true, xlfn: true, bookFiles: true, cellDates: false, cellHTML: false });
   if (!ODS_FILE.test(file)) {
+    const workbook = read();
     const parts = packageParts(workbook);
     return { workbook, ...parts, dropped: droppedFeatures(parts.parts, parts.partText), formatNote: "" };
   }
-  // SheetJS keeps no parts of an .ods, so the package is read again for them.
+  // SheetJS keeps no parts of an .ods, so the package is read for them, and checked before SheetJS builds its cells.
   const parts = zipParts(XLSX.CFB.read(bytes, { type: "array" }));
-  const ods = openedOds(workbook, parts);
+  const tables = checkedOdsTables(parts);
+  const ods = openedOds(read(), parts, tables);
   return { ...parts, workbook: ods.workbook, dropped: ods.dropped, formatNote: ods.note };
 }
 

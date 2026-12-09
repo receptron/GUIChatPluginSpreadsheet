@@ -83,6 +83,21 @@ describe("odsTables: each table's name, hidden flag and stored cells", () => {
     );
   });
 
+  it("counts the cells SheetJS makes: each cell holding anything, over the rows and columns it repeats", () => {
+    const content = book(
+      [
+        '<table:table table:name="S">',
+        '<table:table-row table:number-rows-repeated="1000"><table:table-cell table:number-columns-repeated="16384"/></table:table-row>',
+        '<table:table-row table:number-rows-repeated="3"><table:table-cell table:number-columns-repeated="4" office:value-type="float" office:value="1"><text:p>1</text:p></table:table-cell>',
+        '<table:table-cell table:formula="of:=1"/><table:table-cell office:value-type="float" office:value="2"/><table:covered-table-cell table:number-columns-repeated="2"><text:p/></table:covered-table-cell></table:table-row>',
+        '</table:table><table:table table:name="T"><table:table-row table:number-rows-repeated="2147483647"><table:table-cell table:number-columns-repeated="2147483647"><text:p>x</text:p></table:table-cell></table:table-row></table:table>',
+      ].join(""),
+    );
+    const [first, second] = odsTables(content);
+    assert.equal(first?.storedCells, 3 * (4 + 1 + 1 + 2));
+    assert.equal(second?.storedCells, 2147483647 * 2147483647);
+  });
+
   it("reads `>` inside an attribute, a malformed repeat as one, and nothing from text that is not a workbook", () => {
     const content = book(
       '<table:table table:name="S"><table:table-row table:number-rows-repeated="x"><table:table-cell table:number-columns-repeated="-2"/><table:table-cell table:formula="of:=[.A1]>0"/></table:table-row><table:table-row><table:table-cell table:formula="of:=1"/></table:table-row></table:table>',
@@ -95,6 +110,13 @@ describe("odsTables: each table's name, hidden flag and stored cells", () => {
       ],
     );
     assert.deepEqual(odsTables(""), []);
+    const unclosed = book(
+      '<table:table table:name="S"><table:table-row><table:table-cell table:formula="of:=1"/></table:table-row></table:table><!-- <table:table table:name="T">',
+    );
+    assert.deepEqual(
+      odsTables(unclosed).map(({ name }) => name),
+      ["S", "T"],
+    );
     assert.deepEqual(odsTables("not xml at all <table:table-cell"), []);
   });
 });
