@@ -276,6 +276,7 @@ import { selectCellInEditor } from "./editorSelection";
 import { downloadWorkbook } from "./excelDownload";
 import { csvDownloadHandler } from "./csvDownload";
 import { useRenderedTable } from "./useRenderedTable";
+import { useShownCalculation } from "./useShownCalculation";
 import { useStyledTable } from "./useStyledTable";
 import { useConditionalLooks } from "./useConditionalLooks";
 import { useValidation } from "./useValidation";
@@ -461,9 +462,6 @@ const miniEditorNote = computed((): CellNote | null => {
 // Short alias used in the template column header.
 const indexToCol = indexToColumn;
 
-// Render the active sheet as HTML table
-const renderedHtml = useRenderedTable({ resolvedSheets, activeSheetIndex, customFunctions, locale, messages: t });
-
 // A click on a column letter sorts the shown rows; only their order on screen changes (sortView.ts).
 const sortState = ref<SortState | null>(null);
 // A column's filter button hides rows by value; only which rows show on screen changes (filterView.ts).
@@ -479,7 +477,15 @@ const mergeBlocks = computed(() => readMerges(resolvedSheets.value[activeSheetIn
 const mergedAcrossRows = computed(() => spansRows(mergeBlocks.value));
 const sortRefused = ref(false);
 
-const { values, spills, texts, workbookTexts, storedData } = useActiveCalculation({ resolvedSheets, activeSheetIndex, customFunctions, locale });
+// The shown sheet calculated with no row filtered, which its filters match and list, and as the card draws it, the rows
+// the filters hide left out of SUBTOTAL and AGGREGATE (useShownCalculation.ts).
+const unfiltered = useActiveCalculation({ resolvedSheets, activeSheetIndex, customFunctions, locale });
+const { workbookTexts, storedData } = unfiltered;
+// The texts are read only while a filter is set, so an unfiltered card costs no extra calculation.
+const hiddenRows = computed((): ReadonlySet<number> => (filters.value.size === 0 ? new Set() : hiddenRowsOf(unfiltered.texts.value, filters.value)));
+const shown = useShownCalculation({ resolvedSheets, activeSheetIndex, customFunctions, locale, cardFilteredRows: hiddenRows, unfiltered });
+const { values, spills, texts } = shown;
+const renderedHtml = useRenderedTable({ resolvedSheets, activeSheetIndex, customFunctions, locale, messages: t, engineSheets: shown.engineSheets });
 // Each cell drawn in its style and its format's colour (styledCells.ts), before sorting moves rows.
 const looks = useConditionalLooks({ resolvedSheets, activeSheetIndex, customFunctions, locale, values });
 const styledHtml = useStyledTable({ renderedHtml, storedData, values, spills, looks });
@@ -494,8 +500,6 @@ const editorShownValue = computed(() => {
 });
 const editorChosen = computed(() => chosenIndex(editorChoices.value, editorShownValue.value));
 
-// The texts are read only while a filter is set, so an unfiltered card costs no extra calculation.
-const hiddenRows = computed((): ReadonlySet<number> => (filters.value.size === 0 ? new Set() : hiddenRowsOf(texts.value, filters.value)));
 // The shown sheet's stored layout (sheetLayout.ts): its hidden rows join the filter's in what is drawn.
 const sheetLayout = computed(() => readSheetLayout(resolvedSheets.value?.[activeSheetIndex.value] ?? {}).layout);
 const layoutHiddenRows = computed(() => layoutRowsToLeaveOut(sheetLayout.value.rows, values.value.length, mergeBlocks.value));
@@ -513,7 +517,9 @@ const storedWidths = computed(
     ),
 );
 const dataRowCount = computed(() => Math.max(0, texts.value.length - 1));
-const filterMenuValues = computed(() => (filterMenuCol.value === null ? [] : columnValues(values.value, texts.value, filterMenuCol.value, locale.value)));
+const filterMenuValues = computed(() =>
+  filterMenuCol.value === null ? [] : columnValues(unfiltered.values.value, unfiltered.texts.value, filterMenuCol.value, locale.value),
+);
 function setFilterOf(col: number, hidden: ReadonlySet<string>) {
   filters.value = withColumnFilter(filters.value, col, hidden);
 }
@@ -532,7 +538,18 @@ const {
   remove: deleteView,
   reopen: reopenViews,
   activeFilters,
-} = useFilterViews({ resolvedSheets, activeSheetIndex, values, texts, workbookTexts, locale, filters, sortState, editableData, persistSheets });
+} = useFilterViews({
+  resolvedSheets,
+  activeSheetIndex,
+  values: unfiltered.values,
+  texts: unfiltered.texts,
+  workbookTexts,
+  locale,
+  filters,
+  sortState,
+  editableData,
+  persistSheets,
+});
 watch(activeSheetIndex, () => {
   filterMenuCol.value = null;
   sortRefused.value = false;
@@ -545,7 +562,10 @@ watch(mergedAcrossRows, (merged) => {
   clearFilters();
 });
 const slicerValues = computed(
-  () => new Map(sheetViews.value.slicers.map(({ col }): [number, string[]] => [col, columnValues(values.value, texts.value, col, locale.value)])),
+  () =>
+    new Map(
+      sheetViews.value.slicers.map(({ col }): [number, string[]] => [col, columnValues(unfiltered.values.value, unfiltered.texts.value, col, locale.value)]),
+    ),
 );
 
 const {
@@ -762,7 +782,14 @@ const downloadExcel = () =>
     filters: activeFilters(),
   });
 
-const downloadCsv = csvDownloadHandler({ resolvedSheets, activeSheetIndex, title: () => props.selectedResult.title, customFunctions, locale });
+const downloadCsv = csvDownloadHandler({
+  resolvedSheets,
+  activeSheetIndex,
+  title: () => props.selectedResult.title,
+  customFunctions,
+  locale,
+  filters: activeFilters,
+});
 
 function handleDataEdit() {
   // Just update the local state, don't apply yet

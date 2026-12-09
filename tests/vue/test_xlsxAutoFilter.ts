@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
 import { xlsxBytes } from "../../src/vue/excelDownload.js";
-import { autoFilterOf, filterBesideTables, withFilterColumnsXml } from "../../src/vue/xlsxAutoFilter.js";
+import { autoFilterOf, filterBesideTables, sheetsAsWritten, withFilterColumnsXml } from "../../src/vue/xlsxAutoFilter.js";
+import { csvFileOf } from "../../src/vue/csvDownload.js";
+import type { SheetData } from "../../src/engine/types.js";
 import { rewrittenPackage } from "../../src/vue/xlsxPackage.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { seededRandom } from "../engine/seededRandom.ts";
@@ -230,5 +232,51 @@ describe("filterBesideTables", () => {
       const shares = box.top <= 4 && box.left <= 2;
       assert.equal(filterBesideTables(filter, [box])?.ref === null, shares, JSON.stringify(box));
     });
+  });
+});
+
+describe("sheetsAsWritten", () => {
+  const sheets: SheetData[] = [
+    { name: "A", data: [] },
+    { name: "B", data: [], hiddenRows: [{ first: 0, last: 0 }] },
+    { name: "C", data: [] },
+  ];
+
+  it("filters the rows under a written AutoFilter, hides them by hand where the file keeps none, and leaves the rest as they were", () => {
+    const written = sheetsAsWritten(sheets, [{ ref: "A1:B9", filters: [], hiddenRows: [3, 1, 2] }, { ref: null, filters: [], hiddenRows: [4] }, null]);
+    assert.deepEqual(written[0], { name: "A", data: [], filteredRows: [{ first: 1, last: 3 }] });
+    assert.deepEqual(written[1], {
+      name: "B",
+      data: [],
+      hiddenRows: [
+        { first: 0, last: 0 },
+        { first: 4, last: 4 },
+      ],
+    });
+    assert.equal(written[2], sheets[2]);
+    assert.equal(sheetsAsWritten(sheets, [{ ref: "A1", filters: [], hiddenRows: [] }])[0], sheets[0]);
+  });
+});
+
+describe("the answers a filtered download writes", () => {
+  const totals: SpreadsheetSheet = { ...SALES, data: [...SALES.data, [null, { v: "=SUBTOTAL(9,B2:B4)" }], [null, { v: "=SUBTOTAL(109,B2:B4)" }]] };
+  const west = { ...OPTIONS, filters: [[{ col: 0, shown: ["West", ""] }]] };
+
+  it("leaves the filtered rows out of SUBTOTAL 9 and 109, as Excel calculates the file", () => {
+    const read = XLSX.read(xlsxBytes([totals], west), { type: "array" }).Sheets["Sales"];
+    assert.deepEqual([read?.["B5"]?.v, read?.["B6"]?.v, read?.["B7"]?.v], [1025, 1005, 1005]);
+  });
+
+  it("counts them in SUBTOTAL 9 beside a table, where the file keeps them as rows hidden by hand", () => {
+    const tabled: SpreadsheetSheet = { ...totals, tables: [{ name: "Sales", range: "A1:B4" }] };
+    const read = XLSX.read(xlsxBytes([tabled], west), { type: "array" }).Sheets["Sales"];
+    assert.deepEqual([read?.["B6"]?.v, read?.["B7"]?.v], [1025, 1005]);
+  });
+
+  it("leaves them out of the CSV of the sheet, and counts every row without a filter", () => {
+    const csv = (options: Omit<Parameters<typeof csvFileOf>[3], "withFormulas">): string =>
+      csvFileOf([totals], 0, "T", { ...options, withFormulas: false })?.text ?? "";
+    assert.match(csv(west), /\r\n,1005\r\n,1005/);
+    assert.match(csv(OPTIONS), /\r\n,1025\r\n,1025/);
   });
 });
