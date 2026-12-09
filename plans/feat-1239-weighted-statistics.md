@@ -25,8 +25,11 @@ definition:
 
 - A value of weight 0 is left out. statsmodels keeps it in its tie table, so `[1, 2, 3]` weighted
   `[1, 0, 1]` has median 1.5 there, as if the 2 sat on the boundary.
-- "pW equals s_j" is decided relative to W. statsmodels compares with an absolute 1e-10, so weights
-  of order 1e-12 make every point a hit; the answer would change with the unit of the weights.
+- "pW equals s_j" is decided relative to W: within 1e-10 of W. statsmodels compares with an
+  absolute 1e-10, so weights of order 1e-12 make every point a hit; the answer would change with
+  the unit of the weights. The tolerance stays that wide so that a k typed to 15 digits (Excel's
+  precision, e.g. 0.333333333333333 for a third) still lands; a running weight within that share of
+  pW counts as equal. At k = 0, pW is 0 and never lands on s_1, however small s_1 is.
 
 The reference generator removes weight-0 pairs before calling statsmodels and draws weights where
 its tolerance and the relative one agree, so the fixture is the definition.
@@ -36,7 +39,7 @@ MEDIAN.WEIGHTED is PERCENTILE.WEIGHTED at 0.5.
 ## Standard deviation
 
 `DescrStatsW(values, weights, ddof).std`: the square root of Σw(x − x̄_w)² / (Σw − ddof), x̄_w the
-weighted mean. ddof is 0 when left out (statsmodels' default, the weights as shares); ddof 1 is
+weighted mean, a value of weight 0 left out (so a huge one cannot turn the sum into NaN). ddof is 0 when left out (statsmodels' default, the weights as shares); ddof 1 is
 STDEV.S over the values repeated by whole-number counts.
 
 ## Arguments and errors
