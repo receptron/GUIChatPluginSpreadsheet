@@ -2,7 +2,15 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { ASKED_PROBLEMS_LISTED, askedCells, askedGoalSeeks, askedProblemsNote, askedSensitivities, describeValue } from "../../src/core/askedRequests.js";
+import {
+  ASKED_PROBLEMS_LISTED,
+  askedCells,
+  askedGoalSeeks,
+  askedProblemsNote,
+  askedSensitivities,
+  askedSolves,
+  describeValue,
+} from "../../src/core/askedRequests.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
 import { EXPLAIN_QUOTE_LIMIT } from "../../src/core/explainText.js";
 import type { SpreadsheetArgs, SpreadsheetSheet } from "../../src/core/types.js";
@@ -209,6 +217,41 @@ describe("askedSensitivities", () => {
       'sensitivity entry 1: "cells" is the text "B1", not a list of cell names; "inputs" is an object, not a list.',
       'sensitivity entry 2: "cells" is a list, not a list of cell names; input 1 is null, not an object such as { "cell": "Inputs!B1", "values": [0.04] }; input 2\'s "cell" is the number 4, not a cell name; input 2\'s "values" is a list, not a list of finite numbers.',
       'sensitivity entry 3: input 1\'s "values" is a list, not a list of finite numbers.',
+    ]);
+  });
+});
+
+const SOLVE_SHAPE = '{ "objective": "Model!D1", "goal": "max", "changing": ["Inputs!B1:B3"], "constraints": ["Model!E1 <= 100"] }';
+
+describe("askedSolves", () => {
+  const request = { objective: "D1", goal: "max", changing: ["A1:A3"] };
+
+  it("asks for nothing when the field is absent or null, and reads well-formed entries with only the fields a solve uses", () => {
+    assert.deepEqual(askedSolves(undefined), NOTHING);
+    assert.deepEqual(askedSolves(null), NOTHING);
+    const full = { ...request, goal: "value", value: 5, constraints: ["D1 <= 3"], nonNegative: false };
+    assert.deepEqual(askedSolves([{ ...full, extra: 1 }, request]), { requests: [full, request], problems: [] });
+  });
+
+  it("says what was wrong with a field that is not a list, or an entry that is not an object", () => {
+    assert.deepEqual(askedSolves(request).problems, [`solve must be a list such as [${SOLVE_SHAPE}], not an object.`]);
+    assert.deepEqual(askedSolves(["D1", request]), {
+      requests: [request],
+      problems: [`solve entry 1 is the text "D1", not an object such as ${SOLVE_SHAPE}.`],
+    });
+  });
+
+  it("names every field of an entry that is wrong, and runs none of it", () => {
+    const changing: unknown[] = ["A1"];
+    changing[2] = "A3";
+    const asked = askedSolves([
+      { objective: 4, goal: "maximise", value: "5", changing: "A1", constraints: "D1 <= 3", nonNegative: "yes" },
+      { ...request, changing, constraints: [1] },
+    ]);
+    assert.deepEqual(asked.requests, []);
+    assert.deepEqual(asked.problems, [
+      'solve entry 1: "objective" is the number 4, not a cell name; "goal" is the text "maximise", not "max", "min" or "value"; "value" is the text "5", not a finite number; "changing" is the text "A1", not a list of cells or ranges; "constraints" is the text "D1 <= 3", not a list of texts; "nonNegative" is the text "yes", not true or false.',
+      'solve entry 2: "changing" is a list, not a list of cells or ranges; "constraints" is a list, not a list of texts.',
     ]);
   });
 });
