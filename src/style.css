@@ -35,6 +35,8 @@
   --ss-notice-text: #7a4f01;
   --ss-error-bg: #ffebee;
   --ss-error-text: #b42318;
+  /* A noted cell's corner mark (noteCells.ts): red, as Excel marks a note. */
+  --ss-note: #d93025;
   /* SPARKLINE's colours where its options give none; the second alternates with the first in a bar. */
   --ss-spark: #2f6feb;
   --ss-spark-2: #a8c5f5;
@@ -78,6 +80,7 @@
   --ss-notice-text: #f2c27b;
   --ss-error-bg: rgba(248, 81, 73, 0.16);
   --ss-error-text: #ff9a94;
+  --ss-note: #ff7b72;
   --ss-spark: #58a6ff;
   --ss-spark-2: #1f4b8f;
   /* The named colours too dark to read on a dark card, lightened; black is the card's text colour. */

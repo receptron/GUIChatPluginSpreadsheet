@@ -15,6 +15,7 @@ import { workbookImport } from "../../src/core/xlsxWorkbook.js";
 import { xlsxBytes as downloadedBytes } from "../../src/vue/excelDownload.js";
 import { withIterationCalcPr } from "../../src/vue/xlsxCalcPr.js";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import { isRecord } from "../../src/engine/guards.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { bytesFiles, readBook, xlsxBytes } from "./xlsxBooks.js";
 
@@ -131,10 +132,16 @@ const downloadedAndOpened = (sheets: SpreadsheetSheet[]) => {
   return { book, opened: workbookImport(book).sheets };
 };
 
+// SheetJS reads calcPr into Workbook.CalcPr, which its typings leave out.
+const savedIterate = (book: XLSX.WorkBook): unknown => {
+  const calcPr: unknown = book.Workbook && "CalcPr" in book.Workbook ? book.Workbook.CalcPr : undefined;
+  return isRecord(calcPr) ? calcPr["iterate"] : undefined;
+};
+
 describe("an .xlsx download", () => {
   it("writes calcPr iterate with the count and change, opened again as the same setting and values", () => {
     const { book, opened } = downloadedAndOpened([sheet([["=A1+1"]], SETTING), sheet([["=S!A1*2"]], undefined, "T")]);
-    assert.equal(book.Workbook?.CalcPr?.iterate, "1");
+    assert.equal(savedIterate(book), "1");
     assert.deepEqual(opened[0]?.iterativeCalculation, SETTING);
     assert.equal(opened[1]?.iterativeCalculation, undefined);
     assert.equal(book.Sheets["S"]?.["A1"]?.v, SETTING.maxIterations, "the saved value is the iterated one");
@@ -143,7 +150,7 @@ describe("an .xlsx download", () => {
   it("writes no iterate without the setting, or with it off", () => {
     [undefined, { enabled: false }].forEach((setting) => {
       const { book, opened } = downloadedAndOpened([sheet([[1, "=A1*2"]], setting)]);
-      assert.notEqual(book.Workbook?.CalcPr?.iterate, "1");
+      assert.notEqual(savedIterate(book), "1");
       assert.equal(opened[0]?.iterativeCalculation, undefined);
     });
   });

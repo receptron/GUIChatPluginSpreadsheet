@@ -25,6 +25,8 @@ export interface ErrorCell {
   col: number;
   code: string;
   formula: string;
+  /** The formula with the defined names it uses written in, read for its references; `formula` when absent. */
+  reads?: string;
 }
 
 /** A cell an error starts from, and how many other erroring cells take their error from it. */
@@ -148,7 +150,7 @@ function nextStep(cell: ErrorCell, index: ErrorIndex, path: Set<ErrorCell>): Err
     const sheet = sheetNameMatching(index.sheets, area.sheet);
     return sheet === null ? undefined : index.byKey.get(indexKey(sheet, cell.code));
   };
-  return referencedAreas(cell.formula, cell.sheet, index.workbookSheets).reduce<ErrorCell | undefined>(
+  return referencedAreas(cell.reads ?? cell.formula, cell.sheet, index.workbookSheets).reduce<ErrorCell | undefined>(
     (found, area) => found ?? firstInside(area, entryFor(area), accepts),
     undefined,
   );

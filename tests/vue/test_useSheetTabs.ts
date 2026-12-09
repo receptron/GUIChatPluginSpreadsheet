@@ -21,7 +21,14 @@ function harness(names: string[]) {
         resolve();
       }),
     );
-  const tabs = useSheetTabs({ resolvedSheets, activeSheetIndex, editableData, persistSheets, beforeChange: () => undefined });
+  const tabs = useSheetTabs({
+    resolvedSheets,
+    activeSheetIndex,
+    editableData,
+    persistSheets,
+    latestSheets: () => resolvedSheets.value,
+    beforeChange: () => undefined,
+  });
   const settle = async (shown: boolean): Promise<void> => {
     landing.shift()?.(shown);
     await new Promise((resolve) => setImmediate(resolve));
@@ -33,7 +40,7 @@ function harness(names: string[]) {
     resolvedSheets.value = refused.shift() ?? resolvedSheets.value;
   };
   const shownNames = (): string[] => resolvedSheets.value.map((sheet) => sheet.name);
-  return { tabs, land, conflict, overwrite, shownNames, activeSheetIndex, editableData };
+  return { tabs, land, conflict, overwrite, shownNames, activeSheetIndex, editableData, resolvedSheets };
 }
 
 describe("useSheetTabs", () => {
@@ -85,6 +92,28 @@ describe("useSheetTabs", () => {
   it("answers why a rename is refused and saves nothing", () => {
     const { tabs } = harness(["A", "B"]);
     assert.equal(tabs.renameSheet(0, "b"), '"b" is already the name of a sheet ("B"; names are compared without case)');
+    assert.equal(tabs.saving.value, false);
+  });
+
+  it("inserts and deletes rows or columns, every reference following, one change at a time", async () => {
+    const { tabs, land, resolvedSheets } = harness(["A", "B"]);
+    resolvedSheets.value = [
+      { name: "A", data: [[1], [2], ["=SUM(A1:A2)"]] },
+      { name: "B", data: [["=A!A3"]] },
+    ];
+    assert.equal(tabs.changeRowsOrColumns({ sheet: "A", axis: "row", kind: "insert", at: 2, count: 1 }), null);
+    assert.match(String(tabs.changeRowsOrColumns({ sheet: "A", axis: "row", kind: "delete", at: 1, count: 1 })), /still being saved/);
+    await land();
+    assert.deepEqual(resolvedSheets.value[0]?.data, [[1], [], [2], ["=SUM(A1:A3)"]]);
+    assert.deepEqual(resolvedSheets.value[1]?.data, [["=A!A4"]]);
+    assert.equal(tabs.changeRowsOrColumns({ sheet: "A", axis: "column", kind: "delete", at: 1, count: 1 }), null);
+    await land();
+    assert.deepEqual(resolvedSheets.value[1]?.data, [["=A!#REF!"]]);
+  });
+
+  it("answers why a change of rows or columns is refused and saves nothing", () => {
+    const { tabs } = harness(["A"]);
+    assert.match(String(tabs.changeRowsOrColumns({ sheet: "A", axis: "row", kind: "delete", at: 0, count: 1 })), /not on the sheet's grid/);
     assert.equal(tabs.saving.value, false);
   });
 });
