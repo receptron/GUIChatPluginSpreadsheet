@@ -8,7 +8,9 @@ import { everyName, isLambdaBody, namesSeenBy, namesSeenFrom, nameTableOf, type 
 import { isCircularIn } from "../engine/definedNameScope";
 import { functionRegistry } from "../engine/registry";
 import { readsEverySpan } from "../engine/threeDReferences";
-import { definedNameKey } from "./excelFormulaAllowlist";
+import { definedNameKey, type LambdaArities } from "./excelFormulaAllowlist";
+import { parseExcelFormula } from "./excelFormulaParser";
+import { lambdaArity } from "./excelLambda";
 import { excelStoredFormula } from "./xlsxFormula";
 
 /** The names a workbook's download writes, and what each sheet's formulas may use of them. */
@@ -17,19 +19,33 @@ export interface WrittenNames {
   names: XLSX.DefinedName[];
   /** For each sheet, by index, the written names its formulas see, spelled as definedNameKey spells them. */
   seen: ReadonlySet<string>[];
-  /** For each sheet, by index, those of `seen` that are LAMBDAs, which its formulas may only call. */
-  lambdas: ReadonlySet<string>[];
+  /** For each sheet, by index, those of `seen` that are LAMBDAs, which its formulas may only call, with their parameter counts. */
+  lambdas: LambdaArities[];
 }
 
 const isLambdaName = (defined: DefinedName): boolean => isLambdaBody(defined.body);
 
 const lambdasOf = (written: ReadonlySet<DefinedName>): ReadonlySet<DefinedName> => new Set([...written].filter(isLambdaName));
 
-/** The keys of the names of `written` a formula seeing `seen` reads: those seen, and every sheet's own written with its sheet. */
-function writtenSpellings(seen: ReadonlyMap<string, DefinedName>, written: ReadonlySet<DefinedName>): ReadonlySet<string> {
-  const unqualified = [...seen].filter(([, defined]) => written.has(defined)).map(([spelling]) => spelling);
-  const qualified = [...written].filter((defined) => defined.scope === "sheet").map((defined) => definedNameKey(defined.name, { first: defined.sheet }));
-  return new Set([...unqualified, ...qualified].filter((key): key is string => key !== null));
+/** The names of `written` a formula seeing `seen` reads, by key: those seen, and every sheet's own written with its sheet. */
+function writtenEntries(seen: ReadonlyMap<string, DefinedName>, written: ReadonlySet<DefinedName>): [string, DefinedName][] {
+  const unqualified = [...seen].filter(([, defined]) => written.has(defined));
+  const qualified = [...written]
+    .filter((defined) => defined.scope === "sheet")
+    .map((defined): [string | null, DefinedName] => [definedNameKey(defined.name, { first: defined.sheet }), defined]);
+  return [...unqualified, ...qualified].filter((entry): entry is [string, DefinedName] => entry[0] !== null);
+}
+
+const writtenSpellings = (seen: ReadonlyMap<string, DefinedName>, written: ReadonlySet<DefinedName>): ReadonlySet<string> =>
+  new Set(writtenEntries(seen, written).map(([key]) => key));
+
+/** The LAMBDAs of `written` a formula seeing `seen` calls, by key, each with how many parameters it takes. */
+function writtenArities(seen: ReadonlyMap<string, DefinedName>, written: ReadonlySet<DefinedName>): LambdaArities {
+  const arities = writtenEntries(seen, lambdasOf(written)).map(([key, defined]): [string, number | null] => [
+    key,
+    lambdaArity(parseExcelFormula(defined.body.replace(/^=/, ""))),
+  ]);
+  return new Map(arities.filter((entry): entry is [string, number] => entry[1] !== null));
 }
 
 /** `defined`'s definition as Excel stores it, with the names of `written` readable in it; null when Excel would not read it so. */
@@ -38,8 +54,8 @@ function storedDefinition(table: NameTable, defined: DefinedName, written: Reado
   if (!readsEverySpan(`(${defined.body})`)) return null;
   const seen = namesSeenBy(table, defined);
   const definedNames = writtenSpellings(seen, written);
-  const lambdaNames = writtenSpellings(seen, lambdasOf(written));
-  return excelStoredFormula(defined.body, { definedNames, lambdaNames, absoluteReferences: true, namedLambda: isLambdaName(defined) });
+  const lambdaArities = writtenArities(seen, written);
+  return excelStoredFormula(defined.body, { definedNames, lambdaArities, absoluteReferences: true, namedLambda: isLambdaName(defined) });
 }
 
 /** Each of `candidates` Excel reads as written, by its stored definition: one using a name that is dropped is dropped too. */
@@ -73,6 +89,6 @@ export function writtenNames(sheets: readonly NamedSheet[]): WrittenNames {
   return {
     names: [...stored].map(([defined, ref]) => xlsxName(defined, ref, sheets)),
     seen: sheets.map((sheet) => writtenSpellings(namesSeenFrom(table, sheet.name), written)),
-    lambdas: sheets.map((sheet) => writtenSpellings(namesSeenFrom(table, sheet.name), lambdasOf(written))),
+    lambdas: sheets.map((sheet) => writtenArities(namesSeenFrom(table, sheet.name), written)),
   };
 }

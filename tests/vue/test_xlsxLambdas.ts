@@ -129,6 +129,25 @@ describe("named LAMBDAs in a download", () => {
     assert.deepEqual([cellOf(book, "Other", "A1")[0], cellOf(book, "Other", "C1")[0]], [undefined, undefined]);
   });
 
+  it("writes as its answer a call of a LAMBDA with another number of arguments than it has parameters, or one left empty", () => {
+    const names = [
+      { name: "Double", refersTo: "=LAMBDA(x, x*2)" },
+      { name: "Nullary", refersTo: "=LAMBDA(42)" },
+      { name: "Hyp", refersTo: "=LAMBDA(a, b, SQRT(a^2+b^2))" },
+      { name: "Half", refersTo: "=LAMBDA(x, x/2)", scope: "sheet" as const },
+      { name: "Lenient", refersTo: "=LAMBDA(x, Double())" },
+    ];
+    const calls = ["=Double()", "=Double(1,2)", "=Hyp(,4)", "=Nullary(1)", "=Calc!Half()", "=Calc!Half(1,2)", "=Double(3)", "=Calc!Half(3)"];
+    const sheets = [named("Calc", [calls], names)];
+    assert.deepEqual(
+      writtenOf(sheets).map((written) => written.split(" =")[0]),
+      ["Double", "Nullary", "Hyp", "Half@0"],
+    );
+    const book = downloaded(sheets);
+    const formulas = ["A1", "B1", "C1", "D1", "E1", "F1", "G1", "H1"].map((address) => cellOf(book, "Calc", address)[0]);
+    assert.deepEqual(formulas, [undefined, undefined, undefined, undefined, undefined, undefined, "DOUBLE(3)", "Calc!Half(3)"]);
+  });
+
   it("moves a LAMBDA's references with rows inserted into and deleted from its range", () => {
     const book = (): SpreadsheetSheet[] => [
       named("Data", DATA, [{ name: "Total", refersTo: "=LAMBDA(k, SUM(Data!A1:A3)*k)" }]),
@@ -210,10 +229,11 @@ describe("named LAMBDAs beside the tables a download writes", () => {
   it("keeps a call of a LAMBDA in a formula kept with its structured references", () => {
     const tables = tableSetOf([{ name: "Data", tables: [{ name: "Sales", range: "A1:A3" }], data: [[{ v: "Amount" }]] }]).tables;
     const cell = { sheet: "Data", row: 5, col: 0 };
-    const stored = (lambdaNames: ReadonlySet<string>): string | null =>
-      excelStoredFormulaWithTables("Double(SUM(Sales[Amount]))", tables, new Set(["SALES"]), cell, { definedNames: new Set(["DOUBLE"]), lambdaNames });
-    assert.equal(stored(new Set(["DOUBLE"])), "DOUBLE(SUM(Sales[Amount]))");
-    assert.equal(stored(new Set()), null);
+    const stored = (lambdaArities: ReadonlyMap<string, number>): string | null =>
+      excelStoredFormulaWithTables("Double(SUM(Sales[Amount]))", tables, new Set(["SALES"]), cell, { definedNames: new Set(["DOUBLE"]), lambdaArities });
+    assert.equal(stored(new Map([["DOUBLE", 1]])), "DOUBLE(SUM(Sales[Amount]))");
+    assert.equal(stored(new Map([["DOUBLE", 2]])), null);
+    assert.equal(stored(new Map()), null);
   });
 
   it("leaves a LAMBDA spelled like a written table out of the names and out of what formulas may call", () => {
@@ -226,6 +246,6 @@ describe("named LAMBDAs beside the tables a download writes", () => {
       ].map(toEngineSheet),
     );
     const kept = withoutTableNames(written, new Set(["SALES"]));
-    assert.deepEqual([kept.names.map(({ Name }) => Name), kept.lambdas.map((keys) => [...keys])], [["Double"], [["DOUBLE"]]]);
+    assert.deepEqual([kept.names.map(({ Name }) => Name), kept.lambdas.map((arities) => [...arities])], [["Double"], [[["DOUBLE", 1]]]]);
   });
 });

@@ -9,6 +9,7 @@ import { storedStructuredReference } from "../engine/structuredReferenceSpelling
 import { storedValue } from "../engine/bareCells";
 import type { Table } from "../engine/tables";
 import { EXCEL_MAX_FORMULA_LENGTH, excelStoredFormula } from "./xlsxFormula";
+import type { LambdaArities } from "./excelFormulaAllowlist";
 
 const PLACEHOLDER_STEM = "_XLTABLEREF";
 
@@ -32,7 +33,7 @@ export function excelStoredFormulaWithTables(
   tables: ReadonlyMap<string, Table>,
   written: ReadonlySet<string>,
   cell: FormulaCell,
-  { definedNames = NO_NAMES, lambdaNames = NO_NAMES }: WrittenNameSets = {},
+  { definedNames = NO_NAMES, lambdaArities }: WrittenNameSets = {},
 ): string | null {
   const stem = freeStem(body);
   const spellings: string[] = [];
@@ -44,7 +45,7 @@ export function excelStoredFormulaWithTables(
   const marked = withStructuredReferences(body, tables, cell, keep);
   if (spellings.length === 0) return null;
   const names = new Set([...definedNames, ...spellings.map((_, index) => placeholder(stem, index))]);
-  const stored = excelStoredFormula(`=${marked}`, { definedNames: names, lambdaNames });
+  const stored = excelStoredFormula(`=${marked}`, { definedNames: names, lambdaArities });
   const restored = stored?.replace(new RegExp(`${stem}(\\d+)_`, "gu"), (_, index: string) => spellings[Number(index)] ?? "");
   return restored !== undefined && restored.length <= EXCEL_MAX_FORMULA_LENGTH ? restored : null;
 }
@@ -52,7 +53,7 @@ export function excelStoredFormulaWithTables(
 /** The defined names a sheet's formulas see in the file (xlsxNames.ts), and those of them that are LAMBDAs. */
 interface WrittenNameSets {
   definedNames?: ReadonlySet<string>;
-  lambdaNames?: ReadonlySet<string>;
+  lambdaArities?: LambdaArities;
 }
 
 /** What a sheet's formulas are written with: the workbook's tables, the upper-case names of those written, and the defined names the sheet sees. */
@@ -65,7 +66,7 @@ export interface TableFormulaContext extends WrittenNameSets {
 export function keptTableFormulas(
   cells: readonly (readonly unknown[])[],
   sheet: string,
-  { tables, written, definedNames, lambdaNames }: TableFormulaContext,
+  { tables, written, definedNames, lambdaArities }: TableFormulaContext,
 ): ReadonlyMap<string, string> {
   const kept = new Map<string, string>();
   if (written.size === 0) return kept;
@@ -74,7 +75,7 @@ export function keptTableFormulas(
       const v = storedValue(cell);
       const stored =
         typeof v === "string" && v.startsWith("=")
-          ? excelStoredFormulaWithTables(v.slice(1), tables, written, { sheet, row: rowIndex, col }, { definedNames, lambdaNames })
+          ? excelStoredFormulaWithTables(v.slice(1), tables, written, { sheet, row: rowIndex, col }, { definedNames, lambdaArities })
           : null;
       if (stored !== null) kept.set(`${rowIndex},${col}`, stored);
     }),

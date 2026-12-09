@@ -94,8 +94,15 @@ describe("the defined names a download writes", () => {
       ],
     );
     assert.deepEqual(
-      writtenNames(sheets.map(toEngineSheet)).lambdas.map((spellings) => [...spellings]),
-      [["CALC!FACTOR"], ["FACTOR", "CALC!FACTOR"], ["CALC!FACTOR"]],
+      writtenNames(sheets.map(toEngineSheet)).lambdas.map((arities) => [...arities]),
+      [
+        [["CALC!FACTOR", 1]],
+        [
+          ["FACTOR", 1],
+          ["CALC!FACTOR", 1],
+        ],
+        [["CALC!FACTOR", 1]],
+      ],
     );
   });
 
@@ -160,7 +167,7 @@ describe("the defined names a download writes", () => {
   });
 
   it("writes none for a workbook without names", () => {
-    assert.deepEqual(writtenNames([sheet("Sheet1", DATA)].map(toEngineSheet)), { names: [], seen: [new Set()], lambdas: [new Set()] });
+    assert.deepEqual(writtenNames([sheet("Sheet1", DATA)].map(toEngineSheet)), { names: [], seen: [new Set()], lambdas: [new Map()] });
     assert.deepEqual(downloaded([sheet("Sheet1", DATA)]).Workbook?.Names ?? [], []);
   });
 

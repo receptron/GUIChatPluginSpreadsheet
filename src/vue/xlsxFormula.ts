@@ -3,7 +3,7 @@
  * with Excel's grammar, kept only when every node is on the allowlist, and written back in Excel's spelling.
  */
 
-import { isExcelSafe } from "./excelFormulaAllowlist";
+import { isExcelSafe, type LambdaArities } from "./excelFormulaAllowlist";
 import { parseExcelFormula } from "./excelFormulaParser";
 import { printExcelFormula } from "./excelFormulaPrinter";
 import { withReferencesAbsolute } from "./excelAbsoluteReferences";
@@ -19,18 +19,19 @@ export const EXCEL_MAX_FORMULA_LENGTH = 8192;
  *  LAMBDAs, whether its references are made absolute, and whether it is a named LAMBDA's definition (excelLambda.ts). */
 export interface StoredFormulaOptions {
   definedNames?: ReadonlySet<string>;
-  lambdaNames?: ReadonlySet<string>;
+  lambdaArities?: LambdaArities;
   absoluteReferences?: boolean;
   namedLambda?: boolean;
 }
 
 const NO_NAMES: ReadonlySet<string> = new Set();
+const NO_LAMBDAS: LambdaArities = new Map();
 
 /** `parsed` when Excel reads it as this engine does, as a named LAMBDA when `options` says it is one; else null. */
 function safeTree(parsed: FormulaNode, options: StoredFormulaOptions): FormulaNode | null {
-  const { definedNames = NO_NAMES, lambdaNames = NO_NAMES } = options;
-  if (options.namedLambda === true) return storedLambdaTree(parsed, definedNames, lambdaNames);
-  return isExcelSafe(parsed, definedNames, lambdaNames) ? parsed : null;
+  const { definedNames = NO_NAMES, lambdaArities = NO_LAMBDAS } = options;
+  if (options.namedLambda === true) return storedLambdaTree(parsed, definedNames, lambdaArities);
+  return isExcelSafe(parsed, definedNames, lambdaArities) ? parsed : null;
 }
 
 /** Whether every 3-D reference in `stored` is read by a function, as this engine reads the file's text back: a sheet
@@ -43,7 +44,7 @@ function readsEverySpanAsStored(stored: string): boolean {
 /**
  * `formula` (with or without its leading `=`) as an Excel file's `<f>` holds it, without the `=`;
  * null when Excel could not parse it, when it calls a function Excel lacks, uses a name Excel would not read (LET, LAMBDA, a
- * defined name not in `definedNames`, a call of one not in `lambdaNames`), holds a 3-D reference no function reads (this
+ * defined name not in `definedNames`, a call of one not in `lambdaArities` or with another number of arguments), holds a 3-D reference no function reads (this
  * engine's error there is its own), or passes one of Excel's limits.
  */
 export function excelStoredFormula(formula: string, options: StoredFormulaOptions = {}): string | null {

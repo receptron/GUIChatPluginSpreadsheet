@@ -5,7 +5,7 @@
  */
 
 import { MAX_NAME_CHARACTERS } from "../engine/definedNames";
-import { isExcelSafe } from "./excelFormulaAllowlist";
+import { isExcelSafe, type LambdaArities } from "./excelFormulaAllowlist";
 import { withLeavesMapped, type FormulaNode, type NameNode } from "./excelFormulaAst";
 
 const PARAMETER_PREFIX = "_xlpm.";
@@ -30,18 +30,22 @@ function parametersOf(args: readonly FormulaNode[]): NameNode[] | null {
 const storedParameter = (node: FormulaNode, parameters: ReadonlySet<string>): FormulaNode =>
   node.kind === "name" && node.sheet === undefined && parameters.has(node.name.toUpperCase()) ? { ...node, name: `${PARAMETER_PREFIX}${node.name}` } : node;
 
-const without = (keys: ReadonlySet<string>, removed: ReadonlySet<string>): ReadonlySet<string> => new Set([...keys].filter((key) => !removed.has(key)));
+const without = (arities: LambdaArities, removed: ReadonlySet<string>): LambdaArities => new Map([...arities].filter(([key]) => !removed.has(key)));
 
 /**
  * `root`, a defined name's definition, as Excel stores a named LAMBDA, or null when it is not a LAMBDA of plain parameters
  * whose body Excel reads as this engine does. The body sees its parameters as names, over any name of the same spelling.
  */
-export function storedLambdaTree(root: FormulaNode, definedNames: ReadonlySet<string>, lambdaNames: ReadonlySet<string>): FormulaNode | null {
+export function storedLambdaTree(root: FormulaNode, definedNames: ReadonlySet<string>, lambdaArities: LambdaArities): FormulaNode | null {
   if (root.kind !== "call" || root.name !== "LAMBDA" || root.args.length === 0) return null;
   const parameters = parametersOf(root.args);
   const body = root.args.at(-1);
   if (parameters === null || body === undefined) return null;
   const keys = new Set(parameters.map((node) => node.name.toUpperCase()));
-  if (!isExcelSafe(body, new Set([...definedNames, ...keys]), without(lambdaNames, keys))) return null;
+  if (!isExcelSafe(body, new Set([...definedNames, ...keys]), without(lambdaArities, keys))) return null;
   return withLeavesMapped(root, (node) => storedParameter(node, keys));
 }
+
+/** How many parameters the LAMBDA `root` takes; null when it is not a call of LAMBDA. */
+export const lambdaArity = (root: FormulaNode | null): number | null =>
+  root?.kind === "call" && root.name === "LAMBDA" && root.args.length > 0 ? root.args.length - 1 : null;

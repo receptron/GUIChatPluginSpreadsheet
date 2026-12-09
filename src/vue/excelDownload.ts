@@ -141,9 +141,9 @@ function excelWorkbook(sheets: SpreadsheetSheet[], options: DownloadOptions, wit
   engineSheets.forEach((sheet, index) => {
     const exported = exports[index];
     if (exported === undefined) return;
-    const [definedNames, lambdaNames] = [seen[index], lambdas[index]];
-    const tableFormulas = keptTableFormulas(sheet.data, sheet.name, { tables: all, written, definedNames, lambdaNames });
-    const worksheet = worksheetOf(sheets[index], { ...exported, definedNames, lambdaNames, tableFormulas }, tables[index] ?? [], filters[index] ?? null);
+    const [definedNames, lambdaArities] = [seen[index], lambdas[index]];
+    const tableFormulas = keptTableFormulas(sheet.data, sheet.name, { tables: all, written, definedNames, lambdaArities });
+    const worksheet = worksheetOf(sheets[index], { ...exported, definedNames, lambdaArities, tableFormulas }, tables[index] ?? [], filters[index] ?? null);
     XLSX.utils.book_append_sheet(workbook, worksheet, sheet.name);
   });
   if (names.length > 0) workbook.Workbook = { ...workbook.Workbook, Names: names };
