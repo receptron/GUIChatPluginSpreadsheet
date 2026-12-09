@@ -10,8 +10,9 @@ cubic Hermite piece divides by the width twice. The elimination (tridiagonal.ts)
 
 Widening the view: INTERP shares the slopes `dy / dx`, which overflow when y and x are far apart in size,
 and `dy` itself when the y lie on both sides of 0 near the largest number. INTERPOLATE (series-fill-math)
-works on positions, not known x, so only its `high − low` can pass the range; it follows pandas, which
-answers inf there too, and is left as is.
+works on positions, not known x, so only its `high − low` can pass the range; it does not share INTERP's
+code (pandas answers inf there), so it is left out and filed as #1375. Under natural ends, widths near the
+largest number did not fail but lost the cubic term to underflow, answering a wrong number.
 
 ## Rule (src/engine/functions/interpolationScale.ts, pure)
 
@@ -20,7 +21,8 @@ answers inf there too, and is left as is.
   answer back by y's power. Shifts by powers of two are exact.
 - scipy's three-point not-a-knot system mixes rows with coefficient 1 and rows with widths, so partial
   pivoting compares a width with 1. On shifted points the 1 becomes the shifted size of 1 (a power of
-  two, so it cancels exactly), keeping the pivot choice the data as written makes.
+  two, so it cancels exactly), keeping the pivot choice the data as written makes; it is capped where it
+  already exceeds every quantity pivoting compares it with, so it stays finite.
 
 So on ordinary data every operation is the same one shifted, and the answers are the same, bit for bit.
 
