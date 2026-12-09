@@ -11,6 +11,7 @@ import { withFormulasRewritten } from "./formulaRewrite";
 import { withMergesShifted } from "./mergedCells";
 import { arrayFormulaCut, withArrayFormulasShifted } from "./arrayFormulaShift";
 import { shiftedPivots } from "./pivotShift";
+import { shiftedDataTables } from "./dataTableShift";
 import { isBlankStored } from "./workbookCells";
 import { cutText } from "./cutText";
 import type { SpreadsheetSheet, StorableCell } from "./types";
@@ -63,11 +64,12 @@ function movedSheet(sheet: SpreadsheetSheet, change: SheetAxisChange): Spreadshe
   return sheet.arrayFormulas === undefined ? merged : { ...merged, arrayFormulas: withArrayFormulasShifted(sheet.arrayFormulas, change) };
 }
 
-/** A sheet's conditional formats and pivots after `change`; a list the sheet does not have stays absent. */
+/** A sheet's conditional formats, pivots and data tables after `change`; a list the sheet does not have stays absent. */
 function withAsidesShifted(sheet: SpreadsheetSheet, home: FormulaHome, change: SheetAxisChange): SpreadsheetSheet {
   const formats = sheet.conditionalFormats === undefined ? {} : { conditionalFormats: shiftedConditionalFormats(sheet.conditionalFormats, home, change) };
   const pivots = sheet.pivots === undefined ? {} : { pivots: shiftedPivots(sheet.pivots, home, change) };
-  return { ...sheet, ...formats, ...pivots };
+  const dataTables = sheet.dataTables === undefined ? {} : { dataTables: shiftedDataTables(sheet.dataTables, home, change) };
+  return { ...sheet, ...formats, ...pivots, ...dataTables };
 }
 
 /** The workbook after `change`, or why it cannot be made; `change.sheet` is the sheet as written (any case). */

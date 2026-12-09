@@ -62,6 +62,7 @@ const REPLIES: [string, Record<string, unknown>][] = [
   ["a solve constraint", { sheets: sheetWith({}), solve: [{ objective: "S!B2", goal: "max", changing: ["S!A1"], constraints: [LONG] }] }],
   ["a solve naming a missing long-named sheet", { sheets: sheetWith({}), solve: [{ objective: "S!B2", goal: "max", changing: [LONG_CELL("A1")] }] }],
   ["a data-table input given no values", { sheets: sheetWith({}), sensitivity: [{ cells: ["S!B2"], inputs: [{ cell: `S!${LONG}`, values: [] }] }] }],
+  ["a CSV field that looks like a decimal-comma number", { sheets: [{ name: "S", csv: { text: `a;b\n1,${"5".repeat(LONG_LENGTH)};2`, delimiter: ";" } }] }],
   ["a function that does not compile", { sheets: sheetWith({ functions: [{ name: "F".repeat(LONG_LENGTH), params: [], body: "return 1 +" }] }) }],
 ];
 

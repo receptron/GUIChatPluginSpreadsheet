@@ -29,7 +29,7 @@ export function artifactsFileOps(context: unknown): FileOps | null {
   return isFileOps(artifacts) ? artifacts : null;
 }
 
-function parseSheetsText(raw: string, path: string): SpreadsheetSheet[] {
+export function parseSheetsText(raw: string, path: string): SpreadsheetSheet[] {
   const sheets = readSheets(JSON.parse(raw));
   if (!sheets) throw new Error(`${cutText(path)} does not hold an array of sheets`);
   return sheets;
@@ -44,7 +44,7 @@ async function loadSheets(artifacts: FileOps, path: string): Promise<ToolResult<
 // of the same file must not read between the first one's read and its write.
 const fileLocks = new Map<string, SerialLock>();
 
-function lockFor(relPath: string): SerialLock {
+export function lockFor(relPath: string): SerialLock {
   const existing = fileLocks.get(relPath);
   if (existing) return existing;
   const lock = createSerialLock();
@@ -53,7 +53,7 @@ function lockFor(relPath: string): SerialLock {
 }
 
 /** The file's text now, or null when there is no file. */
-async function currentText(artifacts: FileOps, relPath: string): Promise<string | null> {
+export async function currentText(artifacts: FileOps, relPath: string): Promise<string | null> {
   return (await artifacts.exists(relPath)) ? artifacts.read(relPath) : null;
 }
 
