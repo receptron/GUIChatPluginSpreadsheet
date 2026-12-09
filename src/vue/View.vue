@@ -290,7 +290,7 @@ import { useFind } from "./useFind";
 import { useEditHistory } from "./useEditHistory";
 import { useReplace } from "./useReplace";
 import { historyShortcut } from "./historyShortcut";
-import type { Edit } from "./editHistory";
+import { editedSheet, type Edit } from "./editHistory";
 import { readSheets } from "../core/sheetGuards";
 import { isEditableTarget } from "./editableTarget";
 import { copyIsTables } from "./copyRange";
@@ -422,7 +422,7 @@ function clearEditHistory() {
 
 /** Shows where a step wrote: its sheet, and the cell editor's cell read again if it is open. */
 function showSteppedEdit(edit: Edit) {
-  const sheet = edit[0]?.sheet;
+  const sheet = editedSheet(edit);
   if (sheet !== undefined && sheet !== activeSheetIndex.value) {
     closeMiniEditor();
     activeSheetIndex.value = sheet;
@@ -512,8 +512,8 @@ const shownHiddenColumns = computed(
   (): ReadonlySet<number> =>
     new Set(Array.from({ length: gridSizeOf(values.value).cols }, (_, col) => col).filter((col) => isHiddenAt(sheetLayout.value.columns, col))),
 );
-// A width the card's drag chooses is saved into the sheet's `columns`.
-const { saveColumnWidth } = useColumnWidthSave({ editableData, persistSheets });
+// A width the card's drag chooses is saved into the sheet's `columns`, and can be undone.
+const { saveColumnWidth } = useColumnWidthSave({ editableData, persistSheets, recordEdit: (before, after) => editHistory.record(before, after) });
 const storedWidths = computed(
   (): ReadonlyMap<number, number> =>
     new Map(

@@ -21,6 +21,12 @@ export interface SheetWidths {
 }
 
 /** The widths the table had when a drag began, as measured on screen. */
+/** Whether the widths kept for the sheet now shown were taken from stored widths it no longer stores, and so must be taken
+ *  afresh: `seen` is what that sheet stored when last shown (undefined if never), `stored` what it stores now. A switch to
+ *  another sheet can come with a change to what it stores, as when an undo shows the sheet whose width it took back. */
+export const storedWidthsChanged = (seen: string | undefined, stored: string, sheetSwitched: boolean): boolean =>
+  sheetSwitched ? seen !== undefined && seen !== stored : seen !== stored;
+
 export interface MeasuredWidths {
   corner: number;
   columns: ReadonlyMap<number, number>;
