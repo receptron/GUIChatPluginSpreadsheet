@@ -3,6 +3,7 @@
 // sheets and absolute ones; each text cell's text as stored, since SheetJS trims it; a formula whose answer is
 // empty text, which SheetJS drops, put back; an array formula's range kept to its own sheet; each date counted from the file's own day zero (odsDate.ts); each sheet the file hides marked hidden, and each sheet's name
 // decoded. A formula that cannot be read is dropped, so its cell keeps the value saved in the file, and counted.
+// A sheet whose repeat counts are malformed keeps its cells as SheetJS reads them (odsContent.ts).
 // Pure: a new workbook, the input untouched.
 
 import { isRecord } from "../engine/guards";
@@ -115,7 +116,8 @@ export function correctedOdsWorkbook(workbook: StoredXlsxWorkbook, tables: reado
     const name = decodedXml(stored);
     const table = byName.get(name);
     const hidden = { ...workbook.Workbook?.Sheets?.[index], Hidden: table?.hidden ? 1 : 0 };
-    return { name, hidden, ...correctedSheet(workbook.Sheets[stored] ?? {}, table?.cells ?? [], budget) };
+    const sheet = workbook.Sheets[stored] ?? {};
+    return { name, hidden, ...(table?.malformedRepeats ? { sheet, unreadable: 0 } : correctedSheet(sheet, table?.cells ?? [], budget)) };
   });
   const Sheets = Object.fromEntries(corrected.map((entry) => [entry.name, entry.sheet]));
   const unreadable = corrected.reduce((total, entry) => total + entry.unreadable, 0);

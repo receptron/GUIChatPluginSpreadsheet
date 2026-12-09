@@ -1,6 +1,7 @@
 // The tables of an .ods file's content.xml as far as the import needs them besides what SheetJS reads: each
 // table's name, whether its style hides it, and the formula and text stored at each cell, placed the way
-// SheetJS places cells (a row or cell repeated covers that many rows or columns). Pure: the part's text in.
+// SheetJS places cells (a row or cell repeated covers that many rows or columns). Repeat counts are counted as
+// SheetJS reads them, whatever they hold; a table with one that is not a whole number is marked. Pure.
 
 import { odsCellText } from "./odsCellText";
 import { plainXmlMarkup } from "./xmlLexical";
@@ -34,6 +35,9 @@ export interface OdsTable {
   /** How many cells the table stands for: each cell holding anything, once per row and column it repeats over (as
    *  SheetJS builds them), and each array formula's range. */
   storedCells: number;
+  /** Set when a repeat count is not a whole number of at least one: SheetJS then places cells over and behind each
+   *  other in ways the walk does not follow, so its cells are kept as it reads them. */
+  malformedRepeats?: true;
 }
 
 // The elements that place cells, with their attributes; a value in quotes may hold `>`.
@@ -165,10 +169,19 @@ function placeCell(walk: Walk, tag: Tag): void {
   if (formula !== undefined || walk.open?.block === block || block.text !== undefined || serial !== null) table?.cells.push(block);
 }
 
+const WHOLE_COUNT = /^[1-9]\d*$/;
+const REPEATS = ["number-rows-repeated", "number-columns-repeated"];
+
+/** Whether `tag` gives a repeat count that is not a whole number of at least one. */
+const hasMalformedRepeat = ({ attributes }: Tag): boolean => REPEATS.some((name) => attributes.has(name) && !WHOLE_COUNT.test(attributes.get(name) ?? ""));
+
 /** Moves `walk` over one element of `text`. */
 function step(walk: Walk, text: string, tag: Tag, hiding: ReadonlySet<string>): void {
   if (tag.element === "table" || tag.element === "table-row") tableOrRow(walk, tag, hiding);
-  else if (tag.closing) closeCell(walk, text, tag);
+  const table = walk.tables.at(-1);
+  if (table !== undefined && !tag.closing && hasMalformedRepeat(tag)) table.malformedRepeats = true;
+  if (tag.element === "table" || tag.element === "table-row") return;
+  if (tag.closing) closeCell(walk, text, tag);
   else placeCell(walk, tag);
 }
 

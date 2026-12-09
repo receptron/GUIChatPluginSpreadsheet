@@ -113,6 +113,21 @@ describe("odsTables: each table's name, hidden flag and stored cells", () => {
     assert.equal(counted("2", "-3"), 2);
     assert.equal(counted("2", "1e9"), 2);
     assert.equal(counted("x", "3abc"), 3);
+    const marked = (rows: string, cols: string): boolean | undefined =>
+      odsTables(
+        book(
+          `<table:table table:name="M"><table:table-row table:number-rows-repeated="${rows}"><table:table-cell table:number-columns-repeated="${cols}"/></table:table-row></table:table>`,
+        ),
+      )[0]?.malformedRepeats;
+    assert.equal(marked("2", "30"), undefined);
+    [
+      ["0", "1"],
+      ["1.5", "1"],
+      ["1", "0x5"],
+      ["1", ""],
+      ["1e1", "1"],
+      ["1", "-2"],
+    ].forEach(([rows = "", cols = ""]) => assert.equal(marked(rows, cols), true));
     const matrix = book(
       '<table:table table:name="M"><table:table-row><table:table-cell table:formula="of:=[.B1:.B9]" table:number-matrix-columns-spanned="2" table:number-matrix-rows-spanned="1000"/></table:table-row></table:table>',
     );

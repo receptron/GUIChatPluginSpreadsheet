@@ -80,6 +80,19 @@ describe("correctedOdsWorkbook: SheetJS's reading corrected from content.xml", (
     ["B1", "A2", "B2"].forEach((address) => assert.deepEqual(workbook.Sheets["S"]?.[address], { t: "n", v: 1, f: "1" }));
   });
 
+  it("keeps a sheet with malformed repeat counts as SheetJS reads it", () => {
+    const sheet = { "!ref": "A1", A1: { t: "s", v: "next", f: "[.B1]" } };
+    const malformed: OdsTable = {
+      name: "S",
+      hidden: true,
+      storedCells: 1,
+      malformedRepeats: true,
+      cells: [{ row: 0, col: 0, rows: 1, cols: 1, text: "zero" }],
+    };
+    const { workbook, unreadable } = correctedOdsWorkbook({ SheetNames: ["S"], Sheets: { S: sheet } }, [malformed]);
+    assert.deepEqual([workbook.Sheets["S"], workbook.Workbook?.Sheets?.[0]?.Hidden, unreadable], [sheet, 1, 0]);
+  });
+
   it("drops a formula it has no stored text for, and passes a workbook with no tables through", () => {
     const { workbook, unreadable } = correctedOdsWorkbook(parsed(), []);
     assert.equal(unreadable, 4);
