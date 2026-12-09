@@ -198,6 +198,16 @@ describe("dataProfileNote", () => {
     });
   });
 
+  it("stays within its length when the sheets left out have long names of characters two UTF-16 units wide", () => {
+    const longName = "\u{1F600}".repeat(100_000);
+    [2, 30].forEach((count) => {
+      const sheets = Array.from({ length: count }, (_, index) => sheet([[{ v: longName }], [{ v: index }]], `${index}${longName}`));
+      const note = dataProfileNote(profileOf(sheets));
+      assert.ok(note.length <= PROFILE_CHAR_LIMIT, `${count} sheets: ${note.length} characters`);
+      assert.match(note, /more characters\]"/);
+    });
+  });
+
   it("stops adding sheets past its length, always writing the first, and names the sheets left out", () => {
     const sheets = Array.from({ length: 12 }, (_, index) => wide(`Sheet${index}`));
     const note = dataProfileNote(profileOf(sheets));
