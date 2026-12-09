@@ -1,25 +1,32 @@
-// A stored sheet as the engine calculates it: its cells in the engine's form, the pivots and data tables it draws, and its array formulas.
+// A stored sheet as the engine calculates it: its cells in the engine's form, the names it defines, the pivots and data tables it draws, its array formulas and the rows it hides.
 
 import { normalizeData, type SheetData } from "../engine";
+import { nameSpecsOf } from "../engine/definedNames";
 import { readPivotTables } from "../engine/pivotTables";
 import { readDataTables } from "../engine/dataTables";
+import { hiddenSpans } from "./axisSpans";
+import { readSheetLayout } from "./sheetLayout";
 import type { SpreadsheetSheet } from "./types";
-import { settingsDayFirst, workbookSettingsOf, type WorkbookSettings } from "./workbookSettings";
+import { settingsDayFirst, settingsMonthFirst, workbookSettingsOf, type WorkbookSettings } from "./workbookSettings";
 import { isKnownLocale, localeNumberFormat } from "./localeNumberMarks";
 import { withLocaleNumbers } from "./localeNumberCells";
 
 /** `sheet` for the engine. `normalizeData` folds the stored cell forms (bare values, `null` gaps, flat rows). */
 export function toEngineSheet(sheet: SpreadsheetSheet): SheetData {
+  const names = nameSpecsOf(sheet.names);
   const { pivots } = readPivotTables(sheet.pivots);
   const { tables } = readDataTables(sheet.dataTables);
   const data = normalizeData(sheet.data);
   const { arrayFormulas } = sheet;
+  const hiddenRows = hiddenSpans(readSheetLayout(sheet).layout.rows);
   return {
     name: sheet.name,
     data,
+    ...(names.length === 0 ? {} : { names }),
     ...(pivots.length === 0 ? {} : { pivots }),
     ...(tables.length === 0 ? {} : { dataTables: tables }),
     ...(arrayFormulas === undefined ? {} : { arrayFormulas }),
+    ...(hiddenRows.length === 0 ? {} : { hiddenRows }),
   };
 }
 
@@ -29,7 +36,8 @@ function settledEngineSheet(sheet: SpreadsheetSheet, settings: WorkbookSettings)
   const { locale } = settings;
   const typed = locale === undefined ? sheet : { ...sheet, data: withLocaleNumbers(sheet.data, localeNumberFormat(locale)) };
   const dayFirst = settingsDayFirst(settings);
-  return { ...toEngineSheet(typed), ...(dayFirst === null ? {} : { preferDDMMYYYY: dayFirst }) };
+  const monthFirst = settingsMonthFirst(settings) ? { monthFirstDates: true } : {};
+  return { ...toEngineSheet(typed), ...(dayFirst === null ? {} : { preferDDMMYYYY: dayFirst }), ...monthFirst };
 }
 
 /** The workbook for the engine, every sheet read as the workbook's settings say (workbookSettings.ts). */

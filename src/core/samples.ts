@@ -4,6 +4,26 @@
 
 import type { ToolSample } from "gui-chat-protocol";
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const STORES = ["Osaka", "Kyoto", "Kobe", "Nara", "Sakai", "Himeji", "Wakayama", "Otsu", "Ashiya", "Uji", "Akashi", "Kusatsu"];
+const LETTERS = "ABCDEFGHIJKLMN";
+// Made-up figures that vary from cell to cell.
+const SALES_BASE = 300;
+const SALES_STEP = 37;
+const SALES_SPREAD = 500;
+const SUBTOTAL_FIRST_ROW = 2;
+const subtotalCell = (column: string, functionNumber: number) => ({
+  v: `=SUBTOTAL(${functionNumber},${column}${SUBTOTAL_FIRST_ROW}:${column}${SUBTOTAL_FIRST_ROW + STORES.length - 1})`,
+  f: "#,##0",
+  s: { bold: true },
+});
+/** A store's row: its name, a figure per month, the year's total and a lowercase key. */
+function storeRow(store: string, index: number) {
+  const row = index + SUBTOTAL_FIRST_ROW;
+  const months = MONTHS.map((_, month) => ({ v: SALES_BASE + (((index * MONTHS.length + month) * SALES_STEP) % SALES_SPREAD), f: "#,##0" }));
+  return [{ v: store }, ...months, { v: `=SUM(B${row}:M${row})`, f: "#,##0" }, { v: `=LOWER(A${row})` }];
+}
+
 export const samples: ToolSample[] = [
   {
     name: "Simple Budget",
@@ -117,6 +137,10 @@ export const samples: ToolSample[] = [
             ],
             [{ v: "Targets (yellow) are inputs; change one and the variances recalculate.", s: { italic: true, color: "#6E7781" } }],
           ],
+          notes: [
+            { cell: "B2", text: "Targets from the 2025 budget, approved in March.", author: "Finance" },
+            { cell: "D6", text: "Negative: the regions missed their targets in total." },
+          ],
         },
       ],
     },
@@ -149,6 +173,68 @@ export const samples: ToolSample[] = [
             { range: "D2:D7", type: "colorScale" },
             { range: "E2:E7", type: "top", rank: 1, style: { bold: true, color: "red" } },
           ],
+        },
+      ],
+    },
+  },
+  {
+    name: "What-if Inputs",
+    args: {
+      title: "What-if Model",
+      sheets: [
+        {
+          name: "Inputs",
+          data: [
+            [
+              { v: "Input", s: { bold: true } },
+              { v: "Value", s: { bold: true } },
+            ],
+            [{ v: "Scenario" }, { v: "Base" }],
+            [{ v: "Growth rate" }, { v: 0.05, f: "0.0%" }],
+            [{ v: "Include tax" }, { v: true }],
+            [{ v: "Units" }, { v: 12.5 }],
+            [
+              { v: "Revenue", s: { bold: true } },
+              { v: '=B5*100*(1+B3)*IF(B2="High",1.2,IF(B2="Low",0.8,1))*IF(B4,1.1,1)', f: "#,##0.00" },
+            ],
+          ],
+          validations: [
+            { range: "B2", type: "list", source: "=Lists!$A$1:$A$3", message: "Pick a scenario" },
+            { range: "B3", type: "decimal", value: 0, value2: 1, error: "A rate from 0% to 100%" },
+            { range: "B4", type: "checkbox" },
+            { range: "B5", type: "wholeNumber", operator: ">=", value: 0, reject: false, error: "Units are whole" },
+          ],
+          notes: [{ cell: "B3", text: "From the 2025 plan; revisit each quarter.", author: "Finance" }],
+        },
+        { name: "Lists", data: [[{ v: "Low" }], [{ v: "Base" }], [{ v: "High" }]] },
+      ],
+    },
+  },
+  {
+    name: "Sheet Layout",
+    args: {
+      title: "Monthly Sales by Store",
+      sheets: [
+        {
+          name: "Sales",
+          data: [
+            [
+              { v: "Store", s: { bold: true } },
+              ...MONTHS.map((month) => ({ v: month, s: { bold: true } })),
+              { v: "Total", s: { bold: true } },
+              { v: "Key", s: { bold: true } },
+            ],
+            ...STORES.map(storeRow),
+            [{ v: "Shown stores", s: { bold: true } }, ...MONTHS.map((_, month) => subtotalCell(LETTERS[month + 1] ?? "B", 109)), subtotalCell("N", 109)],
+            [{ v: "All stores", s: { bold: true } }, ...MONTHS.map((_, month) => subtotalCell(LETTERS[month + 1] ?? "B", 9)), subtotalCell("N", 9)],
+          ],
+          columns: [
+            { column: "A", width: 160 },
+            { column: "B:M", width: 72 },
+            { column: "O", hidden: true },
+          ],
+          rows: [{ row: "5:6", hidden: true }],
+          freeze: { rows: 1, columns: 1 },
         },
       ],
     },

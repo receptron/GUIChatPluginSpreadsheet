@@ -99,3 +99,12 @@ export function settingsDayFirst(settings: WorkbookSettings): boolean | null {
   if (settings.dateOrder !== undefined) return settings.dateOrder === "DMY";
   return settings.locale === undefined ? null : prefersDayFirst(settings.locale);
 }
+
+const ENGLISH = /^en(?:[-_]|$)/i;
+
+/** Whether formula date text reads month first as en-US Excel reads it: an MDY order, or with none an English
+ *  locale that writes the month first. Other month-before-day locales (ja, zh, ko) write the year first. */
+export function settingsMonthFirst(settings: WorkbookSettings): boolean {
+  if (settings.dateOrder !== undefined) return settings.dateOrder === "MDY";
+  return settings.locale !== undefined && ENGLISH.test(settings.locale) && !prefersDayFirst(settings.locale);
+}
