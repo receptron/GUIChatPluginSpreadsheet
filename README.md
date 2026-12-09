@@ -534,7 +534,7 @@ An error can be written in a formula as it is shown, in any case: `=IF(A1="",#N/
 
 ### Engineering
 
-`BESSELI`, `BESSELJ`, `BESSELK`, `BESSELY`, `BIN2DEC`, `BIN2HEX`, `BIN2OCT`, `BITAND`, `BITLSHIFT`, `BITOR`, `BITRSHIFT`, `BITXOR`, `CONVERT`, `DEC2BIN`, `DEC2HEX`, `DEC2OCT`, `DELTA`, `ERF`, `ERF.PRECISE`, `ERFC`, `ERFC.PRECISE`, `GESTEP`, `HEX2BIN`, `HEX2DEC`, `HEX2OCT`, `OCT2BIN`, `OCT2DEC`, `OCT2HEX`
+`BESSELI`, `BESSELJ`, `BESSELK`, `BESSELY`, `BIN2DEC`, `BIN2HEX`, `BIN2OCT`, `BITAND`, `BITLSHIFT`, `BITOR`, `BITRSHIFT`, `BITXOR`, `CONVERT`, `DEC2BIN`, `DEC2HEX`, `DEC2OCT`, `DELTA`, `ERF`, `ERF.PRECISE`, `ERFC`, `ERFC.PRECISE`, `FFT`, `GESTEP`, `HEX2BIN`, `HEX2DEC`, `HEX2OCT`, `IFFT`, `OCT2BIN`, `OCT2DEC`, `OCT2HEX`, `PERIODOGRAM`
 
 The base conversions follow Excel's fixed widths: 10 characters of binary (10 bits), octal (30 bits) or hexadecimal (40 bits), a negative number in two's complement.
 
@@ -744,6 +744,17 @@ A sheet's `names` list gives the workbook names, as Excel's Name Manager does: `
   - `#N/A`: values and timeline of different sizes.
 
 Monthly or weekly totals need no function of their own: group by each date's month end, `=GROUPBY(MAP(A2:A100, LAMBDA(d, EOMONTH(d, 0))), B2:B100, SUM)` (or by each week's first day). `EOMONTH` takes one date, so `MAP` gives it each one.
+
+## Fourier transform and periodogram
+
+`FFT(values, [inverse], [split])`, `IFFT(values, [split])` and `PERIODOGRAM(values, [fs], [scaling], [detrend])` are not Excel functions; they compute what `numpy.fft.fft`, `numpy.fft.ifft` and `scipy.signal.periodogram` do, for finding the cycles in a series (a weekly pattern, a sensor's hum) without guessing the period.
+
+- values is one row or one column. FFT reads each cell as a number or as complex text the IM functions read (`3`, `-2+2i`, `4j`); a blank or a logical value is `#VALUE!`, other text `#NUM!`, an error cell that error. PERIODOGRAM reads the series as the time series functions do (a number, or text that is one).
+- FFT answers each bin as complex text the way IMSUM writes it, and as the Analysis ToolPak's Fourier Analysis tool does, along the series (a column gives a column): `=FFT({1;2;3;4})` spills `10`, `-2+2i`, `-2`, `-2-2i`, and `IMREAL`, `IMAGINARY` and `IMABS` read each bin. With split TRUE it answers the real and imaginary parts as numbers side by side instead (two columns for a column, two rows for a row). One cell is read as a column.
+- inverse TRUE (or `IFFT`) is the inverse transform divided by the length, numpy's default scaling, so `=IFFT(FFT(A2:A100))` gives the series back. Real and imaginary columns go in through COMPLEX: `=IFFT(COMPLEX(B2:B9, C2:C9))`.
+- Any length works, a power of two or not (the ToolPak tool needs a power of two up to 4096). A part at or below n·ε times the largest part is answered as 0: it is the transform's own rounding.
+- `PERIODOGRAM` spills n÷2 + 1 rows (rounded down) of two columns, the frequency k·fs/n and its power, as scipy's defaults: a boxcar window, one-sided, fs 1 (cycles per sample). scaling `"density"` (the default) is the power spectral density |Xₖ|²/(fs·n), per unit of frequency; `"spectrum"` is the power spectrum |Xₖ|²/n², in the series' units squared. Every bin but frequency 0 and (n even) the last is doubled to count its negative frequency, so the density's sum times fs/n, or the spectrum's sum, is the variance. detrend `"constant"` (the default) takes off the mean, `"linear"` the least-squares line, `"none"` nothing.
+- fs at or below 0 is `#NUM!`, any other scaling or detrend `#VALUE!`, and an answer past the largest number `#NUM!`.
 
 ## Integration and gradient
 
