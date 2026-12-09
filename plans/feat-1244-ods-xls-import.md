@@ -79,7 +79,8 @@ So SheetJS is never given the file. The import reads it first:
   what a workbook of the largest size Excel could write reaches. Cell formulas of the Excel 3 and 4 record
   kinds (which some writers still use) and add-in function names (EXTERNNAME) are kept, found by comparing the
   import of the whole file with the import of the checked stream over Apache POI's .xls test files. A
-  password-protected workbook (FILEPASS) is refused.
+  password-protected workbook (FILEPASS) is refused. SheetJS steps through every column a ColInfo record
+  covers, so a sheet's ColInfo records may cover at most a sheet's columns together.
 - `xlsContainer.ts` (pure): whether a file named .xls is a compound file, a web page or XML file, or a zip
   package, each with its own sentence. `xlsImport.ts` (pure) ties the container, the stream and the dropped
   features together for `xlsxImport.ts`.

@@ -17,6 +17,9 @@ const FORMULAS: readonly number[] = [0x0006, 0x0206, 0x0406];
 const cellFormulaFits = formulaFits(20, true, true);
 const ARRAY = 0x0221;
 const FILE_PASS = 0x002f;
+const COLUMN_INFO = 0x007d;
+// A ColInfo record's first and last column ([MS-XLS] 2.4.53).
+const LAST_COLUMN = 2;
 // A kind SheetJS knows and skips (Template), so renaming a record to it leaves no trace.
 const SKIPPED = 0x0060;
 const BIFF8 = 0x0600;
@@ -42,7 +45,7 @@ const KEPT: ReadonlyMap<number, RecordCheck | null> = new Map<number, RecordChec
   [0x0023, shortStringFits(6)], // ExternName: an add-in function's name
   [0x0200, null], // Dimensions
   [0x0208, null], // Row
-  [0x007d, null], // ColInfo
+  [COLUMN_INFO, null],
   [0x0203, null], // Number
   [0x027e, null], // RK
   [0x00bd, null], // MulRk
@@ -65,11 +68,15 @@ export const MAX_ARRAY_LOOKUPS = 100_000_000;
  *  looks each character of a string up among its record's CONTINUE boundaries. A 16 MB stream of the largest
  *  records Excel writes comes to about this much. */
 export const MAX_CONTINUED_BYTES = 35_000_000_000;
+/** The most columns a sheet's ColInfo records may cover together: SheetJS steps through every column of each
+ *  one. Excel 97's 256 columns, and the one past them Excel writes to cover the rest of a row. */
+export const MAX_SHEET_COLUMN_SPAN = 257;
 
 interface Walk {
   depth: number;
   arrays: number;
   formulas: number;
+  columns: number;
   strings: number;
   continued: number;
 }
@@ -84,9 +91,13 @@ function versionProblem(stream: Uint8Array): string | null {
   return null;
 }
 
+/** The columns a ColInfo record covers, first to last (none when the last is before the first). */
+const columnSpan = (body: Uint8Array): number => Math.max(0, wordAt(body, LAST_COLUMN) - wordAt(body, 0) + 1);
+
 /** Counts the record into the walk: substreams, and what makes SheetJS's work grow faster than the file. */
 function counted(walk: Walk, record: BiffRecord): void {
-  if (record.type === BOF && walk.depth === 0) Object.assign(walk, { arrays: 0, formulas: 0 });
+  if (record.type === BOF && walk.depth === 0) Object.assign(walk, { arrays: 0, formulas: 0, columns: 0 });
+  if (record.type === COLUMN_INFO) walk.columns += columnSpan(record.body);
   if (record.type === BOF) walk.depth += 1;
   if (record.type === EOF) walk.depth = Math.max(0, walk.depth - 1);
   if (record.type === ARRAY) walk.arrays += 1;
@@ -100,6 +111,7 @@ function walkProblem(walk: Walk): string | null {
   if (walk.strings > 1) return "it has more than one shared string table";
   if (walk.arrays * walk.formulas > MAX_ARRAY_LOOKUPS)
     return `a sheet's ${walk.arrays} array formulas and ${walk.formulas} formula cells take more than ${MAX_ARRAY_LOOKUPS} lookups to read`;
+  if (walk.columns > MAX_SHEET_COLUMN_SPAN) return `a sheet's column records cover more than ${MAX_SHEET_COLUMN_SPAN} columns`;
   if (walk.continued > MAX_CONTINUED_BYTES) return "its records are split into more pieces than a workbook of its size holds";
   return null;
 }
@@ -122,7 +134,7 @@ export function readableXlsStream(stream: Uint8Array): XlsStream {
   const version = versionProblem(stream);
   if (version !== null) return { refusal: version };
   const out = Uint8Array.from(stream);
-  const walk: Walk = { depth: 0, arrays: 0, formulas: 0, strings: 0, continued: 0 };
+  const walk: Walk = { depth: 0, arrays: 0, formulas: 0, columns: 0, strings: 0, continued: 0 };
   let offset = 0;
   while (offset + HEADER_BYTES <= stream.length) {
     const record = biffRecordAt(stream, offset);

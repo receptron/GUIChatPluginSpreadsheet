@@ -34,6 +34,12 @@ function timedOpen(stream: Uint8Array): { outcome: string; elapsed_ms: number } 
 const formulaRecords = (count: number): number[] =>
   Array.from({ length: count }, (_, index) => formulaRecord(index % 50000, 200 + Math.floor(index / 50000), ptgInt(1))).flat();
 
+const bofOf = (kind: number): number[] => record(0x0809, [...u16(0x0600), ...u16(kind), ...Array.from({ length: 12 }, () => 0)]);
+
+/** A workbook stream of empty globals and one worksheet substream for each of `sheets`, holding its records. */
+const workbookOfSheets = (sheets: readonly (readonly number[])[]): Uint8Array =>
+  Uint8Array.from([...bofOf(0x0005), ...record(0x000a, []), ...sheets.flatMap((records) => [...bofOf(0x0010), ...records, ...record(0x000a, [])])]);
+
 describe("readableXlsStream: the records SheetJS is given", () => {
   it("keeps the records the import reads and renames every other, at the same offsets", () => {
     const stream = plainStream();
@@ -124,6 +130,16 @@ describe("readableXlsStream against files built to make SheetJS's reading take t
     const globals = [...record(0x0809, [...u16(0x0600), ...u16(0x0005), ...Array.from({ length: 12 }, () => 0)]), ...record(0x000a, [])];
     assert.ok("readable" in readableXlsStream(Uint8Array.from([...globals, ...sheet, ...sheet])));
     assert.match(refusalOf(Uint8Array.from([...globals, ...sheet.slice(0, -4), ...sheet.slice(sheetBof.length)])), /array formulas/);
+  });
+
+  it("refuses a sheet whose column records cover more columns than a sheet has, which SheetJS steps through one by one", () => {
+    const columns = (first: number, last: number): number[] => record(0x007d, [...u16(first), ...u16(last), ...u16(2048), ...u16(15), ...u16(0), 0, 0]);
+    const wide = Array.from({ length: 200 }, () => columns(0, 0xffff)).flat();
+    const { outcome, elapsed_ms } = timedOpen(streamWithSheetRecords(wide));
+    assert.match(outcome, /column records cover more than \d+ columns/);
+    assert.ok(elapsed_ms < ELAPSED_LIMIT_MS, `${elapsed_ms} ms`);
+    assert.ok("readable" in readableXlsStream(workbookOfSheets([[...columns(0, 9), ...columns(10, 0x100), ...columns(5, 2)], columns(0, 0x100)])));
+    assert.match(refusalOf(workbookOfSheets([[...columns(0, 0x100), ...columns(0, 0)]])), /column records/);
   });
 
   it("refuses records split into more pieces than a workbook of the largest size holds", () => {
