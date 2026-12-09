@@ -7,18 +7,12 @@ import { withAxisChange } from "../../src/core/axisEdit.ts";
 import { lastNoted, shiftedNotes } from "../../src/core/cellNoteShift.ts";
 import { readCellNotes } from "../../src/core/cellNotes.ts";
 import { indexToColumn } from "../../src/engine/parser.ts";
-import type { SheetAxisChange } from "../../src/engine/referenceShift.ts";
 import type { SpreadsheetSheet } from "../../src/core/types.ts";
 import { pick, seededRandom } from "../engine/seededRandom.ts";
+import { axisChange } from "./axisChanges.ts";
 
 const HOME = { sheet: "S", sheetNames: ["S", "T"] };
-const change = (axis: SheetAxisChange["axis"], kind: SheetAxisChange["kind"], at: number, count = 1, sheet = "S"): SheetAxisChange => ({
-  sheet,
-  axis,
-  kind,
-  at,
-  count,
-});
+const change = axisChange;
 const cellsOf = (raw: unknown): unknown[] =>
   Array.isArray(raw) ? raw.map((note: unknown) => (typeof note === "object" && note !== null && "cell" in note ? note.cell : note)) : [];
 

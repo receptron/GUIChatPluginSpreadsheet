@@ -3,7 +3,7 @@
 // (sheetReferenceEdit.ts), and a reorder rewrites nothing, since a 3-D span is read by tab position. Pure.
 
 import { withSheetChange, type SheetChange } from "../engine/sheetReferenceEdit";
-import { withRuleFormulasRewritten } from "./conditionalFormatRewrite";
+import { VALIDATION_FORMULA_KEYS, withRuleFormulasRewritten } from "./conditionalFormatRewrite";
 import { withFormulasRewritten } from "./formulaRewrite";
 import { definitionBody, isDefinedNameSpec, isFormulaDefinition, type DefinedNameSpec } from "../engine/definedNames";
 import { withSheetOnReferences } from "../engine/sheetlessReferences";
@@ -30,15 +30,16 @@ export function withSheetAdded(sheets: readonly SpreadsheetSheet[], after: numbe
 
 const namesOf = (sheets: readonly SpreadsheetSheet[]): string[] => sheets.map((sheet) => sheet.name);
 
-/** A sheet with its conditional formats' formulas and its pivots' sources following `change`; a list it does not have stays absent. */
+/** A sheet with its conditional formats' and data validation's formulas and its pivots' sources following `change`; a list it does not have stays absent. */
 function withAsidesRewritten(sheet: SpreadsheetSheet, sheetNames: readonly string[], change: SheetChange): SpreadsheetSheet {
   const rewrite = (formula: string): string => withSheetChange(formula, sheetNames, change);
   const formats = sheet.conditionalFormats === undefined ? {} : { conditionalFormats: withRuleFormulasRewritten(sheet.conditionalFormats, rewrite) };
   const pivots = sheet.pivots === undefined ? {} : { pivots: pivotsAfterSheetChange(sheet.pivots, sheetNames, change) };
-  return { ...sheet, ...formats, ...pivots };
+  const validations = sheet.validations === undefined ? {} : { validations: withRuleFormulasRewritten(sheet.validations, rewrite, VALIDATION_FORMULA_KEYS) };
+  return { ...sheet, ...formats, ...pivots, ...validations };
 }
 
-/** The workbook with every formula following `change`: the cells', the conditional formats' and the pivots' sources. */
+/** The workbook with every formula following `change`: the cells', the conditional formats', the data validation's and the pivots' sources. */
 const rewritten = (sheets: readonly SpreadsheetSheet[], change: SheetChange): SpreadsheetSheet[] => {
   const sheetNames = namesOf(sheets);
   const rewrite = (formula: string): string => withSheetChange(formula, sheetNames, change);
