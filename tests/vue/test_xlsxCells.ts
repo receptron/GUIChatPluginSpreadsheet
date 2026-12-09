@@ -233,4 +233,17 @@ describe("the downloaded file, read back by SheetJS's reader", () => {
     const bare = readSheets([{ name: "S", tables: [{ name: "T", range: "A1:A3" }], data: [["x", "=SUM(T[x])"], [2], [4]] }]) ?? [];
     assert.deepEqual(readBack(bare)["S"]?.["B1"], { t: "n", v: 6, f: "SUM(A2:A3)", z: undefined });
   });
+
+  it("writes a formula with a 3-D reference no function reads as its answer, and one a function reads as a formula", () => {
+    const month = (name: string, value: number, formulas: string[] = []): SpreadsheetSheet => ({
+      name,
+      data: [[{ v: value }, ...formulas.map((v) => ({ v }))]],
+    });
+    const sheets = [month("Jan", 1, ["=Jan:Mar!A1", "=Jan:Mar!A1+1", "=SUM(Jan:Mar!A1)", "=SUM(IF(TRUE,Jan:Mar!A1,0))"]), month("Feb", 2), month("Mar", 3)];
+    const jan = readBack(sheets)["Jan"];
+    assert.deepEqual(jan?.["B1"], { t: "e", v: 23, f: undefined, z: undefined });
+    assert.deepEqual(jan?.["C1"], { t: "e", v: 23, f: undefined, z: undefined });
+    assert.deepEqual(jan?.["D1"], { t: "n", v: 6, f: "SUM(Jan:Mar!A1)", z: undefined });
+    assert.deepEqual(jan?.["E1"], { t: "n", v: 6, f: "SUM(IF(TRUE,Jan:Mar!A1,0))", z: undefined });
+  });
 });
