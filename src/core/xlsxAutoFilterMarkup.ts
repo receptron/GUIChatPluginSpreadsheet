@@ -35,10 +35,12 @@ const localName = (name: string): string => name.slice(name.indexOf(":") + 1);
 /** The local names of the elements directly inside `markup`, in order. */
 const childNames = (markup: string): string[] => xmlElements(markup, ANY_ELEMENT).map(({ name }) => localName(name));
 
-/** The values one `<filterColumn>`'s content keeps, [] when it filters nothing, or null when it is not a value list. */
+/** Whether a `<filterColumn>`'s content holds a criterion: one with none (a hidden button only) filters nothing. */
+const holdsCriterion = ({ content }: { content: string }): boolean => childNames(content).length > 0;
+
+/** The values one `<filterColumn>`'s content keeps (none for an empty list), or null when it is not a value list. */
 function keptValues(content: string): string[] | null {
   const children = childNames(content);
-  if (children.length === 0) return [];
   const filters = children.length === 1 && children[0] === "filters" ? elementsOf(content, "filters")[0] : undefined;
   if (filters === undefined || childNames(filters.content).some((name) => name !== "filter")) return null;
   const values = elementsOf(filters.content, "filter").map(({ attributes }) => attributesOf(attributes).get("val") ?? "");
@@ -53,18 +55,16 @@ function filterColumn(attributes: string, content: string, left: number, right: 
   return col < left || col > right || values === null ? null : { col, values };
 }
 
-const isFiltering = (column: AutoFilterColumn | null): boolean => column === null || column.values.length > 0;
-
 /** The AutoFilter of `content` (an `<autoFilter>`'s) over `ref`, or null when it filters no column. */
 function readAutoFilter(ref: string, content: string): AutoFilterMarkup | null {
   const bounds = parseRangeBounds(ref.includes(":") ? ref : `${ref}:${ref}`);
-  const columns = elementsOf(content, "filterColumn");
+  const columns = elementsOf(content, "filterColumn").filter(holdsCriterion);
   if (columns.length === 0) return null;
   if (bounds === null || bounds.sheetPrefix !== "" || bounds.startRow !== 1) return { columns: null, problem: "range" };
-  const read = columns.map(({ attributes, content: inner }) => filterColumn(attributes, inner, bounds.startCol, bounds.endCol)).filter(isFiltering);
+  const read = columns.map(({ attributes, content: inner }) => filterColumn(attributes, inner, bounds.startCol, bounds.endCol));
   const kept = read.flatMap((column) => (column === null ? [] : [column]));
   if (kept.length < read.length) return { columns: null, problem: "criteria" };
-  return kept.length === 0 ? null : { columns: kept, lastRow: bounds.endRow - 1, problem: null };
+  return { columns: kept, lastRow: bounds.endRow - 1, problem: null };
 }
 
 /** The content of `<worksheet>` without its `<sheetData>`, the one child too large to scan element by element. */
@@ -89,7 +89,7 @@ const TABLE_PART = /^xl\/tables\/[^/]+\.xml$/i;
 /** Whether a table part's own <autoFilter> filters a column (a <filterColumn> holding a criterion). */
 function filtersAColumn(tableContent: string): boolean {
   const filter = elementsOf(tableContent, "autoFilter")[0];
-  return filter !== undefined && elementsOf(filter.content, "filterColumn").some(({ content }) => childNames(content).length > 0);
+  return filter !== undefined && elementsOf(filter.content, "filterColumn").some(holdsCriterion);
 }
 
 /** The names of the Excel tables whose own filter hides rows, from the package's `parts`; `partText` gives a part's text. */

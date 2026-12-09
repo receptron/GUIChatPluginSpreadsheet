@@ -58,6 +58,16 @@ describe("sheetAutoFilterMarkup", () => {
     });
   });
 
+  it("reads an empty value list as a filter keeping nothing, beside a column that filters nothing", () => {
+    const markup = filterOf("A1:B4", '<filterColumn colId="0" hiddenButton="1"/>' + values(1, ""));
+    assert.deepEqual(sheetAutoFilterMarkup(markup), { columns: [{ col: 1, values: [] }], lastRow: 3, problem: null });
+    assert.deepEqual(sheetAutoFilterMarkup(filterOf("A1:B4", '<filterColumn colId="1"><filters/></filterColumn>')), {
+      columns: [{ col: 1, values: [] }],
+      lastRow: 3,
+      problem: null,
+    });
+  });
+
   it("reads a range of one cell", () => {
     assert.deepEqual(sheetAutoFilterMarkup(filterOf("C1", values(0, '<filter val="x"/>'))), {
       columns: [{ col: 2, values: ["x"] }],

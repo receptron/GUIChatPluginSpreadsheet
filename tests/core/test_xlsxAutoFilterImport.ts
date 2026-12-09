@@ -156,6 +156,14 @@ describe("the Excel download opened again", () => {
     );
   });
 
+  it("comes back with a filter keeping no value", async () => {
+    const sheet: SpreadsheetSheet = { ...SALES, filterViews: [{ name: "None", filters: [{ column: "A", values: [] }] }], activeFilterView: "None" };
+    const { sheets } = await opened(downloaded([sheet]));
+    assert.deepEqual(sheets[0]?.filterViews, [{ name: "AutoFilter", filters: [{ column: "A", values: [] }] }]);
+    assert.equal(sheets[0]?.rows, undefined);
+    assert.deepEqual(openingHidden(sheets, 0), [1, 2, 3, 4]);
+  });
+
   it("keeps a row hidden by hand that the filter keeps", async () => {
     const sheet: SpreadsheetSheet = {
       ...SALES,
