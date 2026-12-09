@@ -9,25 +9,34 @@ interface DrawnGrid {
   cols: number;
 }
 
-type IsHidden = (cell: CellPosition) => boolean;
+/** The rows and the columns the table leaves out. */
+export interface HiddenAxes {
+  isRowHidden: (row: number) => boolean;
+  isColumnHidden: (col: number) => boolean;
+}
+
+export const NOTHING_HIDDEN: HiddenAxes = { isRowHidden: () => false, isColumnHidden: () => false };
 
 const blockAt = (blocks: readonly MergeBlock[], { row, col }: CellPosition): MergeBlock | undefined =>
   blocks.find((block) => row >= block.top && row <= block.bottom && col >= block.left && col <= block.right);
 
-const indexesOf = (first: number, last: number): number[] => Array.from({ length: last - first + 1 }, (_, index) => first + index);
+/** Whether some index from `first` to `last`, cut to the `count` the grid has, is not hidden. */
+const showsAny = (first: number, last: number, count: number, isHidden: (index: number) => boolean): boolean =>
+  Array.from({ length: Math.max(0, Math.min(last, count - 1) - first + 1) }, (_, offset) => first + offset).some((index) => !isHidden(index));
 
-/** Whether the table draws the block: some cell of it is in a row and a column that show. */
-const isDrawn = (block: MergeBlock, isHidden: IsHidden): boolean =>
-  indexesOf(block.top, block.bottom).some((row) => indexesOf(block.left, block.right).some((col) => !isHidden({ row, col })));
+/** Whether the table draws the block: one of its rows and one of its columns on the grid show. */
+const isDrawn = (block: MergeBlock, grid: DrawnGrid, hidden: HiddenAxes): boolean =>
+  showsAny(block.top, block.bottom, grid.rows, hidden.isRowHidden) && showsAny(block.left, block.right, grid.cols, hidden.isColumnHidden);
 
 /** Where an arrow key takes the cell editor from `from`, with `blocks` merged: as nextShownCell, but a block is passed over
- *  whole when no cell of it shows, the block the editor is in is passed over so the step leaves it from its far edge, and a cell
- *  landed on inside a block gives way to the block's top-left cell. */
-export function nextCellPastMerges(key: string, from: CellPosition, grid: DrawnGrid, isHidden: IsHidden, blocks: readonly MergeBlock[]): CellPosition | null {
+ *  whole when the table does not draw it, the block the editor is in is passed over so the step leaves it from its far edge,
+ *  and a cell landed on inside a block gives way to the block's top-left cell. */
+export function nextCellPastMerges(key: string, from: CellPosition, grid: DrawnGrid, hidden: HiddenAxes, blocks: readonly MergeBlock[]): CellPosition | null {
   const own = blockAt(blocks, from);
   const isPassedOver = (cell: CellPosition): boolean => {
     const block = blockAt(blocks, cell);
-    return block === undefined ? isHidden(cell) : block === own || !isDrawn(block, isHidden);
+    if (block === undefined) return hidden.isRowHidden(cell.row) || hidden.isColumnHidden(cell.col);
+    return block === own || !isDrawn(block, grid, hidden);
   };
   const next = nextShownCell(key, from, grid, isPassedOver);
   const landed = next === null ? undefined : blockAt(blocks, next);

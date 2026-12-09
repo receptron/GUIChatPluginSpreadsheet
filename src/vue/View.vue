@@ -386,7 +386,10 @@ const {
   verdictOf: (place, cell) => validation.verdictOf(place, cell),
   recordEdit: (before, after) => editHistory.record(before, after),
   drawnGrid: () => gridSizeOf(values.value),
-  isHiddenCell: ({ row, col }) => shownHiddenRows.value.has(row) || isHiddenAt(sheetLayout.value.columns, col),
+  hiddenAxes: {
+    isRowHidden: (row) => shownHiddenRows.value.has(row),
+    isColumnHidden: (col) => isHiddenAt(sheetLayout.value.columns, col),
+  },
   mergedBlocks: () => mergeBlocks.value,
 });
 

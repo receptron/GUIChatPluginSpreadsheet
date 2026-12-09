@@ -1,16 +1,20 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { nextCellPastMerges } from "../../src/vue/mergedNav.ts";
+import { NOTHING_HIDDEN, nextCellPastMerges, type HiddenAxes } from "../../src/vue/mergedNav.ts";
 import { nextShownCell, type CellPosition } from "../../src/vue/keyboardNav.ts";
 import type { MergeBlock } from "../../src/core/mergedCells.ts";
 import { seededRandom, type Random } from "../engine/seededRandom.ts";
 
 const GRID = { rows: 6, cols: 5 };
-const nothingHidden = (): boolean => false;
-const hiding =
-  (rows: readonly number[], cols: readonly number[]) =>
+const nothingHidden = NOTHING_HIDDEN;
+const hiding = (rows: readonly number[], cols: readonly number[]): HiddenAxes => ({
+  isRowHidden: (row) => rows.includes(row),
+  isColumnHidden: (col) => cols.includes(col),
+});
+const cellHidden =
+  (hidden: HiddenAxes) =>
   ({ row, col }: CellPosition): boolean =>
-    rows.includes(row) || cols.includes(col);
+    hidden.isRowHidden(row) || hidden.isColumnHidden(col);
 const block = (top: number, left: number, bottom: number, right: number): MergeBlock => ({ top, left, bottom, right });
 const at = (row: number, col: number): CellPosition => ({ row, col });
 
@@ -48,8 +52,19 @@ describe("nextCellPastMerges", () => {
   });
 
   it("passes over a block none of whose cells show", () => {
+    assert.equal(nextCellPastMerges("ArrowRight", at(0, 0), { rows: 1, cols: 3 }, hiding([0], []), [block(0, 1, 1, 2)]), null);
+    assert.equal(nextCellPastMerges("ArrowRight", at(0, 0), { rows: 1, cols: 3 }, hiding([], [1, 2]), [block(0, 1, 0, 4)]), null);
     assert.deepEqual(nextCellPastMerges("ArrowDown", at(0, 0), GRID, hiding([1, 2], []), [block(1, 0, 2, 1)]), at(3, 0));
     assert.deepEqual(nextCellPastMerges("ArrowRight", at(0, 0), GRID, hiding([], [1, 2]), [block(0, 1, 0, 2)]), at(0, 3));
+  });
+
+  it("judges a large block by its rows and columns, not cell by cell", () => {
+    const EXCEL_LAST_ROW = 1_048_575;
+    const EXCEL_LAST_COLUMN = 16_383;
+    const huge = block(1, 0, EXCEL_LAST_ROW, EXCEL_LAST_COLUMN);
+    const grid = { rows: 3, cols: 3 };
+    assert.equal(nextCellPastMerges("ArrowDown", at(0, 0), grid, hiding([1, 2], []), [huge]), null);
+    assert.deepEqual(nextCellPastMerges("ArrowDown", at(0, 1), grid, nothingHidden, [huge]), at(1, 0));
   });
 
   it("answers null for other keys", () => {
@@ -83,7 +98,7 @@ describe("nextCellPastMerges (generated)", () => {
       const hidden = hiding(pick(random, GRID.rows), pick(random, GRID.cols));
       const from = at(Math.floor(random() * GRID.rows), Math.floor(random() * GRID.cols));
       const key = KEYS[Math.floor(random() * KEYS.length)] ?? "ArrowUp";
-      assert.deepEqual(nextCellPastMerges(key, from, GRID, hidden, []), nextShownCell(key, from, GRID, hidden), `seed ${SEED} case ${caseIndex}`);
+      assert.deepEqual(nextCellPastMerges(key, from, GRID, hidden, []), nextShownCell(key, from, GRID, cellHidden(hidden)), `seed ${SEED} case ${caseIndex}`);
     });
   });
 
@@ -105,7 +120,7 @@ describe("nextCellPastMerges (generated)", () => {
       const leftBlock = blockOf(blocks, from);
       if (landed !== undefined) assert.deepEqual(next, at(landed.top, landed.left), label);
       if (landed !== undefined && landed === leftBlock) assert.deepEqual(next, from, label);
-      if (landed === undefined && !(next.row === from.row && next.col === from.col)) assert.equal(hidden(next), false, label);
+      if (landed === undefined && !(next.row === from.row && next.col === from.col)) assert.equal(cellHidden(hidden)(next), false, label);
     });
   });
 });
