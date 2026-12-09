@@ -42,6 +42,16 @@ const ptBR: Messages = {
   errorFrom: (cell) => `Recebe o erro de ${cell}.`,
   selectionLabels: { count: "Contagem", sum: "Soma", average: "Média", min: "Mín.", max: "Máx.", errors: "Erros" },
   find: "Localizar na planilha",
+  undo: "Desfazer",
+  redo: "Refazer",
+  findReplace: "Localizar e substituir",
+  replaceWith: "Substituir por",
+  replace: "Substituir",
+  replaceAll: "Substituir tudo",
+  matchCase: "Diferenciar maiúsculas",
+  entireCell: "Célula inteira",
+  replaceDone: (replaced, refused) =>
+    `${replaced} substituída(s)${refused > 0 ? `; ${refused} fórmula(s) mantida(s), pois o resultado não seria legível` : ""}`,
   findPosition: (current, total) => `${current} de ${total}`,
   findNoMatch: "Nenhum resultado",
   sortedNotice: (column, direction) =>
@@ -64,6 +74,15 @@ const ptBR: Messages = {
   moveSheetRight: "Mover para a direita",
   confirmDeleteSheet: (name) => `Excluir a planilha "${name}"? As fórmulas que se referem a ela mostrarão #REF!.`,
   sheetEditRefused: (reason) => `Não alterado: ${reason}.`,
+  pivotOpen: (at) => `Tabela dinâmica em ${at}`,
+  pivotFieldList: "Campos",
+  pivotFilters: "Filtros",
+  pivotColumns: "Colunas",
+  pivotRows: "Linhas",
+  pivotValues: "Valores",
+  pivotDropHere: "Arraste campos para cá",
+  pivotHint: "Arraste um campo para uma área, ou de volta para Campos para removê-lo.",
+  pivotFunctionOf: (field) => `Função de ${field}`,
 };
 
 export default ptBR;

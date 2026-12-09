@@ -51,6 +51,13 @@ describe("numberFormatOf", () => {
     assert.equal(numberFormatOf(base), undefined);
   });
 
+  it("gives a number written as text the format that shows it as written (#1184)", () => {
+    assert.equal(numberFormatOf({ ...base, stored: "1,200", value: 1200, shown: "1,200" }), "#,##0");
+    assert.equal(numberFormatOf({ ...base, stored: { v: "25%" }, value: 0.25, shown: "25%" }), "0%");
+    assert.equal(numberFormatOf({ ...base, stored: "15", value: 15, shown: 15 }), undefined);
+    assert.equal(numberFormatOf({ ...base, stored: "1e3", value: 1000, shown: "1e3" }), undefined);
+  });
+
   it("gives a date written as text a date format", () => {
     assert.equal(numberFormatOf({ ...base, stored: "2025-01-03", value: 45660, shown: "2025-01-03" }), "yyyy-mm-dd");
     assert.equal(numberFormatOf({ ...base, stored: "x", value: 0.4375, shown: "x" }), "h:mm:ss");
@@ -107,6 +114,30 @@ describe("xlsxCells", () => {
     assert.equal(cells["A1"]?.F, "A1:C1");
   });
 
+  it("writes an array formula (Ctrl+Shift+Enter) on its top-left cell over its whole range, without the dynamic-array flag", () => {
+    const sheet = sheetOf({
+      stored: [
+        [{ v: "=123" }, { v: "=1" }],
+        [null, { v: "=2" }],
+      ],
+      values: [
+        [123, 1],
+        [123, 2],
+      ],
+      shown: [
+        [123, 1],
+        [123, 2],
+      ],
+      spills: [{ anchor: { row: 0, col: 0 }, area: { top: 0, left: 0, bottom: 1, right: 0 } }],
+      arrayFormulas: ["A1:A2", "B1"],
+    });
+    const { cells } = xlsxCells(sheet);
+    assert.deepEqual(cells["A1"], { t: "n", v: 123, f: "123", F: "A1:A2" });
+    assert.deepEqual(cells["A2"], { t: "n", v: 123 });
+    assert.deepEqual(cells["B1"], { t: "n", v: 1, f: "1", F: "B1" });
+    assert.deepEqual(cells["B2"], { t: "n", v: 2, f: "2", F: "B2", D: true });
+  });
+
   it("writes a formula Excel lacks as its value, a blank answer as nothing", () => {
     const sheet = sheetOf({ stored: [[{ v: '=SPLIT("a,b",",")' }, null, { v: "=SPARKLINE(A1:B1)" }]], values: [["a", "b", ""]], shown: [["a", "b", ""]] });
     const { cells } = xlsxCells(sheet);
@@ -147,7 +178,7 @@ describe("the downloaded file, read back by SheetJS's reader", () => {
       {
         name: "Data",
         data: [
-          [{ v: 1 }, { v: "42" }, { v: true }, { v: "2025-01-03" }, { v: 0.25, f: "0.00%" }, { v: "10:30" }],
+          [{ v: 1 }, { v: "42" }, { v: true }, { v: "2025-01-03" }, { v: 0.25, f: "0.00%" }, { v: "10:30" }, { v: "1,200" }, { v: "15", f: "@" }, { v: "007" }],
           [{ v: "=A1+1" }, { v: "=DATE(2024,1,2)" }, { v: "=1/0" }, { v: "=XLOOKUP(1,A1:A2,A1:A2)" }, { v: "=Other!A1*2" }],
         ],
       },
@@ -156,10 +187,15 @@ describe("the downloaded file, read back by SheetJS's reader", () => {
     ];
     const read = readBack(sheets);
     assert.deepEqual(read["Data"]?.["A1"], { t: "n", v: 1, f: undefined, z: undefined });
-    assert.deepEqual(read["Data"]?.["B1"], { t: "s", v: "42", f: undefined, z: undefined });
+    // A number written as text is the number every formula reads there (#1184).
+    assert.deepEqual(read["Data"]?.["B1"], { t: "n", v: 42, f: undefined, z: undefined });
     assert.deepEqual(read["Data"]?.["C1"], { t: "b", v: true, f: undefined, z: undefined });
     assert.deepEqual(read["Data"]?.["D1"], { t: "n", v: 45660, f: undefined, z: "yyyy-mm-dd" });
     assert.deepEqual(read["Data"]?.["F1"], { t: "s", v: "10:30", f: undefined, z: undefined });
+    assert.deepEqual(read["Data"]?.["G1"], { t: "n", v: 1200, f: undefined, z: "#,##0" });
+    // Text in a Text-format cell, and a code, stay text.
+    assert.deepEqual(read["Data"]?.["H1"], { t: "s", v: "15", f: undefined, z: undefined });
+    assert.deepEqual(read["Data"]?.["I1"], { t: "s", v: "007", f: undefined, z: undefined });
     assert.deepEqual(read["Data"]?.["E1"], { t: "n", v: 0.25, f: undefined, z: "0.00%" });
     assert.deepEqual(read["Data"]?.["A2"], { t: "n", v: 2, f: "A1+1", z: undefined });
     assert.deepEqual(read["Data"]?.["B2"], { t: "n", v: 45293, f: "DATE(2024,1,2)", z: "MM/DD/YYYY" });

@@ -54,6 +54,16 @@ export const FIND_CLASSES = "ml-auto flex shrink items-center gap-2 min-w-0";
 
 export const FIND_INPUT_CLASSES = `h-8 w-44 min-w-0 px-2.5 border border-[var(--ss-border)] rounded-md bg-[var(--ss-bg)] text-[var(--ss-text)] text-[13px] placeholder:text-[var(--ss-muted)] ${FOCUS_RING}`;
 
+/** The icon buttons beside the find box: undo, redo, and the replace bar's toggle, drawn pressed while the bar shows. */
+export const ICON_BUTTON_CLASSES = `flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[var(--ss-border)] bg-[var(--ss-bg-subtle)] text-[var(--ss-text)] transition-colors enabled:hover:border-[var(--ss-accent)] enabled:hover:text-[var(--ss-accent)] disabled:opacity-40 aria-pressed:border-[var(--ss-accent)] aria-pressed:text-[var(--ss-accent)] ${FOCUS_RING}`;
+
+/** The replace bar under the find box, its buttons and its option boxes. */
+export const REPLACE_BAR_CLASSES = "mb-3 flex flex-wrap items-center justify-end gap-2 text-[13px] text-[var(--ss-text)]";
+
+export const REPLACE_BUTTON_CLASSES = `h-8 shrink-0 rounded-md border border-[var(--ss-border)] bg-[var(--ss-bg)] px-2.5 text-[var(--ss-text)] enabled:hover:bg-[var(--ss-bg-hover)] disabled:opacity-40 ${FOCUS_RING}`;
+
+export const REPLACE_OPTION_CLASSES = "flex shrink-0 items-center gap-1 select-none";
+
 export const FIND_COUNT_CLASSES = "shrink-0 text-[12px] tabular-nums text-[var(--ss-muted)]";
 
 /** The notice over a sorted view, with its button back to the stored order. */
@@ -121,3 +131,20 @@ const MINI_BUTTON = "border-none rounded-md cursor-pointer font-medium transitio
 export const SAVE_BUTTON_CLASSES = `${MINI_BUTTON} h-8 px-3 text-[13px] bg-[var(--ss-button-bg)] text-[var(--ss-on-accent)] hover:bg-[var(--ss-button-bg-hover)]`;
 
 export const CANCEL_BUTTON_CLASSES = `${MINI_BUTTON} h-8 w-8 text-[1.1rem] leading-none bg-transparent text-[var(--ss-muted)] hover:text-[var(--ss-text)] hover:bg-[var(--ss-bg-hover)]`;
+
+/** A pivot's field editor (PivotFieldEditor.vue), below the table. */
+export const PIVOT_PANEL_CLASSES =
+  "mt-2 flex flex-col gap-2 rounded-md border border-[var(--ss-border)] bg-[var(--ss-bg-subtle)] px-3 py-2 text-[13px] text-[var(--ss-text-2)]";
+
+export const PIVOT_ZONE_TITLE_CLASSES = "w-full text-[11px] font-semibold uppercase tracking-wide text-[var(--ss-muted)]";
+
+export const PIVOT_CHIP_CLASSES =
+  "flex cursor-grab items-center gap-1 rounded-md border border-[var(--ss-border)] bg-[var(--ss-bg)] px-2 py-0.5 text-[var(--ss-text)] active:cursor-grabbing";
+
+export const PIVOT_FUNCTION_CLASSES = `h-6 rounded border border-[var(--ss-border)] bg-[var(--ss-bg)] px-1 text-[12px] text-[var(--ss-text)] ${FOCUS_RING}`;
+
+const PIVOT_ZONE = "flex min-h-16 flex-wrap content-start items-start gap-1.5 rounded-md border border-dashed p-2";
+
+/** An area fields are dropped into; the one a field is dragged over is marked. */
+export const pivotZoneClasses = (over: boolean): string =>
+  over ? `${PIVOT_ZONE} border-[var(--ss-accent)] bg-[var(--ss-bg-hover)]` : `${PIVOT_ZONE} border-[var(--ss-border)] bg-[var(--ss-bg)]`;

@@ -33,6 +33,18 @@ export interface Messages {
   errorFrom(cell: string): string;
   /** The labels of the status line under a selection of several cells. */
   selectionLabels: SelectionLabels;
+  /** The names of the buttons that take back the card's last edit and make it again. */
+  undo: string;
+  redo: string;
+  /** The button that shows the replace bar under the find box, and the bar's controls. */
+  findReplace: string;
+  replaceWith: string;
+  replace: string;
+  replaceAll: string;
+  matchCase: string;
+  entireCell: string;
+  /** How the last replace went: `replaced` cells, and `refused` formulas left as written because the result would not read. */
+  replaceDone(replaced: number, refused: number): string;
   /** The find box's placeholder and accessible name. */
   find: string;
   /** Which match is current, 1-based, of how many. */
@@ -70,6 +82,19 @@ export interface Messages {
   confirmDeleteSheet(name: string): string;
   /** Why a sheet could not be renamed or deleted; `reason` is the rule's own sentence. */
   sheetEditRefused(reason: string): string;
+  /** The button that opens or closes the field editor of the pivot drawn at `at` (`B2`). */
+  pivotOpen(at: string): string;
+  /** The pivot field editor's list of the source's fields, and its four areas, as Excel's PivotTable Fields pane names them. */
+  pivotFieldList: string;
+  pivotFilters: string;
+  pivotColumns: string;
+  pivotRows: string;
+  pivotValues: string;
+  /** What an empty area of the pivot field editor shows. */
+  pivotDropHere: string;
+  pivotHint: string;
+  /** The label of a value field's function menu. */
+  pivotFunctionOf(field: string): string;
 }
 
 export interface SelectionLabels {

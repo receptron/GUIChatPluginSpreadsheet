@@ -43,6 +43,15 @@ const de: Messages = {
   errorFrom: (cell) => `Übernimmt den Fehler von ${cell}.`,
   selectionLabels: { count: "Anzahl", sum: "Summe", average: "Mittelwert", min: "Min", max: "Max", errors: "Fehler" },
   find: "In Tabelle suchen",
+  undo: "Rückgängig",
+  redo: "Wiederholen",
+  findReplace: "Suchen und ersetzen",
+  replaceWith: "Ersetzen durch",
+  replace: "Ersetzen",
+  replaceAll: "Alle ersetzen",
+  matchCase: "Groß-/Kleinschreibung",
+  entireCell: "Gesamter Zellinhalt",
+  replaceDone: (replaced, refused) => `${replaced} ersetzt${refused > 0 ? `; ${refused} Formel(n) unverändert, da das Ergebnis nicht lesbar wäre` : ""}`,
   findPosition: (current, total) => `${current} von ${total}`,
   findNoMatch: "Keine Treffer",
   sortedNotice: (column, direction) =>
@@ -65,6 +74,15 @@ const de: Messages = {
   moveSheetRight: "Nach rechts",
   confirmDeleteSheet: (name) => `Blatt „${name}“ löschen? Formeln, die darauf verweisen, zeigen #REF!.`,
   sheetEditRefused: (reason) => `Nicht geändert: ${reason}.`,
+  pivotOpen: (at) => `Pivot bei ${at}`,
+  pivotFieldList: "Felder",
+  pivotFilters: "Filter",
+  pivotColumns: "Spalten",
+  pivotRows: "Zeilen",
+  pivotValues: "Werte",
+  pivotDropHere: "Felder hierher ziehen",
+  pivotHint: "Ziehen Sie ein Feld in einen Bereich oder zurück zu Felder, um es zu entfernen.",
+  pivotFunctionOf: (field) => `Funktion für ${field}`,
 };
 
 export default de;

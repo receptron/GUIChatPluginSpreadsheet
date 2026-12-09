@@ -42,6 +42,16 @@ const fr: Messages = {
   errorFrom: (cell) => `Reprend l'erreur de ${cell}.`,
   selectionLabels: { count: "Nombre", sum: "Somme", average: "Moyenne", min: "Min", max: "Max", errors: "Erreurs" },
   find: "Rechercher dans la feuille",
+  undo: "Annuler",
+  redo: "Rétablir",
+  findReplace: "Rechercher et remplacer",
+  replaceWith: "Remplacer par",
+  replace: "Remplacer",
+  replaceAll: "Tout remplacer",
+  matchCase: "Respecter la casse",
+  entireCell: "Cellule entière",
+  replaceDone: (replaced, refused) =>
+    `${replaced} remplacée(s)${refused > 0 ? ` ; ${refused} formule(s) laissée(s) telles quelles, le résultat étant illisible` : ""}`,
   findPosition: (current, total) => `${current} sur ${total}`,
   findNoMatch: "Aucun résultat",
   sortedNotice: (column, direction) =>
@@ -64,6 +74,15 @@ const fr: Messages = {
   moveSheetRight: "Déplacer à droite",
   confirmDeleteSheet: (name) => `Supprimer la feuille « ${name} » ? Les formules qui y font référence afficheront #REF!.`,
   sheetEditRefused: (reason) => `Non modifié : ${reason}.`,
+  pivotOpen: (at) => `Tableau croisé en ${at}`,
+  pivotFieldList: "Champs",
+  pivotFilters: "Filtres",
+  pivotColumns: "Colonnes",
+  pivotRows: "Lignes",
+  pivotValues: "Valeurs",
+  pivotDropHere: "Faites glisser des champs ici",
+  pivotHint: "Faites glisser un champ dans une zone, ou vers Champs pour le retirer.",
+  pivotFunctionOf: (field) => `Fonction de ${field}`,
 };
 
 export default fr;

@@ -7,7 +7,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as XLSX from "xlsx";
 import { workbookImport } from "../../src/core/xlsxWorkbook.js";
-import { calculateSheet, normalizeData, type CellValue, type SheetData } from "../../src/engine/index.js";
+import { toEngineSheet } from "../../src/core/engineSheets.js";
+import { calculateSheet, type CellValue, type SheetData } from "../../src/engine/index.js";
 import { isSpreadsheetErrorValue } from "../../src/engine/spreadsheet-errors.js";
 import { parseSingleCellRef } from "../../src/engine/formulaRefs.js";
 import { isRecord } from "../../src/engine/guards.js";
@@ -16,11 +17,8 @@ import { readBook } from "./xlsxBooks.js";
 
 const FIXTURES = new URL("./fixtures/xlsx/", import.meta.url);
 
-// Cells Excel answers differently, and why. A legacy array formula (Ctrl+Shift+Enter) over C2:C5 spreads its single
-// answer over the range; here it is kept at C2 and answers C2 only, which G2's SUM(C2#) then reads.
-const KNOWN_DIFFERENCES: Readonly<Record<string, readonly string[]>> = {
-  "spill_operator.xlsx": ["Sheet1!C3", "Sheet1!C4", "Sheet1!C5", "Sheet1!G2"],
-};
+// Cells Excel answers differently, by file; none at present.
+const KNOWN_DIFFERENCES: Readonly<Record<string, readonly string[]>> = {};
 
 /** Whether the engine's answer is the value Excel cached for `cell`. */
 function answersCached(cell: XLSX.CellObject, actual: CellValue | undefined): boolean {
@@ -43,7 +41,7 @@ function cachedFormulaCells(book: XLSX.WorkBook): { sheet: string; address: stri
 function differences(file: string | URL): { differing: string[]; compared: number } {
   const book = readBook(new Uint8Array(readFileSync(file)));
   const { sheets } = workbookImport(book);
-  const engineSheets: SheetData[] = sheets.map((sheet) => ({ name: sheet.name, data: normalizeData(sheet.data) }));
+  const engineSheets: SheetData[] = sheets.map(toEngineSheet);
   const values = new Map(engineSheets.map((sheet) => [sheet.name, calculateSheet(sheet, engineSheets, { skipFormatting: true }).data]));
   const isFormula = (sheet: string, address: string): boolean => {
     const at = parseSingleCellRef(address);
@@ -68,6 +66,7 @@ describe("workbooks Excel saved, opened and recalculated", () => {
     "DATE.xlsx",
     "TEXTBEFORE_TEXTAFTER.xlsx",
     "XLOOKUP.xlsx",
+    "simple_functions.xlsx",
   ].forEach((file) =>
     it(`${file}: every formula answers the value Excel saved`, () => {
       const { differing, compared } = differences(new URL(file, FIXTURES));
