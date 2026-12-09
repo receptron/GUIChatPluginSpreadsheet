@@ -15,7 +15,10 @@ generator exercises both outcomes is a property of the generator, not of the see
 
 - The calls of one seed are checked by one function, `checkedCalls(seed)`, which returns how many were
   applied and refused. Every correctness assertion is unchanged.
-- The clock-seeded run checks every call as before, and that both outcomes occur.
+- The clock-seeded run checks every call as before, and keeps a coverage bound: applied above `CASES / 4`
+  as before, refused above `CASES / 60`. That refused bound lies so far into the binomial's lower tail at
+  the generator's rate that no seed reaches it by chance, yet it still catches a generator whose refusals
+  dwindle.
 - A second case runs the generator from a fixed seed and keeps the bounds `CASES / 4` applied and
   `CASES / 20` refused, now deterministic: it fails only if the generator changes.
 

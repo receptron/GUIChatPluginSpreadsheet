@@ -23,6 +23,8 @@ const MOST_COUNT = 2;
 const COVERAGE_SEED = 1;
 const LEAST_APPLIED = CASES / 4;
 const LEAST_REFUSED = CASES / 20;
+// A seed's refused count is binomial around the generator's rate; this bound sits so far below that no seed reaches it by chance.
+const LEAST_REFUSED_ANY_SEED = CASES / 60;
 
 const index = (random: Random, size: number): number => Math.floor(random() * size);
 
@@ -175,7 +177,7 @@ describe(`axis edits among writes and clears (seed ${SEED})`, () => {
     console.log(`AXIS_EDITS_SEED=${SEED}`);
     const { applied, refused } = checkedCalls(SEED);
     console.log(`calls applied ${applied}, refused ${refused}`);
-    assert.ok(applied > 0 && refused > 0, "both outcomes occur");
+    assert.ok(applied > LEAST_APPLIED && refused > LEAST_REFUSED_ANY_SEED, "both directions are exercised");
   });
 
   // The refused share is the generator's, not the clock's: a bound on a clock seed's count fails by chance.
