@@ -16,7 +16,7 @@ Part of #1114.
 - min_periods defaults to 1 for a duration window, as pandas does (a count window keeps defaulting to the
   window).
 - Duration text follows pandas' fixed offsets: one or more `<number><unit>` parts, the number optional
-  (`"D"` is one day) and possibly a decimal, units `D` (or `d`), `h`, `min`, `s`, `ms`. `"H"`, `"T"`,
+  (`"D"` is one day) and possibly a decimal, units `D` (or `d`), `h`, `min`, `s`, `ms`, `us`, `ns` (`min`, `us`, `ns` in any case, as pandas reads them). `"H"`, `"T"`,
   `"W"`, `"MS"` and a duration of zero or less are no duration (pandas refuses the first ones; a zero or
   negative window is an artefact there). Such text reads as a count window, as it always has.
 - A count window keeps every answer it had: with a fifth or sixth argument it is still the
