@@ -45,7 +45,13 @@ function ruleSheet(format: ConditionalFormat, index: number, from: RuleSheets): 
     Array.from({ length: col - rowCells.length }).forEach(() => rowCells.push(BLANK));
     rowCells[col] = { v: movedFormula(formula, { rows: row - top, cols: col - left }, from.sheetName) };
   });
-  return { name: freeName(from.sheets, index), data };
+  return { name: freeName(from.sheets, index), data, ...dateOrderOf(from) };
+}
+
+/** The workbook's own date order, as the sheet the rules are on carries it, so a rule's formula reads dates as its sheet does. */
+function dateOrderOf({ sheets, sheetName }: RuleSheets): Pick<SheetData, "preferDDMMYYYY"> {
+  const dayFirst = sheets.find((sheet) => sheet.name === sheetName)?.preferDDMMYYYY;
+  return dayFirst === undefined ? {} : { preferDDMMYYYY: dayFirst };
 }
 
 /** Each rule's answers by rule index, `holds(rule, row, col)` asking whether rule `rule` holds there. */

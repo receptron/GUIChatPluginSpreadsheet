@@ -22,6 +22,8 @@ import { workbookSettingsNote } from "../../src/core/workbookSettingsNote.js";
 import { engineSheetsOf, toEngineSheet } from "../../src/core/engineSheets.js";
 import { calculatedWorkbook } from "../../src/core/workbookCells.js";
 import { withSheetDeleted } from "../../src/core/sheetEdit.js";
+import { ruleTests } from "../../src/core/ruleTests.js";
+import { readConditionalFormats } from "../../src/core/conditionalFormat.js";
 import { calculateSheet } from "../../src/engine/calculator.js";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
 import type { StorableCell, SpreadsheetSheet } from "../../src/core/types.js";
@@ -234,6 +236,18 @@ describe("calculating under the workbook's settings", () => {
     assert.ok(unset && set);
     assert.equal(calculateSheet(unset, [unset], { skipFormatting: true, preferDDMMYYYY: true }).data[0]?.[0], APRIL_3_2025);
     assert.equal(calculateSheet(set, [set], { skipFormatting: true, preferDDMMYYYY: true }).data[0]?.[0], MARCH_4_2025);
+  });
+
+  it("reads a conditional format's formula in the workbook's order, over the calculation's", () => {
+    const stored: SpreadsheetSheet[] = [{ name: "S", data: [[{ v: 45750 }]], settings: { dateOrder: "DMY" } }];
+    const { formats } = readConditionalFormats([{ range: "A1", type: "formula", formula: '=A1=DATEVALUE("03/04/2025")', style: { bold: true } }], 1);
+    const sheets = engineSheetsOf(stored);
+    const holds = ruleTests(
+      formats,
+      { sheetName: "S", sheets, extent: { rows: 1, cols: 1 } },
+      (scratch, all) => calculateSheet(scratch, all, { skipFormatting: true, preferDDMMYYYY: false }).data,
+    );
+    assert.equal(holds(0, 0, 0), true);
   });
 
   it("reads another sheet's dates in the order the settings on the first sheet give", () => {

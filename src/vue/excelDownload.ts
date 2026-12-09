@@ -4,7 +4,7 @@
 import * as XLSX from "xlsx";
 import type { SpreadsheetSheet } from "../core/types";
 import { calculateSheet, normalizeData, type SheetData } from "../engine";
-import { engineSheetsOf, toEngineSheet } from "../core/engineSheets";
+import { engineSheetsOf } from "../core/engineSheets";
 import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
 import { errorMessage as formatErrorMessage } from "../engine/guards";
 import { xlsxCells, type SheetForExport } from "./xlsxCells";
@@ -105,7 +105,7 @@ export function xlsxBytes(sheets: SpreadsheetSheet[], options: DownloadOptions):
 
 /** Each sheet's drawn data tables, in sheet order. */
 function drawnTables(sheets: SpreadsheetSheet[]): DataTable[][] {
-  const { drawn } = plannedTables(sheets.map(toEngineSheet));
+  const { drawn } = plannedTables(engineSheetsOf(sheets));
   return sheets.map((_, index) => drawn.filter((placed) => placed.sheet === index).map((placed) => placed.table));
 }
 
