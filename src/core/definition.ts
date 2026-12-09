@@ -301,7 +301,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
       goalSeek: {
         type: "array",
         description:
-          'Optional. Goal seeks, at most 3: for each, which value of the cell "changing" (one holding a number) makes the formula cell "cell" equal "value", e.g. [{"cell": "Model!C1", "value": 100, "changing": "Inputs!B1"}]. The reply gives the value found, or says no value was found, with the closest one tried and why the search stopped. The workbook is not changed: write the value yourself if you want it.',
+          'Optional. Goal seeks, at most 3: for each, which value of the cell "changing" (one holding a number) makes the formula cell "cell" equal "value", e.g. [{"cell": "Model!C1", "value": 100, "changing": "Inputs!B1"}]. The reply gives the value found, or says no value was found, with the closest one tried and why the search stopped. The workbook is not changed: write the value yourself if you want it. Goal seek searches numbers; to try text or TRUE/FALSE values of a cell, use "sensitivity".',
         items: {
           type: "object",
           properties: {
@@ -315,7 +315,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
       sensitivity: {
         type: "array",
         description:
-          'Optional. What-if data tables, at most 3, as Excel\'s Data Table: the formula cells "cells" (at most 5) calculated for each value of one input cell, or for each pair of values of two input cells (a grid), e.g. [{"cells": ["Model!C1"], "inputs": [{"cell": "Inputs!B1", "values": [0.04, 0.05, 0.06]}]}]. An input cell holds a number or is blank, and takes at most 20 values. The reply lists each output\'s value for each value or pair. The workbook is not changed; to keep a table in the sheet, give the sheet "dataTables" instead.',
+          'Optional. What-if data tables, at most 3, as Excel\'s Data Table: the formula cells "cells" (at most 5) calculated for each value of one input cell, or for each pair of values of two input cells (a grid), e.g. [{"cells": ["Model!C1"], "inputs": [{"cell": "Inputs!B1", "values": [0.04, 0.05, 0.06]}]}]. An input cell holds a value (a number, text or TRUE/FALSE) or is blank, not a formula, and takes at most 20 values: numbers, texts (a region name or plan code a lookup reads) or true/false. The reply lists each output\'s value for each value or pair. The workbook is not changed; to keep a table in the sheet, give the sheet "dataTables" instead.',
         items: {
           type: "object",
           properties: {
@@ -326,8 +326,12 @@ export const TOOL_DEFINITION: ToolDefinition = {
               items: {
                 type: "object",
                 properties: {
-                  cell: { type: "string", description: "The input cell, holding a number or blank, e.g. Inputs!B1." },
-                  values: { type: "array", items: { type: "number" }, description: "The values to try, e.g. [0.04, 0.05, 0.06]." },
+                  cell: { type: "string", description: "The input cell, holding a value or blank (not a formula), e.g. Inputs!B1." },
+                  values: {
+                    type: "array",
+                    items: { oneOf: [{ type: "number" }, { type: "string" }, { type: "boolean" }] },
+                    description: 'The values to try, e.g. [0.04, 0.05, 0.06] or ["East", "West"]; a text starting with = is refused.',
+                  },
                 },
                 required: ["cell", "values"],
               },

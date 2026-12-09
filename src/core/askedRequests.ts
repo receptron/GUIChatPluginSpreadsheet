@@ -8,6 +8,7 @@ import type { SensitivityInput, SensitivityRequest } from "./sensitivityCells";
 import type { ScenarioSummaryRequest } from "./scenarioSummary";
 import type { SolveRequest } from "./solveCells";
 import type { SolveGoal } from "./solver/solveProblem";
+import type { SpreadsheetCellValue } from "./types";
 
 /** How many lines about unreadable requests one reply lists; the rest are counted. */
 export const ASKED_PROBLEMS_LISTED = 5;
@@ -75,13 +76,19 @@ const SENSITIVITY_SHAPE = '{ "cells": ["Model!C1"], "inputs": [{ "cell": "Inputs
 
 const isFiniteNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 
+/** A value a data table writes into its input cell: a finite number, a logical, or text that would not be read as a formula. */
+const isInputValue = (value: unknown): value is SpreadsheetCellValue =>
+  isFiniteNumber(value) || typeof value === "boolean" || (typeof value === "string" && !value.startsWith("="));
+
 /** What is wrong with one input of a data table; none when it can be run. */
 function sensitivityInputProblems(input: unknown, index: number): string[] {
   if (!isRecord(input)) return [`input ${index + 1} is ${describeValue(input)}, not an object such as { "cell": "Inputs!B1", "values": [0.04] }`];
   const cell = typeof input["cell"] === "string" ? [] : [`input ${index + 1}'s "cell" is ${describeValue(input["cell"])}, not a cell name`];
   const values = input["values"];
-  const listed = Array.isArray(values) && entriesOf(values).every(isFiniteNumber);
-  return listed ? cell : [...cell, `input ${index + 1}'s "values" is ${describeValue(values)}, not a list of finite numbers`];
+  const listed = Array.isArray(values) && entriesOf(values).every(isInputValue);
+  return listed
+    ? cell
+    : [...cell, `input ${index + 1}'s "values" is ${describeValue(values)}, not a list of finite numbers, texts not starting with = and true/false`];
 }
 
 /** What is wrong with each field of one data table entry; none when it can be run. */
@@ -103,7 +110,7 @@ function sensitivityEntryProblem(entry: unknown, index: number): string | null {
 /** An input that can be run, read with only the fields a data table uses. */
 const sensitivityInput = (input: unknown): SensitivityInput[] =>
   isRecord(input) && typeof input["cell"] === "string" && Array.isArray(input["values"])
-    ? [{ cell: input["cell"], values: input["values"].filter(isFiniteNumber) }]
+    ? [{ cell: input["cell"], values: input["values"].filter(isInputValue) }]
     : [];
 
 /** An entry that can be run, read as a request: only the fields a data table uses. */

@@ -1,13 +1,13 @@
-// What-if data tables, for the agent that asked: output cells' values over a list of values of one
-// input cell, or over a grid of values of two, as Excel's Data Table shows them. Each value is
+// What-if data tables, for the agent that asked: output cells' values over a list of values (numbers, text or
+// logicals) of one input cell, or over a grid of values of two, as Excel's Data Table shows them. Each value is
 // written into a copy of the sheets and calculated; the workbook itself is never changed.
 
 import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
 import { cutText } from "./cutText";
 import { valueText } from "./explainText";
 import { formulaIn, locateCell, type NamedCell, type Workbook } from "./workbookCells";
-import { answeredRequests, changingCellProblem, fullName, requestsNote, sameCell, valuesAfter } from "./whatIfValues";
-import type { SpreadsheetSheet } from "./types";
+import { answeredRequests, fullName, inputCellProblem, requestsNote, sameCell, valuesAfter } from "./whatIfValues";
+import type { SpreadsheetCellValue, SpreadsheetSheet } from "./types";
 
 /** How many data tables one reply runs; the rest are counted. */
 export const SENSITIVITY_REQUESTS = 3;
@@ -21,10 +21,10 @@ export interface SensitivityLimits {
 }
 export const SENSITIVITY_LIMITS: SensitivityLimits = { outputs: 5, inputs: 2, values: 20, timeMs: 2_000 };
 
-/** One input cell and the values it takes in turn. */
+/** One input cell and the values it takes in turn: numbers, text or logicals. */
 export interface SensitivityInput {
   cell: string;
-  values: number[];
+  values: SpreadsheetCellValue[];
 }
 
 /** One data table an agent asked for: `cells` calculated for each value of the inputs. */
@@ -36,12 +36,12 @@ export interface SensitivityRequest {
 /** A request whose cells were found in the workbook. */
 export interface LocatedSensitivity {
   outputs: NamedCell[];
-  inputs: { cell: NamedCell; values: number[] }[];
+  inputs: { cell: NamedCell; values: SpreadsheetCellValue[] }[];
 }
 
 /** One calculation: the inputs' values, and each output's value then. */
 interface SensitivityRow {
-  at: number[];
+  at: SpreadsheetCellValue[];
   values: unknown[];
 }
 
@@ -52,8 +52,8 @@ export interface SensitivityTable {
 }
 
 /** Every combination of one value from each list, the first list's value changing slowest. */
-export const valueCombinations = (lists: number[][]): number[][] =>
-  lists.reduce<number[][]>((combinations, list) => combinations.flatMap((prefix) => list.map((value) => [...prefix, value])), [[]]);
+export const valueCombinations = <T>(lists: T[][]): T[][] =>
+  lists.reduce<T[][]>((combinations, list) => combinations.flatMap((prefix) => list.map((value) => [...prefix, value])), [[]]);
 
 /** The outputs' values for each combination of input values, until the time limit. */
 export function sensitivityTable(workbook: Workbook, located: LocatedSensitivity, now: () => number): SensitivityTable {
@@ -92,7 +92,7 @@ function cellsProblem(workbook: Workbook, located: LocatedSensitivity): string |
   const [first, second] = inputs;
   if (first && second && sameCell(first, second)) return `both input cells are ${fullName(workbook, first)}`;
   const problems = [
-    ...inputs.map((cell) => changingCellProblem(workbook, cell, "a data table")),
+    ...inputs.map((cell) => inputCellProblem(workbook, cell, "a data table")),
     ...located.outputs.map((cell) => outputProblem(workbook, cell, inputs)),
   ];
   return problems.find((problem) => problem !== null) ?? null;
@@ -116,7 +116,7 @@ function locate(workbook: Workbook, request: SensitivityRequest): LocatedSensiti
 function oneInputLine(workbook: Workbook, located: LocatedSensitivity, row: SensitivityRow): string {
   const outputs = located.outputs.map((cell, index) => `${fullName(workbook, cell)} = ${valueText(row.values[index])}`);
   const [input] = located.inputs;
-  return `${input ? fullName(workbook, input.cell) : ""} = ${row.at[0] ?? ""}: ${outputs.join(", ")}`;
+  return `${input ? fullName(workbook, input.cell) : ""} = ${valueText(row.at[0])}: ${outputs.join(", ")}`;
 }
 
 /** One output's grid over two inputs: a line naming it and the columns, then a line per row value. */
@@ -124,10 +124,10 @@ function gridLines(workbook: Workbook, located: LocatedSensitivity, rows: Sensit
   const [rowInput, columnInput] = located.inputs;
   if (!rowInput || !columnInput) return [];
   const [rowName, columnName] = [fullName(workbook, rowInput.cell), fullName(workbook, columnInput.cell)];
-  const head = `${fullName(workbook, located.outputs[output] ?? rowInput.cell)}, by ${rowName} (rows) and ${columnName} = ${columnInput.values.join(", ")} (columns):`;
+  const head = `${fullName(workbook, located.outputs[output] ?? rowInput.cell)}, by ${rowName} (rows) and ${columnName} = ${columnInput.values.map(valueText).join(", ")} (columns):`;
   const lines = rowInput.values.flatMap((value, index) => {
     const cells = rows.slice(index * columnInput.values.length, (index + 1) * columnInput.values.length).map((row) => valueText(row.values[output]));
-    return cells.length === 0 ? [] : [`  - ${rowName} = ${value}: ${cells.join(", ")}`];
+    return cells.length === 0 ? [] : [`  - ${rowName} = ${valueText(value)}: ${cells.join(", ")}`];
   });
   return [head, ...lines];
 }
