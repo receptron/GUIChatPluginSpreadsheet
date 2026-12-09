@@ -88,6 +88,7 @@ const es: Messages = {
   moveSheetRight: "Mover a la derecha",
   confirmDeleteSheet: (name) => `¿Eliminar la hoja «${name}»? Las fórmulas que la usan mostrarán #REF!.`,
   sheetEditRefused: (reason) => `No se cambió: ${reason}.`,
+  cellNote: "Nota",
   headingMenu: (rows) => `Opciones de ${rows}`,
   insertRowsAbove: (n) => (n === 1 ? "Insertar 1 fila arriba" : `Insertar ${n} filas arriba`),
   insertRowsBelow: (n) => (n === 1 ? "Insertar 1 fila debajo" : `Insertar ${n} filas debajo`),

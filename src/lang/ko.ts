@@ -86,6 +86,7 @@ const ko: Messages = {
   moveSheetRight: "오른쪽으로 이동",
   confirmDeleteSheet: (name) => `"${name}" 시트를 삭제할까요? 이 시트를 참조하는 수식은 #REF!가 됩니다.`,
   sheetEditRefused: (reason) => `변경하지 못했습니다: ${reason}.`,
+  cellNote: "메모",
   headingMenu: (rows) => `${rows} 옵션`,
   insertRowsAbove: (n) => `위에 ${n}행 삽입`,
   insertRowsBelow: (n) => `아래에 ${n}행 삽입`,

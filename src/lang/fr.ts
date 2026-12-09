@@ -87,6 +87,7 @@ const fr: Messages = {
   moveSheetRight: "Déplacer à droite",
   confirmDeleteSheet: (name) => `Supprimer la feuille « ${name} » ? Les formules qui y font référence afficheront #REF!.`,
   sheetEditRefused: (reason) => `Non modifié : ${reason}.`,
+  cellNote: "Note",
   headingMenu: (rows) => `Options pour ${rows}`,
   insertRowsAbove: (n) => (n === 1 ? "Insérer 1 ligne au-dessus" : `Insérer ${n} lignes au-dessus`),
   insertRowsBelow: (n) => (n === 1 ? "Insérer 1 ligne en dessous" : `Insérer ${n} lignes en dessous`),

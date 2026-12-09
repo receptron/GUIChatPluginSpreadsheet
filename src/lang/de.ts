@@ -88,6 +88,7 @@ const de: Messages = {
   moveSheetRight: "Nach rechts",
   confirmDeleteSheet: (name) => `Blatt „${name}“ löschen? Formeln, die darauf verweisen, zeigen #REF!.`,
   sheetEditRefused: (reason) => `Nicht geändert: ${reason}.`,
+  cellNote: "Notiz",
   headingMenu: (rows) => `Optionen für ${rows}`,
   insertRowsAbove: (n) => (n === 1 ? "1 Zeile oberhalb einfügen" : `${n} Zeilen oberhalb einfügen`),
   insertRowsBelow: (n) => (n === 1 ? "1 Zeile unterhalb einfügen" : `${n} Zeilen unterhalb einfügen`),

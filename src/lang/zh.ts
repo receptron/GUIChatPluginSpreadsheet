@@ -85,6 +85,7 @@ const zh: Messages = {
   moveSheetRight: "右移",
   confirmDeleteSheet: (name) => `删除工作表“${name}”？引用它的公式将显示 #REF!。`,
   sheetEditRefused: (reason) => `未更改：${reason}。`,
+  cellNote: "备注",
   headingMenu: (rows) => `${rows} 的选项`,
   insertRowsAbove: (n) => `在上方插入 ${n} 行`,
   insertRowsBelow: (n) => `在下方插入 ${n} 行`,
