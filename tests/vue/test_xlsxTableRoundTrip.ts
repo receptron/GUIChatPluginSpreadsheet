@@ -104,6 +104,30 @@ function values(sheets: SpreadsheetSheet[]): unknown[][][] {
   );
 }
 
+describe("tables beside defined names in the Excel download", () => {
+  it("keeps a formula using both, and leaves out a name spelled like a table, which the formulas read as the table", () => {
+    const [data, report] = SHEETS;
+    assert.ok(data && report);
+    const named: SpreadsheetSheet[] = [
+      {
+        ...data,
+        names: [
+          { name: "Rate", refersTo: "=0.5" },
+          { name: "sales", refersTo: "=Data!$B$2" },
+        ],
+      },
+      { ...report, data: [["=Rate*SUM(Sales[Amount])", "=SUM(sales)"]] },
+    ];
+    const book = XLSX.read(xlsxBytes(named, OPTIONS), { type: "array", cellFormula: true });
+    assert.deepEqual(
+      (book.Workbook?.Names ?? []).map((name) => name.Name),
+      ["Rate"],
+    );
+    assert.equal(book.Sheets["My Report"]?.["A1"]?.f, "Rate*SUM(Sales[Amount])");
+    assert.equal(book.Sheets["My Report"]?.["B1"]?.f, "SUM(Sales[#Data])");
+  });
+});
+
 describe("tables in the Excel download, opened again", () => {
   it("opens every value, keeps the formulas reading tables as their values, and says the tables were not kept", async () => {
     const opened = await openedWorkbook({ file: "artifacts/uploads/sales.xlsx" }, bytesFiles({ "uploads/sales.xlsx": xlsxBytes(SHEETS, OPTIONS) }));

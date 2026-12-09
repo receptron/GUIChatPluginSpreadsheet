@@ -8,6 +8,7 @@ import { engineSheetsOf } from "../core/engineSheets";
 import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
 import { errorMessage as formatErrorMessage } from "../engine/guards";
 import { xlsxCells, type SheetForExport } from "./xlsxCells";
+import { writtenNames } from "./xlsxNames";
 import { readCellStyle, type CellStyle } from "../core/cellStyle";
 import { isRecord } from "../engine/guards";
 import { withCellStylesXml, type SheetStyles } from "./xlsxStyles";
@@ -31,6 +32,7 @@ import { allowedActionsOf, protectionOf } from "../core/sheetProtection";
 import { readMerges } from "../core/mergedCells";
 import { isWritableTable, tablePartXml, totalsCells, withTableHeaders, type CellArea } from "./xlsxTables";
 import { keptTableFormulas } from "./xlsxTableFormulas";
+import { withoutTableNames } from "./xlsxTableNames";
 import { tablePartsPatch, type SheetTableParts } from "./xlsxTableParts";
 
 const STYLES_PATH = "xl/styles.xml";
@@ -94,24 +96,28 @@ function writtenTables(sheets: SpreadsheetSheet[], engineSheets: readonly SheetD
   return engineSheets.map((_, index) => written.filter((table) => sheetIndex(table) === index));
 }
 
-/** `sheets` as a SheetJS workbook, with their tables when `withTables` (written as table parts by xlsxBytes alone). */
+/** `sheets` as a SheetJS workbook, with the defined names Excel reads as this engine does (xlsxNames.ts), and with their
+ *  tables when `withTables` (written as table parts by xlsxBytes alone). */
 function excelWorkbook(sheets: SpreadsheetSheet[], options: DownloadOptions, withTables: boolean): ExcelWorkbook {
   const workbook = XLSX.utils.book_new();
   const engineSheets: SheetData[] = engineSheetsOf(sheets);
   const exports = engineSheets.map((sheet) => sheetForExport(sheet, engineSheets, options));
   const tables = withTables ? writtenTables(sheets, engineSheets, exports) : engineSheets.map((): Table[] => []);
   const written = new Set(tables.flat().map((table) => table.name.toUpperCase()));
+  const { names, seen } = withoutTableNames(writtenNames(engineSheets), written);
   const all = tableSetOf(engineSheets).tables;
   engineSheets.forEach((sheet, index) => {
     const exported = exports[index];
     if (exported === undefined) return;
-    const tableFormulas = keptTableFormulas(sheet.data, sheet.name, all, written);
-    XLSX.utils.book_append_sheet(workbook, worksheetOf(sheets[index], { ...exported, tableFormulas }, tables[index] ?? []), sheet.name);
+    const definedNames = seen[index];
+    const tableFormulas = keptTableFormulas(sheet.data, sheet.name, { tables: all, written, definedNames });
+    XLSX.utils.book_append_sheet(workbook, worksheetOf(sheets[index], { ...exported, definedNames, tableFormulas }, tables[index] ?? []), sheet.name);
   });
+  if (names.length > 0) workbook.Workbook = { ...workbook.Workbook, Names: names };
   return { workbook, tables };
 }
 
-/** `sheets` as a SheetJS workbook ready to write, carrying no tables: a structured reference is written as its A1 reference. */
+/** `sheets` as a SheetJS workbook ready to write, with its defined names, carrying no tables: a structured reference is written as its A1 reference. */
 export const workbookForExcel = (sheets: SpreadsheetSheet[], options: DownloadOptions): XLSX.WorkBook => excelWorkbook(sheets, options, false).workbook;
 
 /** A file name's stem from `title`: letters and digits kept, lowercased, anything else `_`; "spreadsheet" without one. */

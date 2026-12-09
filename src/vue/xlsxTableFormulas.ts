@@ -22,9 +22,18 @@ function freeStem(text: string): string {
 
 const placeholder = (stem: string, index: number): string => `${stem}${index}_`;
 
+const NO_NAMES: ReadonlySet<string> = new Set();
+
 /** The formula `body` (without its `=`), written in `cell`, as an Excel file stores it with each structured reference to
- *  one of the `written` tables (upper-case names) kept; null when it keeps none or Excel would not read it so. */
-export function excelStoredFormulaWithTables(body: string, tables: ReadonlyMap<string, Table>, written: ReadonlySet<string>, cell: FormulaCell): string | null {
+ *  one of the `written` tables (upper-case names) kept, and the file's `definedNames` its sheet sees (xlsxNames.ts); null
+ *  when it keeps none or Excel would not read it so. */
+export function excelStoredFormulaWithTables(
+  body: string,
+  tables: ReadonlyMap<string, Table>,
+  written: ReadonlySet<string>,
+  cell: FormulaCell,
+  definedNames = NO_NAMES,
+): string | null {
   const stem = freeStem(body);
   const spellings: string[] = [];
   const keep: ReferenceWriter = (table, specifier, resolved) => {
@@ -34,17 +43,24 @@ export function excelStoredFormulaWithTables(body: string, tables: ReadonlyMap<s
   };
   const marked = withStructuredReferences(body, tables, cell, keep);
   if (spellings.length === 0) return null;
-  const stored = excelStoredFormula(`=${marked}`, new Set(spellings.map((_, index) => placeholder(stem, index))));
+  const names = new Set([...definedNames, ...spellings.map((_, index) => placeholder(stem, index))]);
+  const stored = excelStoredFormula(`=${marked}`, { definedNames: names });
   const restored = stored?.replace(new RegExp(`${stem}(\\d+)_`, "gu"), (_, index: string) => spellings[Number(index)] ?? "");
   return restored !== undefined && restored.length <= EXCEL_MAX_FORMULA_LENGTH ? restored : null;
+}
+
+/** What a sheet's formulas are written with: the workbook's tables, the upper-case names of those written, and the defined names the sheet sees. */
+export interface TableFormulaContext {
+  tables: ReadonlyMap<string, Table>;
+  written: ReadonlySet<string>;
+  definedNames?: ReadonlySet<string>;
 }
 
 /** Each formula of `cells` (a sheet's cells on `sheet`) that keeps a structured reference to a written table, by `row,col`. */
 export function keptTableFormulas(
   cells: readonly (readonly unknown[])[],
   sheet: string,
-  tables: ReadonlyMap<string, Table>,
-  written: ReadonlySet<string>,
+  { tables, written, definedNames }: TableFormulaContext,
 ): ReadonlyMap<string, string> {
   const kept = new Map<string, string>();
   if (written.size === 0) return kept;
@@ -52,7 +68,9 @@ export function keptTableFormulas(
     row.forEach((cell, col) => {
       const v = storedValue(cell);
       const stored =
-        typeof v === "string" && v.startsWith("=") ? excelStoredFormulaWithTables(v.slice(1), tables, written, { sheet, row: rowIndex, col }) : null;
+        typeof v === "string" && v.startsWith("=")
+          ? excelStoredFormulaWithTables(v.slice(1), tables, written, { sheet, row: rowIndex, col }, definedNames)
+          : null;
       if (stored !== null) kept.set(`${rowIndex},${col}`, stored);
     }),
   );

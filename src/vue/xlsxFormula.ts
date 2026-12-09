@@ -6,19 +6,27 @@
 import { isExcelSafe } from "./excelFormulaAllowlist";
 import { parseExcelFormula } from "./excelFormulaParser";
 import { printExcelFormula } from "./excelFormulaPrinter";
+import { withReferencesAbsolute } from "./excelAbsoluteReferences";
 
 // Excel's specification limit on the characters of a formula.
 export const EXCEL_MAX_FORMULA_LENGTH = 8192;
 
+/** How a formula is written: the defined names the file holds for its sheet (upper-case), and whether its references are made absolute. */
+export interface StoredFormulaOptions {
+  definedNames?: ReadonlySet<string>;
+  absoluteReferences?: boolean;
+}
+
 /**
  * `formula` (with or without its leading `=`) as an Excel file's `<f>` holds it, without the `=`;
  * null when Excel could not parse it, when it calls a function Excel lacks, uses a name Excel would not read (LET, LAMBDA, a
- * defined name) other than `keptNames`, which the caller writes back, or passes one of Excel's limits.
+ * defined name not in `definedNames`), or passes one of Excel's limits.
  */
-export function excelStoredFormula(formula: string, keptNames?: ReadonlySet<string>): string | null {
+export function excelStoredFormula(formula: string, { definedNames, absoluteReferences = false }: StoredFormulaOptions = {}): string | null {
   try {
     const parsed = parseExcelFormula(formula.replace(/^=/, ""));
-    const stored = parsed !== null && isExcelSafe(parsed, keptNames) ? printExcelFormula(parsed) : null;
+    const safe = parsed !== null && isExcelSafe(parsed, definedNames) ? parsed : null;
+    const stored = safe === null ? null : printExcelFormula(absoluteReferences ? withReferencesAbsolute(safe) : safe);
     return stored !== null && stored.length <= EXCEL_MAX_FORMULA_LENGTH ? stored : null;
   } catch (error) {
     // A tree nested deep enough to overflow the stack is far past Excel's limits.

@@ -169,12 +169,12 @@ describe("a formula in a file carrying its tables", () => {
   it("collects each kept formula of a sheet by row and column, bare formulas included", () => {
     const cells = [[{ v: "Region" }], [{ v: "=SUM(Sales[Amount])" }, "=Sales[@Amount]", 3], ["=A1"]];
     assert.deepEqual(
-      [...keptTableFormulas(cells, "Data", tables, written)],
+      [...keptTableFormulas(cells, "Data", { tables, written })],
       [
         ["1,0", "SUM(Sales[Amount])"],
         ["1,1", "Sales[[#This Row],[Amount]]"],
       ],
     );
-    assert.equal(keptTableFormulas(cells, "Data", tables, new Set()).size, 0);
+    assert.equal(keptTableFormulas(cells, "Data", { tables, written: new Set() }).size, 0);
   });
 });
