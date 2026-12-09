@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { filteredTables, sheetAutoFilterMarkup } from "../../src/core/xlsxAutoFilterMarkup.js";
 
 const sheet = (inner: string): string =>
-  `<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData/>${inner}</worksheet>`;
+  `<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData>${inner}</worksheet>`;
 const filterOf = (ref: string, columns: string): string => sheet(`<autoFilter ref="${ref}">${columns}</autoFilter>`);
 const values = (colId: number, inner: string, attributes = ""): string =>
   `<filterColumn colId="${colId}"><filters${attributes}>${inner}</filters></filterColumn>`;
@@ -77,7 +77,10 @@ describe("sheetAutoFilterMarkup", () => {
   it("reads the sheet's own filter, not a custom view's, a comment's or a CDATA section's", () => {
     const view =
       '<customSheetViews><customSheetView guid="{1}"><autoFilter ref="A1:A5"><filterColumn colId="0"><top10 val="1"/></filterColumn></autoFilter></customSheetView></customSheetViews>';
-    const hidden = '<!-- <autoFilter ref="A1:A5"/> --><![CDATA[<autoFilter ref="A1:A5"/>]]>';
+    const hidden =
+      '<!-- <autoFilter ref="A1:A5"/> --><![CDATA[<autoFilter ref="A1:A5"/>]]>' +
+      `<extLst><ext uri="x"><autoFilter ref="A1:A5">${values(0, '<filter val="e"/>')}</autoFilter></ext></extLst>` +
+      `<mc:AlternateContent><mc:Choice><autoFilter ref="A1:A5">${values(0, '<filter val="m"/>')}</autoFilter></mc:Choice></mc:AlternateContent>`;
     assert.equal(sheetAutoFilterMarkup(sheet(view + hidden)), null);
     const own = `<autoFilter ref="A1:A5">${values(0, '<filter val="k"/>')}</autoFilter>`;
     assert.deepEqual(sheetAutoFilterMarkup(sheet(hidden + own + view)), { columns: [{ col: 0, values: ["k"] }], problem: null });

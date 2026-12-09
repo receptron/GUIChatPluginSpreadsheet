@@ -19,10 +19,8 @@ export type AutoFilterProblem = "criteria" | "range" | "view";
 
 export type AutoFilterMarkup = { columns: AutoFilterColumn[]; problem: null } | { columns: null; problem: AutoFilterProblem };
 
-// A namespace prefix, then the local name; the sheet's own filter is a child of <worksheet>, so <sheetData> and
-// <customSheetViews> (whose views hold an <autoFilter> each) are found, and their content skipped, alongside it.
+// A namespace prefix, then the local name.
 const PREFIX = String.raw`(?:[^\s<>/:"'=!?]+:)?`;
-const SHEET_LEVEL = `${PREFIX}(?:sheetData|customSheetViews|autoFilter)`;
 const ANY_ELEMENT = String.raw`${PREFIX}[^\s<>/:"'=!?]+`;
 
 const localName = (name: string): string => name.slice(name.indexOf(":") + 1);
@@ -62,13 +60,21 @@ function readAutoFilter(ref: string, content: string): AutoFilterMarkup | null {
   return kept.length === 0 ? null : { columns: kept, problem: null };
 }
 
-/** The worksheet's own AutoFilter, or null when it has none or one filtering no column. */
-export function sheetAutoFilterMarkup(sheetXml: string): AutoFilterMarkup | null {
+/** The content of `<worksheet>` without its `<sheetData>`, the one child too large to scan element by element. */
+function worksheetChildren(sheetXml: string): string {
   const markup = plainXmlMarkup(sheetXml);
   const worksheet = xmlElements(markup, `${PREFIX}worksheet`)[0];
   const content = worksheet === undefined ? "" : markup.slice(worksheet.contentStart, worksheet.contentEnd);
-  const found = xmlElements(content, SHEET_LEVEL).find(({ name }) => localName(name) === "autoFilter");
-  return found === undefined ? null : readAutoFilter(attributesOf(found.attributes).get("ref") ?? "", content.slice(found.contentStart, found.contentEnd));
+  const cells = xmlElements(content, `${PREFIX}sheetData`)[0];
+  return cells === undefined ? content : content.slice(0, cells.start) + content.slice(cells.end);
+}
+
+/** The worksheet's own AutoFilter (a child of <worksheet>, not one a custom view or an extension holds), or null when
+ *  it has none or one filtering no column. */
+export function sheetAutoFilterMarkup(sheetXml: string): AutoFilterMarkup | null {
+  const children = worksheetChildren(sheetXml);
+  const found = xmlElements(children, ANY_ELEMENT).find(({ name }) => localName(name) === "autoFilter");
+  return found === undefined ? null : readAutoFilter(attributesOf(found.attributes).get("ref") ?? "", children.slice(found.contentStart, found.contentEnd));
 }
 
 const TABLE_PART = /^xl\/tables\/[^/]+\.xml$/i;
