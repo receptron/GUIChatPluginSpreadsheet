@@ -15,10 +15,14 @@ Part of #1114.
   #VALUE!, as today. `closed` (sixth argument) is `"right"` (default), `"left"`, `"both"` or `"neither"`.
 - min_periods defaults to 1 for a duration window, as pandas does (a count window keeps defaulting to the
   window).
-- Duration text follows pandas' fixed offsets: one or more `<number><unit>` parts, the number optional
-  (`"D"` is one day) and possibly a decimal, units `D` (or `d`), `h`, `min`, `s`, `ms`, `us`, `ns` (`min`, `us`, `ns` in any case, as pandas reads them). `"H"`, `"T"`,
-  `"W"`, `"MS"` and a duration of zero or less are no duration (pandas refuses the first ones; a zero or
-  negative window is an artefact there). Such text reads as a count window, as it always has.
+- Duration text is read as pandas' `to_offset` reads it, step for step (`pandas-duration.ts`): components
+  `[sign][number][spaces]unit` apart only by spaces, the number optional (`"D"`, `"D1h"`) and possibly a
+  decimal; units `D` (or `d`), `h`, `min`, `s`, `ms`, `us`, `ns` (`min`, `us`, `ns` in any case); a
+  fraction moved to finer units until whole (`".5ns"` is none); counts and sums held as pandas holds
+  them, in signed 64-bit nanoseconds. `"H"`, `"T"`, `"W"`, `"MS"`, `"Dh"` and a duration of zero or less
+  are no duration (pandas refuses the first ones; a zero or negative window is an artefact there). Such
+  text reads as a count window, as it always has. A committed fixture of generated texts
+  (`generate_duration_reference.py`) pins the reader to pandas exactly, refusals included.
 - A count window keeps every answer it had: with a fifth or sixth argument it is still the
   too-many-arguments error (#ERROR!).
 - Dates are serial numbers (date cells or date text, as the series functions read numbers), compared at
