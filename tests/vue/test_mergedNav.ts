@@ -79,6 +79,23 @@ describe("nextCellPastMerges", () => {
     assert.ok(counter.lookups <= 4, `set lookups: ${counter.lookups}`);
   });
 
+  it("sorts the hidden rows once per press, however many tall blocks the step passes", () => {
+    const HIDDEN_ROWS = 10_000;
+    const BLOCKS = 100;
+    const counter = { enumerations: 0 };
+    class CountedSet extends Set<number> {
+      override [Symbol.iterator](): SetIterator<number> {
+        counter.enumerations += 1;
+        return super[Symbol.iterator]();
+      }
+    }
+    const hidden: HiddenAxes = { rows: new CountedSet(Array.from({ length: HIDDEN_ROWS }, (_, row) => row + 1)), columns: new Set() };
+    const tallBlocks = Array.from({ length: BLOCKS }, (_, index) => block(1, index * 2 + 1, HIDDEN_ROWS, index * 2 + 2));
+    const grid = { rows: HIDDEN_ROWS + 1, cols: BLOCKS * 2 + 1 };
+    assert.equal(nextCellPastMerges("ArrowRight", at(1, 0), grid, hidden, tallBlocks), null);
+    assert.ok(counter.enumerations <= 1, `hidden rows enumerated: ${counter.enumerations}`);
+  });
+
   it("finds the blocks on the step's line once, however many blocks the sheet has", () => {
     const COLS = 600;
     const BLOCKS = 200;

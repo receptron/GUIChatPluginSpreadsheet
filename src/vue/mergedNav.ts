@@ -20,19 +20,43 @@ export const NOTHING_HIDDEN: HiddenAxes = { rows: new Set(), columns: new Set() 
 const blockAt = (blocks: readonly MergeBlock[], { row, col }: CellPosition): MergeBlock | undefined =>
   blocks.find((block) => row >= block.top && row <= block.bottom && col >= block.left && col <= block.right);
 
-const indexesFrom = (first: number, last: number): number[] => Array.from({ length: Math.max(0, last - first + 1) }, (_, offset) => first + offset);
-
-/** Whether some index from `first` to `last`, cut to the `count` the grid has, is not `hidden`. A span longer than the hidden
- *  indexes are many must hold a shown one, so a long block costs no more than the hidden indexes. */
-function showsAny(first: number, last: number, count: number, hidden: ReadonlySet<number>): boolean {
-  const end = Math.min(last, count - 1);
-  if (end - first + 1 > hidden.size) return true;
-  return indexesFrom(first, end).some((index) => !hidden.has(index));
+/** How many of `sorted` are below `bound`, found by halving. */
+function countBelow(sorted: readonly number[], bound: number, low = 0, high = sorted.length): number {
+  if (low >= high) return low;
+  const middle = Math.floor((low + high) / 2);
+  return (sorted[middle] ?? bound) < bound ? countBelow(sorted, bound, middle + 1, high) : countBelow(sorted, bound, low, middle);
 }
 
+/** Whether some index from `first` to `last`, cut to the `count` the grid has, is not hidden: fewer of them are among
+ *  `sortedHidden` than the span holds. */
+function showsAny(first: number, last: number, count: number, sortedHidden: readonly number[]): boolean {
+  const end = Math.min(last, count - 1);
+  return end >= first && countBelow(sortedHidden, end + 1) - countBelow(sortedHidden, first) < end - first + 1;
+}
+
+/** `compute`'s answer, worked out the first time it is asked for. */
+function once<T>(compute: () => T): () => T {
+  const cache = new Map<"value", T>();
+  return () => {
+    const cached = cache.get("value");
+    if (cached !== undefined) return cached;
+    const value = compute();
+    cache.set("value", value);
+    return value;
+  };
+}
+
+/** The hidden rows and columns in order, each sorted at most once per key press and only when a block is judged. */
+interface SortedHidden {
+  rows: () => readonly number[];
+  columns: () => readonly number[];
+}
+
+const sortedOnce = (hidden: ReadonlySet<number>): (() => readonly number[]) => once(() => [...hidden].sort((one, other) => one - other));
+
 /** Whether the table draws the block: one of its rows and one of its columns on the grid show. */
-const isDrawn = (block: MergeBlock, grid: DrawnGrid, hidden: HiddenAxes): boolean =>
-  showsAny(block.top, block.bottom, grid.rows, hidden.rows) && showsAny(block.left, block.right, grid.cols, hidden.columns);
+const isDrawn = (block: MergeBlock, grid: DrawnGrid, sorted: SortedHidden): boolean =>
+  showsAny(block.top, block.bottom, grid.rows, sorted.rows()) && showsAny(block.left, block.right, grid.cols, sorted.columns());
 
 const SIDEWAYS_KEYS: ReadonlySet<string> = new Set(["ArrowLeft", "ArrowRight"]);
 
@@ -72,7 +96,8 @@ export function nextCellPastMerges(key: string, from: CellPosition, grid: DrawnG
   // The step walks one row or column: its blocks are found along it, and each one's rows and columns are looked at once.
   const blockOn = blockAlong(key, from, blocks);
   const drawn = new Map<MergeBlock, boolean>();
-  const isDrawnOnce = (block: MergeBlock): boolean => drawn.get(block) ?? drawn.set(block, isDrawn(block, grid, hidden)).get(block) === true;
+  const sorted: SortedHidden = { rows: sortedOnce(hidden.rows), columns: sortedOnce(hidden.columns) };
+  const isDrawnOnce = (block: MergeBlock): boolean => drawn.get(block) ?? drawn.set(block, isDrawn(block, grid, sorted)).get(block) === true;
   const isPassedOver = (cell: CellPosition): boolean => {
     const block = blockOn(cell);
     if (block === undefined) return hidden.rows.has(cell.row) || hidden.columns.has(cell.col);
