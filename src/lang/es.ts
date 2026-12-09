@@ -26,6 +26,7 @@ const es: Messages = {
   invalidJsonAlert: (error) => `Formato JSON no válido: ${error}`,
   unknownError: "Error desconocido",
   update: "Actualizar",
+  lockedCell: "Esta celda está bloqueada: la hoja está protegida y aquí solo se pueden editar sus celdas desbloqueadas.",
   stringType: "Texto",
   formulaType: "Fórmula",
   errorMeanings: {
@@ -51,8 +52,8 @@ const es: Messages = {
   replaceAll: "Reemplazar todo",
   matchCase: "Coincidir mayúsculas",
   entireCell: "Celda completa",
-  replaceDone: (replaced, refused) =>
-    `${replaced} reemplazadas${refused > 0 ? `; ${refused} fórmula(s) sin cambios, porque el resultado no se podría leer` : ""}`,
+  replaceDone: (replaced, refused, locked) =>
+    `${replaced} reemplazadas${refused > 0 ? `; ${refused} fórmula(s) sin cambios, porque el resultado no se podría leer` : ""}${locked > 0 ? `; ${locked} celda(s) bloqueada(s) sin cambios, porque la hoja está protegida` : ""}`,
   findPosition: (current, total) => `${current} de ${total}`,
   findNoMatch: "Sin coincidencias",
   sortedNotice: (column, direction) =>
@@ -75,6 +76,22 @@ const es: Messages = {
   moveSheetRight: "Mover a la derecha",
   confirmDeleteSheet: (name) => `¿Eliminar la hoja «${name}»? Las fórmulas que la usan mostrarán #REF!.`,
   sheetEditRefused: (reason) => `No se cambió: ${reason}.`,
+  headingMenu: (rows) => `Opciones de ${rows}`,
+  insertRowsAbove: (n) => (n === 1 ? "Insertar 1 fila arriba" : `Insertar ${n} filas arriba`),
+  insertRowsBelow: (n) => (n === 1 ? "Insertar 1 fila debajo" : `Insertar ${n} filas debajo`),
+  deleteRows: (n) => (n === 1 ? "Eliminar fila" : `Eliminar ${n} filas`),
+  insertColumnsLeft: (n) => (n === 1 ? "Insertar 1 columna a la izquierda" : `Insertar ${n} columnas a la izquierda`),
+  insertColumnsRight: (n) => (n === 1 ? "Insertar 1 columna a la derecha" : `Insertar ${n} columnas a la derecha`),
+  deleteColumns: (n) => (n === 1 ? "Eliminar columna" : `Eliminar ${n} columnas`),
+  pivotOpen: (at) => `Tabla dinámica en ${at}`,
+  pivotFieldList: "Campos",
+  pivotFilters: "Filtros",
+  pivotColumns: "Columnas",
+  pivotRows: "Filas",
+  pivotValues: "Valores",
+  pivotDropHere: "Arrastre campos aquí",
+  pivotHint: "Arrastre un campo a un área, o de vuelta a Campos para quitarlo.",
+  pivotFunctionOf: (field) => `Función de ${field}`,
 };
 
 export default es;

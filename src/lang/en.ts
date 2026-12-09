@@ -25,6 +25,7 @@ const en: Messages = {
   invalidJsonAlert: (error) => `Invalid JSON format: ${error}`,
   unknownError: "Unknown error",
   update: "Update",
+  lockedCell: "This cell is locked: the sheet is protected, and only its unlocked cells can be edited here.",
   stringType: "String",
   formulaType: "Formula",
   errorMeanings: {
@@ -50,8 +51,8 @@ const en: Messages = {
   replaceAll: "Replace all",
   matchCase: "Match case",
   entireCell: "Entire cell",
-  replaceDone: (replaced, refused) =>
-    `Replaced ${replaced} cell${replaced === 1 ? "" : "s"}${refused > 0 ? `; ${refused} formula${refused === 1 ? "" : "s"} left as written, as the result would not read` : ""}`,
+  replaceDone: (replaced, refused, locked) =>
+    `Replaced ${replaced} cell${replaced === 1 ? "" : "s"}${refused > 0 ? `; ${refused} formula${refused === 1 ? "" : "s"} left as written, as the result would not read` : ""}${locked > 0 ? `; ${locked} locked cell${locked === 1 ? "" : "s"} left as written, as the sheet is protected` : ""}`,
   findPosition: (current, total) => `${current} of ${total}`,
   findNoMatch: "No match",
   sortedNotice: (column, direction) =>
@@ -74,6 +75,22 @@ const en: Messages = {
   moveSheetRight: "Move right",
   confirmDeleteSheet: (name) => `Delete the sheet "${name}"? Formulas that refer to it will show #REF!.`,
   sheetEditRefused: (reason) => `Not changed: ${reason}.`,
+  headingMenu: (rows) => `Options for ${rows}`,
+  insertRowsAbove: (n) => (n === 1 ? "Insert 1 row above" : `Insert ${n} rows above`),
+  insertRowsBelow: (n) => (n === 1 ? "Insert 1 row below" : `Insert ${n} rows below`),
+  deleteRows: (n) => (n === 1 ? "Delete row" : `Delete ${n} rows`),
+  insertColumnsLeft: (n) => (n === 1 ? "Insert 1 column left" : `Insert ${n} columns left`),
+  insertColumnsRight: (n) => (n === 1 ? "Insert 1 column right" : `Insert ${n} columns right`),
+  deleteColumns: (n) => (n === 1 ? "Delete column" : `Delete ${n} columns`),
+  pivotOpen: (at) => `Pivot at ${at}`,
+  pivotFieldList: "Fields",
+  pivotFilters: "Filters",
+  pivotColumns: "Columns",
+  pivotRows: "Rows",
+  pivotValues: "Values",
+  pivotDropHere: "Drag fields here",
+  pivotHint: "Drag a field into an area, or back to Fields to take it out.",
+  pivotFunctionOf: (field) => `Function of ${field}`,
 };
 
 export default en;

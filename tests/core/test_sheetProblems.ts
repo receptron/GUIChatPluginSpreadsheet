@@ -57,7 +57,7 @@ describe("sheetProblem names", () => {
     [
       "a long text row",
       { name: "S", data: ["x".repeat(100)] },
-      `sheet "S": row 1 is string "${"x".repeat(39)}…, not an array of cells (write an empty row as [])`,
+      `sheet "S": row 1 is string "${"x".repeat(59)}… [42 more characters], not an array of cells (write an empty row as [])`,
     ],
   ];
   rejected.forEach(([label, sheet, expected]) => it(label, () => assert.equal(sheetProblem(sheet, 1), expected)));

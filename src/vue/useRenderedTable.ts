@@ -15,7 +15,7 @@ import { TABLE_ID, withHeadings } from "./sheetHeadings";
 import { shownWorksheet } from "./shownSheet";
 import { withMerges } from "./worksheetMerges";
 import type { useCustomFunctions } from "./useCustomFunctions";
-import { toEngineSheet } from "../core/engineSheets";
+import { engineSheetsOf, toEngineSheet } from "../core/engineSheets";
 import { namesWriter } from "../core/workbookCells";
 
 /** What the table is rendered from. */
@@ -35,10 +35,10 @@ export function useRenderedTable({ resolvedSheets, activeSheetIndex, customFunct
   // Calculate formulas in the data using the spreadsheet engine
   const calculateFormulas = (stored: SpreadsheetSheet): CalculatedSheet => {
     // If we have a sheet name, we need to find all sheets for cross-sheet references
-    const allSheets = resolvedSheets.value.map(toEngineSheet);
+    const allSheets = engineSheetsOf(resolvedSheets.value);
 
     // The sheet for the engine, with the pivots it draws
-    const sheet: SheetData = { ...toEngineSheet(stored), name: stored.name || "Sheet1" };
+    const sheet: SheetData = { ...(allSheets[resolvedSheets.value.indexOf(stored)] ?? toEngineSheet(stored)), name: stored.name || "Sheet1" };
 
     // Read the date order from the current locale on every calculation, so a
     // locale switch takes effect without rebuilding the engine.

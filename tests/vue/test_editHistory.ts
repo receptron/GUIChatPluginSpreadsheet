@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { EMPTY_HISTORY, MAX_UNDO_EDITS, redoStep, undoStep, withEdit, type Edit, type EditHistory } from "../../src/vue/editHistory.ts";
 import { cellChanges, withCellChanges, type ChangeSide } from "../../src/vue/cellChanges.ts";
 import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.ts";
+import { withCellWritten } from "../../src/vue/editableCell.ts";
 import { pick, seededRandom, type Random } from "../engine/seededRandom.ts";
 
 const edit = (value: number): Edit => [{ sheet: 0, row: 0, col: 0, before: value - 1, after: value }];
@@ -63,11 +64,30 @@ function generatedBook(random: Random): SpreadsheetSheet[] {
   }));
 }
 
+// One cell editor save of a drawn cell past a row's end or the last row: the rows padded up to it.
+// The editor never saves a null, which would lengthen a row and change no cell.
+const GROWING_EDIT_CHANCE = 0.3;
+const GROWTH_REACH = 2;
+const SAVED_CELLS = CELLS.filter((cell) => cell !== null);
+
+function grownBook(random: Random, sheets: SpreadsheetSheet[]): SpreadsheetSheet[] {
+  const index = Math.floor(random() * sheets.length);
+  return sheets.map((sheet, at) => {
+    if (at !== index) return sheet;
+    const row = Math.floor(random() * (sheet.data.length + GROWTH_REACH));
+    const col = Math.floor(random() * ((sheet.data[row]?.length ?? 0) + GROWTH_REACH));
+    return { ...sheet, data: withCellWritten(sheet.data, { row, col }, pick(random, SAVED_CELLS)).map((cells) => Array.from(cells ?? [])) };
+  });
+}
+
 function editedBook(random: Random, sheets: SpreadsheetSheet[]): SpreadsheetSheet[] {
+  if (random() < GROWING_EDIT_CHANCE) return grownBook(random, sheets);
   const copy: SpreadsheetSheet[] = JSON.parse(JSON.stringify(sheets));
   Array.from({ length: 1 + Math.floor(random() * 2) }).forEach(() => {
-    const sheet = pick(random, copy);
-    const row = pick(random, sheet.data);
+    // Over a stored cell: an empty row a growth added has none, and writing one there grows it too.
+    const rows = pick(random, copy).data.filter((cells) => cells.length > 0);
+    if (rows.length === 0) return;
+    const row = pick(random, rows);
     row[Math.floor(random() * row.length)] = pick(random, CELLS);
   });
   return copy;

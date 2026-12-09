@@ -25,6 +25,7 @@ const ja: Messages = {
   invalidJsonAlert: (error) => `不正な JSON 形式です: ${error}`,
   unknownError: "不明なエラー",
   update: "更新",
+  lockedCell: "このセルはロックされています。シートが保護されているため、ここではロック解除されたセルだけを編集できます。",
   stringType: "文字列",
   formulaType: "数式",
   errorMeanings: {
@@ -50,7 +51,8 @@ const ja: Messages = {
   replaceAll: "すべて置換",
   matchCase: "大文字と小文字を区別",
   entireCell: "セル内容が完全に同一",
-  replaceDone: (replaced, refused) => `${replaced} 件を置換${refused > 0 ? `。数式 ${refused} 件は置換すると読めなくなるため元のまま` : ""}`,
+  replaceDone: (replaced, refused, locked) =>
+    `${replaced} 件を置換${refused > 0 ? `。数式 ${refused} 件は置換すると読めなくなるため元のまま` : ""}${locked > 0 ? `。シートが保護されているため、ロックされたセル ${locked} 件は元のまま` : ""}`,
   findPosition: (current, total) => `${current} / ${total} 件`,
   findNoMatch: "一致なし",
   sortedNotice: (column, direction) => `列 ${column} で${direction === "ascending" ? "昇順" : "降順"}に並べた表示です。データは変わっていません。`,
@@ -72,6 +74,22 @@ const ja: Messages = {
   moveSheetRight: "右へ移動",
   confirmDeleteSheet: (name) => `シート「${name}」を削除しますか？ このシートを参照する数式は #REF! になります。`,
   sheetEditRefused: (reason) => `変更できません: ${reason}。`,
+  headingMenu: (rows) => `${rows} のオプション`,
+  insertRowsAbove: (n) => `上に ${n} 行挿入`,
+  insertRowsBelow: (n) => `下に ${n} 行挿入`,
+  deleteRows: (n) => `${n} 行を削除`,
+  insertColumnsLeft: (n) => `左に ${n} 列挿入`,
+  insertColumnsRight: (n) => `右に ${n} 列挿入`,
+  deleteColumns: (n) => `${n} 列を削除`,
+  pivotOpen: (at) => `ピボット ${at}`,
+  pivotFieldList: "フィールド",
+  pivotFilters: "フィルター",
+  pivotColumns: "列",
+  pivotRows: "行",
+  pivotValues: "値",
+  pivotDropHere: "ここにフィールドをドラッグ",
+  pivotHint: "フィールドを領域にドラッグします。フィールドの一覧に戻すと外れます。",
+  pivotFunctionOf: (field) => `集計方法: ${field}`,
 };
 
 export default ja;

@@ -230,4 +230,16 @@ describe("renaming and deleting a sheet, with defined names", () => {
       { name: "Label", refersTo: "Inputs" },
     ]);
   });
+
+  it("keeps the workbook's settings on the first sheet when the first sheet's names pass to its heir", () => {
+    const settings = { locale: "de-DE" };
+    const book: SpreadsheetSheet[] = [
+      { name: "Inputs", data: [[2]], settings, names: [{ name: "Rate", refersTo: "=4" }] },
+      { name: "Report", data: [["=Rate*10"]] },
+    ];
+    const deleted = withSheetDeleted(book, 0);
+    assert.ok(typeof deleted !== "string");
+    assert.deepEqual(deleted, [{ name: "Report", data: [["=Rate*10"]], settings, names: [{ name: "Rate", refersTo: "=4" }] }]);
+    assert.equal(calculatedWorkbook(deleted, NO_CUSTOM_FUNCTIONS).calculated[0]?.[0]?.[0], 40);
+  });
 });

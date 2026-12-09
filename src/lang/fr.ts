@@ -25,6 +25,7 @@ const fr: Messages = {
   invalidJsonAlert: (error) => `Format JSON non valide : ${error}`,
   unknownError: "Erreur inconnue",
   update: "Mettre à jour",
+  lockedCell: "Cette cellule est verrouillée : la feuille est protégée et seules ses cellules déverrouillées peuvent être modifiées ici.",
   stringType: "Texte",
   formulaType: "Formule",
   errorMeanings: {
@@ -50,8 +51,8 @@ const fr: Messages = {
   replaceAll: "Tout remplacer",
   matchCase: "Respecter la casse",
   entireCell: "Cellule entière",
-  replaceDone: (replaced, refused) =>
-    `${replaced} remplacée(s)${refused > 0 ? ` ; ${refused} formule(s) laissée(s) telles quelles, le résultat étant illisible` : ""}`,
+  replaceDone: (replaced, refused, locked) =>
+    `${replaced} remplacée(s)${refused > 0 ? ` ; ${refused} formule(s) laissée(s) telles quelles, le résultat étant illisible` : ""}${locked > 0 ? ` ; ${locked} cellule(s) verrouillée(s) laissée(s) telles quelles, la feuille étant protégée` : ""}`,
   findPosition: (current, total) => `${current} sur ${total}`,
   findNoMatch: "Aucun résultat",
   sortedNotice: (column, direction) =>
@@ -74,6 +75,22 @@ const fr: Messages = {
   moveSheetRight: "Déplacer à droite",
   confirmDeleteSheet: (name) => `Supprimer la feuille « ${name} » ? Les formules qui y font référence afficheront #REF!.`,
   sheetEditRefused: (reason) => `Non modifié : ${reason}.`,
+  headingMenu: (rows) => `Options pour ${rows}`,
+  insertRowsAbove: (n) => (n === 1 ? "Insérer 1 ligne au-dessus" : `Insérer ${n} lignes au-dessus`),
+  insertRowsBelow: (n) => (n === 1 ? "Insérer 1 ligne en dessous" : `Insérer ${n} lignes en dessous`),
+  deleteRows: (n) => (n === 1 ? "Supprimer la ligne" : `Supprimer ${n} lignes`),
+  insertColumnsLeft: (n) => (n === 1 ? "Insérer 1 colonne à gauche" : `Insérer ${n} colonnes à gauche`),
+  insertColumnsRight: (n) => (n === 1 ? "Insérer 1 colonne à droite" : `Insérer ${n} colonnes à droite`),
+  deleteColumns: (n) => (n === 1 ? "Supprimer la colonne" : `Supprimer ${n} colonnes`),
+  pivotOpen: (at) => `Tableau croisé en ${at}`,
+  pivotFieldList: "Champs",
+  pivotFilters: "Filtres",
+  pivotColumns: "Colonnes",
+  pivotRows: "Lignes",
+  pivotValues: "Valeurs",
+  pivotDropHere: "Faites glisser des champs ici",
+  pivotHint: "Faites glisser un champ dans une zone, ou vers Champs pour le retirer.",
+  pivotFunctionOf: (field) => `Fonction de ${field}`,
 };
 
 export default fr;

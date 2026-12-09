@@ -25,6 +25,7 @@ const ptBR: Messages = {
   invalidJsonAlert: (error) => `Formato JSON inválido: ${error}`,
   unknownError: "Erro desconhecido",
   update: "Atualizar",
+  lockedCell: "Esta célula está bloqueada: a planilha está protegida e aqui só as células desbloqueadas podem ser editadas.",
   stringType: "Texto",
   formulaType: "Fórmula",
   errorMeanings: {
@@ -50,8 +51,8 @@ const ptBR: Messages = {
   replaceAll: "Substituir tudo",
   matchCase: "Diferenciar maiúsculas",
   entireCell: "Célula inteira",
-  replaceDone: (replaced, refused) =>
-    `${replaced} substituída(s)${refused > 0 ? `; ${refused} fórmula(s) mantida(s), pois o resultado não seria legível` : ""}`,
+  replaceDone: (replaced, refused, locked) =>
+    `${replaced} substituída(s)${refused > 0 ? `; ${refused} fórmula(s) mantida(s), pois o resultado não seria legível` : ""}${locked > 0 ? `; ${locked} célula(s) bloqueada(s) mantida(s), pois a planilha está protegida` : ""}`,
   findPosition: (current, total) => `${current} de ${total}`,
   findNoMatch: "Nenhum resultado",
   sortedNotice: (column, direction) =>
@@ -74,6 +75,22 @@ const ptBR: Messages = {
   moveSheetRight: "Mover para a direita",
   confirmDeleteSheet: (name) => `Excluir a planilha "${name}"? As fórmulas que se referem a ela mostrarão #REF!.`,
   sheetEditRefused: (reason) => `Não alterado: ${reason}.`,
+  headingMenu: (rows) => `Opções de ${rows}`,
+  insertRowsAbove: (n) => (n === 1 ? "Inserir 1 linha acima" : `Inserir ${n} linhas acima`),
+  insertRowsBelow: (n) => (n === 1 ? "Inserir 1 linha abaixo" : `Inserir ${n} linhas abaixo`),
+  deleteRows: (n) => (n === 1 ? "Excluir linha" : `Excluir ${n} linhas`),
+  insertColumnsLeft: (n) => (n === 1 ? "Inserir 1 coluna à esquerda" : `Inserir ${n} colunas à esquerda`),
+  insertColumnsRight: (n) => (n === 1 ? "Inserir 1 coluna à direita" : `Inserir ${n} colunas à direita`),
+  deleteColumns: (n) => (n === 1 ? "Excluir coluna" : `Excluir ${n} colunas`),
+  pivotOpen: (at) => `Tabela dinâmica em ${at}`,
+  pivotFieldList: "Campos",
+  pivotFilters: "Filtros",
+  pivotColumns: "Colunas",
+  pivotRows: "Linhas",
+  pivotValues: "Valores",
+  pivotDropHere: "Arraste campos para cá",
+  pivotHint: "Arraste um campo para uma área, ou de volta para Campos para removê-lo.",
+  pivotFunctionOf: (field) => `Função de ${field}`,
 };
 
 export default ptBR;
