@@ -20,5 +20,6 @@ jobs:
       security-events: write
     with:
       # scoria only reads an existing coverage report (coverage/lcov.info); it never runs the tests itself.
-      before: yarn run test:coverage
+      # Coverage feeds only the score and the badge (published from main), not the findings a PR is gated on.
+      before: ${{ github.event_name == 'push' && 'yarn run test:coverage' || '' }}
       scoria: yarn run quality
