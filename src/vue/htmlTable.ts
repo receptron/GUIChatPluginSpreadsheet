@@ -22,7 +22,7 @@ export interface TableCell {
   text: string;
 }
 
-export interface PlacedCell {
+interface PlacedCell {
   row: number;
   col: number;
   cell: TableCell;
