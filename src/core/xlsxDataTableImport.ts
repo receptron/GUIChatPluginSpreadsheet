@@ -5,6 +5,7 @@
 import { parseRangeBounds } from "../engine/formulaRefs";
 import { blockText } from "../engine/dataTables";
 import { isRecord } from "../engine/guards";
+import { elementsOf, markupOf } from "./xmlElements";
 import type { SpreadsheetSheet, StorableCell } from "./types";
 
 /** A data table as a sheet's `dataTables` writes it. */
@@ -38,18 +39,38 @@ export function attributesOf(tag: string): Map<string, string> {
   return new Map(pairs);
 }
 
-/** A relationship's target as a part name: `worksheets/sheet1.xml` and `/xl/worksheets/sheet1.xml` are both `xl/worksheets/sheet1.xml`. */
-export const partName = (target: string): string => (target.startsWith("/") ? target.slice(1) : `xl/${target}`);
+/** A target's URI escapes (`%20`) decoded; one that does not decode is kept as written. */
+function unescaped(target: string): string {
+  try {
+    return decodeURIComponent(target);
+  } catch {
+    return target;
+  }
+}
+
+/** A workbook relationship's target as a part name, resolved against `xl/`: `worksheets/sheet1.xml`,
+ *  `/xl/worksheets/sheet1.xml` and `../xl/worksheets/./sheet1.xml` are all `xl/worksheets/sheet1.xml`. */
+export function partName(target: string): string {
+  const path = unescaped(target);
+  const segments = (path.startsWith("/") ? path : `xl/${path}`).split("/");
+  return segments
+    .reduce<string[]>((resolved, segment) => {
+      if (segment === "..") resolved.pop();
+      else if (segment !== "." && segment !== "") resolved.push(segment);
+      return resolved;
+    }, [])
+    .join("/");
+}
 
 /** Each worksheet's part by sheet name, from the workbook's markup and its relationships. */
 export function worksheetParts(workbookXml: string, relationshipsXml: string): Map<string, string> {
   const targets = new Map(
-    [...relationshipsXml.matchAll(/<(?:\w+:)?Relationship\b[^>]*>/g)].map(([tag]) => {
+    elementsOf(markupOf(relationshipsXml), "Relationship").map(({ attributes: tag }) => {
       const attributes = attributesOf(tag);
       return [attributes.get("Id") ?? "", partName(attributes.get("Target") ?? "")];
     }),
   );
-  const sheets = [...workbookXml.matchAll(/<(?:\w+:)?sheet\b[^>]*>/g)].map(([tag]) => attributesOf(tag));
+  const sheets = elementsOf(markupOf(workbookXml), "sheet").map(({ attributes }) => attributesOf(attributes));
   return new Map(
     sheets.flatMap((sheet): [string, string][] => {
       const part = targets.get(sheet.get("id") ?? "");

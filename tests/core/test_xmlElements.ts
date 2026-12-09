@@ -23,6 +23,14 @@ describe("markupOf and elementsOf", () => {
     );
   });
 
+  it('takes a namespace prefix holding "-", "." or letters beyond ASCII', () => {
+    const xml = `<w><x-foo:c r="A1"/><a.b:c r="B1"/><é:c r="C1"/></w>`;
+    assert.deepEqual(
+      elementsOf(markupOf(xml), "c").map(({ attributes }) => attributes),
+      [' r="A1"', ' r="B1"', ' r="C1"'],
+    );
+  });
+
   it("gives an element's content up to its own end tag, an end tag spaced before > included", () => {
     assert.deepEqual(elementsOf(`<row r="1"><c r="A1"><v>1</v></c ></row>`, "row"), [{ attributes: ' r="1"', content: '<c r="A1"><v>1</v></c >' }]);
   });

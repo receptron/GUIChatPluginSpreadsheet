@@ -136,6 +136,8 @@ function rangeText(locks: CellLocks, band: Band, run: Run): string {
 /** The unlocked cells of the loaded grid as ranges, at most `MAX_IMPORTED_UNLOCKED_RANGES`; `cut` when there were more. */
 export function unlockedRanges(locks: CellLocks): { ranges: string[]; cut: boolean } {
   if (locks.height <= 0 || locks.width <= 0) return { ranges: [], cut: false };
-  const all = bandsOf(locks).flatMap((band) => band.runs.map((run) => rangeText(locks, band, run)));
-  return { ranges: all.slice(0, MAX_IMPORTED_UNLOCKED_RANGES), cut: all.length > MAX_IMPORTED_UNLOCKED_RANGES };
+  const ranges: string[] = [];
+  // Stops at the first range past the cap, so a sheet of many ranges writes no more text than it keeps.
+  const cut = bandsOf(locks).some((band) => band.runs.some((run) => ranges.push(rangeText(locks, band, run)) > MAX_IMPORTED_UNLOCKED_RANGES));
+  return { ranges: ranges.slice(0, MAX_IMPORTED_UNLOCKED_RANGES), cut };
 }
