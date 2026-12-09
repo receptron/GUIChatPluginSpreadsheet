@@ -38,7 +38,8 @@ part written twice, a month by number and by name included) is `#VALUE!`, as is 
 
 - `datePatternReading.ts` (pure, the current year injected): tokens → one anchored regex →
   fields → serial through `serialOfWrittenDay`. The whole text must match (no trimming), as with
-  strptime.
+  strptime; digits are ASCII 0–9 in every part (strptime takes other decimal digits only where its
+  pattern uses `\d`, so it reads `٢٠٢٤` as a year and refuses `٠٥` as a month).
 - A missing year is the current year (as DATEVALUE reads `5-Jul`), a missing month or day the
   first; a format without a date part answers the time of day alone (as TIMEVALUE); a weekday name is no date part, and a meridiem without an hour reads nothing.
 - `#VALUE!` for text that does not match, a day the calendar lacks, a year outside 1900–9999, or
