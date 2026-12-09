@@ -5,6 +5,7 @@
 import { withSheetChange, type SheetChange } from "../engine/sheetReferenceEdit";
 import { VALIDATION_FORMULA_KEYS, withRuleFormulasRewritten } from "./conditionalFormatRewrite";
 import { withFormulasRewritten } from "./formulaRewrite";
+import { pivotsAfterSheetChange } from "./pivotShift";
 import { sheetNameProblem } from "./sheetNameRules";
 import type { SpreadsheetSheet } from "./types";
 
@@ -26,18 +27,20 @@ export function withSheetAdded(sheets: readonly SpreadsheetSheet[], after: numbe
 
 const namesOf = (sheets: readonly SpreadsheetSheet[]): string[] => sheets.map((sheet) => sheet.name);
 
-/** A sheet with its conditional formats' and data validation's formulas rewritten; a list it does not have stays absent. */
-function withRulesRewritten(sheet: SpreadsheetSheet, rewrite: (formula: string) => string): SpreadsheetSheet {
+/** A sheet with its conditional formats' and data validation's formulas and its pivots' sources following `change`; a list it does not have stays absent. */
+function withAsidesRewritten(sheet: SpreadsheetSheet, sheetNames: readonly string[], change: SheetChange): SpreadsheetSheet {
+  const rewrite = (formula: string): string => withSheetChange(formula, sheetNames, change);
   const formats = sheet.conditionalFormats === undefined ? {} : { conditionalFormats: withRuleFormulasRewritten(sheet.conditionalFormats, rewrite) };
+  const pivots = sheet.pivots === undefined ? {} : { pivots: pivotsAfterSheetChange(sheet.pivots, sheetNames, change) };
   const validations = sheet.validations === undefined ? {} : { validations: withRuleFormulasRewritten(sheet.validations, rewrite, VALIDATION_FORMULA_KEYS) };
-  return { ...sheet, ...formats, ...validations };
+  return { ...sheet, ...formats, ...pivots, ...validations };
 }
 
-/** The workbook with every formula following `change`: the cells', the conditional formats' and the data validation's. */
+/** The workbook with every formula following `change`: the cells', the conditional formats', the data validation's and the pivots' sources. */
 const rewritten = (sheets: readonly SpreadsheetSheet[], change: SheetChange): SpreadsheetSheet[] => {
   const sheetNames = namesOf(sheets);
   const rewrite = (formula: string): string => withSheetChange(formula, sheetNames, change);
-  return withFormulasRewritten(sheets, rewrite).map((sheet) => withRulesRewritten(sheet, rewrite));
+  return withFormulasRewritten(sheets, rewrite).map((sheet) => withAsidesRewritten(sheet, sheetNames, change));
 };
 
 /** The workbook with the sheet at `index` named `to` and every formula naming it following, or why it cannot be. */

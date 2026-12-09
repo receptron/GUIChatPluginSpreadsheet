@@ -226,6 +226,7 @@ import { chosenIndex, editorControl, INVALID_ATTRIBUTE, shownValue } from "./val
 import { storedValue } from "../core/workbookCells";
 import { useCellSelection } from "./useCellSelection";
 import { useActiveCalculation } from "./useActiveCalculation";
+import { gridSizeOf } from "./editableCell";
 import { useFind } from "./useFind";
 import { useEditHistory } from "./useEditHistory";
 import { useReplace } from "./useReplace";
@@ -331,6 +332,7 @@ const {
   persistSheets,
   verdictOf: (place, cell) => validation.verdictOf(place, cell),
   recordEdit: (before, after) => editHistory.record(before, after),
+  drawnGrid: () => gridSizeOf(values.value),
 });
 
 // Undo and redo of the card's edits (useEditHistory.ts); each step is saved like an edit.
@@ -609,7 +611,6 @@ function handleTableClick(event: MouseEvent) {
     extendSelectionTo(address);
     return;
   }
-  // A plain click starts over even where the editor does not open, such as a cell past a short row.
   clearSelection();
 
   // If editor is closed, open mini editor

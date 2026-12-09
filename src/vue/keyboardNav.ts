@@ -7,13 +7,6 @@ export interface CellPosition {
   col: number;
 }
 
-// Sheet shape we actually rely on — the mini-editor only reads
-// `data` as a 2D array, so the type is intentionally loose to match
-// what arrives from `JSON.parse(editableData.value)`.
-export interface SheetLike {
-  data?: unknown[][];
-}
-
 export function getArrowKeyOffset(key: string, row: number, col: number): CellPosition | null {
   switch (key) {
     case "ArrowUp":
@@ -27,12 +20,4 @@ export function getArrowKeyOffset(key: string, row: number, col: number): CellPo
     default:
       return null;
   }
-}
-
-export function isWithinSheetBounds(sheet: SheetLike | null | undefined, row: number, col: number): boolean {
-  if (!sheet?.data) return false;
-  if (row < 0 || row >= sheet.data.length) return false;
-  const rowData = sheet.data[row];
-  if (!rowData) return false;
-  return col >= 0 && col < rowData.length;
 }

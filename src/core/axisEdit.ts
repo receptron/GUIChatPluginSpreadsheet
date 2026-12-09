@@ -1,7 +1,7 @@
 // Rows or columns inserted into, or deleted from, one sheet of a workbook, as Excel does it: the
 // sheet's cells (values, formats and styles) move, cells in deleted rows or columns are gone, and
 // every formula on every sheet has its references to that sheet moved with them (referenceShift.ts), conditional
-// formats, notes and data validation included (conditionalFormatShift.ts, cellNoteShift.ts). Pure.
+// formats, notes, pivots and data validation included (conditionalFormatShift.ts, cellNoteShift.ts, pivotShift.ts). Pure.
 
 import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import { withReferencesShifted, type FormulaHome, type SheetAxisChange } from "../engine/referenceShift";
@@ -11,6 +11,7 @@ import { lastNoted, shiftedNotes } from "./cellNoteShift";
 import { VALIDATION_FORMULA_KEYS } from "./conditionalFormatRewrite";
 import { withFormulasRewritten } from "./formulaRewrite";
 import { withMergesShifted } from "./mergedCells";
+import { shiftedPivots } from "./pivotShift";
 import { isBlankStored } from "./workbookCells";
 import type { SpreadsheetSheet, StorableCell } from "./types";
 
@@ -61,13 +62,14 @@ function movedSheet(sheet: SpreadsheetSheet, change: SheetAxisChange): Spreadshe
   return sheet.merges === undefined ? { ...sheet, data } : { ...sheet, data, merges: withMergesShifted(sheet.merges, change) };
 }
 
-/** A sheet's conditional formats, notes and data validation after `change`; a list the sheet does not have stays absent. */
+/** A sheet's conditional formats, notes, pivots and data validation after `change`; a list the sheet does not have stays absent. */
 function withAsidesShifted(sheet: SpreadsheetSheet, home: FormulaHome, change: SheetAxisChange): SpreadsheetSheet {
   const formats = sheet.conditionalFormats === undefined ? {} : { conditionalFormats: shiftedConditionalFormats(sheet.conditionalFormats, home, change) };
   const notes = sheet.notes === undefined ? {} : { notes: shiftedNotes(sheet.notes, home, change) };
+  const pivots = sheet.pivots === undefined ? {} : { pivots: shiftedPivots(sheet.pivots, home, change) };
   const validations =
     sheet.validations === undefined ? {} : { validations: shiftedConditionalFormats(sheet.validations, home, change, VALIDATION_FORMULA_KEYS) };
-  return { ...sheet, ...formats, ...notes, ...validations };
+  return { ...sheet, ...formats, ...notes, ...pivots, ...validations };
 }
 
 /** The workbook after `change`, or why it cannot be made; `change.sheet` is the sheet as written (any case). */
