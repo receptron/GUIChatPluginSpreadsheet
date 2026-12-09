@@ -17,14 +17,17 @@ gets a `protection`. A protected workbook downloaded from here loses its protect
   the protection model reads ranges against the sheet's rows. Capped; past the cap the rest stay locked.
 - `src/core/xlsxProtectionImport.ts` (pure, the package's parts in): finds each worksheet's `<sheetProtection>`,
   reads `styles.xml`'s `cellXfs` for `<protection locked="0"/>`, and writes `protection`: `true`, or `{ unlocked,
-  allow }`. `allow` takes the four actions the model has (`insertRows="0"` etc.). A password cannot be kept: the
+  allow }`. `allow` takes the actions the model has (`insertRows="0"` etc., and `pivotTables` since #1291). A password cannot be kept: the
   sheet opens protected without one. Options with no counterpart here (formatting, sorting, filters, hyperlinks,
-  pivot tables, selection limits) are named in the reply.
+  selection limits) are named in the reply.
 - `xlsxImport.ts` runs it after the data tables; `xlsxDropped.ts` no longer lists sheet protection.
 
 ## Decisions
 
-- Fail toward locked: an unreadable cell reference, a cell without `r`, or the cap leaves cells locked.
+- Fail toward locked: a cell or row whose `r` does not read, or the cap, leaves cells locked; a cell or row
+  without `r` takes the place after the last one, as Excel reads it. A written cell without `s` has format 0
+  (ECMA-376's default), whatever its row or column style.
+- A format's own protection counts only with `applyProtection` on; otherwise its cell style's does.
 - A sheet that is not protected keeps no `protection`, even when some cells are formatted unlocked (that format
   only matters once the sheet is protected, and this workbook keeps no cell formats).
 

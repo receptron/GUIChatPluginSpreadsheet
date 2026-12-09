@@ -75,6 +75,16 @@ describe("protectedSheet", () => {
     assert.deepEqual(opened(xml)?.sheet.protection, { unlocked: ["B1", "C2"] });
   });
 
+  it("leaves a cell or row whose r does not read, and elements that only start like a cell or row, locked", () => {
+    const unreadable = worksheet(`<sheetProtection sheet="1"/>`, `<row r="1"><c r="notARef" s="1"/></row><row r="x"><c r="A2" s="1"/></row>`);
+    assert.equal(opened(unreadable)?.sheet.protection, true);
+    const lookalikes = worksheet(
+      `<sheetProtection sheet="1"/>`,
+      `<row r="1"><c:metadata r="A1" s="1"/><cx r="B1" s="1"/></row><rowBreaks><brk id="2"/></rowBreaks>`,
+    );
+    assert.equal(opened(lookalikes)?.sheet.protection, true);
+  });
+
   it("unlocks a column styled unlocked, except a cell or a formatted row that is locked", () => {
     const xml = worksheet(
       `<sheetProtection sheet="1"/>`,
@@ -92,6 +102,12 @@ describe("protectedSheet", () => {
     const read = opened(xml);
     assert.equal(read?.passworded, true);
     assert.deepEqual(read?.options, ["formatCells", "sort", "selectLockedCells"]);
+  });
+
+  it("keeps pivotTables as an allowed action rather than an option not kept", () => {
+    const read = opened(worksheet(`<sheetProtection sheet="1" pivotTables="0"/>`, ""));
+    assert.deepEqual(read?.sheet.protection, { allow: ["pivotTables"] });
+    assert.deepEqual(read?.options, []);
   });
 });
 

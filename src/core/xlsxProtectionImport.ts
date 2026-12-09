@@ -21,19 +21,19 @@ export interface ProtectionImportReport {
 }
 
 // Protect Sheet options a protected sheet here cannot allow, set when "0"; and limits it cannot keep, set when "1".
-const ALLOWS_NOT_KEPT = ["formatCells", "formatColumns", "formatRows", "insertHyperlinks", "sort", "autoFilter", "pivotTables"] as const;
+const ALLOWS_NOT_KEPT = ["formatCells", "formatColumns", "formatRows", "insertHyperlinks", "sort", "autoFilter"] as const;
 const LIMITS_NOT_KEPT = ["selectLockedCells", "selectUnlockedCells"] as const;
 
 const isOff = (value: string | undefined): boolean => value === "0" || value === "false";
 
 const tagsOf = (xml: string, element: string): Map<string, string>[] =>
-  [...xml.matchAll(new RegExp(`<(?:\\w+:)?${element}\\b[^>]*>`, "g"))].map(([tag]) => attributesOf(tag));
+  [...xml.matchAll(new RegExp(`<(?:\\w+:)?${element}(?=[\\s/>])[^>]*>`, "g"))].map(([tag]) => attributesOf(tag));
 
 /** Each format of one `<cellXfs>` or `<cellStyleXfs>` block, in order: its attributes and whether its own
  *  `<protection>` says unlocked. */
 function formatsIn(stylesXml: string, block: string): { attributes: Map<string, string>; unlocked: boolean }[] {
-  const inner = new RegExp(`<(?:\\w+:)?${block}\\b[^>]*>([\\s\\S]*?)<\\/(?:\\w+:)?${block}>`).exec(stylesXml)?.[1] ?? "";
-  return [...inner.matchAll(/<(?:\w+:)?xf\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?xf>)/g)].map(([, tag = "", content = ""]) => ({
+  const inner = new RegExp(`<(?:\\w+:)?${block}(?=[\\s/>])[^>]*>([\\s\\S]*?)<\\/(?:\\w+:)?${block}>`).exec(stylesXml)?.[1] ?? "";
+  return [...inner.matchAll(/<(?:\w+:)?xf(?=[\s/>])([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?xf>)/g)].map(([, tag = "", content = ""]) => ({
     attributes: attributesOf(tag),
     unlocked: tagsOf(content, "protection").some((protection) => isOff(protection.get("locked"))),
   }));
@@ -65,19 +65,24 @@ interface WrittenRow {
   cells: { col: number; format: string | undefined }[];
 }
 
-/** A cell's or row's place: its own `r` when it has one, else the one after the last, as Excel reads a file without them. */
-const placeAfter = (own: number | null, last: number): number => own ?? last + 1;
+/** A cell's or row's place: after the last one when it has no `r`, as Excel reads a file without them; its own
+ *  when `r` reads; null when `r` does not read, so it is left out and stays locked. */
+const placeOf = (written: string | undefined, read: (text: string) => number | null, last: number): number | null =>
+  written === undefined ? last + 1 : read(written);
 
-const rowNumber = (text: string | undefined): number | null => {
+const rowNumber = (text: string): number | null => {
   const row = Number(text);
-  return text !== undefined && Number.isInteger(row) && row >= 1 ? row - 1 : null;
+  return text !== "" && Number.isInteger(row) && row >= 1 ? row - 1 : null;
 };
+
+const columnOf = (text: string): number | null => parseSingleCellRef(text)?.col ?? null;
 
 /** One row's cells, in the order written. */
 function rowCells(inner: string): WrittenRow["cells"] {
   const placed = tagsOf(inner, "c").reduce<{ cells: WrittenRow["cells"]; last: number }>(
     (walk, cell) => {
-      const col = placeAfter(parseSingleCellRef(cell.get("r") ?? "")?.col ?? null, walk.last);
+      const col = placeOf(cell.get("r"), columnOf, walk.last);
+      if (col === null) return walk;
       walk.cells.push({ col, format: cell.get("s") });
       return { cells: walk.cells, last: col };
     },
@@ -88,11 +93,12 @@ function rowCells(inner: string): WrittenRow["cells"] {
 
 /** Each `<row>` of a worksheet with its cells. */
 function writtenRows(sheetXml: string): WrittenRow[] {
-  const rows = [...sheetXml.matchAll(/<(?:\w+:)?row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?row>)/g)];
+  const rows = [...sheetXml.matchAll(/<(?:\w+:)?row(?=[\s/>])([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?row>)/g)];
   return rows.reduce<{ rows: WrittenRow[]; last: number }>(
     (walk, [, tag = "", inner = ""]) => {
       const attributes = attributesOf(tag);
-      const row = placeAfter(rowNumber(attributes.get("r")), walk.last);
+      const row = placeOf(attributes.get("r"), rowNumber, walk.last);
+      if (row === null) return walk;
       walk.rows.push({ row, attributes, cells: rowCells(inner) });
       return { rows: walk.rows, last: row };
     },
