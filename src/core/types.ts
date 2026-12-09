@@ -119,7 +119,7 @@ export interface SpreadsheetArgs {
   /** Goal seeks: which value of `changing` makes the formula cell `cell` equal `value`. */
   goalSeek?: { cell: string; value: number; changing: string }[];
   /** Data tables: the output cells' values for each value of one input cell, or each pair of values of two. */
-  sensitivity?: { cells: string[]; inputs: { cell: string; values: number[] }[] }[];
+  sensitivity?: { cells: string[]; inputs: { cell: string; values: SpreadsheetCellValue[] }[] }[];
   /** Scenario summaries: the result cells' values with each scenario written in, the sheet's own `scenarios` or those given by name. */
   scenarioSummary?: { sheet: string; cells: string[]; scenarios?: Record<string, Record<string, SpreadsheetCellValue>> }[];
   /** Solves: maximise, minimise or reach a value in `objective` by changing cells, under constraints such as "Model!E1 <= 100". */

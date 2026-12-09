@@ -16,7 +16,7 @@ import { loadCustomFunctions } from "../../src/engine/customFunctions.js";
 import { calculatedWorkbook, locateCell, type NamedCell, type Workbook } from "../../src/core/workbookCells.js";
 import { valueText } from "../../src/core/explainText.js";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
-import type { SpreadsheetCellValue, SpreadsheetSheet } from "../../src/core/types.js";
+import type { SpreadsheetArgs, SpreadsheetCellValue, SpreadsheetSheet } from "../../src/core/types.js";
 import { sheet } from "./writtenSheet.js";
 import { pick, seededRandom } from "../engine/seededRandom.js";
 
@@ -336,13 +336,11 @@ describe("the reply", () => {
 
   it("carries them from presentSpreadsheet, and the workbook it shows is unchanged", async () => {
     const sheets = structuredClone(WORKBOOK);
-    const result = await executeSpreadsheet(
-      {},
-      { title: "T", sheets, sensitivity: [{ cells: ["Model!C1"], inputs: [{ cell: "Inputs!B1", values: [0.06] }] }] },
-    );
+    const args: SpreadsheetArgs = { title: "T", sheets, sensitivity: [{ cells: ["Model!C1"], inputs: [{ cell: "Inputs!B1", values: [0.06, "abc", true] }] }] };
+    const result = await executeSpreadsheet({}, args);
     assert.match(
       result.message,
-      /\nData tables asked for:\n- Data table of Model!C1 over Inputs!B1 \(the workbook is unchanged\):\n {2}- Inputs!B1 = 0\.06: Model!C1 = "high"/,
+      /\nData tables asked for:\n- Data table of Model!C1 over Inputs!B1 \(the workbook is unchanged\):\n {2}- Inputs!B1 = 0\.06: Model!C1 = "high"\n {2}- Inputs!B1 = "abc": Model!C1 = "high"\n {2}- Inputs!B1 = TRUE: Model!C1 = "high"/,
     );
     assert.deepEqual(sheets, WORKBOOK);
     assert.deepEqual(result.data?.sheets, WORKBOOK);
