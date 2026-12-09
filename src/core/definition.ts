@@ -12,6 +12,7 @@ import { CONDITIONAL_FORMATS_SCHEMA } from "./conditionalFormatSchema";
 import { CELL_NOTES_SCHEMA } from "./cellNoteSchema";
 import { VALIDATIONS_SCHEMA } from "./validationSchema";
 import { PIVOTS_SCHEMA } from "./pivotSchema";
+import { DATA_TABLES_SCHEMA } from "./dataTableSchema";
 
 export const TOOL_NAME = "presentSpreadsheet";
 
@@ -170,6 +171,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
               },
             },
             pivots: PIVOTS_SCHEMA,
+            dataTables: DATA_TABLES_SCHEMA,
           },
           required: ["name"],
         },
@@ -195,11 +197,26 @@ export const TOOL_DEFINITION: ToolDefinition = {
       edits: {
         type: "array",
         description:
-          'With path: the changes, applied in order. A cell without a sheet name is on the first sheet. Ops: {"op": "set", "cell": "Data!B2", "v": 5, "f": "0.0%", "s": {"bold": true}} (an omitted v, f or s keeps the cell\'s own; "s": null removes the style); {"op": "setRows", "cell": "Data!B2", "rows": [[{"v": 1}, null]]} (a block from that cell; null leaves a cell as it is); {"op": "clear", "range": "Data!B2:D9"}; {"op": "appendRows", "sheet": "Data", "rows": [[...]]} (from column A, below the last row holding a value); {"op": "addSheet", "name": "Q2", "rows": [[...]]}; {"op": "renameSheet", "sheet": "Old", "name": "New"} (formulas naming it are rewritten); {"op": "deleteSheet", "sheet": "Old"} (references to it become #REF!). Two edits writing the same cell, or writing and clearing it, are refused. When any edit cannot be applied, nothing is written. The reply says what changed and gives the recalculated values of the cells written and of the formula cells reading them.',
+          'With path: the changes, applied in order. A cell without a sheet name is on the first sheet. Ops: {"op": "set", "cell": "Data!B2", "v": 5, "f": "0.0%", "s": {"bold": true}} (an omitted v, f or s keeps the cell\'s own; "s": null removes the style); {"op": "setRows", "cell": "Data!B2", "rows": [[{"v": 1}, null]]} (a block from that cell; null leaves a cell as it is); {"op": "clear", "range": "Data!B2:D9"}; {"op": "appendRows", "sheet": "Data", "rows": [[...]]} (from column A, below the last row holding a value); {"op": "addSheet", "name": "Q2", "rows": [[...]]}; {"op": "renameSheet", "sheet": "Old", "name": "New"} (formulas naming it are rewritten); {"op": "deleteSheet", "sheet": "Old"} (references to it become #REF!); {"op": "insertRows", "range": "Data!5:7"} (three new rows where rows 5 to 7 were; also "deleteRows", and "insertColumns" / "deleteColumns" with columns such as "Data!B:C"): every formula on every sheet, merged cells, conditional formats and pivots follow, ranges grow or shrink, and a reference to a deleted cell becomes #REF!, as in Excel; a later edit names cells where they are after it. Two edits writing the same cell, writing and clearing it, or writing a cell and deleting its row or column, are refused. When any edit cannot be applied, nothing is written. The reply says what changed and gives the recalculated values of the cells written and of the formula cells reading them.',
         items: {
           type: "object",
           properties: {
-            op: { type: "string", enum: ["set", "setRows", "clear", "appendRows", "addSheet", "renameSheet", "deleteSheet"] },
+            op: {
+              type: "string",
+              enum: [
+                "set",
+                "setRows",
+                "clear",
+                "appendRows",
+                "addSheet",
+                "renameSheet",
+                "deleteSheet",
+                "insertRows",
+                "deleteRows",
+                "insertColumns",
+                "deleteColumns",
+              ],
+            },
             cell: { type: "string" },
             range: { type: "string" },
             sheet: { type: "string" },
@@ -241,7 +258,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
       sensitivity: {
         type: "array",
         description:
-          'Optional. What-if data tables, at most 3, as Excel\'s Data Table: the formula cells "cells" (at most 5) calculated for each value of one input cell, or for each pair of values of two input cells (a grid), e.g. [{"cells": ["Model!C1"], "inputs": [{"cell": "Inputs!B1", "values": [0.04, 0.05, 0.06]}]}]. An input cell holds a number or is blank, and takes at most 20 values. The reply lists each output\'s value for each value or pair. The workbook is not changed.',
+          'Optional. What-if data tables, at most 3, as Excel\'s Data Table: the formula cells "cells" (at most 5) calculated for each value of one input cell, or for each pair of values of two input cells (a grid), e.g. [{"cells": ["Model!C1"], "inputs": [{"cell": "Inputs!B1", "values": [0.04, 0.05, 0.06]}]}]. An input cell holds a number or is blank, and takes at most 20 values. The reply lists each output\'s value for each value or pair. The workbook is not changed; to keep a table in the sheet, give the sheet "dataTables" instead.',
         items: {
           type: "object",
           properties: {

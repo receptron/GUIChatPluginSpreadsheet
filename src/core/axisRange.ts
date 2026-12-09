@@ -6,6 +6,7 @@ import { formulaTokens } from "../engine/formulaTokens";
 import { referenceAt, type AxisPart } from "../engine/formulaReferenceSpans";
 import type { SheetAxisChange } from "../engine/referenceShift";
 import { sameSheetName } from "../engine/sheetNames";
+import { cutText } from "./cutText";
 
 /** Rows or columns named in an edit: the sheet as written (null for the first sheet), the first one, and how many. */
 export interface AxisRange {
@@ -27,14 +28,14 @@ function asSpan(written: string): string {
 export function axisRangeOf(written: string, axis: SheetAxisChange["axis"]): AxisRange | string {
   const tokens = formulaTokens(asSpan(written));
   const reference = referenceAt(tokens, 0);
-  const problem = `"${written}" is not ${axis === "row" ? "rows" : "columns"} such as ${EXAMPLES[axis]}`;
+  const problem = `"${cutText(written)}" is not ${axis === "row" ? "rows" : "columns"} such as ${EXAMPLES[axis]}`;
   if (reference === null || reference.end === null || reference.length !== tokens.length) return problem;
   const parts = [reference.start.atom, reference.end.atom];
   const along = parts.map((atom): AxisPart | undefined => (axis === "row" ? atom.row : atom.column));
   const [first, last] = along;
   if (first === undefined || last === undefined || parts.some((atom) => (axis === "row" ? atom.column : atom.row) !== undefined)) return problem;
   const sheets = [...reference.start.sheets, ...reference.end.sheets];
-  if (sheets.length > 1 && sheets.some((sheet) => !sameSheetName(sheet, sheets[0] ?? sheet))) return `"${written}" names more than one sheet`;
+  if (sheets.length > 1 && sheets.some((sheet) => !sameSheetName(sheet, sheets[0] ?? sheet))) return `"${cutText(written)}" names more than one sheet`;
   const [low, high] = [Math.min(first.index, last.index), Math.max(first.index, last.index)];
   return { sheet: sheets[0] ?? null, at: low, count: high - low + 1 };
 }

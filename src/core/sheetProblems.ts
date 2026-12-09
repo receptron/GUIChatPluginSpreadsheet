@@ -5,13 +5,9 @@
 import { isRecord } from "../engine/guards";
 import { indexToColumn } from "../engine/parser";
 import { isStorableCell, withHolesAsNull } from "./sheetGuards";
+import { cutText } from "./cutText";
 
-const MAX_SHOWN_CHARACTERS = 40;
-
-const shown = (value: string | number | boolean): string => {
-  const text = typeof value === "string" ? JSON.stringify(value) : String(value);
-  return text.length > MAX_SHOWN_CHARACTERS ? `${text.slice(0, MAX_SHOWN_CHARACTERS)}…` : text;
-};
+const shown = (value: string | number | boolean): string => cutText(typeof value === "string" ? JSON.stringify(value) : String(value));
 
 const kindOf = (value: unknown): string => {
   if (value === null) return "null";
@@ -41,5 +37,5 @@ export function sheetProblem(sheet: unknown, position: number): string | null {
   const name = sheet["name"];
   if (typeof name !== "string" || name === "") return `sheet ${position + 1} has no name`;
   const problem = dataProblem(sheet["data"]);
-  return problem === null ? null : `sheet "${name}": ${problem}`;
+  return problem === null ? null : `sheet "${cutText(name)}": ${problem}`;
 }
