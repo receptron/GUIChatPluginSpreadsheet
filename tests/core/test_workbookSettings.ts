@@ -288,15 +288,20 @@ describe("calculating under the workbook's settings", () => {
   });
 
   it("reads a conditional format's formula in the workbook's order, over the calculation's", () => {
-    const stored: SpreadsheetSheet[] = [{ name: "S", data: [[{ v: 45750 }]], settings: { dateOrder: "DMY" } }];
     const { formats } = readConditionalFormats([{ range: "A1", type: "formula", formula: '=A1=DATEVALUE("03/04/2025")', style: { bold: true } }], 1);
-    const sheets = engineSheetsOf(stored);
-    const holds = ruleTests(
-      formats,
-      { sheetName: "S", sheets, extent: { rows: 1, cols: 1 } },
-      (scratch, all) => calculateSheet(scratch, all, { skipFormatting: true, preferDDMMYYYY: false }).data,
-    );
-    assert.equal(holds(0, 0, 0), true);
+    const cases: [string, number][] = [
+      ["DMY", APRIL_3_2025],
+      ["MDY", MARCH_4_2025],
+    ];
+    cases.forEach(([dateOrder, serial]) => {
+      const sheets = engineSheetsOf([{ name: "S", data: [[{ v: serial }]], settings: { dateOrder } }]);
+      const holds = ruleTests(
+        formats,
+        { sheetName: "S", sheets, extent: { rows: 1, cols: 1 } },
+        (scratch, all) => calculateSheet(scratch, all, { skipFormatting: true, preferDDMMYYYY: dateOrder === "MDY" }).data,
+      );
+      assert.equal(holds(0, 0, 0), true, dateOrder);
+    });
   });
 
   it("reads another sheet's dates in the order the settings on the first sheet give", () => {
