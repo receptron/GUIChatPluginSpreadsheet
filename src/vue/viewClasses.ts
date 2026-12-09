@@ -35,6 +35,8 @@ export const TABLE_CLASSES = [
   "[&_td.ss-num]:text-right [&_td.ss-num]:tabular-nums",
   // A SPARKLINE chart (sparklineSvg.ts) fills its cell; its default colours follow the theme.
   "[&_td[data-sparkline]]:py-1 [&_svg.ss-sparkline]:block [&_svg.ss-sparkline]:h-5 [&_svg.ss-sparkline]:w-full [&_svg.ss-sparkline]:min-w-24 [&_svg.ss-sparkline]:overflow-hidden",
+  // In a short row the chart gives way with the text; the selectors outweigh the two above, which equal the short row's.
+  "[&_tr.ss-short-row>td[data-sparkline]]:py-[var(--ss-row-pad)] [&_tr.ss-short-row_svg.ss-sparkline]:h-[var(--ss-row-line)]",
   "[&_.ss-spark-line]:stroke-[var(--ss-spark)] [&_.ss-spark-column]:fill-[var(--ss-spark)] [&_.ss-spark-bar1]:fill-[var(--ss-spark)] [&_.ss-spark-bar2]:fill-[var(--ss-spark-2)] [&_.ss-spark-axis]:stroke-[var(--ss-muted)]",
   // An error value (errorCells.ts) reads as one, with its reason on hover; the editing and referenced highlights still win.
   "[&_td.ss-error]:bg-[var(--ss-error-bg)] [&_td.ss-error]:text-[var(--ss-error-text)] [&_td.ss-error]:font-medium [&_td.ss-error]:cursor-help",
