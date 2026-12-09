@@ -124,8 +124,10 @@ function scannedRows(html: string): TableCell[][] | null {
   return scan.tables === 1 && scan.depth <= 1 && !scan.stray && scan.rows.length > 0 ? scan.rows : null;
 }
 
-const spanOf = (cell: TableCell, name: string, limit: number): number => {
+/** `parseInt` reads a span as HTML does (`+`, digits, rest ignored); `rowspan="0"` reaches the last row. */
+const spanOf = (cell: TableCell, name: "colspan" | "rowspan", limit: number): number => {
   const span = Number.parseInt(cell.attributes.get(name) ?? "", 10);
+  if (span === 0 && name === "rowspan") return limit;
   return Number.isFinite(span) && span >= 1 ? Math.min(span, limit) : 1;
 };
 

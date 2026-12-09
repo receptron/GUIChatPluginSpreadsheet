@@ -53,6 +53,17 @@ describe("htmlTable", () => {
     );
     assert.equal(htmlTable("<table><tr><td colspan=99999>x</td></tr></table>")?.width, 1000);
     assert.equal(htmlTable("<table><tr><td colspan=0>x</td><td colspan=abc>y</td></tr></table>")?.width, 2);
+    assert.equal(htmlTable("<table><tr><td colspan=+2>x</td><td colspan=' 2foo'>y</td></tr></table>")?.width, 4);
+    const toEnd = htmlTable("<table><tr><td rowspan=0>a</td><td>b</td></tr><tr><td>c</td></tr><tr><td>d</td></tr></table>");
+    assert.deepEqual(
+      toEnd?.cells.map(({ row, col }) => [row, col]),
+      [
+        [0, 0],
+        [0, 1],
+        [1, 1],
+        [2, 1],
+      ],
+    );
   });
 
   it("reads unclosed cells and rows, and header cells, as a browser does", () => {
