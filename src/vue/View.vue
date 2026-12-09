@@ -142,8 +142,17 @@
             @mousedown="handleTableMouseDown"
             @click="handleTableClick"
             @dblclick="resetColumn($event.target)"
+            @contextmenu="openHeadingMenu"
             v-html="shownHtml"
           ></div>
+          <HeadingMenu
+            v-if="headingMenu !== null"
+            :target="headingMenu.target"
+            :place="headingMenu.place"
+            :busy="savingSheets"
+            @choose="chooseHeadingAction"
+            @close="headingMenu = null"
+          />
           <div v-if="selectionSummaryItems.length > 0" :class="SELECTION_STATUS_CLASSES" role="status">
             <span v-for="item in selectionSummaryItems" :key="item.label">
               {{ item.label }}: <span :class="SELECTION_VALUE_CLASSES">{{ item.value }}</span>
@@ -254,11 +263,13 @@ import CellEditorBar from "./CellEditorBar.vue";
 import FilterMenu from "./FilterMenu.vue";
 import { readMerges, spansRows } from "../core/mergedCells";
 import SheetTabs from "./SheetTabs.vue";
+import HeadingMenu from "./HeadingMenu.vue";
+import { headingChange, headingTargetOf, placeAfterChange, type HeadingAction, type HeadingTarget } from "./headingTarget";
 import PivotFieldEditor from "./PivotFieldEditor.vue";
 import { usePivotEditor } from "./usePivotEditor";
 import { pivotAreas, withFieldMoved, withValueFunction } from "./pivotFieldMoves";
 import { useSheetTabs } from "./useSheetTabs";
-import { withColumnWidths, withResizeHandles } from "./columnWidths";
+import { RESIZE_COLUMN_ATTRIBUTE, withColumnWidths, withResizeHandles } from "./columnWidths";
 import { useColumnResize } from "./useColumnResize";
 import {
   FILTER_COLUMN_ATTRIBUTE,
@@ -468,6 +479,7 @@ const {
   current: currentFound,
   step: stepFind,
   goOnAfter: findAfter,
+  stayAt: findStayAt,
   clear: clearFind,
 } = useFind({ texts, storedData, hiddenRows });
 
@@ -513,11 +525,13 @@ const {
   renameSheet,
   deleteSheet,
   moveSheet,
+  changeRowsOrColumns,
 } = useSheetTabs({
   resolvedSheets,
   activeSheetIndex,
   editableData,
   persistSheets,
+  latestSheets,
   beforeChange: () => {
     closeCellEditor();
     forgetColumnWidths();
@@ -534,6 +548,36 @@ function deleteTab(index: number) {
   sheetTabProblem.value = refusal(deleteSheet(index));
 }
 
+// A right-click on a row number or column letter offers inserting and deleting rows or columns (headingTarget.ts).
+const headingMenu = ref<{ target: HeadingTarget; place: { x: number; y: number } } | null>(null);
+// A heading's filter button and resize handle keep the browser's own menu: they are controls, not the heading.
+const HEADING_CONTROLS = `[${FILTER_COLUMN_ATTRIBUTE}], [${RESIZE_COLUMN_ATTRIBUTE}]`;
+function openHeadingMenu(event: MouseEvent) {
+  const element = event.target instanceof Element ? event.target : null;
+  const heading = element !== null && element.closest(HEADING_CONTROLS) === null ? element.closest("th") : null;
+  const target = heading ? headingTargetOf(heading.id, selectedRange.value) : null;
+  if (target === null) return;
+  event.preventDefault();
+  headingMenu.value = { target, place: { x: event.clientX, y: event.clientY } };
+}
+// Rows and columns move, so what the View keeps by position (the shown sort, filters, the selection) no longer points where it did;
+// the find stays on its match where that cell went.
+function chooseHeadingAction(action: HeadingAction) {
+  const menu = headingMenu.value;
+  headingMenu.value = null;
+  const sheet = sheetNames.value[activeSheetIndex.value];
+  if (menu === null || sheet === undefined) return;
+  const change = headingChange(menu.target, action, sheet);
+  const found = currentFound.value;
+  const problem = changeRowsOrColumns(change);
+  sheetTabProblem.value = refusal(problem);
+  if (problem !== null) return;
+  if (found !== null) findStayAt(placeAfterChange(found, change));
+  sortState.value = null;
+  clearFilters();
+  clearSelection();
+}
+
 // A pivot's field editor saves its entry as any edit is; an open cell editor is closed first, as the tab bar does.
 const {
   pivots,
@@ -548,6 +592,7 @@ const {
   activeSheetIndex,
   editableData,
   persistSheets,
+  latestSheets,
   // A pivot's entry is part of the workbook's shape, which no cell step can undo.
   beforeSave: () => editHistory.clear(),
 });

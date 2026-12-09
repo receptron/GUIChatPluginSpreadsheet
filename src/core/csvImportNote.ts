@@ -6,6 +6,7 @@ import type { CsvSheetData } from "./csvCells";
 import type { DecodedCsv } from "./csvDecode";
 import type { CsvOptions } from "./csvOptions";
 import { looksDecimalComma } from "./csvNumbers";
+import { cutJson, cutText } from "./cutText";
 
 const DELIMITER_NAMES: Readonly<Record<CsvDelimiter, string>> = { ",": "comma", "\t": "tab", ";": "semicolon", "|": "vertical bar" };
 
@@ -60,7 +61,7 @@ function readingSaid({ options, dataFields }: CsvLoad): string {
   const decimalComma = formatGiven ? undefined : dataFields.find(looksDecimalComma);
   if (decimalComma !== undefined) {
     sentences.push(
-      ` Fields such as ${JSON.stringify(decimalComma)} look like numbers written with a decimal comma and stayed text; give csv.decimal "," (and csv.thousands ".") to read them as numbers.`,
+      ` Fields such as ${cutJson(decimalComma)} look like numbers written with a decimal comma and stayed text; give csv.decimal "," (and csv.thousands ".") to read them as numbers.`,
     );
   }
   return sentences.join("");
@@ -71,7 +72,7 @@ export function csvLoadNote(load: CsvLoad): string {
   const { sheet, delimiter, loaded, unclosedQuoteLine, options } = load;
   const columns = Math.max(0, ...loaded.data.map((row) => row.length));
   const sentences = [
-    ` Sheet "${sheet}" was loaded from CSV (${DELIMITER_NAMES[delimiter]}-separated): ${loaded.keptRows} rows, ${columns} columns, ${rowOneSaid(options)}.`,
+    ` Sheet "${cutText(sheet)}" was loaded from CSV (${DELIMITER_NAMES[delimiter]}-separated): ${loaded.keptRows} rows, ${columns} columns, ${rowOneSaid(options)}.`,
   ];
   if (loaded.totalRows === 0) sentences.push(load.fileRows === 0 ? " The CSV was empty." : ` No rows were left: the file has only ${load.fileRows}.`);
   if (loaded.keptRows < loaded.totalRows) {
