@@ -101,7 +101,7 @@ describe("isSheetSpanReference", () => {
 });
 
 // The parts of a formula do not depend on how a reference argument is written. Rerun with PARTS_SEED=<seed>.
-const baseSeed = Number(process.env.PARTS_SEED ?? Date.now() % 1_000_000);
+const baseSeed = Number(process.env["PARTS_SEED"] ?? Date.now() % 1_000_000);
 const CALLS = ["SUM", "MAX", "IF", "CHOOSE", "COUNT", "AVERAGE"];
 const CALCULATIONS = ["A1*2", "SUM(B1:B3)", 'C1&"x"', "D1>0", "ABS(E1)"];
 const AREAS = ["A1", "B2:C3", "$D$4", "A:A", "2:3"];
@@ -119,7 +119,7 @@ describe(`formulaParts over generated calls (seed ${baseSeed})`, () => {
   it("gives the same parts whichever form each reference argument is written in", () => {
     const random = seededRandom(baseSeed);
     Array.from({ length: CASES }).forEach(() => {
-      const slots = Array.from({ length: 1 + Math.floor(random() * 4) }, () =>
+      const slots = Array.from({ length: 1 + Math.floor(random() * 4) }, (): { area: string } | { calculation: string } =>
         random() < 0.5 ? { area: pick(random, AREAS) } : { calculation: pick(random, CALCULATIONS) },
       );
       const written = (form: (area: string) => string): string =>

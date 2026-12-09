@@ -265,7 +265,7 @@ describe("styleText", () => {
     );
   });
 
-  const seed = Number(process.env.HTML_FRAGMENT_SEED ?? Date.now() % 1_000_000);
+  const seed = Number(process.env["HTML_FRAGMENT_SEED"] ?? Date.now() % 1_000_000);
   const FRAGMENTS = 5000;
   it(`reads each generated fragment as its plain writing, and as the style text written (seed ${seed})`, () => {
     const random = seededRandom(seed);

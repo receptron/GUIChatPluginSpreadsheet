@@ -138,7 +138,7 @@ const TOKENS = [
 ];
 const ROUNDS = 3000;
 const MAX_TOKENS = 8;
-const seed = Number(process.env.TABLES_GONE_SEED ?? Date.now() % 1_000_000);
+const seed = Number(process.env["TABLES_GONE_SEED"] ?? Date.now() % 1_000_000);
 
 describe(`tablesGoneWith over generated formulas (seed ${seed})`, () => {
   const tables = tablesOnSheet(BOOK, "Data");

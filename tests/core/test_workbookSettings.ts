@@ -230,10 +230,11 @@ describe("typed numbers in a locale's marks", () => {
 
   it("leave a sheet as it is under marks the formula language already reads", () => {
     const data: StorableCell[][] = [["1.234,5", "1,200"]];
-    [
+    const formats: CsvNumberFormat[] = [
       { decimal: ".", thousands: "," },
       { decimal: ".", thousands: null },
-    ].forEach((format) => {
+    ];
+    formats.forEach((format) => {
       assert.equal(readsAsFormulaMarks(format), true);
       assert.equal(withLocaleNumbers(data, format), data);
     });

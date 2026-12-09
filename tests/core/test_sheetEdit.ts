@@ -221,7 +221,7 @@ const randomWorkbook = (random: Random): SpreadsheetSheet[] => NAMES.map((name) 
 
 const THREE_D_SPAN = /'[^']*:[^']*'!/;
 
-const baseSeed = Number(process.env.SHEET_EDIT_SEED ?? Date.now() % 1_000_000);
+const baseSeed = Number(process.env["SHEET_EDIT_SEED"] ?? Date.now() % 1_000_000);
 
 describe(`sheet edits over generated workbooks (seed ${baseSeed})`, () => {
   it("a rename keeps every calculated value", () => {
