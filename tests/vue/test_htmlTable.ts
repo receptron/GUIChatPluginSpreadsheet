@@ -1,0 +1,124 @@
+// The one table of an HTML fragment, as Excel and Google Sheets put a copied range on the clipboard.
+
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { attributesOf, decodedEntities, htmlTable, shownText, styleText } from "../../src/vue/htmlTable.ts";
+import { EXCEL_FRAGMENT, SHEETS_FRAGMENT } from "./clipboardFragments.ts";
+
+const grid = (html: string): (string | null)[][] | null => {
+  const table = htmlTable(html);
+  if (!table) return null;
+  const rows = Array.from({ length: table.height }, (): (string | null)[] => Array.from({ length: table.width }, () => null));
+  table.cells.forEach(({ row, col, cell }) => {
+    const cells = rows[row];
+    if (cells) cells[col] = cell.text;
+  });
+  return rows;
+};
+
+describe("htmlTable", () => {
+  it("reads Excel's and Sheets' clipboard tables, shown text as HTML shows it", () => {
+    assert.deepEqual(grid(EXCEL_FRAGMENT), [
+      ["1/15/2025", "$1,234.57", "12.50%", "007"],
+      ["TRUE", "3", "Merged & wide", null],
+      ["line one\nline two", "=not a formula", "", "spaced out"],
+    ]);
+    assert.deepEqual(grid(SHEETS_FRAGMENT), [
+      ["1,234.57", "007"],
+      ["TRUE", "4"],
+    ]);
+  });
+
+  it("places a merged cell on its top-left place, the cells after it moved past it", () => {
+    const html = "<table><tr><td rowspan=2>a</td><td colspan=2>b</td></tr><tr><td>c</td><td>d</td></tr><tr><td>e</td></tr></table>";
+    assert.deepEqual(grid(html), [
+      ["a", "b", null],
+      [null, "c", "d"],
+      ["e", null, null],
+    ]);
+  });
+
+  it("ends a span at the last row and limits it as HTML does", () => {
+    const tall = htmlTable("<table><tr><td rowspan=99>a</td><td>b</td></tr><tr><td>c</td></tr></table>");
+    assert.deepEqual(
+      tall?.cells.map(({ row, col }) => [row, col]),
+      [
+        [0, 0],
+        [0, 1],
+        [1, 1],
+      ],
+    );
+    assert.equal(htmlTable("<table><tr><td colspan=99999>x</td></tr></table>")?.width, 1000);
+    assert.equal(htmlTable("<table><tr><td colspan=0>x</td><td colspan=abc>y</td></tr></table>")?.width, 2);
+  });
+
+  it("reads unclosed cells and rows, and header cells, as a browser does", () => {
+    assert.deepEqual(grid("<table><tr><th>h1<th>h2<tr><td>1<td>2</table>"), [
+      ["h1", "h2"],
+      ["1", "2"],
+    ]);
+    assert.deepEqual(grid("<TABLE><TD>no row</TD></TABLE>"), [["no row"]]);
+  });
+
+  it("is null for a fragment that is not one table alone", () => {
+    [
+      "",
+      "just text",
+      "<p>intro</p><table><tr><td>1</td></tr></table>",
+      "<table><tr><td>1</td></tr></table>after",
+      "<table><tr><td>1</td></tr></table><table><tr><td>2</td></tr></table>",
+      "<table><tr><td><table><tr><td>in</td></tr></table></td></tr></table>",
+      "<table></table>",
+      "<td>no table</td>",
+      "<!-- unclosed <table><tr><td>1</td></tr></table>",
+    ].forEach((html) => assert.equal(htmlTable(html), null, html));
+  });
+
+  it("ignores comments, declarations, hidden elements and white space around the table", () => {
+    const html = "<!DOCTYPE html><?xml version='1.0'?><title>t</title><style>.a{}</style><script>x()</script><!--c--> <table><tr><td>1</td></tr></table>\n";
+    assert.deepEqual(grid(html), [["1"]]);
+    assert.deepEqual(grid("<table><tr><td>1</td></tr></table><!-- left open, hiding <p>this</p>"), [["1"]]);
+  });
+
+  it("keeps an attribute value holding `>` in its tag", () => {
+    assert.deepEqual(grid(`<table><tr><td title="a>b">1</td></tr></table>`), [["1"]]);
+  });
+});
+
+describe("attributesOf", () => {
+  it("reads quoted, bare and valueless attributes, names in small letters, values decoded", () => {
+    const attributes = attributesOf(` class=xl65 X:NUM="1.5" x:str data-v='{&quot;1&quot;:2}' style="a: b"`);
+    assert.deepEqual(
+      [...attributes],
+      [
+        ["class", "xl65"],
+        ["x:num", "1.5"],
+        ["x:str", ""],
+        ["data-v", '{"1":2}'],
+        ["style", "a: b"],
+      ],
+    );
+    assert.deepEqual([...attributesOf("")], []);
+  });
+});
+
+describe("decodedEntities", () => {
+  it("writes out named and numeric references, leaving unknown or out-of-range ones", () => {
+    assert.equal(decodedEntities("a &amp; b &lt;c&gt; &quot;&apos; &nbsp;&#65;&#x42;"), `a & b <c> "'  AB`);
+    assert.equal(decodedEntities("&unknown; &#0; &#x110000; &"), "&unknown; &#0; &#x110000; &");
+  });
+});
+
+describe("shownText", () => {
+  it("collapses runs of white space, keeps line breaks, trims each line", () => {
+    assert.equal(shownText("  a \t b  \n  c  "), "a b\nc");
+    assert.equal(shownText(""), "");
+  });
+});
+
+describe("styleText", () => {
+  it("is the text of every style block", () => {
+    assert.equal(styleText("<style>.a{}</style><p><STYLE type=x>.b{}</STYLE>"), ".a{}\n.b{}");
+    assert.equal(styleText("<p>none</p>"), "");
+  });
+});

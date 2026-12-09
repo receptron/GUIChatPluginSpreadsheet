@@ -717,10 +717,12 @@ function handleSelectionCopy(event: ClipboardEvent) {
   event.preventDefault();
 }
 
-// Ctrl/Cmd+V on the card with a cell chosen pastes the clipboard's cells from there; a text field keeps its own paste.
+// Ctrl/Cmd+V on the card with a cell chosen pastes the clipboard's cells from there, from the table Excel and Sheets put
+// in its HTML when there is one; a text field keeps its own paste.
 function handleCellPaste(event: ClipboardEvent) {
   if (isEditableTarget(event.target) || !miniEditorOpen.value) return;
-  if (pasteBlock(event.clipboardData?.getData("text/plain") ?? "")) event.preventDefault();
+  const clipboard = event.clipboardData;
+  if (pasteBlock(clipboard?.getData("text/plain") ?? "", clipboard?.getData("text/html") ?? "")) event.preventDefault();
 }
 
 // Ctrl/Cmd+D and Ctrl/Cmd+R fill on the card, not the browser's bookmark and reload, while a cell is chosen.

@@ -1,0 +1,142 @@
+// The cells of a table Excel or Google Sheets put on the clipboard, read from what the HTML carries beyond the shown
+// text: Excel's raw number (`x:num`), logical (`x:bool`) and text (`x:str`) and its number format (`mso-number-format`,
+// in the cell's class or its own style); Sheets' `data-sheets-value` and `data-sheets-numberformat`. A cell carrying
+// none is read as the text paste reads its field. Formulas paste as their values. Pure.
+
+import { csvFieldValue, csvTextValue } from "../core/csvCells";
+import type { SpreadsheetCellValue } from "../core/types";
+import { isRecord } from "../engine/guards";
+import { htmlTable, styleText, type TableCell } from "./htmlTable";
+
+/** A pasted cell's value, a number with the format it was shown in, or null for an empty cell. */
+export type PastedValue = SpreadsheetCellValue | { v: number; f: string } | null;
+
+/** A pasted block's cells, and how many it covers; no cells when it covers more than the paste takes. */
+export interface PastedBlock {
+  rows: PastedValue[][];
+  cellCount: number;
+}
+
+// Sheets' value types in `data-sheets-value`: its "1" names which key holds the value.
+const SHEETS_TEXT = 2;
+const SHEETS_NUMBER = 3;
+const SHEETS_LOGICAL = 4;
+const TEXT_FORMAT = "@";
+const GENERAL = "general";
+const CSS_ESCAPE = /\\(?:([\da-fA-F]{1,6})\s?|(.))/g;
+const HEX = 16;
+const CLASS_RULE = /\.([\w-]+)[^{}]*\{([^}]*)\}/g;
+const NUMBER_FORMAT = /mso-number-format\s*:\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|([^;]+))/i;
+
+// Excel's named formats as it writes them in `mso-number-format`, as the codes they stand for.
+const NAMED_FORMATS: Readonly<Record<string, string>> = {
+  "short date": "m/d/yyyy",
+  "medium date": "dd-mmm-yy",
+  "long date": "dddd, mmmm dd, yyyy",
+  "general date": "m/d/yyyy h:mm",
+  "short time": "h:mm",
+  "medium time": "hh:mm AM/PM",
+  "long time": "h:mm:ss AM/PM",
+  percent: "0.00%",
+  fixed: "0.00",
+  standard: "#,##0.00",
+  scientific: "0.00E+00",
+};
+
+/** CSS text with its escapes written out (`\0022` is `"`, `\,` is `,`). */
+export function cssUnescaped(text: string): string {
+  return text.replace(CSS_ESCAPE, (_, hex: string | undefined, char: string | undefined) =>
+    hex === undefined ? (char ?? "") : String.fromCodePoint(Number.parseInt(hex, HEX)),
+  );
+}
+
+/** The format code a `mso-number-format` declaration names, null for General or none. */
+export function msoNumberFormat(css: string): string | null {
+  const [, double, single, bare] = css.match(NUMBER_FORMAT) ?? [];
+  const written = double ?? single ?? bare;
+  if (written === undefined) return null;
+  const format = cssUnescaped(written.trim());
+  if (format === "" || format.toLowerCase() === GENERAL) return null;
+  return NAMED_FORMATS[format.toLowerCase()] ?? format;
+}
+
+/** Each class's number format in a `<style>` block's rules. */
+export function classFormats(css: string): Map<string, string> {
+  return new Map(
+    [...css.matchAll(CLASS_RULE)].flatMap(([, name = "", body = ""]): [string, string][] => {
+      const format = msoNumberFormat(body);
+      return format === null ? [] : [[name, format]];
+    }),
+  );
+}
+
+/** The cell's number format: its own style's, else its last class's that names one. */
+function formatOf(cell: TableCell, formats: ReadonlyMap<string, string>): string | null {
+  const own = msoNumberFormat(cell.attributes.get("style") ?? "");
+  if (own !== null) return own;
+  const sheets = jsonRecord(cell.attributes.get("data-sheets-numberformat"))?.["2"];
+  if (typeof sheets === "string" && sheets !== "" && sheets.toLowerCase() !== GENERAL) return sheets;
+  const classes = (cell.attributes.get("class") ?? "").split(/\s+/);
+  return classes.reduce<string | null>((found, name) => formats.get(name) ?? found, null);
+}
+
+function jsonRecord(text: string | undefined): Record<string, unknown> | null {
+  if (text === undefined) return null;
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return isRecord(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The value Sheets wrote for the cell, undefined when it wrote none it names. */
+function sheetsValue(cell: TableCell): SpreadsheetCellValue | null | undefined {
+  const written = jsonRecord(cell.attributes.get("data-sheets-value"));
+  const value = written?.[String(written["1"])];
+  if (written?.["1"] === SHEETS_NUMBER && typeof value === "number" && Number.isFinite(value)) return value;
+  if (written?.["1"] === SHEETS_TEXT && typeof value === "string") return csvTextValue(value);
+  if (written?.["1"] === SHEETS_LOGICAL && (typeof value === "number" || typeof value === "boolean")) return Boolean(value);
+  return undefined;
+}
+
+const plainNumber = (text: string): number | undefined => {
+  const value = text.trim() === "" ? Number.NaN : Number(text);
+  return Number.isFinite(value) ? value : undefined;
+};
+
+/** The value Excel wrote for the cell, undefined when it wrote none. */
+function excelValue(cell: TableCell): SpreadsheetCellValue | null | undefined {
+  const { attributes, text } = cell;
+  const logical = attributes.get("x:bool")?.toUpperCase();
+  if (logical === "TRUE" || logical === "FALSE") return logical === "TRUE";
+  const number = attributes.get("x:num");
+  if (number !== undefined) return plainNumber(number === "" ? text : number);
+  const str = attributes.get("x:str");
+  return str === undefined ? undefined : csvTextValue(str === "" ? text : str);
+}
+
+/** The value a cell pastes: what Sheets or Excel wrote, else its shown text read as the text paste reads it; a number
+ *  shown in a format other than General carries it; a cell formatted as text keeps its shown text. */
+export function pastedValueOf(cell: TableCell, formats: ReadonlyMap<string, string>): PastedValue {
+  const format = formatOf(cell, formats);
+  if (format === TEXT_FORMAT) return csvTextValue(cell.text);
+  const value = sheetsValue(cell) ?? excelValue(cell) ?? csvFieldValue(cell.text);
+  return typeof value === "number" && format !== null ? { v: value, f: format } : value;
+}
+
+/** The block a clipboard's HTML pastes, or null when it holds no table alone; its cells are left out when the block
+ *  covers more than `maxCells`. */
+export function clipboardBlock(html: string, maxCells: number): PastedBlock | null {
+  const table = htmlTable(html);
+  if (table === null) return null;
+  const cellCount = table.width * table.height;
+  if (cellCount > maxCells) return { rows: [], cellCount };
+  const formats = classFormats(styleText(html));
+  const rows = Array.from({ length: table.height }, (): PastedValue[] => Array.from({ length: table.width }, () => null));
+  table.cells.forEach(({ row, col, cell }) => {
+    const cells = rows[row];
+    if (cells) cells[col] = pastedValueOf(cell, formats);
+  });
+  return { rows, cellCount };
+}

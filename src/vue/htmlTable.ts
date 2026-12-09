@@ -1,0 +1,173 @@
+// The one table of an HTML fragment, as Excel and Google Sheets put a copied range on the clipboard: each cell's
+// attributes and shown text, placed on a grid where a merged cell (`colspan` / `rowspan`) takes its top-left place.
+// A fragment holding anything else to show — text outside the table, a second or nested table — is no table. Pure.
+
+// A comment (one left open runs to the end, as a browser reads it), a declaration (`<!DOCTYPE>`, `<![endif]>`), a
+// processing instruction, a tag (quoted attribute values may hold `>`), a run of text, or a stray `<`.
+const TOKEN = /<!--[\s\S]*?(?:-->|$)|<![^>]*>|<\?[^>]*>|<(\/?)([A-Za-z][^\s/>]*)((?:[^>"']|"[^"]*"|'[^']*')*)>|[^<]+|</g;
+const ATTRIBUTE = /([^\s=/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
+// Elements whose text is never shown.
+const HIDDEN = new Set(["style", "script", "title", "xml", "template"]);
+const CELL = new Set(["td", "th"]);
+// The HTML standard's limits on a span.
+const MAX_COLSPAN = 1000;
+const MAX_ROWSPAN = 65534;
+const ENTITIES: Readonly<Record<string, string>> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+const ENTITY = /&(?:#(\d{1,7})|#[xX]([\da-fA-F]{1,6})|([A-Za-z]+));/g;
+const HEX = 16;
+const LARGEST_CODE_POINT = 0x10ffff;
+
+export interface TableCell {
+  attributes: ReadonlyMap<string, string>;
+  text: string;
+}
+
+export interface PlacedCell {
+  row: number;
+  col: number;
+  cell: TableCell;
+}
+
+/** The table's cells on its grid, and the grid's size. */
+export interface HtmlTable {
+  cells: PlacedCell[];
+  width: number;
+  height: number;
+}
+
+const codePointText = (code: number, entity: string): string => (code > 0 && code <= LARGEST_CODE_POINT ? String.fromCodePoint(code) : entity);
+
+/** `text` with its character references written out; an unknown one is left as written. */
+export function decodedEntities(text: string): string {
+  return text.replace(ENTITY, (entity, decimal: string | undefined, hex: string | undefined, name: string | undefined) => {
+    if (decimal !== undefined) return codePointText(Number(decimal), entity);
+    if (hex !== undefined) return codePointText(Number.parseInt(hex, HEX), entity);
+    return ENTITIES[(name ?? "").toLowerCase()] ?? entity;
+  });
+}
+
+/** A tag's attributes, names in small letters, values decoded; an attribute written bare has the empty value. */
+export function attributesOf(source: string): Map<string, string> {
+  return new Map(
+    [...source.matchAll(ATTRIBUTE)].map(([, name = "", double, single, bare]): [string, string] => [
+      name.toLowerCase(),
+      decodedEntities(double ?? single ?? bare ?? ""),
+    ]),
+  );
+}
+
+/** Shown text as HTML shows it: runs of white space one space, a line break kept, the ends trimmed. */
+export const shownText = (raw: string): string =>
+  raw
+    .split("\n")
+    .map((line) => line.replace(/[ \t\r\f]+/g, " ").trim())
+    .join("\n");
+
+interface Scan {
+  rows: TableCell[][];
+  open: { attributes: Map<string, string>; parts: string[] } | null;
+  tables: number;
+  depth: number;
+  hidden: string | null;
+  stray: boolean;
+}
+
+function closeCell(scan: Scan): void {
+  if (!scan.open) return;
+  scan.rows[scan.rows.length - 1]?.push({ attributes: scan.open.attributes, text: shownText(scan.open.parts.join("")) });
+  scan.open = null;
+}
+
+function openTag(scan: Scan, name: string, attributeSource: string): void {
+  if (HIDDEN.has(name)) scan.hidden = name;
+  else if (name === "table") {
+    scan.tables += 1;
+    scan.depth += 1;
+  } else if (scan.depth === 1 && name === "tr") {
+    closeCell(scan);
+    scan.rows.push([]);
+  } else if (scan.depth === 1 && CELL.has(name)) {
+    closeCell(scan);
+    if (scan.rows.length === 0) scan.rows.push([]);
+    scan.open = { attributes: attributesOf(attributeSource), parts: [] };
+  } else if (name === "br") scan.open?.parts.push("\n");
+}
+
+function closeTag(scan: Scan, name: string): void {
+  if (scan.hidden === name) scan.hidden = null;
+  else if (name === "table") {
+    closeCell(scan);
+    scan.depth -= 1;
+  } else if (name === "tr" || CELL.has(name)) closeCell(scan);
+}
+
+function textRun(scan: Scan, text: string): void {
+  if (scan.hidden !== null) return;
+  if (scan.open) scan.open.parts.push(decodedEntities(text.replace(/[\r\n]/g, " ")));
+  else if (decodedEntities(text).trim() !== "") scan.stray = true;
+}
+
+/** The rows of the fragment's table, or null when it does not hold exactly one table and nothing else to show. */
+function scannedRows(html: string): TableCell[][] | null {
+  const scan: Scan = { rows: [], open: null, tables: 0, depth: 0, hidden: null, stray: false };
+  [...html.matchAll(TOKEN)].forEach(([token, closing, tagName, attributeSource = ""]) => {
+    if (tagName !== undefined) (closing ? closeTag : openTag)(scan, tagName.toLowerCase(), attributeSource);
+    else if (!token.startsWith("<") || token === "<") textRun(scan, token);
+  });
+  closeCell(scan);
+  return scan.tables === 1 && scan.depth <= 1 && !scan.stray && scan.rows.length > 0 ? scan.rows : null;
+}
+
+const spanOf = (cell: TableCell, name: string, limit: number): number => {
+  const span = Number.parseInt(cell.attributes.get(name) ?? "", 10);
+  return Number.isFinite(span) && span >= 1 ? Math.min(span, limit) : 1;
+};
+
+/** A merged cell's place reaching past its own row: rows `top` to before `bottom`, columns `left` to before `right`. */
+interface Span {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+/** The first column from `col` on `row` that no earlier row's span covers. */
+function freeColumn(spans: readonly Span[], row: number, col: number): number {
+  const covering = spans.find((span) => span.top <= row && row < span.bottom && span.left <= col && col < span.right);
+  return covering ? freeColumn(spans, row, covering.right) : col;
+}
+
+/** Places one row's cells, each in the first column from the last one's end that no span covers, noting the spans that
+ *  reach below; answers where the row ends. */
+function placeRow(cellsOfRow: readonly TableCell[], row: number, rowCount: number, spans: Span[], cells: PlacedCell[]): number {
+  return cellsOfRow.reduce((rowEnd, cell) => {
+    const col = freeColumn(spans, row, rowEnd);
+    const right = col + spanOf(cell, "colspan", MAX_COLSPAN);
+    const bottom = row + Math.min(spanOf(cell, "rowspan", MAX_ROWSPAN), rowCount - row);
+    cells.push({ row, col, cell });
+    if (bottom > row + 1) spans.push({ top: row, bottom, left: col, right });
+    return right;
+  }, 0);
+}
+
+/** The rows' cells placed on a grid, a span reaching past the last row ending there. */
+function placed(rows: readonly TableCell[][]): HtmlTable {
+  const spans: Span[] = [];
+  const cells: PlacedCell[] = [];
+  const width = rows.reduce((widest, cellsOfRow, row) => {
+    spans.splice(0, spans.length, ...spans.filter((span) => span.bottom > row));
+    return Math.max(widest, placeRow(cellsOfRow, row, rows.length, spans, cells));
+  }, 0);
+  return { cells, width, height: rows.length };
+}
+
+/** The fragment's one table on its grid, or null when the fragment is not one table alone. */
+export function htmlTable(html: string): HtmlTable | null {
+  const rows = scannedRows(html);
+  return rows === null ? null : placed(rows);
+}
+
+/** The text of the fragment's `<style>` blocks, where Excel names each class's number format. */
+export function styleText(html: string): string {
+  return [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)].map(([, css = ""]) => css).join("\n");
+}

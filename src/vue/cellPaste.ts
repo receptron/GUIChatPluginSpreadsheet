@@ -1,6 +1,7 @@
-// A block of cells pasted from the clipboard's tab-separated text, the way Excel and Sheets put a copied
-// range on it: one line per row, cells split by tabs, a cell holding a tab, line break or quote in quotes.
-// Each field is read as a CSV field is (a number, TRUE/FALSE, a formula, else text). Pure.
+// A block of cells pasted from the clipboard, the way Excel and Sheets put a copied range on it: the table in its HTML
+// when it holds one (clipboardCells.ts), else its tab-separated text: one line per row, cells split by tabs, a cell
+// holding a tab, line break or quote in quotes, each field read as a CSV field is (a number, TRUE/FALSE, a formula,
+// else text). Pure.
 
 import { csvFieldValue } from "../core/csvCells";
 import { MAX_CSV_CELLS } from "../core/csvImport";
@@ -8,6 +9,7 @@ import { parseCsv } from "../core/csvParse";
 import type { SpreadsheetCellValue, StorableCell } from "../core/types";
 import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import type { CellWrite } from "./cellBlocks";
+import { clipboardBlock, type PastedBlock, type PastedValue } from "./clipboardCells";
 import type { CellCoord } from "./sheetHeadings";
 
 /** The most cells one paste writes, the limit a CSV loads under. */
@@ -26,15 +28,25 @@ export function pastedValues(text: string): (SpreadsheetCellValue | null)[][] {
 /** How many cells the block covers: its rows by its widest row. */
 export const blockCellCount = (rows: readonly (readonly unknown[])[]): number => rows.length * widthOf(rows);
 
+/** The block the clipboard pastes: the table of its HTML when it holds one alone, else its text. */
+export function pastedBlock(text: string, html: string): PastedBlock {
+  const table = html === "" ? null : clipboardBlock(html, MAX_PASTE_CELLS);
+  if (table !== null) return table;
+  const rows = pastedValues(text);
+  return { rows, cellCount: blockCellCount(rows) };
+}
+
 /** The format and style of the cell a paste replaces, which a text paste keeps, as Excel keeps them. */
 function keptLook(replaced: StorableCell | undefined): { f?: string; s?: unknown } {
   if (typeof replaced !== "object" || replaced === null) return {};
   return { ...(replaced.f !== undefined && { f: replaced.f }), ...(replaced.s !== undefined && { s: replaced.s }) };
 }
 
-/** What a pasted value leaves in the cell it replaces: the value with that cell's look; an empty field leaves the look alone. */
-export function pastedCell(replaced: StorableCell | undefined, value: SpreadsheetCellValue | null): StorableCell {
+/** What a pasted value leaves in the cell it replaces: the value with that cell's look, a number shown in a format taking
+ *  that format; an empty field leaves the look alone. */
+export function pastedCell(replaced: StorableCell | undefined, value: PastedValue): StorableCell {
   const look = keptLook(replaced);
+  if (typeof value === "object" && value !== null) return { ...look, ...value };
   if (value !== null) return { v: value, ...look };
   return Object.keys(look).length === 0 ? null : look;
 }
@@ -52,7 +64,7 @@ export function shownRowsFrom(first: number, count: number, hidden: ReadonlySet<
  *  of a filtered range leaves the hidden rows out; cells past the grid's edge are left out. */
 export function pasteWrites(
   data: readonly (readonly StorableCell[])[],
-  values: readonly (readonly (SpreadsheetCellValue | null)[])[],
+  values: readonly (readonly PastedValue[])[],
   at: CellCoord,
   hidden: ReadonlySet<number> = new Set(),
 ): CellWrite[] {

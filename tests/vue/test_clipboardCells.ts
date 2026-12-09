@@ -1,0 +1,108 @@
+// The cells of a table Excel or Google Sheets put on the clipboard.
+
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { classFormats, clipboardBlock, cssUnescaped, msoNumberFormat, pastedValueOf } from "../../src/vue/clipboardCells.ts";
+import { EXCEL_FRAGMENT, SHEETS_FRAGMENT } from "./clipboardFragments.ts";
+
+const LIMIT = 1000;
+const cell = (attributes: Record<string, string>, text: string) => ({ attributes: new Map(Object.entries(attributes)), text });
+const NO_CLASSES = new Map<string, string>();
+
+describe("clipboardBlock", () => {
+  it("pastes Excel's raw numbers in their formats, logicals, text kept as text, merged and empty cells", () => {
+    assert.deepEqual(clipboardBlock(EXCEL_FRAGMENT, LIMIT), {
+      rows: [
+        [{ v: 45672, f: "m/d/yyyy" }, { v: 1234.5678, f: '"$"#,##0.00' }, { v: 0.125, f: "0.00%" }, "007"],
+        [true, 3, "Merged & wide", null],
+        ["line one\nline two", '="=not a formula"', null, "spaced out"],
+      ],
+      cellCount: 12,
+    });
+  });
+
+  it("pastes Sheets' values in their formats, text kept as text, a formula as its value", () => {
+    assert.deepEqual(clipboardBlock(SHEETS_FRAGMENT, LIMIT), {
+      rows: [
+        [{ v: 1234.5678, f: "#,##0.00" }, "007"],
+        [true, 4],
+      ],
+      cellCount: 4,
+    });
+  });
+
+  it("reads a plain web table's text as the text paste reads it", () => {
+    assert.deepEqual(clipboardBlock("<table><tr><td>1.5</td><td>TRUE</td><td>=A1</td><td>x</td></tr></table>", LIMIT)?.rows, [[1.5, true, "=A1", "x"]]);
+  });
+
+  it("counts a block larger than the paste takes without laying out its cells", () => {
+    assert.deepEqual(clipboardBlock("<table><tr><td colspan=1000>a</td></tr><tr><td>b</td></tr></table>", LIMIT), { rows: [], cellCount: 2000 });
+  });
+
+  it("is null for HTML that is not one table alone", () => {
+    assert.equal(clipboardBlock("<p>text</p>", LIMIT), null);
+    assert.equal(clipboardBlock("", LIMIT), null);
+  });
+});
+
+describe("pastedValueOf", () => {
+  it("falls back to the shown text when a raw value is missing or unreadable", () => {
+    assert.equal(pastedValueOf(cell({ "x:num": "abc" }, "12"), NO_CLASSES), 12);
+    assert.equal(pastedValueOf(cell({ "x:num": "" }, ""), NO_CLASSES), null);
+    assert.equal(pastedValueOf(cell({ "x:bool": "maybe" }, "word"), NO_CLASSES), "word");
+    assert.equal(pastedValueOf(cell({ "data-sheets-value": "{not json" }, "7"), NO_CLASSES), 7);
+    assert.equal(pastedValueOf(cell({ "data-sheets-value": "[1,2]" }, "x"), NO_CLASSES), "x");
+    assert.equal(pastedValueOf(cell({ "data-sheets-value": '{"1":3,"3":"12"}' }, "y"), NO_CLASSES), "y");
+    assert.equal(pastedValueOf(cell({ "data-sheets-value": '{"1":9}' }, "z"), NO_CLASSES), "z");
+  });
+
+  it("reads Excel's logicals and Sheets' logicals written as numbers or booleans", () => {
+    assert.equal(pastedValueOf(cell({ "x:bool": "false" }, "FALSE"), NO_CLASSES), false);
+    assert.equal(pastedValueOf(cell({ "data-sheets-value": '{"1":4,"4":0}' }, "FALSE"), NO_CLASSES), false);
+    assert.equal(pastedValueOf(cell({ "data-sheets-value": '{"1":4,"4":true}' }, "TRUE"), NO_CLASSES), true);
+  });
+
+  it("takes the cell's own style over its class, and its last class naming a format", () => {
+    const classes = new Map([
+      ["a", "0.0"],
+      ["b", "0.000"],
+    ]);
+    assert.deepEqual(pastedValueOf(cell({ "x:num": "1", class: "a b" }, "1"), classes), { v: 1, f: "0.000" });
+    assert.deepEqual(pastedValueOf(cell({ "x:num": "1", class: "a", style: "mso-number-format:Fixed" }, "1"), classes), { v: 1, f: "0.00" });
+    assert.deepEqual(pastedValueOf(cell({ "x:num": "1", class: "zz" }, "1"), classes), 1);
+  });
+
+  it("keeps a format off what is not a number, and a cell formatted as text as its shown text", () => {
+    assert.equal(pastedValueOf(cell({ style: "mso-number-format:Percent" }, "n/a"), NO_CLASSES), "n/a");
+    assert.equal(pastedValueOf(cell({ "x:num": "5", style: 'mso-number-format:"\\@"' }, "005"), NO_CLASSES), "005");
+    assert.equal(pastedValueOf(cell({ "data-sheets-numberformat": '{"1":1,"2":"General"}', "x:num": "5" }, "5"), NO_CLASSES), 5);
+  });
+});
+
+describe("msoNumberFormat", () => {
+  it("reads quoted, single-quoted and bare formats, escapes decoded, Excel's named formats as codes", () => {
+    assert.equal(msoNumberFormat('mso-number-format:"\\#\\,\\#\\#0\\.00"'), "#,##0.00");
+    assert.equal(msoNumberFormat("mso-number-format:'0\\.0%'"), "0.0%");
+    assert.equal(msoNumberFormat("color:red; MSO-NUMBER-FORMAT: Short Date ; x:y"), "m/d/yyyy");
+    assert.equal(msoNumberFormat('mso-number-format:"Long Time"'), "h:mm:ss AM/PM");
+  });
+
+  it("is null for General, an empty format, or none", () => {
+    ["mso-number-format:General", 'mso-number-format:""', "color:red", ""].forEach((css) => assert.equal(msoNumberFormat(css), null, css));
+  });
+});
+
+describe("classFormats", () => {
+  it("maps each class rule naming a format, skipping element rules and General", () => {
+    const css = `table {mso-displayed-decimal-separator:"\\.";} .xl65 {mso-number-format:"0\\.00";} .xl66 {color:red;} .xl67 {mso-number-format:General;}`;
+    assert.deepEqual([...classFormats(css)], [["xl65", "0.00"]]);
+    assert.deepEqual([...classFormats("")], []);
+  });
+});
+
+describe("cssUnescaped", () => {
+  it("writes out hex escapes with their optional space, and escaped characters", () => {
+    assert.equal(cssUnescaped("\\0022$\\0022 x\\,y\\\\"), '"$"x,y\\');
+    assert.equal(cssUnescaped("\\22 a"), '"a');
+  });
+});
