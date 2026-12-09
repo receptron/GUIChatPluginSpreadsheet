@@ -83,6 +83,17 @@ describe("protectedSheet", () => {
       `<row r="1"><c:metadata r="A1" s="1"/><cx r="B1" s="1"/></row><rowBreaks><brk id="2"/></rowBreaks>`,
     );
     assert.equal(opened(lookalikes)?.sheet.protection, true);
+    const offGrid = worksheet(
+      `<sheetProtection sheet="1"/>`,
+      `<row r="1"><c r="XFD1" s="0"/><c s="1"/><c r="XFE1" s="1"/></row><row r="1048577"><c r="A1048577" s="1"/></row>`,
+    );
+    assert.equal(opened(offGrid)?.sheet.protection, true);
+  });
+
+  it("reads attributes quoted with single quotes, as XML allows", () => {
+    const xml = worksheet(`<sheetProtection sheet='1' insertRows = '0'/>`, `<row r='1'><c r='B1' s='1'/></row>`);
+    assert.deepEqual(opened(xml)?.sheet.protection, { unlocked: ["B1"], allow: ["insertRows"] });
+    assert.deepEqual(unlockedFormats(`<cellXfs><xf applyProtection='1'><protection locked='0'/></xf></cellXfs>`), [true]);
   });
 
   it("unlocks a column styled unlocked, except a cell or a formatted row that is locked", () => {

@@ -2,7 +2,7 @@
 // in styles.xml, read back as the sheet's `protection`. SheetJS reads neither, so the package's markup is read.
 // Pure: the parts come through `partText`.
 
-import { EXCEL_COLUMNS } from "../engine/excelGrid";
+import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import { parseSingleCellRef } from "../engine/formulaRefs";
 import { attributesOf, isOn, partName, worksheetParts } from "./xlsxDataTableImport";
 import { overlaid, unlockedRanges, type CellLocks, type Run, type Span } from "./xlsxUnlockedRanges";
@@ -66,9 +66,11 @@ interface WrittenRow {
 }
 
 /** A cell's or row's place: after the last one when it has no `r`, as Excel reads a file without them; its own
- *  when `r` reads; null when `r` does not read, so it is left out and stays locked. */
-const placeOf = (written: string | undefined, read: (text: string) => number | null, last: number): number | null =>
-  written === undefined ? last + 1 : read(written);
+ *  when `r` reads; null when `r` does not read or the place is past Excel's grid, so it is left out and stays locked. */
+function placeOf(written: string | undefined, read: (text: string) => number | null, last: number, limit: number): number | null {
+  const place = written === undefined ? last + 1 : read(written);
+  return place !== null && place < limit ? place : null;
+}
 
 const rowNumber = (text: string): number | null => {
   const row = Number(text);
@@ -81,7 +83,7 @@ const columnOf = (text: string): number | null => parseSingleCellRef(text)?.col 
 function rowCells(inner: string): WrittenRow["cells"] {
   const placed = tagsOf(inner, "c").reduce<{ cells: WrittenRow["cells"]; last: number }>(
     (walk, cell) => {
-      const col = placeOf(cell.get("r"), columnOf, walk.last);
+      const col = placeOf(cell.get("r"), columnOf, walk.last, EXCEL_COLUMNS);
       if (col === null) return walk;
       walk.cells.push({ col, format: cell.get("s") });
       return { cells: walk.cells, last: col };
@@ -97,7 +99,7 @@ function writtenRows(sheetXml: string): WrittenRow[] {
   return rows.reduce<{ rows: WrittenRow[]; last: number }>(
     (walk, [, tag = "", inner = ""]) => {
       const attributes = attributesOf(tag);
-      const row = placeOf(attributes.get("r"), rowNumber, walk.last);
+      const row = placeOf(attributes.get("r"), rowNumber, walk.last, EXCEL_ROWS);
       if (row === null) return walk;
       walk.rows.push({ row, attributes, cells: rowCells(inner) });
       return { rows: walk.rows, last: row };

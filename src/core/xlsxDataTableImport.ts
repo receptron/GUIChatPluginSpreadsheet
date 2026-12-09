@@ -29,9 +29,12 @@ const decoded = (text: string): string =>
     digits === undefined ? (ENTITIES[entity] ?? entity) : referenced(entity, digits),
   );
 
-/** An element's attributes by name, a namespace prefix dropped (`r:id` is `id`). */
+/** An element's attributes by name, a namespace prefix dropped (`r:id` is `id`); XML quotes a value with " or '. */
 export function attributesOf(tag: string): Map<string, string> {
-  const pairs = [...tag.matchAll(/([\w:]+)="([^"]*)"/g)].map(([, name = "", value = ""]): [string, string] => [name.replace(/^\w+:/, ""), decoded(value)]);
+  const pairs = [...tag.matchAll(/([\w:]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map(([, name = "", doubled, single]): [string, string] => [
+    name.replace(/^\w+:/, ""),
+    decoded(doubled ?? single ?? ""),
+  ]);
   return new Map(pairs);
 }
 
