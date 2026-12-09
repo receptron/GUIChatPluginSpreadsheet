@@ -99,12 +99,19 @@ describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
   });
 
   it("refuses a 3-D reference no function reads, where this engine's error is its own, and keeps one a function reads", () => {
-    ["=Jan:Mar!A1", "=Jan:Mar!A1+1", "=INDEX(Jan:Mar!A1:A2,1)", "='Jan:Mar'!A1:B2", "=(Jan:Mar!A1)", "=SUM(A1)+Jan:Mar!B2"].forEach((formula) =>
-      assert.equal(excelStoredFormula(formula), null, formula),
-    );
+    [
+      "=Jan:Mar!A1",
+      "=Jan:Mar!A1+1",
+      "=INDEX(Jan:Mar!A1:A2,1)",
+      "='Jan:Mar'!A1:B2",
+      "=(Jan:Mar!A1)",
+      "=SUM(A1)+Jan:Mar!B2",
+      '=CONCAT(FALSE:Sheet2!E2,"@")',
+    ].forEach((formula) => assert.equal(excelStoredFormula(formula), null, formula));
     ["=SUM(Jan:Mar!A1)", "=MAX(Jan:Mar!A1:B2)", "=SUM(IF(TRUE,Jan:Mar!A1,0))", "=SUM(CHOOSE(1,Jan:Mar!A1,B1))", "=Jan!A1+1"].forEach((formula) =>
       assert.equal(excelStoredFormula(formula), formula.slice(1), formula),
     );
+    assert.equal(excelStoredFormula("=STDEV.S(Jan:Mar!A1:B2)"), "_xlfn.STDEV.S(Jan:Mar!A1:B2)");
   });
 
   it("keeps references, sheet names, ranges and literals as written", () => {

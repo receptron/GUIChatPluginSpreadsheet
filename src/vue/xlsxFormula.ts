@@ -8,6 +8,7 @@ import { parseExcelFormula } from "./excelFormulaParser";
 import { printExcelFormula } from "./excelFormulaPrinter";
 import { withReferencesAbsolute } from "./excelAbsoluteReferences";
 import { readsEverySpan } from "../engine/threeDReferences";
+import { importedFormula } from "../core/xlsxFormulaImport";
 
 // Excel's specification limit on the characters of a formula.
 export const EXCEL_MAX_FORMULA_LENGTH = 8192;
@@ -16,6 +17,15 @@ export const EXCEL_MAX_FORMULA_LENGTH = 8192;
 export interface StoredFormulaOptions {
   definedNames?: ReadonlySet<string>;
   absoluteReferences?: boolean;
+}
+
+const NO_NAMES: ReadonlySet<string> = new Set();
+
+/** Whether every 3-D reference in `stored` is read by a function, as this engine reads the file's text back: a sheet
+ *  name the printer quotes (`'FALSE:Sheet2'!E2`) can make a span where the formula written had none. */
+function readsEverySpanAsStored(stored: string): boolean {
+  const read = importedFormula(stored, NO_NAMES);
+  return "formula" in read && readsEverySpan(read.formula.slice(1));
 }
 
 /**
@@ -31,7 +41,7 @@ export function excelStoredFormula(formula: string, { definedNames, absoluteRefe
     const parsed = parseExcelFormula(body);
     const safe = parsed !== null && isExcelSafe(parsed, definedNames) ? parsed : null;
     const stored = safe === null ? null : printExcelFormula(absoluteReferences ? withReferencesAbsolute(safe) : safe);
-    return stored !== null && stored.length <= EXCEL_MAX_FORMULA_LENGTH ? stored : null;
+    return stored !== null && stored.length <= EXCEL_MAX_FORMULA_LENGTH && readsEverySpanAsStored(stored) ? stored : null;
   } catch (error) {
     // A tree nested deep enough to overflow the stack is far past Excel's limits.
     if (error instanceof RangeError) return null;
