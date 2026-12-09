@@ -33,8 +33,8 @@ export function useEditHistory({ editableData, persistSheets, afterStep }: EditH
     history.value = EMPTY_HISTORY;
   };
 
-  /** Records the edit from `before` to `after`. One that changed the workbook's shape, or whose sheets
-   *  could not be read, cannot be undone, and clears the history. */
+  /** Records the edit from `before` to `after`. One that changed the workbook's shape other than by
+   *  adding rows and cells past the end, or whose sheets could not be read, cannot be undone, and clears the history. */
   function record(before: readonly SpreadsheetSheet[] | null, after: readonly SpreadsheetSheet[] | null): void {
     const changes = before && after ? cellChanges(before, after) : null;
     history.value = changes === null ? EMPTY_HISTORY : withEdit(history.value, changes);
