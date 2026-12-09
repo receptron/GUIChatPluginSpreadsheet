@@ -24,14 +24,15 @@ function referenced(entity: string, digits: string): string {
   return Number.isInteger(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : entity;
 }
 
-const decoded = (text: string): string =>
+/** `text` with XML's entity and character references replaced by what they stand for. */
+export const decodedXml = (text: string): string =>
   text.replace(/&(?:amp|lt|gt|quot|apos|#(x[\da-fA-F]+|\d+));/gi, (entity, digits: string | undefined) =>
     digits === undefined ? (ENTITIES[entity] ?? entity) : referenced(entity, digits),
   );
 
 /** An element's attributes by name, a namespace prefix dropped (`r:id` is `id`). */
 export function attributesOf(tag: string): Map<string, string> {
-  const pairs = [...tag.matchAll(/([\w:]+)="([^"]*)"/g)].map(([, name = "", value = ""]): [string, string] => [name.replace(/^\w+:/, ""), decoded(value)]);
+  const pairs = [...tag.matchAll(/([\w:]+)="([^"]*)"/g)].map(([, name = "", value = ""]): [string, string] => [name.replace(/^\w+:/, ""), decodedXml(value)]);
   return new Map(pairs);
 }
 

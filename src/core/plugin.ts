@@ -43,6 +43,8 @@ import { executeSpreadsheetEdit } from "./editExecution";
 import { tableListing, tableListingNote } from "./tableNotes";
 import { openedWorkbook, withOpenedSheets } from "./xlsxImport";
 import { sheetsFromCsv } from "./csvImport";
+import { filterViewNote } from "./filterViewNote";
+import { calculatedShownTexts } from "./shownTexts";
 import { csvFormatOfChange, givenSettingsChange, withSettingsChange } from "./workbookSettingsCall";
 import type { CustomFunctionSet } from "../engine/customFunctions";
 
@@ -146,6 +148,7 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
       protectionProblemsNote(protectionProblems(sheets)) +
       pivotProblemsNote(pivotProblems(sheets, pivotAnchorValues(sheets, functions))) +
       dataTableProblemsNote(dataTableProblems(sheets));
+    const views = filterViewNote(sheets, (index) => calculatedShownTexts(sheets, index, functions));
     const validations = validationProblemsNote(validationProblems(sheets)) + brokenValidationsNote(brokenValidations(sheets, functions));
     return (
       sheetNames +
@@ -154,6 +157,7 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
       tables +
       errors +
       styles +
+      views +
       validations +
       unread +
       explained +
