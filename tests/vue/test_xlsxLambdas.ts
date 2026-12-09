@@ -111,11 +111,22 @@ describe("named LAMBDAs in a download", () => {
     assert.equal(cellOf(book, "S", "D1")[0], undefined);
   });
 
-  it("keeps a call of a sheet's own LAMBDA on its sheet only", () => {
-    const sheets = [named("Calc", [["=Half(8)"]], [{ name: "Half", refersTo: "=LAMBDA(x, x/2)", scope: "sheet" }]), sheet("Other", [["=Half(8)"]])];
-    assert.deepEqual(writtenOf(sheets), ["Half@0 = _xlfn.LAMBDA(_xlpm.x,_xlpm.x/2)"]);
+  it("keeps a call of a sheet's own LAMBDA on its sheet, or named with its sheet from any sheet", () => {
+    const sheets = [
+      named("Calc", [["=Half(8)"]], [{ name: "Half", refersTo: "=LAMBDA(x, x/2)", scope: "sheet" }]),
+      named("Other", [["=Half(8)", "=Calc!Half(8)", "=Calc!Half", "=Calc!Half(8)+Quarter(4)"]], [{ name: "Quarter", refersTo: "=LAMBDA(x, Calc!Half(x)/2)" }]),
+    ];
+    assert.deepEqual(writtenOf(sheets), ["Quarter = _xlfn.LAMBDA(_xlpm.x,Calc!Half(_xlpm.x)/2)", "Half@0 = _xlfn.LAMBDA(_xlpm.x,_xlpm.x/2)"]);
     const book = downloaded(sheets);
-    assert.deepEqual([cellOf(book, "Calc", "A1"), cellOf(book, "Other", "A1")[0]], [["HALF(8)", 4], undefined]);
+    assert.deepEqual(
+      [cellOf(book, "Calc", "A1"), cellOf(book, "Other", "B1"), cellOf(book, "Other", "D1")],
+      [
+        ["HALF(8)", 4],
+        ["Calc!Half(8)", 4],
+        ["Calc!Half(8)+QUARTER(4)", 5],
+      ],
+    );
+    assert.deepEqual([cellOf(book, "Other", "A1")[0], cellOf(book, "Other", "C1")[0]], [undefined, undefined]);
   });
 
   it("moves a LAMBDA's references with rows inserted into and deleted from its range", () => {
@@ -172,7 +183,7 @@ describe("a download with named LAMBDAs read back through SheetJS and the import
     const sheets = [
       named(
         "Data",
-        [...DATA, ["=Hyp(A1,A3)", "=SUM(MAP(A1:A3, Double))", "=Total(2)"]],
+        [...DATA, ["=Hyp(A1,A3)", "=SUM(MAP(A1:A3, Double))", "=Total(2)", "=Calc!Half(10)"]],
         [
           { name: "Hyp", refersTo: "=LAMBDA(a, b, SQRT(a^2+b^2))" },
           { name: "Double", refersTo: "=LAMBDA(x, x*2)" },

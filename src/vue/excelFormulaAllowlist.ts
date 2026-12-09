@@ -88,6 +88,16 @@ function isWrittenName(node: NameNode, written: WrittenNameKeys): boolean {
 const isSafeCall = (name: string, written: WrittenNameKeys): boolean =>
   EXCEL_FUNCTION_NAMES.has(name) ? !NEEDS_NAME_PREFIXES.has(name) : written.lambdaNames.has(name);
 
+/** Whether `node` names a LAMBDA the file defines with the sheet it belongs to (`Calc!Half`), as a call's callee may. */
+function isQualifiedLambda(node: FormulaNode, written: WrittenNameKeys): boolean {
+  const key = node.kind === "name" && node.sheet !== undefined ? definedNameKey(node.name, node.sheet) : null;
+  return key !== null && written.lambdaNames.has(key);
+}
+
+/** The callees of `root`'s calls of a sheet's own LAMBDA named with its sheet (`Calc!Half(8)`). */
+const qualifiedLambdaCallees = (root: FormulaNode, written: WrittenNameKeys): ReadonlySet<FormulaNode> =>
+  new Set(nodesOf(root).flatMap((node) => (node.kind === "invoke" && isQualifiedLambda(node.callee, written) ? [node.callee] : [])));
+
 function isSafeKind(node: FormulaNode, written: WrittenNameKeys): boolean {
   if (node.kind === "array") return isRectangular(node.rows);
   if (node.kind === "name") return isWrittenName(node, written);
@@ -98,7 +108,18 @@ function isSafeKind(node: FormulaNode, written: WrittenNameKeys): boolean {
   return node.kind === "binary" && isSafeBinary(node);
 }
 
-const isSafeNode = (node: FormulaNode, written: WrittenNameKeys): boolean => isSafeKind(node, written) && !holdsLooseLine(node);
+/** Whether `node` is safe, a LAMBDA named with its sheet among `callees` safe as the callee of its call. */
+function isSafeNode(node: FormulaNode, written: WrittenNameKeys, callees: ReadonlySet<FormulaNode>): boolean {
+  if (callees.has(node)) return true;
+  if (node.kind === "invoke") return callees.has(node.callee);
+  return isSafeKind(node, written) && !holdsLooseLine(node);
+}
+
+/** Whether every node of `root` is safe, given the names the file writes. */
+function everyNodeSafe(root: FormulaNode, written: WrittenNameKeys): boolean {
+  const callees = qualifiedLambdaCallees(root, written);
+  return nodesOf(root).every((node) => isSafeNode(node, written, callees));
+}
 
 /** Whether `node` is written as a call: a call, or an `@`, written `_xlfn.SINGLE(…)`. */
 const isCallWritten = (node: FormulaNode): boolean => node.kind === "call" || (node.kind === "prefix" && node.operator === "@");
@@ -120,7 +141,7 @@ function callDepth(root: FormulaNode): number {
  * Whether every node of `root` is one Excel reads as this engine does: references on its grid, its own
  * functions, operators where it takes them (`@` among them, written as `_xlfn.SINGLE`), spills of a cell,
  * and constants within its limits. Not a name, unless `definedNames` holds it (definedNameKey) as one the file defines, or a column or row outside a range;
- * a LAMBDA of `lambdaNames` only as a call.
+ * a LAMBDA of `lambdaNames` only as a call, a sheet's own named with its sheet (`Calc!Half(8)`) among them.
  */
 export const isExcelSafe = (root: FormulaNode, definedNames: ReadonlySet<string> = NO_NAMES, lambdaNames: ReadonlySet<string> = NO_NAMES): boolean =>
-  !isLine(root) && nodesOf(root).every((node) => isSafeNode(node, { definedNames, lambdaNames })) && callDepth(root) <= EXCEL_MAX_NESTED_CALLS;
+  !isLine(root) && everyNodeSafe(root, { definedNames, lambdaNames }) && callDepth(root) <= EXCEL_MAX_NESTED_CALLS;
