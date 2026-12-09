@@ -76,6 +76,14 @@ describe("useCellBlocks with undo", () => {
     expect(card.history.canUndo.value).toBe(false);
   });
 
+  it("pastes from a drawn cell past the end of a short row, the row filled out to it", () => {
+    const sheets: SpreadsheetSheet[] = [{ name: "S", data: [[{ v: 1 }, { v: 2 }, { v: 3 }], [{ v: 4 }]] }];
+    const card = cardWith(sheets, { row: 1, col: 2 }, null);
+    expect(card.blocks.paste("x")).toBe(true);
+    expect(card.column(2)).toEqual([{ v: 3 }, { v: "x" }]);
+    expect(card.column(1)).toEqual([{ v: 2 }, null]);
+  });
+
   it("records nothing for a block that writes nothing", () => {
     const card = cardWith(startingSheets(), { row: 0, col: 0 }, null);
     expect(card.blocks.fill("down")).toBe(false);
