@@ -6,6 +6,7 @@ import { blockCellCount, MAX_PASTE_CELLS, pastedBlock, pastedCell, pastedValues,
 import { rangeAsTsv } from "../../src/vue/copyRange.ts";
 import { withCellsWritten } from "../../src/vue/cellBlocks.ts";
 import type { StorableCell } from "../../src/core/types.ts";
+import { SHEETS_FRAGMENT } from "./clipboardFragments.ts";
 
 describe("pastedValues", () => {
   it("reads rows split by line breaks and cells split by tabs, a final line break adding no row", () => {
@@ -143,6 +144,13 @@ describe("pasteWrites", () => {
     const data: StorableCell[][] = [["a"], ["hidden"], ["b"], ["c"]];
     const values = pastedValues("x\ny");
     assert.deepEqual(withCellsWritten(data, pasteWrites(data, values, { row: 0, col: 0 }, new Set([1]))), [[{ v: "x" }], ["hidden"], [{ v: "y" }], ["c"]]);
+  });
+
+  // Past a hidden row the formula is written for the cell it lands on, as a copied formula moves by how far it went.
+  it("writes a Sheets formula for the cell it lands on, a filter's hidden rows skipped", () => {
+    const { rows } = pastedBlock("", SHEETS_FRAGMENT);
+    assert.deepEqual(withCellsWritten([], pasteWrites([], rows, { row: 4, col: 2 }))[5], [null, null, { v: true }, { v: "=C5*2" }]);
+    assert.deepEqual(withCellsWritten([], pasteWrites([], rows, { row: 0, col: 0 }, new Set([1])))[2], [{ v: true }, { v: "=A2*2" }]);
   });
 
   it("leaves out the cells past the grid's last row and column", () => {

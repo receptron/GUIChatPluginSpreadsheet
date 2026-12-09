@@ -1,15 +1,28 @@
 // The cells of a table Excel or Google Sheets put on the clipboard, read from what the HTML carries beyond the shown
 // text: Excel's raw number (`x:num`), logical (`x:bool`) and text (`x:str`) and its number format (`mso-number-format`,
 // in the cell's class or its own style); Sheets' `data-sheets-value` and `data-sheets-numberformat`. A cell carrying
-// none is read as the text paste reads its field. Formulas paste as their values. Pure.
+// none is read as the text paste reads its field. A Sheets formula (`data-sheets-formula`, R1C1 notation) pastes as a
+// formula written for the cell it lands on, its value where it cannot be; Excel's (`x:fmla`, A1 notation relative to a
+// source cell the clipboard does not name) pastes as its value. Pure.
 
 import { csvFieldValue, csvTextValue } from "../core/csvCells";
 import type { SpreadsheetCellValue } from "../core/types";
 import { isRecord } from "../engine/guards";
+import { r1c1FormulaToA1, type FormulaCell } from "../engine/r1c1Formula";
 import { htmlTable, namedCharacter, styleText, type TableCell } from "./htmlTable";
 
-/** A pasted cell's value, a number with the format it was shown in, or null for an empty cell. */
-export type PastedValue = SpreadsheetCellValue | { v: number; f: string } | null;
+/** What a pasted cell holds: a value, or one with the format it was shown in; null for an empty cell. */
+export type PlacedValue = SpreadsheetCellValue | { v: SpreadsheetCellValue; f: string } | null;
+
+/** A Sheets formula in R1C1 notation, its value, and the format it was shown in. */
+interface PastedFormula {
+  r1c1: string;
+  value: PlacedValue;
+  format: string | null;
+}
+
+/** A pasted cell's value, or a formula still to be written for the cell it lands on. */
+export type PastedValue = PlacedValue | PastedFormula;
 
 /** A pasted block's cells, and how many it covers; no cells when it covers more than the paste takes. */
 export interface PastedBlock {
@@ -162,13 +175,31 @@ function excelValue(cell: TableCell): SpreadsheetCellValue | null | undefined {
   return str === undefined ? undefined : csvTextValue(str === "" ? text : str);
 }
 
-/** The value a cell pastes: what Sheets or Excel wrote, else its shown text read as the text paste reads it; a number
+/** The value a cell shows: what Sheets or Excel wrote, else its shown text read as the text paste reads it; a number
  *  shown in a format other than General carries it; a cell formatted as text keeps its shown text. */
-export function pastedValueOf(cell: TableCell, formats: ReadonlyMap<string, string | null>): PastedValue {
-  const format = formatOf(cell, formats);
+function shownValueOf(cell: TableCell, format: string | null): PlacedValue {
   if (format === TEXT_FORMAT) return csvTextValue(cell.text);
   const value = sheetsValue(cell) ?? excelValue(cell) ?? csvFieldValue(cell.text);
   return typeof value === "number" && format !== null ? { v: value, f: format } : value;
+}
+
+/** The value a cell pastes, or its Sheets formula with that value beside it. */
+export function pastedValueOf(cell: TableCell, formats: ReadonlyMap<string, string | null>): PastedValue {
+  const format = formatOf(cell, formats);
+  const value = shownValueOf(cell, format);
+  const r1c1 = cell.attributes.get("data-sheets-formula");
+  return r1c1?.startsWith("=") ? { r1c1, value, format } : value;
+}
+
+const isPastedFormula = (value: PastedValue): value is PastedFormula => typeof value === "object" && value !== null && "r1c1" in value;
+
+/** What a pasted value leaves in the cell `at`: a Sheets formula written for that cell, in its format, or its value when
+ *  it writes a reference no cell holds. */
+export function placedValue(value: PastedValue, at: FormulaCell): PlacedValue {
+  if (!isPastedFormula(value)) return value;
+  const a1 = r1c1FormulaToA1(value.r1c1, at);
+  if (a1 === null) return value.value;
+  return value.format === null ? a1 : { v: a1, f: value.format };
 }
 
 /** The block a clipboard's HTML pastes, or null when it holds no table alone; its cells are left out when the block
