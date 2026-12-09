@@ -23,6 +23,13 @@ const bytesOf = (url: URL): Uint8Array => new Uint8Array(readFileSync(url));
 /** An .xls file read as the import reads it. */
 const xlsBook = (bytes: Uint8Array): StoredXlsxWorkbook => readBook(xlsWorkbookStream(bytes).readable);
 
+const withoutMerges = (book: StoredXlsxWorkbook): StoredXlsxWorkbook => ({
+  ...book,
+  Sheets: Object.fromEntries(
+    Object.entries(book.Sheets).map(([name, sheet]) => [name, Object.fromEntries(Object.entries(sheet).filter(([key]) => key !== "!merges"))]),
+  ),
+});
+
 describe("Excel workbooks LibreOffice saved as .xls", () => {
   CONVERTED.forEach((name) =>
     it(`${name}.xls recalculates to what ${name}.xlsx does`, () => {
@@ -34,10 +41,11 @@ describe("Excel workbooks LibreOffice saved as .xls", () => {
     }),
   );
 
+  // The MergeCells record is not passed on, so merged cells, which the .xls import does not keep, are left out of both.
   it("reads what SheetJS reads from the whole file, though only the records the import needs reach it", () => {
-    [...CONVERTED, "features", "hidden", "pivot", "chart"].forEach((name) => {
+    [...CONVERTED, "features", "hidden", "pivot", "chart", "merged"].forEach((name) => {
       const bytes = bytesOf(new URL(`${name}.xls`, XLS));
-      assert.deepEqual(workbookImport(xlsBook(bytes)), workbookImport(readBook(bytes)), name);
+      assert.deepEqual(workbookImport(xlsBook(bytes)), workbookImport(withoutMerges(readBook(bytes))), name);
     });
   });
 });
