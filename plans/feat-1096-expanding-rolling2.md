@@ -18,3 +18,5 @@ CUMSUM, CUMPROD and ROLLING exist; a running maximum or minimum, an expanding wi
 - Unit tests both directions: the issue's pandas examples, blanks and text, error cells, mismatched lengths, a bad min_periods, a LAMBDA, a function of the wrong arity.
 - Property tests over generated series (printed seed): EXPANDING equals ROLLING with the window the series' length at the same min_periods; CUMMAX equals EXPANDING with MAX; ROLLING2 with CORREL is symmetric in its series.
 - Mutation check of each rule against the tests.
+- ROLLING's handler now goes through the shared window step: its answers before and after are compared over generated calls (series with blanks, text, errors and overflowing values; rows and columns; windows and min_periods in and out of range; names, LAMBDAs and non-functions), every answer the same.
+- README. The SYSTEM_PROMPT sentence and its guard-list entries go to #1274, which adds them with the others in one batch.
