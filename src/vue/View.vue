@@ -583,6 +583,7 @@ const {
   editingCell: miniEditorCell,
   selection: selectedRange,
   hiddenRows,
+  dayFirst: computed(() => prefersDayFirst(locale.value)),
   reopen: reopenEditor,
 });
 

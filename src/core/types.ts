@@ -7,6 +7,7 @@
 
 /** Mirrors the engine's `StoredCellValue`. */
 import type { CustomFunctionSpec } from "../engine/customFunctionSpecs";
+import type { TableSpec } from "../engine/tables";
 import type { DefinedNameSpec } from "../engine/definedNames";
 
 export type SpreadsheetCellValue = string | number | boolean;
@@ -36,6 +37,8 @@ export interface SpreadsheetSheet {
   filterViews?: unknown;
   activeFilterView?: unknown;
   slicers?: unknown;
+  /** Excel tables on this sheet, which formulas on any sheet name by structure: =SUM(Sales[Amount]) (#1090). */
+  tables?: TableSpec[];
   /** Notes on cells, `{ cell, text, author? }` as written (cellNotes.ts reads them; an unreadable one is left out). */
   notes?: unknown;
   /** Data validation rules: lists, checkboxes and input rules, in the order written (dataValidation.ts). */
@@ -81,6 +84,8 @@ export interface CsvSheet {
   name: string;
   csv: CsvSource;
   functions?: CustomFunctionSpec[];
+  /** Excel tables on this sheet, which formulas on any sheet name by structure: =SUM(Sales[Amount]) (#1090). */
+  tables?: TableSpec[];
 }
 
 /** An Excel workbook a tool call opens: an .xlsx or .xlsm file under `artifacts/` in the workspace. */

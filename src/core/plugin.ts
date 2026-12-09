@@ -40,6 +40,7 @@ import { calculatedWorkbook } from "./workbookCells";
 import { nameListing, nameListingNote } from "./definedNameNotes";
 import { contentVersion } from "./contentVersion";
 import { executeSpreadsheetEdit } from "./editExecution";
+import { tableListing, tableListingNote } from "./tableNotes";
 import { openedWorkbook, withOpenedSheets } from "./xlsxImport";
 import { sheetsFromCsv } from "./csvImport";
 import { filterViewNote } from "./filterViewNote";
@@ -131,6 +132,7 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
             .join("; ")}.`;
     const sheetNames = sheetNameNote(sheetNameProblems(sheets.map((sheet) => sheet.name)));
     const names = nameListingNote(nameListing(sheets));
+    const tables = tableListingNote(tableListing(sheets));
     const errors = calculationErrorsNote(calculationErrors(sheets, functions));
     const explained = explainCellsNote(explainCells(sheets, asked.explain, functions));
     const dependents = dependentCellsNote(dependentCells(sheets, asked.dependents, functions));
@@ -152,6 +154,7 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
       sheetNames +
       problems +
       names +
+      tables +
       errors +
       styles +
       views +
