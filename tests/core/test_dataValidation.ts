@@ -108,6 +108,29 @@ describe("readValidations", () => {
     ]);
   });
 
+  it("takes a default only for a key not written: a null operator, switch or text is named", () => {
+    const { validations, problems } = readValidations(
+      [
+        { range: "B2", type: "decimal", operator: null, value: 1, value2: 2 },
+        { range: "B3", type: "checkbox", reject: null },
+        { range: "B4", type: "checkbox", allowBlank: null },
+        { range: "B5", type: "checkbox", message: null },
+        { range: "B6", type: "decimal", value: 1, value2: 2 },
+      ],
+      10,
+    );
+    assert.deepEqual(problems, [
+      "rule 1: operator null is not one of between, notBetween, =, <>, >, >=, <, <=",
+      "rule 2: reject null is not true or false",
+      "rule 3: allowBlank null is not true or false",
+      "rule 4: message null is not text",
+    ]);
+    assert.deepEqual(
+      validations.map((rule) => [rule.range, rule.reject, rule.allowBlank, "operator" in rule ? rule.operator : null]),
+      [["B6", true, true, "between"]],
+    );
+  });
+
   it("reads the types and operators the tool schema offers, and no others", () => {
     assert.deepEqual(VALIDATIONS_SCHEMA.items.properties.type.enum, [...VALIDATION_TYPES]);
     assert.deepEqual(VALIDATIONS_SCHEMA.items.properties.operator.enum, [...VALIDATION_OPERATORS]);

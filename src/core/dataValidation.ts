@@ -73,8 +73,11 @@ function readList(raw: Record<string, unknown>): Read<ValidationKind> {
   return { value: { type: "list", values: Array.from(values, (item: unknown) => item).filter(isListItem) } };
 }
 
+/** A key's value, or `fallback` when the key is not written; a written null is read, and refused, like any wrong value. */
+const writtenOr = (raw: Record<string, unknown>, key: string, fallback: unknown): unknown => (raw[key] === undefined ? fallback : raw[key]);
+
 function readBounded(raw: Record<string, unknown>, type: BoundedType): Read<ValidationKind> {
-  const operator = raw["operator"] ?? "between";
+  const operator = writtenOr(raw, "operator", "between");
   if (!isOneOf(VALIDATION_OPERATORS, operator)) return fail(`operator ${shown(operator)} is not one of ${VALIDATION_OPERATORS.join(", ")}`);
   const value = readBound(raw["value"]);
   if (value === null) return fail(`value ${shown(raw["value"])} is no number or formula`);
@@ -96,7 +99,7 @@ function readKind(raw: Record<string, unknown>): Read<ValidationKind> {
 
 /** The optional texts and switches of a rule, or why one cannot be read. */
 function readExtras(raw: Record<string, unknown>): Read<Pick<DataValidation, "message" | "error" | "reject" | "allowBlank">> {
-  const [message, error, reject, allowBlank] = [raw["message"], raw["error"], raw["reject"] ?? true, raw["allowBlank"] ?? true];
+  const [message, error, reject, allowBlank] = [raw["message"], raw["error"], writtenOr(raw, "reject", true), writtenOr(raw, "allowBlank", true)];
   if (message !== undefined && typeof message !== "string") return fail(`message ${shown(message)} is not text`);
   if (error !== undefined && typeof error !== "string") return fail(`error ${shown(error)} is not text`);
   if (typeof reject !== "boolean") return fail(`reject ${shown(reject)} is not true or false`);
