@@ -114,6 +114,30 @@ describe("xlsxCells", () => {
     assert.equal(cells["A1"]?.F, "A1:C1");
   });
 
+  it("writes an array formula (Ctrl+Shift+Enter) on its top-left cell over its whole range, without the dynamic-array flag", () => {
+    const sheet = sheetOf({
+      stored: [
+        [{ v: "=123" }, { v: "=1" }],
+        [null, { v: "=2" }],
+      ],
+      values: [
+        [123, 1],
+        [123, 2],
+      ],
+      shown: [
+        [123, 1],
+        [123, 2],
+      ],
+      spills: [{ anchor: { row: 0, col: 0 }, area: { top: 0, left: 0, bottom: 1, right: 0 } }],
+      arrayFormulas: ["A1:A2", "B1"],
+    });
+    const { cells } = xlsxCells(sheet);
+    assert.deepEqual(cells["A1"], { t: "n", v: 123, f: "123", F: "A1:A2" });
+    assert.deepEqual(cells["A2"], { t: "n", v: 123 });
+    assert.deepEqual(cells["B1"], { t: "n", v: 1, f: "1", F: "B1" });
+    assert.deepEqual(cells["B2"], { t: "n", v: 2, f: "2", F: "B2", D: true });
+  });
+
   it("writes a formula Excel lacks as its value, a blank answer as nothing", () => {
     const sheet = sheetOf({ stored: [[{ v: '=SPLIT("a,b",",")' }, null, { v: "=SPARKLINE(A1:B1)" }]], values: [["a", "b", ""]], shown: [["a", "b", ""]] });
     const { cells } = xlsxCells(sheet);

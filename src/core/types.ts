@@ -38,6 +38,9 @@ export interface SpreadsheetSheet {
   merges?: string[];
   /** Pivot tables drawn on the sheet, each recalculated from its source (pivotTables.ts). */
   pivots?: unknown;
+  /** Array formulas entered with Ctrl+Shift+Enter, each an A1 range such as `C2:C5`: the formula is in its top-left cell,
+   *  its other cells are blank, and the answer fills it as Excel fits it (arrayFormulaFit.ts). */
+  arrayFormulas?: string[];
 }
 
 /** `sheets` is the workbook itself, or — when the host gave the plugin

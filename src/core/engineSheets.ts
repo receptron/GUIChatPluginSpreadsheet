@@ -1,4 +1,4 @@
-// A stored sheet as the engine calculates it: its cells in the engine's form, the names it defines and the pivots it draws.
+// A stored sheet as the engine calculates it: its cells in the engine's form, the names it defines, the pivots it draws, and its array formulas.
 
 import { normalizeData, type SheetData } from "../engine";
 import { nameSpecsOf } from "../engine/definedNames";
@@ -10,5 +10,7 @@ export function toEngineSheet(sheet: SpreadsheetSheet): SheetData {
   const names = nameSpecsOf(sheet.names);
   const { pivots } = readPivotTables(sheet.pivots);
   const data = normalizeData(sheet.data);
-  return { name: sheet.name, data, ...(names.length === 0 ? {} : { names }), ...(pivots.length === 0 ? {} : { pivots }) };
+  const { arrayFormulas } = sheet;
+  const asides = { ...(names.length === 0 ? {} : { names }), ...(pivots.length === 0 ? {} : { pivots }) };
+  return { name: sheet.name, data, ...asides, ...(arrayFormulas === undefined ? {} : { arrayFormulas }) };
 }
