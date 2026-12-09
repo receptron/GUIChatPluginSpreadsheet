@@ -12,7 +12,7 @@ const WIDTH_ONLY_KEYS: ReadonlySet<string> = new Set(["column", "width"]);
 /** Whether `entry` only sets a width, for the one column `col` (0-based). */
 function isOwnWidthEntry(entry: unknown, col: number): boolean {
   if (!isRecord(entry) || !Object.keys(entry).every((key) => WIDTH_ONLY_KEYS.has(key))) return false;
-  const span = columnSpan(entry.column);
+  const span = columnSpan(entry["column"]);
   return span !== null && span.first === col && span.last === col;
 }
 

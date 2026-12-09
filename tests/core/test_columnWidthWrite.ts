@@ -18,7 +18,17 @@ describe("withColumnWidthWritten", () => {
   it("replaces the column's own width entry, so dragging again does not grow the list", () => {
     const once = withColumnWidthWritten(sheetWith([{ column: "B", width: 80 }]), 1, 120);
     assert.deepEqual(once?.columns, [{ column: "B", width: 120 }]);
-    assert.deepEqual(withColumnWidthWritten(sheetWith([{ column: "b", width: 80 }, { column: "B:B", width: 90 }]), 1, 60)?.columns, [{ column: "B", width: 60 }]);
+    assert.deepEqual(
+      withColumnWidthWritten(
+        sheetWith([
+          { column: "b", width: 80 },
+          { column: "B:B", width: 90 },
+        ]),
+        1,
+        60,
+      )?.columns,
+      [{ column: "B", width: 60 }],
+    );
   });
 
   it("keeps entries for other columns, ranges and ones setting more than a width, and lets the new one win", () => {
@@ -35,7 +45,17 @@ describe("withColumnWidthWritten", () => {
   });
 
   it("drops the column's own widths for its content's width, leaving a range's", () => {
-    assert.deepEqual(withColumnWidthWritten(sheetWith([{ column: "B", width: 80 }, { column: "A:C", width: 70 }]), 1, null)?.columns, [{ column: "A:C", width: 70 }]);
+    assert.deepEqual(
+      withColumnWidthWritten(
+        sheetWith([
+          { column: "B", width: 80 },
+          { column: "A:C", width: 70 },
+        ]),
+        1,
+        null,
+      )?.columns,
+      [{ column: "A:C", width: 70 }],
+    );
     assert.deepEqual(withColumnWidthWritten(sheetWith([{ column: "B", width: 80 }]), 1, null)?.columns, []);
   });
 
@@ -81,7 +101,8 @@ describe("withSheetColumnWidth", () => {
       const after = withColumnWidthWritten(before, col, width);
       const label = `seed ${SEED} case ${caseIndex} ${JSON.stringify({ columns, col, width })}`;
       letters.forEach((__, index) => {
-        if (index !== col) assert.deepEqual(partsAt(readSheetLayout(after ?? {}).layout.columns, index), partsAt(readSheetLayout(before).layout.columns, index), label);
+        if (index !== col)
+          assert.deepEqual(partsAt(readSheetLayout(after ?? {}).layout.columns, index), partsAt(readSheetLayout(before).layout.columns, index), label);
       });
       assert.equal(partsAt(readSheetLayout(after ?? {}).layout.columns, col).hidden, partsAt(readSheetLayout(before).layout.columns, col).hidden, label);
       if (width !== null) assert.equal(widthAt(after, col), width, label);
