@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { frozenCount, pinnedLayer, stickyOffsets, unpinCells, PINNED_COLUMN_CLASS, PINNED_ROW_CLASS } from "../../src/vue/frozenPanes.js";
+import { frozenCount, pinnedLayer, pinnedLeft, stickyOffsets, unpinCells, PINNED_COLUMN_CLASS, PINNED_ROW_CLASS } from "../../src/vue/frozenPanes.js";
+import { seededRandom } from "../engine/seededRandom.js";
 
 describe("frozenCount", () => {
   it("counts the drawn indexes that are frozen, the hidden ones left out", () => {
@@ -59,5 +60,42 @@ describe("unpinCells", () => {
 
   it("lets go of nothing when no cell is pinned", () => {
     assert.doesNotThrow(() => unpinCells([]));
+  });
+});
+
+describe("pinnedLeft", () => {
+  // Columns B and C frozen while A is hidden: B sticks at the corner's 40px, C after B's 100px.
+  const lefts = new Map([
+    [1, 40],
+    [2, 140],
+  ]);
+
+  it("gives a frozen column's cell that column's offset", () => {
+    assert.deepEqual([pinnedLeft(lefts, 1), pinnedLeft(lefts, 2)], [40, 140]);
+  });
+
+  it("gives a merged cell stored at a hidden column the offset of the first frozen column after it, where it is drawn", () => {
+    assert.equal(pinnedLeft(lefts, 0), 40);
+  });
+
+  it("pins no cell past the frozen columns, and none when no column is frozen", () => {
+    assert.deepEqual([pinnedLeft(lefts, 3), pinnedLeft(lefts, 99), pinnedLeft(new Map(), 0)], [undefined, undefined, undefined]);
+  });
+
+  it("agrees with the first drawn column at or after the cell's own, pinned when that one is frozen", () => {
+    const SEED = 1182;
+    const CASES = 500;
+    const WIDEST = 12;
+    const random = seededRandom(SEED);
+    Array.from({ length: CASES }, (_, index) => {
+      const drawn = Array.from({ length: WIDEST }, (__, col) => col).filter(() => random() < 0.7);
+      const frozen = drawn.slice(0, Math.floor(random() * (drawn.length + 1)));
+      const offsets = new Map(frozen.map((col, at): [number, number] => [col, at * 100]));
+      Array.from({ length: WIDEST }, (__, col) => {
+        const drawnAt = drawn.find((each) => each >= col);
+        const expected = drawnAt === undefined ? undefined : offsets.get(drawnAt);
+        assert.equal(pinnedLeft(offsets, col), expected, `seed ${SEED} case ${index} column ${col}`);
+      });
+    });
   });
 });

@@ -22,6 +22,15 @@ export const frozenCount = (indexes: readonly number[], frozen: number): number 
 export const stickyOffsets = (sizes: readonly number[], start: number): number[] =>
   sizes.map((_, index) => sizes.slice(0, index).reduce((sum, size) => sum + size, start));
 
+/** The left offset of a cell stored at column `col`, among the frozen columns' offsets `lefts`: a merged cell whose own column is hidden
+ *  is drawn under the first column of its block that shows, the first frozen column after `col`, so it sticks there. */
+export function pinnedLeft(lefts: ReadonlyMap<number, number>, col: number): number | undefined {
+  const own = lefts.get(col);
+  if (own !== undefined) return own;
+  const after = [...lefts.keys()].filter((frozen) => frozen > col);
+  return after.length === 0 ? undefined : lefts.get(Math.min(...after));
+}
+
 /** The drawing layer of a cell pinned to the top, to the left, both, or neither (0). */
 export const pinnedLayer = (top: boolean, left: boolean): number => (top && left ? CORNER_LAYER : top ? ROW_LAYER : left ? COLUMN_LAYER : 0);
 
@@ -45,7 +54,7 @@ function pinRow(row: Element, top: number | undefined, lefts: ReadonlyMap<number
     if (!(cell instanceof HTMLElement)) return;
     if (cell.tagName === "TH") return pinElement(cell, top, undefined, ROW_NUMBER_LAYER);
     const col = cellAddressFromId(cell.id)?.col;
-    const left = col === undefined ? undefined : lefts.get(col);
+    const left = col === undefined ? undefined : pinnedLeft(lefts, col);
     pinElement(cell, top, left, pinnedLayer(top !== undefined, left !== undefined));
   });
 }
