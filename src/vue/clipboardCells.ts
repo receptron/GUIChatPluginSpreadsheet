@@ -128,7 +128,7 @@ export function pastedValueOf(cell: TableCell, formats: ReadonlyMap<string, stri
 /** The block a clipboard's HTML pastes, or null when it holds no table alone; its cells are left out when the block
  *  covers more than `maxCells`. */
 export function clipboardBlock(html: string, maxCells: number): PastedBlock | null {
-  const table = htmlTable(html);
+  const table = htmlTable(html, maxCells);
   if (table === null) return null;
   const cellCount = table.width * table.height;
   if (cellCount > maxCells) return { rows: [], cellCount };

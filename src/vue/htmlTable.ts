@@ -78,7 +78,9 @@ function closeCell(scan: Scan): void {
   scan.open = null;
 }
 
+// Inside a hidden element (a script's text, a style sheet) nothing is a tag but its own end.
 function openTag(scan: Scan, name: string, attributeSource: string): void {
+  if (scan.hidden !== null) return;
   if (HIDDEN.has(name)) scan.hidden = name;
   else if (name === "table") {
     scan.tables += 1;
@@ -94,8 +96,9 @@ function openTag(scan: Scan, name: string, attributeSource: string): void {
 }
 
 function closeTag(scan: Scan, name: string): void {
-  if (scan.hidden === name) scan.hidden = null;
-  else if (name === "table") {
+  if (scan.hidden !== null) {
+    if (scan.hidden === name) scan.hidden = null;
+  } else if (name === "table") {
     closeCell(scan);
     scan.depth -= 1;
   } else if (name === "tr" || CELL.has(name)) closeCell(scan);
@@ -150,21 +153,26 @@ function placeRow(cellsOfRow: readonly TableCell[], row: number, rowCount: numbe
   }, 0);
 }
 
-/** The rows' cells placed on a grid, a span reaching past the last row ending there. */
-function placed(rows: readonly TableCell[][]): HtmlTable {
+/** The rows' cells placed on a grid, a span reaching past the last row ending there. Placing stops once the grid is
+ *  known to cover more than `maxCells`, so a table too large to paste costs no more than one that fits; its cells are
+ *  then left out and its width is as far as placing went. */
+function placed(rows: readonly TableCell[][], maxCells: number): HtmlTable {
   const spans: Span[] = [];
   const cells: PlacedCell[] = [];
-  const width = rows.reduce((widest, cellsOfRow, row) => {
+  const grid = { width: 0 };
+  const fits = rows.every((cellsOfRow, row) => {
     spans.splice(0, spans.length, ...spans.filter((span) => span.bottom > row));
-    return Math.max(widest, placeRow(cellsOfRow, row, rows.length, spans, cells));
-  }, 0);
-  return { cells, width, height: rows.length };
+    grid.width = Math.max(grid.width, placeRow(cellsOfRow, row, rows.length, spans, cells));
+    return grid.width * rows.length <= maxCells;
+  });
+  return { cells: fits ? cells : [], width: grid.width, height: rows.length };
 }
 
-/** The fragment's one table on its grid, or null when the fragment is not one table alone. */
-export function htmlTable(html: string): HtmlTable | null {
+/** The fragment's one table on its grid, or null when the fragment is not one table alone; past `maxCells`, its size
+ *  without its cells. */
+export function htmlTable(html: string, maxCells = Number.POSITIVE_INFINITY): HtmlTable | null {
   const rows = scannedRows(html);
-  return rows === null ? null : placed(rows);
+  return rows === null ? null : placed(rows, maxCells);
 }
 
 /** The text of the fragment's `<style>` blocks, where Excel names each class's number format. */

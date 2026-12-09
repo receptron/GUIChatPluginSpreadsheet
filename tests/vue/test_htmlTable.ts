@@ -5,6 +5,9 @@ import assert from "node:assert/strict";
 import { attributesOf, decodedEntities, htmlTable, shownText, styleText } from "../../src/vue/htmlTable.ts";
 import { EXCEL_FRAGMENT, SHEETS_FRAGMENT } from "./clipboardFragments.ts";
 
+// Far above what placing a refused table takes once it stops early, far below what it took before.
+const QUICK_MS = 2000;
+
 const grid = (html: string): (string | null)[][] | null => {
   const table = htmlTable(html);
   if (!table) return null;
@@ -78,6 +81,21 @@ describe("htmlTable", () => {
     const html = "<!DOCTYPE html><?xml version='1.0'?><title>t</title><style>.a{}</style><script>x()</script><!--c--> <table><tr><td>1</td></tr></table>\n";
     assert.deepEqual(grid(html), [["1"]]);
     assert.deepEqual(grid("<table><tr><td>1</td></tr></table><!-- left open, hiding <p>this</p>"), [["1"]]);
+  });
+
+  it("reads nothing inside a script or style as a tag, so a table there is no table", () => {
+    assert.equal(htmlTable("<script><table><tr><td>1</td></tr></table></script>"), null);
+    assert.deepEqual(grid("<style>td{}<table></style><table><tr><td>1</td></tr></table>"), [["1"]]);
+  });
+
+  it("stops placing a table once it covers more cells than allowed, giving its size so far without cells", () => {
+    const rows = Array.from({ length: 3000 }, () => `<tr><td rowspan="65534">x</td></tr>`).join("");
+    const started = performance.now();
+    const table = htmlTable(`<table>${rows}</table>`, 1000);
+    assert.equal(performance.now() - started < QUICK_MS, true);
+    assert.deepEqual(table?.cells, []);
+    assert.equal((table?.width ?? 0) * (table?.height ?? 0) > 1000, true);
+    assert.equal(htmlTable("<table><tr><td>a</td><td>b</td></tr></table>", 2)?.cells.length, 2);
   });
 
   it("keeps an attribute value holding `>` in its tag", () => {
