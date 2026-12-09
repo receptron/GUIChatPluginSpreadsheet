@@ -1,6 +1,6 @@
 # feat: CUMMAX, CUMMIN, EXPANDING and ROLLING2 (#1096)
 
-CUMSUM, CUMPROD and ROLLING exist; a running maximum or minimum, an expanding window and a rolling statistic of two series do not. Four functions, none in Excel's or Google Sheets' catalog, in the existing time-series style (a series is one row or one column of numbers; a blank or text is `#VALUE!`, an error cell is the answer; the answer spills along the series):
+CUMSUM, CUMPROD and ROLLING exist; a running maximum or minimum, an expanding window and a rolling statistic of two series do not. Four functions, none in Excel's or Google Sheets' catalog, in the existing time-series style (a series is one row or one column of numbers; text that is a number counts, a blank or other text is `#VALUE!`, an error cell is the answer; the answer spills along the series):
 
 - `CUMMAX(values)`, `CUMMIN(values)`: pandas `cummax()`, `cummin()`.
 - `EXPANDING(values, function, [min_periods])`: pandas `expanding(min_periods).agg(function)`. For each point, the function over every point up to it, given as a column, as ROLLING gives its window. The function is a name (`AVERAGE`, `MAX`, `STDEV`, …) or a LAMBDA of one parameter, as for ROLLING. min_periods is 1 when left out (pandas' default); a point with fewer points is `#N/A`. min_periods is a whole number from 0 (`#NUM!` otherwise); one past the length leaves every point `#N/A`, as pandas.
