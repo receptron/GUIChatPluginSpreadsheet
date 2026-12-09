@@ -9,6 +9,7 @@ import { indexToColumn } from "../engine/parser";
 import { errorOrigins, type ErrorCell, type ErrorOrigin } from "./errorOrigins";
 import type { SpreadsheetSheet } from "./types";
 import { engineSheetsOf } from "./engineSheets";
+import { namesWriter, type Workbook } from "./workbookCells";
 import { cutText } from "./cutText";
 
 /** How many erroring cells a reply names; the rest are counted. */
@@ -44,13 +45,13 @@ const formulaOf = (cell: unknown): string | null => {
 };
 
 /** The formula cells of a calculated workbook whose value is an error, sheet by sheet in reading order. */
-function erroringCells(sheets: SpreadsheetSheet[], calculated: { data: unknown[][] }[]): ErrorCell[] {
+function erroringCells(sheets: SpreadsheetSheet[], calculated: { data: unknown[][] }[], namesWritten: Workbook["namesWritten"]): ErrorCell[] {
   return calculated.flatMap((result, index) =>
     result.data.flatMap((row, rowIndex) =>
       row.flatMap((value: unknown, colIndex) => {
         const formula = formulaOf(sheets[index]?.data[rowIndex]?.[colIndex]);
         if (formula === null || !isSpreadsheetErrorValue(value)) return [];
-        return [{ sheet: sheets[index]?.name ?? "", row: rowIndex, col: colIndex, code: value.code, formula }];
+        return [{ sheet: sheets[index]?.name ?? "", row: rowIndex, col: colIndex, code: value.code, formula, reads: namesWritten(index, formula) }];
       }),
     ),
   );
@@ -77,7 +78,7 @@ function distinctLoops(calculated: CalculatedSheet[]): CircularCell[][] {
 export function calculationErrors(sheets: SpreadsheetSheet[], functions: CustomFunctionSet = NO_CUSTOM_FUNCTIONS): CalculationErrors {
   const engineSheets: SheetData[] = engineSheetsOf(sheets);
   const calculated = calculateWith(functions, () => engineSheets.map((sheet) => calculateSheet(sheet, engineSheets, { skipFormatting: true })));
-  const found = erroringCells(sheets, calculated);
+  const found = erroringCells(sheets, calculated, namesWriter(engineSheets));
   const sheetNames = sheets.map((sheet) => sheet.name);
   const origins = errorOrigins(found, sheetNames);
   const loops = distinctLoops(calculated);

@@ -21,6 +21,14 @@ function calculated(rows: Stored[][], name = "S", others: SheetData[] = []) {
 }
 
 describe("errorMarks", () => {
+  it("names the cell an error comes from through a defined name, given the sheet's names written in", () => {
+    const sheet: SheetData = { name: "S", data: normalizeData([["=NA()", "=Bad"]]), names: [{ name: "Bad", refersTo: "=A1" }] };
+    const result = new SpreadsheetEngine().calculate(sheet, [sheet]);
+    const errorSheet: ErrorSheet = { name: "S", data: sheet.data, workbookSheets: ["S"], namesWritten: (formula) => formula.replace("Bad", "(S!A1)") };
+    const marks = errorMarks(result.errorPositions ?? [], errorSheet, en);
+    assert.equal(marks[1]?.title, `#N/A: ${en.errorMeanings["#N/A"]}\n=Bad\n${en.errorFrom("A1")}`);
+  });
+
   it("gives each calculated error its meaning and formula, and names the cell it comes from", () => {
     const { result, errorSheet } = calculated([[0, "=1/A1", "=B1*2", { v: "=C1+1" }]]);
     const marks = errorMarks(result.errorPositions ?? [], errorSheet, en);

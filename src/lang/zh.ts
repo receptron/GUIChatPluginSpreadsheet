@@ -24,6 +24,7 @@ const zh: Messages = {
   invalidJsonAlert: (error) => `无效的 JSON 格式: ${error}`,
   unknownError: "未知错误",
   update: "更新",
+  lockedCell: "此单元格已锁定：工作表受保护，此处只能编辑未锁定的单元格。",
   stringType: "字符串",
   formulaType: "公式",
   errorMeanings: {
@@ -49,7 +50,8 @@ const zh: Messages = {
   replaceAll: "全部替换",
   matchCase: "区分大小写",
   entireCell: "单元格匹配",
-  replaceDone: (replaced, refused) => `已替换 ${replaced} 个${refused > 0 ? `；${refused} 个公式因替换后无法读取而保持不变` : ""}`,
+  replaceDone: (replaced, refused, locked) =>
+    `已替换 ${replaced} 个${refused > 0 ? `；${refused} 个公式因替换后无法读取而保持不变` : ""}${locked > 0 ? `；工作表受保护，${locked} 个锁定的单元格保持不变` : ""}`,
   findPosition: (current, total) => `第 ${current} 个，共 ${total} 个`,
   findNoMatch: "无匹配",
   sortedNotice: (column, direction) => `按 ${column} 列${direction === "ascending" ? "升序" : "降序"}显示。仅为视图：数据未改变。`,

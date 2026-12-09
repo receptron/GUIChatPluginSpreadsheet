@@ -187,6 +187,11 @@ describe("a solve over a sheet laid out as people lay it out", () => {
       /S!C1 is then -6\./,
     );
   });
+
+  it("calculates the model with the workbook's defined names", () => {
+    const named: SpreadsheetSheet = { ...sheet("S", [[0, "=Rate*A1"]]), names: [{ name: "Rate", refersTo: "=3" }] };
+    assert.match(solveOne([named], { objective: "B1", goal: "max", changing: ["A1"], constraints: ["A1 <= 10"] }), /S!A1 = 10; S!B1 is then 30\./);
+  });
 });
 
 describe("a solve that finds nothing says why", () => {

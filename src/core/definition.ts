@@ -11,6 +11,7 @@ import { MAX_CSV_NA_VALUES } from "./csvOptions";
 import { DATE_ORDERS } from "./workbookSettings";
 import { CONDITIONAL_FORMATS_SCHEMA } from "./conditionalFormatSchema";
 import { ACTIVE_FILTER_VIEW_SCHEMA, FILTER_VIEWS_SCHEMA, SLICERS_SCHEMA } from "./filterViewSchema";
+import { PROTECTION_SCHEMA } from "./protectionSchema";
 import { PIVOTS_SCHEMA } from "./pivotSchema";
 import { DATA_TABLES_SCHEMA } from "./dataTableSchema";
 
@@ -140,6 +141,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
             filterViews: FILTER_VIEWS_SCHEMA,
             activeFilterView: ACTIVE_FILTER_VIEW_SCHEMA,
             slicers: SLICERS_SCHEMA,
+            protection: PROTECTION_SCHEMA,
             merges: {
               type: "array",
               description:
@@ -169,6 +171,21 @@ export const TOOL_DEFINITION: ToolDefinition = {
                   description: { type: "string", description: "What it computes." },
                 },
                 required: ["name", "params", "body"],
+              },
+            },
+            names: {
+              type: "array",
+              description:
+                'Optional. Defined names (Excel\'s Name Manager), so formulas read as what they mean: =SUM(Sales), =Price*(1+TaxRate), =TAX(B2). A name refers to a range or cell ("=Data!$B$2:$B$100"), a constant ("=0.08"), a formula ("=SUM(Data!$B$2:$B$100)") or a LAMBDA ("=LAMBDA(x, x*(1+TaxRate))"), which formulas call like a function and which may call itself. Write the sheet in a reference; one without a sheet is on this sheet. A name is a letter or _ followed by letters, digits, . and _, not a cell reference such as A1 or R1C1, not R or C, TRUE or FALSE; names ignore case. Workbook names are seen from every sheet; a "sheet" name only from this sheet, where it wins over a workbook name of the same spelling, and from another sheet as Sheet!Name. To remove a name, leave it out. The reply lists the names (a long list is cut short with a count) and any that cannot be used; a formula using an undefined name shows #NAME?.',
+              items: {
+                type: "object",
+                properties: {
+                  name: { type: "string", description: "The name, e.g. TaxRate." },
+                  refersTo: { type: "string", description: 'What it refers to, starting with "=", e.g. "=Inputs!$B$1".' },
+                  scope: { type: "string", enum: ["workbook", "sheet"], description: 'Optional. "workbook" (the default) or "sheet".' },
+                  comment: { type: "string", description: "Optional. What it stands for." },
+                },
+                required: ["name", "refersTo"],
               },
             },
             pivots: PIVOTS_SCHEMA,

@@ -25,6 +25,7 @@ const ko: Messages = {
   invalidJsonAlert: (error) => `잘못된 JSON 형식: ${error}`,
   unknownError: "알 수 없는 오류",
   update: "업데이트",
+  lockedCell: "이 셀은 잠겨 있습니다. 시트가 보호되어 있어 여기서는 잠금 해제된 셀만 편집할 수 있습니다.",
   stringType: "문자열",
   formulaType: "수식",
   errorMeanings: {
@@ -50,7 +51,8 @@ const ko: Messages = {
   replaceAll: "모두 바꾸기",
   matchCase: "대/소문자 구분",
   entireCell: "전체 셀 내용 일치",
-  replaceDone: (replaced, refused) => `${replaced}개 바꿈${refused > 0 ? `; 수식 ${refused}개는 결과를 읽을 수 없어 그대로 둠` : ""}`,
+  replaceDone: (replaced, refused, locked) =>
+    `${replaced}개 바꿈${refused > 0 ? `; 수식 ${refused}개는 결과를 읽을 수 없어 그대로 둠` : ""}${locked > 0 ? `; 시트가 보호되어 있어 잠긴 셀 ${locked}개는 그대로 둠` : ""}`,
   findPosition: (current, total) => `${total}개 중 ${current}`,
   findNoMatch: "일치 항목 없음",
   sortedNotice: (column, direction) => `${column} 열 기준 ${direction === "ascending" ? "오름차순" : "내림차순"} 보기입니다. 데이터는 바뀌지 않았습니다.`,

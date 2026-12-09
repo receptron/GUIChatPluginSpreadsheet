@@ -26,6 +26,7 @@ import { solveCells, solveCellsNote, type SolveRequest } from "./solveCells";
 import { askedCells, askedGoalSeeks, askedProblemsNote, askedSensitivities, askedSolves } from "./askedRequests";
 import { askedProfile, type ProfileRequest } from "./profileRequest";
 import { conditionalFormatProblems, conditionalFormatProblemsNote } from "./conditionalFormatProblems";
+import { protectionProblems, protectionProblemsNote } from "./protectionProblems";
 import { pivotProblems, pivotProblemsNote } from "./pivotProblems";
 import { pivotAnchorValues } from "./pivotAnchorValues";
 import { dataTableProblems, dataTableProblemsNote } from "./dataTableProblems";
@@ -33,6 +34,7 @@ import { styleProblems, styleProblemsNote } from "./styleProblems";
 import { dataProfile } from "./dataProfile";
 import { dataProfileNote } from "./dataProfileNote";
 import { calculatedWorkbook } from "./workbookCells";
+import { nameListing, nameListingNote } from "./definedNameNotes";
 import { contentVersion } from "./contentVersion";
 import { executeSpreadsheetEdit } from "./editExecution";
 import { openedWorkbook, withOpenedSheets } from "./xlsxImport";
@@ -125,6 +127,7 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
             .map(({ name, reason }) => `${cutText(name)} (${reason})`)
             .join("; ")}.`;
     const sheetNames = sheetNameNote(sheetNameProblems(sheets.map((sheet) => sheet.name)));
+    const names = nameListingNote(nameListing(sheets));
     const errors = calculationErrorsNote(calculationErrors(sheets, functions));
     const explained = explainCellsNote(explainCells(sheets, asked.explain, functions));
     const dependents = dependentCellsNote(dependentCells(sheets, asked.dependents, functions));
@@ -135,12 +138,14 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
     const styles =
       styleProblemsNote(styleProblems(sheets)) +
       conditionalFormatProblemsNote(conditionalFormatProblems(sheets)) +
+      protectionProblemsNote(protectionProblems(sheets)) +
       pivotProblemsNote(pivotProblems(sheets, pivotAnchorValues(sheets, functions))) +
       dataTableProblemsNote(dataTableProblems(sheets));
     const views = filterViewNote(sheets, (index) => calculatedShownTexts(sheets, index, functions));
     return (
       sheetNames +
       problems +
+      names +
       errors +
       styles +
       views +
