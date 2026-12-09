@@ -60,3 +60,10 @@ export const indexAfter = (matches: readonly CellCoord[], cell: CellCoord): numb
     0,
     matches.findIndex((match) => isAfter(match, cell)),
   );
+
+/** The index of the first match at or after `cell` in reading order, wrapping to the first: where a find stays after its cells moved. */
+export const indexFrom = (matches: readonly CellCoord[], cell: CellCoord): number =>
+  Math.max(
+    0,
+    matches.findIndex((match) => !isAfter(cell, match)),
+  );
