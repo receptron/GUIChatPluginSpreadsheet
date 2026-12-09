@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { linearContinuation, monthStep, seriesCells, seriesWrites } from "../../src/vue/fillSeries.ts";
 import { withCellsWritten } from "../../src/vue/cellBlocks.ts";
+import { LAST_SERIAL } from "../../src/engine/date-calendar.ts";
 import type { StorableCell } from "../../src/core/types.ts";
 
 // 2025-01-15 and the 15th of the months after it, as Excel serials.
@@ -11,6 +12,8 @@ const JAN_15 = 45672;
 const FEB_15 = 45703;
 const MAR_15 = 45731;
 const dated = (v: number) => ({ v, f: "yyyy-mm-dd" });
+// 9999-12-31, the last date Excel shows.
+const LAST_DAY = LAST_SERIAL;
 
 describe("linearContinuation", () => {
   it("steps a single number by 1", () => {
@@ -122,6 +125,10 @@ describe("seriesCells", () => {
     assert.deepEqual(seriesCells(["9999-12-30"], 3), ["9999-12-31"]);
     assert.deepEqual(seriesCells(["9999-10-15", "9999-11-15"], 3), ["9999-12-15"]);
     assert.deepEqual(seriesCells(["1900-01-02", "1900-01-01"], 3), []);
+    // A time of day on the last date is still on the calendar; the next day is not.
+    assert.deepEqual(seriesCells([dated(LAST_DAY - 1.5), dated(LAST_DAY - 0.5)], 2), [dated(LAST_DAY + 0.5)]);
+    // Whole days are rounded before the check, so a best fit just short of the day after the last stops there.
+    assert.deepEqual(seriesCells([dated(LAST_DAY - 3), dated(LAST_DAY - 1), dated(LAST_DAY - 1)], 3), [dated(LAST_DAY)]);
   });
 
   it("is null for a seed that does not count on: text, logicals, formulas, other date text, or a mix", () => {

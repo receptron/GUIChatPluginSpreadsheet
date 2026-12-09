@@ -98,7 +98,8 @@ function countingSeed(seed: readonly (StorableCell | undefined)[]): CountingSeed
   return { values: serials, dates: true, written: (serial) => isoText(Math.round(serial)) };
 }
 
-const inCalendar = (serial: number): boolean => Math.round(serial) >= 1 && Math.round(serial) <= LAST_SERIAL;
+// A time of day on Excel's last date is still on the calendar, so the end is checked unrounded.
+const inCalendar = (serial: number): boolean => Math.round(serial) >= 1 && serial < LAST_SERIAL + 1;
 
 /** The values continuing a counting seed, dates kept to Excel's calendar; whole days go on in whole days. */
 function continuedValues(seed: CountingSeed, count: number): number[] {
@@ -106,8 +107,7 @@ function continuedValues(seed: CountingSeed, count: number): number[] {
   if (step !== null) return monthContinuation(seed.values, step, count);
   const line = linearContinuation(seed.values, count);
   if (!seed.dates) return line;
-  const days = takenWhile(line, inCalendar);
-  return seed.values.every(Number.isInteger) ? days.map(Math.round) : days;
+  return takenWhile(seed.values.every(Number.isInteger) ? line.map(Math.round) : line, inCalendar);
 }
 
 /** The cells continuing `seed` into `count` more, or null when the seed does not count on (it is then repeated). */
