@@ -1,5 +1,6 @@
 // Ground truth: workbooks Excel saved, opened and recalculated here, each formula answering the value Excel
-// cached in the file (fixtures/xlsx, from IronCalc; see its NOTICE).
+// cached in the file (fixtures/xlsx, from IronCalc; see its NOTICE). A file opens with its filters read back as each
+// sheet's active filter view, and calculates with the rows each one hides, as a call that opens it does.
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
@@ -7,8 +8,10 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as XLSX from "xlsx";
 import { importedWithTables } from "../../src/core/xlsxTableImport.js";
-import { toEngineSheet } from "../../src/core/engineSheets.js";
-import { calculateSheet, type CellValue, type SheetData } from "../../src/engine/index.js";
+import { withImportedAutoFilters } from "../../src/core/xlsxAutoFilterImport.js";
+import { filteredEngineSheetsOf } from "../../src/core/filteredEngineSheets.js";
+import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import { calculateSheet, type CellValue } from "../../src/engine/index.js";
 import { isSpreadsheetErrorValue } from "../../src/engine/spreadsheet-errors.js";
 import { parseSingleCellRef } from "../../src/engine/formulaRefs.js";
 import { isRecord } from "../../src/engine/guards.js";
@@ -17,18 +20,11 @@ import { readBook } from "./xlsxBooks.js";
 
 const FIXTURES = new URL("./fixtures/xlsx/", import.meta.url);
 
-// Cells Excel answers differently, by file. tables.xlsx: SUBTOTALs over rows a filter hides, which Excel leaves out
-// with every function number; this engine takes them for rows hidden by hand, left out only with 101-111.
+// Cells Excel answers differently, by file. tables.xlsx: SUBTOTALs over rows Table4's custom filter (`> 20`) hides,
+// which Excel leaves out with every function number; a filter view holds no condition, so its rows open hidden by
+// hand, left out only with 101-111.
 const KNOWN_DIFFERENCES: Readonly<Record<string, readonly string[]>> = {
-  "tables.xlsx": [
-    "filters!B8",
-    "filters!B10",
-    "Functions Filters!D46",
-    "Functions Filters!D47",
-    "Functions Filters!E48",
-    "Functions Filters!D50",
-    "Functions Filters!D54",
-  ],
+  "tables.xlsx": ["filters!B8", "filters!B10"],
 };
 
 /** Whether the engine's answer is the value Excel cached for `cell`. */
@@ -61,8 +57,9 @@ function cachedFormulaCells(book: XLSX.WorkBook): { sheet: string; address: stri
 /** The cells of `file` whose recalculated value differs from the one Excel cached, and how many were compared. */
 function differences(file: string | URL): { differing: string[]; compared: number } {
   const book = readBook(new Uint8Array(readFileSync(file)));
-  const { sheets } = importedWithTables(book, partTextOf(book));
-  const engineSheets: SheetData[] = sheets.map(toEngineSheet);
+  const partText = partTextOf(book);
+  const { sheets } = withImportedAutoFilters(importedWithTables(book, partText).sheets, partText);
+  const engineSheets = filteredEngineSheetsOf(sheets, NO_CUSTOM_FUNCTIONS);
   const values = new Map(engineSheets.map((sheet) => [sheet.name, calculateSheet(sheet, engineSheets, { skipFormatting: true }).data]));
   const isFormula = (sheet: string, address: string): boolean => {
     const at = parseSingleCellRef(address);

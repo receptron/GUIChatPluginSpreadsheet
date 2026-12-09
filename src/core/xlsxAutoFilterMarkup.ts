@@ -1,6 +1,7 @@
 // A worksheet's own AutoFilter as its markup writes it: the range from `<autoFilter ref>` and, for each filtered
 // column, the values a `<filters>` list keeps. Only value lists have a counterpart in a filter view; any other kind
 // of filter (custom, top 10, colour, icon, dynamic, date group, one kept in `extLst`) makes the filter one not read.
+// An Excel table's own filter, in its table part, has the same markup.
 // Pure.
 
 import { parseRangeBounds } from "../engine/formulaRefs";
@@ -84,22 +85,19 @@ export function sheetAutoFilterMarkup(sheetXml: string): AutoFilterMarkup | null
   return found === undefined ? null : readAutoFilter(attributesOf(found.attributes).get("ref") ?? "", children.slice(found.contentStart, found.contentEnd));
 }
 
-const TABLE_PART = /^xl\/tables\/[^/]+\.xml$/i;
-
-/** Whether a table part's own <autoFilter> filters a column (a <filterColumn> holding a criterion). */
-function filtersAColumn(tableContent: string): boolean {
-  const filter = elementsOf(tableContent, "autoFilter")[0];
-  return filter !== undefined && elementsOf(filter.content, "filterColumn").some(holdsCriterion);
+/** An Excel table's own filter: the table's name and its `<autoFilter>` as read for a sheet. */
+export interface TableFilterMarkup {
+  table: string;
+  markup: AutoFilterMarkup;
 }
 
-/** The names of the Excel tables whose own filter hides rows, from the package's `parts`; `partText` gives a part's text. */
-export function filteredTables(parts: readonly string[], partText: (part: string) => string): string[] {
-  return parts
-    .filter((part) => TABLE_PART.test(part))
-    .flatMap((part) => {
-      const table = elementsOf(plainXmlMarkup(partText(part)), "table")[0];
-      if (table === undefined || !filtersAColumn(table.content)) return [];
-      const attributes = attributesOf(table.attributes);
-      return [attributes.get("displayName") ?? attributes.get("name") ?? part];
-    });
+/** The filter of the table one part's markup holds, named by `displayName`, `name`, else `part`; null when the part
+ *  holds no table or the table's filter filters no column. */
+export function tableAutoFilterMarkup(tableXml: string, part: string): TableFilterMarkup | null {
+  const table = elementsOf(plainXmlMarkup(tableXml), "table")[0];
+  const filter = table === undefined ? undefined : elementsOf(table.content, "autoFilter")[0];
+  const markup = filter === undefined ? null : readAutoFilter(attributesOf(filter.attributes).get("ref") ?? "", filter.content);
+  if (table === undefined || markup === null) return null;
+  const attributes = attributesOf(table.attributes);
+  return { table: attributes.get("displayName") ?? attributes.get("name") ?? part, markup };
 }
