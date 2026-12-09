@@ -154,6 +154,11 @@
             @close="headingMenu = null"
           />
           <div v-if="selectionSummaryItems.length > 0" :class="SELECTION_STATUS_CLASSES" role="status">
+            <span :class="FILL_ACTIONS_CLASSES">
+              <button class="fill-down-btn" :class="FILL_BUTTON_CLASSES" title="Ctrl+D" @click="fillCells('down')">{{ t.fillDown }}</button>
+              <button class="fill-right-btn" :class="FILL_BUTTON_CLASSES" title="Ctrl+R" @click="fillCells('right')">{{ t.fillRight }}</button>
+              <button class="fill-series-btn" :class="FILL_BUTTON_CLASSES" @click="fillSeries">{{ t.fillSeries }}</button>
+            </span>
             <span v-for="item in selectionSummaryItems" :key="item.label">
               {{ item.label }}: <span :class="SELECTION_VALUE_CLASSES">{{ item.value }}</span>
             </span>
@@ -207,7 +212,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, ref, shallowRef, watch, onMounted, onUnmounted } from "vue";
+import { computed, inject, nextTick, ref, shallowRef, watch, onMounted, onUnmounted } from "vue";
 import { PLUGIN_RUNTIME_KEY, type ToolResult } from "gui-chat-protocol/vue";
 import type { SpreadsheetToolData } from "../core/types";
 import { indexToColumn, prefersDayFirst } from "../engine";
@@ -220,6 +225,8 @@ import {
   FIND_CLASSES,
   FIND_COUNT_CLASSES,
   FIND_INPUT_CLASSES,
+  FILL_ACTIONS_CLASSES,
+  FILL_BUTTON_CLASSES,
   ICON_BUTTON_CLASSES,
   REPLACE_BAR_CLASSES,
   REPLACE_BUTTON_CLASSES,
@@ -256,6 +263,8 @@ import type { Edit } from "./editHistory";
 import { readSheets } from "../core/sheetGuards";
 import { isEditableTarget } from "./editableTarget";
 import { copyIsTables } from "./copyRange";
+import { useCellBlocks } from "./useCellBlocks";
+import { fillShortcut } from "./fillShortcut";
 import { cellAddressFromId, cellIdOf, columnFromHeadingId, columnIndexFromAttribute, type CellCoord } from "./sheetHeadings";
 import { nextSort, sortedRowOrder, withRowOrder, withSortMark, type SortState } from "./sortView";
 import { revealDelta, visibleSpan, type Span } from "./revealCell";
@@ -452,6 +461,30 @@ const {
   copyText: selectionCopyText,
 } = useCellSelection({ values, texts, activeSheetIndex, locale, messages: t, editingCell: miniEditorCell, editorOpen: miniEditorOpen, hiddenRows });
 
+/** Opens the editor on `cell` again and, once the selection has started over, selects to `focus` again. */
+async function reopenEditor(cell: CellCoord, focus: CellCoord | null) {
+  openMiniEditor(cell.row, cell.col);
+  await nextTick();
+  if (focus) extendSelectionTo(focus);
+}
+
+// Paste, fill down / right and fill series write a block of cells as one save (useCellBlocks.ts).
+const {
+  paste: pasteBlock,
+  fill: fillCells,
+  fillSeries,
+} = useCellBlocks({
+  editableData,
+  activeSheetIndex,
+  persistSheets,
+  recordEdit: (before, after) => editHistory.record(before, after),
+  messages: t,
+  editingCell: miniEditorCell,
+  selection: selectedRange,
+  hiddenRows,
+  reopen: reopenEditor,
+});
+
 const sortedHtml = computed(() => {
   const sort = sortState.value;
   if (!sort) return styledHtml.value;
@@ -642,6 +675,20 @@ function handleSelectionCopy(event: ClipboardEvent) {
   event.preventDefault();
 }
 
+// Ctrl/Cmd+V on the card with a cell chosen pastes the clipboard's cells from there; a text field keeps its own paste.
+function handleCellPaste(event: ClipboardEvent) {
+  if (isEditableTarget(event.target) || !miniEditorOpen.value) return;
+  if (pasteBlock(event.clipboardData?.getData("text/plain") ?? "")) event.preventDefault();
+}
+
+// Ctrl/Cmd+D and Ctrl/Cmd+R fill on the card, not the browser's bookmark and reload, while a cell is chosen.
+function handleFillKey(event: KeyboardEvent) {
+  const direction = fillShortcut(event);
+  if (!direction || isEditableTarget(event.target) || !miniEditorOpen.value) return;
+  event.preventDefault();
+  fillCells(direction);
+}
+
 function handleFilterButtonClick(target: EventTarget | null): boolean {
   const button = target instanceof Element ? target.closest(`[${FILTER_COLUMN_ATTRIBUTE}]`) : null;
   const col = button ? columnIndexFromAttribute(button.getAttribute(FILTER_COLUMN_ATTRIBUTE)) : null;
@@ -796,6 +843,8 @@ onMounted(() => {
   document.addEventListener("keydown", handleKeyboardNavigation);
   document.addEventListener("keydown", handleSelectionKey);
   document.addEventListener("copy", handleSelectionCopy);
+  document.addEventListener("paste", handleCellPaste);
+  document.addEventListener("keydown", handleFillKey);
 });
 
 // Remove keyboard event listener on unmount
@@ -803,6 +852,8 @@ onUnmounted(() => {
   document.removeEventListener("keydown", handleKeyboardNavigation);
   document.removeEventListener("keydown", handleSelectionKey);
   document.removeEventListener("copy", handleSelectionCopy);
+  document.removeEventListener("paste", handleCellPaste);
+  document.removeEventListener("keydown", handleFillKey);
   stopFollowingFile();
 });
 </script>
