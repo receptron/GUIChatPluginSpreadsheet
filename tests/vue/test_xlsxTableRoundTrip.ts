@@ -1,7 +1,7 @@
-// Tables in the Excel download, read back (#1168): SheetJS reads the formulas and the table parts as written, the
-// add-in's own import opens the file with every value (tables are not read back yet, and it says so), and over
-// generated workbooks every formula kept with structured references reads back as the A1 formula a file without the
-// tables holds. Rerun with XLSX_TABLE_SEED=<seed>.
+// Tables in the Excel download, read back (#1168, #1310): SheetJS reads the formulas and the table parts as written,
+// the add-in's own import opens the file with its tables and formulas, and over generated workbooks every formula kept
+// with structured references reads back as the A1 formula a file without the tables holds, and opens again as a
+// formula reading the same cells with the same answer. Rerun with XLSX_TABLE_SEED=<seed>.
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
@@ -96,12 +96,21 @@ describe("tables in the Excel download, read back by SheetJS", () => {
   });
 });
 
-/** Every sheet's calculated values, a blank and "" read alike. */
+/** `items` without the trailing ones `isBlank` holds. */
+const trimmed = <T>(items: readonly T[], isBlank: (item: T) => boolean): T[] => items.slice(0, items.findLastIndex((item) => !isBlank(item)) + 1);
+
+/** Every sheet's calculated values, a blank and "" read alike, and blank cells and rows past the last value left off. */
 function values(sheets: SpreadsheetSheet[]): unknown[][][] {
   const engineSheets = engineSheetsOf(sheets);
-  return engineSheets.map((sheet) =>
-    calculateSheet(sheet, engineSheets, { skipFormatting: true }).data.map((row) => row.map((value) => (value === "" ? null : value))),
-  );
+  return engineSheets.map((sheet) => {
+    const rows = calculateSheet(sheet, engineSheets, { skipFormatting: true }).data.map((row) =>
+      trimmed(
+        row.map((value) => (value === "" ? null : value)),
+        (value) => value === null,
+      ),
+    );
+    return trimmed(rows, (row) => row.length === 0);
+  });
 }
 
 describe("tables beside defined names in the Excel download", () => {
@@ -128,12 +137,64 @@ describe("tables beside defined names in the Excel download", () => {
   });
 });
 
+/** `sheets` downloaded and opened again through the add-in's own import. */
+const reopened = async (sheets: SpreadsheetSheet[]): Promise<{ sheets: SpreadsheetSheet[]; note: string }> =>
+  openedWorkbook({ file: "artifacts/uploads/book.xlsx" }, bytesFiles({ "uploads/book.xlsx": xlsxBytes(sheets, OPTIONS) }));
+
+/** Each formula of `sheets` written with its structured references as A1 references, by `sheet!row,col`. */
+function resolvedFormulas(sheets: SpreadsheetSheet[]): Map<string, string> {
+  const engineSheets = engineSheetsOf(sheets);
+  const { tables } = tableSetOf(engineSheets);
+  return new Map(
+    engineSheets.flatMap((sheet) =>
+      sheet.data.flatMap((row, rowIndex) =>
+        row.flatMap((cell, col): [string, string][] => {
+          const v = typeof cell === "object" && cell !== null ? cell.v : cell;
+          return typeof v === "string" && v.startsWith("=")
+            ? [[`${sheet.name}!${rowIndex},${col}`, withStructuredReferences(v, tables, { sheet: sheet.name, row: rowIndex, col })]]
+            : [];
+        }),
+      ),
+    ),
+  );
+}
+
 describe("tables in the Excel download, opened again", () => {
-  it("opens every value, keeps the formulas reading tables as their values, and says the tables were not kept", async () => {
-    const opened = await openedWorkbook({ file: "artifacts/uploads/sales.xlsx" }, bytesFiles({ "uploads/sales.xlsx": xlsxBytes(SHEETS, OPTIONS) }));
+  it("reads the tables back and keeps every formula reading them, each reading the same cells with the same answer", async () => {
+    const opened = await reopened(SHEETS);
+    assert.deepEqual(
+      opened.sheets.map((sheet) => sheet.tables),
+      [[{ name: "Sales", range: "A1:D5", totalsRow: true }], undefined],
+    );
+    assert.deepEqual(opened.sheets[0]?.data[1]?.[3], { v: "=Sales[[#This Row],[Amount]]*Sales[[#This Row],[Unit Price]]" });
+    assert.deepEqual(resolvedFormulas(opened.sheets), resolvedFormulas(SHEETS));
     assert.deepEqual(values(opened.sheets), values(SHEETS));
-    assert.match(opened.note, /9 formulas using Excel tables' structured references could not be kept as formulas/);
-    assert.match(opened.note, /Not kept from the file: Excel tables/);
+    assert.match(opened.note, /Excel tables read as the sheets' tables: "Sales"\./);
+    assert.doesNotMatch(opened.note, /could not be kept as formulas|Not kept from the file/);
+  });
+
+  it(`opens generated workbooks with the same tables, formulas and answers (seed ${SEED})`, async () => {
+    const random = seededRandom(SEED);
+    const workbooks = Array.from({ length: WORKBOOKS }, () => generatedWorkbook(random));
+    const reopenedBooks = await Promise.all(workbooks.map(reopened));
+    workbooks.forEach((sheets, index) => {
+      const opened = reopenedBooks[index] ?? { sheets: [], note: "" };
+      const label = `seed ${SEED} ${JSON.stringify(sheets)}`;
+      assert.deepEqual(
+        opened.sheets[0]?.tables,
+        sheets[0]?.tables?.map((table) => (table.totalsRow ? table : { name: table.name, range: table.range })),
+        label,
+      );
+      // A reference no table holds (`[@x]` below T) answers #NAME? and is downloaded as that answer, so only the others are compared.
+      const resolved = [...resolvedFormulas(sheets)].filter(([, formula]) => !formula.includes("["));
+      const reread = resolvedFormulas(opened.sheets);
+      assert.deepEqual(
+        resolved.map(([at]) => [at, reread.get(at)]),
+        resolved,
+        label,
+      );
+      assert.deepEqual(values(opened.sheets), values(sheets), label);
+    });
   });
 });
 

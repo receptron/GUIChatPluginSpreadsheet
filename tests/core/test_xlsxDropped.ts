@@ -22,7 +22,7 @@ describe("droppedFeatures: what a package holds that is not kept", () => {
     );
     assert.deepEqual(
       droppedFeatures(["xl/externalLinks/externalLink1.xml", "xl/tables/table1.xml", "xl/slicers/s.xml", "xl/connections.xml"], () => "").length,
-      4,
+      3,
     );
   });
 
