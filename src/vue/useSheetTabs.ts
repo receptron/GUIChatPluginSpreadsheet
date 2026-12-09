@@ -1,4 +1,5 @@
-// The tab bar's edits: a sheet added, renamed, deleted or moved (core/sheetEdit.ts), saved as any edit
+// The edits that change the workbook's shape: the tab bar's (a sheet added, renamed, deleted or moved,
+// core/sheetEdit.ts) and the headings' (rows or columns inserted or deleted, core/axisEdit.ts), saved as any edit
 // is, with the active tab following its sheet whenever those sheets are shown, at once or after a save
 // conflict is resolved with "overwrite mine". A save the file refuses leaves the tabs as they were.
 // One edit at a time: an edit made while the last one is still saving would start from the sheets as
@@ -8,6 +9,8 @@
 import { ref, toRaw, watch, type Ref } from "vue";
 import type { SpreadsheetSheet } from "../core/types";
 import { withSheetAdded, withSheetDeleted, withSheetMoved, withSheetRenamed } from "../core/sheetEdit";
+import { withAxisChange } from "../core/axisEdit";
+import type { SheetAxisChange } from "../engine/referenceShift";
 import { activeAfterDelete, activeAfterMove } from "./sheetTabIndex";
 import { tabEditBase } from "./tabEditBase";
 
@@ -86,5 +89,15 @@ export function useSheetTabs({ resolvedSheets, activeSheetIndex, editableData, p
     await commit(withSheetMoved(base, from, to), activeAfterMove(activeSheetIndex.value, from, to));
   }
 
-  return { saving, addSheet, renameSheet, deleteSheet, moveSheet };
+  /** Insert or delete rows or columns, every reference following; answers why not when the change is refused. */
+  function changeRowsOrColumns(change: SheetAxisChange): string | null {
+    const base = editBase();
+    if (base === null) return STILL_SAVING;
+    const changed = withAxisChange(base, change);
+    if (typeof changed === "string") return changed;
+    void commit(changed, activeSheetIndex.value);
+    return null;
+  }
+
+  return { saving, addSheet, renameSheet, deleteSheet, moveSheet, changeRowsOrColumns };
 }
