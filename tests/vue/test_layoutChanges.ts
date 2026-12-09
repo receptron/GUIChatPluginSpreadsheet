@@ -16,6 +16,7 @@ describe("layoutChanges", () => {
       { sheet: 1, field: "freeze", before: { rows: 1 }, after: undefined },
     ]);
     assert.deepEqual(layoutChanges([sheet({ columns: B_WIDE })], [sheet({ columns: B_WIDE })]), []);
+    assert.deepEqual(layoutChanges([sheet()], [sheet({ columns: null })]), [{ sheet: 0, field: "columns", before: undefined, after: null }]);
   });
 
   it("refuses an edit that changed anything else", () => {
@@ -44,7 +45,7 @@ describe("withLayoutChanges", () => {
   it("round-trips any layout-only edit (generated)", () => {
     const SEED = 11960;
     const random = seededRandom(SEED);
-    const values: unknown[] = [undefined, B_WIDE, [{ column: "A:C", hidden: true }], [{ row: 3, height: 40 }], { rows: 1, columns: 2 }, "junk"];
+    const values: unknown[] = [undefined, null, B_WIDE, [{ column: "A:C", hidden: true }], [{ row: 3, height: 40 }], { rows: 1, columns: 2 }, "junk"];
     const pick = (draw: Random): unknown => values[Math.floor(draw() * values.length)];
     const layoutOf = (draw: Random): Partial<SpreadsheetSheet> => ({ columns: pick(draw), rows: pick(draw), freeze: pick(draw) });
     Array.from({ length: 500 }, (_, caseIndex) => {

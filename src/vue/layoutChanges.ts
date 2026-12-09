@@ -17,8 +17,9 @@ export interface LayoutChange {
   after: unknown;
 }
 
-// JSON leaves out an undefined property, so a field written as undefined reads as one the sheet does not have.
-const textOf = (value: unknown): string => JSON.stringify(value ?? null);
+// A field the sheet does not have is told apart from one set to null, so taking either back restores the other.
+const ABSENT = "absent";
+const textOf = (value: unknown): string => JSON.stringify(value) ?? ABSENT;
 
 const withoutLayout = (sheet: SpreadsheetSheet): string => JSON.stringify({ ...sheet, columns: undefined, rows: undefined, freeze: undefined });
 
