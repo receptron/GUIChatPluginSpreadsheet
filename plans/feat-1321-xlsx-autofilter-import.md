@@ -20,7 +20,8 @@ AutoFilter.
 
 1. Read the sheet-level `<autoFilter>` through `worksheetParts` and the shared scanner (`xmlElements.ts`,
    `xmlLexical.ts`): its range and, for each column, the value list, or "not read" with the reason.
-2. The range must start at row 1: a view here takes row 1 as its header.
+2. The range must start at row 1: a view here takes row 1 as its header. A view filters every row, so a filter
+   whose view would hide a row below its range (one Excel's filter leaves alone) is not read either.
 3. The view's kept texts for a column are the texts the card shows in the rows the file shows, plus every text of
    the column that equals a listed value ignoring case. Matching against the card's own texts keeps the view in the
    form a saved filter uses (month-first dates), whatever form the file wrote.

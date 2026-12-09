@@ -18,13 +18,14 @@ describe("sheetAutoFilterMarkup", () => {
         { col: 1, values: ["West", "a & b"] },
         { col: 3, values: [""] },
       ],
+      lastRow: 8,
       problem: null,
     });
   });
 
   it("reads Excel's own prefixes, single quotes and a blank given as true", () => {
     const markup = `<x:worksheet xmlns:x="urn"><x:autoFilter ref='A1:A3'><x:filterColumn colId='0'><x:filters blank='true'><x:filter val='1'/></x:filters></x:filterColumn></x:autoFilter></x:worksheet>`;
-    assert.deepEqual(sheetAutoFilterMarkup(markup), { columns: [{ col: 0, values: ["1", ""] }], problem: null });
+    assert.deepEqual(sheetAutoFilterMarkup(markup), { columns: [{ col: 0, values: ["1", ""] }], lastRow: 2, problem: null });
   });
 
   it("names every kind of filter that is not a value list", () => {
@@ -58,7 +59,11 @@ describe("sheetAutoFilterMarkup", () => {
   });
 
   it("reads a range of one cell", () => {
-    assert.deepEqual(sheetAutoFilterMarkup(filterOf("C1", values(0, '<filter val="x"/>'))), { columns: [{ col: 2, values: ["x"] }], problem: null });
+    assert.deepEqual(sheetAutoFilterMarkup(filterOf("C1", values(0, '<filter val="x"/>'))), {
+      columns: [{ col: 2, values: ["x"] }],
+      lastRow: 0,
+      problem: null,
+    });
   });
 
   it("has no filter without an AutoFilter, or with one filtering no column", () => {
@@ -83,12 +88,12 @@ describe("sheetAutoFilterMarkup", () => {
       `<mc:AlternateContent><mc:Choice><autoFilter ref="A1:A5">${values(0, '<filter val="m"/>')}</autoFilter></mc:Choice></mc:AlternateContent>`;
     assert.equal(sheetAutoFilterMarkup(sheet(view + hidden)), null);
     const own = `<autoFilter ref="A1:A5">${values(0, '<filter val="k"/>')}</autoFilter>`;
-    assert.deepEqual(sheetAutoFilterMarkup(sheet(hidden + own + view)), { columns: [{ col: 0, values: ["k"] }], problem: null });
+    assert.deepEqual(sheetAutoFilterMarkup(sheet(hidden + own + view)), { columns: [{ col: 0, values: ["k"] }], lastRow: 4, problem: null });
   });
 
   it("reads a filter value holding a > and markup-like text", () => {
     const markup = filterOf("A1:A5", values(0, '<filter val="a&gt;b"/><filter val="&lt;c&gt;"/><filter val="d>e"/>'));
-    assert.deepEqual(sheetAutoFilterMarkup(markup), { columns: [{ col: 0, values: ["a>b", "<c>", "d>e"] }], problem: null });
+    assert.deepEqual(sheetAutoFilterMarkup(markup), { columns: [{ col: 0, values: ["a>b", "<c>", "d>e"] }], lastRow: 4, problem: null });
   });
 });
 

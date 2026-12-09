@@ -9,7 +9,7 @@ import { readSheetLayout } from "./sheetLayout";
 import { calculatedShownTexts } from "./shownTexts";
 import { worksheetParts } from "./xlsxDataTableImport";
 import { autoFilterView } from "./xlsxAutoFilterRows";
-import { filteredTables, sheetAutoFilterMarkup, type AutoFilterColumn, type AutoFilterProblem } from "./xlsxAutoFilterMarkup";
+import { filteredTables, sheetAutoFilterMarkup, type AutoFilterProblem, type ReadAutoFilter } from "./xlsxAutoFilterMarkup";
 import { rowEntriesOf, withRowsShown } from "./xlsxHiddenAxes";
 import { plainXmlMarkup } from "./xmlLexical";
 import type { SpreadsheetSheet } from "./types";
@@ -40,16 +40,18 @@ function withRowsShownIn(sheet: SpreadsheetSheet, shown: readonly number[]): Spr
   return rows.length === 0 ? rest : { ...rest, rows };
 }
 
-/** The sheet at `index` of `sheets` with `columns` as its active view, or null when the view is not one it can open with. */
-function withAutoFilter(sheets: readonly SpreadsheetSheet[], index: number, columns: readonly AutoFilterColumn[]): SpreadsheetSheet | null {
+/** The sheet at `index` of `sheets` with `filter` as its active view, or why it cannot open with it: a view filters every
+ *  row, so one that would hide a row below the filter's range, which Excel's filter leaves alone, is not read. */
+function withAutoFilter(sheets: readonly SpreadsheetSheet[], index: number, filter: ReadAutoFilter): SpreadsheetSheet | AutoFilterProblem {
   const sheet = sheets[index];
-  if (sheet === undefined) return null;
+  if (sheet === undefined) return "view";
   const spans = readSheetLayout(sheet).layout.rows;
   const texts = calculatedShownTexts(sheets, index, NO_CUSTOM_FUNCTIONS);
   const hiddenInFile = hiddenBelow(spans, texts.length);
-  const { filters, hidden } = autoFilterView(texts, columns, (row) => hiddenInFile.has(row));
+  const { filters, hidden } = autoFilterView(texts, filter.columns, (row) => hiddenInFile.has(row));
+  if (hidden.some((row) => row > filter.lastRow)) return "range";
   const viewed = { ...sheet, filterViews: [storedView({ name: AUTO_FILTER_VIEW, filters, sort: null })], activeFilterView: AUTO_FILTER_VIEW };
-  return readSheetViews(viewed).active === null ? null : withRowsShownIn(viewed, hidden);
+  return readSheetViews(viewed).active === null ? "view" : withRowsShownIn(viewed, hidden);
 }
 
 type SheetOutcome = { sheet: SpreadsheetSheet; problem: AutoFilterProblem | null } | null;
@@ -60,8 +62,8 @@ function outcomeOf(sheets: readonly SpreadsheetSheet[], index: number, sheetXml:
   const sheet = sheets[index];
   if (markup === null || sheet === undefined) return null;
   if (markup.columns === null) return { sheet, problem: markup.problem };
-  const viewed = withAutoFilter(sheets, index, markup.columns);
-  return viewed === null ? { sheet, problem: "view" } : { sheet: viewed, problem: null };
+  const viewed = withAutoFilter(sheets, index, markup);
+  return typeof viewed === "string" ? { sheet, problem: viewed } : { sheet: viewed, problem: null };
 }
 
 /** `sheets` with each worksheet's AutoFilter as its active view, and what was read and left out; `parts` are the

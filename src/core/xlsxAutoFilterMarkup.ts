@@ -17,7 +17,14 @@ export interface AutoFilterColumn {
 /** Why a sheet's AutoFilter was not read. */
 export type AutoFilterProblem = "criteria" | "range" | "view";
 
-export type AutoFilterMarkup = { columns: AutoFilterColumn[]; problem: null } | { columns: null; problem: AutoFilterProblem };
+/** A filter read: its columns and the last 0-based row of its range. */
+export interface ReadAutoFilter {
+  columns: AutoFilterColumn[];
+  lastRow: number;
+  problem: null;
+}
+
+export type AutoFilterMarkup = ReadAutoFilter | { columns: null; problem: AutoFilterProblem };
 
 // A namespace prefix, then the local name.
 const PREFIX = String.raw`(?:[^\s<>/:"'=!?]+:)?`;
@@ -57,7 +64,7 @@ function readAutoFilter(ref: string, content: string): AutoFilterMarkup | null {
   const read = columns.map(({ attributes, content: inner }) => filterColumn(attributes, inner, bounds.startCol, bounds.endCol)).filter(isFiltering);
   const kept = read.flatMap((column) => (column === null ? [] : [column]));
   if (kept.length < read.length) return { columns: null, problem: "criteria" };
-  return kept.length === 0 ? null : { columns: kept, problem: null };
+  return kept.length === 0 ? null : { columns: kept, lastRow: bounds.endRow - 1, problem: null };
 }
 
 /** The content of `<worksheet>` without its `<sheetData>`, the one child too large to scan element by element. */

@@ -14,7 +14,7 @@ import { hiddenSpans } from "../../src/core/axisSpans.js";
 import { filteredEngineSheetsOf, openingFilters, rowsFilteredOut } from "../../src/core/filteredEngineSheets.js";
 import { calculatedShownTexts } from "../../src/core/shownTexts.js";
 import { readSheetViews } from "../../src/core/filterViews.js";
-import { AUTO_FILTER_VIEW } from "../../src/core/xlsxAutoFilterImport.js";
+import { AUTO_FILTER_VIEW, withImportedAutoFilters } from "../../src/core/xlsxAutoFilterImport.js";
 import { xlsxAutoFilterNote } from "../../src/core/xlsxAutoFilterNote.js";
 import { xlsxBytes } from "../../src/vue/excelDownload.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
@@ -204,6 +204,35 @@ describe("downloaded and opened again over generated sheets", () => {
   });
 });
 
+describe("a filter range that stops above the sheet's last rows", () => {
+  const PARTS: Record<string, string> = {
+    "xl/workbook.xml": '<workbook><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>',
+    "xl/_rels/workbook.xml.rels": '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+  };
+  const partsWith = (ref: string): Record<string, string> => ({
+    ...PARTS,
+    "xl/worksheets/sheet1.xml": `<worksheet><sheetData/><autoFilter ref="${ref}"><filterColumn colId="0"><filters><filter val="a"/></filters></filterColumn></autoFilter></worksheet>`,
+  });
+  const SHEET: SpreadsheetSheet = { name: "S", data: [[{ v: "H" }], [{ v: "a" }], [{ v: "x" }]], rows: [{ row: "3", hidden: true }] };
+  const read = (ref: string) => {
+    const parts = partsWith(ref);
+    return withImportedAutoFilters([SHEET], Object.keys(parts), (part) => parts[part] ?? "");
+  };
+
+  it("is not read when the view would hide a row below it, which Excel's filter leaves hidden by hand", () => {
+    const { sheets, report } = read("A1:A2");
+    assert.equal(sheets[0], SHEET);
+    assert.deepEqual(report.notRead, [{ sheet: "S", problem: "range" }]);
+  });
+
+  it("is read when its range covers the rows the view hides", () => {
+    const { sheets, report } = read("A1:A3");
+    assert.deepEqual(report.read, ["S"]);
+    assert.equal(sheets[0]?.rows, undefined);
+    assert.equal(sheets[0]?.activeFilterView, AUTO_FILTER_VIEW);
+  });
+});
+
 describe("xlsxAutoFilterNote", () => {
   it("says nothing when the file holds no filter, and lists the first few of many", () => {
     assert.equal(xlsxAutoFilterNote({ read: [], notRead: [], tables: [] }), "");
@@ -217,7 +246,10 @@ describe("xlsxAutoFilterNote", () => {
       tables: ["T"],
     });
     assert.match(note, /"S9", and 2 more opens as/);
-    assert.match(note, /"R" \(its range does not start at row 1, the header row of a view\), "V" \(the sheet cannot open with a filter view\)\./);
+    assert.match(
+      note,
+      /"R" \(its range does not start at row 1, the header row of a view, or stops above rows the filter would hide\), "V" \(the sheet cannot open with a filter view\)\./,
+    );
     assert.match(note, /: "T"\.$/);
   });
 });

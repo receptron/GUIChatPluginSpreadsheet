@@ -11,7 +11,7 @@ const LISTED = 10;
 
 const WHY: Readonly<Record<AutoFilterProblem, string>> = {
   criteria: "custom, top 10, colour, icon, dynamic or date filters",
-  range: "its range does not start at row 1, the header row of a view",
+  range: "its range does not start at row 1, the header row of a view, or stops above rows the filter would hide",
   view: "the sheet cannot open with a filter view",
 };
 
