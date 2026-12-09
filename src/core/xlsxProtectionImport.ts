@@ -5,6 +5,7 @@
 import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import { parseSingleCellRef } from "../engine/formulaRefs";
 import { attributesOf, isOn, partName, worksheetParts } from "./xlsxDataTableImport";
+import { elementsOf, markupOf } from "./xmlElements";
 import { overlaid, unlockedRanges, type CellLocks, type Run, type Span } from "./xlsxUnlockedRanges";
 import { PROTECTED_ACTIONS } from "./sheetProtection";
 import type { SpreadsheetSheet } from "./types";
@@ -26,15 +27,15 @@ const LIMITS_NOT_KEPT = ["selectLockedCells", "selectUnlockedCells"] as const;
 
 const isOff = (value: string | undefined): boolean => value === "0" || value === "false";
 
-const tagsOf = (xml: string, element: string): Map<string, string>[] =>
-  [...xml.matchAll(new RegExp(`<(?:\\w+:)?${element}(?=[\\s/>])[^>]*>`, "g"))].map(([tag]) => attributesOf(tag));
+/** The attributes of each `element` in `markup`. */
+const tagsOf = (markup: string, element: string): Map<string, string>[] => elementsOf(markup, element).map(({ attributes }) => attributesOf(attributes));
 
 /** Each format of one `<cellXfs>` or `<cellStyleXfs>` block, in order: its attributes and whether its own
  *  `<protection>` says unlocked. */
 function formatsIn(stylesXml: string, block: string): { attributes: Map<string, string>; unlocked: boolean }[] {
-  const inner = new RegExp(`<(?:\\w+:)?${block}(?=[\\s/>])[^>]*>([\\s\\S]*?)<\\/(?:\\w+:)?${block}>`).exec(stylesXml)?.[1] ?? "";
-  return [...inner.matchAll(/<(?:\w+:)?xf(?=[\s/>])([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?xf>)/g)].map(([, tag = "", content = ""]) => ({
-    attributes: attributesOf(tag),
+  const inner = elementsOf(stylesXml, block)[0]?.content ?? "";
+  return elementsOf(inner, "xf").map(({ attributes, content }) => ({
+    attributes: attributesOf(attributes),
     unlocked: tagsOf(content, "protection").some((protection) => isOff(protection.get("locked"))),
   }));
 }
@@ -42,8 +43,9 @@ function formatsIn(stylesXml: string, block: string): { attributes: Map<string, 
 /** The `cellXfs` formats of styles.xml, in order: whether each is unlocked. A format's own protection counts only
  *  with `applyProtection` on; otherwise its cell style's (`xfId` in `cellStyleXfs`) does, as the format says. */
 export function unlockedFormats(stylesXml: string): boolean[] {
-  const cellStyles = formatsIn(stylesXml, "cellStyleXfs");
-  return formatsIn(stylesXml, "cellXfs").map(({ attributes, unlocked }) =>
+  const markup = markupOf(stylesXml);
+  const cellStyles = formatsIn(markup, "cellStyleXfs");
+  return formatsIn(markup, "cellXfs").map(({ attributes, unlocked }) =>
     isOn(attributes.get("applyProtection")) ? unlocked : cellStyles[Number(attributes.get("xfId") ?? "0")]?.unlocked === true,
   );
 }
@@ -100,10 +102,9 @@ function rowCells(inner: string, row: number): WrittenRow["cells"] {
 }
 
 /** Each `<row>` of a worksheet with its cells. */
-function writtenRows(sheetXml: string): WrittenRow[] {
-  const rows = [...sheetXml.matchAll(/<(?:\w+:)?row(?=[\s/>])([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?row>)/g)];
-  return rows.reduce<{ rows: WrittenRow[]; last: number }>(
-    (walk, [, tag = "", inner = ""]) => {
+function writtenRows(markup: string): WrittenRow[] {
+  return elementsOf(markup, "row").reduce<{ rows: WrittenRow[]; last: number }>(
+    (walk, { attributes: tag, content: inner }) => {
       const attributes = attributesOf(tag);
       const row = placeOf(attributes.get("r"), rowNumber, walk.last, EXCEL_ROWS);
       if (row === null) return walk;
@@ -115,8 +116,8 @@ function writtenRows(sheetXml: string): WrittenRow[] {
 }
 
 /** The columns an unwritten cell of an unformatted row is unlocked in: format 0's, or its `<col>`'s style. */
-function unlockedColumns(sheetXml: string, formats: readonly boolean[]): Run[] {
-  const styled = tagsOf(sheetXml, "col").flatMap((col): Span[] => {
+function unlockedColumns(markup: string, formats: readonly boolean[]): Run[] {
+  const styled = tagsOf(markup, "col").flatMap((col): Span[] => {
     const [first, last] = [Number(col.get("min")) - 1, Number(col.get("max")) - 1];
     return Number.isInteger(first) && Number.isInteger(last) && first >= 0 && last >= first
       ? [{ run: [first, last], unlocked: unlockedBy(formats, col.get("style")) }]
@@ -128,8 +129,8 @@ function unlockedColumns(sheetXml: string, formats: readonly boolean[]): Run[] {
 
 /** A worksheet's locks over the loaded grid: `sheet`'s data rows and columns, and any written cell past them,
  *  unless its rows were cut short. */
-export function cellLocks(sheetXml: string, formats: readonly boolean[], data: SpreadsheetSheet["data"], cutShort: boolean): CellLocks {
-  const rows = writtenRows(sheetXml);
+function cellLocks(markup: string, formats: readonly boolean[], data: SpreadsheetSheet["data"], cutShort: boolean): CellLocks {
+  const rows = writtenRows(markup);
   const cells = rows.flatMap(({ row, cells: written }) => written.map(({ col, format }) => ({ row, col, unlocked: unlockedBy(formats, format) })));
   const formatted = rows.filter(({ attributes }) => isOn(attributes.get("customFormat")));
   const widest = data.reduce((most, row) => Math.max(most, row.length), 0);
@@ -138,7 +139,7 @@ export function cellLocks(sheetXml: string, formats: readonly boolean[], data: S
   return {
     cells,
     rows: new Map(formatted.map(({ row, attributes }) => [row, unlockedBy(formats, attributes.get("s"))])),
-    columns: unlockedColumns(sheetXml, formats),
+    columns: unlockedColumns(markup, formats),
     height,
     width,
     dataRows: data.length,
@@ -167,9 +168,10 @@ interface ProtectedSheet {
 
 /** `sheet` with the protection its markup gives, or null when the markup does not protect it. */
 export function protectedSheet(sheet: SpreadsheetSheet, sheetXml: string, formats: readonly boolean[], cutShort: boolean): ProtectedSheet | null {
-  const element = tagsOf(sheetXml, "sheetProtection")[0];
+  const markup = markupOf(sheetXml);
+  const element = tagsOf(markup, "sheetProtection")[0];
   if (element === undefined || !isOn(element.get("sheet"))) return null;
-  const { ranges, cut } = unlockedRanges(cellLocks(sheetXml, formats, sheet.data, cutShort));
+  const { ranges, cut } = unlockedRanges(cellLocks(markup, formats, sheet.data, cutShort));
   return {
     sheet: { ...sheet, protection: protectionValue(ranges, element) },
     passworded: element.has("password") || element.has("hashValue"),
@@ -195,8 +197,8 @@ export function withImportedProtection(
   partText: (part: string) => string,
   cutShort: ReadonlySet<string>,
 ): { sheets: SpreadsheetSheet[]; report: ProtectionImportReport } {
-  const relationships = partText("xl/_rels/workbook.xml.rels");
-  const parts = worksheetParts(partText("xl/workbook.xml"), relationships);
+  const relationships = markupOf(partText("xl/_rels/workbook.xml.rels"));
+  const parts = worksheetParts(markupOf(partText("xl/workbook.xml")), relationships);
   const formats = unlockedFormats(partText(stylesPart(relationships)));
   const read = sheets.map((sheet) => {
     const part = parts.get(sheet.name);

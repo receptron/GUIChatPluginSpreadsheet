@@ -92,6 +92,17 @@ describe("protectedSheet", () => {
     assert.equal(opened(otherRow)?.sheet.protection, true);
   });
 
+  it("ignores protection, rows and cells inside comments, and reads a value holding >", () => {
+    const commented = worksheet(`<!-- <sheetProtection sheet="1"/> -->`, `<row r="1"><c r="B1" s="1"/></row>`);
+    assert.equal(opened(commented), null);
+    const xml = worksheet(
+      `<sheetProtection sheet="1" algorithmName="a>b" hashValue="x"/>`,
+      `<!-- <row r="1"><c r="A1" s="1"/></row> --><row r="1"><c r="B1" s="1"/></row>`,
+    );
+    assert.deepEqual(opened(xml)?.sheet.protection, { unlocked: ["B1"] });
+    assert.deepEqual(unlockedFormats(`<cellXfs><!-- <xf applyProtection="1"><protection locked="0"/></xf> --><xf/></cellXfs>`), [false]);
+  });
+
   it("reads attributes quoted with single quotes, as XML allows", () => {
     const xml = worksheet(`<sheetProtection sheet='1' insertRows = '0'/>`, `<row r='1'><c r='B1' s='1'/></row>`);
     assert.deepEqual(opened(xml)?.sheet.protection, { unlocked: ["B1"], allow: ["insertRows"] });
