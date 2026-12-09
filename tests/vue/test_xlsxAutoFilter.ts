@@ -130,4 +130,12 @@ describe("xlsxBytes with an active filter", () => {
       assert.deepEqual(hiddenRows(bytes), [3], `viewer day-first ${preferDDMMYYYY}`);
     });
   });
+
+  it("writes a protected sheet's protection before its autoFilter, as the sheet part's schema orders them", () => {
+    const xml = sheetXml(xlsxBytes([{ ...SALES, protection: true }], { ...OPTIONS, filters: [[{ col: 0, shown: ["West"] }]] }), 0);
+    const protection = xml.indexOf("<sheetProtection");
+    assert.ok(protection > 0, "protection written");
+    assert.ok(xml.indexOf("<autoFilter") > protection, "autoFilter after protection");
+    assert.match(xml, /<filterColumn colId="0"><filters><filter val="West"\/><\/filters><\/filterColumn>/);
+  });
 });
