@@ -51,6 +51,11 @@ export const SELECTION_STATUS_CLASSES = "flex flex-wrap justify-end gap-x-4 gap-
 
 export const SELECTION_VALUE_CLASSES = "font-semibold text-[var(--ss-text)]";
 
+/** The fill buttons at the start of the selection's status line. */
+export const FILL_ACTIONS_CLASSES = "mr-auto flex gap-1";
+
+export const FILL_BUTTON_CLASSES = `h-6 rounded border border-[var(--ss-border)] bg-[var(--ss-bg)] px-2 text-[var(--ss-text)] hover:bg-[var(--ss-bg-hover)] ${FOCUS_RING}`;
+
 /** The find box in the title row. */
 export const FIND_CLASSES = "ml-auto flex shrink items-center gap-2 min-w-0";
 
