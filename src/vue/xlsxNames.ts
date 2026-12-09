@@ -1,12 +1,13 @@
 // The defined names an Excel download writes: each name Excel reads as this engine does, its definition in Excel's
 // grammar with its references absolute, and for each sheet the spellings its formulas may keep. A named LAMBDA is
 // left out (Excel stores its parameters under `_xlpm.`, which the export does not write), as is a circular name, and
-// one holding a 3-D reference outside a function that reads one (excelLoneSpans.ts).
+// one holding a 3-D reference no function reads (threeDReferences.ts).
 
 import type * as XLSX from "xlsx";
 import { everyName, isLambdaBody, namesSeenBy, namesSeenFrom, nameTableOf, type DefinedName, type NamedSheet, type NameTable } from "../engine/definedNames";
 import { isCircularIn } from "../engine/definedNameScope";
 import { functionRegistry } from "../engine/registry";
+import { readsEverySpan } from "../engine/threeDReferences";
 import { definedNameKey } from "./excelFormulaAllowlist";
 import { excelStoredFormula } from "./xlsxFormula";
 
@@ -26,12 +27,11 @@ function writtenSpellings(seen: ReadonlyMap<string, DefinedName>, written: Reado
 }
 
 /** `defined`'s definition as Excel stores it, with the names of `written` readable in it; null when Excel would not read it so. */
-const storedDefinition = (table: NameTable, defined: DefinedName, written: ReadonlySet<DefinedName>): string | null =>
-  excelStoredFormula(defined.body, {
-    definedNames: writtenSpellings(namesSeenBy(table, defined), written),
-    absoluteReferences: true,
-    spansOnlyInReaders: true,
-  });
+function storedDefinition(table: NameTable, defined: DefinedName, written: ReadonlySet<DefinedName>): string | null {
+  // A formula reads a name's text in brackets, where a 3-D reference no function reads is this engine's own error.
+  if (!readsEverySpan(`(${defined.body})`)) return null;
+  return excelStoredFormula(defined.body, { definedNames: writtenSpellings(namesSeenBy(table, defined), written), absoluteReferences: true });
+}
 
 /** Each of `candidates` Excel reads as written, by its stored definition: one using a name that is dropped is dropped too. */
 function storedNames(table: NameTable, candidates: readonly DefinedName[]): ReadonlyMap<DefinedName, string> {

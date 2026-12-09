@@ -119,7 +119,7 @@ describe("the defined names a download writes", () => {
     assert.deepEqual(writtenOf(sheets), ["Quarter = SUM(Jan:Mar!$A$1)+Jan!$B$1"]);
   });
 
-  it("leaves out a definition holding a 3-D reference anywhere but in a function that reads one", () => {
+  it("leaves out a definition holding a 3-D reference no function reads, and writes one a function reads, through IF too", () => {
     const spans: DefinedNameSpec[] = [
       { name: "Bare", refersTo: "=Jan:Mar!A1" },
       { name: "BareRange", refersTo: "=Jan:Mar!A1:A2" },
@@ -127,9 +127,10 @@ describe("the defined names a download writes", () => {
       { name: "Looked", refersTo: "=INDEX(Jan:Mar!A1:A2,1)" },
       { name: "Summed", refersTo: "=SUM(Jan:Mar!A1:A2)" },
       { name: "Largest", refersTo: "=max(Jan:Mar!A1)" },
+      { name: "Chosen", refersTo: "=SUM(IF(TRUE,Jan:Mar!A1,0))" },
     ];
     const sheets = [named("Jan", [[1]], spans), sheet("Feb", [[2]]), sheet("Mar", [[3]])];
-    assert.deepEqual(writtenOf(sheets), ["Summed = SUM(Jan:Mar!$A$1:$A$2)", "Largest = MAX(Jan:Mar!$A$1)"]);
+    assert.deepEqual(writtenOf(sheets), ["Summed = SUM(Jan:Mar!$A$1:$A$2)", "Largest = MAX(Jan:Mar!$A$1)", "Chosen = SUM(IF(TRUE,Jan:Mar!$A$1,0))"]);
   });
 
   it("writes none for a workbook without names", () => {
