@@ -1,19 +1,43 @@
 // What the reply tells an agent about the filter views it saved: each sheet's views with how many data
-// rows each shows, its sort and the one the sheet opens with, its slicers, a kept value no row shows (a
+// rows each shows, its conditions, its sort and the one the sheet opens with, its slicers, a kept value no row shows (a
 // typo hides every row), and the parts that could not be read. The rows are counted from the texts the
-// card shows, which `textsOf` gives for a sheet.
+// card shows, which `textsOf` gives for a sheet, and for a condition from its values, which `valuesOf` gives.
 
 import { indexToColumn } from "../engine/parser";
 import { ERROR_SAMPLES } from "./calculationErrors";
 import { readSheetViews, type FilterView, type SheetViews } from "./filterViews";
-import { rowsHiddenByFilters } from "./filterViewRows";
+import { criterionNumber, type ConditionTest, type ViewCondition } from "./filterCondition";
+import { holdsCondition, rowsHiddenByFilters } from "./filterViewRows";
 import { sampleList } from "./styleProblems";
 import type { SpreadsheetSheet } from "./types";
 
 const quoted = (text: string): string => JSON.stringify(text);
 
+type Texts = readonly (readonly string[])[];
+type Values = readonly (readonly unknown[])[];
+
+/** A sheet's texts as the card shows them, and its calculated values where a condition reads them. */
+interface SheetCells {
+  texts: Texts;
+  values: Values;
+}
+
+const NO_CELLS: SheetCells = { texts: [], values: [] };
+
+const testText = ({ operator, value }: ConditionTest): string => `${operator} ${criterionNumber(value) === null ? quoted(value) : value.trim()}`;
+
+/** `B > 20 and < 50` */
+const conditionText = (col: number, { first, second }: ViewCondition): string =>
+  `${indexToColumn(col)} ${testText(first)}${second === null ? "" : ` ${second.join} ${testText(second.test)}`}`;
+
+/** The conditions of `view`'s filters, `; B > 20, C = "a*"`, or "" without one. */
+function conditionsText(view: FilterView): string {
+  const conditions = view.filters.flatMap(({ col, condition }) => (condition === undefined ? [] : [conditionText(col, condition)]));
+  return conditions.length === 0 ? "" : `; ${conditions.join(", ")}`;
+}
+
 /** Kept values of `view` that no data row of `texts` shows: `"West": column B keeps "Wset", which no row shows`. */
-function unmatchedValues(view: FilterView, texts: readonly (readonly string[])[]): string[] {
+function unmatchedValues(view: FilterView, texts: Texts): string[] {
   return view.filters.flatMap(({ col, shown }) => {
     const present = new Set(texts.slice(1).map((row) => row[col] ?? ""));
     return shown
@@ -22,12 +46,12 @@ function unmatchedValues(view: FilterView, texts: readonly (readonly string[])[]
   });
 }
 
-function viewText(view: FilterView, views: SheetViews, texts: readonly (readonly string[])[]): string {
+function viewText(view: FilterView, views: SheetViews, { texts, values }: SheetCells): string {
   const total = Math.max(0, texts.length - 1);
-  const shownRows = total - rowsHiddenByFilters(texts, view.filters).size;
+  const shownRows = total - rowsHiddenByFilters(texts, view.filters, values).size;
   const sort = view.sort === null ? "" : `; sorted by ${indexToColumn(view.sort.col)} ${view.sort.direction}`;
   const opens = views.active === view ? "; the sheet opens with it" : "";
-  return `${quoted(view.name)} (shows ${shownRows} of ${total} data rows${sort}${opens})`;
+  return `${quoted(view.name)} (shows ${shownRows} of ${total} data rows${conditionsText(view)}${sort}${opens})`;
 }
 
 function slicerText({ slicers }: SheetViews): string {
@@ -37,23 +61,36 @@ function slicerText({ slicers }: SheetViews): string {
 }
 
 /** One sheet's sentence part, or "" when it has no views and no slicers. */
-function sheetText(name: string, views: SheetViews, texts: readonly (readonly string[])[]): string {
-  const parts = [views.views.map((view) => viewText(view, views, texts)).join(", "), slicerText(views)].filter((part) => part !== "");
+function sheetText(name: string, views: SheetViews, cells: SheetCells): string {
+  const parts = [views.views.map((view) => viewText(view, views, cells)).join(", "), slicerText(views)].filter((part) => part !== "");
   return parts.length === 0 ? "" : `${quoted(name)} has ${parts.join("; ")}`;
 }
 
 const hasViews = (views: SheetViews): boolean => views.views.length > 0 || views.slicers.length > 0;
 
-/** The reply's sentences about every sheet's filter views and slicers, or "" when no sheet has any. */
-export function filterViewNote(sheets: readonly SpreadsheetSheet[], textsOf: (index: number) => readonly (readonly string[])[]): string {
+/** The cells the views of one sheet are counted over: none without a view, values only beside a condition. */
+function cellsOf(views: SheetViews, texts: () => Texts, values: () => Values): SheetCells {
+  if (!hasViews(views)) return NO_CELLS;
+  return { texts: texts(), values: views.views.some((view) => holdsCondition(view.filters)) ? values() : [] };
+}
+
+/** The reply's sentences about every sheet's filter views and slicers, or "" when no sheet has any; `textsOf` gives a
+ *  sheet's texts as the card shows them, `valuesOf` its values calculated without display formatting. */
+export function filterViewNote(sheets: readonly SpreadsheetSheet[], textsOf: (index: number) => Texts, valuesOf: (index: number) => Values): string {
   const read = sheets.map((sheet) => readSheetViews(sheet));
-  const textsBySheet = read.map((views, index) => (hasViews(views) ? textsOf(index) : []));
+  const cellsBySheet = read.map((views, index) =>
+    cellsOf(
+      views,
+      () => textsOf(index),
+      () => valuesOf(index),
+    ),
+  );
   const listed = sheets
-    .map((sheet, index) => sheetText(sheet.name, read[index] ?? readSheetViews({}), textsBySheet[index] ?? []))
+    .map((sheet, index) => sheetText(sheet.name, read[index] ?? readSheetViews({}), cellsBySheet[index] ?? NO_CELLS))
     .filter((text) => text !== "");
   const problems = sheets.flatMap((sheet, index) => {
     const views = read[index]?.views ?? [];
-    const unmatched = views.flatMap((view) => unmatchedValues(view, textsBySheet[index] ?? []));
+    const unmatched = views.flatMap((view) => unmatchedValues(view, cellsBySheet[index]?.texts ?? []));
     return [...(read[index]?.problems ?? []), ...unmatched].map((problem) => `${sheet.name}: ${problem}`);
   });
   const list = listed.length === 0 ? "" : ` Filter views (the person picks one above the sheet; the data is unchanged): ${listed.join(". ")}.`;

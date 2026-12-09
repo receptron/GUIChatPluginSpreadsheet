@@ -21,12 +21,8 @@ import { readBook } from "./xlsxBooks.js";
 
 const FIXTURES = new URL("./fixtures/xlsx/", import.meta.url);
 
-// Cells Excel answers differently, by file. tables.xlsx: SUBTOTALs over rows Table4's custom filter (`> 20`) hides,
-// which Excel leaves out with every function number; a filter view holds no condition, so its rows open hidden by
-// hand, left out only with 101-111.
-const KNOWN_DIFFERENCES: Readonly<Record<string, readonly string[]>> = {
-  "tables.xlsx": ["filters!B8", "filters!B10"],
-};
+// Cells Excel answers differently, by file.
+const KNOWN_DIFFERENCES: Readonly<Record<string, readonly string[]>> = {};
 
 /** Whether the engine's answer is the value Excel cached for `cell`. */
 function answersCached(cell: Record<string, unknown>, actual: CellValue | undefined): boolean {

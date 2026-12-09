@@ -14,6 +14,7 @@ import { readSheetViews } from "../../src/core/filterViews.js";
 import { AUTO_FILTER_VIEW, withImportedAutoFilters } from "../../src/core/xlsxAutoFilterImport.js";
 import { xlsxAutoFilterNote } from "../../src/core/xlsxAutoFilterNote.js";
 import { xlsxBytes } from "../../src/vue/excelDownload.js";
+import { calculateSheet } from "../../src/engine/index.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { bytesFiles, readBook } from "./xlsxBooks.js";
 import { handHidden, openingHidden, rowsOf } from "./openingRows.js";
@@ -29,26 +30,43 @@ const opened = async (bytes: Uint8Array): Promise<{ sheets: SpreadsheetSheet[]; 
 /** The rows each sheet hides when the file is read without its AutoFilter: every hidden row, hidden by hand. */
 const hiddenWithoutFilters = (bytes: Uint8Array): number[][] => workbookImport(readBook(bytes)).sheets.map(handHidden);
 
-const VALUE_LIST_SHEETS = [
+const READ_SHEETS = [
   "val_multi_a_c",
   "val_blank_eq",
+  "val_nonblank",
   "val_case_apple",
   "val_num_text5",
   "val_num_in_num_col_eq5",
   "val_numtext_in_num_col",
+  "cus_wild_a_star",
+  "cus_wild_q_b",
+  "cus_wild_star_b_star",
   "cus_tilde_star",
+  "cus_ne_x",
+  "cus_ne_a_star",
+  "cus_and_gt2_lt5",
+  "cus_or_lt2_gt8",
+  "cus_text_gt_b",
   "cus_eq_empty_str",
+  "cus_contains_text_on_num_col",
+  "cus_between_via_and_dates",
   "val_dates_list",
 ];
 
+/** The view an opened sheet's AutoFilter becomes, filtering column A by `condition` alone. */
+const viewOf = (condition: Record<string, unknown>) => [{ name: "AutoFilter", filters: [{ column: "A", condition }] }];
+
+/** The conditions of the view `sheet` opens with, by column. */
+const conditionsOf = (sheet: SpreadsheetSheet | undefined) => readSheetViews(sheet ?? {}).active?.filters.map(({ col, condition }) => ({ col, condition }));
+
 describe("an Excel-saved workbook with one AutoFilter of each kind", () => {
-  it("opens every sheet showing the rows Excel shows, value lists as the active view, every other kind named", async () => {
+  it("opens every sheet showing the rows Excel shows, value lists and custom filters as the active view, every other kind named", async () => {
     const bytes = fixture("auto_filter_kinds.xlsx");
     const { sheets, note } = await opened(bytes);
     const before = hiddenWithoutFilters(bytes);
     sheets.forEach((sheet, index) => assert.deepEqual(openingHidden(sheets, index), before[index], sheet.name));
     const withView = sheets.filter((sheet) => readSheetViews(sheet).active !== null).map((sheet) => sheet.name);
-    assert.deepEqual(withView, VALUE_LIST_SHEETS);
+    assert.deepEqual(withView, READ_SHEETS);
     sheets
       .filter((sheet) => withView.includes(sheet.name))
       .forEach((sheet) => {
@@ -58,7 +76,7 @@ describe("an Excel-saved workbook with one AutoFilter of each kind", () => {
     assert.match(note, /The AutoFilter of "val_multi_a_c", "val_blank_eq", .* opens as the sheet's active filter view "AutoFilter"\./);
     assert.match(
       note,
-      /AutoFilters not read, their rows kept hidden as the file has them: "val_nonblank" \(custom, top 10, colour, icon, dynamic or date filters\)/,
+      /AutoFilters not read, their rows kept hidden as the file has them: "top_items_3" \(top 10, colour, icon, dynamic, date or unreadable custom filters\)/,
     );
   });
 
@@ -68,6 +86,15 @@ describe("an Excel-saved workbook with one AutoFilter of each kind", () => {
     assert.deepEqual(filtersOf("val_case_apple"), [{ name: "AutoFilter", filters: [{ column: "A", values: ["Apple", "apple", "APPLE"] }] }]);
     assert.deepEqual(filtersOf("val_multi_a_c"), [{ name: "AutoFilter", filters: [{ column: "A", values: ["a", "ab"] }] }]);
     assert.deepEqual(filtersOf("val_blank_eq"), [{ name: "AutoFilter", filters: [{ column: "A", values: [""] }] }]);
+  });
+
+  it("reads Excel's custom filters as conditions: one or two tests, joined by and or else by or", async () => {
+    const { sheets } = await opened(fixture("auto_filter_kinds.xlsx"));
+    const filtersOf = (name: string): unknown => sheets.find((sheet) => sheet.name === name)?.filterViews;
+    assert.deepEqual(filtersOf("val_nonblank"), viewOf({ operator: "<>", value: " " }));
+    assert.deepEqual(filtersOf("cus_wild_a_star"), viewOf({ operator: "=", value: "a*" }));
+    assert.deepEqual(filtersOf("cus_and_gt2_lt5"), viewOf({ operator: ">", value: "2", and: { operator: "<", value: "5" } }));
+    assert.deepEqual(filtersOf("cus_or_lt2_gt8"), viewOf({ operator: "<", value: "2", or: { operator: ">", value: "8" } }));
   });
 
   it("leaves the rows a filter hides out of SUBTOTAL's rows as filtered, not hidden by hand", async () => {
@@ -80,33 +107,36 @@ describe("an Excel-saved workbook with one AutoFilter of each kind", () => {
 });
 
 describe("IronCalc's tables.xlsx", () => {
-  // The view keeps "" too: the rows below the table show with column A blank, and a view filters every row.
-  it("opens Table16's value list as its sheet's view, names Table4's custom filter, and shows the rows Excel shows", async () => {
+  // Each view keeps "" too: the rows below the table show with column A blank, and a view filters every row.
+  it("opens Table16's value list and Table4's custom filter as their sheets' views, and shows the rows Excel shows", async () => {
     const bytes = fixture("tables.xlsx", IRONCALC);
     const { sheets, note } = await opened(bytes);
     assert.match(
       note,
-      / The filter of each Excel table here opens as its sheet's active filter view, named after the table: "Table16" on "Functions Filters"\./,
+      / The filter of each Excel table here opens as its sheet's active filter view, named after the table: "Table4" on "filters", "Table16" on "Functions Filters"\./,
     );
-    assert.match(
-      note,
-      / Filters of Excel tables not read, their rows kept hidden as the file has them: "Table4" \(custom, top 10, colour, icon, dynamic or date filters\)\./,
-    );
-    assert.doesNotMatch(note, /AutoFilter/);
+    assert.doesNotMatch(note, /AutoFilter|not read/);
     const before = hiddenWithoutFilters(bytes);
     sheets.forEach((sheet, index) => assert.deepEqual(openingHidden(sheets, index), before[index], sheet.name));
     const withView = sheets.filter((sheet) => sheet.activeFilterView !== undefined);
     assert.deepEqual(
-      withView.map(({ name, activeFilterView, filterViews }) => ({ name, activeFilterView, filterViews })),
+      withView.map(({ name, activeFilterView, filterViews, rows }) => ({ name, activeFilterView, filterViews, rows })),
       [
+        {
+          name: "filters",
+          activeFilterView: "Table4",
+          filterViews: [{ name: "Table4", filters: [{ column: "A", values: [""], condition: { operator: ">", value: "20" } }] }],
+          // Row 6 holds 45, which meets `> 20`: the file hides it all the same, so it stays hidden by hand.
+          rows: [{ row: "6", hidden: true }],
+        },
         {
           name: "Functions Filters",
           activeFilterView: "Table16",
           filterViews: [{ name: "Table16", filters: [{ column: "A", values: ["Germany", "Spain", ""] }] }],
+          rows: undefined,
         },
       ],
     );
-    assert.equal(withView[0]?.rows, undefined);
   });
 });
 
@@ -219,6 +249,77 @@ describe("downloaded and opened again over generated sheets", () => {
   });
 });
 
+describe("a condition downloaded and opened again", () => {
+  const condition = { operator: ">", value: "6", and: { operator: "<>", value: "20" } };
+  const BIG: SpreadsheetSheet = { ...SALES, filterViews: [{ name: "Big", filters: [{ column: "B", condition }] }], activeFilterView: "Big" };
+
+  it("comes back as Excel's custom filter, the same condition showing the same rows", async () => {
+    const { sheets, note } = await opened(downloaded([BIG]));
+    assert.deepEqual(sheets[0]?.filterViews, [{ name: "AutoFilter", filters: [{ column: "B", condition }] }]);
+    assert.equal(sheets[0]?.rows, undefined);
+    assert.deepEqual(openingHidden(sheets, 0), [2, 3]);
+    assert.deepEqual(openingHidden(sheets, 0), openingHidden([BIG], 0));
+    assert.match(note, / The AutoFilter of "Sales" opens as the sheet's active filter view "AutoFilter"\./);
+  });
+
+  it("keeps beside the condition the texts it keeps, which the file holds as rows left showing", async () => {
+    const sheet: SpreadsheetSheet = { ...BIG, filterViews: [{ name: "Big", filters: [{ column: "B", condition, values: ["20"] }] }] };
+    const { sheets } = await opened(downloaded([sheet]));
+    assert.deepEqual(sheets[0]?.filterViews, [{ name: "AutoFilter", filters: [{ column: "B", values: ["20"], condition }] }]);
+    assert.deepEqual(openingHidden(sheets, 0), [3]);
+  });
+
+  it("reads back a character XML cannot hold, which the file codes as _xHHHH_, in a condition and in a value list", async () => {
+    const coded = "a\u0001b";
+    const data = [
+      [{ v: "K" }, { v: "C" }],
+      [{ v: coded }, { v: coded }],
+      [{ v: "z" }, { v: "z" }],
+    ];
+    const filters = [
+      { column: "A", values: [coded] },
+      { column: "B", condition: { operator: "=", value: coded } },
+    ];
+    const sheet: SpreadsheetSheet = { name: "S", data, filterViews: [{ name: "V", filters }], activeFilterView: "V" };
+    const { sheets } = await opened(downloaded([sheet]));
+    assert.deepEqual(sheets[0]?.filterViews, [{ name: "AutoFilter", filters }]);
+    assert.deepEqual(openingHidden(sheets, 0), [2]);
+  });
+});
+
+describe("conditions downloaded and opened again over generated sheets", () => {
+  const SEED = 1334;
+  const CASES = 40;
+  const CELLS = [1, 5, 20, 20.5, -3, "a", "B", "ab", "", "a\u0001"];
+  const CRITERIA = ["5", "20", "-3", "a", "a*", "?", "b", " ", "a\u0001"];
+  const OPERATORS = ["=", "<>", "<", "<=", ">", ">="];
+
+  it(`opens showing the rows the original shows, with the same conditions (seed ${SEED})`, async () => {
+    const random = seededRandom(SEED);
+    const test = () => ({ operator: pick(random, OPERATORS), value: pick(random, CRITERIA) });
+    const cases = Array.from({ length: CASES }, (): SpreadsheetSheet => {
+      const body = Array.from({ length: 1 + Math.floor(random() * 8) }, () => [{ v: pick(random, CELLS) }, { v: pick(random, CELLS) }]);
+      const filters = [0, 1]
+        .filter((col) => col === 0 || random() < 0.7)
+        .map((col) => {
+          const second = random() < 0.5 ? {} : { [pick(random, ["and", "or"])]: test() };
+          return { column: String.fromCharCode(65 + col), condition: { ...test(), ...second }, values: CELLS.filter(() => random() < 0.2).map(String) };
+        });
+      return { name: "S", data: [[{ v: "H0" }, { v: "H1" }], ...body], filterViews: [{ name: "V", filters }], activeFilterView: "V" };
+    });
+    await Promise.all(
+      cases.map(async (original, index) => {
+        const bytes = downloaded([original]);
+        const { sheets } = await opened(bytes);
+        const label = `case ${index}: ${JSON.stringify(original)}`;
+        assert.deepEqual(openingHidden(sheets, 0), hiddenWithoutFilters(bytes)[0], label);
+        assert.deepEqual(openingHidden(sheets, 0), openingHidden([original], 0), label);
+        assert.deepEqual(conditionsOf(sheets[0]), conditionsOf(original), label);
+      }),
+    );
+  });
+});
+
 describe("a filter range that stops above the sheet's last rows", () => {
   const PARTS: Record<string, string> = {
     "xl/workbook.xml": '<workbook><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>',
@@ -272,7 +373,47 @@ describe("xlsxAutoFilterNote", () => {
     assert.match(note, /named after the table: "T" on "S"\./);
     assert.match(
       note,
-      /: "U" \(its sheet holds another filter, and a sheet opens with one filter view\), "W" \(custom, top 10, colour, icon, dynamic or date filters\)\.$/,
+      /: "U" \(its sheet holds another filter, and a sheet opens with one filter view\), "W" \(top 10, colour, icon, dynamic, date or unreadable custom filters\)\.$/,
+    );
+  });
+});
+
+/** Column B's last two answers (SUBTOTAL 9 and 109) on the first of `sheets`, calculated as it opens. */
+const lastTotals = (sheets: SpreadsheetSheet[]): unknown[] => {
+  const engineSheets = filteredEngineSheetsOf(sheets, NO_CUSTOM_FUNCTIONS);
+  const data = engineSheets[0] === undefined ? [] : calculateSheet(engineSheets[0], engineSheets, { skipFormatting: true }).data;
+  return data.slice(-2).map((row) => row[1]);
+};
+
+/** The answers the file caches in column B's last two of `rows` rows on sheet "S". */
+const cachedTotals = (bytes: Uint8Array, rows: number): unknown[] => [rows - 1, rows].map((row) => readBook(bytes).Sheets["S"]?.[`B${row}`]?.v);
+
+describe("SUBTOTAL over a row hidden by hand inside the filter, downloaded and opened again", () => {
+  const SEED = 1346;
+  const CASES = 30;
+
+  it(`writes the answers the card shows, and opens again to the same ones (seed ${SEED})`, async () => {
+    const random = seededRandom(SEED);
+    await Promise.all(
+      Array.from({ length: CASES }, async (_case, index) => {
+        const body = Array.from({ length: 2 + Math.floor(random() * 6) }, () => [{ v: pick(random, ["a", "b"]) }, { v: Math.floor(random() * 100) }]);
+        const last = body.length + 1;
+        const sheet: SpreadsheetSheet = {
+          name: "S",
+          data: [[{ v: "K" }, { v: "N" }], ...body, [null, { v: `=SUBTOTAL(9,B2:B${last})` }], [null, { v: `=SUBTOTAL(109,B2:B${last})` }]],
+          filterViews: [{ name: "V", filters: [{ column: "A", values: ["a", ""] }] }],
+          activeFilterView: "V",
+          rows: body.flatMap((_, row) => (random() < 0.3 ? [{ row: String(row + 2), hidden: true }] : [])),
+        };
+        const label = `case ${index}: ${JSON.stringify(sheet)}`;
+        const shown = lastTotals([sheet]);
+        assert.equal(shown[0], shown[1], label);
+        const bytes = downloaded([sheet]);
+        assert.deepEqual(cachedTotals(bytes, sheet.data.length), shown, label);
+        const { sheets } = await opened(bytes);
+        assert.deepEqual(lastTotals(sheets), shown, label);
+        assert.deepEqual(cachedTotals(downloaded(sheets), sheet.data.length), shown, label);
+      }),
     );
   });
 });
