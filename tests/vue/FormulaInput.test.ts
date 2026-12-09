@@ -169,6 +169,18 @@ describe("formula field completion, through the card", () => {
     expect(assist.hint.value).toBeNull();
     expect(assist.suggestions.value).toEqual([]);
   });
+
+  it("forgets the caret when the field loses the focus, so another cell with the same formula shows nothing", async () => {
+    const { assist, type, editor } = await openField();
+    type("=SUM(A1, ");
+    expect(assist.hint.value).not.toBeNull();
+    assist.close();
+    editor.openMiniEditor(0, 0);
+    editor.miniEditorFormula.value = "=SUM(A1, ";
+    expect(assist.hint.value).toBeNull();
+    assist.caretMoved("=SUM(A1, ".length);
+    expect(assist.hint.value).not.toBeNull();
+  });
 });
 
 describe("with no list open the field takes no key", () => {
@@ -229,13 +241,14 @@ const bindingsOf = (element: ElementNode): Record<string, string> =>
   );
 
 describe("the templates hand the field's events to those handlers", () => {
-  it("binds the formula field's input, keys, click and blur", () => {
+  it("binds the formula field's input, keys, click, focus and blur", () => {
     const field = templateElements("FormulaInput.vue").find((element) => element.tag === "input");
     expect(field && bindingsOf(field)).toMatchObject({
       "on:input": "typedIn(input?.value ?? formula, caretOf(input))",
       "on:keydown": "onKeydown",
       "on:keyup": "onKeyup($event, caretOf(input))",
       "on:click": "caretMoved(caretOf(input))",
+      "on:focus": "entered",
       "on:blur": "left",
     });
   });

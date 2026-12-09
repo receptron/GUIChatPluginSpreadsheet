@@ -28,8 +28,8 @@ export interface FormulaAssistSources {
 }
 
 export function useFormulaAssist({ formula, functionNames, helpFor, placeCaret, save }: FormulaAssistSources) {
-  // The caret as last read, with the text it was read in: a formula put in from outside (another cell
-  // opened) has no caret until the field reports one.
+  // The caret as last read while the field had the focus, with the text it was read in: a formula put in
+  // from outside (another cell opened) has no caret until the field reports one.
   const caretRead = ref<{ text: string; position: number } | null>(null);
   const listWanted = ref(false);
   const highlighted = ref(0);
@@ -71,9 +71,11 @@ export function useFormulaAssist({ formula, functionNames, helpFor, placeCaret, 
     placeCaret(accepted.caret);
   }
 
-  /** The field lost the focus: the list closes, and a release elsewhere is no longer awaited. */
+  /** The field lost the focus: the list closes, its caret is unknown until it reports one again (another
+   *  cell may be opened meanwhile, with the same text), and a release elsewhere is no longer awaited. */
   const close = (): void => {
     listWanted.value = false;
+    caretRead.value = null;
     acceptedByEnter.value = null;
   };
 

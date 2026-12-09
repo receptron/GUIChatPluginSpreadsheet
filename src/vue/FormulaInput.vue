@@ -15,7 +15,7 @@
       @keydown="onKeydown"
       @keyup="onKeyup($event, caretOf(input))"
       @click="caretMoved(caretOf(input))"
-      @focus="focused = true"
+      @focus="entered"
       @blur="left"
     />
     <ul v-if="suggestions.length > 0" :id="listId" role="listbox" :aria-label="label" :class="LIST_CLASSES">
@@ -81,6 +81,11 @@ const { suggestions, activeIndex, hint, caretMoved, typedIn, accept, close, onKe
 });
 
 const caretOf = (field: HTMLInputElement | null): number | null => field?.selectionStart ?? null;
+
+function entered(): void {
+  focused.value = true;
+  caretMoved(caretOf(input.value));
+}
 
 function left(): void {
   focused.value = false;
