@@ -10,6 +10,9 @@ import { CSV_DECIMAL_MARKS, CSV_GROUP_SEPARATORS } from "./csvNumbers";
 import { MAX_CSV_NA_VALUES } from "./csvOptions";
 import { DATE_ORDERS } from "./workbookSettings";
 import { CONDITIONAL_FORMATS_SCHEMA } from "./conditionalFormatSchema";
+import { CELL_NOTES_SCHEMA } from "./cellNoteSchema";
+import { VALIDATIONS_SCHEMA } from "./validationSchema";
+import { SHEET_LAYOUT_SCHEMA } from "./sheetLayoutSchema";
 import { PROTECTION_SCHEMA } from "./protectionSchema";
 import { PIVOTS_SCHEMA } from "./pivotSchema";
 import { DATA_TABLES_SCHEMA } from "./dataTableSchema";
@@ -137,6 +140,9 @@ export const TOOL_DEFINITION: ToolDefinition = {
               },
             },
             conditionalFormats: CONDITIONAL_FORMATS_SCHEMA,
+            notes: CELL_NOTES_SCHEMA,
+            validations: VALIDATIONS_SCHEMA,
+            ...SHEET_LAYOUT_SCHEMA,
             protection: PROTECTION_SCHEMA,
             merges: {
               type: "array",
@@ -259,7 +265,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
         type: "array",
         items: { type: "string" },
         description:
-          'Optional. Cells whose value the reply should explain, e.g. ["Summary!B4"] (a cell without a sheet name is on the first sheet; at most 5). For each one the reply gives its value and formula, the cells and ranges the formula reads with their values, and what the formula\'s parts come to. Use it to check a result before reporting it, or to find why a cell is an error.',
+          "Optional. Cells whose value the reply should explain, e.g. [\"Summary!B4\"] (a cell without a sheet name is on the first sheet; at most 5). For each one the reply gives its value and formula, the cells and ranges the formula reads with their values, what the formula's parts come to, and the cell's note. Use it to check a result before reporting it, or to find why a cell is an error.",
       },
       dependents: {
         type: "array",

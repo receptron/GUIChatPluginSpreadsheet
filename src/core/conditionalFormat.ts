@@ -7,6 +7,7 @@ import { isAreaOnExcelGrid } from "../engine/excelGrid";
 import { referenceBounds } from "../engine/referenceArithmetic";
 import { readCellStyle, type CellStyle } from "./cellStyle";
 import { readColour, type StyleColour } from "./styleColour";
+import { fail, isOneOf, type Read } from "./lenientRead";
 import { cutJson } from "./cutText";
 
 /** A rule's cells: 0-based, inclusive. */
@@ -62,10 +63,6 @@ const MAX_RANK = 1000;
 const DEFAULT_RANK = 10;
 const PERCENT_MAX = 100;
 const HIGHLIGHT_KEYS = ["fill", "color", "bold", "italic"] as const;
-
-type Read<T> = { value: T } | { problem: string };
-const fail = (problem: string): { problem: string } => ({ problem });
-const isOneOf = <T extends string>(choices: readonly T[], raw: unknown): raw is T => choices.some((choice) => choice === raw);
 
 /** A1 range on the rule's own sheet, on Excel's grid, as its area; a whole column (`B:B`) reaches the sheet's last row. */
 export function readArea(raw: unknown, sheetRows: number): RuleArea | null {

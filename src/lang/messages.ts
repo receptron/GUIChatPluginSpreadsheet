@@ -70,6 +70,14 @@ export interface Messages {
   /** The note under a filter menu whose list was cut: `count` values are not listed. */
   filterMore(count: number): string;
   filterDone: string;
+  /** The selection's buttons that copy its first row down, its first column right, and continue its leading cells as a series. */
+  fillDown: string;
+  fillRight: string;
+  fillSeries: string;
+  /** Why a paste was refused: the clipboard's block has `cells` cells, more than `max`. */
+  pasteTooLarge(cells: number, max: number): string;
+  /** Why a paste or fill was refused: a cell it would write is locked on a protected sheet. */
+  lockedBlock: string;
   /** Why clicking a column letter did not sort: the sheet has cells merged across rows. */
   mergedRowsNoSort: string;
   /** The button after the sheet tabs that adds a sheet. */
@@ -84,6 +92,16 @@ export interface Messages {
   confirmDeleteSheet(name: string): string;
   /** Why a sheet could not be renamed or deleted; `reason` is the rule's own sentence. */
   sheetEditRefused(reason: string): string;
+  /** The label before the note of the cell the editor is open on. */
+  cellNote: string;
+  /** Why a cell is marked or a value refused, when its validation rule gives no error text of its own. */
+  invalidValue: string;
+  /** Said after the error when the editor refused a value. */
+  valueNotSaved: string;
+  /** Said after the error when the editor saved a value its rule only warns about. */
+  valueSavedFlagged: string;
+  /** The accessible name of a list cell's dropdown. */
+  chooseValue: string;
   /** The name of a row number's or column letter's menu; `rows` names what it acts on (`5:7`, `B`). */
   headingMenu(rows: string): string;
   /** The heading menu's entries, for `n` rows or columns. */
