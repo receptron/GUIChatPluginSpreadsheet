@@ -60,6 +60,7 @@ const REPLIES: [string, Record<string, unknown>][] = [
   ["a solve on a long-named sheet", { sheets: longNamed({}), solve: [{ objective: LONG_CELL("B2"), goal: "max", changing: [LONG_CELL("A1")] }] }],
   ["a solve constraint", { sheets: sheetWith({}), solve: [{ objective: "S!B2", goal: "max", changing: ["S!A1"], constraints: [LONG] }] }],
   ["a solve naming a missing long-named sheet", { sheets: sheetWith({}), solve: [{ objective: "S!B2", goal: "max", changing: [LONG_CELL("A1")] }] }],
+  ["a data-table input given no values", { sheets: sheetWith({}), sensitivity: [{ cells: ["S!B2"], inputs: [{ cell: `S!${LONG}`, values: [] }] }] }],
   ["a function that does not compile", { sheets: sheetWith({ functions: [{ name: "F".repeat(LONG_LENGTH), params: [], body: "return 1 +" }] }) }],
 ];
 
