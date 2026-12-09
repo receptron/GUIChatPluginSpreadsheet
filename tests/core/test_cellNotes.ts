@@ -34,6 +34,18 @@ describe("readCellNotes", () => {
     assert.deepEqual(problems, []);
   });
 
+  it("reads a blank author as none, as the card and the Excel note show it", () => {
+    const { notes, problems } = readCellNotes([
+      { cell: "A1", text: "memo", author: "" },
+      { cell: "A2", text: "memo", author: "  " },
+    ]);
+    assert.deepEqual(notes, [
+      { row: 0, col: 0, text: "memo" },
+      { row: 1, col: 0, text: "memo" },
+    ]);
+    assert.deepEqual(problems, []);
+  });
+
   it("has nothing to say about a sheet without notes", () => {
     assert.deepEqual(readCellNotes(undefined), { notes: [], problems: [] });
     assert.deepEqual(readCellNotes([]), { notes: [], problems: [] });
@@ -134,7 +146,7 @@ describe("cellNoteProblems", () => {
 });
 
 describe("explainCells with notes", () => {
-  it("ends a cell's explanation with its note and author, quoted whole", () => {
+  it("ends a cell's explanation with its note and author", () => {
     const sheets = [
       sheet("Model", [
         { cell: "B1", text: 'Doubles A1 ("base")', author: "Ana" },
@@ -143,6 +155,11 @@ describe("explainCells with notes", () => {
     ];
     assert.match(explainCells(sheets, ["B1"])[0] ?? "", /^Model!B1 = 2, from =A1\*2\..* Its note by "Ana": "Doubles A1 \(\\"base\\"\)"\.$/);
     assert.equal(explainCells(sheets, ["A1"])[0], 'Model!A1 = 1, a value, not a formula. Its note: "Input".');
+  });
+
+  it("names no author for a note whose author is blank", () => {
+    const sheets = [sheet("Model", [{ cell: "A1", text: "memo", author: "" }])];
+    assert.equal(explainCells(sheets, ["A1"])[0], 'Model!A1 = 1, a value, not a formula. Its note: "memo".');
   });
 
   it("explains a blank noted cell and leaves a cell without a note as it was", () => {

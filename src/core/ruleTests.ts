@@ -52,9 +52,11 @@ export function formulaSheet(
 }
 
 /** The workbook's own date order, as the sheet the rules are on carries it, so a rule's formula reads dates as its sheet does. */
-function dateOrderOf({ sheets, sheetName }: RuleSheets): Pick<SheetData, "preferDDMMYYYY"> {
-  const dayFirst = sheets.find((sheet) => sheet.name === sheetName)?.preferDDMMYYYY;
-  return dayFirst === undefined ? {} : { preferDDMMYYYY: dayFirst };
+function dateOrderOf({ sheets, sheetName }: RuleSheets): Pick<SheetData, "preferDDMMYYYY" | "monthFirstDates"> {
+  const own = sheets.find((sheet) => sheet.name === sheetName);
+  const dayFirst = own?.preferDDMMYYYY === undefined ? {} : { preferDDMMYYYY: own.preferDDMMYYYY };
+  const monthFirst = own?.monthFirstDates === undefined ? {} : { monthFirstDates: own.monthFirstDates };
+  return { ...dayFirst, ...monthFirst };
 }
 
 /** The sheet holding rule `format`'s formula moved to every cell of its range; null for a rule with no formula. */

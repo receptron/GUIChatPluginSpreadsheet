@@ -7,6 +7,7 @@
 
 /** Mirrors the engine's `StoredCellValue`. */
 import type { CustomFunctionSpec } from "../engine/customFunctionSpecs";
+import type { DefinedNameSpec } from "../engine/definedNames";
 
 export type SpreadsheetCellValue = string | number | boolean;
 
@@ -35,6 +36,12 @@ export interface SpreadsheetSheet {
   notes?: unknown;
   /** Data validation rules: lists, checkboxes and input rules, in the order written (dataValidation.ts). */
   validations?: unknown;
+  /** Column widths and hidden columns, row heights and hidden rows, and frozen panes (sheetLayout.ts). */
+  columns?: unknown;
+  rows?: unknown;
+  freeze?: unknown;
+  /** Names this sheet defines: workbook names any sheet's formulas use, and with `scope: "sheet"` its own (#1080). */
+  names?: DefinedNameSpec[];
   /** `true`, or the ranges left unlocked on a protected sheet (sheetProtection.ts). */
   protection?: unknown;
   /** Merged blocks, each an A1 range such as `A1:D1`: the block shows its top-left cell, and its other cells are blank (mergedCells.ts). */

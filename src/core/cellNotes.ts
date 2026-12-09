@@ -37,7 +37,7 @@ export const noteAt = (notes: readonly CellNote[], row: number, col: number): Ce
 
 type Read = { note: CellNote; problems: string[] } | { problem: string };
 
-/** One entry as a note, or why it cannot be one. An author that is not text is dropped and named; the note stays. */
+/** One entry as a note, or why it cannot be one. A blank author is none; one that is not text is dropped and named; the note stays. */
 function readEntry(raw: unknown): Read {
   if (!isRecord(raw)) return { problem: "is not an object such as {cell, text}" };
   const place = readNoteCell(raw["cell"]);
@@ -45,7 +45,7 @@ function readEntry(raw: unknown): Read {
   const text = raw["text"];
   if (typeof text !== "string" || text.trim() === "") return { problem: `text ${cutJson(text)} is not text` };
   const author = raw["author"];
-  if (author === undefined) return { note: { ...place, text }, problems: [] };
+  if (author === undefined || (typeof author === "string" && author.trim() === "")) return { note: { ...place, text }, problems: [] };
   if (typeof author === "string") return { note: { ...place, text, author }, problems: [] };
   return { note: { ...place, text }, problems: [`author ${cutJson(author)} is not text and is left out`] };
 }

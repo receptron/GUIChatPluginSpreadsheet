@@ -341,3 +341,37 @@ describe("executeSpreadsheet — data validation", () => {
     assert.deepEqual(saved[0].validations, rules);
   });
 });
+
+// A sheet's layout is kept as written, an entry that cannot be read is said in the reply, and the
+// reply's calculation errors are checked over the rows the sheet hides as the card calculates them.
+describe("executeSpreadsheet — sheet layout", () => {
+  const layout = {
+    columns: [
+      { column: "B", width: 120 },
+      { column: "?", hidden: true },
+    ],
+    rows: [{ row: 2, hidden: true }],
+    freeze: { rows: 1, columns: 1 },
+  };
+  const laidOut: SpreadsheetSheet[] = [{ name: "S", data: [[{ v: 1 }], [{ v: 2 }], [{ v: "=SUBTOTAL(109,A1:A2)" }]], ...layout }];
+
+  it("names an entry it cannot read", async () => {
+    const result = await executeSpreadsheet({}, { title: "t", sheets: laidOut });
+    assert.match(
+      result.message ?? "",
+      /1 layout part\(s\) \(columns, rows, freeze\) could not be read and are left out: S: columns entry 2: column "\?" is not a column/,
+    );
+  });
+
+  it("keeps the layout in the saved workbook as written", async () => {
+    const files = memoryFiles();
+    await executeSpreadsheet(hostContext(files), { title: "t", sheets: laidOut });
+    const saved = JSON.parse([...files.store.values()][0] ?? "[]");
+    assert.deepEqual([saved[0].columns, saved[0].rows, saved[0].freeze], [layout.columns, layout.rows, layout.freeze]);
+  });
+
+  it("explains a total over hidden rows with the answer the card shows", async () => {
+    const result = await executeSpreadsheet({}, { title: "t", sheets: [{ ...laidOut[0], name: "S", columns: undefined }], explain: ["A3"] });
+    assert.match(result.message ?? "", /S!A3 = 1\b/);
+  });
+});
