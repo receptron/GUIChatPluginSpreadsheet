@@ -32,6 +32,8 @@ export interface SpreadsheetSheet {
   functions?: CustomFunctionSpec[];
   /** Highlight rules, colour scales and data bars, in priority order (conditionalFormat.ts). */
   conditionalFormats?: unknown;
+  /** Notes on cells, `{ cell, text, author? }` as written (cellNotes.ts reads them; an unreadable one is left out). */
+  notes?: unknown;
   /** Column widths and hidden columns, row heights and hidden rows, and frozen panes (sheetLayout.ts). */
   columns?: unknown;
   rows?: unknown;

@@ -15,6 +15,8 @@ import { rewrittenPackage } from "./xlsxPackage";
 import { withMerges } from "./worksheetMerges";
 import { readConditionalFormats, type ConditionalFormat } from "../core/conditionalFormat";
 import { withConditionalFormatsXml } from "./xlsxConditionalFormats";
+import { withNotes } from "./xlsxNotes";
+import { readCellNotes } from "../core/cellNotes";
 import { readSheetLayout, type Freeze, type SheetLayout } from "../core/sheetLayout";
 import { columnInfos, rowInfos, withFrozenPane } from "./xlsxSheetLayout";
 import { withDataTablesXml } from "./xlsxDataTables";
@@ -48,16 +50,17 @@ function layoutEntries(layout: SheetLayout, ref: string): Pick<XLSX.WorkSheet, "
   return { ...(cols.length === 0 ? {} : { "!cols": cols }), ...(rows.length === 0 ? {} : { "!rows": rows }) };
 }
 
-/** `sheets` as a SheetJS workbook ready to write. */
+/** `sheets` as a SheetJS workbook ready to write, each with its notes (xlsxNotes.ts). */
 export function workbookForExcel(sheets: SpreadsheetSheet[], options: DownloadOptions): XLSX.WorkBook {
   const workbook = XLSX.utils.book_new();
   const engineSheets: SheetData[] = engineSheetsOf(sheets);
   engineSheets.forEach((sheet, index) => {
     const { cells, range } = xlsxCells(sheetForExport(sheet, engineSheets, options));
-    const ref = range ?? "A1";
-    const layout = layoutEntries(readSheetLayout(sheets[index] ?? {}).layout, ref);
+    // Notes first: one past the data grows the range, and the layout covers the columns and rows it reaches.
+    const noted = withNotes({ ...cells, "!ref": range ?? "A1" }, readCellNotes(sheets[index]?.notes).notes);
+    const layout = layoutEntries(readSheetLayout(sheets[index] ?? {}).layout, noted["!ref"] ?? "A1");
     const protect = protectionOf(sheets[index]) === null ? {} : { "!protect": sheetProtect(allowedActionsOf(sheets[index])) };
-    XLSX.utils.book_append_sheet(workbook, withMerges({ ...cells, "!ref": ref, ...layout, ...protect }, sheets[index]?.merges), sheet.name);
+    XLSX.utils.book_append_sheet(workbook, withMerges({ ...noted, ...layout, ...protect }, sheets[index]?.merges), sheet.name);
   });
   return workbook;
 }
@@ -76,17 +79,19 @@ function stylesOf(sheet: SpreadsheetSheet | undefined, worksheet: XLSX.WorkSheet
     }),
   );
   const looks = withUnlocked(styled, protectionOf(sheet));
-  return { styled: looks, blanks: new Set([...looks.keys()].filter((ref) => worksheet?.[ref] === undefined)) };
+  // A stub carrying only a note (xlsxNotes.ts) has no value either.
+  const isBlank = (ref: string): boolean => worksheet?.[ref] === undefined || worksheet[ref].t === "z";
+  return { styled: looks, blanks: new Set([...looks.keys()].filter(isBlank)) };
 }
 
-/** `worksheet` with a placeholder in each styled blank, which the style patch empties, and its range grown to hold them. */
+/** `worksheet` with a placeholder in each styled blank, which the style patch empties, and its range grown to hold them; a blank's note stays on it. */
 function withPlaceholders(worksheet: XLSX.WorkSheet, blanks: ReadonlySet<string>): XLSX.WorkSheet {
   const range = XLSX.utils.decode_range(worksheet["!ref"] ?? "A1");
   blanks.forEach((ref) => {
     const { r, c } = XLSX.utils.decode_cell(ref);
     range.e = { r: Math.max(range.e.r, r), c: Math.max(range.e.c, c) };
   });
-  const placeholders = Object.fromEntries([...blanks].map((ref) => [ref, { t: "n", v: 0 }]));
+  const placeholders = Object.fromEntries([...blanks].map((ref) => [ref, { ...worksheet[ref], t: "n", v: 0 }]));
   return { ...worksheet, ...placeholders, "!ref": XLSX.utils.encode_range(range) };
 }
 
