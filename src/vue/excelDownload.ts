@@ -8,6 +8,7 @@ import { engineSheetsOf } from "../core/engineSheets";
 import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
 import { errorMessage as formatErrorMessage } from "../engine/guards";
 import { xlsxCells, type SheetForExport } from "./xlsxCells";
+import { writtenNames } from "./xlsxNames";
 import { readCellStyle, type CellStyle } from "../core/cellStyle";
 import { isRecord } from "../engine/guards";
 import { withCellStylesXml, type SheetStyles } from "./xlsxStyles";
@@ -56,18 +57,20 @@ function layoutEntries(layout: SheetLayout, ref: string): Pick<XLSX.WorkSheet, "
   return { ...(cols.length === 0 ? {} : { "!cols": cols }), ...(rows.length === 0 ? {} : { "!rows": rows }) };
 }
 
-/** `sheets` as a SheetJS workbook ready to write, each with its notes (xlsxNotes.ts). */
+/** `sheets` as a SheetJS workbook ready to write, each with its notes (xlsxNotes.ts), and the defined names Excel reads as this engine does (xlsxNames.ts). */
 export function workbookForExcel(sheets: SpreadsheetSheet[], options: DownloadOptions): XLSX.WorkBook {
   const workbook = XLSX.utils.book_new();
   const engineSheets: SheetData[] = engineSheetsOf(sheets);
+  const { names, seen } = writtenNames(engineSheets);
   engineSheets.forEach((sheet, index) => {
-    const { cells, range } = xlsxCells(sheetForExport(sheet, engineSheets, options));
+    const { cells, range } = xlsxCells({ ...sheetForExport(sheet, engineSheets, options), definedNames: seen[index] });
     // Notes first: one past the data grows the range, and the layout covers the columns and rows it reaches.
     const noted = withNotes({ ...cells, "!ref": range ?? "A1" }, readCellNotes(sheets[index]?.notes).notes);
     const layout = layoutEntries(readSheetLayout(sheets[index] ?? {}).layout, noted["!ref"] ?? "A1");
     const protect = protectionOf(sheets[index]) === null ? {} : { "!protect": sheetProtect(allowedActionsOf(sheets[index])) };
     XLSX.utils.book_append_sheet(workbook, withMerges({ ...noted, ...layout, ...protect }, sheets[index]?.merges), sheet.name);
   });
+  if (names.length > 0) workbook.Workbook = { ...workbook.Workbook, Names: names };
   return workbook;
 }
 
