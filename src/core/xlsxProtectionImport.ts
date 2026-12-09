@@ -29,11 +29,23 @@ const isOff = (value: string | undefined): boolean => value === "0" || value ===
 const tagsOf = (xml: string, element: string): Map<string, string>[] =>
   [...xml.matchAll(new RegExp(`<(?:\\w+:)?${element}\\b[^>]*>`, "g"))].map(([tag]) => attributesOf(tag));
 
-/** The `cellXfs` formats of styles.xml, in order: whether each is unlocked. */
+/** Each format of one `<cellXfs>` or `<cellStyleXfs>` block, in order: its attributes and whether its own
+ *  `<protection>` says unlocked. */
+function formatsIn(stylesXml: string, block: string): { attributes: Map<string, string>; unlocked: boolean }[] {
+  const inner = new RegExp(`<(?:\\w+:)?${block}\\b[^>]*>([\\s\\S]*?)<\\/(?:\\w+:)?${block}>`).exec(stylesXml)?.[1] ?? "";
+  return [...inner.matchAll(/<(?:\w+:)?xf\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?xf>)/g)].map(([, tag = "", content = ""]) => ({
+    attributes: attributesOf(tag),
+    unlocked: tagsOf(content, "protection").some((protection) => isOff(protection.get("locked"))),
+  }));
+}
+
+/** The `cellXfs` formats of styles.xml, in order: whether each is unlocked. A format's own protection counts only
+ *  with `applyProtection` on; otherwise its cell style's (`xfId` in `cellStyleXfs`) does, as the format says. */
 export function unlockedFormats(stylesXml: string): boolean[] {
-  const block = /<(?:\w+:)?cellXfs\b[^>]*>([\s\S]*?)<\/(?:\w+:)?cellXfs>/.exec(stylesXml)?.[1] ?? "";
-  const formats = [...block.matchAll(/<(?:\w+:)?xf\b[^>]*?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?xf>)/g)];
-  return formats.map(([, inner = ""]) => tagsOf(inner, "protection").some((protection) => isOff(protection.get("locked"))));
+  const cellStyles = formatsIn(stylesXml, "cellStyleXfs");
+  return formatsIn(stylesXml, "cellXfs").map(({ attributes, unlocked }) =>
+    isOn(attributes.get("applyProtection")) ? unlocked : cellStyles[Number(attributes.get("xfId") ?? "0")]?.unlocked === true,
+  );
 }
 
 /** The styles part the workbook's relationships name; Excel's own place when they name none. */

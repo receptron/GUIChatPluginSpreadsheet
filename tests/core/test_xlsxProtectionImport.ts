@@ -15,7 +15,7 @@ import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { bytesFiles } from "./xlsxBooks.js";
 
 // Format 0 locked, 1 unlocked, 2 locked with a protection element saying so.
-const STYLES = `<styleSheet><cellXfs count="3"><xf numFmtId="0"/><xf numFmtId="0" applyProtection="1"><protection locked="0"/></xf><xf><protection locked="1"/></xf></cellXfs></styleSheet>`;
+const STYLES = `<styleSheet><cellXfs count="3"><xf numFmtId="0"/><xf numFmtId="0" applyProtection="1"><protection locked="0"/></xf><xf applyProtection="1"><protection locked="1"/></xf></cellXfs></styleSheet>`;
 const FORMATS = unlockedFormats(STYLES);
 const SHEET: SpreadsheetSheet = {
   name: "S",
@@ -35,7 +35,18 @@ describe("unlockedFormats", () => {
   it("reads which cell formats are unlocked, in order", () => {
     assert.deepEqual(FORMATS, [false, true, false]);
     assert.deepEqual(unlockedFormats(""), []);
-    assert.deepEqual(unlockedFormats(`<x:styleSheet><x:cellXfs><x:xf><x:protection locked="false"/></x:xf></x:cellXfs></x:styleSheet>`), [true]);
+    assert.deepEqual(
+      unlockedFormats(`<x:styleSheet><x:cellXfs><x:xf applyProtection="true"><x:protection locked="false"/></x:xf></x:cellXfs></x:styleSheet>`),
+      [true],
+    );
+  });
+
+  it("takes a format's own protection only with applyProtection on, else its cell style's", () => {
+    const styles = [
+      `<cellStyleXfs><xf/><xf><protection locked="0"/></xf></cellStyleXfs>`,
+      `<cellXfs><xf><protection locked="0"/></xf><xf applyProtection="0"><protection locked="0"/></xf><xf xfId="1"/><xf xfId="1" applyProtection="1"/><xf xfId="9"/></cellXfs>`,
+    ].join("");
+    assert.deepEqual(unlockedFormats(`<styleSheet>${styles}</styleSheet>`), [false, false, true, false, false]);
   });
 });
 
