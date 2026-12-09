@@ -1,7 +1,7 @@
 // Rows or columns inserted into, or deleted from, one sheet of a workbook, as Excel does it: the
 // sheet's cells (values, formats and styles) move, cells in deleted rows or columns are gone, and
 // every formula on every sheet has its references to that sheet moved with them (referenceShift.ts), conditional
-// formats and pivots included (conditionalFormatShift.ts, pivotShift.ts). Pure.
+// formats, pivots and tables included (conditionalFormatShift.ts, pivotShift.ts, tableShift.ts). Pure.
 
 import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import { withReferencesShifted, type FormulaHome, type SheetAxisChange } from "../engine/referenceShift";
@@ -12,6 +12,7 @@ import { withMergesShifted } from "./mergedCells";
 import { arrayFormulaCut, withArrayFormulasShifted } from "./arrayFormulaShift";
 import { shiftedPivots } from "./pivotShift";
 import { shiftedDataTables } from "./dataTableShift";
+import { shiftedTables } from "./tableShift";
 import { isBlankStored } from "./workbookCells";
 import { cutText } from "./cutText";
 import type { SpreadsheetSheet, StorableCell } from "./types";
@@ -64,12 +65,13 @@ function movedSheet(sheet: SpreadsheetSheet, change: SheetAxisChange): Spreadshe
   return sheet.arrayFormulas === undefined ? merged : { ...merged, arrayFormulas: withArrayFormulasShifted(sheet.arrayFormulas, change) };
 }
 
-/** A sheet's conditional formats, pivots and data tables after `change`; a list the sheet does not have stays absent. */
+/** A sheet's conditional formats, pivots, data tables and Excel tables after `change`; a list the sheet does not have stays absent. */
 function withAsidesShifted(sheet: SpreadsheetSheet, home: FormulaHome, change: SheetAxisChange): SpreadsheetSheet {
   const formats = sheet.conditionalFormats === undefined ? {} : { conditionalFormats: shiftedConditionalFormats(sheet.conditionalFormats, home, change) };
   const pivots = sheet.pivots === undefined ? {} : { pivots: shiftedPivots(sheet.pivots, home, change) };
   const dataTables = sheet.dataTables === undefined ? {} : { dataTables: shiftedDataTables(sheet.dataTables, home, change) };
-  return { ...sheet, ...formats, ...pivots, ...dataTables };
+  const tables = sheet.tables === undefined ? {} : { tables: shiftedTables(sheet.tables, home, change) };
+  return { ...sheet, ...formats, ...pivots, ...dataTables, ...tables };
 }
 
 /** The workbook after `change`, or why it cannot be made; `change.sheet` is the sheet as written (any case). */

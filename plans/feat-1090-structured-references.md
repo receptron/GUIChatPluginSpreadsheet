@@ -31,6 +31,11 @@ and every formula referring to the table follows.
 - A table named like a column (`AB`) is that column where `$` or `:` joins it to a reference (`AB$1`, `A:AB`).
 - Inside a LET or LAMBDA call, a name it binds is that name, not a table of the same spelling: `=LET(T,99,T+1)` is 100, while `=SUM(T[A])+LET(T,99,T+1)` still reads the table outside the call (`src/engine/bindingScopes.ts`).
 - A header cell, and a formula, are read whether written as `{ v }` or as a bare value.
+- Inserting or deleting rows or columns (#1176, through `withAxisChange`, so the edit ops and the View's heading menu both
+  reach it) moves a table's range as a range in a formula moves: it moves with rows or columns inserted above or at its
+  header, grows with ones inserted among its rows (at the totals row too: the new rows are data), shrinks with deleted ones,
+  and is removed when its header row or all of it is deleted. A deleted totals row leaves the table without one
+  (`src/core/tableShift.ts`).
 - Workbooks without tables are untouched: the rewrite does nothing when no sheet defines one, and brackets outside any table's
   reach are left as written.
 
@@ -47,6 +52,7 @@ sheet written when the table is on another. The header cells are read as stored,
 - `calculator.ts`: the hook. `src/core`: the schema (the system prompt is left to #1274), the reply's list of tables and problems, `explain` /
   `dependents` reading through tables, and one `toEngineSheet` carrying the tables to every calculation.
 - `src/vue/excelDownload.ts`: the export's formulas with their structured references written out.
+- `src/core/tableShift.ts` — pure: a sheet's tables after rows or columns change; hooked into `withAsidesShifted` (`src/core/axisEdit.ts`).
 
 ## Verification
 
