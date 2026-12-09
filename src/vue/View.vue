@@ -387,6 +387,7 @@ const {
   recordEdit: (before, after) => editHistory.record(before, after),
   drawnGrid: () => gridSizeOf(values.value),
   isHiddenCell: ({ row, col }) => shownHiddenRows.value.has(row) || isHiddenAt(sheetLayout.value.columns, col),
+  mergedBlocks: () => mergeBlocks.value,
 });
 
 // Undo and redo of the card's edits (useEditHistory.ts); each step is saved like an edit.

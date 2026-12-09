@@ -1,0 +1,111 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { nextCellPastMerges } from "../../src/vue/mergedNav.ts";
+import { nextShownCell, type CellPosition } from "../../src/vue/keyboardNav.ts";
+import type { MergeBlock } from "../../src/core/mergedCells.ts";
+import { seededRandom, type Random } from "../engine/seededRandom.ts";
+
+const GRID = { rows: 6, cols: 5 };
+const nothingHidden = (): boolean => false;
+const hiding =
+  (rows: readonly number[], cols: readonly number[]) =>
+  ({ row, col }: CellPosition): boolean =>
+    rows.includes(row) || cols.includes(col);
+const block = (top: number, left: number, bottom: number, right: number): MergeBlock => ({ top, left, bottom, right });
+const at = (row: number, col: number): CellPosition => ({ row, col });
+
+describe("nextCellPastMerges", () => {
+  it("steps into a block at its top-left cell, from either side", () => {
+    const blocks = [block(0, 0, 1, 1)];
+    assert.deepEqual(nextCellPastMerges("ArrowLeft", at(0, 2), GRID, nothingHidden, blocks), at(0, 0));
+    assert.deepEqual(nextCellPastMerges("ArrowLeft", at(1, 2), GRID, nothingHidden, blocks), at(0, 0));
+    assert.deepEqual(nextCellPastMerges("ArrowUp", at(2, 1), GRID, nothingHidden, blocks), at(0, 0));
+    assert.deepEqual(nextCellPastMerges("ArrowDown", at(0, 3), GRID, nothingHidden, [block(1, 2, 3, 4)]), at(1, 2));
+  });
+
+  it("leaves a block from its far edge, in the top-left cell's row or column", () => {
+    const blocks = [block(1, 1, 2, 3)];
+    assert.deepEqual(nextCellPastMerges("ArrowRight", at(1, 1), GRID, nothingHidden, blocks), at(1, 4));
+    assert.deepEqual(nextCellPastMerges("ArrowDown", at(1, 1), GRID, nothingHidden, blocks), at(3, 1));
+    assert.deepEqual(nextCellPastMerges("ArrowLeft", at(1, 1), GRID, nothingHidden, blocks), at(1, 0));
+    assert.deepEqual(nextCellPastMerges("ArrowUp", at(1, 1), GRID, nothingHidden, blocks), at(0, 1));
+  });
+
+  it("goes from one block straight into the next", () => {
+    assert.deepEqual(nextCellPastMerges("ArrowRight", at(0, 0), GRID, nothingHidden, [block(0, 0, 0, 1), block(0, 2, 1, 3)]), at(0, 2));
+  });
+
+  it("stays on the block at the grid's top or left edge, and goes nowhere past its bottom or right", () => {
+    const blocks = [block(0, 3, 1, 4)];
+    assert.deepEqual(nextCellPastMerges("ArrowUp", at(0, 3), GRID, nothingHidden, blocks), at(0, 3));
+    assert.equal(nextCellPastMerges("ArrowRight", at(0, 3), GRID, nothingHidden, blocks), null);
+    assert.deepEqual(nextCellPastMerges("ArrowLeft", at(0, 0), GRID, nothingHidden, [block(0, 0, 0, 1)]), at(0, 0));
+    assert.equal(nextCellPastMerges("ArrowDown", at(4, 0), GRID, nothingHidden, [block(4, 0, 5, 0)]), null);
+  });
+
+  it("lands on a block whose top-left cell is hidden while another of its cells shows", () => {
+    assert.deepEqual(nextCellPastMerges("ArrowLeft", at(0, 2), GRID, hiding([], [0]), [block(0, 0, 0, 1)]), at(0, 0));
+  });
+
+  it("passes over a block none of whose cells show", () => {
+    assert.deepEqual(nextCellPastMerges("ArrowDown", at(0, 0), GRID, hiding([1, 2], []), [block(1, 0, 2, 1)]), at(3, 0));
+    assert.deepEqual(nextCellPastMerges("ArrowRight", at(0, 0), GRID, hiding([], [1, 2]), [block(0, 1, 0, 2)]), at(0, 3));
+  });
+
+  it("answers null for other keys", () => {
+    assert.equal(nextCellPastMerges("Enter", at(0, 0), GRID, nothingHidden, [block(0, 0, 1, 1)]), null);
+  });
+});
+
+describe("nextCellPastMerges (generated)", () => {
+  const SEED = 1299;
+  const CASES = 3000;
+  const KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
+  const pick = (random: Random, count: number): number[] => Array.from({ length: count }, (_, index) => index).filter(() => random() < 0.25);
+  const blockOf = (blocks: readonly MergeBlock[], { row, col }: CellPosition): MergeBlock | undefined =>
+    blocks.find((each) => row >= each.top && row <= each.bottom && col >= each.left && col <= each.right);
+
+  /** Disjoint blocks, as a sheet's merges are. */
+  function generatedBlocks(random: Random): MergeBlock[] {
+    return Array.from({ length: Math.floor(random() * 4) }, () => {
+      const top = Math.floor(random() * GRID.rows);
+      const left = Math.floor(random() * GRID.cols);
+      return block(top, left, Math.min(GRID.rows - 1, top + Math.floor(random() * 3)), Math.min(GRID.cols - 1, left + Math.floor(random() * 3)));
+    }).reduce<MergeBlock[]>((kept, next) => {
+      const overlaps = kept.some((each) => next.top <= each.bottom && each.top <= next.bottom && next.left <= each.right && each.left <= next.right);
+      return overlaps || (next.top === next.bottom && next.left === next.right) ? kept : [...kept, next];
+    }, []);
+  }
+
+  it("with no blocks, moves exactly as nextShownCell", () => {
+    const random = seededRandom(SEED);
+    Array.from({ length: CASES }, (_, caseIndex) => {
+      const hidden = hiding(pick(random, GRID.rows), pick(random, GRID.cols));
+      const from = at(Math.floor(random() * GRID.rows), Math.floor(random() * GRID.cols));
+      const key = KEYS[Math.floor(random() * KEYS.length)] ?? "ArrowUp";
+      assert.deepEqual(nextCellPastMerges(key, from, GRID, hidden, []), nextShownCell(key, from, GRID, hidden), `seed ${SEED} case ${caseIndex}`);
+    });
+  });
+
+  it("lands only on a block's top-left cell, never back in the block it left, and only on what the table draws", () => {
+    const random = seededRandom(SEED + 1);
+    Array.from({ length: CASES }, (_, caseIndex) => {
+      const blocks = generatedBlocks(random);
+      const hidden = hiding(pick(random, GRID.rows), pick(random, GRID.cols));
+      const free = Array.from({ length: GRID.rows * GRID.cols }, (__, index) => at(Math.floor(index / GRID.cols), index % GRID.cols)).filter((cell) => {
+        const own = blockOf(blocks, cell);
+        return own === undefined || (own.top === cell.row && own.left === cell.col);
+      });
+      const from = free[Math.floor(random() * free.length)] ?? at(0, 0);
+      const key = KEYS[Math.floor(random() * KEYS.length)] ?? "ArrowUp";
+      const next = nextCellPastMerges(key, from, GRID, hidden, blocks);
+      const label = `seed ${SEED + 1} case ${caseIndex} ${key} ${JSON.stringify({ from, blocks })}`;
+      if (next === null) return;
+      const landed = blockOf(blocks, next);
+      const leftBlock = blockOf(blocks, from);
+      if (landed !== undefined) assert.deepEqual(next, at(landed.top, landed.left), label);
+      if (landed !== undefined && landed === leftBlock) assert.deepEqual(next, from, label);
+      if (landed === undefined && !(next.row === from.row && next.col === from.col)) assert.equal(hidden(next), false, label);
+    });
+  });
+});
