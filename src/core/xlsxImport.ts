@@ -19,6 +19,7 @@ import { withImportedProtection } from "./xlsxProtectionImport";
 import { xlsxProtectionNote } from "./xlsxProtectionNote";
 import { withImportedAutoFilters } from "./xlsxAutoFilterImport";
 import { xlsxAutoFilterNote } from "./xlsxAutoFilterNote";
+import { splitPanesNote, withImportedLayout } from "./xlsxLayoutImport";
 import type { SpreadsheetSheet } from "./types";
 
 /** The largest .xlsx file opened, in megabytes. */
@@ -146,8 +147,15 @@ export async function openedWorkbook(request: unknown, artifacts: FileOps | null
   const cutShort = new Set(report.sheets.filter((sheet) => sheet.rows < sheet.totalRows).map((sheet) => sheet.name));
   const kept = withImportedProtection(withImportedDataTables(imported.sheets, partText), partText, cutShort);
   if (kept.sheets.length === 0) throw new Error(`${cutText(file)} has no worksheets to open`);
-  const filtered = withImportedAutoFilters(kept.sheets, partText);
-  const notes = [xlsxImportNote(file, report, dropped, imported.tables), formatNote, xlsxProtectionNote(kept.report), xlsxAutoFilterNote(filtered.report)];
+  const laidOut = withImportedLayout(kept.sheets, partText);
+  const filtered = withImportedAutoFilters(laidOut.sheets, partText);
+  const notes = [
+    xlsxImportNote(file, report, dropped, imported.tables, formatOf(file) === ".xlsx"),
+    formatNote,
+    splitPanesNote(laidOut.splitPanes),
+    xlsxProtectionNote(kept.report),
+    xlsxAutoFilterNote(filtered.report),
+  ];
   return { sheets: filtered.sheets, note: notes.join("") };
 }
 

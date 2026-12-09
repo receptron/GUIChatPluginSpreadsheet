@@ -7,7 +7,8 @@
 import type * as XLSX from "xlsx";
 import type { AxisSpan } from "../core/axisSpans";
 import { EXCEL_ROWS } from "../core/sheetLayout";
-import { excelRowPoints, rowInfos } from "./xlsxSheetLayout";
+import { excelRowPoints } from "../core/excelUnits";
+import { rowInfos } from "./xlsxSheetLayout";
 
 // The height of a row Excel has not sized, for the default font the download's cells are written in.
 const ORDINARY_ROW_POINTS = 15;
@@ -74,11 +75,36 @@ function withRowsHiddenIn(sheetXml: string, { first, last, hidden }: AxisSpan): 
   });
 }
 
-/** `sheetXml` with `defaultRow` as its sheet's default row; as it is without one. */
-export function withDefaultRow(sheetXml: string, defaultRow: AxisSpan | null): string {
+const CUSTOM_HEIGHT = /\s+customHeight="1"/;
+
+/** The size `spans` (sorted, disjoint) give each index asked for, asked in rising order. */
+function sizesInOrder(spans: readonly AxisSpan[]): (index: number) => number | undefined {
+  const at = { next: 0 };
+  return (index) => {
+    while ((spans[at.next]?.last ?? Infinity) < index) at.next += 1;
+    const span = spans[at.next];
+    return span !== undefined && span.first <= index ? span.size : undefined;
+  };
+}
+
+/** `sheetXml` with each `<row>` outside a sized `defaultRow` that `spans` give no height written without `customHeight`:
+ *  its ordinary height only keeps the default row off it, and the row follows its content, as one without a height does. */
+function withOrdinaryRowsUnset(sheetXml: string, defaultRow: AxisSpan, spans: readonly AxisSpan[]): string {
+  if (defaultRow.size === undefined) return sheetXml;
+  const sizeAt = sizesInOrder(spans);
+  return sheetXml.replace(ROW, (whole, number: string) => {
+    const index = Number(number) - 1;
+    const outside = index < defaultRow.first || index > defaultRow.last;
+    return outside && sizeAt(index) === undefined ? whole.replace(CUSTOM_HEIGHT, "") : whole;
+  });
+}
+
+/** `sheetXml` with the longest of `spans` (defaultRowSpan) as its sheet's default row; as it is without one. */
+export function withDefaultRow(sheetXml: string, spans: readonly AxisSpan[]): string {
+  const defaultRow = defaultRowSpan(spans);
   if (defaultRow === null) return sheetXml;
   const format = sheetFormatXml(defaultRow);
-  const rowsHidden = withRowsHiddenIn(sheetXml, defaultRow);
+  const rowsHidden = withOrdinaryRowsUnset(withRowsHiddenIn(sheetXml, defaultRow), defaultRow, spans);
   if (SHEET_FORMAT.test(rowsHidden)) return rowsHidden.replace(SHEET_FORMAT, format);
   const at = AFTER_SHEET_FORMAT.exec(rowsHidden)?.index;
   return at === undefined ? rowsHidden : `${rowsHidden.slice(0, at)}${format}${rowsHidden.slice(at)}`;

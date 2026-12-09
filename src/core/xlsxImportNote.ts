@@ -67,8 +67,13 @@ function sheetsNote(report: WorkbookImportReport): string {
   ].join("");
 }
 
-/** The reply's sentences about opening `file`. `dropped` are the features the file held that were not kept; `tables` its Excel tables. */
-export function xlsxImportNote(file: string, report: WorkbookImportReport, dropped: readonly string[], tables = NO_TABLES): string {
+const STYLES_NOT_KEPT = " Cell styles (fonts, fills, borders) and column widths are not kept; values, formulas and number formats are.";
+const LAYOUT_KEPT =
+  " Cell styles (fonts, fills, borders) are not kept; values, formulas, number formats and each sheet's layout (column widths, row heights, hidden rows and columns, frozen panes) are.";
+
+/** The reply's sentences about opening `file`. `dropped` are the features the file held that were not kept; `tables` its Excel tables;
+ *  `layoutKept` whether its sheets' layout was read (from an .xlsx or .xlsm). */
+export function xlsxImportNote(file: string, report: WorkbookImportReport, dropped: readonly string[], tables = NO_TABLES, layoutKept = false): string {
   const opened = ` Opened ${cutText(file)}: ${counted(report.sheets.length, "sheet", "sheets")}, ${listedFew(report.sheets.map(sheetSummary), ", ", LISTED_NAMES)}.`;
   const read = new Set(report.namesRead.map((name) => name.toUpperCase()));
   const unusedNames = report.definedNames.filter((name) => !read.has(name.toUpperCase()));
@@ -80,6 +85,6 @@ export function xlsxImportNote(file: string, report: WorkbookImportReport, dropp
     unusedNames.length > 0 ? ` The workbook's defined names are not kept: ${quoted(unusedNames)}.` : "",
     report.date1904 ? " The file used the 1904 date system; its dates were moved to the 1900 system, so they show the same days." : "",
     dropped.length > 0 ? ` Not kept from the file: ${dropped.join(", ")}.` : "",
-    " Cell styles (fonts, fills, borders) and column widths are not kept; values, formulas and number formats are.",
+    layoutKept ? LAYOUT_KEPT : STYLES_NOT_KEPT,
   ].join("");
 }

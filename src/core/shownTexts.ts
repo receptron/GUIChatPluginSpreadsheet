@@ -20,9 +20,17 @@ const shownText = (value: unknown): string => {
 /** Each displayed value of `displayed` as the card shows it. */
 export const shownTexts = (displayed: readonly (readonly unknown[])[]): string[][] => displayed.map((cells) => cells.map(shownText));
 
-/** The texts the card shows for the sheet at `index` of `sheets`, calculated with the workbook's own functions and settings, dates in its own order or else month-first: the form a saved filter keeps. */
-export function calculatedShownTexts(sheets: readonly SpreadsheetSheet[], index: number, functions: CustomFunctionSet): string[][] {
+/** The sheet at `index` of `sheets` calculated with the workbook's own functions and settings, with display formatting or without. */
+function calculatedData(sheets: readonly SpreadsheetSheet[], index: number, functions: CustomFunctionSet, skipFormatting: boolean): unknown[][] {
   const engineSheets: SheetData[] = engineSheetsOf(sheets);
   const sheet = engineSheets[index];
-  return sheet ? shownTexts(calculateWith(functions, () => calculateSheet(sheet, engineSheets).data)) : [];
+  return sheet ? calculateWith(functions, () => calculateSheet(sheet, engineSheets, { skipFormatting }).data) : [];
 }
+
+/** The texts the card shows for the sheet at `index` of `sheets`, calculated with the workbook's own functions and settings, dates in its own order or else month-first: the form a saved filter keeps. */
+export const calculatedShownTexts = (sheets: readonly SpreadsheetSheet[], index: number, functions: CustomFunctionSet): string[][] =>
+  shownTexts(calculatedData(sheets, index, functions, false));
+
+/** The values of the sheet at `index` of `sheets` calculated without display formatting: what a filter's condition reads. */
+export const calculatedValues = (sheets: readonly SpreadsheetSheet[], index: number, functions: CustomFunctionSet): unknown[][] =>
+  calculatedData(sheets, index, functions, true);

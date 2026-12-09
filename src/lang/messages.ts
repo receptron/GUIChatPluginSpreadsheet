@@ -70,6 +70,21 @@ export interface Messages {
   /** The note under a filter menu whose list was cut: `count` values are not listed. */
   filterMore(count: number): string;
   filterDone: string;
+  /** The filter menu's condition editor: its title, a test's operator and value (`test` 1 or 2), how a second test joins, its
+   *  choice for no second test, and the joins. */
+  filterConditionTitle: string;
+  filterConditionOperator(test: number): string;
+  filterConditionValue(test: number): string;
+  filterConditionJoin: string;
+  filterConditionOneTest: string;
+  filterConditionAnd: string;
+  filterConditionOr: string;
+  filterConditionApply: string;
+  filterConditionRemove: string;
+  /** The note under a column holding a condition: its rows show beside the ticked values. */
+  filterConditionNote: string;
+  /** A value's tooltip when a row shows it by meeting the condition, so it cannot be unticked. */
+  filterConditionKept: string;
   /** The saved filter views' picker, and its choice for no view. */
   filterViewLabel: string;
   noFilterView: string;
