@@ -55,6 +55,23 @@ describe("markupLayout: columns", () => {
     ]);
   });
 
+  it("shows the columns a later <col> writes hidden off, keeping what else it sets", () => {
+    const cols = (shown: string): string => sheet(`<cols><col min="1" max="5" hidden="1"/>${shown}</cols>`);
+    assert.deepEqual(columnsOf(cols('<col min="3" max="3" hidden="0"/>')), [
+      { first: 0, last: 1, hidden: true },
+      { first: 3, last: 4, hidden: true },
+    ]);
+    assert.deepEqual(columnsOf(cols('<col min="2" max="3" width="9.140625" customWidth="1" hidden=" false "/>')), [
+      { first: 0, last: 0, hidden: true },
+      { first: 1, last: 2, size: 64 },
+      { first: 3, last: 4, hidden: true },
+    ]);
+    assert.deepEqual(columnsOf(cols('<col min="2" max="2" width="0" customWidth="1" hidden="0"/><col min="4" max="4"/>')), [
+      { first: 0, last: 4, hidden: true },
+    ]);
+    assert.deepEqual(columnsOf(sheet('<cols><col min="1" max="2" hidden="0"/></cols>')), []);
+  });
+
   it("reads only the worksheet's own <cols>, under any prefix, and none inside comments or CDATA", () => {
     const hiddenA = '<col min="1" max="1" hidden="1"/>';
     const elsewhere = sheet(`<customSheetViews><customSheetView><cols>${hiddenA}</cols></customSheetView></customSheetViews><!-- <cols>${hiddenA}</cols> -->`);

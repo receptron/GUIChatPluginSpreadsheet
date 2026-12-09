@@ -2,7 +2,7 @@
 // columns (`<cols>`), row heights and hidden rows (xlsxRowLayout.ts), and the frozen pane of its first sheet view.
 // A split pane that is not frozen has no counterpart in the layout; it is named so the reply can say so. Pure.
 
-import type { AxisSpan } from "./axisSpans";
+import type { AxisParts, AxisSpan } from "./axisSpans";
 import { resolvedSpans } from "./axisSpans";
 import { parseSingleCellRef } from "../engine/formulaRefs";
 import { columnWidthPx } from "./excelUnits";
@@ -10,6 +10,7 @@ import { EXCEL_COLUMNS, EXCEL_ROWS, WIDEST_COLUMN_PX, type Freeze } from "./shee
 import { joinedSpans, sizeParts, withHiddenFlag, type SizeUnit } from "./xlsxAxisParts";
 import { rowSpans } from "./xlsxRowLayout";
 import { childElements, childNamed, worksheetMarkup, type ChildElement } from "./xlsxWorksheetMarkup";
+import { booleanText } from "./xlsxDataTableImport";
 
 /** A worksheet's layout, and whether its first view splits its panes without freezing them. */
 export interface MarkupLayout {
@@ -26,12 +27,26 @@ const WHOLE_NUMBER = /^\s*\d{1,7}\s*$/;
 // A split written as a decimal, as Google Sheets writes `xSplit="1.0"`.
 const WHOLE_DECIMAL = /^\s*\d{1,7}(?:\.0*)?\s*$/;
 
+const isOff = (flag: string | undefined): boolean => ["0", "false"].includes(booleanText(flag) ?? "");
+
+/** What one `<col>` sets; a `hidden` it writes off stays false, so it shows columns an earlier `<col>` hid. */
+function columnParts(col: ReadonlyMap<string, string>): AxisParts {
+  const parts = withHiddenFlag(sizeParts(col.get("width"), col.get("customWidth"), COLUMN_WIDTH), col.get("hidden"));
+  return parts.hidden === undefined && isOff(col.get("hidden")) ? { ...parts, hidden: false } : parts;
+}
+
+/** `span` without a `hidden` that is off; none when nothing else is left. */
+function withoutShownFlag(span: AxisSpan): AxisSpan[] {
+  if (span.hidden !== false) return [span];
+  return span.size === undefined ? [] : [{ first: span.first, last: span.last, size: span.size }];
+}
+
 /** The span one `<col>` covers with what it sets, or null when its columns cannot be read or it sets nothing. */
 function columnSpanOf(col: ReadonlyMap<string, string>): AxisSpan | null {
   const [min, max] = [col.get("min") ?? "", col.get("max") ?? ""];
   if (!WHOLE_NUMBER.test(min) || !WHOLE_NUMBER.test(max)) return null;
   const [first, last] = [Number(min) - 1, Math.min(Number(max), EXCEL_COLUMNS) - 1];
-  const parts = withHiddenFlag(sizeParts(col.get("width"), col.get("customWidth"), COLUMN_WIDTH), col.get("hidden"));
+  const parts = columnParts(col);
   return first < 0 || first > last || Object.keys(parts).length === 0 ? null : { first, last, ...parts };
 }
 
@@ -39,7 +54,7 @@ function columnSpanOf(col: ReadonlyMap<string, string>): AxisSpan | null {
 function columnSpans(children: readonly ChildElement[]): AxisSpan[] {
   const cols = children.filter(({ name }) => name === "cols").flatMap(({ content }) => childElements(content).filter(({ name }) => name === "col"));
   const spans = cols.flatMap(({ attributes }) => columnSpanOf(attributes) ?? []);
-  return joinedSpans(resolvedSpans(spans));
+  return joinedSpans(resolvedSpans(spans).flatMap(withoutShownFlag));
 }
 
 /** A split's count of rows or columns, 0 when it has none; null when it cannot be read. */
