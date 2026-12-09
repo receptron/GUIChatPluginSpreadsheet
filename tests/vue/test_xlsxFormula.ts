@@ -146,6 +146,22 @@ describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
     );
   });
 
+  it("keeps a defined name only when the file defines it for the formula, written without a sheet", () => {
+    const definedNames = new Set(["SALES"]);
+    assert.equal(excelStoredFormula("=SUM(Sales)"), null);
+    assert.equal(excelStoredFormula("=SUM(sales)*2", { definedNames }), "SUM(sales)*2");
+    assert.equal(excelStoredFormula("=SUM(Costs)", { definedNames }), null);
+    assert.equal(excelStoredFormula("=SUM(Sheet1!Sales)", { definedNames }), null);
+  });
+
+  it("makes every reference absolute when asked, as a defined name's definition is written", () => {
+    assert.equal(
+      excelStoredFormula("=SUM(A1:B$2, $C3, D:D, 4:4, Data!E5#)", { absoluteReferences: true }),
+      "SUM($A$1:$B$2,$C$3,$D:$D,$4:$4,_xlfn.ANCHORARRAY(Data!$E$5))",
+    );
+    assert.equal(excelStoredFormula("=A1+1"), "A1+1");
+  });
+
   it("writes @ as the call Excel stores it as in a dynamic-array formula, _xlfn.SINGLE", () => {
     assert.equal(excelStoredFormula("=@A1:A3"), "_xlfn.SINGLE(A1:A3)");
     assert.equal(excelStoredFormula("=FLOOR($A3,@$AD$47:$AH$47)"), "FLOOR($A3,_xlfn.SINGLE($AD$47:$AH$47))");

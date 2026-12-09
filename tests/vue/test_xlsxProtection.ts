@@ -98,7 +98,14 @@ describe("xlsxBytes with sheet protection", () => {
     const tag = /<sheetProtection [^>]*\/>/.exec(allowing.get(sheetPath(0)) ?? "")?.[0] ?? "";
     assert.match(tag, /insertRows="0"/);
     assert.match(tag, /deleteColumns="0"/);
-    assert.doesNotMatch(tag, /deleteRows|insertColumns/);
+    assert.doesNotMatch(tag, /deleteRows|insertColumns|pivotTables/);
+  });
+
+  it('writes pivotTables="0" when `allow` lists pivotTables', () => {
+    const allowing = partsOf(xlsxBytes([{ name: "P", data: [[{ v: 1 }]], protection: { allow: ["pivotTables"] } }], OPTIONS), 1);
+    const tag = /<sheetProtection [^>]*\/>/.exec(allowing.get(sheetPath(0)) ?? "")?.[0] ?? "";
+    assert.match(tag, /pivotTables="0"/);
+    assert.doesNotMatch(tag, /insertRows|deleteColumns/);
   });
 });
 

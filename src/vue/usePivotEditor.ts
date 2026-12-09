@@ -7,6 +7,7 @@ import { computed, ref, watch, type Ref } from "vue";
 import { isRecord } from "../engine/guards";
 import { readPivotTables } from "../engine/pivotTables";
 import { storedHeader } from "../core/pivotSourceHeader";
+import { pivotChangeRefusal } from "../core/pivotChangeRefusal";
 import type { SpreadsheetSheet } from "../core/types";
 
 /** A readable pivot of the active sheet: its sheet's name, its place in the sheet's `pivots`, its anchor and its stored entry. */
@@ -85,7 +86,7 @@ function pivotSaver(sources: PivotEditorSources, open: Ref<ShownPivot | null>, s
   return async (change: PivotChange): Promise<void> => {
     if (open.value === null || saving.value) return;
     const sent = sentPivot(sources, open.value);
-    const changed = sent === null ? PIVOT_MOVED : change(sent.pivot.entry);
+    const changed = sent === null ? PIVOT_MOVED : (pivotChangeRefusal(sent.sheets[sources.activeSheetIndex.value]) ?? change(sent.pivot.entry));
     refusal.value = typeof changed === "string" ? changed : "";
     if (sent === null || typeof changed === "string") return;
     const sheets = withPivotEntry(sent.sheets, sources.activeSheetIndex.value, sent.pivot.index, changed);
@@ -105,6 +106,8 @@ export function usePivotEditor(sources: PivotEditorSources) {
   const opened = ref<OpenedPivot | null>(null);
   const refusal = ref("");
   const { pivots, open, fields } = shownPivots(sources, opened);
+  // Shown as soon as the pivot is open, so the person knows before trying; a change is refused again when saved.
+  const locked = computed(() => (open.value === null ? "" : (pivotChangeRefusal(sources.resolvedSheets.value[sources.activeSheetIndex.value]) ?? "")));
   watch(sources.activeSheetIndex, () => {
     opened.value = null;
   });
@@ -112,5 +115,6 @@ export function usePivotEditor(sources: PivotEditorSources) {
     opened.value = open.value?.index === pivot.index ? null : { sheet: pivot.sheet, index: pivot.index, at: pivot.at };
     refusal.value = "";
   }
-  return { pivots, open, fields, saving, refusal, toggle, apply: pivotSaver(sources, open, saving, refusal) };
+  const shownRefusal = computed(() => refusal.value || locked.value);
+  return { pivots, open, fields, saving, refusal: shownRefusal, toggle, apply: pivotSaver(sources, open, saving, refusal) };
 }

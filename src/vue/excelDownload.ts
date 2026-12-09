@@ -8,6 +8,7 @@ import { engineSheetsOf } from "../core/engineSheets";
 import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
 import { errorMessage as formatErrorMessage } from "../engine/guards";
 import { xlsxCells, type SheetForExport } from "./xlsxCells";
+import { writtenNames } from "./xlsxNames";
 import { readCellStyle, type CellStyle } from "../core/cellStyle";
 import { isRecord } from "../engine/guards";
 import { withCellStylesXml, type SheetStyles } from "./xlsxStyles";
@@ -80,16 +81,17 @@ function layoutEntries(layout: SheetLayout, ref: string): Pick<XLSX.WorkSheet, "
   return { ...(cols.length === 0 ? {} : { "!cols": cols }), ...(rows.length === 0 ? {} : { "!rows": rows }) };
 }
 
-/** `sheets` as a SheetJS workbook ready to write, each with its notes (xlsxNotes.ts) and active filter. */
+/** `sheets` as a SheetJS workbook ready to write, each with its notes (xlsxNotes.ts), its active filter, and the defined names Excel reads as this engine does (xlsxNames.ts). */
 export const workbookForExcel = (sheets: SpreadsheetSheet[], options: DownloadOptions): XLSX.WorkBook => workbookOf(sheets, withFiltersShown(sheets, options));
 
 /** `sheets` as a SheetJS workbook, its filters already as the file shows its cells. */
 function workbookOf(sheets: SpreadsheetSheet[], options: DownloadOptions): XLSX.WorkBook {
   const workbook = XLSX.utils.book_new();
   const engineSheets: SheetData[] = engineSheetsOf(sheets);
+  const { names, seen } = writtenNames(engineSheets);
   engineSheets.forEach((sheet, index) => {
     const exported = sheetForExport(sheet, engineSheets, options);
-    const { cells, range } = xlsxCells(exported);
+    const { cells, range } = xlsxCells({ ...exported, definedNames: seen[index] });
     // Notes first: one past the data grows the range, and the layout covers the columns and rows it reaches.
     const noted = withNotes({ ...cells, "!ref": range ?? "A1" }, readCellNotes(sheets[index]?.notes).notes);
     const layout = layoutEntries(readSheetLayout(sheets[index] ?? {}).layout, noted["!ref"] ?? "A1");
@@ -98,6 +100,7 @@ function workbookOf(sheets: SpreadsheetSheet[], options: DownloadOptions): XLSX.
     const filter = autoFilterOf(shownTexts(exported.shown), filtersAt(options, index));
     XLSX.utils.book_append_sheet(workbook, filter === null ? worksheet : withAutoFilter(worksheet, filter), sheet.name);
   });
+  if (names.length > 0) workbook.Workbook = { ...workbook.Workbook, Names: names };
   return workbook;
 }
 
