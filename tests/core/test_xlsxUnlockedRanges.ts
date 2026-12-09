@@ -19,6 +19,7 @@ import { seededRandom, type Random } from "../engine/seededRandom.js";
 const SEED = 1290;
 const GENERATED = 400;
 const MAX_SIDE = 7;
+const QUICK_MS = 500;
 
 const locksOf = (partial: Partial<CellLocks>): CellLocks => ({ cells: [], rows: new Map(), columns: [], height: 3, width: 3, dataRows: 3, ...partial });
 
@@ -82,13 +83,26 @@ describe("lastWins", () => {
       { run: [2, 3], unlocked: false },
       { run: [8, 9], unlocked: true },
     ] satisfies Span[];
-    assert.deepEqual(lastWins(spans), [
+    assert.deepEqual(lastWins(spans, 20), [
       { run: [0, 1], unlocked: true },
       { run: [2, 3], unlocked: false },
       { run: [4, 5], unlocked: true },
       { run: [8, 9], unlocked: true },
     ]);
-    assert.deepEqual(lastWins([]), []);
+    assert.deepEqual(lastWins([], 20), []);
+    assert.deepEqual(lastWins(spans, 5), [
+      { run: [0, 1], unlocked: true },
+      { run: [2, 3], unlocked: false },
+      { run: [4, 4], unlocked: true },
+    ]);
+  });
+
+  it("sets each column once, so many overlapping spans stay quick", () => {
+    const width = 16_384;
+    const spans = Array.from({ length: width }, (_, index): Span => ({ run: [0, width - 1 - index], unlocked: index % 2 === 0 }));
+    const started_ms = performance.now();
+    assert.equal(lastWins(spans, width).length, width);
+    assert.ok(performance.now() - started_ms < QUICK_MS);
   });
 });
 

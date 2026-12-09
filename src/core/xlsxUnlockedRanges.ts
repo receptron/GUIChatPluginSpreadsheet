@@ -62,14 +62,44 @@ export function between(runs: readonly Run[], first: number, last: number): Run[
   return inside.map((run): Run => [Math.max(run[0], first), Math.min(run[1], last)]);
 }
 
-/** `spans` that may overlap as disjoint ones, sorted: where they overlap, the later one sets the columns. */
-export function lastWins(spans: readonly Span[]): Span[] {
-  const cuts = [...new Set(spans.flatMap(({ run }) => [run[0], run[1] + 1]))].toSorted((a, b) => a - b);
-  return cuts.slice(0, -1).flatMap((first, index): Span[] => {
-    const setting = spans.findLast(({ run }) => run[0] <= first && first <= run[1]);
-    const last = (cuts[index + 1] ?? first + 1) - 1;
-    return setting === undefined ? [] : [{ run: [first, last], unlocked: setting.unlocked }];
+/** The first column from `column` on that no span has set yet, shortening the path walked for later calls. */
+function unsetFrom(nextUnset: number[], column: number): number {
+  const walked: number[] = [];
+  let current = column;
+  while ((nextUnset[current] ?? current) !== current) {
+    walked.push(current);
+    current = nextUnset[current] ?? current;
+  }
+  walked.forEach((visited) => (nextUnset[visited] = current));
+  return current;
+}
+
+/** Consecutive columns set alike, as sorted spans; columns left unset are in none. */
+function spansOf(setting: readonly (boolean | undefined)[]): Span[] {
+  return setting.reduce<Span[]>((spans, unlocked, column) => {
+    const last = spans.at(-1);
+    if (unlocked === undefined) return spans;
+    if (last !== undefined && last.run[1] === column - 1 && last.unlocked === unlocked) last.run = [last.run[0], column];
+    else spans.push({ run: [column, column], unlocked });
+    return spans;
+  }, []);
+}
+
+/** `spans` that may overlap as disjoint ones within `width` columns, sorted: where they overlap, the later one
+ *  sets the columns. Latest first, each column is set once, skipping set ones through `unsetFrom`. */
+export function lastWins(spans: readonly Span[], width: number): Span[] {
+  const setting = Array.from({ length: width }, (): boolean | undefined => undefined);
+  const nextUnset = Array.from({ length: width + 1 }, (_, column) => column);
+  spans.toReversed().forEach(({ run, unlocked }) => {
+    const last = Math.min(run[1], width - 1);
+    let column = run[0] < width ? unsetFrom(nextUnset, run[0]) : width;
+    while (column <= last) {
+      setting[column] = unlocked;
+      nextUnset[column] = column + 1;
+      column = unsetFrom(nextUnset, column + 1);
+    }
   });
+  return spansOf(setting);
 }
 
 /** `base` with each of `spans` (disjoint) setting its columns, within `width` columns. */

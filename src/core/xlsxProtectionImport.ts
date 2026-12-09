@@ -124,7 +124,7 @@ function unlockedColumns(markup: string, formats: readonly boolean[]): Run[] {
       : [];
   });
   const base: Run[] = unlockedBy(formats, "0") ? [[0, EXCEL_COLUMNS - 1]] : [];
-  return overlaid(base, lastWins(styled), EXCEL_COLUMNS);
+  return overlaid(base, lastWins(styled, EXCEL_COLUMNS), EXCEL_COLUMNS);
 }
 
 /** A worksheet's locks over the loaded grid: `sheet`'s data rows and columns, and any written cell past them,
