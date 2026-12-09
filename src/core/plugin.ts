@@ -16,6 +16,7 @@ import { sheetNameNote, sheetNameProblems } from "./sheetNameRules";
 import { mergedCellsNote, withWorkbookMerges } from "./mergedCells";
 import { sheetProblem } from "./sheetProblems";
 import { withHolesAsNull } from "./sheetGuards";
+import { cutText } from "./cutText";
 import { explainCells, explainCellsNote } from "./explainCells";
 import { dependentCells, dependentCellsNote } from "./dependentCells";
 import { goalSeekCells, goalSeekCellsNote, type GoalSeekRequest } from "./goalSeekCells";
@@ -115,7 +116,7 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
         ? ""
         : ` These functions could not be used and calls to them show #NAME?: ${functions.problems
             .slice(0, ERROR_SAMPLES)
-            .map(({ name, reason }) => `${name} (${reason})`)
+            .map(({ name, reason }) => `${cutText(name)} (${reason})`)
             .join("; ")}.`;
     const sheetNames = sheetNameNote(sheetNameProblems(sheets.map((sheet) => sheet.name)));
     const errors = calculationErrorsNote(calculationErrors(sheets, functions));

@@ -11,6 +11,7 @@ import { csvLoadNote } from "./csvImportNote";
 import { csvOptionsOf, rowsAfterSkipped, textFromFirstRowTaken, type CsvOptions } from "./csvOptions";
 import { isArtifactsCsvPath, toArtifactsRelative } from "./paths";
 import { withHolesAsNull } from "./sheetGuards";
+import { cutText } from "./cutText";
 
 /** The most cells a sheet takes from a CSV; rows past it are left out, and the reply says so. */
 export const MAX_CSV_CELLS = 100_000;
@@ -44,7 +45,7 @@ function optionsOf(csv: Record<string, unknown>, fail: (problem: string) => neve
 function csvRequestOf(sheet: Record<string, unknown>, name: string): CsvRequest {
   const csv = sheet["csv"];
   const fail = (problem: string): never => {
-    throw new Error(`Sheet "${name}": ${problem}`);
+    throw new Error(`Sheet "${cutText(name)}": ${problem}`);
   };
   if (sheet["data"] !== undefined) fail("give data or csv, not both");
   if (!isRecord(csv)) return fail("csv must be { file } or { text }, with an optional delimiter");
@@ -65,14 +66,14 @@ const tooLarge = (what: string, bytes: number): Error => new Error(`${what} is $
 
 /** The bytes of a requested CSV file, read through `files.artifacts` within the size limit. */
 async function fileBytes(file: string, artifacts: FileOps | null): Promise<Uint8Array> {
-  if (!isArtifactsCsvPath(file)) throw new Error(`csv.file "${file}" must be a .csv, .tsv or .txt file under artifacts/ in the workspace`);
-  if (!artifacts) throw new Error(`This host does not provide files.artifacts, so csv.file "${file}" cannot be read; give csv.text instead`);
+  if (!isArtifactsCsvPath(file)) throw new Error(`csv.file "${cutText(file)}" must be a .csv, .tsv or .txt file under artifacts/ in the workspace`);
+  if (!artifacts) throw new Error(`This host does not provide files.artifacts, so csv.file "${cutText(file)}" cannot be read; give csv.text instead`);
   const relPath = toArtifactsRelative(file);
-  if (!(await artifacts.exists(relPath))) throw new Error(`csv.file "${file}" does not exist`);
+  if (!(await artifacts.exists(relPath))) throw new Error(`csv.file "${cutText(file)}" does not exist`);
   const { size } = await artifacts.stat(relPath);
-  if (size > MAX_CSV_BYTES) throw tooLarge(file, size);
+  if (size > MAX_CSV_BYTES) throw tooLarge(cutText(file), size);
   const bytes = await artifacts.readBytes(relPath);
-  if (bytes.length > MAX_CSV_BYTES) throw tooLarge(file, bytes.length);
+  if (bytes.length > MAX_CSV_BYTES) throw tooLarge(cutText(file), bytes.length);
   return bytes;
 }
 
@@ -92,7 +93,7 @@ async function textOf(request: CsvRequest, artifacts: FileOps | null): Promise<{
 /** The text and delimiter a request reads. */
 async function sourceOf(request: CsvRequest, artifacts: FileOps | null): Promise<CsvSource> {
   const { text, decoded } = await textOf(request, artifacts);
-  if (text.length > MAX_CSV_BYTES) throw tooLarge(`The CSV of sheet "${request.sheet}"`, text.length);
+  if (text.length > MAX_CSV_BYTES) throw tooLarge(`The CSV of sheet "${cutText(request.sheet)}"`, text.length);
   const fallback = request.file !== null && TSV_FILE.test(request.file) ? "\t" : detectDelimiter(textFromFirstRowTaken(text, request.options));
   return { text, delimiter: request.delimiter ?? fallback, decoded };
 }

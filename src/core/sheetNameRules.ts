@@ -2,6 +2,8 @@
 // one shows here, but its Download to Excel fails, and an agent naming a sheet for a quarter writes
 // `Q1/Q2` or `Revenue: 2024` without knowing. Rules from Microsoft's "Rename a worksheet".
 
+import { cutText } from "./cutText";
+
 /** The most characters Excel allows in a sheet name. */
 export const SHEET_NAME_MAX_LENGTH = 31;
 /** Characters Excel does not allow anywhere in a sheet name. */
@@ -10,7 +12,7 @@ export const SHEET_NAME_FORBIDDEN = [":", "\\", "/", "?", "*", "[", "]"] as cons
 const RESERVED_NAME = "history";
 const APOSTROPHE = "'";
 
-const quoted = (name: string): string => JSON.stringify(name);
+const quoted = (name: string): string => JSON.stringify(cutText(name));
 
 /** Why Excel does not allow `name` on its own, or null when it does. */
 function ownProblem(name: string): string | null {

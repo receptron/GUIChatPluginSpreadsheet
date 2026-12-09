@@ -13,6 +13,7 @@ import { readSheets } from "./sheetGuards";
 import { sheetIndexMatching } from "../engine/sheetNames";
 import type { SpreadsheetSheet } from "./types";
 import { toEngineSheet } from "./engineSheets";
+import { cutText } from "./cutText";
 
 /** One cell as a chart reads it: a number to plot, a label, or nothing. */
 export type RangeCell = string | number | null;
@@ -80,9 +81,9 @@ const colsOf = ({ startCol, endCol }: Rectangle): number[] => Array.from({ lengt
  */
 export function calculatedRange(sheets: SpreadsheetSheet[], range: string, functions: CustomFunctionSet = NO_CUSTOM_FUNCTIONS): RangeCell[][] {
   const rectangle = parseRange(range.trim());
-  if (!rectangle) throw new Error(`"${range}" is not a range such as Data!A1:C13`);
+  if (!rectangle) throw new Error(`"${cutText(range)}" is not a range such as Data!A1:C13`);
   const cellCount = (rectangle.endRow - rectangle.startRow + 1) * (rectangle.endCol - rectangle.startCol + 1);
-  if (cellCount > MAX_RANGE_CELLS) throw new Error(`"${range}" has ${cellCount} cells; the limit is ${MAX_RANGE_CELLS}`);
+  if (cellCount > MAX_RANGE_CELLS) throw new Error(`"${cutText(range)}" has ${cellCount} cells; the limit is ${MAX_RANGE_CELLS}`);
   const index =
     rectangle.sheetName === null
       ? 0
@@ -91,7 +92,7 @@ export function calculatedRange(sheets: SpreadsheetSheet[], range: string, funct
           rectangle.sheetName,
         );
   const sheet = sheets[index];
-  if (index < 0 || !sheet) throw new Error(`the spreadsheet has no sheet named "${rectangle.sheetName ?? ""}"`);
+  if (index < 0 || !sheet) throw new Error(`the spreadsheet has no sheet named "${cutText(rectangle.sheetName ?? "")}"`);
   const engineSheets = sheets.map(toEngineSheet);
   const target = engineSheets[index] ?? toEngineSheet(sheet);
   // Both passes: the raw one keeps a formatted number plottable, the display one gives a date its text.
@@ -114,7 +115,7 @@ const asStored = (value: unknown): StoredCellValue | undefined =>
 export async function readCalculatedRange(artifacts: FileOps, path: string, range: string): Promise<RangeCell[][]> {
   if (!isSpreadsheetArtifactPath(path)) throw new Error("path must be a .json file under artifacts/spreadsheets/");
   const sheets = readSheets(JSON.parse(await artifacts.read(toArtifactsRelative(path))));
-  if (!sheets) throw new Error(`${path} does not hold an array of sheets`);
+  if (!sheets) throw new Error(`${cutText(path)} does not hold an array of sheets`);
   const functions = await loadCustomFunctions(sheets);
   try {
     return calculatedRange(sheets, range, functions);
