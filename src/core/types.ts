@@ -43,6 +43,8 @@ export interface SpreadsheetSheet {
   arrayFormulas?: string[];
   /** What-if data tables drawn into the sheet's cells, as Excel's Data Table dialog makes them (dataTables.ts). */
   dataTables?: unknown;
+  /** The workbook's reading settings, `{ locale, dateOrder }`, kept on its first sheet (workbookSettings.ts). */
+  settings?: unknown;
 }
 
 /** `sheets` is the workbook itself, or — when the host gave the plugin
@@ -98,6 +100,8 @@ export interface SpreadsheetArgs {
   }[];
   /** Sheets whose data the reply profiles: `true` for every sheet, or their names. */
   profile?: boolean | string[];
+  /** The workbook's locale and date order (workbookSettings.ts); a field null removes it. */
+  settings?: { locale?: string | null; dateOrder?: string | null };
 }
 
 /** One cell an edit writes: a cell object, a bare value, or null to leave the cell as it is. */

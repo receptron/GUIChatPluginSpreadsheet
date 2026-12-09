@@ -2,7 +2,7 @@
 // cell and the list of cells that read one both look at.
 
 import { calculateSheet, type SheetData } from "../engine";
-import { toEngineSheet } from "./engineSheets";
+import { engineSheetsOf } from "./engineSheets";
 import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
 import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
 import { parseRange } from "./rangeValues";
@@ -57,7 +57,7 @@ export const sheetIndex = (workbook: Workbook, name: string): number =>
 
 /** The workbook calculated once, before display formatting, where an error is an error value. */
 export function calculatedWorkbook(sheets: SpreadsheetSheet[], functions: CustomFunctionSet): Workbook {
-  const engineSheets: SheetData[] = sheets.map(toEngineSheet);
+  const engineSheets: SheetData[] = engineSheetsOf(sheets);
   const calculated = calculateWith(functions, () => engineSheets.map((sheet) => calculateSheet(sheet, engineSheets, { skipFormatting: true }).data));
   return { sheets, engineSheets, calculated, functions, tablesWritten: tablesWriter(engineSheets) };
 }

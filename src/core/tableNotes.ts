@@ -3,7 +3,7 @@
 
 import { indexToColumn } from "../engine/parser";
 import { lastColOf, lastRowOf, tableSetOf, tableSpecsOf, type Table } from "../engine/tables";
-import { toEngineSheet } from "./engineSheets";
+import { engineSheetsOf } from "./engineSheets";
 import type { SpreadsheetSheet } from "./types";
 
 /** How many tables the reply lists; the rest are counted. */
@@ -39,7 +39,7 @@ function malformedEntries(sheets: readonly SpreadsheetSheet[]): string[] {
 
 /** The workbook's tables and its unusable ones. */
 export function tableListing(sheets: readonly SpreadsheetSheet[]): TableListing {
-  const { tables, problems } = tableSetOf(sheets.map(toEngineSheet));
+  const { tables, problems } = tableSetOf(engineSheetsOf(sheets));
   return {
     listed: Array.from(tables.values(), tableText),
     problems: [...malformedEntries(sheets), ...problems.map(({ name, sheet, reason }) => `${name} on sheet "${sheet}" (${reason})`)],
