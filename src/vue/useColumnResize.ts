@@ -46,6 +46,8 @@ export function useColumnResize(
   tableContainer: Ref<HTMLElement | null>,
   activeSheetIndex: Ref<number>,
   storedWidths: ComputedRef<ReadonlyMap<number, number>>,
+  /** Told the width a drag ends at, or null for a double-click back to the content's width, to save it. */
+  onWidthChosen: (sheetIndex: number, col: number, width_px: number | null) => void = () => undefined,
 ) {
   const bySheet = shallowRef<ReadonlyMap<number, SheetWidths>>(new Map());
   // The sheets whose stored widths the table has taken, so a double-click back to natural widths is not undone.
@@ -76,6 +78,9 @@ export function useColumnResize(
   }
 
   function onUp() {
+    const finished = drag.value;
+    const width = finished ? bySheet.value.get(finished.sheet)?.widths.get(finished.col) : undefined;
+    if (finished && width !== undefined && width !== finished.startWidth) onWidthChosen(finished.sheet, finished.col, width);
     drag.value = null;
     swallowClick.value = true;
     setTimeout(() => (swallowClick.value = false));
@@ -103,6 +108,7 @@ export function useColumnResize(
     if (col === null) return false;
     const sheet = widths.value;
     if (sheet) setWidths(withNaturalWidth(sheet, col));
+    onWidthChosen(activeSheetIndex.value, col, null);
     return true;
   }
 
