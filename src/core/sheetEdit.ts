@@ -8,6 +8,7 @@ import { withFormulasRewritten } from "./formulaRewrite";
 import { pivotsAfterSheetChange } from "./pivotShift";
 import { sheetNameProblem } from "./sheetNameRules";
 import type { SpreadsheetSheet } from "./types";
+import { withSettingsKeptFirst } from "./workbookSettings";
 
 const NEW_SHEET_STEM = "Sheet";
 
@@ -22,7 +23,7 @@ export function newSheetName(names: readonly string[]): string {
 export function withSheetAdded(sheets: readonly SpreadsheetSheet[], after: number): { sheets: SpreadsheetSheet[]; index: number } {
   const index = Math.min(Math.max(after + 1, 0), sheets.length);
   const added: SpreadsheetSheet = { name: newSheetName(sheets.map((sheet) => sheet.name)), data: [] };
-  return { sheets: [...sheets.slice(0, index), added, ...sheets.slice(index)], index };
+  return { sheets: withSettingsKeptFirst(sheets, [...sheets.slice(0, index), added, ...sheets.slice(index)]), index };
 }
 
 const namesOf = (sheets: readonly SpreadsheetSheet[]): string[] => sheets.map((sheet) => sheet.name);
@@ -66,20 +67,13 @@ function withFunctionsInherited(remaining: SpreadsheetSheet[], deleted: Spreadsh
   return remaining.with(heir, { ...kept, functions: [...(kept.functions ?? []), ...deleted.functions] });
 }
 
-/** The remaining sheets, the deleted sheet's workbook settings kept on the first when no other sheet holds any (workbookSettings.ts). */
-function withSettingsInherited(remaining: SpreadsheetSheet[], deleted: SpreadsheetSheet): SpreadsheetSheet[] {
-  const first = remaining[0];
-  if (deleted.settings === undefined || first === undefined || remaining.some((sheet) => sheet.settings !== undefined)) return remaining;
-  return remaining.with(0, { ...first, settings: deleted.settings });
-}
-
 /** The workbook without the sheet at `index`, references to it `#REF!`, or why it cannot be (the last sheet stays). */
 export function withSheetDeleted(sheets: readonly SpreadsheetSheet[], index: number): SpreadsheetSheet[] | string {
   const sheet = sheets[index];
   if (sheet === undefined) return "there is no such sheet";
   if (sheets.length === 1) return "a workbook keeps at least one sheet";
   const remaining = rewritten(sheets, { kind: "delete", sheet: sheet.name }).filter((_, position) => position !== index);
-  return withSettingsInherited(withFunctionsInherited(remaining, sheet, heirIndex(index)), sheet);
+  return withSettingsKeptFirst(sheets, withFunctionsInherited(remaining, sheet, heirIndex(index)));
 }
 
 /** The workbook with the sheet at `from` moved to position `to`; formulas are unchanged. */
@@ -87,5 +81,5 @@ export function withSheetMoved(sheets: readonly SpreadsheetSheet[], from: number
   const sheet = sheets[from];
   if (sheet === undefined || to < 0 || to >= sheets.length || from === to) return [...sheets];
   const without = sheets.filter((_, position) => position !== from);
-  return [...without.slice(0, to), sheet, ...without.slice(to)];
+  return withSettingsKeptFirst(sheets, [...without.slice(0, to), sheet, ...without.slice(to)]);
 }

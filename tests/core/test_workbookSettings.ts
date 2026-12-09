@@ -21,7 +21,7 @@ import { readsAsFormulaMarks, withLocaleNumbers } from "../../src/core/localeNum
 import { workbookSettingsNote } from "../../src/core/workbookSettingsNote.js";
 import { engineSheetsOf, toEngineSheet } from "../../src/core/engineSheets.js";
 import { calculatedWorkbook } from "../../src/core/workbookCells.js";
-import { withSheetDeleted } from "../../src/core/sheetEdit.js";
+import { withSheetAdded, withSheetDeleted, withSheetMoved } from "../../src/core/sheetEdit.js";
 import { ruleTests } from "../../src/core/ruleTests.js";
 import { readConditionalFormats } from "../../src/core/conditionalFormat.js";
 import { calculateSheet } from "../../src/engine/calculator.js";
@@ -131,6 +131,28 @@ describe("stored settings", () => {
       { name: "C", data: [] },
     ]);
     assert.deepEqual(withSheetDeleted(sheets, 2), sheets.slice(0, 2));
+  });
+
+  it("stay on the first sheet when tabs are moved or one is added before it", () => {
+    const sheets: SpreadsheetSheet[] = [
+      { name: "A", data: [], settings: { locale: "de-DE" } },
+      { name: "B", data: [] },
+    ];
+    assert.deepEqual(withSheetMoved(sheets, 0, 1), [
+      { name: "B", data: [], settings: { locale: "de-DE" } },
+      { name: "A", data: [] },
+    ]);
+    assert.deepEqual(withSheetAdded(sheets, -1).sheets, [
+      { name: "Sheet1", data: [], settings: { locale: "de-DE" } },
+      { name: "A", data: [] },
+      { name: "B", data: [] },
+    ]);
+    const plain: SpreadsheetSheet[] = [
+      { name: "A", data: [] },
+      { name: "B", data: [] },
+    ];
+    assert.deepEqual(withSheetMoved(plain, 0, 1), [plain[1], plain[0]]);
+    assert.deepEqual(withSheetDeleted(plain, 0), [{ name: "B", data: [] }]);
   });
 });
 

@@ -83,6 +83,17 @@ export function withWorkbookSettings(sheets: readonly SpreadsheetSheet[], settin
   return bare.with(0, { ...first, settings });
 }
 
+/** The settings as stored on the first sheet that holds any, whatever they hold; undefined when none does. */
+const heldSettings = (sheets: readonly SpreadsheetSheet[]): unknown => sheets.find((sheet) => sheet.settings !== undefined)?.settings;
+
+/** `sheets` after a tab change, with the settings `before` held moved onto the first sheet and off every other. */
+export function withSettingsKeptFirst(before: readonly SpreadsheetSheet[], sheets: SpreadsheetSheet[]): SpreadsheetSheet[] {
+  const held = heldSettings(before);
+  const bare = sheets.map(withoutSettings);
+  const [first] = bare;
+  return held === undefined || first === undefined ? sheets : bare.with(0, { ...first, settings: held });
+}
+
 /** Whether dates read day first under `settings`: `dateOrder`, else the locale's order; null when neither says. */
 export function settingsDayFirst(settings: WorkbookSettings): boolean | null {
   if (settings.dateOrder !== undefined) return settings.dateOrder === "DMY";
