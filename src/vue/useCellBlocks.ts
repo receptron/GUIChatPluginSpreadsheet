@@ -27,6 +27,8 @@ export interface CellBlockSources {
   editingCell: Ref<CellCoord | null>;
   selection: ComputedRef<CellRange | null>;
   hiddenRows: ComputedRef<ReadonlySet<number>>;
+  /** Whether a date written as text reads day first (`1/2/2025` as 1 February), as the card's locale reads it. */
+  dayFirst: ComputedRef<boolean>;
   /** Opens the editor on a cell again, so it shows what a write left there, and selects to `focus`. */
   reopen: (cell: CellCoord, focus: CellCoord | null) => Promise<void>;
 }
@@ -36,7 +38,7 @@ const focusOf = (cell: CellCoord, range: CellRange | null): CellCoord | null =>
   range ? { row: cell.row === range.top ? range.bottom : range.top, col: cell.col === range.left ? range.right : range.left } : null;
 
 export function useCellBlocks(sources: CellBlockSources) {
-  const { editableData, activeSheetIndex, persistSheets, recordEdit, messages, editingCell, selection, hiddenRows, reopen } = sources;
+  const { editableData, activeSheetIndex, persistSheets, recordEdit, messages, editingCell, selection, hiddenRows, dayFirst, reopen } = sources;
 
   /** The workbook with the writes `plan` answers for the shown sheet's cells made; "locked" when one lands on a locked
    *  cell, which refuses them all; null when it writes nothing. */
@@ -101,7 +103,7 @@ export function useCellBlocks(sources: CellBlockSources) {
     const range = selection.value;
     if (!range) return false;
     const direction: FillDirection = range.right - range.left > range.bottom - range.top ? "right" : "down";
-    return writeBlock((data) => fillLines(range, direction, hiddenRows.value).flatMap((line) => seriesWrites(data, line)));
+    return writeBlock((data) => fillLines(range, direction, hiddenRows.value).flatMap((line) => seriesWrites(data, line, dayFirst.value)));
   }
 
   return { paste, fill, fillSeries };
