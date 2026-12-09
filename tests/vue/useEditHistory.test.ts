@@ -3,6 +3,9 @@
 
 import { describe, expect, it } from "vitest";
 import { useMiniEditor } from "../../src/vue/useMiniEditor";
+import { gridSizeOf } from "../../src/vue/editableCell";
+import { calculateSheet } from "../../src/engine";
+import { toEngineSheet } from "../../src/core/engineSheets";
 import type { SpreadsheetSheet } from "../../src/core/types";
 import { openFileCard, settle } from "./fakeSheetHost";
 
@@ -10,9 +13,22 @@ const original = (): SpreadsheetSheet[] => [{ name: "S", data: [[{ v: "agent" },
 const agents = (): SpreadsheetSheet[] => [{ name: "S", data: [[{ v: "newer" }, { v: 3 }]] }];
 const cellA1 = (sheets: SpreadsheetSheet[]): unknown => sheets[0]?.data[0]?.[0];
 
+// As the View draws it: the calculated sheet, spilled tables included.
+const drawnGridOf = (sheets: SpreadsheetSheet[], index: number) => {
+  const engineSheets = sheets.map(toEngineSheet);
+  const shown = engineSheets[index];
+  return gridSizeOf(shown ? calculateSheet(shown, engineSheets, { skipFormatting: true }).data : []);
+};
+
 async function openCard(sheets: SpreadsheetSheet[]) {
   const { host, card, history, activeSheetIndex } = await openFileCard(sheets);
-  const editor = useMiniEditor({ editableData: card.editableData, activeSheetIndex, persistSheets: card.persistSheets, recordEdit: history.record });
+  const editor = useMiniEditor({
+    editableData: card.editableData,
+    activeSheetIndex,
+    persistSheets: card.persistSheets,
+    recordEdit: history.record,
+    drawnGrid: () => drawnGridOf(card.resolvedSheets.value, activeSheetIndex.value),
+  });
   const typeIntoA1 = (text: string) => {
     editor.openMiniEditor(0, 0);
     editor.miniEditorType.value = "string";
@@ -25,7 +41,7 @@ async function openCard(sheets: SpreadsheetSheet[]) {
     await settle();
     host.agentWrites(agents(), announce);
   };
-  return { host, card, history, typeIntoA1, trialThenAgentWrite };
+  return { host, card, history, editor, typeIntoA1, trialThenAgentWrite };
 }
 
 describe("undo and redo of the card's edits", () => {
@@ -112,5 +128,49 @@ describe("undo and redo of the card's edits", () => {
     typeIntoA1("agent");
     await settle();
     expect(history.canUndo.value).toBe(false);
+  });
+});
+
+const shortRow = (): SpreadsheetSheet[] => [{ name: "S", data: [[{ v: "A" }], [{ v: "B" }, { v: "C" }]] }];
+
+describe("the cell editor on a cell past the end of a short row", () => {
+  it("opens the drawn cell as an empty one, and saves it padding only that row", async () => {
+    const { host, editor } = await openCard(shortRow());
+    editor.openMiniEditor(0, 1);
+    expect(editor.miniEditorOpen.value).toBe(true);
+    expect(editor.miniEditorCell.value).toEqual({ row: 0, col: 1 });
+    expect(editor.miniEditorValue.value).toBe("");
+
+    editor.miniEditorValue.value = "X";
+    editor.saveMiniEditor();
+    await settle();
+    expect(host.file.sheets).toEqual([
+      {
+        name: "S",
+        data: [
+          [{ v: "A" }, { v: "X" }],
+          [{ v: "B" }, { v: "C" }],
+        ],
+      },
+    ]);
+  });
+
+  it("does not open outside the drawn grid", async () => {
+    const { editor } = await openCard(shortRow());
+    editor.openMiniEditor(0, 2);
+    editor.openMiniEditor(2, 0);
+    expect(editor.miniEditorOpen.value).toBe(false);
+  });
+
+  it("opens a cell a spilled table draws past the stored rows, and saves it there", async () => {
+    const { host, editor } = await openCard([{ name: "S", data: [[{ v: "=SEQUENCE(3,3)" }]] }]);
+    editor.openMiniEditor(2, 2);
+    expect(editor.miniEditorCell.value).toEqual({ row: 2, col: 2 });
+    expect(editor.miniEditorValue.value).toBe("");
+
+    editor.miniEditorValue.value = "X";
+    editor.saveMiniEditor();
+    await settle();
+    expect(host.file.sheets[0]?.data).toEqual([[{ v: "=SEQUENCE(3,3)" }], [], [null, null, { v: "X" }]]);
   });
 });
