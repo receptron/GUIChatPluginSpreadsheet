@@ -123,6 +123,24 @@ describe("formula field completion, through the card", () => {
     expect(await savedB1()).toEqual({ v: "=A1*ab" });
   });
 
+  it("saves on an Enter release once the formula an accepting Enter made has changed, its own release lost", async () => {
+    const { assist, type, editor, savedB1 } = await openField();
+    type("=sumif");
+    assist.onKeydown(keyEvent("Enter"));
+    expect(editor.miniEditorFormula.value).toBe("=SUMIF(");
+    type("=A1*3");
+    assist.onKeyup(keyEvent("Enter"), "=A1*3".length);
+    expect(await savedB1()).toEqual({ v: "=A1*3" });
+  });
+
+  it("keeps the list closed after accepting, whatever caret the release reports", async () => {
+    const { assist, type } = await openField();
+    type("=su");
+    assist.onKeydown(keyEvent("Tab"));
+    assist.onKeyup(keyEvent("Tab"), "=su".length);
+    expect(assist.suggestions.value).toEqual([]);
+  });
+
   it("hints the call's argument at the caret, and offers nothing for a formula put in from another cell", async () => {
     const { assist, type, editor } = await openField();
     type("=IF(A1>0, ");

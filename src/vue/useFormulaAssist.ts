@@ -31,7 +31,8 @@ export function useFormulaAssist({ formula, functionNames, helpFor, placeCaret, 
   const caretRead = ref<{ text: string; position: number } | null>(null);
   const listWanted = ref(false);
   const highlighted = ref(0);
-  const enterAccepted = ref(false);
+  // The formula an Enter press made by accepting a name: its release must not also save that formula.
+  const acceptedByEnter = ref<string | null>(null);
 
   const caret = computed(() => (caretRead.value?.text === formula.value ? caretRead.value.position : null));
   const typed = computed(() => (caret.value === null ? null : typedNameAt(formula.value, caret.value)));
@@ -62,6 +63,7 @@ export function useFormulaAssist({ formula, functionNames, helpFor, placeCaret, 
     const accepted = withSuggestionAccepted(formula.value, typedName, name);
     formula.value = accepted.formula;
     caretRead.value = { text: accepted.formula, position: accepted.caret };
+    listWanted.value = false;
     highlighted.value = 0;
     placeCaret(accepted.caret);
   }
@@ -76,8 +78,8 @@ export function useFormulaAssist({ formula, functionNames, helpFor, placeCaret, 
   };
 
   function acceptHighlighted(event: AssistKeyEvent): void {
-    enterAccepted.value = event.key === "Enter";
     accept(suggestions.value[activeIndex.value] ?? "");
+    acceptedByEnter.value = event.key === "Enter" ? formula.value : null;
   }
 
   const LIST_KEYS: Readonly<Record<string, (event: AssistKeyEvent) => void>> = {
@@ -93,18 +95,20 @@ export function useFormulaAssist({ formula, functionNames, helpFor, placeCaret, 
 
   /** Takes the list's keys while it is open; any other key, or any key with it closed, is left alone. */
   function onKeydown(event: AssistKeyEvent): void {
-    if (event.key === "Enter") enterAccepted.value = false;
+    if (event.key === "Enter") acceptedByEnter.value = null;
     const action = LIST_KEYS[event.key];
     if (event.isComposing === true || suggestions.value.length === 0 || action === undefined) return;
     event.preventDefault();
     action(event);
   }
 
-  /** A released key: Enter saves unless its press accepted a name; any other may have moved the caret. */
+  /** A released key: Enter saves unless its press accepted the name the formula still shows; any other
+   *  key may have moved the caret. */
   function onKeyup(event: Pick<AssistKeyEvent, "key">, position: number | null): void {
     if (event.key !== "Enter") return caretMoved(position);
-    if (!enterAccepted.value) save();
-    enterAccepted.value = false;
+    const acceptedJustNow = acceptedByEnter.value === formula.value;
+    acceptedByEnter.value = null;
+    if (!acceptedJustNow) save();
   }
 
   return { suggestions, activeIndex, hint, caretMoved, typedIn, accept, close, onKeydown, onKeyup };
