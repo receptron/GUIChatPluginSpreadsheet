@@ -2,7 +2,7 @@
 
 Part of #1114. `xlsx: { file }` opens .xlsx/.xlsm only. SheetJS (already the import's parser, a
 devDependency bundled into the build) also reads OpenDocument (.ods) and Excel 97-2003 (.xls), so no new
-dependency is needed. Two PRs, because each format can be reverted on its own: ODS first, then XLS.
+dependency is needed. Two PRs, because each format can be reverted on its own: ODS first (#1285), then XLS.
 
 ## What SheetJS gives as-is, and what it gets wrong (measured on LibreOffice-written files)
 
@@ -48,13 +48,40 @@ BIFF records of the `Workbook` stream.
   .xlsx, then fixed up as above. Messages name the format (".ods workbook").
 - The reply adds what ODS loses: formulas that could not be read, number formats without an Excel form.
 
-## XLS (next PR)
+## XLS (this PR)
 
-- `.xls` must be an OLE compound file (`D0 CF 11 E0 …`); .xls files that are HTML or XML exports are refused
-  with a sentence saying so. No unpacked-size check: the format is not compressed.
-- `xlsDropped.ts` (pure): a walk over the BIFF records of the `Workbook` stream for features not kept
-  (merged cells, notes, conditional formats, validation, protection, charts and pictures via OBJ records,
-  pivot tables, external workbooks via SUPBOOK) and the `_VBA_PROJECT_CUR` storage for macros.
+What LibreOffice-written and Excel-written .xls files show: SheetJS reads BIFF8 cells, formulas (from their
+tokens), number formats, hidden sheets, defined names and the 1904 date system as the .xlsx import needs them.
+But its .xls reader trusts every count and length in the file, so a small crafted file can make it run for
+hours or exhaust memory, found by reading its source and confirmed by timing crafted files:
+- its OLE (compound file) reader follows a sector chain that loops without end, and builds the storage paths
+  in time growing with the square of the entries;
+- the summary-information streams declare a property count it loops over, read past the stream;
+- a shared formula whose tokens point at another shared formula is expanded again at each point, so a chain of
+  them grows exponentially; every formula cell scans every array formula of its sheet;
+- record fields such as a merged-cell count, a palette count, a hyperlink's `../` count, a reference list in
+  a formula's extra data, or a string's length are looped over past the record.
+
+So SheetJS is never given the file. The import reads it first:
+- `cfbStreams.ts` (pure): the OLE container read with every chain bounded by the number of sectors and cycles
+  refused; only the root storage's entries are looked at (their names, and the `Workbook` stream's bytes).
+- `biffRecords.ts` (pure): the `Workbook` stream walked record by record, each record with the CONTINUE
+  records SheetJS joins to it.
+- `xlsFormulaTokens.ts` (pure): a formula's tokens walked exactly as SheetJS walks them, and its extra data.
+- `xlsStream.ts` (pure): checks the records SheetJS will read and returns the stream SheetJS is given, in which
+  every record outside a list of those the import needs (cells, formulas, strings, formats, sheets, names,
+  external references, row and column records) is renamed to a type SheetJS skips, so offsets stay valid. A
+  record the import needs is checked: its strings fit in it, one shared-string table, a reference token
+  (`PtgExp`) only where Excel writes one (first in a cell formula), reference lists that fit, and per sheet a
+  bound on array formulas times formula records. A file failing a check is refused as damaged.
+- SheetJS reads the checked `Workbook` stream directly (its raw-BIFF path), so its OLE and property readers
+  never run.
+- `.xls` must be an OLE compound file (`D0 CF 11 E0 …`) holding a BIFF8 (Excel 97-2003) `Workbook` stream;
+  .xls files that are HTML or XML exports are refused with a sentence saying so, as are Excel 95 and older
+  files. No unpacked-size check: the format is not compressed.
+- `xlsDropped.ts` (pure): from the same records, the features not kept (merged cells, notes, conditional
+  formats, validation, sheet protection, charts, pictures and other drawing objects, pivot tables, external
+  workbooks via SUPBOOK, Excel 4 macro sheets) and the `_VBA_PROJECT_CUR` storage for macros.
 
 ## Tests
 
@@ -66,3 +93,7 @@ BIFF records of the `Workbook` stream.
   converter, must give the formulas LibreOffice itself writes when it saves the same book as .xlsx.
 - Excel-saved fixtures (IronCalc) saved as .ods by LibreOffice recalculate to what the .xlsx does.
 - Generated pairs: formulas built in both spellings at once, seeded, checked in `test_odsFormula.ts`.
+- XLS: LibreOffice-written .xls fixtures (IronCalc workbooks converted, and books made with each feature) must
+  read as their .xlsx counterparts do; the OLE reader must give the bytes SheetJS's own reader gives on real
+  and generated containers; the token walk must find the tokens SheetJS's own parser finds on generated
+  formulas; each crafted file above must be refused or read within a time asserted on the clock.
