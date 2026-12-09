@@ -10,6 +10,7 @@ import { areaName, cellName, cut, firstValues, kindCounts, kindOf, tableText, va
 import { calculatedAt, calculatedWorkbook, formulaIn, isBlankAt, isBlankStored, locateCell, sheetIndex, type NamedCell, type Workbook } from "./workbookCells";
 import type { SpreadsheetSheet } from "./types";
 import { noteAt, readCellNotes } from "./cellNotes";
+import { cutJson } from "./cutText";
 
 /** How many cells one reply explains; the rest are counted. */
 export const EXPLAIN_CELLS = 5;
@@ -114,7 +115,7 @@ function valueCellText(workbook: Workbook, sheet: number, row: number, col: numb
 function noteOf(workbook: Workbook, sheet: number, row: number, col: number): string {
   const note = noteAt(readCellNotes(workbook.sheets[sheet]?.notes).notes, row, col);
   if (note === undefined) return "";
-  return ` Its note${note.author === undefined ? "" : ` by ${JSON.stringify(note.author)}`}: ${JSON.stringify(note.text)}.`;
+  return ` Its note${note.author === undefined ? "" : ` by ${cutJson(note.author)}`}: ${cutJson(note.text)}.`;
 }
 
 /** The value and, for a formula, what it reads and what its parts come to. */
