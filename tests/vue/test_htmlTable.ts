@@ -256,6 +256,7 @@ describe("styleText", () => {
     assert.equal(styleText("<style a='>'>.x{}</style >.y{}</style>"), ".x{}");
     assert.equal(styleText("<style>\n<!--table\n.xl65{}\n-->\n</style>"), "\n<!--table\n.xl65{}\n-->\n");
     assert.equal(styleText("<style>a<style>b</style>c"), "a<style>b");
+    assert.equal(styleText('<style"foo bar">.x{}</style>'), ".x{}");
   });
 
   it("opens no block from a comment, an attribute value or another element, nor one never closed", () => {

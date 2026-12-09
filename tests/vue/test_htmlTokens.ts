@@ -52,6 +52,11 @@ describe("htmlTokens", () => {
       { token: "b", closing: false, name: undefined, attributes: "", isText: true },
     ]);
     assert.deepEqual(tokens(""), []);
+    // A quote in a name that no later quote closes is given back to the name's end, as the pattern backtracks.
+    assert.deepEqual(
+      ['<style"foo bar">', '<a"b"c d">'].map((tag) => tokens(tag)[0]?.name),
+      ["style", 'a"b'],
+    );
     assert.deepEqual(tokens("<!-- open"), [{ token: "<!-- open", closing: false, name: undefined, attributes: "", isText: false }]);
   });
 
