@@ -1,10 +1,12 @@
-// A tool call's `xlsx: { file }`: the Excel workbook read through `files.artifacts`, parsed with SheetJS, and
-// turned into sheets (xlsxWorkbook.ts) before anything else reads the workbook, with the reply's sentences.
+// A tool call's `xlsx: { file }`: the Excel or OpenDocument workbook read through `files.artifacts`, parsed with
+// SheetJS, and turned into sheets (xlsxWorkbook.ts) before anything else reads the workbook, with the reply's sentences.
 
 import type { FileOps } from "gui-chat-protocol";
 import { errorMessage, isRecord } from "../engine/guards";
 import { isArtifactsXlsxPath, toArtifactsRelative } from "./paths";
 import { droppedFeatures } from "./xlsxDropped";
+import { openedOds } from "./odsImport";
+import { zipParts } from "./zipParts";
 import { zipUnpackedBytes } from "./zipSize";
 import { xlsxImportNote } from "./xlsxImportNote";
 import { workbookImport, type StoredXlsxWorkbook } from "./xlsxWorkbook";
@@ -18,8 +20,12 @@ const MAX_XLSX_BYTES = MAX_XLSX_MB * BYTES_PER_MB;
 /** The most a workbook's package may unpack to, in megabytes: a small file can unpack to far more than it holds. */
 export const MAX_XLSX_UNPACKED_MB = 256;
 const MAX_XLSX_UNPACKED_BYTES = MAX_XLSX_UNPACKED_MB * BYTES_PER_MB;
-// Every .xlsx is a zip package, which starts with the local file header "PK\x03\x04".
+// Every .xlsx and .ods is a zip package, which starts with the local file header "PK\x03\x04".
 const ZIP_SIGNATURE = [0x50, 0x4b, 0x03, 0x04];
+const ODS_FILE = /\.ods$/i;
+
+/** What a sentence calls the workbook `file` names: an .ods workbook, or an .xlsx one (an .xlsm included). */
+const formatOf = (file: string): string => (ODS_FILE.test(file) ? ".ods" : ".xlsx");
 
 export interface OpenedWorkbook {
   sheets: SpreadsheetSheet[];
@@ -30,7 +36,7 @@ export interface OpenedWorkbook {
 function requestedFile(request: unknown): string {
   const file = isRecord(request) ? request["file"] : undefined;
   if (typeof file !== "string") throw new Error('xlsx must be { "file": "artifacts/…/book.xlsx" }');
-  if (!isArtifactsXlsxPath(file)) throw new Error(`xlsx.file "${file}" must be a .xlsx or .xlsm file under artifacts/ in the workspace`);
+  if (!isArtifactsXlsxPath(file)) throw new Error(`xlsx.file "${file}" must be a .xlsx, .xlsm or .ods file under artifacts/ in the workspace`);
   return file;
 }
 
@@ -48,11 +54,14 @@ async function fileBytes(file: string, artifacts: FileOps | null): Promise<Uint8
   return bytes;
 }
 
-/** The parsed workbook with its package's part names, and a part's text. */
+/** The parsed workbook with its package's part names, a part's text, the features not kept, and the
+ *  sentences its format adds to the reply. */
 interface ParsedPackage {
   workbook: StoredXlsxWorkbook;
   parts: string[];
   partText: (part: string) => string;
+  dropped: string[];
+  formatNote: string;
 }
 
 const isContent = (value: unknown): value is Uint8Array => value instanceof Uint8Array;
@@ -71,22 +80,37 @@ function packageParts(parsed: unknown): Pick<ParsedPackage, "parts" | "partText"
 
 /** Throws the sentence naming `file` unless `bytes` are a zip package that unpacks within the limit. */
 function checkPackage(file: string, bytes: Uint8Array): void {
-  if (!ZIP_SIGNATURE.every((byte, index) => bytes[index] === byte)) throw new Error(`${file} is not an .xlsx workbook: it is not a zip package`);
+  const format = formatOf(file);
+  if (!ZIP_SIGNATURE.every((byte, index) => bytes[index] === byte)) throw new Error(`${file} is not an ${format} workbook: it is not a zip package`);
   const unpacked = zipUnpackedBytes(bytes);
-  if (unpacked === null) throw new Error(`${file} could not be read as an .xlsx workbook: its zip directory is missing or damaged`);
+  if (unpacked === null) throw new Error(`${file} could not be read as an ${format} workbook: its zip directory is missing or damaged`);
   if (unpacked > MAX_XLSX_UNPACKED_BYTES)
     throw new Error(`${file} unpacks to ${unpacked} bytes; opening a workbook unpacks at most ${MAX_XLSX_UNPACKED_BYTES}`);
 }
 
-/** `bytes` parsed as an .xlsx package, or throws a sentence naming `file`. SheetJS is loaded only when a call opens a file. */
+type SheetJs = typeof import("xlsx");
+
+/** `bytes` read by SheetJS, with the parts, dropped features and reply sentences of the file's format. */
+function readPackage(XLSX: SheetJs, file: string, bytes: Uint8Array): ParsedPackage {
+  const workbook = XLSX.read(bytes, { type: "array", cellFormula: true, cellNF: true, xlfn: true, bookFiles: true, cellDates: false, cellHTML: false });
+  if (!ODS_FILE.test(file)) {
+    const parts = packageParts(workbook);
+    return { workbook, ...parts, dropped: droppedFeatures(parts.parts, parts.partText), formatNote: "" };
+  }
+  // SheetJS keeps no parts of an .ods, so the package is read again for them.
+  const parts = zipParts(XLSX.CFB.read(bytes, { type: "array" }));
+  const ods = openedOds(workbook, parts);
+  return { ...parts, workbook: ods.workbook, dropped: ods.dropped, formatNote: ods.note };
+}
+
+/** `bytes` parsed as an .xlsx or .ods package, or throws a sentence naming `file`. SheetJS is loaded only when a call opens a file. */
 async function parsedPackage(file: string, bytes: Uint8Array): Promise<ParsedPackage> {
   checkPackage(file, bytes);
   const XLSX = await import("xlsx");
   try {
-    const workbook = XLSX.read(bytes, { type: "array", cellFormula: true, cellNF: true, xlfn: true, bookFiles: true, cellDates: false, cellHTML: false });
-    return { workbook, ...packageParts(workbook) };
+    return readPackage(XLSX, file, bytes);
   } catch (error) {
-    throw new Error(`${file} could not be read as an .xlsx workbook: ${errorMessage(error, "unknown error")}`, { cause: error });
+    throw new Error(`${file} could not be read as an ${formatOf(file)} workbook: ${errorMessage(error, "unknown error")}`, { cause: error });
   }
 }
 
@@ -94,12 +118,12 @@ async function parsedPackage(file: string, bytes: Uint8Array): Promise<ParsedPac
 export async function openedWorkbook(request: unknown, artifacts: FileOps | null): Promise<OpenedWorkbook> {
   if (request === undefined) return { sheets: [], note: "" };
   const file = requestedFile(request);
-  const { workbook, parts, partText } = await parsedPackage(file, await fileBytes(file, artifacts));
+  const { workbook, partText, dropped, formatNote } = await parsedPackage(file, await fileBytes(file, artifacts));
   const imported = workbookImport(workbook);
   const { report } = imported;
   const sheets = withImportedDataTables(imported.sheets, partText);
   if (sheets.length === 0) throw new Error(`${file} has no worksheets to open`);
-  return { sheets, note: xlsxImportNote(file, report, droppedFeatures(parts, partText)) };
+  return { sheets, note: xlsxImportNote(file, report, dropped) + formatNote };
 }
 
 /** The opened sheets followed by the sheets the call gave, or throws when a given sheet takes an opened one's name. */

@@ -15,6 +15,10 @@ ODS:
 - Hidden sheets are not read (ODS keeps visibility in the table's automatic style).
 - Some ODS number styles (currency, conditional) come back with no format.
 - `bookFiles` gives no part list, so the dropped-feature report finds nothing.
+- Sheet names stay XML-escaped (`O&apos;Brien`); text loses spaces at either end; a formula cell whose
+  answer is empty text is dropped; array-formula ranges of earlier sheets leak onto later ones (its list is
+  not reset per table), turning their cells into parts of a spill; dates count from Excel's 1900 epoch with
+  its leap-year bug, a day off from LibreOffice before 1900-03-01.
 
 XLS: formulas come from the stored tokens, so they are exact; number formats, hidden sheets, defined names
 and the 1904 date system are read. Features the file holds but a workbook here cannot keep are only in the
@@ -32,7 +36,11 @@ BIFF records of the `Workbook` stream.
 - `odsContent.ts` (pure): from `content.xml`, each table's name, whether its style hides it, and the
   formula text at each cell, placed the way SheetJS places cells (rows and columns repeated, covered cells).
 - `odsWorkbook.ts` (pure): the SheetJS workbook with each formula replaced by the converted one (or removed,
-  leaving the saved value, when it cannot be read, counted for the reply) and hidden sheets marked.
+  leaving the saved value, when it cannot be read, counted for the reply), hidden sheets marked, sheet
+  names decoded, text and dates taken from `content.xml` (`odsCellText.ts`, `odsDate.ts`), array ranges
+  taken from each sheet's own cells, and formula cells SheetJS dropped put back.
+- Function names OpenFormula spells otherwise (FORMULA, FDIST, FINV, SKEWP) are written as Excel's; found by
+  saving every registered function through LibreOffice.
 - `odsDropped.ts` (pure): features found by part names (`Pictures/`, Basic modules, chart objects in the
   manifest) and by `content.xml` markup (notes, merged cells, conditional formats, validation,
   protection, pivot tables, links to other files).
@@ -56,3 +64,5 @@ BIFF records of the `Workbook` stream.
   writes from the same book, the sheets must match cell for cell, formulas included.
 - Generated formulas: a book of generated Excel formulas saved as .ods by LibreOffice, read back through the
   converter, must give the formulas LibreOffice itself writes when it saves the same book as .xlsx.
+- Excel-saved fixtures (IronCalc) saved as .ods by LibreOffice recalculate to what the .xlsx does.
+- Generated pairs: formulas built in both spellings at once, seeded, checked in `test_odsFormula.ts`.

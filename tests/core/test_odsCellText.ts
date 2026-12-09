@@ -1,0 +1,35 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { odsCellText } from "../../src/core/odsCellText.js";
+
+describe("odsCellText: a text cell's text as LibreOffice reads it back", () => {
+  it("keeps a space written at either end, and space elements as that many spaces", () => {
+    assert.equal(odsCellText("<text:p>Hello </text:p>"), "Hello ");
+    assert.equal(odsCellText("<text:p><text:s/>World</text:p>"), " World");
+    assert.equal(odsCellText('<text:p>a <text:s text:c="3"/>b</text:p>'), "a    b");
+    assert.equal(odsCellText("<text:p><text:s/></text:p>"), " ");
+  });
+
+  it("reads tabs, line breaks, paragraphs, spans, links and entities", () => {
+    assert.equal(odsCellText("<text:p>a<text:tab/>b<text:line-break/>c</text:p><text:p>d</text:p>"), "a\tb\nc\nd");
+    assert.equal(odsCellText('<text:p><text:span text:style-name="T1">bold</text:span> &amp; <text:a xlink:href="x">link</text:a></text:p>'), "bold & link");
+    assert.equal(odsCellText("<text:p/><text:p>x</text:p>"), "\nx");
+    assert.equal(odsCellText("<text:h>title</text:h>"), "title");
+  });
+
+  it("collapses written whitespace runs to one space, as markup layout is not text", () => {
+    assert.equal(odsCellText("<text:p>a  \n\t b</text:p>"), "a b");
+  });
+
+  it("leaves out a note on the cell", () => {
+    assert.equal(odsCellText("<office:annotation><dc:creator>me</dc:creator><text:p>note</text:p></office:annotation><text:p>value</text:p>"), "value");
+  });
+
+  it("answers empty text for no paragraphs, and caps a malformed space count", () => {
+    assert.equal(odsCellText(""), "");
+    assert.equal(odsCellText("plain text outside a paragraph"), "");
+    assert.equal(odsCellText('<text:p><text:s text:c="999999999"/></text:p>').length, 32767);
+    assert.equal(odsCellText('<text:p>a<text:s text:c="0"/>b</text:p>'), "a b");
+    assert.equal(odsCellText('<text:p>a<text:s text:c="x"/>b</text:p>'), "a b");
+  });
+});

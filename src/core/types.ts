@@ -64,7 +64,7 @@ export interface CsvSheet {
   functions?: CustomFunctionSpec[];
 }
 
-/** An Excel workbook a tool call opens: an .xlsx or .xlsm file under `artifacts/` in the workspace. */
+/** A workbook a tool call opens: an .xlsx, .xlsm or .ods file under `artifacts/` in the workspace. */
 export interface XlsxSource {
   file: string;
 }

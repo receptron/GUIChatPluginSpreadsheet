@@ -1,0 +1,77 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { correctedOdsWorkbook } from "../../src/core/odsWorkbook.js";
+import type { OdsTable } from "../../src/core/odsContent.js";
+import type { StoredXlsxWorkbook } from "../../src/core/xlsxWorkbook.js";
+
+const parsed = (): StoredXlsxWorkbook => ({
+  SheetNames: ["O&apos;Brien", "Data"],
+  Sheets: {
+    "O&apos;Brien": {
+      "!ref": "A1:C3",
+      A1: { t: "n", v: 5, f: "[Data.B4]+1" },
+      B1: { t: "s", v: "Hello", w: "Hello" },
+      C1: { t: "n", v: 0 },
+      A2: { t: "n", v: 7, f: "SUM([.$A$1])" },
+      A3: { t: "n", v: 9, f: "1" },
+    },
+    Data: { "!ref": "A1:B2", A1: { t: "n", v: 1, F: "E1:G2" }, B2: { t: "n", v: 2, f: "1+1", F: "B2:B3" } },
+  },
+  Workbook: { Sheets: [{}, { Hidden: 0 }] },
+});
+
+const tables: OdsTable[] = [
+  {
+    name: "O'Brien",
+    hidden: false,
+    cells: [
+      { row: 0, col: 0, rows: 1, cols: 1, formula: "of:=[$Data.B4]+1" },
+      { row: 0, col: 1, rows: 1, cols: 1, text: "Hello " },
+      { row: 0, col: 2, rows: 1, cols: 1, serial: 1 },
+      { row: 1, col: 0, rows: 1, cols: 1, formula: "of:=SUM([.$A$1])" },
+      { row: 2, col: 0, rows: 1, cols: 1, formula: "of:=['file:///x.ods'#$S.A1]" },
+      { row: 3, col: 0, rows: 1, cols: 2, formula: 'of:=""' },
+    ],
+  },
+  { name: "Data", hidden: true, cells: [{ row: 1, col: 1, rows: 1, cols: 1, formula: "of:=1+1", matrix: { rows: 2, cols: 1 } }] },
+];
+
+describe("correctedOdsWorkbook: SheetJS's reading corrected from content.xml", () => {
+  it("writes formulas from the file, keeps a saved value where one cannot be read, and counts it", () => {
+    const { workbook, unreadable } = correctedOdsWorkbook(parsed(), tables);
+    const sheet = workbook.Sheets["O'Brien"];
+    assert.deepEqual(sheet?.["A1"], { t: "n", v: 5, f: "Data!B4+1" });
+    assert.deepEqual(sheet?.["A2"], { t: "n", v: 7, f: "SUM($A$1)" });
+    assert.deepEqual(sheet?.["A3"], { t: "n", v: 9 });
+    assert.equal(unreadable, 1);
+  });
+
+  it("keeps text as written, counts dates from the file's day zero, and puts back formulas SheetJS dropped", () => {
+    const sheet = correctedOdsWorkbook(parsed(), tables).workbook.Sheets["O'Brien"];
+    assert.deepEqual(sheet?.["B1"], { t: "s", v: "Hello ", w: "Hello " });
+    assert.deepEqual(sheet?.["C1"], { t: "n", v: 1 });
+    assert.deepEqual(sheet?.["A4"], { t: "s", v: "", f: '""' });
+    assert.deepEqual(sheet?.["B4"], { t: "s", v: "", f: '""' });
+  });
+
+  it("keeps array ranges to their own sheet, decodes names, marks hidden sheets, and leaves the input untouched", () => {
+    const input = parsed();
+    const before = JSON.stringify(input);
+    const { workbook } = correctedOdsWorkbook(input, tables);
+    assert.deepEqual(workbook.SheetNames, ["O'Brien", "Data"]);
+    assert.deepEqual(workbook.Sheets["Data"]?.["A1"], { t: "n", v: 1 });
+    assert.deepEqual(workbook.Sheets["Data"]?.["B2"], { t: "n", v: 2, f: "1+1", F: "B2:B3" });
+    assert.deepEqual(workbook.Workbook?.Sheets, [{ Hidden: 0 }, { Hidden: 1 }]);
+    assert.equal(JSON.stringify(input), before);
+  });
+
+  it("drops a formula it has no stored text for, and passes a workbook with no tables through", () => {
+    const { workbook, unreadable } = correctedOdsWorkbook(parsed(), []);
+    assert.equal(unreadable, 4);
+    assert.deepEqual(workbook.Sheets["O'Brien"]?.["B1"], { t: "s", v: "Hello", w: "Hello" });
+    assert.deepEqual(correctedOdsWorkbook({ SheetNames: [], Sheets: {} }, tables), {
+      workbook: { SheetNames: [], Sheets: {}, Workbook: { Sheets: [] } },
+      unreadable: 0,
+    });
+  });
+});

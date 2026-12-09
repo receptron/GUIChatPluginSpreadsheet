@@ -1,4 +1,5 @@
 import { describe, it } from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import type { ToolContext } from "gui-chat-protocol";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
@@ -72,19 +73,21 @@ describe("executeSpreadsheet with xlsx: opening an Excel file", () => {
     await assert.rejects(open({}), /At least one sheet is required.*xlsx must name an Excel file/);
   });
 
-  it("refuses a request that is not { file } naming a .xlsx or .xlsm under artifacts/", async () => {
+  it("refuses a request that is not { file } naming a .xlsx, .xlsm or .ods under artifacts/", async () => {
     await assert.rejects(open({ xlsx: "budget.xlsx" }), /xlsx must be \{ "file"/);
     await assert.rejects(open({ xlsx: { path: FILE } }), /xlsx must be \{ "file"/);
     const refused = [
       "uploads/budget.xlsx",
       "artifacts/budget.xls",
       "artifacts/budget.csv",
+      "artifacts/budget.odt",
+      "artifacts/budget.fods",
       "artifacts/../budget.xlsx",
       "artifacts//budget.xlsx",
       "artifacts\\budget.xlsx",
       "artifacts/a\\b.xlsx",
     ];
-    await Promise.all(refused.map((file) => assert.rejects(open({ xlsx: { file } }), /must be a \.xlsx or \.xlsm file under artifacts\//, file)));
+    await Promise.all(refused.map((file) => assert.rejects(open({ xlsx: { file } }), /must be a \.xlsx, \.xlsm or \.ods file under artifacts\//, file)));
     await assert.rejects(open({ xlsx: { file: "artifacts/uploads/missing.xlsx" } }), /does not exist/);
   });
 
@@ -116,6 +119,39 @@ describe("executeSpreadsheet with xlsx: opening an Excel file", () => {
     const files = bytesFiles({ "c.xlsx": tooLarge });
     const context = filesContext({ ...files, stat: async () => ({ mtimeMs: 0, size: 1 }) });
     await assert.rejects(open({ xlsx: { file: "artifacts/c.xlsx" } }, context), /artifacts\/c\.xlsx is \d+ bytes; opening a workbook reads at most \d+/);
+  });
+});
+
+describe("executeSpreadsheet with xlsx: opening an OpenDocument (.ods) file", () => {
+  const ods = new Uint8Array(readFileSync(new URL("./fixtures/ods/budget.ods", import.meta.url)));
+  const odsFiles = () => bytesFiles({ "uploads/budget.ods": ods });
+
+  it("opens every sheet, with formulas reading other sheets, and says what ODS loses", async () => {
+    const files = odsFiles();
+    const result = await open({ xlsx: { file: "artifacts/uploads/budget.ods" } }, filesContext(files));
+    assert.match(
+      result.message,
+      /Opened artifacts\/uploads\/budget\.ods: 3 sheets, "Budget" \(6 rows, 4 columns, 4 formulas\), "Other" \(2 rows, 1 column, 1 formula\)/,
+    );
+    assert.match(result.message, /Sheets hidden in Excel are shown here: "Hidden"\./);
+    assert.match(result.message, /Not kept from the file: comments and notes, merged cells\./);
+    assert.match(result.message, /From an \.ods file, number formats are kept where ODS writes them in a form Excel has/);
+    const saved = [...files.store.entries()].find(([path]) => path.startsWith("spreadsheets/"));
+    assert.ok(saved, result.message);
+    const sheets: SpreadsheetSheet[] = JSON.parse(new TextDecoder().decode(saved[1]));
+    assert.deepEqual(sheets[1]?.data[1], [{ v: "=Budget!B4+A1" }]);
+  });
+
+  it("names the format in what it refuses", async () => {
+    const garbage = Uint8Array.from({ length: 64 }, (_, index) => (index * 37) % 256);
+    const context = filesContext(bytesFiles({ "a.ods": garbage, "b.ods": Uint8Array.from([0x50, 0x4b, 0x03, 0x04, ...garbage]) }));
+    await assert.rejects(open({ xlsx: { file: "artifacts/a.ods" } }, context), /artifacts\/a\.ods is not an \.ods workbook: it is not a zip package/);
+    await assert.rejects(open({ xlsx: { file: "artifacts/b.ods" } }, context), /artifacts\/b\.ods could not be read as an \.ods workbook/);
+  });
+
+  it("refuses a small .ods whose package declares it unpacks past the limit", async () => {
+    const context = filesContext(bytesFiles({ "bomb.ods": withDeclaredSize(ods, MAX_XLSX_UNPACKED_MB * BYTES_PER_MB + 1) }));
+    await assert.rejects(open({ xlsx: { file: "artifacts/bomb.ods" } }, context), /artifacts\/bomb\.ods unpacks to \d+ bytes/);
   });
 });
 
