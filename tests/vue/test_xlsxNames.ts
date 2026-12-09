@@ -57,7 +57,7 @@ describe("the defined names a download writes", () => {
     assert.deepEqual(writtenOf(sheets), ["Rate = 0.1", "Rate@1 = 0.2"]);
   });
 
-  it("leaves out a named LAMBDA, a circular name, a refused one, and any name whose definition uses one left out", () => {
+  it("writes a named LAMBDA and the names calling it, and leaves out a circular name, a refused one, and any name whose definition uses one left out", () => {
     const names = [
       { name: "Tax", refersTo: "=LAMBDA(x, x*0.1)" },
       { name: "Loop", refersTo: "=Loop+1" },
@@ -69,10 +69,17 @@ describe("the defined names a download writes", () => {
       { name: "Broken", refersTo: "=#REF!" },
       { name: "UsesLoop", refersTo: "=Loop" },
     ];
-    assert.deepEqual(writtenOf([named("Sheet1", DATA, names)]), ["Spilled = _xlfn.ANCHORARRAY(Sheet1!$A$1)", "Kept = 2", "Broken = #REF!"]);
+    assert.deepEqual(writtenOf([named("Sheet1", DATA, names)]), [
+      "Tax = _xlfn.LAMBDA(_xlpm.x,_xlpm.x*0.1)",
+      "Taxed = TAX(5)",
+      "Chained = Taxed*2",
+      "Spilled = _xlfn.ANCHORARRAY(Sheet1!$A$1)",
+      "Kept = 2",
+      "Broken = #REF!",
+    ]);
   });
 
-  it("lets each sheet's formulas keep the written names they see, a sheet's own unwritten name hiding the workbook's", () => {
+  it("lets each sheet's formulas keep the written names they see, a sheet's own name hiding the workbook's, and call the LAMBDAs among them", () => {
     const sheets = [
       named("Inputs", DATA, [{ name: "Factor", refersTo: "0.1" }]),
       named("Calc", [[1]], [{ name: "Factor", refersTo: "=LAMBDA(x, x)", scope: "sheet" }]),
@@ -80,7 +87,22 @@ describe("the defined names a download writes", () => {
     ];
     assert.deepEqual(
       writtenNames(sheets.map(toEngineSheet)).seen.map((spellings) => [...spellings]),
-      [["FACTOR"], [], ["FACTOR"]],
+      [
+        ["FACTOR", "CALC!FACTOR"],
+        ["FACTOR", "CALC!FACTOR"],
+        ["FACTOR", "CALC!FACTOR"],
+      ],
+    );
+    assert.deepEqual(
+      writtenNames(sheets.map(toEngineSheet)).lambdas.map((arities) => [...arities]),
+      [
+        [["CALC!FACTOR", 1]],
+        [
+          ["FACTOR", 1],
+          ["CALC!FACTOR", 1],
+        ],
+        [["CALC!FACTOR", 1]],
+      ],
     );
   });
 
@@ -145,7 +167,7 @@ describe("the defined names a download writes", () => {
   });
 
   it("writes none for a workbook without names", () => {
-    assert.deepEqual(writtenNames([sheet("Sheet1", DATA)].map(toEngineSheet)), { names: [], seen: [new Set()] });
+    assert.deepEqual(writtenNames([sheet("Sheet1", DATA)].map(toEngineSheet)), { names: [], seen: [new Set()], lambdas: [new Map()] });
     assert.deepEqual(downloaded([sheet("Sheet1", DATA)]).Workbook?.Names ?? [], []);
   });
 
@@ -179,12 +201,13 @@ describe("a download of a workbook with defined names", () => {
       [
         { Name: "Sales", Ref: "Sheet1!$A$1:$A$3", Sheet: undefined },
         { Name: "Rate", Ref: "0.5", Sheet: undefined },
+        { Name: "Tax", Ref: "_xlfn.LAMBDA(_xlpm.x,_xlpm.x*Rate)", Sheet: undefined },
         { Name: "Rate", Ref: "3", Sheet: 1 },
       ],
     );
     const first = read.Sheets["Sheet1"];
     assert.deepEqual([first?.["A4"]?.f, first?.["A4"]?.v], ["SUM(Sales)*Rate", 7.5]);
-    assert.deepEqual([first?.["B4"]?.f, first?.["B4"]?.v], [undefined, 2]);
+    assert.deepEqual([first?.["B4"]?.f, first?.["B4"]?.v], ["TAX(A1)", 2]);
     assert.deepEqual([first?.["C4"]?.f, first?.["C4"]?.v], ["sales*2", 8]);
     assert.deepEqual([read.Sheets["Sheet2"]?.["A1"]?.f, read.Sheets["Sheet2"]?.["A1"]?.v], ["Rate*10", 30]);
   });
