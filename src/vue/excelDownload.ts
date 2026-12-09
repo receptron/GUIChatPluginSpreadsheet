@@ -34,17 +34,16 @@ import { rowLayout, defaultRowSpan, withDefaultRow } from "./xlsxDefaultRow";
 import { withDataTablesXml } from "./xlsxDataTables";
 import { withScenariosXml } from "./xlsxScenarios";
 import { readScenarios, type Scenario } from "../core/scenarios";
-import { plannedTables } from "../engine/dataTableFill";
 import type { DataTable } from "../engine/dataTables";
 import { sheetProtect, withUnlocked } from "./xlsxProtection";
 import { allowedActionsOf, protectionOf } from "../core/sheetProtection";
-import { readMerges } from "../core/mergedCells";
-import { isWritableTable, tableArea, tablePartXml, totalsCells, withTableHeaders, type CellArea } from "./xlsxTables";
+import { tableArea, tablePartXml, totalsCells, withTableHeaders, type CellArea } from "./xlsxTables";
 import { keptTableFormulas } from "./xlsxTableFormulas";
 import { withoutTableNames } from "./xlsxTableNames";
 import { tablePartsPatch, type SheetTableParts } from "./xlsxTableParts";
 import { slicerPartsPatch, type SheetSlicers } from "./xlsxSlicers";
 import { slicerPlan } from "../core/slicerExport";
+import { drawnTables, obstaclesOn, writtenTables } from "../core/writtenTables";
 
 const STYLES_PATH = "xl/styles.xml";
 const WORKBOOK_PATH = "xl/workbook.xml";
@@ -116,22 +115,16 @@ function worksheetOf(sheet: SpreadsheetSheet | undefined, exported: SheetForExpo
   return filter === null ? worksheet : withAutoFilter(worksheet, filter);
 }
 
-/** What a table on each sheet must not meet to be written: merged blocks, spills and drawn data tables. */
+/** What a table on each sheet must not meet to be written (writtenTables.ts), the spills as `exports` calculated them. */
 function obstaclesOf(sheets: SpreadsheetSheet[], exports: readonly SheetForExport[]): CellArea[][] {
   const dataTables = drawnTables(sheets);
-  return sheets.map((sheet, index) => [
-    ...readMerges(sheet.merges).blocks,
-    ...(exports[index]?.spills ?? []).map((spill) => spill.area),
-    ...(dataTables[index] ?? []).map((table) => table.block),
-  ]);
-}
-
-/** The tables of `engineSheets` written as table parts, each sheet's in sheet order. */
-function writtenTables(sheets: SpreadsheetSheet[], engineSheets: readonly SheetData[], exports: readonly SheetForExport[]): Table[][] {
-  const obstacles = obstaclesOf(sheets, exports);
-  const sheetIndex = (table: Table): number => engineSheets.findIndex((sheet) => sheet.name.toUpperCase() === table.sheet.toUpperCase());
-  const written = [...tableSetOf(engineSheets).tables.values()].filter((table) => isWritableTable(table, obstacles[sheetIndex(table)] ?? []));
-  return engineSheets.map((_, index) => written.filter((table) => sheetIndex(table) === index));
+  return sheets.map((sheet, index) =>
+    obstaclesOn(
+      sheet,
+      (exports[index]?.spills ?? []).map((spill) => spill.area),
+      dataTables[index] ?? [],
+    ),
+  );
 }
 
 /** Each sheet calculated for the file, beside the tables and the filter written on it. */
@@ -147,7 +140,7 @@ interface SheetsForExport {
 function sheetsForExport(sheets: SpreadsheetSheet[], options: DownloadOptions, withTables: boolean): SheetsForExport {
   const unfiltered: SheetData[] = engineSheetsOf(sheets);
   const unfilteredExports = unfiltered.map((sheet) => sheetForExport(sheet, unfiltered, options));
-  const tables = withTables ? writtenTables(sheets, unfiltered, unfilteredExports) : unfiltered.map((): Table[] => []);
+  const tables = withTables ? writtenTables(unfiltered, obstaclesOf(sheets, unfilteredExports)) : unfiltered.map((): Table[] => []);
   const filters = unfilteredExports.map((exported, index) => writtenFilter(exported, filtersAt(options, index), tables[index] ?? []));
   const engineSheets = sheetsAsWritten(unfiltered, filters);
   const filtered = engineSheets.some((sheet, index) => sheet !== unfiltered[index]);
@@ -299,12 +292,6 @@ function iterationPatch(read: (path: string) => string | null, settings: Iterati
 
 /** A sheet's scenarios that read (scenarios.ts). */
 const scenariosOf = (sheet: SpreadsheetSheet): Scenario[] => readScenarios(sheet.scenarios).scenarios;
-
-/** Each sheet's drawn data tables, in sheet order. */
-function drawnTables(sheets: SpreadsheetSheet[]): DataTable[][] {
-  const { drawn } = plannedTables(engineSheetsOf(sheets));
-  return sheets.map((_, index) => drawn.filter((placed) => placed.sheet === index).map((placed) => placed.table));
-}
 
 /** A sheet's conditional formats and data validation rules that read (conditionalFormat.ts, dataValidation.ts). */
 interface SheetRules {

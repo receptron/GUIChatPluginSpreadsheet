@@ -10,6 +10,7 @@ import { criterionNumber, type ConditionTest, type ViewCondition } from "./filte
 import { holdsCondition, rowsHiddenByFilters } from "./filterViewRows";
 import { sampleList } from "./styleProblems";
 import { leftOutText, slicersLeftOut, type SheetSlicerPlan } from "./slicerExport";
+import type { CellArea } from "../vue/xlsxTables";
 import type { SpreadsheetSheet } from "./types";
 
 const quoted = (text: string): string => JSON.stringify(text);
@@ -77,7 +78,12 @@ function cellsOf(views: SheetViews, texts: () => Texts, values: () => Values): S
 
 /** The reply's sentences about every sheet's filter views and slicers, or "" when no sheet has any; `textsOf` gives a
  *  sheet's texts as the card shows them, `valuesOf` its values calculated without display formatting. */
-export function filterViewNote(sheets: readonly SpreadsheetSheet[], textsOf: (index: number) => Texts, valuesOf: (index: number) => Values): string {
+export function filterViewNote(
+  sheets: readonly SpreadsheetSheet[],
+  textsOf: (index: number) => Texts,
+  valuesOf: (index: number) => Values,
+  spillsOf: (index: number) => readonly CellArea[],
+): string {
   const read = sheets.map((sheet) => readSheetViews(sheet));
   const cellsBySheet = read.map((views, index) =>
     cellsOf(
@@ -86,7 +92,7 @@ export function filterViewNote(sheets: readonly SpreadsheetSheet[], textsOf: (in
       () => valuesOf(index),
     ),
   );
-  const leftOut = slicersLeftOut(sheets);
+  const leftOut = slicersLeftOut(sheets, spillsOf);
   const listed = sheets
     .map((sheet, index) => sheetText(sheet.name, read[index] ?? readSheetViews({}), cellsBySheet[index] ?? NO_CELLS, leftOut[index] ?? []))
     .filter((text) => text !== "");

@@ -4,11 +4,12 @@
 // with the workbook's usable tables whose names Excel holds, as it does not calculate where spills land. Pure.
 
 import { indexToColumn } from "../engine/parser";
-import { lastColOf, tableSetOf, type Table } from "../engine/tables";
-import { isPartText, isWritableTable } from "../vue/xlsxTables";
+import { lastColOf, type Table } from "../engine/tables";
+import { isPartText, type CellArea } from "../vue/xlsxTables";
 import { engineSheetsOf } from "./engineSheets";
 import { readSheetViews, type ViewFields } from "./filterViews";
 import type { SpreadsheetSheet } from "./types";
+import { drawnTables, obstaclesOn, writtenTables } from "./writtenTables";
 
 /** Why a slicer is left out of the file: no table with its header on row 1 holds its column, or its title holds a
  *  character an Excel part does not keep as written. */
@@ -47,14 +48,13 @@ export function slicerPlan(fields: ViewFields, tables: readonly Table[]): SheetS
   return plan;
 }
 
-/** The tables of `all` on the sheet named `sheet`. */
-export const tablesOnSheet = (all: Iterable<Table>, sheet: string): Table[] => [...all].filter((table) => table.sheet.toUpperCase() === sheet.toUpperCase());
-
-/** Each sheet's slicers the Excel download leaves out, in sheet order. */
-export function slicersLeftOut(sheets: readonly SpreadsheetSheet[]): SheetSlicerPlan["leftOut"][] {
+/** Each sheet's slicers the Excel download leaves out, in sheet order, given each sheet's spills by its place. */
+export function slicersLeftOut(sheets: readonly SpreadsheetSheet[], spillsOf: (index: number) => readonly CellArea[]): SheetSlicerPlan["leftOut"][] {
   if (sheets.every((sheet) => readSheetViews(sheet).slicers.length === 0)) return sheets.map(() => []);
-  const named = [...tableSetOf(engineSheetsOf(sheets)).tables.values()].filter((table) => isWritableTable(table, []));
-  return sheets.map((sheet) => slicerPlan(sheet, tablesOnSheet(named, sheet.name)).leftOut);
+  const dataTables = drawnTables(sheets);
+  const obstacles = sheets.map((sheet, index) => obstaclesOn(sheet, spillsOf(index), dataTables[index] ?? []));
+  const written = writtenTables(engineSheetsOf(sheets), obstacles);
+  return sheets.map((sheet, index) => slicerPlan(sheet, written[index] ?? []).leftOut);
 }
 
 /** `; the Excel download leaves out the slicers on B (…), C (…)`, or "" when it leaves none out. */

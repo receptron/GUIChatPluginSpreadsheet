@@ -12,16 +12,23 @@ import { xlsxBytes } from "../../src/vue/excelDownload.js";
 import { openedWorkbook } from "../../src/core/xlsxImport.js";
 import { readSheetViews } from "../../src/core/filterViews.js";
 import { filterViewNote } from "../../src/core/filterViewNote.js";
-import { slicerPlan, slicersLeftOut, tablesOnSheet } from "../../src/core/slicerExport.js";
+import { slicerPlan, slicersLeftOut } from "../../src/core/slicerExport.js";
+import { drawnTables, obstaclesOn, writtenTables } from "../../src/core/writtenTables.js";
+import { calculatedSpills } from "../../src/core/shownTexts.js";
 import { engineSheetsOf } from "../../src/core/engineSheets.js";
 import { tableSetOf } from "../../src/engine/tables.js";
 import { indexToColumn } from "../../src/engine/parser.js";
-import { isWritableTable } from "../../src/vue/xlsxTables.js";
+import type { CellArea } from "../../src/vue/xlsxTables.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { bytesFiles, packageParts } from "../core/xlsxBooks.js";
 import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
 
 const OPTIONS = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false };
+const NO_SPILLS = (): CellArea[] => [];
+const spillsOf =
+  (sheets: readonly SpreadsheetSheet[]) =>
+  (index: number): CellArea[] =>
+    calculatedSpills(sheets, index, NO_CUSTOM_FUNCTIONS);
 
 /** A workbook's sheets after downloading it and opening the file. */
 async function reopened(sheets: SpreadsheetSheet[]): Promise<SpreadsheetSheet[]> {
@@ -90,16 +97,22 @@ describe("the reply names the slicers the Excel download leaves out", () => {
   it("after the sheet's slicers, with why", () => {
     const sheets: SpreadsheetSheet[] = [{ name: "S", tables: [SALES], data: SALES_DATA, slicers: [{ column: "A", title: "Region" }, { column: "E" }] }];
     assert.equal(
-      filterViewNote(sheets, salesTexts, salesTexts),
+      filterViewNote(sheets, salesTexts, salesTexts, NO_SPILLS),
       ' Filter views (the person picks one above the sheet; the data is unchanged): "S" has slicers on A (Region), E; the Excel download leaves out the slicer on E (no table with its header on row 1 holds the column, and Excel\'s slicers filter a table).',
     );
   });
 
   it("not at all when every slicer is written", () => {
     const sheets: SpreadsheetSheet[] = [{ name: "S", tables: [SALES], data: SALES_DATA, slicers: [{ column: "A" }] }];
-    assert.doesNotMatch(filterViewNote(sheets, salesTexts, salesTexts), /leaves out/);
-    assert.deepEqual(slicersLeftOut(sheets), [[]]);
-    assert.deepEqual(slicersLeftOut([{ name: "S", data: [] }]), [[]]);
+    assert.doesNotMatch(filterViewNote(sheets, salesTexts, salesTexts, NO_SPILLS), /leaves out/);
+    assert.deepEqual(slicersLeftOut(sheets, NO_SPILLS), [[]]);
+    assert.deepEqual(slicersLeftOut([{ name: "S", data: [] }], NO_SPILLS), [[]]);
+  });
+
+  it("for a table the download leaves out, as one meeting a merged block", async () => {
+    const sheets: SpreadsheetSheet[] = [{ name: "S", tables: [SALES], data: SALES_DATA, merges: ["A1:B1"], slicers: [{ column: "A" }] }];
+    assert.match(filterViewNote(sheets, salesTexts, salesTexts, NO_SPILLS), /leaves out the slicer on A \(no table/);
+    assert.deepEqual(slicersOf((await reopened(sheets))[0]), []);
   });
 });
 
@@ -239,6 +252,7 @@ const MAX_SHEETS = 3;
 const MAX_WIDTH = 6;
 const MAX_DATA_ROWS = 4;
 const MAX_SLICERS = 4;
+const MERGE_CHANCE = 0.2;
 const HEADERS = ["Region", "Product", "Amount", "a & b", "<x>", 'q"t', "日本", "", "Slicer_Region", "tab\there", "_x0041_"];
 const TITLES: readonly unknown[] = ["(none)", null, "", "  ", "T", "Title <&>\"'", "日本語", "a\u0001b", "_x0041_", "  padded  ", 7];
 const TABLE_NAMES = ["Sales", "Data", "Slicer_Product", "Book", "Sheet_Table"];
@@ -262,13 +276,16 @@ function generatedSheet(random: Random, index: number, names: string[]): Spreads
     const [column, title] = [indexToColumn(Math.floor(random() * (width + 2))), pick(random, TITLES)];
     return title === "(none)" ? { column } : { column, title };
   });
-  return { name: `S${index + 1}`, data, tables, slicers };
+  const merges = random() < MERGE_CHANCE ? [`A${rows}:B${rows}`] : [];
+  return { name: `S${index + 1}`, data, tables, slicers, merges };
 }
 
-/** The slicers the rule writes for each sheet, with the tables the reply reads. */
+/** The slicers the rule writes for each sheet, with the tables the reply reads: those the download writes. */
 function expectedSlicers(sheets: readonly SpreadsheetSheet[]): { col: number; title: string | null }[][] {
-  const tables = [...tableSetOf(engineSheetsOf(sheets)).tables.values()].filter((table) => isWritableTable(table, []));
-  return sheets.map((sheet) => slicerPlan(sheet, tablesOnSheet(tables, sheet.name)).written.map(({ col, title }) => ({ col, title })));
+  const dataTables = drawnTables(sheets);
+  const obstacles = sheets.map((sheet, index) => obstaclesOn(sheet, spillsOf(sheets)(index), dataTables[index] ?? []));
+  const tables = writtenTables(engineSheetsOf(sheets), obstacles);
+  return sheets.map((sheet, index) => slicerPlan(sheet, tables[index] ?? []).written.map(({ col, title }) => ({ col, title })));
 }
 
 describe("slicers in the Excel download, over generated workbooks", () => {
@@ -281,7 +298,7 @@ describe("slicers in the Excel download, over generated workbooks", () => {
     });
     const opened = await Promise.all(workbooks.map(reopened));
     workbooks.forEach((sheets, round) => {
-      const [expected, leftOut] = [expectedSlicers(sheets), slicersLeftOut(sheets)];
+      const [expected, leftOut] = [expectedSlicers(sheets), slicersLeftOut(sheets, spillsOf(sheets))];
       sheets.forEach((sheet, index) => {
         const label = `seed ${SEED} workbook ${round} sheet ${sheet.name}: ${JSON.stringify(sheet)}`;
         assert.deepEqual(slicersOf(opened[round]?.[index]), expected[index], label);
