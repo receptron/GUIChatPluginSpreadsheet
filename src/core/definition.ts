@@ -220,7 +220,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
         properties: {
           file: {
             type: "string",
-            description: `A .xlsx, .xlsm or .ods (OpenDocument, as LibreOffice and Google Sheets save) file under artifacts/ in the workspace (at most ${MAX_XLSX_MB} MB).`,
+            description: `A .xlsx, .xlsm, .xls (Excel 97–2003) or .ods (OpenDocument, as LibreOffice and Google Sheets save) file under artifacts/ in the workspace (at most ${MAX_XLSX_MB} MB).`,
           },
         },
         required: ["file"],

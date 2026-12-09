@@ -74,12 +74,12 @@ describe("executeSpreadsheet with xlsx: opening an Excel file", () => {
     await assert.rejects(open({}), /At least one sheet is required.*xlsx must name an Excel file/);
   });
 
-  it("refuses a request that is not { file } naming a .xlsx, .xlsm or .ods under artifacts/", async () => {
+  it("refuses a request that is not { file } naming a .xlsx, .xlsm, .xls or .ods under artifacts/", async () => {
     await assert.rejects(open({ xlsx: "budget.xlsx" }), /xlsx must be \{ "file"/);
     await assert.rejects(open({ xlsx: { path: FILE } }), /xlsx must be \{ "file"/);
     const refused = [
       "uploads/budget.xlsx",
-      "artifacts/budget.xls",
+      "artifacts/budget.xlsb",
       "artifacts/budget.csv",
       "artifacts/budget.odt",
       "artifacts/budget.fods",
@@ -88,7 +88,7 @@ describe("executeSpreadsheet with xlsx: opening an Excel file", () => {
       "artifacts\\budget.xlsx",
       "artifacts/a\\b.xlsx",
     ];
-    await Promise.all(refused.map((file) => assert.rejects(open({ xlsx: { file } }), /must be a \.xlsx, \.xlsm or \.ods file under artifacts\//, file)));
+    await Promise.all(refused.map((file) => assert.rejects(open({ xlsx: { file } }), /must be a \.xlsx, \.xlsm, \.xls or \.ods file under artifacts\//, file)));
     await assert.rejects(open({ xlsx: { file: "artifacts/uploads/missing.xlsx" } }), /does not exist/);
   });
 
