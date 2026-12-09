@@ -45,6 +45,8 @@ its own column cannot loop. Until then SUBTOTAL and AGGREGATE count the rows a f
 - The active filter (the View's own filter on the shown sheet, `activeFilterView` on the others) is written
   as `<autoFilter>` with a `filterColumn` per filtered column, and its hidden rows as hidden rows, as Excel
   saves a filtered sheet.
+- A sheet holding a table the download writes as a table part (#1168) keeps only the filter's hidden rows: each table
+  has its own AutoFilter, and Excel lets no sheet AutoFilter meet a table (`filterBesideTables`).
 - The sort is not written: Excel sorts by moving rows, and the View's sort is a view only.
 - Named views are not written: Excel has no named filter views (Sheets-style filter views have no
   SpreadsheetML equivalent; Excel's "Sheet Views" exist only in co-authored files). Recorded decision.

@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
 import { xlsxBytes } from "../../src/vue/excelDownload.js";
-import { autoFilterOf, withFilterColumnsXml } from "../../src/vue/xlsxAutoFilter.js";
+import { autoFilterOf, filterBesideTables, withFilterColumnsXml } from "../../src/vue/xlsxAutoFilter.js";
 import { rewrittenPackage } from "../../src/vue/xlsxPackage.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
+import { seededRandom } from "../engine/seededRandom.ts";
 
 const OPTIONS = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false };
 
@@ -182,5 +183,52 @@ describe("xlsxBytes with an active filter", () => {
     assert.match(names.find((name) => name.Name === "_xlnm._FilterDatabase")?.Ref ?? "", /Sales!\$A\$1:\$B\$5/);
     assert.equal(names.filter((name) => name.Name === "_xlnm._FilterDatabase").length, 1);
     assert.deepEqual(read.Sheets["Sales"]?.["!autofilter"], { ref: "A1:B5" });
+  });
+
+  it("writes no sheet AutoFilter where it meets a written table, which has its own, but still saves the rows it hides", () => {
+    const tabled: SpreadsheetSheet = { ...SALES, tables: [{ name: "Sales", range: "A1:B4" }] };
+    const bytes = xlsxBytes([tabled], { ...OPTIONS, filters: [[{ col: 0, shown: ["West"] }]] });
+    const xml = sheetXml(bytes, 0);
+    assert.doesNotMatch(xml, /<autoFilter/);
+    assert.match(xml, /<tableParts count="1">/);
+    assert.deepEqual(
+      [...xml.matchAll(/<row r="(\d+)"[^>]*hidden="1"/g)].map((match) => Number(match[1])),
+      [3, 5],
+    );
+    const read = XLSX.read(bytes, { type: "array" });
+    assert.equal(
+      read.Workbook?.Names?.find((name) => name.Name === "_xlnm._FilterDatabase"),
+      undefined,
+    );
+  });
+
+  it("keeps the sheet AutoFilter when the written table is on another sheet", () => {
+    const keys: SpreadsheetSheet = { name: "Keys", data: [[{ v: "Key" }], [{ v: "a" }]], tables: [{ name: "Keys", range: "A1:A2" }] };
+    const bytes = xlsxBytes([SALES, keys], { ...OPTIONS, filters: [[{ col: 0, shown: ["West"] }], []] });
+    assert.match(sheetXml(bytes, 0), /<autoFilter ref="A1:B5"><filterColumn colId="0">/);
+    assert.match(sheetXml(bytes, 1), /<tableParts count="1">/);
+  });
+});
+
+describe("filterBesideTables", () => {
+  const filter = { ref: "A1:C5", filters: [{ col: 0, shown: ["West"] }], hiddenRows: [2] };
+  const area = (top: number, left: number, bottom: number, right: number) => ({ top, left, bottom, right });
+
+  it("keeps the filter when no area meets its range, and drops its range and columns when one does", () => {
+    assert.equal(filterBesideTables(filter, []), filter);
+    assert.equal(filterBesideTables(filter, [area(5, 0, 6, 1), area(0, 3, 2, 4)]), filter);
+    assert.deepEqual(filterBesideTables(filter, [area(4, 2, 9, 9)]), { ref: null, filters: [], hiddenRows: [2] });
+    assert.deepEqual(filterBesideTables(filter, [area(0, 0, 0, 0)]), { ref: null, filters: [], hiddenRows: [2] });
+    assert.equal(filterBesideTables(null, [area(0, 0, 9, 9)]), null);
+  });
+
+  it("drops the range exactly when a generated area shares a cell with it", () => {
+    const random = seededRandom(1311);
+    Array.from({ length: 500 }, () => {
+      const [top, left] = [Math.floor(random() * 8), Math.floor(random() * 6)];
+      const box = area(top, left, top + Math.floor(random() * 3), left + Math.floor(random() * 3));
+      const shares = box.top <= 4 && box.left <= 2;
+      assert.equal(filterBesideTables(filter, [box])?.ref === null, shares, JSON.stringify(box));
+    });
   });
 });

@@ -9,8 +9,8 @@ import type { ViewColumnFilter } from "../core/filterViews";
 import { escapeHtml } from "./htmlText";
 
 export interface SheetAutoFilter {
-  /** The filtered range, header row included, e.g. `A1:D20`. */
-  ref: string;
+  /** The filtered range, header row included, e.g. `A1:D20`; null when only the hidden rows are written (filterBesideTables). */
+  ref: string | null;
   filters: readonly ViewColumnFilter[];
   /** 0-based rows the filter hides. */
   hiddenRows: readonly number[];
@@ -30,7 +30,27 @@ export function withAutoFilter(worksheet: XLSX.WorkSheet, filter: SheetAutoFilte
   filter.hiddenRows.forEach((row) => {
     rows[row] = { ...rows[row], hidden: true };
   });
-  return { ...worksheet, "!autofilter": { ref: filter.ref }, "!rows": Array.from(rows, (row) => row ?? {}) };
+  const range = filter.ref === null ? {} : { "!autofilter": { ref: filter.ref } };
+  return { ...worksheet, ...range, "!rows": Array.from(rows, (row) => row ?? {}) };
+}
+
+/** 0-based bounds of a block of cells, both ends included. */
+interface CellBounds {
+  top: number;
+  left: number;
+  bottom: number;
+  right: number;
+}
+
+const meets = (a: CellBounds, b: CellBounds): boolean => a.top <= b.bottom && b.top <= a.bottom && a.left <= b.right && b.left <= a.right;
+
+/** `filter` as a sheet holding tables over `areas` can write it. Excel lets no sheet AutoFilter meet a table (each table
+ *  has its own), so one that does keeps only the rows it hides: the file opens showing what the card showed. */
+export function filterBesideTables(filter: SheetAutoFilter | null, areas: readonly CellBounds[]): SheetAutoFilter | null {
+  if (filter === null || filter.ref === null) return filter;
+  const { s, e } = XLSX.utils.decode_range(filter.ref);
+  const range = { top: s.r, left: s.c, bottom: e.r, right: e.c };
+  return areas.some((area) => meets(range, area)) ? { ...filter, ref: null, filters: [] } : filter;
 }
 
 // XML 1.0 holds no control character but tab, line feed and carriage return, nor U+FFFE and U+FFFF;
