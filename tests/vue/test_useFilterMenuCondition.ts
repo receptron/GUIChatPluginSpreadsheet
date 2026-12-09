@@ -7,6 +7,7 @@ import { computed, ref, shallowRef } from "vue";
 import type { ViewCondition } from "../../src/core/filterCondition.ts";
 import { ConditionHiddenTexts, NO_FILTER, hiddenRowsOf, type FilterState } from "../../src/vue/filterView.ts";
 import { filtersOfState, stateOfView } from "../../src/vue/filterViewState.ts";
+import { slicerButtons, slicerClick } from "../../src/vue/slicerState.ts";
 import { useFilterMenuCondition } from "../../src/vue/useFilterMenuCondition.ts";
 
 const OVER_20: ViewCondition = { first: { operator: ">", value: "20" }, second: null };
@@ -39,6 +40,38 @@ describe("useFilterMenuCondition", () => {
     menuCol.value = null;
     assert.equal(edits.menuCondition.value, null);
     assert.deepEqual(harness(new Map([[0, new Set(["5"])]])).edits.conditionKept.value, new Set());
+  });
+
+  it("gives any column's kept texts for its slicer: the texts meeting its condition, none without one", () => {
+    const { edits, menuCol } = harness(conditioned([]), null);
+    assert.deepEqual(edits.conditionKeptOf(0), new Set(["25", "45"]));
+    assert.deepEqual(edits.conditionKeptOf(1), new Set());
+    assert.deepEqual(edits.conditionKeptOf(-1), new Set());
+    assert.deepEqual(edits.conditionKeptOf(99), new Set());
+    menuCol.value = 0;
+    assert.deepEqual(edits.conditionKept.value, edits.conditionKeptOf(0));
+    assert.deepEqual(harness(new Map([[0, new Set(["5"])]])).edits.conditionKeptOf(0), new Set());
+    assert.deepEqual(harness(NO_FILTER).edits.conditionKeptOf(0), new Set());
+  });
+
+  it("leaves the rows unchanged when a slicer asks to hide a kept text, which is why the slicer disables it", () => {
+    const { edits, shownRows } = harness(conditioned(["5"]), null);
+    const column = ["5", "10", "25", "45"];
+    const before = shownRows();
+    edits.setHiddenOf(0, slicerClick(column, new Set(["10"]), "25", true));
+    assert.deepEqual(shownRows(), before);
+    assert.deepEqual(
+      slicerButtons(column, new Set(["10"]), edits.conditionKeptOf(0))
+        .filter((button) => button.kept)
+        .map(({ text }) => text),
+      ["25", "45"],
+    );
+  });
+
+  it("keeps the condition's rows when a slicer shows only a value it does not keep", () => {
+    const { edits, shownRows } = harness(conditioned([]), null);
+    edits.setHiddenOf(0, slicerClick(["5", "10", "25", "45"], new Set(), "10", false));
+    assert.deepEqual(shownRows(), [2, 3, 4]);
   });
 
   it("keeps the condition through a tick, adding the ticked value's rows", () => {

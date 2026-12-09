@@ -131,6 +131,7 @@
             :title="slicer.title"
             :values="slicerValues.get(slicer.col) ?? []"
             :hidden="filters.get(slicer.col) ?? NO_HIDDEN_TEXTS"
+            :kept="slicerKept.get(slicer.col) ?? NO_HIDDEN_TEXTS"
             @change="setFilterOf(slicer.col, $event)"
           />
           <!-- Spreadsheet table -->
@@ -528,6 +529,7 @@ const filterMenuValues = computed(() =>
 const {
   menuCondition: filterMenuCondition,
   conditionKept: filterMenuConditionKept,
+  conditionKeptOf,
   setHiddenOf: setFilterOf,
   setMenuCondition: setColumnCondition,
 } = useFilterMenuCondition({ filters, menuCol: filterMenuCol, values: unfiltered.values, texts: unfiltered.texts, locale });
@@ -575,6 +577,7 @@ const slicerValues = computed(
       sheetViews.value.slicers.map(({ col }): [number, string[]] => [col, columnValues(unfiltered.values.value, unfiltered.texts.value, col, locale.value)]),
     ),
 );
+const slicerKept = computed(() => new Map(sheetViews.value.slicers.map(({ col }): [number, ReadonlySet<string>] => [col, conditionKeptOf(col)])));
 
 const {
   range: selectedRange,

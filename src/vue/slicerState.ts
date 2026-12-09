@@ -8,11 +8,20 @@ export const MAX_SLICER_BUTTONS = 50;
 export interface SlicerButton {
   text: string;
   shown: boolean;
+  /** Some row shows the value by meeting the column's condition, so a click cannot hide it. */
+  kept: boolean;
 }
 
-/** The slicer's buttons for a column's `values` (in sorted order) and its hidden texts. */
-export const slicerButtons = (values: readonly string[], hidden: ReadonlySet<string>): SlicerButton[] =>
-  values.slice(0, MAX_SLICER_BUTTONS).map((text) => ({ text, shown: !hidden.has(text) }));
+const NO_KEPT: ReadonlySet<string> = new Set();
+
+/** The slicer's buttons for a column's `values` (in sorted order), its hidden texts, and the texts its condition keeps
+ *  (filterConditionEdit.ts textsMeeting), which show whatever the hidden texts say. */
+export function slicerButtons(values: readonly string[], hidden: ReadonlySet<string>, kept: ReadonlySet<string> = NO_KEPT): SlicerButton[] {
+  return values.slice(0, MAX_SLICER_BUTTONS).map((text) => {
+    const isKept = kept.has(text);
+    return { text, shown: isKept || !hidden.has(text), kept: isKept };
+  });
+}
 
 /** The column's hidden texts after a click on `text`; `adding` for a Ctrl/Cmd-click. */
 export function slicerClick(values: readonly string[], hidden: ReadonlySet<string>, text: string, adding: boolean): Set<string> {
