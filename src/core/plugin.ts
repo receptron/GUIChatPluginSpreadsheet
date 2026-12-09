@@ -46,7 +46,7 @@ import { tableListing, tableListingNote } from "./tableNotes";
 import { openedWorkbook, withOpenedSheets } from "./xlsxImport";
 import { sheetsFromCsv } from "./csvImport";
 import { filterViewNote } from "./filterViewNote";
-import { calculatedShownTexts, calculatedValues } from "./shownTexts";
+import { calculatedShownTexts, calculatedSpills, calculatedValues } from "./shownTexts";
 import { csvFormatOfChange, givenSettingsChange, withSettingsChange } from "./workbookSettingsCall";
 import type { CustomFunctionSet } from "../engine/customFunctions";
 
@@ -159,6 +159,7 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
       sheets,
       (index) => calculatedShownTexts(sheets, index, functions),
       (index) => calculatedValues(sheets, index, functions),
+      (index) => calculatedSpills(sheets, index, functions),
     );
     const validations = validationProblemsNote(validationProblems(sheets)) + brokenValidationsNote(brokenValidations(sheets, functions));
     return (

@@ -1,5 +1,5 @@
 // An opened file's Excel table slicers read as slicers of the sheet holding the table (filterViews.ts). A worksheet's
-// slicer parts give each slicer's caption and cache; the cache names a table by its id and a column of it by the
+// slicer parts give each slicer's caption, its title (none without one, as the Excel download writes an untitled slicer), and cache; the cache names a table by its id and a column of it by the
 // column's id (x15:tableSlicerCache), and a cache without one filters a pivot table or an OLAP source. What the slicer selects is the
 // table's own filter, read by xlsxAutoFilterImport.ts. A view's header is row 1, so a table whose header is elsewhere
 // is not read. Pure: the package's parts come through `partText`.
@@ -23,9 +23,10 @@ export interface SlicerImportReport {
   notRead: { slicer: string; problem: SlicerProblem }[];
 }
 
-/** One `<slicer>` of a slicer part. */
+/** One `<slicer>` of a slicer part: what the reply calls it (its caption, else its name), its title (its caption alone), its cache. */
 interface FileSlicer {
   label: string;
+  title: string;
   cache: string;
 }
 
@@ -52,8 +53,8 @@ const present = <T>(entry: T | null): T[] => (entry === null ? [] : [entry]);
 function slicersOf(xml: string): FileSlicer[] {
   return elementsOf(plainXmlMarkup(xml), "slicer").map(({ attributes }) => {
     const read = attributesOf(attributes);
-    const caption = read.get("caption")?.trim();
-    return { label: caption || (read.get("name") ?? ""), cache: read.get("cache") ?? "" };
+    const caption = read.get("caption")?.trim() ?? "";
+    return { label: caption || (read.get("name") ?? ""), title: caption, cache: read.get("cache") ?? "" };
   });
 }
 
@@ -132,7 +133,7 @@ function withPlaced({ sheets, report }: Opening, slicer: FileSlicer, place: Retu
   const index = sheets.findIndex((sheet) => sheet.name === place.sheet);
   const sheet = sheets[index];
   if (sheet === undefined) return refused("missing");
-  const next = withSlicer(sheet, place.col, slicer.label);
+  const next = withSlicer(sheet, place.col, slicer.title);
   if (next === null) return refused("taken");
   const read = [...report.read, { slicer: slicer.label, sheet: next.name, column: indexToColumn(place.col) }];
   return { sheets: sheets.map((kept, at) => (at === index ? next : kept)), report: { ...report, read } };

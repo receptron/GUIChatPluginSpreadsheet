@@ -16,6 +16,16 @@ export function xlsxBytes(sheets: readonly (readonly [string, BookSheet])[], wor
   return new Uint8Array(XLSX.write(workbook, { type: "array", bookType: "xlsx" }));
 }
 
+/** The package's parts as text, by path. */
+export function packageParts(bytes: Uint8Array): Map<string, string> {
+  const files: unknown = Reflect.get(XLSX.read(bytes, { type: "array", bookFiles: true }), "files");
+  const decoded = Object.entries(files ?? {}).map(([path, entry]): [string, string] => {
+    const content: unknown = Reflect.get(entry ?? {}, "content");
+    return [path.replace(/^\//, ""), content instanceof Uint8Array ? new TextDecoder().decode(content) : ""];
+  });
+  return new Map(decoded);
+}
+
 /** `bytes` read as the import reads a file. */
 export const readBook = (bytes: Uint8Array): XLSX.WorkBook =>
   XLSX.read(bytes, { type: "array", cellFormula: true, cellNF: true, xlfn: true, cellStyles: true, bookFiles: true });

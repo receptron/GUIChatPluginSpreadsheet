@@ -2,7 +2,8 @@
 // card's worksheet: a formatted value is already its text, a number shows in General's display form and a
 // logical as TRUE or FALSE. What filters match a row by, in the reply and in the Excel download.
 
-import { calculateSheet, type SheetData } from "../engine";
+import { calculateSheet, type CalculatedSheet, type SheetData } from "../engine";
+import type { ReadArea } from "../engine/spillProbe";
 import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
 import { generalDisplayText } from "../engine/generalDisplayText";
 import { engineSheetsOf } from "./engineSheets";
@@ -21,11 +22,18 @@ const shownText = (value: unknown): string => {
 export const shownTexts = (displayed: readonly (readonly unknown[])[]): string[][] => displayed.map((cells) => cells.map(shownText));
 
 /** The sheet at `index` of `sheets` calculated with the workbook's own functions and settings, with display formatting or without. */
-function calculatedData(sheets: readonly SpreadsheetSheet[], index: number, functions: CustomFunctionSet, skipFormatting: boolean): unknown[][] {
+function calculatedSheet(sheets: readonly SpreadsheetSheet[], index: number, functions: CustomFunctionSet, skipFormatting: boolean): CalculatedSheet | null {
   const engineSheets: SheetData[] = engineSheetsOf(sheets);
   const sheet = engineSheets[index];
-  return sheet ? calculateWith(functions, () => calculateSheet(sheet, engineSheets, { skipFormatting }).data) : [];
+  return sheet ? calculateWith(functions, () => calculateSheet(sheet, engineSheets, { skipFormatting })) : null;
 }
+
+const calculatedData = (sheets: readonly SpreadsheetSheet[], index: number, functions: CustomFunctionSet, skipFormatting: boolean): unknown[][] =>
+  calculatedSheet(sheets, index, functions, skipFormatting)?.data ?? [];
+
+/** The areas the sheet at `index` of `sheets` spills into, calculated as `calculatedValues` calculates it. */
+export const calculatedSpills = (sheets: readonly SpreadsheetSheet[], index: number, functions: CustomFunctionSet): ReadArea[] =>
+  (calculatedSheet(sheets, index, functions, true)?.spills ?? []).map((spill) => spill.area);
 
 /** The texts the card shows for the sheet at `index` of `sheets`, calculated with the workbook's own functions and settings, dates in its own order or else month-first: the form a saved filter keeps. */
 export const calculatedShownTexts = (sheets: readonly SpreadsheetSheet[], index: number, functions: CustomFunctionSet): string[][] =>

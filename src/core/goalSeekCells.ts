@@ -4,8 +4,8 @@
 
 import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
 import { seek, type SeekLimits, type SeekStop } from "./goalSeek";
-import { enteredAt, formulaIn, isBlankStored, locateCell, type NamedCell, type Workbook } from "./workbookCells";
-import { answeredRequests, fullName, requestsNote, sameCell, valuesAfter } from "./whatIfValues";
+import { enteredAt, formulaIn, locateCell, type NamedCell, type Workbook } from "./workbookCells";
+import { answeredRequests, changingCellProblem, fullName, requestsNote, sameCell, valuesAfter } from "./whatIfValues";
 import type { SpreadsheetSheet } from "./types";
 
 /** How many goal seeks one reply runs; the rest are counted. */
@@ -30,16 +30,12 @@ function goalFunction(workbook: Workbook, goal: NamedCell, changing: NamedCell):
 
 /** Why a request cannot be run, or null when it can. */
 function refusal(workbook: Workbook, goal: NamedCell, changing: NamedCell): string | null {
-  const [goalName, changingName] = [fullName(workbook, goal), fullName(workbook, changing)];
+  const goalName = fullName(workbook, goal);
   if (sameCell(goal, changing)) return `the goal cell and the changing cell are both ${goalName}`;
   if (formulaIn(workbook.sheets[goal.sheet]?.data[goal.row]?.[goal.col]) === null)
     return `${goalName} holds no formula, so no value of another cell changes it`;
-  const stored = workbook.sheets[changing.sheet]?.data[changing.row]?.[changing.col];
-  if (formulaIn(stored) !== null) return `${changingName} holds a formula; goal seek changes a cell that holds a number`;
-  const entered = enteredAt(workbook, changing);
-  return isBlankStored(stored) || typeof entered === "number"
-    ? null
-    : `${changingName} holds ${typeof entered === "string" ? "text" : "a value that is not a number"}, not a number`;
+  // Goal seek searches a number line, so its changing cell holds a number; a data table tries text and logicals.
+  return changingCellProblem(workbook, changing, "goal seek");
 }
 
 /** What a not-found search is told with: the value sought, where it started, and how far it looked. */
