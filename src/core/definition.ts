@@ -16,6 +16,7 @@ import { VALIDATIONS_SCHEMA } from "./validationSchema";
 import { SHEET_LAYOUT_SCHEMA } from "./sheetLayoutSchema";
 import { PROTECTION_SCHEMA } from "./protectionSchema";
 import { PIVOTS_SCHEMA } from "./pivotSchema";
+import { ITERATIVE_CALCULATION_SCHEMA } from "./iterationSchema";
 import { DATA_TABLES_SCHEMA } from "./dataTableSchema";
 import { SCENARIOS_SCHEMA } from "./scenarioSchema";
 
@@ -210,6 +211,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
               },
             },
             pivots: PIVOTS_SCHEMA,
+            iterativeCalculation: ITERATIVE_CALCULATION_SCHEMA,
             dataTables: DATA_TABLES_SCHEMA,
             scenarios: SCENARIOS_SCHEMA,
           },

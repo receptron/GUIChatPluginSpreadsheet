@@ -16,6 +16,8 @@ import { rewrittenPackage } from "./xlsxPackage";
 import { withMerges } from "./worksheetMerges";
 import { readConditionalFormats, type ConditionalFormat } from "../core/conditionalFormat";
 import { withConditionalFormatsXml } from "./xlsxConditionalFormats";
+import { withIterationCalcPr } from "./xlsxCalcPr";
+import { workbookIterationSettings, type IterationSettings } from "../engine/iterationSettings";
 import type { ViewColumnFilter } from "../core/filterViews";
 import { shownTexts } from "../core/shownTexts";
 import { filtersInForm } from "../core/filterTextForms";
@@ -43,6 +45,7 @@ import { withoutTableNames } from "./xlsxTableNames";
 import { tablePartsPatch, type SheetTableParts } from "./xlsxTableParts";
 
 const STYLES_PATH = "xl/styles.xml";
+const WORKBOOK_PATH = "xl/workbook.xml";
 
 export interface DownloadOptions {
   customFunctions: CustomFunctionSet;
@@ -245,10 +248,18 @@ export function xlsxBytes(sheets: SpreadsheetSheet[], kept: DownloadOptions): Ui
   const bytes = written instanceof ArrayBuffer ? new Uint8Array(written) : new Uint8Array();
   const layouts = sheets.map((sheet) => readSheetLayout(sheet).layout);
   const scenarios = sheets.map(scenariosOf);
+  const iteration = workbookIterationSettings(sheets);
   return rewrittenPackage(bytes, (read) => {
     const patched = stylePatch(read, styles, sheets.map(rulesOf), { tables, filters, layouts, scenarios });
-    return new Map([...patched, ...tablePartsPatch((path) => patched.get(path) ?? read(path), parts)]);
+    const withParts = new Map([...patched, ...tablePartsPatch((path) => patched.get(path) ?? read(path), parts)]);
+    return new Map([...withParts, ...iterationPatch((path) => withParts.get(path) ?? read(path), iteration)]);
   });
+}
+
+/** The workbook part with the iterative calculation `settings` turn on; nothing without them. */
+function iterationPatch(read: (path: string) => string | null, settings: IterationSettings | null): [string, string][] {
+  const workbookXml = settings ? read(WORKBOOK_PATH) : null;
+  return settings && workbookXml !== null ? [[WORKBOOK_PATH, withIterationCalcPr(workbookXml, settings)]] : [];
 }
 
 /** A sheet's scenarios that read (scenarios.ts). */
@@ -341,14 +352,14 @@ const needsMarkupPatch = (sheets: SpreadsheetSheet[]): boolean =>
 
 /** Whether the package has parts SheetJS does not write alone: styles, conditional formats, unlocked cells, data tables, frozen panes or a filter's columns. */
 const needsPatch = (sheets: SpreadsheetSheet[], options: DownloadOptions): boolean =>
-  needsMarkupPatch(sheets) || sheets.some((_, index) => filtersAt(options, index).length > 0);
+  needsMarkupPatch(sheets) || workbookIterationSettings(sheets) !== null || sheets.some((_, index) => filtersAt(options, index).length > 0);
 
 /** Download `sheets` as an .xlsx file named after `title` (spreadsheet.xlsx without one). */
 export function downloadWorkbook(sheets: SpreadsheetSheet[], title: string | undefined, options: DownloadOptions): void {
   if (!sheets || sheets.length === 0) return;
   try {
     const filename = `${fileStem(title)}.xlsx`;
-    // A workbook without styles, conditional formats, unlocked cells, data tables, scenarios, frozen panes, data validation, tables or a filter is written by SheetJS alone, as it always was.
+    // A workbook without styles, conditional formats, unlocked cells, iterative calculation, data tables, scenarios, frozen panes, data validation, tables or a filter is written by SheetJS alone, as it always was.
     if (needsPatch(sheets, options)) saveBytes(xlsxBytes(sheets, options), filename);
     else XLSX.writeFile(workbookForExcel(sheets, options), filename);
   } catch (error) {

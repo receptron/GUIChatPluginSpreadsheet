@@ -56,6 +56,8 @@ export interface SpreadsheetSheet {
   merges?: string[];
   /** Pivot tables drawn on the sheet, each recalculated from its source (pivotTables.ts). */
   pivots?: unknown;
+  /** The workbook's iterative calculation, as Excel's option: `{ enabled, maxIterations?, maxChange? }`; the first sheet holding one sets it (iterationSettings.ts). */
+  iterativeCalculation?: unknown;
   /** Array formulas entered with Ctrl+Shift+Enter, each an A1 range such as `C2:C5`: the formula is in its top-left cell,
    *  its other cells are blank, and the answer fills it as Excel fits it (arrayFormulaFit.ts). */
   arrayFormulas?: string[];
@@ -94,6 +96,8 @@ export interface CsvSheet {
   name: string;
   csv: CsvSource;
   functions?: CustomFunctionSpec[];
+  /** As on a sheet given with `data`: the workbook's iterative calculation. */
+  iterativeCalculation?: unknown;
   /** Excel tables on this sheet, which formulas on any sheet name by structure: =SUM(Sales[Amount]) (#1090). */
   tables?: TableSpec[];
 }
