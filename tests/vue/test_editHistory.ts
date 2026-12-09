@@ -3,8 +3,8 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { EMPTY_HISTORY, MAX_UNDO_EDITS, redoStep, undoStep, withEdit, type Edit, type EditHistory } from "../../src/vue/editHistory.ts";
-import { cellChanges, withCellChanges, type ChangeSide } from "../../src/vue/cellChanges.ts";
+import { EMPTY_HISTORY, MAX_UNDO_EDITS, isLayoutEdit, redoStep, undoStep, withEdit, type Edit, type EditHistory } from "../../src/vue/editHistory.ts";
+import { cellChanges, withCellChanges, type CellChange, type ChangeSide } from "../../src/vue/cellChanges.ts";
 import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.ts";
 import { withCellWritten } from "../../src/vue/editableCell.ts";
 import { pick, seededRandom, type Random } from "../engine/seededRandom.ts";
@@ -93,8 +93,14 @@ function editedBook(random: Random, sheets: SpreadsheetSheet[]): SpreadsheetShee
   return copy;
 }
 
+/** The cell changes of an edit these runs record, which are all cell edits. */
+function cellEdit(edit: Edit): readonly CellChange[] {
+  assert.ok(!isLayoutEdit(edit), "the runs record cell edits only");
+  return edit;
+}
+
 const stepped = (sheets: SpreadsheetSheet[] | null, step: Edit, side: ChangeSide): SpreadsheetSheet[] | null =>
-  sheets ? withCellChanges(sheets, step, side) : null;
+  sheets ? withCellChanges(sheets, cellEdit(step), side) : null;
 
 function undoAll(history: EditHistory, sheets: SpreadsheetSheet[]): { history: EditHistory; sheets: SpreadsheetSheet[] | null } {
   const step = undoStep(history);
@@ -137,7 +143,7 @@ describe(`undo and redo over generated edit runs (seed ${baseSeed})`, () => {
       const distinct = books.filter((sheets, index) => index === 0 || JSON.stringify(sheets) !== JSON.stringify(books[index - 1]));
       const step = undoStep(history);
       if (!step) return assert.equal(distinct.length, 1, `seed ${baseSeed}`);
-      assert.deepEqual(withCellChanges(distinct.at(-1) ?? [], step.edit, "before"), distinct.at(-2), `seed ${baseSeed}`);
+      assert.deepEqual(withCellChanges(distinct.at(-1) ?? [], cellEdit(step.edit), "before"), distinct.at(-2), `seed ${baseSeed}`);
     });
   });
 

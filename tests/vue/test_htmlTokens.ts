@@ -60,7 +60,7 @@ describe("htmlTokens", () => {
     assert.deepEqual(tokens("<!-- open"), [{ token: "<!-- open", closing: false, name: undefined, attributes: "", isText: false }]);
   });
 
-  const seed = Number(process.env.HTML_TOKENS_SEED ?? Date.now() % 1_000_000);
+  const seed = Number(process.env["HTML_TOKENS_SEED"] ?? Date.now() % 1_000_000);
   it(`gives the reference pattern's tokens on generated texts (seed ${seed})`, () => {
     const random = seededRandom(seed);
     Array.from({ length: TEXTS }, () => Array.from({ length: Math.floor(random() * MAX_LENGTH) }, () => pick(random, PIECES)).join("")).forEach((text) =>
