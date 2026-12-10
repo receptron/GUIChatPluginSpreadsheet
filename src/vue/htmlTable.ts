@@ -2,6 +2,7 @@
 // attributes and shown text, placed on a grid where a merged cell (`colspan` / `rowspan`) takes its top-left place.
 // A fragment holding anything else to show — text outside the table, a second or nested table — is no table. Pure.
 
+import { unmetered, type WorkMeter } from "../core/workMeter";
 import { htmlTokenizer, htmlTokens } from "./htmlTokens";
 
 const ATTRIBUTE = /([^\s=/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
@@ -134,9 +135,9 @@ function textRun(scan: Scan, text: string): void {
 }
 
 /** The rows of the fragment's table, or null when it does not hold exactly one table and nothing else to show. */
-function scannedRows(html: string): TableCell[][] | null {
+function scannedRows(html: string, meter: WorkMeter): TableCell[][] | null {
   const scan: Scan = { rows: [], open: null, tables: 0, depth: 0, hidden: null, stray: false };
-  for (const { start, end, tagName, closing, attributeSource, isText } of htmlTokens(html)) {
+  for (const { start, end, tagName, closing, attributeSource, isText } of htmlTokens(html, meter)) {
     if (tagName !== undefined) (closing ? closeTag : openTag)(scan, tagName.toLowerCase(), attributeSource);
     else if (isText) textRun(scan, html.slice(start, end));
   }
@@ -157,16 +158,21 @@ interface Grid {
   coveredUntil: number[];
   rowCount: number;
   maxWidth: number;
+  /** Told each column looked at or covered. */
+  meter: WorkMeter;
 }
 
 /** The first column from `col` on `row` that no earlier row's span covers. */
-function freeColumn(coveredUntil: readonly number[], row: number, col: number): number {
+function freeColumn(grid: Grid, row: number, col: number): number {
   let free = col;
-  while ((coveredUntil[free] ?? 0) > row) free += 1;
+  while ((grid.coveredUntil[free] ?? 0) > row) free += 1;
+  grid.meter(free - col + 1);
   return free;
 }
 
-function cover(coveredUntil: number[], left: number, right: number, bottom: number): void {
+function cover(grid: Grid, left: number, right: number, bottom: number): void {
+  const { coveredUntil } = grid;
+  grid.meter(right - left);
   Array.from({ length: right - left }, (_, offset) => left + offset).forEach((col) => {
     coveredUntil[col] = Math.max(coveredUntil[col] ?? 0, bottom);
   });
@@ -177,11 +183,11 @@ function cover(coveredUntil: number[], left: number, right: number, bottom: numb
 function placeRow(cellsOfRow: readonly TableCell[], row: number, grid: Grid): number {
   const end = { col: 0 };
   cellsOfRow.every((cell) => {
-    const col = freeColumn(grid.coveredUntil, row, end.col);
+    const col = freeColumn(grid, row, end.col);
     end.col = col + spanOf(cell, "colspan", MAX_COLSPAN);
     const bottom = row + Math.min(spanOf(cell, "rowspan", MAX_ROWSPAN), grid.rowCount - row);
     grid.cells.push({ row, col, cell });
-    if (bottom > row + 1) cover(grid.coveredUntil, col, end.col, bottom);
+    if (bottom > row + 1) cover(grid, col, end.col, bottom);
     return end.col <= grid.maxWidth;
   });
   return end.col;
@@ -190,8 +196,8 @@ function placeRow(cellsOfRow: readonly TableCell[], row: number, grid: Grid): nu
 /** The rows' cells placed on a grid, a span reaching past the last row ending there. Placing stops once the grid is
  *  known to cover more than `maxCells`, so a table too large to paste costs no more than one that fits; its cells are
  *  then left out and its width is as far as placing went. */
-function placed(rows: readonly TableCell[][], maxCells: number): HtmlTable {
-  const grid: Grid = { cells: [], coveredUntil: [], rowCount: rows.length, maxWidth: Math.floor(maxCells / rows.length) };
+function placed(rows: readonly TableCell[][], maxCells: number, meter: WorkMeter): HtmlTable {
+  const grid: Grid = { cells: [], coveredUntil: [], rowCount: rows.length, maxWidth: Math.floor(maxCells / rows.length), meter };
   const size = { width: 0 };
   const fits = rows.every((cellsOfRow, row) => {
     size.width = Math.max(size.width, placeRow(cellsOfRow, row, grid));
@@ -201,25 +207,39 @@ function placed(rows: readonly TableCell[][], maxCells: number): HtmlTable {
 }
 
 /** The fragment's one table on its grid, or null when the fragment is not one table alone; past `maxCells`, its size
- *  without its cells. */
-export function htmlTable(html: string, maxCells = Number.POSITIVE_INFINITY): HtmlTable | null {
-  const rows = scannedRows(html);
-  return rows === null ? null : placed(rows, maxCells);
+ *  without its cells. `meter` is told the reading's and the placing's work. */
+export function htmlTable(html: string, maxCells = Number.POSITIVE_INFINITY, meter: WorkMeter = unmetered): HtmlTable | null {
+  const rows = scannedRows(html, meter);
+  return rows === null ? null : placed(rows, maxCells, meter);
+}
+
+/** Finds the first `</style>` starting at or after a place, places only moving forward; `meter` is told the search for
+ *  every end tag, then each one passed. */
+function styleEndFinder(html: string, meter: WorkMeter): (from: number) => RegExpExecArray | undefined {
+  const styleEnds = [...html.matchAll(STYLE_END)];
+  meter(html.length);
+  const walk = { nextEnd: 0 };
+  return (from) => {
+    while ((styleEnds[walk.nextEnd]?.index ?? html.length) < from) {
+      walk.nextEnd += 1;
+      meter(1);
+    }
+    return styleEnds[walk.nextEnd];
+  };
 }
 
 /** The text of the fragment's `<style>` blocks, where Excel names each class's number format: each opened by a
  *  `style` tag (not one inside a comment or an attribute value) and ended by the next `</style>`. */
-export function styleText(html: string): string {
-  const tokenAt = htmlTokenizer(html);
-  const styleEnds = [...html.matchAll(STYLE_END)];
+export function styleText(html: string, meter: WorkMeter = unmetered): string {
+  const tokenAt = htmlTokenizer(html, meter);
+  const styleEndFrom = styleEndFinder(html, meter);
   const blocks: string[] = [];
-  const walk = { at: 0, nextEnd: 0 };
+  const walk = { at: 0 };
   while (walk.at < html.length) {
     const { end, tagName, closing } = tokenAt(walk.at);
     walk.at = end;
     if (closing || tagName?.toLowerCase() !== "style") continue;
-    while ((styleEnds[walk.nextEnd]?.index ?? html.length) < end) walk.nextEnd += 1;
-    const styleEnd = styleEnds[walk.nextEnd];
+    const styleEnd = styleEndFrom(end);
     if (styleEnd === undefined) break;
     blocks.push(html.slice(end, styleEnd.index));
     walk.at = styleEnd.index + styleEnd[0].length;

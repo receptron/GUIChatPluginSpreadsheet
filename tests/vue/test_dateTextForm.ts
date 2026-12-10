@@ -3,14 +3,15 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { dateTextForms, writtenDate } from "../../src/vue/dateTextForm.ts";
+import { workBudget } from "../core/workBudget.ts";
 
 // 2025-01-15, 2025-02-01, 2025-05-05 and 2025-12-19 as Excel serials.
 const JAN_15 = 45672;
 const FEB_1 = 45689;
 const MAY_5 = 45782;
 const DEC_19 = 46010;
-// Far above what the search takes once pruned, far below what it took before.
-const QUICK_MS = 2000;
+// The longest text the search reads, in runs of digits, letters and the rest: more than any date is written in.
+const MAX_RUNS = 24;
 
 const rewritten = (text: string, serial: number, other: number): string | undefined => {
   const [form] = dateTextForms([text], [serial]);
@@ -50,14 +51,25 @@ describe("dateTextForms", () => {
     assert.deepEqual(dateTextForms(["1/15/2025", "1/17/2025"], [JAN_15, JAN_15 + 1]), []);
   });
 
+  // Pruning keeps at most one year, one month and one day among the runs, so the forms tried grow as a power of the
+  // runs; without it every run's every choice is combined with every other's.
   it("stays quick on a long text of runs that could each be a part of the date", () => {
-    const started = performance.now();
-    const forms = dateTextForms(["1/1/2001" + " 1".repeat(9)], [36892]);
-    assert.equal(forms.length > 0, true);
-    assert.equal(performance.now() - started < QUICK_MS, true);
-    const tooLong = performance.now();
-    assert.deepEqual(dateTextForms(["1/1/2001" + " 1".repeat(100)], [36892]), []);
-    assert.equal(performance.now() - tooLong < QUICK_MS, true);
+    const text = "1/1/2001" + " 1".repeat(9);
+    const runs = text.match(/\d+|[A-Za-z]+|[^\dA-Za-z]+/g)?.length ?? 0;
+    const { meter } = workBudget(runs ** 3);
+    assert.equal(dateTextForms([text], [36892], meter).length > 0, true);
+    const tooLong = workBudget(0);
+    assert.deepEqual(dateTextForms(["1/1/2001" + " 1".repeat(100)], [36892], tooLong.meter), []);
+  });
+
+  it("reads a text of as many runs as the limit, and tries nothing for one run more", () => {
+    // Five runs in the date, two in each " 1", one in the closing space.
+    const atLimit = "1/1/2001" + " 1".repeat((MAX_RUNS - 6) / 2) + " ";
+    assert.equal(atLimit.match(/\d+|[A-Za-z]+|[^\dA-Za-z]+/g)?.length, MAX_RUNS);
+    assert.equal(dateTextForms([atLimit], [36892]).length > 0, true);
+    const { meter, used } = workBudget(0);
+    assert.deepEqual(dateTextForms([`${atLimit}1`], [36892], meter), []);
+    assert.equal(used(), 0);
   });
 
   it("needs one year and one month in the text", () => {

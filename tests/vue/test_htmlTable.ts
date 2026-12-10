@@ -5,10 +5,11 @@ import assert from "node:assert/strict";
 import { attributesOf, decodedEntities, holdsUncertainReference, htmlTable, shownText, styleText } from "../../src/vue/htmlTable.ts";
 import { seededRandom } from "../engine/seededRandom.ts";
 import { fragmentPair } from "./htmlFragmentPairs.ts";
+import { workBudget } from "../core/workBudget.ts";
 import { EXCEL_FRAGMENT, SHEETS_FRAGMENT } from "./clipboardFragments.ts";
 
-// Far above what placing a refused table takes once it stops early, far below what it took before.
-const QUICK_MS = 2000;
+// Reading a fragment: the tokenizer's reads (at most five per character) and one search for style end tags.
+const READS_PER_CHARACTER = 6;
 
 type SpanPair = [colspan: number, rowspan: number];
 
@@ -153,9 +154,10 @@ describe("htmlTable", () => {
 
   it("stops placing a table once it covers more cells than allowed, giving its size so far without cells", () => {
     const rows = Array.from({ length: 3000 }, () => `<tr><td rowspan="65534">x</td></tr>`).join("");
-    const started = performance.now();
-    const table = htmlTable(`<table>${rows}</table>`, 1000);
-    assert.equal(performance.now() - started < QUICK_MS, true);
+    const html = `<table>${rows}</table>`;
+    // Placing stops at the first row; going on, each row would pass over every column the rows above cover.
+    const { meter } = workBudget(READS_PER_CHARACTER * html.length);
+    const table = htmlTable(html, 1000, meter);
     assert.deepEqual(table?.cells, []);
     assert.equal((table?.width ?? 0) * (table?.height ?? 0) > 1000, true);
     assert.equal(htmlTable("<table><tr><td>a</td><td>b</td></tr></table>", 2)?.cells.length, 2);
@@ -275,15 +277,12 @@ describe("styleText", () => {
     });
   });
 
-  // The time is asserted, as a test's timeout cannot stop code that never yields.
   it("stays linear over style tags and quotes that never close", () => {
     const REPEATS = 100_000;
-    const TIME_LIMIT_MS = 5000;
-    const started = performance.now();
     ["<style>", "<style ", '<style a="', "<!--<style>", "<a ", "<!a"].forEach((unit) => {
-      assert.equal(styleText(unit.repeat(REPEATS)), "", unit);
-      assert.equal(htmlTable(unit.repeat(REPEATS)), null, unit);
+      const text = unit.repeat(REPEATS);
+      assert.equal(styleText(text, workBudget(READS_PER_CHARACTER * text.length).meter), "", unit);
+      assert.equal(htmlTable(text, Number.POSITIVE_INFINITY, workBudget(READS_PER_CHARACTER * text.length).meter), null, unit);
     });
-    assert.ok(performance.now() - started < TIME_LIMIT_MS, `took ${performance.now() - started} ms`);
   });
 });
