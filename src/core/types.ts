@@ -169,6 +169,7 @@ export type SpreadsheetEdit =
   | { op: "set"; cell: string; v?: SpreadsheetCellValue; f?: string; s?: unknown }
   | { op: "setRows"; cell: string; rows: SpreadsheetEditCell[][] }
   | { op: "clear"; range: string }
+  | { op: "fill"; from: string; range: string }
   | { op: "appendRows"; sheet: string; rows: SpreadsheetEditCell[][] }
   | { op: "addSheet"; name: string; rows?: SpreadsheetEditCell[][] }
   | { op: "renameSheet"; sheet: string; name: string }

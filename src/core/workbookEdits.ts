@@ -12,6 +12,7 @@ import { arrayClearProblem, arrayWriteProblem, withArrayFormulasCleared } from "
 import { sheetNameProblem } from "./sheetNameRules";
 import { cutText } from "./cutText";
 import { withAxisChange } from "./axisEdit";
+import { fillProblem, filledCells } from "./fillEdit";
 import { axisRangeOf } from "./axisRange";
 import { formulasRewritten, movedArea, movedPlace } from "./axisEditTracking";
 import { indexToColumn } from "../engine/parser";
@@ -144,23 +145,45 @@ function writeConflict(state: EditState, place: TrackedPlace, edit: number): str
 const insideArea = (area: CellArea, { row, col }: { row: number; col: number }): boolean =>
   area.top <= row && row <= area.bottom && area.left <= col && col <= area.right;
 
-/** Writes `rows` with its top-left at `row`, `col` of the tracked sheet; the problems it found instead. */
-function writeRows(state: EditState, tracked: TrackedSheet, at: { row: number; col: number }, rows: RowsWrite, edit: number): string[] {
-  const writes = rows.flatMap((cells, rowOffset) =>
-    cells.flatMap((write, colOffset) => (write === null ? [] : [{ place: { id: tracked.id, row: at.row + rowOffset, col: at.col + colOffset }, write }])),
-  );
-  const problems = writes.flatMap(({ place, write }) => {
-    const arrayProblem = arrayWriteProblem(tracked.sheet.arrayFormulas, place.row, place.col, write);
+/** One cell a write edit puts on a tracked sheet: what was asked of it, and the cell it becomes from the one there. */
+interface PlannedWrite {
+  place: TrackedPlace;
+  asked: CellWrite;
+  cellAfter: (existing: StorableCell | undefined) => StorableCell;
+}
+
+/** Makes the writes, all or none: the problems they would cause instead, each a part of an array formula or a conflict. */
+function writePlanned(state: EditState, tracked: TrackedSheet, writes: readonly PlannedWrite[], edit: number): string[] {
+  const problems = writes.flatMap(({ place, asked }) => {
+    const arrayProblem = arrayWriteProblem(tracked.sheet.arrayFormulas, place.row, place.col, asked);
     const placed = arrayProblem === null ? null : `${cellName(tracked.sheet.name, place.row, place.col, "")}: ${arrayProblem}`;
     return placed ?? writeConflict(state, place, edit) ?? [];
   });
   if (problems.length > 0) return problems;
-  writes.forEach(({ place, write }) => {
+  writes.forEach(({ place, cellAfter }) => {
     const cells = rowReaching(tracked.sheet, place.row, place.col);
-    cells[place.col] = writtenCell(cells[place.col], write);
+    cells[place.col] = cellAfter(cells[place.col]);
     state.writes.set(placeKey(place), { place, edit });
   });
   return [];
+}
+
+/** Writes `rows` with its top-left at `row`, `col` of the tracked sheet; the problems it found instead. */
+function writeRows(state: EditState, tracked: TrackedSheet, at: { row: number; col: number }, rows: RowsWrite, edit: number): string[] {
+  const writes = rows.flatMap((cells, rowOffset) =>
+    cells.flatMap((write, colOffset) =>
+      write === null
+        ? []
+        : [
+            {
+              place: { id: tracked.id, row: at.row + rowOffset, col: at.col + colOffset },
+              asked: write,
+              cellAfter: (existing: StorableCell | undefined) => writtenCell(existing, write),
+            },
+          ],
+    ),
+  );
+  return writePlanned(state, tracked, writes, edit);
 }
 
 /** The widest row of a block, and its height. */
@@ -183,6 +206,24 @@ function applyWriteAt(state: EditState, cell: string, rows: RowsWrite, edit: num
   if (area.top !== area.bottom || area.left !== area.right) return [`"${cutText(cell)}" is a range; name the one cell the rows start at`];
   if (!blockOnGrid(area.top, area.left, rows)) return [`the rows written from "${cutText(cell)}" run past Excel's grid`];
   return writeRows(state, tracked, { row: area.top, col: area.left }, rows, edit);
+}
+
+/** A fill: the `from` block copied across `range` (fillEdit.ts), each copy replacing the cell it lands on. */
+function applyFill(state: EditState, from: string, range: string, edit: number): string[] {
+  const [source, target] = [areaNamed(state, from), areaNamed(state, range)];
+  if (typeof source === "string" || typeof target === "string") return [source, target].filter((named): named is string => typeof named === "string");
+  const problem = fillProblem(source.area, target.area);
+  if (problem !== null) return [problem];
+  const plan = { from: source.area, range: target.area, sameSheet: source.tracked === target.tracked };
+  const cells = filledCells({ ...plan, source: source.tracked.sheet.data, target: target.tracked.sheet.data });
+  const writes = cells.map(({ row, col, cell }) => ({
+    place: { id: target.tracked.id, row, col },
+    asked: { v: cellValueOf(cell) ?? "" },
+    cellAfter: () => cell,
+  }));
+  const problems = writePlanned(state, target.tracked, writes, edit);
+  if (problems.length === 0) state.changes.push(`filled ${areaName(target.area, "")} from ${areaName(source.area, "")}`);
+  return problems;
 }
 
 /** The row below the last one holding a value, where appended rows start. */
@@ -369,6 +410,7 @@ function applyEdit(state: EditState, edit: WorkbookEdit, index: number): string[
     if (edit.op === "set") return applyWriteAt(state, edit.cell, [[edit.write]], index);
     if (edit.op === "setRows") return applyWriteAt(state, edit.cell, edit.rows, index);
     if (edit.op === "clear") return applyClear(state, edit.range, index);
+    if (edit.op === "fill") return applyFill(state, edit.from, edit.range, index);
     if (edit.op === "appendRows") return applyAppend(state, edit.sheet, edit.rows, index);
     if (edit.op === "addSheet") return applyAddSheet(state, edit.name, edit.rows, index);
     if (edit.op === "renameSheet") return applyRename(state, edit.sheet, edit.name, index);
