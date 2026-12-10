@@ -35,6 +35,20 @@ describe("nodesOnLoops", () => {
     );
   });
 
+  it("asks for each node's next nodes once, so they need not be held for the whole walk", () => {
+    const next = [[1, 2], [2, 0], [0], [3]];
+    const asked: number[] = [];
+    const looped = nodesOnLoops(next.length, (node) => {
+      asked.push(node);
+      return next[node] ?? [];
+    });
+    assert.deepEqual(looped, new Set([0, 1, 2, 3]));
+    assert.deepEqual(
+      asked.toSorted((a, b) => a - b),
+      [0, 1, 2, 3],
+    );
+  });
+
   it("walks a chain far longer than the call stack allows recursion for", () => {
     const LENGTH = 200_000;
     const looped = nodesOnLoops(LENGTH, (node) => [(node + 1) % LENGTH]);

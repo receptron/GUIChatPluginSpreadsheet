@@ -42,21 +42,31 @@ interface Walk {
   low: Map<number, number>;
   stack: number[];
   onStack: Set<number>;
+  readsItself: Set<number>;
   looped: Set<number>;
 }
 
-const visit = (walk: Walk, node: number): void => {
+/** A node being walked: its next nodes, asked for once, and the next of them to look at. */
+interface Frame {
+  node: number;
+  targets: readonly number[];
+  edge: number;
+}
+
+/** Numbers `node` and opens its frame. */
+function visit(walk: Walk, node: number): Frame {
   walk.index.set(node, walk.index.size);
   walk.low.set(node, walk.index.size - 1);
   walk.stack.push(node);
   walk.onStack.add(node);
-};
+  return { node, targets: walk.next(node), edge: 0 };
+}
 
 /** Pops the component `root` heads; keeps its nodes when it is a loop: more than one node, or one reading itself. */
 function closeComponent(walk: Walk, root: number): void {
   const component = walk.stack.splice(walk.stack.lastIndexOf(root));
   component.forEach((node) => walk.onStack.delete(node));
-  if (component.length > 1 || walk.next(root).includes(root)) component.forEach((node) => walk.looped.add(node));
+  if (component.length > 1 || walk.readsItself.has(root)) component.forEach((node) => walk.looped.add(node));
 }
 
 const lower = (walk: Walk, node: number, value: number | undefined): void => {
@@ -64,36 +74,32 @@ const lower = (walk: Walk, node: number, value: number | undefined): void => {
 };
 
 /** Takes the frame's next edge: into a node not yet seen, or lowering the node's link to one on the stack; false when none is left. */
-function followEdge(walk: Walk, frames: [number, number][], frame: [number, number]): boolean {
-  const [node, edge] = frame;
-  const target = walk.next(node)[edge];
+function followEdge(walk: Walk, frames: Frame[], frame: Frame): boolean {
+  const target = frame.targets[frame.edge];
   if (target === undefined) return false;
-  frame[1] = edge + 1;
-  if (!walk.index.has(target)) {
-    visit(walk, target);
-    frames.push([target, 0]);
-  } else if (walk.onStack.has(target)) lower(walk, node, walk.index.get(target));
+  frame.edge += 1;
+  if (target === frame.node) walk.readsItself.add(target);
+  if (!walk.index.has(target)) frames.push(visit(walk, target));
+  else if (walk.onStack.has(target)) lower(walk, frame.node, walk.index.get(target));
   return true;
 }
 
-/** Walks from `start` depth first with an explicit stack of (node, next edge to look at). */
+/** Walks from `start` depth first with an explicit stack of frames; only the frames on it hold their next nodes. */
 function strongConnect(walk: Walk, start: number): void {
-  visit(walk, start);
-  const frames: [number, number][] = [[start, 0]];
+  const frames: Frame[] = [visit(walk, start)];
   while (frames.length > 0) {
-    const frame = frames.at(-1) ?? [start, 0];
-    if (followEdge(walk, frames, frame)) continue;
+    const frame = frames.at(-1);
+    if (frame === undefined || followEdge(walk, frames, frame)) continue;
     frames.pop();
-    const node = frame[0];
     const parent = frames.at(-1);
-    if (parent !== undefined) lower(walk, parent[0], walk.low.get(node));
-    if (walk.low.get(node) === walk.index.get(node)) closeComponent(walk, node);
+    if (parent !== undefined) lower(walk, parent.node, walk.low.get(frame.node));
+    if (walk.low.get(frame.node) === walk.index.get(frame.node)) closeComponent(walk, frame.node);
   }
 }
 
 /** The nodes `0 .. count-1` that lie on a loop of `next`. */
 export function nodesOnLoops(count: number, next: (node: number) => readonly number[]): Set<number> {
-  const walk: Walk = { next, index: new Map(), low: new Map(), stack: [], onStack: new Set(), looped: new Set() };
+  const walk: Walk = { next, index: new Map(), low: new Map(), stack: [], onStack: new Set(), readsItself: new Set(), looped: new Set() };
   Array.from({ length: count }, (_, node) => node).forEach((node) => {
     if (!walk.index.has(node)) strongConnect(walk, node);
   });

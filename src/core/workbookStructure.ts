@@ -46,15 +46,17 @@ function resultCells(workbook: Workbook, cell: Place): Place[] {
   }));
 }
 
-/** Each formula cell's readers among the formula cells, by the formula's position in `formulas`. */
-function formulaGraph(workbook: Workbook): { formulas: FormulaCell[]; readers: number[][]; readersOf: (place: Place) => FormulaCell[] } {
+/** The formula cells and, asked for one at a time, each one's readers among them by position in `formulas`. */
+function formulaGraph(workbook: Workbook): { formulas: FormulaCell[]; readersAt: (index: number) => number[]; readersOf: (place: Place) => FormulaCell[] } {
   const { formulas, readersOf } = formulaReaders(workbook);
   const position = new Map(formulas.map((cell, index) => [keyOf(cell), index]));
-  const readers = formulas.map((cell) => {
+  const readersAt = (index: number): number[] => {
+    const cell = formulas[index];
+    if (cell === undefined) return [];
     const found = resultCells(workbook, cell).flatMap((place) => readersOf(place).map((reader) => position.get(keyOf(reader)) ?? -1));
-    return [...new Set(found)].filter((index) => index >= 0).toSorted((a, b) => a - b);
-  });
-  return { formulas, readers, readersOf };
+    return [...new Set(found)].filter((reader) => reader >= 0).toSorted((a, b) => a - b);
+  };
+  return { formulas, readersAt, readersOf };
 }
 
 /** For each ordered pair of sheets, how many formulas on one name the other. */
@@ -102,10 +104,10 @@ function sheetStructure(workbook: Workbook, sheet: number, readBy: (place: Place
 
 /** The structure of the sheets `sheets` (indices), with the links and loops of the whole workbook. */
 export function workbookStructure(workbook: Workbook, sheets: readonly number[]): WorkbookStructure {
-  const { formulas, readers, readersOf } = formulaGraph(workbook);
-  const formulaRead = new Map(formulas.map((cell, index) => [keyOf(cell), (readers[index] ?? []).some((reader) => reader !== index)]));
+  const { formulas, readersAt, readersOf } = formulaGraph(workbook);
+  const formulaRead = new Map(formulas.map((cell, index) => [keyOf(cell), readersAt(index).some((reader) => reader !== index)]));
   const links = sheetLinks(workbook, formulas);
-  const loops = nodesOnLoops(formulas.length, (index) => readers[index] ?? []);
+  const loops = nodesOnLoops(formulas.length, readersAt);
   const looped = formulas.filter((_, index) => loops.has(index)).map(({ sheet, row, col }) => ({ sheet, row, col }));
   return {
     sheets: sheets.map((sheet) => sheetStructure(workbook, sheet, readersOf, formulaRead)),
