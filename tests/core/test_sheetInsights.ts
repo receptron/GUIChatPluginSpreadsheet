@@ -91,7 +91,7 @@ describe("insightsNote", () => {
     assert.match(note, /- Sheet "S": 9 tests, adjusted together\./);
     assert.match(
       note,
-      /Correlations, largest first: "visits" and "sales": r 0\.995 \(Spearman 0\.993\), p 1\.86e-11, adjusted 1\.67e-10, n 12, significant; "ads" and "sales": r 0\.965/,
+      /Correlations, largest first: "visits" and "sales": r 0\.995 \(Spearman 0\.993, p 1\.30e-10\), p 1\.86e-11, adjusted 1\.67e-10, n 12, significant; "ads" and "sales": r 0\.965/,
     );
     assert.match(note, /"sales": no clear trend \(slope 0\.619 per day, r² 0\.145, p 0\.222, adjusted 0\.445, n 12\)/);
     assert.match(note, /"sales" by "region": means East 170, West 178, North 108; F 7\.88, p 0\.0105, adjusted 0\.0527, n 12, not significant/);

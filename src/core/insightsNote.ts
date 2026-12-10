@@ -33,9 +33,9 @@ const testText = (p: number, adjusted: number, n: number): string => `p ${pText(
 /** A column's name: its header in quotes. */
 const named = (insights: SheetInsights, col: number): string => `"${cut(insights.headers.get(col) ?? "")}"`;
 
-function correlationText(insights: SheetInsights, { first, second, r, rho, p, adjusted, n }: Correlation): string {
+function correlationText(insights: SheetInsights, { first, second, r, rho, rhoP, p, adjusted, n }: Correlation): string {
   const pair = `${named(insights, first)} and ${named(insights, second)}`;
-  return `${pair}: r ${short(r)} (Spearman ${short(rho)}), ${testText(p, adjusted, n)}, ${verdict(adjusted, "not significant")}`;
+  return `${pair}: r ${short(r)} (Spearman ${short(rho)}, p ${pText(rhoP)}), ${testText(p, adjusted, n)}, ${verdict(adjusted, "not significant")}`;
 }
 
 function trendText(insights: SheetInsights, { col, slopePerDay, rSquared, p, adjusted, n }: Trend): string {
