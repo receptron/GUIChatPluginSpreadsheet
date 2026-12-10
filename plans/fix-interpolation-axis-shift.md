@@ -1,4 +1,4 @@
-# fix: SPLINE and INTERP shift x alone when known y cannot be shifted exactly (#1437)
+# fix: SPLINE and INTERP shift known points near 1 when known y cannot be shifted exactly (#1437)
 
 ## Problem
 
@@ -10,19 +10,21 @@ cubic terms underflow, and the answer is far off (a sign flip under natural ends
 
 ## Rule
 
-Shift each axis on its own merits: x whenever its shift is exact, y whenever its shift is exact. Where x
-is shifted alone and the answer on those points is not finite, answer on the points as written, since y
-far above 1 over widths near 1 can pass the largest number where the widths as written keep it in range;
-such an answer is then exactly what main answered. Where x's shift would lose a value, both stay as
-written as before: y shifted alone over x far from 1 can make the curvature underflow without notice.
+Whenever x's shift is exact, shift x and shift y by its own power of two even where that loses digits of a
+tiny known y: the digits lost lie below the largest |y| times the smallest number, far below the rounding
+of any step at that size. A known x answers its known y as written where the shift lost digits of a y.
+Where x's shift would lose a value, both stay as written, as before.
+
+A first version shifted x alone and fell back to the points as written when the answer was not finite;
+review found inputs where x near 1 with y far above 1 left a finite answer far off (cancellation in the
+cubic terms), and shifting y too answers them close to exact, so the fallback went.
 
 ## Widening the view
 
-INTERP shares the shift, so it follows the same rule (its line has no cubic term; its answers on
-ordinary data are unchanged). No other function uses `shiftedNearOne`.
-
-Left out: known y within a small factor of the largest number together with a subnormal y still pass
-the largest number on either path; that needs y shifted with a loss confined to the tiny values.
+INTERP shares the shift. Its line depends only on x's two neighbours, so it now shifts just that pair (as
+INTERPOLATE does since #1375): a y shift taken from a far value would push a segment of small values
+below the smallest number. Outside the known x it answers the end y as written. Its answers where every
+value shifts exactly are unchanged.
 
 ## Verification
 
