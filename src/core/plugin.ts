@@ -31,6 +31,9 @@ import { scenarioSummaries, scenarioSummariesNote, type ScenarioSummaryRequest }
 import { scenarioProblems, scenarioProblemsNote } from "./scenarioProblems";
 import { askedProfile, type ProfileRequest } from "./profileRequest";
 import { askedStructure } from "./structureRequest";
+import { askedInsights } from "./insightsRequest";
+import { insightsNote } from "./insightsNote";
+import { sheetInsights } from "./sheetInsights";
 import { workbookStructure } from "./workbookStructure";
 import { workbookStructureNote } from "./workbookStructureNote";
 import { askedSheets, requestedSheets, type SheetsRequest } from "./sheetsRequest";
@@ -108,6 +111,8 @@ interface AskedCells {
   audit: SheetsRequest;
   /** Sheets whose structure to give; null for none. */
   structure: SheetsRequest;
+  /** Sheets whose insights to give; null for none. */
+  insights: SheetsRequest;
   /** A line for each part of what was asked that could not be read. */
   problems: string[];
 }
@@ -118,9 +123,10 @@ function askedOf(args: Omit<SpreadsheetArgs, "title" | "sheets">): AskedCells {
   const [sensitivity, solve, profile] = [askedSensitivities(args.sensitivity), askedSolves(args.solve), askedProfile(args.profile)];
   const [scenarioSummary, precedents] = [askedScenarioSummaries(args.scenarioSummary), askedCells("precedents", args.precedents)];
   const [tornado, audit, structure] = [askedTornadoes(args.tornado), askedSheets("audit", args.audit), askedStructure(args.structure)];
+  const insights = askedInsights(args.insights);
   const problems = [explain, dependents, precedents, goalSeek, sensitivity, scenarioSummary, solve, tornado]
     .flatMap((asked) => asked.problems)
-    .concat(profile.problems, audit.problems, structure.problems);
+    .concat(profile.problems, audit.problems, structure.problems, insights.problems);
   return {
     explain: explain.requests,
     dependents: dependents.requests,
@@ -133,6 +139,7 @@ function askedOf(args: Omit<SpreadsheetArgs, "title" | "sheets">): AskedCells {
     profile: profile.request,
     audit: audit.request,
     structure: structure.request,
+    insights: insights.request,
     problems,
   };
 }
@@ -143,6 +150,18 @@ function structureNote(sheets: SpreadsheetSheet[], request: SheetsRequest, funct
   const workbook = calculatedWorkbook(sheets, functions);
   const { indices, unknownSheets } = requestedSheets(workbook, request);
   return workbookStructureNote(workbook, indices.length === 0 ? null : workbookStructure(workbook, indices), unknownSheets);
+}
+
+/** The insights of the sheets asked for, or "" when none were asked for. */
+function sheetInsightsNote(sheets: SpreadsheetSheet[], request: SheetsRequest, functions: CustomFunctionSet): string {
+  if (request === null) return "";
+  const workbook = calculatedWorkbook(sheets, functions);
+  const { indices, unknownSheets } = requestedSheets(workbook, request);
+  return insightsNote(
+    workbook,
+    indices.map((sheet) => sheetInsights(workbook, sheet)),
+    unknownSheets,
+  );
 }
 
 /** The data profile of the sheets asked for, or "" when none was asked for. */
@@ -212,7 +231,8 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
       solves +
       tornadoes +
       profileNote(sheets, asked.profile, functions) +
-      structureNote(sheets, asked.structure, functions)
+      structureNote(sheets, asked.structure, functions) +
+      sheetInsightsNote(sheets, asked.insights, functions)
     );
   } finally {
     functions.dispose();

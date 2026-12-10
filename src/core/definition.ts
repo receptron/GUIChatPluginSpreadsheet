@@ -430,6 +430,11 @@ export const TOOL_DEFINITION: ToolDefinition = {
         description:
           "Optional. true, or a list of sheet names: the reply then gives the structure of every sheet, or of those named, as Excel's Spreadsheet Inquire does. Each non-blank cell is an input (a value some formula reads, with its note), a calculation (a formula another formula reads), an output (a formula no formula reads: the results a reader looks at), an unused constant (a number no formula reads) or a label (text no formula reads), written as ranges. Also: for each pair of sheets, how many formulas on one read the other, and an order of the sheets from inputs to outputs when the links allow one; formula cells on a circular reference; and formulas calling INDIRECT or OFFSET, whose reads are known only when calculated. Use it first on a workbook someone else built. The workbook is not changed.",
       },
+      insights: {
+        oneOf: [{ type: "boolean" }, { type: "array", items: { type: "string" } }],
+        description:
+          "Optional. true, or a list of sheet names: the reply then tests the relationships in each sheet's table (a header row naming its columns, as profile reads it), as Excel's Analyze Data suggests them but with their statistics: the strongest Pearson correlations between number columns, with Spearman's beside them; each number column's least-squares trend per day over the first date column, with its r²; and, for each text column with a few levels, the number columns whose means differ across them (one-way ANOVA, with the group means). Each gives its p and n, and every p is adjusted by Holm's method for how many tests the sheet ran, so a pattern found by chance is not reported as significant. Constant columns, id-like text columns and pairs where one column's formulas read the other are left out and named. Use it to find what to report from data, then check a finding with CORREL.TEST or ANOVA.TEST in the sheet. The workbook is not changed.",
+      },
     },
     required: ["title"],
   },

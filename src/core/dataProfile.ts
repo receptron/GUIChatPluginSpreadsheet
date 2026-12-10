@@ -176,6 +176,31 @@ function duplicateRowProblems(place: Place, range: UsedRange, firstDataRow: numb
   return duplicateRowGroups(rows.map(valuesOf)).map((group) => `${rowsText(group.map((index) => (rows[index] ?? 0) + 1))} hold the same values`);
 }
 
+/** A column of a sheet's table: its header (null without a header row), its data rows and their cells. */
+export interface TableColumn {
+  col: number;
+  header: string | null;
+  rows: number[];
+  cells: ProfiledCell[];
+}
+
+/** The table `profile` reads on a sheet: its used range's columns, row 1 as a header when it reads as one;
+ *  null for a sheet with nothing in it. */
+export function sheetTable(workbook: Workbook, sheet: number): { hasHeader: boolean; columns: TableColumn[] } | null {
+  const place = { workbook, sheet };
+  const range = usedRange(place);
+  if (range === null) return null;
+  const hasHeader = hasHeaderRow(place, range);
+  const rows = rowsBelow(range, hasHeader ? range.top + 1 : range.top);
+  const columns = columnsOf(range).map((col) => ({
+    col,
+    header: hasHeader ? headerText(place, range.top, col) : null,
+    rows,
+    cells: rows.map((row) => profiledCell(place, row, col)),
+  }));
+  return { hasHeader, columns };
+}
+
 const emptySheet = (name: string): SheetProfile => ({ name, range: null, hasHeader: false, dataRows: 0, columns: [], moreColumns: 0, problems: [] });
 
 function sheetProfile(place: Place): SheetProfile {
