@@ -387,6 +387,11 @@ export const TOOL_DEFINITION: ToolDefinition = {
               type: "boolean",
               description: "Default true, as in Excel: a changing cell with no lower bound of its own (cell >= …, cell = …, bin) must be 0 or more.",
             },
+            sensitivity: {
+              type: "boolean",
+              description:
+                "Default false. When true and the model is linear with goal max or min and no int or bin cells, the reply adds Excel's Answer and Sensitivity report figures: each constraint row binding or its slack, its shadow price (the objective's change per unit its right side rises), and each changing cell's reduced cost.",
+            },
           },
           required: ["objective", "goal", "changing"],
         },
