@@ -19,6 +19,7 @@ import {
   type SolveResult,
 } from "./solver/solveProblem";
 import { BRANCH_NODES } from "./solver/branchAndBound";
+import { sensitivityText, type RowAtOptimum } from "./solveSensitivityText";
 import type { SpreadsheetSheet } from "./types";
 
 /** How many solves one reply runs; the rest are counted. */
@@ -41,6 +42,8 @@ export interface SolveRequest {
   constraints?: string[];
   /** Whether a changing cell with no lower bound of its own must be 0 or more, as Excel's Solver does by default. */
   nonNegative?: boolean;
+  /** Whether the reply adds each constraint's slack and shadow price and each changing cell's reduced cost. */
+  sensitivity?: boolean;
 }
 
 /** A request whose cells were found in the workbook. */
@@ -132,16 +135,53 @@ function objectiveMiss(workbook: Workbook, located: LocatedSolve, actual: number
   return [`${fullName(workbook, located.objective)} is ${actual}, not the ${result.predicted} a linear model gives`];
 }
 
-/** The objective's value at the values found as the workbook calculates it, and a phrase for each thing that does not hold there. */
-function checkAt(workbook: Workbook, located: LocatedSolve, result: SolveFound): { objective: unknown; broken: string[] } {
+/** The model at the values found as the workbook calculates it: the objective, each row's sides, and a phrase for each thing that does not hold. */
+interface CheckedAt {
+  objective: unknown;
+  sides: { left: number; right: number }[];
+  broken: string[];
+}
+
+function checkAt(workbook: Workbook, located: LocatedSolve, result: SolveFound): CheckedAt {
   const values = valuesAfter(workbook, written(located, result.x), modelCells(located));
-  if (!allNumbers(values)) return { objective: values[0], broken: ["a cell the model reads is not a number there"] };
+  if (!allNumbers(values)) return { objective: values[0], sides: [], broken: ["a cell the model reads is not a number there"] };
   const sides = sidesOf(located.rows, values);
   const broken = located.rows.flatMap((row, index) => {
     const side = sides[index];
     return side && !meets(row.op, side) ? [`${fullName(workbook, row.left)} is ${side.left}, not ${row.op} ${side.right}`] : [];
   });
-  return { objective: values[0], broken: [...objectiveMiss(workbook, located, values[0] ?? Number.NaN, result), ...broken] };
+  return { objective: values[0], sides, broken: [...objectiveMiss(workbook, located, values[0] ?? Number.NaN, result), ...broken] };
+}
+
+/** `Model!E1 <= 100` or `Model!E1 <= Model!F1`: a row as the report names it. */
+const rowWritten = (workbook: Workbook, row: ConstraintRow): string =>
+  `${fullName(workbook, row.left)} ${row.op} ${"cell" in row.right ? fullName(workbook, row.right.cell) : row.right.number}`;
+
+/** How close a row's sides must be, relative to their size, to count as binding: the workbook's rounding only, far inside
+ *  the feasibility tolerance, so a row with a small slack is reported with it. */
+const BINDING_TOLERANCE = 1e-9;
+const isBinding = (side: { left: number; right: number }): boolean => Math.abs(side.left - side.right) <= BINDING_TOLERANCE * sizeOf(side.left, side.right);
+/** A row's slack, to the significant digits its sides carry: the rounding of their subtraction (1.0000005 − 1) is not shown. */
+const SIDE_DIGITS = 12;
+function slackOf(side: { left: number; right: number }): number {
+  const gap = Math.abs(side.left - side.right);
+  if (gap === 0) return 0;
+  const lost = Math.floor(Math.log10(sizeOf(side.left, side.right) / gap));
+  return Number(gap.toPrecision(Math.max(1, SIDE_DIGITS - Math.max(0, lost))));
+}
+
+/** Each row at the values found: binding when its sides are equal within BINDING_TOLERANCE, else its slack. */
+const rowsAtOptimum = (workbook: Workbook, located: LocatedSolve, sides: CheckedAt["sides"]): RowAtOptimum[] =>
+  located.rows.map((row, index) => {
+    const side = sides[index] ?? { left: Number.NaN, right: Number.NaN };
+    return { written: rowWritten(workbook, row), binding: row.op === "=" || isBinding(side), slack: slackOf(side) };
+  });
+
+/** The sensitivity sentence with a space before it, when the request asked for one; else "". */
+function sensitivityPart(workbook: Workbook, located: LocatedSolve, request: SolveRequest, result: SolveFound, sides: CheckedAt["sides"]): string {
+  if (request.sensitivity !== true) return "";
+  const changing = located.changing.map((cell) => fullName(workbook, cell));
+  return ` ${sensitivityText(rowsAtOptimum(workbook, located, sides), changing, result.kind === "optimal" ? result.sensitivity : "not linear")}`;
 }
 
 /** `maximise Model!D1 by changing Inputs!B1:B3`, as the request put it. */
@@ -168,7 +208,8 @@ function foundText(workbook: Workbook, located: LocatedSolve, request: SolveRequ
     return `${headOf(workbook, located, request)}: no solution confirmed. The search gave ${values}, but calculated there the workbook does not hold to it: ${check.broken.join("; ")}.${result.kind === "optimal" ? " The model may not be linear everywhere." : ""} ${tail}`;
   }
   const how = METHOD_TEXT[result.kind](located.whole.some(Boolean) || located.binary.some(Boolean));
-  return `${headOf(workbook, located, request)}: ${how}. ${values}; ${objective}. Every constraint is met. ${tail}`;
+  const report = sensitivityPart(workbook, located, request, result, check.sides);
+  return `${headOf(workbook, located, request)}: ${how}. ${values}; ${objective}. Every constraint is met.${report} ${tail}`;
 }
 
 type NotFound = Exclude<SolveResult, SolveFound>;

@@ -235,7 +235,7 @@ describe("askedSolves", () => {
   it("asks for nothing when the field is absent or null, and reads well-formed entries with only the fields a solve uses", () => {
     assert.deepEqual(askedSolves(undefined), NOTHING);
     assert.deepEqual(askedSolves(null), NOTHING);
-    const full = { ...request, goal: "value", value: 5, constraints: ["D1 <= 3"], nonNegative: false };
+    const full = { ...request, goal: "value", value: 5, constraints: ["D1 <= 3"], nonNegative: false, sensitivity: true };
     assert.deepEqual(askedSolves([{ ...full, extra: 1 }, request]), { requests: [full, request], problems: [] });
   });
 
@@ -251,12 +251,12 @@ describe("askedSolves", () => {
     const changing: unknown[] = ["A1"];
     changing[2] = "A3";
     const asked = askedSolves([
-      { objective: 4, goal: "maximise", value: "5", changing: "A1", constraints: "D1 <= 3", nonNegative: "yes" },
+      { objective: 4, goal: "maximise", value: "5", changing: "A1", constraints: "D1 <= 3", nonNegative: "yes", sensitivity: 1 },
       { ...request, changing, constraints: [1] },
     ]);
     assert.deepEqual(asked.requests, []);
     assert.deepEqual(asked.problems, [
-      'solve entry 1: "objective" is the number 4, not a cell name; "goal" is the text "maximise", not "max", "min" or "value"; "value" is the text "5", not a finite number; "changing" is the text "A1", not a list of cells or ranges; "constraints" is the text "D1 <= 3", not a list of texts; "nonNegative" is the text "yes", not true or false.',
+      'solve entry 1: "objective" is the number 4, not a cell name; "goal" is the text "maximise", not "max", "min" or "value"; "value" is the text "5", not a finite number; "changing" is the text "A1", not a list of cells or ranges; "constraints" is the text "D1 <= 3", not a list of texts; "nonNegative" is the text "yes", not true or false; "sensitivity" is the number 1, not true or false.',
       'solve entry 2: "changing" is a list, not a list of cells or ranges; "constraints" is a list, not a list of texts.',
     ]);
   });

@@ -11,6 +11,10 @@ in Model!B1, B2, ...) and compares the solver's answer against.
 - Linear cases: scipy.optimize.linprog (method "highs") or, with whole-number variables,
   scipy.optimize.milp. Their status is optimal, infeasible or unbounded; milp's status 4 (HiGHS
   cannot tell infeasible from unbounded) is settled by solving the relaxation with linprog.
+  A continuous linear optimum also records Excel's Sensitivity Report figures from linprog's
+  marginals: each constraint's shadow price (the objective's change per unit its right side rises)
+  and each variable's reduced cost, in the objective's own units, and whether they are unique (the
+  optimum is not degenerate: no more constraints and bounds hold with equality than there are variables).
 - Nonlinear cases: scipy.optimize.minimize (method "SLSQP") from the same start, a local optimum.
 
 A formula is written once, with {i} for variable i: in the workbook it becomes Inputs!A(i+1), in
@@ -29,6 +33,9 @@ from scipy.optimize import LinearConstraint, Bounds, linprog, milp, minimize
 
 SEED = 1092
 RANDOM_LINEAR_CASES = 40
+PRICED_SEED = 1488
+RANDOM_PRICED_CASES = 40  # optimal ones kept; drawn programs with no optimum are skipped
+ACTIVE = 1e-9
 FEASIBILITY = 1e-6
 OUT = Path(__file__).resolve().parents[1] / "core" / "fixtures" / "solver-reference.json"
 
@@ -71,11 +78,26 @@ def linear_case(name, goal, n, objective, constraints, whole=(), binary=(), non_
         if res.status == 4:
             relaxed = relaxation(sign * np.array(c), a, low, high, lower, upper)
             status = "unbounded" if relaxed == 3 else "infeasible"
+        prices = None
     else:
         res = linprog_of(sign * np.array(c), a, low, high, lower, upper)
         command = 'scipy.optimize.linprog(method="highs")'
         status = {0: "optimal", 2: "infeasible", 3: "unbounded"}[res.status]
+        prices = prices_of(res, sign, [op for _, op, _ in rows], a, [rhs for _, _, rhs in rows], non_negative) if status == "optimal" else None
     add(name, "linear", goal, n, [0] * n, objective, constraints, whole, binary, non_negative, command, status, res)
+    if prices is not None:
+        cases[-1].update(prices)
+
+
+def prices_of(res, sign, ops, a, rhs, non_negative):
+    """Excel's shadow prices and reduced costs from linprog's marginals, which are for the minimised sign * objective.
+    The rows go to linprog in order: an equality to A_eq, a <= row to A_ub as it is, a >= row to A_ub negated."""
+    ub, eq = iter(res.ineqlin.marginals), iter(res.eqlin.marginals)
+    shadow = [float(sign * (next(eq) if op == "=" else next(ub) if op == "<=" else -next(ub))) for op in ops]
+    reduced = [float(sign * m) for m in res.lower.marginals] if non_negative else [0.0] * len(res.x)
+    gaps = [abs(float(np.dot(row, res.x)) - b) for row, b in zip(a, rhs)]
+    active = sum(1 for op, gap in zip(ops, gaps) if op == "=" or gap <= ACTIVE) + (sum(1 for v in res.x if abs(v) <= ACTIVE) if non_negative else 0)
+    return {"shadowPrices": shadow, "reducedCosts": reduced, "pricesUnique": active <= len(res.x)}
 
 
 def linprog_of(c, a, low, high, lower, upper):
@@ -165,6 +187,18 @@ for index in range(RANDOM_LINEAR_CASES):
     constraints = [(linear_formula([rng.randint(-3, 6) for _ in range(n)]), rng.choice(["<=", "<=", ">=", "="]), rng.randint(-4, 30)) for _ in range(rng.randint(1, 4))]
     whole = tuple(i for i in range(n) if rng.random() < 0.3)
     linear_case(f"random linear {index + 1}", rng.choice(["max", "min"]), n, objective, constraints, whole=whole)
+
+priced = random.Random(PRICED_SEED)
+kept = 0
+while kept < RANDOM_PRICED_CASES:
+    n = priced.randint(2, 5)
+    objective = linear_formula([priced.randint(-5, 9) for _ in range(n)])
+    constraints = [(linear_formula([priced.randint(-3, 6) for _ in range(n)]), priced.choice(["<=", "<=", ">=", "="]), priced.randint(-4, 30)) for _ in range(priced.randint(1, 5))]
+    linear_case(f"random priced {kept + 1}", priced.choice(["max", "min"]), n, objective, constraints, non_negative=priced.random() < 0.8)
+    if cases[-1]["status"] == "optimal":
+        kept += 1
+    else:
+        cases.pop()
 
 OUT.parent.mkdir(parents=True, exist_ok=True)
 OUT.write_text(json.dumps(cases, indent=1) + "\n")
