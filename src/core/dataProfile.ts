@@ -6,6 +6,7 @@ import { writtenEntry } from "../engine/writtenEntry";
 import { indexToColumn } from "../engine/parser";
 import { cut } from "./explainText";
 import { columnProfile, type ColumnProfile, type ProfiledCell } from "./columnProfile";
+import { columnDirt } from "./columnDirt";
 import { duplicateRowGroups } from "./duplicateRows";
 import { ERROR_SAMPLES } from "./calculationErrors";
 import { calculatedAt, formulaIn, isBlankAt, isBlankStored, storedValue, type Workbook } from "./workbookCells";
@@ -27,6 +28,8 @@ export interface ProfiledColumn {
   /** Its header's text, "" for a blank one, or null when the sheet has no header row. */
   header: string | null;
   profile: ColumnProfile;
+  /** Its stray spaces, values written several ways, outliers, and numbers written as text. */
+  dirt: string[];
 }
 
 export interface SheetProfile {
@@ -38,7 +41,8 @@ export interface SheetProfile {
   columns: ProfiledColumn[];
   /** Columns of the range past PROFILE_COLUMNS, not profiled. */
   moreColumns: number;
-  /** Header names repeated, ignoring case, data columns under a blank header, and data rows holding the same values. */
+  /** Header names repeated, ignoring case, data columns under a blank header, data rows holding the same values,
+   *  and the dirt in the columns profiled. */
   problems: string[];
 }
 
@@ -126,8 +130,13 @@ const headerText = (place: Place, row: number, col: number): string => {
 
 function profiledColumn(place: Place, range: UsedRange, hasHeader: boolean, col: number): ProfiledColumn {
   const firstDataRow = hasHeader ? range.top + 1 : range.top;
-  const cells = rowsBelow(range, firstDataRow).map((row) => profiledCell(place, row, col));
-  return { col, header: hasHeader ? headerText(place, range.top, col) : null, profile: columnProfile(cells) };
+  const rows = rowsBelow(range, firstDataRow);
+  const cells = rows.map((row) => profiledCell(place, row, col));
+  const dirt = columnDirt(
+    col,
+    cells.map((cell, index) => ({ row: rows[index] ?? 0, cell })),
+  );
+  return { col, header: hasHeader ? headerText(place, range.top, col) : null, profile: columnProfile(cells), dirt };
 }
 
 /** Header names given twice or more, ignoring case and surrounding spaces, each once as first written. */
@@ -175,14 +184,19 @@ function sheetProfile(place: Place): SheetProfile {
   if (range === null) return emptySheet(name);
   const hasHeader = hasHeaderRow(place, range);
   const all = columnsOf(range);
+  const columns = all.slice(0, PROFILE_COLUMNS).map((col) => profiledColumn(place, range, hasHeader, col));
   return {
     name,
     range,
     hasHeader,
     dataRows: range.bottom - range.top + (hasHeader ? 0 : 1),
-    columns: all.slice(0, PROFILE_COLUMNS).map((col) => profiledColumn(place, range, hasHeader, col)),
+    columns,
     moreColumns: Math.max(0, all.length - PROFILE_COLUMNS),
-    problems: [...(hasHeader ? headerProblems(place, range) : []), ...duplicateRowProblems(place, range, hasHeader ? range.top + 1 : range.top)],
+    problems: [
+      ...(hasHeader ? headerProblems(place, range) : []),
+      ...duplicateRowProblems(place, range, hasHeader ? range.top + 1 : range.top),
+      ...columns.flatMap((column) => column.dirt),
+    ],
   };
 }
 
