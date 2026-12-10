@@ -1,7 +1,7 @@
 // Excel's "formulas referring to empty cells": a formula whose reference to one cell finds nothing
 // there, which reads as 0 or "" and quietly changes a result. Ranges are left out: a column summed
-// with blanks in it is ordinary. Excel leaves this rule off by default, so it is reported only when
-// asked for. Pure.
+// with blanks in it is ordinary. A sheet being built reads inputs not yet typed, so this is reported
+// only when asked for. Pure.
 
 import type { AuditCells } from "./auditCells";
 import { referencedAreas } from "./formulaAreas";

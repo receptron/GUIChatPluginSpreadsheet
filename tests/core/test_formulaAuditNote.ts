@@ -44,7 +44,7 @@ describe("the always-on formula audit note", () => {
     assert.equal(formulaAuditNote([{ sheet: "S", breaks: [], omitted: [], empty: [] }]), "");
   });
 
-  it("never names empty references, which Excel leaves off by default", async () => {
+  it("never names empty references unless audit asks for them", async () => {
     assert.equal(await reply([{ name: "S", data: [[{ v: "=A9+1" }]] }]), "Created spreadsheet: t");
   });
 

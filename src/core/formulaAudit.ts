@@ -16,7 +16,7 @@ export interface SheetAudit {
   sheet: string;
   breaks: PatternBreak[];
   omitted: OmittedCells[];
-  /** Empty only when the rule was not asked for, as Excel leaves it off by default. */
+  /** Empty when the rule was not asked for: a sheet being built reads inputs not yet typed. */
   empty: EmptyReference[];
 }
 
