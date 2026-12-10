@@ -113,6 +113,11 @@ describe("the inputs a result rests on", () => {
       traceOf(sheets, "B2"),
       "S!B2 = 2, spilled from =SEQUENCE(A1) in B1. It rests on 1 input(s): A1 = 2, read by B1. Through 1 formula cell(s): B1 = 1.",
     );
+    const blanks = [sheet("S", [[3, '=IF(SEQUENCE(A1),"","")']])];
+    assert.equal(
+      traceOf(blanks, "B2"),
+      'S!B2 is blank, spilled from =IF(SEQUENCE(A1),"","") in B1. It rests on 1 input(s): A1 = 3, read by B1. Through 1 formula cell(s): B1 = "".',
+    );
   });
 
   it("name the formulas calling INDIRECT or OFFSET, following what they name as written", () => {
@@ -163,7 +168,7 @@ describe("the limits", () => {
     assert.match(traceOf(sheets, "B1"), /notes inside: A1 "n0"; A2 "n1"; A3 "n2"; and 1 more\.$/);
   });
 
-  it("stop the walk past PRECEDENTS_TRACED formula cells, and say so", () => {
+  it("stop the walk past PRECEDENTS_TRACED formula cells, a range of formulas too, and say so", () => {
     const rows: Written[][] = Array.from({ length: PRECEDENTS_TRACED + 5 }, (_, index) => [index === 0 ? 1 : `=A${index}+1`]);
     const text = traceOf([sheet("S", rows)], `A${PRECEDENTS_TRACED + 5}`);
     assert.match(
@@ -174,6 +179,10 @@ describe("the limits", () => {
     );
     const exactly: Written[][] = Array.from({ length: PRECEDENTS_TRACED + 1 }, (_, index) => [index === 0 ? 1 : `=A${index}+1`]);
     assert.doesNotMatch(traceOf([sheet("S", exactly)], `A${PRECEDENTS_TRACED + 1}`), /stopped/);
+    const wide: Written[][] = Array.from({ length: PRECEDENTS_TRACED + 1 }, (_, index) =>
+      index === 0 ? ["=0", `=SUM(A1:A${PRECEDENTS_TRACED + 1})`] : ["=0"],
+    );
+    assert.match(traceOf([sheet("S", wide)], "B1"), new RegExp(`Through ${PRECEDENTS_TRACED} formula cell\\(s\\): .* The walk stopped after`));
   });
 
   it("trace at most PRECEDENTS_CELLS cells and count the rest", () => {
