@@ -50,5 +50,6 @@ export const holdsCell = (area: ReferencedArea, row: number, col: number): boole
   row >= area.top && row <= area.bottom && col >= area.left && col <= area.right;
 
 /** The areas `formula` reads, written on sheet `sheetName`: a prefix naming that sheet reads as no prefix. */
+// referencedAreas returns fresh objects, so marking them in place changes nothing a caller holds.
 export const areasOnSheet = (formula: string, sheetName: string): ReferencedArea[] =>
-  referencedAreas(formula).map((area) => (area.sheet !== null && sameSheetName(area.sheet, sheetName) ? { ...area, sheet: null } : area));
+  referencedAreas(formula).map((area) => (area.sheet !== null && sameSheetName(area.sheet, sheetName) ? Object.assign(area, { sheet: null }) : area));
