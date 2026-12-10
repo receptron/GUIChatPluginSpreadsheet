@@ -24,7 +24,8 @@ const NEWER_THAN_REFERENCE: readonly [number, number][] = [
 const isNumberList = (value: unknown): value is number[] => Array.isArray(value) && value.every((each) => typeof each === "number");
 const recorded: unknown = JSON.parse(readFileSync(new URL("../engine/fixtures/casefold-reference.json", import.meta.url), "utf8"));
 const pythonSpaces = new Set(typeof recorded === "object" && recorded !== null && "spaces" in recorded && isNumberList(recorded.spaces) ? recorded.spaces : []);
-const codePoints = (): number[] => Array.from({ length: LAST_CODE_POINT + 1 }, (_, code) => code).filter((code) => code < SURROGATE_START || code > SURROGATE_END);
+const codePoints = (): number[] =>
+  Array.from({ length: LAST_CODE_POINT + 1 }, (_, code) => code).filter((code) => code < SURROGATE_START || code > SURROGATE_END);
 
 const isNewer = (code: number): boolean => NEWER_THAN_REFERENCE.some(([first, last]) => code >= first && code <= last);
 
