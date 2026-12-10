@@ -5,6 +5,7 @@
 import { MONTH_NAMES_FULL, MONTH_NAMES_SHORT } from "../engine/date-utils";
 import { civilFromSerial } from "../engine/serialCalendar";
 import { inLetterCase, letterCaseOf, type LetterCase } from "./letterCase";
+import { unmetered, type WorkMeter } from "../core/workMeter";
 
 const RUNS = /\d+|[A-Za-z]+|[^\dA-Za-z]+/g;
 const DIGITS = /^\d+$/;
@@ -106,22 +107,27 @@ const holdsEachPartOnce = (form: DateTextForm): boolean => [YEARS, MONTHS, DAYS]
 const isWhole = (form: DateTextForm, civil: Civil): boolean =>
   holding(form, YEARS) === 1 && holding(form, MONTHS) === 1 && (holding(form, DAYS) === 1 || (holding(form, DAYS) === 0 && civil.day === 1));
 
+/** Each of `partial` extended by each of `choices`, those holding a part twice dropped; `meter` is told the forms tried. */
+function extended(partial: readonly Run[][], choices: readonly Run[], meter: WorkMeter): Run[][] {
+  const tried = partial.flatMap((form) => choices.map((choice) => [...form, choice]));
+  meter(tried.length);
+  return tried.filter(holdsEachPartOnce);
+}
+
 /** Every way to write `text`, the date of `serial`, again: each run a part it can hold or kept, one year and month; none
- *  for a text longer than any date is written in. */
-function formsOf(text: string, serial: number): DateTextForm[] {
+ *  for a text longer than any date is written in. `meter` is told the partial forms tried at each run. */
+function formsOf(text: string, serial: number, meter: WorkMeter): DateTextForm[] {
   if ((text.match(RUNS) ?? []).length > MAX_RUNS) return [];
   const civil = civilFromSerial(Math.floor(serial));
-  const forms = runChoices(text, civil).reduce<Run[][]>(
-    (partial, choices) => partial.flatMap((form) => choices.map((choice) => [...form, choice])).filter(holdsEachPartOnce),
-    [[]],
-  );
+  const forms = runChoices(text, civil).reduce<Run[][]>((partial, choices) => extended(partial, choices, meter), [[]]);
   return forms.filter((form) => isWhole(form, civil));
 }
 
-/** The forms that write each of `texts` back exactly from its serial in `serials`, in the order they are tried. */
-export function dateTextForms(texts: readonly string[], serials: readonly number[]): DateTextForm[] {
+/** The forms that write each of `texts` back exactly from its serial in `serials`, in the order they are tried;
+ *  `meter` is told the partial forms tried. */
+export function dateTextForms(texts: readonly string[], serials: readonly number[], meter: WorkMeter = unmetered): DateTextForm[] {
   const [first] = texts;
   const [firstSerial] = serials;
   if (first === undefined || firstSerial === undefined || texts.length !== serials.length) return [];
-  return formsOf(first, firstSerial).filter((form) => texts.every((text, index) => writtenDate(form, serials[index] ?? Number.NaN) === text));
+  return formsOf(first, firstSerial, meter).filter((form) => texts.every((text, index) => writtenDate(form, serials[index] ?? Number.NaN) === text));
 }

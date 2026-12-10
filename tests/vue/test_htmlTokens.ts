@@ -2,7 +2,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { htmlTokens } from "../../src/vue/htmlTokens.ts";
-import { pick, seededRandom } from "../engine/seededRandom.ts";
+import { generatedTexts, workBudget } from "../core/workBudget.ts";
 
 // The pattern the tokenizer replaced, kept as its specification: it rescans from each `<` that fails, so it is run
 // here only over short texts.
@@ -10,6 +10,9 @@ const REFERENCE = /<!--[\s\S]*?(?:-->|$)|<![^>]*>|<\?[^>]*>|<(\/?)([A-Za-z][^\s/
 const PIECES = ["<", "<", ">", '"', "'", "!", "-", "?", "/", " ", "a", "S", "\t", " ", "=", "<a", "</", "<!--", "-->", "x"];
 const MAX_LENGTH = 25;
 const TEXTS = 20_000;
+// Where attributes end, the last `>`, the token searches, the tag-name searches and the look for attributes' ends:
+// each reads the text at most once.
+const READS_PER_CHARACTER = 5;
 
 interface Read {
   token: string;
@@ -62,21 +65,24 @@ describe("htmlTokens", () => {
 
   const seed = Number(process.env["HTML_TOKENS_SEED"] ?? Date.now() % 1_000_000);
   it(`gives the reference pattern's tokens on generated texts (seed ${seed})`, () => {
-    const random = seededRandom(seed);
-    Array.from({ length: TEXTS }, () => Array.from({ length: Math.floor(random() * MAX_LENGTH) }, () => pick(random, PIECES)).join("")).forEach((text) =>
+    generatedTexts(seed, PIECES, TEXTS, MAX_LENGTH).forEach((text) =>
       assert.deepEqual(tokens(text), referenceTokens(text), `seed ${seed}: ${JSON.stringify(text)}`),
     );
   });
 
-  // The time is asserted, as a test's timeout cannot stop code that never yields.
   it("stays linear over tags, declarations, instructions and quotes that never close", () => {
     const REPEATS = 100_000;
-    const TIME_LIMIT_MS = 5000;
-    const started = performance.now();
     ["<a ", "<!a", "<?a", '<a x="', "<a'", "<a", '<a"', "</a ", "<a "].forEach((unit) => {
       const text = unit.repeat(REPEATS);
-      assert.equal([...htmlTokens(text)].at(-1)?.end, text.length, unit);
+      const { meter } = workBudget(READS_PER_CHARACTER * text.length);
+      assert.equal([...htmlTokens(text, meter)].at(-1)?.end, text.length, unit);
     });
-    assert.ok(performance.now() - started < TIME_LIMIT_MS, `took ${performance.now() - started} ms`);
+  });
+
+  it(`reads each generated text at most five times over (seed ${seed})`, () => {
+    generatedTexts(seed, PIECES, TEXTS, MAX_LENGTH).forEach((text) => {
+      const { meter } = workBudget(READS_PER_CHARACTER * text.length);
+      assert.equal([...htmlTokens(text, meter)].at(-1)?.end ?? 0, text.length, JSON.stringify(text));
+    });
   });
 });
