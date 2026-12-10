@@ -93,7 +93,8 @@ function inRun(cells: KeyedCells, at: GridCell, axis: GridCell): boolean {
 const reads = (formula: string, sheetName: string, targets: readonly GridCell[]): boolean =>
   areasOnSheet(formula, sheetName).some((area) => area.sheet === null && targets.some((cell) => holdsCell(area, cell.row, cell.col)));
 
-const sameSheet = (a: ReferencedArea, b: ReferencedArea): boolean => (a.sheet === null || b.sheet === null ? a.sheet === b.sheet : sameSheetName(a.sheet, b.sheet));
+const sameSheet = (a: ReferencedArea, b: ReferencedArea): boolean =>
+  a.sheet === null || b.sheet === null ? a.sheet === b.sheet : sameSheetName(a.sheet, b.sheet);
 const covers = (outer: ReferencedArea, inner: ReferencedArea): boolean =>
   !outer.single && sameSheet(outer, inner) && outer.top <= inner.top && outer.left <= inner.left && outer.bottom >= inner.bottom && outer.right >= inner.right;
 
