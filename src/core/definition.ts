@@ -387,6 +387,11 @@ export const TOOL_DEFINITION: ToolDefinition = {
               type: "boolean",
               description: "Default true, as in Excel: a changing cell with no lower bound of its own (cell >= …, cell = …, bin) must be 0 or more.",
             },
+            sensitivity: {
+              type: "boolean",
+              description:
+                "Default false. When true and the model is linear with goal max or min and no int or bin cells, the reply adds Excel's Answer and Sensitivity report figures: each constraint row binding or its slack, its shadow price (the objective's change per unit its right side rises), and each changing cell's reduced cost.",
+            },
           },
           required: ["objective", "goal", "changing"],
         },
@@ -462,6 +467,19 @@ export const TOOL_DEFINITION: ToolDefinition = {
             percentiles: { type: "array", items: { type: "number" }, description: "Percentiles from 0 to 100, at most 9; default [5, 50, 95]." },
             below: { type: "array", items: { type: "number" }, description: "Thresholds, at most 5: the share of trials strictly below each." },
             above: { type: "array", items: { type: "number" }, description: "Thresholds, at most 5: the share of trials strictly above each." },
+            correlations: {
+              type: "array",
+              description:
+                "Optional. Pairs of inputs whose draws should be rank-correlated, at most 190: each input keeps exactly numpy's draws, reordered across trials by Iman-Conover so the pair's Spearman correlation nears rho; the reply gives the correlation drawn. Pairs must be consistent with each other.",
+              items: {
+                type: "object",
+                properties: {
+                  cells: { type: "array", items: { type: "string" }, description: 'Two input cells, e.g. ["Inputs!B2", "Inputs!B3"].' },
+                  rho: { type: "number", description: "The Spearman correlation, from -1 to 1." },
+                },
+                required: ["cells", "rho"],
+              },
+            },
           },
           required: ["cells", "inputs"],
         },
