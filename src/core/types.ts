@@ -118,6 +118,8 @@ export interface SpreadsheetArgs {
   dependents?: string[];
   /** Cells whose precedents the reply lists: the input cells they rest on, through any number of formulas. */
   precedents?: string[];
+  /** Tornadoes: every number input of `cell` moved down and up in turn, ranked by how far it moves the result. */
+  tornado?: { cell: string; change?: number; inputs?: { cell: string; low: number; high: number }[] }[];
   /** Goal seeks: which value of `changing` makes the formula cell `cell` equal `value`. */
   goalSeek?: { cell: string; value: number; changing: string }[];
   /** Data tables: the output cells' values for each value of one input cell, or each pair of values of two. */

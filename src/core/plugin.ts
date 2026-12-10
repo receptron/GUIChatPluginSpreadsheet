@@ -20,6 +20,8 @@ import { cutText } from "./cutText";
 import { listedFew } from "./listedFew";
 import { explainCells, explainCellsNote } from "./explainCells";
 import { precedentCells, precedentCellsNote } from "./precedentCells";
+import { askedTornadoes, type TornadoRequest } from "./askedTornado";
+import { tornadoCells, tornadoCellsNote } from "./tornadoCells";
 import { dependentCells, dependentCellsNote } from "./dependentCells";
 import { goalSeekCells, goalSeekCellsNote, type GoalSeekRequest } from "./goalSeekCells";
 import { sensitivityCells, sensitivityCellsNote, type SensitivityRequest } from "./sensitivityCells";
@@ -95,6 +97,7 @@ interface AskedCells {
   sensitivity: SensitivityRequest[];
   scenarioSummary: ScenarioSummaryRequest[];
   solve: SolveRequest[];
+  tornado: TornadoRequest[];
   profile: ProfileRequest;
   /** A line for each part of what was asked that could not be read. */
   problems: string[];
@@ -105,7 +108,10 @@ function askedOf(args: Omit<SpreadsheetArgs, "title" | "sheets">): AskedCells {
   const [explain, dependents, goalSeek] = [askedCells("explain", args.explain), askedCells("dependents", args.dependents), askedGoalSeeks(args.goalSeek)];
   const [sensitivity, solve, profile] = [askedSensitivities(args.sensitivity), askedSolves(args.solve), askedProfile(args.profile)];
   const [scenarioSummary, precedents] = [askedScenarioSummaries(args.scenarioSummary), askedCells("precedents", args.precedents)];
-  const problems = [explain, dependents, precedents, goalSeek, sensitivity, scenarioSummary, solve].flatMap((asked) => asked.problems).concat(profile.problems);
+  const tornado = askedTornadoes(args.tornado);
+  const problems = [explain, dependents, precedents, goalSeek, sensitivity, scenarioSummary, solve, tornado]
+    .flatMap((asked) => asked.problems)
+    .concat(profile.problems);
   return {
     explain: explain.requests,
     dependents: dependents.requests,
@@ -114,6 +120,7 @@ function askedOf(args: Omit<SpreadsheetArgs, "title" | "sheets">): AskedCells {
     sensitivity: sensitivity.requests,
     scenarioSummary: scenarioSummary.requests,
     solve: solve.requests,
+    tornado: tornado.requests,
     profile: profile.request,
     problems,
   };
@@ -150,6 +157,7 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
     const dataTables = sensitivityCellsNote(sensitivityCells(sheets, asked.sensitivity, functions));
     const scenarios = scenarioSummariesNote(scenarioSummaries(sheets, asked.scenarioSummary, functions));
     const solves = solveCellsNote(solveCells(sheets, asked.solve, functions));
+    const tornadoes = tornadoCellsNote(tornadoCells(sheets, asked.tornado, functions));
     const styles =
       styleProblemsNote(styleProblems(sheets)) +
       conditionalFormatProblemsNote(conditionalFormatProblems(sheets)) +
@@ -183,6 +191,7 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
       dataTables +
       scenarios +
       solves +
+      tornadoes +
       profileNote(sheets, asked.profile, functions)
     );
   } finally {
