@@ -18,6 +18,9 @@ A smooth density shows the shape of a distribution without choosing bins. scipy'
   `1/Σw²`, Scott's factor `neff^(-1/5)` or Silverman's `(3·neff/4)^(-1/5)`, numpy's weighted covariance
   (`np.cov(aweights=w)`, ddof 1), and the sum of each point's weight times its Gaussian kernel with
   standard deviation `factor·√variance`, in the order scipy's `gaussian_kernel_estimate` adds them.
+  scipy divides each point and x by that deviation before subtracting them, which loses the digits
+  points close together far from 0 share (a cluster near 1e8 is off in the eighth digit); the
+  difference is taken first here, and the fixture's mpmath values show it is the closer one.
   Sums are numpy's pairwise sums (`numpy-sum.ts`, shared with HISTOGRAM).
 - Fewer than two values, or no spread (scipy raises), is `#DIV/0!`.
 
