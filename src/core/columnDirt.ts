@@ -1,0 +1,73 @@
+// The dirt in one column of a table that breaks a GROUPBY or a lookup, as problem lines naming its
+// cells: stray spaces in typed text, one value written several ways, outliers among its typed numbers,
+// and numbers or dates typed as text among numbers or dates. A clean column has none. Pure.
+
+import { indexToColumn } from "../engine/parser";
+import { writtenEntry } from "../engine/writtenEntry";
+import { classOf, type ProfiledCell } from "./columnProfile";
+import { profiledOutlierIndices } from "./columnOutliers";
+import { cut, valueText } from "./explainText";
+import { listedFew } from "./listedFew";
+import { spellingVariants } from "./spellingVariants";
+import { straySpaces } from "./textSpaces";
+
+/** A data cell of a column and its row, counted from 0. */
+export interface ColumnCell {
+  row: number;
+  cell: ProfiledCell;
+}
+
+// The calculation reads date text month first, so the profile does too.
+const DAY_FIRST = false;
+
+const cellName = (col: number, row: number): string => `${indexToColumn(col)}${row + 1}`;
+
+/** Text typed into a cell, not calculated by a formula. */
+const typedText = ({ cell }: ColumnCell): string | null => (!cell.formula && typeof cell.value === "string" ? cell.value : null);
+
+const line = (what: string, col: number, items: string[]): string[] =>
+  items.length === 0 ? [] : [`${what} in column ${indexToColumn(col)}: ${listedFew(items, ", ")}`];
+
+function spaceLine(col: number, cells: readonly ColumnCell[]): string[] {
+  const items = cells.flatMap((each) => {
+    const kinds = straySpaces(typedText(each) ?? "");
+    return kinds.length === 0 ? [] : [`${cellName(col, each.row)} (${kinds.join(", ")})`];
+  });
+  return line("stray spaces", col, items);
+}
+
+// Spellings apart only by the spaces around them are already named, at their cells, as stray spaces.
+const differInCase = (group: string[]): boolean => new Set(group.map((text) => text.trim())).size > 1;
+
+function variantLine(col: number, cells: readonly ColumnCell[]): string[] {
+  const texts = cells.flatMap(({ cell }) => (classOf(cell) === "text" ? [String(cell.value)] : []));
+  const groups = spellingVariants(texts)
+    .filter(differInCase)
+    .map((group) => group.map((text) => `"${cut(text)}"`).join(" / "));
+  return line("texts that differ only in case or spaces (one value each?)", col, groups);
+}
+
+function outlierLine(col: number, cells: readonly ColumnCell[]): string[] {
+  // Typed numbers only: a total row or a ratio a formula works out is the model, not data to clean.
+  const numbers = cells.filter(({ cell }) => classOf(cell) === "number" && !cell.formula);
+  const values = numbers.flatMap(({ cell }) => (typeof cell.value === "number" ? [cell.value] : []));
+  const items = profiledOutlierIndices(values)
+    .map((index) => numbers[index])
+    .flatMap((each) => (each === undefined ? [] : [`${cellName(col, each.row)} (${valueText(each.cell.value)})`]));
+  return line("outliers (the IQR rule, as OUTLIERS)", col, items);
+}
+
+function numberTextLine(col: number, cells: readonly ColumnCell[]): string[] {
+  const holdsNumbers = cells.some(({ cell }) => classOf(cell) === "number" || classOf(cell) === "date");
+  if (!holdsNumbers) return [];
+  const items = cells.flatMap((each) => {
+    const text = typedText(each);
+    return text === null || writtenEntry(text, undefined, DAY_FIRST) === null ? [] : [`${cellName(col, each.row)} ${valueText(text)}`];
+  });
+  return line("numbers or dates written as text among numbers or dates", col, items);
+}
+
+/** The problem lines for column `col`'s data cells, one per kind of dirt found, each naming its first cells. */
+export function columnDirt(col: number, cells: readonly ColumnCell[]): string[] {
+  return [spaceLine, variantLine, outlierLine, numberTextLine].flatMap((rule) => rule(col, cells));
+}

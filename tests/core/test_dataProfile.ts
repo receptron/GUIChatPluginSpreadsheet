@@ -85,7 +85,10 @@ describe("dataProfile", () => {
         [{ v: "East" }, { v: 2 }, { v: 20 }],
       ]),
     ]);
-    assert.deepEqual(withHeader.problems, ["rows 2, 4 and 6 hold the same values"]);
+    assert.deepEqual(withHeader.problems, [
+      "rows 2, 4 and 6 hold the same values",
+      'texts that differ only in case or spaces (one value each?) in column A: "East" / "east"',
+    ]);
     const noHeader = first([sheet([[{ v: 1 }, null], [{ v: 2 }, null], [{ v: 1 }, { v: "" }], [null, null], [null, null], [{ v: 2 }]])]);
     assert.deepEqual(noHeader.problems, ["rows 1 and 3 hold the same values", "rows 2 and 6 hold the same values"]);
   });
@@ -129,7 +132,7 @@ describe("dataProfile", () => {
   });
 });
 
-const long = (prefix: string, index: number): string => `${prefix} ${index} ${"long ".repeat(20)}`;
+const long = (prefix: string, index: number): string => `${prefix} ${index} ${"long ".repeat(20).trimEnd()}`;
 
 const wide = (name: string): SpreadsheetSheet =>
   sheet(
@@ -294,5 +297,43 @@ describe(`the rows the profile calls duplicates are the ones DROPDUPLICATES drop
       const spilled = (workbook.calculated[1] ?? []).map(three);
       assert.deepEqual(spilled, keptValues, `trial ${trial}: ${JSON.stringify(body)}`);
     });
+  });
+});
+
+describe("the profile's data-quality problems", () => {
+  const CITY_SALES = sheet([
+    [{ v: "City" }, { v: "Sales" }],
+    [{ v: "NY" }, { v: 10 }],
+    [{ v: "ny " }, { v: 12 }],
+    [{ v: " New York" }, { v: 11 }],
+    [{ v: "LA" }, { v: 13 }],
+    [{ v: "LA" }, { v: 9000 }],
+    [{ v: "Boston" }, { v: 14 }],
+  ]);
+
+  it("names the issue's example cells in the reply", async () => {
+    const message = await reply({ profile: true }, [CITY_SALES]);
+    assert.match(
+      message,
+      / Problems: stray spaces in column A: A3 \(trailing\), A4 \(leading\); texts that differ only in case or spaces \(one value each\?\) in column A: "NY" \/ "ny "; outliers \(the IQR rule, as OUTLIERS\) in column B: B6 \(9000\)\.$/,
+    );
+  });
+
+  it("names the outliers OUTLIERS flags on the same column", () => {
+    const withOutliers = sheet(CITY_SALES.data.map((row, index) => row.concat([{ v: index === 0 ? "Flag" : `=INDEX(OUTLIERS(B2:B7),${index})` }])));
+    const flags = first([withOutliers]).columns[2]?.profile;
+    assert.equal(flags?.counts.logical, 6);
+    const calculated = calculatedWorkbook([withOutliers], NO_CUSTOM_FUNCTIONS).calculated[0] ?? [];
+    const flagged = calculated.flatMap((row, index) => (row[2] === true ? [`B${index + 1}`] : []));
+    assert.deepEqual(flagged, ["B6"]);
+  });
+
+  it("names a number typed into a Text-format cell among numbers", () => {
+    const profiled = first([sheet([[{ v: "Qty" }], [{ v: 1 }], [{ v: "2", f: "@" }], [{ v: 3 }]])]);
+    assert.deepEqual(profiled.problems, ['numbers or dates written as text among numbers or dates in column A: A3 "2"']);
+  });
+
+  it("adds nothing for clean columns", () => {
+    assert.deepEqual(first([SALES]).problems, []);
   });
 });
