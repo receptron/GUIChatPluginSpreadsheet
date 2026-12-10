@@ -415,6 +415,43 @@ export const TOOL_DEFINITION: ToolDefinition = {
           required: ["cell"],
         },
       },
+      simulate: {
+        type: "array",
+        description:
+          'Optional. Monte Carlo simulations, at most 2: how likely the formula cells "cells" are to fall below or above a value. In every trial each cell in "inputs" takes a draw from its distribution, the workbook is recalculated on a copy, and the reply gives each result\'s mean, sample sd, "percentiles" (default [5, 50, 95]), the share of trials strictly "below" and "above" each threshold, and the inputs ranked by Spearman correlation with it. Draws equal numpy\'s legacy RandomState stream seeded with "seed", taking all "trials" draws of each input in the order given (default seed 0, trials 1000, at most 10000; fewer run on a large workbook, and the reply says how many). Trials where a result is not a number are counted and left out. E.g. [{"cells": ["Model!B5"], "inputs": [{"cell": "Inputs!B1", "distribution": "normal", "mean": 1000, "sd": 100}, {"cell": "Inputs!B2", "distribution": "triangular", "low": 8, "mode": 10, "high": 13}], "trials": 10000, "seed": 42, "below": [2000]}]. The workbook is not changed.',
+        items: {
+          type: "object",
+          properties: {
+            cells: { type: "array", items: { type: "string" }, description: 'The formula cells to summarise, at most 5, e.g. ["Model!B5"].' },
+            inputs: {
+              type: "array",
+              description: "The input cells, at most 20, each holding a number or blank, with its distribution.",
+              items: {
+                type: "object",
+                properties: {
+                  cell: { type: "string", description: "The input cell, e.g. Inputs!B1." },
+                  distribution: { type: "string", enum: ["normal", "uniform", "triangular", "lognormal", "discrete"] },
+                  mean: { type: "number", description: "normal; lognormal: the mean of the underlying normal." },
+                  sd: { type: "number", description: "normal: the standard deviation, 0 or more." },
+                  sigma: { type: "number", description: "lognormal: the sd of the underlying normal, 0 or more." },
+                  low: { type: "number", description: "uniform, triangular." },
+                  mode: { type: "number", description: "triangular: from low to high." },
+                  high: { type: "number", description: "uniform, triangular: low or more." },
+                  values: { type: "array", items: { type: "number" }, description: "discrete: the values drawn." },
+                  probabilities: { type: "array", items: { type: "number" }, description: "discrete: one per value, summing to 1." },
+                },
+                required: ["cell", "distribution"],
+              },
+            },
+            trials: { type: "integer", description: "How many trials, 1 to 10000; default 1000." },
+            seed: { type: "integer", description: "numpy's RandomState seed, 0 to 4294967295; default 0." },
+            percentiles: { type: "array", items: { type: "number" }, description: "Percentiles from 0 to 100, at most 9; default [5, 50, 95]." },
+            below: { type: "array", items: { type: "number" }, description: "Thresholds, at most 5: the share of trials strictly below each." },
+            above: { type: "array", items: { type: "number" }, description: "Thresholds, at most 5: the share of trials strictly above each." },
+          },
+          required: ["cells", "inputs"],
+        },
+      },
       profile: {
         oneOf: [{ type: "boolean" }, { type: "array", items: { type: "string" } }],
         description:
