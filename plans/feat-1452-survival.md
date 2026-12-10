@@ -33,11 +33,15 @@ not an average. Add, as statsmodels 0.15.0 computes them:
 - **LOGRANK.TEST**: spills `chisq` and `pvalue` beside their names, as CHISQ.CONTINGENCY spills its
   statistics. statsmodels' computation: over every time where more than one subject is at risk, the
   observed minus expected events of each group but the first, and their covariance matrix;
-  `chisq = (O-E)' V^-1 (O-E)` with `k - 1` degrees of freedom. Fewer than two groups, or a singular
-  covariance (no event where two groups are at risk), is `#DIV/0!` (statsmodels raises).
+  `chisq = (O-E)' V^-1 (O-E)` with one degree of freedom fewer than groups. A group never at risk at
+  such a time carries nothing and makes V singular: statsmodels then raises or answers from rounding,
+  depending on how the labels sort. Such a group is left out (degrees of freedom too), which is what
+  survdiff answers on the other groups' subjects; the fixture marks the cases where survdiff on all
+  groups differs. Fewer than two groups left, or a singular covariance (no event where two groups are
+  at risk), is `#DIV/0!`.
 
-Rules are pure in `survival-math.ts` (estimator, median) and `logrank-math.ts`; arguments are read in
-`survival.ts`. Existing `decompose`/`solve` (matrix-math.ts) and `chiSquareUpper` are reused.
+Rules are pure in `survival-math.ts` (risk sets, estimator, median), `logrank-math.ts` and
+`survival-subjects.ts` (cells to subjects, the table); arguments are read in `survival.ts`. Existing `decompose`/`solve` (matrix-math.ts) and `chiSquareUpper` are reused.
 
 ## Verification
 
