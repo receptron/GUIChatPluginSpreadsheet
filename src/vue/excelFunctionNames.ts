@@ -1,7 +1,8 @@
 /**
  * Which of this engine's functions Excel has, and how Excel spells each in a saved file. Taken from
  * formulon's Excel 365 catalog and its list of names Excel stores with a prefix (Apache-2.0; see
- * THIRD_PARTY_NOTICES), which it checked against workbooks Excel saved.
+ * THIRD_PARTY_NOTICES), which it checked against workbooks Excel saved. HAS, HASANY and HASALL came after that
+ * catalog (Excel 365, 2026), so they are prefixed as every function added after Excel 2007 is.
  */
 
 import { BARE_FUNCTION_NAMES } from "./excelBareFunctionNames";
@@ -73,6 +74,9 @@ export const PREFIXED_FUNCTION_NAMES: ReadonlySet<string> = new Set([
   "GAMMALN.PRECISE",
   "GAUSS",
   "GROUPBY",
+  "HAS",
+  "HASALL",
+  "HASANY",
   "HSTACK",
   "HYPGEOM.DIST",
   "IFNA",
