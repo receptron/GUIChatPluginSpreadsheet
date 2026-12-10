@@ -12,9 +12,8 @@ import { readBook } from "./xlsxBooks.js";
 import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
 import { arrayRecord, formulaRecord, plainStream, ptgExp, ptgInt, record, sharedFormulaRecord, streamWithSheetRecords, u16, xlsFile } from "./biffBooks.js";
 
-/** The most array formulas times formula cells a sheet may hold, as the import states it: SheetJS looks each formula
- *  cell up in every array formula its sheet has read. Kept here rather than imported, so that moving the import's
- *  bound either way fails the tests below. */
+/** The most array formulas times formula cells a sheet may hold: SheetJS looks each formula cell up in every array
+ *  formula its sheet has read. Stated here as well as in the import, so that moving the import's bound fails. */
 const LOOKUP_BOUND = 100_000_000;
 
 const refusalOf = (stream: Uint8Array): string => {
@@ -91,8 +90,8 @@ function generatedSheet(random: Random): SheetCounts {
 const sheetRecords = ({ arrays, formulas, arraysFirst }: SheetCounts): number[] =>
   arraysFirst ? [...arrayRecords(arrays), ...formulaRecords(formulas)] : [...formulaRecords(formulas), ...arrayRecords(arrays)];
 
-/** The most lookups SheetJS makes reading one sheet of `readable`: each formula cell looks through every array formula
- *  its sheet has read before it. */
+/** The most lookups SheetJS can make reading one sheet of `readable`: each formula cell looks through the array formulas
+ *  its sheet has read before it, stopping at one that covers the cell. */
 function mostSheetLookups(readable: Uint8Array): number {
   const sheet = { arrays: 0, lookups: 0, most: 0 };
   forEachBiffRecord(readable, ({ type }) => {
@@ -177,6 +176,7 @@ describe("readableXlsStream against files built to make SheetJS's reading take t
   it("refuses a sheet whose array formulas times formula cells pass the bound, and gives SheetJS one at it", () => {
     const arrays = 2000;
     const formulasAtBound = LOOKUP_BOUND / arrays;
+    assert.equal(MAX_ARRAY_LOOKUPS, LOOKUP_BOUND);
     assert.match(fileRefusalOf(sheetHolding(arrays, formulasAtBound + 1)), /array formulas and \d+ formula cells take more than/);
     assert.match(fileRefusalOf(sheetHolding(arrays + 1, formulasAtBound)), /array formulas/);
     assert.equal(fileRefusalOf(sheetHolding(arrays, formulasAtBound)), "");
