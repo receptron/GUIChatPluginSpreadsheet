@@ -49,6 +49,7 @@ function auditCellsOf(source: AuditSource, sheet: number): AuditCells {
   const formulaAt = (cell: GridCell): string | null => formulaIn(storedAt(source, sheet, cell));
   const typedNumberAt = (cell: GridCell): number | null => typedNumber(storedAt(source, sheet, cell));
   return {
+    sheetName: source.sheets[sheet]?.name ?? "",
     formulaAt,
     typedNumberAt,
     isBlankAt: (cell) => isBlankAt(source.calculated(), sheet, cell.row, cell.col),

@@ -2,6 +2,7 @@
 // its prefix names. Text in quotes and in square brackets (a table's column) is not read. Pure.
 
 import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
+import { sameSheetName } from "../engine/sheetNames";
 import { formulaTokens, isOther } from "../engine/formulaTokens";
 import { pastBrackets, referenceAt, type AxisPart, type FormulaReference } from "../engine/formulaReferenceSpans";
 
@@ -47,3 +48,7 @@ export function referencedAreas(formula: string): ReferencedArea[] {
 /** Whether the area holds the cell. */
 export const holdsCell = (area: ReferencedArea, row: number, col: number): boolean =>
   row >= area.top && row <= area.bottom && col >= area.left && col <= area.right;
+
+/** The areas `formula` reads, written on sheet `sheetName`: a prefix naming that sheet reads as no prefix. */
+export const areasOnSheet = (formula: string, sheetName: string): ReferencedArea[] =>
+  referencedAreas(formula).map((area) => (area.sheet !== null && sameSheetName(area.sheet, sheetName) ? { ...area, sheet: null } : area));

@@ -4,6 +4,8 @@
 import type { GridCell } from "./formulaPattern";
 
 export interface AuditCells {
+  /** The sheet's name, so a reference that names its own sheet (`S!C1` on S) reads as its own. */
+  sheetName: string;
   /** The formula written in the cell, `=` kept, or null. */
   formulaAt: (cell: GridCell) => string | null;
   /** The number typed into the cell (not a formula), or null. */

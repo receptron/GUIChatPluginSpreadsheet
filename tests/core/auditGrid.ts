@@ -14,6 +14,7 @@ export function auditGrid(rows: readonly (readonly GridValue[])[]): AuditCells {
   };
   const formulaCells = rows.flatMap((row, rowIndex) => row.flatMap((_, col) => (formulaAt({ row: rowIndex, col }) === null ? [] : [{ row: rowIndex, col }])));
   return {
+    sheetName: "S",
     formulaAt,
     typedNumberAt: (cell) => {
       const value = at(cell);

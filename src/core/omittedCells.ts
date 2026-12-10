@@ -4,7 +4,7 @@
 // range of one cell (`$A$2:A2` copied down) runs along the other axis. Pure.
 
 import type { AuditCells } from "./auditCells";
-import { referencedAreas, type ReferencedArea } from "./formulaAreas";
+import { areasOnSheet, type ReferencedArea } from "./formulaAreas";
 import type { GridCell } from "./formulaPattern";
 
 export interface OmittedCells {
@@ -42,7 +42,7 @@ export function omittedCells(cells: AuditCells): OmittedCells[] {
     const formula = cells.formulaAt(cell);
     // Every range is written with a colon; most formulas have none and need no reading.
     if (formula === null || !formula.includes(":")) return [];
-    const found = referencedAreas(formula)
+    const found = areasOnSheet(formula, cells.sheetName)
       .map((read) => ({ read, reaching: reachingArea(cells, read, cell) }))
       .find((each) => each.reaching !== null);
     return found?.reaching ? [{ cell, formula, read: found.read, reaching: found.reaching }] : [];

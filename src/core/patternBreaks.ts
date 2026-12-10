@@ -6,7 +6,8 @@
 import { formulaTokens, isWhitespace, type FormulaToken } from "../engine/formulaTokens";
 import { EXCEL_COLUMNS } from "../engine/excelGrid";
 import type { AuditCells } from "./auditCells";
-import { holdsCell, referencedAreas, type ReferencedArea } from "./formulaAreas";
+import { areasOnSheet, holdsCell, type ReferencedArea } from "./formulaAreas";
+import { sameSheetName } from "../engine/sheetNames";
 import { copiedFormula, patternKey, type GridCell } from "./formulaPattern";
 
 type BreakKind = "inconsistent" | "number in formula" | "typed number";
@@ -88,24 +89,25 @@ function inRun(cells: KeyedCells, at: GridCell, axis: GridCell): boolean {
   return key !== null && (key === cells.keyAt(step(at, axis, -1)) || key === cells.keyAt(step(at, axis, 1)));
 }
 
-/** Whether `formula` reads any of `targets` on its own sheet. */
-const reads = (formula: string, targets: readonly GridCell[]): boolean =>
-  referencedAreas(formula).some((area) => area.sheet === null && targets.some((cell) => holdsCell(area, cell.row, cell.col)));
+/** Whether `formula`, on sheet `sheetName`, reads any of `targets` there. */
+const reads = (formula: string, sheetName: string, targets: readonly GridCell[]): boolean =>
+  areasOnSheet(formula, sheetName).some((area) => area.sheet === null && targets.some((cell) => holdsCell(area, cell.row, cell.col)));
 
-const sameSheet = (a: ReferencedArea, b: ReferencedArea): boolean => (a.sheet ?? "").toUpperCase() === (b.sheet ?? "").toUpperCase();
+const sameSheet = (a: ReferencedArea, b: ReferencedArea): boolean => (a.sheet === null || b.sheet === null ? a.sheet === b.sheet : sameSheetName(a.sheet, b.sheet));
 const covers = (outer: ReferencedArea, inner: ReferencedArea): boolean =>
   !outer.single && sameSheet(outer, inner) && outer.top <= inner.top && outer.left <= inner.left && outer.bottom >= inner.bottom && outer.right >= inner.right;
 
 /** Whether `formula`'s ranges take in everything the pattern formulas read: a total of the same inputs (=SUM(A1:C3) under row sums). */
-function totalsTheirInputs(formula: string, patternFormulas: readonly string[]): boolean {
-  const [own, theirs] = [referencedAreas(formula), patternFormulas.flatMap(referencedAreas)];
+function totalsTheirInputs(formula: string, sheetName: string, patternFormulas: readonly string[]): boolean {
+  const [own, theirs] = [areasOnSheet(formula, sheetName), patternFormulas.flatMap((each) => areasOnSheet(each, sheetName))];
   return theirs.length > 0 && theirs.every((inner) => own.some((outer) => covers(outer, inner)));
 }
 
 /** Whether the formula at `at` reads the pattern's cells or the inputs they read, or they read it. */
 function linked(cells: AuditCells, at: GridCell, formula: string, pattern: readonly GridCell[]): boolean {
   const patternFormulas = pattern.map((cell) => cells.formulaAt(cell) ?? "");
-  return reads(formula, pattern) || patternFormulas.some((each) => reads(each, [at])) || totalsTheirInputs(formula, patternFormulas);
+  const sheet = cells.sheetName;
+  return reads(formula, sheet, pattern) || patternFormulas.some((each) => reads(each, sheet, [at])) || totalsTheirInputs(formula, sheet, patternFormulas);
 }
 
 /** The break at `at` against the patterns its neighbours agree on along `axis`, or null when it follows one of them. */
