@@ -22,7 +22,7 @@ export interface Place {
 }
 
 /** A formula cell, with the areas its formula names. */
-interface FormulaCell extends Place {
+export interface FormulaCell extends Place {
   formula: string;
   areas: CellArea[];
 }
@@ -162,6 +162,13 @@ function walk(index: ReaderIndex, level: (FormulaCell | Place)[], found: Set<str
     found,
     dependents,
   );
+}
+
+/** Every formula cell of the workbook, and the formula cells that name a place, alone or inside a range. */
+export function formulaReaders(workbook: Workbook): { formulas: FormulaCell[]; readersOf: (place: Place) => FormulaCell[] } {
+  const formulas = formulaCells(workbook);
+  const index = readerIndex(workbook, formulas);
+  return { formulas, readersOf: (place) => readersOf(index, place) };
 }
 
 /** The dependents of the `starts`, level by level, at most DEPENDENTS_TRACED of them; a start is never its own. */
