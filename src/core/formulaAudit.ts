@@ -3,6 +3,7 @@
 // numbers next to it, and, when asked, formulas reading empty cells.
 
 import type { AuditCells } from "./auditCells";
+import { auditReview, type AuditReview } from "./auditReview";
 import { emptyReferences, type EmptyReference } from "./emptyReferences";
 import type { GridCell } from "./formulaPattern";
 import { omittedCells, type OmittedCells } from "./omittedCells";
@@ -18,6 +19,8 @@ export interface SheetAudit {
   omitted: OmittedCells[];
   /** Empty when the rule was not asked for: a sheet being built reads inputs not yet typed. */
   empty: EmptyReference[];
+  /** Excel's other rules and the lists to review, only when the audit was asked for. */
+  review?: AuditReview;
 }
 
 /** A workbook's sheets as written, and its calculation, made only when the empty-reference rule needs it. */
@@ -77,6 +80,8 @@ export function formulaAudit(source: AuditSource, sheets: readonly number[], wit
     const breaks = patternBreaks(cells);
     const omitted = notIn(omittedCells(cells), breaks);
     const empty = withEmpty ? notIn(emptyReferences(cells, blankOn(source, sheet)), [...breaks, ...omitted]) : [];
-    return { sheet: source.sheets[sheet]?.name ?? "", breaks, omitted, empty };
+    const named = [...breaks, ...omitted, ...empty].map(({ cell }) => cell);
+    const review = withEmpty ? { review: auditReview(cells, source.sheets, sheet, named) } : {};
+    return { sheet: source.sheets[sheet]?.name ?? "", breaks, omitted, empty, ...review };
   });
 }
