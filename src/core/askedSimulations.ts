@@ -22,14 +22,24 @@ export interface SimulationRequest {
   percentiles: number[];
   below: number[];
   above: number[];
+  /** Pairs of inputs whose draws are rearranged toward a rank correlation; none by default. */
+  correlations: AskedCorrelation[];
+}
+
+/** Two input cells and the Spearman rank correlation their draws should have. */
+export interface AskedCorrelation {
+  cells: [string, string];
+  rho: number;
 }
 
 /** What one request may ask for: result cells, inputs, trials, percentiles and thresholds each way. */
-export const SIMULATION_ASKED = { cells: 5, inputs: 20, trials: 10_000, percentiles: 9, thresholds: 5 } as const;
+export const SIMULATION_ASKED = { cells: 5, inputs: 20, trials: 10_000, percentiles: 9, thresholds: 5, correlations: 190 } as const;
 /** numpy's seeds: whole numbers from 0 to 2^32 - 1. */
 const MAX_SIMULATION_SEED = 2 ** 32 - 1;
 export const SIMULATION_DEFAULTS = { trials: 1000, seed: 0, percentiles: [5, 50, 95] } as const;
 const MAX_PERCENT = 100;
+
+const CORRELATIONS_SHOULD = `a list of at most ${SIMULATION_ASKED.correlations} entries such as {"cells": ["Inputs!B2", "Inputs!B3"], "rho": 0.6}, each rho from -1 to 1`;
 
 const SIMULATE_SHAPE = '{ "cells": ["Model!B5"], "inputs": [{ "cell": "Inputs!B1", "distribution": "normal", "mean": 1000, "sd": 100 }] }';
 
@@ -46,6 +56,22 @@ function listOf<T>(value: unknown, most: number, check: (entry: unknown) => entr
 
 const isPercent = (value: unknown): value is number => isFiniteNumber(value) && value >= 0 && value <= MAX_PERCENT;
 const isText = (value: unknown): value is string => typeof value === "string";
+const isRho = (value: unknown): value is number => isFiniteNumber(value) && value >= -1 && value <= 1;
+
+/** One correlation entry: two cell names and a rho from -1 to 1. */
+function correlationOf(entry: unknown): AskedCorrelation | null {
+  if (!isRecord(entry) || !Array.isArray(entry["cells"]) || !isRho(entry["rho"])) return null;
+  const cells = entriesOf(entry["cells"]);
+  const [first, second] = cells;
+  return cells.length === 2 && isText(first) && isText(second) ? { cells: [first, second], rho: entry["rho"] } : null;
+}
+
+/** The correlation entries, or null when any cannot be read or there are too many. */
+function correlationsOf(value: unknown): AskedCorrelation[] | null {
+  if (!Array.isArray(value) || value.length > SIMULATION_ASKED.correlations) return null;
+  const read = entriesOf(value).map(correlationOf);
+  return read.every((each) => each !== null) ? read.filter((each): each is AskedCorrelation => each !== null) : null;
+}
 
 /** One input entry read, or the line saying what is wrong with it. */
 function inputOf(entry: unknown, index: number): SimulationInput | string {
@@ -100,9 +126,10 @@ function optionsOf(entry: Record<string, unknown>): Omit<SimulationRequest, "cel
   const thresholds = `a list of at most ${SIMULATION_ASKED.thresholds} finite numbers`;
   const below = optional(entry, "below", [], (v) => listOf(v, SIMULATION_ASKED.thresholds, isFiniteNumber), thresholds);
   const above = optional(entry, "above", [], (v) => listOf(v, SIMULATION_ASKED.thresholds, isFiniteNumber), thresholds);
-  const problems = [trials, seed, percentiles, below, above].filter(isText);
-  if (problems.length > 0 || isText(trials) || isText(seed) || isText(percentiles) || isText(below) || isText(above)) return problems;
-  return { trials, seed, percentiles, below, above };
+  const correlations = optional(entry, "correlations", [], correlationsOf, CORRELATIONS_SHOULD);
+  const problems = [trials, seed, percentiles, below, above, correlations].filter(isText);
+  if (problems.length > 0 || isText(trials) || isText(seed) || isText(percentiles) || isText(below) || isText(above) || isText(correlations)) return problems;
+  return { trials, seed, percentiles, below, above, correlations };
 }
 
 /** One entry read, or every line saying what is wrong with it. */
