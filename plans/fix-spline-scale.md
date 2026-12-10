@@ -18,7 +18,8 @@ largest number did not fail but lost the cubic term to underflow, answering a wr
 
 - Known x and the x asked are shifted by the power of two that brings the largest known |x| into [1, 2);
   known y by the one that brings the largest |y| there. Fit and evaluate on the shifted points, shift the
-  answer back by y's power. Shifts by powers of two are exact.
+  answer back by y's power. Shifts by powers of two are exact. The points are shifted only when every
+  value comes back exactly; data spanning more than the range of a number is left as written (main's answer).
 - scipy's three-point not-a-knot system mixes rows with coefficient 1 and rows with widths, so partial
   pivoting compares a width with 1. On shifted points the 1 becomes the shifted size of 1 (a power of
   two, so it cancels exactly), keeping the pivot choice the data as written makes; it is capped where it
