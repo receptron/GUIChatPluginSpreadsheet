@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { correctedOdsWorkbook } from "../../src/core/odsWorkbook.js";
 import type { OdsTable } from "../../src/core/odsContent.js";
 import type { StoredXlsxWorkbook } from "../../src/core/xlsxWorkbook.js";
+import { readBudget } from "./readBudget.ts";
 
 const parsed = (): StoredXlsxWorkbook => ({
   SheetNames: ["O&apos;Brien", "Data"],
@@ -115,20 +116,19 @@ describe("correctedOdsWorkbook: SheetJS's reading corrected from content.xml", (
 });
 
 describe("correctedOdsWorkbook at scale", () => {
-  // A lookup that searched every repeated block for every cell took quadratic time here. The time is asserted, as a
-  // test's timeout cannot stop code that never yields.
+  // A lookup that searched every repeated block for every cell read each block once per cell. One pass reads a
+  // block a fixed number of times for each cell it covers.
   const ROWS = 200_000;
-  const TIME_LIMIT_MS = 40_000;
+  const READS_PER_COVERED_CELL = 20;
   it("corrects many repeated blocks in one pass", () => {
-    const started = performance.now();
-    const cells = Array.from({ length: ROWS }, (_, index) => ({ row: 2 * index, col: 0, rows: 2, cols: 1, formula: "of:=[.B1]" }));
+    const { counted } = readBudget(READS_PER_COVERED_CELL * 2 * ROWS);
+    const cells = Array.from({ length: ROWS }, (_, index) => counted({ row: 2 * index, col: 0, rows: 2, cols: 1, formula: "of:=[.B1]" }));
     const sheet = Object.fromEntries(Array.from({ length: 2 * ROWS }, (_, row) => [`A${row + 1}`, { t: "n", v: 1, f: "B1" }]));
     const { workbook, unreadable } = correctedOdsWorkbook({ SheetNames: ["S"], Sheets: { S: sheet } }, [
       { name: "S", hidden: false, cells, storedCells: 2 * ROWS },
     ]);
     assert.equal(unreadable, 0);
     assert.deepEqual(workbook.Sheets["S"]?.[`A${2 * ROWS}`], { t: "n", v: 1, f: "B1" });
-    assert.ok(performance.now() - started < TIME_LIMIT_MS, `took ${performance.now() - started} ms`);
   });
 
   it("visits at most the cell budget, whatever spans a table that skipped the count check claims", () => {

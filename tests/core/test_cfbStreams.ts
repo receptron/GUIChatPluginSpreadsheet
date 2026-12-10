@@ -2,11 +2,11 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import * as XLSX from "xlsx";
-import { cfbRoot, sectorChain } from "../../src/core/cfbStreams.js";
+import { cfbRoot, rootEntries, sectorChain, type DirectoryEntry } from "../../src/core/cfbStreams.js";
 import { lcgRandom } from "../engine/seededRandom.js";
+import { readBudget } from "./readBudget.ts";
 
 const XLS = new URL("./fixtures/xls/", import.meta.url);
-const ELAPSED_LIMIT_MS = 2000;
 const SECTOR_BYTES = 512;
 const FIRST_DIRECTORY = 48;
 const HEADER_DIFAT = 76;
@@ -56,6 +56,64 @@ describe("sectorChain: a chain of sectors followed once each", () => {
       [],
     );
   });
+
+  // Each step asks for one sector's successor, so a walk that came back to a sector would ask more often than the
+  // chain is long; the counter stops it there instead of letting it loop.
+  it("asks once for each sector of the chain, over generated chains that loop, end or leave the range (seed 1383)", () => {
+    const random = lcgRandom(1383);
+    const CHAINS = 2000;
+    const SIZE = 40;
+    const END = 0xfffffffe;
+    // Links and limits reach a little past the sectors, so some chains leave the range.
+    const REACH = 1.2;
+    Array.from({ length: CHAINS }).forEach((_, round) => {
+      const links = Array.from({ length: SIZE }, () => (random() < 0.1 ? END : Math.floor(random() * SIZE * REACH)));
+      const limit = Math.floor(random() * SIZE * REACH);
+      const start = Math.floor(random() * SIZE);
+      const asked = { count: 0 };
+      const next = (sector: number): number => {
+        asked.count += 1;
+        assert.ok(asked.count <= limit, `round ${round}: asked past the limit`);
+        return links[sector] ?? END;
+      };
+      const chain = sectorChain(start, next, limit);
+      assert.equal(asked.count, chain.length, `round ${round}`);
+      assert.equal(new Set(chain).size, chain.length, `round ${round}`);
+      assert.deepEqual(chain, walked(start, links, limit), `round ${round}`);
+    });
+  });
+});
+
+/** The chain from `start` through `links`, walked one sector at a time until it ends, leaves the range or repeats. */
+function walked(start: number, links: readonly number[], limit: number): number[] {
+  const chain: number[] = [];
+  for (let sector = start; sector < limit && !chain.includes(sector); sector = links[sector] ?? limit) chain.push(sector);
+  return chain;
+}
+
+/** A directory entry for `rootEntries`: only its siblings matter to the walk. */
+const directoryEntry = (name: string, left: number, right: number, child = 0xffffffff): DirectoryEntry => ({
+  name,
+  type: 2,
+  left,
+  right,
+  child,
+  start: 0,
+  size: 0,
+});
+
+describe("rootEntries: the root storage's tree, each entry visited once", () => {
+  it("visits each entry of a directory whose entries point at each other once, reading each a few times", () => {
+    const ENTRIES = 5000;
+    const READS_PER_ENTRY = 3;
+    const ring = Array.from({ length: ENTRIES }, (_, index) =>
+      directoryEntry(`E${index}`, (index + 1) % ENTRIES, (index * 7 + 3) % ENTRIES, index === 0 ? 1 : 0xffffffff),
+    );
+    const { counted } = readBudget(READS_PER_ENTRY * ENTRIES);
+    const found = rootEntries(counted(ring));
+    assert.equal(new Set(found.map(({ name }) => name)).size, found.length);
+    assert.equal(found.length, ENTRIES);
+  });
 });
 
 describe("cfbRoot: an .xls file's compound file read as SheetJS reads it", () => {
@@ -102,11 +160,12 @@ describe("cfbRoot: an .xls file's compound file read as SheetJS reads it", () =>
     const fatAt = (fatSector + 1) * SECTOR_BYTES;
     // Every sector of the FAT now leads to the first: each chain is a loop.
     Array.from({ length: SECTOR_BYTES / 4 }).forEach((_, index) => new DataView(bytes.buffer).setUint32(fatAt + index * 4, index === 0 ? 1 : 0, true));
-    const started = performance.now();
     const root = cfbRoot(bytes);
     const stream = root?.stream("Workbook") ?? new Uint8Array();
-    assert.ok(stream.length <= bytes.length);
-    assert.ok(performance.now() - started < ELAPSED_LIMIT_MS);
+    // The loop holds the stream's first sector, then sectors 0 and 1: each read once.
+    const LOOP_SECTORS = 3;
+    assert.ok(stream.length > 0);
+    assert.ok(stream.length <= LOOP_SECTORS * SECTOR_BYTES);
   });
 
   it("reads a directory whose entries point at each other, visiting each once", () => {
@@ -117,8 +176,8 @@ describe("cfbRoot: an .xls file's compound file read as SheetJS reads it", () =>
       view.setUint32(directoryAt + index * 128 + 68, (index + 1) % 4, true);
       view.setUint32(directoryAt + index * 128 + 72, index, true);
     });
-    const started = performance.now();
-    assert.ok(cfbRoot(bytes) !== null);
-    assert.ok(performance.now() - started < ELAPSED_LIMIT_MS);
+    const names = cfbRoot(bytes)?.names ?? [];
+    assert.ok(names.length > 0);
+    assert.equal(new Set(names).size, names.length);
   });
 });

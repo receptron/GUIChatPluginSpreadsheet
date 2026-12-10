@@ -7,9 +7,8 @@ import { errorOriginOf, errorOrigins, referencedAreas, type ErrorCell } from "..
 import { calculationErrors, calculationErrorsNote, ERROR_SAMPLES } from "../../src/core/calculationErrors.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { pick, seededRandom } from "../engine/seededRandom.js";
+import { readBudget } from "./readBudget.ts";
 
-// Far above the time taken, so only a pass over the sheet for every cell (seconds) fails it.
-const QUICK_MS = 2000;
 const cell = (sheet: string, row: number, col: number, formula: string, code = "#N/A"): ErrorCell => ({ sheet, row, col, code, formula });
 const place = ({ sheet, row, col }: ErrorCell): string => `${sheet}!${row},${col}`;
 const originsOf = (cells: ErrorCell[]): [string, number][] => errorOrigins(cells).map(({ cell: origin, dependents }) => [place(origin), dependents]);
@@ -86,12 +85,14 @@ describe("errorOrigins", () => {
     assert.equal(origins[0]?.dependents, 2);
   });
 
+  // Sorting and searching read each cell a few times per halving of the sheet; a pass over the sheet for every
+  // cell, or a walk again from every cell, reads each cell once per cell.
   it("stays quick over a long chain and a sheet full of errors", () => {
     const length = 20_000;
-    const chain = Array.from({ length }, (_, row) => cell("S", row, 0, row === 0 ? "=NA()" : `=A${row}+1`));
-    const started = performance.now();
+    const READS_PER_CELL_PER_HALVING = 4;
+    const { counted } = readBudget(READS_PER_CELL_PER_HALVING * length * Math.log2(length));
+    const chain = Array.from({ length }, (_, row) => counted(cell("S", row, 0, row === 0 ? "=NA()" : `=A${row}+1`)));
     assert.deepEqual(originsOf(chain), [["S!0,0", length - 1]]);
-    assert.ok(performance.now() - started < QUICK_MS, `took ${performance.now() - started} ms`);
   });
 
   it("does not follow a cell into itself, or a sheet that only shares a cell's place", () => {
