@@ -467,6 +467,19 @@ export const TOOL_DEFINITION: ToolDefinition = {
             percentiles: { type: "array", items: { type: "number" }, description: "Percentiles from 0 to 100, at most 9; default [5, 50, 95]." },
             below: { type: "array", items: { type: "number" }, description: "Thresholds, at most 5: the share of trials strictly below each." },
             above: { type: "array", items: { type: "number" }, description: "Thresholds, at most 5: the share of trials strictly above each." },
+            correlations: {
+              type: "array",
+              description:
+                "Optional. Pairs of inputs whose draws should be rank-correlated, at most 190: each input keeps exactly numpy's draws, reordered across trials by Iman-Conover so the pair's Spearman correlation nears rho; the reply gives the correlation drawn. Pairs must be consistent with each other.",
+              items: {
+                type: "object",
+                properties: {
+                  cells: { type: "array", items: { type: "string" }, description: 'Two input cells, e.g. ["Inputs!B2", "Inputs!B3"].' },
+                  rho: { type: "number", description: "The Spearman correlation, from -1 to 1." },
+                },
+                required: ["cells", "rho"],
+              },
+            },
           },
           required: ["cells", "inputs"],
         },

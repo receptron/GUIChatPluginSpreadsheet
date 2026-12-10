@@ -129,6 +129,7 @@ export interface SpreadsheetArgs {
     percentiles?: number[];
     below?: number[];
     above?: number[];
+    correlations?: { cells: string[]; rho: number }[];
   }[];
   /** Goal seeks: which value of `changing` makes the formula cell `cell` equal `value`. */
   goalSeek?: { cell: string; value: number; changing: string }[];
