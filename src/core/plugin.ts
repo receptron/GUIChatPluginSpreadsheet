@@ -30,7 +30,10 @@ import { askedCells, askedGoalSeeks, askedProblemsNote, askedScenarioSummaries, 
 import { scenarioSummaries, scenarioSummariesNote, type ScenarioSummaryRequest } from "./scenarioSummary";
 import { scenarioProblems, scenarioProblemsNote } from "./scenarioProblems";
 import { askedProfile, type ProfileRequest } from "./profileRequest";
-import { askedSheets, type SheetsRequest } from "./sheetsRequest";
+import { askedStructure } from "./structureRequest";
+import { workbookStructure } from "./workbookStructure";
+import { workbookStructureNote } from "./workbookStructureNote";
+import { askedSheets, requestedSheets, type SheetsRequest } from "./sheetsRequest";
 import { workbookAuditNote } from "./workbookAudit";
 import { conditionalFormatProblems, conditionalFormatProblemsNote } from "./conditionalFormatProblems";
 import { brokenValidations, brokenValidationsNote, validationProblems, validationProblemsNote } from "./validationNotes";
@@ -103,6 +106,8 @@ interface AskedCells {
   profile: ProfileRequest;
   /** Sheets to audit by Excel's error-checking rules; null for the always-on note alone. */
   audit: SheetsRequest;
+  /** Sheets whose structure to give; null for none. */
+  structure: SheetsRequest;
   /** A line for each part of what was asked that could not be read. */
   problems: string[];
 }
@@ -112,10 +117,10 @@ function askedOf(args: Omit<SpreadsheetArgs, "title" | "sheets">): AskedCells {
   const [explain, dependents, goalSeek] = [askedCells("explain", args.explain), askedCells("dependents", args.dependents), askedGoalSeeks(args.goalSeek)];
   const [sensitivity, solve, profile] = [askedSensitivities(args.sensitivity), askedSolves(args.solve), askedProfile(args.profile)];
   const [scenarioSummary, precedents] = [askedScenarioSummaries(args.scenarioSummary), askedCells("precedents", args.precedents)];
-  const [tornado, audit] = [askedTornadoes(args.tornado), askedSheets("audit", args.audit)];
+  const [tornado, audit, structure] = [askedTornadoes(args.tornado), askedSheets("audit", args.audit), askedStructure(args.structure)];
   const problems = [explain, dependents, precedents, goalSeek, sensitivity, scenarioSummary, solve, tornado]
     .flatMap((asked) => asked.problems)
-    .concat(profile.problems, audit.problems);
+    .concat(profile.problems, audit.problems, structure.problems);
   return {
     explain: explain.requests,
     dependents: dependents.requests,
@@ -127,8 +132,17 @@ function askedOf(args: Omit<SpreadsheetArgs, "title" | "sheets">): AskedCells {
     tornado: tornado.requests,
     profile: profile.request,
     audit: audit.request,
+    structure: structure.request,
     problems,
   };
+}
+
+/** The structure of the sheets asked for, or "" when none was asked for. */
+function structureNote(sheets: SpreadsheetSheet[], request: SheetsRequest, functions: CustomFunctionSet): string {
+  if (request === null) return "";
+  const workbook = calculatedWorkbook(sheets, functions);
+  const { indices, unknownSheets } = requestedSheets(workbook, request);
+  return workbookStructureNote(workbook, indices.length === 0 ? null : workbookStructure(workbook, indices), unknownSheets);
 }
 
 /** The data profile of the sheets asked for, or "" when none was asked for. */
@@ -197,7 +211,8 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
       scenarios +
       solves +
       tornadoes +
-      profileNote(sheets, asked.profile, functions)
+      profileNote(sheets, asked.profile, functions) +
+      structureNote(sheets, asked.structure, functions)
     );
   } finally {
     functions.dispose();

@@ -147,12 +147,15 @@ function areaRead(state: WalkState, readBy: Place, area: CellArea): Place[] {
 const DYNAMIC_CALL = /(?<![\p{L}\p{N}_])(?:INDIRECT|OFFSET)\s*\(/iu;
 const withoutStrings = (formula: string): string => formula.replace(/"(?:[^"]|"")*(?:"|$)/g, '""');
 
+/** Whether a formula, as the engine reads it, calls INDIRECT or OFFSET: what it reads is known only when calculated. */
+export const readsDynamically = (written: string): boolean => DYNAMIC_CALL.test(withoutStrings(written));
+
 /** The formula cells one formula cell reads, directly or as the source of a spilled cell. */
 function formulasRead(state: WalkState, formulaCell: Place): Place[] {
   const { workbook } = state;
   const formula = formulaIn(workbook.sheets[formulaCell.sheet]?.data[formulaCell.row]?.[formulaCell.col]) ?? "=";
   const written = workbook.formulaWritten(formulaCell.sheet, formulaCell.row, formulaCell.col, formula);
-  if (DYNAMIC_CALL.test(withoutStrings(written))) state.dynamic.push(formulaCell);
+  if (readsDynamically(written)) state.dynamic.push(formulaCell);
   const ownSheet = workbook.sheets[formulaCell.sheet]?.name ?? "";
   const sheetNames = workbook.sheets.map((sheet) => sheet.name);
   return referencedAreas(written, ownSheet, sheetNames).flatMap((area) => areaRead(state, formulaCell, area));
