@@ -51,7 +51,7 @@ function withValue(sheets: SheetData[], cell: NamedCell, x: SpreadsheetCellValue
 }
 
 /** The sheets with each cell's value replaced, in order. */
-const withValues = (sheets: SheetData[], values: CellValue[]): SheetData[] =>
+export const withValues = (sheets: SheetData[], values: CellValue[]): SheetData[] =>
   values.reduce((written, { cell, value }) => withValue(written, cell, value), sheets);
 
 /** Each cell's calculated value once `values` are written: each sheet holding one is calculated once. */
