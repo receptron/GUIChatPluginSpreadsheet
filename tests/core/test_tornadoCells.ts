@@ -3,7 +3,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { TORNADO_LIMITS, TORNADO_REQUESTS, tornadoCells, tornadoCellsNote } from "../../src/core/tornadoCells.js";
+import { TORNADO_DEFAULT_CHANGE, TORNADO_LIMITS, TORNADO_REQUESTS, tornadoCells, tornadoCellsNote } from "../../src/core/tornadoCells.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { sheet, type Written } from "./writtenSheet.js";
@@ -11,7 +11,7 @@ import { sheet, type Written } from "./writtenSheet.js";
 const tornadoOf = (sheets: SpreadsheetSheet[], request: { cell: string; change?: number; inputs?: { cell: string; low: number; high: number }[] }): string =>
   tornadoCells(sheets, [request])[0] ?? "";
 
-const HEAD = (cell: string, value: string, percent = "10"): string =>
+const HEAD = (cell: string, value: string, percent = String(TORNADO_DEFAULT_CHANGE * 100)): string =>
   `Tornado of ${cell} = ${value}, each input moved ${percent}% down and up in turn (or to the low and high given), the others held, largest swing first; the workbook is unchanged:`;
 
 const PROFIT = [sheet("S", [[100], [50], [1000], ["=A1*A2-A3"]])];
