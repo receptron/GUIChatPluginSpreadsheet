@@ -65,15 +65,17 @@ const blankOn =
     return index < 0 ? null : isBlankAt(workbook, index, cell.row, cell.col);
   };
 
+// Excel marks a cell with one error indicator, its first rule's: a cell an earlier rule names is not named again.
+const notIn = <Finding extends { cell: GridCell }>(findings: Finding[], earlier: readonly { cell: GridCell }[]): Finding[] =>
+  findings.filter(({ cell }) => !earlier.some((each) => each.cell.row === cell.row && each.cell.col === cell.col));
+
 /** The audit of each of `sheets` (indices), the empty-reference rule only `withEmpty`. */
 export function formulaAudit(source: AuditSource, sheets: readonly number[], withEmpty: boolean): SheetAudit[] {
   return sheets.map((sheet) => {
     const cells = auditCellsOf(source, sheet);
-    return {
-      sheet: source.sheets[sheet]?.name ?? "",
-      breaks: patternBreaks(cells),
-      omitted: omittedCells(cells),
-      empty: withEmpty ? emptyReferences(cells, blankOn(source, sheet)) : [],
-    };
+    const breaks = patternBreaks(cells);
+    const omitted = notIn(omittedCells(cells), breaks);
+    const empty = withEmpty ? notIn(emptyReferences(cells, blankOn(source, sheet)), [...breaks, ...omitted]) : [];
+    return { sheet: source.sheets[sheet]?.name ?? "", breaks, omitted, empty };
   });
 }

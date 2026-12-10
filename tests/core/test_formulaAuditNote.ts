@@ -63,6 +63,22 @@ describe("the always-on formula audit note", () => {
   });
 });
 
+describe("one finding a cell", () => {
+  // C4 both breaks the pattern of C5:C6 and leaves C3 out of its range; Excel marks it once.
+  const TWICE: SpreadsheetSheet = {
+    name: "S",
+    data: [[{ v: 1 }], [{ v: 2 }], [{ v: 3 }], [{ v: "=SUM(C1:C2)" }], [{ v: "=$C$1*2" }], [{ v: "=$C$1*2" }]].map(([cell]) => [null, null, cell ?? null]),
+  };
+
+  it("names a cell two rules flag once, by the first rule, in the note and in the audit", async () => {
+    const [always, asked] = [await reply([TWICE]), await reply([TWICE], { audit: true })];
+    [always, asked].forEach((message) => {
+      assert.equal(message.split("C4 =SUM(C1:C2)").length, 2, message);
+      assert.match(message, /differs from C5 and C6/);
+    });
+  });
+});
+
 describe("the audit asked for", () => {
   it("lists every rule's findings, empty references included", async () => {
     const message = await reply([{ name: "S", data: [...(MICROSOFT.data ?? []), [null, null, { v: "=D9*2" }]] }], { audit: true });
