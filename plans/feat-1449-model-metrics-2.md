@@ -23,7 +23,11 @@ Multi-class scores, agreement, probability scores and the curves behind ROC.AUC,
 - Pairs are read as the existing metrics read them (metric-pairs-math.ts).
 
 Tests: `tests/engine/test_modelMetrics2.ts` against `tests/engine/fixtures/model-metrics-2-reference.json`,
-written by `tests/tools/generate_model_metrics_2_reference.py` (scikit-learn 1.9.0, numpy 2.5.2) over
-the issue's examples and generated label sets (a class never predicted, probabilities of exactly 0
-and 1, ties); properties over seeded inputs (micro F1 is accuracy; two-class macro recall is
-balanced accuracy; AVERAGE.PRECISION and ROC.AUC from the curve's points by the trapezoid/step rule).
+which `tests/tools/generate_model_metrics_reference.py` now writes after the first round's fixture
+(scikit-learn 1.9.0, numpy 2.5.2; the first fixture regenerates unchanged) over the issue's examples
+and generated label sets (a class never predicted, probabilities of exactly 0 and 1 and outside 0..1,
+ties); properties over seeded inputs (micro scores are accuracy; macro recall is balanced accuracy
+when every class occurs; MCC and kappa within −1..1 and 1 for a rater against itself; ROC.AUC is the
+trapezoid area under CLASSIFICATION.CURVE's ROC points). The fixture check both rounds share moves to
+`tests/engine/modelMetricsFixture.ts`. CLASSIFICATION.SCORE's earlier arguments and ROC.AUC are
+checked old against new over generated sheets.
