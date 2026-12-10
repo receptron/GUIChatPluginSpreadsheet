@@ -157,11 +157,24 @@ function checkAt(workbook: Workbook, located: LocatedSolve, result: SolveFound):
 const rowWritten = (workbook: Workbook, row: ConstraintRow): string =>
   `${fullName(workbook, row.left)} ${row.op} ${"cell" in row.right ? fullName(workbook, row.right.cell) : row.right.number}`;
 
-/** Each row at the values found: binding when its sides are equal within the feasibility tolerance, else its slack. */
+/** How close a row's sides must be, relative to their size, to count as binding: the workbook's rounding only, far inside
+ *  the feasibility tolerance, so a row with a small slack is reported with it. */
+const BINDING_TOLERANCE = 1e-9;
+const isBinding = (side: { left: number; right: number }): boolean => Math.abs(side.left - side.right) <= BINDING_TOLERANCE * sizeOf(side.left, side.right);
+/** A row's slack, to the significant digits its sides carry: the rounding of their subtraction (1.0000005 − 1) is not shown. */
+const SIDE_DIGITS = 12;
+function slackOf(side: { left: number; right: number }): number {
+  const gap = Math.abs(side.left - side.right);
+  if (gap === 0) return 0;
+  const lost = Math.floor(Math.log10(sizeOf(side.left, side.right) / gap));
+  return Number(gap.toPrecision(Math.max(1, SIDE_DIGITS - Math.max(0, lost))));
+}
+
+/** Each row at the values found: binding when its sides are equal within BINDING_TOLERANCE, else its slack. */
 const rowsAtOptimum = (workbook: Workbook, located: LocatedSolve, sides: CheckedAt["sides"]): RowAtOptimum[] =>
   located.rows.map((row, index) => {
     const side = sides[index] ?? { left: Number.NaN, right: Number.NaN };
-    return { written: rowWritten(workbook, row), binding: row.op === "=" || meets("=", side), slack: Math.abs(side.left - side.right) };
+    return { written: rowWritten(workbook, row), binding: row.op === "=" || isBinding(side), slack: slackOf(side) };
   });
 
 /** The sensitivity sentence with a space before it, when the request asked for one; else "". */

@@ -111,6 +111,12 @@ describe("sensitivity over a sheet", () => {
     assert.doesNotMatch(solveOne(sheets, { objective: "D1", goal: "max", changing: ["A1"], constraints: ["E1 <= 10"], sensitivity: true }), /sensitivity/i);
   });
 
+  it("reports a row with a slack inside the feasibility tolerance as slack, not binding", () => {
+    const sheets = [sheet("S", [[0, "=A1", "=A1"]])];
+    const text = solveOne(sheets, { objective: "B1", goal: "max", changing: ["A1"], constraints: ["C1 <= 1", "C1 <= 1.0000005"], sensitivity: true });
+    assert.match(text, /S!C1 <= 1 binding, shadow price 1; S!C1 <= 1\.0000005 slack 5e-7, shadow price 0;/);
+  });
+
   it("gives a free cell's reduced cost and an equality row as binding", () => {
     const sheets = [sheet("S", [[0, 0, "=A1+2*B1", "=A1-B1", "=A1+B1"]])];
     const text = solveOne(sheets, {
