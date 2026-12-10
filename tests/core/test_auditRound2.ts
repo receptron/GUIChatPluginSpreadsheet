@@ -180,6 +180,18 @@ describe("the audit asked for", () => {
     assert.match(await auditOf(changed), /C5 holds a value in the calculated column Sales\[Total\], whose formula gives =A5\*B5 here/);
   });
 
+  it("names a cell once among Excel's rules, but keeps it in a review list", async () => {
+    const changed = structuredClone(model);
+    const last = changed.data[4];
+    if (last) last[2] = { v: "1/1/31", f: "@" };
+    const message = await auditOf(changed);
+    assert.match(message, /C5 holds a value in the calculated column Sales\[Total\]/);
+    assert.doesNotMatch(message, /C5 holds the text date/);
+    const plain = await auditOf(model);
+    assert.match(plain, /B6 holds a formula but is unlocked/);
+    assert.match(plain, /OFFSET \(volatile: recalculated at every change\) is called in B6\./);
+  });
+
   it("leaves the always-on note as it was: none of these rules run without audit", async () => {
     const message = (await executeSpreadsheet({}, { title: "T", sheets: [model] })).message;
     assert.doesNotMatch(message, /text date|unlocked|volatile|constant|calculated column/);

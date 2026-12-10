@@ -1,7 +1,7 @@
 // What an asked-for audit adds to Excel's three pattern rules: Excel's rules for unlocked formula cells,
 // calculated-column exceptions in tables and text dates with two-digit years, then two lists to review,
-// volatile calls and constants written into a run of formulas. A cell an earlier rule names is not
-// named again by a later one, as Excel shows one indicator.
+// volatile calls and constants written into a run of formulas. A cell an earlier Excel rule names is not
+// named again by a later one, as Excel shows one indicator; the review lists name every cell they find.
 
 import type { AuditCells } from "./auditCells";
 import { calculatedColumnExceptions, type ColumnException } from "./calculatedColumns";
@@ -52,13 +52,14 @@ function notNamed(earlier: readonly GridCell[]): (cell: GridCell) => boolean {
 
 /** The review of `sheets[index]`, its cells as the audit reads them, leaving out the cells in `earlier`. */
 export function auditReview(cells: AuditCells, sheets: readonly SpreadsheetSheet[], index: number, earlier: readonly GridCell[]): AuditReview {
-  const unnamed = notNamed(earlier);
-  const tableExceptions = tableExceptionsOf(cells, sheets, index).filter((found) => unnamed(found.cell));
-  const fresh = notNamed([...earlier, ...tableExceptions.map((found) => found.cell)]);
-  const unlocked = unlockedFormulaCells(cells.formulaCells, protectionOf(sheets[index])?.unlocked ?? null).filter(fresh);
+  const tableExceptions = tableExceptionsOf(cells, sheets, index).filter((found) => notNamed(earlier)(found.cell));
+  const afterTables = [...earlier, ...tableExceptions.map((found) => found.cell)];
+  const textDates = textDatesOf(sheets[index]).filter((found) => notNamed(afterTables)(found.cell));
+  const afterDates = [...afterTables, ...textDates.map((found) => found.cell)];
+  const unlocked = unlockedFormulaCells(cells.formulaCells, protectionOf(sheets[index])?.unlocked ?? null).filter(notNamed(afterDates));
   const volatile = cells.formulaCells.flatMap((cell) => {
     const names = volatileCalls(cells.formulaAt(cell) ?? "");
     return names.length === 0 ? [] : [{ cell, names }];
   });
-  return { unlocked, tableExceptions, textDates: textDatesOf(sheets[index]), volatile, constants: patternConstants(cells) };
+  return { unlocked, tableExceptions, textDates, volatile, constants: patternConstants(cells) };
 }
