@@ -587,7 +587,7 @@ HISTOGRAM(data, [bins], [density]) is not an Excel function; it is numpy's `hist
 
 KDE(data, x, [bw_method], [weights]) is not an Excel function; it is scipy's `gaussian_kde(data, bw_method=…, weights=…)(x)`, the Gaussian kernel density estimate of data at x, read as AVERAGE reads data (blanks, text and logicals in a range left out, an error the answer). An array or range of x answers each, laid out as the x are.
 - bw_method is `"scott"` (the default, a factor of n^(-1/5)), `"silverman"` ((3n/4)^(-1/5)), in any case, or a number, the factor itself; each kernel's standard deviation is the factor times the data's standard deviation (STDEV.S, or numpy's weighted covariance with weights). Another word is `#VALUE!`, a factor not above 0 `#NUM!`.
-- weights are paired with data by position, as scipy's `weights`: a pair whose value is not a number is left out; a kept value's weight must be a number (`#VALUE!` otherwise, and for data and weights of different sizes); a negative weight is `#NUM!`; n above is then the effective size 1/Σw² of the weights scaled to sum to 1.
+- weights are paired with data by position, as scipy's weights=: a pair whose value is not a number is left out; a kept value's weight must be a number (`#VALUE!` otherwise, and for data and weights of different sizes); a negative weight is `#NUM!`; n above is then the effective size 1/Σw² of the weights scaled to sum to 1.
 - Fewer than two values, no spread, or weights summing to 0 is `#DIV/0!`, where scipy cannot fit. `=KDE({1;1.5;2;2.2;3.1;4;4.4;6},2)` is 0.2003316885933463.
 
 MARGINOFERROR(range, confidence) is Google's definition, `CONFIDENCE.T(1-confidence, STDEV(range), COUNT(range))`: `=MARGINOFERROR({8;4;3;6},0.95)` is 3.528.
