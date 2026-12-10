@@ -1,6 +1,9 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { plainXmlMarkup } from "../../src/core/xmlLexical.js";
+import { generatedTexts, workBudget } from "./workBudget.ts";
+
+const SEED = 1383;
 
 describe("plainXmlMarkup", () => {
   it("leaves out each closed comment, markup inside it included", () => {
@@ -26,14 +29,26 @@ describe("plainXmlMarkup", () => {
     assert.equal(plainXmlMarkup("a<!-- b -->c<!-- d<![CDATA[e]]>"), "ac<!-- d<![CDATA[e]]>");
   });
 
-  it("stays linear over many section starts that never close", () => {
+  // Each search starts where the last one ended, so together they read the text once; a search again from each
+  // start never closed would read it once per start.
+  it("reads the text once, however many section starts never close", () => {
     const REPEATS = 200_000;
-    const TIME_LIMIT_MS = 5_000;
     ["<!--", "<?", "<![CDATA["].forEach((start) => {
       const text = start.repeat(REPEATS);
-      const started = performance.now();
-      assert.equal(plainXmlMarkup(text), text);
-      assert.ok(performance.now() - started < TIME_LIMIT_MS, `took ${performance.now() - started} ms`);
+      const { meter, used } = workBudget(text.length);
+      assert.equal(plainXmlMarkup(text, meter), text);
+      assert.equal(used(), text.length, start);
+    });
+  });
+
+  it("reads each generated text once, sections closed or not", () => {
+    const PIECES = ["<!--", "-->", "<?", "?>", "<![CDATA[", "]]>", "<a>", "x", "<", "-", "?", "]"];
+    const TEXTS = 2000;
+    const MAX_PIECES = 30;
+    generatedTexts(SEED, PIECES, TEXTS, MAX_PIECES).forEach((text) => {
+      const { meter, used } = workBudget(text.length);
+      plainXmlMarkup(text, meter);
+      assert.equal(used(), text.length, text);
     });
   });
 });

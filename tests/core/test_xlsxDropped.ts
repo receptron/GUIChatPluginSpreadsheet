@@ -1,7 +1,9 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { droppedFeatures } from "../../src/core/xlsxDropped.js";
+import { plainXmlMarkup } from "../../src/core/xmlLexical.js";
 import { pick, seededRandom, type Random } from "../engine/seededRandom.ts";
+import { workBudget } from "./workBudget.ts";
 
 const SHEET = "xl/worksheets/sheet1.xml";
 const ELEMENTS: readonly (readonly [feature: string, markup: string])[] = [
@@ -115,12 +117,19 @@ describe("droppedFeatures: what a package holds that is not kept", () => {
     });
   });
 
-  // The time is asserted, as a test's timeout cannot stop code that never yields.
+  // A worksheet is read once to leave out its sections, then its plain markup once for each feature looked for.
   it("stays linear over sections that never close", () => {
     const REPEATS = 200_000;
-    const TIME_LIMIT_MS = 5000;
-    const started = performance.now();
-    ["<!--", "<?", "<![CDATA[", "<dataValidatio"].forEach((start) => assert.deepEqual(sheetFeatures(start.repeat(REPEATS)), [], start));
-    assert.ok(performance.now() - started < TIME_LIMIT_MS, `took ${performance.now() - started} ms`);
+    const FEATURES = ["conditional formatting", "data validation"].length;
+    ["<!--", "<?", "<![CDATA[", "<dataValidatio"].forEach((start) => {
+      const text = `${WORKSHEET_OPEN}${start.repeat(REPEATS)}</worksheet>`;
+      const { meter, used } = workBudget((1 + FEATURES) * text.length);
+      assert.deepEqual(
+        droppedFeatures([SHEET], () => text, meter),
+        [],
+        start,
+      );
+      assert.equal(used(), text.length + FEATURES * plainXmlMarkup(text).length, start);
+    });
   });
 });

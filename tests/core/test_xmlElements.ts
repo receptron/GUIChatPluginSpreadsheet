@@ -2,6 +2,12 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { elementsOf, xmlElements } from "../../src/core/xmlElements.js";
 import { plainXmlMarkup } from "../../src/core/xmlLexical.js";
+import { generatedTexts, workBudget } from "./workBudget.ts";
+
+const SEED = 1383;
+// The closing tags are read once, the searches for opening tags once more, and each opening tag found looks for its
+// closing tag once: a text of tags of two or more characters is read under three times in all.
+const READS_PER_CHARACTER = 3;
 
 const contents = (text: string, names: string): [string, string][] =>
   xmlElements(text, names).map(({ name, contentStart, contentEnd }) => [name, text.slice(contentStart, contentEnd)]);
@@ -45,15 +51,30 @@ describe("xmlElements: elements by name, found in one pass", () => {
     ["<b ", "<b>", '<b a="', "<b a='1'"].forEach((unit) => assert.deepEqual(xmlElements(unit.repeat(REPEATS), "b"), []));
   });
 
-  // A search for each name's closing tag from each opener takes minutes here; one pass takes well under a second.
-  // The time is asserted, as a test's timeout cannot stop code that never yields.
+  // A search for each name's closing tag from each opener reads the rest of the text once per opener; one pass
+  // over the closing tags, then searches that each start where the last ended, read it a few times in all.
   it("stays linear over openers of many different names that never close", () => {
     const NAMES = 100_000;
-    const TIME_LIMIT_MS = 15_000;
-    const text = Array.from({ length: NAMES }, (_, index) => `<p${index}:style style:family="table">`).join("");
-    const started = performance.now();
-    assert.equal(xmlElements(`${text}<s:style></s:style>`, String.raw`(?:[\w.-]+:)?style`).length, 1);
-    assert.ok(performance.now() - started < TIME_LIMIT_MS, `took ${performance.now() - started} ms`);
+    const text = `${Array.from({ length: NAMES }, (_, index) => `<p${index}:style style:family="table">`).join("")}<s:style></s:style>`;
+    const { meter } = workBudget(READS_PER_CHARACTER * text.length);
+    assert.equal(xmlElements(text, String.raw`(?:[\w.-]+:)?style`, meter).length, 1);
+  });
+
+  it("passes each closing tag of a name once in all, however many elements of that name there are", () => {
+    const ELEMENTS = 50_000;
+    const text = "<b>x</b>".repeat(ELEMENTS);
+    const { meter } = workBudget(READS_PER_CHARACTER * text.length);
+    assert.equal(xmlElements(text, "b", meter).length, ELEMENTS);
+  });
+
+  it("reads each generated text a few times at most, elements closed, nested or not", () => {
+    const PIECES = ["<b>", "</b>", "<b/>", "<c>", "</c>", "<b a='1'>", "<b ", "</b ", "x", "<", ">"];
+    const TEXTS = 2000;
+    const MAX_PIECES = 30;
+    generatedTexts(SEED, PIECES, TEXTS, MAX_PIECES).forEach((text) => {
+      const { meter } = workBudget(READS_PER_CHARACTER * text.length + 1);
+      xmlElements(text, "b|c", meter);
+    });
   });
 });
 
