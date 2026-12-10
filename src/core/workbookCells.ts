@@ -2,6 +2,7 @@
 // cell and the list of cells that read one both look at.
 
 import { calculateSheet, type SheetData } from "../engine";
+import type { SpillArea } from "../engine/spillAreas";
 import { sheetNameScope } from "../engine/definedNameScope";
 import { withDefinedNames } from "../engine/definedNameExpansion";
 import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
@@ -22,6 +23,8 @@ export interface Workbook {
   engineSheets: SheetData[];
   /** Each sheet's calculated values, errors as error values. */
   calculated: unknown[][][];
+  /** Each sheet's spilled tables, as the calculation recorded them. */
+  spills: SpillArea[][];
   functions: CustomFunctionSet;
   /** A formula of sheet `sheet` (its `=` kept) with the defined names it uses written in, as the engine reads it. */
   namesWritten: (sheet: number, formula: string) => string;
@@ -72,8 +75,10 @@ export function namesWriter(engineSheets: SheetData[]): Workbook["namesWritten"]
 /** The workbook calculated once, before display formatting, where an error is an error value. */
 export function calculatedWorkbook(sheets: SpreadsheetSheet[], functions: CustomFunctionSet): Workbook {
   const engineSheets: SheetData[] = filteredEngineSheetsOf(sheets, functions);
-  const calculated = calculateWith(functions, () => engineSheets.map((sheet) => calculateSheet(sheet, engineSheets, { skipFormatting: true }).data));
-  return { sheets, engineSheets, calculated, functions, namesWritten: namesWriter(engineSheets), formulaWritten: formulaWriter(engineSheets) };
+  const results = calculateWith(functions, () => engineSheets.map((sheet) => calculateSheet(sheet, engineSheets, { skipFormatting: true })));
+  const calculated = results.map((result) => result.data);
+  const spills = results.map((result) => result.spills ?? []);
+  return { sheets, engineSheets, calculated, spills, functions, namesWritten: namesWriter(engineSheets), formulaWritten: formulaWriter(engineSheets) };
 }
 
 /** How a formula of `engineSheets` is written with its defined names and structured references resolved where it stands. */

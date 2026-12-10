@@ -17,6 +17,7 @@ import { formulasRewritten, movedArea, movedPlace } from "./axisEditTracking";
 import { indexToColumn } from "../engine/parser";
 import { writtenSheetPrefix } from "../engine/sheetNames";
 import type { SheetAxisChange } from "../engine/referenceShift";
+import type { SheetOrigin } from "./editOrigins";
 import { AXIS_OPS, type AxisOp, type CellWrite, type RowsWrite, type WorkbookEdit } from "./editRequests";
 import type { CellArea } from "./errorOrigins";
 import type { SpreadsheetCellValue, SpreadsheetSheet, StorableCell } from "./types";
@@ -37,6 +38,10 @@ export interface WorkbookEditResult {
   cleared: EditedCell[];
   /** One phrase per edit that was not a cell write: `cleared Data!B2:D4`, `added sheet "Q2"`. */
   changes: string[];
+  /** The workbook as it was before the edits. */
+  before: SpreadsheetSheet[];
+  /** Where each sheet of `sheets` came from in `before`. */
+  origins: SheetOrigin[];
 }
 
 export type WorkbookEditOutcome = ({ ok: true } & WorkbookEditResult) | { ok: false; problems: string[] };
@@ -62,6 +67,8 @@ interface EditState {
   clears: { id: number; area: CellArea; edit: number }[];
   /** Which edit last renamed each sheet, or inserted or deleted its rows or columns, by id. */
   sheetChanges: Map<number, number>;
+  /** The rows and columns inserted or deleted on each sheet, in order, by id. */
+  axisChanges: Map<number, SheetAxisChange[]>;
   cleared: TrackedPlace[];
   changes: string[];
 }
@@ -349,6 +356,7 @@ function applyAxisEdit(state: EditState, op: AxisOp, range: string, edit: number
   if (typeof after === "string") return [after];
   adopt(state, state.sheets, after);
   followAxisChange(state, tracked.id, change);
+  state.axisChanges.set(tracked.id, [...(state.axisChanges.get(tracked.id) ?? []), change]);
   state.sheetChanges.set(tracked.id, edit);
   const done = `${change.kind === "insert" ? "inserted" : "deleted"} ${change.count} ${change.axis}(s) at ${axisLabel(change)}`;
   state.changes.push(`${done}, rewriting ${formulasRewritten(before, after, change)} formula(s)`);
@@ -379,16 +387,34 @@ function finalCells(state: EditState, places: TrackedPlace[]): EditedCell[] {
     .map((place) => ({ sheet: nameOf(state, place.id), row: place.row, col: place.col }));
 }
 
+/** Where each tracked sheet came from: a sheet's id is its index before the edits, and an added sheet's is past them. */
+const originsOf = (state: EditState, sheetsBefore: number): SheetOrigin[] =>
+  state.sheets.map(({ id }) => ({ before: id < sheetsBefore ? id : null, axisChanges: state.axisChanges.get(id) ?? [] }));
+
+/** The state before any edit: each sheet a copy, tracked by its index. */
+function startState(sheets: SpreadsheetSheet[]): EditState {
+  const tracked = structuredClone(sheets).map((sheet, id) => ({ id, sheet }));
+  return { sheets: tracked, nextId: tracked.length, writes: new Map(), clears: [], sheetChanges: new Map(), axisChanges: new Map(), cleared: [], changes: [] };
+}
+
 /** `sheets` with `edits` applied in order, or every problem found when any edit cannot be applied. */
 export function applyWorkbookEdits(sheets: SpreadsheetSheet[], edits: WorkbookEdit[]): WorkbookEditOutcome {
   if (edits.length === 0) return { ok: false, problems: ["there are no edits: nothing would change"] };
-  const tracked = structuredClone(sheets).map((sheet, id) => ({ id, sheet }));
-  const state: EditState = { sheets: tracked, nextId: tracked.length, writes: new Map(), clears: [], sheetChanges: new Map(), cleared: [], changes: [] };
+  const state = startState(sheets);
   const problems = edits.flatMap((edit, index) => applyEdit(state, edit, index));
   if (problems.length > 0) return { ok: false, problems };
   const written = finalCells(
     state,
     [...state.writes.values()].map(({ place }) => place),
   );
-  return { ok: true, sheets: state.sheets.map(({ sheet }) => sheet), written, cleared: finalCells(state, state.cleared), changes: state.changes };
+  const cleared = finalCells(state, state.cleared);
+  return {
+    ok: true,
+    sheets: state.sheets.map(({ sheet }) => sheet),
+    written,
+    cleared,
+    changes: state.changes,
+    before: sheets,
+    origins: originsOf(state, sheets.length),
+  };
 }
