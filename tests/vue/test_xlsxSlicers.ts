@@ -20,6 +20,7 @@ import { tableSetOf } from "../../src/engine/tables.js";
 import { indexToColumn } from "../../src/engine/parser.js";
 import type { CellArea } from "../../src/vue/xlsxTables.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
+import type { DefinedNameSpec } from "../../src/engine/definedNames.js";
 import { bytesFiles, packageParts } from "../core/xlsxBooks.js";
 import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
 
@@ -308,5 +309,126 @@ describe("slicers in the Excel download, over generated workbooks", () => {
       });
     });
     assert.ok(counts.written > 0 && counts.leftOut > 0, `both branches reached: ${JSON.stringify(counts)}`);
+  });
+});
+
+/** The names of a package's slicer caches, from their parts. */
+const cacheNamesOf = (parts: ReadonlyMap<string, string>): string[] =>
+  [...parts.entries()]
+    .filter(([path]) => path.startsWith("xl/slicerCaches/"))
+    .map(([, xml]) => decodedAttribute(/<slicerCacheDefinition\b[^>]*?\sname="([^"]*)"/.exec(xml)?.[1] ?? ""));
+
+/** Every `<definedName>` element of a package's workbook part, with its name. */
+const definedNameElements = (parts: ReadonlyMap<string, string>): { name: string; element: string }[] =>
+  [...(parts.get("xl/workbook.xml") ?? "").matchAll(/<definedName\b[^>]*?\bname="([^"]*)"[^>]*>[^<]*<\/definedName>/g)].map(([element, name = ""]) => ({
+    name: decodedAttribute(name),
+    element,
+  }));
+
+const decodedAttribute = (text: string): string =>
+  text.replace(/&(lt|gt|quot|apos|amp);/g, (_, entity: string) => ({ lt: "<", gt: ">", quot: '"', apos: "'" })[entity] ?? "&");
+
+/** Each cache's defined name, as Excel writes one: workbook-scoped, holding #N/A. */
+function cacheNameElements(parts: ReadonlyMap<string, string>): string[] {
+  const names = definedNameElements(parts);
+  return cacheNamesOf(parts).map((cache) => {
+    const matching = names.filter(({ name }) => name === cache);
+    assert.equal(matching.length, 1, `one defined name for the cache ${cache}`);
+    return (matching[0]?.element ?? "").replace(/\bname="[^"]*"/, 'name="…"');
+  });
+}
+
+/** The names the reply lists as "defined names are not kept". */
+function namesNotKept(note: string): string[] {
+  const listed = /The workbook's defined names are not kept: ((?:"(?:[^"\\]|\\.)*"(?:, )?)+)\./.exec(note)?.[1] ?? "";
+  return [...listed.matchAll(/"(?:[^"\\]|\\.)*"/g)].map(([quoted]) => String(JSON.parse(quoted)));
+}
+
+/** A workbook downloaded, its package's parts, and the file opened again. */
+async function downloadedAndOpened(sheets: SpreadsheetSheet[]): Promise<{ parts: Map<string, string>; sheets: SpreadsheetSheet[]; note: string }> {
+  const bytes = xlsxBytes(sheets, OPTIONS);
+  const opened = await openedWorkbook({ file: "artifacts/book.xlsx" }, bytesFiles({ "book.xlsx": bytes }));
+  return { parts: packageParts(bytes), ...opened };
+}
+
+/** `names` without one entry per cache, the caches compared ignoring case. */
+const withoutCaches = (names: readonly string[], caches: readonly string[]): string[] =>
+  caches.reduce(
+    (left, cache) => {
+      const at = left.findIndex((name) => name.toUpperCase() === cache.toUpperCase());
+      return at < 0 ? left : left.filter((_, place) => place !== at);
+    },
+    [...names],
+  );
+
+describe("the slicer caches' defined names", () => {
+  const excel = packageParts(new Uint8Array(readFileSync(new URL("../core/fixtures/xlsx-filters/table_slicer.xlsx", import.meta.url))));
+
+  it("are written for each cache in the form Excel writes them", () => {
+    const sheets: SpreadsheetSheet[] = [{ name: "Sheet1", tables: [SALES], data: SALES_DATA, slicers: [{ column: "A" }, { column: "B", title: "P" }] }];
+    const ours = packageParts(xlsxBytes(sheets, OPTIONS));
+    const form = cacheNameElements(excel);
+    assert.deepEqual(form, ['<definedName name="…">#N/A</definedName>']);
+    assert.deepEqual(cacheNameElements(ours), [...form, ...form]);
+  });
+
+  it("are not listed as dropped on opening the download, whose other names still are", async () => {
+    const names = [{ name: "Rate", refersTo: "=1" }];
+    const kept = await downloadedAndOpened([{ name: "S", tables: [SALES], data: SALES_DATA, names, slicers: [{ column: "A" }, { column: "E" }] }]);
+    assert.deepEqual(cacheNamesOf(kept.parts), ["Slicer_Region"]);
+    assert.deepEqual(namesNotKept(kept.note), ["Rate"]);
+  });
+
+  it("are not written for a slicer the download leaves out, as one on a table meeting a merged block", async () => {
+    const merged = await downloadedAndOpened([{ name: "S", tables: [SALES], data: SALES_DATA, merges: ["A1:B1"], slicers: [{ column: "A" }] }]);
+    assert.deepEqual(cacheNamesOf(merged.parts), []);
+    assert.equal(definedNameElements(merged.parts).length, 0);
+    assert.doesNotMatch(merged.note, /defined names are not kept/);
+  });
+});
+
+const NAME_TEXTS = ["Rate", "Slicer_Region", "Slicer_Product", "slicer_amount", "Tax"];
+const MAX_NAMES = 2;
+
+/** `sheet` with up to two defined names, some spelled as the caches the download would pick. */
+function withGeneratedNames(random: Random, sheet: SpreadsheetSheet): SpreadsheetSheet {
+  const names = Array.from({ length: Math.floor(random() * (MAX_NAMES + 1)) }, (): DefinedNameSpec => ({
+    name: pick(random, NAME_TEXTS),
+    refersTo: "=1",
+    scope: random() < 0.5 ? "sheet" : "workbook",
+  }));
+  return { ...sheet, names };
+}
+
+describe("the slicer caches' defined names over generated workbooks", () => {
+  it(`are listed as not kept on opening the download exactly when no slicer of theirs opens, and the round trip keeps the slicers (seed ${SEED})`, async () => {
+    const random = seededRandom(SEED);
+    const workbooks = Array.from({ length: WORKBOOKS }, () => {
+      const names = [...TABLE_NAMES].toSorted(() => random() - 0.5);
+      return Array.from({ length: 1 + Math.floor(random() * MAX_SHEETS) }, (_, index) => withGeneratedNames(random, generatedSheet(random, index, names)));
+    });
+    const counts = { caches: 0, otherNames: 0 };
+    await Promise.all(
+      workbooks.map(async (sheets, round) => {
+        const label = `seed ${SEED} workbook ${round}: ${JSON.stringify(sheets)}`;
+        const first = await downloadedAndOpened(sheets);
+        const [caches, written] = [cacheNamesOf(first.parts), definedNameElements(first.parts).map(({ name }) => name)];
+        assert.equal(cacheNameElements(first.parts).length, caches.length, label);
+        assert.deepEqual(namesNotKept(first.note), withoutCaches(written, caches), label);
+        const again = await downloadedAndOpened(first.sheets);
+        assert.deepEqual(again.sheets.map(slicersOf), first.sheets.map(slicersOf), label);
+        assert.deepEqual(
+          namesNotKept(again.note),
+          withoutCaches(
+            definedNameElements(again.parts).map(({ name }) => name),
+            cacheNamesOf(again.parts),
+          ),
+          label,
+        );
+        counts.caches += caches.length;
+        counts.otherNames += written.length - caches.length;
+      }),
+    );
+    assert.ok(counts.caches > 0 && counts.otherNames > 0, `both kinds of names reached: ${JSON.stringify(counts)}`);
   });
 });

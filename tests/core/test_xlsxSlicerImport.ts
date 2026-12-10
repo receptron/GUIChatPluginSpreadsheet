@@ -11,6 +11,7 @@ import { openedWorkbook } from "../../src/core/xlsxImport.js";
 import { withImportedSlicers } from "../../src/core/xlsxSlicerImport.js";
 import { droppedAfterSlicers, xlsxSlicerNote } from "../../src/core/xlsxSlicerNote.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
+import { rewrittenPackage } from "../../src/vue/xlsxPackage.js";
 import { bytesFiles } from "./xlsxBooks.js";
 import { seededRandom } from "../engine/seededRandom.ts";
 
@@ -96,7 +97,7 @@ describe("withImportedSlicers", () => {
     );
     const { sheets, report } = withImportedSlicers(sheetsNamed("S"), partText);
     assert.deepEqual(sheets[0]?.slicers, [{ column: "A", title: "Product" }]);
-    assert.deepEqual(report, { read: [{ slicer: "Product", sheet: "S", column: "A" }], notRead: [] });
+    assert.deepEqual(report, { read: [{ slicer: "Product", sheet: "S", column: "A", cache: "Slicer_Product" }], notRead: [] });
   });
 
   it("finds the column by its id, from the table's first column, and writes no title without a caption, naming it by its name", () => {
@@ -104,7 +105,7 @@ describe("withImportedSlicers", () => {
     const partText = packageOf([{ name: "S", tables: [wide], slicers: [["Units", "Slicer_Units", null]] }], [tableCache("Slicer_Units", "4", "7")]);
     const { sheets, report } = withImportedSlicers(sheetsNamed("S"), partText);
     assert.deepEqual(sheets[0]?.slicers, [{ column: "D" }]);
-    assert.deepEqual(report.read, [{ slicer: "Units", sheet: "S", column: "D" }]);
+    assert.deepEqual(report.read, [{ slicer: "Units", sheet: "S", column: "D", cache: "Slicer_Units" }]);
   });
 
   it("writes no title for a slicer with neither caption nor name", () => {
@@ -123,7 +124,7 @@ describe("withImportedSlicers", () => {
     const { sheets, report } = withImportedSlicers(sheetsNamed("Data", "Board"), partText);
     assert.deepEqual(sheets[0]?.slicers, [{ column: "A", title: "Product" }]);
     assert.equal(sheets[1]?.slicers, undefined);
-    assert.deepEqual(report.read, [{ slicer: "Product", sheet: "Data", column: "A" }]);
+    assert.deepEqual(report.read, [{ slicer: "Product", sheet: "Data", column: "A", cache: "c" }]);
   });
 
   it("reads every slicer of every sheet, in order, each on its own column", () => {
@@ -267,7 +268,7 @@ describe("withImportedSlicers over generated table places", () => {
 });
 
 describe("xlsxSlicerNote and droppedAfterSlicers", () => {
-  const read = { slicer: "Product", sheet: "S", column: "A" };
+  const read = { slicer: "Product", sheet: "S", column: "A", cache: "Slicer_Product" };
 
   it("names the slicers read and those not read, with why", () => {
     assert.equal(xlsxSlicerNote({ read: [read], notRead: [] }), ' Excel table slicers open as slicers of their table\'s sheet: "Product" on "S" column A.');
@@ -298,5 +299,29 @@ describe("an Excel-saved workbook with a table slicer", () => {
     );
     assert.match(note, /Excel table slicers open as slicers of their table's sheet: "Product" on "Sheet1" column A\./);
     assert.doesNotMatch(note, /Not kept from the file: [^.]*slicers/);
+    assert.doesNotMatch(note, /defined names are not kept/);
+  });
+
+  /** The fixture's note with its part `path` rewritten by `rewrite`. */
+  async function noteWithPart(path: string, rewrite: (xml: string) => string): Promise<string> {
+    const changed = rewrittenPackage(bytes, (read) => new Map([[path, rewrite(read(path) ?? "")]]));
+    return (await openedWorkbook({ file: "artifacts/book.xlsx" }, bytesFiles({ "book.xlsx": changed }))).note;
+  }
+
+  const noteWithCache = (rewrite: (cache: string) => string): Promise<string> => noteWithPart("xl/slicerCaches/slicerCache1.xml", rewrite);
+
+  it("still names a sheet's own name spelled otherwise than the cache, listed before the cache's", async () => {
+    const own = '<definedName name="スライサー_PRODUCT" localSheetId="0">Sheet1!$A$1</definedName>';
+    const note = await noteWithPart("xl/workbook.xml", (xml) => xml.replace("<definedNames>", `<definedNames>${own}`));
+    assert.match(note, /The workbook's defined names are not kept: "スライサー_PRODUCT"\./);
+  });
+
+  it("still names the cache's defined name as not kept when its slicer is not read", async () => {
+    const missingTable = await noteWithCache((cache) => cache.replace('tableId="1"', 'tableId="9"'));
+    assert.match(missingTable, /Slicers not read: "Product" \(the file does not hold its cache, table or column\)/);
+    assert.match(missingTable, /The workbook's defined names are not kept: "スライサー_Product"\./);
+    const pivot = await noteWithCache(() => pivotCache("スライサー_Product"));
+    assert.match(pivot, /Slicers not read: "Product" \(it filters a pivot table/);
+    assert.match(pivot, /The workbook's defined names are not kept: "スライサー_Product"\./);
   });
 });

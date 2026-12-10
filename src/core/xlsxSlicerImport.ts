@@ -18,8 +18,8 @@ import type { SpreadsheetSheet } from "./types";
 export type SlicerProblem = "source" | "missing" | "header" | "taken";
 
 export interface SlicerImportReport {
-  /** Slicers read, by caption (else name), with the sheet and column they filter. */
-  read: { slicer: string; sheet: string; column: string }[];
+  /** Slicers read, by caption (else name), with the sheet and column they filter and the name of their cache. */
+  read: { slicer: string; sheet: string; column: string; cache: string }[];
   notRead: { slicer: string; problem: SlicerProblem }[];
 }
 
@@ -135,7 +135,7 @@ function withPlaced({ sheets, report }: Opening, slicer: FileSlicer, place: Retu
   if (sheet === undefined) return refused("missing");
   const next = withSlicer(sheet, place.col, slicer.title);
   if (next === null) return refused("taken");
-  const read = [...report.read, { slicer: slicer.label, sheet: next.name, column: indexToColumn(place.col) }];
+  const read = [...report.read, { slicer: slicer.label, sheet: next.name, column: indexToColumn(place.col), cache: slicer.cache }];
   return { sheets: sheets.map((kept, at) => (at === index ? next : kept)), report: { ...report, read } };
 }
 
