@@ -1,6 +1,7 @@
 // The simulation's draws and summaries against numpy 2.5.2 and scipy 1.18.1 themselves, over the cases
 // tests/tools/generate_simulation_reference.py drew: seeds up to 2^32 - 1, odd counts so a normal input's kept
-// value crosses into the next input, counts past the Mersenne Twister's refills, constants and ties.
+// value crosses into the next input, counts past the Mersenne Twister's refills, constants and ties; and the
+// families on the standard exponential and beta, and draws from data, mixed with those on one stream.
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
@@ -22,22 +23,27 @@ const listIn = (value: unknown, key: string): unknown[] =>
 const numbersIn = (value: unknown, key: string): number[] => listIn(value, key).map(Number);
 const numberIn = (value: unknown, key: string): number => (isRecord(value) ? Number(value[key]) : Number.NaN);
 
-/** The fixture's inputs, read as the request reads them; a case whose input the reader refuses fails. */
-const inputsOf = (value: unknown): Distribution[] =>
-  listIn(value, "inputs").map((input) => {
-    const given = isRecord(input) ? distributionOf(input) : ["not an object"];
-    if (Array.isArray(given)) throw new Error(`fixture input refused: ${given.join(", ")}`);
-    return given;
-  });
+/** One fixture input, read as the request reads it; an empirical input carries its data in place of a range. */
+function inputOf(input: unknown): Distribution {
+  if (isRecord(input) && input["distribution"] === "empirical") return { distribution: "empirical", values: numbersIn(input, "data") };
+  const given = isRecord(input) ? distributionOf(input) : ["not an object"];
+  if (Array.isArray(given) || given.distribution === "empirical") throw new Error(`fixture input refused: ${JSON.stringify(given)}`);
+  return given;
+}
 
-const close = (actual: number, expected: number, tolerance: number): boolean =>
-  actual === expected || Math.abs(actual - expected) <= tolerance * Math.max(1, Math.abs(expected));
+/** The fixture's inputs; a case whose input the reader refuses fails. */
+const inputsOf = (value: unknown): Distribution[] => listIn(value, "inputs").map(inputOf);
+
+/** Within `tolerance` of the expected value's size, or of 1 below it unless `floor` is 0 (then purely relative). */
+const close = (actual: number, expected: number, tolerance: number, floor = 1): boolean =>
+  actual === expected || Math.abs(actual - expected) <= tolerance * Math.max(floor, Math.abs(expected));
 
 /** Distributions whose draws involve no multiply-add numpy's builds round differently: equal bit for bit. */
-const EXACT_KINDS = new Set(["triangular", "discrete"]);
+const EXACT_KINDS = new Set(["triangular", "discrete", "empirical"]);
 
-describe("simulation draws against numpy's RandomState", () => {
-  const cases = listIn(fixture, "draws");
+/** Each draw case of one fixture section against the engine's draws, relative to 1 below 1 unless `floor` is 0. */
+const drawCases = (section: string, floor: number): void => {
+  const cases = listIn(fixture, section);
   it("has the fixture's cases", () => assert.ok(cases.length > 0));
   cases.forEach((each, index) => {
     const [seed, count, inputs, at] = [numberIn(each, "seed"), numberIn(each, "count"), inputsOf(each), numbersIn(each, "at")];
@@ -47,12 +53,16 @@ describe("simulation draws against numpy's RandomState", () => {
         const exact = EXACT_KINDS.has(inputs[input]?.distribution ?? "");
         numbersIn({ draws: expected }, "draws").forEach((value, place) => {
           const actual = drawn[input]?.[at[place] ?? -1] ?? Number.NaN;
-          assert.ok(exact ? actual === value : close(actual, value, DRAW_CLOSE), `input ${input} draw ${at[place]}: ${actual}, numpy ${value}`);
+          assert.ok(exact ? actual === value : close(actual, value, DRAW_CLOSE, floor), `input ${input} draw ${at[place]}: ${actual}, numpy ${value}`);
         });
       });
     });
   });
-});
+};
+
+describe("simulation draws against numpy's RandomState", () => drawCases("draws", 1));
+// Purely relative: a beta of tiny shapes draws values far below 1, which an absolute bound would wave through.
+describe("gamma, weibull, expon, beta, PERT and empirical draws against numpy's RandomState", () => drawCases("familyDraws", 0));
 
 /** The result of each trial: sum(coefficient × draw), left to right, as the script adds it. */
 const resultsOf = (draws: number[][], coefficients: number[], count: number): number[] =>
