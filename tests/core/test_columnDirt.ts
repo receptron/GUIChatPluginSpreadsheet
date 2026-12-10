@@ -79,7 +79,10 @@ function injected(kind: Injection, base: { texts: string[]; numbers: number[] },
     const [first, ...rest] = base.texts;
     const values = [first ?? "", ...rest, (first ?? "").toUpperCase()];
     const upperCell = `A${values.length + 1}`;
-    return { values, line: `texts that differ only in case or spaces (one value each?) in column A: "${first ?? ""}" (A2) / "${(first ?? "").toUpperCase()}" (${upperCell})` };
+    return {
+      values,
+      line: `texts that differ only in case or spaces (one value each?) in column A: "${first ?? ""}" (A2) / "${(first ?? "").toUpperCase()}" (${upperCell})`,
+    };
   }
   if (kind === "outlier")
     return { values: replaced<unknown>(base.numbers, OUTLIER), line: `outliers (the IQR rule, as OUTLIERS) in column A: ${cellName} (${OUTLIER})` };
