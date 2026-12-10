@@ -15,7 +15,7 @@ import { withAxisChange } from "./axisEdit";
 import { fillProblem, filledCells } from "./fillEdit";
 import { calculatedWorkbook } from "./workbookCells";
 import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
-import { sortedWrites, type SortKey } from "./sortEdit";
+import { sortedBlocks, sortedWrites, type SortKey } from "./sortEdit";
 import { sortPlan, sortedNotesOn, sortChange } from "./sortPlan";
 import { axisRangeOf } from "./axisRange";
 import { formulasRewritten, movedArea, movedPlace } from "./axisEditTracking";
@@ -240,6 +240,15 @@ function followSort(state: EditState, id: number, area: CellBlock, order: readon
     place.id === id && insideArea(area, place) ? { ...place, row: landing.get(place.row) ?? place.row } : place;
   state.writes = new Map([...state.writes.values()].map((entry) => [placeKey(moved(entry.place)), { ...entry, place: moved(entry.place) }]));
   state.cleared = state.cleared.map(moved);
+  state.clears = state.clears.flatMap((clear) =>
+    clear.id === id
+      ? sortedBlocks(clear.area, area, order).map(({ top, left, bottom, right }) => ({
+          id,
+          area: { sheet: clear.area.sheet, top, left, bottom, right },
+          edit: clear.edit,
+        }))
+      : [clear],
+  );
 }
 
 /** A sort: the rows of `range` reordered by `keys` (sortEdit.ts), their notes along; the cells it changed count as written. */

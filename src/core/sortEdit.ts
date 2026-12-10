@@ -111,3 +111,23 @@ export function sortObstacle(range: CellBlock, { hidden, merges, arrays, spills 
 
 /** `range` cut to the rows `data` holds: rows past them are empty, sort last and stay where they are. */
 export const rangeWithinData = (range: CellBlock, dataRows: number): CellBlock => ({ ...range, bottom: Math.min(range.bottom, dataRows - 1) });
+
+/** `block` after the rows of `range` land in `order`: its part outside the range as it was, and each of its rows inside
+ *  the range, cut to its columns there, moved to where that row lands. */
+export function sortedBlocks(block: CellBlock, range: CellBlock, order: readonly number[]): CellBlock[] {
+  const [top, bottom] = [Math.max(block.top, range.top), Math.min(block.bottom, range.bottom)];
+  const [left, right] = [Math.max(block.left, range.left), Math.min(block.right, range.right)];
+  if (top > bottom || left > right) return [block];
+  const outside = [
+    { ...block, bottom: top - 1 },
+    { ...block, top: bottom + 1 },
+    { ...block, top, bottom, right: left - 1 },
+    { ...block, top, bottom, left: right + 1 },
+  ].filter((part) => part.top <= part.bottom && part.left <= part.right);
+  const landing = new Map(order.map((source, index) => [source, range.top + index]));
+  const inside = rowsOf({ ...range, top, bottom }).map((row) => {
+    const landed = landing.get(row) ?? row;
+    return { top: landed, bottom: landed, left, right };
+  });
+  return [...outside, ...inside];
+}

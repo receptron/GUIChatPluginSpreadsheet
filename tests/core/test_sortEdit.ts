@@ -4,7 +4,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { SORT_KEYS_LIMIT, sortKeysProblem, sortObstacle, sortedNotes, sortedOrder, sortedWrites } from "../../src/core/sortEdit.ts";
+import { SORT_KEYS_LIMIT, sortKeysProblem, sortObstacle, sortedBlocks, sortedNotes, sortedOrder, sortedWrites } from "../../src/core/sortEdit.ts";
 import { sortKeysOf } from "../../src/core/sortRequest.ts";
 import { applyWorkbookEdits } from "../../src/core/workbookEdits.ts";
 import { readEdits } from "../../src/core/editRequests.ts";
@@ -264,5 +264,43 @@ describe(`the sort op against =SORTBY (seed ${SEED})`, () => {
         JSON.stringify({ rows, by }),
       );
     });
+  });
+});
+
+describe("sortedBlocks", () => {
+  it("keeps a block outside the range, and moves each of its rows inside the range with that row", () => {
+    assert.deepEqual(sortedBlocks(block(9, 0, 9, 2), block(1, 0, 3, 1), [3, 1, 2]), [block(9, 0, 9, 2)]);
+    assert.deepEqual(sortedBlocks(block(3, 0, 3, 1), block(1, 0, 3, 1), [3, 1, 2]), [block(1, 0, 1, 1)]);
+  });
+
+  it("splits a block crossing the range into the parts around it and its moved rows", () => {
+    assert.deepEqual(sortedBlocks(block(0, 1, 4, 3), block(1, 0, 3, 1), [3, 1, 2]), [
+      block(0, 1, 0, 3),
+      block(4, 1, 4, 3),
+      block(1, 2, 3, 3),
+      block(2, 1, 2, 1),
+      block(3, 1, 3, 1),
+      block(1, 1, 1, 1),
+    ]);
+  });
+});
+
+describe("a clear before a sort", () => {
+  it("follows its rows, so a later write where the cleared cell landed conflicts", () => {
+    const sheet: SpreadsheetSheet = {
+      name: "Data",
+      data: [
+        ["h", "k"],
+        [null, 2],
+        ["y", 1],
+      ],
+    };
+    const raw = [{ op: "clear", range: "Data!A3" }, sortOf("Data!A2:B3", { column: "B" }), { op: "set", cell: "Data!A2", v: "later" }];
+    assert.match(refusal([sheet], raw), /edits 1 and 3 conflict: edit 1 clears Data!A2/);
+    const [after] = sorted([sheet], [raw[0], raw[1], { op: "set", cell: "Data!A3", v: "later" }]);
+    assert.deepEqual(after?.data.slice(1), [
+      [null, 1],
+      [{ v: "later" }, 2],
+    ]);
   });
 });
