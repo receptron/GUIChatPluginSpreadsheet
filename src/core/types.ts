@@ -151,6 +151,8 @@ export interface SpreadsheetArgs {
   audit?: boolean | string[];
   /** Sheets whose structure the reply gives (inputs, calculations, outputs, links between sheets): `true` for every sheet, or their names. */
   structure?: boolean | string[];
+  /** Sheets whose table's relationships the reply tests (correlations, trends, group differences): `true` for every sheet, or their names. */
+  insights?: boolean | string[];
   /** The workbook's locale and date order (workbookSettings.ts); a field null removes it. */
   settings?: { locale?: string | null; dateOrder?: string | null };
 }
