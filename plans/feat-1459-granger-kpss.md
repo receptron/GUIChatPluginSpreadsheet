@@ -20,11 +20,15 @@ Two time-series tests beside ADFULLER, as statsmodels 0.15.0's `grangercausality
   - a series whose residuals vanish (constant, or a straight line for "ct") is `#DIV/0!`, where
     statsmodels answers nan or raises.
 
-Rules go in a pure `src/engine/functions/granger-kpss-math.ts`, reusing `fitRegression` (OLS),
-`fUpper` / `chiSquareUpper` and the series reading ADFULLER uses (`seriesArg`).
+Rules go in pure `src/engine/functions/granger-math.ts` and `kpss-math.ts`, reusing `fitRegression`
+(OLS), `fUpper` / `chiSquareUpper`, the power-of-two scaling ADFULLER uses (pairScale.ts) and the
+series reading (`seriesArg`); the handlers sit beside ADFULLER in `time-series-diagnostics.ts`.
 
-Tests: `tests/engine/test_grangerKpss.ts` against `tests/engine/fixtures/granger-kpss-reference.json`,
-written by `tests/tools/generate_granger_kpss_reference.py` (statsmodels 0.15.0, numpy 2.5.2) over
-the issue's examples, generated AR series, random walks and white noise; the argument rules both
-ways; properties over seeded series (F and chi-square agree in direction; KPSS is unchanged by
-scaling and shifting the series).
+Tests: `tests/tools/generate_time_series_diagnostics_reference.py` (statsmodels 0.15.0, numpy 2.5.2)
+appends KPSS and Granger cases after its existing ones (which regenerate unchanged) over AR series,
+random walks, trends and white noise, including statsmodels' refusals and the p-value's clipping,
+read from its own warning; `tests/engine/test_timeSeriesDiagnostics.ts` checks them.
+`tests/engine/test_grangerKpss.ts` pins the issue's examples, the argument rules both ways, and
+properties over seeded series (chi-square is rows·lags·F / df den; both tests unchanged by scaling
+and shifting the series, far past the range squares hold; KPSS's p within the table's ends and
+falling as the statistic rises).
