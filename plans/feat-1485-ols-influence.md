@@ -30,5 +30,6 @@ Part of #1480. Not an Excel or Google Sheets function.
   `tests/engine/fixtures/ols-influence-reference.json`: the issue's sample, generated data with one
   to three x, without a constant, a collinear x, a row-wise known_y.
 - `tests/engine/test_olsInfluence.ts`: the fixture, the issue's figures, argument errors, and
-  generated properties with a printed seed: the leverages sum to p, and each student_resid equals
-  the residual of a fit without that observation divided by its predicted standard error there.
+  generated properties with a printed seed, checked by refitting without each observation (TREND
+  and LINEST): Cook's distance is the fitted values' squared shift over p·s², and student_resid is
+  the residual over the refit's standard error of y times √(1 − h).
