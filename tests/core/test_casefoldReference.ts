@@ -6,7 +6,9 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { foldedSpelling, stripped } from "../../src/core/spellingVariants.ts";
+import { stripped } from "../../src/core/pythonSpace.ts";
+import { foldedSpelling } from "../../src/core/spellingVariants.ts";
+import { straySpaces } from "../../src/core/textSpaces.ts";
 import { pandasReference } from "../engine/pandasReference.ts";
 
 type Fold = [number, string];
@@ -55,6 +57,14 @@ describe(`the spelling fold against Python's casefold (${reference.cases.length}
     const wrong = codePoints().filter((code) => {
       const char = String.fromCodePoint(code);
       return (stripped(`${char}a${char}`) === "a") !== pythonSpaces.has(code);
+    });
+    assert.deepEqual(wrong, []);
+  });
+
+  it("names a leading and a trailing space for exactly the characters Python's str.strip strips", () => {
+    const wrong = codePoints().filter((code) => {
+      const kinds = straySpaces(`${String.fromCodePoint(code)}a${String.fromCodePoint(code)}`);
+      return (kinds.includes("leading") && kinds.includes("trailing")) !== pythonSpaces.has(code);
     });
     assert.deepEqual(wrong, []);
   });

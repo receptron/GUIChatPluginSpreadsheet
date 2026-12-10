@@ -10,7 +10,8 @@ import { cut, valueText } from "./explainText";
 import { runningTotals } from "../engine/runningTotals";
 import { ERROR_SAMPLES } from "./calculationErrors";
 import { listedFew } from "./listedFew";
-import { spellingVariants, stripped } from "./spellingVariants";
+import { stripped } from "./pythonSpace";
+import { spellingVariants } from "./spellingVariants";
 import { straySpaces } from "./textSpaces";
 
 /** A data cell of a column and its row, counted from 0. */

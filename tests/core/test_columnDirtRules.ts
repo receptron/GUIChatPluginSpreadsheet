@@ -23,6 +23,12 @@ describe("straySpaces", () => {
     assert.deepEqual(straySpaces("a\r\n\r\nb"), []);
   });
 
+  it("counts Python's spaces JavaScript's \\s leaves out, and not the byte-order mark it adds", () => {
+    assert.deepEqual(straySpaces("\u001CA"), ["leading"]);
+    assert.deepEqual(straySpaces("A\u0085"), ["trailing"]);
+    assert.deepEqual(straySpaces("\uFEFFA"), []);
+  });
+
   it("does not count a long leading run as doubled too", () => {
     assert.deepEqual(straySpaces("   x"), ["leading"]);
   });
