@@ -142,12 +142,12 @@ describe("the limits", () => {
     const [text = ""] = simulationCells(sheets, [request], undefined, meter);
     assert.equal(told.recalculations, allowed);
     assert.ok(told.cells <= SIMULATION_CELL_CALCULATIONS);
-    assert.match(text, new RegExp(`^${HEAD(`S!A${count + 1}`, allowed, 3).replace(/[()$.]/g, "\\$&")}`));
-    assert.match(
-      text,
-      new RegExp(
-        `\\n {2}- ${allowed} of 10000 trials ran: at most ${SIMULATION_CELL_CALCULATIONS} cell calculations a simulation and the workbook holds ${count + 1} cells; the draws are numpy's for 10000 trials, so these are its first ${allowed}$`,
+    assert.ok(text.startsWith(HEAD(`S!A${count + 1}`, allowed, 3)), text);
+    assert.ok(
+      text.endsWith(
+        `\n  - ${allowed} of 10000 trials ran: at most ${SIMULATION_CELL_CALCULATIONS} cell calculations a simulation and the workbook holds ${count + 1} cells; the draws are numpy's for 10000 trials, so these are its first ${allowed}`,
       ),
+      text,
     );
   });
 
