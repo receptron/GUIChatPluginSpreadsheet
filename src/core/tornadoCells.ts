@@ -97,7 +97,8 @@ function runsOf(workbook: Workbook, output: NamedCell, planned: Planned[], now: 
 const SHOWN_DIGITS = 15;
 
 /** A value as the reply shows it, a number to SHOWN_DIGITS significant digits: `14.44`, not `14.440000000000001`. */
-const shown = (value: unknown): string => valueText(typeof value === "number" && Number.isFinite(value) ? Number(value.toPrecision(SHOWN_DIGITS)) : value);
+export const shown = (value: unknown): string =>
+  valueText(typeof value === "number" && Number.isFinite(value) ? Number(value.toPrecision(SHOWN_DIGITS)) : value);
 
 /** `Inputs!B1 = 100: 90 gives 3500, 110 gives 4500; swing 1000`. */
 function runLine(workbook: Workbook, run: RankedRun<Planned>): string {
