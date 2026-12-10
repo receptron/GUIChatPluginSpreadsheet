@@ -6,6 +6,7 @@ import { xmlElements } from "../../src/core/xmlElements.ts";
 import { plainXmlMarkup } from "../../src/core/xmlLexical.ts";
 import { seededRandom } from "../engine/seededRandom.ts";
 import { partPair } from "./xmlPartPairs.ts";
+import { workBudget } from "./workBudget.ts";
 
 const RELS = '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>';
 const TABLE = '<c r="B3"><f t="dataTable" ref="B3:B4" r1="A1"/></c>';
@@ -57,18 +58,22 @@ describe("reading data-table tags: a quoted `>` and markup in comments", () => {
     assert.ok(read.length > 0, `seed ${baseSeed}: no part read as anything`);
   });
 
-  // The time is asserted, as a test's timeout cannot stop code that never yields.
+  // A part is read once to leave out its sections, then by the one-pass element scan: at least once more for its
+  // closing tags, and under three times in all.
   it("stays linear over tags, quotes and sections that never close", () => {
     const REPEATS = 100_000;
-    const TIME_LIMIT_MS = 5000;
+    const [LEAST_READS, READS_PER_PART] = [2, 4];
     const units = ["<f ", "<f", '<f t="', "<f t='>", '<f a="1" ', "<!--", "<![CDATA[", "<?", " ", '<sheet name="a>b" '];
-    const started = performance.now();
     units.forEach((unit) => {
       const text = unit.repeat(REPEATS);
-      assert.deepEqual(dataTablesInSheetXml(text), [], unit);
-      assert.deepEqual([...worksheetParts(text, text)], [], unit);
+      const sheet = workBudget(READS_PER_PART * text.length);
+      assert.deepEqual(dataTablesInSheetXml(text, sheet.meter), [], unit);
+      assert.ok(sheet.used() >= LEAST_READS * text.length, unit);
+      const workbook = workBudget(2 * READS_PER_PART * text.length);
+      assert.deepEqual([...worksheetParts(text, text, workbook.meter)], [], unit);
+      assert.ok(workbook.used() >= 2 * LEAST_READS * text.length, unit);
     });
-    assert.deepEqual(dataTablesInSheetXml(`<f${" ".repeat(REPEATS)}t="dataTable"${" ".repeat(REPEATS)}ref="B3:B4" r1="A1"${" ".repeat(REPEATS)}`), []);
-    assert.ok(performance.now() - started < TIME_LIMIT_MS, `took ${performance.now() - started} ms`);
+    const spaced = `<f${" ".repeat(REPEATS)}t="dataTable"${" ".repeat(REPEATS)}ref="B3:B4" r1="A1"${" ".repeat(REPEATS)}`;
+    assert.deepEqual(dataTablesInSheetXml(spaced, workBudget(READS_PER_PART * spaced.length).meter), []);
   });
 });

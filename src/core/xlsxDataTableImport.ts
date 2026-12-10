@@ -7,6 +7,7 @@ import { blockText } from "../engine/dataTables";
 import { isRecord } from "../engine/guards";
 import { elementsOf } from "./xmlElements";
 import { plainXmlMarkup } from "./xmlLexical";
+import { unmetered, type WorkMeter } from "./workMeter";
 import type { SpreadsheetSheet, StorableCell } from "./types";
 
 /** A data table as a sheet's `dataTables` writes it. */
@@ -64,15 +65,15 @@ export function partName(target: string): string {
     .join("/");
 }
 
-/** Each worksheet's part by sheet name, from the workbook's markup and its relationships. */
-export function worksheetParts(workbookXml: string, relationshipsXml: string): Map<string, string> {
+/** Each worksheet's part by sheet name, from the workbook's markup and its relationships; `meter` is told the scans' work. */
+export function worksheetParts(workbookXml: string, relationshipsXml: string, meter: WorkMeter = unmetered): Map<string, string> {
   const targets = new Map(
-    elementsOf(plainXmlMarkup(relationshipsXml), "Relationship").map(({ attributes: tag }) => {
+    elementsOf(plainXmlMarkup(relationshipsXml, meter), "Relationship", meter).map(({ attributes: tag }) => {
       const attributes = attributesOf(tag);
       return [attributes.get("Id") ?? "", partName(attributes.get("Target") ?? "")];
     }),
   );
-  const sheets = elementsOf(plainXmlMarkup(workbookXml), "sheet").map(({ attributes }) => attributesOf(attributes));
+  const sheets = elementsOf(plainXmlMarkup(workbookXml, meter), "sheet", meter).map(({ attributes }) => attributesOf(attributes));
   return new Map(
     sheets.flatMap((sheet): [string, string][] => {
       const part = targets.get(sheet.get("id") ?? "");
@@ -103,9 +104,9 @@ function tableOfFormula(attributes: ReadonlyMap<string, string>): ImportedDataTa
   return isOn(attributes.get("dtr")) ? { range, rowInput: first } : { range, columnInput: first };
 }
 
-/** Every data table a worksheet's markup holds, in the order its cells are written. */
-export function dataTablesInSheetXml(sheetXml: string): ImportedDataTable[] {
-  const formulas = elementsOf(plainXmlMarkup(sheetXml), "f")
+/** Every data table a worksheet's markup holds, in the order its cells are written; `meter` is told the scans' work. */
+export function dataTablesInSheetXml(sheetXml: string, meter: WorkMeter = unmetered): ImportedDataTable[] {
+  const formulas = elementsOf(plainXmlMarkup(sheetXml, meter), "f", meter)
     .map(({ attributes }) => attributesOf(attributes))
     .filter((attributes) => attributes.get("t") === "dataTable");
   return formulas.map(tableOfFormula).filter((table): table is ImportedDataTable => table !== null);

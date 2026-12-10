@@ -3,6 +3,7 @@
 // what opening the file left behind. Pure.
 
 import { plainXmlMarkup } from "./xmlLexical";
+import { unmetered, type WorkMeter } from "./workMeter";
 
 /** Features recognised by a part of the package. */
 const PART_FEATURES: readonly { feature: string; part: RegExp }[] = [
@@ -24,11 +25,17 @@ const SHEET_FEATURES: readonly { feature: string; element: RegExp }[] = [
 
 const WORKSHEET_PART = /^xl\/worksheets\/[^/]+\.xml$/i;
 
+/** Whether `element` is in `text`: a search that reads the text at most once, told to `meter`. */
+function holds(element: RegExp, text: string, meter: WorkMeter): boolean {
+  meter(text.length);
+  return element.test(text);
+}
+
 /** The features the package holds that a workbook here does not keep, in a fixed order. `parts` are its part
- *  names; `partText` gives a part's text. */
-export function droppedFeatures(parts: readonly string[], partText: (part: string) => string): string[] {
+ *  names; `partText` gives a part's text; `meter` is told the work of reading each worksheet's markup. */
+export function droppedFeatures(parts: readonly string[], partText: (part: string) => string, meter: WorkMeter = unmetered): string[] {
   const byPart = PART_FEATURES.filter(({ part }) => parts.some((name) => part.test(name))).map(({ feature }) => feature);
-  const sheets = parts.filter((name) => WORKSHEET_PART.test(name)).map((name) => plainXmlMarkup(partText(name)));
-  const bySheet = SHEET_FEATURES.filter(({ element }) => sheets.some((text) => element.test(text))).map(({ feature }) => feature);
+  const sheets = parts.filter((name) => WORKSHEET_PART.test(name)).map((name) => plainXmlMarkup(partText(name), meter));
+  const bySheet = SHEET_FEATURES.filter(({ element }) => sheets.some((text) => holds(element, text, meter))).map(({ feature }) => feature);
   return [...byPart, ...bySheet];
 }
