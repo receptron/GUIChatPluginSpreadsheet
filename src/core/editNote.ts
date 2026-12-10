@@ -1,9 +1,11 @@
 // What a reply to an edit says: what changed, the recalculated value of each cell written, and the
-// formula cells the change moved. An agent edits so as not to resend the workbook; without this it
-// would have to read the whole file back to learn what its edit did.
+// formula cells the change moved, each with its value before and after. An agent edits so as not to
+// resend the workbook; without this it would have to read the whole file back, and keep the old one,
+// to learn what its edit did.
 
 import type { CustomFunctionSet } from "../engine/customFunctions";
-import { DEPENDENTS_LISTED, DEPENDENTS_TRACED, dependentText, dependentsOf, type Place } from "./dependentCells";
+import type { Place } from "./dependentCells";
+import { movedLine } from "./movedResults";
 import { cellName, cut, valueText } from "./explainText";
 import { listedFew } from "./listedFew";
 import { calculatedAt, calculatedWorkbook, formulaIn, sheetIndex, type Workbook } from "./workbookCells";
@@ -39,27 +41,24 @@ function writtenLine(workbook: Workbook, written: Place[]): string {
   return `\n- Cells written (${written.length}), recalculated: ${lines}.`;
 }
 
-/** The formula cells reading what was written or cleared, with their recalculated values. */
-function movedLine(workbook: Workbook, starts: Place[]): string {
-  if (starts.length === 0) return "";
-  const { dependents, stopped } = dependentsOf(workbook, starts);
-  if (dependents.length === 0) return "\n- No other formula cell reads the cells changed.";
-  const count = stopped ? `more than ${DEPENDENTS_TRACED}; the walk stopped there` : `${dependents.length} in all`;
-  const lines = listed(dependents, DEPENDENTS_LISTED, (dependent) => dependentText(workbook, dependent, ""));
-  return `\n- Formula cells that read the cells changed (${count}), recalculated: ${lines}.`;
-}
-
 /** The changes other than cell writes, one line each, at most EDIT_CHANGES_LISTED of them. */
 function changesText(changes: string[]): string {
   const lines = changes.map((change) => `\n- ${change[0]?.toUpperCase() ?? ""}${change.slice(1)}.`);
   return listedFew(lines, "", EDIT_CHANGES_LISTED, (more) => `\n- And ${more} more change(s).`);
 }
 
-/** The reply's account of an edit: what changed and what it moved. */
-export function editNote(result: WorkbookEditResult, functions: CustomFunctionSet): string {
-  const workbook = calculatedWorkbook(result.sheets, functions);
+/** The custom functions of the workbook after the edits and before them: a deleted sheet may have held some. */
+export interface EditFunctions {
+  after: CustomFunctionSet;
+  before: CustomFunctionSet;
+}
+
+/** The reply's account of an edit: what changed, and what it moved from what to what. */
+export function editNote(result: WorkbookEditResult, functions: EditFunctions): string {
+  const workbook = calculatedWorkbook(result.sheets, functions.after);
   const written = placesOf(workbook, result.written);
   const changed = [...written, ...placesOf(workbook, result.cleared)];
   const changes = changesText(result.changes);
-  return `\nWhat the edits changed:${changes}${writtenLine(workbook, written)}${movedLine(workbook, changed)}`;
+  const before = (): Workbook => calculatedWorkbook(result.before, functions.before);
+  return `\nWhat the edits changed:${changes}${writtenLine(workbook, written)}${movedLine(workbook, before, result.origins, changed)}`;
 }
