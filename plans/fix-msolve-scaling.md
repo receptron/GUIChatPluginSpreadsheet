@@ -30,11 +30,17 @@ Choose each column's shift from what is solved, in a frame that moves with B (pu
 2. If that overflows, shift it further down a step at a time until the solution is finite.
 3. Solve again with the column shifted so the solution's largest entry sits just under the largest number,
    leaving headroom for the substitution's intermediate values, so its small entries keep their digits.
-   If that is not finite, keep the earlier solution.
+   When that would shift the solution below its own size (its largest entry is already above the line),
+   first solve at its own size, or as near it as the column allows without overflowing, since shifting it
+   down would lose small entries the answer itself holds. If no placement is finite, keep the earlier one.
 
-Every choice depends only on B's exponents relative to A's rows, which 2^k and 2^m move together, so both sides
-of the property do the same arithmetic. Shifts by powers of two are exact, so a system that neither overflows
-nor underflows is answered as before.
+Steps 1, 2 and the headroom placement depend only on B's exponents relative to A's rows and on the solution,
+which 2^k and 2^m move together, so both sides of the property do the same arithmetic. The own-size placement
+is tied to the answer instead; it is taken only above the headroom line, where it sits higher than the
+headroom placement would, and shifts by powers of two are exact, so it gives the same digits unless a frame
+overflows (then the headroom placement is taken) or the other frame underflows (where the answer is
+subnormal and the property does not compare digits). A system that neither overflows nor underflows is
+answered as before.
 
 `balancedRightSide`, `centringExponent` and `solutionShift` in `equilibration.ts` are no longer used and go.
 
@@ -43,5 +49,6 @@ nor underflows is answered as before.
 - Seed sweep of the property over seeds 0–2999, main against this branch.
 - Old against new MSOLVE over generated systems (narrow and wide exponent spreads, with and without large
   shifts), every changed answer judged against the exact rational solution.
-- Permanent tests: the issue's seeds pinned; the property over a wider generator; and MSOLVE on generated
-  well-conditioned systems with widely spread rows, columns and B held to the exact rational solution, normwise.
+- Permanent tests: the issue's seeds pinned; `solvedColumn` moving with its column; and MSOLVE held to the
+  exact rational solution (`tests/engine/exactRational.ts`): normwise on generated well-conditioned systems
+  with rows and B spread far apart, and entry by entry on diagonal systems whose B spans the number range.
