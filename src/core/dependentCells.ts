@@ -171,12 +171,21 @@ export function dependentsOf(workbook: Workbook, starts: Place[]): { dependents:
   return { dependents: dependents.slice(0, DEPENDENTS_TRACED), stopped };
 }
 
+/** A place's name, its sheet named when it is not `ownSheet`. */
+export const placeName = (workbook: Workbook, place: Place, ownSheet: string): string =>
+  cellName(workbook.sheets[place.sheet]?.name ?? "", place.row, place.col, ownSheet);
+
+/** Where a dependent's value comes from: `from =C1/2, through Summary!C1`. */
+export function dependentSource(workbook: Workbook, { cell, through }: Dependent, ownSheet: string): string {
+  const via = through === null ? "" : `, through ${placeName(workbook, through, ownSheet)}`;
+  return `from ${cut(cell.formula)}${via}`;
+}
+
 /** One dependent: `Summary!D1 = 11, from =C1/2, through Summary!C1`. */
-export function dependentText(workbook: Workbook, { cell, through }: Dependent, ownSheet: string): string {
-  const name = (place: Place): string => cellName(workbook.sheets[place.sheet]?.name ?? "", place.row, place.col, ownSheet);
+function dependentText(workbook: Workbook, dependent: Dependent, ownSheet: string): string {
+  const { cell } = dependent;
   const value = valueText(calculatedAt(workbook, cell.sheet, cell.row, cell.col));
-  const via = through === null ? "" : `, through ${name(through)}`;
-  return `${name(cell)} = ${value}, from ${cut(cell.formula)}${via}`;
+  return `${placeName(workbook, cell, ownSheet)} = ${value}, ${dependentSource(workbook, dependent, ownSheet)}`;
 }
 
 /** The dependents of the cell `written` names, as a sentence. */

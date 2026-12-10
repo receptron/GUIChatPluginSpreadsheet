@@ -51,19 +51,60 @@ describe("editing a saved workbook", () => {
     assert.ok(result.message.startsWith(`Edited spreadsheet: Budget. Saved to ${path} (version ${sha256(text)}).`), result.message);
   });
 
-  it("gives the recalculated values of the cells written and of the formula cells reading them", async () => {
+  it("gives the recalculated values of the cells written, and each formula cell reading them before and after", async () => {
     const result = await pluginCore.execute(hostContext(filesWith()), editArgs([{ op: "set", cell: "Data!B2", v: 15 }]));
     assert.match(result.message, /Cells written \(1\), recalculated: Data!B2 = 15\./);
     assert.match(
       result.message,
-      /Formula cells that read the cells changed \(2 in all\), recalculated: Summary!B1 = 35, from =SUM\(Data!B2:B9\); Summary!C1 = 70, from =B1\*2, through Summary!B1\./,
+      /Formula cells that read the cells changed \(2 in all; 2 changed, 0 unchanged\), before -> after the edit: Summary!B1: 30 -> 35 \(\+5, \+16\.7%\), from =SUM\(Data!B2:B9\); Summary!C1: 60 -> 70 \(\+10, \+16\.7%\), from =B1\*2, through Summary!B1\./,
     );
   });
 
   it("names a formula written by the edit with its value, and its dependents", async () => {
     const result = await pluginCore.execute(hostContext(filesWith()), editArgs([{ op: "set", cell: "Summary!B1", v: "=MAX(Data!B2:B3)" }]));
     assert.match(result.message, /Summary!B1 = 20, from =MAX\(Data!B2:B3\)/);
-    assert.match(result.message, /Summary!C1 = 40, from =B1\*2/);
+    assert.match(result.message, /Summary!C1: 60 -> 40 \(-20, -33\.3%\), from =B1\*2/);
+  });
+
+  it("gives each moved result before and after, and names the ones that became errors (the issue's example)", async () => {
+    const model: SpreadsheetSheet[] = [
+      {
+        name: "Inputs",
+        data: [
+          [{ v: "Units" }, { v: 100 }],
+          [{ v: "Price" }, { v: 10 }],
+        ],
+      },
+      {
+        name: "Model",
+        data: [
+          [null, null, { v: "=Inputs!B1*Inputs!B2" }],
+          [null, null, { v: "=C1*0.2" }],
+          [null, null, { v: "=Inputs!B2+1" }],
+        ],
+      },
+    ];
+    const raised = await pluginCore.execute(hostContext(filesWith(model)), editArgs([{ op: "set", cell: "Inputs!B1", v: 120 }]));
+    assert.match(
+      raised.message,
+      /\(2 in all; 2 changed, 0 unchanged\), before -> after the edit: Model!C1: 1000 -> 1200 \(\+200, \+20%\), from =Inputs!B1\*Inputs!B2; Model!C2: 200 -> 240 \(\+40, \+20%\)/,
+    );
+    assert.doesNotMatch(raised.message, /Model!C3/);
+    const broken = await pluginCore.execute(hostContext(filesWith(model)), editArgs([{ op: "set", cell: "Inputs!B1", v: "x" }]));
+    assert.match(broken.message, /Model!C1: 1000 -> #VALUE! \(became an error\).*; Model!C2: 200 -> #VALUE! \(became an error\)/);
+  });
+
+  it("calculates the workbook before the edit with its own functions, a deleted sheet's carried to its heir", async () => {
+    const withFunction: SpreadsheetSheet[] = [
+      { name: "S", data: [[{ v: 2 }, { v: "=TRIPLE(A1)" }]] },
+      { name: "Fns", data: [[{ v: "kept here" }]], functions: [{ name: "TRIPLE", params: ["x"], body: "return x * 3;" }] },
+    ];
+    const edits = [
+      { op: "set", cell: "S!A1", v: 3 },
+      { op: "deleteSheet", sheet: "Fns" },
+    ];
+    const result = await pluginCore.execute(hostContext(filesWith(withFunction)), editArgs(edits));
+    assert.match(result.message, /S!B1: 6 -> 9 \(\+3, \+50%\), from =TRIPLE\(A1\)/);
   });
 
   it("lists a bounded number of written cells and counts the rest", async () => {
@@ -92,7 +133,7 @@ describe("editing a saved workbook", () => {
   it("counts a cleared cell's readers as moved, and says when nothing reads what changed", async () => {
     const cleared = await pluginCore.execute(hostContext(filesWith()), editArgs([{ op: "clear", range: "Data!B3" }]));
     assert.match(cleared.message, /- Cleared Data!B3\./);
-    assert.match(cleared.message, /Summary!B1 = 10/);
+    assert.match(cleared.message, /Summary!B1: 30 -> 10 \(-20, -66\.7%\)/);
     const unread = await pluginCore.execute(hostContext(filesWith()), editArgs([{ op: "set", cell: "Data!D9", v: 1 }]));
     assert.match(unread.message, /No other formula cell reads the cells changed\./);
   });
