@@ -166,6 +166,8 @@ export type SpreadsheetEdit =
   | { op: "setRows"; cell: string; rows: SpreadsheetEditCell[][] }
   | { op: "clear"; range: string }
   | { op: "fill"; from: string; range: string }
+  /** Rows of `range` reordered by each level of `by` in turn; a column letter of the range, ascending unless `descending`. */
+  | { op: "sort"; range: string; by: { column: string; descending?: boolean }[] }
   | { op: "appendRows"; sheet: string; rows: SpreadsheetEditCell[][] }
   | { op: "addSheet"; name: string; rows?: SpreadsheetEditCell[][] }
   | { op: "renameSheet"; sheet: string; name: string }

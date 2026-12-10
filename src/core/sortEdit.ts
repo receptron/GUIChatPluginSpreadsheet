@@ -1,0 +1,113 @@
+// The rows of a range sorted in place, as Excel's Data → Sort does: by each key column in turn, ties kept in their
+// order, compared as SORTBY compares (the engine's own sortTableBy: numbers, text, logical values, errors, a blank
+// cell last either way). Each row's cells move whole, a formula copied as Excel writes it after a sort (its relative
+// references move with the row, `$` parts stay), and the notes on them go along. Rows are 0-based. Pure.
+
+import { sortTableBy } from "../engine/functions/array-functions-math";
+import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
+import type { CellValue } from "../engine/types";
+import { copiedCell, effectiveWrites, type CellWrite } from "../vue/cellBlocks";
+import { readNoteCell } from "./cellNotes";
+import type { CellBlock } from "./cellBlocks";
+import type { StorableCell } from "./types";
+
+/** Excel's Sort dialog takes at most this many levels. */
+export const SORT_KEYS_LIMIT = 64;
+
+const ASCENDING = 1;
+const DESCENDING = -1;
+
+/** One sort level: a column of the sheet (0-based) and its direction. */
+export interface SortKey {
+  column: number;
+  descending: boolean;
+}
+
+/** The range's rows read for sorting: a key cell's calculated value, and whether it is blank (nothing stored). */
+export interface SortReading {
+  valueAt: (row: number, col: number) => unknown;
+  blankAt: (row: number, col: number) => boolean;
+}
+
+/** A calculated value as the engine compares it; nothing calculated is an empty text. */
+const keyValue = (value: unknown): CellValue => {
+  if (typeof value === "number" || typeof value === "string" || typeof value === "boolean") return value;
+  return isSpreadsheetErrorValue(value) ? value : "";
+};
+
+const rowsOf = (range: CellBlock): number[] => Array.from({ length: range.bottom - range.top + 1 }, (_, offset) => range.top + offset);
+
+/** The sheet rows of `range` in their sorted order: position i holds the row that lands at `range.top + i`. */
+export function sortedOrder(range: CellBlock, keys: readonly SortKey[], reading: SortReading): number[] {
+  const rows = rowsOf(range);
+  const byArrays = keys.map(({ column, descending }) => ({
+    table: rows.map((row) => [keyValue(reading.valueAt(row, column))]),
+    blankRows: rows.map((row) => [reading.blankAt(row, column)]),
+    order: descending ? DESCENDING : ASCENDING,
+  }));
+  const sorted = sortTableBy(
+    rows.map((row) => [row]),
+    byArrays,
+  );
+  return Array.isArray(sorted) ? sorted.map((entry, index) => (typeof entry[0] === "number" ? entry[0] : (rows[index] ?? range.top))) : rows;
+}
+
+/** Why `keys` cannot sort `range`, or null: one to Excel's limit, each a column of the range. */
+export function sortKeysProblem(range: CellBlock, keys: readonly SortKey[]): string | null {
+  if (keys.length === 0) return '"by" names no column to sort by';
+  if (keys.length > SORT_KEYS_LIMIT) return `"by" names ${keys.length} columns, more than the ${SORT_KEYS_LIMIT} Excel sorts by`;
+  const outside = keys.find(({ column }) => column < range.left || column > range.right);
+  return outside === undefined ? null : `"by" names a column outside the range, which sorts only its own columns`;
+}
+
+/** The writes moving each row of `range` to its sorted place; a row that stays, or an empty cell copied where nothing is
+ *  stored, writes nothing. */
+export function sortedWrites(data: readonly (readonly StorableCell[])[], range: CellBlock, order: readonly number[]): CellWrite[] {
+  const columns = Array.from({ length: range.right - range.left + 1 }, (_, offset) => range.left + offset);
+  const writes = order.flatMap((source, index) => {
+    const row = range.top + index;
+    if (source === row) return [];
+    return columns.map((col) => ({ row, col, cell: copiedCell(data[source]?.[col], { rows: row - source, cols: 0 }) }));
+  });
+  return effectiveWrites(data, writes);
+}
+
+const insideRange = (range: CellBlock, row: number, col: number): boolean => range.top <= row && row <= range.bottom && range.left <= col && col <= range.right;
+
+const columnLetters = (cell: string): string => /^\s*\$?([A-Za-z]+)/.exec(cell)?.[1]?.toUpperCase() ?? "";
+
+/** A sheet's `notes` with each note on a cell of `range` moved with its row; any other entry kept as written. */
+export function sortedNotes(raw: unknown, range: CellBlock, order: readonly number[]): unknown {
+  if (!Array.isArray(raw)) return raw;
+  const landing = new Map(order.map((source, index) => [source, range.top + index]));
+  return raw.map((note: unknown) => {
+    if (typeof note !== "object" || note === null || !("cell" in note) || typeof note.cell !== "string") return note;
+    const place = readNoteCell(note.cell);
+    if (place === null || !insideRange(range, place.row, place.col)) return note;
+    const row = landing.get(place.row) ?? place.row;
+    return row === place.row ? note : { ...note, cell: `${columnLetters(note.cell)}${row + 1}` };
+  });
+}
+
+/** What on the sheet a sort may not move: hidden or filtered rows, merged blocks, array formulas and spilled answers. */
+export interface SortObstacles {
+  hidden: (row: number) => boolean;
+  merges: readonly CellBlock[];
+  arrays: readonly CellBlock[];
+  spills: readonly CellBlock[];
+}
+
+const overlaps = (a: CellBlock, b: CellBlock): boolean => a.top <= b.bottom && b.top <= a.bottom && a.left <= b.right && b.left <= a.right;
+
+/** Why the sheet's `obstacles` stop a sort of `range`, or null. */
+export function sortObstacle(range: CellBlock, { hidden, merges, arrays, spills }: SortObstacles): string | null {
+  const hiddenRow = rowsOf(range).find(hidden);
+  if (hiddenRow !== undefined) return `row ${hiddenRow + 1} of the range is hidden, and Excel leaves a hidden row where it is: show it first`;
+  if (merges.some((block) => overlaps(block, range))) return "a merged block overlaps the range: unmerge it first, as Excel asks";
+  if (arrays.some((block) => overlaps(block, range))) return "an array formula overlaps the range, and Excel does not change part of one";
+  if (spills.some((block) => overlaps(block, range))) return "a formula's spilled answer overlaps the range, and a sort would move only its first cell";
+  return null;
+}
+
+/** `range` cut to the rows `data` holds: rows past them are empty, sort last and stay where they are. */
+export const rangeWithinData = (range: CellBlock, dataRows: number): CellBlock => ({ ...range, bottom: Math.min(range.bottom, dataRows - 1) });
