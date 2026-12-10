@@ -10,6 +10,7 @@ import { isSpreadsheetArtifactPath, toArtifactsRelative } from "./paths";
 import { readEdits, type WorkbookEdit } from "./editRequests";
 import { applyWorkbookEdits, type EditedCell, type WorkbookEditOutcome, type WorkbookEditResult } from "./workbookEdits";
 import { editNote } from "./editNote";
+import { unchangedOrigins } from "./editOrigins";
 import { editProblemsText } from "./editProblems";
 import { cutText } from "./cutText";
 import { mergedCellsNote, withWorkbookMerges, type SheetMergeReport } from "./mergedCells";
@@ -41,7 +42,9 @@ const keptWrites = (written: EditedCell[], reports: readonly SheetMergeReport[])
 
 /** `sheets` with `edits` applied; as they are, nothing written or changed, for a call that changes only the settings. */
 const editedSheets = (sheets: SpreadsheetSheet[], edits: WorkbookEdit[]): WorkbookEditOutcome =>
-  edits.length === 0 ? { ok: true, sheets, written: [], cleared: [], changes: [] } : applyWorkbookEdits(sheets, edits);
+  edits.length === 0
+    ? { ok: true, sheets, written: [], cleared: [], changes: [], before: sheets, origins: unchangedOrigins(sheets.length) }
+    : applyWorkbookEdits(sheets, edits);
 
 /** Applies the edits to the file under its lock, or finds it changed since `baseVersion`. Throws, writing nothing, on any problem. */
 async function editFile(artifacts: FileOps, path: string, request: EditRequest, baseVersion: string | undefined, checks: EditChecks): Promise<FileEdit> {
@@ -70,13 +73,18 @@ async function editFile(artifacts: FileOps, path: string, request: EditRequest, 
   });
 }
 
-/** The account of what an edit changed, calculated with the workbook's own functions. */
+/** The account of what an edit changed, the workbook calculated with its own functions before and after the edit. */
 async function changeNote(result: WorkbookEditResult): Promise<string> {
-  const functions = await loadCustomFunctions(result.sheets);
+  const after = await loadCustomFunctions(result.sheets);
   try {
-    return editNote(result, functions);
+    const before = await loadCustomFunctions(result.before);
+    try {
+      return editNote(result, { after, before });
+    } finally {
+      before.dispose();
+    }
   } finally {
-    functions.dispose();
+    after.dispose();
   }
 }
 
