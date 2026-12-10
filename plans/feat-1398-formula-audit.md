@@ -10,7 +10,7 @@ and "Fix an inconsistent formula" (https://support.microsoft.com/en-us/excel/fix
 - *Formulas inconsistent with other formulas in the region*: `=A4*B2` under `=A1*B1`..`=A3*B3` is flagged, the
   pattern calling for `=A4*B4`; `=SUM(A10:C10)` in D4 among one-row sums expects `=SUM(A4:C4)`.
 - *Formulas which omit cells in a region*: `=SUM(D2:D4)` in D8 with D5:D7 holding data.
-- *Formulas referring to empty cells*: off by default in Excel, so only in an asked-for audit.
+- *Formulas referring to empty cells*: only in an asked-for audit, since a sheet being built reads inputs not yet typed (a choice: the page does not state defaults).
 - The hard-coded override the issue names is a sub-case of the first rule (a number where the pattern reads a cell).
 
 ## Design
