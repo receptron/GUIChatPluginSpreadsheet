@@ -10,7 +10,8 @@ Two time-series tests beside ADFULLER, as statsmodels 0.15.0's `grangercausality
   - maxlag must be a whole number from 1, and n > 3·maxlag + 1 (`#NUM!` otherwise, statsmodels'
     "Insufficient observations"); y and x of different lengths `#N/A`.
   - a lagged column that never varies (statsmodels' InfeasibleTestError) or a perfect fit is `#DIV/0!`.
-  - denominator df is rows − the unrestricted design's rank, as statsmodels' df_resid with pinv.
+  - lagged columns that cannot be told apart are `#NUM!`, as in ADFULLER (statsmodels' pinv answers
+    anyway, with a rank its rounding decides).
 - `KPSS.TEST(series, [regression], [nlags])`: "c" (the default) or "ct" residuals, η = Σ(cumsum)²/n²
   over the Newey-West variance with Bartlett weights; nlags "auto" (the default, Hobijn et al.),
   "legacy" (⌈12·(n/100)^¼⌉) or a whole number below n. Spills label/value rows like ADFULLER:
