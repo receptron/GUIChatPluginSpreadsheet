@@ -16,7 +16,7 @@ largest number did not fail but lost the cubic term to underflow, answering a wr
 
 ## Rule (src/engine/functions/interpolationScale.ts, pure)
 
-- Known x and the x asked are shifted by the power of two that brings the largest known |x| into [1, 2);
+- Known x and the x asked are shifted by the power of two that brings the largest known |x| near 1 (below 2);
   known y by the one that brings the largest |y| there. Fit and evaluate on the shifted points, shift the
   answer back by y's power. Shifts by powers of two are exact. The points are shifted only when every
   value comes back exactly; data spanning more than the range of a number is left as written (main's answer).
