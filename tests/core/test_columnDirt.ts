@@ -54,6 +54,25 @@ describe("columnDirt", () => {
   it("is quiet on an empty column", () => assert.deepEqual(columnDirt(0, []), []));
 });
 
+describe("columnDirt line length", () => {
+  const LONG = "x".repeat(200);
+  const LINE_BOUND = 1000;
+  const MANY = 64;
+  const spellings = Array.from({ length: MANY }, (_, index) => `${index % 2 ? "A" : "a"}${LONG}${" ".repeat(index % 3)}`);
+
+  it("keeps each line short however many cells and spellings it finds, counting the rest", () => {
+    const lines = columnDirt(0, column(["Name", ...spellings]));
+    assert.ok(lines.length > 0);
+    lines.forEach((each) => assert.ok(each.length < LINE_BOUND, each));
+    assert.match(lines.join(" "), /more/);
+  });
+
+  it("still names one group of spellings when that group alone is past the line's length", () => {
+    const variants = columnDirt(0, column(["Name", `a${LONG}`, `A${LONG}`])).find((each) => each.startsWith("texts that differ"));
+    assert.match(variants ?? "", /\(A3\) \/ .*\(A4\)/);
+  });
+});
+
 const SEED = 1399;
 const ROUNDS = 300;
 const MIN_ROWS = 4;

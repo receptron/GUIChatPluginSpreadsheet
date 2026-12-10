@@ -7,6 +7,8 @@ import { writtenEntry } from "../engine/writtenEntry";
 import { classOf, type ProfiledCell } from "./columnProfile";
 import { profiledOutlierIndices } from "./columnOutliers";
 import { cut, valueText } from "./explainText";
+import { runningTotals } from "../engine/runningTotals";
+import { ERROR_SAMPLES } from "./calculationErrors";
 import { listedFew } from "./listedFew";
 import { spellingVariants, stripped } from "./spellingVariants";
 import { straySpaces } from "./textSpaces";
@@ -25,8 +27,22 @@ const cellName = (col: number, row: number): string => `${indexToColumn(col)}${r
 /** Text typed into a cell, not calculated by a formula. */
 const typedText = ({ cell }: ColumnCell): string | null => (!cell.formula && typeof cell.value === "string" ? cell.value : null);
 
+// A line names cells until this many characters, at least one and at most ERROR_SAMPLES, so one
+// column's problems stay a small part of the profile.
+const LINE_CHARACTERS = 300;
+const ITEM_SEPARATOR = ", ";
+// The spellings of one value a line shows; the rest are counted.
+const SPELLINGS_SHOWN = 3;
+
+/** How many of `items` the line names: those that fit, at least one, at most ERROR_SAMPLES. */
+function namedCount(items: readonly string[]): number {
+  const ends = runningTotals(items.map((item) => item.length + ITEM_SEPARATOR.length));
+  const past = ends.findIndex((end) => end > LINE_CHARACTERS);
+  return Math.min(ERROR_SAMPLES, Math.max(1, past < 0 ? items.length : past));
+}
+
 const line = (what: string, col: number, items: string[]): string[] =>
-  items.length === 0 ? [] : [`${what} in column ${indexToColumn(col)}: ${listedFew(items, ", ")}`];
+  items.length === 0 ? [] : [`${what} in column ${indexToColumn(col)}: ${listedFew(items, ITEM_SEPARATOR, namedCount(items))}`];
 
 function spaceLine(col: number, cells: readonly ColumnCell[]): string[] {
   const items = cells.flatMap((each) => {
@@ -45,7 +61,7 @@ function variantLine(col: number, cells: readonly ColumnCell[]): string[] {
   const named = (text: string): string => `"${cut(text)}" (${cellName(col, firstRow.get(text) ?? 0)})`;
   const groups = spellingVariants(texts.map(({ text }) => text))
     .filter(differInCase)
-    .map((group) => group.map(named).join(" / "));
+    .map((group) => listedFew(group.map(named), " / ", SPELLINGS_SHOWN, (count) => ` / ${count} more spellings`));
   return line("texts that differ only in case or spaces (one value each?)", col, groups);
 }
 
