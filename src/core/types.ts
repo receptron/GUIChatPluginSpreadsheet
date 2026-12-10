@@ -149,6 +149,8 @@ export interface SpreadsheetArgs {
   profile?: boolean | string[];
   /** Sheets the reply audits by Excel's error-checking rules: `true` for every sheet, or their names. */
   audit?: boolean | string[];
+  /** Sheets whose structure the reply gives (inputs, calculations, outputs, links between sheets): `true` for every sheet, or their names. */
+  structure?: boolean | string[];
   /** The workbook's locale and date order (workbookSettings.ts); a field null removes it. */
   settings?: { locale?: string | null; dateOrder?: string | null };
 }
