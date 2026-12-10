@@ -52,9 +52,11 @@ export function kindOf(value: unknown, isBlank: boolean): Kind {
   return "text";
 }
 
-/** `3 number, 1 blank`: how many of each kind, in a fixed order, the kinds there are none of left out. */
-export function kindCounts(kinds: Kind[]): string {
-  return KIND_ORDER.map((kind) => ({ kind, count: kinds.filter((each) => each === kind).length }))
+/** `3 number, 1 blank`: how many of each kind, in a fixed order, the kinds there are none of left out;
+ *  `moreBlanks` more blanks counted without a place each, for a range past its sheet's data. */
+export function kindCounts(kinds: Kind[], moreBlanks = 0): string {
+  const extra = (kind: Kind): number => (kind === "blank" ? moreBlanks : 0);
+  return KIND_ORDER.map((kind) => ({ kind, count: kinds.filter((each) => each === kind).length + extra(kind) }))
     .filter(({ count }) => count > 0)
     .map(({ kind, count }) => `${count} ${kind}`)
     .join(", ");
