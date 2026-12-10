@@ -82,6 +82,10 @@ interface WalkState {
   inputs: PrecedentInput[];
   inputKeys: Set<string>;
   dynamic: Place[];
+  /** How many formula cells `found` may hold: PRECEDENTS_TRACED, and the start's own formula. */
+  room: number;
+  /** Whether a formula cell read was left out because `found` was full. */
+  cut: boolean;
 }
 
 /** A formula cell, or the formula a spilled cell came from; null for a cell holding a value or blank. */
@@ -159,21 +163,21 @@ function newlyFound(state: WalkState, formulaCell: Place): Place[] {
   state.reads.set(keyOf(formulaCell), read.map(keyOf));
   return read.filter((place) => {
     if (state.found.has(keyOf(place))) return false;
+    if (state.found.size >= state.room) {
+      state.cut = true;
+      return false;
+    }
     state.found.set(keyOf(place), place);
     return true;
   });
 }
 
-/** Walks up level by level until a level finds no formula or more than PRECEDENTS_TRACED are found; whether it stopped with more left. */
-function walkUp(state: WalkState, level: Place[]): boolean {
-  if (level.length === 0) return false;
-  const next: Place[] = [];
-  const stopped = level.some((formulaCell) => {
-    if (state.found.size > PRECEDENTS_TRACED) return true;
-    next.push(...newlyFound(state, formulaCell));
-    return false;
-  });
-  return stopped || walkUp(state, next.toSorted(readingOrder));
+/** Walks up level by level until a level finds no formula cell; `found` never holds more than `room`, so a
+ *  range of thousands of formulas costs no more than the bound. */
+function walkUp(state: WalkState, level: Place[]): void {
+  if (level.length === 0) return;
+  const next = level.flatMap((formulaCell) => newlyFound(state, formulaCell));
+  walkUp(state, next.toSorted(readingOrder));
 }
 
 /** One loop among the formula cells walked, reached from `start`, as keys with its first repeated at its end; empty when none. */
@@ -196,12 +200,13 @@ export function loopFrom(reads: ReadonlyMap<string, readonly string[]>, start: s
 /** The precedents of `start`: for a formula cell, or a cell a formula's table spilled into, the inputs
  *  it rests on and the formula cells between; for a cell holding a value or blank, none. */
 export function precedentsOf(workbook: Workbook, start: Place, spilledFrom: SpilledFrom = spillLookup(workbook)): Precedents {
-  const state: WalkState = { workbook, spilledFrom, found: new Map(), reads: new Map(), inputs: [], inputKeys: new Set(), dynamic: [] };
+  const state: WalkState = { workbook, spilledFrom, found: new Map(), reads: new Map(), inputs: [], inputKeys: new Set(), dynamic: [], room: 0, cut: false };
   const first = formulaBehind(state, start);
   if (first === null) return { inputs: [], formulas: [], dynamic: [], loop: [], stopped: false };
+  state.room = PRECEDENTS_TRACED + (keyOf(first) === keyOf(start) ? 1 : 0);
   state.found.set(keyOf(first), first);
-  const stopped = walkUp(state, [first]);
+  walkUp(state, [first]);
   const loop = loopFrom(state.reads, keyOf(first)).flatMap((key) => state.found.get(key) ?? []);
   const formulas = [...state.found.values()].filter((place) => keyOf(place) !== keyOf(start));
-  return { inputs: state.inputs, formulas, dynamic: state.dynamic, loop, stopped };
+  return { inputs: state.inputs, formulas, dynamic: state.dynamic, loop, stopped: state.cut };
 }
