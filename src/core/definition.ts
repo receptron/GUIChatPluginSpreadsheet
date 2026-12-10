@@ -298,6 +298,12 @@ export const TOOL_DEFINITION: ToolDefinition = {
         description:
           'Optional. Cells whose dependents the reply should list, e.g. ["Data!B2"] (at most 5): the formula cells that read each one, directly or through other formula cells, with their values and formulas. Use it before changing an input, to know which results it moves.',
       },
+      precedents: {
+        type: "array",
+        items: { type: "string" },
+        description:
+          'Optional. Result cells to trace up to their inputs, e.g. ["Summary!B4"] (at most 5), as Excel\'s Trace Precedents: the cells holding values or blank that each one rests on through any number of formulas, on any sheet, each with its value, its note and the formula reading it, ranges listed whole, and the formula cells in between. Use it before reporting a result, to say which inputs it rests on and where they came from.',
+      },
       goalSeek: {
         type: "array",
         description:
