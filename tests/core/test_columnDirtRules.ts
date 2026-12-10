@@ -43,6 +43,10 @@ describe("spellingVariants", () => {
   it("folds as pandas' strip and casefold", () => {
     assert.equal(foldedSpelling("  Ab\t"), "ab");
     assert.equal(foldedSpelling("ß"), "ss");
+    assert.equal(foldedSpelling("\u1E9E"), "ss");
+    assert.equal(foldedSpelling("\u0131"), "\u0131");
+    assert.deepEqual(spellingVariants(["\u1E9E", "SS"]), [["\u1E9E", "SS"]]);
+    assert.deepEqual(spellingVariants(["\u0131", "I"]), []);
   });
 });
 
