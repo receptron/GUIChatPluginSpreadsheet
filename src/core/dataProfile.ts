@@ -9,8 +9,9 @@ import { columnProfile, type ColumnProfile, type ProfiledCell } from "./columnPr
 import { columnDirt } from "./columnDirt";
 import { duplicateRowGroups } from "./duplicateRows";
 import { ERROR_SAMPLES } from "./calculationErrors";
-import { calculatedAt, formulaIn, isBlankAt, isBlankStored, sheetIndex, storedValue, type Workbook } from "./workbookCells";
+import { calculatedAt, formulaIn, isBlankAt, isBlankStored, storedValue, type Workbook } from "./workbookCells";
 import type { ProfileRequest } from "./profileRequest";
+import { requestedSheets } from "./sheetsRequest";
 
 /** How many columns of a sheet are profiled; the rest are counted. */
 export const PROFILE_COLUMNS = 20;
@@ -199,16 +200,8 @@ function sheetProfile(place: Place): SheetProfile {
   };
 }
 
-/** The indices of the sheets asked for, each once in workbook order, and the names that are no sheet. */
-function askedSheets(workbook: Workbook, request: Exclude<ProfileRequest, null>): { indices: number[]; unknownSheets: string[] } {
-  if (request.sheets === "all") return { indices: workbook.sheets.map((_, index) => index), unknownSheets: [] };
-  const found = request.sheets.map((name) => ({ name, index: sheetIndex(workbook, name) }));
-  const indices = [...new Set(found.flatMap(({ index }) => (index < 0 ? [] : [index])))].toSorted((left, right) => left - right);
-  return { indices, unknownSheets: found.filter(({ index }) => index < 0).map(({ name }) => name) };
-}
-
 /** The profile of each sheet asked for. */
 export function dataProfile(workbook: Workbook, request: Exclude<ProfileRequest, null>): DataProfile {
-  const { indices, unknownSheets } = askedSheets(workbook, request);
+  const { indices, unknownSheets } = requestedSheets(workbook, request);
   return { sheets: indices.map((sheet) => sheetProfile({ workbook, sheet })), unknownSheets };
 }
