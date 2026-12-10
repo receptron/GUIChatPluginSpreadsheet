@@ -94,6 +94,9 @@ describe("arithmeticConstants", () => {
     assert.deepEqual(arithmeticConstants("=-7+A1"), ["7"]);
     assert.deepEqual(arithmeticConstants("=A1*-2"), ["2"]);
     assert.deepEqual(arithmeticConstants("=5%+B1"), ["5%"]);
+    assert.deepEqual(arithmeticConstants("=A1*1%"), ["1%"]);
+    assert.deepEqual(arithmeticConstants("=A1*100%"), []);
+    assert.deepEqual(arithmeticConstants("=A1*0%+B1*1"), []);
     assert.deepEqual(arithmeticConstants("=SUM(B1*2)"), ["2"], "arithmetic inside an argument is still a constant written in");
   });
 
