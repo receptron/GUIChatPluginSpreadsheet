@@ -24,11 +24,11 @@ describe("a tornado", () => {
     );
   });
 
-  it("moves inputs by the change asked for, and an input given its own low and high to those", () => {
+  it("moves inputs by the change asked for, an input given its own low and high to those, ties in the order found", () => {
     const text = tornadoOf(PROFIT, { cell: "A4", change: 0.5, inputs: [{ cell: "A3", low: 0, high: 5000 }] });
     assert.equal(
       text,
-      `${HEAD("S!A4", "4000", "50")}\n  - S!A3 = 1000: 0 gives 5000, 5000 gives 0; swing 5000\n  - S!A1 = 100: 50 gives 1500, 150 gives 6500; swing 5000\n  - S!A2 = 50: 25 gives 1500, 75 gives 6500; swing 5000`,
+      `${HEAD("S!A4", "4000", "50")}\n  - S!A1 = 100: 50 gives 1500, 150 gives 6500; swing 5000\n  - S!A2 = 50: 25 gives 1500, 75 gives 6500; swing 5000\n  - S!A3 = 1000: 0 gives 5000, 5000 gives 0; swing 5000`,
     );
   });
 
@@ -63,6 +63,14 @@ describe("a tornado", () => {
       /no input holding a number other than 0 was found\n {2}- cells INDIRECT or OFFSET choose are not found; give them in "inputs"$/,
     );
     assert.match(tornadoOf(sheets, { cell: "B1", inputs: [{ cell: "A1", low: 3, high: 5 }] }), /\n {2}- S!A1 = 4: 3 gives 6, 5 gives 10; swing 4\n/);
+    const twice = tornadoOf(sheets, {
+      cell: "B1",
+      inputs: [
+        { cell: "A1", low: 3, high: 5 },
+        { cell: "S!A1", low: 0, high: 1 },
+      ],
+    });
+    assert.equal(twice.split("\n").filter((line) => /; swing /.test(line)).length, 1);
   });
 
   it("is refused for a result that holds no formula or is not a number, and for inputs that cannot be moved", () => {

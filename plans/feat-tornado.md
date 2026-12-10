@@ -36,7 +36,7 @@ listed by the distance between the two outputs (the swing), the largest at the t
 - **Swing**: |output at high − output at low|, the distance between the two ends (a non-monotone input whose
   extreme lies between them is not searched: a tornado is one-at-a-time at the two ends by definition). A run
   where either output is not a finite number has no swing and is listed after the ranked ones.
-- **Order**: largest swing first; equal swings keep the order found (reading order within one formula).
+- **Order**: largest swing first; equal swings keep the order the walk found the inputs, a given input in its place there and given cells the walk did not find after them; a cell given twice takes its first low and high.
 - **Recalculation**: each end is written into a copy of the workbook and calculated with `valuesAfter`, the
   step data tables and goal seek already take, so a row equals what a two-value data table over that input
   answers. The workbook is not changed.

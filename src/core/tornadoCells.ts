@@ -45,28 +45,38 @@ const numberAt = (workbook: Workbook, cell: NamedCell): number | null => {
   return typeof entered === "number" ? entered : null;
 };
 
-/** What a tornado moves: the inputs given with their own ends, then the others holding a number other than 0
- *  by the relative change; the inputs at 0, which a relative change cannot move; and how many hold no number. */
+/** What a tornado moves, in the order the walk found the inputs and then the given cells it did not find: each
+ *  given input to its own ends, each other holding a number other than 0 by the relative change; the inputs at 0,
+ *  which a relative change cannot move; and how many hold no number. */
 interface Plan {
   planned: Planned[];
   atZero: NamedCell[];
   noNumber: number;
 }
 
-function planOf(workbook: Workbook, cells: NamedCell[], given: { cell: NamedCell; input: TornadoInput }[], change: number): Plan {
-  const own = given.map(({ cell, input }) => ({ cell, base: numberAt(workbook, cell) ?? 0, low: input.low, high: input.high }));
-  const rest = cells.filter((cell) => !given.some((each) => sameCell(each.cell, cell)));
-  const numbers = rest.flatMap((cell) => {
-    const base = numberAt(workbook, cell);
-    return base === null ? [] : [{ cell, base }];
-  });
-  const moved = numbers
-    .filter(({ base }) => base !== 0)
-    .map(({ cell, base }) => {
-      const { low, high } = relativeEnds(base, change);
-      return { cell, base, low, high };
-    });
-  return { planned: [...own, ...moved], atZero: numbers.filter(({ base }) => base === 0).map(({ cell }) => cell), noNumber: rest.length - numbers.length };
+type Given = { cell: NamedCell; input: TornadoInput }[];
+
+/** One cell's move: to its own ends when given (the first given for it), else by the relative change; "zero" at 0, "none" without a number. */
+function moveOf(workbook: Workbook, cell: NamedCell, given: Given, change: number): Planned | "zero" | "none" {
+  const own = given.find((each) => sameCell(each.cell, cell));
+  const base = numberAt(workbook, cell);
+  if (own !== undefined) return { cell, base: base ?? 0, low: own.input.low, high: own.input.high };
+  if (base === null) return "none";
+  if (base === 0) return "zero";
+  const { low, high } = relativeEnds(base, change);
+  return { cell, base, low, high };
+}
+
+function planOf(workbook: Workbook, cells: NamedCell[], given: Given, change: number): Plan {
+  const unfound = given
+    .map(({ cell }) => cell)
+    .filter((cell, index, all) => !cells.some((each) => sameCell(each, cell)) && all.findIndex((each) => sameCell(each, cell)) === index);
+  const moves = [...cells, ...unfound].map((cell) => ({ cell, move: moveOf(workbook, cell, given, change) }));
+  return {
+    planned: moves.flatMap(({ move }) => (typeof move === "string" ? [] : [move])),
+    atZero: moves.filter(({ move }) => move === "zero").map(({ cell }) => cell),
+    noNumber: moves.filter(({ move }) => move === "none").length,
+  };
 }
 
 /** Each planned input's run, until the input bound or the time limit; how many were left. */
@@ -122,7 +132,7 @@ function outputProblem(workbook: Workbook, output: NamedCell): string | null {
 }
 
 /** The given inputs found, or the sentence saying why one cannot be moved. */
-function givenInputs(workbook: Workbook, output: NamedCell, inputs: TornadoInput[]): { cell: NamedCell; input: TornadoInput }[] | string {
+function givenInputs(workbook: Workbook, output: NamedCell, inputs: TornadoInput[]): Given | string {
   const located = inputs.map((input) => ({ cell: locateCell(workbook, input.cell), input }));
   const missing = located.find(({ cell }) => typeof cell === "string");
   if (missing !== undefined && typeof missing.cell === "string") return missing.cell;
