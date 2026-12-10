@@ -2,7 +2,8 @@
 // consistent, so the inconsistent-formula rule finds nothing, yet the rate lives in every formula rather
 // than in one input cell. A run is three or more formulas side by side along a column (or, for cells in
 // no such column run, a row) of one R1C1 form; a constant is a number taken by + - * or / other than 0
-// and 1 (no change, or a step). A function's argument (ROUND's digits) is not such an operand. Pure.
+// and 1 (no change, or a step). A number that is itself a function's argument (ROUND's digits) is not such an
+// operand; one in arithmetic inside an argument (`SUM(B1*2)`) is. Pure.
 
 import { formulaTokens, isWhitespace, type FormulaToken } from "../engine/formulaTokens";
 import type { AuditCells } from "./auditCells";
@@ -23,13 +24,22 @@ const NEUTRAL = new Set([0, 1]);
 
 const isArithmetic = (token: FormulaToken | undefined): boolean => token !== undefined && token.kind === "other" && ARITHMETIC.has(token.text);
 
-/** The numbers `formula` takes as operands of + - * /, other than 0 and 1, each once. */
+/** Tokens after which a sign is unary and the number it signs stands alone: a lone `=-2`, `(-2`, `,-2`. */
+const STARTS: ReadonlySet<string> = new Set(["(", ",", "="]);
+
+/** Whether the number at `index` (a percent sign after it at `percent`) is an operand of + - * /. */
+function isOperand(tokens: readonly FormulaToken[], index: number, percent: boolean): boolean {
+  if (isArithmetic(tokens[index + (percent ? 2 : 1)])) return true;
+  return isArithmetic(tokens[index - 1]) && !STARTS.has(tokens[index - 2]?.text ?? "=");
+}
+
+/** The numbers `formula` takes as operands of + - * /, other than 0 and 1, each once (`5%` with its sign). */
 export function arithmeticConstants(formula: string): string[] {
   const tokens = formulaTokens(formula).filter((token) => !isWhitespace(token));
   const found = tokens.flatMap((token, index) => {
     if (token.kind !== "number" || NEUTRAL.has(Number(token.text))) return [];
-    const operand = isArithmetic(tokens[index + 1]) || (isArithmetic(tokens[index - 1]) && tokens[index - 2]?.text !== "(" && tokens[index - 2]?.text !== ",");
-    return operand ? [tokens[index + 1]?.text === "%" ? `${token.text}%` : token.text] : [];
+    const percent = tokens[index + 1]?.text === "%";
+    return isOperand(tokens, index, percent) ? [percent ? `${token.text}%` : token.text] : [];
   });
   return [...new Set(found)];
 }

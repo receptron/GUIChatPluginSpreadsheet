@@ -93,6 +93,8 @@ describe("arithmeticConstants", () => {
     assert.deepEqual(arithmeticConstants("=12*B2+B3/12-5%*C1"), ["12", "5%"]);
     assert.deepEqual(arithmeticConstants("=-7+A1"), ["7"]);
     assert.deepEqual(arithmeticConstants("=A1*-2"), ["2"]);
+    assert.deepEqual(arithmeticConstants("=5%+B1"), ["5%"]);
+    assert.deepEqual(arithmeticConstants("=SUM(B1*2)"), ["2"], "arithmetic inside an argument is still a constant written in");
   });
 
   it("leaves 0 and 1, function arguments, numbers in text or references, and a lone number", () => {
@@ -100,6 +102,8 @@ describe("arithmeticConstants", () => {
     assert.deepEqual(arithmeticConstants("=ROUND(A1,2)+VLOOKUP(A1,B:C,2,FALSE)+ROUND(A1,-2)"), []);
     assert.deepEqual(arithmeticConstants('=A1&"*3"+B12'), []);
     assert.deepEqual(arithmeticConstants("=42"), []);
+    assert.deepEqual(arithmeticConstants("=-2"), []);
+    assert.deepEqual(arithmeticConstants("=-5%"), []);
     assert.deepEqual(arithmeticConstants(""), []);
   });
 });
