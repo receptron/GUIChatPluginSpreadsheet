@@ -172,3 +172,49 @@ describe(`generated pivot field drags (PIVOT_MOVES_SEED=${SEED})`, () => {
     }, BASE);
   });
 });
+
+describe("a field's date group and a value field's Show Values As", () => {
+  const SHOWN = {
+    ...BASE,
+    rows: [{ field: "Date", group: "quarter" }, "Region"],
+    columns: ["Month"],
+    values: [
+      { field: "Sales", showAs: "percentOfRowTotal" },
+      { field: "Qty", function: "average" },
+    ],
+  };
+
+  it("keep their entries wherever the field moves between rows and columns, and when another field moves", () => {
+    const toColumns = moved({ field: "Date", from: "rows", index: 0, to: "columns" }, SHOWN);
+    assert.deepEqual(toColumns["columns"], ["Month", { field: "Date", group: "quarter" }]);
+    assert.deepEqual(toColumns["rows"], ["Region"]);
+    const regionOut = moved({ field: "Region", from: "rows", index: 1, to: "list" }, SHOWN);
+    assert.deepEqual(regionOut["rows"], [{ field: "Date", group: "quarter" }]);
+    assert.deepEqual(regionOut["values"], [
+      { field: "Sales", function: "SUM", showAs: "percentOfRowTotal" },
+      { field: "Qty", function: "AVERAGE" },
+    ]);
+  });
+
+  it("keep a value field's showAs when its function changes, and the pivot reads as written", () => {
+    const changed = withValueFunction(SHOWN, 0, "MAX");
+    if (typeof changed === "string") throw new Error(changed);
+    assert.deepEqual(changed["values"], [
+      { field: "Sales", function: "MAX", showAs: "percentOfRowTotal" },
+      { field: "Qty", function: "AVERAGE" },
+    ]);
+    const [pivot] = readPivotTables([changed]).pivots;
+    assert.deepEqual(
+      [pivot?.rowGroups, pivot?.showAs],
+      [
+        ["quarter", null],
+        ["percentOfRowTotal", null],
+      ],
+    );
+  });
+
+  it("is not added to a field that had none: a value dragged in from the list shows its value", () => {
+    const added = moved({ field: "Sales", from: "list", index: 0, to: "values" }, SHOWN);
+    assert.deepEqual((Array.isArray(added["values"]) ? added["values"] : []).at(-1), { field: "Sales", function: "SUM" });
+  });
+});

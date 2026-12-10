@@ -145,6 +145,8 @@ export interface SpreadsheetArgs {
     changing: string[];
     constraints?: string[];
     nonNegative?: boolean;
+    /** Add each constraint's slack and shadow price and each changing cell's reduced cost (a linear max or min model). */
+    sensitivity?: boolean;
   }[];
   /** Sheets whose data the reply profiles: `true` for every sheet, or their names. */
   profile?: boolean | string[];

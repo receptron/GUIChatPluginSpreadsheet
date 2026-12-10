@@ -14,7 +14,15 @@ export interface LinearProgram {
   rows: LinearRow[];
 }
 
-export type LinearResult = { kind: "optimal"; x: number[]; value: number } | { kind: "infeasible" } | { kind: "unbounded" } | { kind: "limit" };
+/** At an optimum: each row's price, the objective's gain per unit its right-hand side rises, and each variable's reduced cost,
+ *  its gain per unit the variable is forced up from 0. */
+export interface LinearPrices {
+  rows: number[];
+  variables: number[];
+}
+
+export type LinearResult =
+  { kind: "optimal"; x: number[]; value: number; prices?: LinearPrices } | { kind: "infeasible" } | { kind: "unbounded" } | { kind: "limit" };
 
 /** How close to zero counts as zero in a pivot, a reduced cost or a phase-one total. */
 const SIMPLEX_TOLERANCE = 1e-9;
@@ -54,7 +62,7 @@ function extraColumns(rows: LinearRow[], variables: number): { columns: RowColum
 }
 
 /** The starting tableau: each row's slack, or else its artificial, basic. */
-function initialTableau(rows: LinearRow[], variables: number): { tableau: Tableau; width: number; artificials: number[] } {
+function initialTableau(rows: LinearRow[], variables: number): { tableau: Tableau; width: number; artificials: number[]; columns: RowColumns[] } {
   const { columns, width, artificials } = extraColumns(rows, variables);
   const tableauRows = rows.map((row, index) => {
     const cells = Array.from({ length: width + 1 }, (_, column) => (column < variables ? (row.coefficients[column] ?? 0) : 0));
@@ -65,7 +73,7 @@ function initialTableau(rows: LinearRow[], variables: number): { tableau: Tablea
     return cells;
   });
   const basis = columns.map((column) => column.artificial ?? column.slack ?? 0);
-  return { tableau: { rows: tableauRows, basis }, width, artificials };
+  return { tableau: { rows: tableauRows, basis }, width, artificials, columns };
 }
 
 /** The tableau after a pivot on (row, column): that column made basic in that row. */
@@ -144,6 +152,30 @@ function solutionOf(tableau: Tableau, variables: number, width: number): number[
   });
 }
 
+/** Each row's price from the reduced cost of its slack, surplus or artificial column, negated for a row flipped to a right side of 0 or more. */
+function rowPrices(costs: number[], columns: RowColumns[], flipped: boolean[]): number[] {
+  return columns.map((column, index) => {
+    const price = column.slack === null ? -(costs[column.artificial ?? -1] ?? 0) : -column.slackSign * (costs[column.slack] ?? 0);
+    return flipped[index] === true ? -price : price;
+  });
+}
+
+/** The optimum at the final tableau: the variables' values, the objective there, and the prices. */
+function optimumOf(program: LinearProgram, tableau: Tableau, costs: number[], width: number, rowColumns: RowColumns[]): LinearResult {
+  const variables = program.objective.length;
+  const x = solutionOf(tableau, variables, width);
+  const reduced = reducedCosts(tableau, costs, width);
+  const prices = {
+    rows: rowPrices(
+      reduced,
+      rowColumns,
+      program.rows.map((row) => row.rhs < 0),
+    ),
+    variables: reduced.slice(0, variables),
+  };
+  return { kind: "optimal", x, value: x.reduce((total, value, index) => total + value * (program.objective[index] ?? 0), 0), prices };
+}
+
 /** How far from zero a phase-one total may be and still count as feasible, by the size of the right-hand sides. */
 const feasibilitySlack = (rows: LinearRow[]): number => SIMPLEX_TOLERANCE * Math.max(1, ...rows.map((row) => Math.abs(row.rhs)));
 
@@ -151,7 +183,7 @@ const feasibilitySlack = (rows: LinearRow[]): number => SIMPLEX_TOLERANCE * Math
 export function solveLinear(program: LinearProgram, stopped: () => boolean = () => false): LinearResult {
   const variables = program.objective.length;
   const rows = program.rows.map(nonNegativeRhs);
-  const { tableau, width, artificials } = initialTableau(rows, variables);
+  const { tableau, width, artificials, columns } = initialTableau(rows, variables);
   const isArtificial = (column: number): boolean => artificials.includes(column);
   const phaseOne = runPhase(
     tableau,
@@ -165,7 +197,5 @@ export function solveLinear(program: LinearProgram, stopped: () => boolean = () 
   if (infeasibility > feasibilitySlack(rows)) return { kind: "infeasible" };
   const costs = Array.from({ length: width }, (_, column) => (column < variables ? (program.objective[column] ?? 0) : 0));
   const phaseTwo = runPhase(withoutArtificials(phaseOne.tableau, isArtificial, width), costs, width, (column) => !isArtificial(column), stopped);
-  if (phaseTwo.kind !== "optimal") return phaseTwo;
-  const x = solutionOf(phaseTwo.tableau, variables, width);
-  return { kind: "optimal", x, value: x.reduce((total, value, index) => total + value * (program.objective[index] ?? 0), 0) };
+  return phaseTwo.kind === "optimal" ? optimumOf(program, phaseTwo.tableau, costs, width, columns) : phaseTwo;
 }

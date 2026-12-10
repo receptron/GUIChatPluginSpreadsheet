@@ -39,7 +39,10 @@
     "command": "scipy.optimize.linprog(method=\"highs\")",
     "status": "optimal",
     "x": [200.0, 200.0, 0.0],
-    "value": 25000.0
+    "value": 25000.0,
+    "shadowPrices": [0.0, 0.0, 12.5, 0.0, 25.0],
+    "reducedCosts": [-0.0, -0.0, -2.5],
+    "pricesUnique": true
   },
   {
     "name": "product mix with diminishing returns",
@@ -113,7 +116,10 @@
     "command": "scipy.optimize.linprog(method=\"highs\")",
     "status": "optimal",
     "x": [0.0, 3.588235294117647, 0.47058823529411764],
-    "value": 16.323529411764707
+    "value": 16.323529411764707,
+    "shadowPrices": [0.14705882352941174, 0.7745098039215687, -0.0],
+    "reducedCosts": [0.6372549019607843, 0.0, 0.0],
+    "pricesUnique": true
   },
   {
     "name": "an equality: a budget spent in full",
@@ -145,7 +151,10 @@
     "command": "scipy.optimize.linprog(method=\"highs\")",
     "status": "optimal",
     "x": [6.0, 4.0],
-    "value": 38.0
+    "value": 38.0,
+    "shadowPrices": [2.6666666666666665, -0.0, 0.33333333333333304],
+    "reducedCosts": [-0.0, -0.0],
+    "pricesUnique": true
   },
   {
     "name": "infeasible: more than the capacity allows",
@@ -222,7 +231,10 @@
     "command": "scipy.optimize.linprog(method=\"highs\")",
     "status": "optimal",
     "x": [-6.0, -2.0],
-    "value": -8.0
+    "value": -8.0,
+    "shadowPrices": [0.33333333333333326, 0.6666666666666666, -0.0],
+    "reducedCosts": [0.0, 0.0],
+    "pricesUnique": true
   },
   {
     "name": "whole numbers: units that cannot be split",
@@ -604,7 +616,10 @@
     "command": "scipy.optimize.linprog(method=\"highs\")",
     "status": "optimal",
     "x": [26.0, 0.0],
-    "value": 78.0
+    "value": 78.0,
+    "shadowPrices": [3.0],
+    "reducedCosts": [0.0, 11.0],
+    "pricesUnique": true
   },
   {
     "name": "random linear 9",
@@ -636,7 +651,10 @@
     "command": "scipy.optimize.linprog(method=\"highs\")",
     "status": "optimal",
     "x": [3.3333333333333335, 0.0],
-    "value": -3.3333333333333335
+    "value": -3.3333333333333335,
+    "shadowPrices": [0.0, 0.0, -0.3333333333333333],
+    "reducedCosts": [-0.0, -3.6666666666666665],
+    "pricesUnique": true
   },
   {
     "name": "random linear 10",
@@ -720,7 +738,10 @@
     "command": "scipy.optimize.linprog(method=\"highs\")",
     "status": "optimal",
     "x": [0.0, 0.0, 2.4],
-    "value": 16.8
+    "value": 16.8,
+    "shadowPrices": [1.4, -0.0],
+    "reducedCosts": [0.0, 3.4000000000000004, 0.0],
+    "pricesUnique": true
   },
   {
     "name": "random linear 13",
@@ -849,7 +870,10 @@
     "command": "scipy.optimize.linprog(method=\"highs\")",
     "status": "optimal",
     "x": [6.5, 0.0],
-    "value": 52.0
+    "value": 52.0,
+    "shadowPrices": [4.0],
+    "reducedCosts": [-0.0, -13.0],
+    "pricesUnique": true
   },
   {
     "name": "random linear 17",
@@ -1188,7 +1212,10 @@
     "command": "scipy.optimize.linprog(method=\"highs\")",
     "status": "optimal",
     "x": [0.0, 0.0, 4.5, 5.5],
-    "value": 13.0
+    "value": 13.0,
+    "shadowPrices": [-1.0000000000000002, -0.0, 1.0],
+    "reducedCosts": [11.0, 2.0, 0.0, 0.0],
+    "pricesUnique": true
   },
   {
     "name": "random linear 29",
@@ -1512,5 +1539,1440 @@
     "status": "optimal",
     "x": [73.0, 15.333333333333334],
     "value": 557.0
+  },
+  {
+    "name": "random priced 1",
+    "kind": "linear",
+    "goal": "min",
+    "variables": 4,
+    "start": [0, 0, 0, 0],
+    "objective": "5*{0}-3*{1}-3*{2}-2*{3}",
+    "constraints": [
+      {
+        "lhs": "4*{0}+5*{1}+1*{2}+1*{3}",
+        "op": "=",
+        "rhs": 12
+      },
+      {
+        "lhs": "1*{0}+6*{1}+2*{2}",
+        "op": "=",
+        "rhs": 17
+      },
+      {
+        "lhs": "1*{1}+4*{2}+5*{3}",
+        "op": "<=",
+        "rhs": 27
+      },
+      {
+        "lhs": "-1*{0}-2*{2}",
+        "op": "<=",
+        "rhs": 18
+      },
+      {
+        "lhs": "4*{1}-2*{3}",
+        "op": "<=",
+        "rhs": 21
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [0.0, 1.1666666666666667, 5.0, 1.1666666666666665],
+    "value": -20.833333333333332,
+    "shadowPrices": [0.3809523809523809, -0.738095238095238, -0.4761904761904762, -0.0, -0.0],
+    "reducedCosts": [4.214285714285714, 0.0, 0.0, 0.0],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 2",
+    "kind": "linear",
+    "goal": "min",
+    "variables": 3,
+    "start": [0, 0, 0],
+    "objective": "8*{0}+6*{1}+8*{2}",
+    "constraints": [
+      {
+        "lhs": "-1*{1}+1*{2}",
+        "op": "<=",
+        "rhs": 22
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [0.0, 0.0, 0.0],
+    "value": 0.0,
+    "shadowPrices": [-0.0],
+    "reducedCosts": [8.0, 6.0, 8.0],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 3",
+    "kind": "linear",
+    "goal": "min",
+    "variables": 4,
+    "start": [0, 0, 0, 0],
+    "objective": "8*{0}+3*{1}-3*{2}+4*{3}",
+    "constraints": [
+      {
+        "lhs": "3*{0}+1*{1}+3*{3}",
+        "op": "<=",
+        "rhs": 29
+      },
+      {
+        "lhs": "5*{0}-1*{1}+6*{2}+5*{3}",
+        "op": "<=",
+        "rhs": 15
+      },
+      {
+        "lhs": "-2*{0}+3*{1}-3*{2}+3*{3}",
+        "op": "<=",
+        "rhs": 25
+      },
+      {
+        "lhs": "-1*{0}+4*{1}-3*{2}+6*{3}",
+        "op": "<=",
+        "rhs": 8
+      },
+      {
+        "lhs": "1*{0}+2*{1}+2*{2}-1*{3}",
+        "op": ">=",
+        "rhs": 8
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [0.0, 1.2857142857142858, 2.714285714285714, 0.0],
+    "value": -4.285714285714285,
+    "shadowPrices": [-0.0, -0.8571428571428571, -0.0, -0.0, 1.0714285714285714],
+    "reducedCosts": [11.214285714285715, 0.0, 0.0, 9.357142857142858],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 4",
+    "kind": "linear",
+    "goal": "max",
+    "variables": 5,
+    "start": [0, 0, 0, 0, 0],
+    "objective": "7*{0}-2*{2}-1*{3}+4*{4}",
+    "constraints": [
+      {
+        "lhs": "4*{0}+3*{1}+5*{2}+1*{3}-3*{4}",
+        "op": "<=",
+        "rhs": 24
+      },
+      {
+        "lhs": "4*{0}-2*{1}+5*{2}+3*{3}+2*{4}",
+        "op": "<=",
+        "rhs": 14
+      },
+      {
+        "lhs": "-3*{0}+6*{1}+2*{2}+4*{3}-3*{4}",
+        "op": "<=",
+        "rhs": 20
+      },
+      {
+        "lhs": "5*{0}+2*{1}-3*{2}+5*{3}-3*{4}",
+        "op": "=",
+        "rhs": 0
+      },
+      {
+        "lhs": "2*{0}+1*{1}+6*{2}",
+        "op": "=",
+        "rhs": 0
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [-0.0, 0.0, 0.0, 2.210526315789474, 3.6842105263157894],
+    "value": 12.526315789473683,
+    "shadowPrices": [0.0, 0.8947368421052633, 0.0, -0.7368421052631579, 3.552631578947368],
+    "reducedCosts": [-0.0, -0.28947368421052566, -30.0, -0.0, -0.0],
+    "pricesUnique": false
+  },
+  {
+    "name": "random priced 5",
+    "kind": "linear",
+    "goal": "min",
+    "variables": 3,
+    "start": [0, 0, 0],
+    "objective": "-4*{0}-2*{1}+9*{2}",
+    "constraints": [
+      {
+        "lhs": "6*{0}+2*{1}+2*{2}",
+        "op": "<=",
+        "rhs": 9
+      },
+      {
+        "lhs": "3*{1}+5*{2}",
+        "op": "<=",
+        "rhs": 2
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [1.277777777777778, 0.6666666666666666, 0.0],
+    "value": -6.444444444444445,
+    "shadowPrices": [-0.6666666666666666, -0.22222222222222224],
+    "reducedCosts": [0.0, 0.0, 11.444444444444445],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 6",
+    "kind": "linear",
+    "goal": "min",
+    "variables": 3,
+    "start": [0, 0, 0],
+    "objective": "-5*{0}+1*{1}+1*{2}",
+    "constraints": [
+      {
+        "lhs": "1*{0}-2*{1}+3*{2}",
+        "op": ">=",
+        "rhs": 10
+      },
+      {
+        "lhs": "-2*{0}-2*{1}+2*{2}",
+        "op": ">=",
+        "rhs": 24
+      },
+      {
+        "lhs": "5*{0}+2*{1}-1*{2}",
+        "op": "=",
+        "rhs": 9
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [5.25, 0.0, 17.25],
+    "value": -9.0,
+    "shadowPrices": [0.0, 0.0, -1.0],
+    "reducedCosts": [0.0, 3.0, 0.0],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 7",
+    "kind": "linear",
+    "goal": "max",
+    "variables": 2,
+    "start": [0, 0],
+    "objective": "1*{0}+7*{1}",
+    "constraints": [
+      {
+        "lhs": "5*{0}",
+        "op": "<=",
+        "rhs": 4
+      },
+      {
+        "lhs": "3*{0}+6*{1}",
+        "op": "=",
+        "rhs": 30
+      },
+      {
+        "lhs": "5*{0}-3*{1}",
+        "op": "<=",
+        "rhs": 29
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [0.0, 5.0],
+    "value": 35.0,
+    "shadowPrices": [0.0, 1.1666666666666667, 0.0],
+    "reducedCosts": [-2.5, -0.0],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 8",
+    "kind": "linear",
+    "goal": "min",
+    "variables": 4,
+    "start": [0, 0, 0, 0],
+    "objective": "-4*{0}+9*{1}-5*{2}-2*{3}",
+    "constraints": [
+      {
+        "lhs": "4*{0}+4*{1}+1*{2}+6*{3}",
+        "op": "<=",
+        "rhs": 4
+      },
+      {
+        "lhs": "-1*{0}+4*{1}+4*{2}+2*{3}",
+        "op": ">=",
+        "rhs": 5
+      },
+      {
+        "lhs": "5*{0}-1*{1}+6*{3}",
+        "op": "<=",
+        "rhs": 9
+      },
+      {
+        "lhs": "6*{0}-3*{1}+4*{2}-1*{3}",
+        "op": "=",
+        "rhs": 13
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [0.0, 0.0, 3.28, 0.12000000000000004],
+    "value": -16.639999999999997,
+    "shadowPrices": [-0.5199999999999999, 0.0, -0.0, -1.1199999999999999],
+    "reducedCosts": [4.799999999999999, 7.72, 0.0, 0.0],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 9",
+    "kind": "linear",
+    "goal": "min",
+    "variables": 4,
+    "start": [0, 0, 0, 0],
+    "objective": "-3*{0}-4*{1}-5*{2}-5*{3}",
+    "constraints": [
+      {
+        "lhs": "3*{0}+6*{1}+5*{2}+4*{3}",
+        "op": "<=",
+        "rhs": 25
+      },
+      {
+        "lhs": "5*{0}+6*{1}-2*{2}+4*{3}",
+        "op": "<=",
+        "rhs": 3
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [0.0, 0.0, 3.142857142857143, 2.3214285714285716],
+    "value": -27.32142857142857,
+    "shadowPrices": [-1.0714285714285714, -0.17857142857142858],
+    "reducedCosts": [1.1071428571428577, 3.5, 0.0, 0.0],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 10",
+    "kind": "linear",
+    "goal": "max",
+    "variables": 2,
+    "start": [0, 0],
+    "objective": "4*{1}",
+    "constraints": [
+      {
+        "lhs": "3*{0}+2*{1}",
+        "op": "<=",
+        "rhs": 12
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [0.0, 6.0],
+    "value": 24.0,
+    "shadowPrices": [2.0],
+    "reducedCosts": [-6.0, -0.0],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 11",
+    "kind": "linear",
+    "goal": "min",
+    "variables": 3,
+    "start": [0, 0, 0],
+    "objective": "-5*{0}+6*{1}+7*{2}",
+    "constraints": [
+      {
+        "lhs": "-1*{0}+3*{2}",
+        "op": "<=",
+        "rhs": 21
+      },
+      {
+        "lhs": "1*{0}+5*{2}",
+        "op": ">=",
+        "rhs": 0
+      },
+      {
+        "lhs": "4*{0}+1*{1}+6*{2}",
+        "op": "=",
+        "rhs": 17
+      },
+      {
+        "lhs": "2*{0}+1*{2}",
+        "op": "<=",
+        "rhs": 24
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [4.25, 0.0, 0.0],
+    "value": -21.25,
+    "shadowPrices": [-0.0, 0.0, -1.25, -0.0],
+    "reducedCosts": [0.0, 7.25, 14.5],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 12",
+    "kind": "linear",
+    "goal": "min",
+    "variables": 4,
+    "start": [0, 0, 0, 0],
+    "objective": "-2*{0}-5*{2}-2*{3}",
+    "constraints": [
+      {
+        "lhs": "3*{0}+2*{1}+2*{3}",
+        "op": "=",
+        "rhs": 23
+      },
+      {
+        "lhs": "5*{0}+3*{2}+5*{3}",
+        "op": "<=",
+        "rhs": 30
+      },
+      {
+        "lhs": "-2*{0}-3*{1}+3*{2}+6*{3}",
+        "op": "<=",
+        "rhs": 25
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [0.0, 11.5, 10.0, 0.0],
+    "value": -50.0,
+    "shadowPrices": [-0.0, -1.6666666666666667, -0.0],
+    "reducedCosts": [6.333333333333334, 0.0, 0.0, 6.333333333333334],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 13",
+    "kind": "linear",
+    "goal": "min",
+    "variables": 4,
+    "start": [0, 0, 0, 0],
+    "objective": "6*{0}+7*{1}+6*{2}-1*{3}",
+    "constraints": [
+      {
+        "lhs": "5*{1}-2*{2}+4*{3}",
+        "op": "<=",
+        "rhs": 26
+      },
+      {
+        "lhs": "1*{0}-2*{1}+6*{2}+5*{3}",
+        "op": ">=",
+        "rhs": 23
+      },
+      {
+        "lhs": "-3*{0}+1*{1}+3*{2}-3*{3}",
+        "op": "<=",
+        "rhs": 8
+      },
+      {
+        "lhs": "5*{1}+5*{2}-3*{3}",
+        "op": ">=",
+        "rhs": 3
+      },
+      {
+        "lhs": "2*{0}+1*{1}-3*{2}+1*{3}",
+        "op": "<=",
+        "rhs": 30
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [0.0, 0.0, 1.9534883720930232, 2.2558139534883717],
+    "value": 9.465116279069768,
+    "shadowPrices": [-0.0, 0.3023255813953488, -0.0, 0.8372093023255813, -0.0],
+    "reducedCosts": [5.6976744186046515, 3.418604651162791, 0.0, 0.0],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 14",
+    "kind": "linear",
+    "goal": "max",
+    "variables": 2,
+    "start": [0, 0],
+    "objective": "-5*{0}-4*{1}",
+    "constraints": [
+      {
+        "lhs": "2*{0}-3*{1}",
+        "op": "=",
+        "rhs": 4
+      },
+      {
+        "lhs": "4*{0}-2*{1}",
+        "op": "=",
+        "rhs": 29
+      },
+      {
+        "lhs": "-1*{0}-1*{1}",
+        "op": "<=",
+        "rhs": 23
+      },
+      {
+        "lhs": "6*{0}-1*{1}",
+        "op": ">=",
+        "rhs": 2
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [9.874999999999998, 5.249999999999999],
+    "value": -70.37499999999999,
+    "shadowPrices": [3.2499999999999996, -2.8749999999999996, 0.0, -0.0],
+    "reducedCosts": [-0.0, -0.0],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 15",
+    "kind": "linear",
+    "goal": "max",
+    "variables": 5,
+    "start": [0, 0, 0, 0, 0],
+    "objective": "3*{0}-4*{1}+1*{2}-2*{3}-2*{4}",
+    "constraints": [
+      {
+        "lhs": "-1*{0}+6*{1}+2*{2}-1*{3}-3*{4}",
+        "op": ">=",
+        "rhs": 5
+      },
+      {
+        "lhs": "2*{0}+5*{1}-2*{2}+5*{3}-3*{4}",
+        "op": "=",
+        "rhs": 24
+      },
+      {
+        "lhs": "3*{0}+4*{1}+6*{2}+4*{3}+5*{4}",
+        "op": "=",
+        "rhs": 24
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [3.4285714285714284, 1.6938775510204083, 0.0, 1.7346938775510201, 0.0],
+    "value": 0.0408163265306114,
+    "shadowPrices": [-0.28571428571428553, -2.5306122448979598, 2.5918367346938775],
+    "reducedCosts": [-0.0, -0.0, -19.040816326530614, -0.0, -23.408163265306122],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 16",
+    "kind": "linear",
+    "goal": "min",
+    "variables": 3,
+    "start": [0, 0, 0],
+    "objective": "2*{0}+7*{1}-4*{2}",
+    "constraints": [
+      {
+        "lhs": "3*{0}+1*{1}+1*{2}",
+        "op": "=",
+        "rhs": 18
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [0.0, 0.0, 18.0],
+    "value": -72.0,
+    "shadowPrices": [-4.0],
+    "reducedCosts": [14.0, 11.0, 0.0],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 17",
+    "kind": "linear",
+    "goal": "min",
+    "variables": 5,
+    "start": [0, 0, 0, 0, 0],
+    "objective": "2*{0}+9*{1}+1*{2}+7*{3}-2*{4}",
+    "constraints": [
+      {
+        "lhs": "1*{0}-3*{1}+5*{2}-2*{3}+1*{4}",
+        "op": "<=",
+        "rhs": -2
+      },
+      {
+        "lhs": "3*{0}+1*{1}+3*{2}+2*{3}+2*{4}",
+        "op": ">=",
+        "rhs": 4
+      },
+      {
+        "lhs": "6*{0}-3*{1}+4*{2}+1*{3}+2*{4}",
+        "op": "=",
+        "rhs": -4
+      },
+      {
+        "lhs": "-1*{0}+6*{1}+4*{2}+4*{4}",
+        "op": "<=",
+        "rhs": 16
+      },
+      {
+        "lhs": "4*{0}-2*{1}+4*{3}+1*{4}",
+        "op": "=",
+        "rhs": 5
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": false,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [-2.995454545454545, -0.9704545454545447, -0.41590909090908956, 2.4795454545454554, 5.122727272727269],
+    "value": -8.029545454545431,
+    "shadowPrices": [-0.8159090909090897, 9.584090909090909, -3.0090909090909097, -2.909090909090909, -2.697727272727272],
+    "reducedCosts": [0.0, 0.0, 0.0, 0.0, 0.0],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 18",
+    "kind": "linear",
+    "goal": "min",
+    "variables": 5,
+    "start": [0, 0, 0, 0, 0],
+    "objective": "-2*{0}-3*{1}+5*{2}-2*{3}+5*{4}",
+    "constraints": [
+      {
+        "lhs": "-3*{0}+2*{1}+2*{3}+3*{4}",
+        "op": "=",
+        "rhs": 2
+      },
+      {
+        "lhs": "4*{0}-2*{1}+1*{2}+2*{4}",
+        "op": "<=",
+        "rhs": 25
+      },
+      {
+        "lhs": "3*{1}+2*{2}+4*{3}+2*{4}",
+        "op": ">=",
+        "rhs": -2
+      },
+      {
+        "lhs": "3*{0}-1*{1}-3*{2}+4*{3}-2*{4}",
+        "op": ">=",
+        "rhs": 13
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [27.0, 41.5, 0.0, 0.0, 0.0],
+    "value": -178.5,
+    "shadowPrices": [-8.0, -6.5, 0.0, 0.0],
+    "reducedCosts": [0.0, 0.0, 11.5, 14.0, 42.0],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 19",
+    "kind": "linear",
+    "goal": "max",
+    "variables": 3,
+    "start": [0, 0, 0],
+    "objective": "5*{0}+6*{1}+6*{2}",
+    "constraints": [
+      {
+        "lhs": "-1*{0}+3*{1}",
+        "op": "<=",
+        "rhs": 13
+      },
+      {
+        "lhs": "3*{0}+4*{1}+3*{2}",
+        "op": "<=",
+        "rhs": 8
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [0.0, 0.0, 2.6666666666666665],
+    "value": 16.0,
+    "shadowPrices": [0.0, 2.0],
+    "reducedCosts": [-1.0, -2.0, -0.0],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 20",
+    "kind": "linear",
+    "goal": "min",
+    "variables": 4,
+    "start": [0, 0, 0, 0],
+    "objective": "9*{0}+4*{1}+4*{2}+5*{3}",
+    "constraints": [
+      {
+        "lhs": "2*{0}-3*{1}-2*{2}+4*{3}",
+        "op": ">=",
+        "rhs": 12
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [0.0, 0.0, 0.0, 3.0],
+    "value": 15.0,
+    "shadowPrices": [1.25],
+    "reducedCosts": [6.5, 7.75, 6.5, 0.0],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 21",
+    "kind": "linear",
+    "goal": "max",
+    "variables": 3,
+    "start": [0, 0, 0],
+    "objective": "4*{0}+2*{1}-2*{2}",
+    "constraints": [
+      {
+        "lhs": "4*{0}+4*{1}",
+        "op": "=",
+        "rhs": 6
+      },
+      {
+        "lhs": "2*{0}+5*{1}+2*{2}",
+        "op": "=",
+        "rhs": 29
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [0.0, 1.5, 10.75],
+    "value": -18.5,
+    "shadowPrices": [1.75, -1.0],
+    "reducedCosts": [-1.0, -0.0, -0.0],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 22",
+    "kind": "linear",
+    "goal": "max",
+    "variables": 4,
+    "start": [0, 0, 0, 0],
+    "objective": "6*{0}-5*{1}+6*{2}-1*{3}",
+    "constraints": [
+      {
+        "lhs": "-3*{0}-1*{1}+5*{2}-2*{3}",
+        "op": "<=",
+        "rhs": 7
+      },
+      {
+        "lhs": "5*{0}+3*{1}-2*{2}+2*{3}",
+        "op": "<=",
+        "rhs": 12
+      },
+      {
+        "lhs": "-2*{0}+2*{1}-2*{2}",
+        "op": "<=",
+        "rhs": 26
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [3.8947368421052637, 0.0, 3.7368421052631584, 0.0],
+    "value": 45.789473684210535,
+    "shadowPrices": [2.2105263157894735, 2.526315789473684, 0.0],
+    "reducedCosts": [-0.0, -10.368421052631579, -0.0, -1.6315789473684212],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 23",
+    "kind": "linear",
+    "goal": "max",
+    "variables": 4,
+    "start": [0, 0, 0, 0],
+    "objective": "-5*{0}+6*{1}-4*{2}+5*{3}",
+    "constraints": [
+      {
+        "lhs": "-1*{0}+5*{1}+2*{2}+1*{3}",
+        "op": "<=",
+        "rhs": 24
+      },
+      {
+        "lhs": "-1*{0}+1*{1}+5*{2}+2*{3}",
+        "op": "=",
+        "rhs": 16
+      },
+      {
+        "lhs": "3*{0}+1*{1}+2*{2}-1*{3}",
+        "op": ">=",
+        "rhs": 20
+      },
+      {
+        "lhs": "2*{0}+5*{1}-3*{2}+4*{3}",
+        "op": "<=",
+        "rhs": 10
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [3.5384615384615383, 2.615384615384616, 3.3846153846153846, 0.0],
+    "value": -15.538461538461537,
+    "shadowPrices": [0.0, 0.9999999999999996, -2.307692307692307, 1.4615384615384617],
+    "reducedCosts": [-0.0, -0.0, -0.0, -5.153846153846153],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 24",
+    "kind": "linear",
+    "goal": "min",
+    "variables": 3,
+    "start": [0, 0, 0],
+    "objective": "3*{0}+7*{1}",
+    "constraints": [
+      {
+        "lhs": "-2*{0}+4*{1}-2*{2}",
+        "op": ">=",
+        "rhs": 4
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [0.0, 1.0, 0.0],
+    "value": 7.0,
+    "shadowPrices": [1.75],
+    "reducedCosts": [6.5, 0.0, 3.5],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 25",
+    "kind": "linear",
+    "goal": "min",
+    "variables": 3,
+    "start": [0, 0, 0],
+    "objective": "-1*{0}+1*{1}-3*{2}",
+    "constraints": [
+      {
+        "lhs": "3*{0}-2*{1}",
+        "op": "=",
+        "rhs": 14
+      },
+      {
+        "lhs": "-3*{0}+2*{1}+6*{2}",
+        "op": "<=",
+        "rhs": -3
+      },
+      {
+        "lhs": "-2*{0}+2*{2}",
+        "op": "<=",
+        "rhs": 26
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [4.666666666666667, 0.0, 1.8333333333333333],
+    "value": -10.166666666666668,
+    "shadowPrices": [-0.8333333333333333, -0.5, -0.0],
+    "reducedCosts": [0.0, 0.3333333333333335, 0.0],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 26",
+    "kind": "linear",
+    "goal": "max",
+    "variables": 4,
+    "start": [0, 0, 0, 0],
+    "objective": "-3*{0}+1*{1}-3*{2}",
+    "constraints": [
+      {
+        "lhs": "-3*{1}+2*{2}+4*{3}",
+        "op": "<=",
+        "rhs": -1
+      },
+      {
+        "lhs": "-3*{0}+2*{1}-3*{2}+4*{3}",
+        "op": "<=",
+        "rhs": 16
+      },
+      {
+        "lhs": "3*{0}+5*{2}+5*{3}",
+        "op": "<=",
+        "rhs": 10
+      },
+      {
+        "lhs": "6*{0}+6*{1}+6*{2}+4*{3}",
+        "op": "=",
+        "rhs": 6
+      },
+      {
+        "lhs": "2*{0}-3*{1}+3*{2}+1*{3}",
+        "op": "<=",
+        "rhs": 1
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [0.0, 1.0, 0.0, 0.0],
+    "value": 1.0,
+    "shadowPrices": [0.0, 0.0, 0.0, 0.16666666666666666, 0.0],
+    "reducedCosts": [-4.0, -0.0, -4.0, -0.6666666666666666],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 27",
+    "kind": "linear",
+    "goal": "min",
+    "variables": 3,
+    "start": [0, 0, 0],
+    "objective": "8*{0}+7*{1}+8*{2}",
+    "constraints": [
+      {
+        "lhs": "6*{0}+6*{2}",
+        "op": "=",
+        "rhs": 1
+      },
+      {
+        "lhs": "-3*{0}+3*{1}+6*{2}",
+        "op": "<=",
+        "rhs": 20
+      },
+      {
+        "lhs": "1*{0}-3*{1}-3*{2}",
+        "op": "<=",
+        "rhs": 13
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": false,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [-6.5, -13.166666666666666, 6.666666666666667],
+    "value": -90.83333333333331,
+    "shadowPrices": [1.0999999999999999, -1.8666666666666667, -4.2],
+    "reducedCosts": [0.0, 0.0, 0.0],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 28",
+    "kind": "linear",
+    "goal": "max",
+    "variables": 4,
+    "start": [0, 0, 0, 0],
+    "objective": "5*{0}-1*{2}+4*{3}",
+    "constraints": [
+      {
+        "lhs": "1*{0}+3*{1}+6*{2}-3*{3}",
+        "op": "=",
+        "rhs": 6
+      },
+      {
+        "lhs": "-3*{0}-2*{1}+6*{2}-1*{3}",
+        "op": "<=",
+        "rhs": 26
+      },
+      {
+        "lhs": "3*{0}+3*{1}+6*{2}+5*{3}",
+        "op": "<=",
+        "rhs": 25
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [7.500000000000001, 0.0, 0.0, 0.49999999999999944],
+    "value": 39.50000000000001,
+    "shadowPrices": [0.9285714285714285, 0.0, 1.3571428571428572],
+    "reducedCosts": [-0.0, -6.857142857142857, -14.714285714285714, -0.0],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 29",
+    "kind": "linear",
+    "goal": "max",
+    "variables": 4,
+    "start": [0, 0, 0, 0],
+    "objective": "-1*{0}+4*{1}+6*{2}+6*{3}",
+    "constraints": [
+      {
+        "lhs": "-3*{0}+3*{1}+2*{2}+5*{3}",
+        "op": "<=",
+        "rhs": 15
+      },
+      {
+        "lhs": "1*{0}+4*{1}+4*{3}",
+        "op": "=",
+        "rhs": 25
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [25.0, 0.0, 45.0, 0.0],
+    "value": 245.0,
+    "shadowPrices": [3.0, 8.0],
+    "reducedCosts": [-0.0, -37.0, -0.0, -41.0],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 30",
+    "kind": "linear",
+    "goal": "max",
+    "variables": 3,
+    "start": [0, 0, 0],
+    "objective": "9*{0}+8*{1}-5*{2}",
+    "constraints": [
+      {
+        "lhs": "-3*{1}+3*{2}",
+        "op": "<=",
+        "rhs": 2
+      },
+      {
+        "lhs": "3*{0}+1*{1}+6*{2}",
+        "op": "<=",
+        "rhs": 20
+      },
+      {
+        "lhs": "-3*{0}+5*{1}",
+        "op": "<=",
+        "rhs": 24
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [4.222222222222222, 7.333333333333333, 0.0],
+    "value": 96.66666666666666,
+    "shadowPrices": [0.0, 3.833333333333333, 0.8333333333333334],
+    "reducedCosts": [-0.0, -0.0, -28.0],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 31",
+    "kind": "linear",
+    "goal": "max",
+    "variables": 4,
+    "start": [0, 0, 0, 0],
+    "objective": "-4*{0}-5*{2}-4*{3}",
+    "constraints": [
+      {
+        "lhs": "-1*{0}+2*{2}-2*{3}",
+        "op": "<=",
+        "rhs": 0
+      },
+      {
+        "lhs": "-1*{0}-1*{1}-2*{2}+2*{3}",
+        "op": "<=",
+        "rhs": 8
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [0.0, 0.0, 0.0, 0.0],
+    "value": -0.0,
+    "shadowPrices": [0.0, 0.0],
+    "reducedCosts": [-4.0, -0.0, -5.0, -4.0],
+    "pricesUnique": false
+  },
+  {
+    "name": "random priced 32",
+    "kind": "linear",
+    "goal": "max",
+    "variables": 2,
+    "start": [0, 0],
+    "objective": "3*{0}+9*{1}",
+    "constraints": [
+      {
+        "lhs": "1*{0}-2*{1}",
+        "op": "<=",
+        "rhs": 18
+      },
+      {
+        "lhs": "3*{0}+1*{1}",
+        "op": "<=",
+        "rhs": 30
+      },
+      {
+        "lhs": "-3*{0}+6*{1}",
+        "op": "<=",
+        "rhs": 13
+      },
+      {
+        "lhs": "-1*{0}+6*{1}",
+        "op": ">=",
+        "rhs": 15
+      },
+      {
+        "lhs": "1*{0}-1*{1}",
+        "op": "<=",
+        "rhs": 19
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [7.9523809523809526, 6.142857142857142],
+    "value": 79.14285714285714,
+    "shadowPrices": [0.0, 2.1428571428571432, 1.1428571428571428, -0.0, 0.0],
+    "reducedCosts": [-0.0, -0.0],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 33",
+    "kind": "linear",
+    "goal": "max",
+    "variables": 4,
+    "start": [0, 0, 0, 0],
+    "objective": "5*{0}-3*{1}+8*{2}-2*{3}",
+    "constraints": [
+      {
+        "lhs": "-3*{0}+3*{2}-1*{3}",
+        "op": ">=",
+        "rhs": 1
+      },
+      {
+        "lhs": "-3*{0}+5*{1}-2*{2}+2*{3}",
+        "op": ">=",
+        "rhs": 5
+      },
+      {
+        "lhs": "1*{0}-2*{1}+2*{2}+1*{3}",
+        "op": "<=",
+        "rhs": -3
+      },
+      {
+        "lhs": "2*{0}+3*{1}-2*{2}-2*{3}",
+        "op": "=",
+        "rhs": 28
+      },
+      {
+        "lhs": "6*{0}+2*{1}+5*{2}",
+        "op": ">=",
+        "rhs": 13
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [0.0, 25.0, 23.5, 0.0],
+    "value": 113.0,
+    "shadowPrices": [-0.0, -0.0, 9.0, 5.0, -0.0],
+    "reducedCosts": [-14.0, -0.0, -0.0, -1.0],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 34",
+    "kind": "linear",
+    "goal": "max",
+    "variables": 3,
+    "start": [0, 0, 0],
+    "objective": "-4*{0}-3*{1}-2*{2}",
+    "constraints": [
+      {
+        "lhs": "6*{0}-2*{1}-1*{2}",
+        "op": "<=",
+        "rhs": 10
+      },
+      {
+        "lhs": "-1*{0}+4*{1}+3*{2}",
+        "op": ">=",
+        "rhs": 6
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [0.0, 0.0, 2.0],
+    "value": -4.0,
+    "shadowPrices": [0.0, -0.6666666666666666],
+    "reducedCosts": [-4.666666666666667, -0.3333333333333335, -0.0],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 35",
+    "kind": "linear",
+    "goal": "min",
+    "variables": 3,
+    "start": [0, 0, 0],
+    "objective": "6*{0}+8*{2}",
+    "constraints": [
+      {
+        "lhs": "-3*{0}+3*{2}",
+        "op": "<=",
+        "rhs": 14
+      },
+      {
+        "lhs": "-1*{0}+4*{1}-1*{2}",
+        "op": "<=",
+        "rhs": -1
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [1.0, 0.0, 0.0],
+    "value": 6.0,
+    "shadowPrices": [-0.0, -6.0],
+    "reducedCosts": [0.0, 24.0, 2.0],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 36",
+    "kind": "linear",
+    "goal": "min",
+    "variables": 2,
+    "start": [0, 0],
+    "objective": "2*{0}+6*{1}",
+    "constraints": [
+      {
+        "lhs": "1*{0}+3*{1}",
+        "op": "=",
+        "rhs": 17
+      },
+      {
+        "lhs": "6*{0}+5*{1}",
+        "op": ">=",
+        "rhs": 16
+      },
+      {
+        "lhs": "-2*{0}+6*{1}",
+        "op": "=",
+        "rhs": 30
+      },
+      {
+        "lhs": "-3*{1}",
+        "op": "<=",
+        "rhs": -3
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [1.0, 5.333333333333333],
+    "value": 34.0,
+    "shadowPrices": [2.0, 0.0, -0.0, -0.0],
+    "reducedCosts": [0.0, 0.0],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 37",
+    "kind": "linear",
+    "goal": "min",
+    "variables": 5,
+    "start": [0, 0, 0, 0, 0],
+    "objective": "4*{0}+5*{1}-1*{2}+1*{3}+6*{4}",
+    "constraints": [
+      {
+        "lhs": "-2*{0}-3*{1}+6*{2}-1*{3}+2*{4}",
+        "op": "<=",
+        "rhs": 27
+      },
+      {
+        "lhs": "-2*{0}-3*{1}+3*{3}+5*{4}",
+        "op": ">=",
+        "rhs": 16
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [0.0, 0.0, 5.388888888888889, 5.333333333333333, 0.0],
+    "value": -0.055555555555556246,
+    "shadowPrices": [-0.16666666666666666, 0.2777777777777778],
+    "reducedCosts": [4.222222222222222, 5.333333333333333, 0.0, 0.0, 4.944444444444445],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 38",
+    "kind": "linear",
+    "goal": "min",
+    "variables": 5,
+    "start": [0, 0, 0, 0, 0],
+    "objective": "-4*{2}+9*{4}",
+    "constraints": [
+      {
+        "lhs": "4*{0}+5*{1}+2*{2}+6*{3}+3*{4}",
+        "op": ">=",
+        "rhs": 21
+      },
+      {
+        "lhs": "-2*{0}+1*{2}-3*{3}+6*{4}",
+        "op": "<=",
+        "rhs": 20
+      },
+      {
+        "lhs": "-2*{0}-2*{1}+4*{2}-3*{3}+3*{4}",
+        "op": ">=",
+        "rhs": 8
+      },
+      {
+        "lhs": "-2*{0}+1*{1}-1*{2}+2*{3}+1*{4}",
+        "op": "<=",
+        "rhs": 27
+      },
+      {
+        "lhs": "3*{1}+4*{2}-3*{3}+4*{4}",
+        "op": "<=",
+        "rhs": 9
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [0.5, 0.0, 20.4, 24.2, 0.0],
+    "value": -81.6,
+    "shadowPrices": [0.0, -0.0, 2.4, -2.4, -4.0],
+    "reducedCosts": [0.0, 19.2, 0.0, 0.0, 20.200000000000003],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 39",
+    "kind": "linear",
+    "goal": "min",
+    "variables": 5,
+    "start": [0, 0, 0, 0, 0],
+    "objective": "-3*{0}-5*{1}-1*{2}-3*{3}+1*{4}",
+    "constraints": [
+      {
+        "lhs": "-2*{0}+4*{1}+4*{2}-1*{3}+3*{4}",
+        "op": "=",
+        "rhs": 22
+      },
+      {
+        "lhs": "6*{0}+4*{1}-1*{2}+5*{3}",
+        "op": "=",
+        "rhs": 15
+      },
+      {
+        "lhs": "-3*{0}+4*{1}+4*{2}+5*{3}+4*{4}",
+        "op": "<=",
+        "rhs": -3
+      },
+      {
+        "lhs": "-3*{0}+3*{1}-1*{2}+5*{3}+6*{4}",
+        "op": ">=",
+        "rhs": 7
+      },
+      {
+        "lhs": "3*{0}-3*{1}+3*{2}-3*{3}-3*{4}",
+        "op": ">=",
+        "rhs": 18
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": false,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [7.629222309505105, -1.4595443833464241, 2.2388059701492495, -4.539670070699136, 9.867242733699925],
+    "value": 5.65750196386489,
+    "shadowPrices": [-0.24509033778476047, -0.7022780832678712, -0.48703849175176733, 0.9819324430479182, 0.7360565593087195],
+    "reducedCosts": [0.0, 0.0, 0.0, 0.0, 0.0],
+    "pricesUnique": true
+  },
+  {
+    "name": "random priced 40",
+    "kind": "linear",
+    "goal": "min",
+    "variables": 5,
+    "start": [0, 0, 0, 0, 0],
+    "objective": "2*{0}+3*{1}+7*{2}+4*{4}",
+    "constraints": [
+      {
+        "lhs": "6*{0}+6*{1}+6*{2}+6*{4}",
+        "op": "=",
+        "rhs": 1
+      },
+      {
+        "lhs": "4*{0}+3*{1}+2*{2}+4*{3}+2*{4}",
+        "op": "<=",
+        "rhs": 8
+      },
+      {
+        "lhs": "3*{0}+2*{1}-3*{2}+1*{3}+4*{4}",
+        "op": "<=",
+        "rhs": 17
+      }
+    ],
+    "whole": [],
+    "binary": [],
+    "nonNegative": true,
+    "command": "scipy.optimize.linprog(method=\"highs\")",
+    "status": "optimal",
+    "x": [0.16666666666666666, 0.0, 0.0, 0.0, 0.0],
+    "value": 0.3333333333333333,
+    "shadowPrices": [0.3333333333333333, -0.0, -0.0],
+    "reducedCosts": [0.0, 1.0, 5.0, 0.0, 2.0],
+    "pricesUnique": true
   }
 ]
