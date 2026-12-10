@@ -5,16 +5,32 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { biffRecordAt, forEachBiffRecord } from "../../src/core/biffRecords.js";
-import { EXCEL_95_REFUSAL, MAX_ARRAY_LOOKUPS, MAX_EXTERN_SHEET_RECORDS, MAX_CONTINUED_BYTES, readableXlsStream } from "../../src/core/xlsStream.js";
+import { biffRecordAt, forEachBiffRecord, type BiffRecord } from "../../src/core/biffRecords.js";
+import {
+  EXCEL_95_REFUSAL,
+  MAX_ARRAY_LOOKUPS,
+  MAX_EXTERN_SHEET_RECORDS,
+  MAX_CONTINUED_BYTES,
+  MAX_SHEET_COLUMN_SPAN,
+  readableXlsStream,
+} from "../../src/core/xlsStream.js";
 import { xlsWorkbookStream } from "../../src/core/xlsImport.js";
 import { readBook } from "./xlsxBooks.js";
 import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
 import { arrayRecord, formulaRecord, plainStream, ptgExp, ptgInt, record, sharedFormulaRecord, streamWithSheetRecords, u16, xlsFile } from "./biffBooks.js";
 
 /** The most array formulas times formula cells a sheet may hold: SheetJS looks each formula cell up in every array
- *  formula its sheet has read. Stated here as well as in the import, so that moving the import's bound fails. */
+ *  formula its sheet has read. */
 const LOOKUP_BOUND = 100_000_000;
+
+/** The import's bounds, stated here as well: the edge tests build their files from the imported values, so moving a
+ *  bound would move its test along with it. */
+const STATED_BOUNDS = {
+  MAX_ARRAY_LOOKUPS: LOOKUP_BOUND,
+  MAX_CONTINUED_BYTES: 35_000_000_000,
+  MAX_SHEET_COLUMN_SPAN: 257,
+  MAX_EXTERN_SHEET_RECORDS: 16,
+};
 
 const refusalOf = (stream: Uint8Array): string => {
   const result = readableXlsStream(stream);
@@ -38,12 +54,14 @@ const fileRefusalOf = (stream: Uint8Array): string => {
   return "refusal" in result ? result.refusal : "";
 };
 
-/** The types of `stream`'s records, in order. */
-function recordTypes(stream: Uint8Array): number[] {
-  const types: number[] = [];
-  forEachBiffRecord(stream, ({ type }) => types.push(type));
-  return types;
+/** `stream`'s records, in order, CONTINUE records joined to the one before them. */
+function recordsOf(stream: Uint8Array): BiffRecord[] {
+  const records: BiffRecord[] = [];
+  forEachBiffRecord(stream, (each) => records.push(each));
+  return records;
 }
+
+const recordTypes = (stream: Uint8Array): number[] => recordsOf(stream).map(({ type }) => type);
 
 /** `count` formula cells, each =1, down columns from the 201st. */
 const formulaRecords = (count: number): number[] =>
@@ -103,11 +121,45 @@ function mostSheetLookups(readable: Uint8Array): number {
   return sheet.most;
 }
 
+const BLANK = 0x0201;
+const CONTINUE = 0x003c;
+const MOST_RECORD_BYTES = 0xffff;
+/** The pieces of the one long record a workbook at the CONTINUE bound holds, so that each piece's share fits a record. */
+const EDGE_PIECES = 600_000;
+
+/** Each record's bytes times its pieces, summed, as the import counts a stream all of whose records it reads. */
+const piecedBytesOf = (stream: Uint8Array): number => recordsOf(stream).reduce((total, { body, continues }) => total + body.length * (continues.length + 1), 0);
+
+/** A Blank record of `bytes` zero bytes followed by empty CONTINUE records, `pieces` in all. */
+const piecedBlank = (bytes: number, pieces: number): number[] => [
+  ...record(
+    BLANK,
+    Array.from({ length: bytes }, () => 0),
+  ),
+  ...Array.from({ length: pieces - 1 }, () => record(CONTINUE, [])).flat(),
+];
+
+/** Blank records of `bytes` zero bytes in all, none longer than a record holds. */
+const blanksOf = (bytes: number): number[] =>
+  Array.from({ length: Math.ceil(bytes / MOST_RECORD_BYTES) }, (_, index) =>
+    record(
+      BLANK,
+      Array.from({ length: Math.min(MOST_RECORD_BYTES, bytes - index * MOST_RECORD_BYTES) }, () => 0),
+    ),
+  ).flat();
+
 const bofOf = (kind: number): number[] => record(0x0809, [...u16(0x0600), ...u16(kind), ...Array.from({ length: 12 }, () => 0)]);
 
 /** A workbook stream of empty globals and one worksheet substream for each of `sheets`, holding its records. */
 const workbookOfSheets = (sheets: readonly (readonly number[])[]): Uint8Array =>
   Uint8Array.from([...bofOf(0x0005), ...record(0x000a, []), ...sheets.flatMap((records) => [...bofOf(0x0010), ...records, ...record(0x000a, [])])]);
+
+/** A workbook of one sheet whose records' bytes times pieces come to `total`. */
+function workbookOfPiecedBytes(total: number): Uint8Array {
+  const left = total - piecedBytesOf(workbookOfSheets([[]]));
+  const perPiece = Math.floor(left / EDGE_PIECES);
+  return workbookOfSheets([[...piecedBlank(perPiece, EDGE_PIECES), ...blanksOf(left - perPiece * EDGE_PIECES)]]);
+}
 
 describe("readableXlsStream: the records SheetJS is given", () => {
   it("keeps the records the import reads and renames every other, at the same offsets", () => {
@@ -164,6 +216,10 @@ describe("readableXlsStream: the records SheetJS is given", () => {
 });
 
 describe("readableXlsStream against files built to make SheetJS's reading take too long", () => {
+  it("states the bounds these tests check", () => {
+    assert.deepEqual({ MAX_ARRAY_LOOKUPS, MAX_CONTINUED_BYTES, MAX_SHEET_COLUMN_SPAN, MAX_EXTERN_SHEET_RECORDS }, STATED_BOUNDS);
+  });
+
   it("refuses shared formulas referring to each other, which SheetJS would expand without end", () => {
     const depth = 40;
     const chain = Array.from({ length: depth }, (_, level) => [
@@ -176,7 +232,6 @@ describe("readableXlsStream against files built to make SheetJS's reading take t
   it("refuses a sheet whose array formulas times formula cells pass the bound, and gives SheetJS one at it", () => {
     const arrays = 2000;
     const formulasAtBound = LOOKUP_BOUND / arrays;
-    assert.equal(MAX_ARRAY_LOOKUPS, LOOKUP_BOUND);
     assert.match(fileRefusalOf(sheetHolding(arrays, formulasAtBound + 1)), /array formulas and \d+ formula cells take more than/);
     assert.match(fileRefusalOf(sheetHolding(arrays + 1, formulasAtBound)), /array formulas/);
     assert.equal(fileRefusalOf(sheetHolding(arrays, formulasAtBound)), "");
@@ -251,6 +306,15 @@ describe("readableXlsStream against files built to make SheetJS's reading take t
     const stream = streamWithSheetRecords([...head, ...continued]);
     assert.ok((14 + pieces * 10) * (pieces + 1) > MAX_CONTINUED_BYTES);
     assert.match(fileRefusalOf(stream), /split into more pieces than a workbook of its size holds/);
+  });
+
+  it("gives SheetJS records whose bytes times pieces come to the bound, and refuses one byte more", () => {
+    const atBound = workbookOfPiecedBytes(MAX_CONTINUED_BYTES);
+    assert.equal(piecedBytesOf(atBound), MAX_CONTINUED_BYTES);
+    assert.equal(refusalOf(atBound), "");
+    const past = workbookOfPiecedBytes(MAX_CONTINUED_BYTES + 1);
+    assert.equal(piecedBytesOf(past), MAX_CONTINUED_BYTES + 1);
+    assert.match(refusalOf(past), /split into more pieces than a workbook of its size holds/);
   });
 
   it("opens a sheet of records SheetJS would loop over until it runs out of memory, since they are not given to it", () => {
