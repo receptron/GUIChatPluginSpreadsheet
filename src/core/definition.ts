@@ -298,6 +298,12 @@ export const TOOL_DEFINITION: ToolDefinition = {
         description:
           'Optional. Cells whose dependents the reply should list, e.g. ["Data!B2"] (at most 5): the formula cells that read each one, directly or through other formula cells, with their values and formulas. Use it before changing an input, to know which results it moves.',
       },
+      precedents: {
+        type: "array",
+        items: { type: "string" },
+        description:
+          'Optional. Result cells to trace up to their inputs, e.g. ["Summary!B4"] (at most 5), as Excel\'s Trace Precedents: the cells holding values or blank that each one rests on through any number of formulas, on any sheet, each with its value, its note and the formula reading it, ranges listed whole, and the formula cells in between. Use it before reporting a result, to say which inputs it rests on and where they came from.',
+      },
       goalSeek: {
         type: "array",
         description:
@@ -381,6 +387,32 @@ export const TOOL_DEFINITION: ToolDefinition = {
             },
           },
           required: ["objective", "goal", "changing"],
+        },
+      },
+      tornado: {
+        type: "array",
+        description:
+          'Optional. Tornado sensitivity, at most 3: what drives the formula cell "cell". Every input cell it rests on (as "precedents" finds them) holding a number is moved down and up by "change" (default 0.1, i.e. 10%) in turn, the others held, and the inputs are listed by how far each moves the result (its swing), largest first, at most 40 inputs moved. "inputs" gives an input its own low and high instead, e.g. [{"cell": "Model!B4", "inputs": [{"cell": "Inputs!B3", "low": 800, "high": 1200}]}]; inputs at 0 are named, since a relative change does not move them. The workbook is not changed.',
+        items: {
+          type: "object",
+          properties: {
+            cell: { type: "string", description: "The formula cell whose inputs to rank, e.g. Model!B4." },
+            change: { type: "number", description: "How far each input is moved either way, as a share of its value: above 0, at most 1; default 0.1." },
+            inputs: {
+              type: "array",
+              description: "Optional. Inputs moved to their own low and high instead; a cell not found among the result's inputs is moved too.",
+              items: {
+                type: "object",
+                properties: {
+                  cell: { type: "string", description: "The input cell, holding a number or blank, e.g. Inputs!B3." },
+                  low: { type: "number" },
+                  high: { type: "number" },
+                },
+                required: ["cell", "low", "high"],
+              },
+            },
+          },
+          required: ["cell"],
         },
       },
       profile: {

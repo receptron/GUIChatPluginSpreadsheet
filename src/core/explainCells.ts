@@ -31,7 +31,7 @@ function cellRead(workbook: Workbook, sheet: number, row: number, col: number, o
 
 /** A whole column or row (`A:A`, `2:2`) cut to the cells its sheet's calculation reaches, spilled
  *  tables included; any other area stays as written, blank cells and all. */
-function clippedArea(workbook: Workbook, sheet: number, area: CellArea): CellArea {
+export function clippedArea(workbook: Workbook, sheet: number, area: CellArea): CellArea {
   const rows = workbook.calculated[sheet] ?? [];
   const width = rows.reduce((widest, row) => Math.max(widest, row.length), 0);
   const bottom = area.bottom === EXCEL_SHEET.rows - 1 ? Math.max(rows.length - 1, area.top) : area.bottom;
