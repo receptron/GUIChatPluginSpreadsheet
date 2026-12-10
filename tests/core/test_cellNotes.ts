@@ -113,18 +113,19 @@ function entryOf(random: Random): unknown {
   return random() < 0.9 ? entry : garbage(random);
 }
 
+const SEED = Number(process.env["CELL_NOTES_SEED"] ?? Date.now() % 1_000_000);
+
 describe("readCellNotes over generated entries", () => {
   it("never throws, keeps one note per cell, and keeps or names every entry", () => {
-    const seed = Date.now() % 100_000;
-    console.log(`readCellNotes generated seed ${seed}`);
-    const random = seededRandom(seed);
+    console.log(`CELL_NOTES_SEED=${SEED}`);
+    const random = seededRandom(SEED);
     Array.from({ length: 300 }, () => Array.from({ length: Math.floor(random() * 12) }, () => entryOf(random))).forEach((entries) => {
       const { notes, problems } = readCellNotes(entries);
       const cells = new Set(notes.map((note) => `${note.row},${note.col}`));
-      assert.equal(cells.size, notes.length, `seed ${seed}: two notes on one cell`);
+      assert.equal(cells.size, notes.length, `seed ${SEED}: two notes on one cell`);
       const leftOut = problems.filter((problem) => !problem.includes("author")).length;
-      assert.equal(notes.length + leftOut, entries.length, `seed ${seed}: ${JSON.stringify(entries)}`);
-      notes.forEach((note) => assert.ok(note.text.trim() !== "" && (note.author === undefined || typeof note.author === "string"), `seed ${seed}`));
+      assert.equal(notes.length + leftOut, entries.length, `seed ${SEED}: ${JSON.stringify(entries)}`);
+      notes.forEach((note) => assert.ok(note.text.trim() !== "" && (note.author === undefined || typeof note.author === "string"), `seed ${SEED}`));
     });
   });
 });
