@@ -19,6 +19,9 @@ import { withHolesAsNull } from "./sheetGuards";
 import { cutText } from "./cutText";
 import { listedFew } from "./listedFew";
 import { explainCells, explainCellsNote } from "./explainCells";
+import { precedentCells, precedentCellsNote } from "./precedentCells";
+import { askedTornadoes, type TornadoRequest } from "./askedTornado";
+import { tornadoCells, tornadoCellsNote } from "./tornadoCells";
 import { dependentCells, dependentCellsNote } from "./dependentCells";
 import { goalSeekCells, goalSeekCellsNote, type GoalSeekRequest } from "./goalSeekCells";
 import { sensitivityCells, sensitivityCellsNote, type SensitivityRequest } from "./sensitivityCells";
@@ -85,14 +88,16 @@ function validateSheets(sheets: unknown): asserts sheets is SpreadsheetSheet[] {
   }
 }
 
-/** What an agent asked about: cells to explain, cells to list the dependents of, goal seeks, data tables, scenario summaries, solves, and sheets to profile. */
+/** What an agent asked about: cells to explain, cells to list the dependents and precedents of, goal seeks, data tables, scenario summaries, solves, and sheets to profile. */
 interface AskedCells {
   explain: string[];
   dependents: string[];
+  precedents: string[];
   goalSeek: GoalSeekRequest[];
   sensitivity: SensitivityRequest[];
   scenarioSummary: ScenarioSummaryRequest[];
   solve: SolveRequest[];
+  tornado: TornadoRequest[];
   profile: ProfileRequest;
   /** A line for each part of what was asked that could not be read. */
   problems: string[];
@@ -102,15 +107,20 @@ interface AskedCells {
 function askedOf(args: Omit<SpreadsheetArgs, "title" | "sheets">): AskedCells {
   const [explain, dependents, goalSeek] = [askedCells("explain", args.explain), askedCells("dependents", args.dependents), askedGoalSeeks(args.goalSeek)];
   const [sensitivity, solve, profile] = [askedSensitivities(args.sensitivity), askedSolves(args.solve), askedProfile(args.profile)];
-  const scenarioSummary = askedScenarioSummaries(args.scenarioSummary);
-  const problems = [explain, dependents, goalSeek, sensitivity, scenarioSummary, solve].flatMap((asked) => asked.problems).concat(profile.problems);
+  const [scenarioSummary, precedents] = [askedScenarioSummaries(args.scenarioSummary), askedCells("precedents", args.precedents)];
+  const tornado = askedTornadoes(args.tornado);
+  const problems = [explain, dependents, precedents, goalSeek, sensitivity, scenarioSummary, solve, tornado]
+    .flatMap((asked) => asked.problems)
+    .concat(profile.problems);
   return {
     explain: explain.requests,
     dependents: dependents.requests,
+    precedents: precedents.requests,
     goalSeek: goalSeek.requests,
     sensitivity: sensitivity.requests,
     scenarioSummary: scenarioSummary.requests,
     solve: solve.requests,
+    tornado: tornado.requests,
     profile: profile.request,
     problems,
   };
@@ -141,11 +151,13 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
     const errors = calculationErrorsNote(calculationErrors(sheets, functions));
     const explained = explainCellsNote(explainCells(sheets, asked.explain, functions));
     const dependents = dependentCellsNote(dependentCells(sheets, asked.dependents, functions));
+    const precedents = precedentCellsNote(precedentCells(sheets, asked.precedents, functions));
     const unread = askedProblemsNote(asked.problems);
     const goalSeeks = goalSeekCellsNote(goalSeekCells(sheets, asked.goalSeek, functions));
     const dataTables = sensitivityCellsNote(sensitivityCells(sheets, asked.sensitivity, functions));
     const scenarios = scenarioSummariesNote(scenarioSummaries(sheets, asked.scenarioSummary, functions));
     const solves = solveCellsNote(solveCells(sheets, asked.solve, functions));
+    const tornadoes = tornadoCellsNote(tornadoCells(sheets, asked.tornado, functions));
     const styles =
       styleProblemsNote(styleProblems(sheets)) +
       conditionalFormatProblemsNote(conditionalFormatProblems(sheets)) +
@@ -174,10 +186,12 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
       unread +
       explained +
       dependents +
+      precedents +
       goalSeeks +
       dataTables +
       scenarios +
       solves +
+      tornadoes +
       profileNote(sheets, asked.profile, functions)
     );
   } finally {
