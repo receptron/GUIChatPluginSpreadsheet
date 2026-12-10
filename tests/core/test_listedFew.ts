@@ -1,10 +1,11 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { listedFew, sheetSentences } from "../../src/core/listedFew.js";
+import { listedFew, listedFewShown, sheetSentences } from "../../src/core/listedFew.js";
 import { xlsxImportNote } from "../../src/core/xlsxImportNote.js";
 import type { ImportedSheetReport, WorkbookImportReport } from "../../src/core/xlsxWorkbook.js";
 import { ERROR_SAMPLES } from "../../src/core/calculationErrors.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
+import { forTrials, pick, type Random } from "../engine/seededRandom.js";
 
 const items = (count: number): string[] => Array.from({ length: count }, (_, index) => `p${index + 1}`);
 
@@ -23,6 +24,60 @@ describe("listedFew", () => {
       listedFew(items(3), " ", 1, (count) => ` +${count}`),
       "p1 +2",
     ));
+});
+
+describe("listedFewShown", () => {
+  it("shows only the listed items", () => {
+    const shownItems: string[] = [];
+    const show = (item: string): string => {
+      shownItems.push(item);
+      return item.toUpperCase();
+    };
+    assert.equal(
+      listedFewShown(items(5), show, ", ", 2, (count) => ` +${count}`),
+      "P1, P2 +3",
+    );
+    assert.deepEqual(shownItems, ["p1", "p2"]);
+  });
+  it("shows items of any type", () =>
+    assert.equal(
+      listedFewShown(
+        [1, 2, 3],
+        (item) => String(item * 2),
+        " ",
+        3,
+        () => "!",
+      ),
+      "2 4 6",
+    ));
+});
+
+// Generated lists: listedFew is the listed items joined, then the count of the rest, and
+// listedFewShown is listedFew of what show makes of each item.
+const LIST_SEED = 1428;
+const LIST_TRIALS = 2000;
+const LONGEST_LIST = 25;
+const LIMITS = [0, 1, 3, ERROR_SAMPLES, LONGEST_LIST, -1, Number.POSITIVE_INFINITY];
+const SEPARATORS = ["", ", ", "; "];
+const randomItems = (random: Random): string[] => Array.from({ length: Math.floor(random() * LONGEST_LIST) }, () => pick(random, ["", "a", "\u{1F600}", "; "]));
+const tally = (count: number): string => ` +${count}`;
+
+describe(`listedFew over generated lists (seed ${LIST_SEED})`, () => {
+  it("joins the listed items and counts the rest", () =>
+    forTrials(LIST_SEED, LIST_TRIALS, (random) => {
+      const [list, separator, limit] = [randomItems(random), pick(random, SEPARATORS), pick(random, LIMITS)];
+      const expected = `${list.slice(0, limit).join(separator)}${list.length > limit ? tally(list.length - limit) : ""}`;
+      assert.equal(listedFew(list, separator, limit, tally), expected, JSON.stringify({ list, separator, limit }));
+      assert.equal(
+        listedFewShown(list, (item) => `<${item}>`, separator, limit, tally),
+        listedFew(
+          list.map((item) => `<${item}>`),
+          separator,
+          limit,
+          tally,
+        ),
+      );
+    }));
 });
 
 describe("sheetSentences", () => {

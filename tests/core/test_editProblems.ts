@@ -5,6 +5,15 @@ import { longestCutText } from "../../src/core/cutText.js";
 
 const problems = (count: number): string[] => Array.from({ length: count }, (_, index) => `edit ${index + 1} (bad): no`);
 
+/** `list` with every read of an item past `readable` refused, to show which items a function reads. */
+const readableUpTo = (list: string[], readable: number): string[] =>
+  new Proxy(list, {
+    get: (target, key, receiver) => {
+      if (typeof key === "string" && /^\d+$/.test(key) && Number(key) >= readable) throw new Error(`read problem ${key}`);
+      return Reflect.get(target, key, receiver);
+    },
+  });
+
 describe("editProblemsText", () => {
   it("names every problem when there are few, joined as asked", () => {
     assert.equal(editProblemsText(["a", "b"], "; "), "a; b");
@@ -34,6 +43,11 @@ describe("editProblemsText", () => {
       editProblemsText(["y".repeat(EDIT_PROBLEM_CHARS * 100)], " "),
       `${"y".repeat(EDIT_PROBLEM_CHARS)}… [${EDIT_PROBLEM_CHARS * 99} more characters]`,
     );
+  });
+
+  it("reads only the problems it names", () => {
+    const text = editProblemsText(readableUpTo(problems(EDIT_PROBLEMS_LISTED * 3), EDIT_PROBLEMS_LISTED), "; ");
+    assert.ok(text.endsWith(`; and ${EDIT_PROBLEMS_LISTED * 2} more problem(s)`), text);
   });
 
   it("stays bounded however many and however long the problems are", () => {
