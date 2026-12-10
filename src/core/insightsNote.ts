@@ -48,8 +48,10 @@ function groupText(insights: SheetInsights, { by, col, means, f, p, adjusted, n 
     means.map(({ level, mean }) => `${cut(level)} ${short(mean)}`),
     ", ",
   );
-  return `${named(insights, col)} by ${named(insights, by)}: means ${levels}; F ${short(f)}, ${testText(p, adjusted, n)}, ${verdict(adjusted, "not significant")}`;
+  return `${named(insights, col)} by ${named(insights, by)}: means ${levels}; ${fText(f)}, ${testText(p, adjusted, n)}, ${verdict(adjusted, "not significant")}`;
 }
+
+const fText = (f: number): string => (f === Number.POSITIVE_INFINITY ? "F infinite (no spread within each level)" : `F ${short(f)}`);
 
 /** A line of results, the first INSIGHTS_LISTED of them and the rest counted, or "" for none. */
 function resultsLine<Result>(head: string, results: Result[], show: (result: Result) => string): string {

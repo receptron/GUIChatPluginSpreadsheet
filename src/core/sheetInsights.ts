@@ -156,11 +156,22 @@ function groupDifferenceOf(column: TableColumn, by: TableColumn): GroupDifferenc
   const n = values.reduce((sum, group) => sum + group.length, 0);
   if (n < MIN_ROWS) return null;
   const statistic = oneWayAnovaStatistic(values);
-  if (isSpreadsheetErrorValue(statistic)) return null;
+  if (isSpreadsheetErrorValue(statistic)) return separatedGroups(groups, n, { by: by.col, col: column.col });
   const p = fUpper(statistic.f, statistic.betweenDegrees, statistic.withinDegrees);
   if (isSpreadsheetErrorValue(p)) return null;
   const means = [...groups.entries()].map(([level, group], index) => ({ level, mean: statistic.means[index] ?? 0, n: group.length }));
   return { by: by.col, col: column.col, n, f: statistic.f, p, means, adjusted: p };
+}
+
+/** Levels that each hold one value, not all the same, over more rows than levels: F is infinite and p 0,
+ *  as scipy's f_oneway gives it; null otherwise (nothing varies, or a level has one row each). */
+function separatedGroups(groups: Map<string, number[]>, n: number, columns: { by: number; col: number }): GroupDifference | null {
+  const entries = [...groups.entries()];
+  const firsts = entries.map(([, group]) => group[0] ?? 0);
+  const constant = entries.every(([, group]) => group.every((value) => value === group[0]));
+  if (entries.length < 2 || n <= entries.length || !constant || new Set(firsts).size < 2) return null;
+  const means = entries.map(([level, group], index) => ({ level, mean: firsts[index] ?? 0, n: group.length }));
+  return { ...columns, n, f: Number.POSITIVE_INFINITY, p: 0, means, adjusted: 0 };
 }
 
 /** The columns of the sheet each column's formulas read, directly. */
@@ -285,12 +296,12 @@ function adjusted(tests: Tests): number {
 const byAdjusted = (a: { adjusted: number; p: number }, b: { adjusted: number; p: number }): number => a.adjusted - b.adjusted || a.p - b.p;
 
 /** The columns sorted by kind and the tests run on them, derived pairs left out, p values adjusted. */
-function testedColumns(workbook: Workbook, sheet: number, columns: TableColumn[]): { kinds: Kinds; tests: Tests; count: number } {
-  const kinds = sortedKinds(columns);
+function testedColumns(workbook: Workbook, sheet: number, all: TableColumn[]): { kinds: Kinds; tests: Tests; count: number } {
+  const kinds = sortedKinds(all.slice(0, INSIGHT_COLUMNS));
   const reads = columnReads(
     workbook,
     sheet,
-    columns.map((column) => column.col),
+    all.map((column) => column.col),
   );
   const tests = runTests(kinds, (a, b) => reaches(reads, a, b) || reaches(reads, b, a));
   return { kinds, tests, count: adjusted(tests) };
@@ -299,7 +310,7 @@ function testedColumns(workbook: Workbook, sheet: number, columns: TableColumn[]
 /** The insights of a table's first INSIGHT_COLUMNS columns, the rest counted. */
 function tableInsights(workbook: Workbook, sheet: number, all: TableColumn[]): SheetInsights {
   const columns = all.slice(0, INSIGHT_COLUMNS);
-  const { kinds, tests, count } = testedColumns(workbook, sheet, columns);
+  const { kinds, tests, count } = testedColumns(workbook, sheet, all);
   return {
     sheet,
     headers: new Map(columns.map((column) => [column.col, column.header ?? ""])),

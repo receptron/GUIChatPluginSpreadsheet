@@ -10,7 +10,7 @@ import { insightsNote } from "../../src/core/insightsNote.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
 import { calculatedWorkbook, type Workbook } from "../../src/core/workbookCells.js";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
-import type { SpreadsheetArgs, SpreadsheetSheet, StorableCell } from "../../src/core/types.js";
+import type { SpreadsheetArgs, StorableCell } from "../../src/core/types.js";
 import { referenceCases } from "../engine/referenceFixture.js";
 import { seededRandom, type Random } from "../engine/seededRandom.js";
 
@@ -112,6 +112,48 @@ describe("insightsNote", () => {
       note,
       /Left out: columns holding one value: "k"; pairs where one column's formulas read the other: "x" and "twice"; text columns with a different value on every row: "id"; 2 tests with fewer than 3 rows in common or nothing varying\./,
     );
+  });
+
+  it("reports levels each holding one value as an infinite F with p 0, as scipy's f_oneway", () => {
+    const separated = insightsOf([
+      ["group", "value"],
+      ["A", 1],
+      ["A", 1],
+      ["B", 2],
+      ["B", 2],
+    ]);
+    assert.deepEqual(
+      separated.groups.map(({ f, p, adjusted, n }) => ({ f, p, adjusted, n })),
+      [{ f: Number.POSITIVE_INFINITY, p: 0, adjusted: 0, n: 4 }],
+    );
+    const workbook = workbookOf([
+      ["group", "value"],
+      ["A", 1],
+      ["A", 1],
+      ["B", 2],
+      ["B", 2],
+    ]);
+    assert.match(insightsNote(workbook, [separated], []), /means A 1, B 2; F infinite \(no spread within each level\), p 0, adjusted 0, n 4, significant/);
+    const mixed = insightsOf([
+      ["group", "value", "w"],
+      ["A", 1, 5],
+      ["B", 2, 5],
+      ["A", 3, 5],
+      ["C", 2, 6],
+    ]);
+    const fOf = (col: number): number | undefined => mixed.groups.find((each) => each.col === col)?.f;
+    assert.ok(Number.isFinite(fOf(1)), "value varies within A");
+    assert.equal(fOf(2), Number.POSITIVE_INFINITY, "w holds one value in each level, not the same in all");
+  });
+
+  it("finds a column derived through another column, also through one past the columns tested", () => {
+    const filler = Array.from({ length: 18 }, (_, k) => `c${k}`);
+    const wide: Value[][] = [
+      ["a", "b", ...filler, "u"],
+      ...Array.from({ length: 4 }, (_, k): Value[] => [`=U${k + 2}+1`, k * k, ...filler.map(() => "x"), `=B${k + 2}*2`]),
+    ];
+    assert.deepEqual(insightsOf(wide).derived, [[0, 1]]);
+    assert.equal(insightsOf(wide).moreColumns, 1);
   });
 
   it("finds a column derived through another column", () => {
