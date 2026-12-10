@@ -113,6 +113,11 @@ describe("the inputs a result rests on", () => {
       traceOf(sheets, "B2"),
       "S!B2 = 2, spilled from =SEQUENCE(A1) in B1. It rests on 1 input(s): A1 = 2, read by B1. Through 1 formula cell(s): B1 = 1.",
     );
+    const blanks = [sheet("S", [[3, '=IF(SEQUENCE(A1),"","")']])];
+    assert.equal(
+      traceOf(blanks, "B2"),
+      'S!B2 is blank, spilled from =IF(SEQUENCE(A1),"","") in B1. It rests on 1 input(s): A1 = 3, read by B1. Through 1 formula cell(s): B1 = "".',
+    );
   });
 
   it("name the formulas calling INDIRECT or OFFSET, following what they name as written", () => {

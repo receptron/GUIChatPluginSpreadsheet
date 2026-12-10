@@ -57,7 +57,7 @@ const readingOrder = (a: Place, b: Place): number => a.sheet - b.sheet || a.row 
 const inside = (area: { top: number; left: number; bottom: number; right: number }, { row, col }: Place): boolean =>
   area.top <= row && row <= area.bottom && area.left <= col && col <= area.right;
 
-/** Each sheet's spilled tables, calculated once and only when a walk first meets a spilled cell. */
+/** Each sheet's spilled tables, calculated once and only when a walk first meets a blank-stored cell inside the calculated data. */
 export function spillLookup(workbook: Workbook): SpilledFrom {
   const memo: { spills?: SpillArea[][] } = {};
   const spillsOf = (): SpillArea[][] =>
@@ -66,7 +66,8 @@ export function spillLookup(workbook: Workbook): SpilledFrom {
     ));
   return (place) => {
     const value = calculatedAt(workbook, place.sheet, place.row, place.col);
-    if (value === undefined || value === null || value === "" || !isBlankStored(workbook.sheets[place.sheet]?.data[place.row]?.[place.col])) return null;
+    // A table may spill "" or a blank into a cell, so only a cell past the calculated data is surely not spilled.
+    if (value === undefined || !isBlankStored(workbook.sheets[place.sheet]?.data[place.row]?.[place.col])) return null;
     const spill = (spillsOf()[place.sheet] ?? []).find(({ anchor, area }) => inside(area, place) && (anchor.row !== place.row || anchor.col !== place.col));
     return spill === undefined ? null : { sheet: place.sheet, row: spill.anchor.row, col: spill.anchor.col };
   };

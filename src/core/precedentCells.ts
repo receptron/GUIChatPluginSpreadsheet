@@ -6,7 +6,7 @@ import type { Place } from "./dependentCells";
 import { noteAt, readCellNotes } from "./cellNotes";
 import { cutJson } from "./cutText";
 import { areaName, cellName, cut, kindCounts, kindOf, valueText } from "./explainText";
-import { PRECEDENTS_TRACED, precedentsOf, spillLookup, type PrecedentInput, type Precedents, type RangeInput } from "./precedentWalk";
+import { PRECEDENTS_TRACED, precedentsOf, spillLookup, type PrecedentInput, type Precedents, type RangeInput, type SpilledFrom } from "./precedentWalk";
 import { calculatedAt, calculatedWorkbook, formulaIn, isBlankAt, locateCell, type NamedCell, type Workbook } from "./workbookCells";
 import type { SpreadsheetSheet } from "./types";
 
@@ -92,10 +92,9 @@ function headText(workbook: Workbook, place: NamedCell, spilledFrom: Place | nul
 }
 
 /** The precedents of the cell `written` names, as sentences. */
-function precedentsSentence(workbook: Workbook, written: string): string {
+function precedentsSentence(workbook: Workbook, spilledFrom: SpilledFrom, written: string): string {
   const place = locateCell(workbook, written);
   if (typeof place === "string") return place;
-  const spilledFrom = spillLookup(workbook);
   const formula = formulaIn(workbook.sheets[place.sheet]?.data[place.row]?.[place.col]);
   const anchor = formula === null ? spilledFrom(place) : null;
   const head = headText(workbook, place, anchor);
@@ -107,7 +106,8 @@ function precedentsSentence(workbook: Workbook, written: string): string {
 export function precedentCells(sheets: SpreadsheetSheet[], cells: string[], functions: CustomFunctionSet = NO_CUSTOM_FUNCTIONS): string[] {
   if (cells.length === 0) return [];
   const workbook = calculatedWorkbook(sheets, functions);
-  const listedCells = cells.slice(0, PRECEDENTS_CELLS).map((cell) => precedentsSentence(workbook, cell));
+  const spilledFrom = spillLookup(workbook);
+  const listedCells = cells.slice(0, PRECEDENTS_CELLS).map((cell) => precedentsSentence(workbook, spilledFrom, cell));
   const more = cells.length - PRECEDENTS_CELLS;
   return more > 0 ? [...listedCells, `${more} more cell(s) not traced: at most ${PRECEDENTS_CELLS} a reply.`] : listedCells;
 }
