@@ -10,6 +10,7 @@ import { resultSummary, type ResultSummary } from "./simulationSummary";
 import { simulationDraws, type Distribution } from "./simulationDraws";
 import type { AskedDistribution } from "./simulationFamilyFields";
 import { sourceNumbers } from "./simulationSource";
+import { correlatedDraws, correlatedInputs, correlationsText, inconsistency, inputPairs, type InputPair } from "./simulationCorrelations";
 import { shown } from "./tornadoCells";
 import { locateCell, formulaIn, type NamedCell, type Workbook } from "./workbookCells";
 import { answeredRequests, changingCellProblem, fullName, requestsNote, sameCell, valuesAfter, withValues } from "./whatIfValues";
@@ -136,7 +137,26 @@ const cutText = (ran: number, asked: number, size: number): string =>
     ? ""
     : `${ran} of ${asked} trials ran: at most ${SIMULATION_CELL_CALCULATIONS} cell calculations a simulation and each trial recalculates ${size} cells; the draws are numpy's for ${asked} trials, so these are its first ${ran}`;
 
-/** One simulation's text: a heading, each result's lines, and how many trials ran. */
+/** Each input's draws for every trial asked, the correlated ones rearranged; or why the simulation cannot run. */
+function drawsFor(workbook: Workbook, request: SimulationRequest, cells: Located): { draws: number[][]; pairs: InputPair[] } | string {
+  const pairs = inputPairs(
+    workbook,
+    cells.inputs.map(({ cell }) => cell),
+    request.correlations,
+  );
+  if (typeof pairs === "string") return pairs;
+  const problem = inconsistency(pairs);
+  if (problem !== null) return problem;
+  const independent = simulationDraws(
+    request.seed,
+    cells.inputs.map((input) => input.given),
+    request.trials,
+  );
+  const draws = correlatedDraws(independent, pairs);
+  return draws === null ? `${request.trials} trials are too few to rearrange ${correlatedInputs(pairs).length} correlated inputs` : { draws, pairs };
+}
+
+/** One simulation's text: a heading, each result's lines, the correlations drawn, and how many trials ran. */
 function simulationOne(workbook: Workbook, request: SimulationRequest, meter: WorkMeter): string {
   const cells = locate(workbook, request);
   if (typeof cells === "string") return `Simulation not run: ${cells.replace(/\.$/, "")}.`;
@@ -144,24 +164,27 @@ function simulationOne(workbook: Workbook, request: SimulationRequest, meter: Wo
   const ran = Math.min(request.trials, Math.floor(SIMULATION_CELL_CALCULATIONS / size));
   if (ran === 0)
     return `Simulation not run: each trial recalculates ${size} cells, more than the ${SIMULATION_CELL_CALCULATIONS} cell calculations a simulation may do.`;
-  const draws = simulationDraws(
-    request.seed,
-    cells.inputs.map((input) => input.given),
-    request.trials,
-  );
-  const values = trialValues(workbook, cells, draws, ran, meter);
+  const drawn = drawsFor(workbook, request, cells);
+  if (typeof drawn === "string") return `Simulation not run: ${drawn}.`;
+  const values = trialValues(workbook, cells, drawn.draws, ran, meter);
   const lines = cells.results.flatMap((result, at) => {
     const summary = resultSummary(
       values.map((trial) => trial[at]),
-      draws,
+      drawn.draws,
       request,
       valueText,
     );
     return resultLines(workbook, cells, fullName(workbook, result), summary, ran);
   });
+  const inputCells = cells.inputs.map(({ cell }) => cell);
+  const extra = [correlationsText(workbook, inputCells, drawn.pairs, drawn.draws, ran), cutText(ran, request.trials, size)];
+  return [headText(workbook, cells, request.seed, ran), ...[...lines, ...extra].filter((line) => line !== "").map((line) => `  - ${line}`)].join("\n");
+}
+
+/** The heading line of one simulation. */
+function headText(workbook: Workbook, cells: Located, seed: number, ran: number): string {
   const names = cells.results.map((result) => fullName(workbook, result)).join(", ");
-  const head = `Simulation of ${names} over ${ran} trials with seed ${request.seed}, each input drawn as numpy's RandomState(${request.seed}) draws it, all of one input's draws before the next; the workbook is unchanged:`;
-  return [head, ...[...lines, cutText(ran, request.trials, size)].filter((line) => line !== "").map((line) => `  - ${line}`)].join("\n");
+  return `Simulation of ${names} over ${ran} trials with seed ${seed}, each input drawn as numpy's RandomState(${seed}) draws it, all of one input's draws before the next; the workbook is unchanged:`;
 }
 
 /** Each simulation asked for, at most SIMULATE_REQUESTS of them. `meter` is told the cells each recalculation may touch. */
