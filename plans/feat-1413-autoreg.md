@@ -17,9 +17,11 @@ Two columns, one labelled row each: the coefficients in statsmodels' order and w
   the time index counted from 1 as statsmodels' trend column is, `"ct"` both.
 - The forecasts run the fitted recursion past the last value, each feeding the next, the time index
   continuing.
-- Fewer rows than terms, no term at all (`"n"` with no lags), or a column the others already explain (a
-  constant series with a constant and a lag, where statsmodels answers a pseudo-inverse's minimum-norm fit)
-  is #NUM!.
+- When a column adds nothing to the others (a constant series with a constant and a lag), LINEST drops it;
+  statsmodels instead answers the pseudo-inverse's minimum-norm fit, so then the coefficients are pinv(X)·y
+  from the existing SVD, singular values at or below statsmodels' rcond share of the largest taken as zero
+  (pseudo-inverse-math.ts).
+- No term at all (`"n"` with no lags) forecasts 0, as statsmodels does; fewer rows than terms is #NUM!.
 
 ## Arguments
 
