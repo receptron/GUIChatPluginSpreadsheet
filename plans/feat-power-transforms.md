@@ -27,14 +27,18 @@ Two cleaning transforms used before a regression or a comparison, as scipy 1.18.
 - Lambda by maximum likelihood: the log-likelihoods are scipy's `boxcox_llf` and `yeojohnson_llf`
   (variance through logs when every value has one sign, as scipy's `_log_var`). scipy maximises with
   Brent's method (Box-Cox bracketed from (−2, 2); Yeo-Johnson by fminbound over bounds set by the
-  floating range) to about 1.5e-8; the engine brackets the same way and narrows by golden section to
-  1e-12, so its lambda is the one with the higher likelihood. Box-Cox needs every value above 0
+  floating range) to about 1.5e-8. Any double-precision likelihood is flat to rounding within about
+  1e-8 of the peak, so the engine brackets the same way, finds the peak by golden section, then takes
+  the root of the likelihood's slope there (n·cov(y, dy/dλ)/var(y) against the Jacobian's sum, the
+  variance terms shifted so values close together keep their digits), which places lambda closer to
+  the exact maximum than scipy's. Box-Cox needs every value above 0
   (`#NUM!`) and two different values (`#DIV/0!`, scipy: "Data must not be constant"); Yeo-Johnson of
   all zeros is lambda 1, as scipy, and other constant data `#DIV/0!`.
 
 ## Files
 
-- `src/engine/functions/power-transforms-math.ts`: the pure rules.
+- `src/engine/functions/power-transforms-math.ts`: winsorize, the transforms and the likelihoods.
+- `src/engine/functions/power-lambda-math.ts`: the maximum-likelihood lambda.
 - `src/engine/functions/power-transforms.ts`: argument reading and registration (spills).
 - `src/engine/functions/index.ts`: import. README: a paragraph and the names in the Statistical list.
 
@@ -44,10 +48,11 @@ Two cleaning transforms used before a regression or a comparison, as scipy 1.18.
   `tests/engine/fixtures/power-transforms-reference.json` over generated samples (lognormal, uniform,
   both signs, ties, tiny and huge, two values) and fixed cases (the issue's examples, constant data,
   zeros, a zero, all negative): winsorize at several limits, both transforms and both llfs at fixed
-  lambdas, and the maximum-likelihood lambda with its transformed values and llf.
-- `tests/engine/test_powerTransformsReference.ts`: winsorize exactly; fixed-lambda transforms and the
-  llfs within 1e-12 relative; the found lambda within 1e-6 of scipy's, the likelihood at it no lower
-  than at scipy's, and the transformed values within 1e-6 relative.
+  lambdas, and the maximum-likelihood lambda with its transformed values and llf; mpmath at 50 digits
+  gives the exact likelihoods and the exact maximising lambda and values.
+- `tests/engine/test_powerTransformsReference.ts`: winsorize exactly; fixed-lambda transforms within
+  1e-12 relative and the llfs within 1e-12 of scipy's or closer to the exact value; the found lambda,
+  and each value at it, at least as close to the exact ones as scipy's (so its likelihood is no lower).
 - `tests/engine/test_powerTransforms.ts`: the issue's examples, the arguments, the rules, and seeded
   properties.
 - SYSTEM_PROMPT is frozen: the sentence goes on #1274.
