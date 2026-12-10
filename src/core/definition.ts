@@ -389,10 +389,36 @@ export const TOOL_DEFINITION: ToolDefinition = {
           required: ["objective", "goal", "changing"],
         },
       },
+      tornado: {
+        type: "array",
+        description:
+          'Optional. Tornado sensitivity, at most 3: what drives the formula cell "cell". Every input cell it rests on (as "precedents" finds them) holding a number is moved down and up by "change" (default 0.1, i.e. 10%) in turn, the others held, and the inputs are listed by how far each moves the result (its swing), largest first, at most 40 inputs moved. "inputs" gives an input its own low and high instead, e.g. [{"cell": "Model!B4", "inputs": [{"cell": "Inputs!B3", "low": 800, "high": 1200}]}]; inputs at 0 are named, since a relative change does not move them. The workbook is not changed.',
+        items: {
+          type: "object",
+          properties: {
+            cell: { type: "string", description: "The formula cell whose inputs to rank, e.g. Model!B4." },
+            change: { type: "number", description: "How far each input is moved either way, as a share of its value: above 0, at most 1; default 0.1." },
+            inputs: {
+              type: "array",
+              description: "Optional. Inputs moved to their own low and high instead; a cell not found among the result's inputs is moved too.",
+              items: {
+                type: "object",
+                properties: {
+                  cell: { type: "string", description: "The input cell, holding a number or blank, e.g. Inputs!B3." },
+                  low: { type: "number" },
+                  high: { type: "number" },
+                },
+                required: ["cell", "low", "high"],
+              },
+            },
+          },
+          required: ["cell"],
+        },
+      },
       profile: {
         oneOf: [{ type: "boolean" }, { type: "array", items: { type: "string" } }],
         description:
-          'Optional. true, or a list of sheet names such as ["Sales"]: the reply then profiles the data of every sheet, or of those named, from the calculated values. For each sheet: its used range, whether row 1 reads as a header, and its data rows. For each column: its type (number, date, text, logical, or mixed with counts), distinct values, formulas, blanks and errors, the min, max and mean of its numbers, the range of its dates, and its first texts; and problems such as a header given to two columns or data rows holding the same values. Use it to check a table built from data before reporting on it. Long profiles are cut short, saying which columns and sheets were left out.',
+          'Optional. true, or a list of sheet names such as ["Sales"]: the reply then profiles the data of every sheet, or of those named, from the calculated values. For each sheet: its used range, whether row 1 reads as a header, and its data rows. For each column: its type (number, date, text, logical, or mixed with counts), distinct values, formulas, blanks and errors, the min, max and mean of its numbers, the range of its dates, and its first texts; and problems such as a header given to two columns, data rows holding the same values, text with stray spaces, texts differing only in case or spaces, outliers by the IQR rule, and numbers typed as text, each naming its cells. Use it to check a table built from data before reporting on it. Long profiles are cut short, saying which columns and sheets were left out.',
       },
     },
     required: ["title"],
