@@ -15,7 +15,7 @@ const INSIGHTS_LISTED = 5;
 /** How many of a list of names a sheet lists. */
 const NAMES_LISTED = 5;
 /** An adjusted p below this is called significant. */
-export const SIGNIFICANCE = 0.05;
+const SIGNIFICANCE = 0.05;
 /** A p value below this is written in exponent form. */
 const SMALL_P = 0.001;
 /** Statistics are written to this many significant digits. */
@@ -60,12 +60,9 @@ function resultsLine<Result>(head: string, results: Result[], show: (result: Res
   return `\n  - ${head}: ${shown}.`;
 }
 
-const namesText = (insights: SheetInsights, cols: number[]): string =>
-  listedFew(
-    cols.map((col) => named(insights, col)),
-    ", ",
-    NAMES_LISTED,
-  );
+const namesListed = (names: string[]): string => listedFew(names, ", ", NAMES_LISTED);
+
+const namesText = (insights: SheetInsights, cols: number[]): string => namesListed(cols.map((col) => named(insights, col)));
 
 /** What was left out of the tests, or "". */
 function leftOutLine(insights: SheetInsights): string {
@@ -116,7 +113,7 @@ const HEAD = `\nInsights (relationships in each sheet's table: Pearson correlati
 
 /** The reply's insights, or "" when none were asked for. */
 export function insightsNote(workbook: Workbook, results: SheetInsightsResult[], unknownSheets: readonly string[]): string {
-  const unknown = unknownSheets.length === 0 ? "" : `\n- No sheet is named ${unknownSheets.map((name) => `"${cut(name)}"`).join(", ")}.`;
+  const unknown = unknownSheets.length === 0 ? "" : `\n- No sheet is named ${namesListed(unknownSheets.map((name) => `"${cut(name)}"`))}.`;
   if (results.length === 0) return unknown === "" ? "" : `\nInsights:${unknown}`;
   return `${HEAD}${sheetTexts(results.map((result) => sheetText(workbook, result)))}${unknown}`;
 }

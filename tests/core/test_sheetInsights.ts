@@ -186,6 +186,8 @@ describe("insightsNote", () => {
       /- Sheet "Empty": nothing in it\.\n- Sheet "Bare": no header row naming its columns, so its table cannot be read\.\n- No sheet is named "Nope"\./,
     );
     assert.equal(insightsNote(workbook, [], []), "");
+    const many = Array.from({ length: 7 }, (_, k) => `N${k + 1}`);
+    assert.equal(insightsNote(workbook, [], many), '\nInsights:\n- No sheet is named "N1", "N2", "N3", "N4", "N5", and 2 more.');
     assert.equal(insightsNote(workbook, [], ["Nope"]), '\nInsights:\n- No sheet is named "Nope".');
   });
 

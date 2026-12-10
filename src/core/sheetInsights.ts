@@ -18,7 +18,7 @@ import { sheetIndex, type Workbook } from "./workbookCells";
 /** How many columns of a table are looked at; the rest are counted. */
 export const INSIGHT_COLUMNS = 20;
 /** The most levels a text column may have to group the rows by. */
-export const INSIGHT_LEVELS = 10;
+const INSIGHT_LEVELS = 10;
 /** The fewest rows a test is run on. */
 const MIN_ROWS = 3;
 
@@ -42,7 +42,7 @@ export interface Trend {
   adjusted: number;
 }
 
-export interface GroupMean {
+interface GroupMean {
   level: string;
   mean: number;
   n: number;
