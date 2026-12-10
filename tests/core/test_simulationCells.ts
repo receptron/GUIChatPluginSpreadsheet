@@ -145,17 +145,31 @@ describe("the limits", () => {
     assert.ok(text.startsWith(HEAD(`S!A${count + 1}`, allowed, 3)), text);
     assert.ok(
       text.endsWith(
-        `\n  - ${allowed} of 10000 trials ran: at most ${SIMULATION_CELL_CALCULATIONS} cell calculations a simulation and the workbook holds ${count + 1} cells; the draws are numpy's for 10000 trials, so these are its first ${allowed}`,
+        `\n  - ${allowed} of 10000 trials ran: at most ${SIMULATION_CELL_CALCULATIONS} cell calculations a simulation and each trial recalculates ${count + 1} cells; the draws are numpy's for 10000 trials, so these are its first ${allowed}`,
       ),
       text,
     );
+  });
+
+  it("count the cells a trial's copy holds once a far input is written, not only those stored", () => {
+    const farColumn = 16384;
+    const told = { cells: 0, recalculations: 0 };
+    const meter = (cells: number): void => {
+      told.cells += cells;
+      told.recalculations += 1;
+    };
+    const request = requestOf({ cells: ["A1"], inputs: [{ cell: "XFD1", distribution: "uniform", low: 1, high: 2 }], trials: 10000 });
+    const [text = ""] = simulationCells([sheet("S", [["=XFD1*2"]])], [request], undefined, meter);
+    assert.equal(told.recalculations, Math.floor(SIMULATION_CELL_CALCULATIONS / farColumn));
+    assert.ok(told.cells <= SIMULATION_CELL_CALCULATIONS);
+    assert.match(text, new RegExp(`each trial recalculates ${farColumn} cells;`));
   });
 
   it("run none on a workbook larger than the bound", () => {
     const sheets = [sheet("S", [[1, "=A1"], ...Array.from({ length: SIMULATION_CELL_CALCULATIONS / 2 }, (): Written[] => [0, 0])])];
     assert.match(
       simulationOf(sheets, { cells: ["B1"], inputs: [ISSUE_INPUTS[0]] }),
-      /^Simulation not run: the workbook holds \d+ cells, more than the 200000 cell calculations a simulation may do\.$/,
+      /^Simulation not run: each trial recalculates \d+ cells, more than the 200000 cell calculations a simulation may do\.$/,
     );
   });
 

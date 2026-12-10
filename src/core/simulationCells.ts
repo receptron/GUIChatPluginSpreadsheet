@@ -10,7 +10,7 @@ import { resultSummary, type ResultSummary } from "./simulationSummary";
 import { simulationDraws, type Distribution } from "./simulationDraws";
 import { shown } from "./tornadoCells";
 import { locateCell, formulaIn, type NamedCell, type Workbook } from "./workbookCells";
-import { answeredRequests, changingCellProblem, fullName, requestsNote, sameCell, valuesAfter } from "./whatIfValues";
+import { answeredRequests, changingCellProblem, fullName, requestsNote, sameCell, valuesAfter, withValues } from "./whatIfValues";
 import { unmetered, type WorkMeter } from "./workMeter";
 import type { SpreadsheetSheet } from "./types";
 
@@ -57,16 +57,21 @@ function locate(workbook: Workbook, request: SimulationRequest): Located | strin
   return { results, inputs: request.inputs.flatMap(({ given }, at) => (inputs[at] === undefined ? [] : [{ cell: inputs[at], given }])) };
 }
 
-/** The cells one recalculation may touch: every cell stored in the workbook, at least one. */
-const workbookCells = (workbook: Workbook): number =>
-  Math.max(
-    1,
-    workbook.engineSheets.reduce((sum, sheet) => sum + sheet.data.reduce((cells, row) => cells + (row?.length ?? 0), 0), 0),
+/** The cells one trial recalculates: every cell stored once the inputs are written, as a trial's copy holds them, at least one. */
+function trialCells(workbook: Workbook, cells: Located): number {
+  const written = withValues(
+    workbook.engineSheets,
+    cells.inputs.map(({ cell }) => ({ cell, value: 0 })),
   );
+  return Math.max(
+    1,
+    written.reduce((sum, sheet) => sum + sheet.data.reduce((stored, row) => stored + (row?.length ?? 0), 0), 0),
+  );
+}
 
 /** Each trial's result values: draw `trial` of every input written into a copy, each recalculation told to `meter`. */
 function trialValues(workbook: Workbook, cells: Located, draws: number[][], trials: number, meter: WorkMeter): unknown[][] {
-  const size = workbookCells(workbook);
+  const size = trialCells(workbook, cells);
   return Array.from({ length: trials }, (_trial, trial) => {
     meter(size);
     const written = cells.inputs.map(({ cell }, input) => ({ cell, value: draws[input]?.[trial] ?? 0 }));
@@ -109,16 +114,16 @@ function resultLines(workbook: Workbook, cells: Located, name: string, summary: 
 const cutText = (ran: number, asked: number, size: number): string =>
   ran === asked
     ? ""
-    : `${ran} of ${asked} trials ran: at most ${SIMULATION_CELL_CALCULATIONS} cell calculations a simulation and the workbook holds ${size} cells; the draws are numpy's for ${asked} trials, so these are its first ${ran}`;
+    : `${ran} of ${asked} trials ran: at most ${SIMULATION_CELL_CALCULATIONS} cell calculations a simulation and each trial recalculates ${size} cells; the draws are numpy's for ${asked} trials, so these are its first ${ran}`;
 
 /** One simulation's text: a heading, each result's lines, and how many trials ran. */
 function simulationOne(workbook: Workbook, request: SimulationRequest, meter: WorkMeter): string {
   const cells = locate(workbook, request);
   if (typeof cells === "string") return `Simulation not run: ${cells.replace(/\.$/, "")}.`;
-  const size = workbookCells(workbook);
+  const size = trialCells(workbook, cells);
   const ran = Math.min(request.trials, Math.floor(SIMULATION_CELL_CALCULATIONS / size));
   if (ran === 0)
-    return `Simulation not run: the workbook holds ${size} cells, more than the ${SIMULATION_CELL_CALCULATIONS} cell calculations a simulation may do.`;
+    return `Simulation not run: each trial recalculates ${size} cells, more than the ${SIMULATION_CELL_CALCULATIONS} cell calculations a simulation may do.`;
   const draws = simulationDraws(
     request.seed,
     request.inputs.map((input) => input.given),

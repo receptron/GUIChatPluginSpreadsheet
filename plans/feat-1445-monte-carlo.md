@@ -37,7 +37,7 @@ script `tests/tools/generate_simulation_reference.py` run with `uv run`.
 - **Recalculation**: each trial writes every input's draw into a copy with `valuesAfter` (tornado's path) and
   reads the result cells. The workbook is not changed.
 - **Bounds, counted not timed**: at most `SIMULATION_LIMITS.trials` asked; the trials run are further cut so that
-  trials × cells in the workbook stays within `SIMULATION_LIMITS.cellCalculations`. All asked draws are still
+  trials × cells each trial's copy holds (inputs written) stays within `SIMULATION_LIMITS.cellCalculations`. All asked draws are still
   taken, so the trials that ran are numpy's first trials of the full-size run. The reply says how many ran.
 - **Default seed** is fixed and stated in the reply, so the same request gives the same answer; another seed is
   the way to check stability.
