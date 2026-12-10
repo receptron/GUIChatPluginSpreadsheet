@@ -87,7 +87,7 @@ describe("dataProfile", () => {
     ]);
     assert.deepEqual(withHeader.problems, [
       "rows 2, 4 and 6 hold the same values",
-      'texts that differ only in case or spaces (one value each?) in column A: "East" / "east"',
+      'texts that differ only in case or spaces (one value each?) in column A: "East" (A2) / "east" (A5)',
     ]);
     const noHeader = first([sheet([[{ v: 1 }, null], [{ v: 2 }, null], [{ v: 1 }, { v: "" }], [null, null], [null, null], [{ v: 2 }]])]);
     assert.deepEqual(noHeader.problems, ["rows 1 and 3 hold the same values", "rows 2 and 6 hold the same values"]);
@@ -315,7 +315,7 @@ describe("the profile's data-quality problems", () => {
     const message = await reply({ profile: true }, [CITY_SALES]);
     assert.match(
       message,
-      / Problems: stray spaces in column A: A3 \(trailing\), A4 \(leading\); texts that differ only in case or spaces \(one value each\?\) in column A: "NY" \/ "ny "; outliers \(the IQR rule, as OUTLIERS\) in column B: B6 \(9000\)\.$/,
+      / Problems: stray spaces in column A: A3 \(trailing\), A4 \(leading\); texts that differ only in case or spaces \(one value each\?\) in column A: "NY" \(A2\) \/ "ny " \(A3\); outliers \(the IQR rule, as OUTLIERS\) in column B: B6 \(9000\)\.$/,
     );
   });
 

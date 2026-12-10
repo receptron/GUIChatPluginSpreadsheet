@@ -40,10 +40,12 @@ function spaceLine(col: number, cells: readonly ColumnCell[]): string[] {
 const differInCase = (group: string[]): boolean => new Set(group.map((text) => text.trim())).size > 1;
 
 function variantLine(col: number, cells: readonly ColumnCell[]): string[] {
-  const texts = cells.flatMap(({ cell }) => (classOf(cell) === "text" ? [String(cell.value)] : []));
-  const groups = spellingVariants(texts)
+  const texts = cells.flatMap(({ row, cell }) => (classOf(cell) === "text" ? [{ row, text: String(cell.value) }] : []));
+  const firstRow = new Map(texts.toReversed().map(({ row, text }) => [text, row]));
+  const named = (text: string): string => `"${cut(text)}" (${cellName(col, firstRow.get(text) ?? 0)})`;
+  const groups = spellingVariants(texts.map(({ text }) => text))
     .filter(differInCase)
-    .map((group) => group.map((text) => `"${cut(text)}"`).join(" / "));
+    .map((group) => group.map(named).join(" / "));
   return line("texts that differ only in case or spaces (one value each?)", col, groups);
 }
 

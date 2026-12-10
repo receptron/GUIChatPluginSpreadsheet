@@ -13,7 +13,7 @@ describe("columnDirt", () => {
   it("names the issue's example cells", () => {
     assert.deepEqual(columnDirt(0, column(["NY", "ny ", " New York", "LA", "LA", "Boston"])), [
       "stray spaces in column A: A3 (trailing), A4 (leading)",
-      'texts that differ only in case or spaces (one value each?) in column A: "NY" / "ny "',
+      'texts that differ only in case or spaces (one value each?) in column A: "NY" (A2) / "ny " (A3)',
     ]);
     assert.deepEqual(columnDirt(1, column([10, 12, 11, 13, 9000, 14])), ["outliers (the IQR rule, as OUTLIERS) in column B: B6 (9000)"]);
   });
@@ -78,7 +78,8 @@ function injected(kind: Injection, base: { texts: string[]; numbers: number[] },
   if (kind === "case") {
     const [first, ...rest] = base.texts;
     const values = [first ?? "", ...rest, (first ?? "").toUpperCase()];
-    return { values, line: `texts that differ only in case or spaces (one value each?) in column A: "${first ?? ""}" / "${(first ?? "").toUpperCase()}"` };
+    const upperCell = `A${values.length + 1}`;
+    return { values, line: `texts that differ only in case or spaces (one value each?) in column A: "${first ?? ""}" (A2) / "${(first ?? "").toUpperCase()}" (${upperCell})` };
   }
   if (kind === "outlier")
     return { values: replaced<unknown>(base.numbers, OUTLIER), line: `outliers (the IQR rule, as OUTLIERS) in column A: ${cellName} (${OUTLIER})` };
