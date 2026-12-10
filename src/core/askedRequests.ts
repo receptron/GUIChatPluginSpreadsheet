@@ -3,6 +3,8 @@
 
 import { isRecord } from "../engine/guards";
 import { cut } from "./explainText";
+import { inputProblemsText } from "./inputProblems";
+import { listedFewShown } from "./listedFew";
 import type { GoalSeekRequest } from "./goalSeekCells";
 import type { SensitivityInput, SensitivityRequest } from "./sensitivityCells";
 import type { ScenarioSummaryRequest } from "./scenarioSummary";
@@ -97,7 +99,8 @@ function sensitivityFieldProblems(entry: Record<string, unknown>): string[] {
   const cellsListed = Array.isArray(cells) && entriesOf(cells).every((cell) => typeof cell === "string");
   const cellProblems = cellsListed ? [] : [`"cells" is ${describeValue(cells)}, not a list of cell names`];
   if (!Array.isArray(inputs)) return [...cellProblems, `"inputs" is ${describeValue(inputs)}, not a list`];
-  return [...cellProblems, ...entriesOf(inputs).flatMap(sensitivityInputProblems)];
+  const inputProblems = entriesOf(inputs).flatMap(sensitivityInputProblems);
+  return inputProblems.length === 0 ? cellProblems : [...cellProblems, inputProblemsText(inputProblems)];
 }
 
 /** The line for one data table entry that cannot be run, or null when it can. */
@@ -185,10 +188,14 @@ export function askedSolves(raw: unknown): Asked<SolveRequest> {
 /** The text a reply carries about the requests it could not read, or "" when there are none. */
 export function askedProblemsNote(problems: string[]): string {
   if (problems.length === 0) return "";
-  const listed = problems.slice(0, ASKED_PROBLEMS_LISTED).map((line) => `- ${line}`);
-  const more = problems.length - ASKED_PROBLEMS_LISTED;
-  const tail = more > 0 ? [`- and ${more} more.`] : [];
-  return `\nWhat was asked that could not be read, so it is not answered below:\n${[...listed, ...tail].join("\n")}`;
+  const listed = listedFewShown(
+    problems,
+    (line) => `- ${line}`,
+    "\n",
+    ASKED_PROBLEMS_LISTED,
+    (more) => `\n- and ${more} more.`,
+  );
+  return `\nWhat was asked that could not be read, so it is not answered below:\n${listed}`;
 }
 
 const SCENARIO_SUMMARY_SHAPE = '{ "sheet": "Model", "cells": ["Model!B5"], "scenarios": { "Best case": { "B2": 0.04 } } }';

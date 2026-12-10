@@ -3,6 +3,7 @@
 
 import { isRecord } from "../engine/guards";
 import { describeValue, type Asked } from "./askedRequests";
+import { inputProblemsText } from "./inputProblems";
 import { distributionOf } from "./simulationDistributions";
 import type { Distribution } from "./simulationDraws";
 
@@ -63,7 +64,7 @@ function inputsOf(raw: unknown): SimulationInput[] | string[] {
   }
   const read = entriesOf(raw).map(inputOf);
   const problems = read.filter(isText);
-  return problems.length > 0 ? problems : read.filter((input): input is SimulationInput => !isText(input));
+  return problems.length > 0 ? [inputProblemsText(problems)] : read.filter((input): input is SimulationInput => !isText(input));
 }
 
 /** An optional field: its default when absent, the value when `check` passes, else the line saying what it should be. */
