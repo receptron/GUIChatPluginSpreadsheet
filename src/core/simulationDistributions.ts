@@ -47,7 +47,8 @@ function shapedOf(name: keyof typeof PARAMETERS, numbers: Map<string, number>): 
   if (name === "normal") return at("sd") >= 0 ? { distribution: name, mean: at("mean"), sd: at("sd") } : [`"sd" is ${at("sd")}, below 0`];
   if (name === "lognormal") return at("sigma") >= 0 ? { distribution: name, mean: at("mean"), sigma: at("sigma") } : [`"sigma" is ${at("sigma")}, below 0`];
   if (low > high) return [`"low" ${low} is above "high" ${high}`];
-  if (name === "uniform") return { distribution: name, low, high };
+  if (name === "uniform")
+    return Number.isFinite(high - low) ? { distribution: name, low, high } : [`"high" ${high} minus "low" ${low} overflows, which numpy refuses`];
   const mode = at("mode");
   return mode >= low && mode <= high ? { distribution: name, low, mode, high } : [`"mode" ${mode} is outside [${low}, ${high}]`];
 }

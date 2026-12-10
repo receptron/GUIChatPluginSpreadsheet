@@ -94,6 +94,8 @@ describe("a distribution", () => {
     assert.deepEqual(read({ distribution: "normal", mean: 1, sd: -1 }), ['"sd" is -1, below 0']);
     assert.deepEqual(read({ distribution: "lognormal", mean: 1, sigma: -0.1 }), ['"sigma" is -0.1, below 0']);
     assert.deepEqual(read({ distribution: "uniform", low: 3, high: 2 }), ['"low" 3 is above "high" 2']);
+    assert.deepEqual(read({ distribution: "uniform", low: -1e308, high: 1e308 }), ['"high" 1e+308 minus "low" -1e+308 overflows, which numpy refuses']);
+    assert.deepEqual(read({ distribution: "uniform", low: 0, high: Number.MAX_VALUE }), { distribution: "uniform", low: 0, high: Number.MAX_VALUE });
     assert.deepEqual(read({ distribution: "triangular", low: 1, mode: 4, high: 3 }), ['"mode" 4 is outside [1, 3]']);
     assert.deepEqual(read({ distribution: "triangular", low: 1, mode: 0, high: 3 }), ['"mode" 0 is outside [1, 3]']);
   });
