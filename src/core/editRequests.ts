@@ -21,6 +21,7 @@ export type WorkbookEdit =
   | { op: "set"; cell: string; write: CellWrite }
   | { op: "setRows"; cell: string; rows: RowsWrite }
   | { op: "clear"; range: string }
+  | { op: "fill"; from: string; range: string }
   | { op: "appendRows"; sheet: string; rows: RowsWrite }
   | { op: "addSheet"; name: string; rows: RowsWrite }
   | { op: "renameSheet"; sheet: string; name: string }
@@ -51,6 +52,7 @@ const OP_SHAPES: Readonly<Record<EditOp, OpShape>> = {
   set: { texts: ["cell"], rows: "none" },
   setRows: { texts: ["cell"], rows: "required" },
   clear: { texts: ["range"], rows: "none" },
+  fill: { texts: ["from", "range"], rows: "none" },
   appendRows: { texts: ["sheet"], rows: "required" },
   addSheet: { texts: ["name"], rows: "optional" },
   renameSheet: { texts: ["sheet", "name"], rows: "none" },
@@ -127,6 +129,7 @@ function editOf(op: EditOp, entry: Record<string, unknown>): WorkbookEdit | stri
   }
   if (op === "setRows") return { op, cell: text(entry, "cell"), rows: rowsIn(entry) };
   if (op === "clear" || isAxisOp(op)) return { op, range: text(entry, "range") };
+  if (op === "fill") return { op, from: text(entry, "from"), range: text(entry, "range") };
   if (op === "appendRows") return { op, sheet: text(entry, "sheet"), rows: rowsIn(entry) };
   if (op === "addSheet") return { op, name: text(entry, "name"), rows: rowsIn(entry) };
   if (op === "renameSheet") return { op, sheet: text(entry, "sheet"), name: text(entry, "name") };

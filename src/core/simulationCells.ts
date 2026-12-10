@@ -8,6 +8,8 @@ import type { SimulationRequest } from "./askedSimulations";
 import { valueText } from "./explainText";
 import { resultSummary, type ResultSummary } from "./simulationSummary";
 import { simulationDraws, type Distribution } from "./simulationDraws";
+import type { AskedDistribution } from "./simulationFamilyFields";
+import { sourceNumbers } from "./simulationSource";
 import { shown } from "./tornadoCells";
 import { locateCell, formulaIn, type NamedCell, type Workbook } from "./workbookCells";
 import { answeredRequests, changingCellProblem, fullName, requestsNote, sameCell, valuesAfter, withValues } from "./whatIfValues";
@@ -41,6 +43,13 @@ function inputProblem(workbook: Workbook, results: NamedCell[], inputs: NamedCel
   return changingCellProblem(workbook, cell, "a simulation");
 }
 
+/** The distribution an input draws from, a range's numbers read in; or why the range gives none. */
+function drawable(workbook: Workbook, given: AskedDistribution): Distribution | string {
+  if (given.distribution !== "empirical") return given;
+  const values = sourceNumbers(workbook, given.source);
+  return typeof values === "string" ? values : { distribution: "empirical", values };
+}
+
 /** The cells found, or the sentence saying why the simulation cannot run. */
 function locate(workbook: Workbook, request: SimulationRequest): Located | string {
   const results = located(workbook, request.cells);
@@ -54,7 +63,18 @@ function locate(workbook: Workbook, request: SimulationRequest): Located | strin
   if (noFormula !== undefined) return `${fullName(workbook, noFormula)} holds no formula, so no input moves it`;
   const problem = inputs.map((_cell, at) => inputProblem(workbook, results, inputs, at)).find((each) => each !== null);
   if (problem !== undefined && problem !== null) return problem;
-  return { results, inputs: request.inputs.flatMap(({ given }, at) => (inputs[at] === undefined ? [] : [{ cell: inputs[at], given }])) };
+  return withDistributions(workbook, request, results, inputs);
+}
+
+/** The cells found, each input with what it draws from, or why a range gives nothing to draw. */
+function withDistributions(workbook: Workbook, request: SimulationRequest, results: NamedCell[], inputs: NamedCell[]): Located | string {
+  const drawn = request.inputs.map(({ given }) => drawable(workbook, given));
+  const sourceProblem = drawn.find((given): given is string => typeof given === "string");
+  if (sourceProblem !== undefined) return sourceProblem;
+  return {
+    results,
+    inputs: drawn.flatMap((given, at) => (inputs[at] === undefined || typeof given === "string" ? [] : [{ cell: inputs[at], given }])),
+  };
 }
 
 /** The cells one trial recalculates: every cell stored once the inputs are written, as a trial's copy holds them, at least one. */
@@ -126,7 +146,7 @@ function simulationOne(workbook: Workbook, request: SimulationRequest, meter: Wo
     return `Simulation not run: each trial recalculates ${size} cells, more than the ${SIMULATION_CELL_CALCULATIONS} cell calculations a simulation may do.`;
   const draws = simulationDraws(
     request.seed,
-    request.inputs.map((input) => input.given),
+    cells.inputs.map((input) => input.given),
     request.trials,
   );
   const values = trialValues(workbook, cells, draws, ran, meter);

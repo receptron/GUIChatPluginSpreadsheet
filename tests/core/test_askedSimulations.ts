@@ -68,9 +68,9 @@ describe("a simulate request", () => {
   });
 
   it("names each input that cannot be read by its place", () => {
-    const asked = askedSimulations([entry({ inputs: [NORMAL, "B1", { distribution: "normal", mean: 1, sd: 1 }, { cell: "B2", distribution: "gamma" }] })]);
+    const asked = askedSimulations([entry({ inputs: [NORMAL, "B1", { distribution: "normal", mean: 1, sd: 1 }, { cell: "B2", distribution: "gumma" }] })]);
     assert.deepEqual(asked.problems, [
-      'simulate entry 1: input 2 is the text "B1", not an object; input 3: "cell" is missing, not a cell name; input 4: "distribution" is the text "gamma", not one of normal, uniform, triangular, lognormal, discrete.',
+      'simulate entry 1: input 2 is the text "B1", not an object; input 3: "cell" is missing, not a cell name; input 4: "distribution" is the text "gumma", not one of normal, uniform, triangular, lognormal, discrete, gamma, weibull, expon, beta, pert, empirical.',
     ]);
   });
 });
@@ -110,9 +110,11 @@ describe("a distribution", () => {
       '"mean" is the number NaN, not a finite number',
       '"sd" is null, not a finite number',
     ]);
-    assert.deepEqual(read({}), ['"distribution" is missing, not one of normal, uniform, triangular, lognormal, discrete']);
+    assert.deepEqual(read({}), [
+      '"distribution" is missing, not one of normal, uniform, triangular, lognormal, discrete, gamma, weibull, expon, beta, pert, empirical',
+    ]);
     assert.deepEqual(read({ distribution: "constructor" }), [
-      '"distribution" is the text "constructor", not one of normal, uniform, triangular, lognormal, discrete',
+      '"distribution" is the text "constructor", not one of normal, uniform, triangular, lognormal, discrete, gamma, weibull, expon, beta, pert, empirical',
     ]);
   });
 

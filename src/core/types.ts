@@ -123,7 +123,7 @@ export interface SpreadsheetArgs {
   /** Monte Carlo simulations: each input drawn from its distribution in every trial, the result cells summarised. */
   simulate?: {
     cells: string[];
-    inputs: ({ cell: string; distribution: "normal" | "uniform" | "triangular" | "lognormal" | "discrete" } & Record<string, unknown>)[];
+    inputs: ({ cell: string; distribution: SimulationDistributionName } & Record<string, unknown>)[];
     trials?: number;
     seed?: number;
     percentiles?: number[];
@@ -157,6 +157,10 @@ export interface SpreadsheetArgs {
   settings?: { locale?: string | null; dateOrder?: string | null };
 }
 
+/** The distributions a simulation input may be drawn from. */
+type SimulationDistributionName =
+  "normal" | "uniform" | "triangular" | "lognormal" | "discrete" | "gamma" | "weibull" | "expon" | "beta" | "pert" | "empirical";
+
 /** One cell an edit writes: a cell object, a bare value, or null to leave the cell as it is. */
 export type SpreadsheetEditCell = { v?: SpreadsheetCellValue; f?: string; s?: unknown } | SpreadsheetCellValue | null;
 
@@ -165,6 +169,7 @@ export type SpreadsheetEdit =
   | { op: "set"; cell: string; v?: SpreadsheetCellValue; f?: string; s?: unknown }
   | { op: "setRows"; cell: string; rows: SpreadsheetEditCell[][] }
   | { op: "clear"; range: string }
+  | { op: "fill"; from: string; range: string }
   | { op: "appendRows"; sheet: string; rows: SpreadsheetEditCell[][] }
   | { op: "addSheet"; name: string; rows?: SpreadsheetEditCell[][] }
   | { op: "renameSheet"; sheet: string; name: string }
