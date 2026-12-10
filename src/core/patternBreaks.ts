@@ -6,7 +6,7 @@
 import { formulaTokens, isWhitespace, type FormulaToken } from "../engine/formulaTokens";
 import { EXCEL_COLUMNS } from "../engine/excelGrid";
 import type { AuditCells } from "./auditCells";
-import { holdsCell, referencedAreas } from "./formulaAreas";
+import { holdsCell, referencedAreas, type ReferencedArea } from "./formulaAreas";
 import { copiedFormula, patternKey, type GridCell } from "./formulaPattern";
 
 type BreakKind = "inconsistent" | "number in formula" | "typed number";
@@ -92,9 +92,20 @@ function inRun(cells: KeyedCells, at: GridCell, axis: GridCell): boolean {
 const reads = (formula: string, targets: readonly GridCell[]): boolean =>
   referencedAreas(formula).some((area) => area.sheet === null && targets.some((cell) => holdsCell(area, cell.row, cell.col)));
 
-/** Whether the formula at `at` reads the pattern's cells, or they read it. */
+const sameSheet = (a: ReferencedArea, b: ReferencedArea): boolean => (a.sheet ?? "").toUpperCase() === (b.sheet ?? "").toUpperCase();
+const covers = (outer: ReferencedArea, inner: ReferencedArea): boolean =>
+  !outer.single && sameSheet(outer, inner) && outer.top <= inner.top && outer.left <= inner.left && outer.bottom >= inner.bottom && outer.right >= inner.right;
+
+/** Whether `formula`'s ranges take in everything the pattern formulas read: a total of the same inputs (=SUM(A1:C3) under row sums). */
+function totalsTheirInputs(formula: string, patternFormulas: readonly string[]): boolean {
+  const [own, theirs] = [referencedAreas(formula), patternFormulas.flatMap(referencedAreas)];
+  return theirs.length > 0 && theirs.every((inner) => own.some((outer) => covers(outer, inner)));
+}
+
+/** Whether the formula at `at` reads the pattern's cells or the inputs they read, or they read it. */
 function linked(cells: AuditCells, at: GridCell, formula: string, pattern: readonly GridCell[]): boolean {
-  return reads(formula, pattern) || pattern.some((cell) => reads(cells.formulaAt(cell) ?? "", [at]));
+  const patternFormulas = pattern.map((cell) => cells.formulaAt(cell) ?? "");
+  return reads(formula, pattern) || patternFormulas.some((each) => reads(each, [at])) || totalsTheirInputs(formula, patternFormulas);
 }
 
 /** The break at `at` against the patterns its neighbours agree on along `axis`, or null when it follows one of them. */

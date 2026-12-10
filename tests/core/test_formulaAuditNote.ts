@@ -67,7 +67,7 @@ describe("one finding a cell", () => {
   // C4 both breaks the pattern of C5:C6 and leaves C3 out of its range; Excel marks it once.
   const TWICE: SpreadsheetSheet = {
     name: "S",
-    data: [[{ v: 1 }], [{ v: 2 }], [{ v: 3 }], [{ v: "=SUM(C1:C2)" }], [{ v: "=$C$1*2" }], [{ v: "=$C$1*2" }]].map(([cell]) => [null, null, cell ?? null]),
+    data: [[{ v: 1 }], [{ v: 2 }], [{ v: 3 }], [{ v: "=SUM(C1:C2)" }], [{ v: "=$A$1*2" }], [{ v: "=$A$1*2" }]].map(([cell]) => [null, null, cell ?? null]),
   };
 
   it("names a cell two rules flag once, by the first rule, in the note and in the audit", async () => {

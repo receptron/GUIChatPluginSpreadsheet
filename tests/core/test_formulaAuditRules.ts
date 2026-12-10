@@ -95,6 +95,14 @@ describe("patternBreaks: formulas inconsistent with their region", () => {
     assert.deepEqual(patternBreaks(auditGrid(columnOf(["=A1*B1", "=A2*B2", "=A3*B3", 600]))), []);
   });
 
+  it("names nothing for a grand total of the inputs the run reads, but still names a sum of only some of them", () => {
+    const rowSums = ["=SUM(A1:C1)", "=SUM(A2:C2)", "=SUM(A3:C3)"];
+    assert.deepEqual(patternBreaks(auditGrid(columnOf([...rowSums, "=SUM(A1:C3)"], 3))), []);
+    assert.deepEqual(patternBreaks(auditGrid(columnOf([...rowSums, "=SUM($A$1:$C$3)"], 3))), []);
+    assert.deepEqual(named(patternBreaks(auditGrid(columnOf([...rowSums, "=SUM(A3:C3)"], 3)))), ["D4"]);
+    assert.deepEqual(named(patternBreaks(auditGrid(columnOf([...rowSums, "=SUM(Other!A1:C3)"], 3)))), ["D4"]);
+  });
+
   it("names nothing for too few formulas, an empty sheet, text among formulas, or neighbours that disagree", () => {
     assert.deepEqual(patternBreaks(auditGrid([])), []);
     assert.deepEqual(patternBreaks(auditGrid(columnOf(["=A1", "=B2"]))), []);
