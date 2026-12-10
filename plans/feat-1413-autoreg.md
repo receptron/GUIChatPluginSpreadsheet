@@ -18,7 +18,8 @@ Two columns, one labelled row each: the coefficients in statsmodels' order and w
 - The forecasts run the fitted recursion past the last value, each feeding the next, the time index
   continuing.
 - Fewer rows than terms, no term at all (`"n"` with no lags), or a column the others already explain (a
-  series that never varies, where statsmodels falls back to a pseudo-inverse) is #NUM!.
+  constant series with a constant and a lag, where statsmodels answers a pseudo-inverse's minimum-norm fit)
+  is #NUM!.
 
 ## Arguments
 
