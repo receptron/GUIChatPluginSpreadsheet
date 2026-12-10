@@ -15,12 +15,15 @@ are not part of this.
 
 ## Rule
 
-The rule interpolationScale.ts (#1370) uses for y: shift the known values by the power of two that brings
-the largest near 1, only when every one comes back exactly, interpolate there, and shift the answer back.
-The lossless-exponent check is shared from interpolationScale.ts rather than written again.
+The rule interpolationScale.ts (#1370) uses for y, applied to each missing point's own two known values:
+shift them by the power of two that brings the larger near 1, only when both come back exactly, draw the
+line there, and shift the answer back. The pair, not the column: a point depends only on its two neighbours,
+and a shift taken from a huge value elsewhere in the column would push a segment of small values into the
+subnormal numbers and lose digits. The lossless-exponent check is shared from interpolationScale.ts.
 
 ## Verification
 
-- Old and new INTERPOLATE side by side over generated columns, compared bit for bit with `Object.is`.
+- Old and new INTERPOLATE side by side over generated columns, magnitudes mixed within a column included,
+  compared bit for bit with `Object.is`.
 - Exact rational answers for the extreme cases; a permanent property test that INTERPOLATE of 2^b·y is
   2^b·INTERPOLATE(y), seed printed.
