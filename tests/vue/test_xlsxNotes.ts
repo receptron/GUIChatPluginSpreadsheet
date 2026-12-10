@@ -10,6 +10,7 @@ import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { seededRandom } from "../engine/seededRandom.js";
 
 const OPTIONS = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false };
+const SEED = Number(process.env["XLSX_NOTES_SEED"] ?? Date.now() % 1_000_000);
 
 /** Each comment of the first sheet read back from `bytes`: text and author by cell, with the cell's value. */
 function commentsOf(bytes: Uint8Array | Buffer, sheet = 0): Map<string, { text: string; author: string; value: unknown }> {
@@ -136,9 +137,8 @@ describe("notes in the downloaded workbook", () => {
   });
 
   it("round-trips generated notes", () => {
-    const seed = Date.now() % 100_000;
-    console.log(`xlsx notes generated seed ${seed}`);
-    const random = seededRandom(seed);
+    console.log(`XLSX_NOTES_SEED=${SEED}`);
+    const random = seededRandom(SEED);
     const pool = ["plain", 'with <tags> & "quotes"', "日本語のメモ", "two\nlines", "  padded  ", "$1 $& ]]>"];
     Array.from({ length: 20 }, () => {
       const notes = Array.from({ length: 1 + Math.floor(random() * 6) }, () => ({
@@ -151,7 +151,7 @@ describe("notes in the downloaded workbook", () => {
         if (!expected.has(cell)) expected.set(cell, text);
       });
       const got = new Map([...commentsOf(written([sheet]))].map(([ref, comment]) => [ref, comment.text]));
-      assert.deepEqual(got, expected, `seed ${seed}: ${JSON.stringify(notes)}`);
+      assert.deepEqual(got, expected, `seed ${SEED}: ${JSON.stringify(notes)}`);
     });
   });
 });
