@@ -1,38 +1,108 @@
 // The workbook stream given to SheetJS: only the records the import reads, each checked, so that no file can make
-// reading it take longer than its size allows. `node:test`'s timeout cannot stop synchronous code, so the attacks
-// below assert the time they took.
+// reading it take longer than its size allows. The attacks below assert what SheetJS is given, never the time a read
+// took: a file whose work grows past its size is refused before SheetJS sees it, and a record SheetJS would loop over
+// is renamed to one it skips.
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { forEachBiffRecord } from "../../src/core/biffRecords.js";
+import { biffRecordAt, forEachBiffRecord } from "../../src/core/biffRecords.js";
 import { EXCEL_95_REFUSAL, MAX_ARRAY_LOOKUPS, MAX_EXTERN_SHEET_RECORDS, MAX_CONTINUED_BYTES, readableXlsStream } from "../../src/core/xlsStream.js";
 import { xlsWorkbookStream } from "../../src/core/xlsImport.js";
 import { readBook } from "./xlsxBooks.js";
+import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
 import { arrayRecord, formulaRecord, plainStream, ptgExp, ptgInt, record, sharedFormulaRecord, streamWithSheetRecords, u16, xlsFile } from "./biffBooks.js";
 
-/** Reading one of these attacks without the checks takes from seconds to forever; with them, far less than this. */
-const ELAPSED_LIMIT_MS = 3000;
+/** The most array formulas times formula cells a sheet may hold, as the import states it: SheetJS looks each formula
+ *  cell up in every array formula its sheet has read. Kept here rather than imported, so that moving the import's
+ *  bound either way fails the tests below. */
+const LOOKUP_BOUND = 100_000_000;
 
 const refusalOf = (stream: Uint8Array): string => {
   const result = readableXlsStream(stream);
   return "refusal" in result ? result.refusal : "";
 };
 
-/** Opens `stream` as the import does, from its compound file to SheetJS's cells, and how long that took. */
-function timedOpen(stream: Uint8Array): { outcome: string; elapsed_ms: number } {
-  const started = performance.now();
-  let outcome = "opened";
+const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+/** What the import gives SheetJS for `stream` in a compound file, or its refusal, in which case SheetJS reads nothing. */
+function givenToSheetJs(stream: Uint8Array, others: Record<string, Uint8Array> = {}): { given: Uint8Array } | { refusal: string } {
   try {
-    readBook(xlsWorkbookStream(xlsFile(stream)).readable);
+    return { given: xlsWorkbookStream(xlsFile(stream, others)).readable };
   } catch (error) {
-    outcome = error instanceof Error ? error.message : String(error);
+    return { refusal: messageOf(error) };
   }
-  return { outcome, elapsed_ms: performance.now() - started };
+}
+
+/** The import's refusal of `stream`, or "" when SheetJS is given it. */
+const fileRefusalOf = (stream: Uint8Array): string => {
+  const result = givenToSheetJs(stream);
+  return "refusal" in result ? result.refusal : "";
+};
+
+/** The types of `stream`'s records, in order. */
+function recordTypes(stream: Uint8Array): number[] {
+  const types: number[] = [];
+  forEachBiffRecord(stream, ({ type }) => types.push(type));
+  return types;
 }
 
 /** `count` formula cells, each =1, down columns from the 201st. */
 const formulaRecords = (count: number): number[] =>
   Array.from({ length: count }, (_, index) => formulaRecord(index % 50000, 200 + Math.floor(index / 50000), ptgInt(1))).flat();
+
+/** `count` array formulas, each =1 over one cell of row 60001. */
+const arrayRecords = (count: number): number[] => Array.from({ length: count }, (_, index) => arrayRecord(60000, index % 200, ptgInt(1))).flat();
+
+const BOF = 0x0809;
+const ARRAY = 0x0221;
+const FORMULA = 0x0006;
+
+/** The formula cells plain.xls's sheet holds already. */
+const PLAIN_FORMULAS = recordTypes(plainStream()).filter((type) => type === FORMULA).length;
+
+/** plain.xls's sheet with `arrays` array formulas added, and formula cells added up to `formulas` in all. */
+const sheetHolding = (arrays: number, formulas: number): Uint8Array =>
+  streamWithSheetRecords([...arrayRecords(arrays), ...formulaRecords(formulas - PLAIN_FORMULAS)]);
+
+/** Array formulas and formula cells of a sheet opened with SheetJS, far inside the bound. */
+const SMALL_SHEET = 20;
+const BOUND_SEED = Number(process.env["XLS_BOUND_SEED"] ?? 1371);
+const BOUND_CASES = 8;
+const MOST_SHEETS = 2;
+/** Generated sheets hold this many array formulas or more, so that their formula cells near the bound stay few. */
+const FEWEST_ARRAYS = 2000;
+const ARRAY_SPREAD = 3000;
+/** How far a generated sheet's formula cells lie from the most its array formulas allow. */
+const OFF_BOUND = [-1, 0, 1, 1];
+
+interface SheetCounts {
+  arrays: number;
+  formulas: number;
+  arraysFirst: boolean;
+}
+
+/** A sheet of array formulas and formula cells whose product lies at, just under or just over the bound. */
+function generatedSheet(random: Random): SheetCounts {
+  const arrays = FEWEST_ARRAYS + Math.floor(random() * ARRAY_SPREAD);
+  const formulas = Math.floor(LOOKUP_BOUND / arrays) + pick(random, OFF_BOUND);
+  return { arrays, formulas, arraysFirst: pick(random, [true, false]) };
+}
+
+const sheetRecords = ({ arrays, formulas, arraysFirst }: SheetCounts): number[] =>
+  arraysFirst ? [...arrayRecords(arrays), ...formulaRecords(formulas)] : [...formulaRecords(formulas), ...arrayRecords(arrays)];
+
+/** The most lookups SheetJS makes reading one sheet of `readable`: each formula cell looks through every array formula
+ *  its sheet has read before it. */
+function mostSheetLookups(readable: Uint8Array): number {
+  const sheet = { arrays: 0, lookups: 0, most: 0 };
+  forEachBiffRecord(readable, ({ type }) => {
+    if (type === BOF) Object.assign(sheet, { arrays: 0, lookups: 0 });
+    if (type === ARRAY) sheet.arrays += 1;
+    if (type === FORMULA) sheet.lookups += sheet.arrays;
+    sheet.most = Math.max(sheet.most, sheet.lookups);
+  });
+  return sheet.most;
+}
 
 const bofOf = (kind: number): number[] => record(0x0809, [...u16(0x0600), ...u16(kind), ...Array.from({ length: 12 }, () => 0)]);
 
@@ -101,21 +171,36 @@ describe("readableXlsStream against files built to make SheetJS's reading take t
       ...formulaRecord(level, 5, ptgExp(level, 5)),
       ...sharedFormulaRecord(level, 5, [...ptgExp(level + 1, 5), ...ptgExp(level + 1, 5), 0x03]),
     ]).flat();
-    const { outcome, elapsed_ms } = timedOpen(streamWithSheetRecords(chain));
-    assert.match(outcome, /shared formula/);
-    assert.ok(elapsed_ms < ELAPSED_LIMIT_MS, `${elapsed_ms} ms`);
+    assert.match(fileRefusalOf(streamWithSheetRecords(chain)), /shared formula/);
   });
 
-  it("refuses a sheet whose array formulas times formula cells pass the limit, and opens one within it", () => {
+  it("refuses a sheet whose array formulas times formula cells pass the bound, and gives SheetJS one at it", () => {
     const arrays = 2000;
-    const formulas = Math.floor(MAX_ARRAY_LOOKUPS / arrays) + 1;
-    const arrayRecords = Array.from({ length: arrays }, (_, index) => arrayRecord(60000, index % 200, ptgInt(1))).flat();
-    const refused = timedOpen(streamWithSheetRecords([...arrayRecords, ...formulaRecords(formulas)]));
-    assert.match(refused.outcome, /array formulas and \d+ formula cells take more than/);
-    assert.ok(refused.elapsed_ms < ELAPSED_LIMIT_MS, `${refused.elapsed_ms} ms`);
-    const opened = timedOpen(streamWithSheetRecords([...arrayRecords, ...formulaRecords(formulas - 2)]));
-    assert.equal(opened.outcome, "opened");
-    assert.ok(opened.elapsed_ms < ELAPSED_LIMIT_MS, `${opened.elapsed_ms} ms`);
+    const formulasAtBound = LOOKUP_BOUND / arrays;
+    assert.match(fileRefusalOf(sheetHolding(arrays, formulasAtBound + 1)), /array formulas and \d+ formula cells take more than/);
+    assert.match(fileRefusalOf(sheetHolding(arrays + 1, formulasAtBound)), /array formulas/);
+    assert.equal(fileRefusalOf(sheetHolding(arrays, formulasAtBound)), "");
+  });
+
+  it("opens a sheet of array formulas and formula cells within the bound", () => {
+    const result = givenToSheetJs(streamWithSheetRecords([...arrayRecords(SMALL_SHEET), ...formulaRecords(SMALL_SHEET)]));
+    assert.ok("given" in result);
+    const sheet = Object.values(readBook(result.given).Sheets)[0] ?? {};
+    assert.equal(Object.keys(sheet).filter((address) => sheet[address]?.f === "1").length, SMALL_SHEET);
+  });
+
+  it("gives SheetJS a workbook exactly when no sheet's array formulas times formula cells pass the bound, and SheetJS's lookups stay within it", () => {
+    const random = seededRandom(BOUND_SEED);
+    const workbooks = Array.from({ length: BOUND_CASES }, () => Array.from({ length: 1 + Math.floor(random() * MOST_SHEETS) }, () => generatedSheet(random)));
+    const outcomes = workbooks.map((sheets) => {
+      const result = readableXlsStream(workbookOfSheets(sheets.map(sheetRecords)));
+      const within = sheets.every(({ arrays, formulas }) => arrays * formulas <= LOOKUP_BOUND);
+      const label = `seed ${BOUND_SEED}: ${JSON.stringify(sheets)}`;
+      assert.equal("readable" in result, within, label);
+      if ("readable" in result) assert.ok(mostSheetLookups(result.readable) <= LOOKUP_BOUND, label);
+      return within;
+    });
+    assert.deepEqual(new Set(outcomes), new Set([true, false]), `seed ${BOUND_SEED} generated only one outcome`);
   });
 
   it("counts array formulas and formula cells per sheet, as SheetJS scans each sheet's own arrays", () => {
@@ -142,9 +227,7 @@ describe("readableXlsStream against files built to make SheetJS's reading take t
         ...bofOf(0x0010),
         ...record(0x000a, []),
       ]);
-    const { outcome, elapsed_ms } = timedOpen(withTables(80000));
-    assert.match(outcome, /sheet reference tables/);
-    assert.ok(elapsed_ms < ELAPSED_LIMIT_MS, `${elapsed_ms} ms`);
+    assert.match(fileRefusalOf(withTables(80000)), /sheet reference tables/);
     assert.ok("readable" in readableXlsStream(withTables(MAX_EXTERN_SHEET_RECORDS)));
     assert.match(refusalOf(withTables(MAX_EXTERN_SHEET_RECORDS + 1)), /sheet reference tables/);
   });
@@ -152,9 +235,7 @@ describe("readableXlsStream against files built to make SheetJS's reading take t
   it("refuses a sheet whose column records cover more columns than a sheet has, which SheetJS steps through one by one", () => {
     const columns = (first: number, last: number): number[] => record(0x007d, [...u16(first), ...u16(last), ...u16(2048), ...u16(15), ...u16(0), 0, 0]);
     const wide = Array.from({ length: 200 }, () => columns(0, 0xffff)).flat();
-    const { outcome, elapsed_ms } = timedOpen(streamWithSheetRecords(wide));
-    assert.match(outcome, /column records cover more than \d+ columns/);
-    assert.ok(elapsed_ms < ELAPSED_LIMIT_MS, `${elapsed_ms} ms`);
+    assert.match(fileRefusalOf(streamWithSheetRecords(wide)), /column records cover more than \d+ columns/);
     assert.ok("readable" in readableXlsStream(workbookOfSheets([[...columns(0, 9), ...columns(10, 0x100), ...columns(5, 2)], columns(0, 0x100)])));
     assert.match(refusalOf(workbookOfSheets([[...columns(0, 0x100), ...columns(0, 0)]])), /column records/);
   });
@@ -169,23 +250,23 @@ describe("readableXlsStream against files built to make SheetJS's reading take t
     );
     const stream = streamWithSheetRecords([...head, ...continued]);
     assert.ok((14 + pieces * 10) * (pieces + 1) > MAX_CONTINUED_BYTES);
-    const { outcome, elapsed_ms } = timedOpen(stream);
-    assert.match(outcome, /split into more pieces than a workbook of its size holds/);
-    assert.ok(elapsed_ms < ELAPSED_LIMIT_MS, `${elapsed_ms} ms`);
+    assert.match(fileRefusalOf(stream), /split into more pieces than a workbook of its size holds/);
   });
 
-  it("opens fast a sheet of records SheetJS would loop over until it runs out of memory, since they are not given to it", () => {
+  it("opens a sheet of records SheetJS would loop over until it runs out of memory, since they are not given to it", () => {
     const loops = [
       record(0x00e5, u16(0xffff)), // MergeCells counting more ranges than it holds
       record(0x0092, u16(0xffff)), // Palette counting more colours than it holds
     ];
     const many = Array.from({ length: 20_000 }, (_, index) => loops[index % loops.length]!).flat();
-    const { outcome, elapsed_ms } = timedOpen(streamWithSheetRecords(many));
-    assert.equal(outcome, "opened");
-    assert.ok(elapsed_ms < ELAPSED_LIMIT_MS, `${elapsed_ms} ms`);
+    const result = givenToSheetJs(streamWithSheetRecords(many));
+    assert.ok("given" in result);
+    const given = recordTypes(result.given);
+    assert.ok(!given.includes(0x00e5) && !given.includes(0x0092));
+    assert.deepEqual(readBook(result.given).SheetNames, ["Sheet1"]);
   });
 
-  it("opens fast a workbook whose property stream claims more properties than it holds (SheetJS reading the whole file runs out of memory), since only its workbook stream is read", () => {
+  it("opens a workbook whose property stream claims more properties than it holds (SheetJS reading the whole file runs out of memory), since only its workbook stream is read", () => {
     const properties = Uint8Array.from([
       0xfe,
       0xff,
@@ -214,9 +295,9 @@ describe("readableXlsStream against files built to make SheetJS's reading take t
       0xff,
       0x7f,
     ]);
-    const started = performance.now();
-    const workbook = readBook(xlsWorkbookStream(xlsFile(plainStream(), { "\u0005SummaryInformation": properties })).readable);
-    assert.deepEqual(workbook.SheetNames, ["Sheet1"]);
-    assert.ok(performance.now() - started < ELAPSED_LIMIT_MS);
+    const result = givenToSheetJs(plainStream(), { "\u0005SummaryInformation": properties });
+    assert.ok("given" in result);
+    assert.equal(biffRecordAt(result.given, 0).type, BOF);
+    assert.deepEqual(readBook(result.given).SheetNames, ["Sheet1"]);
   });
 });
