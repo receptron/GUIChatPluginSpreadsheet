@@ -186,13 +186,13 @@ describe(`workbookStructure over generated workbooks (seed ${SEED})`, () => {
   });
 });
 
-describe("the structure request", () => {
-  const reply = async (structure: unknown): Promise<string> => {
-    const args: SpreadsheetArgs = { title: "t", sheets: issueExample };
-    Object.assign(args, { structure });
-    return (await executeSpreadsheet({}, args)).message;
-  };
+const reply = async (structure: unknown): Promise<string> => {
+  const args: SpreadsheetArgs = { title: "t", sheets: issueExample };
+  Object.assign(args, { structure });
+  return (await executeSpreadsheet({}, args)).message;
+};
 
+describe("the structure request", () => {
   it("gives the structure of every sheet for true, of the named ones for a list, and says which names are no sheet", async () => {
     assert.match(await reply(true), /Sheet "Inputs": inputs B1:B2.*\n- Sheet "Model".*\n- Sheet "Summary"/);
     const named = await reply(["Summary", "Nope"]);

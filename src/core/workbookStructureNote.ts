@@ -16,9 +16,9 @@ export const STRUCTURE_CHAR_LIMIT = 4000;
 /** How many ranges of one role a sheet's line lists; the rest are counted. */
 export const STRUCTURE_BLOCKS_LISTED = 8;
 /** How many notes on inputs a sheet's line quotes. */
-export const STRUCTURE_NOTES_LISTED = 5;
+const STRUCTURE_NOTES_LISTED = 5;
 /** How many links, looped cells or dynamic formulas are listed; the rest are counted. */
-export const STRUCTURE_ITEMS_LISTED = 20;
+const STRUCTURE_ITEMS_LISTED = 20;
 
 const ROLE_NAMES: [CellRole, string][] = [
   ["input", "inputs"],
