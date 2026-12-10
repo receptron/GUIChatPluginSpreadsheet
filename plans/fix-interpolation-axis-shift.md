@@ -10,14 +10,17 @@ cubic terms underflow, and the answer is far off (a sign flip under natural ends
 
 ## Rule
 
-Whenever x's shift is exact, shift x and shift y by its own power of two even where that loses digits of a
-tiny known y: the digits lost lie below the largest |y| times the smallest number, far below the rounding
-of any step at that size. A known x answers its known y as written where the shift lost digits of a y.
-Where x's shift would lose a value, both stay as written, as before.
+Whenever x's shift is exact, shift x. Shift y by its own power of two where that is exact; where it is not
+(y spanning past the range), shift y down only as far as y over the cube of the narrowest shifted width
+needs to stay below the largest number with some headroom, and not at all where it already does. Any such
+shift loses digits only below the largest |y| times the smallest number; a known x answers its known y as
+written where it lost any. Where x's shift would lose a value, both stay as written, as before.
 
 A first version shifted x alone and fell back to the points as written when the answer was not finite;
-review found inputs where x near 1 with y far above 1 left a finite answer far off (cancellation in the
-cubic terms), and shifting y too answers them close to exact, so the fallback went.
+review found inputs where x near 1 with y far above 1 passed the largest number in the cubic terms and the
+fallback answered main's far-off value. A second version shifted y fully; review then found a tiny answer
+next to a tiny known y losing its digits where no shift of y was needed. Shifting y only as far as the
+cubic terms need answers both close to exact.
 
 ## Widening the view
 
