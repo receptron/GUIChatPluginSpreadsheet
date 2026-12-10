@@ -156,6 +156,13 @@ describe("insightsNote", () => {
     assert.equal(insightsOf(wide).moreColumns, 1);
   });
 
+  it("does not call a column derived for reading only another column's header", () => {
+    const rows: Value[][] = [["x", "y"], ...[2, 4, 7, 9].map((y, k): Value[] => [`=LEN(B$1)+ROW()+${k * k}`, y])];
+    const insights = insightsOf(rows);
+    assert.deepEqual(insights.derived, []);
+    assert.equal(insights.correlations.length, 1);
+  });
+
   it("finds a column derived through another column", () => {
     const rows: Value[][] = [["x", "y", "z"], ...Array.from({ length: 5 }, (_, k): Value[] => [k, `=A${k + 2}+1`, `=B${k + 2}*3`])];
     assert.deepEqual(insightsOf(rows).derived, [

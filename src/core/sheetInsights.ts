@@ -13,6 +13,7 @@ import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
 import { classOf, type CellClass } from "./columnProfile";
 import { sheetTable, type TableColumn } from "./dataProfile";
 import { formulaReaders } from "./dependentCells";
+import type { CellArea } from "./errorOrigins";
 import { sheetIndex, type Workbook } from "./workbookCells";
 
 /** How many columns of a table are looked at; the rest are counted. */
@@ -174,15 +175,27 @@ function separatedGroups(groups: Map<string, number[]>, n: number, columns: { by
   return { ...columns, n, f: Number.POSITIVE_INFINITY, p: 0, means, adjusted: 0 };
 }
 
-/** The columns of the sheet each column's formulas read, directly. */
-function columnReads(workbook: Workbook, sheet: number, columns: readonly number[]): Map<number, Set<number>> {
-  const reads = new Map(columns.map((col) => [col, new Set<number>()]));
+/** The table's data area: its rows, and the columns whose reads are followed. */
+interface DataArea {
+  sheet: number;
+  top: number;
+  bottom: number;
+  columns: readonly number[];
+}
+
+/** The data columns an area covers within the data rows, other than `own`. */
+const columnsCovered = (data: DataArea, area: CellArea, own: number): number[] =>
+  area.top <= data.bottom && data.top <= area.bottom ? data.columns.filter((col) => area.left <= col && col <= area.right && col !== own) : [];
+
+/** The data columns each data column's formulas in the data rows read, directly. */
+function columnReads(workbook: Workbook, data: DataArea): Map<number, Set<number>> {
+  const reads = new Map(data.columns.map((col) => [col, new Set<number>()]));
   formulaReaders(workbook)
-    .formulas.filter((cell) => cell.sheet === sheet)
+    .formulas.filter((cell) => cell.sheet === data.sheet && data.top <= cell.row && cell.row <= data.bottom)
     .forEach((cell) =>
       cell.areas
-        .filter((area) => sheetIndex(workbook, area.sheet) === sheet)
-        .forEach((area) => columns.filter((col) => area.left <= col && col <= area.right && col !== cell.col).forEach((col) => reads.get(cell.col)?.add(col))),
+        .filter((area) => sheetIndex(workbook, area.sheet) === data.sheet)
+        .forEach((area) => columnsCovered(data, area, cell.col).forEach((col) => reads.get(cell.col)?.add(col))),
     );
   return reads;
 }
@@ -298,11 +311,8 @@ const byAdjusted = (a: { adjusted: number; p: number }, b: { adjusted: number; p
 /** The columns sorted by kind and the tests run on them, derived pairs left out, p values adjusted. */
 function testedColumns(workbook: Workbook, sheet: number, all: TableColumn[]): { kinds: Kinds; tests: Tests; count: number } {
   const kinds = sortedKinds(all.slice(0, INSIGHT_COLUMNS));
-  const reads = columnReads(
-    workbook,
-    sheet,
-    all.map((column) => column.col),
-  );
+  const rows = all[0]?.rows ?? [];
+  const reads = columnReads(workbook, { sheet, top: rows[0] ?? 0, bottom: rows.at(-1) ?? -1, columns: all.map((column) => column.col) });
   const tests = runTests(kinds, (a, b) => reaches(reads, a, b) || reaches(reads, b, a));
   return { kinds, tests, count: adjusted(tests) };
 }
