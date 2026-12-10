@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { CSV_DELIMITERS, detectDelimiter, parseCsv, type CsvDelimiter } from "../../src/core/csvParse.js";
 import { csvField, csvText } from "../../src/core/csvWrite.js";
 import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
+import { workBudget } from "./workBudget.ts";
 
 const rows = (text: string, delimiter: CsvDelimiter = ","): string[][] => parseCsv(text, delimiter).rows;
 
@@ -68,15 +69,26 @@ describe("parseCsv on loose and malformed text", () => {
   it("reads a quote after leading spaces as a character", () => {
     assert.deepEqual(rows(' "a,b"'), [[' "a', 'b"']]);
   });
-  it("reads a huge field in time that grows with its length", () => {
+  // Every search starts where the cursor stands and the cursor only moves on, so the searches read each character
+  // at most once; a search again from a field's or the text's start reads them once per field or row.
+  it("reads a huge field in work that grows with its length", () => {
     const LENGTH = 2_000_000;
     const big = "x".repeat(LENGTH);
-    const started = performance.now();
-    const parsed = rows(`"${big}"",""${big}",${big}\n`);
-    const TIME_LIMIT_MS = 2_000;
-    assert.ok(performance.now() - started < TIME_LIMIT_MS);
+    const text = `"${big}"",""${big}",${big}\n`;
+    const { meter } = workBudget(text.length);
+    const parsed = parseCsv(text, ",", meter).rows;
     assert.equal(parsed[0]?.[0]?.length, LENGTH * 2 + 3);
     assert.equal(parsed[0]?.[1]?.length, LENGTH);
+  });
+
+  it("reads many short fields, quotes and rows each once, and an unclosed quote's lines once more", () => {
+    const REPEATS = 50_000;
+    const text = 'a,"b""c",d\r\n'.repeat(REPEATS);
+    const { meter } = workBudget(text.length);
+    assert.equal(parseCsv(text, ",", meter).rows.length, REPEATS);
+    const unclosed = `${text}"open`;
+    const twice = workBudget(2 * unclosed.length);
+    assert.equal(parseCsv(unclosed, ",", twice.meter).unclosedQuoteLine, REPEATS + 1);
   });
 });
 

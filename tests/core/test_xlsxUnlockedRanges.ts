@@ -15,11 +15,11 @@ import {
 } from "../../src/core/xlsxUnlockedRanges.js";
 import { readArea } from "../../src/core/conditionalFormat.js";
 import { seededRandom, type Random } from "../engine/seededRandom.js";
+import { workBudget } from "./workBudget.ts";
 
 const SEED = 1290;
 const GENERATED = 400;
 const MAX_SIDE = 7;
-const QUICK_MS = 500;
 
 const locksOf = (partial: Partial<CellLocks>): CellLocks => ({ cells: [], rows: new Map(), columns: [], height: 3, width: 3, dataRows: 3, ...partial });
 
@@ -97,12 +97,14 @@ describe("lastWins", () => {
     ]);
   });
 
+  // Each column is set once and each walk to an unset column is shortened for the next, so the walks visit a few
+  // columns per column and span; walking past every set column again visits each once per span.
   it("sets each column once, so many overlapping spans stay quick", () => {
     const width = 16_384;
+    const VISITS_PER_COLUMN_AND_SPAN = 4;
     const spans = Array.from({ length: width }, (_, index): Span => ({ run: [0, width - 1 - index], unlocked: index % 2 === 0 }));
-    const started_ms = performance.now();
-    assert.equal(lastWins(spans, width).length, width);
-    assert.ok(performance.now() - started_ms < QUICK_MS);
+    const { meter } = workBudget(VISITS_PER_COLUMN_AND_SPAN * (width + spans.length));
+    assert.equal(lastWins(spans, width, meter).length, width);
   });
 });
 

@@ -1,6 +1,8 @@
 // CSV and TSV text as rows of fields: RFC 4180, read with the leniency of Python's `csv` reader at its
 // defaults, so a file another tool wrote loosely still loads as that reader would load it. Pure.
 
+import { unmetered, type WorkMeter } from "./workMeter";
+
 export const CSV_DELIMITERS = [",", "\t", ";", "|"] as const;
 export type CsvDelimiter = (typeof CSV_DELIMITERS)[number];
 
@@ -21,19 +23,22 @@ interface Cursor {
   readonly fieldEnd: RegExp;
   at: number;
   unclosedQuoteAt: number | null;
+  /** Told the characters each search reads. */
+  readonly meter: WorkMeter;
 }
 
 const escapedForClass = (delimiter: string): string => (delimiter === "\t" ? "\\t" : `\\${delimiter}`);
 
-function cursorOver(text: string, delimiter: string): Cursor {
+function cursorOver(text: string, delimiter: string, meter: WorkMeter = unmetered): Cursor {
   const body = text.startsWith(BOM) ? text.slice(BOM.length) : text;
-  return { text: body, delimiter, fieldEnd: new RegExp(`[${escapedForClass(delimiter)}\\r\\n]`, "g"), at: 0, unclosedQuoteAt: null };
+  return { text: body, delimiter, fieldEnd: new RegExp(`[${escapedForClass(delimiter)}\\r\\n]`, "g"), at: 0, unclosedQuoteAt: null, meter };
 }
 
 /** The unquoted text from the cursor to the next delimiter or line break. */
 function readUnquoted(cursor: Cursor): string {
   cursor.fieldEnd.lastIndex = cursor.at;
   const end = cursor.fieldEnd.exec(cursor.text)?.index ?? cursor.text.length;
+  cursor.meter(end - cursor.at);
   const value = cursor.text.slice(cursor.at, end);
   cursor.at = end;
   return value;
@@ -47,6 +52,7 @@ function quotedPieces(cursor: Cursor): string[] {
   const closes = (): boolean => {
     const quote = cursor.text.indexOf(QUOTE, cursor.at);
     const end = quote < 0 ? cursor.text.length : quote;
+    cursor.meter(end - cursor.at);
     pieces.push(cursor.text.slice(cursor.at, end));
     cursor.at = end + QUOTE.length;
     if (quote < 0) cursor.unclosedQuoteAt ??= opening;
@@ -89,11 +95,13 @@ function readRecord(cursor: Cursor): string[] {
 
 const lineAt = (text: string, offset: number): number => (text.slice(0, offset).match(LINE_BREAK)?.length ?? 0) + 1;
 
-/** `text` as rows of fields split by `delimiter`. A final line break adds no row; an empty text has none. */
-export function parseCsv(text: string, delimiter: CsvDelimiter): ParsedCsv {
-  const cursor = cursorOver(text, delimiter);
+/** `text` as rows of fields split by `delimiter`. A final line break adds no row; an empty text has none. `meter` is
+ *  told the characters each search reads: each character once, the line count for an unclosed quote aside. */
+export function parseCsv(text: string, delimiter: CsvDelimiter, meter: WorkMeter = unmetered): ParsedCsv {
+  const cursor = cursorOver(text, delimiter, meter);
   const rows: string[][] = [];
   while (cursor.at < cursor.text.length) rows.push(readRecord(cursor));
+  if (cursor.unclosedQuoteAt !== null) meter(cursor.unclosedQuoteAt);
   const unclosedQuoteLine = cursor.unclosedQuoteAt === null ? null : lineAt(cursor.text, cursor.unclosedQuoteAt);
   return { rows, unclosedQuoteLine };
 }

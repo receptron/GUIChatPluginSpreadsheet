@@ -3,6 +3,7 @@
 
 import { blockText } from "../engine/dataTables";
 import { indexToColumn } from "../engine/parser";
+import { unmetered, type WorkMeter } from "./workMeter";
 
 /** Columns `[first, last]`, 0-based and inclusive. */
 export type Run = readonly [number, number];
@@ -62,14 +63,16 @@ export function between(runs: readonly Run[], first: number, last: number): Run[
   return inside.map((run): Run => [Math.max(run[0], first), Math.min(run[1], last)]);
 }
 
-/** The first column from `column` on that no span has set yet, shortening the path walked for later calls. */
-function unsetFrom(nextUnset: number[], column: number): number {
+/** The first column from `column` on that no span has set yet, shortening the path walked for later calls; `meter`
+ *  is told each column the walk visits. */
+function unsetFrom(nextUnset: number[], column: number, meter: WorkMeter): number {
   const walked: number[] = [];
   let current = column;
   while ((nextUnset[current] ?? current) !== current) {
     walked.push(current);
     current = nextUnset[current] ?? current;
   }
+  meter(walked.length + 1);
   walked.forEach((visited) => (nextUnset[visited] = current));
   return current;
 }
@@ -86,17 +89,18 @@ function spansOf(setting: readonly (boolean | undefined)[]): Span[] {
 }
 
 /** `spans` that may overlap as disjoint ones within `width` columns, sorted: where they overlap, the later one
- *  sets the columns. Latest first, each column is set once, skipping set ones through `unsetFrom`. */
-export function lastWins(spans: readonly Span[], width: number): Span[] {
+ *  sets the columns. Latest first, each column is set once, skipping set ones through `unsetFrom`; `meter` is told
+ *  the columns each walk visits. */
+export function lastWins(spans: readonly Span[], width: number, meter: WorkMeter = unmetered): Span[] {
   const setting = Array.from({ length: width }, (): boolean | undefined => undefined);
   const nextUnset = Array.from({ length: width + 1 }, (_, column) => column);
   spans.toReversed().forEach(({ run, unlocked }) => {
     const last = Math.min(run[1], width - 1);
-    let column = run[0] < width ? unsetFrom(nextUnset, run[0]) : width;
+    let column = run[0] < width ? unsetFrom(nextUnset, run[0], meter) : width;
     while (column <= last) {
       setting[column] = unlocked;
       nextUnset[column] = column + 1;
-      column = unsetFrom(nextUnset, column + 1);
+      column = unsetFrom(nextUnset, column + 1, meter);
     }
   });
   return spansOf(setting);
