@@ -34,11 +34,14 @@ function cursorOver(text: string, delimiter: string, meter: WorkMeter = unmetere
   return { text: body, delimiter, fieldEnd: new RegExp(`[${escapedForClass(delimiter)}\\r\\n]`, "g"), at: 0, unclosedQuoteAt: null, meter };
 }
 
+/** The characters a search from the cursor read to find what ends at `end`: that character too, when there is one. */
+const searchedThrough = (cursor: Cursor, end: number): number => Math.min(end + 1, cursor.text.length) - cursor.at;
+
 /** The unquoted text from the cursor to the next delimiter or line break. */
 function readUnquoted(cursor: Cursor): string {
   cursor.fieldEnd.lastIndex = cursor.at;
   const end = cursor.fieldEnd.exec(cursor.text)?.index ?? cursor.text.length;
-  cursor.meter(end - cursor.at);
+  cursor.meter(searchedThrough(cursor, end));
   const value = cursor.text.slice(cursor.at, end);
   cursor.at = end;
   return value;
@@ -52,7 +55,7 @@ function quotedPieces(cursor: Cursor): string[] {
   const closes = (): boolean => {
     const quote = cursor.text.indexOf(QUOTE, cursor.at);
     const end = quote < 0 ? cursor.text.length : quote;
-    cursor.meter(end - cursor.at);
+    cursor.meter(searchedThrough(cursor, end));
     pieces.push(cursor.text.slice(cursor.at, end));
     cursor.at = end + QUOTE.length;
     if (quote < 0) cursor.unclosedQuoteAt ??= opening;
