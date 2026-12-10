@@ -31,11 +31,13 @@ const codePoints = (): number[] =>
 
 const isNewer = (code: number): boolean => NEWER_THAN_REFERENCE.some(([first, last]) => code >= first && code <= last);
 
+const add = (map: Map<string, Set<string>>, key: string, value: string): void => void map.set(key, (map.get(key) ?? new Set()).add(value));
+const several = (map: Map<string, Set<string>>): string[] => [...map.entries()].filter(([, values]) => values.size > 1).map(([key]) => key);
+
 /** Each key's set of the other side's keys, over every code point. */
 function classes(): { splitting: string[]; merging: string[] } {
   const casefold = new Map(reference.cases.map(([code, folded]) => [code, folded]));
   const [jsOfPython, pythonOfJs] = [new Map<string, Set<string>>(), new Map<string, Set<string>>()];
-  const add = (map: Map<string, Set<string>>, key: string, value: string): void => void map.set(key, (map.get(key) ?? new Set()).add(value));
   codePoints()
     .filter((code) => !isNewer(code))
     .forEach((code) => {
@@ -45,7 +47,6 @@ function classes(): { splitting: string[]; merging: string[] } {
       add(jsOfPython, python, js);
       add(pythonOfJs, js, python);
     });
-  const several = (map: Map<string, Set<string>>): string[] => [...map.entries()].filter(([, values]) => values.size > 1).map(([key]) => key);
   return { splitting: several(jsOfPython), merging: several(pythonOfJs) };
 }
 
