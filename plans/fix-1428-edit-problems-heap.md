@@ -15,7 +15,7 @@ others pass with the same peak.
 ## Fix
 
 `listedFew.ts` gains `listedFewShown(items, show, …)`, which applies `show` only to the items it lists.
-`listedFew` is that with the item itself as `show`. `editProblemsText` cuts through `show`, so it again
+`listedFew` keeps its own body; the two share only how the rest is counted. `editProblemsText` cuts through `show`, so it again
 reads only the problems it names, as it did before #1288.
 
 ## Left out
