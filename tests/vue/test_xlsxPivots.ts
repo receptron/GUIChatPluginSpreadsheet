@@ -42,6 +42,21 @@ describe("a pivot in the Excel download", () => {
     assert.deepEqual(cell("C5"), { v: 35, f: undefined });
   });
 
+  it("writes a pivot over a header-only source as its headers and an empty grand total, no error", () => {
+    const headerOnly: SpreadsheetSheet[] = [
+      { name: "Data", data: [["Region", "Sales"]] },
+      {
+        name: "Report",
+        data: [['=GETPIVOTDATA("Sales",B2,"Region","East")']],
+        pivots: [{ source: "Data!A1:B1", at: "B2", rows: ["Region"], values: ["Sales"] }],
+      },
+    ];
+    const book = XLSX.read(XLSX.write(workbookForExcel(headerOnly, OPTIONS), { type: "buffer", bookType: "xlsx" }), { cellFormula: true });
+    const sheet = book.Sheets["Report"] ?? {};
+    const value = (address: string): unknown => (sheet[address]?.t === "e" ? sheet[address]?.w : sheet[address]?.v);
+    assert.deepEqual(["A1", "B2", "C2", "B3", "C3"].map(value), ["#REF!", "Region", "Sales", "合計", undefined]);
+  });
+
   it("adds no pivot table part to the package", () => {
     const [data, report] = SHEETS;
     assert.ok(data && report);
