@@ -113,7 +113,7 @@ function chainBytes(container: Container, start: number): Uint8Array {
   return joinedRanges(source, ranges);
 }
 
-interface DirectoryEntry {
+export interface DirectoryEntry {
   name: string;
   type: number;
   left: number;
@@ -140,7 +140,7 @@ function entryAt(directory: DataView, index: number): DirectoryEntry {
 
 /** The entries of the root storage: the tree under the root entry's child, walked through left and right
  *  siblings, each entry visited once. */
-function rootEntries(entries: readonly DirectoryEntry[]): DirectoryEntry[] {
+export function rootEntries(entries: readonly DirectoryEntry[]): DirectoryEntry[] {
   const visited = new Set<number>();
   const pending = [entries[0]?.child ?? NO_ENTRY];
   const found: DirectoryEntry[] = [];
