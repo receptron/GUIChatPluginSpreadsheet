@@ -141,7 +141,7 @@ const isSolveGoal = (value: unknown): value is SolveGoal => typeof value === "st
 
 /** What is wrong with each field of one solve entry; none when it can be run. */
 function solveFieldProblems(entry: Record<string, unknown>): string[] {
-  const { objective, goal, value, changing, constraints, nonNegative } = entry;
+  const { objective, goal, value, changing, constraints, nonNegative, sensitivity } = entry;
   return [
     ...(typeof objective === "string" ? [] : [`"objective" is ${describeValue(objective)}, not a cell name`]),
     ...(isSolveGoal(goal) ? [] : [`"goal" is ${describeValue(goal)}, not "max", "min" or "value"`]),
@@ -149,6 +149,7 @@ function solveFieldProblems(entry: Record<string, unknown>): string[] {
     ...(isTextList(changing) ? [] : [`"changing" is ${describeValue(changing)}, not a list of cells or ranges`]),
     ...(constraints === undefined || isTextList(constraints) ? [] : [`"constraints" is ${describeValue(constraints)}, not a list of texts`]),
     ...(nonNegative === undefined || typeof nonNegative === "boolean" ? [] : [`"nonNegative" is ${describeValue(nonNegative)}, not true or false`]),
+    ...(sensitivity === undefined || typeof sensitivity === "boolean" ? [] : [`"sensitivity" is ${describeValue(sensitivity)}, not true or false`]),
   ];
 }
 
@@ -162,7 +163,7 @@ function solveEntryProblem(entry: unknown, index: number): string | null {
 /** An entry that can be run, read with only the fields a solve uses. */
 function solveRequest(entry: unknown): SolveRequest[] {
   if (!isRecord(entry) || solveFieldProblems(entry).length > 0) return [];
-  const { objective, goal, value, changing, constraints, nonNegative } = entry;
+  const { objective, goal, value, changing, constraints, nonNegative, sensitivity } = entry;
   if (typeof objective !== "string" || !isSolveGoal(goal) || !isTextList(changing)) return [];
   return [
     {
@@ -172,11 +173,12 @@ function solveRequest(entry: unknown): SolveRequest[] {
       ...(isFiniteNumber(value) ? { value } : {}),
       ...(isTextList(constraints) ? { constraints } : {}),
       ...(typeof nonNegative === "boolean" ? { nonNegative } : {}),
+      ...(typeof sensitivity === "boolean" ? { sensitivity } : {}),
     },
   ];
 }
 
-/** The solves asked for: a list of { objective, goal, value?, changing, constraints?, nonNegative? }. */
+/** The solves asked for: a list of { objective, goal, value?, changing, constraints?, nonNegative?, sensitivity? }. */
 export function askedSolves(raw: unknown): Asked<SolveRequest> {
   if (isAbsent(raw)) return { requests: [], problems: [] };
   if (!Array.isArray(raw)) return { requests: [], problems: [`solve must be a list such as [${SOLVE_SHAPE}], not ${describeValue(raw)}.`] };

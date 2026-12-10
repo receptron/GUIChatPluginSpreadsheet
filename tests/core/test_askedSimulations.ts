@@ -23,6 +23,7 @@ describe("a simulate request", () => {
         percentiles: [...SIMULATION_DEFAULTS.percentiles],
         below: [],
         above: [],
+        correlations: [],
       },
     ]);
   });
