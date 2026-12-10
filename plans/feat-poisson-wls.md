@@ -20,7 +20,9 @@ Part of #1397. Ground truth: statsmodels 0.15.0.
 Decisions:
 - The arguments follow OLS and LOGIT (const before has_header), so `POISSON.REG(y, x, TRUE, TRUE)`
   reads as `LOGIT(y, x, TRUE, TRUE)` does; summary is added last.
-- Weights are laid out as known_y (#REF! otherwise), numbers (#VALUE!), at least 0 and not all 0 (#NUM!);
+- Weights are laid out as known_y (#REF! otherwise), numbers (#VALUE!), at least 0, not all 0, and the
+  positive ones within 1/ε² of each other (#NUM!: past that the lighter rows fall below double precision
+  in the whitened fit, and statsmodels answers wrong coefficients);
   with has_header their first cell is a header too.
 - Data where a coefficient runs off to infinity (all counts 0 in a group an x marks, collinear x) is
   #NUM!, as LOGIT answers separation; statsmodels stops IRLS early there and reports huge errors.
