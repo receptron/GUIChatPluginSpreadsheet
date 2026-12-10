@@ -13,6 +13,8 @@ import {
   MAX_CONTINUED_BYTES,
   MAX_SHEET_COLUMN_SPAN,
   readableXlsStream,
+  walkProblem,
+  type Walk,
 } from "../../src/core/xlsStream.js";
 import { xlsWorkbookStream } from "../../src/core/xlsImport.js";
 import { readBook } from "./xlsxBooks.js";
@@ -215,7 +217,32 @@ describe("readableXlsStream: the records SheetJS is given", () => {
   });
 });
 
+const EMPTY_WALK: Walk = { depth: 0, arrays: 0, formulas: 0, columns: 0, strings: 0, externSheets: 0, continued: 0 };
+
+/** Counts at each bound, and the same counts one past it. */
+const BOUND_EDGES: readonly (readonly [Partial<Walk>, Partial<Walk>])[] = [
+  [
+    { arrays: 1, formulas: STATED_BOUNDS.MAX_ARRAY_LOOKUPS },
+    { arrays: 1, formulas: STATED_BOUNDS.MAX_ARRAY_LOOKUPS + 1 },
+  ],
+  [
+    { arrays: STATED_BOUNDS.MAX_ARRAY_LOOKUPS, formulas: 1 },
+    { arrays: STATED_BOUNDS.MAX_ARRAY_LOOKUPS + 1, formulas: 1 },
+  ],
+  [{ externSheets: STATED_BOUNDS.MAX_EXTERN_SHEET_RECORDS }, { externSheets: STATED_BOUNDS.MAX_EXTERN_SHEET_RECORDS + 1 }],
+  [{ columns: STATED_BOUNDS.MAX_SHEET_COLUMN_SPAN }, { columns: STATED_BOUNDS.MAX_SHEET_COLUMN_SPAN + 1 }],
+  [{ continued: STATED_BOUNDS.MAX_CONTINUED_BYTES }, { continued: STATED_BOUNDS.MAX_CONTINUED_BYTES + 1 }],
+  [{ strings: 1 }, { strings: 2 }],
+];
+
 describe("readableXlsStream against files built to make SheetJS's reading take too long", () => {
+  it("passes counts at each bound and refuses counts one past it", () => {
+    BOUND_EDGES.forEach(([at, past]) => {
+      assert.equal(walkProblem({ ...EMPTY_WALK, ...at }), null, JSON.stringify(at));
+      assert.notEqual(walkProblem({ ...EMPTY_WALK, ...past }), null, JSON.stringify(past));
+    });
+  });
+
   it("states the bounds these tests check", () => {
     assert.deepEqual({ MAX_ARRAY_LOOKUPS, MAX_CONTINUED_BYTES, MAX_SHEET_COLUMN_SPAN, MAX_EXTERN_SHEET_RECORDS }, STATED_BOUNDS);
   });

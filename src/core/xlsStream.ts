@@ -76,7 +76,8 @@ export const MAX_SHEET_COLUMN_SPAN = 257;
  *  Excel writes one, continued when it is long. */
 export const MAX_EXTERN_SHEET_RECORDS = 16;
 
-interface Walk {
+/** What the walk over a workbook stream has counted so far: its substream depth and what makes SheetJS's work grow. */
+export interface Walk {
   depth: number;
   arrays: number;
   formulas: number;
@@ -113,7 +114,7 @@ function counted(walk: Walk, record: BiffRecord): void {
 }
 
 /** Why the walk so far makes SheetJS's work too large, or null. */
-function walkProblem(walk: Walk): string | null {
+export function walkProblem(walk: Walk): string | null {
   if (walk.strings > 1) return "it has more than one shared string table";
   if (walk.externSheets > MAX_EXTERN_SHEET_RECORDS) return `it has more than ${MAX_EXTERN_SHEET_RECORDS} sheet reference tables`;
   if (walk.arrays * walk.formulas > MAX_ARRAY_LOOKUPS)
