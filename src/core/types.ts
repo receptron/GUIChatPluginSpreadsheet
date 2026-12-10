@@ -133,6 +133,8 @@ export interface SpreadsheetArgs {
   }[];
   /** Sheets whose data the reply profiles: `true` for every sheet, or their names. */
   profile?: boolean | string[];
+  /** Sheets the reply audits by Excel's error-checking rules: `true` for every sheet, or their names. */
+  audit?: boolean | string[];
   /** The workbook's locale and date order (workbookSettings.ts); a field null removes it. */
   settings?: { locale?: string | null; dateOrder?: string | null };
 }

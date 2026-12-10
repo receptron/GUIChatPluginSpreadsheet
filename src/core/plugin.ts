@@ -27,6 +27,8 @@ import { askedCells, askedGoalSeeks, askedProblemsNote, askedScenarioSummaries, 
 import { scenarioSummaries, scenarioSummariesNote, type ScenarioSummaryRequest } from "./scenarioSummary";
 import { scenarioProblems, scenarioProblemsNote } from "./scenarioProblems";
 import { askedProfile, type ProfileRequest } from "./profileRequest";
+import { askedSheets, type SheetsRequest } from "./sheetsRequest";
+import { workbookAuditNote } from "./workbookAudit";
 import { conditionalFormatProblems, conditionalFormatProblemsNote } from "./conditionalFormatProblems";
 import { brokenValidations, brokenValidationsNote, validationProblems, validationProblemsNote } from "./validationNotes";
 import { protectionProblems, protectionProblemsNote } from "./protectionProblems";
@@ -85,7 +87,7 @@ function validateSheets(sheets: unknown): asserts sheets is SpreadsheetSheet[] {
   }
 }
 
-/** What an agent asked about: cells to explain, cells to list the dependents of, goal seeks, data tables, scenario summaries, solves, and sheets to profile. */
+/** What an agent asked about: cells to explain, cells to list the dependents of, goal seeks, data tables, scenario summaries, solves, and sheets to profile or audit. */
 interface AskedCells {
   explain: string[];
   dependents: string[];
@@ -94,6 +96,8 @@ interface AskedCells {
   scenarioSummary: ScenarioSummaryRequest[];
   solve: SolveRequest[];
   profile: ProfileRequest;
+  /** Sheets to audit by Excel's error-checking rules; null for the always-on note alone. */
+  audit: SheetsRequest;
   /** A line for each part of what was asked that could not be read. */
   problems: string[];
 }
@@ -102,8 +106,10 @@ interface AskedCells {
 function askedOf(args: Omit<SpreadsheetArgs, "title" | "sheets">): AskedCells {
   const [explain, dependents, goalSeek] = [askedCells("explain", args.explain), askedCells("dependents", args.dependents), askedGoalSeeks(args.goalSeek)];
   const [sensitivity, solve, profile] = [askedSensitivities(args.sensitivity), askedSolves(args.solve), askedProfile(args.profile)];
-  const scenarioSummary = askedScenarioSummaries(args.scenarioSummary);
-  const problems = [explain, dependents, goalSeek, sensitivity, scenarioSummary, solve].flatMap((asked) => asked.problems).concat(profile.problems);
+  const [scenarioSummary, audit] = [askedScenarioSummaries(args.scenarioSummary), askedSheets("audit", args.audit)];
+  const problems = [explain, dependents, goalSeek, sensitivity, scenarioSummary, solve]
+    .flatMap((asked) => asked.problems)
+    .concat(profile.problems, audit.problems);
   return {
     explain: explain.requests,
     dependents: dependents.requests,
@@ -112,6 +118,7 @@ function askedOf(args: Omit<SpreadsheetArgs, "title" | "sheets">): AskedCells {
     scenarioSummary: scenarioSummary.requests,
     solve: solve.requests,
     profile: profile.request,
+    audit: audit.request,
     problems,
   };
 }
@@ -138,7 +145,7 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
     const sheetNames = sheetNameNote(sheetNameProblems(sheets.map((sheet) => sheet.name)));
     const names = nameListingNote(nameListing(sheets));
     const tables = tableListingNote(tableListing(sheets));
-    const errors = calculationErrorsNote(calculationErrors(sheets, functions));
+    const errors = calculationErrorsNote(calculationErrors(sheets, functions)) + workbookAuditNote(sheets, asked.audit, functions);
     const explained = explainCellsNote(explainCells(sheets, asked.explain, functions));
     const dependents = dependentCellsNote(dependentCells(sheets, asked.dependents, functions));
     const unread = askedProblemsNote(asked.problems);

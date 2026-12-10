@@ -388,6 +388,11 @@ export const TOOL_DEFINITION: ToolDefinition = {
         description:
           'Optional. true, or a list of sheet names such as ["Sales"]: the reply then profiles the data of every sheet, or of those named, from the calculated values. For each sheet: its used range, whether row 1 reads as a header, and its data rows. For each column: its type (number, date, text, logical, or mixed with counts), distinct values, formulas, blanks and errors, the min, max and mean of its numbers, the range of its dates, and its first texts; and problems such as a header given to two columns or data rows holding the same values. Use it to check a table built from data before reporting on it. Long profiles are cut short, saying which columns and sheets were left out.',
       },
+      audit: {
+        oneOf: [{ type: "boolean" }, { type: "array", items: { type: "string" } }],
+        description:
+          "Optional. true, or a list of sheet names: the reply then audits the formulas of every sheet, or of those named, by Excel's error-checking rules: a formula that differs from the pattern its neighbours in the row or column follow (with the formula the pattern gives there), a number typed or written into a formula where that pattern reads a cell, a formula whose range stops short of numbers next to it (=SUM(B2:B5) with B6 filled), and a formula reading an empty cell. Without it, the reply still names the first few cells the first three rules flag. A difference that is meant (a total row) can be left as it is.",
+      },
     },
     required: ["title"],
   },
