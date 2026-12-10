@@ -1,10 +1,12 @@
-// The spelling check's case fold against Python's str.casefold over every code point, from the folds
-// tests/tools/generate_casefold_reference.py recorded: two characters share a folded spelling exactly
-// when casefold makes them equal. Characters Unicode assigned after the recorded version are left out.
+// The spelling check's strip and case fold against Python's str.strip and str.casefold over every code
+// point, from what tests/tools/generate_casefold_reference.py recorded: a character is stripped exactly
+// when Python strips it, and two characters share a folded spelling exactly when casefold makes them
+// equal. Case pairs Unicode assigned after the recorded version are left out.
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { foldedSpelling } from "../../src/core/spellingVariants.ts";
+import { readFileSync } from "node:fs";
+import { foldedSpelling, stripped } from "../../src/core/spellingVariants.ts";
 import { pandasReference } from "../engine/pandasReference.ts";
 
 type Fold = [number, string];
@@ -19,6 +21,11 @@ const NEWER_THAN_REFERENCE: readonly [number, number][] = [
   [0xa7ce, 0xa7d5],
   [0x16ea0, 0x16ed3],
 ];
+const isNumberList = (value: unknown): value is number[] => Array.isArray(value) && value.every((each) => typeof each === "number");
+const recorded: unknown = JSON.parse(readFileSync(new URL("../engine/fixtures/casefold-reference.json", import.meta.url), "utf8"));
+const pythonSpaces = new Set(typeof recorded === "object" && recorded !== null && "spaces" in recorded && isNumberList(recorded.spaces) ? recorded.spaces : []);
+const codePoints = (): number[] => Array.from({ length: LAST_CODE_POINT + 1 }, (_, code) => code).filter((code) => code < SURROGATE_START || code > SURROGATE_END);
+
 const isNewer = (code: number): boolean => NEWER_THAN_REFERENCE.some(([first, last]) => code >= first && code <= last);
 
 /** Each key's set of the other side's keys, over every code point. */
@@ -26,8 +33,8 @@ function classes(): { splitting: string[]; merging: string[] } {
   const casefold = new Map(reference.cases.map(([code, folded]) => [code, folded]));
   const [jsOfPython, pythonOfJs] = [new Map<string, Set<string>>(), new Map<string, Set<string>>()];
   const add = (map: Map<string, Set<string>>, key: string, value: string): void => void map.set(key, (map.get(key) ?? new Set()).add(value));
-  Array.from({ length: LAST_CODE_POINT + 1 }, (_, code) => code)
-    .filter((code) => (code < SURROGATE_START || code > SURROGATE_END) && !isNewer(code))
+  codePoints()
+    .filter((code) => !isNewer(code))
     .forEach((code) => {
       const char = String.fromCodePoint(code);
       // Between two letters, so the strip around the fold leaves a space character in place.
@@ -41,6 +48,15 @@ function classes(): { splitting: string[]; merging: string[] } {
 
 describe(`the spelling fold against Python's casefold (${reference.cases.length} folds recorded)`, () => {
   it("has the fixture's folds", () => assert.ok(reference.cases.length > 0));
+
+  it("strips exactly the characters Python's str.strip strips", () => {
+    assert.ok(pythonSpaces.size > 0);
+    const wrong = codePoints().filter((code) => {
+      const char = String.fromCodePoint(code);
+      return (stripped(`${char}a${char}`) === "a") !== pythonSpaces.has(code);
+    });
+    assert.deepEqual(wrong, []);
+  });
 
   it("neither keeps apart two characters casefold makes equal, nor makes equal two it keeps apart", () => {
     assert.deepEqual(classes(), { splitting: [], merging: [] });

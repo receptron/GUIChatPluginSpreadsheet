@@ -8,7 +8,7 @@ import { classOf, type ProfiledCell } from "./columnProfile";
 import { profiledOutlierIndices } from "./columnOutliers";
 import { cut, valueText } from "./explainText";
 import { listedFew } from "./listedFew";
-import { spellingVariants } from "./spellingVariants";
+import { spellingVariants, stripped } from "./spellingVariants";
 import { straySpaces } from "./textSpaces";
 
 /** A data cell of a column and its row, counted from 0. */
@@ -37,7 +37,7 @@ function spaceLine(col: number, cells: readonly ColumnCell[]): string[] {
 }
 
 // Spellings apart only by the spaces around them are already named, at their cells, as stray spaces.
-const differInCase = (group: string[]): boolean => new Set(group.map((text) => text.trim())).size > 1;
+const differInCase = (group: string[]): boolean => new Set(group.map(stripped)).size > 1;
 
 function variantLine(col: number, cells: readonly ColumnCell[]): string[] {
   const texts = cells.flatMap(({ row, cell }) => (classOf(cell) === "text" ? [{ row, text: String(cell.value) }] : []));

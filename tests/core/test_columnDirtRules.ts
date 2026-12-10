@@ -47,6 +47,8 @@ describe("spellingVariants", () => {
     assert.equal(foldedSpelling("\u0131"), "\u0131");
     assert.deepEqual(spellingVariants(["\u1E9E", "SS"]), [["\u1E9E", "SS"]]);
     assert.deepEqual(spellingVariants(["\u0131", "I"]), []);
+    assert.deepEqual(spellingVariants(["\u001CA", "a"]), [["\u001CA", "a"]]);
+    assert.deepEqual(spellingVariants(["\uFEFFa", "a"]), []);
   });
 });
 
