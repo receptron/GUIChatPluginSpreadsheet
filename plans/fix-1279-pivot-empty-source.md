@@ -21,7 +21,7 @@ PIVOTBY and GROUPBY keep their current answers: Microsoft's pages for them do no
 
 `src/engine/pivotEmptyShell.ts` (pure): the shell an empty pivot draws, from its row, column and value
 fields — the column-header rows with a grand total column per value field, the row naming the fields,
-and the grand total row with blank values. Totals are labelled as the drawn tables label them.
+and the grand total row with blank values. Fields are named as the source's header spells them, and totals are labelled as the drawn tables label them.
 
 `pivotFormula` draws the shell when the source's header names every field and no row is kept (no data
 row, or no row every report filter keeps); otherwise the formula draws what it drew before. A source
