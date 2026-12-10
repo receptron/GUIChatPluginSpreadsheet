@@ -5,12 +5,12 @@ import { isRecord } from "../engine/guards";
 import { describeValue, type Asked } from "./askedRequests";
 import { inputProblemsText } from "./inputProblems";
 import { distributionOf } from "./simulationDistributions";
-import type { Distribution } from "./simulationDraws";
+import type { AskedDistribution } from "./simulationFamilyFields";
 
 /** One input cell and the distribution its trials draw it from. */
 interface SimulationInput {
   cell: string;
-  given: Distribution;
+  given: AskedDistribution;
 }
 
 /** One simulation, its defaults filled in. */

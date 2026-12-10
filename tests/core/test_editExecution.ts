@@ -66,6 +66,32 @@ describe("editing a saved workbook", () => {
     assert.match(result.message, /Summary!C1: 60 -> 40 \(-20, -33\.3%\), from =B1\*2/);
   });
 
+  it("fills a formula down a column through the tool call, and refuses an uneven block writing nothing", async () => {
+    const files = filesWith([
+      {
+        name: "Data",
+        data: [
+          [2, 10, "=A1*B1"],
+          [3, 20],
+          [4, 30],
+        ],
+      },
+    ]);
+    const result = await pluginCore.execute(hostContext(files), editArgs([{ op: "fill", from: "Data!C1", range: "Data!C2:C3" }]));
+    assert.deepEqual(
+      stored(files)[0]?.data.map((row) => row[2]),
+      ["=A1*B1", "=A2*B2", "=A3*B3"],
+    );
+    assert.match(result.message, /- Filled Data!C2:C3 from Data!C1\./);
+    assert.match(result.message, /Data!C2 = 60, from =A2\*B2; Data!C3 = 120, from =A3\*B3/);
+    const before = files.store.get(relPath);
+    await assert.rejects(
+      pluginCore.execute(hostContext(files), editArgs([{ op: "fill", from: "Data!A1:A2", range: "Data!C1:C3" }])),
+      /nothing was written: edit 1 \(fill\): "range" is 3 row\(s\) by 1 column\(s\), not a whole number of the 2 by 1 "from" block/,
+    );
+    assert.equal(files.store.get(relPath), before);
+  });
+
   it("gives each moved result before and after, and names the ones that became errors (the issue's example)", async () => {
     const model: SpreadsheetSheet[] = [
       {

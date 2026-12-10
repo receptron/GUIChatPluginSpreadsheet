@@ -254,7 +254,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
       edits: {
         type: "array",
         description:
-          'With path: the changes, applied in order. A cell without a sheet name is on the first sheet. Ops: {"op": "set", "cell": "Data!B2", "v": 5, "f": "0.0%", "s": {"bold": true}} (an omitted v, f or s keeps the cell\'s own; "s": null removes the style); {"op": "setRows", "cell": "Data!B2", "rows": [[{"v": 1}, null]]} (a block from that cell; null leaves a cell as it is); {"op": "clear", "range": "Data!B2:D9"}; {"op": "appendRows", "sheet": "Data", "rows": [[...]]} (from column A, below the last row holding a value); {"op": "addSheet", "name": "Q2", "rows": [[...]]}; {"op": "renameSheet", "sheet": "Old", "name": "New"} (formulas naming it are rewritten); {"op": "deleteSheet", "sheet": "Old"} (references to it become #REF!); {"op": "insertRows", "range": "Data!5:7"} (three new rows where rows 5 to 7 were; also "deleteRows", and "insertColumns" / "deleteColumns" with columns such as "Data!B:C"): every formula on every sheet, merged cells, conditional formats and pivots follow, ranges grow or shrink, and a reference to a deleted cell becomes #REF!, as in Excel; a later edit names cells where they are after it. Two edits writing the same cell, writing and clearing it, or writing a cell and deleting its row or column, are refused. When any edit cannot be applied, nothing is written. The reply says what changed and gives the recalculated values of the cells written, and each formula cell reading them with its value before and after the edit and the change (difference, relative change for numbers): the results that became or stopped being errors first, then the largest relative changes, counting those that stayed the same.',
+          'With path: the changes, applied in order. A cell without a sheet name is on the first sheet. Ops: {"op": "set", "cell": "Data!B2", "v": 5, "f": "0.0%", "s": {"bold": true}} (an omitted v, f or s keeps the cell\'s own; "s": null removes the style); {"op": "setRows", "cell": "Data!B2", "rows": [[{"v": 1}, null]]} (a block from that cell; null leaves a cell as it is); {"op": "clear", "range": "Data!B2:D9"}; {"op": "fill", "from": "Data!D2", "range": "Data!D3:D1000"} (Excel\'s Fill Down / Copy and Paste: each cell of range gets the from cell, or the from block repeated from range\'s top-left, with its format and style and a formula\'s relative references moved, $ parts kept: =B2*C2 in D2 writes =B3*C3 to D3; range must hold the block a whole number of times; copying an empty cell blanks it); {"op": "appendRows", "sheet": "Data", "rows": [[...]]} (from column A, below the last row holding a value); {"op": "addSheet", "name": "Q2", "rows": [[...]]}; {"op": "renameSheet", "sheet": "Old", "name": "New"} (formulas naming it are rewritten); {"op": "deleteSheet", "sheet": "Old"} (references to it become #REF!); {"op": "insertRows", "range": "Data!5:7"} (three new rows where rows 5 to 7 were; also "deleteRows", and "insertColumns" / "deleteColumns" with columns such as "Data!B:C"): every formula on every sheet, merged cells, conditional formats and pivots follow, ranges grow or shrink, and a reference to a deleted cell becomes #REF!, as in Excel; a later edit names cells where they are after it. Two edits writing the same cell, writing and clearing it, or writing a cell and deleting its row or column, are refused. When any edit cannot be applied, nothing is written. The reply says what changed and gives the recalculated values of the cells written, and each formula cell reading them with its value before and after the edit and the change (difference, relative change for numbers): the results that became or stopped being errors first, then the largest relative changes, counting those that stayed the same.',
         items: {
           type: "object",
           properties: {
@@ -264,6 +264,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
                 "set",
                 "setRows",
                 "clear",
+                "fill",
                 "appendRows",
                 "addSheet",
                 "renameSheet",
@@ -276,6 +277,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
             },
             cell: { type: "string" },
             range: { type: "string" },
+            from: { type: "string" },
             sheet: { type: "string" },
             name: { type: "string" },
             v: { oneOf: [{ type: "string" }, { type: "number" }, { type: "boolean" }] },
@@ -435,15 +437,27 @@ export const TOOL_DEFINITION: ToolDefinition = {
                 type: "object",
                 properties: {
                   cell: { type: "string", description: "The input cell, e.g. Inputs!B1." },
-                  distribution: { type: "string", enum: ["normal", "uniform", "triangular", "lognormal", "discrete"] },
+                  distribution: {
+                    type: "string",
+                    enum: ["normal", "uniform", "triangular", "lognormal", "discrete", "gamma", "weibull", "expon", "beta", "pert", "empirical"],
+                  },
                   mean: { type: "number", description: "normal; lognormal: the mean of the underlying normal." },
                   sd: { type: "number", description: "normal: the standard deviation, 0 or more." },
                   sigma: { type: "number", description: "lognormal: the sd of the underlying normal, 0 or more." },
-                  low: { type: "number", description: "uniform, triangular." },
-                  mode: { type: "number", description: "triangular: from low to high." },
-                  high: { type: "number", description: "uniform, triangular: low or more." },
+                  low: { type: "number", description: "uniform, triangular, pert." },
+                  mode: { type: "number", description: "triangular, pert: from low to high." },
+                  high: { type: "number", description: "uniform, triangular: low or more; pert: above low." },
                   values: { type: "array", items: { type: "number" }, description: "discrete: the values drawn." },
                   probabilities: { type: "array", items: { type: "number" }, description: "discrete: one per value, summing to 1." },
+                  a: { type: "number", description: "gamma: the shape, 0 or more; beta: the first shape, above 0. DIST.FIT's a." },
+                  b: { type: "number", description: "beta: the second shape, above 0." },
+                  c: { type: "number", description: "weibull: the shape, 0 or more (DIST.FIT's weibull_min c)." },
+                  scale: { type: "number", description: "gamma, weibull, expon, beta: 0 or more; default 1. Drawn as loc + scale × the standard draw." },
+                  loc: { type: "number", description: "gamma, weibull, expon, beta: the shift; default 0." },
+                  source: {
+                    type: "string",
+                    description: "empirical: a range such as Data!C2:C500; each draw is one of its numbers, equally likely (numpy's choice).",
+                  },
                 },
                 required: ["cell", "distribution"],
               },
