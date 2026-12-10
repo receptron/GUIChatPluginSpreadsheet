@@ -182,7 +182,7 @@ export function dependentSource(workbook: Workbook, { cell, through }: Dependent
 }
 
 /** One dependent: `Summary!D1 = 11, from =C1/2, through Summary!C1`. */
-export function dependentText(workbook: Workbook, dependent: Dependent, ownSheet: string): string {
+function dependentText(workbook: Workbook, dependent: Dependent, ownSheet: string): string {
   const { cell } = dependent;
   const value = valueText(calculatedAt(workbook, cell.sheet, cell.row, cell.col));
   return `${placeName(workbook, cell, ownSheet)} = ${value}, ${dependentSource(workbook, dependent, ownSheet)}`;

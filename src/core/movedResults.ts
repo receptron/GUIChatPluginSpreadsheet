@@ -17,8 +17,8 @@ export interface MovedResult {
 
 /** The values of a calculated area, row by row. */
 const areaValues = (workbook: Workbook, sheet: number, area: { top: number; left: number; bottom: number; right: number }): unknown[][] =>
-  Array.from({ length: area.bottom - area.top + 1 }, (_, r) =>
-    Array.from({ length: area.right - area.left + 1 }, (_, c) => calculatedAt(workbook, sheet, area.top + r, area.left + c)),
+  Array.from({ length: area.bottom - area.top + 1 }, (_row, r) =>
+    Array.from({ length: area.right - area.left + 1 }, (_col, c) => calculatedAt(workbook, sheet, area.top + r, area.left + c)),
   );
 
 /** The result of the formula at a place: its value, and the table it spilled. */

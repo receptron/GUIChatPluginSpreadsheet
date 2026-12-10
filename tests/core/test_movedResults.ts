@@ -110,8 +110,8 @@ describe("movedLine", () => {
   });
 
   it("lists at most DEPENDENTS_LISTED and counts the rest", () => {
-    const readers = Array.from({ length: DEPENDENTS_LISTED + 4 }, (_, k) => [`=A1*${k + 1}`]);
-    const sheets: SpreadsheetSheet[] = [{ name: "S", data: cells([[1], ...readers.map((row) => [null, ...row])]) }];
+    const readers = Array.from({ length: DEPENDENTS_LISTED + 4 }, (_, k) => [null, `=A1*${k + 1}`]);
+    const sheets: SpreadsheetSheet[] = [{ name: "S", data: cells([[1], ...readers]) }];
     const line = lineOf(sheets, [{ op: "set", cell: "S!A1", v: 2 }]);
     assert.match(line, new RegExp(`\\(${DEPENDENTS_LISTED + 4} in all; ${DEPENDENTS_LISTED + 4} changed, 0 unchanged\\)`));
     assert.match(line, /; and 4 more\.$/);

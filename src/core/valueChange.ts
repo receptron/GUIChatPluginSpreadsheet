@@ -12,7 +12,7 @@ export interface ResultState {
   table: unknown[][];
 }
 
-export type ValueMove =
+type ValueMove =
   | { kind: "same" }
   | { kind: "intoError" }
   | { kind: "outOfError" }
@@ -20,9 +20,9 @@ export type ValueMove =
   | { kind: "other" }
   | { kind: "new" };
 
-export type TableMove = { kind: "same" } | { kind: "resized"; before: TableSize; after: TableSize } | { kind: "values" };
+type TableMove = { kind: "same" } | { kind: "resized"; before: TableSize; after: TableSize } | { kind: "values" };
 
-export interface TableSize {
+interface TableSize {
   rows: number;
   cols: number;
 }
