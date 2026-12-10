@@ -42,5 +42,5 @@ names is not named again.
 ## Byte-identity
 
 Replies without `audit` are byte-identical (the always-on note is untouched). An asked-for audit
-of a workbook with none of the new findings is byte-identical too: the new findings go in their own
-sentence, after the existing ones, only when there are some.
+of a workbook with none of the new findings is byte-identical too: the new findings are appended
+to the sheet's list after the existing ones, only when there are some.
