@@ -177,6 +177,17 @@ describe("differentialFormats", () => {
     );
     assert.deepEqual(read, [{ bold: true }, null, null, { fill: "#ffc7ce" }]);
   });
+
+  it("reads a dxf drawing a border, a number format, an underline or a strikethrough as one it cannot draw", () => {
+    const dxfs = [
+      '<dxf><border><left style="thin"><color rgb="FF000000"/></left></border></dxf>',
+      '<dxf><numFmt numFmtId="164" formatCode="0.0%"/></dxf>',
+      "<dxf><font><u/></font></dxf>",
+      "<dxf><font><strike/></font></dxf>",
+      '<dxf><font><u val="none"/><strike val="0"/><b/></font><border><left/><right style="none"/></border></dxf>',
+    ];
+    assert.deepEqual(differentialFormats(`<styleSheet><dxfs>${dxfs.join("")}</dxfs></styleSheet>`), [null, null, null, null, { bold: true }]);
+  });
 });
 
 describe("worksheetConditionalFormats", () => {
@@ -266,8 +277,8 @@ describe("worksheetConditionalFormats", () => {
         'text "" is no text',
         "its bar hides the value or is drawn solid, which a bar here does not do",
         "its bar hides the value or is drawn solid, which a bar here does not do",
-        "its fill is a pattern or gradient, which a rule here does not draw",
-        "its fill is a pattern or gradient, which a rule here does not draw",
+        "its look has a pattern or gradient fill, a border, a number format, an underline or a strikethrough, which a rule here does not draw",
+        "its look has a pattern or gradient fill, a border, a number format, an underline or a strikethrough, which a rule here does not draw",
         "a sheet keeps at most 1 conditional formats",
       ],
     );
