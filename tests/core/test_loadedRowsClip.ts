@@ -1,0 +1,118 @@
+// A cut sheet's array formulas, data tables and row entries kept to the rows it loaded (loadedRowsClip.ts), checked
+// by hand, over generated ranges, and through a file whose array formula crosses the cut. Rerun the generated cases
+// with LOADED_ROWS_SEED=<seed>.
+
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import "../../src/engine/functions/index.js";
+import { clippedRange, withinLoadedRows, withinLoadedRowsOf } from "../../src/core/loadedRowsClip.js";
+import { openedWorkbook } from "../../src/core/xlsxImport.js";
+import { MAX_IMPORTED_ROWS } from "../../src/core/importCellBudget.js";
+import { toEngineSheet } from "../../src/core/engineSheets.js";
+import { calculateSheet } from "../../src/engine/index.js";
+import { parseRangeBounds } from "../../src/engine/formulaRefs.js";
+import { bytesFiles, xlsxBytes } from "./xlsxBooks.js";
+import { forTrials, type Random } from "../engine/seededRandom.js";
+
+const SEED = Number(process.env["LOADED_ROWS_SEED"] ?? "1562");
+const TRIALS = 2_000;
+const MAX_ROW = 60;
+
+describe("clippedRange", () => {
+  it("leaves a range inside or ending at the cut, and cuts one crossing it at the last loaded row", () => {
+    assert.equal(clippedRange("A1:B9", 10), "A1:B9");
+    assert.equal(clippedRange("A1:B10", 10), "A1:B10");
+    assert.equal(clippedRange("$A$5:$C$12", 10), "A5:C10");
+    assert.equal(clippedRange("'My Sheet'!B10:B11", 10), "'My Sheet'!B10:B10");
+  });
+
+  it("gives none for a range past the cut or left with fewer rows than it needs, and leaves a malformed one", () => {
+    assert.equal(clippedRange("A11:A12", 10), null);
+    assert.equal(clippedRange("A10:B12", 10, 2), null);
+    assert.equal(clippedRange("A9:B12", 10, 2), "A9:B10");
+    assert.deepEqual(
+      ["", "A1:", "Sheet!", "Rate"].map((range) => clippedRange(range, 10)),
+      ["", "A1:", "Sheet!", "Rate"],
+    );
+  });
+});
+
+describe("withinLoadedRows", () => {
+  it("cuts array formulas, data tables and row entries at the loaded rows, leaving the rest of the sheet", () => {
+    const sheet = {
+      name: "S",
+      data: [[1]],
+      arrayFormulas: ["A1:A3", "B4:B12", "C11:C12"],
+      dataTables: [{ range: "D1:E5", columnInput: "A1" }, { range: "D9:E12", rowInput: "A1" }, { range: "D10:E12", columnInput: "A1" }, "odd"],
+      rows: [{ row: "2", height: 30 }, { row: "8:14", hidden: true }, { row: "10:11", hidden: true }, { row: "11", height: 9 }, { row: 3 }],
+      merges: ["A20:B21"],
+    };
+    assert.deepEqual(withinLoadedRows(sheet, 10), {
+      name: "S",
+      data: [[1]],
+      arrayFormulas: ["A1:A3", "B4:B10"],
+      dataTables: [{ range: "D1:E5", columnInput: "A1" }, { range: "D9:E10", rowInput: "A1" }, "odd"],
+      rows: [{ row: "2", height: 30 }, { row: "8:10", hidden: true }, { row: "10", hidden: true }, { row: 3 }],
+      merges: ["A20:B21"],
+    });
+  });
+
+  it("leaves out a field nothing is left of, and keeps a field that is not a list as it is", () => {
+    const sheet = { name: "S", data: [], arrayFormulas: ["A11:A12"], dataTables: [{ range: "B11:C12" }], rows: [{ row: "11" }] };
+    assert.deepEqual(withinLoadedRows(sheet, 10), { name: "S", data: [] });
+    assert.deepEqual(withinLoadedRows({ name: "S", data: [], dataTables: "x", rows: null }, 10), { name: "S", data: [], dataTables: "x", rows: null });
+  });
+
+  it("cuts only the sheets the report says were cut", () => {
+    const sheet = (name: string) => ({ name, data: [], arrayFormulas: ["A1:A20"] });
+    const report = [
+      { name: "Cut", rows: 10, totalRows: 30 },
+      { name: "Whole", rows: 10, totalRows: 10 },
+    ];
+    const clipped = withinLoadedRowsOf([sheet("Cut"), sheet("Whole"), sheet("Unlisted")], report);
+    assert.deepEqual(
+      clipped.map((each) => each.arrayFormulas),
+      [["A1:A10"], ["A1:A20"], ["A1:A20"]],
+    );
+  });
+});
+
+/** A generated range: its corners anywhere on the first rows and columns, written either way round. */
+function generatedRange(random: Random): string {
+  const [rowA, rowB] = [1 + Math.floor(random() * MAX_ROW), 1 + Math.floor(random() * MAX_ROW)];
+  const [colA, colB] = ["ABCDE"[Math.floor(random() * 5)] ?? "A", "ABCDE"[Math.floor(random() * 5)] ?? "A"];
+  return `${colA}${Math.min(rowA, rowB)}:${colB}${Math.max(rowA, rowB)}`;
+}
+
+describe("clippedRange over generated ranges", () => {
+  it(`keeps each range's top-left corner and columns, ends at or above the cut, and leaves one inside it (LOADED_ROWS_SEED=${SEED})`, () => {
+    console.log(`LOADED_ROWS_SEED=${SEED}`);
+    forTrials(SEED, TRIALS, (random) => {
+      const [range, loaded, least] = [generatedRange(random), 1 + Math.floor(random() * MAX_ROW), 1 + Math.floor(random() * 3)];
+      const [before, after] = [parseRangeBounds(range), parseRangeBounds(clippedRange(range, loaded, least) ?? "")];
+      const message = JSON.stringify({ range, loaded, least });
+      if (before === null) return assert.fail(message);
+      if (before.endRow <= loaded) return assert.equal(clippedRange(range, loaded, least), range, message);
+      if (loaded - before.startRow + 1 < least) return assert.equal(after, null, message);
+      assert.deepEqual(after, { ...before, endRow: loaded }, message);
+    });
+  });
+});
+
+describe("opening a cut sheet", () => {
+  it("cuts an array formula crossing the cut, so the sheet recalculates to no more rows than it loaded", async () => {
+    const last = MAX_IMPORTED_ROWS;
+    const bytes = xlsxBytes([
+      [
+        "Far",
+        { "!ref": "A1:A1048576", A1: { t: "n", v: 1 }, A1048576: { t: "n", v: 2 }, [`A${last}`]: { t: "n", v: 1, f: "{1;2;3}", F: `A${last}:A${last + 2}` } },
+      ],
+    ]);
+    const { sheets } = await openedWorkbook({ file: "artifacts/far.xlsx" }, bytesFiles({ "far.xlsx": bytes }));
+    assert.deepEqual(sheets[0]?.arrayFormulas, [`A${last}:A${last}`]);
+    const engineSheets = sheets.map(toEngineSheet);
+    const values = engineSheets[0] && calculateSheet(engineSheets[0], engineSheets, { skipFormatting: true }).data;
+    assert.equal(values?.length, last);
+    assert.equal(values?.[last - 1]?.[0], 1);
+  });
+});

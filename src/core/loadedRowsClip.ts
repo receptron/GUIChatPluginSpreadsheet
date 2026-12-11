@@ -1,0 +1,72 @@
+// What an opened sheet cut at the rows it loaded (importCellBudget.ts) keeps of what reaches past them: an array
+// formula's or a data table's range is cut at the last loaded row, and a row entry (a height, a hidden row) past them
+// is left out. Uncut, the engine would spill an array formula or a data table into rows the cut left out. Pure.
+
+import { parseRangeBounds } from "../engine/formulaRefs";
+import { isRecord } from "../engine/guards";
+import { indexToColumn } from "../engine/parser";
+import type { SpreadsheetSheet } from "./types";
+
+/** A data table's least rows: its formula row and one result row. */
+const DATA_TABLE_LEAST_ROWS = 2;
+
+/** `range` cut to the rows 1 to `loadedRows`; null when fewer than `leastRows` of its rows are left. A range that is
+ *  not an A1 range is left as it is. */
+export function clippedRange(range: string, loadedRows: number, leastRows = 1): string | null {
+  const bounds = parseRangeBounds(range);
+  if (bounds === null || bounds.endRow <= loadedRows) return range;
+  if (loadedRows - bounds.startRow + 1 < leastRows) return null;
+  return `${bounds.sheetPrefix}${indexToColumn(bounds.startCol)}${bounds.startRow}:${indexToColumn(bounds.endCol)}${loadedRows}`;
+}
+
+/** A data table entry with its range cut; none when no result row is left. Any other entry is left as it is. */
+function clippedTable(table: unknown, loadedRows: number): unknown[] {
+  if (!isRecord(table) || typeof table["range"] !== "string") return [table];
+  const range = clippedRange(table["range"], loadedRows, DATA_TABLE_LEAST_ROWS);
+  return range === null ? [] : [{ ...table, range }];
+}
+
+const ROW_SPAN = /^(\d+)(?::(\d+))?$/;
+
+/** A `rows` entry cut at the last loaded row: none when it starts past it. Any other entry is left as it is. */
+function clippedRowEntry(entry: unknown, loadedRows: number): unknown[] {
+  const span = isRecord(entry) && typeof entry["row"] === "string" ? ROW_SPAN.exec(entry["row"]) : null;
+  if (!isRecord(entry) || span === null) return [entry];
+  const [first, last] = [Number(span[1]), Number(span[2] ?? span[1])];
+  if (first > loadedRows) return [];
+  if (last <= loadedRows) return [entry];
+  return [{ ...entry, row: first === loadedRows ? String(first) : `${first}:${loadedRows}` }];
+}
+
+/** `value` through `clip` when it is a list, undefined when nothing is left; anything else is left as it is. */
+function clippedList(value: unknown, clip: (item: unknown) => unknown[]): unknown {
+  if (!Array.isArray(value)) return value;
+  const kept = value.flatMap(clip);
+  return kept.length === 0 ? undefined : kept;
+}
+
+/** `sheet` as its first `loadedRows` rows keep it: its array formulas, data tables and row entries cut there. */
+export function withinLoadedRows(sheet: SpreadsheetSheet, loadedRows: number): SpreadsheetSheet {
+  const { arrayFormulas, dataTables, rows, ...rest } = sheet;
+  const arrays = arrayFormulas?.flatMap((range) => clippedRange(range, loadedRows) ?? []) ?? [];
+  const tables = clippedList(dataTables, (table) => clippedTable(table, loadedRows));
+  const entries = clippedList(rows, (entry) => clippedRowEntry(entry, loadedRows));
+  return {
+    ...rest,
+    ...(arrays.length === 0 ? {} : { arrayFormulas: arrays }),
+    ...(tables === undefined ? {} : { dataTables: tables }),
+    ...(entries === undefined ? {} : { rows: entries }),
+  };
+}
+
+/** `sheets` with each one the import report says was cut kept to the rows it loaded. */
+export function withinLoadedRowsOf(
+  sheets: readonly SpreadsheetSheet[],
+  report: readonly { name: string; rows: number; totalRows: number }[],
+): SpreadsheetSheet[] {
+  const loaded = new Map(report.filter((sheet) => sheet.rows < sheet.totalRows).map((sheet) => [sheet.name, sheet.rows]));
+  return sheets.map((sheet) => {
+    const rows = loaded.get(sheet.name);
+    return rows === undefined ? sheet : withinLoadedRows(sheet, rows);
+  });
+}
