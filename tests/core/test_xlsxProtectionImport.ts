@@ -186,7 +186,7 @@ describe("a protected download opened again", () => {
     const before = protectionOf(sheets[0]);
     const after = protectionOf(model);
     data.forEach((cells, row) => cells.forEach((_, col) => assert.equal(mayEditCell(after, row, col), mayEditCell(before, row, col), `${row},${col}`)));
-    assert.deepEqual([...allowedActionsOf(model)].sort(), ["deleteColumns", "insertRows"]);
+    assert.deepEqual([...allowedActionsOf(model)].toSorted(), ["deleteColumns", "insertRows"]);
     assert.equal(plain?.protection, undefined);
     assert.match(back.note, /Sheet protection was kept: "Model"\./);
     assert.doesNotMatch(back.note, /sheet protection,|sheet protection\./);

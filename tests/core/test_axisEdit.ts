@@ -155,20 +155,20 @@ describe(`withAxisChange over generated workbooks (seed ${baseSeed})`, () => {
   });
 });
 
-describe("withAxisChange and defined names", () => {
-  const named = (): SpreadsheetSheet[] => [
-    {
-      name: "Inputs",
-      data: [[0.1, 5]],
-      names: [
-        { name: "TaxRate", refersTo: "=Inputs!$A$1" },
-        { name: "Fee", refersTo: "=B1", scope: "sheet" },
-        { name: "Label", refersTo: "B1" },
-      ],
-    },
-    { name: "Report", data: [["=100*TaxRate", "=Inputs!Fee", "=Label"]] },
-  ];
+const named = (): SpreadsheetSheet[] => [
+  {
+    name: "Inputs",
+    data: [[0.1, 5]],
+    names: [
+      { name: "TaxRate", refersTo: "=Inputs!$A$1" },
+      { name: "Fee", refersTo: "=B1", scope: "sheet" },
+      { name: "Label", refersTo: "B1" },
+    ],
+  },
+  { name: "Report", data: [["=100*TaxRate", "=Inputs!Fee", "=Label"]] },
+];
 
+describe("withAxisChange and defined names", () => {
   it("moves a definition's references with the cells, and leaves a constant as written", () => {
     const moved = sheetsOrProblem(named(), change("Inputs", "row", "insert", 1));
     assert.deepEqual(

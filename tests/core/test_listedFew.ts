@@ -79,8 +79,9 @@ describe(`listedFew over generated lists (seed ${LIST_SEED})`, () => {
     }));
 });
 
+const more = (count: number): string => ` ${count} more.`;
+
 describe("sheetSentences", () => {
-  const more = (count: number): string => ` ${count} more.`;
   it("keeps every sentence up to the limit and skips sheets with nothing to say", () => {
     assert.equal(sheetSentences([], more), "");
     assert.equal(sheetSentences(["", " a.", ""], more), " a.");

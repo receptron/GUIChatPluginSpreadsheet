@@ -74,12 +74,13 @@ const secondOnly = <T>(entry: T): T[] => {
   return list;
 };
 
+const written = (sheet: XLSX.WorkSheet): Uint8Array => {
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, sheet, "S");
+  return new Uint8Array(XLSX.write(workbook, { type: "array", bookType: "xlsx" }));
+};
+
 describe("opening an .xlsx that hides rows and columns", () => {
-  const written = (sheet: XLSX.WorkSheet): Uint8Array => {
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, sheet, "S");
-    return new Uint8Array(XLSX.write(workbook, { type: "array", bookType: "xlsx" }));
-  };
   const cells = { A1: { t: "n", v: 1 }, A2: { t: "n", v: 2 }, A3: { t: "n", v: 3 }, B1: { t: "n", v: 4 }, "!ref": "A1:B3" };
 
   it("keeps them as the sheet's rows and columns", () => {

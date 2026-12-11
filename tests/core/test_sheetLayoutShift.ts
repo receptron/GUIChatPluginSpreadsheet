@@ -122,59 +122,72 @@ describe("shiftedLayout: freeze", () => {
   });
 });
 
-describe("withAxisChange keeps the layout on the data it laid out", () => {
-  // A header, a blank row, then 1..6 in rows 3-8 with row 5 (the 3) hidden; C12 totals the shown rows.
-  const sheets = (): SpreadsheetSheet[] => [
-    {
-      name: "S",
-      data: [["h"], [], ...[1, 2, 3, 4, 5, 6].map((v) => [v]), [], [], [], [null, null, "=SUBTOTAL(109,A3:A8)"]],
-      rows: [{ row: 5, hidden: true }],
-      freeze: { rows: 1, columns: 0 },
-    },
-  ];
-  const moved = (change: SheetAxisChange, before = sheets()): SpreadsheetSheet[] => {
-    const result = withAxisChange(before, change);
-    assert.ok(typeof result !== "string", String(result));
-    return result;
-  };
-  /** What the SUBTOTAL formula answers, wherever the change moved it. */
-  const total = (workbook: SpreadsheetSheet[]): unknown => {
-    const data = workbook[0]?.data ?? [];
-    const row = data.findIndex((cells) => (cells ?? []).some((cell) => typeof cell === "string" && cell.startsWith("=SUBTOTAL")));
-    const col = (data[row] ?? []).findIndex((cell) => typeof cell === "string" && cell.startsWith("=SUBTOTAL"));
-    return calculatedWorkbook(workbook, NO_CUSTOM_FUNCTIONS).calculated[0]?.[row]?.[col];
-  };
-  const hiddenValues = (workbook: SpreadsheetSheet[]): unknown[] => {
-    const sheet = workbook[0];
-    const hidden = readSheetLayout(sheet ?? {}).layout.rows.filter(({ hidden: isHidden }) => isHidden === true);
-    return hidden.flatMap(({ first, last }) => Array.from({ length: last - first + 1 }, (_, offset) => sheet?.data[first + offset]?.[0]));
-  };
+// A header, a blank row, then 1..6 in rows 3-8 with row 5 (the 3) hidden; C12 totals the shown rows.
+const sheets = (): SpreadsheetSheet[] => [
+  {
+    name: "S",
+    data: [["h"], [], ...[1, 2, 3, 4, 5, 6].map((v) => [v]), [], [], [], [null, null, "=SUBTOTAL(109,A3:A8)"]],
+    rows: [{ row: 5, hidden: true }],
+    freeze: { rows: 1, columns: 0 },
+  },
+];
 
+/** What the SUBTOTAL formula answers, wherever the change moved it. */
+const total = (workbook: SpreadsheetSheet[]): unknown => {
+  const data = workbook[0]?.data ?? [];
+  const row = data.findIndex((cells) => (cells ?? []).some((cell) => typeof cell === "string" && cell.startsWith("=SUBTOTAL")));
+  const col = (data[row] ?? []).findIndex((cell) => typeof cell === "string" && cell.startsWith("=SUBTOTAL"));
+  return calculatedWorkbook(workbook, NO_CUSTOM_FUNCTIONS).calculated[0]?.[row]?.[col];
+};
+
+const hiddenValues = (workbook: SpreadsheetSheet[]): unknown[] => {
+  const sheet = workbook[0];
+  const hidden = readSheetLayout(sheet ?? {}).layout.rows.filter(({ hidden: isHidden }) => isHidden === true);
+  return hidden.flatMap(({ first, last }) => Array.from({ length: last - first + 1 }, (_, offset) => sheet?.data[first + offset]?.[0]));
+};
+
+const movedSheets = (change: SheetAxisChange, before = sheets()): SpreadsheetSheet[] => {
+  const result = withAxisChange(before, change);
+  assert.ok(typeof result !== "string", String(result));
+  return result;
+};
+
+describe("withAxisChange keeps the layout on the data it laid out", () => {
   it("hides the same value, and SUBTOTAL 109 answers the same, after an insert or a delete above it", () => {
     assert.equal(total(sheets()), 18);
     [rowChange("insert", 2, 2), rowChange("insert", 1), rowChange("insert", 5), rowChange("delete", 1), rowChange("delete", 1, 2)].forEach((change) => {
-      const after = moved(change);
+      const after = movedSheets(change);
       assert.deepEqual(hiddenValues(after), [3], JSON.stringify(change));
       assert.equal(total(after), 18, JSON.stringify(change));
     });
   });
 
   it("drops the entry with the row it hid, so SUBTOTAL counts every row left", () => {
-    const after = moved(rowChange("delete", 5));
+    const after = movedSheets(rowChange("delete", 5));
     assert.deepEqual(after[0]?.rows, []);
     assert.equal(total(after), 18);
   });
 
   it("moves the frozen line with the rows above it", () => {
-    assert.deepEqual(moved(rowChange("insert", 1))[0]?.freeze, { rows: 2, columns: 0 });
-    assert.deepEqual(moved(rowChange("delete", 1))[0]?.freeze, { rows: 0, columns: 0 });
+    assert.deepEqual(movedSheets(rowChange("insert", 1))[0]?.freeze, { rows: 2, columns: 0 });
+    assert.deepEqual(movedSheets(rowChange("delete", 1))[0]?.freeze, { rows: 0, columns: 0 });
   });
 
   it("leaves another sheet's layout where it is", () => {
     const other: SpreadsheetSheet = { name: "T", data: [[1]], rows: [{ row: 3, hidden: true }] };
-    assert.equal(moved(rowChange("insert", 1), [...sheets(), other])[1]?.rows, other.rows);
+    assert.equal(movedSheets(rowChange("insert", 1), [...sheets(), other])[1]?.rows, other.rows);
   });
 });
+
+const resolvedParts = (rows: unknown, index: number): AxisParts => partsAt(readSheetLayout({ rows }).layout.rows, index);
+
+/** Where a kept 0-based row goes, or null when the change deletes it. */
+const movedIndex = (index: number, change: SheetAxisChange): number | null => {
+  const row = index + 1;
+  if (change.kind === "insert") return row >= change.at ? index + change.count : index;
+  if (row < change.at) return index;
+  return row >= change.at + change.count ? index - change.count : null;
+};
 
 describe("shiftedLayout keeps each kept row's parts (generated)", () => {
   const SEED = 1196;
@@ -203,16 +216,6 @@ describe("shiftedLayout keeps each kept row's parts (generated)", () => {
       return { first: (first ?? 1) - 1, last: (last ?? first ?? 1) - 1, ...height, ...hidden };
     });
 
-  const resolvedParts = (rows: unknown, index: number): AxisParts => partsAt(readSheetLayout({ rows }).layout.rows, index);
-
-  /** Where a kept 0-based row goes, or null when the change deletes it. */
-  const movedIndex = (index: number, change: SheetAxisChange): number | null => {
-    const row = index + 1;
-    if (change.kind === "insert") return row >= change.at ? index + change.count : index;
-    if (row < change.at) return index;
-    return row >= change.at + change.count ? index - change.count : null;
-  };
-
   it("for every row the change keeps, and the inserted rows take what spans across them", () => {
     const random = seededRandom(SEED);
     Array.from({ length: CASES }, (_, caseIndex) => {
@@ -227,7 +230,7 @@ describe("shiftedLayout keeps each kept row's parts (generated)", () => {
       if (change.kind !== "insert") return;
       const across = spansOf(entries).filter(({ first, last }) => first + 1 < change.at && change.at <= last + 1);
       const expected = partsAt(
-        across.map((span) => ({ ...span, first: 0, last: 0 })),
+        across.map((span) => Object.assign({}, span, { first: 0, last: 0 })),
         0,
       );
       Array.from({ length: change.count }, (__, offset) =>
