@@ -334,7 +334,22 @@ function moveConflict(state: EditState, areas: readonly { id: number; area: Cell
     : `edits ${clear.edit + 1} and ${edit + 1} conflict: edit ${clear.edit + 1} clears ${areaName(clear.area, "")} and edit ${edit + 1} moves over it`;
 }
 
-/** Records a move's cells: those it filled at the destination as written, the source as cleared. */
+const holdsSomething = (cell: StorableCell | undefined): boolean =>
+  cell !== null && cell !== undefined && (!isBlankStored(cell) || formatOf(cell) !== undefined || styleOf(cell) !== undefined);
+
+/** Records the source cells a move emptied that held something, and are not where the block landed, as cleared. */
+function recordEmptied(state: EditState, plan: CellMovePlan, ids: { from: number; to: number }, sourceBefore: SpreadsheetSheet | undefined): void {
+  const destination = destinationOf(plan);
+  sourceBefore?.data.slice(plan.area.top, plan.area.bottom + 1).forEach((cells, offset) =>
+    cells.slice(plan.area.left, plan.area.right + 1).forEach((cell, colOffset) => {
+      const place = { id: ids.from, row: plan.area.top + offset, col: plan.area.left + colOffset };
+      if (holdsSomething(cell) && !(ids.from === ids.to && insideArea(destination, place))) state.cleared.push(place);
+    }),
+  );
+}
+
+/** Records a move's cells: those it filled at the destination as written, and both rectangles as taken, so a later
+ *  write to a cell it emptied or replaced, blank or not, is a conflict. */
 function recordMove(state: EditState, plan: CellMovePlan, ids: { from: number; to: number }, edit: number): void {
   const destination = destinationOf(plan);
   const target = state.sheets.find((tracked) => tracked.id === ids.to)?.sheet;
@@ -345,7 +360,14 @@ function recordMove(state: EditState, plan: CellMovePlan, ids: { from: number; t
     }),
   );
   state.clears.push({ id: ids.from, area: { sheet: nameOf(state, ids.from), ...plan.area }, edit });
+  state.clears.push({ id: ids.to, area: { sheet: nameOf(state, ids.to), ...destination }, edit });
 }
+
+/** Each sheet's answers that spill over more than one cell, as the edits have left the workbook. */
+const multiCellSpills = (state: EditState): CellBlock[][] =>
+  calculatedWorkbook(sheetsOf(state), state.functions).spills.map((areas) =>
+    areas.map(({ area }) => area).filter((area) => area.bottom > area.top || area.right > area.left),
+  );
 
 /** A move: the block cut and pasted, every reference to it following (cellMoveEdit.ts). */
 function applyMove(state: EditState, range: string, to: string, edit: number): string[] {
@@ -355,19 +377,21 @@ function applyMove(state: EditState, range: string, to: string, edit: number): s
   if (typeof target === "string") return [target];
   const sheets = sheetsOf(state);
   const plan = { from: state.sheets.indexOf(source.tracked), area: source.area, to: state.sheets.indexOf(target.tracked), top: target.top, left: target.left };
-  const taken = [
-    { id: source.tracked.id, area: source.area },
-    { id: target.tracked.id, area: destinationOf(plan) },
-  ];
-  const conflict = moveConflict(state, taken, edit);
-  if (conflict !== null) return [conflict];
-  const spills = calculatedWorkbook(sheets, state.functions).spills.map((areas) =>
-    areas.map(({ area }) => area).filter((area) => area.bottom > area.top || area.right > area.left),
+  const ids = { from: source.tracked.id, to: target.tracked.id };
+  const conflict = moveConflict(
+    state,
+    [
+      { id: ids.from, area: plan.area },
+      { id: ids.to, area: destinationOf(plan) },
+    ],
+    edit,
   );
-  const after = withBlockMoved(sheets, plan, spills);
+  if (conflict !== null) return [conflict];
+  const after = withBlockMoved(sheets, plan, multiCellSpills(state));
   if (typeof after === "string") return [after];
   adopt(state, state.sheets, after);
-  recordMove(state, plan, { from: source.tracked.id, to: target.tracked.id }, edit);
+  recordEmptied(state, plan, ids, sheets[plan.from]);
+  recordMove(state, plan, ids, edit);
   state.changes.push(`moved ${areaName(source.area, "")} to ${areaName({ ...destinationOf(plan), sheet: target.tracked.sheet.name }, "")}`);
   return [];
 }

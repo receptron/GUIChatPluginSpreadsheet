@@ -228,6 +228,30 @@ describe("move through applyWorkbookEdits", () => {
     );
   });
 
+  it("refuses a later write to a blank cell the move replaced", () => {
+    const sheets: SpreadsheetSheet[] = [{ name: "S", data: [[1, null]] }];
+    assert.match(
+      String(
+        applied(sheets, [
+          { op: "move", range: "S!A1:B1", to: "S!B1" },
+          { op: "set", cell: "S!C1", v: 9 },
+        ]),
+      ),
+      /edits 1 and 2 conflict/,
+    );
+  });
+
+  it("reports the cells it emptied that held something, and those it filled, as cleared and written", () => {
+    const read = readEdits([{ op: "move", range: "S!A1:C1", to: "S!B1" }]);
+    const outcome = applyWorkbookEdits([{ name: "S", data: [[1, { v: null, s: { bold: true } }, null]] }], read.requests);
+    assert.ok(outcome.ok);
+    assert.deepEqual(outcome.cleared, [{ sheet: "S", row: 0, col: 0 }]);
+    assert.deepEqual(outcome.written, [
+      { sheet: "S", row: 0, col: 1 },
+      { sheet: "S", row: 0, col: 2 },
+    ]);
+  });
+
   it("refuses a sheet or range that is not there", () => {
     assert.match(String(applied(book(), [{ op: "move", range: "Nope!A1", to: "Data!D1" }])), /no sheet named "Nope"/);
     assert.match(String(applied(book(), [{ op: "move", range: "Data!A1", to: "nowhere" }])), /"nowhere" is not a cell or range/);
