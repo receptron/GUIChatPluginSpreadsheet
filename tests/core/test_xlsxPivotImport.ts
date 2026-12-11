@@ -196,6 +196,51 @@ describe("opening files with pivot tables", () => {
   });
 });
 
+describe("withImportedPivots source sheet", () => {
+  const RELATIONSHIPS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  const packageOver = (sheet: string): Record<string, string> => ({
+    "xl/workbook.xml": '<workbook><sheets><sheet name="Data" sheetId="1" r:id="rId1"/><sheet name="P" sheetId="2" r:id="rId2"/></sheets></workbook>',
+    "xl/_rels/workbook.xml.rels": `<Relationships><Relationship Id="rId1" Type="${RELATIONSHIPS}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${RELATIONSHIPS}/worksheet" Target="worksheets/sheet2.xml"/></Relationships>`,
+    "xl/worksheets/_rels/sheet2.xml.rels": `<Relationships><Relationship Id="rId1" Type="${RELATIONSHIPS}/pivotTable" Target="../pivotTables/pivotTable1.xml"/></Relationships>`,
+    "xl/pivotTables/_rels/pivotTable1.xml.rels": `<Relationships><Relationship Id="rId1" Type="${RELATIONSHIPS}/pivotCacheDefinition" Target="../pivotCache/pivotCacheDefinition1.xml"/></Relationships>`,
+    "xl/pivotTables/pivotTable1.xml": `<pivotTableDefinition name="P1" cacheId="1"><location ref="B6:D9" firstHeaderRow="1"/>${FIELDS(YEARS(""))}${ROWS}${DATA}</pivotTableDefinition>`,
+    "xl/pivotCache/pivotCacheDefinition1.xml": [
+      `<pivotCacheDefinition><cacheSource type="worksheet"><worksheetSource ref="A1:D5" sheet="${sheet}"/></cacheSource><cacheFields count="4">`,
+      '<cacheField name="Region"><sharedItems count="2"><s v="E"/><s v="W"/></sharedItems></cacheField>',
+      '<cacheField name="Year"><sharedItems count="2"><n v="2024"/><n v="2025"/></sharedItems></cacheField>',
+      '<cacheField name="Sales"><sharedItems/></cacheField><cacheField name="Ok"><sharedItems/></cacheField>',
+      "</cacheFields></pivotCacheDefinition>",
+    ].join(""),
+  });
+  const opened = (sheet: string) => {
+    const parts = packageOver(sheet);
+    return withImportedPivots(
+      [
+        { name: "Data", data: [] },
+        { name: "P", data: [] },
+      ],
+      (part) => parts[part] ?? "",
+    );
+  };
+
+  it("reads a source sheet named in another case as the sheet Excel reads, spelled as the workbook names it", () => {
+    ["Data", "data", "DATA"].forEach((written) => {
+      const { sheets, report } = opened(written);
+      assert.deepEqual(report.notKept, [], written);
+      assert.equal(sheets[1]?.pivots?.[0]?.source, "Data!A1:D5", written);
+    });
+  });
+
+  it("names a pivot whose source sheet is not opened", () => {
+    const { sheets, report } = opened("Other");
+    assert.equal(sheets[1]?.pivots, undefined);
+    assert.deepEqual(
+      report.notKept.map(({ reason }) => reason),
+      ["its source is no range or table on an opened sheet"],
+    );
+  });
+});
+
 describe("withImportedPivots past the limit", () => {
   it("reads no pivot part past a sheet's limit, and names each by its part", () => {
     const count = MAX_XLSX_PIVOTS + 2;

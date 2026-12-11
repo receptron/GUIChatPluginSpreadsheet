@@ -5,6 +5,7 @@
 import { readPivotTables } from "../engine/pivotTables";
 import { indexToColumn } from "../engine/parser";
 import { quotedSheetName } from "../engine/sheetNameQuoting";
+import { sheetNameMatching } from "../engine/sheetNames";
 import { parseRange } from "./rangeValues";
 import { worksheetParts } from "./xlsxDataTableImport";
 import { pivotCacheOf, pivotTablePartOf, type PivotCache } from "./xlsxPivotParts";
@@ -43,10 +44,12 @@ function tableSources(sheetParts: ReadonlyMap<string, string>, partText: (part: 
   );
 }
 
-/** The range a cache reads, on a sheet of `sheets`, or its table's; "" for another source. */
+/** The range a cache reads, on the sheet of `sheets` it names (without case, as Excel reads a sheet name), or its
+ *  table's; "" for another source. */
 function cacheSource(cache: PivotCache, sheets: readonly string[], tables: ReadonlyMap<string, string>): string {
-  if (cache.ref !== "" && sheets.includes(cache.sheet)) return `${quotedSheetName(cache.sheet)}!${cache.ref.replaceAll("$", "")}`;
-  return cache.ref === "" ? (tables.get(cache.name.toUpperCase()) ?? "") : "";
+  if (cache.ref === "") return tables.get(cache.name.toUpperCase()) ?? "";
+  const sheet = sheetNameMatching(sheets, cache.sheet);
+  return sheet === null ? "" : `${quotedSheetName(sheet)}!${cache.ref.replaceAll("$", "")}`;
 }
 
 /** One pivot table part of a sheet, read, or why it is not kept. */
