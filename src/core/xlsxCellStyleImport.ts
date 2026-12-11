@@ -8,7 +8,7 @@ import { elementsOf } from "./xmlElements";
 import { plainXmlMarkup } from "./xmlLexical";
 import { stylesPart, writtenRows, type WrittenRow } from "./xlsxProtectionImport";
 import { cellFormats, changesDefaultFont, type ImportedFormat, type StyleLoss } from "./xlsxStyleImport";
-import { MAX_XLSX_CELLS } from "./xlsxWorkbook";
+import { IMPORT_LIMITS } from "./importCellBudget";
 import type { CellStyle } from "./cellStyle";
 import type { SpreadsheetSheet, StorableCell } from "./types";
 
@@ -86,7 +86,8 @@ const widestRow = (data: SpreadsheetSheet["data"]): number => data.reduce((most,
 function placesAll(data: SpreadsheetSheet["data"], cells: readonly StyledCell[], cutShort: boolean): boolean {
   if (cutShort) return false;
   const width = cells.reduce((most, cell) => Math.max(most, cell.col + 1), widestRow(data));
-  return rowsTaking(cells, data.length) * width <= MAX_XLSX_CELLS;
+  const rows = rowsTaking(cells, data.length);
+  return rows <= IMPORT_LIMITS.rows && rows * width <= IMPORT_LIMITS.cells;
 }
 
 /** `row` with `style` on its cell `col`, blanks added before it as needed. */

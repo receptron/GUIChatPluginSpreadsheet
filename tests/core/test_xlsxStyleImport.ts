@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { cellFormats, changesDefaultFont, MAX_STYLE_ENTRIES } from "../../src/core/xlsxStyleImport.js";
 import { withImportedStyles } from "../../src/core/xlsxCellStyleImport.js";
 import { xlsxStyleNote } from "../../src/core/xlsxStyleNote.js";
-import { MAX_XLSX_CELLS } from "../../src/core/xlsxWorkbook.js";
+import { MAX_IMPORTED_CELLS, MAX_IMPORTED_ROWS } from "../../src/core/importCellBudget.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 
 const PLAIN_FONT = '<font><sz val="11"/><color theme="1"/><name val="Calibri"/></font>';
@@ -216,10 +216,18 @@ describe("withImportedStyles", () => {
   });
 
   it("leaves out styled blanks past the cells a sheet loads, and past the rows a cut sheet kept", () => {
-    const far = `<row r="${MAX_XLSX_CELLS}"><c r="B${MAX_XLSX_CELLS}" s="1"/></row>`;
+    const far = `<row r="${MAX_IMPORTED_CELLS}"><c r="B${MAX_IMPORTED_CELLS}" s="1"/></row>`;
     const wide = opened(sheetXml(`<row r="1"><c r="A1" s="1"/></row>${far}`), [["a"]]);
     assert.deepEqual(wide.sheets[0]?.data, [[{ v: "a", s: { bold: true } }]]);
     assert.deepEqual(wide.report.blanksLeftOut, ["S"]);
+    const long = opened(sheetXml(`<row r="1"><c r="A1" s="1"/></row><row r="${MAX_IMPORTED_ROWS + 1}"><c r="A${MAX_IMPORTED_ROWS + 1}" s="1"/></row>`), [
+      ["a"],
+    ]);
+    assert.deepEqual(long.sheets[0]?.data, [[{ v: "a", s: { bold: true } }]]);
+    assert.deepEqual(long.report.blanksLeftOut, ["S"]);
+    const last = opened(sheetXml(`<row r="${MAX_IMPORTED_ROWS}"><c r="A${MAX_IMPORTED_ROWS}" s="1"/></row>`), [["a"]]);
+    assert.equal(last.sheets[0]?.data.length, MAX_IMPORTED_ROWS);
+    assert.deepEqual(last.report.blanksLeftOut, []);
     const cut = opened(sheetXml('<row r="1"><c r="A1" s="1"/><c r="B1" s="1"/></row><row r="5"><c r="A5" s="1"/></row>'), [["a"]], true);
     assert.deepEqual(cut.sheets[0]?.data, [[{ v: "a", s: { bold: true } }]]);
     assert.deepEqual(cut.report.blanksLeftOut, ["S"]);
