@@ -5,7 +5,7 @@
 import { MONTH_NAMES_FULL, MONTH_NAMES_SHORT } from "../engine/date-utils";
 import { civilFromSerial } from "../engine/serialCalendar";
 import { inLetterCase, letterCaseOf, type LetterCase } from "./letterCase";
-import { unmetered, type WorkMeter } from "../core/workMeter";
+import { unmetered, type WorkMeter } from "../engine/workMeter";
 
 const RUNS = /\d+|[A-Za-z]+|[^\dA-Za-z]+/g;
 const DIGITS = /^\d+$/;
