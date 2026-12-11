@@ -70,7 +70,8 @@ def total_rows(table):
         if hit is None and found:
             above = [i for i in range(index) if i not in found]
             grand = summed_columns(table, index, above)
-            hit = (above, True, grand) if grand is not None else None
+            skips_totals = bool(above) and any(above[0] < f < above[-1] for f in found)
+            hit = (above, skips_totals, grand) if grand is not None else None
         if hit is None:
             continue
         found.append(index)

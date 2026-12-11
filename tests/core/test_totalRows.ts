@@ -116,6 +116,18 @@ describe("a total row", () => {
     assert.match(found(rows).join(), /row 8 \("Total"\) is the sum of rows 2 to 6 less the total rows among them in column B/);
   });
 
+  it("does not speak of total rows left out when none lie among the rows summed", () => {
+    assert.match(
+      found([
+        ["x", 1],
+        ["y", 2],
+        ["Subtotal", 3],
+        ["Total", 3],
+      ]).join(),
+      /row 5 \("Total"\) is the sum of rows 2 to 3 in column B$/,
+    );
+  });
+
   it("names the first few and counts the rest", () => {
     const rows = Array.from({ length: ERROR_SAMPLES + 2 }, (): Cell[][] => [
       ["x", 1],

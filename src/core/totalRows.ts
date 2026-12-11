@@ -19,7 +19,7 @@ export interface TotalRow {
   label: string | null;
   /** The data rows summed, as sheet rows from 0. */
   summed: number[];
-  /** Whether total rows found above it were left out of the rows summed (a grand total over subtotals). */
+  /** Whether total rows lie among the rows summed and were left out of the sum (a grand total over subtotals). */
   overTotals: boolean;
   cols: number[];
 }
@@ -104,7 +104,8 @@ function totalAt(table: TotalRowsTable, index: number, found: readonly number[])
   if (found.length === 0) return null;
   const allAbove = indicesFrom(0, index).filter((each) => !found.includes(each));
   const grand = summedColumns(table, index, allAbove);
-  return grand === null ? null : { summed: allAbove, overTotals: true, cols: grand };
+  const skipsTotals = found.some((each) => each > (allAbove[0] ?? index) && each < (allAbove.at(-1) ?? -1));
+  return grand === null ? null : { summed: allAbove, overTotals: skipsTotals, cols: grand };
 }
 
 /** The total rows inside a table's data, top to bottom. */
