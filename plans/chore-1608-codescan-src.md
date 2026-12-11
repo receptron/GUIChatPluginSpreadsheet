@@ -91,7 +91,10 @@ Proof: each changed exported function (`unlockedRanges`, `overlaid`, `between`, 
 against new over generated inputs and the answers compared whole; each changed site is broken in turn to
 confirm the comparison notices. The renames are checked by emitted JavaScript differing only in the name.
 
-## Later PRs
+## Left whole: the god files
 
-God files (`View.vue`, `calculator.ts`, `workbookEdits.ts`, `definition.ts`) are split only where the split can
-be shown to preserve behaviour; any left whole is costed in that PR.
+`calculator.ts` is almost all `openSheet`, one closure over the calculation's shared state; moving it out
+needs its options type and date-order helper in a third module and the published barrel re-checked, which
+is its own change. `definition.ts` is the tool schema literal plus the frozen `SYSTEM_PROMPT` (#1274).
+`workbookEdits.ts` and `View.vue` were split before; what is left is wiring, which would move with its
+behaviour argued rather than proved. Each is costed in PR 3.
