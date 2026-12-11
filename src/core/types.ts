@@ -90,6 +90,8 @@ export interface CsvSource {
   naValues?: string[];
   skipRows?: number;
   header?: number | null;
+  comment?: string | null;
+  skipFooter?: number;
 }
 
 /** A sheet a tool call fills from CSV; its `data` is built from the rows before anything reads it. */
@@ -161,6 +163,8 @@ export interface SpreadsheetArgs {
   insights?: boolean | string[];
   /** The workbook's locale and date order (workbookSettings.ts); a field null removes it. */
   settings?: { locale?: string | null; dateOrder?: string | null };
+  /** Files to write once the workbook is made or edited: an .xlsx of the whole workbook, or a .csv of one sheet. */
+  export?: { file: string; sheet?: string }[];
 }
 
 /** The distributions a simulation input may be drawn from. */
@@ -176,6 +180,8 @@ export type SpreadsheetEdit =
   | { op: "setRows"; cell: string; rows: SpreadsheetEditCell[][] }
   | { op: "clear"; range: string }
   | { op: "fill"; from: string; range: string }
+  /** Each formula of `range`, and each cell an answer spills into, replaced by the value it calculates to (Paste Special > Values). */
+  | { op: "pasteValues"; range: string }
   /** Rows of `range` reordered by each level of `by` in turn; a column letter of the range, ascending unless `descending`. */
   | { op: "sort"; range: string; by: { column: string; descending?: boolean }[] }
   | { op: "appendRows"; sheet: string; rows: SpreadsheetEditCell[][] }
