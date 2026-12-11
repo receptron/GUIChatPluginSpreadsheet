@@ -177,6 +177,23 @@ const wholeColumns = (rows: number): BenchSheet[] => [
   },
 ];
 
+/** Running totals, a running count of each key, and its first match, each over the rows from the first to its own. */
+const expandingRanges = (rows: number): BenchSheet[] => [
+  {
+    name: "E",
+    data: rowNumbers(rows).map((r) => [
+      `g${r % KEY_GROUPS}`,
+      (r * VALUE_STEP) % VALUE_MODULUS,
+      formula(`=SUM(B$1:B${r})`),
+      formula(`=COUNTIF(A$1:A${r},A${r})`),
+      formula(`=MATCH(A${r},A$1:A${r},0)`),
+    ]),
+  },
+];
+
+/** Each row's share of its column's total, which reads the whole column on every row. */
+const columnShares = (rows: number): BenchSheet[] => [{ name: "Sh", data: rowNumbers(rows).map((r) => [r, formula(`=A${r}/SUM(A:A)`)]) }];
+
 const SHAPES: Record<string, (rows: number) => BenchSheet[]> = {
   columnFormulas,
   lookups,
@@ -190,6 +207,8 @@ const SHAPES: Record<string, (rows: number) => BenchSheet[]> = {
   fractionalExpressions,
   filteredColumns,
   wholeColumns,
+  expandingRanges,
+  columnShares,
 };
 
 const elapsed_ms = async (run: () => unknown): Promise<string> => {
