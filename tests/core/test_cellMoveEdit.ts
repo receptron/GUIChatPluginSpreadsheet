@@ -53,6 +53,8 @@ describe("withReferencesMoved", () => {
     assert.equal(moved("=SUM(A1:B2)"), "=SUM(D1:E2)");
     assert.equal(moved("=SUM($A1 : B$2)"), "=SUM($D1 : E$2)");
     assert.equal(moved("=Data!A1"), "=Data!D1");
+    assert.equal(moved("=B2:A1"), "=E2:D1");
+    assert.equal(moved("=SUM(B$2:$A1)"), "=SUM(E$2:$D1)");
   });
 
   it("names the sheet a reference lands on when it is not the formula's", () => {
