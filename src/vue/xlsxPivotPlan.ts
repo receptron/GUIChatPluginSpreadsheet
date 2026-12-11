@@ -109,6 +109,14 @@ function sourceBounds(source: string): Bounds | null {
   return { top, bottom, left: Math.min(bounds.startCol, bounds.endCol), right: Math.max(bounds.startCol, bounds.endCol) };
 }
 
+/** `bounds` cut to the rows `grid` holds and the columns its widest row among them reaches; null when nothing is left. */
+function withinGrid(grid: Grid, bounds: Bounds): Bounds | null {
+  const bottom = Math.min(bounds.bottom, grid.length - 1);
+  const width = grid.slice(bounds.top, bottom + 1).reduce((widest, row) => Math.max(widest, row.length), 0);
+  const right = Math.min(bounds.right, width - 1);
+  return bottom < bounds.top || right < bounds.left ? null : { ...bounds, bottom, right };
+}
+
 const refOf = (bounds: Bounds): string => `${indexToColumn(bounds.left)}${bounds.top + 1}:${indexToColumn(bounds.right)}${bounds.bottom + 1}`;
 
 /** The table the pivot drew under its filters: its spill below the filter rows and the blank row. */
@@ -146,8 +154,8 @@ function fieldsOf(grid: Grid, bounds: Bounds, header: readonly string[], placed:
 /** `pivot` as an Excel pivot table over `grid` (its source sheet's values) on `sourceSheet`; null when it cannot be one. */
 export function pivotPlan(pivot: PivotTable, sourceSheet: string, grid: Grid, spills: readonly SpillArea[]): PivotPlan | null {
   const whole = sourceBounds(pivot.source);
-  const loaded = whole === null ? null : { ...whole, bottom: Math.min(whole.bottom, grid.length - 1) };
-  const bounds = loaded === null || loaded.bottom < loaded.top ? null : trimmed(grid, loaded);
+  const loaded = whole === null ? null : withinGrid(grid, whole);
+  const bounds = loaded === null ? null : trimmed(grid, loaded);
   const location = tableLocation(pivot, spills);
   if (!isDescribable(pivot) || bounds === null || location === null) return null;
   const header = headerOf(grid, bounds);

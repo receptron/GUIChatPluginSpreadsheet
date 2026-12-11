@@ -6,6 +6,7 @@ import { attributesOf } from "./xlsxDataTableImport";
 import { odsDateSerial } from "./odsDate";
 import { elementsOf } from "./xmlElements";
 import { plainXmlMarkup } from "./xmlLexical";
+import { decodedCharacters } from "./xmlCodedCharacters";
 
 /** The most fields, and shared items of one field, read from a cache; the most fields one pivot axis lists. */
 export const MAX_PIVOT_FIELDS = 1_000;
@@ -63,7 +64,7 @@ function dateItemOf(value: string): PivotCacheItem {
 }
 
 const CELL_ITEM_TAGS: Readonly<Record<string, (value: string) => PivotCacheItem>> = {
-  s: (value) => value,
+  s: decodedCharacters,
   n: (value) => Number(value),
   b: (value) => value === "1" || value === "true",
   d: dateItemOf,
@@ -87,7 +88,7 @@ function cacheFieldOf(attributes: string, content: string): PivotCacheField {
   const read = attributesOf(attributes);
   const shared = elementsOf(content, "sharedItems")[0]?.content ?? "";
   const grouped = elementsOf(content, "fieldGroup").length > 0;
-  return { name: read.get("name") ?? "", items: sharedItemsOf(shared), calculated: read.has("formula"), grouped };
+  return { name: decodedCharacters(read.get("name") ?? ""), items: sharedItemsOf(shared), calculated: read.has("formula"), grouped };
 }
 
 /** A pivot cache definition's source and fields. */

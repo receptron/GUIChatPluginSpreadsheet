@@ -124,7 +124,7 @@ function dataFieldsXml(plan: PivotPlan): string {
 export function pivotTableXml(plan: PivotPlan, number: number, cacheId: number): string {
   const columns = plan.data.length > 1 ? [...plan.columns, VALUES_FIELD] : plan.columns;
   const pages = plan.pages.length === 0 ? "" : ` rowPageCount="${plan.pages.length}" colPageCount="1"`;
-  const location = `<location ref="${plan.location}" firstHeaderRow="1" firstDataRow="${columns.length + 1}" firstDataCol="${plan.rows.length}"${pages}/>`;
+  const location = `<location ref="${plan.location}" firstHeaderRow="1" firstDataRow="${columns.length + 1}" firstDataCol="${Math.min(plan.rows.length, 1)}"${pages}/>`;
   const root = `<pivotTableDefinition xmlns="${MAIN}" name="PivotTable${number}" cacheId="${cacheId}" dataCaption="Values" ${VERSIONS.replace("refreshedVersion", "updatedVersion")} useAutoFormatting="1" itemPrintTitles="1" indent="0" outline="1" outlineData="1">`;
   const style =
     '<pivotTableStyleInfo name="PivotStyleLight16" showRowHeaders="1" showColHeaders="1" showRowStripes="0" showColStripes="0" showLastColumn="1"/>';

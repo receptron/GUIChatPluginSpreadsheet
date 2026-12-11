@@ -57,6 +57,12 @@ describe("pivotPlan", () => {
     const partly = pivotPlan(pivotOf({ filters: [{ field: "Year", items: [2023, 2025] }] }), "Data", GRID, SPILL);
     assert.deepEqual(partly?.pages, [{ field: 1, kept: [1] }]);
   });
+
+  it("reads a source past the sheet's last column only as far as its data reaches", () => {
+    const plan = pivotPlan(pivotOf({ source: "Data!A1:XFD1048576" }), "Data", GRID, SPILL);
+    assert.equal(plan?.sourceRef, "B2:D5");
+    assert.equal(pivotPlan(pivotOf({ source: "Data!Z1:XFD9" }), "Data", GRID, SPILL), null);
+  });
 });
 
 const PLAN: PivotPlan = {
@@ -104,6 +110,11 @@ describe("the pivot parts written", () => {
     assert.equal(firstDataRow({ ...PLAN, columns: [], data: [sum] }), "1");
     assert.equal(firstDataRow(PLAN), "2");
     assert.equal(firstDataRow({ ...PLAN, columns: [1] }), "3");
+  });
+
+  it("puts every row field in one label column, as the compact layout it declares does", () => {
+    const firstDataCol = (rows: number[]): string | undefined => /firstDataCol="(\d+)"/.exec(pivotTableXml({ ...PLAN, rows }, 1, 1))?.[1];
+    assert.deepEqual([firstDataCol([]), firstDataCol([0]), firstDataCol([0, 1])], ["0", "1", "1"]);
   });
 
   it("adds the parts, relationships, caches and content types, and nothing without a pivot", () => {
@@ -159,5 +170,7 @@ describe("a pivot's parts with characters XML cannot hold", () => {
     const xmlInvalid = [...parts].filter((char) => char.charCodeAt(0) < SPACE && !XML_CONTROLS_ALLOWED.has(char));
     assert.deepEqual(xmlInvalid, []);
     ["A_x0001_B", "x_x0002_y", "Da_x0003_ta"].forEach((written) => assert.ok(parts.includes(written), written));
+    const cache = pivotCacheOf(cacheDefinitionXml(plan));
+    assert.deepEqual([cache.fields[0]?.name, cache.fields[0]?.items], ["A\u0001B", ["x\u0002y", "z"]]);
   });
 });
