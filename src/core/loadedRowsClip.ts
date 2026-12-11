@@ -1,20 +1,26 @@
 // What an opened sheet cut at the rows it loaded (importCellBudget.ts) keeps of what reaches past them: an array
-// formula's or a data table's range is cut at the last loaded row, and a row entry (a height, a hidden row) past them
-// is left out. Uncut, the engine would spill an array formula or a data table into rows the cut left out. Pure.
+// formula's, a data table's or an Excel table's range is cut at the last loaded row, a row entry (a height, a hidden
+// row) past them is left out, and frozen rows stop there. Uncut, the engine would spill an array formula or a data
+// table into rows the cut left out. Merges are cut where the cells are read (xlsxMerges.ts). Pure.
 
 import { parseRangeBounds } from "../engine/formulaRefs";
 import { isRecord } from "../engine/guards";
 import { indexToColumn } from "../engine/parser";
+import { EXCEL_ROWS } from "../engine/excelGrid";
+import type { TableSpec } from "../engine/tables";
 import type { SpreadsheetSheet } from "./types";
 
-/** A data table's least rows: its formula row and one result row. */
+/** A data table's least rows: its formula row and one result row; an Excel table's: its header and one data row. */
 const DATA_TABLE_LEAST_ROWS = 2;
+const EXCEL_TABLE_LEAST_ROWS = 2;
 
-/** `range` cut to the rows 1 to `loadedRows`; null when fewer than `leastRows` of its rows are left. A range that is
- *  not an A1 range is left as it is. */
+/** `range` cut to the rows 1 to `loadedRows`; null when fewer than `leastRows` of its rows are left, or when its rows
+ *  are off Excel's grid. A range that is not an A1 range is left as it is. */
 export function clippedRange(range: string, loadedRows: number, leastRows = 1): string | null {
   const bounds = parseRangeBounds(range);
-  if (bounds === null || bounds.endRow <= loadedRows) return range;
+  if (bounds === null) return range;
+  if (bounds.startRow < 1 || bounds.endRow > EXCEL_ROWS || bounds.startRow > bounds.endRow) return null;
+  if (bounds.endRow <= loadedRows) return range;
   if (loadedRows - bounds.startRow + 1 < leastRows) return null;
   return `${bounds.sheetPrefix}${indexToColumn(bounds.startCol)}${bounds.startRow}:${indexToColumn(bounds.endCol)}${loadedRows}`;
 }
@@ -24,6 +30,19 @@ function clippedTable(table: unknown, loadedRows: number): unknown[] {
   if (!isRecord(table) || typeof table["range"] !== "string") return [table];
   const range = clippedRange(table["range"], loadedRows, DATA_TABLE_LEAST_ROWS);
   return range === null ? [] : [{ ...table, range }];
+}
+
+/** An Excel table cut at the last loaded row, its totals row gone with the rows cut; none when no data row is left. */
+function clippedExcelTable(table: TableSpec, loadedRows: number): TableSpec[] {
+  const range = clippedRange(table.range, loadedRows, EXCEL_TABLE_LEAST_ROWS);
+  if (range === null) return [];
+  return range === table.range ? [table] : [{ name: table.name, range }];
+}
+
+/** Frozen rows stopped at the last loaded row; anything else is left as it is. */
+function clippedFreeze(freeze: unknown, loadedRows: number): unknown {
+  if (!isRecord(freeze) || typeof freeze["rows"] !== "number" || freeze["rows"] <= loadedRows) return freeze;
+  return { ...freeze, rows: loadedRows };
 }
 
 const ROW_SPAN = /^(\d+)(?::(\d+))?$/;
@@ -45,17 +64,21 @@ function clippedList(value: unknown, clip: (item: unknown) => unknown[]): unknow
   return kept.length === 0 ? undefined : kept;
 }
 
-/** `sheet` as its first `loadedRows` rows keep it: its array formulas, data tables and row entries cut there. */
+/** `sheet` as its first `loadedRows` rows keep it: its array formulas, data tables, Excel tables, row entries and
+ *  frozen rows cut there. */
 export function withinLoadedRows(sheet: SpreadsheetSheet, loadedRows: number): SpreadsheetSheet {
-  const { arrayFormulas, dataTables, rows, ...rest } = sheet;
+  const { arrayFormulas, dataTables, tables, rows, freeze, ...rest } = sheet;
   const arrays = arrayFormulas?.flatMap((range) => clippedRange(range, loadedRows) ?? []) ?? [];
-  const tables = clippedList(dataTables, (table) => clippedTable(table, loadedRows));
+  const dataTablesKept = clippedList(dataTables, (table) => clippedTable(table, loadedRows));
+  const tablesKept = tables?.flatMap((table) => clippedExcelTable(table, loadedRows)) ?? [];
   const entries = clippedList(rows, (entry) => clippedRowEntry(entry, loadedRows));
   return {
     ...rest,
     ...(arrays.length === 0 ? {} : { arrayFormulas: arrays }),
-    ...(tables === undefined ? {} : { dataTables: tables }),
+    ...(dataTablesKept === undefined ? {} : { dataTables: dataTablesKept }),
+    ...(tablesKept.length === 0 ? {} : { tables: tablesKept }),
     ...(entries === undefined ? {} : { rows: entries }),
+    ...(freeze === undefined ? {} : { freeze: clippedFreeze(freeze, loadedRows) }),
   };
 }
 

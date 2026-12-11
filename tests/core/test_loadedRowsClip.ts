@@ -1,4 +1,4 @@
-// A cut sheet's array formulas, data tables and row entries kept to the rows it loaded (loadedRowsClip.ts), checked
+// A cut sheet's array formulas, data tables, Excel tables, row entries and frozen rows kept to the rows it loaded (loadedRowsClip.ts), checked
 // by hand, over generated ranges, and through a file whose array formula crosses the cut. Rerun the generated cases
 // with LOADED_ROWS_SEED=<seed>.
 
@@ -31,6 +31,10 @@ describe("clippedRange", () => {
     assert.equal(clippedRange("A10:B12", 10, 2), null);
     assert.equal(clippedRange("A9:B12", 10, 2), "A9:B10");
     assert.deepEqual(
+      ["A0:A300000", "A0:A5", "A1:A1048577"].map((range) => clippedRange(range, 10)),
+      [null, null, null],
+    );
+    assert.deepEqual(
       ["", "A1:", "Sheet!", "Rate"].map((range) => clippedRange(range, 10)),
       ["", "A1:", "Sheet!", "Rate"],
     );
@@ -55,6 +59,31 @@ describe("withinLoadedRows", () => {
       rows: [{ row: "2", height: 30 }, { row: "8:10", hidden: true }, { row: "10", hidden: true }, { row: 3 }],
       merges: ["A20:B21"],
     });
+  });
+
+  it("cuts Excel tables at the loaded rows, a cut one losing its totals row, and stops frozen rows there", () => {
+    const sheet = {
+      name: "S",
+      data: [],
+      tables: [
+        { name: "Whole", range: "A1:B10", totalsRow: true },
+        { name: "Long", range: "C1:D300000", totalsRow: true },
+        { name: "Header", range: "E10:F12" },
+        { name: "Past", range: "G11:H12" },
+      ],
+      freeze: { rows: 300000, columns: 2 },
+    };
+    assert.deepEqual(withinLoadedRows(sheet, 10), {
+      name: "S",
+      data: [],
+      tables: [
+        { name: "Whole", range: "A1:B10", totalsRow: true },
+        { name: "Long", range: "C1:D10" },
+      ],
+      freeze: { rows: 10, columns: 2 },
+    });
+    assert.deepEqual(withinLoadedRows({ name: "S", data: [], freeze: { rows: 3, columns: 0 } }, 10).freeze, { rows: 3, columns: 0 });
+    assert.equal(withinLoadedRows({ name: "S", data: [], freeze: "odd" }, 10).freeze, "odd");
   });
 
   it("leaves out a field nothing is left of, and keeps a field that is not a list as it is", () => {
