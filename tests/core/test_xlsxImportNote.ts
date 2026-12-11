@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { xlsxImportNote } from "../../src/core/xlsxImportNote.js";
-import { MAX_XLSX_CELLS, type ImportedSheetReport, type WorkbookImportReport } from "../../src/core/xlsxWorkbook.js";
+import { type ImportedSheetReport, type WorkbookImportReport } from "../../src/core/xlsxWorkbook.js";
 
 const sheet = (name: string, extra: Partial<ImportedSheetReport> = {}): ImportedSheetReport => ({
   name,
@@ -51,7 +51,7 @@ describe("xlsxImportNote: the reply about an opened workbook", () => {
     );
     [
       `Sheets hidden in Excel are shown here: "Big".`,
-      `Only the first 10 of the 900 rows of sheet "Big" were loaded: a sheet takes at most ${MAX_XLSX_CELLS} cells from a workbook.`,
+      `Only the first 10 of the 900 rows of sheet "Big" were loaded: a sheet takes at most 1,000,000 cells and 250,000 rows from a workbook.`,
       `Chart sheets and other sheets without cells were left out: "Chart1".`,
       `1 formula reading other workbooks, 2 formulas using Excel tables' structured references, 3 formulas using defined names ("rate") could not be kept as formulas here`,
       `The workbook's defined names are not kept: "Unused".`,

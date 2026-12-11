@@ -1,4 +1,4 @@
-# One measured cell budget for CSV and xlsx sheets (#1527)
+# One measured import budget for CSV and xlsx sheets (#1527)
 
 Part of #1522.
 
@@ -21,15 +21,20 @@ Part of #1522.
 
 ## Decision
 
-- `MAX_IMPORTED_CELLS = 1_000_000` in `src/core/importCellBudget.ts`, used by CSV and xlsx (and so by .ods, whose file
-  limit is the same million, decided earlier). It is about Excel's row count, a tenth of Google Sheets' cell limit, and
-  the measured worst shape (one column of a million rows) stays within a couple of GB and seconds per call.
+- `IMPORT_LIMITS` in `src/core/importCellBudget.ts`: at most `MAX_IMPORTED_CELLS` (1,000,000) cells and
+  `MAX_IMPORTED_ROWS` (250,000) rows per sheet, for CSV and xlsx (and so .ods, whose file limit is the same million,
+  decided earlier). Rows are bounded apart because cost follows rows: Chromium dropped the page laying out the View's
+  table for a million one-cell rows, and a workbook with one far-away cell (`A1048576`) would otherwise load a
+  million empty rows. A million cells is about Excel's row count and a tenth of Google Sheets' cell limit.
+- Every shape loads at least as many rows as before (the old limit kept at most 100,000 one-cell rows).
 - Inline `sheets[].data` stays uncapped as before.
 - Paste in the View keeps its own limit at the old value, so the View's behaviour does not change.
-- The reply already says when a sheet was cut and at which limit; that wording is unchanged.
+- The reply names both limits when a sheet was cut ("a sheet takes at most 1,000,000 cells and 250,000 rows"), as do
+  the tool's descriptions of `csv` and `xlsx`.
 - `csvImportNote.ts` counts columns with a reduce instead of a spread.
 
 ## Tests
 
 - A CSV taller than the spread limit loads whole through `sheetsFromCsv` and names its columns.
-- The cut tests move with the constant (CSV, xlsx, the xlsx note), and the two limits are the one budget.
+- The cut tests move with the limits (CSV by cells and by rows, xlsx by cells and by rows, the notes), and
+  `keptRowCount` / `importLimitsText` are covered on their own.
