@@ -19,6 +19,8 @@ import { withImportedProtection } from "./xlsxProtectionImport";
 import { xlsxProtectionNote } from "./xlsxProtectionNote";
 import { withImportedAutoFilters } from "./xlsxAutoFilterImport";
 import { xlsxAutoFilterNote } from "./xlsxAutoFilterNote";
+import { withImportedPivots } from "./xlsxPivotImport";
+import { droppedAfterPivots, xlsxPivotNote } from "./xlsxPivotNote";
 import { withImportedSlicers } from "./xlsxSlicerImport";
 import { droppedAfterSlicers, xlsxSlicerNote } from "./xlsxSlicerNote";
 import { withoutReadCacheNames } from "./slicerCacheNames";
@@ -154,11 +156,12 @@ export async function openedWorkbook(request: unknown, artifacts: FileOps | null
   const laidOut = withImportedLayout(kept.sheets, partText);
   const filtered = withImportedAutoFilters(laidOut.sheets, partText);
   const sliced = withImportedSlicers(filtered.sheets, partText);
+  const pivoted = withImportedPivots(sliced.sheets, partText);
   const notes = [
     xlsxImportNote(
       file,
       withoutReadCacheNames(report, sliced.report),
-      droppedAfterSlicers(dropped, sliced.report),
+      droppedAfterPivots(droppedAfterSlicers(dropped, sliced.report), pivoted.report),
       imported.tables,
       formatOf(file) === ".xlsx",
     ),
@@ -167,8 +170,9 @@ export async function openedWorkbook(request: unknown, artifacts: FileOps | null
     xlsxProtectionNote(kept.report),
     xlsxAutoFilterNote(filtered.report),
     xlsxSlicerNote(sliced.report),
+    xlsxPivotNote(pivoted.report),
   ];
-  return { sheets: sliced.sheets, note: notes.join("") };
+  return { sheets: pivoted.sheets, note: notes.join("") };
 }
 
 /** The opened sheets followed by the sheets the call gave, or throws when a given sheet takes an opened one's name. */
