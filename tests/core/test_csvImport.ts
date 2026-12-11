@@ -3,11 +3,16 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_CSV_CELLS, MAX_CSV_MB, sheetsFromCsv } from "../../src/core/csvImport.js";
+import { MAX_CSV_MB, sheetsFromCsv } from "../../src/core/csvImport.js";
+import { MAX_IMPORTED_CELLS, MAX_IMPORTED_ROWS } from "../../src/core/importCellBudget.js";
 import { isArtifactsCsvPath } from "../../src/core/paths.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
+import { isRecord } from "../../src/engine/guards.js";
 import { hostContext, memoryFiles } from "./memoryFiles.js";
 
+/** More rows than `Math.max(...rows)` takes before the call stack overflows. */
+const TALL_ROWS = 200_000;
+const WIDE_COLUMNS = 10;
 const SALES = "Region,Units,Code\r\nEast,120,007\r\nWest,95,010\r\n";
 
 describe("sheetsFromCsv", () => {
@@ -49,13 +54,32 @@ describe("sheetsFromCsv", () => {
     assert.deepEqual(sheets, [plain, "junk", null]);
     assert.equal(note, "");
   });
+  it("loads a column taller than a spread of its rows into one call could take, and names its one column", async () => {
+    const rows = Array.from({ length: TALL_ROWS }, (_, index) => String(index)).join("\n");
+    const { sheets, note } = await sheetsFromCsv([{ name: "T", csv: { text: rows } }], null);
+    const [sheet] = sheets;
+    assert.equal(isRecord(sheet) && Array.isArray(sheet["data"]) ? sheet["data"].length : 0, TALL_ROWS);
+    assert.match(note, new RegExp(`${TALL_ROWS} rows, 1 columns`));
+    assert.doesNotMatch(note, /Only the first/);
+  });
+  it("loads no more rows than the row limit, and says so", async () => {
+    const rows = Array.from({ length: MAX_IMPORTED_ROWS + 1 }, (_, index) => String(index)).join("\n");
+    const { note } = await sheetsFromCsv([{ name: "R", csv: { text: rows } }], null);
+    assert.match(
+      note,
+      new RegExp(
+        `Only the first ${MAX_IMPORTED_ROWS} of its ${MAX_IMPORTED_ROWS + 1} rows were loaded: a sheet takes at most 1,000,000 cells and 250,000 rows from a CSV`,
+      ),
+    );
+  });
   it("says when the CSV was empty, cut short, or held an unclosed quote", async () => {
     const empty = await sheetsFromCsv([{ name: "E", csv: { text: "" } }], null);
     assert.deepEqual(empty.sheets, [{ name: "E", data: [[]] }]);
     assert.match(empty.note, /The CSV was empty/);
-    const rows = Array.from({ length: MAX_CSV_CELLS + 1 }, (_, index) => String(index)).join("\n");
+    const keptRows = MAX_IMPORTED_CELLS / WIDE_COLUMNS;
+    const rows = Array.from({ length: keptRows + 1 }, (_, index) => Array.from({ length: WIDE_COLUMNS }, () => String(index)).join(",")).join("\n");
     const cut = await sheetsFromCsv([{ name: "C", csv: { text: rows } }], null);
-    assert.match(cut.note, new RegExp(`Only the first ${MAX_CSV_CELLS} of its ${MAX_CSV_CELLS + 1} rows were loaded`));
+    assert.match(cut.note, new RegExp(`Only the first ${keptRows} of its ${keptRows + 1} rows were loaded`));
     const unclosed = await sheetsFromCsv([{ name: "Q", csv: { text: 'a\nb,"c\nd' } }], null);
     assert.match(unclosed.note, /A quote opened on line 2 is never closed/);
   });
