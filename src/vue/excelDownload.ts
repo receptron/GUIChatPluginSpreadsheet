@@ -231,6 +231,12 @@ function tableParts(workbook: XLSX.WorkBook, tables: readonly (readonly Table[])
   });
 }
 
+/** A SheetJS workbook as the bytes of an .xlsx file. */
+function writtenBytes(workbook: XLSX.WorkBook): Uint8Array {
+  const written: unknown = XLSX.write(workbook, { type: "array", bookType: "xlsx" });
+  return written instanceof ArrayBuffer ? new Uint8Array(written) : new Uint8Array();
+}
+
 /** `sheets` written as .xlsx bytes, each cell in its style and unlocked or not (xlsxStyles.ts), each sheet's conditional formats (xlsxConditionalFormats.ts), data validation (xlsxValidations.ts), data tables (xlsxDataTables.ts), scenarios (xlsxScenarios.ts), frozen panes (xlsxSheetLayout.ts), default rows (xlsxDefaultRow.ts), tables (xlsxTables.ts) and their slicers (xlsxSlicers.ts). */
 export function xlsxBytes(sheets: SpreadsheetSheet[], kept: DownloadOptions): Uint8Array {
   const { workbook, tables: excelTables, filters, pivots } = excelWorkbook(sheets, withFiltersShown(sheets, kept), true);
@@ -242,8 +248,7 @@ export function xlsxBytes(sheets: SpreadsheetSheet[], kept: DownloadOptions): Ui
     const blanks = styles[index]?.blanks;
     if (worksheet && blanks) workbook.Sheets[name] = withTableAnchors(withPlaceholders(worksheet, blanks), tables[index] ?? []);
   });
-  const written: unknown = XLSX.write(workbook, { type: "array", bookType: "xlsx" });
-  const bytes = written instanceof ArrayBuffer ? new Uint8Array(written) : new Uint8Array();
+  const bytes = writtenBytes(workbook);
   const layouts = sheets.map((sheet) => readSheetLayout(sheet).layout);
   const scenarios = sheets.map(scenariosOf);
   const iteration = workbookIterationSettings(sheets);
@@ -382,14 +387,17 @@ export const needsPatch = (sheets: SpreadsheetSheet[], options: DownloadOptions)
   workbookIterationSettings(sheets) !== null ||
   sheets.some((sheet, index) => filtersAt(options, index).length > 0 || (Array.isArray(sheet.pivots) && sheet.pivots.length > 0));
 
+/** `sheets` as the bytes of an .xlsx file: what the Excel button downloads, and what a call's `export` writes. */
+export function workbookFileBytes(sheets: SpreadsheetSheet[], options: DownloadOptions): Uint8Array {
+  // A workbook without styles, conditional formats, unlocked cells, iterative calculation, data tables, scenarios, frozen panes, data validation, tables or a filter is written by SheetJS alone, as it always was.
+  return needsPatch(sheets, options) ? xlsxBytes(sheets, options) : writtenBytes(workbookForExcel(sheets, options));
+}
+
 /** Download `sheets` as an .xlsx file named after `title` (spreadsheet.xlsx without one). */
 export function downloadWorkbook(sheets: SpreadsheetSheet[], title: string | undefined, options: DownloadOptions): void {
   if (!sheets || sheets.length === 0) return;
   try {
-    const filename = `${fileStem(title)}.xlsx`;
-    // A workbook without styles, conditional formats, unlocked cells, iterative calculation, data tables, scenarios, frozen panes, data validation, tables or a filter is written by SheetJS alone, as it always was.
-    if (needsPatch(sheets, options)) saveBytes(xlsxBytes(sheets, options), filename);
-    else XLSX.writeFile(workbookForExcel(sheets, options), filename);
+    saveBytes(workbookFileBytes(sheets, options), `${fileStem(title)}.xlsx`);
   } catch (error) {
     console.error("Failed to download Excel:", error);
     alert(`Failed to download Excel file: ${formatErrorMessage(error, "Unknown error")}`);

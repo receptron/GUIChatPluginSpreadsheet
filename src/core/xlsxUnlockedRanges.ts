@@ -3,7 +3,7 @@
 
 import { blockText } from "../engine/dataTables";
 import { indexToColumn } from "../engine/parser";
-import { unmetered, type WorkMeter } from "./workMeter";
+import { unmetered, type WorkMeter } from "../engine/workMeter";
 
 /** Columns `[first, last]`, 0-based and inclusive. */
 export type Run = readonly [number, number];

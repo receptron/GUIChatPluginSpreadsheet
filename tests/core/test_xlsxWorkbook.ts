@@ -1,10 +1,11 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_XLSX_CELLS, rowsWithin, workbookImport, type StoredXlsxWorkbook } from "../../src/core/xlsxWorkbook.js";
+import { rowsWithin, workbookImport, type StoredXlsxWorkbook } from "../../src/core/xlsxWorkbook.js";
 import { readBook, xlsxBytes } from "./xlsxBooks.js";
 import { withWorkbookMerges } from "../../src/core/mergedCells.js";
 import { toEngineSheet } from "../../src/core/engineSheets.js";
 import { calculateSheet } from "../../src/engine/index.js";
+import { MAX_IMPORTED_CELLS, MAX_IMPORTED_ROWS } from "../../src/core/importCellBudget.js";
 
 const book = (sheets: Record<string, Record<string, unknown>>, Workbook?: StoredXlsxWorkbook["Workbook"]): StoredXlsxWorkbook => ({
   SheetNames: Object.keys(sheets),
@@ -105,11 +106,11 @@ describe("workbookImport: a SheetJS workbook as sheets", () => {
 
   it("cuts a huge sheet to the rows that fit in the cell limit", () => {
     const COLUMNS = 200;
-    const ROWS = 1000;
+    const ROWS = 6000;
     // One cell per row in column GR, the 200th, so every row is 200 cells wide.
     const big: Record<string, unknown> = Object.fromEntries(Array.from({ length: ROWS }, (_, row): [string, unknown] => [`GR${row + 1}`, { t: "n", v: row }]));
     const { sheets, report } = workbookImport(book({ Big: big }));
-    const kept = Math.floor(MAX_XLSX_CELLS / COLUMNS);
+    const kept = Math.floor(MAX_IMPORTED_CELLS / COLUMNS);
     assert.equal(sheets[0]?.data.length, kept);
     assert.deepEqual(report.sheets[0] && { rows: report.sheets[0].rows, totalRows: report.sheets[0].totalRows }, { rows: kept, totalRows: ROWS });
   });
@@ -140,11 +141,11 @@ describe("workbookImport: a SheetJS workbook as sheets", () => {
   it("leaves out the merged cells below the rows a cut sheet loaded", () => {
     const merges = [
       { s: { r: 0, c: 0 }, e: { r: 0, c: 1 } },
-      { s: { r: MAX_XLSX_CELLS - 1, c: 0 }, e: { r: MAX_XLSX_CELLS, c: 0 } },
-      { s: { r: MAX_XLSX_CELLS, c: 0 }, e: { r: MAX_XLSX_CELLS, c: 1 } },
+      { s: { r: MAX_IMPORTED_ROWS - 1, c: 0 }, e: { r: MAX_IMPORTED_ROWS, c: 0 } },
+      { s: { r: MAX_IMPORTED_ROWS, c: 0 }, e: { r: MAX_IMPORTED_ROWS, c: 1 } },
     ];
     const { sheets } = workbookImport(book({ Far: { A1: { t: "n", v: 1 }, A1048576: { t: "n", v: 2 }, "!merges": merges } }));
-    assert.deepEqual(sheets[0]?.merges, ["A1:B1", `A${MAX_XLSX_CELLS}:A${MAX_XLSX_CELLS + 1}`]);
+    assert.deepEqual(sheets[0]?.merges, ["A1:B1", `A${MAX_IMPORTED_ROWS}:A${MAX_IMPORTED_ROWS + 1}`]);
   });
 
   it("counts only the formulas of the rows loaded", () => {
@@ -154,9 +155,9 @@ describe("workbookImport: a SheetJS workbook as sheets", () => {
     assert.deepEqual(report.keptAsValues, { external: 0, table: 0, name: 0 });
   });
 
-  it("counts a far-away cell's empty rows against the limit, so a sparse sheet cannot grow without end", () => {
+  it("counts a far-away cell's empty rows against the row limit, so a sparse sheet cannot grow without end", () => {
     const { sheets, report } = workbookImport(book({ Far: { A1: { t: "n", v: 1 }, A1048576: { t: "n", v: 2 } } }));
-    assert.equal(sheets[0]?.data.length, MAX_XLSX_CELLS);
+    assert.equal(sheets[0]?.data.length, MAX_IMPORTED_ROWS);
     assert.equal(report.sheets[0]?.totalRows, 1048576);
   });
 

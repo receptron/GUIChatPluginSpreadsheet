@@ -173,6 +173,9 @@ describe("the fill op", () => {
 // selection's first row (column) over the rest, must leave the same cells.
 
 const CASES = 300;
+// About three in five generated selections have a row (column) to fill: chance stays far above a third,
+// while half lies within its reach. A generator that stops filling falls below; one direction alone, mostly.
+const FILLED_FLOOR = CASES / 3;
 const SEED = Number(process.env["FILL_EDIT_SEED"] ?? Date.now() % 1_000_000);
 const ROWS = 7;
 const COLUMNS = 5;
@@ -236,6 +239,6 @@ describe(`the fill op against the View's fill (seed ${SEED})`, () => {
       assert.deepEqual(cellsByPlace(op), cellsByPlace(view), JSON.stringify({ data, range, direction }));
       compared.cases += edit === null ? 0 : 1;
     });
-    assert.ok(compared.cases > CASES / 2, `only ${compared.cases} cases filled anything`);
+    assert.ok(compared.cases >= FILLED_FLOOR, `only ${compared.cases} cases filled anything`);
   });
 });
