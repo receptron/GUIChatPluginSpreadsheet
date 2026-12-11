@@ -106,6 +106,9 @@ describe("a json sheet refused", () => {
   it("with both or neither of file and text, a key it does not take, or a wrong option", async () => {
     assert.match(await refused({ file: "artifacts/a.json", text: "[]" }), /exactly one of file and text/);
     assert.match(await refused({}), /exactly one of file and text/);
+    assert.match(await refused({ file: 123, text: "[]" }), /exactly one of file and text/);
+    assert.match(await refused({ file: "artifacts/a.json", text: 123 }), /exactly one of file and text/);
+    assert.match(await refused({ text: null }), /exactly one of file and text/);
     assert.match(await refused({ text: "[]", recordPath: "x" }), /not recordPath/);
     assert.match(await refused({ text: "[]", lines: "yes" }), /json.lines must be true/);
     assert.match(await refused({ text: "[]", sep: "" }), /json.sep must be a non-empty text/);

@@ -24,7 +24,8 @@ const isLevel = (value: unknown): value is number => typeof value === "number" &
 function jsonProblem(json: Record<string, unknown>): string | null {
   const unknownKey = Object.keys(json).find((key) => !JSON_KEYS.has(key));
   if (unknownKey !== undefined) return `json takes file or text, lines, sep and maxLevel, not ${cutText(unknownKey)}`;
-  if ((typeof json["file"] === "string") === (typeof json["text"] === "string")) return "json takes exactly one of file and text, as a string";
+  const given = [json["file"], json["text"]].filter((value) => value !== undefined);
+  if (given.length !== 1 || typeof given[0] !== "string") return "json takes exactly one of file and text, as a string";
   if (json["lines"] !== undefined && typeof json["lines"] !== "boolean") return "json.lines must be true (JSON Lines, a record per line) or false";
   if (json["sep"] !== undefined && (typeof json["sep"] !== "string" || json["sep"] === "")) return 'json.sep must be a non-empty text, such as "." or "_"';
   if (json["maxLevel"] !== undefined && !isLevel(json["maxLevel"])) return "json.maxLevel must be a whole number of at least 0";
