@@ -55,11 +55,10 @@ describe("pastedValue", () => {
     assert.equal(pastedValue("=A1", "@", false), '="=A1"');
   });
 
-  it("writes an error as its code, and a blank or unreadable answer as empty text", () => {
-    SPREADSHEET_ERRORS.forEach((code) =>
-      assert.equal(pastedValue(new SpreadsheetError(code), undefined, false), `=${code}`),
-    );
-    [null, undefined, "", Number.NaN, Number.POSITIVE_INFINITY].forEach((value) => assert.equal(pastedValue(value, undefined, false), ""));
+  it("writes an error as its code, empty text as a formula giving it, and a blank or unreadable answer as a blank cell", () => {
+    SPREADSHEET_ERRORS.forEach((code) => assert.equal(pastedValue(new SpreadsheetError(code), undefined, false), `=${code}`));
+    [null, undefined, Number.NaN, Number.POSITIVE_INFINITY].forEach((value) => assert.equal(pastedValue(value, undefined, false), ""));
+    assert.equal(pastedValue("", undefined, false), '=""');
   });
 });
 
@@ -206,6 +205,8 @@ const FORMULAS: readonly ((row: number) => string)[] = [
   (row) => `=IF(ISNUMBER(Raw!A${row}),Raw!A${row}>3,"")`,
   (row) => `=Raw!A${row}`,
   (row) => `=Clean!A${row}&"!"`,
+  (row) => `=ISBLANK(Clean!B${row})`,
+  (row) => `=COUNTA(Clean!A${row}:D${row})`,
 ];
 
 function generatedBook(random: Random): SpreadsheetSheet[] {
