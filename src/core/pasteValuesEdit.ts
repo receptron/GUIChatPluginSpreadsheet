@@ -67,14 +67,15 @@ export function pasteSpillProblem(spills: readonly SpillArea[], area: CellBlock)
   return `the range covers part of the answer spilled over ${areaName({ sheet: "", ...cut.area }, "")}: paste the whole answer or none of it`;
 }
 
-/** The format `row`, `col` shows its number in, written for its pasted value: its own, or the one its formula implies. */
+/** The format `row`, `col` is shown in, written for its pasted value: the one its number shows in (its own, or the one its
+ *  formula implies), else its own, so text or a logical keeps an `@` or any other format the cell had. */
 function shownFormatAt(source: PasteSource, row: number, col: number): string | undefined {
   const stored = source.stored[row]?.[col];
   const spill = spillAt(source.spills, row, col);
   const anchor = spill === undefined ? undefined : source.stored[spill.anchor.row]?.[spill.anchor.col];
   const anchorFormula = storedValueOf(anchor);
   const formula = storedValueOf(stored);
-  return numberFormatOf({
+  const shown = numberFormatOf({
     stored,
     value: source.values[row]?.[col],
     shown: source.shown[row]?.[col],
@@ -82,6 +83,7 @@ function shownFormatAt(source: PasteSource, row: number, col: number): string | 
     anchorFormat: formatOf(anchor) ?? "",
     preferDDMMYYYY: source.preferDDMMYYYY,
   });
+  return shown ?? formatOf(stored);
 }
 
 /** The cell `row`, `col` becomes: its value, the format it shows in, and its own style. */
