@@ -201,6 +201,14 @@ describe("importedNames: names reading names", () => {
     assert.deepEqual(formulaOn([], 0, "Other!Nothing"), { formula: "=Other!Nothing" });
   });
 
+  it("drops a name calling a name not kept as a function, but not one calling a built-in of the same spelling", () => {
+    assert.deepEqual(notKept([{ Name: "Gone" }, { Name: "Uses", Ref: "Gone(1)" }, { Name: "Sum", Ref: "Model!A1" }, { Name: "Total", Ref: "SUM(1,2)" }]), {
+      Gone: "its definition could not be read",
+      Uses: 'it reads the name "Gone", not kept',
+      Sum: "Excel reads its relative references from the cell using it",
+    });
+  });
+
   it("drops a name handing INDIRECT a name not kept", () => {
     assert.deepEqual(
       notKept([

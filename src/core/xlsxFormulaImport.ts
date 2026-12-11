@@ -107,8 +107,9 @@ function bracketBlocker(tokens: readonly FormulaToken[]): FormulaBlocker | null 
   return tokens[bracket - 1]?.kind === "word" ? "table" : "external";
 }
 
-/** Whether the word at `index` is a call of one of the engine's functions (`RATE(`), which a name of the same spelling does not hide. */
-const callsFunction = (tokens: readonly FormulaToken[], index: number): boolean =>
+/** Whether the word at `index` is a call of one of the engine's functions (`RATE(`), which a name of the same spelling does not
+ *  hide; a name called like one (a LAMBDA name, `Gone(1)`) is a name read. */
+export const callsFunction = (tokens: readonly FormulaToken[], index: number): boolean =>
   isOther(tokens[index + 1], "(") && isRegisteredFunction(withoutPrefix(tokens[index] ?? { kind: "other", text: "" }).text);
 
 /** The defined names a formula reads: words that are names of the workbook, but not a LAMBDA parameter, a sheet before `!`, or a function call,

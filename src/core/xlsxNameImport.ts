@@ -6,7 +6,7 @@
 import { formulaTokens, isOther, type FormulaToken } from "../engine/formulaTokens";
 import { nameTableOf, type DefinedNameSpec } from "../engine/definedNames";
 import { isRecord } from "../engine/guards";
-import { importedFormula, PARAMETER_PREFIX, qualifierAt, withoutPrefix, type FormulaBlocker, type QualifiedNames } from "./xlsxFormulaImport";
+import { callsFunction, importedFormula, PARAMETER_PREFIX, qualifierAt, withoutPrefix, type FormulaBlocker, type QualifiedNames } from "./xlsxFormulaImport";
 import { holdsRelativeReference } from "./relativeNameReferences";
 import { indirectNameReads } from "./indirectNameReads";
 import { cutText } from "./cutText";
@@ -135,7 +135,7 @@ function namesWritten(tokens: readonly FormulaToken[], keys: ReadonlySet<string>
     const text = withoutPrefix(token).text;
     const key = text.toUpperCase();
     if (token.kind !== "word" || PARAMETER_PREFIX.test(token.text) || !keys.has(key)) return [];
-    if (isOther(tokens[index + 1], "!") || isOther(tokens[index + 1], "(")) return [];
+    if (isOther(tokens[index + 1], "!") || callsFunction(tokens, index)) return [];
     return [{ key, text, sheet: qualifierAt(tokens, index) }];
   });
 }
