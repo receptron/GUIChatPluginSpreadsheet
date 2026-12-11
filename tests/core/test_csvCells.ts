@@ -3,6 +3,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { csvFieldValue, csvSheetData } from "../../src/core/csvCells.js";
+import type { ImportLimits } from "../../src/core/importCellBudget.js";
 import { calculateSheet, normalizeData } from "../../src/engine/index.js";
 
 describe("csvFieldValue", () => {
@@ -65,16 +66,19 @@ describe("csvFieldValue", () => {
   });
 });
 
+/** Limits of `cells` cells and no row limit. */
+const cellsOnly = (cells: number): ImportLimits => ({ cells, rows: Number.POSITIVE_INFINITY });
+
 describe("csvSheetData", () => {
   it("types each field and leaves a blank for an empty one", () => {
-    assert.deepEqual(csvSheetData([["Name", "Qty"], ["pen", "3"], ["", "TRUE"], []], 100), {
+    assert.deepEqual(csvSheetData([["Name", "Qty"], ["pen", "3"], ["", "TRUE"], []], cellsOnly(100)), {
       data: [[{ v: "Name" }, { v: "Qty" }], [{ v: "pen" }, { v: 3 }], [null, { v: true }], []],
       totalRows: 4,
       keptRows: 4,
     });
   });
   it("is one empty row for an empty CSV", () => {
-    assert.deepEqual(csvSheetData([], 100), { data: [[]], totalRows: 0, keptRows: 0 });
+    assert.deepEqual(csvSheetData([], cellsOnly(100)), { data: [[]], totalRows: 0, keptRows: 0 });
   });
   it("keeps the leading rows that fit in the cell limit", () => {
     const grid = [
@@ -82,13 +86,21 @@ describe("csvSheetData", () => {
       ["c", "d"],
       ["e", "f"],
     ];
-    assert.equal(csvSheetData(grid, 4).keptRows, 2);
-    assert.equal(csvSheetData(grid, 5).keptRows, 2);
-    assert.equal(csvSheetData(grid, 6).keptRows, 3);
-    assert.equal(csvSheetData(grid, 1).keptRows, 0);
-    assert.deepEqual(csvSheetData(grid, 1).data, [[]]);
+    assert.equal(csvSheetData(grid, cellsOnly(4)).keptRows, 2);
+    assert.equal(csvSheetData(grid, cellsOnly(5)).keptRows, 2);
+    assert.equal(csvSheetData(grid, cellsOnly(6)).keptRows, 3);
+    assert.equal(csvSheetData(grid, cellsOnly(1)).keptRows, 0);
+    assert.deepEqual(csvSheetData(grid, cellsOnly(1)).data, [[]]);
+  });
+  it("keeps no more rows than the row limit, however few cells they hold", () => {
+    const grid = [["a"], ["b"], ["c"], ["d"]];
+    assert.equal(csvSheetData(grid, { cells: 100, rows: 2 }).keptRows, 2);
+    assert.equal(csvSheetData(grid, { cells: 3, rows: 2 }).keptRows, 2);
+    assert.equal(csvSheetData(grid, { cells: 1, rows: 2 }).keptRows, 1);
+    assert.equal(csvSheetData(grid, { cells: 100, rows: 4 }).keptRows, 4);
+    assert.equal(csvSheetData(grid, { cells: 100, rows: 0 }).keptRows, 0);
   });
   it("does not let a short row after the cut back in", () => {
-    assert.equal(csvSheetData([["a", "b", "c"], ["d", "e", "f"], ["g"]], 4).keptRows, 1);
+    assert.equal(csvSheetData([["a", "b", "c"], ["d", "e", "f"], ["g"]], cellsOnly(4)).keptRows, 1);
   });
 });

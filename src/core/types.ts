@@ -10,6 +10,7 @@ import type { CustomFunctionSpec } from "../engine/customFunctionSpecs";
 import type { TableSpec } from "../engine/tables";
 import type { DefinedNameSpec } from "../engine/definedNames";
 import type { CsvDecimalMark, CsvGroupSeparator } from "./csvNumbers";
+import type { SheetObjectField } from "./sheetObjectEdit";
 
 export type SpreadsheetCellValue = string | number | boolean;
 
@@ -89,6 +90,8 @@ export interface CsvSource {
   naValues?: string[];
   skipRows?: number;
   header?: number | null;
+  comment?: string | null;
+  skipFooter?: number;
 }
 
 /** A sheet a tool call fills from CSV; its `data` is built from the rows before anything reads it. */
@@ -114,6 +117,8 @@ export interface SpreadsheetArgs {
   xlsx?: XlsxSource;
   /** Cells whose value the reply explains: `Summary!B4`, or `B4` on the first sheet. */
   explain?: string[];
+  /** Ranges whose calculated values the reply gives as rows: `Dash!A1:C10`, or `A1:C10` on the first sheet. */
+  values?: string[];
   /** Cells whose dependents the reply lists: the formula cells that read them, directly or through others. */
   dependents?: string[];
   /** Cells whose precedents the reply lists: the input cells they rest on, through any number of formulas. */
@@ -158,6 +163,8 @@ export interface SpreadsheetArgs {
   insights?: boolean | string[];
   /** The workbook's locale and date order (workbookSettings.ts); a field null removes it. */
   settings?: { locale?: string | null; dateOrder?: string | null };
+  /** Files to write once the workbook is made or edited: an .xlsx of the whole workbook, or a .csv of one sheet. */
+  export?: { file: string; sheet?: string }[];
 }
 
 /** The distributions a simulation input may be drawn from. */
@@ -173,12 +180,16 @@ export type SpreadsheetEdit =
   | { op: "setRows"; cell: string; rows: SpreadsheetEditCell[][] }
   | { op: "clear"; range: string }
   | { op: "fill"; from: string; range: string }
+  /** Each formula of `range`, and each cell an answer spills into, replaced by the value it calculates to (Paste Special > Values). */
+  | { op: "pasteValues"; range: string }
   /** Rows of `range` reordered by each level of `by` in turn; a column letter of the range, ascending unless `descending`. */
   | { op: "sort"; range: string; by: { column: string; descending?: boolean }[] }
   | { op: "appendRows"; sheet: string; rows: SpreadsheetEditCell[][] }
   | { op: "addSheet"; name: string; rows?: SpreadsheetEditCell[][] }
   | { op: "renameSheet"; sheet: string; name: string }
   | { op: "deleteSheet"; sheet: string }
+  /** The sheet's objects, each as a sheet of a new workbook gives it: a field given replaces the saved one, null removes it. */
+  | ({ op: "setSheet"; sheet: string } & Partial<Record<SheetObjectField, unknown>>)
   /** Rows or columns as Excel selects them: `Data!5:7`, `B:C`, `Data!4`; every formula on every sheet follows. */
   | { op: "insertRows" | "deleteRows" | "insertColumns" | "deleteColumns"; range: string };
 

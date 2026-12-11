@@ -30,10 +30,10 @@ const insideArea = (range: ArrayFormulaRange, area: CellArea): boolean =>
 const overlapsArea = (range: ArrayFormulaRange, area: CellArea): boolean =>
   range.row <= area.bottom && area.top <= range.row + range.rows - 1 && range.col <= area.right && area.left <= range.col + range.columns - 1;
 
-/** Why clearing `area` cannot be done on a sheet with `arrayFormulas`, or null. */
-export function arrayClearProblem(arrayFormulas: unknown, area: CellArea): string | null {
+/** Why clearing `area` (or another change `advice` names) cannot be done on a sheet with `arrayFormulas`, or null. */
+export function arrayClearProblem(arrayFormulas: unknown, area: CellArea, advice = "clear the whole range or none of it"): string | null {
   const cut = [...arrayFormulaRanges(arrayFormulas).values()].find((range) => overlapsArea(range, area) && !insideArea(range, area));
-  return cut === undefined ? null : partProblem(cut, "clear the whole range or none of it");
+  return cut === undefined ? null : partProblem(cut, advice);
 }
 
 /** A sheet's array formulas after clearing `area`, which `arrayClearProblem` allows: those it covers are gone. */

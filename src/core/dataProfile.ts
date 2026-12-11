@@ -8,6 +8,7 @@ import { cut } from "./explainText";
 import { columnProfile, type ColumnProfile, type ProfiledCell } from "./columnProfile";
 import { columnDirt } from "./columnDirt";
 import { duplicateRowGroups } from "./duplicateRows";
+import { totalRows, totalRowsProblem } from "./totalRows";
 import { ERROR_SAMPLES } from "./calculationErrors";
 import { calculatedAt, formulaIn, isBlankAt, isBlankStored, storedValue, type Workbook } from "./workbookCells";
 import type { ProfileRequest } from "./profileRequest";
@@ -42,7 +43,7 @@ export interface SheetProfile {
   /** Columns of the range past PROFILE_COLUMNS, not profiled. */
   moreColumns: number;
   /** Header names repeated, ignoring case, data columns under a blank header, data rows holding the same values,
-   *  and the dirt in the columns profiled. */
+   *  typed total rows, and the dirt in the columns profiled. */
   problems: string[];
 }
 
@@ -176,6 +177,13 @@ function duplicateRowProblems(place: Place, range: UsedRange, firstDataRow: numb
   return duplicateRowGroups(rows.map(valuesOf)).map((group) => `${rowsText(group.map((index) => (rows[index] ?? 0) + 1))} hold the same values`);
 }
 
+/** The line for typed total rows among the data rows, over the columns profiled. */
+function totalRowProblems(place: Place, range: UsedRange, firstDataRow: number, cols: readonly number[]): string[] {
+  const rows = rowsBelow(range, firstDataRow);
+  const columns = cols.map((col) => ({ col, cells: rows.map((row) => profiledCell(place, row, col)) }));
+  return totalRowsProblem(totalRows({ rows, columns }));
+}
+
 /** A column of a sheet's table: its header (null without a header row), its data rows and their cells. */
 export interface TableColumn {
   col: number;
@@ -201,6 +209,21 @@ export function sheetTable(workbook: Workbook, sheet: number): { hasHeader: bool
   return { hasHeader, columns };
 }
 
+function sheetProblems(place: Place, range: UsedRange, hasHeader: boolean, columns: readonly ProfiledColumn[]): string[] {
+  const firstDataRow = hasHeader ? range.top + 1 : range.top;
+  return [
+    ...(hasHeader ? headerProblems(place, range) : []),
+    ...duplicateRowProblems(place, range, firstDataRow),
+    ...totalRowProblems(
+      place,
+      range,
+      firstDataRow,
+      columns.map((column) => column.col),
+    ),
+    ...columns.flatMap((column) => column.dirt),
+  ];
+}
+
 const emptySheet = (name: string): SheetProfile => ({ name, range: null, hasHeader: false, dataRows: 0, columns: [], moreColumns: 0, problems: [] });
 
 function sheetProfile(place: Place): SheetProfile {
@@ -217,11 +240,7 @@ function sheetProfile(place: Place): SheetProfile {
     dataRows: range.bottom - range.top + (hasHeader ? 0 : 1),
     columns,
     moreColumns: Math.max(0, all.length - PROFILE_COLUMNS),
-    problems: [
-      ...(hasHeader ? headerProblems(place, range) : []),
-      ...duplicateRowProblems(place, range, hasHeader ? range.top + 1 : range.top),
-      ...columns.flatMap((column) => column.dirt),
-    ],
+    problems: sheetProblems(place, range, hasHeader, columns),
   };
 }
 

@@ -7,6 +7,8 @@ import type { SheetAxisChange } from "../engine/referenceShift";
 import type { SpreadsheetCellValue } from "./types";
 import { sortKeysOf } from "./sortRequest";
 import type { SortKey } from "./sortEdit";
+import { unknownFieldsProblem } from "./knownFields";
+import { SHEET_OBJECT_FIELDS, isSheetObjectField, sheetObjectChangeOf, type SheetObjectChange } from "./sheetObjectEdit";
 
 /** What one cell is to hold: an omitted `v`, `f` or `s` keeps the cell's own. */
 export interface CellWrite {
@@ -29,6 +31,8 @@ export type WorkbookEdit =
   | { op: "addSheet"; name: string; rows: RowsWrite }
   | { op: "renameSheet"; sheet: string; name: string }
   | { op: "deleteSheet"; sheet: string }
+  | { op: "setSheet"; sheet: string; change: SheetObjectChange }
+  | { op: "pasteValues"; range: string }
   | { op: AxisOp; range: string };
 
 /** The ops that insert or delete rows or columns, each with the axis and kind of change it makes. */
@@ -45,22 +49,25 @@ export const isAxisOp = (op: string): op is AxisOp => Object.hasOwn(AXIS_OPS, op
 
 type EditOp = WorkbookEdit["op"];
 
-/** The text fields an op needs, and whether it takes rows. */
+/** The text fields an op needs, whether it takes rows, and the other fields it reads. */
 interface OpShape {
   texts: readonly string[];
   rows: "none" | "required" | "optional";
+  others?: readonly string[];
 }
 
 const OP_SHAPES: Readonly<Record<EditOp, OpShape>> = {
-  set: { texts: ["cell"], rows: "none" },
+  set: { texts: ["cell"], rows: "none", others: ["v", "f", "s"] },
   setRows: { texts: ["cell"], rows: "required" },
   clear: { texts: ["range"], rows: "none" },
   fill: { texts: ["from", "range"], rows: "none" },
-  sort: { texts: ["range"], rows: "none" },
+  pasteValues: { texts: ["range"], rows: "none" },
+  sort: { texts: ["range"], rows: "none", others: ["by"] },
   appendRows: { texts: ["sheet"], rows: "required" },
   addSheet: { texts: ["name"], rows: "optional" },
   renameSheet: { texts: ["sheet", "name"], rows: "none" },
   deleteSheet: { texts: ["sheet"], rows: "none" },
+  setSheet: { texts: ["sheet"], rows: "none", others: SHEET_OBJECT_FIELDS },
   insertRows: { texts: ["range"], rows: "none" },
   deleteRows: { texts: ["range"], rows: "none" },
   insertColumns: { texts: ["range"], rows: "none" },
@@ -68,6 +75,20 @@ const OP_SHAPES: Readonly<Record<EditOp, OpShape>> = {
 };
 
 const OPS = Object.keys(OP_SHAPES).join(", ");
+
+/** Every field an op reads, "op" first. */
+const opFields = (shape: OpShape): string[] => ["op", ...shape.texts, ...(shape.rows === "none" ? [] : ["rows"]), ...(shape.others ?? [])];
+
+/** The fields a cell object of "rows" reads. */
+const CELL_FIELDS = ["v", "f", "s"];
+
+/** The line refusing the fields `op` does not read; a sheet's own field points at setSheet ("rows" is also a block of cells, so not it). */
+function opFieldsProblem(op: EditOp, entry: Record<string, unknown>): string | null {
+  const problem = unknownFieldsProblem(entry, opFields(OP_SHAPES[op]), op);
+  if (problem === null || op === "setSheet") return problem;
+  const sheetField = Object.keys(entry).find((key) => key !== "rows" && isSheetObjectField(key));
+  return sheetField === undefined ? problem : `${problem}; a sheet's ${sheetField} is changed with {"op": "setSheet", "sheet": "Data", "${sheetField}": …}`;
+}
 
 const isEditOp = (value: unknown): value is EditOp => typeof value === "string" && Object.hasOwn(OP_SHAPES, value);
 
@@ -87,7 +108,8 @@ function cellWriteOf(source: Record<string, unknown>): CellWrite | string {
 function rowEntryOf(entry: unknown): CellWrite | null | string {
   if (entry === null || entry === undefined) return null;
   if (isCellValue(entry)) return { v: entry };
-  return isRecord(entry) ? cellWriteOf(entry) : `it is ${describeValue(entry)}`;
+  if (!isRecord(entry)) return `it is ${describeValue(entry)}`;
+  return unknownFieldsProblem(entry, CELL_FIELDS, "a cell") ?? cellWriteOf(entry);
 }
 
 /** One row of "rows", or the reason it cannot be read. */
@@ -132,7 +154,7 @@ function editOf(op: EditOp, entry: Record<string, unknown>): WorkbookEdit | stri
     return typeof write === "string" ? write : { op, cell: text(entry, "cell"), write };
   }
   if (op === "setRows") return { op, cell: text(entry, "cell"), rows: rowsIn(entry) };
-  if (op === "clear" || isAxisOp(op)) return { op, range: text(entry, "range") };
+  if (op === "clear" || op === "pasteValues" || isAxisOp(op)) return { op, range: text(entry, "range") };
   if (op === "fill") return { op, from: text(entry, "from"), range: text(entry, "range") };
   if (op === "sort") {
     const by = sortKeysOf(entry["by"]);
@@ -141,6 +163,10 @@ function editOf(op: EditOp, entry: Record<string, unknown>): WorkbookEdit | stri
   if (op === "appendRows") return { op, sheet: text(entry, "sheet"), rows: rowsIn(entry) };
   if (op === "addSheet") return { op, name: text(entry, "name"), rows: rowsIn(entry) };
   if (op === "renameSheet") return { op, sheet: text(entry, "sheet"), name: text(entry, "name") };
+  if (op === "setSheet") {
+    const change = sheetObjectChangeOf(entry);
+    return typeof change === "string" ? change : { op, sheet: text(entry, "sheet"), change };
+  }
   return { op, sheet: text(entry, "sheet") };
 }
 
@@ -150,7 +176,8 @@ function readEdit(entry: unknown, index: number): WorkbookEdit | string {
   if (!isRecord(entry)) return `${label} is ${describeValue(entry)}, not an object such as {"op": "set", "cell": "Data!B2", "v": 5}.`;
   const op = entry["op"];
   if (!isEditOp(op)) return `${label}: "op" is ${describeValue(op)}, not one of ${OPS}.`;
-  const problems = fieldProblems(entry, OP_SHAPES[op]);
+  const unknown = opFieldsProblem(op, entry);
+  const problems = [...(unknown === null ? [] : [unknown]), ...fieldProblems(entry, OP_SHAPES[op])];
   const edit = problems.length === 0 ? editOf(op, entry) : problems.join("; ");
   return typeof edit === "string" ? `${label} (${op}): ${edit}.` : edit;
 }

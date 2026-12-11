@@ -4,7 +4,6 @@
 // else text). Pure.
 
 import { csvFieldValue } from "../core/csvCells";
-import { MAX_CSV_CELLS } from "../core/csvImport";
 import { parseCsv } from "../core/csvParse";
 import type { SpreadsheetCellValue, StorableCell } from "../core/types";
 import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
@@ -12,8 +11,8 @@ import type { CellWrite } from "./cellBlocks";
 import { clipboardBlock, placedValue, type PastedBlock, type PastedValue, type PlacedValue } from "./clipboardCells";
 import type { CellCoord } from "./sheetHeadings";
 
-/** The most cells one paste writes, the limit a CSV loads under. */
-export const MAX_PASTE_CELLS = MAX_CSV_CELLS;
+/** The most cells one paste writes into the sheet the View shows. */
+export const MAX_PASTE_CELLS = 100_000;
 
 const widthOf = (rows: readonly (readonly unknown[])[]): number => rows.reduce((widest, row) => Math.max(widest, row.length), 0);
 

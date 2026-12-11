@@ -2,7 +2,8 @@
 // agent should know was cut, left out or changed on the way. Pure.
 
 import type { FormulaBlocker } from "./xlsxFormulaImport";
-import { MAX_XLSX_CELLS, type ImportedSheetReport, type WorkbookImportReport } from "./xlsxWorkbook";
+import { type ImportedSheetReport, type WorkbookImportReport } from "./xlsxWorkbook";
+import { importLimitsText } from "./importCellBudget";
 import { cutText } from "./cutText";
 import { listedFew, sheetSentences } from "./listedFew";
 import type { RefusedTable } from "./xlsxTableImport";
@@ -30,7 +31,7 @@ const sheetSummary = (sheet: ImportedSheetReport): string =>
 
 const cutNote = (sheet: ImportedSheetReport): string =>
   sheet.rows < sheet.totalRows
-    ? ` Only the first ${sheet.rows} of the ${sheet.totalRows} rows of sheet ${quotedName(sheet.name)} were loaded: a sheet takes at most ${MAX_XLSX_CELLS} cells from a workbook.`
+    ? ` Only the first ${sheet.rows} of the ${sheet.totalRows} rows of sheet ${quotedName(sheet.name)} were loaded: a sheet takes at most ${importLimitsText()} from a workbook.`
     : "";
 
 const BLOCKER_TEXTS: Readonly<Record<FormulaBlocker, string>> = {

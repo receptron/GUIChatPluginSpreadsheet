@@ -25,7 +25,7 @@ export interface OdsCellBlock {
 }
 
 /** The most cells an .ods may stand for. A repeat count turns a few bytes into any number of cells, which SheetJS
- *  builds before the import's own limit cuts a sheet, so a file past this is refused; a sheet is cut to far fewer anyway. */
+ *  builds before the import's own limit cuts a sheet, so a file past this is refused. */
 export const MAX_ODS_STORED_CELLS = 1_000_000;
 
 export interface OdsTable {
