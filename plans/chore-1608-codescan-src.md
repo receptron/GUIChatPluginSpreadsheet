@@ -50,6 +50,26 @@ are each used only inside their own file, and none is reachable from a package e
 - madge over `src` finds no cycle through a type.
 - `yarn quality` no longer reports a cycle or these unused exports.
 
+## PR 2: the cycles through code
+
+The cycles PR 1 left each run through a function or a constant, so the function moves, verbatim, to a module
+that does not import back:
+
+- `normalizeData` leaves `engine/calculator.ts` for `engine/normalizeData.ts`, which `calculator.ts` and
+  `dataTableFill.ts` both import; the engine barrel (`engine/index.ts`) lists the new module, so
+  `import { normalizeData } from "../engine"` is unchanged. It also takes lines off the `calculator.ts` god file.
+- `core/shownCellFormat.ts` imported `numberFormatOf` from `vue/xlsxCells.ts`: core reaching into vue, and back
+  into core through `vue/xlsxArrayFormulas.ts`. `numberFormatOf` and the helpers only it and the cell writer use
+  (`writtenOf`, `writtenTextFormat`, `writtenDateFormat`) move to `core/cellNumberFormat.ts`.
+- `ViewColumnFilter` moves from `core/filterViews.ts` to a leaf, `core/viewColumnFilter.ts`.
+- `ERROR_SAMPLES` moves from `core/calculationErrors.ts` to `core/listedFew.ts`, the module that lists the
+  samples, so `listedFew.ts` no longer imports the error report.
+- `isBlankStored` moves from `core/workbookCells.ts` to a leaf, `core/blankStored.ts`, so `mergedCells.ts`
+  no longer imports the calculated workbook.
+
+Proof: as PR 1 (emitted JavaScript old against new, file by file), and each moved declaration's source text is
+compared between the trees and found identical. madge over `src` finds no cycle.
+
 ## Later PRs
 
 God files (`View.vue`, `calculator.ts`, `workbookEdits.ts`, `definition.ts`) are split only where the split can
