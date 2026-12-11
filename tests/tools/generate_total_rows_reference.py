@@ -57,7 +57,7 @@ def summed_columns(table, index, segment):
     if all(row[c] == 0 for c in columns):
         return None
     labelled = any(LABEL.match(t.strip()) for t in texts(row))
-    key_left_out = any(addend(row[c]) is None and all(addend(table[i][c]) is not None for i in segment) for c in range(min(columns)))
+    key_left_out = any((row[c] is None or isinstance(row[c], str)) and all(addend(table[i][c]) is not None for i in segment) for c in range(min(columns)))
     return columns if len(columns) >= 2 or labelled or key_left_out else None
 
 

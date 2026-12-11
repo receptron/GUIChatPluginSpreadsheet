@@ -6,7 +6,7 @@ import { totalRows, totalRowsProblem, type TotalRowsTable } from "../../src/core
 import { ERROR_SAMPLES } from "../../src/core/calculationErrors.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
 
-type Cell = number | string | null | { f: number } | { date: number };
+type Cell = number | string | boolean | null | { f: number } | { date: number };
 
 /** A table from row 2 down (row 1 the header), each cell typed unless written `{ f }` (a formula's value) or `{ date }`. */
 function tableOf(rows: Cell[][]): TotalRowsTable {
@@ -113,6 +113,25 @@ describe("not a total row", () => {
         [1, "a", 10],
         [2, "b", 20],
         [3, "c", null],
+      ]),
+      [],
+    );
+  });
+
+  it("is a row whose key column holds a date, a logical or an error rather than nothing", () => {
+    assert.deepEqual(
+      found([
+        [1, 10],
+        [2, 20],
+        [{ date: 3 }, 30],
+      ]),
+      [],
+    );
+    assert.deepEqual(
+      found([
+        [1, 10],
+        [2, 20],
+        [true, 30],
       ]),
       [],
     );

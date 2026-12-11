@@ -65,12 +65,16 @@ const rowTexts = (table: TotalRowsTable, index: number): string[] =>
     return typeof value === "string" && value.trim() !== "" ? [value] : [];
   });
 
+const isBlankOrText = (cell: ProfiledCell | undefined): boolean => cell === undefined || cell.blank || typeof cell.value === "string";
+const holdsNumber = (cell: ProfiledCell | undefined): boolean => cell !== undefined && !cell.blank && typeof cell.value === "number";
+
 /** A column left of every column summed that the row leaves blank or text while every row of the segment holds a number
- *  there: the key a total has no value for. Keys sit left of what they key, so an amount missing right of an id is not one. */
+ *  (a date included) there: the key a total has no value for. Keys sit left of what they key, so an amount missing right
+ *  of an id is not one. */
 const leavesKeyOut = (table: TotalRowsTable, index: number, segment: readonly number[], summed: readonly number[]): boolean =>
   table.columns.some(
     (_, column) =>
-      column < Math.min(...summed) && addend(cellAt(table, column, index)) === null && segment.every((each) => addend(cellAt(table, column, each)) !== null),
+      column < Math.min(...summed) && isBlankOrText(cellAt(table, column, index)) && segment.every((each) => holdsNumber(cellAt(table, column, each))),
   );
 
 /** Whether more than the arithmetic says row `index` is a total: a label, two columns summed, or its key left out. */
