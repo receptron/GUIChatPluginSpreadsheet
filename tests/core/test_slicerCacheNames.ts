@@ -42,9 +42,10 @@ describe("namesWithoutReadCaches", () => {
 
 describe("withoutReadCacheNames", () => {
   it("drops the names of the caches whose slicers were read, and nothing else of the report", () => {
-    const report = { definedNames: ["Slicer_P", "Slicer_Q", "Rate"], date1904: true };
+    const [p, q, rate] = ["Slicer_P", "Slicer_Q", "Rate"].map((name) => ({ name, reason: "r" }));
+    const report = { definedNames: [p, q, rate], date1904: true };
     const slicers: SlicerImportReport = { read: [{ slicer: "P", sheet: "S", column: "A", cache: "Slicer_P" }], notRead: [{ slicer: "Q", problem: "source" }] };
-    assert.deepEqual(withoutReadCacheNames(report, slicers), { definedNames: ["Slicer_Q", "Rate"], date1904: true });
+    assert.deepEqual(withoutReadCacheNames(report, slicers), { definedNames: [q, rate], date1904: true });
     assert.deepEqual(withoutReadCacheNames(report, { read: [], notRead: [] }), report);
   });
 });

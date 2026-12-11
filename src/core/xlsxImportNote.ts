@@ -7,6 +7,7 @@ import { importLimitsText } from "./importCellBudget";
 import { cutText } from "./cutText";
 import { listedFew, sheetSentences } from "./listedFew";
 import type { RefusedTable } from "./xlsxTableImport";
+import type { NameNotKept } from "./xlsxNameImport";
 
 /** The file's Excel tables: those read as sheets' tables, and those not kept with why. */
 export interface TablesOpened {
@@ -68,6 +69,13 @@ function sheetsNote(report: WorkbookImportReport): string {
   ].join("");
 }
 
+/** The sentence naming the workbook's defined names not kept, each with why, or "" when every name was kept. */
+function namesNotKeptNote(names: readonly NameNotKept[]): string {
+  if (names.length === 0) return "";
+  const listed = names.map(({ name, reason }) => `${quotedName(name)} (${cutText(reason)})`);
+  return ` The workbook's defined names not kept: ${listedFew(listed, ", ", LISTED_NAMES)}.`;
+}
+
 const STYLES_NOT_KEPT = " Cell styles (fonts, fills, borders) and column widths are not kept; values, formulas and number formats are.";
 const LAYOUT_KEPT =
   " Values, formulas, number formats, cell styles (bold, italic, colours, fills, borders, alignment) and each sheet's layout (column widths, row heights, hidden rows and columns, frozen panes) are kept.";
@@ -76,14 +84,12 @@ const LAYOUT_KEPT =
  *  `layoutKept` whether its sheets' layout was read (from an .xlsx or .xlsm). */
 export function xlsxImportNote(file: string, report: WorkbookImportReport, dropped: readonly string[], tables = NO_TABLES, layoutKept = false): string {
   const opened = ` Opened ${cutText(file)}: ${counted(report.sheets.length, "sheet", "sheets")}, ${listedFew(report.sheets.map(sheetSummary), ", ", LISTED_NAMES)}.`;
-  const read = new Set(report.namesRead.map((name) => name.toUpperCase()));
-  const unusedNames = report.definedNames.filter((name) => !read.has(name.toUpperCase()));
   return [
     opened,
     sheetsNote(report),
     tablesNote(tables),
     keptAsValuesNote(report),
-    unusedNames.length > 0 ? ` The workbook's defined names are not kept: ${quoted(unusedNames)}.` : "",
+    namesNotKeptNote(report.definedNames),
     report.date1904 ? " The file used the 1904 date system; its dates were moved to the 1900 system, so they show the same days." : "",
     dropped.length > 0 ? ` Not kept from the file: ${dropped.join(", ")}.` : "",
     layoutKept ? LAYOUT_KEPT : STYLES_NOT_KEPT,
