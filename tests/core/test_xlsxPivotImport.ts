@@ -227,7 +227,9 @@ describe("withImportedPivots source sheet", () => {
     ["Data", "data", "DATA"].forEach((written) => {
       const { sheets, report } = opened(written);
       assert.deepEqual(report.notKept, [], written);
-      assert.equal(sheets[1]?.pivots?.[0]?.source, "Data!A1:D5", written);
+      const pivots: unknown = sheets[1]?.pivots;
+      const first: unknown = Array.isArray(pivots) ? pivots[0] : undefined;
+      assert.equal(isRecord(first) ? first["source"] : undefined, "Data!A1:D5", written);
     });
   });
 
