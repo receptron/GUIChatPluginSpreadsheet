@@ -43,8 +43,7 @@ are each used only inside their own file, and none is reachable from a package e
 
 ### Proof
 
-- Typecheck and the full suite (`yarn test`, `yarn test:engine`, `yarn test:fixtures`) pass with the same
-  counts before and after.
+- Typecheck and the full suite (`yarn test`, `yarn test:engine`, `yarn test:fixtures`) pass.
 - Every `src` module is transpiled (types erased) in the old and new trees and the emitted JavaScript compared
   file by file: the only differences are import lines, the moved constants appearing in their new module
   unchanged, and the dropped `export` keywords.
