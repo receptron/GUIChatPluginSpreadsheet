@@ -201,6 +201,18 @@ describe("importedNames: names reading names", () => {
     assert.deepEqual(formulaOn([], 0, "Other!Nothing"), { formula: "=Other!Nothing" });
   });
 
+  it("drops a name reading a chart sheet or a sheet the file does not hold, and keeps one reading an opened sheet", () => {
+    assert.deepEqual(
+      notKept([
+        { Name: "Missing", Ref: "Missing!$A$1" },
+        { Name: "OnChart", Ref: "Chart1!$A$1" },
+        { Name: "Quoted", Ref: "SUM('Other Sheet'!$A$1,'Gone Sheet'!$B$2)" },
+        { Name: "Fine", Ref: "'Other Sheet'!$A$1+model!$B$1" },
+      ]),
+      { Missing: "it reads a sheet that was not opened", OnChart: "it reads a sheet that was not opened", Quoted: "it reads a sheet that was not opened" },
+    );
+  });
+
   it("drops a name calling a name not kept as a function, but not one calling a built-in of the same spelling", () => {
     assert.deepEqual(notKept([{ Name: "Gone" }, { Name: "Uses", Ref: "Gone(1)" }, { Name: "Sum", Ref: "Model!A1" }, { Name: "Total", Ref: "SUM(1,2)" }]), {
       Gone: "its definition could not be read",

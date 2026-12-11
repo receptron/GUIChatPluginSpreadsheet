@@ -97,6 +97,18 @@ function ownSheet(stored: StoredName, sheets: NameSheets): number | null | undef
 }
 
 /** The index among `opened` of the first sheet `stored` names before a `!`, or 0. */
+/** The sheets `stored` names before a `!`, as written. */
+function sheetsNamed(stored: string): string[] {
+  const tokens = formulaTokens(stored);
+  return tokens.flatMap((token, index) =>
+    (token.kind === "word" || token.kind === "sheet") && isOther(tokens[index + 1], "!") ? [qualifierAt(tokens, index + 2) ?? ""] : [],
+  );
+}
+
+/** Whether `stored` reads a sheet that was not opened (a chart sheet, or one the file does not hold), which the engine cannot answer as Excel did. */
+const readsUnopenedSheet = (stored: string, opened: readonly string[]): boolean =>
+  sheetsNamed(stored).some((name) => !opened.some((sheet) => sameName(sheet, name)));
+
 function firstSheetRead(stored: string, opened: readonly string[]): number {
   const tokens = formulaTokens(stored);
   const sheetAt = tokens.findIndex((token, index) => (token.kind === "word" || token.kind === "sheet") && isOther(tokens[index + 1], "!"));
@@ -158,7 +170,9 @@ function candidateOf(stored: StoredName & { Name: string }, sheets: NameSheets, 
       ? "its sheet was not opened"
       : "reason" in definition
         ? definition.reason
-        : null;
+        : readsUnopenedSheet(ref, sheets.opened)
+          ? "it reads a sheet that was not opened"
+          : null;
   return { spec: { name: stored.Name, refersTo, ...scope, ...comment }, key: stored.Name.toUpperCase(), holder, reads, reason };
 }
 
