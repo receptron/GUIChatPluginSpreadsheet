@@ -7,7 +7,7 @@ import { blockText } from "../engine/dataTables";
 import { isRecord } from "../engine/guards";
 import { elementsOf } from "./xmlElements";
 import { plainXmlMarkup } from "./xmlLexical";
-import { unmetered, type WorkMeter } from "./workMeter";
+import { unmetered, type WorkMeter } from "../engine/workMeter";
 import type { SpreadsheetSheet, StorableCell } from "./types";
 
 /** A data table as a sheet's `dataTables` writes it. */

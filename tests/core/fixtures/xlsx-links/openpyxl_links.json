@@ -1,0 +1,41 @@
+{
+  "links": [
+    {
+      "cell": "A1",
+      "value": "Site",
+      "target": "https://example.com/a?b=1&c=\"2\"",
+      "location": null
+    },
+    {
+      "cell": "A2",
+      "value": 42,
+      "target": "mailto:someone@example.com",
+      "location": null
+    },
+    {
+      "cell": "A3",
+      "value": "Go to Print",
+      "target": null,
+      "location": "'Print'!B2"
+    },
+    {
+      "cell": "A4",
+      "value": "=1+1",
+      "target": "https://formula.example",
+      "location": null
+    },
+    {
+      "cell": "A5",
+      "value": "https://blank.example",
+      "target": "https://blank.example",
+      "location": null
+    }
+  ],
+  "print": {
+    "printArea": "'Print'!$A$1:$B$2",
+    "printTitleRows": "$1:$1",
+    "orientation": "landscape",
+    "header": "Report",
+    "plainOrientation": null
+  }
+}

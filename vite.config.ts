@@ -11,6 +11,8 @@ export default defineConfig({
         index: resolve(import.meta.dirname, "src/index.ts"),
         core: resolve(import.meta.dirname, "src/core/index.ts"),
         vue: resolve(import.meta.dirname, "src/vue/index.ts"),
+        engineApi: resolve(import.meta.dirname, "src/engine/publicApi.ts"),
+        engineCustomFunctions: resolve(import.meta.dirname, "src/engine/publicCustomFunctions.ts"),
       },
       name: "GUIChatPluginSpreadsheet",
       formats: ["es", "cjs"],
