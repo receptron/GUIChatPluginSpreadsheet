@@ -56,9 +56,7 @@ describe("pastedValue", () => {
   });
 
   it("writes an error as its code, and a blank or unreadable answer as empty text", () => {
-    SPREADSHEET_ERRORS.forEach((code) =>
-      assert.equal(pastedValue(new SpreadsheetError(code), undefined, false), `=${code}`),
-    );
+    SPREADSHEET_ERRORS.forEach((code) => assert.equal(pastedValue(new SpreadsheetError(code), undefined, false), `=${code}`));
     [null, undefined, "", Number.NaN, Number.POSITIVE_INFINITY].forEach((value) => assert.equal(pastedValue(value, undefined, false), ""));
   });
 });
