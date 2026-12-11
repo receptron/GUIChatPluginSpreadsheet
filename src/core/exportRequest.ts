@@ -49,9 +49,10 @@ function exportEntry(entry: unknown, index: number): ExportRequest {
   return { file, format: formatOf(file), sheet: typeof sheet === "string" ? sheet : null };
 }
 
-/** The first file named twice, compared without case since a workspace's disk may not tell case apart; null for none. */
+/** The first file named twice, compared in one Unicode form and without case, since a workspace's disk may tell
+ *  neither apart; null for none. */
 function repeatedFile(requests: readonly ExportRequest[]): string | null {
-  const folded = requests.map(({ file }) => file.toLowerCase());
+  const folded = requests.map(({ file }) => file.normalize("NFC").toLowerCase());
   return requests.find((_, index) => folded.indexOf(folded[index] ?? "") !== index)?.file ?? null;
 }
 

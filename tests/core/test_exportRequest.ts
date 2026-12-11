@@ -68,6 +68,9 @@ describe("exportRequests", () => {
     assert.match(refusal([{ file: "artifacts/a.xlsx", sheet: "Data" }]), /an \.xlsx file holds the whole workbook, so it takes no sheet/);
     assert.match(refusal([{ file: "artifacts/a.csv", delimiter: ";" }]), /takes only file and sheet, not delimiter/);
   });
+  it("refuses a file named twice in two Unicode forms", () => {
+    assert.match(refusal([{ file: "artifacts/e\u0301.csv" }, { file: "artifacts/\u00e9.csv" }]), /more than once/);
+  });
   it("refuses a file named twice, also when only its case differs", () => {
     assert.match(
       refusal([
