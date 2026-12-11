@@ -138,6 +138,13 @@ describe("appendRows right below a table", () => {
     assert.deepEqual(growth.fills, []);
   });
 
+  it("keeps the range as written but for its end row, and writes it plainly when its end row is not its last", () => {
+    const grownTo = (range: string): string | undefined => appendGrowth(salesBook([{ name: "Sales", range }]), 0, 3, 2).tables?.[0]?.range;
+    assert.equal(grownTo("$A$1:$C$3"), "$A$1:$C$5");
+    assert.equal(grownTo(" a1:c3 "), "a1:c5");
+    assert.equal(grownTo("C3:A1"), "A1:C5");
+  });
+
   it("changes nothing on a sheet without tables or for no rows", () => {
     assert.deepEqual(appendGrowth([sheetOf(SALES, [])], 0, 3, 1), { tables: null, fills: [], changes: [] });
     assert.deepEqual(appendGrowth(salesBook(), 0, 3, 0), { tables: null, fills: [], changes: [] });

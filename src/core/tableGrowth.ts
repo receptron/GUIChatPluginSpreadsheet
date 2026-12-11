@@ -3,6 +3,7 @@
 // written. A calculated column is one whose formula, read with its structured references resolved, fills more than
 // half its other data rows. Pure: the edit applies what this returns.
 
+import { parseRangeBounds } from "../engine/formulaRefs";
 import { indexToColumn } from "../engine/parser";
 import { withStructuredReferences } from "../engine/structuredReferences";
 import { arrayFormulaRanges } from "../engine/arrayFormulaRanges";
@@ -112,12 +113,21 @@ function sheetTables(sheets: readonly SpreadsheetSheet[], index: number): { all:
   return { all, own: [...all.values()].filter((table) => table.sheet === name) };
 }
 
-/** A table's range text after its last row becomes `lastRow` (0-based). */
-const grownRange = (table: Table, lastRow: number): string =>
+// The end row of a range's text: only its number changes, so `$` anchors and spelling stay as written.
+const END_ROW = /\d+$/;
+
+/** `table`'s range text written plainly, its last row `lastRow` (0-based). */
+const plainRange = (table: Table, lastRow: number): string =>
   `${indexToColumn(table.firstCol)}${table.headerRow + 1}:${indexToColumn(lastColOf(table))}${lastRow + 1}`;
 
-/** `spec` over `range`, its other settings kept. */
-const withRange = (spec: TableSpec, range: string): TableSpec => ({ ...spec, range });
+/** `spec`'s range text with its last row `lastRow`: as written but for the end row, or plainly when it is not written top to bottom. */
+function grownRange(spec: TableSpec, table: Table, lastRow: number): string {
+  const edited = spec.range.trim().replace(END_ROW, `${lastRow + 1}`);
+  const bounds = parseRangeBounds(edited);
+  return bounds?.startRow === table.headerRow + 1 && bounds.endRow === lastRow + 1 ? edited : plainRange(table, lastRow);
+}
+
+const isNamed = (spec: unknown, name: string): spec is TableSpec => isTableSpec(spec) && spec.name.toUpperCase() === name.toUpperCase();
 
 /** Whether rows appended from sheet row `row` join `table`: right below it, from its first column, with no totals row below. */
 const joinsTable = (table: Table, row: number, firstCol: number): boolean =>
@@ -130,10 +140,8 @@ export function appendGrowth(sheets: readonly SpreadsheetSheet[], index: number,
   const { all, own } = sheetTables(sheets, index);
   const joined = own.find((table) => joinsTable(table, row, 0));
   if (sheet === undefined || joined === undefined || height <= 0) return NO_GROWTH;
-  const range = grownRange(joined, row + height - 1);
-  const tables = (sheet.tables ?? []).map((spec) =>
-    isTableSpec(spec) && spec.name.toUpperCase() === joined.name.toUpperCase() ? withRange(spec, range) : spec,
-  );
+  const tables = (sheet.tables ?? []).map((spec) => (isNamed(spec, joined.name) ? { ...spec, range: grownRange(spec, joined, row + height - 1) } : spec));
+  const range = tables.find((spec) => isNamed(spec, joined.name))?.range ?? "";
   const { fills, changes } = tableFills(sheet, calculatedColumns(sheet, all, joined, []), rowsBetween(row, row + height - 1), joined.name);
   return { tables, fills, changes: [`table ${joined.name} grew to ${range}`, ...changes] };
 }
