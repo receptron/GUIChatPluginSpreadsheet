@@ -35,6 +35,9 @@ interface SheetStyles {
   lost: SheetStyleLoss[];
 }
 
+// A cell written without `s` takes format 0, as OOXML defines it.
+const CELL_DEFAULT_FORMAT = "0";
+
 const formatAt = (formats: readonly ImportedFormat[], index: string | undefined): ImportedFormat | undefined =>
   index === undefined ? undefined : formats[Number(index)];
 
@@ -62,7 +65,7 @@ function sheetStyles(sheetXml: string, formats: readonly ImportedFormat[]): Shee
   const rows = writtenRows(markup);
   const lost = new Set<SheetStyleLoss>();
   const cells = rows.flatMap(({ row, cells: written }) =>
-    written.flatMap(({ col, format: index }): StyledCell[] => {
+    written.flatMap(({ col, format: index = CELL_DEFAULT_FORMAT }): StyledCell[] => {
       const format = formatAt(formats, index);
       format?.lost.forEach((part) => lost.add(part));
       if (isUnreadFormat(formats, index)) lost.add("unread format");

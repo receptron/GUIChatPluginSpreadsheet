@@ -215,6 +215,17 @@ describe("withImportedStyles", () => {
     assert.deepEqual(sheets[0]?.data, [[{ v: "x", s: { bold: true } }, "y", "z", "w"]]);
   });
 
+  it("reads a cell written without a format as one written with format 0, as OOXML defines it", () => {
+    const boldDefault = `<styleSheet><fonts>${PLAIN_FONT}<font><b/></font></fonts><fills>${PLAIN_FILLS}</fills><borders>${PLAIN_BORDER}</borders><cellXfs><xf fontId="1"/></cellXfs></styleSheet>`;
+    const { sheets } = opened(sheetXml('<row r="1"><c r="A1"><v>1</v></c><c r="B1" s="0"/></row>'), [["x", "y"]], false, boldDefault);
+    assert.deepEqual(sheets[0]?.data, [
+      [
+        { v: "x", s: { bold: true } },
+        { v: "y", s: { bold: true } },
+      ],
+    ]);
+  });
+
   it("leaves out styled blanks past the cells a sheet loads, and past the rows a cut sheet kept", () => {
     const far = `<row r="${MAX_IMPORTED_CELLS}"><c r="B${MAX_IMPORTED_CELLS}" s="1"/></row>`;
     const wide = opened(sheetXml(`<row r="1"><c r="A1" s="1"/></row>${far}`), [["a"]]);
