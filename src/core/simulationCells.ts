@@ -14,7 +14,7 @@ import { correlatedDraws, correlatedInputs, correlationsText, inconsistency, inp
 import { shown } from "./tornadoCells";
 import { locateCell, formulaIn, type NamedCell, type Workbook } from "./workbookCells";
 import { answeredRequests, changingCellProblem, fullName, requestsNote, sameCell, valuesAfter, withValues } from "./whatIfValues";
-import { unmetered, type WorkMeter } from "./workMeter";
+import { unmetered, type WorkMeter } from "../engine/workMeter";
 import type { SpreadsheetSheet } from "./types";
 
 /** How many simulations one reply runs; the rest are counted. */

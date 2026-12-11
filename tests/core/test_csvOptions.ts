@@ -154,6 +154,8 @@ describe("csvOptionsOf", () => {
       naValues: [],
       skipRows: 0,
       header: null,
+      comment: null,
+      skipFooter: 0,
     });
   });
   it("takes a workbook's number format as the default", () => {

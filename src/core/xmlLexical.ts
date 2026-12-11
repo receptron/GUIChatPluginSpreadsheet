@@ -2,7 +2,7 @@
 // processing instructions left out, and CDATA sections written as escaped text, so markup inside none of them is
 // read as markup. One pass; a section never closed, and all after it, kept as written. Pure.
 
-import { unmetered, type WorkMeter } from "./workMeter";
+import { unmetered, type WorkMeter } from "../engine/workMeter";
 
 interface Section {
   start: string;

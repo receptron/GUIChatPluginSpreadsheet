@@ -4,19 +4,21 @@
 
 import type { FileOps } from "gui-chat-protocol";
 import { isRecord } from "../engine/guards";
-import { CSV_DELIMITERS, detectDelimiter, parseCsv, type CsvDelimiter } from "./csvParse";
+import { CSV_DELIMITERS, detectDelimiter, parseCommentedCsv, type CsvDelimiter } from "./csvParse";
 import { csvSheetData, type CsvSheetData } from "./csvCells";
 import { decodeCsvBytes, type DecodedCsv } from "./csvDecode";
-import { csvLoadNote } from "./csvImportNote";
-import { csvOptionsOf, rowsAfterSkipped, textFromFirstRowTaken, type CsvOptions } from "./csvOptions";
+import { csvLoadNote, type CsvLoad } from "./csvImportNote";
+import { csvOptionsOf, textFromFirstRowTaken, type CsvOptions } from "./csvOptions";
+import { csvRowsTaken, type TakenRows } from "./csvRowsTaken";
+import { fieldCountMismatches } from "./csvFieldCounts";
 import { DEFAULT_CSV_NUMBER_FORMAT, type CsvNumberFormat } from "./csvNumbers";
 import { isArtifactsCsvPath, toArtifactsRelative } from "./paths";
 import { withHolesAsNull } from "./sheetGuards";
 import { cutText } from "./cutText";
 import { sheetSentences } from "./listedFew";
+import { IMPORT_LIMITS, importLimitsText } from "./importCellBudget";
+import { isOneStringSource } from "./sourceFields";
 
-/** The most cells a sheet takes from a CSV; rows past it are left out, and the reply says so. */
-export const MAX_CSV_CELLS = 100_000;
 /** The largest CSV read, in megabytes; the text given is measured in UTF-16 code units. */
 export const MAX_CSV_MB = 16;
 const BYTES_PER_MB = 1024 * 1024;
@@ -52,7 +54,7 @@ function csvRequestOf(sheet: Record<string, unknown>, name: string, fallback: Cs
   if (sheet["data"] !== undefined) fail("give data or csv, not both");
   if (!isRecord(csv)) return fail("csv must be { file } or { text }, with an optional delimiter");
   const [file, text, delimiter] = [csv["file"], csv["text"], csv["delimiter"]];
-  if ((typeof file === "string") === (typeof text === "string")) fail("csv takes exactly one of file and text, as a string");
+  if (!isOneStringSource(csv)) fail("csv takes exactly one of file and text, as a string");
   if (delimiter !== undefined && !isDelimiter(delimiter)) fail(`csv.delimiter must be one of ${CSV_DELIMITERS.map((d) => JSON.stringify(d)).join(", ")}`);
   if (typeof text === "string" && csv["encoding"] !== undefined) fail("csv.encoding applies to csv.file only; csv.text is already text");
   return {
@@ -96,17 +98,37 @@ async function textOf(request: CsvRequest, artifacts: FileOps | null): Promise<{
 async function sourceOf(request: CsvRequest, artifacts: FileOps | null): Promise<CsvSource> {
   const { text, decoded } = await textOf(request, artifacts);
   if (text.length > MAX_CSV_BYTES) throw tooLarge(`The CSV of sheet "${cutText(request.sheet)}"`, text.length);
-  const fallback = request.file !== null && TSV_FILE.test(request.file) ? "\t" : detectDelimiter(textFromFirstRowTaken(text, request.options));
-  return { text, delimiter: request.delimiter ?? fallback, decoded };
+  const fallback =
+    request.file !== null && TSV_FILE.test(request.file) ? "\t" : detectDelimiter(textFromFirstRowTaken(text, request.options), request.options.comment);
+  const delimiter = request.delimiter ?? fallback;
+  if (request.options.comment === delimiter) throw new Error(`Sheet "${cutText(request.sheet)}": csv.comment must differ from the delimiter`);
+  return { text, delimiter, decoded };
+}
+
+/** What the load note says about the rows taken, `keptRows` of them loaded. */
+function takenSaid(
+  taken: TakenRows,
+  keptRows: number,
+  header: boolean,
+): Pick<CsvLoad, "fileRowOne" | "commentLines" | "footerRows" | "mismatches" | "width" | "dataFields"> {
+  return {
+    fileRowOne: taken.fileRows[0] ?? null,
+    commentLines: taken.commentLines,
+    footerRows: taken.footerRows,
+    mismatches: fieldCountMismatches(taken, keptRows),
+    width: taken.rows[0]?.length ?? 0,
+    dataFields: taken.rows.slice(header ? 1 : 0, keptRows).flat(),
+  };
 }
 
 /** A request's cells as the sheet takes them, and the reply's sentences about them. */
 async function loadedCsv(request: CsvRequest, artifacts: FileOps | null): Promise<{ data: CsvSheetData["data"]; note: string }> {
   const { options } = request;
   const { text, delimiter, decoded } = await sourceOf(request, artifacts);
-  const parsed = parseCsv(text, delimiter);
-  const rows = rowsAfterSkipped(parsed.rows, options);
-  const loaded = csvSheetData(rows, MAX_CSV_CELLS, { format: options.format, naValues: new Set(options.naValues), header: options.header !== null });
+  const parsed = parseCommentedCsv(text, delimiter, options.comment);
+  const taken = csvRowsTaken(parsed, options);
+  const header = options.header !== null;
+  const loaded = csvSheetData(taken.rows, IMPORT_LIMITS, { format: options.format, naValues: new Set(options.naValues), header });
   const note = csvLoadNote({
     sheet: request.sheet,
     delimiter,
@@ -115,8 +137,8 @@ async function loadedCsv(request: CsvRequest, artifacts: FileOps | null): Promis
     decoded,
     options,
     fileRows: parsed.rows.length,
-    dataFields: rows.slice(options.header === null ? 0 : 1, loaded.keptRows).flat(),
-    maxCells: MAX_CSV_CELLS,
+    ...takenSaid(taken, loaded.keptRows, header),
+    limits: importLimitsText(),
   });
   return { data: loaded.data, note };
 }

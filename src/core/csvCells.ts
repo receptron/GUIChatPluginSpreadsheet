@@ -6,6 +6,7 @@ import { isCodeText } from "../engine/codeText";
 import { parseNumericString } from "../engine/numericCoercion";
 import { DEFAULT_CSV_NUMBER_FORMAT, isDefaultNumberFormat, plainNumberText, type CsvNumberFormat } from "./csvNumbers";
 import type { SpreadsheetCell, SpreadsheetCellValue } from "./types";
+import { keptRowCount, type ImportLimits } from "./importCellBudget";
 
 // A number written plainly, as the cell editor reads one (`-1.5`, `.5`, `2e3`).
 const PLAIN_NUMBER = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/;
@@ -50,12 +51,14 @@ export const DEFAULT_CSV_READING: CsvReading = { format: DEFAULT_CSV_NUMBER_FORM
 /** Whether a stored text cell would calculate to a number rather than to its text. */
 const readsAsNumber = (text: string): boolean => !isCodeText(text) && parseNumericString(text) !== null;
 
-/** The value of a field that stays text (a header's): null for an empty field, else a cell calculating to its text. */
-export function csvTextValue(field: string): SpreadsheetCellValue | null {
-  if (field === "") return null;
-  const text = unguardedCsvText(field) ?? field;
+/** A cell value calculating to `text` itself, whatever it holds: null for empty text. */
+export function exactTextValue(text: string): SpreadsheetCellValue | null {
+  if (text === "") return null;
   return readsAsNumber(text) ? formulaOfText(text) : textCellValue(text);
 }
+
+/** The value of a field that stays text (a header's): null for an empty field, else a cell calculating to its text. */
+export const csvTextValue = (field: string): SpreadsheetCellValue | null => exactTextValue(unguardedCsvText(field) ?? field);
 
 // A decimal or group mark: a field holding one that the format does not read as a number is no number.
 const NUMBER_MARK = /[.,]/;
@@ -78,7 +81,7 @@ export function csvReadValue(field: string, reading: CsvReading): SpreadsheetCel
 
 export interface CsvSheetData {
   data: (SpreadsheetCell | null)[][];
-  /** Rows the CSV has, and rows loaded: fewer when the cell limit cut it short. */
+  /** Rows the CSV has, and rows loaded: fewer when the limits cut it short. */
   totalRows: number;
   keptRows: number;
 }
@@ -95,9 +98,9 @@ function rowsWithin(rows: readonly (readonly string[])[], maxCells: number): num
 
 const asCell = (value: SpreadsheetCellValue | null): SpreadsheetCell | null => (value === null ? null : { v: value });
 
-/** The rows as a sheet's data, cut to the rows that fit in `maxCells` cells. An empty CSV is one empty row. */
-export function csvSheetData(rows: readonly (readonly string[])[], maxCells: number, reading: CsvReading = DEFAULT_CSV_READING): CsvSheetData {
-  const keptRows = rowsWithin(rows, maxCells);
+/** The rows as a sheet's data, cut to the leading rows within `limits`. An empty CSV is one empty row. */
+export function csvSheetData(rows: readonly (readonly string[])[], limits: ImportLimits, reading: CsvReading = DEFAULT_CSV_READING): CsvSheetData {
+  const keptRows = keptRowCount(rowsWithin(rows, limits.cells), limits);
   const data = rows
     .slice(0, keptRows)
     .map((row, index) => row.map((field) => asCell(reading.header && index === 0 ? csvTextValue(field) : csvReadValue(field, reading))));

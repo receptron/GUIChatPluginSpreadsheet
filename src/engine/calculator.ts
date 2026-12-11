@@ -123,7 +123,7 @@ export function normalizeData(data: any): SpreadsheetCell[][] {
 // computes its target sheet only to READ values, so the display-formatting pass
 // is skipped there — a date must stay a serial, not become "03/04/2025" that a
 // downstream parseFloat reads as 3 (issue #2332).
-type SheetCalculateOptions = CalculateOptions & { skipFormatting?: boolean };
+export type SheetCalculateOptions = CalculateOptions & { skipFormatting?: boolean };
 
 /** The date order a sheet is calculated in: the workbook's own when its sheet carries one, else the calculation's. */
 function sheetDateOrder(sheet: SheetData, options: CalculateOptions): { preferDDMMYYYY: boolean; monthFirstDates: boolean } {
@@ -455,7 +455,8 @@ function openSheet(
     if (spilledFrom) noteRead(trace, traceKeyOf(spilledFrom.row, spilledFrom.col));
   };
 
-  const isCalculatedFormula = ({ row, col }: CellPosition): boolean => evaluated.has(`${row},${col}`) && isFormulaSource(data[row]?.[col]);
+  // The written cell is looked at first: most cells read hold no formula, and the key costs a string per read.
+  const isCalculatedFormula = ({ row, col }: CellPosition): boolean => isFormulaSource(data[row]?.[col]) && evaluated.has(`${row},${col}`);
   // Read off the cell as written, since the walk copies only its value into the grid.
   const isTextFormatAt = ({ row, col }: CellPosition): boolean => {
     const written = data[row]?.[col];
