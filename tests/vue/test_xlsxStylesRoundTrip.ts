@@ -8,7 +8,7 @@ import "../../src/engine/functions/index.js";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
 import { xlsxBytes } from "../../src/vue/excelDownload.js";
 import { openedWorkbook } from "../../src/core/xlsxImport.js";
-import { BORDER_LINES, BORDER_SIDES, readCellStyle, type CellStyle } from "../../src/core/cellStyle.js";
+import { BORDER_LINES, BORDER_SIDES, readCellStyle } from "../../src/core/cellStyle.js";
 import { colourHex } from "../../src/core/styleColour.js";
 import { isRecord } from "../../src/engine/guards.js";
 import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.js";
@@ -26,7 +26,8 @@ const FORMATS = ["0.00", "#,##0", "0%"];
 
 const chance = (random: Random): boolean => random() < 0.4;
 
-function border(random: Random): CellStyle["border"] {
+/** A border as a style writes it: one line all round, or some sides each with its own. */
+function border(random: Random): unknown {
   if (chance(random)) return pick(random, BORDER_LINES);
   return Object.fromEntries(BORDER_SIDES.filter(() => chance(random)).map((side) => [side, pick(random, BORDER_LINES)]));
 }
