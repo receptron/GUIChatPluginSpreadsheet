@@ -1,5 +1,5 @@
 // The reading options a sheet's `csv` asks for, as pandas `read_csv` names them: encoding, decimal,
-// thousands, naValues, skipRows, header. Each check throws the sentence saying what is wrong. Pure.
+// thousands, naValues, skipRows, header, comment, skipFooter. Each check throws the sentence saying what is wrong. Pure.
 
 import { isCsvEncoding } from "./csvDecode";
 import {
@@ -21,6 +21,10 @@ export interface CsvOptions {
   skipRows: number;
   /** The row, counted after `skipRows` from 1, holding the column names; null for none. */
   header: number | null;
+  /** The character that starts a comment, or null for none. */
+  comment: string | null;
+  /** How many rows at the end of the file to leave out. */
+  skipFooter: number;
 }
 
 /** The most missing-value markers a request lists. */
@@ -68,6 +72,16 @@ function naValuesOf(value: unknown): string[] {
   return value;
 }
 
+/** The characters a comment cannot be: the quote and the line breaks. */
+const NOT_COMMENTS = new Set(['"', "\r", "\n"]);
+
+function commentOf(value: unknown): string | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "string" || value.length !== 1 || NOT_COMMENTS.has(value))
+    throw new Error('csv.comment must be one character, such as "#", other than a quote or a line break');
+  return value;
+}
+
 function countOf(value: unknown, name: string, least: number): number | null {
   if (value === undefined) return null;
   if (!isCount(value, least)) throw new Error(`csv.${name} must be a whole number of at least ${least}`);
@@ -83,20 +97,28 @@ export function csvOptionsOf(csv: Record<string, unknown>, fallback: CsvNumberFo
     naValues: naValuesOf(csv["naValues"]),
     skipRows: countOf(csv["skipRows"], "skipRows", 0) ?? 0,
     header: countOf(csv["header"], "header", 1),
+    comment: commentOf(csv["comment"]),
+    skipFooter: countOf(csv["skipFooter"], "skipFooter", 0) ?? 0,
   };
 }
 
-/** How many leading rows a sheet leaves out: those skipped, and those between them and the header. */
-const rowsLeftOut = ({ skipRows, header }: Pick<CsvOptions, "skipRows" | "header">): number => skipRows + (header ?? 1) - 1;
-
-/** The rows a sheet takes: those after `skipRows`, starting at the header when there is one. */
-export const rowsAfterSkipped = <Row>(rows: readonly Row[], options: Pick<CsvOptions, "skipRows" | "header">): Row[] => rows.slice(rowsLeftOut(options));
-
 const LINE_END = /\r\n|\r|\n/g;
+const BOM = "\uFEFF";
 
-/** The text from the first row a sheet takes, counting lines, to detect the delimiter on that row rather than on a title above it. */
-export function textFromFirstRowTaken(text: string, options: Pick<CsvOptions, "skipRows" | "header">): string {
+type RowsOptions = Pick<CsvOptions, "skipRows" | "header"> & Partial<Pick<CsvOptions, "comment">>;
+
+/** The text from the first row a sheet takes, counting lines, to detect the delimiter on that row rather than on a
+ *  title above it: `skipRows` lines, then the comment lines and the rows above the header. */
+export function textFromFirstRowTaken(text: string, { skipRows, header, comment = null }: RowsOptions): string {
   const lineEnd = new RegExp(LINE_END.source, "g");
-  const reached = Array.from({ length: rowsLeftOut(options) }).every(() => lineEnd.exec(text) !== null);
-  return reached ? text.slice(lineEnd.lastIndex) : "";
+  const nextLine = (): boolean => lineEnd.exec(text) !== null;
+  const lineStart = (): number => (lineEnd.lastIndex === 0 && text.startsWith(BOM) ? BOM.length : lineEnd.lastIndex);
+  const atComment = (): boolean => comment !== null && text.startsWith(comment, lineStart());
+  if (!Array.from({ length: skipRows }).every(nextLine)) return "";
+  let aboveHeader = (header ?? 1) - 1;
+  while (atComment() || aboveHeader > 0) {
+    if (!atComment()) aboveHeader -= 1;
+    if (!nextLine()) return "";
+  }
+  return text.slice(lineEnd.lastIndex);
 }
