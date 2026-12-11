@@ -22,7 +22,7 @@ export interface TablePart {
 }
 
 /** A table not kept, and why. */
-export interface RefusedTable {
+interface RefusedTable {
   name: string;
   reason: string;
 }
