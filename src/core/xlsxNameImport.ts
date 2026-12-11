@@ -15,6 +15,8 @@ import { cutText } from "./cutText";
 export const MAX_XLSX_NAMES = 5_000;
 /** The longest definition read, Excel's own limit on a formula's length; a longer one is not read, as the file could not come from Excel. */
 export const MAX_NAME_DEFINITION_LENGTH = 8_192;
+/** The most entries the sheets with names of their own may copy of the names blocked; past it no name is kept. */
+export const MAX_BLOCKED_ENTRIES = 1_000_000;
 /** The most names of a file read at all; a file holding more keeps none of them, its formulas reading them keeping their saved values. */
 export const MAX_XLSX_NAMES_READ = 4 * MAX_XLSX_NAMES;
 // Excel's built-in names (`_xlnm.Print_Area`), and the placeholder it writes for a newer function (`_xlfn.CONCAT`, holding #NAME?).
@@ -251,25 +253,45 @@ function withDependentsDropped(candidates: readonly Candidate[], scopes: Scopes)
   }
 }
 
-/** The upper-case names a formula on sheet `index` cannot read: the ones it sees not kept, and any sheet's own not kept,
- *  a sheet not opened included, which `Sheet!Name` reads. */
-function blockedOn(index: number, candidates: readonly Candidate[], scopes: Scopes): ReadonlySet<string> {
-  const notKept = candidates.filter((candidate) => candidate.reason !== null);
-  const seen = notKept.filter((candidate) => {
-    const visible = seenFrom(scopes, index, candidate.key);
-    return visible !== undefined && visible.reason !== null;
-  });
-  const own = notKept.filter(
-    (candidate) => candidate.spec.scope === "sheet" && (candidate.holder === null || seenFrom(scopes, candidate.holder, candidate.key) === candidate),
+/** The sheet-scoped names not kept, a sheet not opened included, which `Sheet!Name` reads from any sheet. */
+const ownNotKept = (candidates: readonly Candidate[], scopes: Scopes): Set<string> =>
+  new Set(
+    candidates
+      .filter((candidate) => candidate.reason !== null && candidate.spec.scope === "sheet")
+      .filter((candidate) => candidate.holder === null || seenFrom(scopes, candidate.holder, candidate.key) === candidate)
+      .map((candidate) => candidate.key),
   );
-  return new Set([...seen, ...own].map((candidate) => candidate.key));
+
+/** `shared` as a sheet with names of its own (`local`) sees it: each of its own names blocked when not kept, else
+ *  only when another sheet's own name of that spelling is not kept. */
+function withLocal(shared: ReadonlySet<string>, local: ReadonlyMap<string, Candidate>, own: ReadonlySet<string>): Set<string> {
+  const blocked = new Set(shared);
+  local.forEach((candidate, key) => {
+    if (candidate.reason !== null) blocked.add(key);
+    else if (!own.has(key)) blocked.delete(key);
+  });
+  return blocked;
+}
+
+/** The upper-case names a formula on each opened sheet cannot read: the ones it sees not kept, and any sheet's own not
+ *  kept, which `Sheet!Name` reads. One set serves every sheet without names of its own; null when the sheets with
+ *  names of their own would copy it past `MAX_BLOCKED_ENTRIES`. */
+function blockedSets(candidates: readonly Candidate[], scopes: Scopes): ReadonlySet<string>[] | null {
+  const own = ownNotKept(candidates, scopes);
+  const workbookNotKept = [...scopes.workbook].flatMap(([key, candidate]) => (candidate.reason === null ? [] : [key]));
+  const shared = new Set([...workbookNotKept, ...own]);
+  const localSheets = scopes.opened.filter((_, index) => (scopes.sheets.get(index)?.size ?? 0) > 0).length;
+  if (localSheets * shared.size > MAX_BLOCKED_ENTRIES) return null;
+  return scopes.opened.map((_, index) => {
+    const local = scopes.sheets.get(index);
+    return local === undefined || local.size === 0 ? shared : withLocal(shared, local, own);
+  });
 }
 
 const CAP_REASON = `an opened workbook keeps at most ${MAX_XLSX_NAMES} names`;
 
-/** The names of a file holding more than are read: none kept, every one blocked on every sheet, so the formulas reading them keep their saved values. */
-function overflowing(entries: readonly (StoredName & { Name: string })[], sheets: NameSheets): NamesImport {
-  const reason = `the file holds more than ${MAX_XLSX_NAMES_READ} names`;
+/** The names of a file whose names cannot all be followed, for `reason`: none kept, every one blocked on every sheet, so the formulas reading them keep their saved values. */
+function overflowing(entries: readonly (StoredName & { Name: string })[], sheets: NameSheets, reason: string): NamesImport {
   const blocked = new Set(entries.map((entry) => entry.Name.toUpperCase()));
   return {
     names: sheets.opened.map(() => []),
@@ -294,7 +316,7 @@ function withinCap(candidates: readonly Candidate[]): void {
  */
 export function importedNames(stored: unknown, sheets: NameSheets, isBuiltIn: (name: string) => boolean): NamesImport {
   const entries = (Array.isArray(stored) ? stored : []).filter(isStoredName);
-  if (entries.length > MAX_XLSX_NAMES_READ) return overflowing(entries, sheets);
+  if (entries.length > MAX_XLSX_NAMES_READ) return overflowing(entries, sheets, `the file holds more than ${MAX_XLSX_NAMES_READ} names`);
   const fileNames = new Set(entries.map((entry) => entry.Name.toUpperCase()));
   const candidates = entries.map((entry) => {
     const candidate = candidateOf(entry, sheets, fileNames);
@@ -304,10 +326,12 @@ export function importedNames(stored: unknown, sheets: NameSheets, isBuiltIn: (n
   withinCap(candidates);
   const scopes = scopesOf(candidates, sheets.opened);
   withDependentsDropped(candidates, scopes);
+  const blocked = blockedSets(candidates, scopes);
+  if (blocked === null) return overflowing(entries, sheets, "its sheets hold too many names of their own to follow");
   const kept = candidates.filter((candidate) => candidate.reason === null);
   return {
     names: sheets.opened.map((_, index) => kept.filter((candidate) => candidate.holder === index).map((candidate) => candidate.spec)),
     notKept: candidates.flatMap((candidate) => (candidate.reason === null ? [] : [{ name: candidate.spec.name, reason: candidate.reason }])),
-    blocked: sheets.opened.map((_, index) => blockedOn(index, candidates, scopes)),
+    blocked,
   };
 }

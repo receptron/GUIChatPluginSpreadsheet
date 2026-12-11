@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   importedNames,
+  MAX_BLOCKED_ENTRIES,
   MAX_NAME_DEFINITION_LENGTH,
   MAX_XLSX_NAMES,
   MAX_XLSX_NAMES_READ,
@@ -211,6 +212,34 @@ describe("importedNames: names reading names", () => {
     assert.deepEqual(result.notKept.at(-1), { name: "Later", reason: `the file holds more than ${MAX_XLSX_NAMES_READ} names` });
     assert.equal(result.blocked[0], result.blocked[1]);
     assert.ok(result.blocked[0]?.has("LATER"));
+  });
+
+  it("shares one blocked set among the sheets without names of their own", () => {
+    const sheets: NameSheets = { workbook: ["A", "B", "C"], opened: ["A", "B", "C"] };
+    const result = imported(
+      [
+        { Name: "Gone", Ref: "[1]S!$A$1" },
+        { Name: "Gone", Ref: "1", Sheet: 1 },
+      ],
+      sheets,
+    );
+    assert.equal(result.blocked[0], result.blocked[2]);
+    assert.deepEqual(
+      result.blocked.map((keys) => Array.from(keys)),
+      [["GONE"], [], ["GONE"]],
+    );
+  });
+
+  it(`keeps no name when the sheets with names of their own would copy more than ${MAX_BLOCKED_ENTRIES} blocked entries`, () => {
+    const opened = Array.from({ length: 300 }, (_, index) => `S${index}`);
+    const dropped: StoredName[] = Array.from({ length: Math.ceil(MAX_BLOCKED_ENTRIES / opened.length) + 1 }, (_, index) => ({
+      Name: `Gone_${index}`,
+      Ref: "[1]S!$A$1",
+    }));
+    const local: StoredName[] = opened.map((_, index) => ({ Name: "Local", Ref: "1", Sheet: index }));
+    const result = imported([...dropped, ...local], { workbook: opened, opened });
+    assert.equal(result.names.flat().length, 0);
+    assert.deepEqual(result.notKept.at(-1), { name: "Local", reason: "its sheets hold too many names of their own to follow" });
   });
 
   it("follows a long run of one spelling defined again and again once each", () => {
