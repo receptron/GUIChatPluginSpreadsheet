@@ -44,24 +44,61 @@ describe("parseRange", () => {
 
 describe("rangeCellValue", () => {
   it("keeps the number under a number format, so it can be plotted", () => {
-    assert.equal(rangeCellValue({ v: 1200, f: "#,##0" }, 1200, "1,200"), 1200);
-    assert.equal(rangeCellValue({ v: "=x", f: "0.0%" }, 0.6, "60.0%"), 0.6);
+    assert.equal(rangeCellValue("#,##0", 1200, "1,200"), 1200);
+    assert.equal(rangeCellValue("0.0%", 0.6, "60.0%"), 0.6);
+    assert.equal(rangeCellValue("$#,##0.00", 5, "$5.00"), 5);
   });
 
   it("keeps the displayed text of a date, not its serial", () => {
-    assert.equal(rangeCellValue({ v: "=DATE(2026,1,2)", f: "YYYY-MM-DD" }, 46024, "2026-01-02"), "2026-01-02");
-    assert.equal(rangeCellValue({ v: "=DATE(2026,1,2)" }, 46024, "01/02/2026"), "01/02/2026");
+    assert.equal(rangeCellValue("YYYY-MM-DD", 46024, "2026-01-02"), "2026-01-02");
+    assert.equal(rangeCellValue("MM/DD/YYYY", 46024, "01/02/2026"), "01/02/2026");
+    assert.equal(rangeCellValue("h:mm:ss", 0.5, "12:00:00"), "12:00:00");
+  });
+
+  it("keeps displayed text where no number format shows the number: none or empty", () => {
+    assert.equal(rangeCellValue(undefined, 1200, "1,200"), "1,200");
+    assert.equal(rangeCellValue("", 1200, "1,200"), "1,200");
+    assert.equal(rangeCellValue("0.00", "x", "x"), "x");
   });
 
   it("passes plain numbers and text through, and reads blanks as null", () => {
-    assert.equal(rangeCellValue({ v: 800 }, 800, 800), 800);
-    assert.equal(rangeCellValue({ v: "East" }, "East", "East"), "East");
-    assert.equal(rangeCellValue({ v: "" }, "", ""), null);
+    assert.equal(rangeCellValue(undefined, 800, 800), 800);
+    assert.equal(rangeCellValue("0.00", 800, 800), 800);
+    assert.equal(rangeCellValue(undefined, "East", "East"), "East");
+    assert.equal(rangeCellValue(undefined, "", ""), null);
+    assert.equal(rangeCellValue("0.00", undefined, undefined), null);
     assert.equal(rangeCellValue(undefined, undefined, undefined), null);
   });
 
   it("shows a boolean as TRUE / FALSE", () => {
-    assert.equal(rangeCellValue({ v: true }, true, true), "TRUE");
+    assert.equal(rangeCellValue(undefined, true, true), "TRUE");
+    assert.equal(rangeCellValue("0.00", false, false), "FALSE");
+  });
+});
+
+describe("calculatedRange reads a cell in the format it shows in (#1570)", () => {
+  const read = (data: SpreadsheetSheet["data"], range: string) => calculatedRange([{ name: "S", data }], range);
+
+  it("keeps the numbers of a spill shown in its anchor's number format", () => {
+    assert.deepEqual(read([[{ v: "=SEQUENCE(2,2)", f: "0.00" }]], "S!A1:B2"), [
+      [1, 2],
+      [3, 4],
+    ]);
+    assert.deepEqual(read([[{ v: "=SEQUENCE(2)/4", f: "0%" }]], "S!A1:A2"), [[0.25], [0.5]]);
+  });
+
+  it("keeps the numbers of a formula, or its spill, shown in the format its leading call implies", () => {
+    assert.deepEqual(read([[{ v: "=TO_DOLLARS(5)" }]], "S!A1"), [[5]]);
+    assert.deepEqual(read([[{ v: "=TO_PERCENT(SEQUENCE(2))" }]], "S!A1:A2"), [[1], [2]]);
+  });
+
+  it("keeps a date spill's text, whether its anchor or its formula makes it a date", () => {
+    assert.deepEqual(read([[{ v: "=SEQUENCE(2,1,DATE(2024,1,1))", f: "yyyy-mm-dd" }]], "S!A1:A2"), [["2024-01-01"], ["2024-01-02"]]);
+    assert.deepEqual(read([[{ v: "=DATE(2024,1,SEQUENCE(2))" }]], "S!A1:A2"), [["01/01/2024"], ["01/02/2024"]]);
+  });
+
+  it("leaves a cell with no formula and no spill to its own format", () => {
+    assert.deepEqual(read([[{ v: "1,200" }, { v: 3, f: "0.00" }, { v: "kept", f: "0.00" }]], "S!A1:C1"), [["1,200", 3, "kept"]]);
   });
 });
 
