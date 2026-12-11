@@ -62,6 +62,7 @@ describe("withReferencesMoved", () => {
     assert.equal(moved("=A1*2", across), "=Other!D1*2");
     assert.equal(moved("=A1*2", across, { ...HOME, sheet: "Other" }), "=A1*2");
     assert.equal(moved("=Data!A1*2", across, { ...HOME, sheet: "Other" }), "=Other!D1*2");
+    assert.equal(moved("=SUM(A1:Data!B2)", across, { ...HOME, sheet: "Other" }), "=SUM(A1:Data!B2)");
     assert.equal(
       moved("=SUM('Data'!A1:B2)", { ...RIGHT, toSheet: "My Sheet" }, { sheet: "Other", sheetNames: ["Data", "Other", "My Sheet"] }),
       "=SUM('My Sheet'!D1:E2)",
@@ -89,9 +90,19 @@ describe("withReferencesMoved", () => {
   });
 
   it("leaves a reference partly in the block, a whole column or row, a 3-D span, text and other sheets alone", () => {
-    ["=#REF!A1", "=SUM(#REF!A1:B2)", "=SUM(A1:A3)", "=SUM(A:A)", "=SUM(1:2)", "=SUM(Data:Other!A1)", '="A1"', "=Other!A1", "=C3", "=NOSUCH!A1"].forEach(
-      (formula) => assert.equal(moved(formula), formula),
-    );
+    [
+      "=#REF!A1",
+      "=SUM(#REF!A1:B2)",
+      "=SUM(A1:A3)",
+      "=SUM(A:A)",
+      "=SUM(1:2)",
+      "=SUM(Data:Other!A1)",
+      "=SUM(Other!A1:Data!B2)",
+      '="A1"',
+      "=Other!A1",
+      "=C3",
+      "=NOSUCH!A1",
+    ].forEach((formula) => assert.equal(moved(formula), formula));
   });
 });
 
