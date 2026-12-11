@@ -9,6 +9,7 @@ import path from "node:path";
 import { normalizedTable, type NormalizeOptions } from "../../src/core/jsonNormalize.js";
 import { jsonRecords } from "../../src/core/jsonRecords.js";
 import { jsonCellValue, jsonSheetData } from "../../src/core/jsonCells.js";
+import type { ImportLimits } from "../../src/core/importCellBudget.js";
 import { jsonText, orderedJson, type JsonValue } from "../../src/core/orderedJson.js";
 import { isRecord } from "../../src/engine/guards.js";
 
@@ -155,6 +156,8 @@ describe("jsonRecords", () => {
   });
 });
 
+const cellsOnly = (cells: number): ImportLimits => ({ cells, rows: cells });
+
 describe("jsonCellValue and jsonSheetData", () => {
   it("keeps numbers and logicals, keeps text as text, writes lists and objects as JSON text, and blanks null", () => {
     assert.equal(jsonCellValue(1.5), 1.5);
@@ -169,6 +172,11 @@ describe("jsonCellValue and jsonSheetData", () => {
     assert.equal(jsonCellValue(undefined), null);
     assert.equal(jsonCellValue(""), null);
   });
+  it("keeps the sheet within the row limit, the header counted", () => {
+    const table = { columns: ["a"], rows: Array.from({ length: 10 }, (_, index) => [index]) };
+    assert.equal(jsonSheetData(table, { cells: 100, rows: 4 }).keptRecords, 3);
+    assert.equal(jsonSheetData(table, { cells: 100, rows: 4 }).data.length, 4);
+  });
   it("puts the column names in row 1 and a row per record", () => {
     const loaded = jsonSheetData(
       {
@@ -178,7 +186,7 @@ describe("jsonCellValue and jsonSheetData", () => {
           [2, undefined],
         ],
       },
-      100,
+      cellsOnly(100),
     );
     assert.deepEqual(loaded.data, [
       [{ v: "id" }, { v: '="2024"' }],
@@ -190,17 +198,20 @@ describe("jsonCellValue and jsonSheetData", () => {
   });
   it("cuts the records to the cell limit, the header counted", () => {
     const table = { columns: ["a", "b"], rows: Array.from({ length: 10 }, (_, index) => [index, index]) };
-    assert.deepEqual([jsonSheetData(table, 8).keptRecords, jsonSheetData(table, 9).keptRecords, jsonSheetData(table, 2).keptRecords], [3, 3, 0]);
-    assert.equal(jsonSheetData(table, 100).keptRecords, 10);
+    assert.deepEqual(
+      [jsonSheetData(table, cellsOnly(8)).keptRecords, jsonSheetData(table, cellsOnly(9)).keptRecords, jsonSheetData(table, cellsOnly(2)).keptRecords],
+      [3, 3, 0],
+    );
+    assert.equal(jsonSheetData(table, cellsOnly(100)).keptRecords, 10);
   });
   it("refuses a header past the cell limit, and counts an empty row as one cell", () => {
     const wide = { columns: ["a", "b", "c"], rows: [[1, 2, 3]] };
-    assert.throws(() => jsonSheetData(wide, 2), /^Error: the records give 3 columns; a sheet takes at most 2 cells from JSON$/);
-    assert.equal(jsonSheetData(wide, 3).keptRecords, 0);
-    assert.equal(jsonSheetData({ columns: [], rows: [[], [], []] }, 3).keptRecords, 2);
+    assert.throws(() => jsonSheetData(wide, cellsOnly(2)), /^Error: the records give 3 columns; a sheet takes at most 2 cells from JSON$/);
+    assert.equal(jsonSheetData(wide, cellsOnly(3)).keptRecords, 0);
+    assert.equal(jsonSheetData({ columns: [], rows: [[], [], []] }, cellsOnly(3)).keptRecords, 2);
   });
   it("gives no records the header alone, and no columns an empty row", () => {
-    assert.deepEqual(jsonSheetData({ columns: [], rows: [] }, 100).data, [[]]);
-    assert.deepEqual(jsonSheetData({ columns: [], rows: [[], []] }, 100).data, [[], [], []]);
+    assert.deepEqual(jsonSheetData({ columns: [], rows: [] }, cellsOnly(100)).data, [[]]);
+    assert.deepEqual(jsonSheetData({ columns: [], rows: [[], []] }, cellsOnly(100)).data, [[], [], []]);
   });
 });

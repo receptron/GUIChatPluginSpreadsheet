@@ -4,7 +4,8 @@
 
 import type { FileOps } from "gui-chat-protocol";
 import { isRecord } from "../engine/guards";
-import { MAX_CSV_CELLS, MAX_CSV_MB } from "./csvImport";
+import { MAX_CSV_MB } from "./csvImport";
+import { IMPORT_LIMITS, importLimitsText } from "./importCellBudget";
 import { cutText } from "./cutText";
 import { jsonRecords } from "./jsonRecords";
 import { normalizedTable } from "./jsonNormalize";
@@ -47,7 +48,7 @@ function loadNote(request: JsonRequest, loaded: JsonSheetData, columns: number):
   const lists = loaded.hasJsonText ? " Lists, and objects past the levels flattened, are kept as their JSON text." : "";
   const cut =
     loaded.keptRecords < loaded.totalRecords
-      ? ` Only the first ${loaded.keptRecords} of ${loaded.totalRecords} records were loaded: a sheet takes at most ${MAX_CSV_CELLS} cells from a file.`
+      ? ` Only the first ${loaded.keptRecords} of ${loaded.totalRecords} records were loaded: a sheet takes at most ${importLimitsText()} from a file.`
       : "";
   return ` Sheet "${cutText(request.sheet)}" was loaded from ${kind}: ${loaded.totalRecords} records, ${columns} columns, row 1 holding the column names${nested}.${lists}${cut}`;
 }
@@ -56,7 +57,7 @@ function loadNote(request: JsonRequest, loaded: JsonSheetData, columns: number):
 async function loadedJson(request: JsonRequest, artifacts: FileOps | null): Promise<{ data: JsonSheetData["data"]; note: string }> {
   const records = jsonRecords(await textOf(request, artifacts), request.lines);
   const table = normalizedTable(records, request.options);
-  const loaded = jsonSheetData(table, MAX_CSV_CELLS);
+  const loaded = jsonSheetData(table, IMPORT_LIMITS);
   return { data: loaded.data, note: loadNote(request, loaded, table.columns.length) };
 }
 

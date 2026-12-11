@@ -1,10 +1,11 @@
 // The tool schema of a sheet's `json` (jsonImport.ts reads it).
 
-import { MAX_CSV_CELLS, MAX_CSV_MB } from "./csvImport";
+import { MAX_CSV_MB } from "./csvImport";
+import { importLimitsText } from "./importCellBudget";
 
 export const JSON_SHEET_SCHEMA = {
   type: "object",
-  description: `Optional, in place of data: load the sheet's cells from JSON records, e.g. an API dump, flattened as pandas json_normalize does: {"file": "artifacts/data/events.jsonl"} or {"text": "[{\\"id\\": 1, \\"user\\": {\\"name\\": \\"a\\"}}]"}. Row 1 holds the column names, nested keys joined with sep (user.name), then a row per record; a missing key or null is a blank cell, a text stays text, and a list is kept as its JSON text (["p","q"]). At most ${MAX_CSV_CELLS.toLocaleString("en-US")} cells are loaded; the reply says when records were left out.`,
+  description: `Optional, in place of data: load the sheet's cells from JSON records, e.g. an API dump, flattened as pandas json_normalize does: {"file": "artifacts/data/events.jsonl"} or {"text": "[{\\"id\\": 1, \\"user\\": {\\"name\\": \\"a\\"}}]"}. Row 1 holds the column names, nested keys joined with sep (user.name), then a row per record; a missing key or null is a blank cell, a text stays text, and a list is kept as its JSON text (["p","q"]). At most ${importLimitsText()} are loaded; the reply says when records were left out.`,
   properties: {
     file: {
       type: "string",

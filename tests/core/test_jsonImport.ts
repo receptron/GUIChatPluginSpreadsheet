@@ -5,7 +5,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { pluginCore } from "../../src/core/plugin.js";
 import { sheetsFromJson } from "../../src/core/jsonImport.js";
-import { MAX_CSV_CELLS } from "../../src/core/csvImport.js";
+import { MAX_IMPORTED_ROWS } from "../../src/core/importCellBudget.js";
 import { isArtifactsJsonPath } from "../../src/core/paths.js";
 import { calculatedValues } from "../../src/core/shownTexts.js";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
@@ -80,13 +80,13 @@ describe("a sheet loaded from JSON", () => {
       { name: "L", data: [[{ v: "x" }], [{ v: 1 }], [{ v: 2 }]] },
     ]);
   });
-  it("cuts the records at the cell limit and says so", async () => {
-    const records = Array.from({ length: MAX_CSV_CELLS }, (_, index) => ({ n: index }));
+  it("cuts the records at the row limit and says so", async () => {
+    const records = Array.from({ length: MAX_IMPORTED_ROWS }, (_, index) => ({ n: index }));
     const { sheets, note } = await sheetsFromJson([{ name: "Big", json: { text: JSON.stringify(records) } }], null);
     const [sheet] = sheets;
     assert.ok(sheet !== null && typeof sheet === "object" && "data" in sheet && Array.isArray(sheet.data));
-    assert.equal(sheet.data.length, MAX_CSV_CELLS);
-    assert.match(note, new RegExp(`Only the first ${MAX_CSV_CELLS - 1} of ${MAX_CSV_CELLS} records were loaded`));
+    assert.equal(sheet.data.length, MAX_IMPORTED_ROWS);
+    assert.match(note, new RegExp(`Only the first ${MAX_IMPORTED_ROWS - 1} of ${MAX_IMPORTED_ROWS} records were loaded`));
   });
   it("passes on sheets without json as they are", async () => {
     const plain = { name: "P", data: [[1]] };

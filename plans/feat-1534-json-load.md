@@ -21,7 +21,7 @@ function parses JSON. A sheet gains `json`, beside `data` and `csv`, flattened a
 ## Bounds
 
 As the CSV import: a file under `artifacts/` (`.json`, `.jsonl`, `.ndjson`, checked as the other reads),
-the size checked before reading, at most `MAX_CSV_CELLS` cells loaded with the reply naming the records left out.
+the size checked before reading, within the shared import cell and row limits with the reply naming the records left out.
 
 ## Files
 
