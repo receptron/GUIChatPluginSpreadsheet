@@ -22,6 +22,16 @@
       "import": "./dist/vue.js",
       "require": "./dist/vue.cjs"
     },
+    "./engine": {
+      "types": "./dist/engine/publicApi.d.ts",
+      "import": "./dist/engineApi.js",
+      "require": "./dist/engineApi.cjs"
+    },
+    "./engine/custom-functions": {
+      "types": "./dist/engine/publicCustomFunctions.d.ts",
+      "import": "./dist/engineCustomFunctions.js",
+      "require": "./dist/engineCustomFunctions.cjs"
+    },
     "./style.css": "./dist/style.css"
   },
   "files": [
@@ -44,6 +54,8 @@
     "test:engine": "tsx --test \"tests/**/test_*.ts\"",
     "test:watch": "vitest",
     "test:fixtures": "tsx tests/engine/run-all-fixtures.ts",
+    "test:dist": "node --test tests/package/distBundleImports.ts tests/package/distEngineEntry.ts tests/package/distTypes.ts",
+    "api:report": "tsx tests/api/writeEngineApiReport.ts",
     "test:calculator": "tsx tests/engine/run-calculator-tests.ts",
     "test:evaluator": "tsx tests/engine/run-evaluator-tests.ts",
     "test:functions": "tsx tests/engine/test-functions.ts",
