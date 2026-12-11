@@ -9,6 +9,7 @@ import { readCellStyle, type CellStyle } from "./cellStyle";
 import { readColour, type StyleColour } from "./styleColour";
 import { fail, isOneOf, type Read } from "./lenientRead";
 import { cutJson } from "./cutText";
+import { defaultIconStops, ICON_SET_NAMES, ICON_SETS, type IconSetName, type IconStop } from "./iconSets";
 
 /** A rule's cells: 0-based, inclusive. */
 export interface RuleArea {
@@ -39,7 +40,8 @@ export type RuleKind =
   | { type: "top" | "bottom"; rank: number; percent: boolean }
   | { type: "aboveAverage" | "belowAverage" | "duplicate" | "unique" }
   | { type: "colorScale"; colors: StyleColour[]; stops: Threshold[] }
-  | { type: "dataBar"; color: StyleColour; min: Threshold; max: Threshold };
+  | { type: "dataBar"; color: StyleColour; min: Threshold; max: Threshold }
+  | { type: "iconSet"; icons: IconSetName; stops: IconStop[]; reverse: boolean; showValue: boolean };
 
 /** One rule, in priority order with the others of its sheet (the first wins). */
 export type ConditionalFormat = RuleKind & {
@@ -143,6 +145,35 @@ function readBar(raw: Record<string, unknown>): Read<RuleKind> {
   return inOrder([min, max]) ? { value: { type: "dataBar", color, min, max } } : fail("min and max do not run from low to high");
 }
 
+const ICON_STOP_KINDS = ["number", "percent", "percentile"] as const;
+const DEFAULT_ICON_SET: IconSetName = "3TrafficLights1";
+
+/** An icon set's threshold: a number, percent or percentile with a value (a share from 0 to 100), inclusive unless gte is false. */
+function readIconStop(raw: unknown): IconStop | null {
+  if (!isRecord(raw) || !isOneOf(ICON_STOP_KINDS, raw["type"])) return null;
+  const value = raw["value"];
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  if (raw["type"] !== "number" && (value < 0 || value > PERCENT_MAX)) return null;
+  return { type: raw["type"], value, gte: raw["gte"] !== false };
+}
+
+function readIconStops(written: unknown, count: number): Read<IconStop[]> {
+  if (written === undefined) return { value: defaultIconStops(count) };
+  if (!Array.isArray(written) || written.length !== count - 1) return fail(`stops needs ${count - 1} thresholds, one per icon above the lowest`);
+  const stops = written.map(readIconStop);
+  if (!stops.every((stop): stop is IconStop => stop !== null)) return fail(`stops ${cutJson(written)} holds a threshold that cannot be read`);
+  return inOrder(stops) ? { value: stops } : fail(`stops ${cutJson(written)} do not run from low to high`);
+}
+
+/** An icon set: Excel's set name (3TrafficLights1 when left out), its thresholds, reverse and showValue. */
+function readIconSet(raw: Record<string, unknown>): Read<RuleKind> {
+  const icons = raw["icons"] ?? DEFAULT_ICON_SET;
+  if (!isOneOf(ICON_SET_NAMES, icons)) return fail(`icons ${cutJson(icons)} is not one of ${ICON_SET_NAMES.join(", ")}`);
+  const stops = readIconStops(raw["stops"], ICON_SETS[icons].length);
+  if ("problem" in stops) return stops;
+  return { value: { type: "iconSet", icons, stops: stops.value, reverse: raw["reverse"] === true, showValue: raw["showValue"] !== false } };
+}
+
 const textOf = (raw: unknown, name: string): Read<string> =>
   typeof raw === "string" && raw !== "" ? { value: raw } : fail(`${name} ${cutJson(raw)} is no text`);
 
@@ -153,6 +184,7 @@ function readKind(raw: Record<string, unknown>): Read<RuleKind> {
   if (type === "aboveAverage" || type === "belowAverage" || type === "duplicate" || type === "unique") return { value: { type } };
   if (type === "colorScale") return readScale(raw);
   if (type === "dataBar") return readBar(raw);
+  if (type === "iconSet") return readIconSet(raw);
   if (type === "formula") {
     const formula = textOf(raw["formula"], "formula");
     return "value" in formula ? { value: { type, formula: formula.value.startsWith("=") ? formula.value : `=${formula.value}` } } : formula;
@@ -164,9 +196,12 @@ function readKind(raw: Record<string, unknown>): Read<RuleKind> {
   return fail(`type ${cutJson(type)} is no rule type`);
 }
 
+/** Whether a rule draws by itself (a scale, bar or icon) rather than with a highlight style. */
+const drawsItself = (kind: RuleKind): boolean => kind.type === "colorScale" || kind.type === "dataBar" || kind.type === "iconSet";
+
 /** The highlight style a rule draws, with a line for each part of it that is not drawn. */
 function readRuleStyle(raw: unknown, kind: RuleKind): { style: RuleStyle; problems: string[] } {
-  if (kind.type === "colorScale" || kind.type === "dataBar") return { style: {}, problems: [] };
+  if (drawsItself(kind)) return { style: {}, problems: [] };
   const read = readCellStyle(raw);
   const { fill, color, bold, italic } = read.style ?? {};
   const style: RuleStyle = {
@@ -188,7 +223,7 @@ function readFormat(raw: unknown, sheetRows: number): { format: ConditionalForma
   const kind = readKind(raw);
   if ("problem" in kind) return { format: null, problems: [kind.problem] };
   const { style, problems } = readRuleStyle(raw["style"], kind.value);
-  const drawsNothing = Object.keys(style).length === 0 && kind.value.type !== "colorScale" && kind.value.type !== "dataBar";
+  const drawsNothing = Object.keys(style).length === 0 && !drawsItself(kind.value);
   const format = { ...kind.value, range: String(raw["range"]), area, style, stopIfTrue: raw["stopIfTrue"] === true };
   return { format: drawsNothing ? null : format, problems };
 }
