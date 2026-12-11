@@ -242,6 +242,22 @@ describe("move through applyWorkbookEdits", () => {
     );
   });
 
+  it("refuses a move into or out of part of a pivot's calculated output, not only its anchor", () => {
+    const pivoted = (): SpreadsheetSheet[] => [
+      {
+        name: "S",
+        data: [
+          ["k", "v"],
+          ["a", 1],
+          ["b", 2],
+        ],
+        pivots: [{ source: "S!A1:B3", at: "D1", rows: ["k"], values: ["v"] }],
+      },
+    ];
+    assert.match(String(applied(pivoted(), [{ op: "move", range: "S!D2", to: "S!F1" }])), /cuts the answer spilled over D1:E4/);
+    assert.match(String(applied(pivoted(), [{ op: "move", range: "S!H1", to: "S!D3" }])), /cuts the answer spilled over D1:E4/);
+  });
+
   it("refuses a later write to a blank cell the move replaced", () => {
     const sheets: SpreadsheetSheet[] = [{ name: "S", data: [[1, null]] }];
     assert.match(
