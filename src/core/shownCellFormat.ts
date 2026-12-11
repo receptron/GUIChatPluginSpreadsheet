@@ -18,13 +18,13 @@ export interface ShownSheet {
 
 export const isFormula = (value: unknown): value is string => typeof value === "string" && value.startsWith("=");
 
-export const storedValueOf = (stored: unknown): unknown => (isRecord(stored) ? stored["v"] : stored);
+const storedValueOf = (stored: unknown): unknown => (isRecord(stored) ? stored["v"] : stored);
 
 /** A stored cell's own format, or undefined for none. */
 export const formatOf = (stored: unknown): string | undefined => (isRecord(stored) && typeof stored["f"] === "string" ? stored["f"] : undefined);
 
 /** The spill whose answer covers `row`, `col`, if any. */
-export const spillAt = (spills: readonly SpillArea[], row: number, col: number): SpillArea | undefined =>
+const spillAt = (spills: readonly SpillArea[], row: number, col: number): SpillArea | undefined =>
   spills.find(({ area }) => area.top <= row && row <= area.bottom && area.left <= col && col <= area.right);
 
 /** Whether `row`, `col` holds a formula, or an answer spills into it. */

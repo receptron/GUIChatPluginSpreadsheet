@@ -76,9 +76,9 @@ describe("rangeCellValue", () => {
   });
 });
 
-describe("calculatedRange reads a cell in the format it shows in (#1570)", () => {
-  const read = (data: SpreadsheetSheet["data"], range: string) => calculatedRange([{ name: "S", data }], range);
+const read = (data: SpreadsheetSheet["data"], range: string) => calculatedRange([{ name: "S", data }], range);
 
+describe("calculatedRange reads a cell in the format it shows in (#1570)", () => {
   it("keeps the numbers of a spill shown in its anchor's number format", () => {
     assert.deepEqual(read([[{ v: "=SEQUENCE(2,2)", f: "0.00" }]], "S!A1:B2"), [
       [1, 2],
