@@ -203,12 +203,14 @@ describe("importedNames: names reading names", () => {
     assert.deepEqual(capped.notKept, [{ name: `Const_${MAX_XLSX_NAMES}`, reason: `an opened workbook keeps at most ${MAX_XLSX_NAMES} names` }]);
   });
 
-  it(`reads at most ${MAX_XLSX_NAMES_READ} names at all, listing the rest as not kept, and drops a name reading one of them`, () => {
-    const many: StoredName[] = Array.from({ length: MAX_XLSX_NAMES_READ }, (_, index) => ({ Name: `Many_${index}` }));
-    const result = imported([{ Name: "UsesLater", Ref: "Later+1" }, ...many, { Name: "Later", Ref: "1" }]);
-    assert.equal(result.notKept.length, MAX_XLSX_NAMES_READ + 2);
-    assert.deepEqual(result.notKept[0], { name: "UsesLater", reason: 'it reads the name "Later", not kept' });
-    assert.match(result.notKept.at(-1)?.reason ?? "", /keeps at most/);
+  it(`keeps no name of a file holding more than ${MAX_XLSX_NAMES_READ}, blocking every one on every sheet`, () => {
+    const many: StoredName[] = Array.from({ length: MAX_XLSX_NAMES_READ }, (_, index) => ({ Name: `Many_${index}`, Ref: "1" }));
+    const result = imported([...many, { Name: "Later", Ref: "1" }]);
+    assert.deepEqual(result.names, [[], []]);
+    assert.equal(result.notKept.length, MAX_XLSX_NAMES_READ + 1);
+    assert.deepEqual(result.notKept.at(-1), { name: "Later", reason: `the file holds more than ${MAX_XLSX_NAMES_READ} names` });
+    assert.equal(result.blocked[0], result.blocked[1]);
+    assert.ok(result.blocked[0]?.has("LATER"));
   });
 
   it("follows a long run of one spelling defined again and again once each", () => {

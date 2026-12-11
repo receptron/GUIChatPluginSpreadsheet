@@ -15,7 +15,7 @@ import { cutText } from "./cutText";
 export const MAX_XLSX_NAMES = 5_000;
 /** The longest definition read, Excel's own limit on a formula's length; a longer one is not read, as the file could not come from Excel. */
 export const MAX_NAME_DEFINITION_LENGTH = 8_192;
-/** The most names of a file read at all; each past it is listed as not kept without its definition being read. */
+/** The most names of a file read at all; a file holding more keeps none of them, its formulas reading them keeping their saved values. */
 export const MAX_XLSX_NAMES_READ = 4 * MAX_XLSX_NAMES;
 // Excel's built-in names (`_xlnm.Print_Area`), and the placeholder it writes for a newer function (`_xlfn.CONCAT`, holding #NAME?).
 const BUILT_IN_NAME = /^_xl(?:nm|fn)\./i;
@@ -267,17 +267,14 @@ function blockedOn(index: number, candidates: readonly Candidate[], scopes: Scop
 
 const CAP_REASON = `an opened workbook keeps at most ${MAX_XLSX_NAMES} names`;
 
-/** A name past the most read: listed as not kept, its definition not read; it still takes its place in its scope (a
- *  workbook name on the first sheet), so a name reading it is not kept either. */
-function unreadCandidate(entry: StoredName & { Name: string }, sheets: NameSheets): Candidate {
-  const own = ownSheet(entry, sheets);
-  const scope: Pick<DefinedNameSpec, "scope"> = own === undefined ? {} : { scope: "sheet" };
+/** The names of a file holding more than are read: none kept, every one blocked on every sheet, so the formulas reading them keep their saved values. */
+function overflowing(entries: readonly (StoredName & { Name: string })[], sheets: NameSheets): NamesImport {
+  const reason = `the file holds more than ${MAX_XLSX_NAMES_READ} names`;
+  const blocked = new Set(entries.map((entry) => entry.Name.toUpperCase()));
   return {
-    spec: { name: entry.Name, refersTo: "", ...scope },
-    key: entry.Name.toUpperCase(),
-    holder: own === undefined ? 0 : own,
-    reads: [],
-    reason: CAP_REASON,
+    names: sheets.opened.map(() => []),
+    notKept: entries.map((entry) => ({ name: entry.Name, reason })),
+    blocked: sheets.opened.map(() => blocked),
   };
 }
 
@@ -297,9 +294,9 @@ function withinCap(candidates: readonly Candidate[]): void {
  */
 export function importedNames(stored: unknown, sheets: NameSheets, isBuiltIn: (name: string) => boolean): NamesImport {
   const entries = (Array.isArray(stored) ? stored : []).filter(isStoredName);
+  if (entries.length > MAX_XLSX_NAMES_READ) return overflowing(entries, sheets);
   const fileNames = new Set(entries.map((entry) => entry.Name.toUpperCase()));
-  const candidates = entries.map((entry, index) => {
-    if (index >= MAX_XLSX_NAMES_READ) return unreadCandidate(entry, sheets);
+  const candidates = entries.map((entry) => {
     const candidate = candidateOf(entry, sheets, fileNames);
     candidate.reason = engineProblem(candidate, sheets.opened, isBuiltIn);
     return candidate;
