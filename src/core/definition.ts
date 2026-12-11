@@ -4,6 +4,9 @@
 
 import type { JsonSchemaProperty, ToolDefinition } from "gui-chat-protocol";
 import { MAX_XLSX_MB } from "./xlsxImport";
+import { MAX_RANGE_CELLS } from "./rangeValues";
+import { VALUES_RANGES } from "./rangeValuesNote";
+import { VALUES_CELLS } from "./rangeValuesText";
 import { MAX_XLSX_CELLS } from "./xlsxWorkbook";
 import { MAX_CSV_CELLS, MAX_CSV_MB } from "./csvImport";
 import { CSV_DECIMAL_MARKS, CSV_GROUP_SEPARATORS } from "./csvNumbers";
@@ -327,6 +330,11 @@ export const TOOL_DEFINITION: ToolDefinition = {
         description:
           "Optional. Cells whose value the reply should explain, e.g. [\"Summary!B4\"] (a cell without a sheet name is on the first sheet; at most 5). For each one the reply gives its value and formula, the cells and ranges the formula reads with their values, what the formula's parts come to, and the cell's note. Use it to check a result before reporting it, or to find why a cell is an error.",
       },
+      values: {
+        type: "array",
+        items: { type: "string" },
+        description: `Optional. Ranges whose calculated values the reply should give, e.g. ["Dash!A1:C10", "Summary!B2:B20"] (a range without a sheet name is on the first sheet; at most ${VALUES_RANGES}), as Google Sheets' values.get: each as JSON rows, \`Dash!A1:B3 = [["E",40],["N",40],["W",70]]\`, trailing blank rows and columns left out and a blank cell inside as null. A number keeps its number when a format shows it as text; a date is its shown text; a long text is cut as other quoted texts in the reply are. A range past ${VALUES_CELLS} cells gives its first rows and its size, and a range that cannot be read (malformed, an unknown sheet, past ${MAX_RANGE_CELLS} cells) is answered with why. Use it to read what a summary, a spilled table or a dashboard shows, since the saved file holds formulas, not results.`,
+      },
       dependents: {
         type: "array",
         items: { type: "string" },
@@ -520,7 +528,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
       profile: {
         oneOf: [{ type: "boolean" }, { type: "array", items: { type: "string" } }],
         description:
-          'Optional. true, or a list of sheet names such as ["Sales"]: the reply then profiles the data of every sheet, or of those named, from the calculated values. For each sheet: its used range, whether row 1 reads as a header, and its data rows. For each column: its type (number, date, text, logical, or mixed with counts), distinct values, formulas, blanks and errors, the min, max and mean of its numbers, the range of its dates, and its first texts; and problems such as a header given to two columns, data rows holding the same values, text with stray spaces, texts differing only in case or spaces, outliers by the IQR rule, and numbers typed as text, each naming its cells. Use it to check a table built from data before reporting on it. Long profiles are cut short, saying which columns and sheets were left out.',
+          'Optional. true, or a list of sheet names such as ["Sales"]: the reply then profiles the data of every sheet, or of those named, from the calculated values. For each sheet: its used range, whether row 1 reads as a header, and its data rows. For each column: its type (number, date, text, logical, or mixed with counts), distinct values, formulas, blanks and errors, the min, max and mean of its numbers, the range of its dates, and its first texts; and problems such as a header given to two columns, data rows holding the same values, typed total and subtotal rows inside the data, text with stray spaces, texts differing only in case or spaces, outliers by the IQR rule, and numbers typed as text, each naming its cells. Use it to check a table built from data before reporting on it. Long profiles are cut short, saying which columns and sheets were left out.',
       },
       audit: {
         oneOf: [{ type: "boolean" }, { type: "array", items: { type: "string" } }],

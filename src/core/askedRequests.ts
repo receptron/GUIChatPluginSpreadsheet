@@ -1,4 +1,4 @@
-// What an agent asked about in explain, dependents, goalSeek, sensitivity, scenarioSummary and solve, read with one line for each part
+// What an agent asked about in explain, values, dependents, goalSeek, sensitivity, scenarioSummary and solve, read with one line for each part
 // that cannot be read: an agent reads silence as "nothing to report", so a malformed request is answered.
 
 import { isRecord } from "../engine/guards";
@@ -37,16 +37,30 @@ const entriesOf = (list: unknown[]): unknown[] => Array.from(list);
 
 const isAbsent = (raw: unknown): boolean => raw === undefined || raw === null;
 
-/** The cells asked for in `field`: a list of texts such as ["Summary!B4"]. */
-export function askedCells(field: string, raw: unknown): Asked<string> {
+/** What a field lists, for its problem lines: `cells`, `a cell`, `"Summary!B4"`. */
+interface ListedTexts {
+  plural: string;
+  single: string;
+  example: string;
+}
+
+/** The texts asked for in `field`: a list such as ["Summary!B4"]. */
+function askedTexts(field: string, raw: unknown, { plural, single, example }: ListedTexts): Asked<string> {
   if (isAbsent(raw)) return { requests: [], problems: [] };
-  if (!Array.isArray(raw)) return { requests: [], problems: [`${field} must be a list of cells such as ["Summary!B4"], not ${describeValue(raw)}.`] };
+  if (!Array.isArray(raw)) return { requests: [], problems: [`${field} must be a list of ${plural} such as [${example}], not ${describeValue(raw)}.`] };
   const entries = entriesOf(raw);
   const problems = entries.flatMap((entry, index) =>
-    typeof entry === "string" ? [] : [`${field} entry ${index + 1} is ${describeValue(entry)}, not a cell such as "Summary!B4".`],
+    typeof entry === "string" ? [] : [`${field} entry ${index + 1} is ${describeValue(entry)}, not ${single} such as ${example}.`],
   );
   return { requests: entries.filter((entry): entry is string => typeof entry === "string"), problems };
 }
+
+/** The cells asked for in `field`: a list of texts such as ["Summary!B4"]. */
+export const askedCells = (field: string, raw: unknown): Asked<string> =>
+  askedTexts(field, raw, { plural: "cells", single: "a cell", example: '"Summary!B4"' });
+
+/** The ranges asked for in `values`: a list of texts such as ["Dash!A1:C10"]. */
+export const askedRanges = (raw: unknown): Asked<string> => askedTexts("values", raw, { plural: "ranges", single: "a range", example: '"Dash!A1:C10"' });
 
 /** What is wrong with each field of one goal seek entry; none when it can be run. */
 function goalSeekFieldProblems(entry: Record<string, unknown>): string[] {
