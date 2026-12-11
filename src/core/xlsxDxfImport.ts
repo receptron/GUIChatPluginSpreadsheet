@@ -33,13 +33,12 @@ export const rgbOf = (attributes: ReadonlyMap<string, string> | undefined): stri
 };
 
 /** Bold or italic as the font sets it: on, off (`val="0"`), or not set. */
-const emphasisOf = (font: string, tag: "b" | "i" | "strike"): boolean | undefined => {
+const emphasisOf = (font: string, tag: "b" | "i"): boolean | undefined => {
   const attributes = firstTag(font, tag);
   return attributes === undefined ? undefined : !attributes.has("val") || isOn(attributes.get("val"));
 };
 
-/** A dxf as a rule here draws it, or null when it draws what a rule here cannot: a pattern or gradient fill, a
- *  border, a number format, an underline or a strikethrough. */
+/** A dxf as a rule here draws it, or null when any part of it is one a rule here does not draw. */
 export type DxfLook = HighlightSpec | null;
 
 // The pattern types a highlight draws as one colour: Excel's own highlight writes none, a solid one names it.
@@ -55,28 +54,31 @@ function fillOf(fill: string): string | undefined | null {
   return rgbOf(pattern === "solid" && foreground !== undefined ? foreground : firstTag(fill, "bgColor"));
 }
 
-const BORDER_SIDES = ["left", "right", "top", "bottom", "diagonal", "start", "end", "vertical", "horizontal"];
+const BORDER_SIDES: ReadonlySet<string> = new Set(["left", "right", "top", "bottom", "diagonal", "start", "end", "vertical", "horizontal"]);
 const NO_LINE: ReadonlySet<string> = new Set(["", "none"]);
+const COLOUR_ELEMENTS: ReadonlySet<string> = new Set(["color", "fgColor", "bgColor"]);
+// Every element a highlight here draws from: font colour, bold and italic, a fill, and border sides drawing no line.
+const DRAWN_ELEMENTS: ReadonlySet<string> = new Set(["font", "b", "i", "fill", "patternFill", "gradientFill", "border", ...COLOUR_ELEMENTS, ...BORDER_SIDES]);
+// A colour drawn as written is RGB alone: a theme, an index, automatic or a tint changes it.
+const COLOUR_CHANGES = ["theme", "indexed", "auto", "tint"];
+const ELEMENT = /<(?:[\w.-]+:)?([\w.-]+)\b([^>]*)>/g;
 
-/** Whether a `<border>`'s content draws a line: a side with a style other than none. */
-const drawsBorder = (border: string): boolean =>
-  BORDER_SIDES.some((side) => elementsOf(border, side).some(({ attributes }) => !NO_LINE.has(attributesOf(attributes).get("style")?.trim() ?? "")));
+/** Whether one element of a dxf is one a highlight draws as written. */
+function drawnAsWritten(name: string, attributes: ReadonlyMap<string, string>): boolean {
+  if (!DRAWN_ELEMENTS.has(name)) return false;
+  if (COLOUR_ELEMENTS.has(name)) return rgbOf(attributes) !== undefined && !COLOUR_CHANGES.some((key) => attributes.has(key));
+  return !BORDER_SIDES.has(name) || NO_LINE.has(attributes.get("style")?.trim() ?? "");
+}
 
-/** Whether the font underlines or strikes through: an underline of any style but none, a strikethrough on. */
-const marksText = (font: string): boolean => {
-  const underline = firstTag(font, "u");
-  return (underline !== undefined && underline.get("val")?.trim() !== "none") || emphasisOf(font, "strike") === true;
-};
-
-/** Whether the dxf changes what a highlight here leaves alone: a border, a number format, underline or strikethrough. */
-const drawsMore = (dxf: string, font: string): boolean =>
-  drawsBorder(elementsOf(dxf, "border")[0]?.content ?? "") || elementsOf(dxf, "numFmt").length > 0 || marksText(font);
+/** Whether every element of a dxf is one a highlight draws as written: a part it would lose makes the whole look one it cannot draw. */
+const drawsOnlyHighlight = (dxf: string): boolean =>
+  [...dxf.matchAll(ELEMENT)].every(([, name = "", attributes = ""]) => drawnAsWritten(name, attributesOf(attributes)));
 
 /** One `<dxf>`'s content as a highlight (empty when it sets nothing that reads), or null for one it cannot draw. */
 function highlightOf(dxf: string): DxfLook {
   const font = elementsOf(dxf, "font")[0]?.content ?? "";
   const fill = fillOf(elementsOf(dxf, "fill")[0]?.content ?? "");
-  if (fill === null || drawsMore(dxf, font)) return null;
+  if (fill === null || !drawsOnlyHighlight(dxf)) return null;
   const look: HighlightSpec = { fill, color: rgbOf(firstTag(font, "color")), bold: emphasisOf(font, "b"), italic: emphasisOf(font, "i") };
   return Object.fromEntries(Object.entries(look).filter(([, part]) => part !== undefined));
 }

@@ -108,10 +108,20 @@ function scaleParts(content: string): RuleParts {
   return drawing({ type: "colorScale", colors, stops });
 }
 
+// The data bar attributes a bar here draws as written, each at Excel's default; any other changes the bar.
+const DEFAULT_BAR: Readonly<Record<string, (value: string) => boolean>> = {
+  minLength: (value) => value.trim() === "10",
+  maxLength: (value) => value.trim() === "90",
+  showValue: (value) => isOn(value),
+  gradient: (value) => isOn(value),
+};
+
+/** Whether a `<dataBar>`'s attributes are those of the bar a rule here draws. */
+const isDefaultBar = (attributes: ReadonlyMap<string, string>): boolean => [...attributes].every(([name, value]) => DEFAULT_BAR[name]?.(value) === true);
+
 function barParts(content: string): RuleParts {
   const { stops, colors, attributes } = bodyOf(content, "dataBar");
-  if (["showValue", "gradient"].some((flag) => attributes.has(flag) && !isOn(attributes.get(flag))))
-    return { reason: "its bar hides the value or is drawn solid, which a bar here does not do" };
+  if (!isDefaultBar(attributes)) return { reason: "its bar sets a length, hides the value or is drawn otherwise than a bar here draws" };
   const [min, max] = stops;
   const [color] = colors;
   if (min === null || max === null || min === undefined || max === undefined || color === null) return { reason: THEME_OR_FORMULA };

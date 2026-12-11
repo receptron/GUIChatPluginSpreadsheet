@@ -92,7 +92,7 @@ describe("opening a workbook openpyxl wrote", () => {
     );
     assert.equal(expected.rules.filter(isNotKept).length, 2);
     assert.match(note, /conditional format on "Rules"!B2:B10 \(stdDev and equalAverage have no counterpart here\)/);
-    assert.match(note, /conditional format on "Rules"!D2:D10 \(its look has no RGB fill, colour, bold or italic\)/);
+    assert.match(note, /conditional format on "Rules"!D2:D10 \(its look has a part a rule here does not draw\)/);
   });
 
   it("keeps each validation rule openpyxl reads but a time rule, a later range's copy included", async () => {

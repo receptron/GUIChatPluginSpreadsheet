@@ -60,8 +60,7 @@ const formulasIn = (content: string): string[] => elementsOf(content, "formula")
 function lookOf(parts: Extract<RuleParts, { fields: unknown }>, attributes: ReadonlyMap<string, string>, dxfs: readonly DxfLook[]): HighlightSpec | string {
   if (parts.drawsItself) return {};
   const look = dxfs[Number(attributes.get("dxfId") ?? "-1")];
-  if (look === null)
-    return "its look has a pattern or gradient fill, a border, a number format, an underline or a strikethrough, which a rule here does not draw";
+  if (look === null) return "its look has a part a rule here does not draw";
   return look === undefined || Object.keys(look).length === 0 ? "its look has no RGB fill, colour, bold or italic" : look;
 }
 

@@ -160,11 +160,11 @@ describe("worksheetValidations", () => {
 });
 
 describe("differentialFormats", () => {
-  it("reads each dxf's RGB fill, font colour, bold and italic, and leaves theme colours out", () => {
+  it("reads each dxf's RGB fill, font colour, bold and italic, and a theme colour as one it cannot draw", () => {
     const read = differentialFormats(
       '<styleSheet><dxfs><dxf><font><b val="0"/><i/><color rgb="FF9C0006"/></font><fill><patternFill patternType="solid"><fgColor rgb="FF00FF00"/><bgColor rgb="FFFF0000"/></patternFill></fill></dxf><dxf><font><color theme="1"/></font></dxf></dxfs></styleSheet>',
     );
-    assert.deepEqual(read, [{ fill: "#00ff00", color: "#9c0006", bold: false, italic: true }, {}]);
+    assert.deepEqual(read, [{ fill: "#00ff00", color: "#9c0006", bold: false, italic: true }, null]);
     assert.deepEqual(differentialFormats(""), []);
   });
 
@@ -180,15 +180,18 @@ describe("differentialFormats", () => {
     assert.deepEqual(read, [{ bold: true }, null, null, { fill: "#ffc7ce" }]);
   });
 
-  it("reads a dxf drawing a border, a number format, an underline or a strikethrough as one it cannot draw", () => {
+  it("reads a dxf with any part a highlight does not draw as written as one it cannot draw", () => {
     const dxfs = [
       '<dxf><border><left style="thin"><color rgb="FF000000"/></left></border></dxf>',
       '<dxf><numFmt numFmtId="164" formatCode="0.0%"/></dxf>',
       "<dxf><font><u/></font></dxf>",
       "<dxf><font><strike/></font></dxf>",
-      '<dxf><font><u val="none"/><strike val="0"/><b/></font><border><left/><right style="none"/></border></dxf>',
+      '<dxf><font><b/><color theme="1"/></font></dxf>',
+      '<dxf><font><b/><sz val="14"/></font></dxf>',
+      '<dxf><fill><patternFill><bgColor rgb="FFFF0000" tint="0.4"/></patternFill></fill></dxf>',
+      '<dxf><font><b/></font><border><left/><right style="none"/></border></dxf>',
     ];
-    assert.deepEqual(differentialFormats(`<styleSheet><dxfs>${dxfs.join("")}</dxfs></styleSheet>`), [null, null, null, null, { bold: true }]);
+    assert.deepEqual(differentialFormats(`<styleSheet><dxfs>${dxfs.join("")}</dxfs></styleSheet>`), [null, null, null, null, null, null, null, { bold: true }]);
   });
 });
 
@@ -257,6 +260,8 @@ describe("worksheetConditionalFormats", () => {
       '<cfRule type="containsText" operator="containsText" text="" priority="8" dxfId="0"><formula>NOT(ISERROR(SEARCH("",B2)))</formula></cfRule>',
       '<cfRule type="dataBar" priority="8"><dataBar showValue="0"><cfvo type="min"/><cfvo type="max"/><color rgb="FF638EC6"/></dataBar></cfRule>',
       '<cfRule type="dataBar" priority="8"><dataBar gradient="0"><cfvo type="min"/><cfvo type="max"/><color rgb="FF638EC6"/></dataBar></cfRule>',
+      '<cfRule type="dataBar" priority="8"><dataBar minLength="50" maxLength="90"><cfvo type="min"/><cfvo type="max"/><color rgb="FF638EC6"/></dataBar></cfRule>',
+      '<cfRule type="dataBar" priority="8"><dataBar border="1"><cfvo type="min"/><cfvo type="max"/><color rgb="FF638EC6"/></dataBar></cfRule>',
       '<cfRule type="cellIs" operator="greaterThan" priority="8" dxfId="2"><formula>0</formula></cfRule>',
       '<cfRule type="cellIs" operator="greaterThan" priority="8" dxfId="3"><formula>0</formula></cfRule>',
       '<cfRule type="duplicateValues" priority="9" dxfId="0"/>',
@@ -267,7 +272,7 @@ describe("worksheetConditionalFormats", () => {
     assert.deepEqual(
       read.notKept.map(({ reason }) => reason),
       [
-        "its look has no RGB fill, colour, bold or italic",
+        "its look has a part a rule here does not draw",
         "its look has no RGB fill, colour, bold or italic",
         "stdDev and equalAverage have no counterpart here",
         "a threshold is a formula or a colour is not RGB",
@@ -277,10 +282,12 @@ describe("worksheetConditionalFormats", () => {
         "a typeless rule has no counterpart here",
         "rank 0 is not a whole number from 1 to 1000",
         'text "" is no text',
-        "its bar hides the value or is drawn solid, which a bar here does not do",
-        "its bar hides the value or is drawn solid, which a bar here does not do",
-        "its look has a pattern or gradient fill, a border, a number format, an underline or a strikethrough, which a rule here does not draw",
-        "its look has a pattern or gradient fill, a border, a number format, an underline or a strikethrough, which a rule here does not draw",
+        "its bar sets a length, hides the value or is drawn otherwise than a bar here draws",
+        "its bar sets a length, hides the value or is drawn otherwise than a bar here draws",
+        "its bar sets a length, hides the value or is drawn otherwise than a bar here draws",
+        "its bar sets a length, hides the value or is drawn otherwise than a bar here draws",
+        "its look has a part a rule here does not draw",
+        "its look has a part a rule here does not draw",
         "a sheet keeps at most 1 conditional formats",
       ],
     );
