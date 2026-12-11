@@ -12,7 +12,7 @@ import type { FormulaReader, RuleNotKept } from "./xlsxValidationImport";
 import { unmetered, type WorkMeter } from "./workMeter";
 
 /** The most conditional formats a sheet takes from a file; the rest are named in the reply. */
-export const MAX_XLSX_CONDITIONAL_FORMATS = 1_000;
+const MAX_XLSX_CONDITIONAL_FORMATS = 1_000;
 
 export interface SheetConditionalFormats {
   conditionalFormats: Record<string, unknown>[];

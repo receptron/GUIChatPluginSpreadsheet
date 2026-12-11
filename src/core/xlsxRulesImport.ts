@@ -15,7 +15,7 @@ import type { SpreadsheetSheet } from "./types";
 const LISTED = 10;
 const NO_NAMES: ReadonlySet<string> = new Set();
 
-export interface RulesNotKept {
+interface RulesNotKept {
   sheet: string;
   kind: "conditional format" | "data validation rule";
   rule: RuleNotKept;

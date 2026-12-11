@@ -5,7 +5,7 @@ import { isRecord } from "../engine/guards";
 import { readNoteCell } from "./cellNotes";
 
 /** The most notes a sheet takes from a file; the rest are counted in the reply. */
-export const MAX_XLSX_NOTES = 5_000;
+const MAX_XLSX_NOTES = 5_000;
 
 /** A note as a sheet's `notes` holds it. */
 export interface NoteSpec {

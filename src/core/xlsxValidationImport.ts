@@ -9,7 +9,7 @@ import { formulaFor, rangesCut, ruleRanges, type RuleRange } from "./xlsxRuleRan
 import { unmetered, type WorkMeter } from "./workMeter";
 
 /** The most validation rules a sheet takes from a file; the rest are named in the reply. */
-export const MAX_XLSX_VALIDATIONS = 1_000;
+const MAX_XLSX_VALIDATIONS = 1_000;
 
 /** An Excel stored formula (without `=`) as this engine reads it (with `=`), or null when it cannot be read here. */
 export type FormulaReader = (stored: string) => string | null;

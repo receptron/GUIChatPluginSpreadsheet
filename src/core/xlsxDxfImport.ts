@@ -8,7 +8,7 @@ import { plainXmlMarkup } from "./xmlLexical";
 import { unmetered, type WorkMeter } from "./workMeter";
 
 /** The most differential formats read; a rule naming one past them draws nothing that reads. */
-export const MAX_XLSX_DXFS = 4_096;
+const MAX_XLSX_DXFS = 4_096;
 
 /** The highlight a rule draws, as a sheet's `conditionalFormats` writes its `style`. */
 export interface HighlightSpec {
