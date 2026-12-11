@@ -90,6 +90,8 @@ export interface CsvSource {
   naValues?: string[];
   skipRows?: number;
   header?: number | null;
+  comment?: string | null;
+  skipFooter?: number;
 }
 
 /** A sheet a tool call fills from CSV; its `data` is built from the rows before anything reads it. */
