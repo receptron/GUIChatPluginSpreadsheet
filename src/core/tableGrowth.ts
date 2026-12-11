@@ -11,7 +11,8 @@ import { isTableSpec, lastColOf, lastRowOf, tableSetOf, type Table } from "../en
 import type { TableSpec } from "../engine/types";
 import { majorityKeyIndex } from "./calculatedColumns";
 import { copiedFormula, patternKey, type GridCell } from "./formulaPattern";
-import { formulaIn, isBlankStored } from "./workbookCells";
+import { formulaIn } from "./workbookCells";
+import { isBlankStored } from "./blankStored";
 import { cutText } from "./cutText";
 import type { SpreadsheetSheet } from "./types";
 

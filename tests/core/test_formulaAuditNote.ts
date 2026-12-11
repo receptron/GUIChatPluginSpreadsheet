@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { executeSpreadsheet } from "../../src/core/plugin.ts";
 import { askedAuditNote, AUDIT_SAMPLES, formulaAuditNote } from "../../src/core/formulaAuditNote.ts";
 import { askedSheets } from "../../src/core/sheetsRequest.ts";
-import { ERROR_SAMPLES, FORMULA_QUOTE_LIMIT } from "../../src/core/calculationErrors.ts";
+import { FORMULA_QUOTE_LIMIT } from "../../src/core/calculationErrors.ts";
+import { ERROR_SAMPLES } from "../../src/core/listedFew.ts";
 import type { PatternBreak } from "../../src/core/patternBreaks.ts";
 import type { SpreadsheetArgs, SpreadsheetSheet, StorableCell } from "../../src/core/types.ts";
 

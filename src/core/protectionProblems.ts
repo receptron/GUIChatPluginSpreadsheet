@@ -1,7 +1,7 @@
 // What a workbook's sheet protection says to whoever wrote it: the parts that could not be read, and
 // unlocked ranges too large for the Excel download to unlock every cell of. Neither is visible otherwise.
 
-import { ERROR_SAMPLES } from "./calculationErrors";
+import { ERROR_SAMPLES } from "./listedFew";
 import { readProtectionOf } from "./sheetProtection";
 import { MAX_UNLOCKED_CELLS, unlockedCells } from "./unlockedCells";
 import { sampleList, type StyleProblems } from "./styleProblems";

@@ -4,7 +4,7 @@
 
 import { errorOriginOf, type ErrorCell } from "../core/errorOrigins";
 import { formulaIn } from "../core/workbookCells";
-import { normalizeData } from "../engine/calculator";
+import { normalizeData } from "../engine/normalizeData";
 import type { ErrorPosition } from "../engine/errorPositions";
 import { indexToColumn } from "../engine/parser";
 import type { Messages } from "../lang/messages";

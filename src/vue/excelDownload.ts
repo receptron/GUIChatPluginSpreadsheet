@@ -18,7 +18,7 @@ import { readConditionalFormats, type ConditionalFormat } from "../core/conditio
 import { withConditionalFormatsXml } from "./xlsxConditionalFormats";
 import { withIterationCalcPr } from "./xlsxCalcPr";
 import { workbookIterationSettings, type IterationSettings } from "../engine/iterationSettings";
-import type { ViewColumnFilter } from "../core/filterViews";
+import type { ViewColumnFilter } from "../core/viewColumnFilter";
 import { shownTexts } from "../core/shownTexts";
 import { filtersInForm } from "../core/filterTextForms";
 import { autoFilterOf, filterBesideTables, sheetsAsWritten, withAutoFilter, withFilterColumnsXml, type SheetAutoFilter } from "./xlsxAutoFilter";

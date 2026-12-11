@@ -5,7 +5,7 @@
 import { shiftedSpan } from "../engine/axisShift";
 import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
 import { columnToIndex, indexToColumn } from "../engine/parser";
-import { isBlankStored } from "./workbookCells";
+import { isBlankStored } from "./blankStored";
 import { cutJson } from "./cutText";
 import { listedFew, sheetSentences } from "./listedFew";
 import type { SheetAxisChange } from "../engine/referenceShift";

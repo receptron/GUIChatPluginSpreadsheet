@@ -6,7 +6,8 @@
 
 import { computed, ref, shallowRef, toRaw, watch, type ComputedRef, type Ref, type ShallowRef } from "vue";
 import type { SpreadsheetSheet } from "../core/types";
-import { readSheetViews, type FilterView, type SheetViews, type ViewColumnFilter } from "../core/filterViews";
+import { readSheetViews, type FilterView, type SheetViews } from "../core/filterViews";
+import type { ViewColumnFilter } from "../core/viewColumnFilter";
 import { withViewDeleted, withViewSaved } from "../core/filterViewEdit";
 import { filtersInForm } from "../core/filterTextForms";
 import { openingFilters } from "../core/filteredEngineSheets";
