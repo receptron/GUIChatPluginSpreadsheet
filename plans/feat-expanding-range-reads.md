@@ -36,11 +36,11 @@ read path itself. That path spent most of its time on:
 ## Proof
 
 - Old-vs-new differential: the engine bundled from origin/main and from this branch, whole `calculateWorkbook` results
-  compared over generated workbooks (tests/engine/expandingRangeGenerator.ts and keptReadGenerator.ts). The harness was
+  compared over generated workbooks (tests/engine/runningRangeGenerator.ts and keptReadGenerator.ts). The harness was
   checked to catch mutations of the index and of the place listing.
 - Permanent: each formula of the generated reader sheet answers as it does written alone (reads asked once vs many
   times); the counters of builtOnSecondUse and the keeper (builds and reads made); pandas 3.0.5 `cumsum`,
   `expanding().mean()`, `expanding().max()` and `groupby().cumcount() + 1` over generated columns
-  (tests/tools/generate_expanding_reference.py).
-- Timing as ratios inside one run (the machine is loaded): `yarn bench expanding` against the whole-column shape.
+  (tests/tools/generate_running_reference.py).
+- Timing as ratios inside one run (the machine is loaded): `yarn bench expandingRanges <rows> calculate` against `yarn bench columnShares <rows> calculate`.
   No test asserts wall-clock time.
