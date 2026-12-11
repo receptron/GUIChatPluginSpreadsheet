@@ -369,30 +369,42 @@ const multiCellSpills = (state: EditState): CellBlock[][] =>
     areas.map(({ area }) => area).filter((area) => area.bottom > area.top || area.right > area.left),
   );
 
+/** A move resolved against the workbook: where the block comes from and lands, and the ids of both sheets. */
+interface MovePlanned {
+  plan: CellMovePlan;
+  ids: { from: number; to: number };
+  sourceName: string;
+  targetName: string;
+}
+
+/** The plan for moving `range` to `to`, or why it names no place. */
+function plannedMove(state: EditState, range: string, to: string): MovePlanned | string {
+  const source = areaNamed(state, range);
+  if (typeof source === "string") return source;
+  const target = moveTarget(state, to, source.area);
+  if (typeof target === "string") return target;
+  const plan = { from: state.sheets.indexOf(source.tracked), area: source.area, to: state.sheets.indexOf(target.tracked), top: target.top, left: target.left };
+  return { plan, ids: { from: source.tracked.id, to: target.tracked.id }, sourceName: areaName(source.area, ""), targetName: target.tracked.sheet.name };
+}
+
 /** A move: the block cut and pasted, every reference to it following (cellMoveEdit.ts). */
 function applyMove(state: EditState, range: string, to: string, edit: number): string[] {
-  const source = areaNamed(state, range);
-  if (typeof source === "string") return [source];
-  const target = moveTarget(state, to, source.area);
-  if (typeof target === "string") return [target];
-  const sheets = sheetsOf(state);
-  const plan = { from: state.sheets.indexOf(source.tracked), area: source.area, to: state.sheets.indexOf(target.tracked), top: target.top, left: target.left };
-  const ids = { from: source.tracked.id, to: target.tracked.id };
-  const conflict = moveConflict(
-    state,
-    [
-      { id: ids.from, area: plan.area },
-      { id: ids.to, area: destinationOf(plan) },
-    ],
-    edit,
-  );
+  const planned = plannedMove(state, range, to);
+  if (typeof planned === "string") return [planned];
+  const { plan, ids } = planned;
+  const taken = [
+    { id: ids.from, area: plan.area },
+    { id: ids.to, area: destinationOf(plan) },
+  ];
+  const conflict = moveConflict(state, taken, edit);
   if (conflict !== null) return [conflict];
+  const sheets = sheetsOf(state);
   const after = withBlockMoved(sheets, plan, multiCellSpills(state));
   if (typeof after === "string") return [after];
   adopt(state, state.sheets, after);
   recordEmptied(state, plan, ids, sheets[plan.from]);
   recordMove(state, plan, ids, edit);
-  state.changes.push(`moved ${areaName(source.area, "")} to ${areaName({ ...destinationOf(plan), sheet: target.tracked.sheet.name }, "")}`);
+  state.changes.push(`moved ${planned.sourceName} to ${areaName({ ...destinationOf(plan), sheet: planned.targetName }, "")}`);
   return [];
 }
 
