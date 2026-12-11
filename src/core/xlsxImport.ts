@@ -5,6 +5,7 @@ import type { FileOps } from "gui-chat-protocol";
 import { errorMessage, isRecord } from "../engine/guards";
 import { isArtifactsXlsxPath, toArtifactsRelative } from "./paths";
 import { cutText } from "./cutText";
+import { withinLoadedRowsOf } from "./loadedRowsClip";
 import { droppedFeatures } from "./xlsxDropped";
 import { checkedOdsTables, openedOds } from "./odsImport";
 import { xlsContainerProblem } from "./xlsContainer";
@@ -24,6 +25,8 @@ import { droppedAfterSlicers, xlsxSlicerNote } from "./xlsxSlicerNote";
 import { withoutReadCacheNames } from "./slicerCacheNames";
 import { splitPanesNote, withImportedLayout } from "./xlsxLayoutImport";
 import { withImportedScenarios } from "./xlsxScenarioImport";
+import { hyperlinksDropped, withImportedHyperlinks } from "./xlsxHyperlinkImport";
+import { printSettingsDropped } from "./xlsxPrintSettings";
 import type { SpreadsheetSheet } from "./types";
 
 /** The largest .xlsx file opened, in megabytes. */
@@ -154,11 +157,13 @@ export async function openedWorkbook(request: unknown, artifacts: FileOps | null
   const laidOut = withImportedLayout(kept.sheets, partText);
   const filtered = withImportedAutoFilters(laidOut.sheets, partText);
   const sliced = withImportedSlicers(filtered.sheets, partText);
+  const linked = withImportedHyperlinks(sliced.sheets, workbook.Sheets);
+  const leftBehind = [hyperlinksDropped(linked.report), printSettingsDropped(partText)].flatMap((feature) => (feature === null ? [] : [feature]));
   const notes = [
     xlsxImportNote(
       file,
       withoutReadCacheNames(report, sliced.report),
-      droppedAfterSlicers(dropped, sliced.report),
+      [...droppedAfterSlicers(dropped, sliced.report), ...leftBehind],
       imported.tables,
       formatOf(file) === ".xlsx",
     ),
@@ -168,7 +173,7 @@ export async function openedWorkbook(request: unknown, artifacts: FileOps | null
     xlsxAutoFilterNote(filtered.report),
     xlsxSlicerNote(sliced.report),
   ];
-  return { sheets: sliced.sheets, note: notes.join("") };
+  return { sheets: withinLoadedRowsOf(linked.sheets, report.sheets), note: notes.join("") };
 }
 
 /** The opened sheets followed by the sheets the call gave, or throws when a given sheet takes an opened one's name. */
