@@ -164,6 +164,7 @@ describe("withBlockMoved", () => {
     assert.match(String(refused({ pivots: [{ source: "X!A1:B2", at: "B1", rows: [], values: [] }] })), /a pivot table covers B1/);
     assert.match(String(refused({ conditionalFormats: [{ range: "F6:F9", type: "dataBar" }] })), /a conditional format covers F6:F9/);
     assert.match(String(refused({ validations: [{ range: "A1:A9", type: "checkbox" }] })), /a data validation rule covers A1:A9/);
+    assert.match(String(refused({ conditionalFormats: [{ range: "A:A", type: "dataBar" }] }, area(4, 0, 4, 0))), /a conditional format covers A1:A1048576/);
     assert.match(String(refused({}, area(0, 0, 1, 1), [area(1, 0, 3, 0)])), /cuts the answer spilled over A2:A4/);
     assert.match(String(refused({}, area(0, 0, 0, 0), [area(5, 5, 5, 7)])), /cuts the answer spilled over F6:H6/);
     const anchorOnly = withBlockMoved([{ name: "S", data: [[1], ["=SEQUENCE(2)"]] }], plan(0, area(0, 0, 1, 0), 0, 1, 0), [[area(1, 0, 2, 0)]]);

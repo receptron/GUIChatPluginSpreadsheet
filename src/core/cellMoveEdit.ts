@@ -58,7 +58,7 @@ const ruleObstacles = (rules: unknown, sheetRows: number, what: string): Obstacl
 function objectObstacles(sheet: SpreadsheetSheet): Obstacle[] {
   const ranged = (list: unknown, key: string, what: string): Obstacle[] =>
     (Array.isArray(list) ? list : []).flatMap((entry: unknown) => {
-      const block = isRecord(entry) ? readArea(entry[key], sheet.data.length) : null;
+      const block = isRecord(entry) ? readArea(entry[key], EXCEL_ROWS) : null;
       return block === null ? [] : [{ block, what }];
     });
   return [...ranged(sheet.tables, "range", "a table"), ...ranged(sheet.dataTables, "range", "a data table"), ...ranged(sheet.pivots, "at", "a pivot table")];
@@ -71,7 +71,8 @@ export function sheetObstacles(sheet: SpreadsheetSheet): Obstacle[] {
     block: { top: row, left: col, bottom: row + rows - 1, right: col + columns - 1 },
     what: "an array formula",
   }));
-  const rows = sheet.data.length;
+  // A whole column (`A:A`) is read to the grid's last row: the cells a move takes may lie past the sheet's data.
+  const rows = EXCEL_ROWS;
   const rules = [...ruleObstacles(sheet.conditionalFormats, rows, "a conditional format"), ...ruleObstacles(sheet.validations, rows, "a data validation rule")];
   return [...merges, ...arrays, ...objectObstacles(sheet), ...rules];
 }
