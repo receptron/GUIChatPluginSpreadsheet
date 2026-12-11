@@ -10,6 +10,7 @@ import type { CustomFunctionSpec } from "../engine/customFunctionSpecs";
 import type { TableSpec } from "../engine/tables";
 import type { DefinedNameSpec } from "../engine/definedNames";
 import type { CsvDecimalMark, CsvGroupSeparator } from "./csvNumbers";
+import type { SheetObjectField } from "./sheetObjectEdit";
 
 export type SpreadsheetCellValue = string | number | boolean;
 
@@ -179,6 +180,8 @@ export type SpreadsheetEdit =
   | { op: "addSheet"; name: string; rows?: SpreadsheetEditCell[][] }
   | { op: "renameSheet"; sheet: string; name: string }
   | { op: "deleteSheet"; sheet: string }
+  /** The sheet's objects, each as a sheet of a new workbook gives it: a field given replaces the saved one, null removes it. */
+  | ({ op: "setSheet"; sheet: string } & Partial<Record<SheetObjectField, unknown>>)
   /** Rows or columns as Excel selects them: `Data!5:7`, `B:C`, `Data!4`; every formula on every sheet follows. */
   | { op: "insertRows" | "deleteRows" | "insertColumns" | "deleteColumns"; range: string };
 

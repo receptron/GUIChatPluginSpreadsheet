@@ -2,7 +2,7 @@
  * Spreadsheet Tool Definition (Schema)
  */
 
-import type { ToolDefinition } from "gui-chat-protocol";
+import type { JsonSchemaProperty, ToolDefinition } from "gui-chat-protocol";
 import { MAX_XLSX_MB } from "./xlsxImport";
 import { MAX_XLSX_CELLS } from "./xlsxWorkbook";
 import { MAX_CSV_CELLS, MAX_CSV_MB } from "./csvImport";
@@ -21,6 +21,47 @@ import { DATA_TABLES_SCHEMA } from "./dataTableSchema";
 import { SCENARIOS_SCHEMA } from "./scenarioSchema";
 
 export const TOOL_NAME = "presentSpreadsheet";
+
+const MERGES_SCHEMA = {
+  type: "array",
+  description:
+    "Optional. Blocks of cells merged into one, as Excel's Merge & Center does, each an A1 range on this sheet: [\"A1:D1\"] for a title across four columns. Write the value in the block's top-left cell; its other cells are blank (a value written there is dropped, and the reply says so). Merges may not overlap. Sorting and filtering are off on a sheet with a block merged across rows.",
+  items: { type: "string" },
+};
+
+const NAMES_SCHEMA = {
+  type: "array",
+  description:
+    'Optional. Defined names (Excel\'s Name Manager), so formulas read as what they mean: =SUM(Sales), =Price*(1+TaxRate), =TAX(B2). A name refers to a range or cell ("=Data!$B$2:$B$100"), a constant ("=0.08"), a formula ("=SUM(Data!$B$2:$B$100)") or a LAMBDA ("=LAMBDA(x, x*(1+TaxRate))"), which formulas call like a function and which may call itself. Write the sheet in a reference; one without a sheet is on this sheet. A name is a letter or _ followed by letters, digits, . and _, not a cell reference such as A1 or R1C1, not R or C, TRUE or FALSE; names ignore case. Workbook names are seen from every sheet; a "sheet" name only from this sheet, where it wins over a workbook name of the same spelling, and from another sheet as Sheet!Name. To remove a name, leave it out. The reply lists the names (a long list is cut short with a count) and any that cannot be used; a formula using an undefined name shows #NAME?.',
+  items: {
+    type: "object",
+    properties: {
+      name: { type: "string", description: "The name, e.g. TaxRate." },
+      refersTo: { type: "string", description: 'What it refers to, starting with "=", e.g. "=Inputs!$B$1".' },
+      scope: { type: "string", enum: ["workbook", "sheet"], description: 'Optional. "workbook" (the default) or "sheet".' },
+      comment: { type: "string", description: "Optional. What it stands for." },
+    },
+    required: ["name", "refersTo"],
+  },
+};
+
+const TABLES_SCHEMA = {
+  type: "array",
+  description:
+    "Optional. Excel tables on this sheet (Insert > Table), so formulas name data by column: =SUM(Sales[Amount]), =[@Price]*[@Qty] in the table's own rows, =Sales[[#Totals],[Amount]]. A table's range starts with its header row, whose cells are the column names; with totalsRow its last row is the totals row. Sales or Sales[#Data] is the data rows, Sales[#All] the whole table, Sales[#Headers] and Sales[#Totals] those rows, Sales[[Jan]:[Dec]] a span of columns, Sales[@Amount] the Amount on the formula's own row; a column name with spaces or symbols goes in double brackets: Sales[[Unit Price]]. Formulas on any sheet can use a table. To add rows, widen range; every formula on the table follows. A name is a letter or _ followed by letters, digits, . and _, not a cell reference; names ignore case. The reply lists each table with its columns, and any that cannot be used.",
+  items: {
+    type: "object",
+    properties: {
+      name: { type: "string", description: "The table name, e.g. Sales." },
+      range: { type: "string", description: "Its cells on this sheet, header row first, e.g. A1:D20." },
+      totalsRow: { type: "boolean", description: "Optional. Whether the range's last row is a totals row." },
+    },
+    required: ["name", "range"],
+  },
+};
+
+/** A sheet field as a setSheet edit takes it: the value a sheet gives, or null to remove it. */
+const removable = (schema: JsonSchemaProperty): JsonSchemaProperty => ({ oneOf: [schema, { type: "null", description: "Removes it from the sheet." }] });
 
 const BORDER_LINE = { type: "string", enum: ["thin", "medium", "thick", "double"] };
 
@@ -150,12 +191,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
             validations: VALIDATIONS_SCHEMA,
             ...SHEET_LAYOUT_SCHEMA,
             protection: PROTECTION_SCHEMA,
-            merges: {
-              type: "array",
-              description:
-                "Optional. Blocks of cells merged into one, as Excel's Merge & Center does, each an A1 range on this sheet: [\"A1:D1\"] for a title across four columns. Write the value in the block's top-left cell; its other cells are blank (a value written there is dropped, and the reply says so). Merges may not overlap. Sorting and filtering are off on a sheet with a block merged across rows.",
-              items: { type: "string" },
-            },
+            merges: MERGES_SCHEMA,
             arrayFormulas: {
               type: "array",
               description:
@@ -181,35 +217,8 @@ export const TOOL_DEFINITION: ToolDefinition = {
                 required: ["name", "params", "body"],
               },
             },
-            names: {
-              type: "array",
-              description:
-                'Optional. Defined names (Excel\'s Name Manager), so formulas read as what they mean: =SUM(Sales), =Price*(1+TaxRate), =TAX(B2). A name refers to a range or cell ("=Data!$B$2:$B$100"), a constant ("=0.08"), a formula ("=SUM(Data!$B$2:$B$100)") or a LAMBDA ("=LAMBDA(x, x*(1+TaxRate))"), which formulas call like a function and which may call itself. Write the sheet in a reference; one without a sheet is on this sheet. A name is a letter or _ followed by letters, digits, . and _, not a cell reference such as A1 or R1C1, not R or C, TRUE or FALSE; names ignore case. Workbook names are seen from every sheet; a "sheet" name only from this sheet, where it wins over a workbook name of the same spelling, and from another sheet as Sheet!Name. To remove a name, leave it out. The reply lists the names (a long list is cut short with a count) and any that cannot be used; a formula using an undefined name shows #NAME?.',
-              items: {
-                type: "object",
-                properties: {
-                  name: { type: "string", description: "The name, e.g. TaxRate." },
-                  refersTo: { type: "string", description: 'What it refers to, starting with "=", e.g. "=Inputs!$B$1".' },
-                  scope: { type: "string", enum: ["workbook", "sheet"], description: 'Optional. "workbook" (the default) or "sheet".' },
-                  comment: { type: "string", description: "Optional. What it stands for." },
-                },
-                required: ["name", "refersTo"],
-              },
-            },
-            tables: {
-              type: "array",
-              description:
-                "Optional. Excel tables on this sheet (Insert > Table), so formulas name data by column: =SUM(Sales[Amount]), =[@Price]*[@Qty] in the table's own rows, =Sales[[#Totals],[Amount]]. A table's range starts with its header row, whose cells are the column names; with totalsRow its last row is the totals row. Sales or Sales[#Data] is the data rows, Sales[#All] the whole table, Sales[#Headers] and Sales[#Totals] those rows, Sales[[Jan]:[Dec]] a span of columns, Sales[@Amount] the Amount on the formula's own row; a column name with spaces or symbols goes in double brackets: Sales[[Unit Price]]. Formulas on any sheet can use a table. To add rows, widen range; every formula on the table follows. A name is a letter or _ followed by letters, digits, . and _, not a cell reference; names ignore case. The reply lists each table with its columns, and any that cannot be used.",
-              items: {
-                type: "object",
-                properties: {
-                  name: { type: "string", description: "The table name, e.g. Sales." },
-                  range: { type: "string", description: "Its cells on this sheet, header row first, e.g. A1:D20." },
-                  totalsRow: { type: "boolean", description: "Optional. Whether the range's last row is a totals row." },
-                },
-                required: ["name", "range"],
-              },
-            },
+            names: NAMES_SCHEMA,
+            tables: TABLES_SCHEMA,
             pivots: PIVOTS_SCHEMA,
             iterativeCalculation: ITERATIVE_CALCULATION_SCHEMA,
             dataTables: DATA_TABLES_SCHEMA,
@@ -254,7 +263,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
       edits: {
         type: "array",
         description:
-          'With path: the changes, applied in order. A cell without a sheet name is on the first sheet. Ops: {"op": "set", "cell": "Data!B2", "v": 5, "f": "0.0%", "s": {"bold": true}} (an omitted v, f or s keeps the cell\'s own; "s": null removes the style); {"op": "setRows", "cell": "Data!B2", "rows": [[{"v": 1}, null]]} (a block from that cell; null leaves a cell as it is); {"op": "clear", "range": "Data!B2:D9"}; {"op": "fill", "from": "Data!D2", "range": "Data!D3:D1000"} (Excel\'s Fill Down / Copy and Paste: each cell of range gets the from cell, or the from block repeated from range\'s top-left, with its format and style and a formula\'s relative references moved, $ parts kept: =B2*C2 in D2 writes =B3*C3 to D3; range must hold the block a whole number of times; copying an empty cell blanks it); {"op": "sort", "range": "Data!A2:F500", "by": [{"column": "C", "descending": true}]} (Excel\'s Data > Sort, header row left out of range: the rows of range reordered by each column of by in turn, ties kept in order, compared as SORTBY compares, blanks last; each row\'s cells move whole with their formats, styles and notes, a formula\'s relative references moving with its row; references from outside the range keep their addresses; refused over a hidden row, a merged block or an array formula); {"op": "appendRows", "sheet": "Data", "rows": [[...]]} (from column A, below the last row holding a value); {"op": "addSheet", "name": "Q2", "rows": [[...]]}; {"op": "renameSheet", "sheet": "Old", "name": "New"} (formulas naming it are rewritten); {"op": "deleteSheet", "sheet": "Old"} (references to it become #REF!); {"op": "insertRows", "range": "Data!5:7"} (three new rows where rows 5 to 7 were; also "deleteRows", and "insertColumns" / "deleteColumns" with columns such as "Data!B:C"): every formula on every sheet, merged cells, conditional formats and pivots follow, ranges grow or shrink, and a reference to a deleted cell becomes #REF!, as in Excel; a later edit names cells where they are after it. Two edits writing the same cell, writing and clearing it, or writing a cell and deleting its row or column, are refused. When any edit cannot be applied, nothing is written. The reply says what changed and gives the recalculated values of the cells written, and each formula cell reading them with its value before and after the edit and the change (difference, relative change for numbers): the results that became or stopped being errors first, then the largest relative changes, counting those that stayed the same.',
+          'With path: the changes, applied in order. A cell without a sheet name is on the first sheet. Ops: {"op": "set", "cell": "Data!B2", "v": 5, "f": "0.0%", "s": {"bold": true}} (an omitted v, f or s keeps the cell\'s own; "s": null removes the style); {"op": "setRows", "cell": "Data!B2", "rows": [[{"v": 1}, null]]} (a block from that cell; null leaves a cell as it is); {"op": "clear", "range": "Data!B2:D9"}; {"op": "fill", "from": "Data!D2", "range": "Data!D3:D1000"} (Excel\'s Fill Down / Copy and Paste: each cell of range gets the from cell, or the from block repeated from range\'s top-left, with its format and style and a formula\'s relative references moved, $ parts kept: =B2*C2 in D2 writes =B3*C3 to D3; range must hold the block a whole number of times; copying an empty cell blanks it); {"op": "sort", "range": "Data!A2:F500", "by": [{"column": "C", "descending": true}]} (Excel\'s Data > Sort, header row left out of range: the rows of range reordered by each column of by in turn, ties kept in order, compared as SORTBY compares, blanks last; each row\'s cells move whole with their formats, styles and notes, a formula\'s relative references moving with its row; references from outside the range keep their addresses; refused over a hidden row, a merged block or an array formula); {"op": "appendRows", "sheet": "Data", "rows": [[...]]} (from column A, below the last row holding a value); {"op": "addSheet", "name": "Q2", "rows": [[...]]}; {"op": "renameSheet", "sheet": "Old", "name": "New"} (formulas naming it are rewritten); {"op": "deleteSheet", "sheet": "Old"} (references to it become #REF!); {"op": "setSheet", "sheet": "Data", "conditionalFormats": [...], "names": [...]} (the sheet\'s conditionalFormats, filterViews, activeFilterView, slicers, notes, validations, columns, rows (row heights and hidden rows here), freeze, protection, merges, names, tables or pivots, each written as a sheet of a new workbook writes it: a field given replaces the saved one whole, null removes it, one left out is kept; two setSheets of the same field on a sheet are refused); {"op": "insertRows", "range": "Data!5:7"} (three new rows where rows 5 to 7 were; also "deleteRows", and "insertColumns" / "deleteColumns" with columns such as "Data!B:C"): every formula on every sheet, merged cells, conditional formats and pivots follow, ranges grow or shrink, and a reference to a deleted cell becomes #REF!, as in Excel; a later edit names cells where they are after it. Two edits writing the same cell, writing and clearing it, or writing a cell and deleting its row or column, are refused. A field an op does not read is refused, not ignored. When any edit cannot be applied, nothing is written. The reply says what changed and gives the recalculated values of the cells written, and each formula cell reading them with its value before and after the edit and the change (difference, relative change for numbers): the results that became or stopped being errors first, then the largest relative changes, counting those that stayed the same.',
         items: {
           type: "object",
           properties: {
@@ -270,6 +279,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
                 "addSheet",
                 "renameSheet",
                 "deleteSheet",
+                "setSheet",
                 "insertRows",
                 "deleteRows",
                 "insertColumns",
@@ -288,7 +298,24 @@ export const TOOL_DEFINITION: ToolDefinition = {
             v: { oneOf: [{ type: "string" }, { type: "number" }, { type: "boolean" }] },
             f: { type: "string" },
             s: { oneOf: [CELL_STYLE_SCHEMA, { type: "null", description: "Removes the cell's style." }] },
-            rows: { type: "array", items: { type: "array" } },
+            rows: {
+              description:
+                "Rows of cells for setRows, appendRows and addSheet; for setSheet, the sheet's row heights and hidden rows as a sheet gives them, or null.",
+              oneOf: [{ type: "array", items: { oneOf: [{ type: "array" }, { type: "object" }] } }, { type: "null" }],
+            },
+            conditionalFormats: removable(CONDITIONAL_FORMATS_SCHEMA),
+            filterViews: removable(FILTER_VIEWS_SCHEMA),
+            activeFilterView: removable(ACTIVE_FILTER_VIEW_SCHEMA),
+            slicers: removable(SLICERS_SCHEMA),
+            notes: removable(CELL_NOTES_SCHEMA),
+            validations: removable(VALIDATIONS_SCHEMA),
+            columns: removable(SHEET_LAYOUT_SCHEMA.columns),
+            freeze: removable(SHEET_LAYOUT_SCHEMA.freeze),
+            protection: removable(PROTECTION_SCHEMA),
+            merges: removable(MERGES_SCHEMA),
+            names: removable(NAMES_SCHEMA),
+            tables: removable(TABLES_SCHEMA),
+            pivots: removable(PIVOTS_SCHEMA),
           },
           required: ["op"],
         },

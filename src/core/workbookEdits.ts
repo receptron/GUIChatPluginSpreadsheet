@@ -18,6 +18,7 @@ import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFun
 import { sortedBlocks, sortedWrites, type SortKey } from "./sortEdit";
 import { sortPlan, sortedNotesOn, sortChange } from "./sortPlan";
 import { axisRangeOf } from "./axisRange";
+import { sheetObjectChangePhrase, withSheetObjects, type SheetObjectChange } from "./sheetObjectEdit";
 import { formulasRewritten, movedArea, movedPlace } from "./axisEditTracking";
 import { indexToColumn } from "../engine/parser";
 import { writtenSheetPrefix } from "../engine/sheetNames";
@@ -73,7 +74,9 @@ interface EditState {
   /** Which edit wrote each cell, by `id:row:col`. */
   writes: Map<string, { place: TrackedPlace; edit: number }>;
   clears: { id: number; area: CellArea; edit: number }[];
-  /** Which edit last renamed each sheet, or inserted or deleted its rows or columns, by id. */
+  /** Which edit set each sheet object, by `id:field`. */
+  objectSets: Map<string, number>;
+  /** Which edit last renamed each sheet, set its objects, or inserted or deleted its rows or columns, by id. */
   sheetChanges: Map<number, number>;
   /** The rows and columns inserted or deleted on each sheet, in order, by id. */
   axisChanges: Map<number, SheetAxisChange[]>;
@@ -400,6 +403,27 @@ function applyDelete(state: EditState, sheetName: string, edit: number): string[
   return [];
 }
 
+/** The earlier setSheet that set one of `change`'s fields on sheet `id`, as a sentence, or null. */
+function objectConflict(state: EditState, id: number, change: SheetObjectChange, edit: number): string | null {
+  const field = Object.keys(change).find((key) => state.objectSets.has(`${id}:${key}`));
+  const other = field === undefined ? undefined : state.objectSets.get(`${id}:${field}`);
+  if (field === undefined || other === undefined) return null;
+  return `edits ${other + 1} and ${edit + 1} conflict: both set ${field} on sheet "${cutText(nameOf(state, id))}"`;
+}
+
+/** A setSheet: the sheet's objects replaced or removed as given (sheetObjectEdit.ts). */
+function applySetSheet(state: EditState, sheetName: string, change: SheetObjectChange, edit: number): string[] {
+  const tracked = sheetNamed(state, sheetName);
+  if (tracked === null) return [`the workbook has no sheet named "${cutText(sheetName)}"`];
+  const conflict = objectConflict(state, tracked.id, change, edit);
+  if (conflict !== null) return [conflict];
+  tracked.sheet = withSheetObjects(tracked.sheet, change);
+  Object.keys(change).forEach((field) => state.objectSets.set(`${tracked.id}:${field}`, edit));
+  state.sheetChanges.set(tracked.id, edit);
+  state.changes.push(sheetObjectChangePhrase(tracked.sheet.name, change));
+  return [];
+}
+
 /** The rows or columns a change covers, as Excel names them: `Data!5:7`, `'Q 1'!B:C`. */
 function axisLabel(change: SheetAxisChange): string {
   const [first, last] = [change.at, change.at + change.count - 1];
@@ -460,6 +484,7 @@ function applyEdit(state: EditState, edit: WorkbookEdit, index: number): string[
     if (edit.op === "addSheet") return applyAddSheet(state, edit.name, edit.rows, index);
     if (edit.op === "renameSheet") return applyRename(state, edit.sheet, edit.name, index);
     if (edit.op === "deleteSheet") return applyDelete(state, edit.sheet, index);
+    if (edit.op === "setSheet") return applySetSheet(state, edit.sheet, edit.change, index);
     return applyAxisEdit(state, edit.op, edit.range, index);
   })();
   return problems.map((problem) => `${editLabel(edit, index)}: ${problem}`);
@@ -487,6 +512,7 @@ function startState(sheets: SpreadsheetSheet[], functions: CustomFunctionSet): E
     nextId: tracked.length,
     writes: new Map(),
     clears: [],
+    objectSets: new Map(),
     sheetChanges: new Map(),
     axisChanges: new Map(),
     cleared: [],
