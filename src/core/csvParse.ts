@@ -1,7 +1,7 @@
 // CSV and TSV text as rows of fields: RFC 4180, read with the leniency of Python's `csv` reader at its
 // defaults, so a file another tool wrote loosely still loads as that reader would load it. Pure.
 
-import { unmetered, type WorkMeter } from "./workMeter";
+import { unmetered, type WorkMeter } from "../engine/workMeter";
 
 export const CSV_DELIMITERS = [",", "\t", ";", "|"] as const;
 export type CsvDelimiter = (typeof CSV_DELIMITERS)[number];
