@@ -340,17 +340,28 @@ function overflowing(entries: readonly (StoredName & { Name: string })[], sheets
   };
 }
 
-/** Every name that would be kept past the first `MAX_XLSX_NAMES` of them, marked not kept: a name already not kept for its own definition does not count. */
-function withinCap(candidates: readonly Candidate[]): void {
-  candidates
-    .filter((candidate) => candidate.reason === null)
-    .slice(MAX_XLSX_NAMES)
-    .forEach((candidate) => {
-      candidate.reason = CAP_REASON;
-    });
+/** Every name that would be kept past the first `MAX_XLSX_NAMES` of them, marked not kept: a name not kept for any
+ *  other reason does not count. How many were marked. */
+function withinCap(candidates: readonly Candidate[]): number {
+  const past = candidates.filter((candidate) => candidate.reason === null).slice(MAX_XLSX_NAMES);
+  past.forEach((candidate) => {
+    candidate.reason = CAP_REASON;
+  });
+  return past.length;
 }
 
-/** Each of `entries` as a candidate, marked not kept for its own definition, the engine, or past the cap. */
+/** The scopes once every name not kept is known: names dropped with what they read before the cap is counted, so a
+ *  name dropped that way takes no place under it, and again after it for the readers of the names it cut. */
+function settledScopes(candidates: readonly Candidate[], opened: readonly string[]): Scopes {
+  const scopes = scopesOf(candidates, opened);
+  withDependentsDropped(candidates, scopes);
+  if (withinCap(candidates) === 0) return scopes;
+  const capped = scopesOf(candidates, opened);
+  withDependentsDropped(candidates, capped);
+  return capped;
+}
+
+/** Each of `entries` as a candidate, marked not kept for its own definition or by the engine. */
 function judgedCandidates(
   entries: readonly (StoredName & { Name: string })[],
   sheets: NameSheets,
@@ -362,7 +373,6 @@ function judgedCandidates(
     candidate.reason = engineProblem(candidate, sheets.opened, isBuiltIn);
     return candidate;
   });
-  withinCap(candidates);
   return candidates;
 }
 
@@ -375,8 +385,7 @@ export function importedNames(stored: unknown, sheets: NameSheets, isBuiltIn: (n
   if (entries.length > MAX_XLSX_NAMES_READ) return overflowing(entries, sheets, `the file holds more than ${MAX_XLSX_NAMES_READ} names`);
   const fileNames = new Set(entries.map((entry) => entry.Name.toUpperCase()));
   const candidates = judgedCandidates(entries, sheets, fileNames, isBuiltIn);
-  const scopes = scopesOf(candidates, sheets.opened);
-  withDependentsDropped(candidates, scopes);
+  const scopes = settledScopes(candidates, sheets.opened);
   const blocked = blockedSets(scopes);
   if (blocked === null) return overflowing(entries, sheets, "its sheets hold too many names of their own to follow");
   const kept = candidates.filter((candidate) => candidate.reason === null);

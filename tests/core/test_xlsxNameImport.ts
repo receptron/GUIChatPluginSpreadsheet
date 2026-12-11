@@ -268,6 +268,21 @@ describe("importedNames: names reading names", () => {
     assert.deepEqual(capped.notKept, [{ name: `Const_${MAX_XLSX_NAMES}`, reason: `an opened workbook keeps at most ${MAX_XLSX_NAMES} names` }]);
   });
 
+  it("counts the cap after dropping names that read names not kept, and drops the readers of a name the cap cut", () => {
+    const fill = (count: number): StoredName[] => Array.from({ length: count }, (_, index) => ({ Name: `Good_${index}`, Ref: "1" }));
+    const dropped = imported([{ Name: "Ext", Ref: "[1]S!$A$1" }, { Name: "Gone", Ref: "Ext" }, ...fill(MAX_XLSX_NAMES - 1), { Name: "Last", Ref: "1" }]);
+    assert.equal(dropped.names[0]?.length, MAX_XLSX_NAMES);
+    assert.deepEqual(
+      dropped.notKept.map(({ name }) => name),
+      ["Ext", "Gone"],
+    );
+    const cut = imported([{ Name: "ReadsOver", Ref: "Over*2" }, ...fill(MAX_XLSX_NAMES - 1), { Name: "Over", Ref: "1" }]);
+    assert.deepEqual(cut.notKept, [
+      { name: "ReadsOver", reason: 'it reads the name "Over", not kept' },
+      { name: "Over", reason: `an opened workbook keeps at most ${MAX_XLSX_NAMES} names` },
+    ]);
+  });
+
   it(`keeps no name of a file holding more than ${MAX_XLSX_NAMES_READ}, blocking every one on every sheet`, () => {
     const many: StoredName[] = Array.from({ length: MAX_XLSX_NAMES_READ }, (_, index) => ({ Name: `Many_${index}`, Ref: "1" }));
     const result = imported([...many, { Name: "Later", Ref: "1" }]);
