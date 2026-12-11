@@ -6,6 +6,8 @@ import { formulaTokens, isOther, type FormulaToken } from "../engine/formulaToke
 import { isRegisteredFunction } from "./functionList";
 import { withStructuredReferences, type FormulaCell } from "../engine/structuredReferences";
 import type { Table } from "../engine/tables";
+import { indirectNameReads } from "./indirectNameReads";
+import { STORED_PREFIXES } from "./storedPrefixes";
 
 /** Why a stored formula cannot be kept: it reads another workbook, an Excel table, or a defined name. */
 export type FormulaBlocker = "external" | "table" | "name";
@@ -13,10 +15,19 @@ export type FormulaBlocker = "external" | "table" | "name";
 /** A formula read back; `resolved` is its A1 form when it keeps structured references. */
 export type ImportedFormula = { formula: string; resolved?: string } | { blocker: FormulaBlocker; names: string[] };
 
-/** The tables an opened workbook keeps, by upper-case name, and the upper-case names of the file's tables it does not. */
+/** What a `Sheet!Name` read needs: the file's names, and each opened sheet's own names kept, as `SHEET!NAME`, all
+ *  upper-case. The engine reads `Sheet!Name` from that sheet's own names alone, where Excel falls back to the workbook's. */
+export interface QualifiedNames {
+  fileNames: ReadonlySet<string>;
+  ownKept: ReadonlySet<string>;
+}
+
+/** The tables an opened workbook keeps, by upper-case name, and the upper-case names of the file's tables it does not;
+ *  `qualified` when the workbook's `Sheet!Name` reads are told apart from its plain ones. */
 export interface TablesKept {
   tables: ReadonlyMap<string, Table>;
   refused: ReadonlySet<string>;
+  qualified?: QualifiedNames;
 }
 
 /** The kept tables, and the cell a formula is in. */
@@ -24,9 +35,7 @@ export interface TableReading extends TablesKept {
   cell: FormulaCell;
 }
 
-// `_xlfn.XLOOKUP`, `_xlfn._xlws.SORT`, a LAMBDA parameter `_xlpm.x`, a function passed by name `_xleta.SUM`.
-const STORED_PREFIXES = /^(?:_xlfn\.|_xlws\.|_xlpm\.|_xleta\.)+/i;
-const PARAMETER_PREFIX = /^(?:_xlfn\.)*_xlpm\./i;
+export const PARAMETER_PREFIX = /^(?:_xlfn\.)*_xlpm\./i;
 const CELL = /^\$?[A-Za-z]{1,3}\$?\d+$/;
 const COLUMN = /^\$?[A-Za-z]{1,3}$/;
 const ROW = /^\$?\d+$/;
@@ -36,7 +45,8 @@ const OPERATOR_CALLS: Readonly<Record<string, { before: string; after: string; r
   SINGLE: { before: "@", after: "", range: true },
 };
 
-const withoutPrefix = (token: FormulaToken): FormulaToken => (token.kind === "word" ? { kind: "word", text: token.text.replace(STORED_PREFIXES, "") } : token);
+export const withoutPrefix = (token: FormulaToken): FormulaToken =>
+  token.kind === "word" ? { kind: "word", text: token.text.replace(STORED_PREFIXES, "") } : token;
 
 /** Whether the word at `index` names a sheet: before `!` (`Data!A1`), or first of a span of sheets (`Data:Sheet3!A1`). */
 const isSheetNameAt = (tokens: readonly FormulaToken[], index: number): boolean =>
@@ -96,21 +106,33 @@ function bracketBlocker(tokens: readonly FormulaToken[]): FormulaBlocker | null 
   return tokens[bracket - 1]?.kind === "word" ? "table" : "external";
 }
 
-/** Whether the word at `index` is a call of one of the engine's functions (`RATE(`), which a name of the same spelling does not hide. */
-const callsFunction = (tokens: readonly FormulaToken[], index: number): boolean =>
+/** Whether the word at `index` is a call of one of the engine's functions (`RATE(`), which a name of the same spelling does not
+ *  hide; a name called like one (a LAMBDA name, `Gone(1)`) is a name read. */
+export const callsFunction = (tokens: readonly FormulaToken[], index: number): boolean =>
   isOther(tokens[index + 1], "(") && isRegisteredFunction(withoutPrefix(tokens[index] ?? { kind: "other", text: "" }).text);
 
-/** The defined names a formula reads: words that are names of the workbook, but not a LAMBDA parameter, a sheet before `!`, or a function call. */
-function namesRead(tokens: readonly FormulaToken[], definedNames: ReadonlySet<string>): string[] {
+/** The defined names a formula reads: words that are names of the workbook, but not a LAMBDA parameter, a sheet before `!`, or a function call,
+ *  and the texts it may hand INDIRECT that spell one. */
+function namesRead(tokens: readonly FormulaToken[], definedNames: ReadonlySet<string>, qualified?: QualifiedNames): string[] {
+  const blocks = (key: string, sheet: string | null): boolean =>
+    sheet === null || qualified === undefined ? definedNames.has(key) : qualified.fileNames.has(key) && !qualified.ownKept.has(`${sheet.toUpperCase()}!${key}`);
   const read = tokens.filter(
     (token, index) =>
       token.kind === "word" &&
       !PARAMETER_PREFIX.test(token.text) &&
       !isSheetNameAt(tokens, index) &&
       !callsFunction(tokens, index) &&
-      definedNames.has(withoutPrefix(token).text.toUpperCase()),
+      blocks(withoutPrefix(token).text.toUpperCase(), qualifierAt(tokens, index)),
   );
-  return [...new Set(read.map((token) => withoutPrefix(token).text))];
+  const indirect = indirectNameReads(tokens, qualified?.fileNames ?? definedNames).filter((through) => blocks(through.name.toUpperCase(), through.sheet));
+  return [...new Set([...read.map((token) => withoutPrefix(token).text), ...indirect.map((through) => through.name)])];
+}
+
+/** The sheet qualifying the word at `index` (`Data!Rate`, `'Q1 Data'!Rate`), or null when none does. */
+export function qualifierAt(tokens: readonly FormulaToken[], index: number): string | null {
+  if (!isOther(tokens[index - 1], "!")) return null;
+  const sheet = tokens[index - 2];
+  return sheet?.kind === "sheet" ? sheet.text.slice(1, -1).replaceAll("''", "'") : (sheet?.text ?? "");
 }
 
 /** `tokens` in this engine's spelling, with `=`. */
@@ -139,7 +161,7 @@ export function importedFormula(stored: string, definedNames: ReadonlySet<string
   if (bracket !== null) return { blocker: bracket, names: [] };
   // A table not kept, named alone (`ROWS(Raw)`), would answer #NAME? here; the value Excel saved is kept instead.
   if (reading !== undefined && namesRead(resolved ?? tokens, reading.refused).length > 0) return { blocker: "table", names: [] };
-  const names = namesRead(resolved ?? tokens, definedNames);
+  const names = namesRead(resolved ?? tokens, definedNames, reading?.qualified);
   if (names.length > 0) return { blocker: "name", names };
   const formula = engineSpelling(tokens);
   return resolved === null ? { formula } : { formula, resolved: engineSpelling(resolved) };

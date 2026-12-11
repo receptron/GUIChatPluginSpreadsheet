@@ -126,8 +126,14 @@ function readRecord(cursor: Cursor): string[] {
 
 const lineAt = (text: string, offset: number): number => (text.slice(0, offset).match(LINE_BREAK)?.length ?? 0) + 1;
 
+/** A record's fields, or a comment line's (none), saying which it is. */
+export interface CsvLine {
+  fields: string[];
+  comment: boolean;
+}
+
 /** A comment line at the cursor read to its end (an empty row), or else the record there. */
-function readLine(cursor: Cursor): { fields: string[]; comment: boolean } {
+function readLine(cursor: Cursor): CsvLine {
   if (!skipComment(cursor, false)) return { fields: readRecord(cursor), comment: false };
   skipLineBreak(cursor);
   return { fields: [], comment: true };
@@ -149,19 +155,15 @@ export function parseCommentedCsv(text: string, delimiter: CsvDelimiter, comment
   return { rows, unclosedQuoteLine, commentRows };
 }
 
+/** The lines of `text` one at a time, as `parseCommentedCsv` reads them, for a reader that stops early. */
+export function* csvLines(text: string, delimiter: CsvDelimiter, comment: string | null): Generator<CsvLine> {
+  const cursor = cursorOver(text, delimiter, unmetered, comment);
+  while (cursor.at < cursor.text.length) yield readLine(cursor);
+}
+
 /** `text` as rows of fields split by `delimiter`. A final line break adds no row; an empty text has none. `meter` is
  *  told the characters each search reads: each character once, the line count for an unclosed quote aside. */
 export function parseCsv(text: string, delimiter: CsvDelimiter, meter: WorkMeter = unmetered): ParsedCsv {
   const { rows, unclosedQuoteLine } = parseCommentedCsv(text, delimiter, null, meter);
   return { rows, unclosedQuoteLine };
-}
-
-/** How many fields the first record has when split by `delimiter`, a comment ending it. */
-const firstRecordWidth = (text: string, delimiter: CsvDelimiter, comment: string | null): number =>
-  readRecord(cursorOver(text, delimiter, unmetered, comment)).length;
-
-/** The delimiter that splits the first record, up to a comment, into the most fields; a comma when none splits it. */
-export function detectDelimiter(text: string, comment: string | null = null): CsvDelimiter {
-  const width = (delimiter: CsvDelimiter): number => firstRecordWidth(text, delimiter, comment);
-  return CSV_DELIMITERS.reduce((best, candidate) => (width(candidate) > width(best) ? candidate : best));
 }

@@ -212,12 +212,20 @@ describe("a download of a workbook with defined names", () => {
     assert.deepEqual([read.Sheets["Sheet2"]?.["A1"]?.f, read.Sheets["Sheet2"]?.["A1"]?.v], ["Rate*10", 30]);
   });
 
-  it("calculates, read back with its names, to the answers the workbook had", () => {
-    const read = downloaded(book());
-    const specOf = ({ Name, Ref, Sheet }: XLSX.DefinedName): DefinedNameSpec =>
-      Sheet === undefined ? { name: Name, refersTo: `=${Ref}` } : { name: Name, refersTo: `=${Ref}`, scope: "sheet" };
-    const namesOn = (index: number): DefinedNameSpec[] => (read.Workbook?.Names ?? []).filter(({ Sheet }) => (Sheet ?? 0) === index).map(specOf);
-    const reread = workbookImport(read).sheets.map((imported, index) => ({ ...imported, names: namesOn(index) }));
+  it("opens again with its names, and calculates to the answers the workbook had", () => {
+    const { sheets: reread, report } = workbookImport(downloaded(book()));
+    assert.deepEqual(report.definedNames, []);
+    assert.deepEqual(
+      reread.map(({ names }) => names),
+      [
+        [
+          { name: "Sales", refersTo: "=Sheet1!$A$1:$A$3" },
+          { name: "Rate", refersTo: "=0.5" },
+          { name: "Tax", refersTo: "=LAMBDA(x,x*Rate)" },
+        ],
+        [{ name: "Rate", refersTo: "=3", scope: "sheet" }],
+      ],
+    );
     const answers = (sheets: SpreadsheetSheet[]): unknown[][][] => {
       const engineSheets = sheets.map(toEngineSheet);
       return engineSheets.map((engineSheet) => calculateSheet(engineSheet, engineSheets, { skipFormatting: true }).data.map((row) => row.map(answerText)));

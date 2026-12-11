@@ -10,7 +10,8 @@ import type { FileOps } from "gui-chat-protocol";
 import { sheetsFromCsv } from "../../src/core/csvImport.js";
 import { decodeCsvBytes } from "../../src/core/csvDecode.js";
 import { looksDecimalComma, plainNumberText } from "../../src/core/csvNumbers.js";
-import { csvOptionsOf, textFromFirstRowTaken } from "../../src/core/csvOptions.js";
+import { csvOptionsOf } from "../../src/core/csvOptions.js";
+import { detectTakenDelimiter } from "../../src/core/csvDetect.js";
 import { csvFieldValue, csvReadValue, csvTextValue, DEFAULT_CSV_READING } from "../../src/core/csvCells.js";
 import { isRecord } from "../../src/engine/guards.js";
 import { memoryFiles } from "./memoryFiles.js";
@@ -282,11 +283,11 @@ describe("a CSV with no options loads from a UTF-8 file exactly as from its text
   });
 });
 
-describe("textFromFirstRowTaken", () => {
-  it("drops the lines skipped and those above the header", () => {
-    assert.equal(textFromFirstRowTaken("t\r\nu\nh;x\n1;2", { skipRows: 2, header: null }), "h;x\n1;2");
-    assert.equal(textFromFirstRowTaken("t\rh;x\n", { skipRows: 0, header: 2 }), "h;x\n");
-    assert.equal(textFromFirstRowTaken("a,b", { skipRows: 0, header: null }), "a,b");
-    assert.equal(textFromFirstRowTaken("a\nb", { skipRows: 5, header: 1 }), "");
+describe("detectTakenDelimiter with skipRows and header", () => {
+  it("reads the delimiter on the first row taken, past the rows skipped and those above the header", () => {
+    assert.equal(detectTakenDelimiter("t\r\nu\nh;x\n1;2", { skipRows: 2, header: null }), ";");
+    assert.equal(detectTakenDelimiter("t\rh;x\n", { skipRows: 0, header: 2 }), ";");
+    assert.equal(detectTakenDelimiter("a|b", { skipRows: 0, header: null }), "|");
+    assert.equal(detectTakenDelimiter("a;b\nc", { skipRows: 5, header: 1 }), ",");
   });
 });

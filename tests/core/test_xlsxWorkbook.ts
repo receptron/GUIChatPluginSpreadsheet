@@ -49,12 +49,12 @@ describe("workbookImport: a SheetJS workbook as sheets", () => {
       report.sheets.map((sheet) => sheet.hidden),
       [false, true],
     );
-    assert.deepEqual(report.definedNames, ["Rate"]);
+    assert.deepEqual(report.definedNames, [{ name: "Rate", reason: "its definition could not be read" }]);
   });
 
   it("skips a defined name a malformed file left without a name", () => {
     const { report } = workbookImport(book({ S: { A1: { t: "n", v: 1 } } }, { Names: [{ Name: undefined }, { Name: "" }, { Name: 7 }, { Name: "Rate" }] }));
-    assert.deepEqual(report.definedNames, ["Rate"]);
+    assert.deepEqual(report.definedNames, [{ name: "Rate", reason: "its definition could not be read" }]);
   });
 
   it("keeps a formula reading a defined name as its saved value, the spilled parts of its array included", () => {
