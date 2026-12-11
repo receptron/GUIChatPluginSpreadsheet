@@ -61,6 +61,20 @@ describe("export on a new workbook", () => {
     await call(files, { sheets: BOOK.slice(0, 1), export: [{ file: "artifacts/a.csv" }] });
     assert.equal(text(files.store.get("a.csv")), '﻿Item,Amount\r\n"A, with comma",10\r\n"Say ""hi""",20\r\n');
   });
+  it("writes in order, so two names a disk takes for one file leave the later one and say so", async () => {
+    const files = bytesFiles();
+    const folded = (rel: string): string => rel.replaceAll("ſ", "s");
+    const folding: FileOps = { ...files, exists: async (rel) => files.exists(folded(rel)), write: async (rel, content) => files.write(folded(rel), content) };
+    const message = await call(folding, {
+      sheets: BOOK,
+      export: [
+        { file: "artifacts/ſ.csv", sheet: "Data" },
+        { file: "artifacts/s.csv", sheet: "Clean" },
+      ],
+    });
+    assert.match(message, / Wrote artifacts\/ſ.csv \(sheet "Data"\); artifacts\/s.csv \(sheet "Clean", replacing the file that was there\)\.$/);
+    assert.equal(text(files.store.get("s.csv")), "\uFEFFTotal,30,TRUE\r\n");
+  });
   it("writes over a file already there and says so", async () => {
     const files = bytesFiles();
     await files.write("out/a.csv", "old");

@@ -30,12 +30,16 @@ async function writtenFile(artifacts: FileOps, target: ExportTarget, sheets: Spr
   return { file: target.file, sheetName: target.sheetIndex === null ? null : (sheets[target.sheetIndex]?.name ?? ""), replaced };
 }
 
-/** Writes each target's file from `sheets`, and the reply's sentence about them ("" for none). */
+/** Writes each target's file from `sheets`, and the reply's sentence about them ("" for none). One after another: when
+ *  the disk takes two names for one file (a case or Unicode form it folds), the later one wins and the reply says so. */
 export async function writtenExports(artifacts: FileOps, sheets: SpreadsheetSheet[], targets: readonly ExportTarget[]): Promise<string> {
   if (targets.length === 0) return "";
   const functions = await loadCustomFunctions(sheets);
   try {
-    const written = await Promise.all(targets.map((target) => writtenFile(artifacts, target, sheets, functions)));
+    const written = await targets.reduce<Promise<WrittenExport[]>>(
+      async (done, target) => [...(await done), await writtenFile(artifacts, target, sheets, functions)],
+      Promise.resolve([]),
+    );
     return exportNote(written);
   } finally {
     functions.dispose();
