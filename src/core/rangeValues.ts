@@ -5,8 +5,7 @@
 
 import type { FileOps } from "gui-chat-protocol";
 // The engine index, not calculator.ts alone: it is what registers the functions.
-import { isRecord } from "../engine/guards";
-import { calculateSheet, parseRangeBounds, parseSingleCellRef, type StoredCellValue } from "../engine";
+import { calculateSheet, parseRangeBounds, parseSingleCellRef, type SheetData, type StoredCellValue } from "../engine";
 import { calculateWith, loadCustomFunctions, NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
 import { isSpreadsheetArtifactPath, toArtifactsRelative } from "./paths";
 import { readSheets } from "./sheetGuards";
@@ -15,6 +14,7 @@ import { filteredEngineSheetsOf } from "./filteredEngineSheets";
 import type { SpreadsheetSheet } from "./types";
 import { toEngineSheet } from "./engineSheets";
 import { cutText } from "./cutText";
+import { formatOf, isFormulaOrSpilled, shownFormatAt, type ShownSheet } from "./shownCellFormat";
 
 /** One cell as a chart reads it: a number to plot, a label, or nothing. */
 export type RangeCell = string | number | null;
@@ -56,20 +56,25 @@ export function parseRange(range: string): Rectangle | null {
 // A number format has no date or time letters: `#,##0`, `0.0%`, `$#,##0.00`.
 const DATE_OR_TIME_LETTERS = /[ymdhs]/i;
 
-const numberFormatOf = (cell: unknown): boolean => isRecord(cell) && typeof cell["f"] === "string" && cell["f"] !== "" && !DATE_OR_TIME_LETTERS.test(cell["f"]);
+const isNumberFormat = (format: string | undefined): boolean => format !== undefined && format !== "" && !DATE_OR_TIME_LETTERS.test(format);
 
 /**
- * The value a chart should draw for one cell. A number keeps its number even
- * when a number format turned it into text for display (`1,200`, `25.0%`), so
- * it can be plotted. A date keeps its displayed text, so an axis reads
- * `2026-01-15` rather than the serial `46037`. Text and error codes are labels.
+ * The value a chart should draw for one cell, shown in `format`. A number keeps
+ * its number even when a number format turned it into text for display
+ * (`1,200`, `25.0%`), so it can be plotted. A date keeps its displayed text, so
+ * an axis reads `2026-01-15` rather than the serial `46037`. Text and error
+ * codes are labels.
  */
-export function rangeCellValue(storedCell: unknown, calculated: StoredCellValue | undefined, displayed: StoredCellValue | undefined): RangeCell {
+export function rangeCellValue(format: string | undefined, calculated: StoredCellValue | undefined, displayed: StoredCellValue | undefined): RangeCell {
   if (displayed === undefined || displayed === "") return null;
   if (typeof displayed === "number") return displayed;
-  if (typeof calculated === "number" && numberFormatOf(storedCell)) return calculated;
+  if (typeof calculated === "number" && isNumberFormat(format)) return calculated;
   return typeof displayed === "boolean" ? String(displayed).toUpperCase() : displayed;
 }
+
+/** The format `row`, `col` shows in: a formula's or a spilled cell's as pasteValues writes it, else the cell's own. */
+const rangeFormatAt = (sheet: ShownSheet, row: number, col: number): string | undefined =>
+  isFormulaOrSpilled(sheet, row, col) ? shownFormatAt(sheet, row, col) : formatOf(sheet.stored[row]?.[col]);
 
 const rowsOf = ({ startRow, endRow }: Rectangle): number[] => Array.from({ length: endRow - startRow + 1 }, (_, offset) => startRow + offset);
 const colsOf = ({ startCol, endCol }: Rectangle): number[] => Array.from({ length: endCol - startCol + 1 }, (_, offset) => startCol + offset);
@@ -95,16 +100,24 @@ export function calculatedRange(sheets: SpreadsheetSheet[], range: string, funct
   const sheet = sheets[index];
   if (index < 0 || !sheet) throw new Error(`the spreadsheet has no sheet named "${cutText(rectangle.sheetName ?? "")}"`);
   const engineSheets = filteredEngineSheetsOf(sheets, functions);
-  const target = engineSheets[index] ?? toEngineSheet(sheet);
+  const shownSheet = shownSheetOf(engineSheets[index] ?? toEngineSheet(sheet), engineSheets, functions);
+  return rowsOf(rectangle).map((row) =>
+    colsOf(rectangle).map((col) =>
+      rangeCellValue(rangeFormatAt(shownSheet, row, col), asStored(shownSheet.values[row]?.[col]), asStored(shownSheet.shown[row]?.[col])),
+    ),
+  );
+}
+
+/** `target` calculated raw and as shown, with its spills. */
+function shownSheetOf(target: SheetData, engineSheets: SheetData[], functions: CustomFunctionSet): ShownSheet {
   // Both passes: the raw one keeps a formatted number plottable, the display one gives a date its text.
   // One calculateWith for both passes: they are one read, and share one time budget.
   const { calculated, displayed } = calculateWith(functions, () => ({
-    calculated: calculateSheet(target, engineSheets, { skipFormatting: true }).data,
+    calculated: calculateSheet(target, engineSheets, { skipFormatting: true }),
     displayed: calculateSheet(target, engineSheets).data,
   }));
-  return rowsOf(rectangle).map((row) =>
-    colsOf(rectangle).map((col) => rangeCellValue(target.data[row]?.[col], asStored(calculated[row]?.[col]), asStored(displayed[row]?.[col]))),
-  );
+  const preferDDMMYYYY = target.preferDDMMYYYY ?? false;
+  return { stored: target.data, values: calculated.data, shown: displayed, spills: calculated.spills ?? [], preferDDMMYYYY };
 }
 
 // The display pass turns error values into their codes; the raw pass keeps the

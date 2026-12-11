@@ -43,6 +43,13 @@ describe("sheetsFromCsv", () => {
     assert.deepEqual(sheets[1], { name: "B", data: [[{ v: "x,y,z" }, { v: 1 }]] });
     assert.equal(JSON.stringify(sheets[0]).includes('"007"'), true);
   });
+  it("still loads one valid file or text when the other is left out or undefined", async () => {
+    const files = memoryFiles({ "d/x.csv": "a,b\n" });
+    const fromText = await sheetsFromCsv([{ name: "T", csv: { text: "a,b\n", file: undefined } }], files);
+    const fromFile = await sheetsFromCsv([{ name: "F", csv: { file: "artifacts/d/x.csv", text: undefined } }], files);
+    assert.deepEqual(fromText.sheets, [{ name: "T", data: [[{ v: "a" }, { v: "b" }]] }]);
+    assert.deepEqual(fromFile.sheets, [{ name: "F", data: [[{ v: "a" }, { v: "b" }]] }]);
+  });
   it("uses the delimiter given over the one detected", async () => {
     const { sheets, note } = await sheetsFromCsv([{ name: "S", csv: { text: "a;b;c,d\n", delimiter: "," } }], null);
     assert.deepEqual(sheets, [{ name: "S", data: [[{ v: "a;b;c" }, { v: "d" }]] }]);
@@ -94,6 +101,16 @@ describe("sheetsFromCsv refuses", () => {
     await refused({ name: "S", csv: {} }, /exactly one of file and text/);
     await refused({ name: "S", csv: { file: "artifacts/d/x.csv", text: "a" } }, /exactly one of file and text/);
     await refused({ name: "S", csv: { text: 5 } }, /exactly one of file and text/);
+  });
+  it("a file or text of the wrong type, even beside a valid other one", async () => {
+    const wrongs: unknown[] = [5, null, false, {}, ["a"]];
+    const sentence = /Sheet "S": csv takes exactly one of file and text, as a string/;
+    await Promise.all(
+      wrongs.flatMap((wrong) => [
+        refused({ name: "S", csv: { file: wrong, text: "a,b" } }, sentence),
+        refused({ name: "S", csv: { file: "artifacts/d/x.csv", text: wrong } }, sentence),
+      ]),
+    );
   });
   it("a delimiter outside the four", async () => {
     await refused({ name: "S", csv: { text: "a", delimiter: ":" } }, /csv\.delimiter must be one of/);
