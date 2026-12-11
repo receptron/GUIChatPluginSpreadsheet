@@ -46,4 +46,10 @@ describe("odsNames", () => {
     assert.deepEqual(odsNames("", []), []);
     assert.deepEqual(odsNames("<table:named-range table:name=", []), []);
   });
+
+  it("places a table's names on the first sheet of its name, as the sheets are listed", () => {
+    const xml = content(`<table:table table:name="B"><table:named-range table:name="Own" table:cell-range-address="$B.$A$1"/></table:table>`);
+    assert.deepEqual(odsNames(xml, ["A", "B", "B"]), [{ Name: "Own", Ref: "B!$A$1", Sheet: 1 }]);
+    assert.deepEqual(odsNames(xml, ["b"]), []);
+  });
 });

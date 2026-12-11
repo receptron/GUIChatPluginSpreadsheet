@@ -22,12 +22,17 @@ function storedName(attributes: string, sheet: number | undefined): StoredName {
   return { Name: read.get("name") ?? "", ...(ref === null ? {} : { Ref: ref }), ...(sheet === undefined ? {} : { Sheet: sheet }) };
 }
 
+/** Each name's first index among `names`, as `indexOf` finds it, read once. */
+const firstIndexes = (names: readonly string[]): Map<string, number> =>
+  names.reduce((indexes, name, index) => (indexes.has(name) ? indexes : indexes.set(name, index)), new Map<string, number>());
+
 /** The names `content` holds outside its tables, then each table's own, with the index among `sheetNames` of its sheet. */
 export function odsNames(content: string, sheetNames: readonly string[]): StoredName[] {
   const markup = plainXmlMarkup(content);
   const outside = xmlElements(markup, `${NAMES}|${TABLE}`).filter((element) => !isTable(element.name));
+  const sheetIndexes = firstIndexes(sheetNames);
   const tables = xmlElements(markup, TABLE).flatMap((table) => {
-    const index = sheetNames.indexOf(attributesOf(table.attributes).get("name") ?? "");
+    const index = sheetIndexes.get(attributesOf(table.attributes).get("name") ?? "") ?? -1;
     const inside = xmlElements(markup.slice(table.contentStart, table.contentEnd), NAMES);
     return index < 0 ? [] : inside.map((element) => storedName(element.attributes, index));
   });
