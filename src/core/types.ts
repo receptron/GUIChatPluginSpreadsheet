@@ -117,6 +117,8 @@ export interface SpreadsheetArgs {
   xlsx?: XlsxSource;
   /** Cells whose value the reply explains: `Summary!B4`, or `B4` on the first sheet. */
   explain?: string[];
+  /** Ranges whose calculated values the reply gives as rows: `Dash!A1:C10`, or `A1:C10` on the first sheet. */
+  values?: string[];
   /** Cells whose dependents the reply lists: the formula cells that read them, directly or through others. */
   dependents?: string[];
   /** Cells whose precedents the reply lists: the input cells they rest on, through any number of formulas. */
