@@ -76,6 +76,18 @@ describe("cellFormats", () => {
     ]);
   });
 
+  it("names a font drawn in the theme's heading font as a font part not kept, and the body or no theme font as kept", () => {
+    const xml = styles({
+      fonts: ['<font><b/><scheme val="major"/></font>', '<font><b/><scheme val="minor"/></font>', '<font><b/><scheme val="none"/></font>'].join(""),
+      xfs: '<xf fontId="1"/><xf fontId="2"/><xf fontId="3"/>',
+    });
+    assert.deepEqual(cellFormats(xml).slice(1), [
+      { style: { bold: true }, lost: ["font"] },
+      { style: { bold: true }, lost: [] },
+      { style: { bold: true }, lost: [] },
+    ]);
+  });
+
   it("names every font, fill, border or alignment part it does not draw, and keeps parts turned off", () => {
     const xml = styles({
       fonts: [
@@ -185,6 +197,7 @@ describe("changesDefaultFont", () => {
       false,
     );
     assert.equal(changesDefaultFont(withFont("<font/>")), false);
+    assert.equal(changesDefaultFont(withFont('<font><sz val="12"/><color theme="1"/><name val="Calibri"/><scheme val="none"/></font>')), false);
     assert.equal(changesDefaultFont(""), false);
   });
 
@@ -196,6 +209,7 @@ describe("changesDefaultFont", () => {
       '<font><color rgb="FFFF0000"/></font>',
       "<font><b/></font>",
       "<font><u/></font>",
+      '<font><sz val="12"/><color theme="1"/><name val="Calibri"/><scheme val="major"/></font>',
     ];
     fonts.forEach((font) => assert.equal(changesDefaultFont(withFont(font)), true, font));
   });

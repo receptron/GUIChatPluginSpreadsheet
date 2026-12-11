@@ -72,6 +72,9 @@ function isSet(font: string, tag: "b" | "i"): boolean {
   return attributes !== undefined && (!attributes.has("val") || isOn(attributes.get("val")));
 }
 
+/** Whether a font is drawn in the theme's heading font (`<scheme val="major"/>`), not the body font the Download writes. */
+const isHeadingFont = (font: string): boolean => firstTag(font, "scheme")?.get("val")?.trim().toLowerCase() === "major";
+
 function fontOf(font: string): Font {
   const colour = firstTag(font, "color");
   const color = rgbOf(colour);
@@ -82,7 +85,7 @@ function fontOf(font: string): Font {
     ...(isSet(font, "i") ? { italic: true } : {}),
     ...(color === undefined ? {} : { color }),
   };
-  return { style, face, more: setsOtherFontPart(font), otherColour: otherColourOf(colour) };
+  return { style, face, more: setsOtherFontPart(font) || isHeadingFont(font), otherColour: otherColourOf(colour) };
 }
 
 /** Whether a font sets a part a style here does not draw: any part but those it reads, unless turned off. */
