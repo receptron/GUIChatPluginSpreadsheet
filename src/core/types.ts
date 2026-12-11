@@ -163,6 +163,8 @@ export interface SpreadsheetArgs {
   insights?: boolean | string[];
   /** The workbook's locale and date order (workbookSettings.ts); a field null removes it. */
   settings?: { locale?: string | null; dateOrder?: string | null };
+  /** Files to write once the workbook is made or edited: an .xlsx of the whole workbook, or a .csv of one sheet. */
+  export?: { file: string; sheet?: string }[];
 }
 
 /** The distributions a simulation input may be drawn from. */
