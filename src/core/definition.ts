@@ -186,6 +186,17 @@ export const TOOL_DEFINITION: ToolDefinition = {
                   description:
                     "Optional. The row holding the column names, counted from 1 after skipRows; rows above it are left out and its fields stay text (a heading 2024 stays a heading). Without it, row 1 is read like any row.",
                 },
+                comment: {
+                  type: "string",
+                  description:
+                    'Optional. A character that starts a comment, e.g. "#": a line starting with it is left out, and elsewhere outside quotes it ends the line. Lines left out by skipRows count before comment lines are dropped; header counts after.',
+                },
+                skipFooter: {
+                  type: "integer",
+                  minimum: 0,
+                  description:
+                    'Optional. How many rows at the end of the file to leave out (a "Total" line, notes below the table); empty lines at the end go first.',
+                },
               },
             },
             json: JSON_SHEET_SCHEMA,

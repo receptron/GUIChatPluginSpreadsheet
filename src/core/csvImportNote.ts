@@ -7,6 +7,7 @@ import type { DecodedCsv } from "./csvDecode";
 import type { CsvOptions } from "./csvOptions";
 import { isDefaultNumberFormat, looksDecimalComma } from "./csvNumbers";
 import { cutJson, cutText } from "./cutText";
+import { fieldCountSaid, type FieldCountMismatch } from "./csvFieldCounts";
 
 const DELIMITER_NAMES: Readonly<Record<CsvDelimiter, string>> = { ",": "comma", "\t": "tab", ";": "semicolon", "|": "vertical bar" };
 
@@ -21,6 +22,14 @@ export interface CsvLoad {
   options: CsvOptions;
   /** The rows the file has, before any were left out. */
   fileRows: number;
+  /** The file's row number of the sheet's row 1, or null when no row was taken. */
+  fileRowOne: number | null;
+  /** The comment lines and footer rows left out. */
+  commentLines: number;
+  footerRows: number;
+  /** The loaded rows with another field count than row 1, and row 1's count. */
+  mismatches: readonly FieldCountMismatch[];
+  width: number;
   /** The data fields loaded (the header's aside). */
   dataFields: readonly string[];
   /** The limits a sheet loads within, as the reply states them. */
@@ -30,10 +39,20 @@ export interface CsvLoad {
 const ENCODING_NAMES: Readonly<Record<string, string>> = { "utf-8": "UTF-8", shift_jis: "Shift_JIS (CP932)", "utf-16le": "UTF-16LE", "utf-16be": "UTF-16BE" };
 const encodingName = (encoding: string): string => ENCODING_NAMES[encoding] ?? encoding;
 
-/** What row 1 of the sheet is. */
-function rowOneSaid({ skipRows, header }: CsvOptions): string {
-  if (header !== null) return `row 1 is the header (row ${skipRows + header} of the file), kept as text`;
-  return skipRows === 0 ? "row 1 as written" : `row 1 is row ${skipRows + 1} of the file`;
+/** What row 1 of the sheet is: the file's row `fileRowOne`, or, with no row taken, the row the options point at. */
+function rowOneSaid({ skipRows, header }: CsvOptions, fileRowOne: number | null): string {
+  const fileRow = fileRowOne ?? skipRows + (header ?? 1);
+  if (header !== null) return `row 1 is the header (row ${fileRow} of the file), kept as text`;
+  return fileRow === 1 ? "row 1 as written" : `row 1 is row ${fileRow} of the file`;
+}
+
+/** The sentence about the comment lines and footer rows left out; "" for none. */
+function leftOutSaid({ commentLines, footerRows }: CsvLoad): string {
+  const parts = [
+    commentLines > 0 ? `${commentLines} comment line${commentLines === 1 ? "" : "s"}` : "",
+    footerRows > 0 ? `the last ${footerRows} row${footerRows === 1 ? "" : "s"} (csv.skipFooter)` : "",
+  ].filter((part) => part !== "");
+  return parts.length === 0 ? "" : ` ${parts.join(" and ")} ${commentLines + footerRows === 1 ? "was" : "were"} left out.`;
 }
 
 /** The sentence about the encoding read, "" for a file that is plain UTF-8 (or text given in the call). */
@@ -73,12 +92,13 @@ export function csvLoadNote(load: CsvLoad): string {
   const { sheet, delimiter, loaded, unclosedQuoteLine, options } = load;
   const columns = loaded.data.reduce((widest, row) => Math.max(widest, row.length), 0);
   const sentences = [
-    ` Sheet "${cutText(sheet)}" was loaded from CSV (${DELIMITER_NAMES[delimiter]}-separated): ${loaded.keptRows} rows, ${columns} columns, ${rowOneSaid(options)}.`,
+    ` Sheet "${cutText(sheet)}" was loaded from CSV (${DELIMITER_NAMES[delimiter]}-separated): ${loaded.keptRows} rows, ${columns} columns, ${rowOneSaid(options, load.fileRowOne)}.`,
   ];
   if (loaded.totalRows === 0) sentences.push(load.fileRows === 0 ? " The CSV was empty." : ` No rows were left: the file has only ${load.fileRows}.`);
   if (loaded.keptRows < loaded.totalRows) {
     sentences.push(` Only the first ${loaded.keptRows} of its ${loaded.totalRows} rows were loaded: a sheet takes at most ${load.limits} from a CSV.`);
   }
+  sentences.push(leftOutSaid(load), fieldCountSaid(load.mismatches, load.width, options.header !== null));
   if (unclosedQuoteLine !== null) sentences.push(` A quote opened on line ${unclosedQuoteLine} is never closed, so the rest of the file is one field.`);
   sentences.push(encodingSaid(load.decoded), readingSaid(load));
   return sentences.join("");
