@@ -6,6 +6,7 @@ import { EXCEL_COLUMNS } from "../engine/excelGrid";
 import { columnToIndex } from "../engine/parser";
 import { describeValue } from "./askedRequests";
 import type { SortKey } from "./sortEdit";
+import { unknownFieldsProblem } from "./knownFields";
 
 const COLUMN_LETTERS = /^\s*\$?([A-Za-z]{1,3})\s*$/;
 
@@ -13,6 +14,8 @@ const COLUMN_LETTERS = /^\s*\$?([A-Za-z]{1,3})\s*$/;
 function sortKeyOf(entry: unknown, index: number): SortKey | string {
   const label = `entry ${index + 1} of "by"`;
   if (!isRecord(entry)) return `${label} is ${describeValue(entry)}, not an object such as {"column": "C", "descending": true}`;
+  const unknown = unknownFieldsProblem(entry, ["column", "descending"], label);
+  if (unknown !== null) return unknown;
   const letters = typeof entry["column"] === "string" ? COLUMN_LETTERS.exec(entry["column"])?.[1] : undefined;
   const column = letters === undefined ? -1 : columnToIndex(letters.toUpperCase());
   if (column < 0 || column >= EXCEL_COLUMNS) return `${label}: "column" is ${describeValue(entry["column"])}, not a column letter such as "C"`;
