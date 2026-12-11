@@ -109,7 +109,9 @@ function scaleParts(content: string): RuleParts {
 }
 
 function barParts(content: string): RuleParts {
-  const { stops, colors } = bodyOf(content, "dataBar");
+  const { stops, colors, attributes } = bodyOf(content, "dataBar");
+  if (["showValue", "gradient"].some((flag) => attributes.has(flag) && !isOn(attributes.get(flag))))
+    return { reason: "its bar hides the value or is drawn solid, which a bar here does not do" };
   const [min, max] = stops;
   const [color] = colors;
   if (min === null || max === null || min === undefined || max === undefined || color === null) return { reason: THEME_OR_FORMULA };

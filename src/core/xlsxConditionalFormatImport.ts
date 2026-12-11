@@ -7,7 +7,7 @@ import { elementsOf, xmlElements } from "./xmlElements";
 import { plainXmlMarkup } from "./xmlLexical";
 import { formulaFor, rangesCut, ruleRanges } from "./xlsxRuleRanges";
 import { cfRuleKind, type RuleParts } from "./xlsxCfRuleKinds";
-import type { HighlightSpec } from "./xlsxDxfImport";
+import type { DxfLook, HighlightSpec } from "./xlsxDxfImport";
 import type { FormulaReader, RuleNotKept } from "./xlsxValidationImport";
 import { unmetered, type WorkMeter } from "./workMeter";
 import { readConditionalFormats } from "./conditionalFormat";
@@ -56,11 +56,12 @@ function writtenRules(markup: string, meter: WorkMeter): WrittenRule[] {
 /** A formula's stored text in `content`, entities decoded: each `<formula>` in order. */
 const formulasIn = (content: string): string[] => elementsOf(content, "formula").map((formula) => decodedXml(formula.content).trim());
 
-/** The look of a highlight rule: its dxf's, when that draws something that reads. */
-function lookOf(parts: Extract<RuleParts, { fields: unknown }>, attributes: ReadonlyMap<string, string>, dxfs: readonly HighlightSpec[]): HighlightSpec | null {
+/** The look of a highlight rule: its dxf's, when that draws something that reads; else why it is not kept. */
+function lookOf(parts: Extract<RuleParts, { fields: unknown }>, attributes: ReadonlyMap<string, string>, dxfs: readonly DxfLook[]): HighlightSpec | string {
   if (parts.drawsItself) return {};
   const look = dxfs[Number(attributes.get("dxfId") ?? "-1")];
-  return look === undefined || Object.keys(look).length === 0 ? null : look;
+  if (look === null) return "its fill is a pattern or gradient, which a rule here does not draw";
+  return look === undefined || Object.keys(look).length === 0 ? "its look has no RGB fill, colour, bold or italic" : look;
 }
 
 /** The formula fields of `fields` as `range` reads them. */
@@ -71,14 +72,14 @@ function placedFields(fields: Record<string, unknown>, range: Parameters<typeof 
 }
 
 /** One written rule as one format per range, or why it is not kept. */
-function formatsOf(rule: WrittenRule, read: FormulaReader, dxfs: readonly HighlightSpec[]): { formats: Record<string, unknown>[] } | RuleNotKept {
+function formatsOf(rule: WrittenRule, read: FormulaReader, dxfs: readonly DxfLook[]): { formats: Record<string, unknown>[] } | RuleNotKept {
   const ranges = ruleRanges(rule.sqref);
   if (ranges.length === 0) return { range: rule.sqref, reason: "its range is not one on this sheet" };
   if (rangesCut(rule.sqref)) return { range: rule.sqref, reason: "it covers more ranges than a rule here is read for" };
   const parts = cfRuleKind(rule.attributes, rule.content, formulasIn(rule.content), read);
   if ("reason" in parts) return { range: rule.sqref, reason: parts.reason };
   const style = lookOf(parts, rule.attributes, dxfs);
-  if (style === null) return { range: rule.sqref, reason: "its look has no RGB fill, colour, bold or italic" };
+  if (typeof style === "string") return { range: rule.sqref, reason: style };
   const shared = { ...(parts.drawsItself ? {} : { style }), ...(isOn(rule.attributes.get("stopIfTrue")) ? { stopIfTrue: true } : {}) };
   const formats = ranges.map((range) => Object.assign({ range: range.range }, placedFields(parts.fields, range), shared));
   const refusal = readerRefusal(formats, formatsRead);
@@ -95,7 +96,7 @@ function formatsRead(formats: readonly Record<string, unknown>[]): RulesRead {
 export function worksheetConditionalFormats(
   sheetXml: string,
   read: FormulaReader,
-  dxfs: readonly HighlightSpec[],
+  dxfs: readonly DxfLook[],
   limit: number = MAX_XLSX_CONDITIONAL_FORMATS,
   meter: WorkMeter = unmetered,
 ): SheetConditionalFormats {

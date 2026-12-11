@@ -15,7 +15,7 @@ const sheet = (inside: string): string => `<worksheet><sheetData/>${inside}</wor
 const validations = (inside: string): string => sheet(`<dataValidations>${inside}</dataValidations>`);
 const formats = (sqref: string, rules: string): string => sheet(`<conditionalFormatting sqref="${sqref}">${rules}</conditionalFormatting>`);
 const DXFS = differentialFormats(
-  '<styleSheet><dxfs count="2"><dxf><fill><patternFill><bgColor rgb="FFFFC7CE"/></patternFill></fill></dxf><dxf><font><color theme="1"/></font></dxf></dxfs></styleSheet>',
+  '<styleSheet><dxfs count="4"><dxf><fill><patternFill><bgColor rgb="FFFFC7CE"/></patternFill></fill></dxf><dxf><font><color theme="1"/></font></dxf><dxf><fill><patternFill patternType="darkDown"><fgColor rgb="FFFF0000"/><bgColor rgb="FF0000FF"/></patternFill></fill></dxf><dxf><font><b/></font><fill><gradientFill><stop position="0"><color rgb="FFFF0000"/></stop></gradientFill></fill></dxf></dxfs></styleSheet>',
 );
 
 describe("worksheetNotes", () => {
@@ -165,6 +165,18 @@ describe("differentialFormats", () => {
     assert.deepEqual(read, [{ fill: "#00ff00", color: "#9c0006", bold: false, italic: true }, {}]);
     assert.deepEqual(differentialFormats(""), []);
   });
+
+  it("reads a fill of no pattern as none, and one drawn as a pattern or gradient as one it cannot draw", () => {
+    const read = differentialFormats(
+      [
+        '<styleSheet><dxfs><dxf><font><b/></font><fill><patternFill patternType="none"><bgColor rgb="FFFF0000"/></patternFill></fill></dxf>',
+        '<dxf><fill><patternFill patternType="gray125"><bgColor rgb="FFFF0000"/></patternFill></fill></dxf>',
+        '<dxf><fill><gradientFill degree="90"><stop position="0"><color rgb="FFFF0000"/></stop></gradientFill></fill></dxf>',
+        '<dxf><fill><patternFill><bgColor rgb="FFFFC7CE"/></patternFill></fill></dxf></dxfs></styleSheet>',
+      ].join(""),
+    );
+    assert.deepEqual(read, [{ bold: true }, null, null, { fill: "#ffc7ce" }]);
+  });
 });
 
 describe("worksheetConditionalFormats", () => {
@@ -230,6 +242,10 @@ describe("worksheetConditionalFormats", () => {
       '<cfRule priority="8" dxfId="0"/>',
       '<cfRule type="top10" rank="0" priority="8" dxfId="0"/>',
       '<cfRule type="containsText" operator="containsText" text="" priority="8" dxfId="0"><formula>NOT(ISERROR(SEARCH("",B2)))</formula></cfRule>',
+      '<cfRule type="dataBar" priority="8"><dataBar showValue="0"><cfvo type="min"/><cfvo type="max"/><color rgb="FF638EC6"/></dataBar></cfRule>',
+      '<cfRule type="dataBar" priority="8"><dataBar gradient="0"><cfvo type="min"/><cfvo type="max"/><color rgb="FF638EC6"/></dataBar></cfRule>',
+      '<cfRule type="cellIs" operator="greaterThan" priority="8" dxfId="2"><formula>0</formula></cfRule>',
+      '<cfRule type="cellIs" operator="greaterThan" priority="8" dxfId="3"><formula>0</formula></cfRule>',
       '<cfRule type="duplicateValues" priority="9" dxfId="0"/>',
       '<cfRule type="duplicateValues" priority="10" dxfId="0"/>',
     ].join("");
@@ -248,6 +264,10 @@ describe("worksheetConditionalFormats", () => {
         "a typeless rule has no counterpart here",
         "rank 0 is not a whole number from 1 to 1000",
         'text "" is no text',
+        "its bar hides the value or is drawn solid, which a bar here does not do",
+        "its bar hides the value or is drawn solid, which a bar here does not do",
+        "its fill is a pattern or gradient, which a rule here does not draw",
+        "its fill is a pattern or gradient, which a rule here does not draw",
         "a sheet keeps at most 1 conditional formats",
       ],
     );

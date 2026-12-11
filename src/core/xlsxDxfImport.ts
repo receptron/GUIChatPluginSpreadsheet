@@ -38,24 +38,33 @@ const emphasisOf = (font: string, tag: "b" | "i"): boolean | undefined => {
   return attributes === undefined ? undefined : !attributes.has("val") || isOn(attributes.get("val"));
 };
 
+/** A dxf as a rule here draws it, or null when its fill is a pattern or gradient a rule here cannot draw. */
+export type DxfLook = HighlightSpec | null;
+
+// The pattern types a highlight draws as one colour: Excel's own highlight writes none, a solid one names it.
+const ONE_COLOUR_PATTERNS: ReadonlySet<string> = new Set(["", "solid"]);
+
 /** A dxf's fill colour: a solid pattern draws its fgColor when it has one; Excel writes a highlight with no pattern
- *  type, drawn in bgColor. A theme or indexed colour there reads as none. */
-function fillOf(fill: string): string | undefined {
-  const solid = firstTag(fill, "patternFill")?.get("patternType")?.trim() === "solid";
+ *  type, drawn in bgColor. A theme or indexed colour there reads as none; null for a pattern or gradient. */
+function fillOf(fill: string): string | undefined | null {
+  const pattern = firstTag(fill, "patternFill")?.get("patternType")?.trim() ?? "";
+  if (pattern === "none") return undefined;
+  if (!ONE_COLOUR_PATTERNS.has(pattern) || elementsOf(fill, "gradientFill").length > 0) return null;
   const foreground = firstTag(fill, "fgColor");
-  return rgbOf(solid && foreground !== undefined ? foreground : firstTag(fill, "bgColor"));
+  return rgbOf(pattern === "solid" && foreground !== undefined ? foreground : firstTag(fill, "bgColor"));
 }
 
-/** One `<dxf>`'s content as a highlight; empty when it sets nothing that reads. */
-function highlightOf(dxf: string): HighlightSpec {
+/** One `<dxf>`'s content as a highlight (empty when it sets nothing that reads), or null for a fill it cannot draw. */
+function highlightOf(dxf: string): DxfLook {
   const font = elementsOf(dxf, "font")[0]?.content ?? "";
   const fill = fillOf(elementsOf(dxf, "fill")[0]?.content ?? "");
+  if (fill === null) return null;
   const look: HighlightSpec = { fill, color: rgbOf(firstTag(font, "color")), bold: emphasisOf(font, "b"), italic: emphasisOf(font, "i") };
   return Object.fromEntries(Object.entries(look).filter(([, part]) => part !== undefined));
 }
 
 /** The workbook's differential formats in order, each as the highlight it draws. */
-export function differentialFormats(stylesXml: string, meter: WorkMeter = unmetered): HighlightSpec[] {
+export function differentialFormats(stylesXml: string, meter: WorkMeter = unmetered): DxfLook[] {
   const list = elementsOf(plainXmlMarkup(stylesXml, meter), "dxfs", meter)[0]?.content ?? "";
   return elementsOf(list, "dxf", meter)
     .slice(0, MAX_XLSX_DXFS)
