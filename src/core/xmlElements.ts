@@ -2,7 +2,7 @@
 // closing tag" pattern, or a search for it from each opening tag, rescans the rest of the text from every opening
 // tag left unclosed, so every closing tag is found in one pass first. Pure.
 
-import { unmetered, type WorkMeter } from "./workMeter";
+import { unmetered, type WorkMeter } from "../engine/workMeter";
 
 /** One element: its name and attribute text, where it starts and ends in the text, and where its content does. */
 export interface XmlElement {

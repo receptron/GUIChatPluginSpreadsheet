@@ -2,7 +2,7 @@
 // attributes and shown text, placed on a grid where a merged cell (`colspan` / `rowspan`) takes its top-left place.
 // A fragment holding anything else to show — text outside the table, a second or nested table — is no table. Pure.
 
-import { unmetered, type WorkMeter } from "../core/workMeter";
+import { unmetered, type WorkMeter } from "../engine/workMeter";
 import { htmlTokenizer, htmlTokens } from "./htmlTokens";
 
 const ATTRIBUTE = /([^\s=/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
