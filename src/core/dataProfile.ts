@@ -209,6 +209,21 @@ export function sheetTable(workbook: Workbook, sheet: number): { hasHeader: bool
   return { hasHeader, columns };
 }
 
+function sheetProblems(place: Place, range: UsedRange, hasHeader: boolean, columns: readonly ProfiledColumn[]): string[] {
+  const firstDataRow = hasHeader ? range.top + 1 : range.top;
+  return [
+    ...(hasHeader ? headerProblems(place, range) : []),
+    ...duplicateRowProblems(place, range, firstDataRow),
+    ...totalRowProblems(
+      place,
+      range,
+      firstDataRow,
+      columns.map((column) => column.col),
+    ),
+    ...columns.flatMap((column) => column.dirt),
+  ];
+}
+
 const emptySheet = (name: string): SheetProfile => ({ name, range: null, hasHeader: false, dataRows: 0, columns: [], moreColumns: 0, problems: [] });
 
 function sheetProfile(place: Place): SheetProfile {
@@ -225,17 +240,7 @@ function sheetProfile(place: Place): SheetProfile {
     dataRows: range.bottom - range.top + (hasHeader ? 0 : 1),
     columns,
     moreColumns: Math.max(0, all.length - PROFILE_COLUMNS),
-    problems: [
-      ...(hasHeader ? headerProblems(place, range) : []),
-      ...duplicateRowProblems(place, range, hasHeader ? range.top + 1 : range.top),
-      ...totalRowProblems(
-        place,
-        range,
-        hasHeader ? range.top + 1 : range.top,
-        columns.map((column) => column.col),
-      ),
-      ...columns.flatMap((column) => column.dirt),
-    ],
+    problems: sheetProblems(place, range, hasHeader, columns),
   };
 }
 
