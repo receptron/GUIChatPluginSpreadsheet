@@ -39,12 +39,14 @@ const formatOf = (stored: unknown): string | undefined => (isRecord(stored) && t
 /** Text as a formula that gives it back, its quotes doubled. */
 const textConstant = (text: string): string => `="${text.replaceAll('"', '""')}"`;
 
-/** The value a calculated `value` is pasted as in a cell of `format`; "" for a blank answer. */
+/** The value a calculated `value` is pasted as in a cell of `format`: "" (a blank cell) for no answer, and `=""` for empty
+ *  text, which ISBLANK and COUNTA tell from a blank as Excel's pasted "" is. */
 export function pastedValue(value: CellValue | null | undefined, format: string | undefined, preferDDMMYYYY: boolean): SpreadsheetCellValue {
   if (isSpreadsheetErrorValue(value)) return `=${value.code}`;
   if (typeof value === "boolean") return value;
   if (typeof value === "number") return Number.isFinite(value) ? value : "";
-  if (typeof value !== "string" || value === "") return "";
+  if (typeof value !== "string") return "";
+  if (value === "") return textConstant(value);
   const readsBack = !isFormula(value) && writtenEntry(value, format, preferDDMMYYYY) === null;
   return readsBack ? value : textConstant(value);
 }
