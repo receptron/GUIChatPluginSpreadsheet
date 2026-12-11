@@ -80,7 +80,21 @@ const LONG_REASON = `its definition is longer than Excel's ${MAX_NAME_DEFINITION
 const isStoredName = (entry: unknown): entry is StoredName & { Name: string } =>
   isRecord(entry) && typeof entry["Name"] === "string" && entry["Name"] !== "" && !BUILT_IN_NAME.test(entry["Name"]);
 
-const sameName = (one: string, other: string): boolean => one.toUpperCase() === other.toUpperCase();
+// Each list of opened sheets' upper-case names to their first index, made once per list: names are matched
+// against it per defined name, and a scan per name would make the work grow with names times sheets.
+const SHEET_INDEXES = new WeakMap<readonly string[], ReadonlyMap<string, number>>();
+
+function indexed(opened: readonly string[]): ReadonlyMap<string, number> {
+  const byName = new Map<string, number>();
+  opened.forEach((sheet, index) => {
+    if (!byName.has(sheet.toUpperCase())) byName.set(sheet.toUpperCase(), index);
+  });
+  SHEET_INDEXES.set(opened, byName);
+  return byName;
+}
+
+/** The index among `opened` of the sheet `name` names in any case, or -1. */
+const indexAmong = (opened: readonly string[], name: string): number => (SHEET_INDEXES.get(opened) ?? indexed(opened)).get(name.toUpperCase()) ?? -1;
 
 /** Whether `stored` names its sheet with something other than a sheet index, so its scope cannot be told. */
 const hasUnreadableSheet = (stored: StoredName): boolean =>
@@ -92,7 +106,7 @@ function ownSheet(stored: StoredName, sheets: NameSheets): number | null | undef
   if (hasUnreadableSheet(stored)) return null;
   if (typeof stored.Sheet !== "number") return undefined;
   const name = sheets.workbook[stored.Sheet];
-  const index = name === undefined ? -1 : sheets.opened.findIndex((opened) => sameName(opened, name));
+  const index = name === undefined ? -1 : indexAmong(sheets.opened, name);
   return index < 0 ? null : index;
 }
 
@@ -118,8 +132,7 @@ function sheetsNamed(stored: string): string[] {
 }
 
 /** Whether `stored` reads a sheet that was not opened (a chart sheet, or one the file does not hold), which the engine cannot answer as Excel did. */
-const readsUnopenedSheet = (stored: string, opened: readonly string[]): boolean =>
-  sheetsNamed(stored).some((name) => !opened.some((sheet) => sameName(sheet, name)));
+const readsUnopenedSheet = (stored: string, opened: readonly string[]): boolean => sheetsNamed(stored).some((name) => indexAmong(opened, name) < 0);
 
 /** The index among `opened` of the first sheet `stored` names before a `!`, or 0. */
 function firstSheetRead(stored: string, opened: readonly string[]): number {
@@ -127,10 +140,7 @@ function firstSheetRead(stored: string, opened: readonly string[]): number {
   const sheetAt = tokens.findIndex((token, index) => isSheetToken(token) && isOther(tokens[index + 1], "!"));
   const quoted = tokens[sheetAt];
   const name = quoted === undefined ? "" : sheetText(quoted);
-  return Math.max(
-    0,
-    opened.findIndex((sheet) => sameName(sheet, name)),
-  );
+  return Math.max(0, indexAmong(opened, name));
 }
 
 /** Why the definition `stored` cannot be read here, or its formula in this engine's spelling. */
@@ -251,7 +261,7 @@ const seenFrom = (scopes: Scopes, holder: number | null, key: string): Candidate
 function resolved(scopes: Scopes, reader: Candidate, read: NameRead): Candidate | undefined {
   if (read.sheet === null) return seenFrom(scopes, reader.spec.scope === "sheet" ? reader.holder : null, read.key);
   const sheet = read.sheet;
-  const index = scopes.opened.findIndex((opened) => sameName(opened, sheet));
+  const index = indexAmong(scopes.opened, sheet);
   return index < 0 ? undefined : scopes.sheets.get(index)?.get(read.key);
 }
 
