@@ -99,6 +99,30 @@ describe("appendRows right below a table", () => {
     assert.deepEqual(sheets[0]?.data[3]?.[2], { v: "=A4*B4", f: "0.0" });
   });
 
+  it("gives a filled cell the format and style of the cell its formula comes from, where it has none", () => {
+    const amount = (row: number) => ({ v: `=A${row}*B${row}`, f: "0.00", s: { bold: true } });
+    const sheet: SpreadsheetSheet = {
+      name: "Data",
+      data: [cellsOf([["Price", "Qty", "Amt"]])[0] ?? [], [{ v: 2 }, { v: 3 }, amount(2)], [{ v: 4 }, { v: 5 }, amount(3)]],
+      tables: [{ name: "T", range: "A1:C3" }],
+    };
+    const { sheets } = edited(
+      [sheet],
+      [
+        {
+          op: "appendRows",
+          sheet: "Data",
+          rows: [
+            [{ v: 6 }, { v: 7 }],
+            [{ v: 1 }, { v: 1 }, { f: "0.0" }],
+          ],
+        },
+      ],
+    );
+    assert.deepEqual(sheets[0]?.data[3]?.[2], { v: "=A4*B4", f: "0.00", s: { bold: true } });
+    assert.deepEqual(sheets[0]?.data[4]?.[2], { v: "=A5*B5", f: "0.0", s: { bold: true } });
+  });
+
   it("leaves a column without one formula in most rows unfilled, though the table grows", () => {
     const grid: Grid = [
       ["Price", "Qty", "Amt"],

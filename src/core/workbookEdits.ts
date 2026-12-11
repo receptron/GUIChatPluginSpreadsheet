@@ -280,11 +280,21 @@ const rowAfterValues = (sheet: SpreadsheetSheet): number =>
 
 /** Puts what a table's growth changes on the tracked sheet (tableGrowth.ts); its fills are not the call's own writes, so a
  *  later edit may still write those cells. */
+/** The number format and style a filled cell takes from the cell its formula is copied from, where it has none of its own. */
+function dressFrom(source: StorableCell | undefined, target: StorableCell | undefined): CellWrite {
+  const [format, style] = [formatOf(source), styleOf(source)];
+  return {
+    ...(formatOf(target) === undefined && format !== undefined ? { f: format } : {}),
+    ...(styleOf(target) === undefined && style !== undefined ? { s: style } : {}),
+  };
+}
+
 function applyTableGrowth(state: EditState, tracked: TrackedSheet, growth: TableGrowth): void {
   if (growth.tables !== null) tracked.sheet.tables = growth.tables;
-  growth.fills.forEach(({ row, col, formula }) => {
+  growth.fills.forEach(({ row, col, formula, from }) => {
+    const source = tracked.sheet.data[from.row]?.[from.col];
     const cells = rowReaching(tracked.sheet, row, col);
-    cells[col] = writtenCell(cells[col], { v: formula });
+    cells[col] = writtenCell(cells[col], { v: formula, ...dressFrom(source, cells[col]) });
   });
   state.changes.push(...growth.changes);
 }

@@ -22,9 +22,10 @@ interface CalculatedColumn {
   from: GridCell;
 }
 
-/** A formula to write into a blank cell of the sheet. */
+/** A formula to write into a blank cell of the sheet, and the cell it is copied from. */
 interface TableFill extends GridCell {
   formula: string;
+  from: GridCell;
 }
 
 /** What a sheet's tables gaining rows changes: its tables when a range grew, the formulas to fill in, and one phrase per change. */
@@ -93,7 +94,7 @@ function columnFills(sheet: SpreadsheetSheet, columns: readonly CalculatedColumn
     const cells = fresh.map((row) => ({ row, col })).filter((cell) => isBlankStored(sheet.data[cell.row]?.[col] ?? null) && !inArrayFormula(sheet, cell));
     return cells.length === 0
       ? []
-      : [{ name, fills: cells.map(({ row, col: at }) => ({ row, col: at, formula: copiedFormula(formula, from, { row, col: at }) })) }];
+      : [{ name, fills: cells.map(({ row, col: at }) => ({ row, col: at, formula: copiedFormula(formula, from, { row, col: at }), from })) }];
   });
 }
 
