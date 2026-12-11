@@ -1,0 +1,251 @@
+// The pure readers behind opening an .xlsx file's notes, conditional formats and data validation: what each keeps
+// of Excel's markup, and the rules and parts it names as not kept, malformed and oversized input included.
+
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import "../../src/engine/functions/index.js";
+import { worksheetNotes } from "../../src/core/xlsxNoteImport.js";
+import { worksheetValidations } from "../../src/core/xlsxValidationImport.js";
+import { worksheetConditionalFormats } from "../../src/core/xlsxConditionalFormatImport.js";
+import { differentialFormats } from "../../src/core/xlsxDxfImport.js";
+import { MAX_RULE_RANGES, ruleRanges } from "../../src/core/xlsxRuleRanges.js";
+import { droppedAfterRules, ruleFormulaReader, xlsxRulesNote } from "../../src/core/xlsxRulesImport.js";
+
+const sheet = (inside: string): string => `<worksheet><sheetData/>${inside}</worksheet>`;
+const validations = (inside: string): string => sheet(`<dataValidations>${inside}</dataValidations>`);
+const formats = (sqref: string, rules: string): string => sheet(`<conditionalFormatting sqref="${sqref}">${rules}</conditionalFormatting>`);
+const DXFS = differentialFormats(
+  '<styleSheet><dxfs count="2"><dxf><fill><patternFill><bgColor rgb="FFFFC7CE"/></patternFill></fill></dxf><dxf><font><color theme="1"/></font></dxf></dxfs></styleSheet>',
+);
+
+describe("worksheetNotes", () => {
+  it("reads a note, Excel's author line taken off, and a thread joined after each author", () => {
+    const read = worksheetNotes({
+      "!ref": "A1:C3",
+      A1: { t: "n", v: 1, c: [{ a: "Ann", t: "Ann:\nFrom the report" }] },
+      B2: {
+        t: "z",
+        c: [
+          { a: "Ann", t: "Is this right?", T: true },
+          { a: "Bo", t: "Yes" },
+        ],
+      },
+      C3: { t: "z", c: [{ a: "sheetjsghost", t: "No author" }] },
+    });
+    assert.deepEqual(read, {
+      notes: [
+        { cell: "A1", text: "From the report", author: "Ann" },
+        { cell: "B2", text: "Ann: Is this right?\nBo: Yes", author: "Ann" },
+        { cell: "C3", text: "No author" },
+      ],
+      cut: 0,
+    });
+  });
+
+  it("leaves out what is no note, and counts the notes past the limit", () => {
+    const read = worksheetNotes(
+      {
+        A1: { c: "text" },
+        A2: { c: [{ a: 1 }] },
+        A3: { c: [{ t: "   " }] },
+        XFE1: { c: [{ t: "off the grid" }] },
+        "!x": { c: [{ t: "x" }] },
+        B1: { c: [{ t: "one" }] },
+        B2: { c: [{ t: "two" }] },
+      },
+      1,
+    );
+    assert.deepEqual(read, { notes: [{ cell: "B1", text: "one" }], cut: 1 });
+    assert.deepEqual(worksheetNotes({}), { notes: [], cut: 0 });
+  });
+});
+
+describe("ruleRanges", () => {
+  it("reads each range of a sqref with its distance from the first", () => {
+    assert.deepEqual(ruleRanges(" $B$2:B9  D4 "), [
+      { range: "B2:B9", offset: { rows: 0, cols: 0 } },
+      { range: "D4", offset: { rows: 2, cols: 2 } },
+    ]);
+    assert.deepEqual(ruleRanges(""), []);
+    assert.deepEqual(ruleRanges("nope B2"), []);
+    assert.deepEqual(ruleRanges("Sheet2!A1"), []);
+    assert.equal(ruleRanges(Array.from({ length: MAX_RULE_RANGES + 5 }, (_, index) => `A${index + 1}`).join(" ")).length, MAX_RULE_RANGES);
+  });
+});
+
+describe("worksheetValidations", () => {
+  it("reads each of Excel's rule types back as a rule here", () => {
+    const read = worksheetValidations(
+      validations(
+        [
+          '<dataValidation type="list" allowBlank="1" showInputMessage="1" prompt="Pick" sqref="A1:A3"><formula1>"Low,2,High"</formula1></dataValidation>',
+          '<dataValidation type="list" sqref="B1"><formula1>"TRUE,FALSE"</formula1></dataValidation>',
+          '<dataValidation type="whole" operator="notEqual" errorStyle="information" error="Not zero" sqref="C1"><formula1>0</formula1></dataValidation>',
+          '<dataValidation type="date" sqref="D1"><formula1>45000</formula1><formula2>$E$1+30</formula2></dataValidation>',
+          '<dataValidation type="custom" sqref="F2:F3 H5"><formula1>F2&lt;=G2</formula1></dataValidation>',
+        ].join(""),
+      ),
+      ruleFormulaReader,
+    );
+    assert.deepEqual(read.validations, [
+      { range: "A1:A3", type: "list", values: ["Low", 2, "High"], message: "Pick", reject: true, allowBlank: true },
+      { range: "B1", type: "checkbox", reject: true, allowBlank: false },
+      { range: "C1", type: "wholeNumber", operator: "<>", value: 0, error: "Not zero", reject: false, allowBlank: false },
+      { range: "D1", type: "date", operator: "between", value: 45000, value2: "=$E$1+30", reject: true, allowBlank: false },
+      { range: "F2:F3", type: "custom", formula: "=F2<=G2", reject: true, allowBlank: false },
+      { range: "H5", type: "custom", formula: "=H5<=I5", reject: true, allowBlank: false },
+    ]);
+    assert.deepEqual(read.notKept, []);
+  });
+
+  it("reads a rule Excel 2010's extension holds, its range and formula in child elements", () => {
+    const x14 = '<x14:dataValidation type="list"><x14:formula1><xm:f>Lists!$A$1:$A$4</xm:f></x14:formula1><xm:sqref>C2:C9</xm:sqref></x14:dataValidation>';
+    assert.deepEqual(
+      worksheetValidations(sheet(`<extLst><ext><x14:dataValidations>${x14}</x14:dataValidations></ext></extLst>`), ruleFormulaReader).validations,
+      [{ range: "C2:C9", type: "list", source: "Lists!$A$1:$A$4", reject: true, allowBlank: false }],
+    );
+  });
+
+  it("names each rule it cannot keep, and the rules past the limit", () => {
+    const read = worksheetValidations(
+      validations(
+        [
+          '<dataValidation type="time" sqref="A1"><formula1>0.5</formula1></dataValidation>',
+          '<dataValidation type="whole" operator="sideways" sqref="A2"><formula1>1</formula1></dataValidation>',
+          '<dataValidation type="whole" operator="between" sqref="A3"><formula1>1</formula1></dataValidation>',
+          '<dataValidation type="custom" sqref="A4"><formula1>[1]Other!A1&gt;0</formula1></dataValidation>',
+          '<dataValidation type="list" sqref="A5"><formula1>""</formula1></dataValidation>',
+          '<dataValidation type="list" sqref="Q0"><formula1>"a"</formula1></dataValidation>',
+          '<dataValidation sqref="A6"/>',
+          '<dataValidation type="custom" sqref="B1"><formula1>TRUE</formula1></dataValidation>',
+          '<dataValidation type="custom" sqref="B2"><formula1>TRUE</formula1></dataValidation>',
+        ].join(""),
+      ),
+      ruleFormulaReader,
+      1,
+    );
+    assert.equal(read.validations.length, 1);
+    assert.deepEqual(read.notKept, [
+      { range: "A1", reason: "a time rule has no counterpart here" },
+      { range: "A2", reason: "its operator sideways is not one a rule here takes" },
+      { range: "A3", reason: "its formula cannot be read here" },
+      { range: "A4", reason: "its formula cannot be read here" },
+      { range: "A5", reason: "its list is empty" },
+      { range: "Q0", reason: "its range is not one on this sheet" },
+      { range: "A6", reason: "a none rule has no counterpart here" },
+      { range: "B2", reason: "a sheet keeps at most 1 rules" },
+    ]);
+    assert.deepEqual(worksheetValidations("", ruleFormulaReader), { validations: [], notKept: [] });
+    assert.deepEqual(worksheetValidations("<dataValidation type=", ruleFormulaReader), { validations: [], notKept: [] });
+  });
+});
+
+describe("differentialFormats", () => {
+  it("reads each dxf's RGB fill, font colour, bold and italic, and leaves theme colours out", () => {
+    const read = differentialFormats(
+      '<styleSheet><dxfs><dxf><font><b val="0"/><i/><color rgb="FF9C0006"/></font><fill><patternFill patternType="solid"><fgColor rgb="FF00FF00"/><bgColor rgb="FFFF0000"/></patternFill></fill></dxf><dxf><font><color theme="1"/></font></dxf></dxfs></styleSheet>',
+    );
+    assert.deepEqual(read, [{ fill: "#00ff00", color: "#9c0006", bold: false, italic: true }, {}]);
+    assert.deepEqual(differentialFormats(""), []);
+  });
+});
+
+describe("worksheetConditionalFormats", () => {
+  it("reads rules in priority order across blocks, each range with its formula moved", () => {
+    const xml = sheet(
+      [
+        '<conditionalFormatting sqref="A1:A4 C2"><cfRule type="expression" dxfId="0" priority="2" stopIfTrue="1"><formula>$B1&gt;A1</formula></cfRule></conditionalFormatting>',
+        '<conditionalFormatting sqref="B1:B4"><cfRule type="cellIs" operator="between" dxfId="0" priority="1"><formula>"a""b"</formula><formula>$D$1</formula></cfRule></conditionalFormatting>',
+      ].join(""),
+    );
+    assert.deepEqual(worksheetConditionalFormats(xml, ruleFormulaReader, DXFS).conditionalFormats, [
+      { range: "B1:B4", type: "cellValue", operator: "between", value: 'a"b', value2: "=$D$1", style: { fill: "#ffc7ce" } },
+      { range: "A1:A4", type: "formula", formula: "=$B1>A1", style: { fill: "#ffc7ce" }, stopIfTrue: true },
+      { range: "C2", type: "formula", formula: "=$B2>C2", style: { fill: "#ffc7ce" }, stopIfTrue: true },
+    ]);
+  });
+
+  it("reads Excel's other rule types, and leaves the extension's copy of a data bar out", () => {
+    const rules = [
+      '<cfRule type="top10" rank="5" priority="1" dxfId="0"/>',
+      '<cfRule type="aboveAverage" aboveAverage="0" priority="2" dxfId="0"/>',
+      '<cfRule type="uniqueValues" priority="3" dxfId="0"/>',
+      '<cfRule type="notContainsBlanks" priority="4" dxfId="0"><formula>LEN(TRIM(A1))&gt;0</formula></cfRule>',
+      '<cfRule type="dataBar" priority="5"><dataBar><cfvo type="min"/><cfvo type="percent" val="80"/><color rgb="FF638EC6"/></dataBar><extLst><ext><x14:id>{1}</x14:id></ext></extLst></cfRule>',
+      '<cfRule type="iconSet" priority="6"><iconSet iconSet="3Flags"><cfvo type="percent" val="0"/><cfvo type="num" val="5" gte="0"/><cfvo type="percentile" val="90"/></iconSet></cfRule>',
+    ].join("");
+    const extension =
+      '<extLst><ext><x14:conditionalFormattings><x14:conditionalFormatting><x14:cfRule type="dataBar" id="{1}"/></x14:conditionalFormatting></x14:conditionalFormattings></ext></extLst>';
+    const read = worksheetConditionalFormats(
+      sheet(`<conditionalFormatting sqref="A1:A9">${rules}</conditionalFormatting>${extension}`),
+      ruleFormulaReader,
+      DXFS,
+    );
+    const style = { fill: "#ffc7ce" };
+    assert.deepEqual(read.conditionalFormats, [
+      { range: "A1:A9", type: "top", rank: 5, percent: false, style },
+      { range: "A1:A9", type: "belowAverage", style },
+      { range: "A1:A9", type: "unique", style },
+      { range: "A1:A9", type: "formula", formula: "=LEN(TRIM(A1))>0", style },
+      { range: "A1:A9", type: "dataBar", min: { type: "min" }, max: { type: "percent", value: 80 }, color: "#638ec6" },
+      {
+        range: "A1:A9",
+        type: "iconSet",
+        icons: "3Flags",
+        stops: [
+          { type: "number", value: 5, gte: false },
+          { type: "percentile", value: 90 },
+        ],
+      },
+    ]);
+    assert.deepEqual(read.notKept, []);
+  });
+
+  it("names each rule it cannot keep, and the rules past the limit", () => {
+    const rules = [
+      '<cfRule type="cellIs" operator="greaterThan" priority="1" dxfId="1"><formula>0</formula></cfRule>',
+      '<cfRule type="cellIs" operator="greaterThan" priority="2" dxfId="9"><formula>0</formula></cfRule>',
+      '<cfRule type="aboveAverage" stdDev="1" priority="3" dxfId="0"/>',
+      '<cfRule type="colorScale" priority="4"><colorScale><cfvo type="formula" val="$A$1"/><cfvo type="max"/><color rgb="FF000000"/><color theme="4"/></colorScale></cfRule>',
+      '<cfRule type="cellIs" operator="beside" priority="5" dxfId="0"><formula>0</formula></cfRule>',
+      '<cfRule type="expression" priority="6" dxfId="0"><formula>[2]Other!A1</formula></cfRule>',
+      '<cfRule type="expression" priority="7" dxfId="0"/>',
+      '<cfRule priority="8" dxfId="0"/>',
+      '<cfRule type="duplicateValues" priority="9" dxfId="0"/>',
+      '<cfRule type="duplicateValues" priority="10" dxfId="0"/>',
+    ].join("");
+    const read = worksheetConditionalFormats(formats("B2:B9", rules), ruleFormulaReader, DXFS, 1);
+    assert.deepEqual(read.conditionalFormats, [{ range: "B2:B9", type: "duplicate", style: { fill: "#ffc7ce" } }]);
+    assert.deepEqual(
+      read.notKept.map(({ reason }) => reason),
+      [
+        "its look has no RGB fill, colour, bold or italic",
+        "its look has no RGB fill, colour, bold or italic",
+        "stdDev and equalAverage have no counterpart here",
+        "a threshold is a formula or a colour is not RGB",
+        "its operator beside is not one a rule here takes",
+        "its formula cannot be read here",
+        "its formula cannot be read here",
+        "a typeless rule has no counterpart here",
+        "a sheet keeps at most 1 conditional formats",
+      ],
+    );
+    assert.deepEqual(worksheetConditionalFormats("", ruleFormulaReader, []), { conditionalFormats: [], notKept: [] });
+    assert.deepEqual(worksheetConditionalFormats(formats("", "<cfRule"), ruleFormulaReader, []), { conditionalFormats: [], notKept: [] });
+  });
+});
+
+describe("the reply about an opened file's rules", () => {
+  it("names the rules not kept and the notes past the limit, and drops the features now read", () => {
+    const note = xlsxRulesNote({
+      notKept: [{ sheet: "Data", kind: "data validation rule", rule: { range: "A1", reason: "a time rule has no counterpart here" } }],
+      notesCut: [{ sheet: "Data", count: 3 }],
+    });
+    assert.equal(
+      note,
+      ' Not kept from the file\'s rules: the data validation rule on "Data"!A1 (a time rule has no counterpart here). Notes past the most a sheet keeps were left out: 3 on "Data".',
+    );
+    assert.equal(xlsxRulesNote({ notKept: [], notesCut: [] }), "");
+    assert.deepEqual(droppedAfterRules(["charts", "comments and notes", "conditional formatting", "data validation", "macros"]), ["charts", "macros"]);
+  });
+});

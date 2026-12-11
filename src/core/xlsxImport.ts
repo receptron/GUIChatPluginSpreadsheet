@@ -6,6 +6,7 @@ import { errorMessage, isRecord } from "../engine/guards";
 import { isArtifactsXlsxPath, toArtifactsRelative } from "./paths";
 import { cutText } from "./cutText";
 import { droppedFeatures } from "./xlsxDropped";
+import { droppedAfterRules, withImportedRules, xlsxRulesNote } from "./xlsxRulesImport";
 import { checkedOdsTables, openedOds } from "./odsImport";
 import { xlsContainerProblem } from "./xlsContainer";
 import { xlsWorkbookStream } from "./xlsImport";
@@ -154,11 +155,12 @@ export async function openedWorkbook(request: unknown, artifacts: FileOps | null
   const laidOut = withImportedLayout(kept.sheets, partText);
   const filtered = withImportedAutoFilters(laidOut.sheets, partText);
   const sliced = withImportedSlicers(filtered.sheets, partText);
+  const ruled = formatOf(file) === ".xlsx" ? withImportedRules(sliced.sheets, workbook.Sheets, partText) : null;
   const notes = [
     xlsxImportNote(
       file,
       withoutReadCacheNames(report, sliced.report),
-      droppedAfterSlicers(dropped, sliced.report),
+      ruled === null ? droppedAfterSlicers(dropped, sliced.report) : droppedAfterRules(droppedAfterSlicers(dropped, sliced.report)),
       imported.tables,
       formatOf(file) === ".xlsx",
     ),
@@ -167,8 +169,9 @@ export async function openedWorkbook(request: unknown, artifacts: FileOps | null
     xlsxProtectionNote(kept.report),
     xlsxAutoFilterNote(filtered.report),
     xlsxSlicerNote(sliced.report),
+    ruled === null ? "" : xlsxRulesNote(ruled.report),
   ];
-  return { sheets: sliced.sheets, note: notes.join("") };
+  return { sheets: ruled?.sheets ?? sliced.sheets, note: notes.join("") };
 }
 
 /** The opened sheets followed by the sheets the call gave, or throws when a given sheet takes an opened one's name. */
