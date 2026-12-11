@@ -4,7 +4,7 @@
 import { parseRangeBounds, parseSingleCellRef } from "../engine/formulaRefs";
 import { isRecord } from "../engine/guards";
 import { indexToColumn } from "../engine/parser";
-import { EXCEL_ROWS, isOnExcelGrid } from "../engine/excelGrid";
+import { EXCEL_ROWS, isAreaOnExcelGrid, isOnExcelGrid } from "../engine/excelGrid";
 import type { TableSpec } from "../engine/tables";
 import type { SpreadsheetSheet } from "./types";
 
@@ -12,12 +12,12 @@ import type { SpreadsheetSheet } from "./types";
 const DATA_TABLE_LEAST_ROWS = 2;
 const EXCEL_TABLE_LEAST_ROWS = 2;
 
-/** `range` cut to the rows 1 to `loadedRows`; null when fewer than `leastRows` of its rows are left, or when its rows
- *  are off Excel's grid. A range that is not an A1 range is left as it is. */
+/** `range` cut to the rows 1 to `loadedRows`; null when fewer than `leastRows` of its rows are left, or when a corner
+ *  is off Excel's grid. A range that is not an A1 range is left as it is. */
 export function clippedRange(range: string, loadedRows: number, leastRows = 1): string | null {
   const bounds = parseRangeBounds(range);
   if (bounds === null || !isRowCount(loadedRows)) return range;
-  if (bounds.startRow < 1 || bounds.endRow > EXCEL_ROWS || bounds.startRow > bounds.endRow) return null;
+  if (!isAreaOnExcelGrid(bounds) || bounds.startRow > bounds.endRow) return null;
   if (bounds.endRow <= loadedRows) return range;
   if (loadedRows - bounds.startRow + 1 < leastRows) return null;
   return `${bounds.sheetPrefix}${indexToColumn(bounds.startCol)}${bounds.startRow}:${indexToColumn(bounds.endCol)}${loadedRows}`;

@@ -31,8 +31,12 @@ describe("clippedRange", () => {
     assert.equal(clippedRange("A10:B12", 10, 2), null);
     assert.equal(clippedRange("A9:B12", 10, 2), "A9:B10");
     assert.deepEqual(
-      ["A0:A300000", "A0:A5", "A1:A1048577"].map((range) => clippedRange(range, 10)),
-      [null, null, null],
+      ["A0:A300000", "A0:A5", "A1:A1048577", "A1:XFE2", "XFE1:XFE20"].map((range) => clippedRange(range, 10)),
+      [null, null, null, null, null],
+    );
+    assert.deepEqual(
+      ["A1:XFD2", "XFD1:XFD20"].map((range) => clippedRange(range, 10)),
+      ["A1:XFD2", "XFD1:XFD10"],
     );
     assert.deepEqual(
       ["", "A1:", "Sheet!", "Rate"].map((range) => clippedRange(range, 10)),
