@@ -54,13 +54,14 @@ const ruleObstacles = (rules: unknown, sheetRows: number, what: string): Obstacl
     return block === null ? [] : [{ block, what }];
   });
 
+const ranged = (list: unknown, key: string, what: string): Obstacle[] =>
+  (Array.isArray(list) ? list : []).flatMap((entry: unknown) => {
+    const block = isRecord(entry) ? readArea(entry[key], EXCEL_ROWS) : null;
+    return block === null ? [] : [{ block, what }];
+  });
+
 /** The ranges of a sheet's Excel tables and data tables, and its pivots' anchor cells. */
 function objectObstacles(sheet: SpreadsheetSheet): Obstacle[] {
-  const ranged = (list: unknown, key: string, what: string): Obstacle[] =>
-    (Array.isArray(list) ? list : []).flatMap((entry: unknown) => {
-      const block = isRecord(entry) ? readArea(entry[key], EXCEL_ROWS) : null;
-      return block === null ? [] : [{ block, what }];
-    });
   return [...ranged(sheet.tables, "range", "a table"), ...ranged(sheet.dataTables, "range", "a data table"), ...ranged(sheet.pivots, "at", "a pivot table")];
 }
 
@@ -155,7 +156,7 @@ function withBlockWritten(data: readonly (readonly StorableCell[])[], block: Cel
     const existing = data[row] ?? [];
     if (row < block.top || row > block.bottom) return [...existing];
     const width = Math.max(existing.length, lastInRow(row) + 1);
-    return Array.from({ length: width }, (_, col) => (col < block.left || col > block.right ? (existing[col] ?? null) : cellAt(row, col)));
+    return Array.from({ length: width }, (__, col) => (col < block.left || col > block.right ? (existing[col] ?? null) : cellAt(row, col)));
   });
 }
 
