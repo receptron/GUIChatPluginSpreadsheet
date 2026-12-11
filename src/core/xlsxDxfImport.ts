@@ -86,8 +86,17 @@ function drawsOnlyHighlight(dxf: string): boolean {
   const font = elementsOf(dxf, "font")[0]?.content ?? "";
   const fill = elementsOf(dxf, "fill")[0]?.content ?? "";
   const drawn = [firstTag(font, "color"), drawnFillColour(fill)];
-  return drawn.every(isPlainColour) && [...dxf.matchAll(ELEMENT)].every(([, name = "", attributes = ""]) => drawnAsWritten(name, attributesOf(attributes)));
+  const elementsDrawn = [...dxf.matchAll(ELEMENT)].every(([, name = "", attributes = ""]) => drawnAsWritten(name, attributesOf(attributes)));
+  return drawn.every(isPlainColour) && elementsDrawn && writtenOnce(dxf, font, fill);
 }
+
+/** Whether each part a look is read from is written at most once: the first of two would be read and the other lost. */
+const writtenOnce = (dxf: string, font: string, fill: string): boolean =>
+  [
+    { markup: dxf, names: ["font", "fill", "border"] },
+    { markup: font, names: ["color", "b", "i"] },
+    { markup: fill, names: ["patternFill", "fgColor", "bgColor"] },
+  ].every(({ markup, names }) => names.every((name) => elementsOf(markup, name).length <= 1));
 
 /** One `<dxf>`'s content as a highlight (empty when it sets nothing that reads), or null for one it cannot draw. */
 function highlightOf(dxf: string): DxfLook {

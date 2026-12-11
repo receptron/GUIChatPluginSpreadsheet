@@ -246,6 +246,25 @@ describe("differentialFormats", () => {
     ];
     assert.deepEqual(differentialFormats(`<styleSheet><dxfs>${dxfs.join("")}</dxfs></styleSheet>`), [null, null, null, null, null, null, null, { bold: true }]);
   });
+
+  it("reads a dxf writing a part twice as one it cannot draw, and one writing each once as its highlight", () => {
+    const dxfs = [
+      '<dxf><font><color rgb="FFFF0000"/><color rgb="FF00FF00"/></font></dxf>',
+      '<dxf><font><b/><b val="0"/></font></dxf>',
+      "<dxf><font><i/></font><font><b/></font></dxf>",
+      '<dxf><fill><patternFill><bgColor rgb="FFFF0000"/><bgColor rgb="FF00FF00"/></patternFill></fill></dxf>',
+      '<dxf><fill><patternFill><bgColor rgb="FFFF0000"/></patternFill><patternFill/></fill></dxf>',
+      '<dxf><font><b/><i/><color rgb="FFFF0000"/></font><fill><patternFill><bgColor rgb="FFFFFF00"/></patternFill></fill></dxf>',
+    ];
+    assert.deepEqual(differentialFormats(`<styleSheet><dxfs>${dxfs.join("")}</dxfs></styleSheet>`), [
+      null,
+      null,
+      null,
+      null,
+      null,
+      { fill: "#ffff00", color: "#ff0000", bold: true, italic: true },
+    ]);
+  });
 });
 
 describe("worksheetConditionalFormats", () => {
