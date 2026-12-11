@@ -24,18 +24,22 @@ interface Link {
   row: number;
   col: number;
   target: string;
-  /** The cell's value as a formula argument, or null when it holds none HYPERLINK can show. */
+  /** The cell's value as a formula argument, `NUMBER` for a number (read from the cell as imported, a 1904 date
+   *  moved), or null when it holds none HYPERLINK can show. */
   shown: string | null;
 }
 
 const quoted = (text: string): string => `"${text.replaceAll('"', '""')}"`;
+
+// A number's argument is the imported cell's own number: SheetJS's raw serial is not moved for a 1904 workbook.
+const NUMBER = "number";
 
 /** A stored cell's value as a formula argument: text quoted, a number or a logical as written; null otherwise. */
 function argumentOf(cell: Record<string, unknown>): string | null {
   if (typeof cell["f"] === "string" && cell["f"] !== "") return null;
   const value = cell["v"];
   if (cell["t"] === "s" && typeof value === "string" && value.length <= MAX_TARGET_LENGTH) return quoted(value);
-  if (cell["t"] === "n" && typeof value === "number" && Number.isFinite(value)) return String(value);
+  if (cell["t"] === "n" && typeof value === "number" && Number.isFinite(value)) return NUMBER;
   return cell["t"] === "b" && typeof value === "boolean" ? String(value).toUpperCase() : null;
 }
 
@@ -57,9 +61,22 @@ function keepable(link: Link, data: SpreadsheetSheet["data"], index: number): bo
   return loaded && link.shown !== null && link.target !== "" && link.target.length <= MAX_TARGET_LENGTH && index < MAX_XLSX_HYPERLINKS;
 }
 
-/** `cell` as its link's formula, its number format and style kept. */
-function linkedCell(cell: StorableCell | undefined, link: Link): StorableCell {
-  const formula = `=HYPERLINK(${quoted(link.target)},${link.shown ?? '""'})`;
+/** The imported cell's number, if it holds one. */
+const importedNumber = (cell: StorableCell | undefined): number | null => {
+  const value = isRecord(cell) ? cell["v"] : cell;
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+};
+
+/** The link's value as HYPERLINK's second argument on the imported `cell`; null when it has none. */
+function argumentOn(cell: StorableCell | undefined, link: Link): string | null {
+  if (link.shown !== NUMBER) return link.shown;
+  const number = importedNumber(cell);
+  return number === null ? null : String(number);
+}
+
+/** `cell` as its link's formula showing `shown`, its number format and style kept. */
+function linkedCell(cell: StorableCell | undefined, link: Link, shown: string): StorableCell {
+  const formula = `=HYPERLINK(${quoted(link.target)},${shown})`;
   return isRecord(cell) ? { ...cell, v: formula } : { v: formula };
 }
 
@@ -67,9 +84,10 @@ function linkedCell(cell: StorableCell | undefined, link: Link): StorableCell {
 function linkedSheet(sheet: SpreadsheetSheet, links: readonly Link[]): { sheet: SpreadsheetSheet; notKept: string[] } {
   const data = sheet.data.map((row) => [...row]);
   const notKept = links.flatMap((link, index) => {
-    if (!keepable(link, sheet.data, index)) return [link.ref];
     const row = data[link.row] ?? [];
-    row[link.col] = linkedCell(row[link.col], link);
+    const shown = argumentOn(row[link.col], link);
+    if (!keepable(link, sheet.data, index) || shown === null) return [link.ref];
+    row[link.col] = linkedCell(row[link.col], link, shown);
     return [];
   });
   return { sheet: { ...sheet, data }, notKept };

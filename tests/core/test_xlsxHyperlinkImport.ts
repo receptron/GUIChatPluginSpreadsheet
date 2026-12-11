@@ -53,6 +53,28 @@ describe("withImportedHyperlinks", () => {
     assert.equal(hyperlinksDropped(report), 'hyperlinks on formulas, blanks, errors or past the cells loaded ("S"!A1, "S"!B1, "S"!C1, "S"!D1, "S"!E1, "S"!A9)');
   });
 
+  it("shows a number as the cell was imported, not SheetJS's raw serial", () => {
+    const { sheets, report } = imported([[{ v: 1463, f: "yyyy-mm-dd" }, "x"]], {
+      A1: { t: "n", v: 1, l: { Target: "https://d.example" } },
+      B1: { t: "n", v: 2, l: { Target: "https://n.example" } },
+    });
+    assert.deepEqual(sheets[0]?.data, [[{ v: '=HYPERLINK("https://d.example",1463)', f: "yyyy-mm-dd" }, "x"]]);
+    assert.deepEqual(report.notKept, [{ sheet: "S", cells: ["B1"] }]);
+  });
+
+  it("keeps a linked date of a 1904 workbook on the same day", async () => {
+    const worksheet = XLSX.utils.aoa_to_sheet([[1]]);
+    const cell = worksheet["A1"];
+    if (cell !== undefined) Object.assign(cell, { z: "yyyy-mm-dd", l: { Target: "https://d.example" } });
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, worksheet, "S");
+    book.Workbook = { WBProps: { date1904: true } };
+    const bytes = new Uint8Array(XLSX.write(book, { type: "array", bookType: "xlsx" }));
+    const opened = await openedWorkbook({ file: "artifacts/d.xlsx" }, bytesFiles({ "d.xlsx": bytes }));
+    const read = opened.sheets[0]?.data[0]?.[0];
+    assert.equal(isRecord(read) ? read["v"] : read, '=HYPERLINK("https://d.example",1463)');
+  });
+
   it("leaves a sheet alone without links, without a worksheet, or with malformed ones", () => {
     const data = [["a"]];
     assert.deepEqual(imported(data, { A1: { t: "s", v: "a" } }).sheets[0]?.data, data);
