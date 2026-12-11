@@ -16,9 +16,8 @@ import { isArtifactsCsvPath, toArtifactsRelative } from "./paths";
 import { withHolesAsNull } from "./sheetGuards";
 import { cutText } from "./cutText";
 import { sheetSentences } from "./listedFew";
+import { IMPORT_LIMITS, importLimitsText } from "./importCellBudget";
 
-/** The most cells a sheet takes from a CSV; rows past it are left out, and the reply says so. */
-export const MAX_CSV_CELLS = 100_000;
 /** The largest CSV read, in megabytes; the text given is measured in UTF-16 code units. */
 export const MAX_CSV_MB = 16;
 const BYTES_PER_MB = 1024 * 1024;
@@ -128,7 +127,7 @@ async function loadedCsv(request: CsvRequest, artifacts: FileOps | null): Promis
   const parsed = parseCommentedCsv(text, delimiter, options.comment);
   const taken = csvRowsTaken(parsed, options);
   const header = options.header !== null;
-  const loaded = csvSheetData(taken.rows, MAX_CSV_CELLS, { format: options.format, naValues: new Set(options.naValues), header });
+  const loaded = csvSheetData(taken.rows, IMPORT_LIMITS, { format: options.format, naValues: new Set(options.naValues), header });
   const note = csvLoadNote({
     sheet: request.sheet,
     delimiter,
@@ -138,7 +137,7 @@ async function loadedCsv(request: CsvRequest, artifacts: FileOps | null): Promis
     options,
     fileRows: parsed.rows.length,
     ...takenSaid(taken, loaded.keptRows, header),
-    maxCells: MAX_CSV_CELLS,
+    limits: importLimitsText(),
   });
   return { data: loaded.data, note };
 }

@@ -32,7 +32,8 @@ export interface CsvLoad {
   width: number;
   /** The data fields loaded (the header's aside). */
   dataFields: readonly string[];
-  maxCells: number;
+  /** The limits a sheet loads within, as the reply states them. */
+  limits: string;
 }
 
 const ENCODING_NAMES: Readonly<Record<string, string>> = { "utf-8": "UTF-8", shift_jis: "Shift_JIS (CP932)", "utf-16le": "UTF-16LE", "utf-16be": "UTF-16BE" };
@@ -89,13 +90,13 @@ function readingSaid({ options, dataFields }: CsvLoad): string {
 /** The reply's sentences about one loaded sheet. */
 export function csvLoadNote(load: CsvLoad): string {
   const { sheet, delimiter, loaded, unclosedQuoteLine, options } = load;
-  const columns = Math.max(0, ...loaded.data.map((row) => row.length));
+  const columns = loaded.data.reduce((widest, row) => Math.max(widest, row.length), 0);
   const sentences = [
     ` Sheet "${cutText(sheet)}" was loaded from CSV (${DELIMITER_NAMES[delimiter]}-separated): ${loaded.keptRows} rows, ${columns} columns, ${rowOneSaid(options, load.fileRowOne)}.`,
   ];
   if (loaded.totalRows === 0) sentences.push(load.fileRows === 0 ? " The CSV was empty." : ` No rows were left: the file has only ${load.fileRows}.`);
   if (loaded.keptRows < loaded.totalRows) {
-    sentences.push(` Only the first ${loaded.keptRows} of its ${loaded.totalRows} rows were loaded: a sheet takes at most ${load.maxCells} cells from a CSV.`);
+    sentences.push(` Only the first ${loaded.keptRows} of its ${loaded.totalRows} rows were loaded: a sheet takes at most ${load.limits} from a CSV.`);
   }
   sentences.push(leftOutSaid(load), fieldCountSaid(load.mismatches, load.width, options.header !== null));
   if (unclosedQuoteLine !== null) sentences.push(` A quote opened on line ${unclosedQuoteLine} is never closed, so the rest of the file is one field.`);
