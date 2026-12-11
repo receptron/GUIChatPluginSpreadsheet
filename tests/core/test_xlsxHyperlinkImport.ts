@@ -150,6 +150,7 @@ describe("printSettingsDropped", () => {
     const plain = [
       '<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/><pageSetup orientation="portrait" scale="100" paperSize="9"/>',
       "<headerFooter><oddHeader/><oddFooter></oddFooter></headerFooter><rowBreaks/>",
+      '<headerFooter><oddHeader>&amp;C</oddHeader><oddFooter>&amp;L&amp;"Arial,Bold"&amp;12&amp;KFF0000 </oddFooter></headerFooter>',
       '<printOptions gridLines="0" headings="false"/>',
     ];
     plain.forEach((setup) => {
