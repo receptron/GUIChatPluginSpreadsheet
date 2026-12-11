@@ -10,6 +10,9 @@ import { CSV_DELIMITERS, parseCsv, type CsvDelimiter } from "../../src/core/csvP
 import { csvSheetData } from "../../src/core/csvCells.js";
 import { isRecord } from "../../src/engine/guards.js";
 
+/** Limits no CSV here comes near. */
+const NO_LIMITS = { cells: Number.POSITIVE_INFINITY, rows: Number.POSITIVE_INFINITY };
+
 /** The recorded cases of a fixture file. */
 function fixture(name: string): unknown {
   const recorded: unknown = JSON.parse(readFileSync(path.join(import.meta.dirname, "fixtures/csv", name), "utf8"));
@@ -70,7 +73,7 @@ const cellValue = (cell: { v: unknown } | null): unknown => (cell === null ? nul
 describe("a CSV written by pandas DataFrame.to_csv(index=False) imports as the frame's values", () => {
   frameCases().forEach(({ name, text, values }) => {
     it(name, () => {
-      const imported = csvSheetData(parseCsv(text, ",").rows, Number.POSITIVE_INFINITY).data.map((row) => row.map(cellValue));
+      const imported = csvSheetData(parseCsv(text, ",").rows, NO_LIMITS).data.map((row) => row.map(cellValue));
       assert.deepEqual(imported, values);
     });
   });

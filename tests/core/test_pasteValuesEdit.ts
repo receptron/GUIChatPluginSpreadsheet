@@ -184,6 +184,32 @@ describe("pasteValues through the tool call", () => {
   });
 });
 
+describe("pasteValues keeps a cell's own format", () => {
+  it("for text and logicals, whose format no number shows", () => {
+    const sheets: SpreadsheetSheet[] = [
+      {
+        name: "S",
+        data: [
+          [
+            { v: '="x"', f: "@" },
+            { v: "=TRUE()", f: "0.00" },
+            { v: '="1,200"', f: "@" },
+          ],
+        ],
+      },
+    ];
+    const [after] = applied(sheets, [{ op: "pasteValues", range: "S!A1:C1" }]);
+    assert.ok(after !== undefined && typeof after === "object");
+    assert.deepEqual(after.data, [
+      [
+        { v: "x", f: "@" },
+        { v: true, f: "0.00" },
+        { v: "1,200", f: "@" },
+      ],
+    ]);
+  });
+});
+
 const SEED = Number(process.env["PASTE_VALUES_SEED"] ?? Date.now() % 1_000_000);
 const TRIALS = 60;
 const ROWS = 5;
