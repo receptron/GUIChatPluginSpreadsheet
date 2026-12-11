@@ -85,8 +85,9 @@ describe("normalizedTable", () => {
   it("gives a null record a row of blanks, and an empty object no column", () => {
     assert.deepEqual(tableOf('[null,{"a":{},"b":1}]'), { columns: ["b"], rows: [[null], [1]] });
   });
-  it("gives no records no columns", () => {
+  it("gives no records no columns, and records giving no columns an empty row each, as pandas' (2, 0) frame", () => {
     assert.deepEqual(tableOf("[]"), { columns: [], rows: [] });
+    assert.deepEqual(tableOf('[{},{"a":{}}]'), { columns: [], rows: [[], []] });
   });
   it("refuses a record that is not an object or null, as pandas does", () => {
     assert.throws(() => tableOf('[{"a":1},[1,2]]'), /^Error: record 2 is a list; each record must be an object \(or null\)$/);

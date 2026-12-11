@@ -49,6 +49,5 @@ export function normalizedTable(records: readonly JsonValue[], options: Normaliz
   if (problem !== undefined && problem !== null) throw new Error(problem);
   const flats = records.map((record) => (record instanceof Map ? flatRecord(record, "", 0, options) : new Map<string, JsonValue | undefined>()));
   const columns = [...new Set(flats.flatMap((flat) => [...flat.keys()]))];
-  // pandas gives no rows when the records give no columns.
-  return { columns, rows: columns.length === 0 ? [] : flats.map((flat) => columns.map((column) => flat.get(column))) };
+  return { columns, rows: flats.map((flat) => columns.map((column) => flat.get(column))) };
 }

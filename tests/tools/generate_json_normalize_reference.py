@@ -61,7 +61,8 @@ def case(rng):
     records = [record(rng) for _ in range(rng.randrange(1, 6))]
     sep, level = rng.choice(SEPS), rng.choice(LEVELS)
     frame = pd.json_normalize(records, sep=sep, max_level=level)
-    rows = [[plain(v) for v in row] for row in frame.astype(object).itertuples(index=False, name=None)]
+    # values, not itertuples: itertuples yields no rows for a frame with rows and no columns.
+    rows = [[plain(v) for v in row] for row in frame.astype(object).values.tolist()]
     # The records as JSON text: a JavaScript object would put integer-like keys first and lose their order.
     return {"records": json.dumps(records, ensure_ascii=False), "sep": sep, "maxLevel": level, "columns": [str(c) for c in frame.columns], "rows": rows}
 

@@ -366,7 +366,7 @@ A sheet in a `presentSpreadsheet` call can give `json` in place of `data`: `{ "f
 
 - **Records.** A `.json` file or text holds a list of records, or one object (one record); `lines: true`, the default for a `.jsonl` or `.ndjson` file, reads JSON Lines, one record per line, blank lines skipped. A record that is not an object or null is refused, as pandas refuses it; a line that is not JSON is named.
 - **Columns** come in pandas' order: within a record its plain keys where they stand, then its nested objects' keys; across records, in the order they first appear. A key keeps its written place even when it looks like a number (`"2024"`). `maxLevel` (pandas `max_level`) flattens only that many levels (`0`: none).
-- **Values.** A number or `true`/`false` is that value; a text stays text (`"007"`, `"15"`, `"=x"`); a list, or an object past the levels flattened, is its JSON text (`["p","q"]`); a missing key or null is a blank cell, as pandas gives NaN. Records that give no columns give no rows. A number past what a double holds exactly is read as JavaScript reads it.
+- **Values.** A number or `true`/`false` is that value; a text stays text (`"007"`, `"15"`, `"=x"`); a list, or an object past the levels flattened, is its JSON text (`["p","q"]`); a missing key or null is a blank cell, as pandas gives NaN. Records that give no columns give an empty row each, as pandas gives a frame of those rows and no columns. A number past what a double holds exactly is read as JavaScript reads it.
 - **Limit.** At most `MAX_CSV_CELLS` (`src/core/csvImport.ts`) cells, header included; the reply names the records left out.
 
 ## Upgrading from 2.x
