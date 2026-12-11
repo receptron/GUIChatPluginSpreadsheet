@@ -28,7 +28,7 @@ interface Entry {
 // The author SheetJS writes for a note that has none, read back as none.
 const SHEETJS_NO_AUTHOR = "sheetjsghost";
 
-const authorOf = (raw: unknown): string => (typeof raw === "string" && raw.trim() !== SHEETJS_NO_AUTHOR && raw.trim() !== "" ? raw : "");
+const authorOf = (raw: unknown): string => (typeof raw === "string" && raw !== SHEETJS_NO_AUTHOR && raw.trim() !== "" ? raw : "");
 
 const entryOf = (raw: unknown): Entry | null => (isRecord(raw) && typeof raw["t"] === "string" ? { author: authorOf(raw["a"]), text: raw["t"] } : null);
 

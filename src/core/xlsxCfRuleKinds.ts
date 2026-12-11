@@ -116,20 +116,32 @@ const DEFAULT_BAR: Readonly<Record<string, (value: string) => boolean>> = {
   gradient: (value) => isOn(value),
 };
 
-/** Whether a `<dataBar>`'s attributes are those of the bar a rule here draws. */
-const isDefaultBar = (attributes: ReadonlyMap<string, string>): boolean => [...attributes].every(([name, value]) => DEFAULT_BAR[name]?.(value) === true);
+/** Whether every attribute is one `drawn` takes, with a value it draws as written. */
+const attributesDrawn = (attributes: ReadonlyMap<string, string>, drawn: Readonly<Record<string, (value: string) => boolean>>): boolean =>
+  [...attributes].every(([name, value]) => drawn[name]?.(value) === true);
 
 function barParts(content: string): RuleParts {
   const { stops, colors, attributes } = bodyOf(content, "dataBar");
-  if (!isDefaultBar(attributes)) return { reason: "its bar sets a length, hides the value or is drawn otherwise than a bar here draws" };
+  if (!attributesDrawn(attributes, DEFAULT_BAR)) return { reason: "its bar sets a length, hides the value or is drawn otherwise than a bar here draws" };
   const [min, max] = stops;
   const [color] = colors;
   if (min === null || max === null || min === undefined || max === undefined || color === null) return { reason: THEME_OR_FORMULA };
   return drawing({ type: "dataBar", min, max, ...(color === undefined ? {} : { color }) });
 }
 
+// The `<iconSet>` attributes an icon set here draws as written: `percent` only as its default, on.
+const DRAWN_ICONS: Readonly<Record<string, (value: string) => boolean>> = {
+  iconSet: () => true,
+  reverse: () => true,
+  showValue: () => true,
+  percent: (value) => isOn(value),
+};
+
 function iconParts(content: string): RuleParts {
   const { stops, attributes } = bodyOf(content, "iconSet", true);
+  if (!attributesDrawn(attributes, DRAWN_ICONS)) {
+    return { reason: "its icons are custom, or its thresholds are read otherwise than as percents of the range" };
+  }
   if (stops.some((stop) => stop === null)) return { reason: THEME_OR_FORMULA };
   const flags = {
     ...(isOn(attributes.get("reverse")) ? { reverse: true } : {}),

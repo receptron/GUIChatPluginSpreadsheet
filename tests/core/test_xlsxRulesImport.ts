@@ -59,7 +59,7 @@ describe("worksheetNotes", () => {
     assert.deepEqual(worksheetNotes({}), { notes: [], cut: 0 });
   });
 
-  it("keeps an author as written, spaces included, and takes off only the author line naming it so", () => {
+  it("keeps an author as written, spaces included and SheetJS's placeholder padded, and takes off only the author line naming it so", () => {
     const read = worksheetNotes({
       A1: { c: [{ a: " Ann ", t: " Ann :\nbody" }] },
       A2: { c: [{ a: "  ", t: "blank author" }] },
@@ -68,7 +68,7 @@ describe("worksheetNotes", () => {
     assert.deepEqual(read.notes, [
       { cell: "A1", text: "body", author: " Ann " },
       { cell: "A2", text: "blank author" },
-      { cell: "A3", text: "ghost" },
+      { cell: "A3", text: "ghost", author: " sheetjsghost " },
     ]);
   });
 });
@@ -93,7 +93,7 @@ describe("worksheetValidations", () => {
         [
           '<dataValidation type="list" allowBlank="1" showInputMessage="1" prompt="Pick" sqref="A1:A3"><formula1>"Low,2,High"</formula1></dataValidation>',
           '<dataValidation type="list" sqref="B1"><formula1>"TRUE,FALSE"</formula1></dataValidation>',
-          '<dataValidation type="whole" operator="notEqual" errorStyle="information" error="Not zero" sqref="C1"><formula1>0</formula1></dataValidation>',
+          '<dataValidation type="whole" operator="notEqual" errorStyle="warning" error="Not zero" sqref="C1"><formula1>0</formula1></dataValidation>',
           '<dataValidation type="date" sqref="D1"><formula1>45000</formula1><formula2>$E$1+30</formula2></dataValidation>',
           '<dataValidation type="custom" sqref="F2:F3 H5"><formula1>F2&lt;=G2</formula1></dataValidation>',
         ].join(""),
@@ -133,6 +133,7 @@ describe("worksheetValidations", () => {
           `<dataValidation type="list" sqref="A7"><formula1>"${"x".repeat(EXCEL_LIST_CHARACTERS + 1)}"</formula1></dataValidation>`,
           '<dataValidation type="list" sqref="C1"><formula1>"a""b,c"</formula1></dataValidation>',
           '<dataValidation type="list" sqref="A8:A9 A9"><formula1>"a"</formula1></dataValidation>',
+          '<dataValidation type="whole" operator="notEqual" errorStyle="information" sqref="A10"><formula1>0</formula1></dataValidation>',
           '<dataValidation type="custom" sqref="B1"><formula1>TRUE</formula1></dataValidation>',
           '<dataValidation type="custom" sqref="B2"><formula1>TRUE</formula1></dataValidation>',
         ].join(""),
@@ -152,6 +153,7 @@ describe("worksheetValidations", () => {
       { range: "A7", reason: `its list is longer than Excel's ${EXCEL_LIST_CHARACTERS} characters` },
       { range: "C1", reason: "an item of its list holds a quote" },
       { range: "A8:A9 A9", reason: "range A9 overlaps rule 1's; a cell takes one rule, as in Excel" },
+      { range: "A10", reason: "its error alert is neither Stop nor Warning, the two a rule here gives" },
       { range: "B2", reason: "a sheet keeps at most 1 rules" },
     ]);
     assert.deepEqual(worksheetValidations("", ruleFormulaReader), { validations: [], notKept: [] });
@@ -217,7 +219,7 @@ describe("worksheetConditionalFormats", () => {
       '<cfRule type="uniqueValues" priority="3" dxfId="0"/>',
       '<cfRule type="notContainsBlanks" priority="4" dxfId="0"><formula>LEN(TRIM(A1))&gt;0</formula></cfRule>',
       '<cfRule type="dataBar" priority="5"><dataBar><cfvo type="min"/><cfvo type="percent" val="80"/><color rgb="FF638EC6"/></dataBar><extLst><ext><x14:id>{1}</x14:id></ext></extLst></cfRule>',
-      '<cfRule type="iconSet" priority="6"><iconSet iconSet="3Flags"><cfvo type="percent" val="0"/><cfvo type="num" val="5" gte="0"/><cfvo type="percentile" val="90"/></iconSet></cfRule>',
+      '<cfRule type="iconSet" priority="6"><iconSet iconSet="3Flags" percent="1"><cfvo type="percent" val="0"/><cfvo type="num" val="5" gte="0"/><cfvo type="percentile" val="90"/></iconSet></cfRule>',
     ].join("");
     const extension =
       '<extLst><ext><x14:conditionalFormattings><x14:conditionalFormatting><x14:cfRule type="dataBar" id="{1}"/></x14:conditionalFormatting></x14:conditionalFormattings></ext></extLst>';
@@ -262,6 +264,8 @@ describe("worksheetConditionalFormats", () => {
       '<cfRule type="dataBar" priority="8"><dataBar gradient="0"><cfvo type="min"/><cfvo type="max"/><color rgb="FF638EC6"/></dataBar></cfRule>',
       '<cfRule type="dataBar" priority="8"><dataBar minLength="50" maxLength="90"><cfvo type="min"/><cfvo type="max"/><color rgb="FF638EC6"/></dataBar></cfRule>',
       '<cfRule type="dataBar" priority="8"><dataBar border="1"><cfvo type="min"/><cfvo type="max"/><color rgb="FF638EC6"/></dataBar></cfRule>',
+      '<cfRule type="iconSet" priority="8"><iconSet iconSet="3Arrows" percent="0"><cfvo type="num" val="0"/><cfvo type="num" val="5"/><cfvo type="num" val="9"/></iconSet></cfRule>',
+      '<cfRule type="iconSet" priority="8"><iconSet iconSet="3Arrows" custom="1"><cfvo type="percent" val="0"/><cfvo type="percent" val="33"/><cfvo type="percent" val="67"/><cfIcon iconSet="3Flags" iconId="0"/></iconSet></cfRule>',
       '<cfRule type="cellIs" operator="greaterThan" priority="8" dxfId="2"><formula>0</formula></cfRule>',
       '<cfRule type="cellIs" operator="greaterThan" priority="8" dxfId="3"><formula>0</formula></cfRule>',
       '<cfRule type="duplicateValues" priority="9" dxfId="0"/>',
@@ -286,6 +290,8 @@ describe("worksheetConditionalFormats", () => {
         "its bar sets a length, hides the value or is drawn otherwise than a bar here draws",
         "its bar sets a length, hides the value or is drawn otherwise than a bar here draws",
         "its bar sets a length, hides the value or is drawn otherwise than a bar here draws",
+        "its icons are custom, or its thresholds are read otherwise than as percents of the range",
+        "its icons are custom, or its thresholds are read otherwise than as percents of the range",
         "its look has a part a rule here does not draw",
         "its look has a part a rule here does not draw",
         "a sheet keeps at most 1 conditional formats",

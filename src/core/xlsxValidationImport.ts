@@ -102,13 +102,18 @@ function kindOf(attributes: ReadonlyMap<string, string>, formulas: readonly stri
   return bounded === undefined ? { reason: `a ${type} rule has no counterpart here` } : boundedKind(bounded, attributes, formulas, read);
 }
 
+// Excel's error alerts a rule here gives, as its `reject`: Stop refuses the entry, Warning asks; Information has none.
+const REJECTS: Readonly<Record<string, boolean>> = { stop: true, warning: false };
+
+const rejectOf = (attributes: ReadonlyMap<string, string>): boolean | undefined => REJECTS[(attributes.get("errorStyle") ?? "stop").trim()];
+
 /** The messages and switches of a rule. */
 function extrasOf(attributes: ReadonlyMap<string, string>): Record<string, unknown> {
-  const [prompt, error, style] = [attributes.get("prompt"), attributes.get("error"), attributes.get("errorStyle") ?? "stop"];
+  const [prompt, error] = [attributes.get("prompt"), attributes.get("error")];
   return {
     ...(prompt === undefined || prompt === "" ? {} : { message: prompt }),
     ...(error === undefined || error === "" ? {} : { error }),
-    reject: style.trim() === "stop",
+    reject: rejectOf(attributes),
     allowBlank: isOn(attributes.get("allowBlank")),
   };
 }
@@ -140,6 +145,7 @@ function rulesOf(tag: string, content: string, read: FormulaReader): { rules: Re
   const formulas = ["formula1", "formula2"].map((name) => formulaText(childMarkup(content, name)));
   const kind = kindOf(attributes, formulas, read);
   if ("reason" in kind) return { range: sqref, reason: kind.reason };
+  if (rejectOf(attributes) === undefined) return { range: sqref, reason: "its error alert is neither Stop nor Warning, the two a rule here gives" };
   const rules = ranges.map((range) => defined({ ...placed(kind.fields, range), ...extrasOf(attributes) }));
   const refusal = readerRefusal(rules, validationsRead);
   return refusal === null ? { rules } : { range: sqref, reason: refusal };
