@@ -213,6 +213,17 @@ describe("not a total row", () => {
     );
   });
 
+  it("is a row under numbers whose sum overflows to Infinity", () => {
+    assert.deepEqual(
+      found([
+        ["x", Number.MAX_VALUE],
+        ["y", Number.MAX_VALUE],
+        ["Total", Number.MAX_VALUE],
+      ]),
+      [],
+    );
+  });
+
   it("is a row of zeros under zeros, and a row of text alone", () => {
     assert.deepEqual(
       found([

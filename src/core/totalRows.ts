@@ -39,7 +39,8 @@ function addend(cell: ProfiledCell | undefined): number | null {
   return typeof cell.value === "number" && Number.isFinite(cell.value) ? cell.value : null;
 }
 
-const isClose = (value: number, sum: number): boolean => Math.abs(value - sum) <= RELATIVE_TOLERANCE * Math.abs(sum);
+// A sum past the largest double is Infinity, which np.isclose sets apart from every finite value.
+const isClose = (value: number, sum: number): boolean => Number.isFinite(sum) && Math.abs(value - sum) <= RELATIVE_TOLERANCE * Math.abs(sum);
 
 /** The columns (indices into table.columns) where row `index` holds a number that is not a date. */
 const numberColumns = (table: TotalRowsTable, index: number): number[] =>
