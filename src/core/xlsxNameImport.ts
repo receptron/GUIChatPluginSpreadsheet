@@ -73,8 +73,14 @@ const isStoredName = (entry: unknown): entry is StoredName & { Name: string } =>
 
 const sameName = (one: string, other: string): boolean => one.toUpperCase() === other.toUpperCase();
 
-/** The index among `opened` of the sheet `stored` belongs to: undefined for a workbook name, null for a sheet not opened. */
+/** Whether `stored` names its sheet with something other than a sheet index, so its scope cannot be told. */
+const hasUnreadableSheet = (stored: StoredName): boolean =>
+  stored.Sheet !== undefined && stored.Sheet !== null && !(typeof stored.Sheet === "number" && Number.isInteger(stored.Sheet) && stored.Sheet >= 0);
+
+/** The index among `opened` of the sheet `stored` belongs to: undefined for a workbook name, null for a sheet not opened
+ *  or one not named by an index. */
 function ownSheet(stored: StoredName, sheets: NameSheets): number | null | undefined {
+  if (hasUnreadableSheet(stored)) return null;
   if (typeof stored.Sheet !== "number") return undefined;
   const name = sheets.workbook[stored.Sheet];
   const index = name === undefined ? -1 : sheets.opened.findIndex((opened) => sameName(opened, name));
@@ -128,7 +134,13 @@ function candidateOf(stored: StoredName & { Name: string }, sheets: NameSheets, 
   const refersTo = "formula" in definition ? definition.formula : `=${ref}`;
   const reads = namesReadBy(ref, fileNames);
   const holder = own === undefined ? firstSheetRead(ref, sheets.opened) : own;
-  const reason = own === null ? "its sheet was not opened" : "reason" in definition ? definition.reason : null;
+  const reason = hasUnreadableSheet(stored)
+    ? "its sheet could not be read"
+    : own === null
+      ? "its sheet was not opened"
+      : "reason" in definition
+        ? definition.reason
+        : null;
   return { spec: { name: stored.Name, refersTo, ...scope, ...comment }, key: stored.Name.toUpperCase(), holder, reads, reason };
 }
 
@@ -156,14 +168,16 @@ function sheetScope(scopes: Scopes, index: number): Map<string, Candidate> {
   return created;
 }
 
-/** `candidates` by scope; a second name of one spelling in one scope is not kept. */
+/** `candidates` by scope. A name not kept holds its spelling's place only until one that is kept comes, as the engine,
+ *  given only the names kept, reads it; a second kept name of one spelling in one scope is not kept. */
 function scopesOf(candidates: readonly Candidate[], opened: readonly string[]): Scopes {
   const scopes: Scopes = { workbook: new Map(), sheets: new Map(), opened };
   candidates.forEach((candidate) => {
     if (candidate.holder === null) return;
     const holder = candidate.spec.scope === "sheet" ? sheetScope(scopes, candidate.holder) : scopes.workbook;
-    if (holder.has(candidate.key)) candidate.reason ??= "it is defined twice";
-    else holder.set(candidate.key, candidate);
+    const existing = holder.get(candidate.key);
+    if (existing === undefined || (existing.reason !== null && candidate.reason === null)) holder.set(candidate.key, candidate);
+    else if (candidate.reason === null) candidate.reason = "it is defined twice";
   });
   return scopes;
 }
@@ -182,14 +196,16 @@ function resolved(scopes: Scopes, reader: Candidate, read: NameRead): Candidate 
   return index < 0 ? undefined : scopes.sheets.get(index)?.get(read.key);
 }
 
-/** Each candidate with each name its definition reads, by the name's upper-case key. */
-function readersOf(candidates: readonly Candidate[]): Map<string, { reader: Candidate; read: NameRead }[]> {
-  const readers = new Map<string, { reader: Candidate; read: NameRead }[]>();
+/** The candidates whose definitions read each candidate, each resolved once: `readers.get(name)` read `name` itself. */
+function readersOf(candidates: readonly Candidate[], scopes: Scopes): Map<Candidate, Candidate[]> {
+  const readers = new Map<Candidate, Candidate[]>();
   candidates.forEach((reader) =>
     reader.reads.forEach((read) => {
-      const list = readers.get(read.key);
-      if (list === undefined) readers.set(read.key, [{ reader, read }]);
-      else list.push({ reader, read });
+      const target = resolved(scopes, reader, read);
+      if (target === undefined) return;
+      const list = readers.get(target);
+      if (list === undefined) readers.set(target, [reader]);
+      else if (list.at(-1) !== reader) list.push(reader);
     }),
   );
   return readers;
@@ -207,13 +223,13 @@ function unresolvedReaders(candidates: readonly Candidate[], scopes: Scopes): Ca
 
 /** Each name whose definition reads a name not kept is not kept either, followed through; each name is visited once. */
 function withDependentsDropped(candidates: readonly Candidate[], scopes: Scopes): void {
-  const readers = readersOf(candidates);
+  const readers = readersOf(candidates, scopes);
   const pending = [...candidates.filter((candidate) => candidate.reason !== null), ...unresolvedReaders(candidates, scopes)];
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
     const dropped = next;
-    (readers.get(dropped.key) ?? [])
-      .filter(({ reader, read }) => reader.reason === null && resolved(scopes, reader, read) === dropped)
-      .forEach(({ reader }) => {
+    (readers.get(dropped) ?? [])
+      .filter((reader) => reader.reason === null)
+      .forEach((reader) => {
         reader.reason = `it reads the name ${JSON.stringify(cutText(dropped.spec.name))}, not kept`;
         pending.push(reader);
       });
@@ -233,14 +249,19 @@ function blockedOn(index: number, candidates: readonly Candidate[], scopes: Scop
 
 const CAP_REASON = `an opened workbook keeps at most ${MAX_XLSX_NAMES} names`;
 
-/** A name past the most read: listed as not kept, its definition not read. */
-const unreadCandidate = (entry: StoredName & { Name: string }): Candidate => ({
-  spec: { name: entry.Name, refersTo: "" },
-  key: entry.Name.toUpperCase(),
-  holder: null,
-  reads: [],
-  reason: CAP_REASON,
-});
+/** A name past the most read: listed as not kept, its definition not read; it still takes its place in its scope (a
+ *  workbook name on the first sheet), so a name reading it is not kept either. */
+function unreadCandidate(entry: StoredName & { Name: string }, sheets: NameSheets): Candidate {
+  const own = ownSheet(entry, sheets);
+  const scope: Pick<DefinedNameSpec, "scope"> = own === undefined ? {} : { scope: "sheet" };
+  return {
+    spec: { name: entry.Name, refersTo: "", ...scope },
+    key: entry.Name.toUpperCase(),
+    holder: own === undefined ? 0 : own,
+    reads: [],
+    reason: CAP_REASON,
+  };
+}
 
 /** Every name that would be kept past the first `MAX_XLSX_NAMES` of them, marked not kept: a name already not kept for its own definition does not count. */
 function withinCap(candidates: readonly Candidate[]): void {
@@ -258,9 +279,9 @@ function withinCap(candidates: readonly Candidate[]): void {
  */
 export function importedNames(stored: unknown, sheets: NameSheets, isBuiltIn: (name: string) => boolean): NamesImport {
   const entries = (Array.isArray(stored) ? stored : []).filter(isStoredName);
-  const fileNames = new Set(entries.slice(0, MAX_XLSX_NAMES_READ).map((entry) => entry.Name.toUpperCase()));
+  const fileNames = new Set(entries.map((entry) => entry.Name.toUpperCase()));
   const candidates = entries.map((entry, index) => {
-    if (index >= MAX_XLSX_NAMES_READ) return unreadCandidate(entry);
+    if (index >= MAX_XLSX_NAMES_READ) return unreadCandidate(entry, sheets);
     const candidate = candidateOf(entry, sheets, fileNames);
     candidate.reason = engineProblem(candidate, sheets.opened, isBuiltIn);
     return candidate;

@@ -21,6 +21,8 @@ import { bytesFiles } from "./xlsxBooks.js";
 import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
 import { indexToColumn } from "../../src/engine/parser.js";
 
+// A run of names visited once each takes well under this; one rescanned per name takes far longer.
+const LONG_RUN_MS = 5_000;
 const SHEETS: NameSheets = { workbook: ["Model", "Chart1", "Other Sheet"], opened: ["Model", "Other Sheet"] };
 const imported = (names: StoredName[], sheets = SHEETS) => importedNames(names, sheets, isRegisteredFunction);
 const notKept = (names: StoredName[]): Record<string, string> => Object.fromEntries(imported(names).notKept.map(({ name, reason }) => [name, reason]));
@@ -172,11 +174,39 @@ describe("importedNames: names reading names", () => {
     assert.deepEqual(capped.notKept, [{ name: `Const_${MAX_XLSX_NAMES}`, reason: `an opened workbook keeps at most ${MAX_XLSX_NAMES} names` }]);
   });
 
-  it(`reads at most ${MAX_XLSX_NAMES_READ} names at all, listing the rest as not kept`, () => {
-    const many: StoredName[] = Array.from({ length: MAX_XLSX_NAMES_READ + 2 }, (_, index) => ({ Name: `Many_${index}` }));
-    const result = imported(many);
+  it(`reads at most ${MAX_XLSX_NAMES_READ} names at all, listing the rest as not kept, and drops a name reading one of them`, () => {
+    const many: StoredName[] = Array.from({ length: MAX_XLSX_NAMES_READ }, (_, index) => ({ Name: `Many_${index}` }));
+    const result = imported([{ Name: "UsesLater", Ref: "Later+1" }, ...many, { Name: "Later", Ref: "1" }]);
     assert.equal(result.notKept.length, MAX_XLSX_NAMES_READ + 2);
+    assert.deepEqual(result.notKept[0], { name: "UsesLater", reason: 'it reads the name "Later", not kept' });
     assert.match(result.notKept.at(-1)?.reason ?? "", /keeps at most/);
+  });
+
+  it("follows a long run of one spelling defined again and again once each", () => {
+    const twins: StoredName[] = Array.from({ length: MAX_XLSX_NAMES_READ }, (_, index) => ({ Name: "Twin", Ref: index === 0 ? "[1]S!$A$1" : "Twin" }));
+    const started = performance.now();
+    // The first kept one takes the spelling's place from the one reading another workbook; every later one is a twin.
+    assert.equal(imported(twins).notKept.length, MAX_XLSX_NAMES_READ - 1);
+    assert.ok(performance.now() - started < LONG_RUN_MS, "the run took too long");
+  });
+
+  it("lets a kept definition take its spelling's place from an earlier one not kept, and refuses a sheet given otherwise than by index", () => {
+    const result = imported([
+      { Name: "Rate", Ref: "" },
+      { Name: "RATE", Ref: "1" },
+      { Name: "Uses", Ref: "Rate*2" },
+      { Name: "Local", Ref: "1", Sheet: "0" },
+      { Name: "Half", Ref: "1", Sheet: 0.5 },
+    ]);
+    assert.deepEqual(result.names[0], [
+      { name: "RATE", refersTo: "=1" },
+      { name: "Uses", refersTo: "=Rate*2" },
+    ]);
+    assert.deepEqual(result.notKept, [
+      { name: "Rate", reason: "its definition could not be read" },
+      { name: "Local", reason: "its sheet could not be read" },
+      { name: "Half", reason: "its sheet could not be read" },
+    ]);
   });
 
   it("reads Sheet!Name as that sheet's own name: dropped with it, kept when the same spelling elsewhere is dropped", () => {
