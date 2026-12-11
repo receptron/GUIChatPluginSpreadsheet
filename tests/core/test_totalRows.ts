@@ -75,6 +75,26 @@ describe("a total row", () => {
     );
   });
 
+  it("quotes a label's quotes doubled, and skips a number that is not finite as nansum skips NaN", () => {
+    assert.match(
+      found([
+        ["x", 1],
+        ["y", 2],
+        ['Total "all"', 3],
+      ]).join(),
+      /row 4 \("Total ""all"""\)/,
+    );
+    assert.match(
+      found([
+        ["x", 1],
+        ["y", 2],
+        ["z", Number.NaN],
+        ["Total", 3],
+      ]).join(),
+      /row 5 \("Total"\) is the sum of rows 2 to 4/,
+    );
+  });
+
   it("finds subtotals and a grand total over them", () => {
     const rows: Cell[][] = [
       ["a", 1],

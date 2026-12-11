@@ -2,7 +2,7 @@
 // column over the rows above it, so a SUM or GROUPBY over the column counts the data twice. Pure.
 
 import { indexToColumn } from "../engine/parser";
-import { cut } from "./explainText";
+import { valueText } from "./explainText";
 import { ERROR_SAMPLES } from "./calculationErrors";
 import { listedFew } from "./listedFew";
 import type { ProfiledCell } from "./columnProfile";
@@ -35,7 +35,8 @@ const cellAt = (table: TotalRowsTable, column: number, index: number): ProfiledC
 /** The number a cell adds to a sum: a number that is not a date, or null. */
 function addend(cell: ProfiledCell | undefined): number | null {
   if (cell === undefined || cell.blank || cell.date) return null;
-  return typeof cell.value === "number" ? cell.value : null;
+  // A calculated number is finite (the engine turns the rest into errors); anything else adds nothing, as nansum skips NaN.
+  return typeof cell.value === "number" && Number.isFinite(cell.value) ? cell.value : null;
 }
 
 const isClose = (value: number, sum: number): boolean => Math.abs(value - sum) <= RELATIVE_TOLERANCE * Math.abs(sum);
@@ -125,7 +126,7 @@ const columnsText = (cols: readonly number[]): string => {
 
 /** `row 8 ("Total") is the sum of rows 2 to 7 in column C`. */
 function totalRowText({ row, label, summed, overTotals, cols }: TotalRow): string {
-  const named = label === null ? `row ${row + 1}` : `row ${row + 1} ("${cut(label)}")`;
+  const named = label === null ? `row ${row + 1}` : `row ${row + 1} (${valueText(label)})`;
   const span = `rows ${(summed[0] ?? 0) + 1} to ${(summed.at(-1) ?? 0) + 1}`;
   return `${named} is the sum of ${span}${overTotals ? " less the total rows among them" : ""} in ${columnsText(cols)}`;
 }
