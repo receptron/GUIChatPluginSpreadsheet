@@ -22,6 +22,7 @@ import { PIVOTS_SCHEMA } from "./pivotSchema";
 import { ITERATIVE_CALCULATION_SCHEMA } from "./iterationSchema";
 import { DATA_TABLES_SCHEMA } from "./dataTableSchema";
 import { SCENARIOS_SCHEMA } from "./scenarioSchema";
+import { EXPORT_SCHEMA } from "./exportSchema";
 
 export const TOOL_NAME = "presentSpreadsheet";
 
@@ -253,6 +254,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
           },
         },
       },
+      export: EXPORT_SCHEMA,
       path: {
         type: "string",
         description:

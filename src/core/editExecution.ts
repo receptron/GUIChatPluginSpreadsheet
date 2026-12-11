@@ -23,6 +23,8 @@ import type { SettingsChange } from "./workbookSettings";
 export interface EditChecks {
   validate: (sheets: SpreadsheetSheet[]) => void;
   notes: (sheets: SpreadsheetSheet[]) => Promise<string>;
+  /** Writes the files the call's `export` asks for from the edited workbook, and the reply's sentence about them. */
+  exports: (sheets: SpreadsheetSheet[]) => Promise<string>;
 }
 
 type FileEdit =
@@ -121,8 +123,9 @@ export async function executeSpreadsheetEdit(
   if (edited.kind === "conflict") return { message: conflictMessage(path, baseVersion ?? "", edited.version) };
   const title = args.title || path;
   const [change, notes] = [await changeNote(edited.result), await checks.notes(edited.result.sheets)];
+  const exported = await checks.exports(edited.result.sheets);
   return {
-    message: `Edited spreadsheet: ${title}. Saved to ${cutText(path)} (version ${edited.version}).${change}${edited.mergeNote}${edited.settingsNote}${notes}`,
+    message: `Edited spreadsheet: ${title}. Saved to ${cutText(path)} (version ${edited.version}).${change}${edited.mergeNote}${edited.settingsNote}${notes}${exported}`,
     title,
     data: { sheets: path },
     instructions: "Acknowledge that the spreadsheet has been edited and the edited version is displayed to the user.",

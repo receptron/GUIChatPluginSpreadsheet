@@ -42,6 +42,7 @@ export const toArtifactsRelative = (filePath: string): string => filePath.slice(
 
 const CSV_FILE = /\.(?:csv|tsv|txt)$/i;
 const XLSX_FILE = /\.(?:xls[xm]?|ods)$/i;
+const EXPORT_FILE = /\.(?:xlsx|csv)$/i;
 
 /** True for a workspace-relative path inside `artifacts/` whose name `extension` matches, with no traversal,
  *  empty, or backslash segments: a file `files.artifacts` can read. */
@@ -55,3 +56,6 @@ export const isArtifactsCsvPath = (value: string): boolean => isArtifactsFileOf(
 
 /** A `.xlsx`, `.xlsm` or `.ods` workbook under `artifacts/` that can be opened. */
 export const isArtifactsXlsxPath = (value: string): boolean => isArtifactsFileOf(value, XLSX_FILE);
+
+/** An `.xlsx` or `.csv` file under `artifacts/` a call's `export` may write: never a saved workbook's `.json`. */
+export const isArtifactsExportPath = (value: string): boolean => isArtifactsFileOf(value, EXPORT_FILE);
