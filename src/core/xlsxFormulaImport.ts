@@ -7,6 +7,7 @@ import { isRegisteredFunction } from "./functionList";
 import { withStructuredReferences, type FormulaCell } from "../engine/structuredReferences";
 import type { Table } from "../engine/tables";
 import { indirectNameReads } from "./indirectNameReads";
+import { STORED_PREFIXES } from "./storedPrefixes";
 
 /** Why a stored formula cannot be kept: it reads another workbook, an Excel table, or a defined name. */
 export type FormulaBlocker = "external" | "table" | "name";
@@ -34,8 +35,6 @@ export interface TableReading extends TablesKept {
   cell: FormulaCell;
 }
 
-// `_xlfn.XLOOKUP`, `_xlfn._xlws.SORT`, a LAMBDA parameter `_xlpm.x`, a function passed by name `_xleta.SUM`.
-const STORED_PREFIXES = /^(?:_xlfn\.|_xlws\.|_xlpm\.|_xleta\.)+/i;
 export const PARAMETER_PREFIX = /^(?:_xlfn\.)*_xlpm\./i;
 const CELL = /^\$?[A-Za-z]{1,3}\$?\d+$/;
 const COLUMN = /^\$?[A-Za-z]{1,3}$/;

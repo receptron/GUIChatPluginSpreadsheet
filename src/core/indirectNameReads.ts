@@ -3,6 +3,7 @@
 // name not kept freezes the formula rather than leave it answering #REF!. Pure.
 
 import { isOther, type FormulaToken } from "../engine/formulaTokens";
+import { STORED_PREFIXES } from "./storedPrefixes";
 
 export interface IndirectRead {
   /** The name as the text spells it. */
@@ -11,10 +12,10 @@ export interface IndirectRead {
   sheet: string | null;
 }
 
-const STORED_PREFIX = /^(?:_xlfn\.)+/i;
-
 const callsIndirect = (tokens: readonly FormulaToken[]): boolean =>
-  tokens.some((token, index) => token.kind === "word" && token.text.replace(STORED_PREFIX, "").toUpperCase() === "INDIRECT" && isOther(tokens[index + 1], "("));
+  tokens.some(
+    (token, index) => token.kind === "word" && token.text.replace(STORED_PREFIXES, "").toUpperCase() === "INDIRECT" && isOther(tokens[index + 1], "("),
+  );
 
 /** A quoted sheet's name without its quotes (`'Q1 Data'`), or the text as it is. */
 const unquotedSheet = (text: string): string =>

@@ -16,6 +16,8 @@ describe("indirectNameReads", () => {
   it("reads a text spelling a name in a formula calling INDIRECT, alone or after a sheet", () => {
     assert.deepEqual(reads('INDIRECT("Gone")'), [{ name: "Gone", sheet: null }]);
     assert.deepEqual(reads('_xlfn.INDIRECT( " rate " ) + 1'), [{ name: "rate", sheet: null }]);
+    assert.deepEqual(reads('_xlws.INDIRECT("rate")'), [{ name: "rate", sheet: null }]);
+    assert.deepEqual(reads('_xlfn._xleta.INDIRECT("rate")'), [{ name: "rate", sheet: null }]);
     assert.deepEqual(reads(`INDIRECT("'Q1 ''A'''!Rate")`), [{ name: "Rate", sheet: "Q1 'A'" }]);
     assert.deepEqual(reads('IF(A1,INDIRECT(B1),"Gone")'), [{ name: "Gone", sheet: null }]);
   });
@@ -31,6 +33,7 @@ describe("indirectNameReads", () => {
 
   it("makes importedFormula keep the saved value of a cell handing INDIRECT a name not kept", () => {
     assert.deepEqual(importedFormula('INDIRECT("Gone")*2', NAMES), { blocker: "name", names: ["Gone"] });
+    assert.deepEqual(importedFormula('_xlws.INDIRECT("Gone")*2', NAMES), { blocker: "name", names: ["Gone"] });
     assert.deepEqual(importedFormula('INDIRECT("A1")*2', NAMES), { formula: '=INDIRECT("A1")*2' });
   });
 
@@ -39,7 +42,7 @@ describe("indirectNameReads", () => {
     const random = seededRandom(SEED);
     Array.from({ length: TRIALS }).forEach(() => {
       const text = pick(random, ["Gone", "rate", "Other", "Model!Gone", "A1", ""]);
-      const call = pick(random, ["INDIRECT", "LEN", "_xlfn.INDIRECT"]);
+      const call = pick(random, ["INDIRECT", "LEN", "_xlfn.INDIRECT", "_xlws.INDIRECT"]);
       const formula = `${call}("${text}")`;
       const spelled = NAMES.has(text.split("!").at(-1)?.toUpperCase() ?? "");
       const expected = call.endsWith("INDIRECT") && spelled;
