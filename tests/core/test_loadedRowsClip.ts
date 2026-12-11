@@ -87,6 +87,33 @@ describe("withinLoadedRows", () => {
     assert.equal(withinLoadedRows({ name: "S", data: [], freeze: "odd" }, 10).freeze, "odd");
   });
 
+  it("leaves out a data table whose input cell, or a scenario whose changing cell, is past the cut", () => {
+    const sheet = {
+      name: "S",
+      data: [],
+      dataTables: [
+        { range: "A1:B3", columnInput: "A100" },
+        { range: "A1:B3", rowInput: "$C$1", columnInput: "C10" },
+        { range: "D1:E3", rowInput: "D11" },
+      ],
+      scenarios: [{ name: "Near", values: { A1: 1, $B$10: 2 } }, { name: "Far", values: { A1: 1, A100: 2 } }, "odd"],
+    };
+    assert.deepEqual(withinLoadedRows(sheet, 10), {
+      name: "S",
+      data: [],
+      dataTables: [{ range: "A1:B3", rowInput: "$C$1", columnInput: "C10" }],
+      scenarios: [{ name: "Near", values: { A1: 1, $B$10: 2 } }, "odd"],
+    });
+  });
+
+  it("leaves a sheet and a range alone for a row count that is not one", () => {
+    const sheet = { name: "S", data: [], arrayFormulas: ["A1:A20"] };
+    [Number.NaN, -1, 1.5, Number.POSITIVE_INFINITY, 2_000_000].forEach((rows) => {
+      assert.equal(withinLoadedRows(sheet, rows), sheet, String(rows));
+      assert.equal(clippedRange("A1:A5", rows), "A1:A5", String(rows));
+    });
+  });
+
   it("leaves out a field nothing is left of, and keeps a field that is not a list as it is", () => {
     const sheet = { name: "S", data: [], arrayFormulas: ["A11:A12"], dataTables: [{ range: "B11:C12" }], rows: [{ row: "11" }] };
     assert.deepEqual(withinLoadedRows(sheet, 10), { name: "S", data: [] });

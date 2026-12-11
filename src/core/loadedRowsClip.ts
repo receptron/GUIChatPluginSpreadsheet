@@ -1,10 +1,7 @@
-// What an opened sheet cut at the rows it loaded (importCellBudget.ts) keeps of what reaches past them: an array
-// formula's, a data table's or an Excel table's range is cut at the last loaded row, a row entry (a height, a hidden
-// row) past them is left out, and frozen rows stop there. Uncut, the engine would spill an array formula or a data
-// table into rows the cut left out. A merge crossing the cut ends there too; xlsxMerges.ts
-// already leaves out one starting past it. Pure.
+// What an opened sheet cut at the rows it loaded (importCellBudget.ts) keeps of what reaches past them: ranges end at
+// the last loaded row, and what would write past it is left out, so recalculating never grows the sheet. Pure.
 
-import { parseRangeBounds } from "../engine/formulaRefs";
+import { parseRangeBounds, parseSingleCellRef } from "../engine/formulaRefs";
 import { isRecord } from "../engine/guards";
 import { indexToColumn } from "../engine/parser";
 import { EXCEL_ROWS } from "../engine/excelGrid";
@@ -19,16 +16,27 @@ const EXCEL_TABLE_LEAST_ROWS = 2;
  *  are off Excel's grid. A range that is not an A1 range is left as it is. */
 export function clippedRange(range: string, loadedRows: number, leastRows = 1): string | null {
   const bounds = parseRangeBounds(range);
-  if (bounds === null) return range;
+  if (bounds === null || !isRowCount(loadedRows)) return range;
   if (bounds.startRow < 1 || bounds.endRow > EXCEL_ROWS || bounds.startRow > bounds.endRow) return null;
   if (bounds.endRow <= loadedRows) return range;
   if (loadedRows - bounds.startRow + 1 < leastRows) return null;
   return `${bounds.sheetPrefix}${indexToColumn(bounds.startCol)}${bounds.startRow}:${indexToColumn(bounds.endCol)}${loadedRows}`;
 }
 
-/** A data table entry with its range cut; none when no result row is left. Any other entry is left as it is. */
+/** Whether `rows` is a count of rows a sheet can load: a whole number from 0 to Excel's last row. */
+const isRowCount = (rows: number): boolean => Number.isSafeInteger(rows) && rows >= 0 && rows <= EXCEL_ROWS;
+
+/** Whether the cell `address` names lies in the loaded rows; an address that is no cell is left to its reader. */
+const isLoadedCell = (address: unknown, loadedRows: number): boolean => {
+  const cell = typeof address === "string" ? parseSingleCellRef(address) : null;
+  return cell === null || cell.row < loadedRows;
+};
+
+/** A data table entry with its range cut; none when no result row is left or an input cell is past the cut, as
+ *  Excel would then write its values into rows the cut left out. Any other entry is left as it is. */
 function clippedTable(table: unknown, loadedRows: number): unknown[] {
   if (!isRecord(table) || typeof table["range"] !== "string") return [table];
+  if (!isLoadedCell(table["rowInput"], loadedRows) || !isLoadedCell(table["columnInput"], loadedRows)) return [];
   const range = clippedRange(table["range"], loadedRows, DATA_TABLE_LEAST_ROWS);
   return range === null ? [] : [{ ...table, range }];
 }
@@ -46,6 +54,12 @@ function clippedMerge(merge: string, loadedRows: number): string[] {
   const bounds = range === null ? null : parseRangeBounds(range);
   if (range === null || bounds === null) return range === null ? [] : [range];
   return bounds.startRow === bounds.endRow && bounds.startCol === bounds.endCol ? [] : [range];
+}
+
+/** A scenario as it stands, or none when one of its changing cells is past the cut: writing it in would grow the sheet. */
+function clippedScenario(scenario: unknown, loadedRows: number): unknown[] {
+  const values = isRecord(scenario) ? scenario["values"] : undefined;
+  return isRecord(values) && Object.keys(values).some((address) => !isLoadedCell(address, loadedRows)) ? [] : [scenario];
 }
 
 /** Frozen rows stopped at the last loaded row; anything else is left as it is. */
@@ -76,11 +90,13 @@ function clippedList(value: unknown, clip: (item: unknown) => unknown[]): unknow
 /** `sheet` as its first `loadedRows` rows keep it: its array formulas, data tables, Excel tables, row entries and
  *  frozen rows cut there. */
 export function withinLoadedRows(sheet: SpreadsheetSheet, loadedRows: number): SpreadsheetSheet {
-  const { arrayFormulas, dataTables, tables, merges, rows, freeze, ...rest } = sheet;
+  if (!isRowCount(loadedRows)) return sheet;
+  const { arrayFormulas, dataTables, tables, merges, rows, freeze, scenarios, ...rest } = sheet;
   const arrays = arrayFormulas?.flatMap((range) => clippedRange(range, loadedRows) ?? []) ?? [];
   const dataTablesKept = clippedList(dataTables, (table) => clippedTable(table, loadedRows));
   const tablesKept = tables?.flatMap((table) => clippedExcelTable(table, loadedRows)) ?? [];
   const mergesKept = merges?.flatMap((merge) => clippedMerge(merge, loadedRows)) ?? [];
+  const scenariosKept = clippedList(scenarios, (scenario) => clippedScenario(scenario, loadedRows));
   const entries = clippedList(rows, (entry) => clippedRowEntry(entry, loadedRows));
   return {
     ...rest,
@@ -89,6 +105,7 @@ export function withinLoadedRows(sheet: SpreadsheetSheet, loadedRows: number): S
     ...(tablesKept.length === 0 ? {} : { tables: tablesKept }),
     ...(mergesKept.length === 0 ? {} : { merges: mergesKept }),
     ...(entries === undefined ? {} : { rows: entries }),
+    ...(scenariosKept === undefined ? {} : { scenarios: scenariosKept }),
     ...(freeze === undefined ? {} : { freeze: clippedFreeze(freeze, loadedRows) }),
   };
 }
