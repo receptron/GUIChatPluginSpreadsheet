@@ -65,7 +65,6 @@ const replyOf = (reference: ReferenceCase, extra: Partial<SolveRequest>): string
   solveCells(workbookOf(reference), [{ ...requestOf(reference), ...extra }], undefined, frozen)[0] ?? "";
 
 describe("asking for sensitivity", () => {
-
   it("changes nothing else in a linear reference case's reply: false or absent is the reply without it, true only adds its sentence", () => {
     CASES.filter((reference) => reference.kind === "linear").forEach((reference) => {
       const plain = replyOf(reference, {});
