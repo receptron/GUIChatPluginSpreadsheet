@@ -78,7 +78,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { useT } from "../lang";
-import { PIVOT_FUNCTIONS, type PivotFunction } from "../engine/pivotTables";
+import { PIVOT_FUNCTIONS, type PivotFunction } from "../engine/pivotSpec";
 import type { FieldMove, FieldPlace, PivotArea, PivotAreas } from "./pivotFieldMoves";
 import { PIVOT_CHIP_CLASSES, PIVOT_FUNCTION_CLASSES, PIVOT_PANEL_CLASSES, PIVOT_ZONE_TITLE_CLASSES, pivotZoneClasses } from "./viewClasses";
 

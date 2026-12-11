@@ -6,8 +6,8 @@
 
 import { isRecord } from "../engine/guards";
 import { cellIdentity } from "../engine/functions/array-functions-math";
-import { readPivotTables, type PivotFunction } from "../engine/pivotTables";
-import type { ShowValuesAs } from "../engine/pivotOptions";
+import { readPivotTables } from "../engine/pivotTables";
+import type { PivotFunction, ShowValuesAs } from "../engine/pivotSpec";
 
 export type PivotArea = "filters" | "columns" | "rows" | "values";
 /** Where a dragged field comes from or goes to: an area, or the field list (out of the pivot). */

@@ -8,7 +8,8 @@ import type { SpreadsheetCellValue } from "./types";
 import { sortKeysOf } from "./sortRequest";
 import type { SortKey } from "./sortEdit";
 import { unknownFieldsProblem } from "./knownFields";
-import { SHEET_OBJECT_FIELDS, isSheetObjectField, sheetObjectChangeOf, type SheetObjectChange } from "./sheetObjectEdit";
+import { isSheetObjectField, sheetObjectChangeOf, type SheetObjectChange } from "./sheetObjectEdit";
+import { SHEET_OBJECT_FIELDS } from "./sheetObjectFields";
 
 /** What one cell is to hold: an omitted `v`, `f` or `s` keeps the cell's own. */
 export interface CellWrite {
