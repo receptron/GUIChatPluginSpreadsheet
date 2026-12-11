@@ -25,13 +25,15 @@ describe("odsNames", () => {
     ]);
   });
 
-  it("reads names under any prefix the file binds the table namespace to", () => {
+  it("reads names under any prefix the file binds the table namespace to, letters beyond ASCII included", () => {
     const xml = content(
-      `<t:table t:name="Data"><t:named-range t:name="Own" t:cell-range-address="$Data.$B$2"/></t:table><t:named-expression t:name="Twice" t:expression="of:=[$Data.$A$1]*2"/><named-range name="Bare" cell-range-address="$Data.$C$3"/>`,
+      `<t:table t:name="Data"><t:named-range t:name="Own" t:cell-range-address="$Data.$B$2"/></t:table><t:named-expression t:name="Twice" t:expression="of:=[$Data.$A$1]*2"/><named-range name="Bare" cell-range-address="$Data.$C$3"/><表:named-expression 表:name="Rate" 表:expression="of:=1"/><t.x-y:named-range t.x-y:name="Dotted" t.x-y:cell-range-address="$Data.$D$4"/>`,
     );
     assert.deepEqual(odsNames(xml, ["Data"]), [
       { Name: "Twice", Ref: "Data!$A$1*2" },
       { Name: "Bare", Ref: "Data!$C$3" },
+      { Name: "Rate", Ref: "1" },
+      { Name: "Dotted", Ref: "Data!$D$4" },
       { Name: "Own", Ref: "Data!$B$2", Sheet: 0 },
     ]);
   });

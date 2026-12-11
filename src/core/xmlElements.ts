@@ -19,7 +19,7 @@ export interface XmlElement {
 const OPENING_TAG_REST = String.raw`(?=[\s/>])((?:\s+[^\s=<>/"']+\s*=\s*(?:"[^"<]*"|'[^'<]*'))*)\s*(\/?)>`;
 
 // A namespace prefix of any name characters, then ":".
-const PREFIX = String.raw`(?:[^\s<>/:"'=!?]+:)?`;
+export const PREFIX = String.raw`(?:[^\s<>/:"'=!?]+:)?`;
 
 /** A closing tag's place: where it starts and where it ends, XML allowing whitespace before its `>`. */
 type Closing = readonly [start: number, end: number];

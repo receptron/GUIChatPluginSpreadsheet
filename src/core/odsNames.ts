@@ -5,13 +5,12 @@
 import { attributesOf } from "./xlsxDataTableImport";
 import { excelFormulaOfOds, excelReference } from "./odsFormula";
 import { plainXmlMarkup } from "./xmlLexical";
-import { xmlElements } from "./xmlElements";
+import { PREFIX, xmlElements } from "./xmlElements";
 import type { StoredName } from "./xlsxNameImport";
 
 // Under any namespace prefix: ODF fixes the namespaces, not the prefixes a file binds them to.
-const ANY_PREFIX = String.raw`(?:[\w.-]+:)?`;
-const TABLE = `${ANY_PREFIX}table`;
-const NAMES = `${ANY_PREFIX}named-(?:range|expression)`;
+const TABLE = `${PREFIX}table`;
+const NAMES = `${PREFIX}named-(?:range|expression)`;
 const isTable = (name: string): boolean => name === "table" || name.endsWith(":table");
 
 /** One name element's attributes as a stored name: a range's address or an expression in Excel's syntax, none when it cannot be read. */
