@@ -7,7 +7,7 @@ import { attributesOf, isOn, worksheetParts } from "./xlsxDataTableImport";
 import { elementsOf } from "./xmlElements";
 import { plainXmlMarkup } from "./xmlLexical";
 import { stylesPart, writtenRows, type WrittenRow } from "./xlsxProtectionImport";
-import { cellFormats, type ImportedFormat, type StyleLoss } from "./xlsxStyleImport";
+import { cellFormats, changesDefaultFont, type ImportedFormat, type StyleLoss } from "./xlsxStyleImport";
 import { MAX_XLSX_CELLS } from "./xlsxWorkbook";
 import type { CellStyle } from "./cellStyle";
 import type { SpreadsheetSheet, StorableCell } from "./types";
@@ -20,6 +20,8 @@ export interface StyleImportReport {
   lost: { sheet: string; parts: SheetStyleLoss[] }[];
   /** The sheets whose styled blank cells past the cells loaded were left out. */
   blanksLeftOut: string[];
+  /** Whether the workbook's default font, which every cell takes, differs from the one the Download writes. */
+  defaultFont: boolean;
 }
 
 interface StyledCell {
@@ -105,8 +107,9 @@ export function withImportedStyles(
 ): { sheets: SpreadsheetSheet[]; report: StyleImportReport } {
   const relationships = plainXmlMarkup(partText("xl/_rels/workbook.xml.rels"));
   const parts = worksheetParts(plainXmlMarkup(partText("xl/workbook.xml")), relationships);
-  const formats = cellFormats(partText(stylesPart(relationships)));
-  const report: StyleImportReport = { lost: [], blanksLeftOut: [] };
+  const stylesXml = partText(stylesPart(relationships));
+  const formats = cellFormats(stylesXml);
+  const report: StyleImportReport = { lost: [], blanksLeftOut: [], defaultFont: changesDefaultFont(stylesXml) };
   const styled = sheets.map((sheet) => {
     const part = parts.get(sheet.name);
     if (part === undefined) return sheet;

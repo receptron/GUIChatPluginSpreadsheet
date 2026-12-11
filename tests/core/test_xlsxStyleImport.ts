@@ -2,7 +2,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { cellFormats } from "../../src/core/xlsxStyleImport.js";
+import { cellFormats, changesDefaultFont } from "../../src/core/xlsxStyleImport.js";
 import { withImportedStyles } from "../../src/core/xlsxCellStyleImport.js";
 import { xlsxStyleNote } from "../../src/core/xlsxStyleNote.js";
 import { MAX_XLSX_CELLS } from "../../src/core/xlsxWorkbook.js";
@@ -176,13 +176,38 @@ function opened(sheetXml: string, data: SpreadsheetSheet["data"], cut = false) {
 
 const sheetXml = (rows: string, extra = ""): string => `<worksheet>${extra}<sheetData>${rows}</sheetData></worksheet>`;
 
+describe("changesDefaultFont", () => {
+  const withFont = (font: string): string => `<styleSheet><fonts>${font}</fonts></styleSheet>`;
+
+  it("is false for the Download's own default font, or none", () => {
+    assert.equal(
+      changesDefaultFont(withFont('<font><sz val="12"/><color theme="1"/><name val="Calibri"/><family val="2"/><scheme val="minor"/></font>')),
+      false,
+    );
+    assert.equal(changesDefaultFont(withFont("<font/>")), false);
+    assert.equal(changesDefaultFont(""), false);
+  });
+
+  it("is true for another face, size, colour, weight or drawn part", () => {
+    const fonts = [
+      '<font><sz val="11"/><name val="Calibri"/></font>',
+      '<font><name val="Arial"/></font>',
+      '<font><color theme="4"/></font>',
+      '<font><color rgb="FFFF0000"/></font>',
+      "<font><b/></font>",
+      "<font><u/></font>",
+    ];
+    fonts.forEach((font) => assert.equal(changesDefaultFont(withFont(font)), true, font));
+  });
+});
+
 describe("withImportedStyles", () => {
   it("puts a format's style on each cell written with it, blank cells added to the grid", () => {
     const { sheets, report } = opened(sheetXml('<row r="1"><c r="A1" s="1"><v>1</v></c><c r="C1" s="1"/></row><row r="3"><c r="B3" s="1"/></row>'), [
       [{ v: 1 }],
     ]);
     assert.deepEqual(sheets[0]?.data, [[{ v: 1, s: { bold: true } }, null, { v: null, s: { bold: true } }], [], [null, { v: null, s: { bold: true } }]]);
-    assert.deepEqual(report, { lost: [], blanksLeftOut: [] });
+    assert.deepEqual(report, { lost: [], blanksLeftOut: [], defaultFont: true });
   });
 
   it("wraps a bare value, and leaves a cell written with the plain format or none alone", () => {
@@ -217,7 +242,7 @@ describe("withImportedStyles", () => {
 
 describe("xlsxStyleNote", () => {
   it("says nothing when every style was kept", () => {
-    assert.equal(xlsxStyleNote({ lost: [], blanksLeftOut: [] }), "");
+    assert.equal(xlsxStyleNote({ lost: [], blanksLeftOut: [], defaultFont: false }), "");
   });
 
   it("names each kind of loss with its sheets, and the sheets whose blanks were left out", () => {
@@ -227,10 +252,11 @@ describe("xlsxStyleNote", () => {
         { sheet: "B", parts: ["colour"] },
       ],
       blanksLeftOut: ["C"],
+      defaultFont: true,
     });
     assert.equal(
       note,
-      ' Not kept from the cell styles: font faces and sizes ("A"); theme and indexed colours and patterned fills ("A", "B"). Styled blank cells past the cells loaded were left out: "C".',
+      ' Not kept from the cell styles: font faces and sizes ("A"); theme and indexed colours and patterned fills ("A", "B"). The workbook\'s default font (its face, size or colour) is not kept: its cells take the font the Download writes. Styled blank cells past the cells loaded were left out: "C".',
     );
   });
 });

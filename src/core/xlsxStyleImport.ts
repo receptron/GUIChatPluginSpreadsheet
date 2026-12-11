@@ -231,3 +231,15 @@ export function cellFormats(stylesXml: string, meter: WorkMeter = unmetered): Im
   };
   return listOf(markup, "cellXfs", "xf", meter).map((xf) => formatOf(xf, lists));
 }
+
+// The default font the Download writes (src/vue/xlsxStyles.ts): Calibri 12 in the theme's text colour.
+const DOWNLOAD_FONT = { name: "calibri", size: "12", otherColour: "1||" };
+
+/** Whether the workbook's default font, which every cell takes, is other than the one the Download writes. */
+export function changesDefaultFont(stylesXml: string, meter: WorkMeter = unmetered): boolean {
+  const [font] = listOf(plainXmlMarkup(stylesXml, meter), "fonts", "font", meter).map(fontOf);
+  if (font === undefined) return false;
+  const differs = (part: "name" | "size"): boolean => font.face[part] !== undefined && font.face[part] !== DOWNLOAD_FONT[part];
+  const colour = font.otherColour !== "" && font.otherColour !== DOWNLOAD_FONT.otherColour;
+  return font.more || differs("name") || differs("size") || colour || Object.keys(font.style).length > 0;
+}

@@ -36,6 +36,7 @@ export function xlsxStyleNote(report: StyleImportReport): string {
   const clauses = lossClauses(report.lost);
   return [
     clauses.length > 0 ? ` Not kept from the cell styles: ${clauses.join("; ")}.` : "",
+    report.defaultFont ? " The workbook's default font (its face, size or colour) is not kept: its cells take the font the Download writes." : "",
     report.blanksLeftOut.length > 0 ? ` Styled blank cells past the cells loaded were left out: ${quoted(report.blanksLeftOut)}.` : "",
   ].join("");
 }
