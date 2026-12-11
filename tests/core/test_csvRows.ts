@@ -118,6 +118,17 @@ describe("parseCommentedCsv", () => {
   it("reads as parseCsv does without a comment character", () => {
     assert.deepEqual(parsed("#a,b\n1\n", null).rows, [["#a", "b"], ["1"]]);
   });
+  it("tells the meter of every character of a comment line and of a comment ending a line", () => {
+    [
+      ["#x\n", 3],
+      ["a#x\n", 4],
+      ["#\n#\n", 4],
+    ].forEach(([text, steps]) => {
+      const budget = workBudget(Number.MAX_SAFE_INTEGER);
+      parseCommentedCsv(String(text), ",", "#", budget.meter);
+      assert.equal(budget.used(), steps, JSON.stringify(text));
+    });
+  });
   it("reads each character once, comments included (quotes closed: an unclosed one also counts its lines)", () => {
     generatedTexts(1537, ["#", "a", ",", '"x"', '"#"', "\n", "\r", "x#"], 200, 60).forEach((text) => {
       const { meter } = workBudget(text.length + 1);

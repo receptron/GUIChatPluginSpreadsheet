@@ -64,9 +64,11 @@ function readUnquoted(cursor: Cursor, ending: RegExp = cursor.fieldEnd): string 
   return value;
 }
 
-/** Steps from a comment character at the cursor to the line break that ends its line, answering whether there was one. */
-function skipComment(cursor: Cursor): boolean {
+/** Steps from a comment character at the cursor to the line break that ends its line, answering whether there was one.
+ *  `seen`: whether the search that stopped on the comment character already told the meter of it. */
+function skipComment(cursor: Cursor, seen: boolean): boolean {
   if (cursor.comment === null || !cursor.text.startsWith(cursor.comment, cursor.at)) return false;
+  if (!seen) cursor.meter(cursor.comment.length);
   cursor.at += cursor.comment.length;
   readUnquoted(cursor, LINE_END_ONLY);
   return true;
@@ -117,7 +119,7 @@ function readRecord(cursor: Cursor): string[] {
     cursor.at += cursor.delimiter.length;
     fields.push(readField(cursor));
   }
-  skipComment(cursor);
+  skipComment(cursor, true);
   skipLineBreak(cursor);
   return fields;
 }
@@ -126,7 +128,7 @@ const lineAt = (text: string, offset: number): number => (text.slice(0, offset).
 
 /** A comment line at the cursor read to its end (an empty row), or else the record there. */
 function readLine(cursor: Cursor): { fields: string[]; comment: boolean } {
-  if (!skipComment(cursor)) return { fields: readRecord(cursor), comment: false };
+  if (!skipComment(cursor, false)) return { fields: readRecord(cursor), comment: false };
   skipLineBreak(cursor);
   return { fields: [], comment: true };
 }
