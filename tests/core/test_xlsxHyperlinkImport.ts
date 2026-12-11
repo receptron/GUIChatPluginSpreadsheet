@@ -70,6 +70,16 @@ describe("withImportedHyperlinks", () => {
     assert.deepEqual(report.notKept, []);
   });
 
+  it("does not keep a link whose formula would pass Excel's formula length, quotes doubled", () => {
+    const quotes = '"'.repeat(4_100);
+    const { sheets, report } = imported([[quotes, "x"]], {
+      A1: { t: "s", v: quotes, l: { Target: "https://e.example" } },
+      B1: { t: "s", v: "x".repeat(8_150), l: { Target: "https://e.example" } },
+    });
+    assert.deepEqual(sheets[0]?.data, [[quotes, "x"]]);
+    assert.deepEqual(report.notKept, [{ sheet: "S", cells: ["A1", "B1"] }]);
+  });
+
   it("keeps a linked date of a 1904 workbook on the same day", async () => {
     const worksheet = XLSX.utils.aoa_to_sheet([[1]]);
     const cell = worksheet["A1"];

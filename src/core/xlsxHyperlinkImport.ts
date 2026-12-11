@@ -13,9 +13,8 @@ import type { SpreadsheetSheet, StorableCell } from "./types";
 const MAX_XLSX_HYPERLINKS = 65_530;
 /** The longest text a formula's string may hold in Excel, so the longest link target HYPERLINK takes. */
 const MAX_TARGET_LENGTH = 255;
-/** The longest cell text a link keeps: longer text is joined from strings (`"…"&"…"`) to fit Excel's string limit, and
- *  this keeps the whole formula well inside Excel's 8,192 characters. */
-const MAX_SHOWN_LENGTH = 6_000;
+/** The longest formula Excel holds, so the longest `=HYPERLINK(…)` a link is kept as; cell text past it is not read. */
+const MAX_FORMULA_LENGTH = 8_192;
 
 export interface HyperlinkImportReport {
   /** Each sheet's cells whose links were not kept. */
@@ -53,7 +52,7 @@ const NUMBER = "number";
 function argumentOf(cell: Record<string, unknown>): string | null {
   if (typeof cell["f"] === "string" && cell["f"] !== "") return null;
   const value = cell["v"];
-  if (cell["t"] === "s" && typeof value === "string" && value.length <= MAX_SHOWN_LENGTH) return joinedText(value);
+  if (cell["t"] === "s" && typeof value === "string" && value.length <= MAX_FORMULA_LENGTH) return joinedText(value);
   if (cell["t"] === "n" && typeof value === "number" && Number.isFinite(value)) return NUMBER;
   return cell["t"] === "b" && typeof value === "boolean" ? String(value).toUpperCase() : null;
 }
@@ -89,10 +88,15 @@ function argumentOn(cell: StorableCell | undefined, link: Link): string | null {
   return number === null ? null : String(number);
 }
 
-/** `cell` as its link's formula showing `shown`, its number format and style kept. */
-function linkedCell(cell: StorableCell | undefined, link: Link, shown: string): StorableCell {
-  const formula = `=HYPERLINK(${quoted(link.target)},${shown})`;
+/** `cell` holding `formula`, its number format and style kept. */
+function linkedCell(cell: StorableCell | undefined, formula: string): StorableCell {
   return isRecord(cell) ? { ...cell, v: formula } : { v: formula };
+}
+
+/** The link's formula showing `shown`, or null when Excel could not hold it. */
+function linkFormula(link: Link, shown: string | null): string | null {
+  const formula = shown === null ? null : `=HYPERLINK(${quoted(link.target)},${shown})`;
+  return formula === null || formula.length > MAX_FORMULA_LENGTH ? null : formula;
 }
 
 /** `sheet` with its kept links, and the cells whose links were not kept. */
@@ -100,9 +104,9 @@ function linkedSheet(sheet: SpreadsheetSheet, links: readonly Link[]): { sheet: 
   const data = sheet.data.map((row) => [...row]);
   const notKept = links.flatMap((link, index) => {
     const row = data[link.row] ?? [];
-    const shown = argumentOn(row[link.col], link);
-    if (!keepable(link, sheet.data, index) || shown === null) return [link.ref];
-    row[link.col] = linkedCell(row[link.col], link, shown);
+    const formula = linkFormula(link, argumentOn(row[link.col], link));
+    if (!keepable(link, sheet.data, index) || formula === null) return [link.ref];
+    row[link.col] = linkedCell(row[link.col], formula);
     return [];
   });
   return { sheet: { ...sheet, data }, notKept };
