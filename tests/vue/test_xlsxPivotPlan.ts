@@ -127,3 +127,24 @@ describe("the pivot parts written", () => {
     assert.throws(() => pivotPartsPatch(() => null, [{ sheetIndex: 1, pivots: [PLAN] }]));
   });
 });
+
+describe("a pivot's parts with characters XML cannot hold", () => {
+  it("writes a control character in a field name, an item, a sheet name or a value's name as Excel's _xHHHH_", () => {
+    const plan: PivotPlan = {
+      sourceSheet: "Da\u0003ta",
+      sourceRef: "A1:B3",
+      fields: [
+        { name: "A\u0001B", items: ["x\u0002y", "z"] },
+        { name: "Sales", items: [] },
+      ],
+      rows: [0],
+      columns: [],
+      pages: [],
+      data: [{ field: 1, subtotal: "sum", showDataAs: "normal" }],
+      location: "D1:E4",
+    };
+    const parts = [cacheDefinitionXml(plan), pivotTableXml(plan, 1, 1)].join("");
+    assert.doesNotMatch(parts, /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/);
+    ["A_x0001_B", "x_x0002_y", "Da_x0003_ta"].forEach((written) => assert.ok(parts.includes(written), written));
+  });
+});

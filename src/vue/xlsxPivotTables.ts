@@ -7,7 +7,7 @@
  * answered as text.
  */
 
-import { escapeHtml } from "./htmlText";
+import { xmlText } from "./xmlAttributeText";
 import { CONTENT_TYPES_PATH, EMPTY_RELATIONSHIPS, XML_DECLARATION, withContentTypes, withReferenceNamespace, withRelationships } from "./xlsxRelationships";
 import type { PivotItemValue, PivotPlan } from "./xlsxPivotPlan";
 
@@ -55,7 +55,7 @@ const cachePath = (number: number): string => `xl/pivotCache/pivotCacheDefinitio
 function itemXml(item: PivotItemValue): string {
   if (typeof item === "number") return `<n v="${item}"/>`;
   if (typeof item === "boolean") return `<b v="${item ? 1 : 0}"/>`;
-  return `<s v="${escapeHtml(item)}"/>`;
+  return `<s v="${xmlText(item)}"/>`;
 }
 
 /** A field's shared items: listed for a placed field, else only what kinds of value it holds is left to the refresh. */
@@ -64,8 +64,8 @@ const sharedItemsXml = (items: readonly PivotItemValue[]): string =>
 
 /** The cache definition of `plan`: its source and fields, refreshed on load. */
 export function cacheDefinitionXml(plan: PivotPlan): string {
-  const fields = plan.fields.map((field) => `<cacheField name="${escapeHtml(field.name)}" numFmtId="0">${sharedItemsXml(field.items)}</cacheField>`);
-  const source = `<cacheSource type="worksheet"><worksheetSource ref="${plan.sourceRef}" sheet="${escapeHtml(plan.sourceSheet)}"/></cacheSource>`;
+  const fields = plan.fields.map((field) => `<cacheField name="${xmlText(field.name)}" numFmtId="0">${sharedItemsXml(field.items)}</cacheField>`);
+  const source = `<cacheSource type="worksheet"><worksheetSource ref="${plan.sourceRef}" sheet="${xmlText(plan.sourceSheet)}"/></cacheSource>`;
   return `${XML_DECLARATION}<pivotCacheDefinition xmlns="${MAIN}" xmlns:r="${REFERENCES}" saveData="0" refreshOnLoad="1" ${VERSIONS} recordCount="0">${source}<cacheFields count="${fields.length}">${fields.join("")}</cacheFields></pivotCacheDefinition>`;
 }
 
@@ -115,7 +115,7 @@ function dataFieldsXml(plan: PivotPlan): string {
     const name = [base, ...plan.data.map((_, at) => `${base}${at + 2}`)].find((each) => !taken.has(each.toUpperCase())) ?? base;
     taken.add(name.toUpperCase());
     const shown = showDataAs === null ? "" : ` showDataAs="${showDataAs}"`;
-    return `<dataField name="${escapeHtml(name)}" fld="${field}" subtotal="${subtotal}"${shown} baseField="0" baseItem="0"/>`;
+    return `<dataField name="${xmlText(name)}" fld="${field}" subtotal="${subtotal}"${shown} baseField="0" baseItem="0"/>`;
   });
   return `<dataFields count="${fields.length}">${fields.join("")}</dataFields>`;
 }
