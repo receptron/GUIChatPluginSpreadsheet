@@ -12,9 +12,8 @@ import type { FormulaBlocker, TablesKept } from "./xlsxFormulaImport";
 import type { SpreadsheetCell, SpreadsheetSheet } from "./types";
 import { calcPrIteration } from "./xlsxIteration";
 import type { IterationSpec } from "../engine/iterationSettings";
+import { keptRowCount, MAX_IMPORTED_CELLS } from "./importCellBudget";
 
-/** The most cells a sheet takes from a workbook; rows past it are left out, and the reply says so. */
-export const MAX_XLSX_CELLS = 100_000;
 // Days from 1900-01-00 to 1904-01-01: a serial in a 1904 workbook is this much smaller than in a 1900 one.
 const DAYS_1904 = 1462;
 const BUILT_IN_NAME = /^_xlnm\./i;
@@ -139,7 +138,7 @@ function sheetRows(placed: readonly PlacedCell[]): { data: (SpreadsheetCell | nu
   });
   const totalRows = largest([...byRow.keys()].map((row) => row + 1));
   const widths = Array.from({ length: totalRows }, (_, row) => largest([...(byRow.get(row)?.keys() ?? [])].map((col) => col + 1)));
-  const kept = rowsWithin(widths, MAX_XLSX_CELLS);
+  const kept = keptRowCount(rowsWithin(widths, MAX_IMPORTED_CELLS));
   const data = Array.from({ length: kept }, (_, row) => Array.from({ length: widths[row] ?? 0 }, (__, col) => byRow.get(row)?.get(col) ?? null));
   return { data, totalRows };
 }
