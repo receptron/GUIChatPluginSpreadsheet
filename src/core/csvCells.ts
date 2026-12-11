@@ -50,12 +50,14 @@ export const DEFAULT_CSV_READING: CsvReading = { format: DEFAULT_CSV_NUMBER_FORM
 /** Whether a stored text cell would calculate to a number rather than to its text. */
 const readsAsNumber = (text: string): boolean => !isCodeText(text) && parseNumericString(text) !== null;
 
-/** The value of a field that stays text (a header's): null for an empty field, else a cell calculating to its text. */
-export function csvTextValue(field: string): SpreadsheetCellValue | null {
-  if (field === "") return null;
-  const text = unguardedCsvText(field) ?? field;
+/** A cell value calculating to `text` itself, whatever it holds: null for empty text. */
+export function exactTextValue(text: string): SpreadsheetCellValue | null {
+  if (text === "") return null;
   return readsAsNumber(text) ? formulaOfText(text) : textCellValue(text);
 }
+
+/** The value of a field that stays text (a header's): null for an empty field, else a cell calculating to its text. */
+export const csvTextValue = (field: string): SpreadsheetCellValue | null => exactTextValue(unguardedCsvText(field) ?? field);
 
 // A decimal or group mark: a field holding one that the format does not read as a number is no number.
 const NUMBER_MARK = /[.,]/;

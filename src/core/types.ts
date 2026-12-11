@@ -102,6 +102,11 @@ export interface CsvSheet {
   tables?: TableSpec[];
 }
 
+/** A sheet whose cells a tool call loads from JSON or JSON Lines, flattened as pandas `json_normalize` does. */
+export interface JsonSheet extends Omit<CsvSheet, "csv"> {
+  json: { file?: string; text?: string; lines?: boolean; sep?: string; maxLevel?: number };
+}
+
 /** A workbook a tool call opens: an .xlsx, .xlsm, .xls or .ods file under `artifacts/` in the workspace. */
 export interface XlsxSource {
   file: string;
@@ -110,7 +115,7 @@ export interface XlsxSource {
 export interface SpreadsheetArgs {
   title: string;
   /** Optional when `xlsx` opens a workbook; then these are added after its sheets. */
-  sheets?: (SpreadsheetSheet | CsvSheet)[];
+  sheets?: (SpreadsheetSheet | CsvSheet | JsonSheet)[];
   xlsx?: XlsxSource;
   /** Cells whose value the reply explains: `Summary!B4`, or `B4` on the first sheet. */
   explain?: string[];
