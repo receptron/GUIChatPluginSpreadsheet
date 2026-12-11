@@ -254,7 +254,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
       edits: {
         type: "array",
         description:
-          'With path: the changes, applied in order. A cell without a sheet name is on the first sheet. Ops: {"op": "set", "cell": "Data!B2", "v": 5, "f": "0.0%", "s": {"bold": true}} (an omitted v, f or s keeps the cell\'s own; "s": null removes the style); {"op": "setRows", "cell": "Data!B2", "rows": [[{"v": 1}, null]]} (a block from that cell; null leaves a cell as it is); {"op": "clear", "range": "Data!B2:D9"}; {"op": "fill", "from": "Data!D2", "range": "Data!D3:D1000"} (Excel\'s Fill Down / Copy and Paste: each cell of range gets the from cell, or the from block repeated from range\'s top-left, with its format and style and a formula\'s relative references moved, $ parts kept: =B2*C2 in D2 writes =B3*C3 to D3; range must hold the block a whole number of times; copying an empty cell blanks it); {"op": "appendRows", "sheet": "Data", "rows": [[...]]} (from column A, below the last row holding a value); {"op": "addSheet", "name": "Q2", "rows": [[...]]}; {"op": "renameSheet", "sheet": "Old", "name": "New"} (formulas naming it are rewritten); {"op": "deleteSheet", "sheet": "Old"} (references to it become #REF!); {"op": "insertRows", "range": "Data!5:7"} (three new rows where rows 5 to 7 were; also "deleteRows", and "insertColumns" / "deleteColumns" with columns such as "Data!B:C"): every formula on every sheet, merged cells, conditional formats and pivots follow, ranges grow or shrink, and a reference to a deleted cell becomes #REF!, as in Excel; a later edit names cells where they are after it. Two edits writing the same cell, writing and clearing it, or writing a cell and deleting its row or column, are refused. When any edit cannot be applied, nothing is written. The reply says what changed and gives the recalculated values of the cells written, and each formula cell reading them with its value before and after the edit and the change (difference, relative change for numbers): the results that became or stopped being errors first, then the largest relative changes, counting those that stayed the same.',
+          'With path: the changes, applied in order. A cell without a sheet name is on the first sheet. Ops: {"op": "set", "cell": "Data!B2", "v": 5, "f": "0.0%", "s": {"bold": true}} (an omitted v, f or s keeps the cell\'s own; "s": null removes the style); {"op": "setRows", "cell": "Data!B2", "rows": [[{"v": 1}, null]]} (a block from that cell; null leaves a cell as it is); {"op": "clear", "range": "Data!B2:D9"}; {"op": "fill", "from": "Data!D2", "range": "Data!D3:D1000"} (Excel\'s Fill Down / Copy and Paste: each cell of range gets the from cell, or the from block repeated from range\'s top-left, with its format and style and a formula\'s relative references moved, $ parts kept: =B2*C2 in D2 writes =B3*C3 to D3; range must hold the block a whole number of times; copying an empty cell blanks it); {"op": "sort", "range": "Data!A2:F500", "by": [{"column": "C", "descending": true}]} (Excel\'s Data > Sort, header row left out of range: the rows of range reordered by each column of by in turn, ties kept in order, compared as SORTBY compares, blanks last; each row\'s cells move whole with their formats, styles and notes, a formula\'s relative references moving with its row; references from outside the range keep their addresses; refused over a hidden row, a merged block or an array formula); {"op": "appendRows", "sheet": "Data", "rows": [[...]]} (from column A, below the last row holding a value); {"op": "addSheet", "name": "Q2", "rows": [[...]]}; {"op": "renameSheet", "sheet": "Old", "name": "New"} (formulas naming it are rewritten); {"op": "deleteSheet", "sheet": "Old"} (references to it become #REF!); {"op": "insertRows", "range": "Data!5:7"} (three new rows where rows 5 to 7 were; also "deleteRows", and "insertColumns" / "deleteColumns" with columns such as "Data!B:C"): every formula on every sheet, merged cells, conditional formats and pivots follow, ranges grow or shrink, and a reference to a deleted cell becomes #REF!, as in Excel; a later edit names cells where they are after it. Two edits writing the same cell, writing and clearing it, or writing a cell and deleting its row or column, are refused. When any edit cannot be applied, nothing is written. The reply says what changed and gives the recalculated values of the cells written, and each formula cell reading them with its value before and after the edit and the change (difference, relative change for numbers): the results that became or stopped being errors first, then the largest relative changes, counting those that stayed the same.',
         items: {
           type: "object",
           properties: {
@@ -265,6 +265,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
                 "setRows",
                 "clear",
                 "fill",
+                "sort",
                 "appendRows",
                 "addSheet",
                 "renameSheet",
@@ -278,6 +279,10 @@ export const TOOL_DEFINITION: ToolDefinition = {
             cell: { type: "string" },
             range: { type: "string" },
             from: { type: "string" },
+            by: {
+              type: "array",
+              items: { type: "object", properties: { column: { type: "string" }, descending: { type: "boolean" } }, required: ["column"] },
+            },
             sheet: { type: "string" },
             name: { type: "string" },
             v: { oneOf: [{ type: "string" }, { type: "number" }, { type: "boolean" }] },
@@ -387,6 +392,11 @@ export const TOOL_DEFINITION: ToolDefinition = {
               type: "boolean",
               description: "Default true, as in Excel: a changing cell with no lower bound of its own (cell >= …, cell = …, bin) must be 0 or more.",
             },
+            sensitivity: {
+              type: "boolean",
+              description:
+                "Default false. When true and the model is linear with goal max or min and no int or bin cells, the reply adds Excel's Answer and Sensitivity report figures: each constraint row binding or its slack, its shadow price (the objective's change per unit its right side rises), and each changing cell's reduced cost.",
+            },
           },
           required: ["objective", "goal", "changing"],
         },
@@ -462,6 +472,19 @@ export const TOOL_DEFINITION: ToolDefinition = {
             percentiles: { type: "array", items: { type: "number" }, description: "Percentiles from 0 to 100, at most 9; default [5, 50, 95]." },
             below: { type: "array", items: { type: "number" }, description: "Thresholds, at most 5: the share of trials strictly below each." },
             above: { type: "array", items: { type: "number" }, description: "Thresholds, at most 5: the share of trials strictly above each." },
+            correlations: {
+              type: "array",
+              description:
+                "Optional. Pairs of inputs whose draws should be rank-correlated, at most 190: each input keeps exactly numpy's draws, reordered across trials by Iman-Conover so the pair's Spearman correlation nears rho; the reply gives the correlation drawn. Pairs must be consistent with each other.",
+              items: {
+                type: "object",
+                properties: {
+                  cells: { type: "array", items: { type: "string" }, description: 'Two input cells, e.g. ["Inputs!B2", "Inputs!B3"].' },
+                  rho: { type: "number", description: "The Spearman correlation, from -1 to 1." },
+                },
+                required: ["cells", "rho"],
+              },
+            },
           },
           required: ["cells", "inputs"],
         },
@@ -474,7 +497,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
       audit: {
         oneOf: [{ type: "boolean" }, { type: "array", items: { type: "string" } }],
         description:
-          "Optional. true, or a list of sheet names: the reply then audits the formulas of every sheet, or of those named, by Excel's error-checking rules: a formula that differs from the pattern its neighbours in the row or column follow (with the formula the pattern gives there), a number typed or written into a formula where that pattern reads a cell, a formula whose range stops short of numbers next to it (=SUM(B2:B5) with B6 filled), and a formula reading an empty cell. Without it, the reply still names the first few cells the first three rules flag. A difference that is meant (a total row) can be left as it is.",
+          "Optional. true, or a list of sheet names: the reply then audits the formulas of every sheet, or of those named, by Excel's error-checking rules: a formula that differs from the pattern its neighbours in the row or column follow (with the formula the pattern gives there), a number typed or written into a formula where that pattern reads a cell, a formula whose range stops short of numbers next to it (=SUM(B2:B5) with B6 filled), a formula reading an empty cell, an exception in a table's calculated column, a text date with a two-digit year, and a formula cell left unlocked on a protected sheet; it also lists, to review, numbers written into every formula of a run (=B2*1.08 down a column) and calls to volatile functions (OFFSET, INDIRECT, NOW, TODAY, RAND…). Without it, the reply still names the first few cells the first three rules flag. A difference that is meant (a total row) can be left as it is.",
       },
       structure: {
         oneOf: [{ type: "boolean" }, { type: "array", items: { type: "string" } }],
