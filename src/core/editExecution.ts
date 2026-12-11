@@ -23,6 +23,8 @@ import type { SettingsChange } from "./workbookSettings";
 export interface EditChecks {
   validate: (sheets: SpreadsheetSheet[]) => void;
   notes: (sheets: SpreadsheetSheet[]) => Promise<string>;
+  /** Writes the files the call's `export` asks for from the edited workbook, and the reply's sentence about them. */
+  exports: (sheets: SpreadsheetSheet[]) => Promise<string>;
 }
 
 type FileEdit =
@@ -41,10 +43,10 @@ const keptWrites = (written: EditedCell[], reports: readonly SheetMergeReport[])
 };
 
 /** `sheets` with `edits` applied; as they are, nothing written or changed, for a call that changes only the settings. A sort
- *  reads calculated values, so the workbook's own functions are loaded for one. */
+ *  and a paste of values read calculated values, so the workbook's own functions are loaded for one. */
 async function editedSheets(sheets: SpreadsheetSheet[], edits: WorkbookEdit[]): Promise<WorkbookEditOutcome> {
   if (edits.length === 0) return { ok: true, sheets, written: [], cleared: [], changes: [], before: sheets, origins: unchangedOrigins(sheets.length) };
-  if (!edits.some((edit) => edit.op === "sort")) return applyWorkbookEdits(sheets, edits);
+  if (!edits.some((edit) => edit.op === "sort" || edit.op === "pasteValues" || edit.op === "move")) return applyWorkbookEdits(sheets, edits);
   const functions = await loadCustomFunctions(sheets);
   try {
     return applyWorkbookEdits(sheets, edits, functions);
@@ -121,8 +123,9 @@ export async function executeSpreadsheetEdit(
   if (edited.kind === "conflict") return { message: conflictMessage(path, baseVersion ?? "", edited.version) };
   const title = args.title || path;
   const [change, notes] = [await changeNote(edited.result), await checks.notes(edited.result.sheets)];
+  const exported = await checks.exports(edited.result.sheets);
   return {
-    message: `Edited spreadsheet: ${title}. Saved to ${cutText(path)} (version ${edited.version}).${change}${edited.mergeNote}${edited.settingsNote}${notes}`,
+    message: `Edited spreadsheet: ${title}. Saved to ${cutText(path)} (version ${edited.version}).${change}${edited.mergeNote}${edited.settingsNote}${notes}${exported}`,
     title,
     data: { sheets: path },
     instructions: "Acknowledge that the spreadsheet has been edited and the edited version is displayed to the user.",

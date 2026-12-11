@@ -26,6 +26,8 @@ import { splitPanesNote, withImportedLayout } from "./xlsxLayoutImport";
 import { withImportedScenarios } from "./xlsxScenarioImport";
 import { withImportedStyles } from "./xlsxCellStyleImport";
 import { xlsxStyleNote } from "./xlsxStyleNote";
+import { hyperlinksDropped, withImportedHyperlinks } from "./xlsxHyperlinkImport";
+import { printSettingsDropped } from "./xlsxPrintSettings";
 import type { SpreadsheetSheet } from "./types";
 
 /** The largest .xlsx file opened, in megabytes. */
@@ -156,12 +158,14 @@ export async function openedWorkbook(request: unknown, artifacts: FileOps | null
   const laidOut = withImportedLayout(kept.sheets, partText);
   const filtered = withImportedAutoFilters(laidOut.sheets, partText);
   const sliced = withImportedSlicers(filtered.sheets, partText);
-  const styled = withImportedStyles(sliced.sheets, partText, cutShort);
+  const linked = withImportedHyperlinks(sliced.sheets, workbook.Sheets);
+  const leftBehind = [hyperlinksDropped(linked.report), printSettingsDropped(partText)].flatMap((feature) => (feature === null ? [] : [feature]));
+  const styled = withImportedStyles(linked.sheets, partText, cutShort);
   const notes = [
     xlsxImportNote(
       file,
       withoutReadCacheNames(report, sliced.report),
-      droppedAfterSlicers(dropped, sliced.report),
+      [...droppedAfterSlicers(dropped, sliced.report), ...leftBehind],
       imported.tables,
       formatOf(file) === ".xlsx",
     ),

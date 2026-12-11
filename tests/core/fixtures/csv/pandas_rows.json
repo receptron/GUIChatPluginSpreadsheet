@@ -1,0 +1,953 @@
+{
+  "seed": 1537,
+  "pandas": "3.0.5",
+  "cases": [
+    {
+      "name": "rows-0",
+      "text": "売上レポート\n売上レポート\nid\tname\tamt\n73\talpha\t2117\n; note\n; a,b,c,d\n21\td, inc\t2508\n22\talpha\t3614\n",
+      "csv": { "delimiter": "\t", "skipRows": 1, "comment": ";", "header": 2 },
+      "values": [
+        ["73", "alpha", "2117"],
+        ["21", "d, inc", "2508"],
+        ["22", "alpha", "3614"]
+      ],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-1",
+      "text": "id,name,amt\n76,東京,1166\n31,alpha,344,1\n14,x;y,4072\n4,売上,1175,EXTRA\n26,x;y\n5,a#b,2266\n32,売上,,EXTRA\n55,a#b,2333\n",
+      "csv": { "delimiter": ",", "skipRows": 0, "header": 1 },
+      "values": [
+        ["76", "東京", "1166"],
+        ["14", "x;y", "4072"],
+        ["26", "x;y", null],
+        ["5", "a#b", "2266"],
+        ["55", "a#b", "2333"]
+      ],
+      "firstBadRow": 3
+    },
+    {
+      "name": "rows-2",
+      "text": "Units: JPY\nUnits: JPY\nid,name,amt\n99,\"say \"\"hi\"\"\",\n33\n82,alpha,261\n53,\"say \"\"hi\"\"\",1234#note\n91,売上,1479\n18,東京\n37,\"say \"\"hi\"\"\",630,,1\n合計\n",
+      "csv": { "delimiter": ",", "skipRows": 2, "comment": "#", "header": 1, "skipFooter": 1 },
+      "values": [
+        ["99", "say \"hi\"", null],
+        ["33", null, null],
+        ["82", "alpha", "261"],
+        ["53", "say \"hi\"", "1234"],
+        ["91", "売上", "1479"],
+        ["18", "東京", null]
+      ],
+      "firstBadRow": 10
+    },
+    {
+      "name": "rows-3",
+      "text": "Units: JPY\nReport generated 2025-01-01\nid\tname\tamt\n99\td, inc\t4685\n50\t売上\t3346\n46\tcafé\t\t\n95\t\"say \"\"hi\"\"\"\t1544\t\t\n65\tcafé\t2188\n86\t売上\n",
+      "csv": { "delimiter": "\t", "skipRows": 2, "header": 1 },
+      "values": [
+        ["99", "d, inc", "4685"],
+        ["50", "売上", "3346"],
+        ["65", "café", "2188"],
+        ["86", "売上", null]
+      ],
+      "firstBadRow": 6
+    },
+    {
+      "name": "rows-4",
+      "text": "Units: JPY\nid,name,amt\n9,\"x;y\",4118\n74,売上,611\n25,\"x;y\",2176\n",
+      "csv": { "delimiter": ",", "skipRows": 1, "comment": ";", "header": 1 },
+      "values": [
+        ["9", "x;y", "4118"],
+        ["74", "売上", "611"],
+        ["25", "x;y", "2176"]
+      ],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-5",
+      "text": "Units: JPY\nid\tname\tamt\n9\tx;y\t1239\n21\t東京\t244\n67\td, inc\t1235\n25\talpha\t4714\n39\tcafé\t\n46\t売上\t2955\n2\ta#b\t2441\t1\t1\n49\t\"say \"\"hi\"\"\"\t1604\n",
+      "csv": { "delimiter": "\t", "skipRows": 0, "header": 2 },
+      "values": [
+        ["9", "x;y", "1239"],
+        ["21", "東京", "244"],
+        ["67", "d, inc", "1235"],
+        ["25", "alpha", "4714"],
+        ["39", "café", null],
+        ["46", "売上", "2955"],
+        ["49", "say \"hi\"", "1604"]
+      ],
+      "firstBadRow": 9
+    },
+    {
+      "name": "rows-6",
+      "text": "Report generated 2025-01-01\nid,name,amt\n57,東京,2698\n28,x;y,1576\n#\n#\n80,\"say \"\"hi\"\"\",,1\n66,alpha,843\n# a,b,c,d\n35,café,4619\n# a,b,c,d\nTotal,,70\n合計\n",
+      "csv": { "delimiter": ",", "skipRows": 1, "comment": "#", "header": 1, "skipFooter": 2 },
+      "values": [
+        ["57", "東京", "2698"],
+        ["28", "x;y", "1576"],
+        ["66", "alpha", "843"],
+        ["35", "café", "4619"]
+      ],
+      "firstBadRow": 7
+    },
+    {
+      "name": "rows-7",
+      "text": "Report generated 2025-01-01\nReport generated 2025-01-01\nid,name,amt\n47,\"x;y\",3967\n",
+      "csv": { "delimiter": ",", "skipRows": 2, "comment": ";", "header": 1 },
+      "values": [["47", "x;y", "3967"]],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-8",
+      "text": "売上レポート\nid,name,amt\n1,売上,3185\n82\n11,売上,3166\n# a,b,c,d\n50,alpha,2008\n71,\"d, inc\",3498\n#\n75,x;y,541,1,\n55,alpha,1554\nTotal,,70\nEnd of report\n",
+      "csv": { "delimiter": ",", "skipRows": 1, "comment": "#", "header": 1, "skipFooter": 2 },
+      "values": [
+        ["1", "売上", "3185"],
+        ["82", null, null],
+        ["11", "売上", "3166"],
+        ["50", "alpha", "2008"],
+        ["71", "d, inc", "3498"],
+        ["55", "alpha", "1554"]
+      ],
+      "firstBadRow": 10
+    },
+    {
+      "name": "rows-9",
+      "text": "Report generated 2025-01-01\nReport generated 2025-01-01\n売上レポート\nid\tname\tamt\n92\tcafé\t\n22\t東京\t-304\n48\tcafé\t\nTotal,,70\n",
+      "csv": { "delimiter": "\t", "skipRows": 2, "comment": ";", "header": 2, "skipFooter": 1 },
+      "values": [
+        ["92", "café", null],
+        ["22", "東京", "-304"],
+        ["48", "café", null]
+      ],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-10",
+      "text": "Units: JPY\nid\tname\tamt\n76\t売上\t1924\n",
+      "csv": { "delimiter": "\t", "skipRows": 1, "comment": ";", "header": 1 },
+      "values": [["76", "売上", "1924"]],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-11",
+      "text": "売上レポート\nid\tname\tamt\n67\td, inc\t-332\n90\ta#b\t4244\n; note\n;\n3\tcafé\t116\t1\n16\talpha\t2566\n合計\n",
+      "csv": { "delimiter": "\t", "skipRows": 1, "comment": ";", "header": 1, "skipFooter": 1 },
+      "values": [
+        ["67", "d, inc", "-332"],
+        ["90", "a#b", "4244"],
+        ["16", "alpha", "2566"]
+      ],
+      "firstBadRow": 7
+    },
+    {
+      "name": "rows-12",
+      "text": "id\tname\tamt\n13\t売上\t3017\n92\tcafé\t4901;note\nEnd of report\nTotal,,70\n",
+      "csv": { "delimiter": "\t", "skipRows": 0, "comment": ";", "header": 1, "skipFooter": 2 },
+      "values": [
+        ["13", "売上", "3017"],
+        ["92", "café", "4901"]
+      ],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-13",
+      "text": "Report generated 2025-01-01\nUnits: JPY\nid,name,amt\n94,売上,\n53\n52,café,4257\n18,東京,3338,EXTRA,1\n合計\nTotal,,70\n",
+      "csv": { "delimiter": ",", "skipRows": 2, "comment": "#", "header": 1, "skipFooter": 2 },
+      "values": [
+        ["94", "売上", null],
+        ["53", null, null],
+        ["52", "café", "4257"]
+      ],
+      "firstBadRow": 7
+    },
+    {
+      "name": "rows-14",
+      "text": "Report generated 2025-01-01\nUnits: JPY\n売上レポート\nid\tname\tamt\n86\tcafé\t4901\n25\t東京\t2644\n55\n23\t\"say \"\"hi\"\"\"\t4070\n19\t東京\t-326\tEXTRA\n63\td, inc\t3363\n25\t東京\t4034\tEXTRA\t\n",
+      "csv": { "delimiter": "\t", "skipRows": 2, "header": 2 },
+      "values": [
+        ["86", "café", "4901"],
+        ["25", "東京", "2644"],
+        ["55", null, null],
+        ["23", "say \"hi\"", "4070"],
+        ["63", "d, inc", "3363"]
+      ],
+      "firstBadRow": 9
+    },
+    {
+      "name": "rows-15",
+      "text": "Units: JPY\n売上レポート\nReport generated 2025-01-01\nid\tname\tamt\n2\t\"a#b\"\t3034\n10\t\"a#b\"\t1302\n",
+      "csv": { "delimiter": "\t", "skipRows": 2, "comment": "#", "header": 2 },
+      "values": [
+        ["2", "a#b", "3034"],
+        ["10", "a#b", "1302"]
+      ],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-16",
+      "text": "Units: JPY\nUnits: JPY\nid,name,amt\n18,\"d, inc\",4058\n",
+      "csv": { "delimiter": ",", "skipRows": 2, "comment": ";", "header": 1 },
+      "values": [["18", "d, inc", "4058"]],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-17",
+      "text": "Units: JPY\nid\tname\tamt\n12\ta#b\t\n17\t東京\t;note\n77\t\"x;y\"\n15\tcafé\t2967\n81\n",
+      "csv": { "delimiter": "\t", "skipRows": 1, "comment": ";", "header": 1 },
+      "values": [
+        ["12", "a#b", null],
+        ["17", "東京", null],
+        ["77", "x;y", null],
+        ["15", "café", "2967"],
+        ["81", null, null]
+      ],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-18",
+      "text": "Units: JPY\nUnits: JPY\n77,\"say \"\"hi\"\"\",3214\n22\n90,東京,-467,EXTRA,1\n合計\n合計\n",
+      "csv": { "delimiter": ",", "skipRows": 2, "comment": ";", "skipFooter": 2 },
+      "values": [
+        ["77", "say \"hi\"", "3214"],
+        ["22", null, null]
+      ],
+      "firstBadRow": 5
+    },
+    {
+      "name": "rows-19",
+      "text": "売上レポート\n63,\"d, inc\",4486\n93,東京,1362\n39,\"say \"\"hi\"\"\",2165\n47,東京,2285\n34,x;y,4559,\n47,売上,1926\n65,\"d, inc\",4072\n13,売上,837\nEnd of report\nTotal,,70\n",
+      "csv": { "delimiter": ",", "skipRows": 1, "skipFooter": 2 },
+      "values": [
+        ["63", "d, inc", "4486"],
+        ["93", "東京", "1362"],
+        ["39", "say \"hi\"", "2165"],
+        ["47", "東京", "2285"],
+        ["47", "売上", "1926"],
+        ["65", "d, inc", "4072"],
+        ["13", "売上", "837"]
+      ],
+      "firstBadRow": 6
+    },
+    {
+      "name": "rows-20",
+      "text": "Report generated 2025-01-01\nUnits: JPY\n52,alpha,1510\n40,\"d, inc\",813\n53,\"say \"\"hi\"\"\",-277\n17,売上,-170\n73,alpha,4244\n65\n34,売上,4335,EXTRA\n",
+      "csv": { "delimiter": ",", "skipRows": 2, "comment": "#" },
+      "values": [
+        ["52", "alpha", "1510"],
+        ["40", "d, inc", "813"],
+        ["53", "say \"hi\"", "-277"],
+        ["17", "売上", "-170"],
+        ["73", "alpha", "4244"],
+        ["65", null, null]
+      ],
+      "firstBadRow": 9
+    },
+    {
+      "name": "rows-21",
+      "text": "Report generated 2025-01-01\nid\tname\tamt\n14\t\"say \"\"hi\"\"\"\t2777\n12\n45\td, inc\t#note\n63\td, inc\t4112\nTotal,,70\n合計\n",
+      "csv": { "delimiter": "\t", "skipRows": 0, "comment": "#", "header": 2, "skipFooter": 2 },
+      "values": [
+        ["14", "say \"hi\"", "2777"],
+        ["12", null, null],
+        ["45", "d, inc", null],
+        ["63", "d, inc", "4112"]
+      ],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-22",
+      "text": "Report generated 2025-01-01\nUnits: JPY\n40,\"say \"\"hi\"\"\",1181\n68,café,3811,,EXTRA\n4,\"a#b\",4555\n54\n78,\"d, inc\",#note\n11\n89,café,\n",
+      "csv": { "delimiter": ",", "skipRows": 2, "comment": "#" },
+      "values": [
+        ["40", "say \"hi\"", "1181"],
+        ["4", "a#b", "4555"],
+        ["54", null, null],
+        ["78", "d, inc", null],
+        ["11", null, null],
+        ["89", "café", null]
+      ],
+      "firstBadRow": 4
+    },
+    {
+      "name": "rows-23",
+      "text": "Units: JPY\nid,name,amt\n10,alpha,\n63,café,2272,\n23,alpha,458\n54,alpha,1237#note\n53,\"d, inc\",2058\nTotal,,70\nTotal,,70\n",
+      "csv": { "delimiter": ",", "skipRows": 0, "comment": "#", "header": 2, "skipFooter": 2 },
+      "values": [
+        ["10", "alpha", null],
+        ["23", "alpha", "458"],
+        ["54", "alpha", "1237"],
+        ["53", "d, inc", "2058"]
+      ],
+      "firstBadRow": 4
+    },
+    {
+      "name": "rows-24",
+      "text": "Report generated 2025-01-01\nReport generated 2025-01-01\nid\tname\tamt\n75\tx;y\t3419\n68\tx;y\t4352\n25\t\"say \"\"hi\"\"\"\t2026#note\n# note\nEnd of report\n合計\n",
+      "csv": { "delimiter": "\t", "skipRows": 2, "comment": "#", "header": 1, "skipFooter": 2 },
+      "values": [
+        ["75", "x;y", "3419"],
+        ["68", "x;y", "4352"],
+        ["25", "say \"hi\"", "2026"]
+      ],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-25",
+      "text": "売上レポート\nid\tname\tamt\n18\t売上\t470\n46\ta#b\t2747\n79\t\"say \"\"hi\"\"\"\t1876\n2\td, inc\t\n98\t\"say \"\"hi\"\"\"\t2573\n11\talpha\t2971\t1\n34\n合計\n",
+      "csv": { "delimiter": "\t", "skipRows": 1, "header": 1, "skipFooter": 1 },
+      "values": [
+        ["18", "売上", "470"],
+        ["46", "a#b", "2747"],
+        ["79", "say \"hi\"", "1876"],
+        ["2", "d, inc", null],
+        ["98", "say \"hi\"", "2573"],
+        ["34", null, null]
+      ],
+      "firstBadRow": 8
+    },
+    {
+      "name": "rows-26",
+      "text": "売上レポート\nReport generated 2025-01-01\nUnits: JPY\nid\tname\tamt\n53\t売上\t2978\n;\n12\tcafé\t2114\n41\n91\talpha\t260;note\nTotal,,70\n合計\n",
+      "csv": { "delimiter": "\t", "skipRows": 2, "comment": ";", "header": 2, "skipFooter": 2 },
+      "values": [
+        ["53", "売上", "2978"],
+        ["12", "café", "2114"],
+        ["41", null, null],
+        ["91", "alpha", "260"]
+      ],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-27",
+      "text": "id\tname\tamt\n19\t東京\t\n# note\n64\td, inc\t456#note\n",
+      "csv": { "delimiter": "\t", "skipRows": 0, "comment": "#", "header": 1 },
+      "values": [
+        ["19", "東京", null],
+        ["64", "d, inc", "456"]
+      ],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-28",
+      "text": "Units: JPY\n20\t東京\t3404\n17\t売上\t1833\t\n36\td, inc\nTotal,,70\n",
+      "csv": { "delimiter": "\t", "skipRows": 1, "comment": ";", "skipFooter": 1 },
+      "values": [
+        ["20", "東京", "3404"],
+        ["36", "d, inc", null]
+      ],
+      "firstBadRow": 3
+    },
+    {
+      "name": "rows-29",
+      "text": "2,売上,4243\nEnd of report\n",
+      "csv": { "delimiter": ",", "skipRows": 0, "comment": "#", "skipFooter": 1 },
+      "values": [["2", "売上", "4243"]],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-30",
+      "text": "売上レポート\n売上レポート\n8,café,1464\n31,\"say \"\"hi\"\"\",1124\n77,café,1013\n8,\"say \"\"hi\"\"\",911;note\n44\n58,東京,3824\n32,alpha,\n80,\"say \"\"hi\"\"\",2197\nTotal,,70\n合計\n",
+      "csv": { "delimiter": ",", "skipRows": 2, "comment": ";", "skipFooter": 2 },
+      "values": [
+        ["8", "café", "1464"],
+        ["31", "say \"hi\"", "1124"],
+        ["77", "café", "1013"],
+        ["8", "say \"hi\"", "911"],
+        ["44", null, null],
+        ["58", "東京", "3824"],
+        ["32", "alpha", null],
+        ["80", "say \"hi\"", "2197"]
+      ],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-31",
+      "text": "売上レポート\nid,name,amt\n99,x;y,2350\n",
+      "csv": { "delimiter": ",", "skipRows": 1, "comment": "#", "header": 1 },
+      "values": [["99", "x;y", "2350"]],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-32",
+      "text": "売上レポート\nid\tname\tamt\n48\tcafé\t-99\n44\t\"x;y\"\t1012;note\n52\t\"say \"\"hi\"\"\"\t2787;note\n;\n53\n",
+      "csv": { "delimiter": "\t", "skipRows": 0, "comment": ";", "header": 2 },
+      "values": [
+        ["48", "café", "-99"],
+        ["44", "x;y", "1012"],
+        ["52", "say \"hi\"", "2787"],
+        ["53", null, null]
+      ],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-33",
+      "text": "id,name,amt\n57,\"say \"\"hi\"\"\",\n91,alpha,2446\n20,café,\n90,alpha\n58,売上,3862#note\n58,売上,4885\n24,東京,\n",
+      "csv": { "delimiter": ",", "skipRows": 0, "comment": "#", "header": 1 },
+      "values": [
+        ["57", "say \"hi\"", null],
+        ["91", "alpha", "2446"],
+        ["20", "café", null],
+        ["90", "alpha", null],
+        ["58", "売上", "3862"],
+        ["58", "売上", "4885"],
+        ["24", "東京", null]
+      ],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-34",
+      "text": "Units: JPY\nid\tname\tamt\n68\talpha\t4664\n79\ta#b\t417\n80\n49\talpha\t422\n; note\n88\t売上\t213\n54\td, inc\t131;note\n37\ta#b\t2460\nEnd of report\nEnd of report\n",
+      "csv": { "delimiter": "\t", "skipRows": 1, "comment": ";", "header": 1, "skipFooter": 2 },
+      "values": [
+        ["68", "alpha", "4664"],
+        ["79", "a#b", "417"],
+        ["80", null, null],
+        ["49", "alpha", "422"],
+        ["88", "売上", "213"],
+        ["54", "d, inc", "131"],
+        ["37", "a#b", "2460"]
+      ],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-35",
+      "text": "Report generated 2025-01-01\nid\tname\tamt\n85\t売上\t1816\n40\tx;y\t3273\n18\tcafé\t2339\n合計\n合計\n",
+      "csv": { "delimiter": "\t", "skipRows": 0, "header": 2, "skipFooter": 2 },
+      "values": [
+        ["85", "売上", "1816"],
+        ["40", "x;y", "3273"],
+        ["18", "café", "2339"]
+      ],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-36",
+      "text": "34,a#b,26\n; note\n84,café,3066\n; a,b,c,d\nTotal,,70\n",
+      "csv": { "delimiter": ",", "skipRows": 0, "comment": ";", "skipFooter": 1 },
+      "values": [
+        ["34", "a#b", "26"],
+        ["84", "café", "3066"]
+      ],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-37",
+      "text": "売上レポート\nReport generated 2025-01-01\nid,name,amt\n85,東京,2365\n46,café\n36,東京,4622\n78,a#b,1443\n6,売上,,\n27,東京,2779\n93,café,1445\n18,café,1221\n",
+      "csv": { "delimiter": ",", "skipRows": 1, "header": 2 },
+      "values": [
+        ["85", "東京", "2365"],
+        ["46", "café", null],
+        ["36", "東京", "4622"],
+        ["78", "a#b", "1443"],
+        ["27", "東京", "2779"],
+        ["93", "café", "1445"],
+        ["18", "café", "1221"]
+      ],
+      "firstBadRow": 8
+    },
+    {
+      "name": "rows-38",
+      "text": "Units: JPY\nid\tname\tamt\n97\ta#b\t\n10\td, inc\t3179\n38\td, inc\t3092\n59\t売上\t-341\n",
+      "csv": { "delimiter": "\t", "skipRows": 0, "header": 2 },
+      "values": [
+        ["97", "a#b", null],
+        ["10", "d, inc", "3179"],
+        ["38", "d, inc", "3092"],
+        ["59", "売上", "-341"]
+      ],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-39",
+      "text": "Units: JPY\nid,name,amt\n63,\"d, inc\",1376\n64,売上,\n62,東京,610\nEnd of report\nTotal,,70\n",
+      "csv": { "delimiter": ",", "skipRows": 1, "header": 1, "skipFooter": 2 },
+      "values": [
+        ["63", "d, inc", "1376"],
+        ["64", "売上", null],
+        ["62", "東京", "610"]
+      ],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-40",
+      "text": "Report generated 2025-01-01\nUnits: JPY\nid,name,amt\n16,売上,-64\n; note\n70,東京,\n51,a#b\n合計\n",
+      "csv": { "delimiter": ",", "skipRows": 2, "comment": ";", "header": 1, "skipFooter": 1 },
+      "values": [
+        ["16", "売上", "-64"],
+        ["70", "東京", null],
+        ["51", "a#b", null]
+      ],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-41",
+      "text": "売上レポート\nid\tname\tamt\n69\t売上\t\n40\t\"say \"\"hi\"\"\"\t4005\n35\t売上\t2066\t1\tEXTRA\nEnd of report\nTotal,,70\n",
+      "csv": { "delimiter": "\t", "skipRows": 0, "comment": ";", "header": 2, "skipFooter": 2 },
+      "values": [
+        ["69", "売上", null],
+        ["40", "say \"hi\"", "4005"]
+      ],
+      "firstBadRow": 5
+    },
+    {
+      "name": "rows-42",
+      "text": "売上レポート\nid,name,amt\n31,\"d, inc\",3572\n96,\"d, inc\",3775,1\n55,売上,2867\n66\n94,café,4376\n6,東京,4845\n",
+      "csv": { "delimiter": ",", "skipRows": 1, "header": 1 },
+      "values": [
+        ["31", "d, inc", "3572"],
+        ["55", "売上", "2867"],
+        ["66", null, null],
+        ["94", "café", "4376"],
+        ["6", "東京", "4845"]
+      ],
+      "firstBadRow": 4
+    },
+    {
+      "name": "rows-43",
+      "text": "Units: JPY\nid\tname\tamt\n36\t\"say \"\"hi\"\"\"\t1460\n# a,b,c,d\n28\t東京\t1866\n16\t\"a#b\"\t\n98\t売上\n89\t\"a#b\"\n",
+      "csv": { "delimiter": "\t", "skipRows": 1, "comment": "#", "header": 1 },
+      "values": [
+        ["36", "say \"hi\"", "1460"],
+        ["28", "東京", "1866"],
+        ["16", "a#b", null],
+        ["98", "売上", null],
+        ["89", "a#b", null]
+      ],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-44",
+      "text": "売上レポート\nUnits: JPY\n57\t売上\t\n; a,b,c,d\n72\t東京\t\n89\talpha\t3191\tEXTRA\t\n85\t東京\t\t\t1\n; a,b,c,d\n84\talpha\t513\t1\tEXTRA\n10\n",
+      "csv": { "delimiter": "\t", "skipRows": 2, "comment": ";" },
+      "values": [
+        ["57", "売上", null],
+        ["72", "東京", null],
+        ["10", null, null]
+      ],
+      "firstBadRow": 6
+    },
+    {
+      "name": "rows-45",
+      "text": "Report generated 2025-01-01\nid,name,amt\n15,\"say \"\"hi\"\"\",975\n34,\"d, inc\",\n79,alpha,3300,,1\n74,東京,659\n36,alpha,256\n; note\n; a,b,c,d\nEnd of report\n",
+      "csv": { "delimiter": ",", "skipRows": 1, "comment": ";", "header": 1, "skipFooter": 1 },
+      "values": [
+        ["15", "say \"hi\"", "975"],
+        ["34", "d, inc", null],
+        ["74", "東京", "659"],
+        ["36", "alpha", "256"]
+      ],
+      "firstBadRow": 5
+    },
+    {
+      "name": "rows-46",
+      "text": "45,x;y,4071\n25,\"d, inc\"\n# a,b,c,d\n49,売上,2978\n86,\"d, inc\",745\n36,東京,4461\n78,x;y,536\n95,売上,2912\nTotal,,70\n",
+      "csv": { "delimiter": ",", "skipRows": 0, "comment": "#", "skipFooter": 1 },
+      "values": [
+        ["45", "x;y", "4071"],
+        ["25", "d, inc", null],
+        ["49", "売上", "2978"],
+        ["86", "d, inc", "745"],
+        ["36", "東京", "4461"],
+        ["78", "x;y", "536"],
+        ["95", "売上", "2912"]
+      ],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-47",
+      "text": "Report generated 2025-01-01\nid,name,amt\n86,\"say \"\"hi\"\"\",2022\n89,x;y,4451,\n23\n23,売上,915\n5,alpha,1961#note\n84,café,2477\n87,café,674\n43,\"d, inc\"\n28,café,-96,1,1\nTotal,,70\n",
+      "csv": { "delimiter": ",", "skipRows": 1, "comment": "#", "header": 1, "skipFooter": 1 },
+      "values": [
+        ["86", "say \"hi\"", "2022"],
+        ["23", null, null],
+        ["23", "売上", "915"],
+        ["5", "alpha", "1961"],
+        ["84", "café", "2477"],
+        ["87", "café", "674"],
+        ["43", "d, inc", null]
+      ],
+      "firstBadRow": 4
+    },
+    {
+      "name": "rows-48",
+      "text": "Report generated 2025-01-01\nid\tname\tamt\n19\tx;y\t3597\n48\t\"say \"\"hi\"\"\"\n23\td, inc\t\n93\t売上\t1773\n85\tcafé\t4064\t\t1\n80\n40\tx;y\t\n",
+      "csv": { "delimiter": "\t", "skipRows": 1, "header": 1 },
+      "values": [
+        ["19", "x;y", "3597"],
+        ["48", "say \"hi\"", null],
+        ["23", "d, inc", null],
+        ["93", "売上", "1773"],
+        ["80", null, null],
+        ["40", "x;y", null]
+      ],
+      "firstBadRow": 7
+    },
+    {
+      "name": "rows-49",
+      "text": "売上レポート\n26,x;y,2272\n69,\"say \"\"hi\"\"\",1182\n91,café,1452\n",
+      "csv": { "delimiter": ",", "skipRows": 1 },
+      "values": [
+        ["26", "x;y", "2272"],
+        ["69", "say \"hi\"", "1182"],
+        ["91", "café", "1452"]
+      ],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-50",
+      "text": "Units: JPY\nReport generated 2025-01-01\nid\tname\tamt\n63\t売上\t\n32\t\"say \"\"hi\"\"\"\t3601\n82\t売上\t\n25\ta#b\t1368\n82\tcafé\t\t\tEXTRA\n;\n89\td, inc\t-125\n10\tcafé\t2641;note\nEnd of report\nTotal,,70\n",
+      "csv": { "delimiter": "\t", "skipRows": 1, "comment": ";", "header": 2, "skipFooter": 2 },
+      "values": [
+        ["63", "売上", null],
+        ["32", "say \"hi\"", "3601"],
+        ["82", "売上", null],
+        ["25", "a#b", "1368"],
+        ["89", "d, inc", "-125"],
+        ["10", "café", "2641"]
+      ],
+      "firstBadRow": 8
+    },
+    {
+      "name": "rows-51",
+      "text": "Units: JPY\nUnits: JPY\n86,東京,2779\n# note\n9,x;y,4756\n78,café,500\n25,x;y,3358\n23,\"d, inc\",2239\n82\n73,x;y,4117,,\n2,x;y,\n",
+      "csv": { "delimiter": ",", "skipRows": 2, "comment": "#" },
+      "values": [
+        ["86", "東京", "2779"],
+        ["9", "x;y", "4756"],
+        ["78", "café", "500"],
+        ["25", "x;y", "3358"],
+        ["23", "d, inc", "2239"],
+        ["82", null, null],
+        ["2", "x;y", null]
+      ],
+      "firstBadRow": 10
+    },
+    {
+      "name": "rows-52",
+      "text": "Units: JPY\nid,name,amt\n62,\"say \"\"hi\"\"\",\n64,\"say \"\"hi\"\"\",2716\n29,x;y,405#note\n78,alpha,4041\n81,\"say \"\"hi\"\"\",655#note\n85,x;y,4381,1,EXTRA\n",
+      "csv": { "delimiter": ",", "skipRows": 1, "comment": "#", "header": 1 },
+      "values": [
+        ["62", "say \"hi\"", null],
+        ["64", "say \"hi\"", "2716"],
+        ["29", "x;y", "405"],
+        ["78", "alpha", "4041"],
+        ["81", "say \"hi\"", "655"]
+      ],
+      "firstBadRow": 8
+    },
+    {
+      "name": "rows-53",
+      "text": "Report generated 2025-01-01\nid,name,amt\n72,\"d, inc\",4939\n60,東京,,\n89,a#b,2167\n37,\"say \"\"hi\"\"\",358\n合計\n",
+      "csv": { "delimiter": ",", "skipRows": 1, "comment": ";", "header": 1, "skipFooter": 1 },
+      "values": [
+        ["72", "d, inc", "4939"],
+        ["89", "a#b", "2167"],
+        ["37", "say \"hi\"", "358"]
+      ],
+      "firstBadRow": 4
+    },
+    {
+      "name": "rows-54",
+      "text": "Units: JPY\nReport generated 2025-01-01\nid\tname\tamt\n25\talpha\t3591\n75\tx;y\n61\tx;y\t819\n37\t\"say \"\"hi\"\"\"\t3754#note\n",
+      "csv": { "delimiter": "\t", "skipRows": 2, "comment": "#", "header": 1 },
+      "values": [
+        ["25", "alpha", "3591"],
+        ["75", "x;y", null],
+        ["61", "x;y", "819"],
+        ["37", "say \"hi\"", "3754"]
+      ],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-55",
+      "text": "43\tcafé\t67\n30\talpha\t\t\tEXTRA\n14\t\"say \"\"hi\"\"\"\t4051\t\n47\talpha\t645\t1\n47\td, inc\t1388\n46\talpha\t4787\n",
+      "csv": { "delimiter": "\t", "skipRows": 0 },
+      "values": [
+        ["43", "café", "67"],
+        ["47", "d, inc", "1388"],
+        ["46", "alpha", "4787"]
+      ],
+      "firstBadRow": 2
+    },
+    {
+      "name": "rows-56",
+      "text": "売上レポート\nUnits: JPY\nid\tname\tamt\n81\ta#b\t\n4\t売上\t3899\n; a,b,c,d\nTotal,,70\n",
+      "csv": { "delimiter": "\t", "skipRows": 2, "comment": ";", "header": 1, "skipFooter": 1 },
+      "values": [
+        ["81", "a#b", null],
+        ["4", "売上", "3899"]
+      ],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-57",
+      "text": "Report generated 2025-01-01\n61,東京,4356\nEnd of report\nTotal,,70\n",
+      "csv": { "delimiter": ",", "skipRows": 1, "skipFooter": 2 },
+      "values": [["61", "東京", "4356"]],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-58",
+      "text": "Units: JPY\nUnits: JPY\nid,name,amt\n83,x;y,2715\n",
+      "csv": { "delimiter": ",", "skipRows": 2, "header": 1 },
+      "values": [["83", "x;y", "2715"]],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-59",
+      "text": "売上レポート\nid\tname\tamt\n81\talpha\t1433\n54\t東京\t-93\n65\t東京\t\n94\ta#b\n53\t東京\t781\n19\tcafé\t4382\n32\tx;y\t2636\t1\t1\n17\n46\ta#b\t4838\n",
+      "csv": { "delimiter": "\t", "skipRows": 0, "header": 2 },
+      "values": [
+        ["81", "alpha", "1433"],
+        ["54", "東京", "-93"],
+        ["65", "東京", null],
+        ["94", "a#b", null],
+        ["53", "東京", "781"],
+        ["19", "café", "4382"],
+        ["17", null, null],
+        ["46", "a#b", "4838"]
+      ],
+      "firstBadRow": 9
+    },
+    {
+      "name": "rows-60",
+      "text": "Units: JPY\nid\tname\tamt\n65\ta#b\t4775\n89\ta#b\t\n",
+      "csv": { "delimiter": "\t", "skipRows": 0, "header": 2 },
+      "values": [
+        ["65", "a#b", "4775"],
+        ["89", "a#b", null]
+      ],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-61",
+      "text": "id\tname\tamt\n19\t売上\t\n",
+      "csv": { "delimiter": "\t", "skipRows": 0, "comment": ";", "header": 1 },
+      "values": [["19", "売上", null]],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-62",
+      "text": "id\tname\tamt\n68\tx;y\t4344\n8\tx;y\n44\tx;y\t4047\n83\tcafé\t-171\n2\tcafé\t3011\n67\t売上\t564\n",
+      "csv": { "delimiter": "\t", "skipRows": 0, "header": 1 },
+      "values": [
+        ["68", "x;y", "4344"],
+        ["8", "x;y", null],
+        ["44", "x;y", "4047"],
+        ["83", "café", "-171"],
+        ["2", "café", "3011"],
+        ["67", "売上", "564"]
+      ],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-63",
+      "text": "売上レポート\nUnits: JPY\n売上レポート\nid\tname\tamt\n4\t\"x;y\"\t3692\n45\tcafé\t2632\n40\td, inc\t511;note\n72\ta#b\t2838;note\n36\t東京\t4000\n67\t\"x;y\"\t\n53\t\"say \"\"hi\"\"\"\t1999\n44\t売上\t\n57\tcafé\t3820\n",
+      "csv": { "delimiter": "\t", "skipRows": 2, "comment": ";", "header": 2 },
+      "values": [
+        ["4", "x;y", "3692"],
+        ["45", "café", "2632"],
+        ["40", "d, inc", "511"],
+        ["72", "a#b", "2838"],
+        ["36", "東京", "4000"],
+        ["67", "x;y", null],
+        ["53", "say \"hi\"", "1999"],
+        ["44", "売上", null],
+        ["57", "café", "3820"]
+      ],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-64",
+      "text": "売上レポート\nid,name,amt\n14,東京,4062\n34,alpha,776,1\n合計\nTotal,,70\n",
+      "csv": { "delimiter": ",", "skipRows": 1, "comment": ";", "header": 1, "skipFooter": 2 },
+      "values": [["14", "東京", "4062"]],
+      "firstBadRow": 4
+    },
+    {
+      "name": "rows-65",
+      "text": "Units: JPY\nid,name,amt\n78,\"d, inc\",4383\n35,alpha,,1,1\n12,売上,4097\n",
+      "csv": { "delimiter": ",", "skipRows": 0, "header": 2 },
+      "values": [
+        ["78", "d, inc", "4383"],
+        ["12", "売上", "4097"]
+      ],
+      "firstBadRow": 4
+    },
+    {
+      "name": "rows-66",
+      "text": "売上レポート\n売上レポート\nUnits: JPY\nid\tname\tamt\n77\t売上\t1689\n65\t売上\t2368\tEXTRA\t\n77\t\"say \"\"hi\"\"\"\t2630\n77\tcafé\t-106\nEnd of report\nTotal,,70\n",
+      "csv": { "delimiter": "\t", "skipRows": 2, "header": 2, "skipFooter": 2 },
+      "values": [
+        ["77", "売上", "1689"],
+        ["77", "say \"hi\"", "2630"],
+        ["77", "café", "-106"]
+      ],
+      "firstBadRow": 6
+    },
+    {
+      "name": "rows-67",
+      "text": "売上レポート\nReport generated 2025-01-01\n26\td, inc\t\n64\t\"say \"\"hi\"\"\"\t\n97\td, inc\t3013\n94\n34\talpha\t4500#note\n30\t\"say \"\"hi\"\"\"\t4531\n53\td, inc\t1037\n14\tcafé\t-47\n5\tcafé\t927\tEXTRA\tEXTRA\nTotal,,70\n",
+      "csv": { "delimiter": "\t", "skipRows": 2, "comment": "#", "skipFooter": 1 },
+      "values": [
+        ["26", "d, inc", null],
+        ["64", "say \"hi\"", null],
+        ["97", "d, inc", "3013"],
+        ["94", null, null],
+        ["34", "alpha", "4500"],
+        ["30", "say \"hi\"", "4531"],
+        ["53", "d, inc", "1037"],
+        ["14", "café", "-47"]
+      ],
+      "firstBadRow": 11
+    },
+    {
+      "name": "rows-68",
+      "text": "売上レポート\nUnits: JPY\nReport generated 2025-01-01\nid\tname\tamt\n29\t\"say \"\"hi\"\"\"\t2199\n47\tcafé\n61\n64\tx;y\t3032#note\n46\tx;y\t247\n96\td, inc\t2946\n4\t東京\t1594#note\n80\t東京\t\n91\td, inc\t-493\nEnd of report\n",
+      "csv": { "delimiter": "\t", "skipRows": 2, "comment": "#", "header": 2, "skipFooter": 1 },
+      "values": [
+        ["29", "say \"hi\"", "2199"],
+        ["47", "café", null],
+        ["61", null, null],
+        ["64", "x;y", "3032"],
+        ["46", "x;y", "247"],
+        ["96", "d, inc", "2946"],
+        ["4", "東京", "1594"],
+        ["80", "東京", null],
+        ["91", "d, inc", "-493"]
+      ],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-69",
+      "text": "売上レポート\nid,name,amt\n46,alpha,3607\nEnd of report\n",
+      "csv": { "delimiter": ",", "skipRows": 1, "header": 1, "skipFooter": 1 },
+      "values": [["46", "alpha", "3607"]],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-70",
+      "text": "Report generated 2025-01-01\n売上レポート\nid,name,amt\n84,東京,2497\n95,\"say \"\"hi\"\"\"\n91,東京,-125,1,\n4,alpha,1496;note\n74,\"d, inc\",1938\n79,\"say \"\"hi\"\"\",3134\n25,alpha,\n",
+      "csv": { "delimiter": ",", "skipRows": 2, "comment": ";", "header": 1 },
+      "values": [
+        ["84", "東京", "2497"],
+        ["95", "say \"hi\"", null],
+        ["4", "alpha", "1496"],
+        ["74", "d, inc", "1938"],
+        ["79", "say \"hi\"", "3134"],
+        ["25", "alpha", null]
+      ],
+      "firstBadRow": 6
+    },
+    {
+      "name": "rows-71",
+      "text": "id,name,amt\n85,\"x;y\",91\n1,\"d, inc\",2148;note\n3,東京,3288\n; note\n45,café,698\n34,\"say \"\"hi\"\"\",\n30,alpha,3599,EXTRA,1\n15,café,3361\n",
+      "csv": { "delimiter": ",", "skipRows": 0, "comment": ";", "header": 1 },
+      "values": [
+        ["85", "x;y", "91"],
+        ["1", "d, inc", "2148"],
+        ["3", "東京", "3288"],
+        ["45", "café", "698"],
+        ["34", "say \"hi\"", null],
+        ["15", "café", "3361"]
+      ],
+      "firstBadRow": 8
+    },
+    {
+      "name": "rows-72",
+      "text": "売上レポート\nid,name,amt\n62,\"say \"\"hi\"\"\",2080\n1,売上,\n#\n73,x;y,2374#note\n40,\"say \"\"hi\"\"\",#note\n2,alpha,1524\n7,\"a#b\",-313\n66,\"a#b\",2689#note\n",
+      "csv": { "delimiter": ",", "skipRows": 1, "comment": "#", "header": 1 },
+      "values": [
+        ["62", "say \"hi\"", "2080"],
+        ["1", "売上", null],
+        ["73", "x;y", "2374"],
+        ["40", "say \"hi\"", null],
+        ["2", "alpha", "1524"],
+        ["7", "a#b", "-313"],
+        ["66", "a#b", "2689"]
+      ],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-73",
+      "text": "売上レポート\n売上レポート\nUnits: JPY\nid,name,amt\n39,売上,4671\n",
+      "csv": { "delimiter": ",", "skipRows": 2, "comment": ";", "header": 2 },
+      "values": [["39", "売上", "4671"]],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-74",
+      "text": "Report generated 2025-01-01\nid,name,amt\n70,東京,\n11,\"d, inc\",2993,EXTRA,\n52,東京,1286\n89,\"d, inc\"\n",
+      "csv": { "delimiter": ",", "skipRows": 1, "header": 1 },
+      "values": [
+        ["70", "東京", null],
+        ["52", "東京", "1286"],
+        ["89", "d, inc", null]
+      ],
+      "firstBadRow": 4
+    },
+    {
+      "name": "rows-75",
+      "text": "Report generated 2025-01-01\n売上レポート\nReport generated 2025-01-01\nid\tname\tamt\n88\tcafé\t1923\n74\n; note\n38\talpha\t2846\n95\tcafé\t2629\t\n35\td, inc\n45\t\"say \"\"hi\"\"\"\t4302\n55\talpha\t2159\t\n73\t\"say \"\"hi\"\"\"\t1228\n",
+      "csv": { "delimiter": "\t", "skipRows": 2, "comment": ";", "header": 2 },
+      "values": [
+        ["88", "café", "1923"],
+        ["74", null, null],
+        ["38", "alpha", "2846"],
+        ["35", "d, inc", null],
+        ["45", "say \"hi\"", "4302"],
+        ["73", "say \"hi\"", "1228"]
+      ],
+      "firstBadRow": 9
+    },
+    {
+      "name": "rows-76",
+      "text": "売上レポート\n59,alpha,2121\n65,alpha,3327\n29,\"d, inc\",3074\n6,東京,2136\n14,\"say \"\"hi\"\"\",1110\n47,\"say \"\"hi\"\"\",983\n9,東京,976;note\n; a,b,c,d\n12\n合計\nTotal,,70\n",
+      "csv": { "delimiter": ",", "skipRows": 1, "comment": ";", "skipFooter": 2 },
+      "values": [
+        ["59", "alpha", "2121"],
+        ["65", "alpha", "3327"],
+        ["29", "d, inc", "3074"],
+        ["6", "東京", "2136"],
+        ["14", "say \"hi\"", "1110"],
+        ["47", "say \"hi\"", "983"],
+        ["9", "東京", "976"],
+        ["12", null, null]
+      ],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-77",
+      "text": "売上レポート\n売上レポート\nid,name,amt\n76,\"x;y\",3139\n54,\"say \"\"hi\"\"\",-205,EXTRA\n6,a#b,961\n59,\"x;y\",1735\n; note\n",
+      "csv": { "delimiter": ",", "skipRows": 2, "comment": ";", "header": 1 },
+      "values": [
+        ["76", "x;y", "3139"],
+        ["6", "a#b", "961"],
+        ["59", "x;y", "1735"]
+      ],
+      "firstBadRow": 5
+    },
+    {
+      "name": "rows-78",
+      "text": "id,name,amt\n74,alpha,4827\n;\n5,東京,3768\n",
+      "csv": { "delimiter": ",", "skipRows": 0, "comment": ";", "header": 1 },
+      "values": [
+        ["74", "alpha", "4827"],
+        ["5", "東京", "3768"]
+      ],
+      "firstBadRow": null
+    },
+    {
+      "name": "rows-79",
+      "text": "Report generated 2025-01-01\nid,name,amt\n81,東京,482\n11,alpha,1819\n46,\"say \"\"hi\"\"\",3335\nTotal,,70\nEnd of report\n",
+      "csv": { "delimiter": ",", "skipRows": 0, "comment": ";", "header": 2, "skipFooter": 2 },
+      "values": [
+        ["81", "東京", "482"],
+        ["11", "alpha", "1819"],
+        ["46", "say \"hi\"", "3335"]
+      ],
+      "firstBadRow": null
+    }
+  ]
+}

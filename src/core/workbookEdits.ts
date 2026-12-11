@@ -18,7 +18,13 @@ import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFun
 import { sortedBlocks, sortedWrites, type SortKey } from "./sortEdit";
 import { sortPlan, sortedNotesOn, sortChange } from "./sortPlan";
 import { axisRangeOf } from "./axisRange";
+import { appendGrowth, rowInsertGrowth, type TableGrowth } from "./tableGrowth";
 import { sheetObjectChangePhrase, withSheetObjects, type SheetObjectChange } from "./sheetObjectEdit";
+import { pasteSpillProblem, pastedCells, type PasteSource } from "./pasteValuesEdit";
+import { filteredEngineSheetsOf } from "./filteredEngineSheets";
+import { destinationOf, withBlockMoved, type CellMovePlan } from "./cellMoveEdit";
+import { calculateSheet } from "../engine";
+import { calculateWith } from "../engine/customFunctions";
 import { formulasRewritten, movedArea, movedPlace } from "./axisEditTracking";
 import { indexToColumn } from "../engine/parser";
 import { writtenSheetPrefix } from "../engine/sheetNames";
@@ -273,16 +279,169 @@ function applySort(state: EditState, range: string, keys: SortKey[], edit: numbe
   return [];
 }
 
+/** Sheet `index` of the workbook as the edits have left it, calculated raw and as shown, for a paste of its values. */
+function pasteSourceOf(state: EditState, index: number): PasteSource {
+  const sheets = sheetsOf(state);
+  const engineSheets = filteredEngineSheetsOf(sheets, state.functions);
+  const target = engineSheets[index];
+  const preferDDMMYYYY = target?.preferDDMMYYYY ?? false;
+  const calculate = (skipFormatting: boolean) =>
+    target === undefined
+      ? { data: [], spills: [] }
+      : calculateWith(state.functions, () => calculateSheet(target, engineSheets, { skipFormatting, preferDDMMYYYY }));
+  const raw = calculate(true);
+  return { stored: sheets[index]?.data ?? [], values: raw.data, shown: calculate(false).data, spills: raw.spills ?? [], preferDDMMYYYY };
+}
+
+/** A pasteValues: each formula of `range`, and each cell an answer spills into, replaced by its value (pasteValuesEdit.ts). */
+function applyPasteValues(state: EditState, range: string, edit: number): string[] {
+  const named = areaNamed(state, range);
+  if (typeof named === "string") return [named];
+  const { tracked, area } = named;
+  const source = pasteSourceOf(state, state.sheets.indexOf(tracked));
+  const problem = arrayClearProblem(tracked.sheet.arrayFormulas, area, "paste the whole range or none of it") ?? pasteSpillProblem(source.spills, area);
+  if (problem !== null) return [problem];
+  const pasted = pastedCells(source, area);
+  const writes = pasted.map(({ row, col, cell }) => ({ place: { id: tracked.id, row, col }, asked: { v: cellValueOf(cell) ?? "" }, cellAfter: () => cell }));
+  // Dropped before the writes so they land as values; when a write conflicts the whole call is refused, so none is kept.
+  keepArrayFormulasOutside(tracked.sheet, area);
+  const problems = writePlanned(state, tracked, writes, edit);
+  if (problems.length > 0) return problems;
+  state.changes.push(`pasted values over ${areaName(area, "")}, replacing ${pasted.length} formula or spilled cell(s) with what they calculated to`);
+  return [];
+}
+
+/** Where a move's `to` puts the block of `area`: one cell, or a range of the block's size, by its top-left; else why not. */
+function moveTarget(state: EditState, to: string, area: CellBlock): { tracked: TrackedSheet; top: number; left: number } | string {
+  const named = areaNamed(state, to);
+  if (typeof named === "string") return named;
+  const [height, width] = [named.area.bottom - named.area.top, named.area.right - named.area.left];
+  const fits = (height === 0 && width === 0) || (height === area.bottom - area.top && width === area.right - area.left);
+  if (!fits) return `"${cutText(to)}" is not where the block lands: give the one cell its top-left goes to, such as Archive!E1`;
+  return { tracked: named.tracked, top: named.area.top, left: named.area.left };
+}
+
+const blocksOverlap = (a: CellBlock, b: CellBlock): boolean => a.top <= b.bottom && b.top <= a.bottom && a.left <= b.right && b.left <= a.right;
+
+/** An earlier edit's write or clear on cells a move takes or replaces (`areas`, by sheet id), as a conflict; null when none. */
+function moveConflict(state: EditState, areas: readonly { id: number; area: CellBlock }[], edit: number): string | null {
+  const touches = (id: number, block: CellBlock): boolean => areas.some((taken) => taken.id === id && blocksOverlap(taken.area, block));
+  const hit = [...state.writes.values()].find(({ place }) => touches(place.id, { top: place.row, left: place.col, bottom: place.row, right: place.col }));
+  if (hit !== undefined)
+    return `edits ${hit.edit + 1} and ${edit + 1} conflict: edit ${hit.edit + 1} writes ${cellName(nameOf(state, hit.place.id), hit.place.row, hit.place.col, "")} and edit ${edit + 1} moves over it`;
+  const clear = state.clears.find(({ id, area }) => touches(id, area));
+  return clear === undefined
+    ? null
+    : `edits ${clear.edit + 1} and ${edit + 1} conflict: edit ${clear.edit + 1} clears ${areaName(clear.area, "")} and edit ${edit + 1} moves over it`;
+}
+
+const holdsSomething = (cell: StorableCell | undefined): boolean =>
+  cell !== null && cell !== undefined && (!isBlankStored(cell) || formatOf(cell) !== undefined || styleOf(cell) !== undefined);
+
+/** Records the source cells a move emptied that held something, and are not where the block landed, as cleared. */
+function recordEmptied(state: EditState, plan: CellMovePlan, ids: { from: number; to: number }, sourceBefore: SpreadsheetSheet | undefined): void {
+  const destination = destinationOf(plan);
+  sourceBefore?.data.slice(plan.area.top, plan.area.bottom + 1).forEach((cells, offset) =>
+    cells.slice(plan.area.left, plan.area.right + 1).forEach((cell, colOffset) => {
+      const place = { id: ids.from, row: plan.area.top + offset, col: plan.area.left + colOffset };
+      if (holdsSomething(cell) && !(ids.from === ids.to && insideArea(destination, place))) state.cleared.push(place);
+    }),
+  );
+}
+
+/** Records a move's cells: those it filled at the destination as written, and both rectangles as taken, so a later
+ *  write to a cell it emptied or replaced, blank or not, is a conflict. */
+function recordMove(state: EditState, plan: CellMovePlan, ids: { from: number; to: number }, edit: number): void {
+  const destination = destinationOf(plan);
+  const target = state.sheets.find((tracked) => tracked.id === ids.to)?.sheet;
+  target?.data.slice(destination.top, destination.bottom + 1).forEach((cells, offset) =>
+    cells.slice(destination.left, destination.right + 1).forEach((cell, colOffset) => {
+      const place = { id: ids.to, row: destination.top + offset, col: destination.left + colOffset };
+      if (cell !== null) state.writes.set(placeKey(place), { place, edit });
+    }),
+  );
+  state.clears.push({ id: ids.from, area: { sheet: nameOf(state, ids.from), ...plan.area }, edit });
+  state.clears.push({ id: ids.to, area: { sheet: nameOf(state, ids.to), ...destination }, edit });
+}
+
+/** Each sheet's answers that spill over more than one cell, as the edits have left the workbook. */
+const multiCellSpills = (state: EditState): CellBlock[][] =>
+  calculatedWorkbook(sheetsOf(state), state.functions).spills.map((areas) =>
+    areas.map(({ area }) => area).filter((area) => area.bottom > area.top || area.right > area.left),
+  );
+
+/** A move resolved against the workbook: where the block comes from and lands, and the ids of both sheets. */
+interface MovePlanned {
+  plan: CellMovePlan;
+  ids: { from: number; to: number };
+  sourceName: string;
+  targetName: string;
+}
+
+/** The plan for moving `range` to `to`, or why it names no place. */
+function plannedMove(state: EditState, range: string, to: string): MovePlanned | string {
+  const source = areaNamed(state, range);
+  if (typeof source === "string") return source;
+  const target = moveTarget(state, to, source.area);
+  if (typeof target === "string") return target;
+  const plan = { from: state.sheets.indexOf(source.tracked), area: source.area, to: state.sheets.indexOf(target.tracked), top: target.top, left: target.left };
+  return { plan, ids: { from: source.tracked.id, to: target.tracked.id }, sourceName: areaName(source.area, ""), targetName: target.tracked.sheet.name };
+}
+
+/** A move: the block cut and pasted, every reference to it following (cellMoveEdit.ts). */
+function applyMove(state: EditState, range: string, to: string, edit: number): string[] {
+  const planned = plannedMove(state, range, to);
+  if (typeof planned === "string") return [planned];
+  const { plan, ids } = planned;
+  const taken = [
+    { id: ids.from, area: plan.area },
+    { id: ids.to, area: destinationOf(plan) },
+  ];
+  const conflict = moveConflict(state, taken, edit);
+  if (conflict !== null) return [conflict];
+  const sheets = sheetsOf(state);
+  const after = withBlockMoved(sheets, plan, multiCellSpills(state));
+  if (typeof after === "string") return [after];
+  adopt(state, state.sheets, after);
+  recordEmptied(state, plan, ids, sheets[plan.from]);
+  recordMove(state, plan, ids, edit);
+  state.changes.push(`moved ${planned.sourceName} to ${areaName({ ...destinationOf(plan), sheet: planned.targetName }, "")}`);
+  return [];
+}
+
 /** The row below the last one holding a value, where appended rows start. */
 const rowAfterValues = (sheet: SpreadsheetSheet): number =>
   sheet.data.reduce((after, row, index) => (row.some((cell) => !isBlankStored(cell)) ? index + 1 : after), 0);
+
+/** Puts what a table's growth changes on the tracked sheet (tableGrowth.ts); its fills are not the call's own writes, so a
+ *  later edit may still write those cells. */
+/** The number format and style a filled cell takes from the cell its formula is copied from, where it has none of its own. */
+function dressFrom(source: StorableCell | undefined, target: StorableCell | undefined): CellWrite {
+  const [format, style] = [formatOf(source), styleOf(source)];
+  return {
+    ...(formatOf(target) === undefined && format !== undefined ? { f: format } : {}),
+    ...(styleOf(target) === undefined && style !== undefined ? { s: style } : {}),
+  };
+}
+
+function applyTableGrowth(state: EditState, tracked: TrackedSheet, growth: TableGrowth): void {
+  if (growth.tables !== null) tracked.sheet.tables = growth.tables;
+  growth.fills.forEach(({ row, col, formula, from }) => {
+    const source = tracked.sheet.data[from.row]?.[from.col];
+    const cells = rowReaching(tracked.sheet, row, col);
+    cells[col] = writtenCell(cells[col], { v: formula, ...dressFrom(source, cells[col]) });
+  });
+  state.changes.push(...growth.changes);
+}
 
 function applyAppend(state: EditState, sheetName: string, rows: RowsWrite, edit: number): string[] {
   const tracked = sheetNamed(state, sheetName);
   if (tracked === null) return [`the workbook has no sheet named "${cutText(sheetName)}"`];
   const row = rowAfterValues(tracked.sheet);
   if (!blockOnGrid(row, 0, rows)) return [`the rows appended to "${cutText(sheetName)}" run past Excel's grid`];
-  return writeRows(state, tracked, { row, col: 0 }, rows, edit);
+  const problems = writeRows(state, tracked, { row, col: 0 }, rows, edit);
+  if (problems.length === 0) applyTableGrowth(state, tracked, appendGrowth(sheetsOf(state), state.sheets.indexOf(tracked), row, rows.length));
+  return problems;
 }
 
 /** The earlier write a clear of `area` on sheet `id` by edit `edit` conflicts with, as a sentence, or null. */
@@ -451,6 +610,13 @@ function followAxisChange(state: EditState, id: number, change: SheetAxisChange)
   state.cleared = state.cleared.flatMap((place) => (place.id === id ? (movedPlace(place, change) ?? []) : [place]));
 }
 
+/** Fills the calculated columns of the tables holding rows `change` inserted on sheet `id`, as adopted after the change. */
+function fillInsertedRows(state: EditState, id: number, change: SheetAxisChange): void {
+  const index = state.sheets.findIndex((each) => each.id === id);
+  const current = state.sheets[index];
+  if (current !== undefined) applyTableGrowth(state, current, rowInsertGrowth(sheetsOf(state), index, change.at - 1, change.count));
+}
+
 /** An insertRows, deleteRows, insertColumns or deleteColumns: every reference follows (axisEdit.ts). */
 function applyAxisEdit(state: EditState, op: AxisOp, range: string, edit: number): string[] {
   const read = axisRangeOf(range, AXIS_OPS[op].axis);
@@ -469,6 +635,7 @@ function applyAxisEdit(state: EditState, op: AxisOp, range: string, edit: number
   state.sheetChanges.set(tracked.id, edit);
   const done = `${change.kind === "insert" ? "inserted" : "deleted"} ${change.count} ${change.axis}(s) at ${axisLabel(change)}`;
   state.changes.push(`${done}, rewriting ${formulasRewritten(before, after, change)} formula(s)`);
+  if (change.axis === "row" && change.kind === "insert") fillInsertedRows(state, tracked.id, change);
   return [];
 }
 
@@ -485,6 +652,8 @@ function applyEdit(state: EditState, edit: WorkbookEdit, index: number): string[
     if (edit.op === "renameSheet") return applyRename(state, edit.sheet, edit.name, index);
     if (edit.op === "deleteSheet") return applyDelete(state, edit.sheet, index);
     if (edit.op === "setSheet") return applySetSheet(state, edit.sheet, edit.change, index);
+    if (edit.op === "pasteValues") return applyPasteValues(state, edit.range, index);
+    if (edit.op === "move") return applyMove(state, edit.range, edit.to, index);
     return applyAxisEdit(state, edit.op, edit.range, index);
   })();
   return problems.map((problem) => `${editLabel(edit, index)}: ${problem}`);

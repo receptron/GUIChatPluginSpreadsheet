@@ -7,7 +7,7 @@ import { elementsOf } from "./xmlElements";
 import { plainXmlMarkup } from "./xmlLexical";
 import { BORDER_LINES, BORDER_SIDES, type BorderLine, type CellBorder, type CellStyle } from "./cellStyle";
 import { readColour, type StyleColour } from "./styleColour";
-import { unmetered, type WorkMeter } from "./workMeter";
+import { unmetered, type WorkMeter } from "../engine/workMeter";
 
 /** The most fonts, fills, borders or cell formats read from a file; a cell naming one past them takes no style, and is named. */
 export const MAX_STYLE_ENTRIES = 65_536;
