@@ -96,24 +96,37 @@ function ownSheet(stored: StoredName, sheets: NameSheets): number | null | undef
   return index < 0 ? null : index;
 }
 
-/** The index among `opened` of the first sheet `stored` names before a `!`, or 0. */
+const isSheetToken = (token: FormulaToken | undefined): boolean => token?.kind === "word" || token?.kind === "sheet";
+
+/** A sheet token's name as written, quotes taken off. */
+const sheetText = (token: FormulaToken): string => (token.kind === "sheet" ? token.text.slice(1, -1).replaceAll("''", "'") : token.text);
+
+/** The sheets the token at `index` names when a `!` follows it: both ends of a 3-D span (`First:Last!A1`, quoted or
+ *  not), since a sheet name cannot hold a `:`. */
+function sheetsBefore(tokens: readonly FormulaToken[], index: number): string[] {
+  const token = tokens[index];
+  if (token === undefined || !isSheetToken(token) || !isOther(tokens[index + 1], "!")) return [];
+  const first = tokens[index - 2];
+  const spanned = isOther(tokens[index - 1], ":") && first !== undefined && isSheetToken(first) && !isOther(tokens[index - 3], "!");
+  return [...(spanned ? [sheetText(first)] : []), ...sheetText(token).split(":")];
+}
+
 /** The sheets `stored` names before a `!`, as written. */
 function sheetsNamed(stored: string): string[] {
   const tokens = formulaTokens(stored);
-  return tokens.flatMap((token, index) =>
-    (token.kind === "word" || token.kind === "sheet") && isOther(tokens[index + 1], "!") ? [qualifierAt(tokens, index + 2) ?? ""] : [],
-  );
+  return tokens.flatMap((_, index) => sheetsBefore(tokens, index));
 }
 
 /** Whether `stored` reads a sheet that was not opened (a chart sheet, or one the file does not hold), which the engine cannot answer as Excel did. */
 const readsUnopenedSheet = (stored: string, opened: readonly string[]): boolean =>
   sheetsNamed(stored).some((name) => !opened.some((sheet) => sameName(sheet, name)));
 
+/** The index among `opened` of the first sheet `stored` names before a `!`, or 0. */
 function firstSheetRead(stored: string, opened: readonly string[]): number {
   const tokens = formulaTokens(stored);
-  const sheetAt = tokens.findIndex((token, index) => (token.kind === "word" || token.kind === "sheet") && isOther(tokens[index + 1], "!"));
+  const sheetAt = tokens.findIndex((token, index) => isSheetToken(token) && isOther(tokens[index + 1], "!"));
   const quoted = tokens[sheetAt];
-  const name = quoted?.kind === "sheet" ? quoted.text.slice(1, -1).replaceAll("''", "'") : (quoted?.text ?? "");
+  const name = quoted === undefined ? "" : sheetText(quoted);
   return Math.max(
     0,
     opened.findIndex((sheet) => sameName(sheet, name)),
@@ -152,28 +165,42 @@ function namesWritten(tokens: readonly FormulaToken[], keys: ReadonlySet<string>
   });
 }
 
+/** `stored`'s definition as written (empty when too long to read), and its formula here or why it cannot be read. */
+function writtenDefinition(stored: StoredName): { ref: string; definition: { reason: string } | { formula: string } } {
+  const written = typeof stored.Ref === "string" ? stored.Ref : "";
+  if (written.length > MAX_NAME_DEFINITION_LENGTH) return { ref: "", definition: { reason: LONG_REASON } };
+  return { ref: written, definition: written.trim() === "" ? { reason: "its definition could not be read" } : definitionOf(written) };
+}
+
+/** Why `stored`, on the opened sheet `own` with the definition read, is not kept; null when nothing stops it yet. */
+function candidateReason(
+  stored: StoredName,
+  own: number | null | undefined,
+  read: ReturnType<typeof writtenDefinition>,
+  opened: readonly string[],
+): string | null {
+  if (hasUnreadableSheet(stored)) return "its sheet could not be read";
+  if (own === null) return "its sheet was not opened";
+  if ("reason" in read.definition) return read.definition.reason;
+  return readsUnopenedSheet(read.ref, opened) ? "it reads a sheet that was not opened" : null;
+}
+
 /** `stored` as a candidate: its spec placed on a sheet, with the names `fileNames` (upper-case) its definition reads. */
 function candidateOf(stored: StoredName & { Name: string }, sheets: NameSheets, fileNames: ReadonlySet<string>): Candidate {
   const own = ownSheet(stored, sheets);
-  const written = typeof stored.Ref === "string" ? stored.Ref : "";
-  const tooLong = written.length > MAX_NAME_DEFINITION_LENGTH;
-  const ref = tooLong ? "" : written;
-  const definition = tooLong ? { reason: LONG_REASON } : ref.trim() === "" ? { reason: "its definition could not be read" } : definitionOf(ref);
+  const read = writtenDefinition(stored);
   const comment = typeof stored.Comment === "string" ? { comment: stored.Comment } : {};
   const scope: Pick<DefinedNameSpec, "scope"> = own === undefined ? {} : { scope: "sheet" };
-  const refersTo = "formula" in definition ? definition.formula : `=${ref}`;
-  const reads = namesReadBy(ref, fileNames);
-  const holder = own === undefined ? firstSheetRead(ref, sheets.opened) : own;
-  const reason = hasUnreadableSheet(stored)
-    ? "its sheet could not be read"
-    : own === null
-      ? "its sheet was not opened"
-      : "reason" in definition
-        ? definition.reason
-        : readsUnopenedSheet(ref, sheets.opened)
-          ? "it reads a sheet that was not opened"
-          : null;
-  return { spec: { name: stored.Name, refersTo, ...scope, ...comment }, key: stored.Name.toUpperCase(), holder, reads, reason };
+  const refersTo = "formula" in read.definition ? read.definition.formula : `=${read.ref}`;
+  const holder = own === undefined ? firstSheetRead(read.ref, sheets.opened) : own;
+  const reason = candidateReason(stored, own, read, sheets.opened);
+  return {
+    spec: { name: stored.Name, refersTo, ...scope, ...comment },
+    key: stored.Name.toUpperCase(),
+    holder,
+    reads: namesReadBy(read.ref, fileNames),
+    reason,
+  };
 }
 
 /** Why the engine refuses `candidate`'s spec on its sheet (its spelling, a LAMBDA named as a function), or null. */
@@ -323,6 +350,22 @@ function withinCap(candidates: readonly Candidate[]): void {
     });
 }
 
+/** Each of `entries` as a candidate, marked not kept for its own definition, the engine, or past the cap. */
+function judgedCandidates(
+  entries: readonly (StoredName & { Name: string })[],
+  sheets: NameSheets,
+  fileNames: ReadonlySet<string>,
+  isBuiltIn: (name: string) => boolean,
+): Candidate[] {
+  const candidates = entries.map((entry) => {
+    const candidate = candidateOf(entry, sheets, fileNames);
+    candidate.reason = engineProblem(candidate, sheets.opened, isBuiltIn);
+    return candidate;
+  });
+  withinCap(candidates);
+  return candidates;
+}
+
 /**
  * The names of a workbook, `stored` as SheetJS reads them, as its opened sheets keep them. `sheets` are the workbook's
  * sheets and the opened ones; `isBuiltIn` says whether a name is one of the engine's functions.
@@ -331,12 +374,7 @@ export function importedNames(stored: unknown, sheets: NameSheets, isBuiltIn: (n
   const entries = (Array.isArray(stored) ? stored : []).filter(isStoredName);
   if (entries.length > MAX_XLSX_NAMES_READ) return overflowing(entries, sheets, `the file holds more than ${MAX_XLSX_NAMES_READ} names`);
   const fileNames = new Set(entries.map((entry) => entry.Name.toUpperCase()));
-  const candidates = entries.map((entry) => {
-    const candidate = candidateOf(entry, sheets, fileNames);
-    candidate.reason = engineProblem(candidate, sheets.opened, isBuiltIn);
-    return candidate;
-  });
-  withinCap(candidates);
+  const candidates = judgedCandidates(entries, sheets, fileNames, isBuiltIn);
   const scopes = scopesOf(candidates, sheets.opened);
   withDependentsDropped(candidates, scopes);
   const blocked = blockedSets(scopes);

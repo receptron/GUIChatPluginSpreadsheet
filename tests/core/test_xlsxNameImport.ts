@@ -208,9 +208,20 @@ describe("importedNames: names reading names", () => {
         { Name: "OnChart", Ref: "Chart1!$A$1" },
         { Name: "Quoted", Ref: "SUM('Other Sheet'!$A$1,'Gone Sheet'!$B$2)" },
         { Name: "Fine", Ref: "'Other Sheet'!$A$1+model!$B$1" },
+        { Name: "Span", Ref: "SUM(Missing:Model!$A$1)" },
+        { Name: "QuotedSpan", Ref: "SUM('Gone:Model'!$A$1)" },
+        { Name: "Range", Ref: "SUM(Model!$A$1:Model!$B$2)" },
       ]),
-      { Missing: "it reads a sheet that was not opened", OnChart: "it reads a sheet that was not opened", Quoted: "it reads a sheet that was not opened" },
+      {
+        Missing: "it reads a sheet that was not opened",
+        OnChart: "it reads a sheet that was not opened",
+        Quoted: "it reads a sheet that was not opened",
+        Span: "it reads a sheet that was not opened",
+        QuotedSpan: "it reads a sheet that was not opened",
+      },
     );
+    const spanned = notKept([{ Name: "Both", Ref: "SUM(Model:'Other Sheet'!$A$1)" }]);
+    assert.notEqual(spanned["Both"], "it reads a sheet that was not opened");
   });
 
   it("drops a name calling a name not kept as a function, but not one calling a built-in of the same spelling", () => {
