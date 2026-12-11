@@ -4,11 +4,11 @@
 
 import type { JsonSchemaProperty, ToolDefinition } from "gui-chat-protocol";
 import { MAX_XLSX_MB } from "./xlsxImport";
+import { importLimitsText } from "./importCellBudget";
 import { MAX_RANGE_CELLS } from "./rangeValues";
 import { VALUES_RANGES } from "./rangeValuesNote";
 import { VALUES_CELLS } from "./rangeValuesText";
-import { MAX_XLSX_CELLS } from "./xlsxWorkbook";
-import { MAX_CSV_CELLS, MAX_CSV_MB } from "./csvImport";
+import { MAX_CSV_MB } from "./csvImport";
 import { CSV_DECIMAL_MARKS, CSV_GROUP_SEPARATORS } from "./csvNumbers";
 import { MAX_CSV_NA_VALUES } from "./csvOptions";
 import { DATE_ORDERS } from "./workbookSettings";
@@ -139,7 +139,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
             },
             csv: {
               type: "object",
-              description: `Optional, in place of data: load the sheet's cells from CSV or TSV, e.g. {"file": "artifacts/data/sales.csv"} or {"text": "Region,Sales\\nEast,100\\n"}. Row 1 is the file's first row (its header, if it has one). Quoting follows RFC 4180. A plain number becomes a number and TRUE/FALSE a logical; a date stays its text, which reads as a date; a code with a leading zero (007) or a whole number with more digits than a number keeps exactly (a 20-digit ID) stays text, as does anything else; a field starting with = is a formula, and one starting with an apostrophe before = + - or @ (as spreadsheets guard exported text) is the text after the apostrophe. Formulas on other sheets can read it like any sheet. At most ${MAX_CSV_CELLS.toLocaleString("en-US")} cells are loaded; the reply gives the rows and columns loaded, and says when a file was cut short. A file's encoding is detected (UTF-8, with or without a byte-order mark, UTF-16 by its mark, else Shift_JIS as Japanese Excel saves it) and the reply says which was read. Options as pandas read_csv names them read files from other locales and reports: e.g. {"file": "artifacts/data/uriage.csv", "encoding": "cp932", "decimal": ",", "thousands": ".", "naValues": ["N/A", "-"], "skipRows": 2, "header": 1}.`,
+              description: `Optional, in place of data: load the sheet's cells from CSV or TSV, e.g. {"file": "artifacts/data/sales.csv"} or {"text": "Region,Sales\\nEast,100\\n"}. Row 1 is the file's first row (its header, if it has one). Quoting follows RFC 4180. A plain number becomes a number and TRUE/FALSE a logical; a date stays its text, which reads as a date; a code with a leading zero (007) or a whole number with more digits than a number keeps exactly (a 20-digit ID) stays text, as does anything else; a field starting with = is a formula, and one starting with an apostrophe before = + - or @ (as spreadsheets guard exported text) is the text after the apostrophe. Formulas on other sheets can read it like any sheet. At most ${importLimitsText()} are loaded; the reply gives the rows and columns loaded, and says when a file was cut short. A file's encoding is detected (UTF-8, with or without a byte-order mark, UTF-16 by its mark, else Shift_JIS as Japanese Excel saves it) and the reply says which was read. Options as pandas read_csv names them read files from other locales and reports: e.g. {"file": "artifacts/data/uriage.csv", "encoding": "cp932", "decimal": ",", "thousands": ".", "naValues": ["N/A", "-"], "skipRows": 2, "header": 1}.`,
               properties: {
                 file: {
                   type: "string",
@@ -233,7 +233,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
       },
       xlsx: {
         type: "object",
-        description: `Optional: open an Excel workbook the user gave, e.g. {"file": "artifacts/uploads/budget.xlsx"}, instead of retyping its cells. Every worksheet becomes a sheet, in order and with its name, keeping values, formulas (which recalculate here), number formats, merged cells and the sheet layout (column widths, row heights, hidden rows and columns, frozen panes), both from .xlsx and .xlsm files, and Excel tables (as the sheets' tables, with their structured references); sheets in "sheets" are added after them, so "sheets" may be left out. At most ${MAX_XLSX_CELLS.toLocaleString("en-US")} cells per sheet are loaded. The reply lists the sheets opened and what the file held that was not kept (charts, pivot tables, comments, styles, defined names, formulas reading other workbooks, which keep their saved values).`,
+        description: `Optional: open an Excel workbook the user gave, e.g. {"file": "artifacts/uploads/budget.xlsx"}, instead of retyping its cells. Every worksheet becomes a sheet, in order and with its name, keeping values, formulas (which recalculate here), number formats, merged cells and the sheet layout (column widths, row heights, hidden rows and columns, frozen panes), both from .xlsx and .xlsm files, and Excel tables (as the sheets' tables, with their structured references); sheets in "sheets" are added after them, so "sheets" may be left out. At most ${importLimitsText()} per sheet are loaded. The reply lists the sheets opened and what the file held that was not kept (charts, pivot tables, comments, styles, defined names, formulas reading other workbooks, which keep their saved values).`,
         properties: {
           file: {
             type: "string",
