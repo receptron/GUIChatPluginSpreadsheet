@@ -3,7 +3,8 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { CSV_DELIMITERS, detectDelimiter, parseCsv, type CsvDelimiter } from "../../src/core/csvParse.js";
+import { CSV_DELIMITERS, parseCsv, type CsvDelimiter } from "../../src/core/csvParse.js";
+import { detectTakenDelimiter } from "../../src/core/csvDetect.js";
 import { csvField, csvText } from "../../src/core/csvWrite.js";
 import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
 import { workBudget } from "./workBudget.ts";
@@ -92,7 +93,10 @@ describe("parseCsv on loose and malformed text", () => {
   });
 });
 
-describe("detectDelimiter", () => {
+/** The delimiter detected with no rows skipped and no header given. */
+const detectDelimiter = (text: string): CsvDelimiter => detectTakenDelimiter(text, { skipRows: 0, header: null });
+
+describe("detectTakenDelimiter with no rows skipped", () => {
   it("picks the delimiter that splits the first record most", () => {
     assert.equal(detectDelimiter("a,b,c\n1,2,3"), ",");
     assert.equal(detectDelimiter("a\tb\tc\n"), "\t");

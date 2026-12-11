@@ -1,0 +1,1686 @@
+{
+  "seed": 1575,
+  "pandas": "3.0.5",
+  "cases": [
+    {
+      "text": "\"1|1\"\ta\t\"2.5\tb\"\"1\"\r\n",
+      "skipRows": 2,
+      "header": 2,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "\"a\r\n2.5\"\"1\"\t1,a\t\"a\tb\"\r\n\"a\ta\"|a|b|東京\r\n2.5\t東京\r\n1\t1\r\n\"2.5\r\na;東京\t1\"|東京|x y\r\n1\t\"1\ta\"\r\n",
+      "skipRows": 1,
+      "header": 3,
+      "comment": null,
+      "widths": [1, 2, 1, 1]
+    },
+    {
+      "text": "\"b\t東京,東京\",東京,b\n",
+      "skipRows": 0,
+      "header": 1,
+      "comment": null,
+      "widths": [3, 1, 1, 1]
+    },
+    {
+      "text": "b",
+      "skipRows": 0,
+      "header": 1,
+      "comment": null,
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "2.5|1|x y;2.5\n2.5\n\"a\r\nx y\"|\"1|b\"|\"1\r\nx y;x y\ta\"\n2.5\t2.5\n#x y|x y\n",
+      "skipRows": 3,
+      "header": 1,
+      "comment": "#",
+      "widths": [1, 2, 2, 1]
+    },
+    {
+      "text": "東京;a|\"1\"\"x y\t1,東京\"|x y|1\t1\r\n",
+      "skipRows": 0,
+      "header": 1,
+      "comment": null,
+      "widths": [2, 3, 2, 4]
+    },
+    {
+      "text": "#x y\r\na|b|x y|2.5;a\r\n\"a\"\"b\t2.5\";a;東京;\"a\tb;a|東京\"\r\na\t\"b\"\"x y|東京\"\r\n#x y\r\n",
+      "skipRows": 2,
+      "header": null,
+      "comment": "#",
+      "widths": [1, 2, 4, 2]
+    },
+    {
+      "text": "東京\t2.5|\"1|東京\r\na\"|2.5;2.5\n\"x y\t1,東京\"\n1|a|1",
+      "skipRows": 0,
+      "header": 1,
+      "comment": null,
+      "widths": [1, 2, 1, 3]
+    },
+    {
+      "text": "\"b\ta\r\na,東京\"\t2.5\n\"x y,x y|2.5\ta\"\t\"a|1\"\n\"a\"\"東京\"",
+      "skipRows": 2,
+      "header": 3,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "東京,\"1,東京\"\"x y,x y\"\r\nx y;\"2.5\"\"2.5|1\";x y;b|a\r\n\"1\r\na;b\"\r\n",
+      "skipRows": 0,
+      "header": 3,
+      "comment": null,
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "x y,x y\n\"x y\t2.5\"\n2.5\t\"x y|a|2.5,2.5\"\n\"x y;b,1\"\tb\n",
+      "skipRows": 3,
+      "header": null,
+      "comment": null,
+      "widths": [1, 2, 1, 1]
+    },
+    {
+      "text": "#a\n\"b;東京\"\n",
+      "skipRows": 2,
+      "header": 3,
+      "comment": "#",
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "b,1,x y,2.5\n1,b,x y,\"東京\r\n1\"\n東京;a\n#a",
+      "skipRows": 3,
+      "header": null,
+      "comment": "#",
+      "widths": [0, 1, 2, 1]
+    },
+    {
+      "text": "x y|\"2.5\n2.5\"\"1;x y\"\n",
+      "skipRows": 1,
+      "header": null,
+      "comment": null,
+      "widths": [1, 1, 2, 0]
+    },
+    {
+      "text": "b\nx y\t\"b\tx y\t東京\tb\"\t2.5\t1\n1;東京,2.5;\"x y|b\na;1\";2.5\n\"1\t1\"\na|2.5|\"x y\"\"a\r\n2.5\"\"2.5\"|a\n",
+      "skipRows": 1,
+      "header": 3,
+      "comment": null,
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "2.5|\"2.5,1\r\n東京\"|a|x y\n東京;a,a\nb\t\"1\"\"1|1;東京\"\t\"1\r\n東京\r\nb\t2.5\"\ta\n\"東京,x y,東京\",\"b\r\nx y\tb\"",
+      "skipRows": 3,
+      "header": 3,
+      "comment": null,
+      "widths": [1, 2, 1, 1]
+    },
+    {
+      "text": "x y\t1\tx y|b\t2.5,1\r\n",
+      "skipRows": 3,
+      "header": 1,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "\"x y\"\"b\"\r\n\"1,x y\"|1|\"2.5;a\"\r\n\"東京\tx y\r\n1\"\r\n2.5|東京|a",
+      "skipRows": 0,
+      "header": 1,
+      "comment": null,
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "\"東京\"\"2.5\";1\r\n1,a\r\n2.5|2.5|東京|\"東京\"\"東京\"",
+      "skipRows": 1,
+      "header": null,
+      "comment": null,
+      "widths": [2, 1, 1, 1]
+    },
+    {
+      "text": "a\tx y|2.5\r\na\r\nb;東京;1;東京\r\n",
+      "skipRows": 1,
+      "header": 2,
+      "comment": null,
+      "widths": [1, 1, 4, 1]
+    },
+    {
+      "text": "1\t\"b\r\na\"\t東京\tx y\r\n東京,x y,\"2.5\"\"2.5\"\"b\"\r\n東京,\"x y\na,a\"\"b\",2.5\r\n",
+      "skipRows": 2,
+      "header": 3,
+      "comment": null,
+      "widths": [0, 0, 1, 1]
+    },
+    {
+      "text": "\"x y\nx y\n2.5\";\"東京|x y\";b;a\r\n東京\ta\tx y\r\n\"1\"\"a;1\",\"x y\t2.5\",2.5,\"a;b|東京\nx y\"\r\n\"b|1\t東京|2.5\"|2.5|a\tb\r\n2.5\t2.5\t1",
+      "skipRows": 3,
+      "header": 1,
+      "comment": null,
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "b|2.5|東京|2.5",
+      "skipRows": 1,
+      "header": null,
+      "comment": "#",
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "\"a\"\"a\t東京|2.5\";\"2.5\r\n1|1\r\nx y\";\"x y,2.5\";\"b\nb\"\n2.5\n\"b\r\n1\"\"b\r\n東京\"\t2.5\tb\t\"東京|b\"\nx y,1\n東京,b\t1,a,1\n1,a,\"b\n2.5\",東京\n",
+      "skipRows": 2,
+      "header": 3,
+      "comment": null,
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "b\r\nb;1|\"1\ta\t1\t1\"|x y|x y\r\n\"b\tx y\",\"a;x y\"\r\n1,1\r\nx y\t\"x y\"\"b;x y\nx y\"\r\n",
+      "skipRows": 3,
+      "header": null,
+      "comment": null,
+      "widths": [2, 1, 1, 1]
+    },
+    {
+      "text": "1\n\"2.5\r\nx y\"\n東京\t\"x y,東京\"\"x y\"\t\"b|東京\ta\n東京\"\tx y\n",
+      "skipRows": 1,
+      "header": 2,
+      "comment": null,
+      "widths": [2, 4, 1, 2]
+    },
+    {
+      "text": "\"2.5\n東京\r\n東京\";\"2.5\"\"x y,2.5\"\n1",
+      "skipRows": 1,
+      "header": null,
+      "comment": null,
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "x y\ta\ta\t2.5;2.5\r\n2.5;2.5\r\nb\r\n",
+      "skipRows": 3,
+      "header": null,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "a|1|\"2.5,東京\"\"x y\"\n2.5,\"b\ta\nx y\",\"b,b\nx y\"\"a\",1\n1|\"x y\n1\"\n2.5\n\"東京|東京\"|a|\"1\tx y|a|a\"|東京\n",
+      "skipRows": 0,
+      "header": 3,
+      "comment": null,
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "\"a\t1\r\n1\t東京\"\t1\t\"a\r\n2.5\"\ta\nb\n",
+      "skipRows": 2,
+      "header": null,
+      "comment": null,
+      "widths": [1, 0, 1, 1]
+    },
+    {
+      "text": "b\t2.5\r\n\"b;2.5\nb|b\",1\r\nb,2.5\r\n\"x y\t1,x y\",1,\"1\"\"b\r\n2.5\"\"東京\"\r\n\"b\n東京\",a,2.5\r\n",
+      "skipRows": 1,
+      "header": 1,
+      "comment": null,
+      "widths": [2, 1, 1, 1]
+    },
+    {
+      "text": "1\tb|東京|a,東京|\"b\t1\nb\"\n\"a|b\t東京|b\";b;\"a|東京\";b\n1|b;1;2.5\na|2.5|東京\n",
+      "skipRows": 1,
+      "header": 3,
+      "comment": null,
+      "widths": [1, 1, 3, 3]
+    },
+    {
+      "text": "1|x y\t1\ta|b\n\"1\tb\"\"a;a\"|1\t1|x y;b\n1;b\n",
+      "skipRows": 3,
+      "header": null,
+      "comment": "#",
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "2.5;1\r\nb,b,\"x y\t東京|b\"\r\n2.5\tx y\r\n#1\r\n",
+      "skipRows": 3,
+      "header": 2,
+      "comment": "#",
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "2.5,東京,a\r\n2.5\r\n",
+      "skipRows": 3,
+      "header": 1,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "\"x y\"\"2.5\"\n東京\t東京\t1\t\"b\r\na\"",
+      "skipRows": 1,
+      "header": null,
+      "comment": "#",
+      "widths": [1, 4, 1, 1]
+    },
+    {
+      "text": "東京;\"東京,2.5\"\n",
+      "skipRows": 1,
+      "header": 2,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "2.5\tb\t\"x y\"\"東京\"\r\n\"2.5,a\t1\";東京,東京;x y;x y\r\nx y,\"a;2.5|b\r\n2.5\",2.5,b\r\nb,b\r\n",
+      "skipRows": 1,
+      "header": null,
+      "comment": null,
+      "widths": [2, 1, 4, 1]
+    },
+    {
+      "text": "1|\"a\tb\"\"東京\"|a\na\n\"1;1;x y|1\"\n\"a\nx y\r\na|1\"\n",
+      "skipRows": 3,
+      "header": null,
+      "comment": null,
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "b,x y\n\"1\"\"a,東京\"\n2.5,b|a|\"x y;x y\nx y\t1\"",
+      "skipRows": 2,
+      "header": null,
+      "comment": null,
+      "widths": [2, 1, 2, 3]
+    },
+    {
+      "text": "a|東京\r\n2.5;\"1\ta\nb\";a;1\r\n東京\r\n",
+      "skipRows": 2,
+      "header": 3,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "\"x y;b,2.5\nx y\"\t\"x y\"\"東京\"\ta\ta;1\n\"東京;x y;2.5\n1\"",
+      "skipRows": 2,
+      "header": null,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "2.5\r\na;a\r\n\"a\"\"x y\"\r\n2.5\r\n\"x y\nb\ta|x y\";b;a;2.5\r\n1,b",
+      "skipRows": 2,
+      "header": 3,
+      "comment": null,
+      "widths": [1, 1, 4, 1]
+    },
+    {
+      "text": "b\t1\ta",
+      "skipRows": 0,
+      "header": null,
+      "comment": "#",
+      "widths": [1, 3, 1, 1]
+    },
+    {
+      "text": "1;東京,2.5\ta,x y\n1,2.5\n\"1\t東京,1\nb\"\nx y;1|a|\"x y,1;2.5\"\"a\"\nx y\t1\na|東京|a|2.5\n",
+      "skipRows": 3,
+      "header": 2,
+      "comment": null,
+      "widths": [1, 2, 1, 1]
+    },
+    {
+      "text": "\"東京\"\"2.5;2.5\"\r\n",
+      "skipRows": 2,
+      "header": null,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "x y|\"x y\r\n東京\r\na\"\r\n東京\t\"2.5\r\na\"\r\nx y\t\"b|2.5\"\r\nx y|\"東京\na|2.5\na\"|2.5|1\r\n\"a,x y\r\na,b\"\r\n",
+      "skipRows": 1,
+      "header": null,
+      "comment": null,
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "#2.5\n1",
+      "skipRows": 0,
+      "header": 2,
+      "comment": "#",
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "\"1\nx y\"\"a\nx y\",東京\n\"1\tb\";\"b;東京\r\n東京\"\na\nb;2.5,b,東京,a\n\"a\"\"2.5\n1\na\";東京\n2.5,x y|a|1|2.5\n",
+      "skipRows": 0,
+      "header": 3,
+      "comment": null,
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "\"x y;x y\t東京\"\r\n\"東京,1\nx y\",\"1\"\"2.5;a\na\",x y,a\r\nb;x y;1|東京;1\r\na,2.5,1,a,\"a\"\"b\t東京\nx y\"\r\n\"1,b\nb|b\"|a\r\n",
+      "skipRows": 3,
+      "header": null,
+      "comment": null,
+      "widths": [5, 1, 4, 2]
+    },
+    {
+      "text": "東京\t2.5|x y|b\na\t東京\n\"a\tx y\"\"2.5\"|\"2.5\"\"x y\"\n\"b\n1,b\"\tx y\t\"a|x y;東京|1\"\t2.5\nx y\tx y\n",
+      "skipRows": 1,
+      "header": null,
+      "comment": null,
+      "widths": [1, 2, 1, 1]
+    },
+    {
+      "text": "\"a|x y\"\tb\ta\n",
+      "skipRows": 0,
+      "header": null,
+      "comment": null,
+      "widths": [1, 3, 1, 1]
+    },
+    {
+      "text": "b\nx y;2.5|\"2.5\n1\tx y;2.5\"\na|2.5|東京|\"b,東京,東京,b\"\n東京;\"2.5\n東京\";\"東京\"\"a\";x y\n東京|東京|x y|東京\na\n",
+      "skipRows": 1,
+      "header": 3,
+      "comment": null,
+      "widths": [4, 1, 1, 1]
+    },
+    {
+      "text": "2.5\r\nx y\tx y\t2.5",
+      "skipRows": 3,
+      "header": 1,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "1,x y,1\n",
+      "skipRows": 2,
+      "header": null,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "\"東京\ta|1\";2.5;\"東京;x y\"\"東京\";\"東京\r\n1\tb\"\"a\"\r\nx y\tb\tx y\t\"1;2.5\"\r\n",
+      "skipRows": 2,
+      "header": 1,
+      "comment": null,
+      "widths": [1, 4, 0, 1]
+    },
+    {
+      "text": "x y|x y|2.5\tb\r\n1|a|1|\"b|x y,東京\n東京\"\r\nx y|\"b\ta\t1\ta\"|東京|1\r\n2.5\r\nx y\t\"b\nx y\"\r\n",
+      "skipRows": 2,
+      "header": null,
+      "comment": null,
+      "widths": [1, 1, 1, 4]
+    },
+    {
+      "text": "2.5|x y;2.5;1\tx y\r\nx y\t1",
+      "skipRows": 0,
+      "header": 3,
+      "comment": "#",
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "\"x y\ta;1\";b;1\n2.5;x y,2.5\n#1,a\n",
+      "skipRows": 2,
+      "header": 3,
+      "comment": "#",
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "a\t1|1\r\n\"a;x y|a\"\"a\",a\r\nx y\t\"b\tx y\"",
+      "skipRows": 1,
+      "header": null,
+      "comment": "#",
+      "widths": [2, 1, 1, 1]
+    },
+    {
+      "text": "1\r\n1|2.5\r\n2.5\r\nx y,東京\r\n1|2.5|\"東京\ta\nb\"|1\r\nb,2.5,1,\"1;b\",\"x y;2.5\"\r\n",
+      "skipRows": 3,
+      "header": 2,
+      "comment": null,
+      "widths": [1, 2, 1, 4]
+    },
+    {
+      "text": "東京\r\na|b;a;\"b\t1\";\"b\"\"2.5;東京,x y\"\r\n\"1\t1\"|x y|a\r\na,x y\t\"東京\ta,a\r\n東京\"\t\"x y\"\"a\"\"a\"\r\n",
+      "skipRows": 0,
+      "header": 2,
+      "comment": null,
+      "widths": [2, 2, 4, 2]
+    },
+    {
+      "text": "x y\tx y\ta|x y\n1,x y;東京;a\na\t1,b\t2.5,x y\n\"1,2.5\"\t\"1|1,1\"\tx y\na|2.5,x y|2.5,b\n2.5|東京\n",
+      "skipRows": 0,
+      "header": 3,
+      "comment": null,
+      "widths": [3, 3, 1, 1]
+    },
+    {
+      "text": "2.5\n1\n東京,\"東京\t1\"\n#a\n#1\t2.5\n",
+      "skipRows": 0,
+      "header": 1,
+      "comment": "#",
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "x y\t\"b|b\"\n東京,2.5\nx y\n",
+      "skipRows": 3,
+      "header": null,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "a\tx y\t2.5\r\n\"a;2.5\n東京;x y\";1;a\r\n1|x y\r\n\"a\r\n1\ta\"\r\n東京\t2.5\tb,2.5\t2.5\r\n",
+      "skipRows": 1,
+      "header": null,
+      "comment": null,
+      "widths": [1, 1, 3, 1]
+    },
+    {
+      "text": "東京\t東京\r\nx y\r\na;\"b,b\"\r\n1\t\"x y\"\"東京,b\tx y\"\r\n\"x y,b|b\"|\"2.5,東京,x y\t東京\"|a\r\n",
+      "skipRows": 0,
+      "header": 2,
+      "comment": null,
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "\"2.5\r\n1\tb\"\t東京\t\"b;b\"\t1\n2.5\n\"x y|x y\"|b|1",
+      "skipRows": 1,
+      "header": null,
+      "comment": null,
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "1|\"a|x y\"\n東京\nx y|\"2.5\n2.5\"|a|a|x y\nb\t\"b|a\"\t\"1\n東京\"\t東京\tb\n2.5\ta\tx y\t\"1\"\"1\"\"b\"\n",
+      "skipRows": 2,
+      "header": 3,
+      "comment": "#",
+      "widths": [1, 5, 1, 1]
+    },
+    {
+      "text": "\"x y\r\n2.5\"\"a\";b\r\n東京;東京|a;\"1;b\"",
+      "skipRows": 1,
+      "header": 1,
+      "comment": null,
+      "widths": [1, 1, 3, 2]
+    },
+    {
+      "text": "1|東京|x y\r\n\"a|2.5;2.5\t2.5\"\r\n2.5\t東京\t東京\t\"b,a\n東京\"\r\n東京\r\n2.5;x y,\"2.5\t2.5\",\"東京\nx y\na\",x y\r\n",
+      "skipRows": 0,
+      "header": null,
+      "comment": null,
+      "widths": [1, 1, 1, 3]
+    },
+    {
+      "text": "\"1\t東京;x y|東京\"\r\nb\tb\t1;1\t2.5\tx y\r\n\"b,2.5|東京\"\r\n",
+      "skipRows": 1,
+      "header": null,
+      "comment": null,
+      "widths": [1, 5, 2, 1]
+    },
+    {
+      "text": "x y\t1\n\"x y\tx y\tx y\n1\";a;\"1,x y|b|a\"\n1\t1\n\"東京;東京\"\n",
+      "skipRows": 0,
+      "header": null,
+      "comment": null,
+      "widths": [1, 2, 1, 1]
+    },
+    {
+      "text": "1",
+      "skipRows": 2,
+      "header": 3,
+      "comment": "#",
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "東京;\"2.5\n1\"\"b\"\r\n\"b|東京\"\r\n東京\t東京\t\"a\r\n1\"\"b\"\"a\"\t1\r\nb",
+      "skipRows": 1,
+      "header": null,
+      "comment": "#",
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "\"a\n東京\n東京\"\tx y\t\"x y\r\nx y\"\"東京\"\t\"東京\n2.5;x y\"\"b\"\n\"a\t東京\t1\"\"1\"\tx y\t1\t1\n東京,東京,2.5\nb|a|\"b\r\n2.5|x y\"|\"b\"\"2.5\ta\"\n\"2.5;b,x y\";\"b\"\"a\";a\na|東京|東京\n",
+      "skipRows": 2,
+      "header": 2,
+      "comment": "#",
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "b;\"1,x y\";1;2.5\n\"1\r\na\nx y\r\n2.5\"\t\"b;東京\r\n1;b\"\na,\"2.5,東京\"\"b\",a,\"東京|1\r\n東京\r\na\"\n東京\t\"a\r\na,b\r\n1\"\tx y|x y\n2.5\n",
+      "skipRows": 0,
+      "header": 3,
+      "comment": null,
+      "widths": [1, 1, 2, 1]
+    },
+    {
+      "text": "#東京\r\n\"a\nb\"\r\n2.5,\"b;x y\tb,1\",2.5,1,b\r\n\"東京,a\"|b|x y\ta\r\n\"a\r\n1;2.5;b\"\t東京\ta\r\n",
+      "skipRows": 2,
+      "header": 2,
+      "comment": "#",
+      "widths": [1, 2, 1, 3]
+    },
+    {
+      "text": "\"1\r\nx y\r\n1;a\"\t2.5\ta\r\n2.5;1\r\n\"x y\"\"x y\";\"b\nx y\"\"2.5\na\"\r\nx y|a\r\na;x y\r\n",
+      "skipRows": 1,
+      "header": 2,
+      "comment": null,
+      "widths": [1, 1, 2, 1]
+    },
+    {
+      "text": "\"x y|1\"\nb;1;b;\"2.5\n2.5\"\na|x y|b\na;2.5|2.5,2.5|a\n2.5|\"2.5,a\nb;b\"|\"b\"\"東京\"\n",
+      "skipRows": 2,
+      "header": 2,
+      "comment": null,
+      "widths": [1, 1, 2, 3]
+    },
+    {
+      "text": "b|a\n\"1\nx y,東京,1\"\tb\ta\t\"x y\n2.5,x y\"\nb\na,1,1\na\n",
+      "skipRows": 2,
+      "header": 1,
+      "comment": null,
+      "widths": [2, 1, 1, 1]
+    },
+    {
+      "text": "\"b,2.5\"|1,b|\"b\ta\"\"1\"\n1\tx y\tb\tx y;x y\n東京\t\"1\r\n2.5,東京\"\t1\n2.5\ta;2.5\tx y\n\"x y\r\nb\t2.5;a\",a\n1,b\n",
+      "skipRows": 2,
+      "header": null,
+      "comment": null,
+      "widths": [1, 3, 1, 1]
+    },
+    {
+      "text": "\"b,a\r\n1\"\"2.5\"\r\n1\tb;x y\r\nx y\tx y\r\na;東京;2.5,x y;b\r\na|x y,x y",
+      "skipRows": 3,
+      "header": null,
+      "comment": null,
+      "widths": [2, 1, 4, 1]
+    },
+    {
+      "text": "\"東京;東京\",x y,1;a\n2.5",
+      "skipRows": 2,
+      "header": 1,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "b|\"東京\r\n2.5,b\"",
+      "skipRows": 2,
+      "header": 1,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "\"b;a\";\"1\tb\";\"1\"\"2.5|東京|1\";東京\t東京\n2.5|\"a;b\r\nb\"|東京|a\na|b,東京\n\"a\"\"2.5;b,x y\"|東京|x y\nb\tb\ta",
+      "skipRows": 3,
+      "header": 1,
+      "comment": null,
+      "widths": [2, 1, 1, 3]
+    },
+    {
+      "text": "x y;2.5,b;\"1,a\t2.5\";x y\na;\"東京\na\r\na\r\nx y\";\"b\"\"1\";東京\n#2.5\n2.5\n",
+      "skipRows": 2,
+      "header": null,
+      "comment": "#",
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "a;東京\r\n東京,a,a,東京\r\na,\"a\r\na\"\"東京;x y\",b\r\n",
+      "skipRows": 2,
+      "header": 1,
+      "comment": null,
+      "widths": [3, 1, 1, 1]
+    },
+    {
+      "text": "#a\r\n東京\r\n#b,1\r\n2.5|a|2.5\r\n東京,\"2.5\nb,x y\tb\"",
+      "skipRows": 3,
+      "header": 3,
+      "comment": "#",
+      "widths": [0, 2, 1, 1]
+    },
+    {
+      "text": "東京\t2.5\r\nb\t\"2.5;東京\"\r\n1|b|a|\"b\"\"b|2.5|東京\"\r\nx y;b\ta\r\n",
+      "skipRows": 2,
+      "header": 2,
+      "comment": null,
+      "widths": [1, 2, 2, 1]
+    },
+    {
+      "text": "\"x y|2.5\nx y\"\t\"2.5\ta,x y\n1\"\t\"a\r\nx y\"\na|\"東京\"\"2.5\"\"x y\r\na\"|\"2.5\"\"東京\"",
+      "skipRows": 3,
+      "header": 2,
+      "comment": null,
+      "widths": [1, 0, 1, 0]
+    },
+    {
+      "text": "#a\r\n2.5\r\n#東京\r\n東京\t\"東京;x y,東京\"\t東京;2.5\r\n\"x y|b\"\r\nb,\"a\r\n1;2.5\"\r\n",
+      "skipRows": 0,
+      "header": 2,
+      "comment": "#",
+      "widths": [2, 3, 3, 1]
+    },
+    {
+      "text": "1\tb\t東京\tb\r\na;x y;x y\r\nb,a|a,x y\r\n\"2.5|2.5;1;東京\"\r\n",
+      "skipRows": 1,
+      "header": 3,
+      "comment": null,
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "b|b|x y|\"b\r\n2.5\"\r\nx y\r\n2.5\r\nb\r\n2.5,x y,\"a;x y\"\"東京\"\r\n\"1;x y,東京\"\"x y\"",
+      "skipRows": 3,
+      "header": 2,
+      "comment": null,
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "\"b,1\na,1\"\t\"2.5\nx y\"\t2.5\t\"2.5,a\nb\"\"b\"\r\n1;1;東京,1\r\n\"2.5\r\n1\"\"1\",東京\r\n",
+      "skipRows": 1,
+      "header": 1,
+      "comment": null,
+      "widths": [2, 1, 1, 1]
+    },
+    {
+      "text": "東京\n\"b\r\n1\",東京\n",
+      "skipRows": 2,
+      "header": null,
+      "comment": "#",
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "\"1,x y\r\nb\",東京;東京,\"2.5\nx y\"\"2.5\"\nb\nx y\n\"a\"\"1;a\nb\"\n\"a\"\"a\ta\"|x y\n",
+      "skipRows": 3,
+      "header": 2,
+      "comment": null,
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "\"b\n1\tx y\";\"b,x y\r\nb\r\nb\";1\r\n\"2.5,東京\",2.5",
+      "skipRows": 3,
+      "header": null,
+      "comment": null,
+      "widths": [2, 1, 0, 1]
+    },
+    {
+      "text": "東京;1,b\n\"1|東京\"\"2.5\"|東京|2.5|a\n1\t2.5\n",
+      "skipRows": 2,
+      "header": null,
+      "comment": "#",
+      "widths": [1, 2, 1, 1]
+    },
+    {
+      "text": "\"1\"\"x y\t東京\tx y\"|\"1\"\"東京\"\r\n1\t1\r\n\"2.5;a;x y\",1,x y,a|b\r\n",
+      "skipRows": 1,
+      "header": null,
+      "comment": null,
+      "widths": [1, 2, 1, 1]
+    },
+    {
+      "text": "#東京\r\nx y,\"b\"\"a|1\",2.5\r\n#2.5;2.5\r\n2.5\tx y\r\nb\t\"a\nx y\"\ta\t1",
+      "skipRows": 2,
+      "header": 1,
+      "comment": "#",
+      "widths": [1, 2, 1, 1]
+    },
+    {
+      "text": "東京|b|2.5\r\n\"東京\nb\";x y|東京;\"a|a;a\";x y\r\nx y,\"b\n2.5\r\n2.5;2.5\",\"2.5\t2.5\",b\r\na|a|東京|東京\r\n1\r\n\"a\"\"a\"\tx y\tb\tb\t2.5,2.5\r\n",
+      "skipRows": 3,
+      "header": null,
+      "comment": null,
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "\"a\nx y\"|東京;a|\"b\t東京\r\n1\"\"a\"|\"b;1\"\nb,\"b\"\"a\",b\n1\n",
+      "skipRows": 1,
+      "header": 1,
+      "comment": null,
+      "widths": [1, 1, 2, 1]
+    },
+    {
+      "text": "東京",
+      "skipRows": 0,
+      "header": 2,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "\"2.5,2.5,東京,東京\"\t1\n東京\tx y,a,東京;a",
+      "skipRows": 0,
+      "header": null,
+      "comment": null,
+      "widths": [1, 2, 1, 1]
+    },
+    {
+      "text": "2.5,\"東京\t東京|b\",\"x y,x y\na;2.5\"\n\"b\"\"b;a\",\"a,a,b\",x y\n東京\na;1\t1",
+      "skipRows": 0,
+      "header": null,
+      "comment": null,
+      "widths": [3, 2, 1, 2]
+    },
+    {
+      "text": "\"b\n2.5\t東京\"\n東京\t1\t\"a\n東京\"\"1,b\"\n\"1,東京\r\na\"\"2.5\"|\"b\r\nx y\"\n",
+      "skipRows": 2,
+      "header": 1,
+      "comment": null,
+      "widths": [2, 1, 1, 1]
+    },
+    {
+      "text": "b|2.5;東京|1,1\r\n#b\r\na|2.5",
+      "skipRows": 2,
+      "header": 1,
+      "comment": "#",
+      "widths": [1, 1, 1, 2]
+    },
+    {
+      "text": "\"2.5;1\"\t\"a|x y\nx y\n東京\"\tb\t2.5\r\n2.5\tx y\tb\ta\r\n",
+      "skipRows": 1,
+      "header": null,
+      "comment": null,
+      "widths": [1, 4, 1, 1]
+    },
+    {
+      "text": "\"b\n東京\r\n1\"|東京\r\n#2.5",
+      "skipRows": 3,
+      "header": 3,
+      "comment": "#",
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "x y\tb\r\n\"2.5\r\n2.5\",2.5,2.5\r\nx y\r\n\"b;2.5\"|\"東京,b\r\nx y,1\"|2.5|b\r\n",
+      "skipRows": 0,
+      "header": 1,
+      "comment": null,
+      "widths": [1, 2, 1, 1]
+    },
+    {
+      "text": "\"2.5\n1\"\n東京;1;1\n",
+      "skipRows": 2,
+      "header": 3,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "\"a\na\"\"東京,東京\";東京;1;x y\n",
+      "skipRows": 1,
+      "header": null,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "a,東京,x y,a;1\nb,東京\n1\n\"x y,a|x y,a\"\tx y\t\"a\"\"2.5\"\t1\nx y,1\na\t2.5\t1\t東京\t東京",
+      "skipRows": 0,
+      "header": 1,
+      "comment": null,
+      "widths": [4, 1, 2, 1]
+    },
+    {
+      "text": "\"b|東京\r\nb\"",
+      "skipRows": 2,
+      "header": null,
+      "comment": "#",
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "x y;\"x y;x y\nb\";\"a,東京\ta,x y\";x y\nx y;x y;x y;東京\n#a",
+      "skipRows": 0,
+      "header": 3,
+      "comment": "#",
+      "widths": [1, 1, 0, 1]
+    },
+    {
+      "text": "b;1;\"1\"\"a\"\r\n",
+      "skipRows": 2,
+      "header": null,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "東京|x y,1;東京,a\n東京\n",
+      "skipRows": 0,
+      "header": 3,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "東京\r\n\"b,東京\r\n1|b\",東京,x y\r\n1,\"2.5|2.5;a\",\"2.5;1\tx y\nb\",a\r\n\"a\t2.5;1\"|1|a\r\n東京;1,\"2.5|x y\r\n2.5\"",
+      "skipRows": 2,
+      "header": null,
+      "comment": null,
+      "widths": [4, 2, 3, 2]
+    },
+    {
+      "text": "1\r\n2.5,1,\"a\t1\t東京\t2.5\"\r\n2.5\r\n東京\r\n2.5\t2.5\tb\ta\r\n\"2.5\r\n1|b\",x y\r\n",
+      "skipRows": 3,
+      "header": null,
+      "comment": null,
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "x y,東京,1,\"b\ta\"\r\n\"東京\r\n東京\"\"a\r\n1\"|1|x y|2.5\r\n1,\"x y\"\"b\"\r\nb,東京|2.5|\"2.5\r\n2.5\"\r\n\"x y,東京\t東京\"\t2.5;1\tb\t\"1;1;1\"\"a\"",
+      "skipRows": 1,
+      "header": 1,
+      "comment": null,
+      "widths": [1, 1, 1, 4]
+    },
+    {
+      "text": "1|a\t2.5\na,b,1,b\n東京\nx y\t東京\ta\tx y\t1\na\n",
+      "skipRows": 3,
+      "header": 3,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "\"2.5\nb,東京\"\t\"2.5;2.5\"\"1\"\t1\t\"2.5\"\"x y;2.5\"\"2.5\"\n\"東京\"\"2.5\",2.5,b\n",
+      "skipRows": 2,
+      "header": 3,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "x y\n\"東京\n2.5\";東京;a;\"東京;b\r\n2.5\r\nb\"\n東京|\"1\"\"東京,x y\"\n\"a,2.5\";x y\n",
+      "skipRows": 2,
+      "header": null,
+      "comment": null,
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "\"東京|a|x y,東京\"|\"1\tx y\"|\"東京|東京\"|b\r\n",
+      "skipRows": 0,
+      "header": 3,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "\"a\"\"b\"\"a\"\"東京\";x y;東京\n1,1,\"東京,2.5\r\na|x y\"\n\"2.5\r\nx y\"\t東京\t1\ta\na;2.5;x y;2.5\n\"b,2.5\"\n",
+      "skipRows": 3,
+      "header": null,
+      "comment": null,
+      "widths": [1, 4, 1, 1]
+    },
+    {
+      "text": "\"b\"\"1\"\"b\"\r\nx y|\"a;東京\"\"a\"|\"1\n1,b\r\n2.5\"\r\n",
+      "skipRows": 1,
+      "header": 1,
+      "comment": null,
+      "widths": [1, 1, 2, 3]
+    },
+    {
+      "text": "\"1;b\tb\";東京;a;\"a\n2.5\na\"\n#1|1\n1;a\n1\tb;\"2.5\n2.5,東京\"\"2.5\"\n\"b,東京\"\t\"東京\tb\r\n東京\"\tb\n",
+      "skipRows": 2,
+      "header": 2,
+      "comment": "#",
+      "widths": [1, 1, 2, 1]
+    },
+    {
+      "text": "b\t\"東京\t東京|b\t1\"\r\nb\ta\tb\r\n\"b;b\"\"2.5\nx y\"\t東京\t2.5\ta\r\na,東京",
+      "skipRows": 3,
+      "header": 2,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "\"2.5,1\"\ta\ta\n",
+      "skipRows": 3,
+      "header": null,
+      "comment": "#",
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "東京\r\n東京\tb\t2.5\ta\r\n",
+      "skipRows": 0,
+      "header": null,
+      "comment": null,
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "\"東京\r\na\"|\"1\"\"東京\r\nb\"\n\"2.5|b\n東京\"\t\"a|x y|b\"\"b\"\tb\t2.5\na\n",
+      "skipRows": 1,
+      "header": 3,
+      "comment": null,
+      "widths": [1, 1, 1, 0]
+    },
+    {
+      "text": "1\tb\t\"a|2.5\"\t\"2.5|b\"\r\n#東京\r\n\"b\n2.5\"\t\"1\r\n東京\tx y\t1\"\t\"b|x y,x y|a\"\t2.5\r\n",
+      "skipRows": 1,
+      "header": 1,
+      "comment": "#",
+      "widths": [1, 4, 1, 1]
+    },
+    {
+      "text": "\"1\ta\nx y\",b,2.5\nx y|a",
+      "skipRows": 0,
+      "header": 1,
+      "comment": "#",
+      "widths": [3, 1, 1, 1]
+    },
+    {
+      "text": "東京;1;\"a\r\n1\"\"東京|2.5\"\n#b\n\"b\"\"b,a\"\"a\"\n2.5\n",
+      "skipRows": 2,
+      "header": 1,
+      "comment": "#",
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "b\nb;東京\n",
+      "skipRows": 0,
+      "header": 3,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "\"2.5\r\n2.5\r\nb\r\nx y\";\"a;b\n東京|1\";2.5",
+      "skipRows": 3,
+      "header": 2,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "#1\r\n東京,x y\r\n東京\r\n1\r\na\r\nx y;x y;東京;a\r\n",
+      "skipRows": 3,
+      "header": null,
+      "comment": "#",
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "1\n#東京\n\"東京,x y\t1;東京\";x y;2.5\nb\n1,a,東京,\"b\r\n2.5\"\n",
+      "skipRows": 0,
+      "header": 1,
+      "comment": "#",
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "\"a\tb|東京\nx y\"|\"1|東京|2.5\n1\"\n\"a;a\r\n1;2.5\"|\"東京\"\"1,1;b\"|b\n1;a;b\tx y",
+      "skipRows": 0,
+      "header": null,
+      "comment": null,
+      "widths": [1, 1, 1, 2]
+    },
+    {
+      "text": "東京;\"2.5\tb;b\"\"x y\"\nx y\n",
+      "skipRows": 3,
+      "header": 2,
+      "comment": "#",
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "b,東京,b\r\n",
+      "skipRows": 2,
+      "header": 3,
+      "comment": "#",
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "\"b\n東京\"\r\n\"2.5\"\"a;a\"\"1\";2.5;2.5\r\n",
+      "skipRows": 2,
+      "header": 3,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "2.5\ta,a,\"2.5,1,1,東京\",x y\r\n2.5|a,x y,2.5,\"1\r\n2.5\r\nb\r\na\"\r\n",
+      "skipRows": 3,
+      "header": 3,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "1,b\t2.5\r\n",
+      "skipRows": 2,
+      "header": null,
+      "comment": "#",
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "\"1;x y\";\"1;1\nb\";\"b\r\nb\"\n\"b\"\"a|2.5\r\n1\"\n",
+      "skipRows": 0,
+      "header": 3,
+      "comment": null,
+      "widths": [1, 1, 0, 1]
+    },
+    {
+      "text": "b,1,\"a\n東京\",2.5\r\n\"a\"\"a\ta\"\tb\r\na|b|\"b\"\"a\"\r\n1;a;\"x y|a\na\";b\r\n",
+      "skipRows": 3,
+      "header": 3,
+      "comment": null,
+      "widths": [0, 1, 0, 1]
+    },
+    {
+      "text": "\"東京\tx y\"\ta\ta\tx y\r\n",
+      "skipRows": 2,
+      "header": null,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "#a\n#b\n1;b\t1;東京;\"2.5|2.5\tx y\"\"1\"\n東京\t2.5\t\"a,1\nx y\"\t2.5\nx y,\"1,1\r\nb\",東京\n\"x y\"\"東京\"",
+      "skipRows": 0,
+      "header": 1,
+      "comment": "#",
+      "widths": [1, 3, 4, 2]
+    },
+    {
+      "text": "a\tx y\r\n\"1\"\"a\";2.5;a;2.5\r\n\"a\r\nb;a\"|\"1|a\nb\"\r\n東京|2.5|東京|x y\r\n東京,b\r\n\"b\"\"x y\t1\"\"2.5\";2.5;東京\tx y\r\n",
+      "skipRows": 0,
+      "header": null,
+      "comment": "#",
+      "widths": [1, 2, 1, 1]
+    },
+    {
+      "text": "x y\t\"2.5\r\n1\"\"x y\"\t\"x y\r\n2.5\n東京\nb\"\ta\r\n東京,東京,1,\"2.5|a;x y\",東京\r\n",
+      "skipRows": 3,
+      "header": 3,
+      "comment": null,
+      "widths": [5, 0, 2, 2]
+    },
+    {
+      "text": "#東京",
+      "skipRows": 2,
+      "header": null,
+      "comment": "#",
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "東京,a,\"1\"\"b\"\nx y\t\"2.5,東京\ta\"\n#a\n2.5|x y\ta\n\"x y;b\"\n",
+      "skipRows": 2,
+      "header": 2,
+      "comment": "#",
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "東京|\"2.5|1\"\nb\nb,東京,x y;b\n2.5\tb,a,1\nb,\"1\"\"東京\"\"東京\"",
+      "skipRows": 0,
+      "header": null,
+      "comment": null,
+      "widths": [1, 1, 1, 2]
+    },
+    {
+      "text": "1\t2.5,a\n\"x y\r\nx y\"|2.5|x y|1\nx y,1,x y\nx y,2.5\n\"1\"\"a,1\";\"東京\n2.5\"\"x y\"\n",
+      "skipRows": 3,
+      "header": 3,
+      "comment": null,
+      "widths": [1, 1, 0, 1]
+    },
+    {
+      "text": "1;b\r\n\"b|a\",\"a\tx y|東京\n東京\",x y,a\r\n\"x y\t2.5|1\"\r\n東京|2.5",
+      "skipRows": 3,
+      "header": 3,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "1\t\"1;x y\"\tx y\tb",
+      "skipRows": 0,
+      "header": null,
+      "comment": null,
+      "widths": [1, 4, 2, 1]
+    },
+    {
+      "text": "\"b,2.5;1\"|2.5\n#2.5\n\"b,a,2.5;a\",\"b\"\"1\t1\"\"b\",東京,x y\n\"東京\"\"東京\"\t\"東京\"\"1\n1\"\t2.5\t\"1,東京\"",
+      "skipRows": 3,
+      "header": null,
+      "comment": "#",
+      "widths": [1, 4, 1, 1]
+    },
+    {
+      "text": "\"東京,b\t2.5\"\"b\",b\r\nx y;a;\"東京\"\"1\t2.5,a\"\r\n",
+      "skipRows": 0,
+      "header": 1,
+      "comment": "#",
+      "widths": [2, 1, 1, 1]
+    },
+    {
+      "text": "a,x y,\"b,x y\r\na\tb\"\r\n\"b\tb\"|a|1\r\na,b,\"a\r\n2.5\"\r\n",
+      "skipRows": 3,
+      "header": null,
+      "comment": null,
+      "widths": [0, 1, 1, 1]
+    },
+    {
+      "text": "東京;a,東京;x y;1\r\n東京;1\r\n\"2.5\"\"a\"\t東京,x y",
+      "skipRows": 0,
+      "header": null,
+      "comment": "#",
+      "widths": [2, 1, 4, 1]
+    },
+    {
+      "text": "a\n\"a\n2.5|b\"|x y\tx y|1|東京|東京\n\"x y\"\"東京;x y\ta\"|a|a",
+      "skipRows": 1,
+      "header": 1,
+      "comment": null,
+      "widths": [1, 2, 1, 5]
+    },
+    {
+      "text": "b,x y,\"x y\n2.5\"\n\"a;2.5\",\"x y\n1\"\"2.5\",2.5\n\"東京\n1;東京\",1,a|1\n\"b|x y|b\"\n1\t\"x y\r\nx y,a\"\n",
+      "skipRows": 0,
+      "header": 1,
+      "comment": "#",
+      "widths": [3, 1, 1, 1]
+    },
+    {
+      "text": "2.5\n東京\nx y\n",
+      "skipRows": 3,
+      "header": null,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "\"a\"\"東京\"\n東京\t東京,x y\t\"a\n1\tx y\n2.5\"\n2.5\t東京\n2.5;東京;2.5;東京",
+      "skipRows": 3,
+      "header": 2,
+      "comment": null,
+      "widths": [1, 0, 1, 1]
+    },
+    {
+      "text": "x y|a\r\nb\r\nb|1,1|\"x y;1\"|\"x y\"\"a;x y,1\"\r\n1|b\r\n",
+      "skipRows": 0,
+      "header": null,
+      "comment": null,
+      "widths": [1, 1, 1, 2]
+    },
+    {
+      "text": "1\nx y,\"x y\n東京\",\"東京\r\n1\"\"b|a\",\"a;a;a|a\"\na;b;a;\"東京|b;東京\"\n1,1,1\n",
+      "skipRows": 2,
+      "header": 3,
+      "comment": null,
+      "widths": [0, 1, 4, 2]
+    },
+    {
+      "text": "\"a\ta\n東京\"\r\n\"東京\r\n2.5\"\t東京\t\"a;2.5\"\"2.5\ta\"\tb",
+      "skipRows": 2,
+      "header": 2,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "東京;x y;b;b\n2.5,x y,\"東京\"\"2.5\n2.5\"\n\"x y,x y\"\"1\";\"b\"\"a\";2.5\n東京|x y|2.5",
+      "skipRows": 2,
+      "header": 1,
+      "comment": null,
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "2.5\ta\tb\n2.5,\"2.5\na\"\"b\",\"2.5\r\nb\"\"1\"",
+      "skipRows": 1,
+      "header": 3,
+      "comment": null,
+      "widths": [0, 1, 1, 1]
+    },
+    {
+      "text": "\"x y,x y\r\nb;b\";1;東京;b\r\n1\t2.5\r\nb\r\n",
+      "skipRows": 3,
+      "header": null,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "#1;1",
+      "skipRows": 0,
+      "header": null,
+      "comment": "#",
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "x y|\"x y;2.5\"\"a\"\r\n\"2.5\n東京\tb\";東京;1",
+      "skipRows": 2,
+      "header": null,
+      "comment": "#",
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "\"1\r\nx y\"\t\"x y;x y\"\tb\tx y\n#1;x y\n\"1,a\t2.5,1\",b\n\"東京,x y\"\t1\t\"1\t2.5;2.5\"\"1\"\n",
+      "skipRows": 3,
+      "header": null,
+      "comment": "#",
+      "widths": [1, 3, 2, 1]
+    },
+    {
+      "text": "東京,1\nb|b;1\n東京;2.5\n\"1\t1\",x y|b,\"東京;a\"\"a\na\",x y\n\"b\"\"b\"\n\"a,x y\n2.5;東京\"|1|\"a,2.5\"\n",
+      "skipRows": 0,
+      "header": 2,
+      "comment": null,
+      "widths": [1, 1, 2, 2]
+    },
+    {
+      "text": "\"東京\"\"x y\"\na\tx y\t\"東京;x y\n東京\n1\"\tb\n",
+      "skipRows": 3,
+      "header": 1,
+      "comment": null,
+      "widths": [1, 0, 1, 1]
+    },
+    {
+      "text": "1\t\"a\tb\"\"1,a\"\t\"b;a\tx y\"\n\"1\"\"1\"\t\"x y,東京;x y,1\"\ta\n\"2.5\tb|b\n1\"|b|\"b\tx y;2.5\"|\"1\r\nx y|b\"\n",
+      "skipRows": 0,
+      "header": null,
+      "comment": null,
+      "widths": [2, 3, 2, 1]
+    },
+    {
+      "text": "\"東京;x y|1|b\",1\n#a\n2.5\n\"a,a\tb\t東京\";\"東京\"\"a\";\"1\n1\"\n東京|a|東京,1\n\"1\n1\t東京\"\ta",
+      "skipRows": 2,
+      "header": null,
+      "comment": "#",
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "\"東京\t東京\";\"東京|2.5,x y\";a;\"a|b\"\r\n東京,b\r\n\"2.5;1\"\"2.5\",2.5|a\r\n1\r\nx y;x y,2.5\r\n",
+      "skipRows": 0,
+      "header": 1,
+      "comment": null,
+      "widths": [2, 1, 4, 3]
+    },
+    {
+      "text": "b\tx y\n\"b;a\t東京\"\n2.5,a,\"b\n2.5\"\n\"x y\t東京\"\"1\r\nb\",b,\"x y;1\"\"a\",x y",
+      "skipRows": 2,
+      "header": null,
+      "comment": null,
+      "widths": [3, 1, 1, 1]
+    },
+    {
+      "text": "\"x y,東京\n2.5\r\n東京\",\"x y\n2.5\"\"1\"\"2.5\",x y\r\n\"東京|2.5\";1;1;x y\r\n\"1\r\nb;東京\";a;\"東京\tx y\"\"1\"\"2.5\"\r\na|x y\t東京\r\nb\r\n",
+      "skipRows": 1,
+      "header": 1,
+      "comment": null,
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "2.5|b\n1\n",
+      "skipRows": 3,
+      "header": 1,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "2.5,2.5|1,\"2.5\r\nb;2.5\"\n2.5\n\"東京\r\na|b\",2.5,b\nx y;1\nx y,b\n",
+      "skipRows": 0,
+      "header": 3,
+      "comment": null,
+      "widths": [3, 1, 1, 1]
+    },
+    {
+      "text": "2.5|x y\na;\"x y\r\na\t2.5\na\"\n",
+      "skipRows": 1,
+      "header": null,
+      "comment": null,
+      "widths": [1, 1, 2, 1]
+    },
+    {
+      "text": "a;a;\"a\ta\";\"1|2.5;1\tb\"\r\n\"2.5|b\",2.5,\"2.5;b\n1\t2.5\"\r\nx y\tx y\r\n",
+      "skipRows": 1,
+      "header": 1,
+      "comment": null,
+      "widths": [3, 1, 2, 1]
+    },
+    {
+      "text": "#2.5\n",
+      "skipRows": 0,
+      "header": null,
+      "comment": "#",
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "x y\t2.5\nx y,a,x y,東京,\"東京\t1|東京\r\nx y\"\nb;\"b\"\"x y\";b;\"2.5;2.5\"\"a\"\n東京|b\n東京\n",
+      "skipRows": 1,
+      "header": null,
+      "comment": null,
+      "widths": [5, 2, 1, 2]
+    },
+    {
+      "text": "2.5;東京;x y\n#1\n東京|1|東京\n#x y",
+      "skipRows": 3,
+      "header": 1,
+      "comment": "#",
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "b,b\n東京\t1;\"2.5\n1\"\"1\tx y\";1,x y\nx y,1,\"x y|x y\t2.5\"\n\"a\r\na\"\tb\n東京;\"2.5,a|a\n1\";\"1\nx y|a;a\"\n\"東京|b\",\"2.5\r\n2.5\",\"2.5|x y|a\",1\n",
+      "skipRows": 2,
+      "header": null,
+      "comment": null,
+      "widths": [2, 2, 1, 1]
+    },
+    {
+      "text": "東京|\"1\t2.5\"\"a\r\nx y\"|\"a;2.5\n東京\"|\"2.5;2.5\"\n#1\n\"b\tx y\r\na\tx y\",東京,2.5,\"b\r\n1\ta,東京\"\nb",
+      "skipRows": 3,
+      "header": 3,
+      "comment": "#",
+      "widths": [0, 1, 1, 0]
+    },
+    {
+      "text": "#a\r\n",
+      "skipRows": 3,
+      "header": null,
+      "comment": "#",
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "x y",
+      "skipRows": 3,
+      "header": null,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "\"a,b\",2.5,b,\"2.5\"\"2.5|x y|1\"\n",
+      "skipRows": 1,
+      "header": 1,
+      "comment": "#",
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "#x y\n東京|1\n\"2.5|x y;東京\"\t東京\t東京\tx y\n2.5|東京|a\n\"x y\"\"a\"|\"東京\"\"b\"|\"b,1\ta\"|\"x y\r\nx y\"\n",
+      "skipRows": 1,
+      "header": null,
+      "comment": "#",
+      "widths": [1, 1, 1, 2]
+    },
+    {
+      "text": "1|\"a\"\"東京\nb,東京\"\r\n2.5\r\n\"a,x y\r\n1\",x y\r\n#1;1\r\n",
+      "skipRows": 3,
+      "header": null,
+      "comment": "#",
+      "widths": [2, 1, 1, 0]
+    },
+    {
+      "text": "2.5;\"b;1,東京\tx y\";2.5;a\r\nx y\tx y\t\"a\"\"1\"\t\"b\n2.5,1\"\r\nb\r\n\"東京\"\"b;b\";x y;2.5\r\n\"b,x y\"\tx y\r\nb;東京;2.5",
+      "skipRows": 3,
+      "header": 3,
+      "comment": null,
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "1\t\"a,東京\"\r\nx y;1;2.5\r\n\"東京,東京|x y\n1\"|2.5|\"b\r\nx y\"\r\n2.5,b\t2.5,a,a\r\n\"b\nx y\"|1|2.5,東京|1",
+      "skipRows": 2,
+      "header": 2,
+      "comment": null,
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "b;東京\n\"a\ta\";b;a\n2.5;a;2.5;\"b\r\nb|a\r\nx y\"\na\t東京|x y\ta\nx y|x y\n#東京\n",
+      "skipRows": 1,
+      "header": 2,
+      "comment": "#",
+      "widths": [1, 1, 4, 1]
+    },
+    {
+      "text": "\"b\n1\r\n2.5\",x y,東京,2.5\r\n\"a\na\r\nx y\",東京,東京,\"1\"\"1|a\"\r\n\"x y\"\"2.5\t2.5\"\t2.5\r\n1\t\"2.5,2.5\t2.5\"\ta",
+      "skipRows": 2,
+      "header": 3,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "a\r\n1\t2.5\tx y",
+      "skipRows": 2,
+      "header": 3,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "1\r\n2.5|1|1\r\n1;東京\t\"a;東京\t2.5\"\t2.5\t2.5\r\n\"b,2.5;1\"\r\na\t2.5\t\"2.5\nb\r\n2.5\"\t\"x y,x y\"\r\n",
+      "skipRows": 2,
+      "header": 1,
+      "comment": null,
+      "widths": [1, 4, 3, 1]
+    },
+    {
+      "text": "1\tb\n1,\"2.5,x y\"\n",
+      "skipRows": 1,
+      "header": 3,
+      "comment": "#",
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "2.5;a;a\r\nx y|\"a\t2.5,b\"|東京|東京\r\nb\t2.5;東京\r\n\"東京;x y\";1;東京\r\n\"1\"\"x y\r\na\";\"東京\"\"東京\t1\"",
+      "skipRows": 0,
+      "header": 2,
+      "comment": null,
+      "widths": [2, 2, 1, 4]
+    },
+    {
+      "text": "2.5;\"1\t2.5\"\n1,x y,1,b|b\nx y\ta\nx y|東京\nx y|1|\"1\"\"b\r\nx y|1\"\na;\"a\t2.5\n1\"\n",
+      "skipRows": 1,
+      "header": 2,
+      "comment": null,
+      "widths": [1, 2, 1, 1]
+    },
+    {
+      "text": "東京\tx y\t\"x y\tb\"\"2.5\"\r\n1|1\t\"x y\tx y\n2.5\r\n1\"\t\"x y;a\"\ta\r\na|a|b\r\nb|b\tx y\r\n#東京;2.5\r\n#x y\r\n",
+      "skipRows": 0,
+      "header": 3,
+      "comment": "#",
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "x y,2.5,東京,b\r\n\"b\n1\n1|東京\";\"a|1\r\nb\r\nx y\";\"1|2.5\";x y\r\nb;x y\tx y\r\n1\tb\r\n",
+      "skipRows": 2,
+      "header": null,
+      "comment": null,
+      "widths": [1, 1, 2, 1]
+    },
+    {
+      "text": "1\t東京\t2.5\r\n",
+      "skipRows": 3,
+      "header": 3,
+      "comment": "#",
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "x y|a|x y,2.5\r\n2.5|2.5",
+      "skipRows": 0,
+      "header": 3,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "b\r\n1|a,a|1|a\r\n",
+      "skipRows": 0,
+      "header": null,
+      "comment": null,
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "1\t東京,b\r\n\"a\t東京\t1,2.5\"\tx y|a\t1\r\n東京,x y;東京|a\r\n1\tb;2.5\r\n\"1\n1\"\"2.5\r\na\"|東京\r\n東京\r\n",
+      "skipRows": 1,
+      "header": null,
+      "comment": null,
+      "widths": [1, 3, 1, 2]
+    },
+    {
+      "text": "東京\r\n1|\"b\n1\"|\"東京|2.5\"|a\r\na|\"2.5,x y,1\"|1|\"b,a,b\"\r\n",
+      "skipRows": 3,
+      "header": null,
+      "comment": null,
+      "widths": [5, 1, 1, 0]
+    },
+    {
+      "text": "2.5,東京",
+      "skipRows": 1,
+      "header": 2,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "\"1\t東京\"|a|2.5,東京|1\n",
+      "skipRows": 3,
+      "header": null,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "\"1\n2.5\na\";1;\"b\n東京\";x y,1\r\na|東京|b|a\r\nx y\t東京\r\n2.5;\"a\t1,x y|b\";\"a,1\r\n1\nx y\";東京\r\n\"1\"\"a\nx y\"\r\n",
+      "skipRows": 2,
+      "header": 2,
+      "comment": null,
+      "widths": [1, 2, 4, 1]
+    },
+    {
+      "text": "x y|\"東京\"\"b\n2.5\"|\"東京\n東京\"\"東京\"\nx y\tx y\ta\t1;東京",
+      "skipRows": 0,
+      "header": 2,
+      "comment": null,
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "\"東京|b\";b\t2.5;2.5|b;\"東京|x y,a\n2.5\"\r\n東京,\"b\nb\"\"b\"\"1\"\r\n",
+      "skipRows": 0,
+      "header": null,
+      "comment": null,
+      "widths": [2, 2, 4, 3]
+    },
+    {
+      "text": "2.5\r\n2.5|1|x y|\"b\ta;x y\r\na\"|a\r\na|1\r\nb,1\r\n東京\r\n1\t\"a\nb\"\r\n",
+      "skipRows": 3,
+      "header": null,
+      "comment": null,
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "\"1\ta\r\n1\tx y\",a,\"b\"\"b\"\n",
+      "skipRows": 2,
+      "header": null,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "#b;b\r\n#東京\r\nb\t東京\r\n2.5;a\r\n2.5,2.5;\"1\n2.5\";b\r\n",
+      "skipRows": 1,
+      "header": null,
+      "comment": "#",
+      "widths": [1, 2, 1, 1]
+    },
+    {
+      "text": "2.5\t2.5\nx y\t\"b\"\"1,x y\"\n",
+      "skipRows": 0,
+      "header": null,
+      "comment": "#",
+      "widths": [1, 2, 1, 1]
+    },
+    {
+      "text": "1;\"a\n2.5\"\"1\";b;2.5;2.5\r\n2.5;1;\"x y\r\n東京\"\"a\"\r\n2.5\t1",
+      "skipRows": 2,
+      "header": 3,
+      "comment": null,
+      "widths": [1, 2, 0, 1]
+    },
+    {
+      "text": "東京|2.5\r\nb;a,b,x y\r\n1|\"b\"\"2.5|2.5\"|\"2.5\r\n1|a,a\"\r\n東京\t東京,a\tx y\r\nx y\ta\t\"a\"\"東京\"\r\n2.5,x y,a",
+      "skipRows": 3,
+      "header": null,
+      "comment": null,
+      "widths": [2, 1, 1, 1]
+    },
+    {
+      "text": "b\r\nb;東京",
+      "skipRows": 0,
+      "header": 1,
+      "comment": "#",
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "東京,b|a,東京\r\nx y,a,\"a\"\"a\"\"2.5\"\r\n\"x y;x y\t2.5\r\nb\"\t\"1\t1|東京\nb\"\t\"x y,a\nb;東京\"\t2.5\r\n\"b\r\na,b\nx y\"\tb",
+      "skipRows": 2,
+      "header": 2,
+      "comment": null,
+      "widths": [2, 2, 1, 1]
+    },
+    {
+      "text": "\"b;a\";a;x y\nx y;x y,東京;1\n\"b;東京\"\"2.5\"|x y|\"a,1\"\n",
+      "skipRows": 3,
+      "header": null,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "a\t\"b;1\"\t\"2.5|1\"\r\n",
+      "skipRows": 1,
+      "header": 3,
+      "comment": "#",
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "1\na,a\n\"x y\t東京\",\"2.5\n2.5\r\n東京\r\n2.5\"\n",
+      "skipRows": 2,
+      "header": 2,
+      "comment": null,
+      "widths": [0, 1, 1, 1]
+    },
+    {
+      "text": "b|x y|a|1|b\r\n\"a\r\n2.5\"\"a\"\t1\tb;1\t2.5\r\n2.5,\"1,b\"\"b\r\nb\",b\r\nx y\r\nb|\"2.5;東京\"",
+      "skipRows": 0,
+      "header": 3,
+      "comment": null,
+      "widths": [3, 1, 1, 1]
+    },
+    {
+      "text": "\"a|a\n2.5\"\nx y|b\t1|\"a;2.5,1\"\nb,2.5,1,b,1\nb|b|\"東京\na\"\"2.5\r\n1\"\n",
+      "skipRows": 3,
+      "header": null,
+      "comment": null,
+      "widths": [1, 1, 1, 3]
+    },
+    {
+      "text": "x y|a|1;1\r\n",
+      "skipRows": 3,
+      "header": 2,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "\"東京\nx y\"\t1\t1\tb\r\nx y\t東京\t\"1\n東京\"\r\n\"2.5;東京\"\r\n",
+      "skipRows": 2,
+      "header": 2,
+      "comment": null,
+      "widths": [1, 0, 1, 1]
+    },
+    {
+      "text": "\"1\r\nb\"\"b|x y\"\t1\r\n1\t1\tb\t2.5\r\n\"1,東京,x y\";b;b;東京;2.5\r\n",
+      "skipRows": 3,
+      "header": 2,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "\"1;a\"|b,東京|x y|\"x y\n2.5\"",
+      "skipRows": 0,
+      "header": 1,
+      "comment": "#",
+      "widths": [2, 1, 1, 4]
+    },
+    {
+      "text": "\"x y\"\"x y;x y,2.5\",a,\"東京|1|2.5;a\"\n1|東京;東京\t東京;1\n",
+      "skipRows": 0,
+      "header": null,
+      "comment": null,
+      "widths": [3, 1, 2, 3]
+    },
+    {
+      "text": "1\r\n1\t1\t\"a\"\"b\"\r\n2.5,1|b,\"a\n東京\"\r\n\"a;b\r\nb\",a,\"東京\tb\n1\",1\r\n#2.5\r\n\"東京;a\"\"東京\"\r\n",
+      "skipRows": 0,
+      "header": null,
+      "comment": "#",
+      "widths": [1, 1, 1, 1]
+    },
+    {
+      "text": "x y,1\tx y\n\"b\"\"東京\t2.5\"\t1,x y\t1\t1",
+      "skipRows": 1,
+      "header": 3,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "\"a\"\"1\"\n",
+      "skipRows": 2,
+      "header": null,
+      "comment": "#",
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "\"b\r\n1\"\"a\";b\na\n",
+      "skipRows": 0,
+      "header": 3,
+      "comment": null,
+      "widths": [0, 0, 0, 0]
+    },
+    {
+      "text": "b\r\n\"x y|b\",東京,東京\r\na;\"x y|東京\"\"b\";b\r\n",
+      "skipRows": 0,
+      "header": 2,
+      "comment": null,
+      "widths": [3, 1, 1, 1]
+    },
+    {
+      "text": "a|1|1\na,a,x y\n2.5\na\tb\t東京\nb",
+      "skipRows": 0,
+      "header": 1,
+      "comment": null,
+      "widths": [1, 1, 1, 3]
+    }
+  ]
+}

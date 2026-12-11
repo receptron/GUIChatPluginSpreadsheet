@@ -101,24 +101,3 @@ export function csvOptionsOf(csv: Record<string, unknown>, fallback: CsvNumberFo
     skipFooter: countOf(csv["skipFooter"], "skipFooter", 0) ?? 0,
   };
 }
-
-const LINE_END = /\r\n|\r|\n/g;
-const BOM = "\uFEFF";
-
-type RowsOptions = Pick<CsvOptions, "skipRows" | "header"> & Partial<Pick<CsvOptions, "comment">>;
-
-/** The text from the first row a sheet takes, counting lines, to detect the delimiter on that row rather than on a
- *  title above it: `skipRows` lines, then the comment lines and the rows above the header. */
-export function textFromFirstRowTaken(text: string, { skipRows, header, comment = null }: RowsOptions): string {
-  const lineEnd = new RegExp(LINE_END.source, "g");
-  const nextLine = (): boolean => lineEnd.exec(text) !== null;
-  const lineStart = (): number => (lineEnd.lastIndex === 0 && text.startsWith(BOM) ? BOM.length : lineEnd.lastIndex);
-  const atComment = (): boolean => comment !== null && text.startsWith(comment, lineStart());
-  if (!Array.from({ length: skipRows }).every(nextLine)) return "";
-  let aboveHeader = (header ?? 1) - 1;
-  while (atComment() || aboveHeader > 0) {
-    if (!atComment()) aboveHeader -= 1;
-    if (!nextLine()) return "";
-  }
-  return text.slice(lineEnd.lastIndex);
-}
