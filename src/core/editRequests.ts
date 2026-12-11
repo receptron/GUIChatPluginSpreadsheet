@@ -33,6 +33,7 @@ export type WorkbookEdit =
   | { op: "deleteSheet"; sheet: string }
   | { op: "setSheet"; sheet: string; change: SheetObjectChange }
   | { op: "pasteValues"; range: string }
+  | { op: "move"; range: string; to: string }
   | { op: AxisOp; range: string };
 
 /** The ops that insert or delete rows or columns, each with the axis and kind of change it makes. */
@@ -62,6 +63,7 @@ const OP_SHAPES: Readonly<Record<EditOp, OpShape>> = {
   clear: { texts: ["range"], rows: "none" },
   fill: { texts: ["from", "range"], rows: "none" },
   pasteValues: { texts: ["range"], rows: "none" },
+  move: { texts: ["range", "to"], rows: "none" },
   sort: { texts: ["range"], rows: "none", others: ["by"] },
   appendRows: { texts: ["sheet"], rows: "required" },
   addSheet: { texts: ["name"], rows: "optional" },
@@ -156,6 +158,7 @@ function editOf(op: EditOp, entry: Record<string, unknown>): WorkbookEdit | stri
   if (op === "setRows") return { op, cell: text(entry, "cell"), rows: rowsIn(entry) };
   if (op === "clear" || op === "pasteValues" || isAxisOp(op)) return { op, range: text(entry, "range") };
   if (op === "fill") return { op, from: text(entry, "from"), range: text(entry, "range") };
+  if (op === "move") return { op, range: text(entry, "range"), to: text(entry, "to") };
   if (op === "sort") {
     const by = sortKeysOf(entry["by"]);
     return typeof by === "string" ? by : { op, range: text(entry, "range"), by };

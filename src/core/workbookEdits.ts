@@ -21,6 +21,7 @@ import { axisRangeOf } from "./axisRange";
 import { sheetObjectChangePhrase, withSheetObjects, type SheetObjectChange } from "./sheetObjectEdit";
 import { pasteSpillProblem, pastedCells, type PasteSource } from "./pasteValuesEdit";
 import { filteredEngineSheetsOf } from "./filteredEngineSheets";
+import { destinationOf, withBlockMoved, type CellMovePlan } from "./cellMoveEdit";
 import { calculateSheet } from "../engine";
 import { calculateWith } from "../engine/customFunctions";
 import { formulasRewritten, movedArea, movedPlace } from "./axisEditTracking";
@@ -309,6 +310,68 @@ function applyPasteValues(state: EditState, range: string, edit: number): string
   return [];
 }
 
+/** Where a move's `to` puts the block of `area`: one cell, or a range of the block's size, by its top-left; else why not. */
+function moveTarget(state: EditState, to: string, area: CellBlock): { tracked: TrackedSheet; top: number; left: number } | string {
+  const named = areaNamed(state, to);
+  if (typeof named === "string") return named;
+  const [height, width] = [named.area.bottom - named.area.top, named.area.right - named.area.left];
+  const fits = (height === 0 && width === 0) || (height === area.bottom - area.top && width === area.right - area.left);
+  if (!fits) return `"${cutText(to)}" is not where the block lands: give the one cell its top-left goes to, such as Archive!E1`;
+  return { tracked: named.tracked, top: named.area.top, left: named.area.left };
+}
+
+const blocksOverlap = (a: CellBlock, b: CellBlock): boolean => a.top <= b.bottom && b.top <= a.bottom && a.left <= b.right && b.left <= a.right;
+
+/** An earlier edit's write or clear on cells a move takes or replaces (`areas`, by sheet id), as a conflict; null when none. */
+function moveConflict(state: EditState, areas: readonly { id: number; area: CellBlock }[], edit: number): string | null {
+  const touches = (id: number, block: CellBlock): boolean => areas.some((taken) => taken.id === id && blocksOverlap(taken.area, block));
+  const hit = [...state.writes.values()].find(({ place }) => touches(place.id, { top: place.row, left: place.col, bottom: place.row, right: place.col }));
+  if (hit !== undefined)
+    return `edits ${hit.edit + 1} and ${edit + 1} conflict: edit ${hit.edit + 1} writes ${cellName(nameOf(state, hit.place.id), hit.place.row, hit.place.col, "")} and edit ${edit + 1} moves over it`;
+  const clear = state.clears.find(({ id, area }) => touches(id, area));
+  return clear === undefined
+    ? null
+    : `edits ${clear.edit + 1} and ${edit + 1} conflict: edit ${clear.edit + 1} clears ${areaName(clear.area, "")} and edit ${edit + 1} moves over it`;
+}
+
+/** Records a move's cells: those it filled at the destination as written, the source as cleared. */
+function recordMove(state: EditState, plan: CellMovePlan, ids: { from: number; to: number }, edit: number): void {
+  const destination = destinationOf(plan);
+  const target = state.sheets.find((tracked) => tracked.id === ids.to)?.sheet;
+  target?.data.slice(destination.top, destination.bottom + 1).forEach((cells, offset) =>
+    cells.slice(destination.left, destination.right + 1).forEach((cell, colOffset) => {
+      const place = { id: ids.to, row: destination.top + offset, col: destination.left + colOffset };
+      if (cell !== null) state.writes.set(placeKey(place), { place, edit });
+    }),
+  );
+  state.clears.push({ id: ids.from, area: { sheet: nameOf(state, ids.from), ...plan.area }, edit });
+}
+
+/** A move: the block cut and pasted, every reference to it following (cellMoveEdit.ts). */
+function applyMove(state: EditState, range: string, to: string, edit: number): string[] {
+  const source = areaNamed(state, range);
+  if (typeof source === "string") return [source];
+  const target = moveTarget(state, to, source.area);
+  if (typeof target === "string") return [target];
+  const sheets = sheetsOf(state);
+  const plan = { from: state.sheets.indexOf(source.tracked), area: source.area, to: state.sheets.indexOf(target.tracked), top: target.top, left: target.left };
+  const taken = [
+    { id: source.tracked.id, area: source.area },
+    { id: target.tracked.id, area: destinationOf(plan) },
+  ];
+  const conflict = moveConflict(state, taken, edit);
+  if (conflict !== null) return [conflict];
+  const spills = calculatedWorkbook(sheets, state.functions).spills.map((areas) =>
+    areas.map(({ area }) => area).filter((area) => area.bottom > area.top || area.right > area.left),
+  );
+  const after = withBlockMoved(sheets, plan, spills);
+  if (typeof after === "string") return [after];
+  adopt(state, state.sheets, after);
+  recordMove(state, plan, { from: source.tracked.id, to: target.tracked.id }, edit);
+  state.changes.push(`moved ${areaName(source.area, "")} to ${areaName({ ...destinationOf(plan), sheet: target.tracked.sheet.name }, "")}`);
+  return [];
+}
+
 /** The row below the last one holding a value, where appended rows start. */
 const rowAfterValues = (sheet: SpreadsheetSheet): number =>
   sheet.data.reduce((after, row, index) => (row.some((cell) => !isBlankStored(cell)) ? index + 1 : after), 0);
@@ -522,6 +585,7 @@ function applyEdit(state: EditState, edit: WorkbookEdit, index: number): string[
     if (edit.op === "deleteSheet") return applyDelete(state, edit.sheet, index);
     if (edit.op === "setSheet") return applySetSheet(state, edit.sheet, edit.change, index);
     if (edit.op === "pasteValues") return applyPasteValues(state, edit.range, index);
+    if (edit.op === "move") return applyMove(state, edit.range, edit.to, index);
     return applyAxisEdit(state, edit.op, edit.range, index);
   })();
   return problems.map((problem) => `${editLabel(edit, index)}: ${problem}`);
