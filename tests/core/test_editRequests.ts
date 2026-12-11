@@ -46,8 +46,10 @@ describe("readEdits: readable edits", () => {
     ]);
   });
 
-  it("ignores fields an op does not take", () => {
-    assert.deepEqual(readEdits([{ op: "clear", range: "A1", v: 3, rows: "x" }]).requests, [{ op: "clear", range: "A1" }]);
+  it("refuses fields an op does not take, naming them and what the op reads", () => {
+    const read = readEdits([{ op: "clear", range: "A1", v: 3, rows: "x" }]);
+    assert.deepEqual(read.requests, []);
+    assert.deepEqual(read.problems, ['edit 1 (clear): "v", "rows" are not fields of clear, which reads op, range.']);
   });
 });
 
@@ -73,7 +75,12 @@ describe("readEdits: what cannot be read", () => {
     ["a list", [], /^edit 1 is a list/],
     ["without op", { cell: "A1" }, /"op" is missing, not one of set, setRows/],
     ["an unknown op", { op: "insertRow" }, /"op" is the text "insertRow"/],
-    ["insertColumns without a range", { op: "insertColumns", sheet: "Data" }, /^edit 1 \(insertColumns\): "range" is missing, not text\.$/],
+    ["insertColumns without a range", { op: "insertColumns" }, /^edit 1 \(insertColumns\): "range" is missing, not text\.$/],
+    [
+      "insertColumns with a sheet instead of a range",
+      { op: "insertColumns", sheet: "Data" },
+      /^edit 1 \(insertColumns\): "sheet" is not a field of insertColumns, which reads op, range; "range" is missing, not text\.$/,
+    ],
     ["an op inherited from Object", { op: "toString" }, /"op" is the text "toString"/],
     ["set without a cell", { op: "set", v: 1 }, /^edit 1 \(set\): "cell" is missing, not text\.$/],
     ["set without v or f", { op: "set", cell: "A1" }, /none of "v", "f" or "s"/],
