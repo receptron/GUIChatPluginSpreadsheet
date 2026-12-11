@@ -17,6 +17,7 @@ import { withHolesAsNull } from "./sheetGuards";
 import { cutText } from "./cutText";
 import { sheetSentences } from "./listedFew";
 import { IMPORT_LIMITS, importLimitsText } from "./importCellBudget";
+import { isOneStringSource } from "./sourceFields";
 
 /** The largest CSV read, in megabytes; the text given is measured in UTF-16 code units. */
 export const MAX_CSV_MB = 16;
@@ -53,7 +54,7 @@ function csvRequestOf(sheet: Record<string, unknown>, name: string, fallback: Cs
   if (sheet["data"] !== undefined) fail("give data or csv, not both");
   if (!isRecord(csv)) return fail("csv must be { file } or { text }, with an optional delimiter");
   const [file, text, delimiter] = [csv["file"], csv["text"], csv["delimiter"]];
-  if ((typeof file === "string") === (typeof text === "string")) fail("csv takes exactly one of file and text, as a string");
+  if (!isOneStringSource(csv)) fail("csv takes exactly one of file and text, as a string");
   if (delimiter !== undefined && !isDelimiter(delimiter)) fail(`csv.delimiter must be one of ${CSV_DELIMITERS.map((d) => JSON.stringify(d)).join(", ")}`);
   if (typeof text === "string" && csv["encoding"] !== undefined) fail("csv.encoding applies to csv.file only; csv.text is already text");
   return {
