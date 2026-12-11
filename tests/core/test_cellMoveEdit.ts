@@ -70,6 +70,7 @@ describe("withReferencesMoved", () => {
     const across: CellMove = { ...RIGHT, toSheet: "Other" };
     assert.equal(moved("=A1+C5+SUM(F:F)", across, HOME, "Other"), "=D1+Data!C5+SUM(Data!F:F)");
     assert.equal(moved("=Other!A1+Data!C5", across, HOME, "Other"), "=Other!A1+Data!C5");
+    assert.equal(moved("=#REF!A1+A1", across, HOME, "Other"), "=#REF!A1+D1");
   });
 
   it("turns a reference to the cells the paste replaced to #REF!", () => {
@@ -78,8 +79,8 @@ describe("withReferencesMoved", () => {
   });
 
   it("leaves a reference partly in the block, a whole column or row, a 3-D span, text and other sheets alone", () => {
-    ["=SUM(A1:A3)", "=SUM(A:A)", "=SUM(1:2)", "=SUM(Data:Other!A1)", '="A1"', "=Other!A1", "=C3", "=NOSUCH!A1"].forEach((formula) =>
-      assert.equal(moved(formula), formula),
+    ["=#REF!A1", "=SUM(#REF!A1:B2)", "=SUM(A1:A3)", "=SUM(A:A)", "=SUM(1:2)", "=SUM(Data:Other!A1)", '="A1"', "=Other!A1", "=C3", "=NOSUCH!A1"].forEach(
+      (formula) => assert.equal(moved(formula), formula),
     );
   });
 });
