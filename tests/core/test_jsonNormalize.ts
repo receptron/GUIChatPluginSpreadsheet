@@ -79,6 +79,19 @@ describe("normalizedTable", () => {
     assert.deepEqual(tableOf(text, { sep: ".", maxLevel: 1 }), { columns: ["e", "a.b", "a.d"], rows: [[3, { c: 1 }, 2]] });
     assert.deepEqual(tableOf(text, { sep: ".", maxLevel: 0 }), { columns: ["a", "e"], rows: [[{ b: { c: 1 }, d: 2 }, 3]] });
   });
+  it("without maxLevel, writes a flattened name over a written one as pandas' simple path does", () => {
+    assert.deepEqual(tableOf('[{"a":{"b":1},"a_b":{"c":2}}]', { sep: "_", maxLevel: null }), { columns: ["a_b", "a_b_c"], rows: [[1, 2]] });
+    assert.deepEqual(tableOf('[{"a":{"b":{"c":1}},"a_b":{"c":2}}]', { sep: "_", maxLevel: null }), { columns: ["a_b_c"], rows: [[2]] });
+    assert.deepEqual(tableOf('[{"a.b":5,"a":{"b":1}}]', { sep: ".", maxLevel: null }), { columns: ["a.b"], rows: [[1]] });
+    assert.deepEqual(tableOf('[{"":{"b":1}}]', { sep: ".", maxLevel: null }).columns, ["b"]);
+  });
+  it("with maxLevel, refuses where pandas fails: a flattened name written over an object still to flatten", () => {
+    assert.throws(
+      () => tableOf('[{"a":{"b":1},"a_b":{"c":2}}]', { sep: "_", maxLevel: 5 }),
+      /^Error: the flattened name "a_b" is also a key holding an object/,
+    );
+    assert.deepEqual(tableOf('[{"a":{"b":{"c":1}},"a_b":{"c":2}}]', { sep: "_", maxLevel: 5 }), { columns: ["a_b_c"], rows: [[2]] });
+  });
   it("joins with the sep given", () => {
     assert.deepEqual(tableOf('{"a":{"b":1}}', { sep: "_", maxLevel: null }).columns, ["a_b"]);
   });

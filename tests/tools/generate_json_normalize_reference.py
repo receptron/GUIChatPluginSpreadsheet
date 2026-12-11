@@ -17,6 +17,9 @@ SEED = 1534
 CASES = 120
 OUT = Path(__file__).resolve().parents[1] / "core" / "fixtures" / "json" / "pandas_normalize.json"
 KEYS = ["id", "user", "name", "city", "tags", "a", "b", "a.b", "x_y", "1", "値"]
+# Few keys, spelled like flattened names under each sep, so flattened names collide with written ones.
+TIGHT_KEYS = ["a", "b", "a.b", "a_b", "a/b", "b.a", ""]
+TIGHT_CASES = 120
 SEPS = [".", ".", "_", "/"]
 LEVELS = [None, None, 0, 1, 2]
 MAX_INT = 2**53
@@ -39,16 +42,16 @@ def leaf(rng):
     return {}
 
 
-def value(rng, depth):
-    return obj(rng, depth + 1) if depth < 3 and rng.random() < 0.35 else leaf(rng)
+def value(rng, depth, keys):
+    return obj(rng, depth + 1, keys) if depth < 3 and rng.random() < 0.35 else leaf(rng)
 
 
-def obj(rng, depth):
-    return {rng.choice(KEYS): value(rng, depth) for _ in range(rng.randrange(1, 5))}
+def obj(rng, depth, keys=KEYS):
+    return {rng.choice(keys): value(rng, depth, keys) for _ in range(rng.randrange(1, 5))}
 
 
-def record(rng):
-    return None if rng.random() < 0.05 else obj(rng, 0)
+def record(rng, keys=KEYS):
+    return None if rng.random() < 0.05 else obj(rng, 0, keys)
 
 
 def plain(v):
@@ -57,10 +60,14 @@ def plain(v):
     return v
 
 
-def case(rng):
-    records = [record(rng) for _ in range(rng.randrange(1, 6))]
+def case(rng, keys=KEYS):
+    records = [record(rng, keys) for _ in range(rng.randrange(1, 6))]
     sep, level = rng.choice(SEPS), rng.choice(LEVELS)
-    frame = pd.json_normalize(records, sep=sep, max_level=level)
+    try:
+        frame = pd.json_normalize(records, sep=sep, max_level=level)
+    except (TypeError, AttributeError):
+        # With max_level, pandas fails when a flattened name has written over an object still to flatten.
+        return None
     # values, not itertuples: itertuples yields no rows for a frame with rows and no columns.
     rows = [[plain(v) for v in row] for row in frame.astype(object).values.tolist()]
     # The records as JSON text: a JavaScript object would put integer-like keys first and lose their order.
@@ -70,7 +77,8 @@ def case(rng):
 def main():
     print(f"seed {SEED}, pandas {pd.__version__}")
     rng = random.Random(SEED)
-    cases = [case(rng) for _ in range(CASES)]
+    cases = [case(rng) for _ in range(CASES)] + [case(rng, TIGHT_KEYS) for _ in range(TIGHT_CASES)]
+    cases = [c for c in cases if c is not None]
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps({"pandas": pd.__version__, "seed": SEED, "cases": cases}, ensure_ascii=False) + "\n", encoding="utf-8")
 
