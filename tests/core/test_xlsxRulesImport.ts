@@ -5,7 +5,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import "../../src/engine/functions/index.js";
 import { worksheetNotes } from "../../src/core/xlsxNoteImport.js";
-import { worksheetValidations } from "../../src/core/xlsxValidationImport.js";
+import { EXCEL_LIST_CHARACTERS, worksheetValidations } from "../../src/core/xlsxValidationImport.js";
 import { worksheetConditionalFormats } from "../../src/core/xlsxConditionalFormatImport.js";
 import { differentialFormats } from "../../src/core/xlsxDxfImport.js";
 import { MAX_RULE_RANGES, ruleRanges } from "../../src/core/xlsxRuleRanges.js";
@@ -57,6 +57,19 @@ describe("worksheetNotes", () => {
     );
     assert.deepEqual(read, { notes: [{ cell: "B1", text: "one" }], cut: 1 });
     assert.deepEqual(worksheetNotes({}), { notes: [], cut: 0 });
+  });
+
+  it("keeps an author as written, spaces included, and takes off only the author line naming it so", () => {
+    const read = worksheetNotes({
+      A1: { c: [{ a: " Ann ", t: " Ann :\nbody" }] },
+      A2: { c: [{ a: "  ", t: "blank author" }] },
+      A3: { c: [{ a: " sheetjsghost ", t: "ghost" }] },
+    });
+    assert.deepEqual(read.notes, [
+      { cell: "A1", text: "body", author: " Ann " },
+      { cell: "A2", text: "blank author" },
+      { cell: "A3", text: "ghost" },
+    ]);
   });
 });
 
@@ -117,6 +130,8 @@ describe("worksheetValidations", () => {
           '<dataValidation type="list" sqref="A5"><formula1>""</formula1></dataValidation>',
           '<dataValidation type="list" sqref="Q0"><formula1>"a"</formula1></dataValidation>',
           '<dataValidation sqref="A6"/>',
+          `<dataValidation type="list" sqref="A7"><formula1>"${"x".repeat(EXCEL_LIST_CHARACTERS + 1)}"</formula1></dataValidation>`,
+          '<dataValidation type="list" sqref="A8:A9 A9"><formula1>"a"</formula1></dataValidation>',
           '<dataValidation type="custom" sqref="B1"><formula1>TRUE</formula1></dataValidation>',
           '<dataValidation type="custom" sqref="B2"><formula1>TRUE</formula1></dataValidation>',
         ].join(""),
@@ -133,6 +148,8 @@ describe("worksheetValidations", () => {
       { range: "A5", reason: "its list is empty" },
       { range: "Q0", reason: "its range is not one on this sheet" },
       { range: "A6", reason: "a none rule has no counterpart here" },
+      { range: "A7", reason: `its list is longer than Excel's ${EXCEL_LIST_CHARACTERS} characters` },
+      { range: "A8:A9 A9", reason: "range A9 overlaps rule 1's; a cell takes one rule, as in Excel" },
       { range: "B2", reason: "a sheet keeps at most 1 rules" },
     ]);
     assert.deepEqual(worksheetValidations("", ruleFormulaReader), { validations: [], notKept: [] });
@@ -211,6 +228,8 @@ describe("worksheetConditionalFormats", () => {
       '<cfRule type="expression" priority="6" dxfId="0"><formula>[2]Other!A1</formula></cfRule>',
       '<cfRule type="expression" priority="7" dxfId="0"/>',
       '<cfRule priority="8" dxfId="0"/>',
+      '<cfRule type="top10" rank="0" priority="8" dxfId="0"/>',
+      '<cfRule type="containsText" operator="containsText" text="" priority="8" dxfId="0"><formula>NOT(ISERROR(SEARCH("",B2)))</formula></cfRule>',
       '<cfRule type="duplicateValues" priority="9" dxfId="0"/>',
       '<cfRule type="duplicateValues" priority="10" dxfId="0"/>',
     ].join("");
@@ -227,6 +246,8 @@ describe("worksheetConditionalFormats", () => {
         "its formula cannot be read here",
         "its formula cannot be read here",
         "a typeless rule has no counterpart here",
+        "rank 0 is not a whole number from 1 to 1000",
+        'text "" is no text',
         "a sheet keeps at most 1 conditional formats",
       ],
     );

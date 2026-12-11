@@ -7,6 +7,12 @@ import { elementsOf } from "./xmlElements";
 import { plainXmlMarkup } from "./xmlLexical";
 import { formulaFor, rangesCut, ruleRanges, type RuleRange } from "./xlsxRuleRanges";
 import { unmetered, type WorkMeter } from "./workMeter";
+import { readValidations } from "./dataValidation";
+import { readerRefusal, type RulesRead } from "./xlsxRuleCheck";
+import { EXCEL_ROWS } from "./sheetLayout";
+
+/** Excel's limit on a list written into the rule itself, quotes left out. */
+export const EXCEL_LIST_CHARACTERS = 255;
 
 /** The most validation rules a sheet takes from a file; the rest are named in the reply. */
 const MAX_XLSX_VALIDATIONS = 1_000;
@@ -56,6 +62,7 @@ function boundOf(stored: string, read: FormulaReader): number | string | null {
 function listKind(formula1: string, read: FormulaReader): Kind {
   if (formula1 === CHECKBOX_LIST) return { fields: { type: "checkbox" } };
   if (formula1.startsWith('"') && formula1.endsWith('"') && formula1.length >= 2) {
+    if (formula1.length - 2 > EXCEL_LIST_CHARACTERS) return { reason: `its list is longer than Excel's ${EXCEL_LIST_CHARACTERS} characters` };
     const values = formula1
       .slice(1, -1)
       .split(",")
@@ -129,7 +136,15 @@ function rulesOf(tag: string, content: string, read: FormulaReader): { rules: Re
   const formulas = ["formula1", "formula2"].map((name) => formulaText(childMarkup(content, name)));
   const kind = kindOf(attributes, formulas, read);
   if ("reason" in kind) return { range: sqref, reason: kind.reason };
-  return { rules: ranges.map((range) => defined({ ...placed(kind.fields, range), ...extrasOf(attributes) })) };
+  const rules = ranges.map((range) => defined({ ...placed(kind.fields, range), ...extrasOf(attributes) }));
+  const refusal = readerRefusal(rules, validationsRead);
+  return refusal === null ? { rules } : { range: sqref, reason: refusal };
+}
+
+/** `rules` as the sheet's own reader reads them. */
+function validationsRead(rules: readonly Record<string, unknown>[]): RulesRead {
+  const read = readValidations(rules, EXCEL_ROWS);
+  return { kept: read.validations.length, problems: read.problems };
 }
 
 /** A worksheet's data validation as a sheet's `validations`, at most `limit` rules, and each rule not kept with why. */

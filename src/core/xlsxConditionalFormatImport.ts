@@ -10,6 +10,9 @@ import { cfRuleKind, type RuleParts } from "./xlsxCfRuleKinds";
 import type { HighlightSpec } from "./xlsxDxfImport";
 import type { FormulaReader, RuleNotKept } from "./xlsxValidationImport";
 import { unmetered, type WorkMeter } from "./workMeter";
+import { readConditionalFormats } from "./conditionalFormat";
+import { readerRefusal, type RulesRead } from "./xlsxRuleCheck";
+import { EXCEL_ROWS } from "./sheetLayout";
 
 /** The most conditional formats a sheet takes from a file; the rest are named in the reply. */
 const MAX_XLSX_CONDITIONAL_FORMATS = 1_000;
@@ -77,7 +80,15 @@ function formatsOf(rule: WrittenRule, read: FormulaReader, dxfs: readonly Highli
   const style = lookOf(parts, rule.attributes, dxfs);
   if (style === null) return { range: rule.sqref, reason: "its look has no RGB fill, colour, bold or italic" };
   const shared = { ...(parts.drawsItself ? {} : { style }), ...(isOn(rule.attributes.get("stopIfTrue")) ? { stopIfTrue: true } : {}) };
-  return { formats: ranges.map((range) => ({ range: range.range, ...placedFields(parts.fields, range), ...shared })) };
+  const formats = ranges.map((range) => Object.assign({ range: range.range }, placedFields(parts.fields, range), shared));
+  const refusal = readerRefusal(formats, formatsRead);
+  return refusal === null ? { formats } : { range: rule.sqref, reason: refusal };
+}
+
+/** `formats` as the sheet's own reader reads them. */
+function formatsRead(formats: readonly Record<string, unknown>[]): RulesRead {
+  const read = readConditionalFormats(formats, EXCEL_ROWS);
+  return { kept: read.formats.length, problems: read.problems };
 }
 
 /** A worksheet's conditional formats as a sheet's `conditionalFormats`, at most `limit`, and each rule not kept with why. */
