@@ -9,7 +9,7 @@ import { formulaFor, rangesCut, ruleRanges } from "./xlsxRuleRanges";
 import { cfRuleKind, type RuleParts } from "./xlsxCfRuleKinds";
 import type { DxfLook, HighlightSpec } from "./xlsxDxfImport";
 import type { FormulaReader, RuleNotKept } from "./xlsxValidationImport";
-import { unmetered, type WorkMeter } from "./workMeter";
+import { unmetered, type WorkMeter } from "../engine/workMeter";
 import { readConditionalFormats } from "./conditionalFormat";
 import { readerRefusal, type RulesRead } from "./xlsxRuleCheck";
 import { EXCEL_ROWS } from "./sheetLayout";

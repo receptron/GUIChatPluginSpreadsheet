@@ -25,6 +25,8 @@ import { droppedAfterSlicers, xlsxSlicerNote } from "./xlsxSlicerNote";
 import { withoutReadCacheNames } from "./slicerCacheNames";
 import { splitPanesNote, withImportedLayout } from "./xlsxLayoutImport";
 import { withImportedScenarios } from "./xlsxScenarioImport";
+import { hyperlinksDropped, withImportedHyperlinks } from "./xlsxHyperlinkImport";
+import { printSettingsDropped } from "./xlsxPrintSettings";
 import type { SpreadsheetSheet } from "./types";
 
 /** The largest .xlsx file opened, in megabytes. */
@@ -155,12 +157,14 @@ export async function openedWorkbook(request: unknown, artifacts: FileOps | null
   const laidOut = withImportedLayout(kept.sheets, partText);
   const filtered = withImportedAutoFilters(laidOut.sheets, partText);
   const sliced = withImportedSlicers(filtered.sheets, partText);
-  const ruled = formatOf(file) === ".xlsx" ? withImportedRules(sliced.sheets, workbook.Sheets, partText) : null;
+  const linked = withImportedHyperlinks(sliced.sheets, workbook.Sheets);
+  const leftBehind = [hyperlinksDropped(linked.report), printSettingsDropped(partText)].flatMap((feature) => (feature === null ? [] : [feature]));
+  const ruled = formatOf(file) === ".xlsx" ? withImportedRules(linked.sheets, workbook.Sheets, partText) : null;
   const notes = [
     xlsxImportNote(
       file,
       withoutReadCacheNames(report, sliced.report),
-      ruled === null ? droppedAfterSlicers(dropped, sliced.report) : droppedAfterRules(droppedAfterSlicers(dropped, sliced.report)),
+      [...(ruled === null ? droppedAfterSlicers(dropped, sliced.report) : droppedAfterRules(droppedAfterSlicers(dropped, sliced.report))), ...leftBehind],
       imported.tables,
       formatOf(file) === ".xlsx",
     ),
@@ -171,7 +175,7 @@ export async function openedWorkbook(request: unknown, artifacts: FileOps | null
     xlsxSlicerNote(sliced.report),
     ruled === null ? "" : xlsxRulesNote(ruled.report),
   ];
-  return { sheets: ruled?.sheets ?? sliced.sheets, note: notes.join("") };
+  return { sheets: ruled?.sheets ?? linked.sheets, note: notes.join("") };
 }
 
 /** The opened sheets followed by the sheets the call gave, or throws when a given sheet takes an opened one's name. */

@@ -6,7 +6,7 @@ import { attributesOf, decodedXml, isOn } from "./xlsxDataTableImport";
 import { elementsOf } from "./xmlElements";
 import { plainXmlMarkup } from "./xmlLexical";
 import { formulaFor, rangesCut, ruleRanges, type RuleRange } from "./xlsxRuleRanges";
-import { unmetered, type WorkMeter } from "./workMeter";
+import { unmetered, type WorkMeter } from "../engine/workMeter";
 import { readValidations } from "./dataValidation";
 import { readerRefusal, type RulesRead } from "./xlsxRuleCheck";
 import { EXCEL_ROWS } from "./sheetLayout";
