@@ -98,7 +98,8 @@ async function textOf(request: CsvRequest, artifacts: FileOps | null): Promise<{
 async function sourceOf(request: CsvRequest, artifacts: FileOps | null): Promise<CsvSource> {
   const { text, decoded } = await textOf(request, artifacts);
   if (text.length > MAX_CSV_BYTES) throw tooLarge(`The CSV of sheet "${cutText(request.sheet)}"`, text.length);
-  const fallback = request.file !== null && TSV_FILE.test(request.file) ? "\t" : detectDelimiter(textFromFirstRowTaken(text, request.options));
+  const fallback =
+    request.file !== null && TSV_FILE.test(request.file) ? "\t" : detectDelimiter(textFromFirstRowTaken(text, request.options), request.options.comment);
   const delimiter = request.delimiter ?? fallback;
   if (request.options.comment === delimiter) throw new Error(`Sheet "${cutText(request.sheet)}": csv.comment must differ from the delimiter`);
   return { text, delimiter, decoded };

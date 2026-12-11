@@ -211,6 +211,19 @@ describe("csv.comment and csv.skipFooter as options", () => {
     );
     await assert.rejects(sheetsFromCsv([{ name: "S", csv: { text: "a,b", delimiter: ",", comment: "," } }], null), /must differ/);
   });
+  it("detects the delimiter on the first row up to its comment", async () => {
+    const { sheets, note } = await sheetsFromCsv([{ name: "S", csv: { text: "a;b#x,y\n1;2#z,w\n", comment: "#" } }], null);
+    assert.match(note, /semicolon-separated/);
+    const [sheet] = sheets;
+    assert.ok(isRecord(sheet) && Array.isArray(sheet["data"]));
+    assert.deepEqual(
+      sheet["data"].map((row: unknown) => (Array.isArray(row) ? row.map(asPandasText) : [])),
+      [
+        ["a", "b"],
+        ["1", "2"],
+      ],
+    );
+  });
   it("detects the delimiter past comment lines above the header", () => {
     assert.equal(textFromFirstRowTaken("t\n# a,b,c\nx;y\n", { skipRows: 1, header: 1, comment: "#" }), "x;y\n");
     assert.equal(textFromFirstRowTaken("# a\nn\n# b\nx;y\n", { skipRows: 0, header: 2, comment: "#" }), "x;y\n");

@@ -154,10 +154,12 @@ export function parseCsv(text: string, delimiter: CsvDelimiter, meter: WorkMeter
   return { rows, unclosedQuoteLine };
 }
 
-/** How many fields the first record has when split by `delimiter`. */
-const firstRecordWidth = (text: string, delimiter: CsvDelimiter): number => readRecord(cursorOver(text, delimiter)).length;
+/** How many fields the first record has when split by `delimiter`, a comment ending it. */
+const firstRecordWidth = (text: string, delimiter: CsvDelimiter, comment: string | null): number =>
+  readRecord(cursorOver(text, delimiter, unmetered, comment)).length;
 
-/** The delimiter that splits the first record into the most fields; a comma when none splits it. */
-export function detectDelimiter(text: string): CsvDelimiter {
-  return CSV_DELIMITERS.reduce((best, candidate) => (firstRecordWidth(text, candidate) > firstRecordWidth(text, best) ? candidate : best));
+/** The delimiter that splits the first record, up to a comment, into the most fields; a comma when none splits it. */
+export function detectDelimiter(text: string, comment: string | null = null): CsvDelimiter {
+  const width = (delimiter: CsvDelimiter): number => firstRecordWidth(text, delimiter, comment);
+  return CSV_DELIMITERS.reduce((best, candidate) => (width(candidate) > width(best) ? candidate : best));
 }
