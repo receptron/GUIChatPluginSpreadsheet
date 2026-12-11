@@ -65,7 +65,7 @@ function objectObstacles(sheet: SpreadsheetSheet): Obstacle[] {
 }
 
 /** What on `sheet` a move may not cut: merges, legacy array formulas, tables, pivots, conditional formats and validation. */
-export function sheetObstacles(sheet: SpreadsheetSheet): Obstacle[] {
+function sheetObstacles(sheet: SpreadsheetSheet): Obstacle[] {
   const merges = readMerges(sheet.merges).blocks.map((block) => ({ block, what: "a merged block" }));
   const arrays = [...arrayFormulaRanges(sheet.arrayFormulas).values()].map(({ row, col, rows, columns }) => ({
     block: { top: row, left: col, bottom: row + rows - 1, right: col + columns - 1 },
@@ -99,7 +99,7 @@ function obstacleProblem(
 }
 
 /** Why the move cannot be made, or null; `spills` are each sheet's multi-cell spilled answers. */
-export function moveProblem(sheets: readonly SpreadsheetSheet[], plan: CellMovePlan, spills: readonly (readonly CellBlock[])[]): string | null {
+function moveProblem(sheets: readonly SpreadsheetSheet[], plan: CellMovePlan, spills: readonly (readonly CellBlock[])[]): string | null {
   const [source, target] = [sheets[plan.from], sheets[plan.to]];
   if (source === undefined || target === undefined) return "the sheet is not in the workbook";
   const destination = destinationOf(plan);

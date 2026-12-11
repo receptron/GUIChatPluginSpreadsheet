@@ -13,7 +13,7 @@ import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
 import { forTrials, pick } from "../engine/seededRandom.js";
 import { hostContext, memoryFiles } from "./memoryFiles.js";
 import type { SpreadsheetEditArgs, SpreadsheetSheet, StorableCell } from "../../src/core/types.js";
-import type { TableSpec } from "../../src/engine/tables.js";
+import type { TableSpec } from "../../src/engine/types.js";
 
 type Grid = (string | number | null)[][];
 

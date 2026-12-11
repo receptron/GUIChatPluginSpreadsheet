@@ -24,7 +24,7 @@ import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
 import { calculateSheet } from "../../src/engine/index.js";
 import { parseSingleCellRef } from "../../src/engine/formulaRefs.js";
 import { isSpreadsheetErrorValue } from "../../src/engine/spreadsheet-errors.js";
-import type { DefinedNameSpec } from "../../src/engine/definedNames.js";
+import type { DefinedNameSpec } from "../../src/engine/types.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { bytesFiles } from "./xlsxBooks.js";
 import { pick, seededRandom, type Random } from "../engine/seededRandom.js";

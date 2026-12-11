@@ -9,8 +9,8 @@ import { elementsOf } from "./xmlElements";
 import { plainXmlMarkup } from "./xmlLexical";
 import { decodedCharacters } from "./xmlCodedCharacters";
 import { workbookImport, type StoredXlsxWorkbook, type WorkbookImport } from "./xlsxWorkbook";
-import type { TablesOpened } from "./xlsxImportNote";
-import { tableSetOf, type Table, type TableSpec, type TabledSheet } from "../engine/tables";
+import { tableSetOf, type Table, type TabledSheet } from "../engine/tables";
+import type { TableSpec } from "../engine/types";
 
 /** One table part as the file holds it. */
 export interface TablePart {
@@ -25,6 +25,12 @@ export interface TablePart {
 export interface RefusedTable {
   name: string;
   reason: string;
+}
+
+/** The file's Excel tables: those read as sheets' tables, and those not kept with why. */
+export interface TablesOpened {
+  read: string[];
+  refused: RefusedTable[];
 }
 
 /** The tables kept, by upper-case name, each sheet's specs by sheet name, and the tables refused. */

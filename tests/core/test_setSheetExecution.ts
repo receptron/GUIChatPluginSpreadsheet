@@ -5,7 +5,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { pluginCore } from "../../src/core/plugin.ts";
 import type { SpreadsheetSheet } from "../../src/core/types.ts";
-import { SHEET_OBJECT_FIELDS, type SheetObjectField } from "../../src/core/sheetObjectEdit.ts";
+import { SHEET_OBJECT_FIELDS, type SheetObjectField } from "../../src/core/sheetObjectFields.ts";
 import { hostContext, memoryFiles } from "./memoryFiles.ts";
 
 const base = (): SpreadsheetSheet[] => [

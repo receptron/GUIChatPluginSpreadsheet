@@ -1,7 +1,8 @@
 // Every formula of a workbook rewritten by one rule, the rest of each cell (format, style) kept, and each defined name's
 // definition written as a formula with it: what a structural edit (rows or columns inserted or deleted, a sheet renamed or deleted) does to formulas. Pure.
 
-import { isDefinedNameSpec, isFormulaDefinition, type DefinedNameSpec } from "../engine/definedNames";
+import { isDefinedNameSpec, isFormulaDefinition } from "../engine/definedNames";
+import type { DefinedNameSpec } from "../engine/types";
 import { formulaIn } from "./workbookCells";
 import type { SpreadsheetSheet, StorableCell } from "./types";
 
