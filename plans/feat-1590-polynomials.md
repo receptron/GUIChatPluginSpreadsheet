@@ -35,8 +35,8 @@ QR iteration (EISPACK's hqr), each step a small pure function. #1593's MEIG buil
 ## Errors
 
 - x and y (or the weights) of different lengths: `#N/A`.
-- degree or m negative or not a whole number, degree at or past the count of distinct x, more
-  integration constants than m: `#NUM!`.
+- degree or m negative or not a whole number, more integration constants than m: `#NUM!`. A
+  degree at or past the count of distinct x answers numpy's minimum-norm fit.
 - All-zero coefficients for POLYROOTS: `#NUM!`; a constant: `#N/A`.
 - An answer past the largest number, or a QR iteration that does not settle: `#NUM!`.
 
