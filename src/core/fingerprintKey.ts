@@ -73,5 +73,5 @@ export function fingerprintKey(text: string): string {
   const tokens = withoutPunctuation(stripped)
     .split(WHITESPACE)
     .filter((token) => token !== "");
-  return [...new Set(tokens)].sort(byCodeUnits).join(" ");
+  return [...new Set(tokens)].toSorted(byCodeUnits).join(" ");
 }
