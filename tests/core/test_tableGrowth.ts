@@ -123,6 +123,21 @@ describe("appendRows right below a table", () => {
     assert.deepEqual(sheets[0]?.data[4]?.[2], { v: "=A5*B5", f: "0.0", s: { bold: true } });
   });
 
+  it("fills a formula reading a whole column of another table, the same in every row as written", () => {
+    const local = sheetOf(
+      [
+        ["Price", "Qty", "Amt"],
+        [2, 3, "=SUM(Other[Price])"],
+        [4, 5, "=SUM(Other[Price])"],
+      ],
+      [{ name: "Local", range: "A1:C3" }],
+    );
+    const other = sheetOf([["Price"], [10], [20]], [{ name: "Other", range: "A1:A3" }], "O");
+    const { sheets } = edited([local, other], [{ op: "appendRows", sheet: "Data", rows: [[{ v: 6 }, { v: 7 }]] }]);
+    assert.equal(stored(sheets[0], 3, 2), "=SUM(Other[Price])");
+    assert.equal(values(sheets, 0)[3]?.[2], 30);
+  });
+
   it("leaves a column without one formula in most rows unfilled, though the table grows", () => {
     const grid: Grid = [
       ["Price", "Qty", "Amt"],

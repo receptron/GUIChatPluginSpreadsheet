@@ -53,8 +53,10 @@ function calculatedColumn(
   rows: readonly number[],
 ): Omit<CalculatedColumn, "name"> | null {
   const formulas = rows.map((row) => formulaIn(sheet.data[row]?.[col] ?? null));
-  const keys = formulas.map((formula, index) => (formula === null ? null : resolvedKey(formula, tables, sheet.name, { row: rows[index] ?? 0, col })));
-  const index = majorityKeyIndex(keys);
+  const keysBy = (key: (formula: string, cell: GridCell) => string): (string | null)[] =>
+    formulas.map((formula, index) => (formula === null ? null : key(formula, { row: rows[index] ?? 0, col })));
+  // As written first: a reference to a whole table column (`Other[Price]`) is the same in every row only before it is resolved.
+  const index = majorityKeyIndex(keysBy(patternKey)) ?? majorityKeyIndex(keysBy((formula, cell) => resolvedKey(formula, tables, sheet.name, cell)));
   const formula = index === null ? null : formulas[index];
   return index === null || formula === null || formula === undefined ? null : { col, formula, from: { row: rows[index] ?? 0, col } };
 }
