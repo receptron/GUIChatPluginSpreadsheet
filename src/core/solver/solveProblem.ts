@@ -7,8 +7,8 @@ import { linearModel, type LinearModel } from "./linearModel";
 import { minimizeConstrained, type ConstrainedValues } from "./augmentedLagrangian";
 import type { LinearPrices, LinearRow } from "./simplex";
 import { sensitivityOf, type NoSensitivity, type Sensitivity } from "./sensitivity";
+import type { SolveGoal } from "./solveGoal";
 
-export type SolveGoal = "max" | "min" | "value";
 export type Comparison = "<=" | ">=" | "=";
 
 /** What to solve. The model's output 0 is the objective; output k + 1 is constraint k's left side minus its right. */

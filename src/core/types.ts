@@ -7,10 +7,9 @@
 
 /** Mirrors the engine's `StoredCellValue`. */
 import type { CustomFunctionSpec } from "../engine/customFunctionSpecs";
-import type { TableSpec } from "../engine/tables";
-import type { DefinedNameSpec } from "../engine/definedNames";
+import type { DefinedNameSpec, TableSpec } from "../engine/types";
 import type { CsvDecimalMark, CsvGroupSeparator } from "./csvNumbers";
-import type { SheetObjectField } from "./sheetObjectEdit";
+import type { SheetObjectField } from "./sheetObjectFields";
 
 export type SpreadsheetCellValue = string | number | boolean;
 

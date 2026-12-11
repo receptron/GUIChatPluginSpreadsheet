@@ -9,7 +9,7 @@ import type { GoalSeekRequest } from "./goalSeekCells";
 import type { SensitivityInput, SensitivityRequest } from "./sensitivityCells";
 import type { ScenarioSummaryRequest } from "./scenarioSummary";
 import type { SolveRequest } from "./solveCells";
-import type { SolveGoal } from "./solver/solveProblem";
+import type { SolveGoal } from "./solver/solveGoal";
 import type { SpreadsheetCellValue } from "./types";
 
 /** How many lines about unreadable requests one reply lists; the rest are counted. */

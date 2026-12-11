@@ -6,14 +6,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { unknownFields, unknownFieldsProblem } from "../../src/core/knownFields.ts";
-import {
-  SHEET_OBJECT_FIELDS,
-  isSheetObjectField,
-  sheetObjectChangeOf,
-  sheetObjectChangePhrase,
-  withSheetObjects,
-  type SheetObjectChange,
-} from "../../src/core/sheetObjectEdit.ts";
+import { isSheetObjectField, sheetObjectChangeOf, sheetObjectChangePhrase, withSheetObjects, type SheetObjectChange } from "../../src/core/sheetObjectEdit.ts";
+import { SHEET_OBJECT_FIELDS } from "../../src/core/sheetObjectFields.ts";
 import { readEdits } from "../../src/core/editRequests.ts";
 import { applyWorkbookEdits } from "../../src/core/workbookEdits.ts";
 import type { SpreadsheetSheet } from "../../src/core/types.ts";

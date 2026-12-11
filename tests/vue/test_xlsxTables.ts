@@ -4,7 +4,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
-import { tableSetOf, type Table, type TableSpec } from "../../src/engine/tables.js";
+import { tableSetOf, type Table } from "../../src/engine/tables.js";
+import type { TableSpec } from "../../src/engine/types.js";
 import { isWritableTable, tablePartXml, totalsCells, withTableHeaders } from "../../src/vue/xlsxTables.js";
 import { tablePartsPatch, withTablePartsXml } from "../../src/vue/xlsxTableParts.js";
 import { excelStoredFormulaWithTables, keptTableFormulas } from "../../src/vue/xlsxTableFormulas.js";
