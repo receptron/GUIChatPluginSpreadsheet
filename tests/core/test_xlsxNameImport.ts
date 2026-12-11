@@ -167,6 +167,15 @@ describe("importedNames: names reading names", () => {
     );
   });
 
+  it("blocks a name of a sheet not opened on every sheet, which Chart1!Name reads", () => {
+    const result = imported([{ Name: "Local", Ref: "1", Sheet: 1 }]);
+    assert.deepEqual(result.notKept, [{ name: "Local", reason: "its sheet was not opened" }]);
+    assert.deepEqual(
+      result.blocked.map((keys) => Array.from(keys)),
+      [["LOCAL"], ["LOCAL"]],
+    );
+  });
+
   it(`keeps at most ${MAX_XLSX_NAMES} names, counting only names it could keep, and visits a long chain once each`, () => {
     const chain: StoredName[] = Array.from({ length: MAX_XLSX_NAMES + 1 }, (_, index) => ({
       Name: `Link_${index}`,

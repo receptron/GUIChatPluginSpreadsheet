@@ -243,14 +243,17 @@ function withDependentsDropped(candidates: readonly Candidate[], scopes: Scopes)
   }
 }
 
-/** The upper-case names a formula on sheet `index` cannot read: the ones it sees not kept, and any sheet's own not kept, which `Sheet!Name` reads. */
+/** The upper-case names a formula on sheet `index` cannot read: the ones it sees not kept, and any sheet's own not kept,
+ *  a sheet not opened included, which `Sheet!Name` reads. */
 function blockedOn(index: number, candidates: readonly Candidate[], scopes: Scopes): ReadonlySet<string> {
   const notKept = candidates.filter((candidate) => candidate.reason !== null);
   const seen = notKept.filter((candidate) => {
     const visible = seenFrom(scopes, index, candidate.key);
     return visible !== undefined && visible.reason !== null;
   });
-  const own = notKept.filter((candidate) => candidate.spec.scope === "sheet" && seenFrom(scopes, candidate.holder, candidate.key) === candidate);
+  const own = notKept.filter(
+    (candidate) => candidate.spec.scope === "sheet" && (candidate.holder === null || seenFrom(scopes, candidate.holder, candidate.key) === candidate),
+  );
   return new Set([...seen, ...own].map((candidate) => candidate.key));
 }
 
