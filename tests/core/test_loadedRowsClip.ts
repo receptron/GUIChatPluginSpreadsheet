@@ -95,8 +95,15 @@ describe("withinLoadedRows", () => {
         { range: "A1:B3", columnInput: "A100" },
         { range: "A1:B3", rowInput: "$C$1", columnInput: "C10" },
         { range: "D1:E3", rowInput: "D11" },
+        { range: "F1:G3", columnInput: " a100 " },
+        { range: "F1:G3", rowInput: "$f$11" },
       ],
-      scenarios: [{ name: "Near", values: { A1: 1, $B$10: 2 } }, { name: "Far", values: { A1: 1, A100: 2 } }, "odd"],
+      scenarios: [
+        { name: "Near", values: { A1: 1, $B$10: 2 } },
+        { name: "Far", values: { A1: 1, A100: 2 } },
+        { name: "Lower", values: { a1: 1, $b$11: 2 } },
+        "odd",
+      ],
     };
     assert.deepEqual(withinLoadedRows(sheet, 10), {
       name: "S",
@@ -104,6 +111,20 @@ describe("withinLoadedRows", () => {
       dataTables: [{ range: "A1:B3", rowInput: "$C$1", columnInput: "C10" }],
       scenarios: [{ name: "Near", values: { A1: 1, $B$10: 2 } }, "odd"],
     });
+  });
+
+  it("keeps a data table or scenario whose input is no cell on the grid, for its reader to refuse", () => {
+    const sheet = {
+      name: "S",
+      data: [],
+      dataTables: [
+        { range: "A1:B3", columnInput: "A2000000" },
+        { range: "A1:B3", rowInput: "A1:A100" },
+        { range: "A1:B3", rowInput: 7 },
+      ],
+      scenarios: [{ name: "Odd", values: { "Other!A100": 1, A2000000: 2, a1: 3 } }],
+    };
+    assert.deepEqual(withinLoadedRows(sheet, 10), sheet);
   });
 
   it("leaves a sheet and a range alone for a row count that is not one", () => {

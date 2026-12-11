@@ -4,7 +4,7 @@
 import { parseRangeBounds, parseSingleCellRef } from "../engine/formulaRefs";
 import { isRecord } from "../engine/guards";
 import { indexToColumn } from "../engine/parser";
-import { EXCEL_ROWS } from "../engine/excelGrid";
+import { EXCEL_ROWS, isOnExcelGrid } from "../engine/excelGrid";
 import type { TableSpec } from "../engine/tables";
 import type { SpreadsheetSheet } from "./types";
 
@@ -26,9 +26,11 @@ export function clippedRange(range: string, loadedRows: number, leastRows = 1): 
 /** Whether `rows` is a count of rows a sheet can load: a whole number from 0 to Excel's last row. */
 const isRowCount = (rows: number): boolean => Number.isSafeInteger(rows) && rows >= 0 && rows <= EXCEL_ROWS;
 
-/** Whether the cell `address` names lies in the loaded rows; an address that is no cell is left to its reader. */
+/** Whether the cell `address` names, read as the data-table and scenario readers read it, lies in the loaded rows; an
+ *  address that is no cell is left to its reader. */
 const isLoadedCell = (address: unknown, loadedRows: number): boolean => {
-  const cell = typeof address === "string" ? parseSingleCellRef(address) : null;
+  const written = typeof address === "string" ? address.trim().replace(/\$/g, "").toUpperCase() : "";
+  const cell = written.includes(":") || !isOnExcelGrid(written) ? null : parseSingleCellRef(written);
   return cell === null || cell.row < loadedRows;
 };
 
