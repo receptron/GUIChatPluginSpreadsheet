@@ -13,7 +13,7 @@ import type { CellStyle } from "./cellStyle";
 import type { SpreadsheetSheet, StorableCell } from "./types";
 
 /** What a sheet's formats set that was not kept: the parts by kind, and whether a row or column had its own. */
-export type SheetStyleLoss = StyleLoss | "row or column";
+export type SheetStyleLoss = StyleLoss | "row or column" | "unread format";
 
 export interface StyleImportReport {
   /** Each sheet that lost part of a style, with what it lost. */
@@ -38,6 +38,12 @@ interface SheetStyles {
 const formatAt = (formats: readonly ImportedFormat[], index: string | undefined): ImportedFormat | undefined =>
   index === undefined ? undefined : formats[Number(index)];
 
+/** Whether a format index names a format past those read: past the cap, or one the styles part does not list. */
+const isUnreadFormat = (formats: readonly ImportedFormat[], index: string | undefined): boolean => {
+  const at = Number(index);
+  return index !== undefined && Number.isSafeInteger(at) && at > 0 && at >= formats.length;
+};
+
 /** Whether a format index names a format that sets a style or a part not kept. */
 const formatSets = (formats: readonly ImportedFormat[], index: string | undefined): boolean => {
   const format = formatAt(formats, index);
@@ -59,6 +65,7 @@ function sheetStyles(sheetXml: string, formats: readonly ImportedFormat[]): Shee
     written.flatMap(({ col, format: index }): StyledCell[] => {
       const format = formatAt(formats, index);
       format?.lost.forEach((part) => lost.add(part));
+      if (isUnreadFormat(formats, index)) lost.add("unread format");
       return format?.style ? [{ row, col, style: format.style }] : [];
     }),
   );

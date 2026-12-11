@@ -2,7 +2,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { cellFormats, changesDefaultFont } from "../../src/core/xlsxStyleImport.js";
+import { cellFormats, changesDefaultFont, MAX_STYLE_ENTRIES } from "../../src/core/xlsxStyleImport.js";
 import { withImportedStyles } from "../../src/core/xlsxCellStyleImport.js";
 import { xlsxStyleNote } from "../../src/core/xlsxStyleNote.js";
 import { MAX_XLSX_CELLS } from "../../src/core/xlsxWorkbook.js";
@@ -164,11 +164,11 @@ const RELS =
   '<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>';
 const BOLD_STYLES = styles({ fonts: "<font><b/></font>", xfs: '<xf fontId="1"/>' });
 
-function opened(sheetXml: string, data: SpreadsheetSheet["data"], cut = false) {
+function opened(sheetXml: string, data: SpreadsheetSheet["data"], cut = false, stylesXml = BOLD_STYLES) {
   const parts: Record<string, string> = {
     "xl/workbook.xml": WORKBOOK,
     "xl/_rels/workbook.xml.rels": RELS,
-    "xl/styles.xml": BOLD_STYLES,
+    "xl/styles.xml": stylesXml,
     "xl/worksheets/sheet1.xml": sheetXml,
   };
   return withImportedStyles([{ name: "S", data }], (part) => parts[part] ?? "", new Set(cut ? ["S"] : []));
@@ -231,6 +231,24 @@ describe("withImportedStyles", () => {
     const col = opened(sheetXml("", '<cols><col min="1" max="3" style="1"/></cols>'), [["a"]]);
     assert.deepEqual(col.report.lost, [{ sheet: "S", parts: ["row or column"] }]);
     assert.deepEqual(opened(sheetXml("", '<cols><col min="1" max="3" style="0" width="9"/></cols>'), [["a"]]).report.lost, []);
+  });
+
+  it("names a cell whose format the styles part does not list, and leaves one it lists or none alone", () => {
+    const listed = opened(sheetXml('<row r="1"><c r="A1" s="1"/><c r="B1" s="0"/><c r="C1" s="x"/></row>'), [["a", "b", "c"]]);
+    assert.deepEqual(listed.report.lost, []);
+    const unlisted = opened(sheetXml('<row r="1"><c r="A1" s="1"/><c r="B1" s="7"/></row>'), [["a", "b"]]);
+    assert.deepEqual(unlisted.sheets[0]?.data, [[{ v: "a", s: { bold: true } }, "b"]]);
+    assert.deepEqual(unlisted.report.lost, [{ sheet: "S", parts: ["unread format"] }]);
+  });
+
+  it("names a cell whose format lies past the cell formats read", () => {
+    const many = styles({ fonts: "<font><b/></font>", xfs: '<xf fontId="1"/>'.repeat(MAX_STYLE_ENTRIES) });
+    assert.equal(cellFormats(many).length, MAX_STYLE_ENTRIES);
+    const last = opened(sheetXml(`<row r="1"><c r="A1" s="${MAX_STYLE_ENTRIES - 1}"/></row>`), [["a"]], false, many);
+    assert.deepEqual(last.report.lost, []);
+    const past = opened(sheetXml(`<row r="1"><c r="A1" s="${MAX_STYLE_ENTRIES}"/></row>`), [["a"]], false, many);
+    assert.deepEqual(past.report.lost, [{ sheet: "S", parts: ["unread format"] }]);
+    assert.match(xlsxStyleNote(past.report), new RegExp(`cell formats past the first ${MAX_STYLE_ENTRIES} .*\\("S"\\)`));
   });
 
   it("leaves a sheet with no worksheet part, or unreadable markup, as it was", () => {

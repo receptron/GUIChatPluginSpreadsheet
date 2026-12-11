@@ -4,6 +4,7 @@
 import { cutText } from "./cutText";
 import { listedFew } from "./listedFew";
 import type { SheetStyleLoss, StyleImportReport } from "./xlsxCellStyleImport";
+import { MAX_STYLE_ENTRIES } from "./xlsxStyleImport";
 
 /** The most sheets a sentence names before saying how many more there are. */
 const LISTED_SHEETS = 10;
@@ -14,8 +15,9 @@ const LOSS_TEXTS: Readonly<Record<SheetStyleLoss, string>> = {
   border: "border lines other than thin, medium, thick and double, coloured lines, and diagonal and inner lines",
   alignment: "alignment other than left, center, right, top, middle and bottom (justify, indent, rotation, shrink to fit, reading order)",
   "row or column": "a row's or column's own style, which reaches the cells the file does not write",
+  "unread format": `cell formats past the first ${MAX_STYLE_ENTRIES} the styles part lists, or that it does not list, whose cells take no style`,
 };
-const LOSS_ORDER: readonly SheetStyleLoss[] = ["font", "colour", "border", "alignment", "row or column"];
+const LOSS_ORDER: readonly SheetStyleLoss[] = ["font", "colour", "border", "alignment", "row or column", "unread format"];
 
 const quoted = (names: readonly string[]): string =>
   listedFew(

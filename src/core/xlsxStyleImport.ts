@@ -9,8 +9,8 @@ import { BORDER_LINES, BORDER_SIDES, type BorderLine, type CellBorder, type Cell
 import { readColour, type StyleColour } from "./styleColour";
 import { unmetered, type WorkMeter } from "./workMeter";
 
-/** The most fonts, fills, borders or cell formats read from a file; a cell naming one past them takes no style. */
-const MAX_STYLE_ENTRIES = 65_536;
+/** The most fonts, fills, borders or cell formats read from a file; a cell naming one past them takes no style, and is named. */
+export const MAX_STYLE_ENTRIES = 65_536;
 
 /** What a cell format sets that a style here does not hold. */
 export type StyleLoss = "font" | "colour" | "border" | "alignment";
