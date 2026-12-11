@@ -20,6 +20,10 @@ import { sortPlan, sortedNotesOn, sortChange } from "./sortPlan";
 import { axisRangeOf } from "./axisRange";
 import { appendGrowth, rowInsertGrowth, type TableGrowth } from "./tableGrowth";
 import { sheetObjectChangePhrase, withSheetObjects, type SheetObjectChange } from "./sheetObjectEdit";
+import { pasteSpillProblem, pastedCells, type PasteSource } from "./pasteValuesEdit";
+import { filteredEngineSheetsOf } from "./filteredEngineSheets";
+import { calculateSheet } from "../engine";
+import { calculateWith } from "../engine/customFunctions";
 import { formulasRewritten, movedArea, movedPlace } from "./axisEditTracking";
 import { indexToColumn } from "../engine/parser";
 import { writtenSheetPrefix } from "../engine/sheetNames";
@@ -274,6 +278,38 @@ function applySort(state: EditState, range: string, keys: SortKey[], edit: numbe
   return [];
 }
 
+/** Sheet `index` of the workbook as the edits have left it, calculated raw and as shown, for a paste of its values. */
+function pasteSourceOf(state: EditState, index: number): PasteSource {
+  const sheets = sheetsOf(state);
+  const engineSheets = filteredEngineSheetsOf(sheets, state.functions);
+  const target = engineSheets[index];
+  const preferDDMMYYYY = target?.preferDDMMYYYY ?? false;
+  const calculate = (skipFormatting: boolean) =>
+    target === undefined
+      ? { data: [], spills: [] }
+      : calculateWith(state.functions, () => calculateSheet(target, engineSheets, { skipFormatting, preferDDMMYYYY }));
+  const raw = calculate(true);
+  return { stored: sheets[index]?.data ?? [], values: raw.data, shown: calculate(false).data, spills: raw.spills ?? [], preferDDMMYYYY };
+}
+
+/** A pasteValues: each formula of `range`, and each cell an answer spills into, replaced by its value (pasteValuesEdit.ts). */
+function applyPasteValues(state: EditState, range: string, edit: number): string[] {
+  const named = areaNamed(state, range);
+  if (typeof named === "string") return [named];
+  const { tracked, area } = named;
+  const source = pasteSourceOf(state, state.sheets.indexOf(tracked));
+  const problem = arrayClearProblem(tracked.sheet.arrayFormulas, area, "paste the whole range or none of it") ?? pasteSpillProblem(source.spills, area);
+  if (problem !== null) return [problem];
+  const pasted = pastedCells(source, area);
+  const writes = pasted.map(({ row, col, cell }) => ({ place: { id: tracked.id, row, col }, asked: { v: cellValueOf(cell) ?? "" }, cellAfter: () => cell }));
+  // Dropped before the writes so they land as values; when a write conflicts the whole call is refused, so none is kept.
+  keepArrayFormulasOutside(tracked.sheet, area);
+  const problems = writePlanned(state, tracked, writes, edit);
+  if (problems.length > 0) return problems;
+  state.changes.push(`pasted values over ${areaName(area, "")}, replacing ${pasted.length} formula or spilled cell(s) with what they calculated to`);
+  return [];
+}
+
 /** The row below the last one holding a value, where appended rows start. */
 const rowAfterValues = (sheet: SpreadsheetSheet): number =>
   sheet.data.reduce((after, row, index) => (row.some((cell) => !isBlankStored(cell)) ? index + 1 : after), 0);
@@ -517,6 +553,7 @@ function applyEdit(state: EditState, edit: WorkbookEdit, index: number): string[
     if (edit.op === "renameSheet") return applyRename(state, edit.sheet, edit.name, index);
     if (edit.op === "deleteSheet") return applyDelete(state, edit.sheet, index);
     if (edit.op === "setSheet") return applySetSheet(state, edit.sheet, edit.change, index);
+    if (edit.op === "pasteValues") return applyPasteValues(state, edit.range, index);
     return applyAxisEdit(state, edit.op, edit.range, index);
   })();
   return problems.map((problem) => `${editLabel(edit, index)}: ${problem}`);
