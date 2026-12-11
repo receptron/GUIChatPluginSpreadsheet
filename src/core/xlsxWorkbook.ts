@@ -184,7 +184,7 @@ export function workbookImport(workbook: StoredXlsxWorkbook, kept = NO_TABLES): 
   const date1904 = workbook.Workbook?.WBProps?.date1904 === true;
   const imported = worksheets.map((name, index) => {
     const hidden = Boolean(workbook.Workbook?.Sheets?.[workbook.SheetNames.indexOf(name)]?.Hidden);
-    const reading = { definedNames: names.blocked[index] ?? new Set<string>(), date1904, kept, sheet: name };
+    const reading = { definedNames: names.blocked[index] ?? new Set<string>(), date1904, kept: { ...kept, qualified: names.qualified }, sheet: name };
     return withNames(importedSheet(workbook.Sheets[name] ?? {}, hidden, reading), names.names[index] ?? []);
   });
   const leftOut = workbook.SheetNames.filter((name) => !worksheets.includes(name));

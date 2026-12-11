@@ -16,6 +16,7 @@ import {
   type StoredName,
 } from "../../src/core/xlsxNameImport.js";
 import { openedWorkbook } from "../../src/core/xlsxImport.js";
+import { importedFormula, type ImportedFormula } from "../../src/core/xlsxFormulaImport.js";
 import { isRegisteredFunction } from "../../src/core/functionList.js";
 import { engineSheetsOf } from "../../src/core/engineSheets.js";
 import { xlsxBytes } from "../../src/vue/excelDownload.js";
@@ -111,11 +112,27 @@ describe("importedNames: one name", () => {
       null,
       "Rate",
     ];
-    assert.deepEqual(importedNames(stored, SHEETS, isRegisteredFunction), { names: [[], []], notKept: [], blocked: [new Set(), new Set()] });
+    assert.deepEqual(importedNames(stored, SHEETS, isRegisteredFunction), {
+      names: [[], []],
+      notKept: [],
+      blocked: [new Set(), new Set()],
+      qualified: { fileNames: new Set(), ownKept: new Set() },
+    });
     assert.deepEqual(importedNames(undefined, SHEETS, isRegisteredFunction).names, [[], []]);
     assert.deepEqual(importedNames({ Name: "Rate" }, SHEETS, isRegisteredFunction).notKept, []);
   });
 });
+
+/** `formula`, on opened sheet `sheet` of a workbook holding `names`, as the import reads it. */
+function formulaOn(names: StoredName[], sheet: number, formula: string): ImportedFormula {
+  const result = imported(names);
+  return importedFormula(formula, result.blocked[sheet] ?? new Set(), {
+    tables: new Map(),
+    refused: new Set(),
+    qualified: result.qualified,
+    cell: { sheet: "Model", row: 0, col: 0 },
+  });
+}
 
 describe("importedNames: names reading names", () => {
   it("drops a name reading a name not kept, followed through a chain", () => {
@@ -152,7 +169,7 @@ describe("importedNames: names reading names", () => {
     );
   });
 
-  it("blocks a sheet's own name not kept on every sheet, which Sheet!Name reads, and keeps the first of two in one scope", () => {
+  it("blocks a sheet's own name not kept where a plain read sees it, and keeps the first of two in one scope", () => {
     const result = imported([
       { Name: "Own", Ref: "[1]S!$A$1", Sheet: 0 },
       { Name: "Twin", Ref: "Model!$A$1" },
@@ -164,8 +181,24 @@ describe("importedNames: names reading names", () => {
     ]);
     assert.deepEqual(
       result.blocked.map((keys) => Array.from(keys)),
-      [["OWN"], ["OWN"]],
+      [["OWN"], []],
     );
+  });
+
+  it("answers a Sheet!Name read only where the sheet keeps its own name, as the engine reads no other", () => {
+    const workbookRate: StoredName[] = [{ Name: "Rate", Ref: "1" }];
+    assert.deepEqual(formulaOn(workbookRate, 0, "'Other Sheet'!Rate*2"), { blocker: "name", names: ["Rate"] });
+    assert.deepEqual(formulaOn(workbookRate, 0, "Rate*2"), { formula: "=Rate*2" });
+    const ownRate: StoredName[] = [
+      { Name: "Rate", Ref: "[1]S!$A$1" },
+      { Name: "Rate", Ref: "2", Sheet: 2 },
+    ];
+    assert.deepEqual(formulaOn(ownRate, 0, "'Other Sheet'!Rate*2"), { formula: "='Other Sheet'!Rate*2" });
+    assert.deepEqual(formulaOn(ownRate, 0, "Rate*2"), { blocker: "name", names: ["Rate"] });
+    assert.deepEqual(formulaOn([{ Name: "Own", Ref: "[1]S!$A$1", Sheet: 0 }], 1, "Model!Own"), { blocker: "name", names: ["Own"] });
+    assert.deepEqual(formulaOn([{ Name: "Local", Ref: "1", Sheet: 1 }], 0, "Chart1!Local"), { blocker: "name", names: ["Local"] });
+    assert.deepEqual(formulaOn([{ Name: "Rate", Ref: "1" }], 0, "INDIRECT(\"'Other Sheet'!Rate\")"), { blocker: "name", names: ["Rate"] });
+    assert.deepEqual(formulaOn([], 0, "Other!Nothing"), { formula: "=Other!Nothing" });
   });
 
   it("drops a name handing INDIRECT a name not kept", () => {
@@ -181,12 +214,12 @@ describe("importedNames: names reading names", () => {
     );
   });
 
-  it("blocks a name of a sheet not opened on every sheet, which Chart1!Name reads", () => {
+  it("names a name of a sheet not opened as not kept, a plain read of it blocked nowhere", () => {
     const result = imported([{ Name: "Local", Ref: "1", Sheet: 1 }]);
     assert.deepEqual(result.notKept, [{ name: "Local", reason: "its sheet was not opened" }]);
     assert.deepEqual(
       result.blocked.map((keys) => Array.from(keys)),
-      [["LOCAL"], ["LOCAL"]],
+      [[], []],
     );
   });
 

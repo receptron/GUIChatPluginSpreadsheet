@@ -6,7 +6,7 @@
 import { formulaTokens, isOther, type FormulaToken } from "../engine/formulaTokens";
 import { nameTableOf, type DefinedNameSpec } from "../engine/definedNames";
 import { isRecord } from "../engine/guards";
-import { importedFormula, PARAMETER_PREFIX, withoutPrefix, type FormulaBlocker } from "./xlsxFormulaImport";
+import { importedFormula, PARAMETER_PREFIX, qualifierAt, withoutPrefix, type FormulaBlocker, type QualifiedNames } from "./xlsxFormulaImport";
 import { holdsRelativeReference } from "./relativeNameReferences";
 import { indirectNameReads } from "./indirectNameReads";
 import { cutText } from "./cutText";
@@ -40,7 +40,10 @@ export interface NameNotKept {
 export interface NamesImport {
   names: DefinedNameSpec[][];
   notKept: NameNotKept[];
+  /** Each opened sheet's upper-case names a plain read of on that sheet cannot be answered here as in Excel. */
   blocked: ReadonlySet<string>[];
+  /** What tells a `Sheet!Name` read that can be answered here from one that cannot. */
+  qualified: QualifiedNames;
 }
 
 /** A name a definition reads: its upper-case key, its spelling, and the sheet that qualifies it (`Data!Rate`), if any. */
@@ -115,8 +118,6 @@ function definitionOf(stored: string): { reason: string } | { formula: string } 
   return { formula: read.formula };
 }
 
-const sheetText = (token: FormulaToken | undefined): string => (token?.kind === "sheet" ? token.text.slice(1, -1).replaceAll("''", "'") : (token?.text ?? ""));
-
 /** The names of `fileNames` (upper-case) the definition `stored` reads, each with the sheet qualifying it. */
 function namesReadBy(stored: string, fileNames: ReadonlySet<string>): NameRead[] {
   const read = importedFormula(stored, fileNames);
@@ -135,7 +136,7 @@ function namesWritten(tokens: readonly FormulaToken[], keys: ReadonlySet<string>
     const key = text.toUpperCase();
     if (token.kind !== "word" || PARAMETER_PREFIX.test(token.text) || !keys.has(key)) return [];
     if (isOther(tokens[index + 1], "!") || isOther(tokens[index + 1], "(")) return [];
-    return [{ key, text, sheet: isOther(tokens[index - 1], "!") ? sheetText(tokens[index - 2]) : null }];
+    return [{ key, text, sheet: qualifierAt(tokens, index) }];
   });
 }
 
@@ -253,39 +254,36 @@ function withDependentsDropped(candidates: readonly Candidate[], scopes: Scopes)
   }
 }
 
-/** The sheet-scoped names not kept, a sheet not opened included, which `Sheet!Name` reads from any sheet. */
-const ownNotKept = (candidates: readonly Candidate[], scopes: Scopes): Set<string> =>
-  new Set(
-    candidates
-      .filter((candidate) => candidate.reason !== null && candidate.spec.scope === "sheet")
-      .filter((candidate) => candidate.holder === null || seenFrom(scopes, candidate.holder, candidate.key) === candidate)
-      .map((candidate) => candidate.key),
-  );
-
-/** `shared` as a sheet with names of its own (`local`) sees it: each of its own names blocked when not kept, else
- *  only when another sheet's own name of that spelling is not kept. */
-function withLocal(shared: ReadonlySet<string>, local: ReadonlyMap<string, Candidate>, own: ReadonlySet<string>): Set<string> {
+/** `shared` as a sheet with names of its own (`local`) sees it: each of its own names blocked just when not kept. */
+function withLocal(shared: ReadonlySet<string>, local: ReadonlyMap<string, Candidate>): Set<string> {
   const blocked = new Set(shared);
   local.forEach((candidate, key) => {
-    if (candidate.reason !== null) blocked.add(key);
-    else if (!own.has(key)) blocked.delete(key);
+    if (candidate.reason === null) blocked.delete(key);
+    else blocked.add(key);
   });
   return blocked;
 }
 
-/** The upper-case names a formula on each opened sheet cannot read: the ones it sees not kept, and any sheet's own not
- *  kept, which `Sheet!Name` reads. One set serves every sheet without names of its own; null when the sheets with
- *  names of their own would copy it past `MAX_BLOCKED_ENTRIES`. */
-function blockedSets(candidates: readonly Candidate[], scopes: Scopes): ReadonlySet<string>[] | null {
-  const own = ownNotKept(candidates, scopes);
-  const workbookNotKept = [...scopes.workbook].flatMap(([key, candidate]) => (candidate.reason === null ? [] : [key]));
-  const shared = new Set([...workbookNotKept, ...own]);
+/** The upper-case names a plain read on each opened sheet cannot be answered for as in Excel: the ones it sees not
+ *  kept. One set serves every sheet without names of its own; null when the sheets with names of their own would copy
+ *  it past `MAX_BLOCKED_ENTRIES`. */
+function blockedSets(scopes: Scopes): ReadonlySet<string>[] | null {
+  const shared = new Set([...scopes.workbook].flatMap(([key, candidate]) => (candidate.reason === null ? [] : [key])));
   const localSheets = scopes.opened.filter((_, index) => (scopes.sheets.get(index)?.size ?? 0) > 0).length;
   if (localSheets * shared.size > MAX_BLOCKED_ENTRIES) return null;
   return scopes.opened.map((_, index) => {
     const local = scopes.sheets.get(index);
-    return local === undefined || local.size === 0 ? shared : withLocal(shared, local, own);
+    return local === undefined || local.size === 0 ? shared : withLocal(shared, local);
   });
+}
+
+/** Each opened sheet's own names kept, as `SHEET!NAME` upper-case: the `Sheet!Name` reads the engine answers as Excel does. */
+function ownKept(scopes: Scopes): Set<string> {
+  return new Set(
+    [...scopes.sheets].flatMap(([index, local]) =>
+      [...local].flatMap(([key, candidate]) => (candidate.reason === null ? [`${(scopes.opened[index] ?? "").toUpperCase()}!${key}`] : [])),
+    ),
+  );
 }
 
 const CAP_REASON = `an opened workbook keeps at most ${MAX_XLSX_NAMES} names`;
@@ -297,6 +295,7 @@ function overflowing(entries: readonly (StoredName & { Name: string })[], sheets
     names: sheets.opened.map(() => []),
     notKept: entries.map((entry) => ({ name: entry.Name, reason })),
     blocked: sheets.opened.map(() => blocked),
+    qualified: { fileNames: blocked, ownKept: new Set() },
   };
 }
 
@@ -326,12 +325,13 @@ export function importedNames(stored: unknown, sheets: NameSheets, isBuiltIn: (n
   withinCap(candidates);
   const scopes = scopesOf(candidates, sheets.opened);
   withDependentsDropped(candidates, scopes);
-  const blocked = blockedSets(candidates, scopes);
+  const blocked = blockedSets(scopes);
   if (blocked === null) return overflowing(entries, sheets, "its sheets hold too many names of their own to follow");
   const kept = candidates.filter((candidate) => candidate.reason === null);
   return {
     names: sheets.opened.map((_, index) => kept.filter((candidate) => candidate.holder === index).map((candidate) => candidate.spec)),
     notKept: candidates.flatMap((candidate) => (candidate.reason === null ? [] : [{ name: candidate.spec.name, reason: candidate.reason }])),
     blocked,
+    qualified: { fileNames, ownKept: ownKept(scopes) },
   };
 }
