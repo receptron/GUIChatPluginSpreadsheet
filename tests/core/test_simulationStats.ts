@@ -120,8 +120,8 @@ describe(`summary properties over generated lists (seed ${SEED})`, () => {
         percentiles.every((value, at) => at === 0 || value >= (percentiles[at - 1] ?? value)),
         label,
       );
-      assert.equal(percentiles[0], sorted[0], label);
-      assert.equal(percentiles.at(-1), sorted.at(-1), label);
+      // === rather than Object.is: numpy's 0th percentile of [-0, 1] is +0 too, and both print as 0.
+      assert.ok(percentiles[0] === sorted[0] && percentiles.at(-1) === sorted.at(-1), label);
       assert.equal(numpySum(averageRanks(values)), (values.length * (values.length + 1)) / 2, label);
       const rho = spearman(
         values,
