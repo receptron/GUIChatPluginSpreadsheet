@@ -102,7 +102,7 @@ export function moveProblem(sheets: readonly SpreadsheetSheet[], plan: CellMoveP
   const [source, target] = [sheets[plan.from], sheets[plan.to]];
   if (source === undefined || target === undefined) return "the sheet is not in the workbook";
   const destination = destinationOf(plan);
-  const keptWhole = (area: CellBlock): boolean => within(area, plan.area) || (plan.from === plan.to && within(area, destination));
+  const keptWhole = (area: CellBlock): boolean => within(area, plan.area);
   const overwritten = (area: CellBlock): boolean => within(area, destination);
   return (
     placeProblem(plan) ??

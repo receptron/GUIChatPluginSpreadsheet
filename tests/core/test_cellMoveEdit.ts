@@ -75,6 +75,14 @@ describe("withReferencesMoved", () => {
     assert.equal(moved("=#REF!A1+A1", across, HOME, "Other"), "=#REF!A1+D1");
   });
 
+  it("moves a whole column or row with a block that spans it", () => {
+    const column: CellMove = { sheet: "Data", area: area(1, 1, 1_048_576, 2), toSheet: "Data", rows: 0, cols: 3 };
+    assert.equal(moved("=SUM(A:A)+SUM($A:B)+A5", column), "=SUM(D:D)+SUM($D:E)+D5");
+    assert.equal(moved("=SUM(E:E)", column), "=SUM(#REF!)");
+    const row: CellMove = { sheet: "Data", area: area(1, 1, 1, 16_384), toSheet: "Other", rows: 4, cols: 0 };
+    assert.equal(moved("=SUM(1:1)+SUM(1:2)", row), "=SUM(Other!5:5)+SUM(1:2)");
+  });
+
   it("turns a reference to the cells the paste replaced to #REF!", () => {
     assert.equal(moved("=E1+1"), "=#REF!+1");
     assert.equal(moved("=Data!D1:E2", RIGHT, { ...HOME, sheet: "Other" }), "=Data!#REF!");
@@ -158,6 +166,8 @@ describe("withBlockMoved", () => {
     assert.match(String(refused({ validations: [{ range: "A1:A9", type: "checkbox" }] })), /a data validation rule covers A1:A9/);
     assert.match(String(refused({}, area(0, 0, 1, 1), [area(1, 0, 3, 0)])), /cuts the answer spilled over A2:A4/);
     assert.match(String(refused({}, area(0, 0, 0, 0), [area(5, 5, 5, 7)])), /cuts the answer spilled over F6:H6/);
+    const anchorOnly = withBlockMoved([{ name: "S", data: [[1], ["=SEQUENCE(2)"]] }], plan(0, area(0, 0, 1, 0), 0, 1, 0), [[area(1, 0, 2, 0)]]);
+    assert.match(String(anchorOnly), /cuts the answer spilled over A2:A3/);
     assert.match(String(withBlockMoved([{ name: "S", data: [[1]] }], plan(0, area(0, 0, 0, 1), 0, 0, 16_383), [[]])), /past Excel's grid/);
   });
 
