@@ -7,7 +7,8 @@ checked against scipy 1.18.1.
   over the 7/15-point rule `quadrature.ts` already holds, with QUADPACK's error estimate for each piece.
   The piece with the largest error is halved until the total error is within max(tol, tol·|I|), as
   QAGS stops, or until the interval budget runs out (`#NUM!`). An infinite limit maps onto (0, 1] as
-  QAGI does: x = a + (1 − t)/t, and f(x) + f(−x) for the whole line. lower > upper flips the sign;
+  QAGI does: x = a + (1 − t)/t; the whole line is split at 0 into two half-lines, so a divergent odd
+  integrand is `#NUM!` rather than QAGI's folded f(x) + f(−x) = 0. lower > upper flips the sign;
   lower = upper is 0.
 - `src/engine/functions/brent-math.ts` (pure): scipy's `brentq` (its C code, step for step: xtol
   2e-12, rtol 4ε, 100 iterations) and the secant method `newton` runs without a derivative (second
