@@ -17,13 +17,14 @@ fail.
 ## Change
 
 Keep the generator and the comparison. Move the floor to a third of the cases (a named constant with
-its reason): far below what chance yields, yet still failed by a generator whose selections stop
-filling.
+its reason): far below what chance yields, yet failed by a generator whose selections stop filling,
+and for most seeds by one that stops filling in one direction (a probabilistic floor, not a
+guarantee per direction).
 
 ## Verification
 
 - `FILL_EDIT_SEED=349098` passes.
 - A sweep copies the generator verbatim and counts filled cases per seed over a wide range, old floor
   vs new; a mutated generator (fill-down selections never spanning a second row) shows the new floor
-  fails it.
+  fails it for most seeds.
 - Full gate: format, lint, build, typecheck, test, test:engine, quality.

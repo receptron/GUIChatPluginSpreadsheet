@@ -174,7 +174,7 @@ describe("the fill op", () => {
 
 const CASES = 300;
 // About three in five generated selections have a row (column) to fill: chance stays far above a third,
-// while half lies within its reach. A generator that stops filling still drops below.
+// while half lies within its reach. A generator that stops filling falls below; one direction alone, mostly.
 const FILLED_FLOOR = CASES / 3;
 const SEED = Number(process.env["FILL_EDIT_SEED"] ?? Date.now() % 1_000_000);
 const ROWS = 7;
