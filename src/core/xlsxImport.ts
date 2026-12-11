@@ -5,6 +5,7 @@ import type { FileOps } from "gui-chat-protocol";
 import { errorMessage, isRecord } from "../engine/guards";
 import { isArtifactsXlsxPath, toArtifactsRelative } from "./paths";
 import { cutText } from "./cutText";
+import { withinLoadedRowsOf } from "./loadedRowsClip";
 import { droppedFeatures } from "./xlsxDropped";
 import { checkedOdsTables, openedOds } from "./odsImport";
 import { xlsContainerProblem } from "./xlsContainer";
@@ -176,7 +177,7 @@ export async function openedWorkbook(request: unknown, artifacts: FileOps | null
     xlsxSlicerNote(sliced.report),
     xlsxStyleNote(styled.report),
   ];
-  return { sheets: styled.sheets, note: notes.join("") };
+  return { sheets: withinLoadedRowsOf(styled.sheets, report.sheets), note: notes.join("") };
 }
 
 /** The opened sheets followed by the sheets the call gave, or throws when a given sheet takes an opened one's name. */

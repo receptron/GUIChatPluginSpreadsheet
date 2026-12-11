@@ -4,11 +4,12 @@
 
 import type { FileOps } from "gui-chat-protocol";
 import { isRecord } from "../engine/guards";
-import { CSV_DELIMITERS, detectDelimiter, parseCommentedCsv, type CsvDelimiter } from "./csvParse";
+import { CSV_DELIMITERS, parseCommentedCsv, type CsvDelimiter } from "./csvParse";
+import { detectTakenDelimiter } from "./csvDetect";
 import { csvSheetData, type CsvSheetData } from "./csvCells";
 import { decodeCsvBytes, type DecodedCsv } from "./csvDecode";
 import { csvLoadNote, type CsvLoad } from "./csvImportNote";
-import { csvOptionsOf, textFromFirstRowTaken, type CsvOptions } from "./csvOptions";
+import { csvOptionsOf, type CsvOptions } from "./csvOptions";
 import { csvRowsTaken, type TakenRows } from "./csvRowsTaken";
 import { fieldCountMismatches } from "./csvFieldCounts";
 import { DEFAULT_CSV_NUMBER_FORMAT, type CsvNumberFormat } from "./csvNumbers";
@@ -98,8 +99,7 @@ async function textOf(request: CsvRequest, artifacts: FileOps | null): Promise<{
 async function sourceOf(request: CsvRequest, artifacts: FileOps | null): Promise<CsvSource> {
   const { text, decoded } = await textOf(request, artifacts);
   if (text.length > MAX_CSV_BYTES) throw tooLarge(`The CSV of sheet "${cutText(request.sheet)}"`, text.length);
-  const fallback =
-    request.file !== null && TSV_FILE.test(request.file) ? "\t" : detectDelimiter(textFromFirstRowTaken(text, request.options), request.options.comment);
+  const fallback = request.file !== null && TSV_FILE.test(request.file) ? "\t" : detectTakenDelimiter(text, request.options);
   const delimiter = request.delimiter ?? fallback;
   if (request.options.comment === delimiter) throw new Error(`Sheet "${cutText(request.sheet)}": csv.comment must differ from the delimiter`);
   return { text, delimiter, decoded };
