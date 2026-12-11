@@ -5,7 +5,8 @@
 
 import { parseRangeBounds } from "../engine/formulaRefs";
 import { withReferencesShifted, type FormulaHome, type SheetAxisChange } from "../engine/referenceShift";
-import { isTableSpec, type TableSpec } from "../engine/tables";
+import { isTableSpec } from "../engine/tables";
+import type { TableSpec } from "../engine/types";
 
 const DELETED = "#REF!";
 

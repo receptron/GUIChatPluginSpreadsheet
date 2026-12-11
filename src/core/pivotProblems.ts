@@ -6,7 +6,8 @@
 import { errorCodeOf } from "../engine/spreadsheet-errors";
 import { normalizeData } from "../engine";
 import { anchorIsFree } from "../engine/pivotAnchors";
-import { readPivotTables, type PivotTable } from "../engine/pivotTables";
+import { readPivotTables } from "../engine/pivotTables";
+import type { PivotTable } from "../engine/pivotSpec";
 import { cellIdentity } from "../engine/functions/array-functions-math";
 import { ERROR_SAMPLES } from "./calculationErrors";
 import { sourceSheet, storedHeader } from "./pivotSourceHeader";
