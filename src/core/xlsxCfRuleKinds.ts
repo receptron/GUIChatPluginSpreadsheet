@@ -6,6 +6,7 @@ import { attributesOf, isOn } from "./xlsxDataTableImport";
 import { elementsOf } from "./xmlElements";
 import type { FormulaReader } from "./xlsxValidationImport";
 import { rgbOf } from "./xlsxDxfImport";
+import { DEFAULT_BAR_COLOUR } from "./conditionalFormat";
 
 export type RuleParts = { fields: Record<string, unknown>; drawsItself: boolean } | { reason: string };
 
@@ -134,7 +135,7 @@ function barParts(content: string): RuleParts {
   const [min, max] = stops;
   const [color] = colors;
   if (min === null || max === null || min === undefined || max === undefined || color === null) return { reason: THEME_OR_FORMULA };
-  return drawing({ type: "dataBar", min, max, ...(color === undefined ? {} : { color }) });
+  return drawing({ type: "dataBar", min, max, color: color ?? DEFAULT_BAR_COLOUR });
 }
 
 // The `<iconSet>` attributes an icon set here draws as written: `percent` only as its default, on.

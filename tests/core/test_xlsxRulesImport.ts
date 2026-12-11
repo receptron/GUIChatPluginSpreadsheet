@@ -8,6 +8,7 @@ import { worksheetNotes } from "../../src/core/xlsxNoteImport.js";
 import { EXCEL_LIST_CHARACTERS, worksheetValidations } from "../../src/core/xlsxValidationImport.js";
 import { worksheetConditionalFormats } from "../../src/core/xlsxConditionalFormatImport.js";
 import { differentialFormats } from "../../src/core/xlsxDxfImport.js";
+import { DEFAULT_BAR_COLOUR } from "../../src/core/conditionalFormat.js";
 import { MAX_RULE_RANGES, ORIGIN_UNSETTLED_REASON, originsAgree, rangesCut, ruleRanges } from "../../src/core/xlsxRuleRanges.js";
 import { forTrials, pick } from "../engine/seededRandom.js";
 import { droppedAfterRules, ruleFormulaReader, xlsxRulesNote } from "../../src/core/xlsxRulesImport.js";
@@ -383,6 +384,13 @@ describe("worksheetConditionalFormats", () => {
       },
     ]);
     assert.deepEqual(read.notKept, []);
+  });
+
+  it("gives a data bar written without its colour Excel's default bar colour", () => {
+    const xml = formats("A1:A9", '<cfRule type="dataBar" priority="1"><dataBar><cfvo type="min"/><cfvo type="max"/></dataBar></cfRule>');
+    assert.deepEqual(worksheetConditionalFormats(xml, ruleFormulaReader, DXFS).conditionalFormats, [
+      { range: "A1:A9", type: "dataBar", min: { type: "min" }, max: { type: "max" }, color: DEFAULT_BAR_COLOUR },
+    ]);
   });
 
   it("names each rule it cannot keep, and the rules past the limit", () => {
