@@ -263,6 +263,27 @@ describe("worksheetConditionalFormats", () => {
     ]);
   });
 
+  it("reads a text rule as text only when it tests containing its text, and any other through its stored formula", () => {
+    const rules = [
+      '<cfRule type="containsText" operator="containsText" text="x" priority="1" dxfId="0"><formula>NOT(ISERROR(SEARCH("x",A1)))</formula></cfRule>',
+      '<cfRule type="containsText" text="y" priority="2" dxfId="0"><formula>NOT(ISERROR(SEARCH("y",A1)))</formula></cfRule>',
+      '<cfRule type="containsText" operator="notContains" text="x" priority="3" dxfId="0"><formula>ISERROR(SEARCH("x",A1))</formula></cfRule>',
+      '<cfRule type="containsText" operator="beginsWith" text="x" priority="4" dxfId="0"><formula>LEFT(A1,1)="x"</formula></cfRule>',
+      '<cfRule type="containsText" operator="containsText" priority="5" dxfId="0"><formula>ISNUMBER(A1)</formula></cfRule>',
+      '<cfRule type="containsText" operator="notContains" text="x" priority="6" dxfId="0"/>',
+    ].join("");
+    const read = worksheetConditionalFormats(formats("A1:A9", rules), ruleFormulaReader, DXFS);
+    const style = { fill: "#ffc7ce" };
+    assert.deepEqual(read.conditionalFormats, [
+      { range: "A1:A9", type: "containsText", text: "x", style },
+      { range: "A1:A9", type: "containsText", text: "y", style },
+      { range: "A1:A9", type: "formula", formula: '=ISERROR(SEARCH("x",A1))', style },
+      { range: "A1:A9", type: "formula", formula: '=LEFT(A1,1)="x"', style },
+      { range: "A1:A9", type: "formula", formula: "=ISNUMBER(A1)", style },
+    ]);
+    assert.equal(read.notKept.length, 1);
+  });
+
   it("reads Excel's other rule types, and leaves the extension's copy of a data bar out", () => {
     const rules = [
       '<cfRule type="top10" rank="5" priority="1" dxfId="0"/>',

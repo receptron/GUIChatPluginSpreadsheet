@@ -62,6 +62,14 @@ function formulaParts(formulas: readonly string[], read: FormulaReader): RulePar
   return formula === null ? { reason: UNREADABLE_FORMULA } : highlight({ type: "formula", formula });
 }
 
+/** A text rule as text when it tests containing its text; another operator (notContains, beginsWith…) or a rule with no
+ *  text is read through the formula Excel stored, which is what Excel tests. */
+function containsTextParts(attributes: ReadonlyMap<string, string>, formulas: readonly string[], read: FormulaReader): RuleParts {
+  const operator = attributes.get("operator")?.trim() ?? "containsText";
+  const text = attributes.get("text");
+  return operator === "containsText" && text !== undefined ? highlight({ type: "containsText", text }) : formulaParts(formulas, read);
+}
+
 function rankParts(attributes: ReadonlyMap<string, string>): RuleParts {
   const rank = Number(attributes.get("rank") ?? "10");
   return highlight({ type: isOn(attributes.get("bottom")) ? "bottom" : "top", rank, percent: isOn(attributes.get("percent")) });
@@ -155,7 +163,7 @@ export function cfRuleKind(attributes: ReadonlyMap<string, string>, content: str
   const type = attributes.get("type") ?? "";
   if (type === "cellIs") return cellIsParts(attributes, formulas, read);
   if (type === "expression" || FORMULA_RULES.has(type)) return formulaParts(formulas, read);
-  if (type === "containsText") return highlight({ type: "containsText", text: attributes.get("text") ?? "" });
+  if (type === "containsText") return containsTextParts(attributes, formulas, read);
   if (type === "top10") return rankParts(attributes);
   if (type === "aboveAverage") return averageParts(attributes);
   const plain = PLAIN[type];
