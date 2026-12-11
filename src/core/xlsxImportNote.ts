@@ -69,7 +69,7 @@ function sheetsNote(report: WorkbookImportReport): string {
 
 const STYLES_NOT_KEPT = " Cell styles (fonts, fills, borders) and column widths are not kept; values, formulas and number formats are.";
 const LAYOUT_KEPT =
-  " Cell styles (fonts, fills, borders) are not kept; values, formulas, number formats and each sheet's layout (column widths, row heights, hidden rows and columns, frozen panes) are.";
+  " Values, formulas, number formats, cell styles (bold, italic, colours, fills, borders, alignment) and each sheet's layout (column widths, row heights, hidden rows and columns, frozen panes) are kept.";
 
 /** The reply's sentences about opening `file`. `dropped` are the features the file held that were not kept; `tables` its Excel tables;
  *  `layoutKept` whether its sheets' layout was read (from an .xlsx or .xlsm). */
