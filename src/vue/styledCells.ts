@@ -52,7 +52,7 @@ function cssAt(sheet: StyleSheet, spilled: ReadonlyMap<string, string>, row: num
   const style = isRecord(cell) ? readCellStyle(cell["s"]).style : null;
   const look = sheet.looks?.get(`${row},${col}`);
   const merged = mergedLook(style, look?.style, named === null ? null : formatCodeColour(named));
-  return cellStyleCss(merged.style, merged.formatColour, look?.bar);
+  return cellStyleCss(merged.style, merged.formatColour, look?.bar, look?.icon);
 }
 
 /** Each styled cell's inline CSS, by its id in the rendered table. */

@@ -12,6 +12,7 @@ import type { GridCell } from "./formulaPattern";
 import { listedFew } from "./listedFew";
 import type { OmittedCells } from "./omittedCells";
 import type { PatternBreak } from "./patternBreaks";
+import { reviewTexts } from "./auditReviewText";
 
 /** How many findings a sheet of an asked-for audit names; the rest are counted. */
 export const AUDIT_SAMPLES = 10;
@@ -51,6 +52,7 @@ const findingTexts = (audit: SheetAudit, prefix: string): string[] => [
   ...audit.breaks.map((found) => breakText(found, prefix)),
   ...audit.omitted.map((found) => omittedText(found, prefix)),
   ...audit.empty.map((found) => emptyText(found, prefix)),
+  ...(audit.review === undefined ? [] : reviewTexts(audit.review, prefix)),
 ];
 
 const sheetPrefix = (name: string): string => `${cutText(name)}!`;

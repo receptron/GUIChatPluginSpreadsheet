@@ -5,7 +5,8 @@
 import { solveWhole } from "./branchAndBound";
 import { linearModel, type LinearModel } from "./linearModel";
 import { minimizeConstrained, type ConstrainedValues } from "./augmentedLagrangian";
-import type { LinearRow } from "./simplex";
+import type { LinearPrices, LinearRow } from "./simplex";
+import { sensitivityOf, type NoSensitivity, type Sensitivity } from "./sensitivity";
 
 export type SolveGoal = "max" | "min" | "value";
 export type Comparison = "<=" | ">=" | "=";
@@ -41,7 +42,15 @@ export interface SolveLimits {
 }
 
 export type SolveResult =
-  | { kind: "optimal"; x: number[]; evaluations: number; /** The objective the linear model gives at x. */ predicted: number }
+  | {
+      kind: "optimal";
+      x: number[];
+      evaluations: number;
+      /** The objective the linear model gives at x. */
+      predicted: number;
+      /** The prices at the optimum, or why the model has none. */
+      sensitivity: Sensitivity | NoSensitivity;
+    }
   | { kind: "local"; x: number[]; evaluations: number }
   | { kind: "infeasible"; linear: boolean; evaluations: number }
   | { kind: "unbounded"; linear: boolean; evaluations: number }
@@ -98,6 +107,13 @@ function linearObjective(problem: SolveProblem, model: LinearModel, columns: num
 const snapped = (problem: SolveProblem, x: number[]): number[] =>
   x.map((value, index) => (problem.whole[index] || problem.binary[index] ? Math.round(value) : value));
 
+/** The prices at a linear optimum, or why there are none: whole numbers or a value to reach leave nothing to price. */
+function sensitivityAt(problem: SolveProblem, prices: LinearPrices | undefined, columns: number[][], wholes: number): Sensitivity | NoSensitivity {
+  if (wholes > 0) return "whole";
+  if (problem.goal === "value" || prices === undefined) return "value goal";
+  return sensitivityOf(problem.goal, prices, problem.comparisons.length, columns);
+}
+
 /** The linear model solved exactly: by the simplex, with branch and bound over the whole variables. */
 function solveLinearModel(problem: SolveProblem, model: LinearModel, evaluations: number, stopped: () => boolean): SolveResult {
   const columns = columnsOf(problem);
@@ -107,7 +123,7 @@ function solveLinearModel(problem: SolveProblem, model: LinearModel, evaluations
   const x = columns.map((row) => row.reduce((total, weight, column) => total + weight * (result.x[column] ?? 0), 0));
   const solved = snapped(problem, x);
   const predicted = (model.constants[0] ?? 0) + (model.slopes[0] ?? []).reduce((total, slope, index) => total + slope * (solved[index] ?? 0), 0);
-  return { kind: "optimal", x: solved, evaluations, predicted };
+  return { kind: "optimal", x: solved, evaluations, predicted, sensitivity: sensitivityAt(problem, result.prices, columns, wholes.length) };
 }
 
 /** The size a comparison's feasibility is relative to: the larger of 1 and its sides' magnitudes. */

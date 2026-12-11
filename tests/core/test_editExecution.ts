@@ -92,6 +92,34 @@ describe("editing a saved workbook", () => {
     assert.equal(files.store.get(relPath), before);
   });
 
+  it("sorts rows through the tool call by a key the workbook's own function calculates, and refuses a hidden row writing nothing", async () => {
+    const functions = [{ name: "NEGATE", params: ["x"], body: "return -x;" }];
+    const rows = [
+      ["Item", "Score"],
+      ["a", "=NEGATE(1)"],
+      ["b", "=NEGATE(3)"],
+      ["c", "=NEGATE(2)"],
+    ];
+    const files = filesWith([
+      { name: "Data", data: rows, functions },
+      { name: "Summary", data: [["=Data!A2"]] },
+    ]);
+    const result = await pluginCore.execute(hostContext(files), editArgs([{ op: "sort", range: "Data!A2:B4", by: [{ column: "B" }] }]));
+    assert.deepEqual(
+      stored(files)[0]?.data.map((row) => row[0]),
+      ["Item", "b", "c", "a"],
+    );
+    assert.match(result.message, /- Sorted Data!A2:B4 by B\./);
+    assert.match(result.message, /Summary!A1: "a" -> "b", from =Data!A2/);
+    const hidden = filesWith([{ name: "Data", data: rows, functions, rows: [{ row: 3, hidden: true }] }]);
+    const before = hidden.store.get(relPath);
+    await assert.rejects(
+      pluginCore.execute(hostContext(hidden), editArgs([{ op: "sort", range: "Data!A2:B4", by: [{ column: "B" }] }])),
+      /nothing was written: edit 1 \(sort\): row 3 of the range is hidden/,
+    );
+    assert.equal(hidden.store.get(relPath), before);
+  });
+
   it("gives each moved result before and after, and names the ones that became errors (the issue's example)", async () => {
     const model: SpreadsheetSheet[] = [
       {

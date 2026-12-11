@@ -5,6 +5,8 @@ import { isRecord } from "../engine/guards";
 import { describeValue, type Asked } from "./askedRequests";
 import type { SheetAxisChange } from "../engine/referenceShift";
 import type { SpreadsheetCellValue } from "./types";
+import { sortKeysOf } from "./sortRequest";
+import type { SortKey } from "./sortEdit";
 
 /** What one cell is to hold: an omitted `v`, `f` or `s` keeps the cell's own. */
 export interface CellWrite {
@@ -22,6 +24,7 @@ export type WorkbookEdit =
   | { op: "setRows"; cell: string; rows: RowsWrite }
   | { op: "clear"; range: string }
   | { op: "fill"; from: string; range: string }
+  | { op: "sort"; range: string; by: SortKey[] }
   | { op: "appendRows"; sheet: string; rows: RowsWrite }
   | { op: "addSheet"; name: string; rows: RowsWrite }
   | { op: "renameSheet"; sheet: string; name: string }
@@ -53,6 +56,7 @@ const OP_SHAPES: Readonly<Record<EditOp, OpShape>> = {
   setRows: { texts: ["cell"], rows: "required" },
   clear: { texts: ["range"], rows: "none" },
   fill: { texts: ["from", "range"], rows: "none" },
+  sort: { texts: ["range"], rows: "none" },
   appendRows: { texts: ["sheet"], rows: "required" },
   addSheet: { texts: ["name"], rows: "optional" },
   renameSheet: { texts: ["sheet", "name"], rows: "none" },
@@ -130,6 +134,10 @@ function editOf(op: EditOp, entry: Record<string, unknown>): WorkbookEdit | stri
   if (op === "setRows") return { op, cell: text(entry, "cell"), rows: rowsIn(entry) };
   if (op === "clear" || isAxisOp(op)) return { op, range: text(entry, "range") };
   if (op === "fill") return { op, from: text(entry, "from"), range: text(entry, "range") };
+  if (op === "sort") {
+    const by = sortKeysOf(entry["by"]);
+    return typeof by === "string" ? by : { op, range: text(entry, "range"), by };
+  }
   if (op === "appendRows") return { op, sheet: text(entry, "sheet"), rows: rowsIn(entry) };
   if (op === "addSheet") return { op, name: text(entry, "name"), rows: rowsIn(entry) };
   if (op === "renameSheet") return { op, sheet: text(entry, "sheet"), name: text(entry, "name") };

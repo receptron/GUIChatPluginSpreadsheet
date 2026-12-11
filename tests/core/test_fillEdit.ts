@@ -120,7 +120,7 @@ describe("the fill op", () => {
     const read = readEdits([{ op: "fill", from: "C2", range: "C3:C9" }]);
     assert.deepEqual(read, { requests: [{ op: "fill", from: "C2", range: "C3:C9" }], problems: [] });
     assert.deepEqual(readEdits([{ op: "fill", range: "C3" }]).problems, ['edit 1 (fill): "from" is missing, not text.']);
-    assert.match(readEdits([{ op: "nope" }]).problems[0] ?? "", /clear, fill, appendRows/);
+    assert.match(readEdits([{ op: "nope" }]).problems[0] ?? "", /not one of .*, fill, /);
   });
 
   it("reads the cell an earlier edit wrote, and copies across sheets keeping references unqualified", () => {

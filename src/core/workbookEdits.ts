@@ -13,6 +13,10 @@ import { sheetNameProblem } from "./sheetNameRules";
 import { cutText } from "./cutText";
 import { withAxisChange } from "./axisEdit";
 import { fillProblem, filledCells } from "./fillEdit";
+import { calculatedWorkbook } from "./workbookCells";
+import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
+import { sortedBlocks, sortedWrites, type SortKey } from "./sortEdit";
+import { sortPlan, sortedNotesOn, sortChange } from "./sortPlan";
 import { axisRangeOf } from "./axisRange";
 import { formulasRewritten, movedArea, movedPlace } from "./axisEditTracking";
 import { indexToColumn } from "../engine/parser";
@@ -21,6 +25,7 @@ import type { SheetAxisChange } from "../engine/referenceShift";
 import type { SheetOrigin } from "./editOrigins";
 import { AXIS_OPS, type AxisOp, type CellWrite, type RowsWrite, type WorkbookEdit } from "./editRequests";
 import type { CellArea } from "./errorOrigins";
+import type { CellBlock } from "./cellBlocks";
 import type { SpreadsheetCellValue, SpreadsheetSheet, StorableCell } from "./types";
 
 /** A cell of the edited workbook, by its sheet's final name; rows and columns 0-based. */
@@ -62,6 +67,8 @@ interface TrackedPlace {
 
 interface EditState {
   sheets: TrackedSheet[];
+  /** The workbook's own functions, for the values a sort reads. */
+  functions: CustomFunctionSet;
   nextId: number;
   /** Which edit wrote each cell, by `id:row:col`. */
   writes: Map<string, { place: TrackedPlace; edit: number }>;
@@ -142,7 +149,7 @@ function writeConflict(state: EditState, place: TrackedPlace, edit: number): str
   return `edits ${other + 1} and ${edit + 1} conflict: edit ${other + 1} ${how} ${cellName(nameOf(state, place.id), place.row, place.col, "")} and edit ${edit + 1} writes it too`;
 }
 
-const insideArea = (area: CellArea, { row, col }: { row: number; col: number }): boolean =>
+const insideArea = (area: CellBlock, { row, col }: { row: number; col: number }): boolean =>
   area.top <= row && row <= area.bottom && area.left <= col && col <= area.right;
 
 /** One cell a write edit puts on a tracked sheet: what was asked of it, and the cell it becomes from the one there. */
@@ -224,6 +231,43 @@ function applyFill(state: EditState, from: string, range: string, edit: number):
   const problems = writePlanned(state, target.tracked, writes, edit);
   if (problems.length === 0) state.changes.push(`filled ${areaName(target.area, "")} from ${areaName(source.area, "")}`);
   return problems;
+}
+
+/** Moves the call's own record of written and cleared cells on sheet `id` with the sorted rows of `area`. */
+function followSort(state: EditState, id: number, area: CellBlock, order: readonly number[]): void {
+  const landing = new Map(order.map((source, index) => [source, area.top + index]));
+  const moved = (place: TrackedPlace): TrackedPlace =>
+    place.id === id && insideArea(area, place) ? { ...place, row: landing.get(place.row) ?? place.row } : place;
+  state.writes = new Map([...state.writes.values()].map((entry) => [placeKey(moved(entry.place)), { ...entry, place: moved(entry.place) }]));
+  state.cleared = state.cleared.map(moved);
+  state.clears = state.clears.flatMap((clear) =>
+    clear.id === id
+      ? sortedBlocks(clear.area, area, order).map(({ top, left, bottom, right }) => ({
+          id,
+          area: { sheet: clear.area.sheet, top, left, bottom, right },
+          edit: clear.edit,
+        }))
+      : [clear],
+  );
+}
+
+/** A sort: the rows of `range` reordered by `keys` (sortEdit.ts), their notes along; the cells it changed count as written. */
+function applySort(state: EditState, range: string, keys: SortKey[], edit: number): string[] {
+  const named = areaNamed(state, range);
+  if (typeof named === "string") return [named];
+  const { tracked } = named;
+  const workbook = calculatedWorkbook(sheetsOf(state), state.functions);
+  const plan = sortPlan(workbook, state.sheets.indexOf(tracked), named.area, keys);
+  if (typeof plan === "string") return [plan];
+  const writes = sortedWrites(tracked.sheet.data, plan.area, plan.order);
+  writes.forEach(({ row, col, cell }) => {
+    rowReaching(tracked.sheet, row, col)[col] = cell;
+  });
+  sortedNotesOn(tracked.sheet, plan);
+  followSort(state, tracked.id, plan.area, plan.order);
+  writes.forEach(({ row, col }) => state.writes.set(placeKey({ id: tracked.id, row, col }), { place: { id: tracked.id, row, col }, edit }));
+  state.changes.push(sortChange(named.area, keys));
+  return [];
 }
 
 /** The row below the last one holding a value, where appended rows start. */
@@ -411,6 +455,7 @@ function applyEdit(state: EditState, edit: WorkbookEdit, index: number): string[
     if (edit.op === "setRows") return applyWriteAt(state, edit.cell, edit.rows, index);
     if (edit.op === "clear") return applyClear(state, edit.range, index);
     if (edit.op === "fill") return applyFill(state, edit.from, edit.range, index);
+    if (edit.op === "sort") return applySort(state, edit.range, edit.by, index);
     if (edit.op === "appendRows") return applyAppend(state, edit.sheet, edit.rows, index);
     if (edit.op === "addSheet") return applyAddSheet(state, edit.name, edit.rows, index);
     if (edit.op === "renameSheet") return applyRename(state, edit.sheet, edit.name, index);
@@ -434,15 +479,26 @@ const originsOf = (state: EditState, sheetsBefore: number): SheetOrigin[] =>
   state.sheets.map(({ id }) => ({ before: id < sheetsBefore ? id : null, axisChanges: state.axisChanges.get(id) ?? [] }));
 
 /** The state before any edit: each sheet a copy, tracked by its index. */
-function startState(sheets: SpreadsheetSheet[]): EditState {
+function startState(sheets: SpreadsheetSheet[], functions: CustomFunctionSet): EditState {
   const tracked = structuredClone(sheets).map((sheet, id) => ({ id, sheet }));
-  return { sheets: tracked, nextId: tracked.length, writes: new Map(), clears: [], sheetChanges: new Map(), axisChanges: new Map(), cleared: [], changes: [] };
+  return {
+    sheets: tracked,
+    functions,
+    nextId: tracked.length,
+    writes: new Map(),
+    clears: [],
+    sheetChanges: new Map(),
+    axisChanges: new Map(),
+    cleared: [],
+    changes: [],
+  };
 }
 
-/** `sheets` with `edits` applied in order, or every problem found when any edit cannot be applied. */
-export function applyWorkbookEdits(sheets: SpreadsheetSheet[], edits: WorkbookEdit[]): WorkbookEditOutcome {
+/** `sheets` with `edits` applied in order, or every problem found when any edit cannot be applied; `functions` are the
+ *  workbook's own, which a sort's keys may call. */
+export function applyWorkbookEdits(sheets: SpreadsheetSheet[], edits: WorkbookEdit[], functions: CustomFunctionSet = NO_CUSTOM_FUNCTIONS): WorkbookEditOutcome {
   if (edits.length === 0) return { ok: false, problems: ["there are no edits: nothing would change"] };
-  const state = startState(sheets);
+  const state = startState(sheets, functions);
   const problems = edits.flatMap((edit, index) => applyEdit(state, edit, index));
   if (problems.length > 0) return { ok: false, problems };
   const written = finalCells(

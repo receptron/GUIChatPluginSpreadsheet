@@ -92,7 +92,14 @@ function drawingBody(format: ConditionalFormat): string | null {
     return `<colorScale>${format.stops.map(cfvoXml).join("")}${format.colors.map((colour) => `<color rgb="${argb(colour)}"/>`).join("")}</colorScale>`;
   }
   if (format.type === "dataBar") return `<dataBar>${cfvoXml(format.min)}${cfvoXml(format.max)}<color rgb="${argb(format.color)}"/></dataBar>`;
-  return null;
+  return format.type === "iconSet" ? iconSetXml(format) : null;
+}
+
+/** An icon set: its name, the lowest band's floor (0 percent, as Excel writes it), then each threshold, gte="0" where it is strict. */
+function iconSetXml(format: Extract<ConditionalFormat, { type: "iconSet" }>): string {
+  const flags = `${format.reverse ? ' reverse="1"' : ""}${format.showValue ? "" : ' showValue="0"'}`;
+  const thresholds = format.stops.map((stop) => cfvoXml(stop).replace("/>", stop.gte ? "/>" : ' gte="0"/>'));
+  return `<iconSet iconSet="${format.icons}"${flags}><cfvo type="percent" val="0"/>${thresholds.join("")}</iconSet>`;
 }
 
 const sqrefOf = ({ area }: ConditionalFormat): string => {
