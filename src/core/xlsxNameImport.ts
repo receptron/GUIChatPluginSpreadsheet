@@ -76,6 +76,7 @@ const BLOCKER_REASONS: Readonly<Record<FormulaBlocker, string>> = {
 };
 const RELATIVE_REASON = "Excel reads its relative references from the cell using it";
 const LONG_REASON = `its definition is longer than Excel's ${MAX_NAME_DEFINITION_LENGTH} characters`;
+const LEADING_EQUALS_REASON = 'its definition begins with "=", which is no formula Excel reads';
 
 const isStoredName = (entry: unknown): entry is StoredName & { Name: string } =>
   isRecord(entry) && typeof entry["Name"] === "string" && entry["Name"] !== "" && !BUILT_IN_NAME.test(entry["Name"]);
@@ -145,6 +146,7 @@ function firstSheetRead(stored: string, opened: readonly string[]): number {
 
 /** Why the definition `stored` cannot be read here, or its formula in this engine's spelling. */
 function definitionOf(stored: string): { reason: string } | { formula: string } {
+  if (stored.trimStart().startsWith("=")) return { reason: LEADING_EQUALS_REASON };
   const read = importedFormula(stored, NO_NAMES);
   if (!("formula" in read)) return { reason: BLOCKER_REASONS[read.blocker] };
   if (holdsRelativeReference(stored)) return { reason: RELATIVE_REASON };
