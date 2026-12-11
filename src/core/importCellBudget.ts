@@ -1,6 +1,6 @@
-// How much of a sheet an opened CSV or workbook loads. Measured on the tool path and in the View: the cost of a
-// sheet follows its rows more than its cells (a row of one cell costs about what two cells of a wide row do), and
-// the View's table stops rendering long before Excel's last row, so rows are bounded apart from cells.
+// How much of a sheet an opened CSV or workbook loads. Measured on the tool path and in the View: a sheet's cost
+// follows its rows more than its cells, and the View's table stops rendering long before Excel's last row, so rows
+// are bounded apart from cells.
 
 /** The most cells and rows a sheet takes from an opened CSV or workbook; rows past either are left out. */
 export interface ImportLimits {
