@@ -19,8 +19,9 @@ tolerance.
 
 ## Change
 Fix the property, not the generator: compare F and chi-square through the ratio of the two SSRs
-(1 + F·lags / df den, 1 + chi-square / rows), which the moved table keeps to full precision; every
-other cell is compared as before.
+(1 + F·lags / df den, 1 + chi-square / rows), which the shift's rounding changes only in its last few
+digits, at a tolerance of its own (SSR_RATIO_TOLERANCE, far tighter than the cells' tolerance, so a
+change in F well above that rounding still fails); every other cell is compared as before.
 
 ## Verification
 - `GRANGER_KPSS_SEED=402505` passes.
