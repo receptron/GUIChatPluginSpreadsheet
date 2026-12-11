@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
 import "../../src/engine/functions/index.js";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
-import { workbookForExcel, xlsxBytes } from "../../src/vue/excelDownload.js";
+import { needsPatch, workbookForExcel, xlsxBytes } from "../../src/vue/excelDownload.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 
 const OPTIONS = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false };
@@ -55,6 +55,11 @@ describe("a pivot in the Excel download", () => {
     const sheet = book.Sheets["Report"] ?? {};
     const value = (address: string): unknown => (sheet[address]?.t === "e" ? sheet[address]?.w : sheet[address]?.v);
     assert.deepEqual(["A1", "B2", "C2", "B3", "C3"].map(value), ["#REF!", "Region", "Sales", "合計", undefined]);
+  });
+
+  it("takes the Download through the package patch when a sheet has a pivot, and not without one", () => {
+    assert.equal(needsPatch(SHEETS, OPTIONS), true);
+    assert.equal(needsPatch([{ name: "Data", data: [["Region"]] }], OPTIONS), false);
   });
 
   it("adds a pivot table part and its cache definition to the package", () => {

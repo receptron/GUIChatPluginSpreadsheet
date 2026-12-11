@@ -47,6 +47,13 @@ describe("pivotCacheOf and pivotTablePartOf", () => {
     ]);
   });
 
+  it("read single-quoted items, and decode each attribute once", () => {
+    const cache = pivotCacheOf(
+      "<cacheSource><worksheetSource ref='A1:B2' sheet='a&amp;lt;b'/></cacheSource><cacheFields><cacheField name='x &amp;amp; y'><sharedItems><s v='East'/><n v='2'/><s v='&amp;lt;'/></sharedItems></cacheField></cacheFields>",
+    );
+    assert.deepEqual([cache.sheet, cache.fields[0]?.name, cache.fields[0]?.items], ["a&lt;b", "x &amp; y", ["East", 2, "&lt;"]]);
+  });
+
   it("read nothing from empty or broken markup, and cap a field's items", () => {
     assert.deepEqual(pivotCacheOf(""), { ref: "", sheet: "", name: "", fields: [] });
     assert.deepEqual(pivotTablePartOf("<pivotTableDefinition"), { name: "", location: "", rows: [], columns: [], pages: [], data: [], items: [] });

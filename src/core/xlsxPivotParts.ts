@@ -2,7 +2,7 @@
 // their shared items), and the table's location and its row, column, page and data fields. Pure: the parts' text in;
 // the lists read are capped, so a hostile part costs at most their size.
 
-import { attributesOf, decodedXml } from "./xlsxDataTableImport";
+import { attributesOf } from "./xlsxDataTableImport";
 import { elementsOf } from "./xmlElements";
 import { plainXmlMarkup } from "./xmlLexical";
 
@@ -60,15 +60,14 @@ const CELL_ITEM_TAGS: Readonly<Record<string, (value: string) => PivotCacheItem>
   e: () => null,
 };
 
-const ITEM_TAG = /^<(\w+)\b[^>]*?\bv="([^"]*)"|^<(\w+)\b/;
+const ITEM_NAME = /^<(\w+)/;
 
 /** The shared items of a `<sharedItems>` body, in order. */
 function sharedItemsOf(content: string): PivotCacheItem[] {
   const tags = content.match(/<\w+\b[^>]*>/g) ?? [];
   return tags.slice(0, MAX_PIVOT_ITEMS).map((tag) => {
-    const match = ITEM_TAG.exec(tag);
-    const kind = match?.[1] ?? match?.[3] ?? "";
-    return (CELL_ITEM_TAGS[kind] ?? (() => null))(decodedXml(match?.[2] ?? ""));
+    const kind = ITEM_NAME.exec(tag)?.[1] ?? "";
+    return (CELL_ITEM_TAGS[kind] ?? (() => null))(attributesOf(tag.replace(ITEM_NAME, "")).get("v") ?? "");
   });
 }
 
@@ -77,7 +76,7 @@ function cacheFieldOf(attributes: string, content: string): PivotCacheField {
   const read = attributesOf(attributes);
   const shared = elementsOf(content, "sharedItems")[0]?.content ?? "";
   const grouped = elementsOf(content, "fieldGroup").length > 0;
-  return { name: decodedXml(read.get("name") ?? ""), items: sharedItemsOf(shared), calculated: read.has("formula"), grouped };
+  return { name: read.get("name") ?? "", items: sharedItemsOf(shared), calculated: read.has("formula"), grouped };
 }
 
 /** A pivot cache definition's source and fields. */
@@ -87,8 +86,8 @@ export function pivotCacheOf(xml: string): PivotCache {
   const fields = elementsOf(elementsOf(markup, "cacheFields")[0]?.content ?? "", "cacheField").slice(0, MAX_PIVOT_FIELDS);
   return {
     ref: source.get("ref") ?? "",
-    sheet: decodedXml(source.get("sheet") ?? ""),
-    name: decodedXml(source.get("name") ?? ""),
+    sheet: source.get("sheet") ?? "",
+    name: source.get("name") ?? "",
     fields: fields.map(({ attributes, content }) => cacheFieldOf(attributes, content)),
   };
 }
@@ -123,7 +122,7 @@ export function pivotTablePartOf(xml: string): PivotTablePart {
   const pages = elementsOf(elementsOf(markup, "pageFields")[0]?.content ?? "", "pageField").slice(0, MAX_PIVOT_FIELDS);
   const data = elementsOf(elementsOf(markup, "dataFields")[0]?.content ?? "", "dataField").slice(0, MAX_PIVOT_FIELDS);
   return {
-    name: decodedXml(root.get("name") ?? ""),
+    name: root.get("name") ?? "",
     location: attributesOf(elementsOf(markup, "location")[0]?.attributes ?? "").get("ref") ?? "",
     rows: axisOf(markup, "rowFields"),
     columns: axisOf(markup, "colFields"),

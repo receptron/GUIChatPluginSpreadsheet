@@ -376,9 +376,11 @@ const needsMarkupPatch = (sheets: SpreadsheetSheet[]): boolean =>
   drawnTables(sheets).some((tables) => tables.length > 0) ||
   tableSetOf(engineSheetsOf(sheets)).tables.size > 0;
 
-/** Whether the package has parts SheetJS does not write alone: styles, conditional formats, unlocked cells, data tables, frozen panes or a filter's columns. */
-const needsPatch = (sheets: SpreadsheetSheet[], options: DownloadOptions): boolean =>
-  needsMarkupPatch(sheets) || workbookIterationSettings(sheets) !== null || sheets.some((_, index) => filtersAt(options, index).length > 0);
+/** Whether the package has parts SheetJS does not write alone: styles, conditional formats, unlocked cells, data tables, frozen panes, a filter's columns or pivot tables. */
+export const needsPatch = (sheets: SpreadsheetSheet[], options: DownloadOptions): boolean =>
+  needsMarkupPatch(sheets) ||
+  workbookIterationSettings(sheets) !== null ||
+  sheets.some((sheet, index) => filtersAt(options, index).length > 0 || (Array.isArray(sheet.pivots) && sheet.pivots.length > 0));
 
 /** Download `sheets` as an .xlsx file named after `title` (spreadsheet.xlsx without one). */
 export function downloadWorkbook(sheets: SpreadsheetSheet[], title: string | undefined, options: DownloadOptions): void {

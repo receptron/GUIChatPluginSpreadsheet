@@ -48,8 +48,11 @@ describe("pivotPlan", () => {
       pivotPlan(pivotOf({ rows: ["Missing"] }), "Data", GRID, SPILL),
       pivotPlan(pivotOf({}), "Data", GRID, []),
       pivotPlan(pivotOf({}), "Data", [[]], SPILL),
+      pivotPlan(pivotOf({ filters: [{ field: "Year", items: [2023] }] }), "Data", GRID, SPILL),
     ];
-    assert.deepEqual(cases, [null, null, null, null, null]);
+    assert.deepEqual(cases, [null, null, null, null, null, null]);
+    const partly = pivotPlan(pivotOf({ filters: [{ field: "Year", items: [2023, 2025] }] }), "Data", GRID, SPILL);
+    assert.deepEqual(partly?.pages, [{ field: 1, kept: [1] }]);
   });
 });
 

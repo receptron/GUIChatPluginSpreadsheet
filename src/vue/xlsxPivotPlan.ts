@@ -119,7 +119,8 @@ function tableLocation(pivot: PivotTable, spills: readonly SpillArea[]): string 
   return top > spill.area.bottom ? null : refOf({ top, bottom: spill.area.bottom, left: spill.area.left, right: spill.area.right });
 }
 
-/** Each filter's kept items, by place among its field's items; null keeps every one. */
+/** Each filter's kept items, by place among its field's items; null keeps every one. A filter none of whose items the
+ *  source holds keeps none, which an Excel pivot table cannot say, so its plan is none. */
 function pagesOf(pivot: PivotTable, header: readonly string[], fields: readonly PlannedField[]): PivotPlan["pages"] {
   return pivot.filters.map((filter) => {
     const field = placeOf(header, filter.field);
@@ -128,6 +129,14 @@ function pagesOf(pivot: PivotTable, header: readonly string[], fields: readonly 
     return { field, kept: filter.items.length === 0 ? null : kept };
   });
 }
+
+/** Each value field with Excel's function and share for it. */
+const dataFieldsOf = (pivot: PivotTable, header: readonly string[]): PivotPlan["data"] =>
+  pivot.values.map((name, at) => ({
+    field: placeOf(header, name),
+    subtotal: SUBTOTALS[pivot.functions[at] ?? "SUM"] ?? "sum",
+    showDataAs: SHOW_DATA_AS[pivot.showAs?.[at] ?? ""] ?? null,
+  }));
 
 /** The fields, each placed one with its items. */
 function fieldsOf(grid: Grid, bounds: Bounds, header: readonly string[], placed: ReadonlySet<number>): PlannedField[] {
@@ -146,10 +155,7 @@ export function pivotPlan(pivot: PivotTable, sourceSheet: string, grid: Grid, sp
   const [rows, columns, pageFields] = [places(pivot.rows), places(pivot.columns), places(pivot.filters.map((filter) => filter.field))];
   if ([...rows, ...columns, ...pageFields, ...places(pivot.values)].some((at) => at < 0)) return null;
   const fields = fieldsOf(grid, bounds, header, new Set([...rows, ...columns, ...pageFields]));
-  const data = pivot.values.map((name, at) => ({
-    field: placeOf(header, name),
-    subtotal: SUBTOTALS[pivot.functions[at] ?? "SUM"] ?? "sum",
-    showDataAs: SHOW_DATA_AS[pivot.showAs?.[at] ?? ""] ?? null,
-  }));
-  return { sourceSheet, sourceRef: refOf(bounds), fields, rows, columns, pages: pagesOf(pivot, header, fields), data, location };
+  const pages = pagesOf(pivot, header, fields);
+  if (pages.some((page) => page.kept?.length === 0)) return null;
+  return { sourceSheet, sourceRef: refOf(bounds), fields, rows, columns, pages, data: dataFieldsOf(pivot, header), location };
 }
