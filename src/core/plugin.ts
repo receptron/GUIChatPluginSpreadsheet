@@ -5,7 +5,7 @@
  * Can be used by any framework (Vue, React, etc.)
  */
 
-import type { ToolPluginCore, ToolContext, ToolResult } from "gui-chat-protocol";
+import type { FileOps, ToolPluginCore, ToolContext, ToolResult } from "gui-chat-protocol";
 import type { SpreadsheetToolData, SpreadsheetArgs, SpreadsheetDispatchArgs, SpreadsheetEditArgs, SpreadsheetSheet } from "./types";
 import { TOOL_DEFINITION, SYSTEM_PROMPT } from "./definition";
 import { artifactsFileOps, executeSpreadsheetDispatch, isSpreadsheetDispatchArgs } from "./dispatch";
@@ -62,6 +62,9 @@ import { filterViewNote } from "./filterViewNote";
 import { calculatedShownTexts, calculatedSpills, calculatedValues } from "./shownTexts";
 import { csvFormatOfChange, givenSettingsChange, withSettingsChange } from "./workbookSettingsCall";
 import type { CustomFunctionSet } from "../engine/customFunctions";
+import { exportRequests, type ExportRequest } from "./exportRequest";
+import { exportTargets } from "./exportTargets";
+import { writtenExports } from "./exportFiles";
 
 // Re-export for convenience
 export { TOOL_NAME, TOOL_DEFINITION, SYSTEM_PROMPT } from "./definition";
@@ -245,6 +248,16 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
   }
 }
 
+/** The files a call's `export` asks for, read before anything else so a wrong entry writes nothing; a host without
+ *  `files.artifacts` cannot write them. */
+function askedExports(raw: unknown, artifacts: FileOps | null): ExportRequest[] {
+  const requests = exportRequests(raw);
+  if (requests.length > 0 && !artifacts) throw new Error("This host does not provide files.artifacts, so export cannot write files.");
+  return requests;
+}
+
+const sheetNamesOf = (sheets: readonly SpreadsheetSheet[]): string[] => sheets.map((sheet) => sheet.name);
+
 /**
  * Create a spreadsheet. With the host's `files.artifacts`, the workbook is
  * saved and `data.sheets` carries its path; without it, the workbook itself.
@@ -253,12 +266,14 @@ export const executeSpreadsheet = async (context: ToolContext, args: Spreadsheet
   const { title } = args;
   const settingsChange = givenSettingsChange(args.settings);
   const artifacts = artifactsFileOps(context);
+  const exports = askedExports(args.export, artifacts);
   const opened = await openedWorkbook(args.xlsx, artifacts);
   const given = withOpenedSheets(opened.sheets, parseSheets(args.sheets));
   const { sheets: loaded, note: csvNote } = await sheetsFromCsv(Array.isArray(given) ? given : [], artifacts, csvFormatOfChange(settingsChange));
   validateSheets(loaded);
   const { sheets: merged, reports: merges } = withWorkbookMerges(loaded);
   const { sheets, note: settingsNote } = withSettingsChange(merged, settingsChange);
+  const targets = exportTargets(exports, sheetNamesOf(sheets));
 
   const instructions = "Acknowledge that the spreadsheet has been created and is displayed to the user.";
   const functionNote = opened.note + csvNote + mergedCellsNote(merges) + settingsNote + (await workbookNotes(sheets, askedOf(args)));
@@ -268,8 +283,9 @@ export const executeSpreadsheet = async (context: ToolContext, args: Spreadsheet
   const { relPath, filePath } = spreadsheetArtifactPath();
   const text = JSON.stringify(sheets);
   await artifacts.write(relPath, text);
+  const exported = await writtenExports(artifacts, sheets, targets);
   return {
-    message: `Created spreadsheet: ${title}. Saved to ${filePath} (version ${await contentVersion(text)}); the user can edit cells there, so read that file for the current values. To change it, send edits with this path rather than the whole workbook again.${functionNote}`,
+    message: `Created spreadsheet: ${title}. Saved to ${filePath} (version ${await contentVersion(text)}); the user can edit cells there, so read that file for the current values. To change it, send edits with this path rather than the whole workbook again.${functionNote}${exported}`,
     title,
     data: { sheets: filePath },
     instructions,
@@ -288,7 +304,16 @@ export const executeSpreadsheetEditCall = async (context: ToolContext, args: Spr
   const artifacts = artifactsFileOps(context);
   if (!artifacts)
     throw new Error("This host does not provide files.artifacts, so a saved workbook cannot be edited: send the whole workbook in sheets instead.");
-  return executeSpreadsheetEdit(artifacts, args, { validate: validateSheets, notes: (sheets) => workbookNotes(sheets, askedOf(args)) });
+  const exports = askedExports(args.export, artifacts);
+  return executeSpreadsheetEdit(artifacts, args, {
+    // The files to write must name the edited workbook's sheets before the edit is written.
+    validate: (sheets) => {
+      validateSheets(sheets);
+      exportTargets(exports, sheetNamesOf(sheets));
+    },
+    notes: (sheets) => workbookNotes(sheets, askedOf(args)),
+    exports: (sheets) => writtenExports(artifacts, sheets, exportTargets(exports, sheetNamesOf(sheets))),
+  });
 };
 
 /** The tool call creates or edits; the View's `dispatch` (which some hosts route to
