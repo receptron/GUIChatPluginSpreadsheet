@@ -1,5 +1,5 @@
-// A pivot in the Excel download (#1107): written as the values it draws, with no PivotCache, and a
-// GETPIVOTDATA over it as its answer, since the file holds no pivot table for Excel to read.
+// A pivot in the Excel download: written as the values it draws beside an Excel pivot table over its source
+// (xlsxPivotTables.ts), and a GETPIVOTDATA over it as its answer.
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
@@ -57,16 +57,16 @@ describe("a pivot in the Excel download", () => {
     assert.deepEqual(["A1", "B2", "C2", "B3", "C3"].map(value), ["#REF!", "Region", "Sales", "合計", undefined]);
   });
 
-  it("adds no pivot table part to the package", () => {
+  it("adds a pivot table part and its cache definition to the package", () => {
     const [data, report] = SHEETS;
     assert.ok(data && report);
     const styled: SpreadsheetSheet[] = [{ name: data.name, data: [[{ v: "Region", s: { bold: true } }, "Sales"], ...data.data.slice(1)] }, report];
     const files = XLSX.read(xlsxBytes(styled, OPTIONS), { type: "array", bookFiles: true });
     const paths = Object.keys(Reflect.get(files, "files") ?? {});
-    assert.ok(paths.length > 0);
-    assert.ok(
-      paths.every((path) => !/pivot/i.test(path)),
-      paths.join(", "),
-    );
+    assert.deepEqual(paths.filter((path) => /pivot/i.test(path)).toSorted(), [
+      "xl/pivotCache/pivotCacheDefinition1.xml",
+      "xl/pivotTables/_rels/pivotTable1.xml.rels",
+      "xl/pivotTables/pivotTable1.xml",
+    ]);
   });
 });
