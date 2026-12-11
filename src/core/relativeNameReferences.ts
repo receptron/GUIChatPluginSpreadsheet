@@ -31,7 +31,8 @@ function isRelativeSpanEnd(tokens: readonly FormulaToken[], index: number): bool
 
 /** Whether the stored definition `stored` (without `=`) holds a relative reference. */
 export function holdsRelativeReference(stored: string): boolean {
-  const tokens = formulaTokens(stored);
+  // Spaces around `:` (`A : C`) still make a range; a space between references is an intersection, read as either side.
+  const tokens = formulaTokens(stored).filter((token) => token.text.trim() !== "");
   return tokens.some((token, index) => {
     if (!isReferencePart(token) || isNotReference(tokens, index)) return false;
     return (token.kind === "word" && isRelative(CELL, token.text)) || isRelativeSpanEnd(tokens, index);

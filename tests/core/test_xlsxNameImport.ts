@@ -6,7 +6,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { importedNames, MAX_XLSX_NAMES, type NameSheets, type StoredName } from "../../src/core/xlsxNameImport.js";
+import { importedNames, MAX_XLSX_NAMES, MAX_XLSX_NAMES_READ, type NameSheets, type StoredName } from "../../src/core/xlsxNameImport.js";
 import { openedWorkbook } from "../../src/core/xlsxImport.js";
 import { isRegisteredFunction } from "../../src/core/functionList.js";
 import { engineSheetsOf } from "../../src/core/engineSheets.js";
@@ -158,14 +158,48 @@ describe("importedNames: names reading names", () => {
     );
   });
 
-  it(`keeps at most ${MAX_XLSX_NAMES} names, and visits a long chain once each`, () => {
+  it(`keeps at most ${MAX_XLSX_NAMES} names, counting only names it could keep, and visits a long chain once each`, () => {
     const chain: StoredName[] = Array.from({ length: MAX_XLSX_NAMES + 1 }, (_, index) => ({
-      Name: `N${index}`,
-      Ref: index === 0 ? "[1]S!$A$1" : `N${index - 1}+1`,
+      Name: `Link_${index}`,
+      Ref: index === 0 ? "[1]S!$A$1" : `Link_${index - 1}+1`,
     }));
-    const result = imported(chain.toReversed());
-    assert.equal(result.notKept.length, MAX_XLSX_NAMES + 1);
-    assert.match(result.notKept[MAX_XLSX_NAMES]?.reason ?? "", /keeps at most/);
+    assert.equal(imported(chain.toReversed()).notKept.length, MAX_XLSX_NAMES + 1);
+    const unreadable: StoredName[] = Array.from({ length: MAX_XLSX_NAMES }, (_, index) => ({ Name: `Bad_${index}` }));
+    assert.deepEqual(imported([...unreadable, { Name: "Rate", Ref: "1" }]).names[0], [{ name: "Rate", refersTo: "=1" }]);
+    const constants: StoredName[] = Array.from({ length: MAX_XLSX_NAMES + 1 }, (_, index) => ({ Name: `Const_${index}`, Ref: String(index) }));
+    const capped = imported(constants);
+    assert.equal(capped.names[0]?.length, MAX_XLSX_NAMES);
+    assert.deepEqual(capped.notKept, [{ name: `Const_${MAX_XLSX_NAMES}`, reason: `an opened workbook keeps at most ${MAX_XLSX_NAMES} names` }]);
+  });
+
+  it(`reads at most ${MAX_XLSX_NAMES_READ} names at all, listing the rest as not kept`, () => {
+    const many: StoredName[] = Array.from({ length: MAX_XLSX_NAMES_READ + 2 }, (_, index) => ({ Name: `Many_${index}` }));
+    const result = imported(many);
+    assert.equal(result.notKept.length, MAX_XLSX_NAMES_READ + 2);
+    assert.match(result.notKept.at(-1)?.reason ?? "", /keeps at most/);
+  });
+
+  it("reads Sheet!Name as that sheet's own name: dropped with it, kept when the same spelling elsewhere is dropped", () => {
+    const sheetOwn = notKept([
+      { Name: "Local", Ref: "[1]Other!$A$1", Sheet: 0 },
+      { Name: "Global", Ref: "Model!Local" },
+    ]);
+    assert.deepEqual(sheetOwn, { Local: "it reads another workbook", Global: 'it reads the name "Local", not kept' });
+    const elsewhere = imported([
+      { Name: "Local", Ref: "Model!$A$1", Sheet: 0 },
+      { Name: "Local", Ref: "[1]Other!$A$1" },
+      { Name: "Global", Ref: "'Other Sheet'!$B$1+Model!Local" },
+    ]);
+    assert.deepEqual(elsewhere.notKept, [{ name: "Local", reason: "it reads another workbook" }]);
+    assert.deepEqual(
+      notKept([
+        { Name: "Lost", Ref: "'Other Sheet'!Nowhere+0" },
+        { Name: "Nowhere", Ref: "1" },
+      ]),
+      {
+        Lost: "it reads Other Sheet!Nowhere, not kept",
+      },
+    );
   });
 });
 

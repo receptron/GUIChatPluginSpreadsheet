@@ -6,9 +6,21 @@ import { holdsRelativeReference } from "../../src/core/relativeNameReferences.js
 
 describe("holdsRelativeReference", () => {
   it("finds a cell, range, column span or row span missing a $ on either part", () => {
-    ["Sheet1!A1", "Sheet1!$A1", "Sheet1!A$1", "$A$1:B2", "Data!A:A", "Data!$A:C", "Data!1:1", "Data!$1:3", "SUM(B2)", "'My data'!C3*2"].forEach((stored) =>
-      assert.equal(holdsRelativeReference(stored), true, stored),
-    );
+    [
+      "Sheet1!A1",
+      "Sheet1!$A1",
+      "Sheet1!A$1",
+      "$A$1:B2",
+      "Data!A:A",
+      "Data!$A:C",
+      "Data!1:1",
+      "Data!$1:3",
+      "SUM(B2)",
+      "'My data'!C3*2",
+      "A : C",
+      "1 : 3",
+      "$A : C",
+    ].forEach((stored) => assert.equal(holdsRelativeReference(stored), true, stored));
   });
 
   it("passes absolute references, constants, text, sheet names, function calls and LAMBDA parameters", () => {
