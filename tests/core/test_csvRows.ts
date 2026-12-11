@@ -7,7 +7,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { sheetsFromCsv } from "../../src/core/csvImport.js";
-import { csvOptionsOf, textFromFirstRowTaken } from "../../src/core/csvOptions.js";
+import { csvOptionsOf } from "../../src/core/csvOptions.js";
+import { detectTakenDelimiter } from "../../src/core/csvDetect.js";
 import { parseCommentedCsv, type CsvDelimiter } from "../../src/core/csvParse.js";
 import { csvRowsTaken } from "../../src/core/csvRowsTaken.js";
 import { fieldCountMismatches, fieldCountSaid, MAX_NAMED_ROWS } from "../../src/core/csvFieldCounts.js";
@@ -236,10 +237,10 @@ describe("csv.comment and csv.skipFooter as options", () => {
     );
   });
   it("detects the delimiter past comment lines above the header", () => {
-    assert.equal(textFromFirstRowTaken("t\n# a,b,c\nx;y\n", { skipRows: 1, header: 1, comment: "#" }), "x;y\n");
-    assert.equal(textFromFirstRowTaken("# a\nn\n# b\nx;y\n", { skipRows: 0, header: 2, comment: "#" }), "x;y\n");
-    assert.equal(textFromFirstRowTaken("# a\n", { skipRows: 0, header: 1, comment: "#" }), "");
-    assert.equal(textFromFirstRowTaken("\uFEFF# a\nx;y", { skipRows: 0, header: 1, comment: "#" }), "x;y");
+    assert.equal(detectTakenDelimiter("t\n# a,b,c\nx;y\n", { skipRows: 1, header: 1, comment: "#" }), ";");
+    assert.equal(detectTakenDelimiter("# a\nn\n# b\nx;y\n", { skipRows: 0, header: 2, comment: "#" }), ";");
+    assert.equal(detectTakenDelimiter("# a;b;c\n", { skipRows: 0, header: 1, comment: "#" }), ",");
+    assert.equal(detectTakenDelimiter("\uFEFF# a,b\nx;y", { skipRows: 0, header: 1, comment: "#" }), ";");
   });
 });
 
