@@ -48,6 +48,13 @@ function asPandasText(cell: unknown): string | null {
   return String(cell["v"]);
 }
 
+/** The cells of the one sheet loaded, as pandas' text. */
+function sheetTexts(sheets: unknown[]): (string | null)[][] {
+  const [sheet] = sheets;
+  assert.ok(isRecord(sheet) && Array.isArray(sheet["data"]));
+  return sheet["data"].map((row: unknown) => (Array.isArray(row) ? row.map(asPandasText) : []));
+}
+
 /** The data rows a case loads, without those with too many fields, as pandas keeps them; and the rows named. */
 async function loadedLikePandas(entry: RowsCase): Promise<{ values: (string | null)[][]; tooMany: number[] }> {
   const delimiter = entry.csv["delimiter"];
@@ -226,15 +233,10 @@ describe("csv.comment and csv.skipFooter as options", () => {
   it("detects the delimiter on the first row up to its comment", async () => {
     const { sheets, note } = await sheetsFromCsv([{ name: "S", csv: { text: "a;b#x,y\n1;2#z,w\n", comment: "#" } }], null);
     assert.match(note, /semicolon-separated/);
-    const [sheet] = sheets;
-    assert.ok(isRecord(sheet) && Array.isArray(sheet["data"]));
-    assert.deepEqual(
-      sheet["data"].map((row: unknown) => (Array.isArray(row) ? row.map(asPandasText) : [])),
-      [
-        ["a", "b"],
-        ["1", "2"],
-      ],
-    );
+    assert.deepEqual(sheetTexts(sheets), [
+      ["a", "b"],
+      ["1", "2"],
+    ]);
   });
   it("detects the delimiter past comment lines above the header", () => {
     assert.equal(detectTakenDelimiter("t\n# a,b,c\nx;y\n", { skipRows: 1, header: 1, comment: "#" }), ";");
@@ -251,18 +253,13 @@ describe("the load note", () => {
     assert.match(note, /row 1 is the header \(row 2 of the file\)/);
     assert.match(note, / 1 comment line and the last 1 row \(csv\.skipFooter\) were left out\./);
     assert.match(note, / 2 rows of the file do not have the 3 fields the header has: row 4 has 4, row 6 has 2\./);
-    const [sheet] = sheets;
-    assert.ok(isRecord(sheet) && Array.isArray(sheet["data"]));
-    assert.deepEqual(
-      sheet["data"].map((row: unknown) => (Array.isArray(row) ? row.map(asPandasText) : [])),
-      [
-        ["id", "name", "amt"],
-        ["1", "a", "10"],
-        ["2", "b", "20", "EXTRA"],
-        ["3", "c"],
-        ["4", "d, inc", "40"],
-      ],
-    );
+    assert.deepEqual(sheetTexts(sheets), [
+      ["id", "name", "amt"],
+      ["1", "a", "10"],
+      ["2", "b", "20", "EXTRA"],
+      ["3", "c"],
+      ["4", "d, inc", "40"],
+    ]);
   });
   it("says the header's file row past comment lines, and nothing new for a CSV without the options", async () => {
     const commented = await sheetsFromCsv([{ name: "S", csv: { text: "# a\n# b\nx,y\n1,2\n", header: 1, comment: "#" } }], null);
