@@ -25,6 +25,17 @@ describe("odsNames", () => {
     ]);
   });
 
+  it("reads names under any prefix the file binds the table namespace to", () => {
+    const xml = content(
+      `<t:table t:name="Data"><t:named-range t:name="Own" t:cell-range-address="$Data.$B$2"/></t:table><t:named-expression t:name="Twice" t:expression="of:=[$Data.$A$1]*2"/><named-range name="Bare" cell-range-address="$Data.$C$3"/>`,
+    );
+    assert.deepEqual(odsNames(xml, ["Data"]), [
+      { Name: "Twice", Ref: "Data!$A$1*2" },
+      { Name: "Bare", Ref: "Data!$C$3" },
+      { Name: "Own", Ref: "Data!$B$2", Sheet: 0 },
+    ]);
+  });
+
   it("leaves a definition it cannot read without one, and a name of a table it does not know out", () => {
     const xml = content(
       `<table:table table:name="Gone"><table:named-range table:name="Lost" table:cell-range-address="$Gone.$A$1"/></table:table><table:named-range table:name="Ref" table:cell-range-address="#REF!"/><table:named-range table:name="Bare"/>`,
