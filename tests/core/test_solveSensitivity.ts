@@ -10,8 +10,9 @@ import { sensitivityOf } from "../../src/core/solver/sensitivity.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { sheet } from "./writtenSheet.js";
 import { CASES, MIX, PRODUCT_MIX, requestOf, workbookOf, type ReferenceCase } from "./solverReference.js";
+import { workClock } from "./solverClock.js";
 
-const solveOne = (sheets: SpreadsheetSheet[], request: SolveRequest): string => solveCells(sheets, [request])[0] ?? "";
+const solveOne = (sheets: SpreadsheetSheet[], request: SolveRequest): string => solveCells(sheets, [request], undefined, workClock().now)[0] ?? "";
 const CLOSE = 1e-8;
 const near = (actual: number, expected: number): boolean => Math.abs(actual - expected) <= CLOSE * Math.max(1, Math.abs(expected));
 
