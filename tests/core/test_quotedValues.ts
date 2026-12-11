@@ -134,7 +134,7 @@ describe("a long value written is quoted back cut short", () => {
       sheets: [sheet],
       leftOut: [LONG],
       keptAsValues: { external: 0, table: 0, name: 1 },
-      definedNames: [LONG],
+      definedNames: [{ name: LONG, reason: `it reads the name ${LONG}` }],
       namesRead: [LONG],
       date1904: false,
     };
