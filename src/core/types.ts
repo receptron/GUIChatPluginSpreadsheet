@@ -187,6 +187,8 @@ export type SpreadsheetEdit =
   | { op: "fill"; from: string; range: string }
   /** Each formula of `range`, and each cell an answer spills into, replaced by the value it calculates to (Paste Special > Values). */
   | { op: "pasteValues"; range: string }
+  /** The cells of `range` cut and pasted with their top-left at the cell `to`, references to them following (Cut and Paste). */
+  | { op: "move"; range: string; to: string }
   /** Rows of `range` reordered by each level of `by` in turn; a column letter of the range, ascending unless `descending`. */
   | { op: "sort"; range: string; by: { column: string; descending?: boolean }[] }
   | { op: "appendRows"; sheet: string; rows: SpreadsheetEditCell[][] }
