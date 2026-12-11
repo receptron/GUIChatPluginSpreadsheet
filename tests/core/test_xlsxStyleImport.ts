@@ -12,12 +12,13 @@ const PLAIN_FONT = '<font><sz val="11"/><color theme="1"/><name val="Calibri"/><
 const PLAIN_FILLS = '<fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>';
 const PLAIN_BORDER = "<border><left/><right/><top/><bottom/><diagonal/></border>";
 
-function styles(parts: { fonts?: string; fills?: string; borders?: string; xfs: string }): string {
+function styles(parts: { fonts?: string; fills?: string; borders?: string; parents?: string; xfs: string }): string {
   return [
     `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">`,
     `<fonts>${PLAIN_FONT}${parts.fonts ?? ""}</fonts>`,
     `<fills>${PLAIN_FILLS}${parts.fills ?? ""}</fills>`,
     `<borders>${PLAIN_BORDER}${parts.borders ?? ""}</borders>`,
+    parts.parents === undefined ? "" : `<cellStyleXfs>${parts.parents}</cellStyleXfs>`,
     `<cellXfs><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>${parts.xfs}</cellXfs></styleSheet>`,
   ].join("");
 }
@@ -72,6 +73,78 @@ describe("cellFormats", () => {
       { style: { border: { top: "thin" } }, lost: ["colour", "border"] },
       { style: null, lost: ["alignment"] },
       { style: { align: "left" }, lost: ["alignment"] },
+    ]);
+  });
+
+  it("names every font, fill, border or alignment part it does not draw, and keeps parts turned off", () => {
+    const xml = styles({
+      fonts: [
+        "<font><u/></font>",
+        '<font><strike val="1"/><b/></font>',
+        '<font><vertAlign val="superscript"/></font>',
+        '<font><u val="none"/><strike val="0"/><vertAlign val="baseline"/><family val="2"/><scheme val="minor"/><i/></font>',
+      ].join(""),
+      fills:
+        '<fill><gradientFill degree="90"><stop position="0"><color rgb="FFFF0000"/></stop></gradientFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF00FF00" tint="0.5"/></patternFill></fill>',
+      borders: [
+        '<border><start style="thin"/></border>',
+        '<border><vertical style="thin"/><left style="thin"/></border>',
+        '<border><left style="thin"><color rgb="FFFF0000"/></left></border>',
+        '<border><left style="thin"><color indexed="64"/></left><top style="thin"><color rgb="FF000000"/></top><right><color rgb="FFFF0000"/></right></border>',
+      ].join(""),
+      xfs: [
+        '<xf fontId="1"/>',
+        '<xf fontId="2"/>',
+        '<xf fontId="3"/>',
+        '<xf fontId="4"/>',
+        '<xf fillId="2"/>',
+        '<xf fillId="3"/>',
+        '<xf borderId="1"/>',
+        '<xf borderId="2"/>',
+        '<xf borderId="3"/>',
+        '<xf borderId="4"/>',
+        '<xf><alignment readingOrder="2"/></xf>',
+        '<xf><alignment relativeIndent="1" justifyLastLine="1"/></xf>',
+        '<xf><alignment horizontal="right" readingOrder="0" indent="0" shrinkToFit="false"/></xf>',
+      ].join(""),
+    });
+    assert.deepEqual(cellFormats(xml).slice(1), [
+      { style: null, lost: ["font"] },
+      { style: { bold: true }, lost: ["font"] },
+      { style: null, lost: ["font"] },
+      { style: { italic: true }, lost: [] },
+      { style: null, lost: ["colour"] },
+      { style: null, lost: ["colour"] },
+      { style: null, lost: ["border"] },
+      { style: { border: { left: "thin" } }, lost: ["border"] },
+      { style: { border: { left: "thin" } }, lost: ["border"] },
+      { style: { border: { left: "thin", top: "thin" } }, lost: [] },
+      { style: null, lost: ["alignment"] },
+      { style: null, lost: ["alignment"] },
+      { style: { align: "right" }, lost: [] },
+    ]);
+  });
+
+  it("names a part turned off that differs from its cell style's, and reads one turned on or matching it", () => {
+    const xml = styles({
+      fonts: "<font><b/></font>",
+      fills: '<fill><patternFill patternType="solid"><fgColor rgb="FFFFFF00"/></patternFill></fill>',
+      borders: '<border><left style="thin"/></border>',
+      parents: '<xf fontId="0" fillId="0" borderId="0"/><xf fontId="1" fillId="0" borderId="0"><alignment horizontal="left"/></xf>',
+      xfs: [
+        '<xf fontId="1" fillId="2" borderId="1" applyFont="0" applyFill="false" applyBorder="0"><alignment horizontal="center"/></xf>',
+        '<xf fontId="1" xfId="1" applyFont="0" applyAlignment="0"><alignment horizontal="left"/></xf>',
+        '<xf fontId="1" fillId="2" applyFont="1" applyFill="true"/>',
+        '<xf xfId="1" applyAlignment="0"><alignment horizontal="right"/></xf>',
+        '<xf fontId="1" xfId="9" applyFont="0"/>',
+      ].join(""),
+    });
+    assert.deepEqual(cellFormats(xml).slice(1), [
+      { style: { align: "center" }, lost: ["font", "colour", "border"] },
+      { style: { bold: true, align: "left" }, lost: [] },
+      { style: { bold: true, fill: "#ffff00" }, lost: [] },
+      { style: null, lost: ["alignment"] },
+      { style: null, lost: ["font"] },
     ]);
   });
 

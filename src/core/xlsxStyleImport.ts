@@ -23,6 +23,8 @@ export interface ImportedFormat {
 
 interface Font {
   style: CellStyle;
+  /** Whether it sets a part a style here does not draw (underline, strike-through, superscript, outline…). */
+  more: boolean;
   /** Its name and size where it gives them, told apart from the workbook's default font's; one left out is the default's. */
   face: { name?: string; size?: string };
   /** Its colour when that is no RGB one (a theme or indexed colour), told apart from the default font's; "" for none. */
@@ -34,6 +36,16 @@ const HORIZONTAL: Readonly<Record<string, CellStyle["align"]>> = { left: "left",
 const VERTICAL: Readonly<Record<string, CellStyle["valign"]>> = { top: "top", center: "middle", bottom: "bottom" };
 // The horizontal alignments that set nothing: none, and Excel's default.
 const PLAIN_HORIZONTAL = new Set(["", "general"]);
+const ELEMENT = /<([A-Za-z][\w.:-]*)([^>]*)>/g;
+// The parts of a font a style here keeps or that only choose its face; any other part changes how its text is drawn.
+const FONT_READ = new Set(["font", "b", "i", "color", "name", "sz", "family", "scheme", "charset"]);
+// The values that turn a font part off (`<u val="none"/>`, `<strike val="0"/>`, `<vertAlign val="baseline"/>`).
+const OFF_VALUES = new Set(["0", "false", "none", "baseline"]);
+const BORDER_READ = new Set(["border", "color", ...BORDER_SIDES]);
+const ALIGNMENT_READ = new Set(["horizontal", "vertical", "wrapText"]);
+// A border line's colours that draw as a style here draws every line: automatic, the system's foreground, black.
+const PLAIN_LINE_COLOUR = /^(?:ff)?000000$/i;
+const SYSTEM_FOREGROUND = "64";
 
 /** The first `name` element's attributes in `markup`, if any. */
 function firstTag(markup: string, name: string): Map<string, string> | undefined {
@@ -43,6 +55,7 @@ function firstTag(markup: string, name: string): Map<string, string> | undefined
 
 /** A `<color>`'s RGB as `#rrggbb`; undefined for a theme, indexed or automatic colour, or none. */
 function rgbOf(attributes: ReadonlyMap<string, string> | undefined): StyleColour | undefined {
+  if (Number(attributes?.get("tint") ?? "0") !== 0) return undefined;
   const hex = ARGB.exec(attributes?.get("rgb")?.trim() ?? "")?.[1];
   return hex === undefined ? undefined : (readColour(`#${hex}`) ?? undefined);
 }
@@ -69,11 +82,21 @@ function fontOf(font: string): Font {
     ...(isSet(font, "i") ? { italic: true } : {}),
     ...(color === undefined ? {} : { color }),
   };
-  return { style, face, otherColour: otherColourOf(colour) };
+  return { style, face, more: setsOtherFontPart(font), otherColour: otherColourOf(colour) };
+}
+
+/** Whether a font sets a part a style here does not draw: any part but those it reads, unless turned off. */
+function setsOtherFontPart(font: string): boolean {
+  return [...font.matchAll(ELEMENT)].some(([, name = "", attributes = ""]) => {
+    if (FONT_READ.has(name)) return false;
+    const value = attributesOf(attributes).get("val");
+    return value === undefined || !OFF_VALUES.has(value.trim().toLowerCase());
+  });
 }
 
 /** A fill's solid colour, and whether it sets a pattern or colour a style here lacks. */
 function fillOf(fill: string): { fill?: StyleColour; lost: StyleLoss[] } {
+  if (elementsOf(fill, "gradientFill").length > 0) return { lost: ["colour"] };
   const pattern = firstTag(fill, "patternFill")?.get("patternType")?.trim() ?? "none";
   if (pattern === "none" || pattern === "gray125") return { lost: [] };
   const colour = rgbOf(firstTag(fill, "fgColor"));
@@ -90,8 +113,25 @@ function borderOf(border: string): { border?: CellBorder; lost: StyleLoss[] } {
     if (isBorderLine(line)) drawn[side] = line;
     return line;
   });
-  const lost = lines.some((line) => line !== "none" && !isBorderLine(line)) || (firstTag(border, "diagonal")?.get("style") ?? "none") !== "none";
+  const lost = lines.some((line) => line !== "none" && !isBorderLine(line)) || drawsOtherLine(border) || drawsInColour(border);
   return { ...(Object.keys(drawn).length === 0 ? {} : { border: drawn }), lost: lost ? ["border"] : [] };
+}
+
+/** Whether a border draws a line other than its four sides: a diagonal, or start, end, vertical or horizontal. */
+const drawsOtherLine = (border: string): boolean =>
+  [...border.matchAll(ELEMENT)].some(
+    ([, name = "", attributes = ""]) => !BORDER_READ.has(name) && (attributesOf(attributes).get("style")?.trim() ?? "none") !== "none",
+  );
+
+/** Whether a side drawn has a colour other than the plain one every line here takes. */
+function drawsInColour(border: string): boolean {
+  return BORDER_SIDES.some((side) => {
+    const [found] = elementsOf(border, side);
+    if (found === undefined || (attributesOf(found.attributes).get("style")?.trim() ?? "none") === "none") return false;
+    const colour = firstTag(found.content, "color");
+    if (colour === undefined || isOn(colour.get("auto")) || colour.get("indexed") === SYSTEM_FOREGROUND) return false;
+    return !PLAIN_LINE_COLOUR.test(colour.get("rgb")?.trim() ?? "") || Number(colour.get("tint") ?? "0") !== 0;
+  });
 }
 
 /** A format's alignment as a style here, and whether it sets one a style here lacks (justify, indent, rotation…). */
@@ -105,7 +145,7 @@ function alignmentOf(xf: string): { style: CellStyle; lost: StyleLoss[] } {
     ...(isOn(attributes.get("wrapText")) ? { wrap: true } : {}),
   };
   const unread = (align === undefined && !PLAIN_HORIZONTAL.has(horizontal)) || (valign === undefined && vertical !== "");
-  const other = ["indent", "textRotation", "shrinkToFit"].some((key) => (attributes.get(key) ?? "0") !== "0" && attributes.get(key) !== "false");
+  const other = [...attributes].some(([key, value]) => !ALIGNMENT_READ.has(key) && !["0", "false"].includes(value.trim()));
   return { style, lost: unread || other ? ["alignment"] : [] };
 }
 
@@ -120,33 +160,74 @@ function fontLost(font: Font | undefined, plain: Font | undefined): StyleLoss[] 
   if (font === undefined || plain === undefined) return [];
   const colour = font.otherColour !== "" && font.otherColour !== plain.otherColour;
   const differs = (part: "name" | "size"): boolean => font.face[part] !== undefined && font.face[part] !== plain.face[part];
-  const lost: StyleLoss[] = differs("name") || differs("size") ? ["font"] : [];
+  const lost: StyleLoss[] = font.more || differs("name") || differs("size") ? ["font"] : [];
   return colour ? [...lost, "colour"] : lost;
 }
 
 /** `style` without its empty parts, or null when nothing is left. */
 const orNull = (style: CellStyle): CellStyle | null => (Object.keys(style).length === 0 ? null : style);
 
+/** A format's part and the loss its not being kept is told as, with the flag that says whether the part applies. */
+const APPLIED_PARTS = [
+  { flag: "applyFont", id: "fontId", loss: "font" },
+  { flag: "applyFill", id: "fillId", loss: "colour" },
+  { flag: "applyBorder", id: "borderId", loss: "border" },
+  { flag: "applyAlignment", id: "alignment", loss: "alignment" },
+] satisfies { flag: string; id: string; loss: StyleLoss }[];
+type AppliedPart = (typeof APPLIED_PARTS)[number]["id"];
+
+/**
+ * The parts of a format turned off (`applyFont="0"`…) that differ from its cell style's: whether Excel then draws the
+ * format's part or the cell style's is not settled, so neither is kept and the part is named.
+ */
+function unsettledParts(xf: string, parent: string): Set<AppliedPart> {
+  const [own, inherited] = [xfAttributes(xf), xfAttributes(parent)];
+  const partOf = (markup: string, attributes: ReadonlyMap<string, string>, id: AppliedPart): string =>
+    id === "alignment" ? [...(firstTag(markup, "alignment") ?? [])].join(";") : (attributes.get(id) ?? "0");
+  const unsettled = APPLIED_PARTS.filter(({ flag, id }) => {
+    const value = own.get(flag);
+    return value !== undefined && !isOn(value) && partOf(xf, own, id) !== partOf(parent, inherited, id);
+  });
+  return new Set(unsettled.map(({ id }) => id));
+}
+
+const xfAttributes = (xf: string): Map<string, string> => attributesOf(/^<xf\b([^>]*)>/.exec(xf)?.[1] ?? "");
+
+interface StyleLists {
+  fonts: Font[];
+  fills: ReturnType<typeof fillOf>[];
+  borders: ReturnType<typeof borderOf>[];
+  parents: string[];
+}
+
+/** One `<cellXfs>` format as the style a cell taking it has here. */
+function formatOf(xf: string, lists: StyleLists): ImportedFormat {
+  const attributes = xfAttributes(xf);
+  const unsettled = unsettledParts(xf, lists.parents[Number(attributes.get("xfId") ?? "0")] ?? "<xf/>");
+  const entry = <T>(list: T[], id: AppliedPart): T | undefined => (unsettled.has(id) ? undefined : list[Number(attributes.get(id) ?? "0")]);
+  const font = entry(lists.fonts, "fontId");
+  const fill = entry(lists.fills, "fillId") ?? { lost: [] };
+  const border = entry(lists.borders, "borderId") ?? { lost: [] };
+  const alignment = unsettled.has("alignment") ? { style: {}, lost: [] } : alignmentOf(xf);
+  const style = {
+    ...font?.style,
+    ...(fill.fill === undefined ? {} : { fill: fill.fill }),
+    ...(border.border === undefined ? {} : { border: border.border }),
+    ...alignment.style,
+  };
+  const named = APPLIED_PARTS.filter(({ id }) => unsettled.has(id)).map(({ loss }) => loss);
+  const lost = [...new Set([...fontLost(font, lists.fonts[0]), ...fill.lost, ...border.lost, ...alignment.lost, ...named])];
+  return { style: orNull(style), lost };
+}
+
 /** Each `<cellXfs>` format of `stylesXml`, in order, as the style a cell taking it has here. */
 export function cellFormats(stylesXml: string, meter: WorkMeter = unmetered): ImportedFormat[] {
   const markup = plainXmlMarkup(stylesXml, meter);
-  const fonts = listOf(markup, "fonts", "font", meter).map(fontOf);
-  const fills = listOf(markup, "fills", "fill", meter).map(fillOf);
-  const borders = listOf(markup, "borders", "border", meter).map(borderOf);
-  const plain = fonts[0];
-  return listOf(markup, "cellXfs", "xf", meter).map((xf) => {
-    const attributes = attributesOf(/^<xf\b([^>]*)>/.exec(xf)?.[1] ?? "");
-    const font = fonts[Number(attributes.get("fontId") ?? "0")];
-    const fill = fills[Number(attributes.get("fillId") ?? "0")] ?? { lost: [] };
-    const border = borders[Number(attributes.get("borderId") ?? "0")] ?? { lost: [] };
-    const alignment = alignmentOf(xf);
-    const style = {
-      ...font?.style,
-      ...(fill.fill === undefined ? {} : { fill: fill.fill }),
-      ...(border.border === undefined ? {} : { border: border.border }),
-      ...alignment.style,
-    };
-    const lost = [...new Set([...fontLost(font, plain), ...fill.lost, ...border.lost, ...alignment.lost])];
-    return { style: orNull(style), lost };
-  });
+  const lists: StyleLists = {
+    fonts: listOf(markup, "fonts", "font", meter).map(fontOf),
+    fills: listOf(markup, "fills", "fill", meter).map(fillOf),
+    borders: listOf(markup, "borders", "border", meter).map(borderOf),
+    parents: listOf(markup, "cellStyleXfs", "xf", meter),
+  };
+  return listOf(markup, "cellXfs", "xf", meter).map((xf) => formatOf(xf, lists));
 }
