@@ -22,13 +22,15 @@ function topLeftOf(range: string): { row: number; col: number } | null {
   return { row: Math.min(bounds.startRow, bounds.endRow), col: Math.min(bounds.startCol, bounds.endCol) };
 }
 
+// The first ranges of a sqref, one past those read so a longer one can be told; the rest of it is never split.
+const LEADING_RANGES = new RegExp(`^\\s*(\\S+(?:\\s+\\S+){0,${MAX_RULE_RANGES}})`);
+
+/** The ranges `sqref` writes, as far as one past `MAX_RULE_RANGES`. */
+const leadingRanges = (sqref: string): string[] => LEADING_RANGES.exec(sqref)?.[1]?.split(/\s+/) ?? [];
+
 /** Each range of `sqref` on Excel's grid, at most `MAX_RULE_RANGES`, with its offset from the first; [] when the first does not read. */
 export function ruleRanges(sqref: string): RuleRange[] {
-  const written = sqref
-    .trim()
-    .split(/\s+/)
-    .filter((part) => part !== "")
-    .slice(0, MAX_RULE_RANGES);
+  const written = leadingRanges(sqref).slice(0, MAX_RULE_RANGES);
   const placed = written.map((range) => ({ range: range.replaceAll("$", ""), at: topLeftOf(range) }));
   const origin = placed[0]?.at;
   if (origin === undefined || origin === null) return [];
@@ -36,11 +38,7 @@ export function ruleRanges(sqref: string): RuleRange[] {
 }
 
 /** Whether `sqref` names more ranges than are read. */
-export const rangesCut = (sqref: string): boolean =>
-  sqref
-    .trim()
-    .split(/\s+/)
-    .filter((part) => part !== "").length > MAX_RULE_RANGES;
+export const rangesCut = (sqref: string): boolean => leadingRanges(sqref).length > MAX_RULE_RANGES;
 
 /** `formula` (with `=`) as `range` reads it. */
 export const formulaFor = (formula: string, { offset }: RuleRange): string =>

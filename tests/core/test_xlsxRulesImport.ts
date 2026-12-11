@@ -8,7 +8,8 @@ import { worksheetNotes } from "../../src/core/xlsxNoteImport.js";
 import { EXCEL_LIST_CHARACTERS, worksheetValidations } from "../../src/core/xlsxValidationImport.js";
 import { worksheetConditionalFormats } from "../../src/core/xlsxConditionalFormatImport.js";
 import { differentialFormats } from "../../src/core/xlsxDxfImport.js";
-import { MAX_RULE_RANGES, ruleRanges } from "../../src/core/xlsxRuleRanges.js";
+import { MAX_RULE_RANGES, rangesCut, ruleRanges } from "../../src/core/xlsxRuleRanges.js";
+import { forTrials, pick } from "../engine/seededRandom.js";
 import { droppedAfterRules, ruleFormulaReader, xlsxRulesNote } from "../../src/core/xlsxRulesImport.js";
 
 const sheet = (inside: string): string => `<worksheet><sheetData/>${inside}</worksheet>`;
@@ -73,6 +74,26 @@ describe("worksheetNotes", () => {
   });
 });
 
+const RULE_RANGES_SEED = Number(process.env["RULE_RANGES_SEED"] ?? Date.now() % 1_000_000);
+const RULE_RANGES_TRIALS = 2_000;
+const SEPARATORS = [" ", "  ", "\t", "\n", " \r\n "];
+const WRITTEN = ["A1", "$B$2:C9", "C3", "D4:E5"];
+
+describe(`ruleRanges over generated sqrefs (seed ${RULE_RANGES_SEED}; rerun with RULE_RANGES_SEED)`, () => {
+  it("reads the ranges written, at most the limit, and tells a longer sqref, whatever the spaces between them", () => {
+    forTrials(RULE_RANGES_SEED, RULE_RANGES_TRIALS, (random) => {
+      const written = Array.from({ length: Math.floor(random() * (MAX_RULE_RANGES + 3)) }, () => pick(random, WRITTEN));
+      const sqref = pick(random, SEPARATORS) + written.map((range) => range + pick(random, SEPARATORS)).join("");
+      assert.deepEqual(
+        ruleRanges(sqref).map(({ range }) => range),
+        written.slice(0, MAX_RULE_RANGES).map((range) => range.replaceAll("$", "")),
+        JSON.stringify(sqref),
+      );
+      assert.equal(rangesCut(sqref), written.length > MAX_RULE_RANGES, JSON.stringify(sqref));
+    });
+  });
+});
+
 describe("ruleRanges", () => {
   it("reads each range of a sqref with its distance from the first", () => {
     assert.deepEqual(ruleRanges(" $B$2:B9  D4 "), [
@@ -91,11 +112,11 @@ describe("worksheetValidations", () => {
     const read = worksheetValidations(
       validations(
         [
-          '<dataValidation type="list" allowBlank="1" showInputMessage="1" prompt="Pick" sqref="A1:A3"><formula1>"Low,2,High"</formula1></dataValidation>',
-          '<dataValidation type="list" sqref="B1"><formula1>"TRUE,FALSE"</formula1></dataValidation>',
-          '<dataValidation type="whole" operator="notEqual" errorStyle="warning" error="Not zero" sqref="C1"><formula1>0</formula1></dataValidation>',
-          '<dataValidation type="date" sqref="D1"><formula1>45000</formula1><formula2>$E$1+30</formula2></dataValidation>',
-          '<dataValidation type="custom" sqref="F2:F3 H5"><formula1>F2&lt;=G2</formula1></dataValidation>',
+          '<dataValidation showErrorMessage="1" type="list" allowBlank="1" showInputMessage="1" prompt="Pick" sqref="A1:A3"><formula1>"Low,2,High"</formula1></dataValidation>',
+          '<dataValidation showErrorMessage="1" type="list" sqref="B1"><formula1>"TRUE,FALSE"</formula1></dataValidation>',
+          '<dataValidation showErrorMessage="1" type="whole" operator="notEqual" errorStyle="warning" error="Not zero" sqref="C1"><formula1>0</formula1></dataValidation>',
+          '<dataValidation showErrorMessage="1" type="date" sqref="D1"><formula1>45000</formula1><formula2>$E$1+30</formula2></dataValidation>',
+          '<dataValidation showErrorMessage="1" type="custom" sqref="F2:F3 H5"><formula1>F2&lt;=G2</formula1></dataValidation>',
         ].join(""),
       ),
       ruleFormulaReader,
@@ -111,8 +132,25 @@ describe("worksheetValidations", () => {
     assert.deepEqual(read.notKept, []);
   });
 
+  it("shows a message only with its flag on, and refuses or asks only with the error alert on", () => {
+    const rules = [
+      '<dataValidation type="whole" operator="greaterThan" prompt="Hidden prompt" error="Hidden error" sqref="A1"><formula1>0</formula1></dataValidation>',
+      '<dataValidation type="whole" operator="greaterThan" showInputMessage="0" showErrorMessage="0" prompt="P" error="E" sqref="A2"><formula1>0</formula1></dataValidation>',
+      '<dataValidation type="whole" operator="greaterThan" showInputMessage="1" showErrorMessage="1" prompt="P" error="E" sqref="A3"><formula1>0</formula1></dataValidation>',
+      '<dataValidation type="whole" operator="greaterThan" showInputMessage="1" errorStyle="stop" error="E" sqref="A4"><formula1>0</formula1></dataValidation>',
+    ].join("");
+    const base = { type: "wholeNumber", operator: ">", value: 0, allowBlank: false };
+    assert.deepEqual(worksheetValidations(validations(rules), ruleFormulaReader).validations, [
+      { range: "A1", ...base, reject: false },
+      { range: "A2", ...base, reject: false },
+      { range: "A3", ...base, message: "P", error: "E", reject: true },
+      { range: "A4", ...base, reject: false },
+    ]);
+  });
+
   it("reads a rule Excel 2010's extension holds, its range and formula in child elements", () => {
-    const x14 = '<x14:dataValidation type="list"><x14:formula1><xm:f>Lists!$A$1:$A$4</xm:f></x14:formula1><xm:sqref>C2:C9</xm:sqref></x14:dataValidation>';
+    const x14 =
+      '<x14:dataValidation showErrorMessage="1" type="list"><x14:formula1><xm:f>Lists!$A$1:$A$4</xm:f></x14:formula1><xm:sqref>C2:C9</xm:sqref></x14:dataValidation>';
     assert.deepEqual(
       worksheetValidations(sheet(`<extLst><ext><x14:dataValidations>${x14}</x14:dataValidations></ext></extLst>`), ruleFormulaReader).validations,
       [{ range: "C2:C9", type: "list", source: "Lists!$A$1:$A$4", reject: true, allowBlank: false }],
@@ -168,6 +206,19 @@ describe("differentialFormats", () => {
     );
     assert.deepEqual(read, [{ fill: "#00ff00", color: "#9c0006", bold: false, italic: true }, null]);
     assert.deepEqual(differentialFormats(""), []);
+  });
+
+  it("judges only the colours a look draws: a solid fill's bgColor, a fill of no pattern and a border side with no line do not count", () => {
+    const read = differentialFormats(
+      [
+        '<styleSheet><dxfs><dxf><fill><patternFill patternType="solid"><fgColor rgb="FFFF0000"/><bgColor theme="1"/></patternFill></fill></dxf>',
+        '<dxf><font><b/></font><fill><patternFill patternType="none"><fgColor theme="2"/><bgColor indexed="64"/></patternFill></fill></dxf>',
+        '<dxf><font><i/></font><border><left style="none"><color theme="3"/></left><right/></border></dxf>',
+        '<dxf><fill><patternFill><bgColor theme="1"/></patternFill></fill></dxf>',
+        '<dxf><font><color rgb="FF00FF00" tint="0.4"/></font></dxf></dxfs></styleSheet>',
+      ].join(""),
+    );
+    assert.deepEqual(read, [{ fill: "#ff0000" }, { bold: true }, { italic: true }, null, null]);
   });
 
   it("reads a fill of no pattern as none, and one drawn as a pattern or gradient as one it cannot draw", () => {

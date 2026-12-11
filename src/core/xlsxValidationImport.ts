@@ -107,13 +107,20 @@ const REJECTS: Readonly<Record<string, boolean>> = { stop: true, warning: false 
 
 const rejectOf = (attributes: ReadonlyMap<string, string>): boolean | undefined => REJECTS[(attributes.get("errorStyle") ?? "stop").trim()];
 
-/** The messages and switches of a rule. */
+/** A rule's text shown only when `flag` is on; a flag left out is off, as the schema has it. */
+const shownText = (attributes: ReadonlyMap<string, string>, text: string, flag: string): string | undefined => {
+  const value = attributes.get(text);
+  return value === undefined || value === "" || !isOn(attributes.get(flag)) ? undefined : value;
+};
+
+/** The messages and switches of a rule. With its error alert off, Excel takes any entry: the nearest a rule here comes
+ *  is to ask rather than refuse. */
 function extrasOf(attributes: ReadonlyMap<string, string>): Record<string, unknown> {
-  const [prompt, error] = [attributes.get("prompt"), attributes.get("error")];
+  const [prompt, error] = [shownText(attributes, "prompt", "showInputMessage"), shownText(attributes, "error", "showErrorMessage")];
   return {
-    ...(prompt === undefined || prompt === "" ? {} : { message: prompt }),
-    ...(error === undefined || error === "" ? {} : { error }),
-    reject: rejectOf(attributes),
+    ...(prompt === undefined ? {} : { message: prompt }),
+    ...(error === undefined ? {} : { error }),
+    reject: isOn(attributes.get("showErrorMessage")) && rejectOf(attributes) === true,
     allowBlank: isOn(attributes.get("allowBlank")),
   };
 }

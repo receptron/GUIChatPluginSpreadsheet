@@ -17,7 +17,9 @@
       "type": "cellIs",
       "priority": 1,
       "operator": "greaterThan",
-      "formula": ["100"],
+      "formula": [
+        "100"
+      ],
       "text": null,
       "rank": null,
       "bottom": null,
@@ -45,7 +47,10 @@
       "type": "cellIs",
       "priority": 2,
       "operator": "between",
-      "formula": ["$H$1", "\"z\""],
+      "formula": [
+        "$H$1",
+        "\"z\""
+      ],
       "text": null,
       "rank": null,
       "bottom": null,
@@ -73,7 +78,9 @@
       "type": "expression",
       "priority": 3,
       "operator": null,
-      "formula": ["$D2>$C2"],
+      "formula": [
+        "$D2>$C2"
+      ],
       "text": null,
       "rank": null,
       "bottom": null,
@@ -98,7 +105,9 @@
       "type": "containsText",
       "priority": 4,
       "operator": "containsText",
-      "formula": ["NOT(ISERROR(SEARCH(\"late\",A2)))"],
+      "formula": [
+        "NOT(ISERROR(SEARCH(\"late\",A2)))"
+      ],
       "text": "late",
       "rank": null,
       "bottom": null,
@@ -126,7 +135,9 @@
       "type": "beginsWith",
       "priority": 5,
       "operator": "beginsWith",
-      "formula": ["LEFT(A2,LEN(\"Q\"))=\"Q\""],
+      "formula": [
+        "LEFT(A2,LEN(\"Q\"))=\"Q\""
+      ],
       "text": "Q",
       "rank": null,
       "bottom": null,
@@ -263,7 +274,9 @@
       "type": "cellIs",
       "priority": 10,
       "operator": "lessThan",
-      "formula": ["0"],
+      "formula": [
+        "0"
+      ],
       "text": null,
       "rank": null,
       "bottom": null,
@@ -317,7 +330,11 @@
           "gte": null
         }
       ],
-      "colors": ["FFF8696B", "FFFFEB84", "FF63BE7B"],
+      "colors": [
+        "FFF8696B",
+        "FFFFEB84",
+        "FF63BE7B"
+      ],
       "iconSet": null,
       "reverse": null,
       "showValue": null
@@ -348,7 +365,9 @@
           "gte": null
         }
       ],
-      "colors": ["FF638EC6"],
+      "colors": [
+        "FF638EC6"
+      ],
       "iconSet": null,
       "reverse": null,
       "showValue": null
@@ -400,7 +419,9 @@
       "allowBlank": true,
       "errorStyle": null,
       "error": null,
-      "prompt": "Pick one"
+      "prompt": "Pick one",
+      "showInputMessage": true,
+      "showErrorMessage": true
     },
     {
       "sqref": "I2:I10",
@@ -411,7 +432,9 @@
       "allowBlank": false,
       "errorStyle": null,
       "error": null,
-      "prompt": null
+      "prompt": null,
+      "showInputMessage": false,
+      "showErrorMessage": false
     },
     {
       "sqref": "J2:J10",
@@ -422,7 +445,9 @@
       "allowBlank": false,
       "errorStyle": "warning",
       "error": "Not negative",
-      "prompt": null
+      "prompt": null,
+      "showInputMessage": false,
+      "showErrorMessage": true
     },
     {
       "sqref": "K2:K10 M2:M10",
@@ -433,7 +458,9 @@
       "allowBlank": false,
       "errorStyle": null,
       "error": null,
-      "prompt": null
+      "prompt": null,
+      "showInputMessage": false,
+      "showErrorMessage": true
     },
     {
       "sqref": "L2:L10",
@@ -444,7 +471,9 @@
       "allowBlank": false,
       "errorStyle": null,
       "error": null,
-      "prompt": null
+      "prompt": null,
+      "showInputMessage": false,
+      "showErrorMessage": false
     },
     {
       "sqref": "N2:N10",
@@ -455,7 +484,9 @@
       "allowBlank": false,
       "errorStyle": null,
       "error": null,
-      "prompt": null
+      "prompt": null,
+      "showInputMessage": false,
+      "showErrorMessage": false
     },
     {
       "sqref": "O2:O10",
@@ -466,7 +497,9 @@
       "allowBlank": false,
       "errorStyle": null,
       "error": null,
-      "prompt": null
+      "prompt": null,
+      "showInputMessage": false,
+      "showErrorMessage": false
     },
     {
       "sqref": "P2:P10",
@@ -477,7 +510,9 @@
       "allowBlank": false,
       "errorStyle": null,
       "error": null,
-      "prompt": null
+      "prompt": null,
+      "showInputMessage": false,
+      "showErrorMessage": false
     }
   ]
 }

@@ -8,7 +8,7 @@ Writes tests/core/fixtures/xlsx-rules/openpyxl_rules.xlsx with openpyxl: notes (
 cellIs, expression, containsText, beginsWith, top10, aboveAverage (above, below, with a standard deviation),
 duplicateValues, colorScale, dataBar and iconSet rules with their differential formats (one fill in a theme
 colour), a rule over two ranges, and list, whole, decimal, date, textLength, time and custom validation (a list
-from a range, a warning, messages, a rule over two ranges).
+from a range, a warning, messages, a rule over two ranges, and rules with their messages and alerts turned on or off).
 
 Writes tests/core/fixtures/xlsx-rules/openpyxl_rules.json: each note, rule and validation as openpyxl reads them back
 from the file, which tests/core/test_xlsxRulesFixture.ts compares the import against.
@@ -68,10 +68,10 @@ def add_formats(ws):
 
 def add_validations(ws):
     rules = [
-        DataValidation(type="list", formula1='"Low,Base,High"', allow_blank=True, promptTitle="Scenario", prompt="Pick one", sqref="H2:H10"),
+        DataValidation(type="list", formula1='"Low,Base,High"', allow_blank=True, promptTitle="Scenario", prompt="Pick one", showInputMessage=True, showErrorMessage=True, sqref="H2:H10"),
         DataValidation(type="list", formula1="$J$2:$J$5", sqref="I2:I10"),
-        DataValidation(type="whole", operator="greaterThanOrEqual", formula1="0", errorStyle="warning", error="Not negative", sqref="J2:J10"),
-        DataValidation(type="decimal", operator="between", formula1="0", formula2="$K$1", sqref="K2:K10 M2:M10"),
+        DataValidation(type="whole", operator="greaterThanOrEqual", formula1="0", errorStyle="warning", error="Not negative", showErrorMessage=True, sqref="J2:J10"),
+        DataValidation(type="decimal", operator="between", formula1="0", formula2="$K$1", showErrorMessage=True, sqref="K2:K10 M2:M10"),
         DataValidation(type="date", operator="lessThan", formula1="DATE(2030,1,1)", sqref="L2:L10"),
         DataValidation(type="textLength", operator="lessThanOrEqual", formula1="20", sqref="N2:N10"),
         DataValidation(type="time", operator="greaterThan", formula1="0.5", sqref="O2:O10"),
@@ -157,6 +157,8 @@ def read_book():
             "errorStyle": dv.errorStyle,
             "error": dv.error,
             "prompt": dv.prompt,
+            "showInputMessage": dv.showInputMessage,
+            "showErrorMessage": dv.showErrorMessage,
         }
         for dv in ws.data_validations.dataValidation
     ]

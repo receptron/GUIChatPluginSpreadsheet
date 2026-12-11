@@ -29,6 +29,8 @@ interface ReadValidation {
   formula1: string | null;
   allowBlank: boolean;
   errorStyle: string | null;
+  showInputMessage: boolean | null;
+  showErrorMessage: boolean | null;
   prompt: string | null;
 }
 interface ReadBook {
@@ -108,8 +110,8 @@ describe("opening a workbook openpyxl wrote", () => {
       .forEach((rule) => {
         const kept = validations.find((each) => each["range"] === rule.sqref.split(" ")[0]);
         assert.equal(kept?.["allowBlank"], rule.allowBlank, rule.sqref);
-        assert.equal(kept?.["reject"], rule.errorStyle === null || rule.errorStyle === "stop", rule.sqref);
-        assert.equal(kept?.["message"], rule.prompt ?? undefined, rule.sqref);
+        assert.equal(kept?.["reject"], rule.showErrorMessage === true && (rule.errorStyle === null || rule.errorStyle === "stop"), rule.sqref);
+        assert.equal(kept?.["message"], rule.showInputMessage === true ? (rule.prompt ?? undefined) : undefined, rule.sqref);
       });
     assert.match(note, /data validation rule on "Rules"!O2:O10 \(a time rule has no counterpart here\)/);
   });

@@ -47,11 +47,17 @@ const ONE_COLOUR_PATTERNS: ReadonlySet<string> = new Set(["", "solid"]);
 /** A dxf's fill colour: a solid pattern draws its fgColor when it has one; Excel writes a highlight with no pattern
  *  type, drawn in bgColor. A theme or indexed colour there reads as none; null for a pattern or gradient. */
 function fillOf(fill: string): string | undefined | null {
+  const drawn = drawnFillColour(fill);
+  return drawn === null ? null : rgbOf(drawn);
+}
+
+/** The colour element a dxf's fill draws in: undefined for no fill, null for a pattern or gradient. */
+function drawnFillColour(fill: string): ReadonlyMap<string, string> | undefined | null {
   const pattern = firstTag(fill, "patternFill")?.get("patternType")?.trim() ?? "";
   if (pattern === "none") return undefined;
   if (!ONE_COLOUR_PATTERNS.has(pattern) || elementsOf(fill, "gradientFill").length > 0) return null;
   const foreground = firstTag(fill, "fgColor");
-  return rgbOf(pattern === "solid" && foreground !== undefined ? foreground : firstTag(fill, "bgColor"));
+  return pattern === "solid" && foreground !== undefined ? foreground : firstTag(fill, "bgColor");
 }
 
 const BORDER_SIDES: ReadonlySet<string> = new Set(["left", "right", "top", "bottom", "diagonal", "start", "end", "vertical", "horizontal"]);
@@ -63,16 +69,25 @@ const DRAWN_ELEMENTS: ReadonlySet<string> = new Set(["font", "b", "i", "fill", "
 const COLOUR_CHANGES = ["theme", "indexed", "auto", "tint"];
 const ELEMENT = /<(?:[\w.-]+:)?([\w.-]+)\b([^>]*)>/g;
 
-/** Whether one element of a dxf is one a highlight draws as written. */
+/** Whether one element of a dxf is one a highlight draws as written; its colours are judged where they are drawn. */
 function drawnAsWritten(name: string, attributes: ReadonlyMap<string, string>): boolean {
   if (!DRAWN_ELEMENTS.has(name)) return false;
-  if (COLOUR_ELEMENTS.has(name)) return rgbOf(attributes) !== undefined && !COLOUR_CHANGES.some((key) => attributes.has(key));
   return !BORDER_SIDES.has(name) || NO_LINE.has(attributes.get("style")?.trim() ?? "");
 }
 
-/** Whether every element of a dxf is one a highlight draws as written: a part it would lose makes the whole look one it cannot draw. */
-const drawsOnlyHighlight = (dxf: string): boolean =>
-  [...dxf.matchAll(ELEMENT)].every(([, name = "", attributes = ""]) => drawnAsWritten(name, attributesOf(attributes)));
+/** Whether a colour drawn is RGB alone, or there is none. */
+const isPlainColour = (attributes: ReadonlyMap<string, string> | undefined | null): boolean =>
+  attributes === undefined || attributes === null || (rgbOf(attributes) !== undefined && !COLOUR_CHANGES.some((key) => attributes.has(key)));
+
+/** Whether every element of a dxf is one a highlight draws as written, and every colour it draws (the font's, the
+ *  fill's) is RGB: a part it would lose makes the whole look one it cannot draw. A colour nothing draws (a solid
+ *  fill's bgColor, a border side with no line) does not count. */
+function drawsOnlyHighlight(dxf: string): boolean {
+  const font = elementsOf(dxf, "font")[0]?.content ?? "";
+  const fill = elementsOf(dxf, "fill")[0]?.content ?? "";
+  const drawn = [firstTag(font, "color"), drawnFillColour(fill)];
+  return drawn.every(isPlainColour) && [...dxf.matchAll(ELEMENT)].every(([, name = "", attributes = ""]) => drawnAsWritten(name, attributesOf(attributes)));
+}
 
 /** One `<dxf>`'s content as a highlight (empty when it sets nothing that reads), or null for one it cannot draw. */
 function highlightOf(dxf: string): DxfLook {
