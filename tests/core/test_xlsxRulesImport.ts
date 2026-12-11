@@ -131,6 +131,7 @@ describe("worksheetValidations", () => {
           '<dataValidation type="list" sqref="Q0"><formula1>"a"</formula1></dataValidation>',
           '<dataValidation sqref="A6"/>',
           `<dataValidation type="list" sqref="A7"><formula1>"${"x".repeat(EXCEL_LIST_CHARACTERS + 1)}"</formula1></dataValidation>`,
+          '<dataValidation type="list" sqref="C1"><formula1>"a""b,c"</formula1></dataValidation>',
           '<dataValidation type="list" sqref="A8:A9 A9"><formula1>"a"</formula1></dataValidation>',
           '<dataValidation type="custom" sqref="B1"><formula1>TRUE</formula1></dataValidation>',
           '<dataValidation type="custom" sqref="B2"><formula1>TRUE</formula1></dataValidation>',
@@ -149,6 +150,7 @@ describe("worksheetValidations", () => {
       { range: "Q0", reason: "its range is not one on this sheet" },
       { range: "A6", reason: "a none rule has no counterpart here" },
       { range: "A7", reason: `its list is longer than Excel's ${EXCEL_LIST_CHARACTERS} characters` },
+      { range: "C1", reason: "an item of its list holds a quote" },
       { range: "A8:A9 A9", reason: "range A9 overlaps rule 1's; a cell takes one rule, as in Excel" },
       { range: "B2", reason: "a sheet keeps at most 1 rules" },
     ]);

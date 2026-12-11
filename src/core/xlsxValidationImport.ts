@@ -58,18 +58,22 @@ function boundOf(stored: string, read: FormulaReader): number | string | null {
   return NUMBER.test(text) && Number.isFinite(Number(text)) ? Number(text) : read(text);
 }
 
+/** An inline list rule from the text between its quotes, or why it is not kept. A quote inside is refused: the
+ *  Download writes no list holding one, so it would not come back. */
+function inlineListKind(body: string): Kind {
+  if (body.length > EXCEL_LIST_CHARACTERS) return { reason: `its list is longer than Excel's ${EXCEL_LIST_CHARACTERS} characters` };
+  if (body.includes('"')) return { reason: "an item of its list holds a quote" };
+  const values = body
+    .split(",")
+    .map(listItem)
+    .filter((item) => item !== "");
+  return values.length === 0 ? { reason: "its list is empty" } : { fields: { type: "list", values } };
+}
+
 /** A list rule: its quoted values, or the range it reads. */
 function listKind(formula1: string, read: FormulaReader): Kind {
   if (formula1 === CHECKBOX_LIST) return { fields: { type: "checkbox" } };
-  if (formula1.startsWith('"') && formula1.endsWith('"') && formula1.length >= 2) {
-    if (formula1.length - 2 > EXCEL_LIST_CHARACTERS) return { reason: `its list is longer than Excel's ${EXCEL_LIST_CHARACTERS} characters` };
-    const values = formula1
-      .slice(1, -1)
-      .split(",")
-      .map(listItem)
-      .filter((item) => item !== "");
-    return values.length === 0 ? { reason: "its list is empty" } : { fields: { type: "list", values } };
-  }
+  if (formula1.startsWith('"') && formula1.endsWith('"') && formula1.length >= 2) return inlineListKind(formula1.slice(1, -1));
   const source = read(formula1);
   return source === null ? { reason: UNREADABLE_FORMULA } : { fields: { type: "list", source: source.slice(1) } };
 }
