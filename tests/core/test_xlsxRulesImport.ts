@@ -8,7 +8,7 @@ import { worksheetNotes } from "../../src/core/xlsxNoteImport.js";
 import { EXCEL_LIST_CHARACTERS, worksheetValidations } from "../../src/core/xlsxValidationImport.js";
 import { worksheetConditionalFormats } from "../../src/core/xlsxConditionalFormatImport.js";
 import { differentialFormats } from "../../src/core/xlsxDxfImport.js";
-import { MAX_RULE_RANGES, rangesCut, ruleRanges } from "../../src/core/xlsxRuleRanges.js";
+import { MAX_RULE_RANGES, ORIGIN_UNSETTLED_REASON, originsAgree, rangesCut, ruleRanges } from "../../src/core/xlsxRuleRanges.js";
 import { forTrials, pick } from "../engine/seededRandom.js";
 import { droppedAfterRules, ruleFormulaReader, xlsxRulesNote } from "../../src/core/xlsxRulesImport.js";
 
@@ -104,6 +104,52 @@ describe("ruleRanges", () => {
     assert.deepEqual(ruleRanges("nope B2"), []);
     assert.deepEqual(ruleRanges("Sheet2!A1"), []);
     assert.equal(ruleRanges(Array.from({ length: MAX_RULE_RANGES + 5 }, (_, index) => `A${index + 1}`).join(" ")).length, MAX_RULE_RANGES);
+  });
+});
+
+// Ground truth: LibreOffice 25.8 opening an .xlsx with these sqrefs (converted to .ods, read from its base-cell-address).
+describe("the cell a multi-range rule's formulas are stored for", () => {
+  const custom = (sqref: string, formula: string): string =>
+    validations(`<dataValidation showErrorMessage="1" type="custom" sqref="${sqref}"><formula1>${formula}</formula1></dataValidation>`);
+  const expression = (sqref: string, formula: string): string =>
+    formats(sqref, `<cfRule type="expression" dxfId="0" priority="1"><formula>${formula}</formula></cfRule>`);
+
+  it("is the top-left of the box around every range, whichever range is listed first", () => {
+    assert.deepEqual(ruleRanges("H5 F2:F3"), [
+      { range: "H5", offset: { rows: 3, cols: 2 } },
+      { range: "F2:F3", offset: { rows: 0, cols: 0 } },
+    ]);
+    const expected = [
+      { range: "H5", formula: "=H5<=I5" },
+      { range: "F2:F3", formula: "=F2<=G2" },
+    ];
+    assert.deepEqual(
+      worksheetValidations(custom("H5 F2:F3", "F2&lt;=G2"), ruleFormulaReader).validations.map(({ range, formula }) => ({ range, formula })),
+      expected,
+    );
+    assert.deepEqual(
+      worksheetConditionalFormats(expression("H5 F2:F3", "F2&lt;=G2"), ruleFormulaReader, DXFS).conditionalFormats.map(({ range, formula }) => ({
+        range,
+        formula,
+      })),
+      expected,
+    );
+  });
+
+  it("leaves a rule out when its ranges share no top-left cell and its formulas move, and keeps one whose formulas do not", () => {
+    const place = (formula: string) => (ranges: readonly { offset: { rows: number; cols: number } }[]) =>
+      ranges.map(({ offset }) => (formula.includes("$") ? formula : offset));
+    assert.equal(originsAgree("D2 B5", place("A1")), false);
+    assert.equal(originsAgree("D2 B5", place("$A$1")), true);
+    assert.equal(originsAgree("H5 F2:F3", place("A1")), true);
+    assert.deepEqual(worksheetValidations(custom("D2 B5", "A1&lt;=A2"), ruleFormulaReader).notKept, [{ range: "D2 B5", reason: ORIGIN_UNSETTLED_REASON }]);
+    assert.deepEqual(worksheetConditionalFormats(expression("C4:C6 B6:D6 D3", "A1&lt;=A2"), ruleFormulaReader, DXFS).notKept, [
+      { range: "C4:C6 B6:D6 D3", reason: ORIGIN_UNSETTLED_REASON },
+    ]);
+    assert.deepEqual(
+      worksheetValidations(custom("D2 B5", "$A$1&lt;=$A$2"), ruleFormulaReader).validations.map(({ range }) => range),
+      ["D2", "B5"],
+    );
   });
 });
 

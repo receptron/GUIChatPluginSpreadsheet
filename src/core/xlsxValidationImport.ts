@@ -5,7 +5,7 @@
 import { attributesOf, decodedXml, isOn } from "./xlsxDataTableImport";
 import { elementsOf } from "./xmlElements";
 import { plainXmlMarkup } from "./xmlLexical";
-import { formulaFor, rangesCut, ruleRanges, type RuleRange } from "./xlsxRuleRanges";
+import { formulaFor, ORIGIN_UNSETTLED_REASON, originsAgree, rangesCut, ruleRanges, type RuleRange } from "./xlsxRuleRanges";
 import { unmetered, type WorkMeter } from "../engine/workMeter";
 import { readValidations } from "./dataValidation";
 import { readerRefusal, type RulesRead } from "./xlsxRuleCheck";
@@ -153,6 +153,7 @@ function rulesOf(tag: string, content: string, read: FormulaReader): { rules: Re
   const kind = kindOf(attributes, formulas, read);
   if ("reason" in kind) return { range: sqref, reason: kind.reason };
   if (rejectOf(attributes) === undefined) return { range: sqref, reason: "its error alert is neither Stop nor Warning, the two a rule here gives" };
+  if (!originsAgree(sqref, (each) => each.map((range) => placed(kind.fields, range)))) return { range: sqref, reason: ORIGIN_UNSETTLED_REASON };
   const rules = ranges.map((range) => defined({ ...placed(kind.fields, range), ...extrasOf(attributes) }));
   const refusal = readerRefusal(rules, validationsRead);
   return refusal === null ? { rules } : { range: sqref, reason: refusal };

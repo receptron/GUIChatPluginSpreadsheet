@@ -5,7 +5,7 @@
 import { attributesOf, decodedXml, isOn } from "./xlsxDataTableImport";
 import { elementsOf, xmlElements } from "./xmlElements";
 import { plainXmlMarkup } from "./xmlLexical";
-import { formulaFor, rangesCut, ruleRanges } from "./xlsxRuleRanges";
+import { formulaFor, ORIGIN_UNSETTLED_REASON, originsAgree, rangesCut, ruleRanges } from "./xlsxRuleRanges";
 import { cfRuleKind, type RuleParts } from "./xlsxCfRuleKinds";
 import type { DxfLook, HighlightSpec } from "./xlsxDxfImport";
 import type { FormulaReader, RuleNotKept } from "./xlsxValidationImport";
@@ -80,6 +80,8 @@ function formatsOf(rule: WrittenRule, read: FormulaReader, dxfs: readonly DxfLoo
   if ("reason" in parts) return { range: rule.sqref, reason: parts.reason };
   const style = lookOf(parts, rule.attributes, dxfs);
   if (typeof style === "string") return { range: rule.sqref, reason: style };
+  if (!originsAgree(rule.sqref, (each) => each.map((range) => placedFields(parts.fields, range))))
+    return { range: rule.sqref, reason: ORIGIN_UNSETTLED_REASON };
   const shared = { ...(parts.drawsItself ? {} : { style }), ...(isOn(rule.attributes.get("stopIfTrue")) ? { stopIfTrue: true } : {}) };
   const formats = ranges.map((range) => Object.assign({ range: range.range }, placedFields(parts.fields, range), shared));
   const refusal = readerRefusal(formats, formatsRead);
