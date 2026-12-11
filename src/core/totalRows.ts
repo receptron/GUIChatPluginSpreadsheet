@@ -28,7 +28,8 @@ export interface TotalRow {
 const RELATIVE_TOLERANCE = 1e-9;
 // A sum over one number is that number: a total needs at least two.
 const FEWEST_TERMS = 2;
-const TOTAL_LABEL = /^(?:grand\s+|sub-?\s?)?totals?\b|^sum\b|^(?:合計|小計|総計|総合計)/i;
+// The word ends at a letter or digit of any script, as Python's Unicode \b does, so "Totalé" is no label.
+const TOTAL_LABEL = /^(?:grand\s+|sub-?\s?)?totals?(?![\p{L}\p{N}_])|^sum(?![\p{L}\p{N}_])|^(?:合計|小計|総計|総合計)/iu;
 
 const cellAt = (table: TotalRowsTable, column: number, index: number): ProfiledCell | undefined => table.columns[column]?.cells[index];
 

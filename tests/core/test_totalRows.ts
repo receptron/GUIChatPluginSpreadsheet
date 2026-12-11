@@ -225,6 +225,33 @@ describe("not a total row", () => {
     );
   });
 
+  it("is a row labelled by a word that only begins with total, in any script", () => {
+    assert.deepEqual(
+      found([
+        ["a", 1],
+        ["b", 2],
+        ["Totalé", 3],
+      ]),
+      [],
+    );
+    assert.deepEqual(
+      found([
+        ["a", 1],
+        ["b", 2],
+        ["Sumα", 3],
+      ]),
+      [],
+    );
+    assert.match(
+      found([
+        ["a", 1],
+        ["b", 2],
+        ["Total: all", 3],
+      ]).join(),
+      /row 4 \("Total: all"\)/,
+    );
+  });
+
   it("is a row under numbers whose sum overflows to Infinity", () => {
     assert.deepEqual(
       found([
