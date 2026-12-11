@@ -26,7 +26,7 @@ export interface TableReading extends TablesKept {
 
 // `_xlfn.XLOOKUP`, `_xlfn._xlws.SORT`, a LAMBDA parameter `_xlpm.x`, a function passed by name `_xleta.SUM`.
 const STORED_PREFIXES = /^(?:_xlfn\.|_xlws\.|_xlpm\.|_xleta\.)+/i;
-const PARAMETER_PREFIX = /^(?:_xlfn\.)*_xlpm\./i;
+export const PARAMETER_PREFIX = /^(?:_xlfn\.)*_xlpm\./i;
 const CELL = /^\$?[A-Za-z]{1,3}\$?\d+$/;
 const COLUMN = /^\$?[A-Za-z]{1,3}$/;
 const ROW = /^\$?\d+$/;
@@ -36,7 +36,8 @@ const OPERATOR_CALLS: Readonly<Record<string, { before: string; after: string; r
   SINGLE: { before: "@", after: "", range: true },
 };
 
-const withoutPrefix = (token: FormulaToken): FormulaToken => (token.kind === "word" ? { kind: "word", text: token.text.replace(STORED_PREFIXES, "") } : token);
+export const withoutPrefix = (token: FormulaToken): FormulaToken =>
+  token.kind === "word" ? { kind: "word", text: token.text.replace(STORED_PREFIXES, "") } : token;
 
 /** Whether the word at `index` names a sheet: before `!` (`Data!A1`), or first of a span of sheets (`Data:Sheet3!A1`). */
 const isSheetNameAt = (tokens: readonly FormulaToken[], index: number): boolean =>

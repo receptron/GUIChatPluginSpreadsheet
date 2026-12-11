@@ -6,12 +6,14 @@
 import { formulaTokens, isOther, type FormulaToken } from "../engine/formulaTokens";
 import { nameTableOf, type DefinedNameSpec } from "../engine/definedNames";
 import { isRecord } from "../engine/guards";
-import { importedFormula, type FormulaBlocker } from "./xlsxFormulaImport";
+import { importedFormula, PARAMETER_PREFIX, withoutPrefix, type FormulaBlocker } from "./xlsxFormulaImport";
 import { holdsRelativeReference } from "./relativeNameReferences";
 import { cutText } from "./cutText";
 
 /** The most defined names an opened workbook keeps; the rest are listed as not kept. */
 export const MAX_XLSX_NAMES = 5_000;
+/** The longest definition read, Excel's own limit on a formula's length; a longer one is not read, as the file could not come from Excel. */
+export const MAX_NAME_DEFINITION_LENGTH = 8_192;
 /** The most names of a file read at all; each past it is listed as not kept without its definition being read. */
 export const MAX_XLSX_NAMES_READ = 4 * MAX_XLSX_NAMES;
 // Excel's built-in names (`_xlnm.Print_Area`), and the placeholder it writes for a newer function (`_xlfn.CONCAT`, holding #NAME?).
@@ -67,6 +69,7 @@ const BLOCKER_REASONS: Readonly<Record<FormulaBlocker, string>> = {
   name: "it reads a name not kept",
 };
 const RELATIVE_REASON = "Excel reads its relative references from the cell using it";
+const LONG_REASON = `its definition is longer than Excel's ${MAX_NAME_DEFINITION_LENGTH} characters`;
 
 const isStoredName = (entry: unknown): entry is StoredName & { Name: string } =>
   isRecord(entry) && typeof entry["Name"] === "string" && entry["Name"] !== "" && !BUILT_IN_NAME.test(entry["Name"]);
@@ -118,17 +121,21 @@ function namesReadBy(stored: string, fileNames: ReadonlySet<string>): NameRead[]
   if (keys.size === 0) return [];
   const tokens = formulaTokens(stored).filter((token) => token.text.trim() !== "");
   return tokens.flatMap((token, index) => {
-    const key = token.text.toUpperCase();
-    if (token.kind !== "word" || !keys.has(key) || isOther(tokens[index + 1], "!") || isOther(tokens[index + 1], "(")) return [];
-    return [{ key, text: token.text, sheet: isOther(tokens[index - 1], "!") ? sheetText(tokens[index - 2]) : null }];
+    const text = withoutPrefix(token).text;
+    const key = text.toUpperCase();
+    if (token.kind !== "word" || PARAMETER_PREFIX.test(token.text) || !keys.has(key)) return [];
+    if (isOther(tokens[index + 1], "!") || isOther(tokens[index + 1], "(")) return [];
+    return [{ key, text, sheet: isOther(tokens[index - 1], "!") ? sheetText(tokens[index - 2]) : null }];
   });
 }
 
 /** `stored` as a candidate: its spec placed on a sheet, with the names `fileNames` (upper-case) its definition reads. */
 function candidateOf(stored: StoredName & { Name: string }, sheets: NameSheets, fileNames: ReadonlySet<string>): Candidate {
   const own = ownSheet(stored, sheets);
-  const ref = typeof stored.Ref === "string" ? stored.Ref : "";
-  const definition = ref.trim() === "" ? { reason: "its definition could not be read" } : definitionOf(ref);
+  const written = typeof stored.Ref === "string" ? stored.Ref : "";
+  const tooLong = written.length > MAX_NAME_DEFINITION_LENGTH;
+  const ref = tooLong ? "" : written;
+  const definition = tooLong ? { reason: LONG_REASON } : ref.trim() === "" ? { reason: "its definition could not be read" } : definitionOf(ref);
   const comment = typeof stored.Comment === "string" ? { comment: stored.Comment } : {};
   const scope: Pick<DefinedNameSpec, "scope"> = own === undefined ? {} : { scope: "sheet" };
   const refersTo = "formula" in definition ? definition.formula : `=${ref}`;

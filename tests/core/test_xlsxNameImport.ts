@@ -6,7 +6,14 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { importedNames, MAX_XLSX_NAMES, MAX_XLSX_NAMES_READ, type NameSheets, type StoredName } from "../../src/core/xlsxNameImport.js";
+import {
+  importedNames,
+  MAX_NAME_DEFINITION_LENGTH,
+  MAX_XLSX_NAMES,
+  MAX_XLSX_NAMES_READ,
+  type NameSheets,
+  type StoredName,
+} from "../../src/core/xlsxNameImport.js";
 import { openedWorkbook } from "../../src/core/xlsxImport.js";
 import { isRegisteredFunction } from "../../src/core/functionList.js";
 import { engineSheetsOf } from "../../src/core/engineSheets.js";
@@ -188,6 +195,31 @@ describe("importedNames: names reading names", () => {
     // The first kept one takes the spelling's place from the one reading another workbook; every later one is a twin.
     assert.equal(imported(twins).notKept.length, MAX_XLSX_NAMES_READ - 1);
     assert.ok(performance.now() - started < LONG_RUN_MS, "the run took too long");
+  });
+
+  it("reads a name a definition writes with a stored prefix, a LAMBDA parameter of the same spelling aside, and refuses an overlong definition", () => {
+    assert.deepEqual(
+      notKept([
+        { Name: "Rate", Ref: "[1]Sheet1!$A$1" },
+        { Name: "Uses", Ref: "_xlfn.Rate+1" },
+      ]),
+      {
+        Rate: "it reads another workbook",
+        Uses: 'it reads the name "Rate", not kept',
+      },
+    );
+    assert.deepEqual(
+      notKept([
+        { Name: "Rate", Ref: "[1]Sheet1!$A$1" },
+        { Name: "Fn", Ref: "_xlfn.LAMBDA(_xlpm.Rate,_xlpm.Rate*2)" },
+      ]),
+      {
+        Rate: "it reads another workbook",
+      },
+    );
+    assert.deepEqual(notKept([{ Name: "Long", Ref: "1+".repeat(MAX_NAME_DEFINITION_LENGTH) + "1" }]), {
+      Long: `its definition is longer than Excel's ${MAX_NAME_DEFINITION_LENGTH} characters`,
+    });
   });
 
   it("lets a kept definition take its spelling's place from an earlier one not kept, and refuses a sheet given otherwise than by index", () => {
