@@ -1,16 +1,19 @@
 // What a sheet's conditional formats draw on each cell, rules taken in priority order as Excel takes
 // them: every rule that holds for a cell draws, a higher rule's fill, colour, bold or italic winning
 // over a lower one's, and a rule marked stopIfTrue that holds keeps every rule below it off that cell.
-// A colour scale draws a fill and a data bar a bar, each at its own place in the order. Pure: the values
+// A colour scale draws a fill, a data bar a bar and an icon set an icon, each at its own place in the order. Pure: the values
 // come calculated, and so do the formula rules' answers (ruleTests.ts).
 
 import type { ConditionalFormat, RuleArea, RuleStyle } from "./conditionalFormat";
 import type { StyleColour } from "./styleColour";
+import { iconBand, iconOf, type Icon } from "./iconSets";
 import { barShare, duplicateKey, isRanked, isRuleNumber, keyCounts, meanOf, numbersOf, rankCutoff, scaleColour, thresholdValue } from "./rangeRules";
 
 export interface RuleLook {
   style: RuleStyle;
   bar?: { share: number; color: StyleColour };
+  /** An icon set's icon, and whether the value is shown beside it. */
+  icon?: { icon: Icon; showValue: boolean };
 }
 
 /** The sheet's values before display formatting, and each formula rule's answers by rule index. */
@@ -84,7 +87,16 @@ function drawingDecision(format: ConditionalFormat, rangeValues: readonly unknow
     const [low, high] = [thresholdValue(format.min, numbers), thresholdValue(format.max, numbers)];
     return (value) => (isRuleNumber(value) ? { style: {}, bar: { share: barShare(value, low, high), color: format.color } } : null);
   }
-  return null;
+  return format.type === "iconSet" ? iconDecision(format, numbers) : null;
+}
+
+/** How an icon set draws each number of its range: the icon of the band the number falls in. */
+function iconDecision(format: Extract<ConditionalFormat, { type: "iconSet" }>, numbers: readonly number[]): CellDecision {
+  const points = format.stops.map((stop) => thresholdValue(stop, numbers));
+  return (value) => {
+    const icon = isRuleNumber(value) ? iconOf(format.icons, iconBand(value, points, format.stops), format.reverse) : undefined;
+    return icon === undefined ? null : { style: {}, icon: { icon, showValue: format.showValue } };
+  };
 }
 
 /** How rule `index` decides each cell. */
@@ -100,6 +112,7 @@ function decisionOf(format: ConditionalFormat, index: number, sources: LookSourc
 const under = (higher: RuleLook, lower: RuleLook): RuleLook => ({
   style: { ...lower.style, ...higher.style },
   ...((higher.bar ?? lower.bar) ? { bar: higher.bar ?? lower.bar } : {}),
+  ...((higher.icon ?? lower.icon) ? { icon: higher.icon ?? lower.icon } : {}),
 });
 
 /** What every rule draws, by `row,col`, for each cell at least one rule holds on. */

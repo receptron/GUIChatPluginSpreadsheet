@@ -172,6 +172,7 @@ export const samples: ToolSample[] = [
             { range: "C2:C7", type: "dataBar" },
             { range: "D2:D7", type: "colorScale" },
             { range: "E2:E7", type: "top", rank: 1, style: { bold: true, color: "red" } },
+            { range: "D2:D7", type: "iconSet", icons: "3Arrows" },
           ],
         },
       ],

@@ -74,6 +74,7 @@ describe("the Conditional Formats sample downloaded", () => {
       '<cfRule type="dataBar"',
       '<cfRule type="colorScale"',
       '<cfRule type="top10"',
+      '<cfRule type="iconSet"',
     ]);
   });
 });

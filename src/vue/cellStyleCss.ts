@@ -7,8 +7,10 @@
 import { BORDER_SIDES, type BorderLine, type CellBorder, type CellStyle } from "../core/cellStyle";
 import { colourHex, isColourName, type StyleColour } from "../core/styleColour";
 import type { RuleLook } from "../core/conditionalLooks";
+import { iconUrl } from "./iconSvg";
 
 type DataBar = NonNullable<RuleLook["bar"]>;
+type CellIcon = NonNullable<RuleLook["icon"]>;
 
 const BORDER_CSS: Readonly<Record<BorderLine, string>> = {
   thin: "1px solid",
@@ -83,14 +85,38 @@ export function dataBarCss(bar: DataBar): string {
   return `background-image:linear-gradient(to right,${hex}${BAR_START_ALPHA} 0%,${hex}${BAR_END_ALPHA} ${end},transparent ${end})`;
 }
 
-/** The inline CSS for a cell: "" when it has neither a style, a format colour nor a data bar. */
-export function cellStyleCss(style: CellStyle | null, formatColour: StyleColour | null, bar?: DataBar): string {
+// An icon sits at the cell's left, as Excel draws it, and the value moves right of it.
+const ICON_INSET = "2px";
+const ICON_SIZE = "14px";
+const ICON_ROOM = "19px";
+
+/** An icon set's icon at the left of the cell, over a data bar when the cell has one too; its value hidden when showValue is off. */
+function iconCss({ icon, showValue }: CellIcon, bar?: DataBar): string[] {
+  const barLayer = bar === undefined || bar.share <= 0 ? [] : [dataBarCss(bar).replace("background-image:", "")];
+  return [
+    `background-image:${[iconUrl(icon), ...barLayer].join(",")}`,
+    `background-repeat:no-repeat`,
+    `background-position:${[`${ICON_INSET} center`, ...barLayer.map(() => "0 0")].join(",")}`,
+    `background-size:${[`${ICON_SIZE} ${ICON_SIZE}`, ...barLayer.map(() => "100% 100%")].join(",")}`,
+    `padding-left:${ICON_ROOM}`,
+    ...(showValue ? [] : ["color:transparent"]),
+  ];
+}
+
+/** The data bar's and icon's declarations. */
+function drawingDeclarations(bar?: DataBar, icon?: CellIcon): string[] {
+  if (icon !== undefined) return iconCss(icon, bar);
+  return bar === undefined || bar.share <= 0 ? [] : [dataBarCss(bar)];
+}
+
+/** The inline CSS for a cell: "" when it has neither a style, a format colour, a data bar nor an icon. */
+export function cellStyleCss(style: CellStyle | null, formatColour: StyleColour | null, bar?: DataBar, icon?: CellIcon): string {
   const shown = style ?? {};
-  const colour = textColour(shown, formatColour);
+  const colour = icon?.showValue === false ? null : textColour(shown, formatColour);
   const declarations = [
     ...(shown.fill === undefined ? [] : [`background-color:${colourHex(shown.fill)}`]),
     ...(colour === null ? [] : [`color:${colour}`]),
-    ...(bar === undefined || bar.share <= 0 ? [] : [dataBarCss(bar)]),
+    ...drawingDeclarations(bar, icon),
     ...shapeDeclarations(shown),
   ];
   return declarations.join(";");
