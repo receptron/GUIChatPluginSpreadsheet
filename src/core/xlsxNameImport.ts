@@ -57,7 +57,7 @@ const BLOCKER_REASONS: Readonly<Record<FormulaBlocker, string>> = {
   table: "it uses an Excel table's structured reference",
   name: "it reads a name not kept",
 };
-const RELATIVE_REASON = "it holds relative references, which Excel reads from the cell using the name";
+const RELATIVE_REASON = "Excel reads its relative references from the cell using it";
 
 const isStoredName = (entry: unknown): entry is StoredName & { Name: string } =>
   isRecord(entry) && typeof entry["Name"] === "string" && entry["Name"] !== "" && !BUILT_IN_NAME.test(entry["Name"]);

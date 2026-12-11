@@ -69,7 +69,7 @@ describe("importedNames: one name", () => {
       {
         Ext: "it reads another workbook",
         Col: "it uses an Excel table's structured reference",
-        Rel: "it holds relative references, which Excel reads from the cell using the name",
+        Rel: "Excel reads its relative references from the cell using it",
         Gone: "it holds only #REF!",
         Handle: "it holds only #N/A",
         Empty: "its definition could not be read",
@@ -200,7 +200,7 @@ describe("a file openpyxl writes, opened", () => {
     assert.deepEqual(kept, read.toSorted());
     assert.match(
       note,
-      /defined names not kept: "Rel" \(it holds relative references[^)]*\), "Gone" \(it holds only #REF!\), "UsesGone" \(it reads the name "Gone", not kept\)/,
+      /defined names not kept: "Rel" \(Excel reads its relative references from the cell using it\), "Gone" \(it holds only #REF!\), "UsesGone" \(it reads the name "Gone", not kept\)/,
     );
     const recalculated = Object.keys(expected.answers).filter((address) => !["Model!D1", "Model!D2"].includes(address));
     assert.deepEqual(answersOf(sheets, recalculated), Object.fromEntries(recalculated.map((address) => [address, expected.answers[address]])));
