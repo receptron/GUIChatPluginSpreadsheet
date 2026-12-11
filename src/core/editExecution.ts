@@ -41,10 +41,10 @@ const keptWrites = (written: EditedCell[], reports: readonly SheetMergeReport[])
 };
 
 /** `sheets` with `edits` applied; as they are, nothing written or changed, for a call that changes only the settings. A sort
- *  reads calculated values, so the workbook's own functions are loaded for one. */
+ *  and a paste of values read calculated values, so the workbook's own functions are loaded for one. */
 async function editedSheets(sheets: SpreadsheetSheet[], edits: WorkbookEdit[]): Promise<WorkbookEditOutcome> {
   if (edits.length === 0) return { ok: true, sheets, written: [], cleared: [], changes: [], before: sheets, origins: unchangedOrigins(sheets.length) };
-  if (!edits.some((edit) => edit.op === "sort")) return applyWorkbookEdits(sheets, edits);
+  if (!edits.some((edit) => edit.op === "sort" || edit.op === "pasteValues")) return applyWorkbookEdits(sheets, edits);
   const functions = await loadCustomFunctions(sheets);
   try {
     return applyWorkbookEdits(sheets, edits, functions);
