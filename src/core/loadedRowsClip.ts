@@ -1,7 +1,8 @@
 // What an opened sheet cut at the rows it loaded (importCellBudget.ts) keeps of what reaches past them: an array
 // formula's, a data table's or an Excel table's range is cut at the last loaded row, a row entry (a height, a hidden
 // row) past them is left out, and frozen rows stop there. Uncut, the engine would spill an array formula or a data
-// table into rows the cut left out. Merges are cut where the cells are read (xlsxMerges.ts). Pure.
+// table into rows the cut left out. A merge crossing the cut ends there too; xlsxMerges.ts
+// already leaves out one starting past it. Pure.
 
 import { parseRangeBounds } from "../engine/formulaRefs";
 import { isRecord } from "../engine/guards";
@@ -39,6 +40,14 @@ function clippedExcelTable(table: TableSpec, loadedRows: number): TableSpec[] {
   return range === table.range ? [table] : [{ name: table.name, range }];
 }
 
+/** A merge cut at the last loaded row; none when only one cell of it is left. */
+function clippedMerge(merge: string, loadedRows: number): string[] {
+  const range = clippedRange(merge, loadedRows);
+  const bounds = range === null ? null : parseRangeBounds(range);
+  if (range === null || bounds === null) return range === null ? [] : [range];
+  return bounds.startRow === bounds.endRow && bounds.startCol === bounds.endCol ? [] : [range];
+}
+
 /** Frozen rows stopped at the last loaded row; anything else is left as it is. */
 function clippedFreeze(freeze: unknown, loadedRows: number): unknown {
   if (!isRecord(freeze) || typeof freeze["rows"] !== "number" || freeze["rows"] <= loadedRows) return freeze;
@@ -67,16 +76,18 @@ function clippedList(value: unknown, clip: (item: unknown) => unknown[]): unknow
 /** `sheet` as its first `loadedRows` rows keep it: its array formulas, data tables, Excel tables, row entries and
  *  frozen rows cut there. */
 export function withinLoadedRows(sheet: SpreadsheetSheet, loadedRows: number): SpreadsheetSheet {
-  const { arrayFormulas, dataTables, tables, rows, freeze, ...rest } = sheet;
+  const { arrayFormulas, dataTables, tables, merges, rows, freeze, ...rest } = sheet;
   const arrays = arrayFormulas?.flatMap((range) => clippedRange(range, loadedRows) ?? []) ?? [];
   const dataTablesKept = clippedList(dataTables, (table) => clippedTable(table, loadedRows));
   const tablesKept = tables?.flatMap((table) => clippedExcelTable(table, loadedRows)) ?? [];
+  const mergesKept = merges?.flatMap((merge) => clippedMerge(merge, loadedRows)) ?? [];
   const entries = clippedList(rows, (entry) => clippedRowEntry(entry, loadedRows));
   return {
     ...rest,
     ...(arrays.length === 0 ? {} : { arrayFormulas: arrays }),
     ...(dataTablesKept === undefined ? {} : { dataTables: dataTablesKept }),
     ...(tablesKept.length === 0 ? {} : { tables: tablesKept }),
+    ...(mergesKept.length === 0 ? {} : { merges: mergesKept }),
     ...(entries === undefined ? {} : { rows: entries }),
     ...(freeze === undefined ? {} : { freeze: clippedFreeze(freeze, loadedRows) }),
   };

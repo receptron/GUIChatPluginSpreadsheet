@@ -57,11 +57,10 @@ describe("withinLoadedRows", () => {
       arrayFormulas: ["A1:A3", "B4:B10"],
       dataTables: [{ range: "D1:E5", columnInput: "A1" }, { range: "D9:E10", rowInput: "A1" }, "odd"],
       rows: [{ row: "2", height: 30 }, { row: "8:10", hidden: true }, { row: "10", hidden: true }, { row: 3 }],
-      merges: ["A20:B21"],
     });
   });
 
-  it("cuts Excel tables at the loaded rows, a cut one losing its totals row, and stops frozen rows there", () => {
+  it("cuts Excel tables and merges at the loaded rows, a cut table losing its totals row, and stops frozen rows there", () => {
     const sheet = {
       name: "S",
       data: [],
@@ -72,6 +71,7 @@ describe("withinLoadedRows", () => {
         { name: "Past", range: "G11:H12" },
       ],
       freeze: { rows: 300000, columns: 2 },
+      merges: ["A1:A300000", "B10:C12", "D10:D11", "E2:F3"],
     };
     assert.deepEqual(withinLoadedRows(sheet, 10), {
       name: "S",
@@ -81,6 +81,7 @@ describe("withinLoadedRows", () => {
         { name: "Long", range: "C1:D10" },
       ],
       freeze: { rows: 10, columns: 2 },
+      merges: ["A1:A10", "B10:C10", "E2:F3"],
     });
     assert.deepEqual(withinLoadedRows({ name: "S", data: [], freeze: { rows: 3, columns: 0 } }, 10).freeze, { rows: 3, columns: 0 });
     assert.equal(withinLoadedRows({ name: "S", data: [], freeze: "odd" }, 10).freeze, "odd");
