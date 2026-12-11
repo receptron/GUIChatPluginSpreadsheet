@@ -27,8 +27,10 @@ export interface JsonSheetData {
 
 const isJsonText = (value: JsonValue | undefined): boolean => typeof value === "object" && value !== null;
 
-/** `table` as a sheet's data within `maxCells` cells, its header row counted; no records is the header alone. */
+/** `table` as a sheet's data within `maxCells` cells, its header row counted and each row as at least one cell, so
+ *  rows are bounded too; no records is the header alone. Throws when the header alone is past the limit. */
 export function jsonSheetData(table: NormalizedTable, maxCells: number): JsonSheetData {
+  if (table.columns.length > maxCells) throw new Error(`the records give ${table.columns.length} columns; a sheet takes at most ${maxCells} cells from JSON`);
   const width = Math.max(1, table.columns.length);
   const keptRecords = Math.max(0, Math.min(table.rows.length, Math.floor(maxCells / width) - 1));
   const rows = table.rows.slice(0, keptRecords);

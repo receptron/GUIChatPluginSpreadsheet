@@ -177,8 +177,14 @@ describe("jsonCellValue and jsonSheetData", () => {
   });
   it("cuts the records to the cell limit, the header counted", () => {
     const table = { columns: ["a", "b"], rows: Array.from({ length: 10 }, (_, index) => [index, index]) };
-    assert.deepEqual([jsonSheetData(table, 8).keptRecords, jsonSheetData(table, 9).keptRecords, jsonSheetData(table, 1).keptRecords], [3, 3, 0]);
+    assert.deepEqual([jsonSheetData(table, 8).keptRecords, jsonSheetData(table, 9).keptRecords, jsonSheetData(table, 2).keptRecords], [3, 3, 0]);
     assert.equal(jsonSheetData(table, 100).keptRecords, 10);
+  });
+  it("refuses a header past the cell limit, and counts an empty row as one cell", () => {
+    const wide = { columns: ["a", "b", "c"], rows: [[1, 2, 3]] };
+    assert.throws(() => jsonSheetData(wide, 2), /^Error: the records give 3 columns; a sheet takes at most 2 cells from JSON$/);
+    assert.equal(jsonSheetData(wide, 3).keptRecords, 0);
+    assert.equal(jsonSheetData({ columns: [], rows: [[], [], []] }, 3).keptRecords, 2);
   });
   it("gives no records the header alone, and no columns an empty row", () => {
     assert.deepEqual(jsonSheetData({ columns: [], rows: [] }, 100).data, [[]]);
