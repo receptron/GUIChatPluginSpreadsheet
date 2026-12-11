@@ -9,19 +9,13 @@ import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
 import type { CellValue } from "../engine/types";
 import type { SpillArea } from "../engine/spillAreas";
 import { isRecord } from "../engine/guards";
-import { numberFormatOf } from "../vue/xlsxCells";
 import { areaName } from "./explainText";
 import type { CellBlock } from "./cellBlocks";
 import type { SpreadsheetCellValue, StorableCell } from "./types";
+import { isFormula, isFormulaOrSpilled, shownFormatAt, type ShownSheet } from "./shownCellFormat";
 
-/** A sheet calculated for a paste: as stored, calculated without display formatting, as shown, and its spills. */
-export interface PasteSource {
-  stored: readonly (readonly unknown[])[];
-  values: readonly (readonly (CellValue | null)[])[];
-  shown: readonly (readonly unknown[])[];
-  spills: readonly SpillArea[];
-  preferDDMMYYYY: boolean;
-}
+/** A sheet calculated for a paste. */
+export type PasteSource = ShownSheet;
 
 /** One cell the paste writes, 0-based. */
 export interface PastedCell {
@@ -29,12 +23,6 @@ export interface PastedCell {
   col: number;
   cell: StorableCell;
 }
-
-const isFormula = (value: unknown): value is string => typeof value === "string" && value.startsWith("=");
-
-const storedValueOf = (stored: unknown): unknown => (isRecord(stored) ? stored["v"] : stored);
-
-const formatOf = (stored: unknown): string | undefined => (isRecord(stored) && typeof stored["f"] === "string" ? stored["f"] : undefined);
 
 /** Text as a formula that gives it back, its quotes doubled. */
 const textConstant = (text: string): string => `="${text.replaceAll('"', '""')}"`;
@@ -51,10 +39,6 @@ export function pastedValue(value: CellValue | null | undefined, format: string 
   return readsBack ? value : textConstant(value);
 }
 
-/** The spill whose answer covers `row`, `col`, if any. */
-const spillAt = (spills: readonly SpillArea[], row: number, col: number): SpillArea | undefined =>
-  spills.find(({ area }) => area.top <= row && row <= area.bottom && area.left <= col && col <= area.right);
-
 const inside = (area: CellBlock, inner: CellBlock): boolean =>
   area.top <= inner.top && inner.bottom <= area.bottom && area.left <= inner.left && inner.right <= area.right;
 
@@ -67,25 +51,6 @@ export function pasteSpillProblem(spills: readonly SpillArea[], area: CellBlock)
   return `the range covers part of the answer spilled over ${areaName({ sheet: "", ...cut.area }, "")}: paste the whole answer or none of it`;
 }
 
-/** The format `row`, `col` is shown in, written for its pasted value: the one its number shows in (its own, or the one its
- *  formula implies), else its own, so text or a logical keeps an `@` or any other format the cell had. */
-function shownFormatAt(source: PasteSource, row: number, col: number): string | undefined {
-  const stored = source.stored[row]?.[col];
-  const spill = spillAt(source.spills, row, col);
-  const anchor = spill === undefined ? undefined : source.stored[spill.anchor.row]?.[spill.anchor.col];
-  const anchorFormula = storedValueOf(anchor);
-  const formula = storedValueOf(stored);
-  const shown = numberFormatOf({
-    stored,
-    value: source.values[row]?.[col],
-    shown: source.shown[row]?.[col],
-    formula: isFormula(formula) ? formula : isFormula(anchorFormula) ? anchorFormula : null,
-    anchorFormat: formatOf(anchor) ?? "",
-    preferDDMMYYYY: source.preferDDMMYYYY,
-  });
-  return shown ?? formatOf(stored);
-}
-
 /** The cell `row`, `col` becomes: its value, the format it shows in, and its own style. */
 function pastedCellAt(source: PasteSource, row: number, col: number): PastedCell {
   const stored = source.stored[row]?.[col];
@@ -94,10 +59,6 @@ function pastedCellAt(source: PasteSource, row: number, col: number): PastedCell
   const s = isRecord(stored) ? stored["s"] : undefined;
   return { row, col, cell: { v, ...(f === undefined ? {} : { f }), ...(s === undefined || s === null ? {} : { s }) } };
 }
-
-/** Whether the paste replaces `row`, `col`: a formula is written there, or an answer spills into it. */
-const isPasted = (source: PasteSource, row: number, col: number): boolean =>
-  isFormula(storedValueOf(source.stored[row]?.[col])) || spillAt(source.spills, row, col) !== undefined;
 
 /** The rows and columns of `area` the sheet has anything in: its stored cells and its spills. */
 function filledExtent(source: PasteSource, area: CellBlock): CellBlock {
@@ -113,5 +74,5 @@ export function pastedCells(source: PasteSource, area: CellBlock): PastedCell[] 
   const { top, left, bottom, right } = filledExtent(source, area);
   const rows = Array.from({ length: Math.max(0, bottom - top + 1) }, (_, offset) => top + offset);
   const cols = Array.from({ length: Math.max(0, right - left + 1) }, (_, offset) => left + offset);
-  return rows.flatMap((row) => cols.filter((col) => isPasted(source, row, col)).map((col) => pastedCellAt(source, row, col)));
+  return rows.flatMap((row) => cols.filter((col) => isFormulaOrSpilled(source, row, col)).map((col) => pastedCellAt(source, row, col)));
 }
