@@ -6,6 +6,7 @@ import { formulaTokens, isOther, type FormulaToken } from "../engine/formulaToke
 import { isRegisteredFunction } from "./functionList";
 import { withStructuredReferences, type FormulaCell } from "../engine/structuredReferences";
 import type { Table } from "../engine/tables";
+import { indirectNameReads } from "./indirectNameReads";
 
 /** Why a stored formula cannot be kept: it reads another workbook, an Excel table, or a defined name. */
 export type FormulaBlocker = "external" | "table" | "name";
@@ -101,7 +102,8 @@ function bracketBlocker(tokens: readonly FormulaToken[]): FormulaBlocker | null 
 const callsFunction = (tokens: readonly FormulaToken[], index: number): boolean =>
   isOther(tokens[index + 1], "(") && isRegisteredFunction(withoutPrefix(tokens[index] ?? { kind: "other", text: "" }).text);
 
-/** The defined names a formula reads: words that are names of the workbook, but not a LAMBDA parameter, a sheet before `!`, or a function call. */
+/** The defined names a formula reads: words that are names of the workbook, but not a LAMBDA parameter, a sheet before `!`, or a function call,
+ *  and the texts it may hand INDIRECT that spell one. */
 function namesRead(tokens: readonly FormulaToken[], definedNames: ReadonlySet<string>): string[] {
   const read = tokens.filter(
     (token, index) =>
@@ -111,7 +113,8 @@ function namesRead(tokens: readonly FormulaToken[], definedNames: ReadonlySet<st
       !callsFunction(tokens, index) &&
       definedNames.has(withoutPrefix(token).text.toUpperCase()),
   );
-  return [...new Set(read.map((token) => withoutPrefix(token).text))];
+  const indirect = indirectNameReads(tokens, definedNames).map((through) => through.name);
+  return [...new Set([...read.map((token) => withoutPrefix(token).text), ...indirect])];
 }
 
 /** `tokens` in this engine's spelling, with `=`. */

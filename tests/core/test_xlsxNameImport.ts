@@ -167,6 +167,19 @@ describe("importedNames: names reading names", () => {
     );
   });
 
+  it("drops a name handing INDIRECT a name not kept", () => {
+    assert.deepEqual(
+      notKept([
+        { Name: "Gone", Ref: "Model!A1" },
+        { Name: "Uses", Ref: 'INDIRECT("Gone")' },
+      ]),
+      {
+        Gone: "Excel reads its relative references from the cell using it",
+        Uses: 'it reads the name "Gone", not kept',
+      },
+    );
+  });
+
   it("blocks a name of a sheet not opened on every sheet, which Chart1!Name reads", () => {
     const result = imported([{ Name: "Local", Ref: "1", Sheet: 1 }]);
     assert.deepEqual(result.notKept, [{ name: "Local", reason: "its sheet was not opened" }]);

@@ -8,6 +8,7 @@ import { nameTableOf, type DefinedNameSpec } from "../engine/definedNames";
 import { isRecord } from "../engine/guards";
 import { importedFormula, PARAMETER_PREFIX, withoutPrefix, type FormulaBlocker } from "./xlsxFormulaImport";
 import { holdsRelativeReference } from "./relativeNameReferences";
+import { indirectNameReads } from "./indirectNameReads";
 import { cutText } from "./cutText";
 
 /** The most defined names an opened workbook keeps; the rest are listed as not kept. */
@@ -119,7 +120,14 @@ function namesReadBy(stored: string, fileNames: ReadonlySet<string>): NameRead[]
   const read = importedFormula(stored, fileNames);
   const keys = new Set("names" in read ? read.names.map((name) => name.toUpperCase()) : []);
   if (keys.size === 0) return [];
-  const tokens = formulaTokens(stored).filter((token) => token.text.trim() !== "");
+  const allTokens = formulaTokens(stored);
+  const tokens = allTokens.filter((token) => token.text.trim() !== "");
+  const indirect = indirectNameReads(allTokens, keys).map(({ name, sheet }) => ({ key: name.toUpperCase(), text: name, sheet }));
+  return indirect.concat(namesWritten(tokens, keys));
+}
+
+/** The names of `keys` the solid `tokens` of a definition write as words, each with the sheet qualifying it. */
+function namesWritten(tokens: readonly FormulaToken[], keys: ReadonlySet<string>): NameRead[] {
   return tokens.flatMap((token, index) => {
     const text = withoutPrefix(token).text;
     const key = text.toUpperCase();
