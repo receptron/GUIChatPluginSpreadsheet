@@ -40,11 +40,18 @@ const keptWrites = (written: EditedCell[], reports: readonly SheetMergeReport[])
   return written.filter(({ sheet, row, col }) => !dropped.has(`${sheet}!${indexToColumn(col)}${row + 1}`));
 };
 
-/** `sheets` with `edits` applied; as they are, nothing written or changed, for a call that changes only the settings. */
-const editedSheets = (sheets: SpreadsheetSheet[], edits: WorkbookEdit[]): WorkbookEditOutcome =>
-  edits.length === 0
-    ? { ok: true, sheets, written: [], cleared: [], changes: [], before: sheets, origins: unchangedOrigins(sheets.length) }
-    : applyWorkbookEdits(sheets, edits);
+/** `sheets` with `edits` applied; as they are, nothing written or changed, for a call that changes only the settings. A sort
+ *  reads calculated values, so the workbook's own functions are loaded for one. */
+async function editedSheets(sheets: SpreadsheetSheet[], edits: WorkbookEdit[]): Promise<WorkbookEditOutcome> {
+  if (edits.length === 0) return { ok: true, sheets, written: [], cleared: [], changes: [], before: sheets, origins: unchangedOrigins(sheets.length) };
+  if (!edits.some((edit) => edit.op === "sort")) return applyWorkbookEdits(sheets, edits);
+  const functions = await loadCustomFunctions(sheets);
+  try {
+    return applyWorkbookEdits(sheets, edits, functions);
+  } finally {
+    functions.dispose();
+  }
+}
 
 /** Applies the edits to the file under its lock, or finds it changed since `baseVersion`. Throws, writing nothing, on any problem. */
 async function editFile(artifacts: FileOps, path: string, request: EditRequest, baseVersion: string | undefined, checks: EditChecks): Promise<FileEdit> {
@@ -54,7 +61,7 @@ async function editFile(artifacts: FileOps, path: string, request: EditRequest, 
     if (current === null) throw new Error(`There is no saved workbook at ${cutText(path)}.`);
     const version = await contentVersion(current);
     if (isStaleBase(baseVersion, version)) return { kind: "conflict", version };
-    const outcome = editedSheets(parseSheetsText(current, path), request.edits);
+    const outcome = await editedSheets(parseSheetsText(current, path), request.edits);
     if (!outcome.ok) throw new Error(`Did not edit ${cutText(path)}, and nothing was written: ${editProblemsText(outcome.problems, "; ")}.`);
     checks.validate(outcome.sheets);
     // As a create does: a value written into a merged block's covered cell is dropped, and said so.
