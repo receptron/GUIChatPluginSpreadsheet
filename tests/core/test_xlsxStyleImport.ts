@@ -256,7 +256,7 @@ describe("xlsxStyleNote", () => {
     });
     assert.equal(
       note,
-      ' Not kept from the cell styles: font faces and sizes ("A"); theme and indexed colours and patterned fills ("A", "B"). The workbook\'s default font (its face, size or colour) is not kept: its cells take the font the Download writes. Styled blank cells past the cells loaded were left out: "C".',
+      ' Not kept from the cell styles: font faces and sizes, and font parts such as underline, strike-through and superscript ("A"); theme, indexed and tinted colours, and patterned and gradient fills ("A", "B"). The workbook\'s default font (its face, size, colour, weight or parts such as underline) is not kept: its cells take the font the Download writes. Styled blank cells past the cells loaded were left out: "C".',
     );
   });
 });

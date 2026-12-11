@@ -85,11 +85,12 @@ describe("opening a workbook openpyxl wrote", () => {
   it("names what a style here cannot hold, by kind and sheet", async () => {
     const { note } = await opened();
     const said = /Not kept from the cell styles: ([^.]*)\./.exec(note)?.[1] ?? "";
-    assert.match(said, /font faces and sizes \("Styles"\)/);
-    assert.match(said, /theme and indexed colours and patterned fills \("Styles"\)/);
-    assert.match(said, /border lines other than thin, medium, thick and double, and diagonal borders \("Styles"\)/);
+    assert.match(said, /font faces and sizes, and font parts such as underline, strike-through and superscript \("Styles"\)/);
+    assert.match(said, /theme, indexed and tinted colours, and patterned and gradient fills \("Styles"\)/);
+    assert.match(said, /border lines other than thin, medium, thick and double, coloured lines, and diagonal and inner lines \("Styles"\)/);
     assert.match(said, /alignment other than .*\("Styles"\)/);
     assert.match(said, /a row's or column's own style, which reaches the cells the file does not write \("Lines"\)/);
     assert.doesNotMatch(note, /Cell styles \(fonts, fills, borders\) are not kept/);
+    assert.match(note, /The workbook's default font \(.*\) is not kept/);
   });
 });
