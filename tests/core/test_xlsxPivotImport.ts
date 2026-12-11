@@ -9,6 +9,7 @@ import { MAX_PIVOT_ITEMS, pivotCacheOf, pivotTablePartOf, type PivotCache, type 
 import { readPivot } from "../../src/core/xlsxPivotSpec.js";
 import { droppedAfterPivots, xlsxPivotNote } from "../../src/core/xlsxPivotNote.js";
 import { openedWorkbook } from "../../src/core/xlsxImport.js";
+import { MAX_XLSX_PIVOTS, withImportedPivots } from "../../src/core/xlsxPivotImport.js";
 import { isRecord } from "../../src/engine/guards.js";
 import { bytesFiles } from "./xlsxBooks.js";
 
@@ -52,6 +53,13 @@ describe("pivotCacheOf and pivotTablePartOf", () => {
       "<cacheSource><worksheetSource ref='A1:B2' sheet='a&amp;lt;b'/></cacheSource><cacheFields><cacheField name='x &amp;amp; y'><sharedItems><s v='East'/><n v='2'/><s v='&amp;lt;'/></sharedItems></cacheField></cacheFields>",
     );
     assert.deepEqual([cache.sheet, cache.fields[0]?.name, cache.fields[0]?.items], ["a&lt;b", "x &amp; y", ["East", 2, "&lt;"]]);
+  });
+
+  it("read a date item as the serial its source cells hold, and one that is no date as its text", () => {
+    const dates = pivotCacheOf(
+      '<cacheFields><cacheField name="D"><sharedItems><d v="2025-01-01T00:00:00"/><d v="2024-03-10T12:00:00"/><d v="1900-01-01T00:00:00"/><d v="1900-03-01T00:00:00"/><d v="soon"/></sharedItems></cacheField></cacheFields>',
+    );
+    assert.deepEqual(dates.fields[0]?.items, [45658, 45361.5, 1, 61, "soon"]);
   });
 
   it("read nothing from empty or broken markup, and cap a field's items", () => {
@@ -184,6 +192,31 @@ describe("opening files with pivot tables", () => {
         values: [{ field: "Sales", function: "COUNT" }],
         filters: [{ field: "Year", items: [2025] }],
       },
+    ]);
+  });
+});
+
+describe("withImportedPivots past the limit", () => {
+  it("reads no pivot part past a sheet's limit, and names each by its part", () => {
+    const count = MAX_XLSX_PIVOTS + 2;
+    const relationship = (n: number): string =>
+      `<Relationship Id="rId${n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/pivotTable" Target="../pivotTables/pivotTable${n}.xml"/>`;
+    const parts: Record<string, string> = {
+      "xl/workbook.xml": '<workbook><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>',
+      "xl/_rels/workbook.xml.rels":
+        '<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+      "xl/worksheets/_rels/sheet1.xml.rels": `<Relationships>${Array.from({ length: count }, (_, n) => relationship(n + 1)).join("")}</Relationships>`,
+    };
+    const read: string[] = [];
+    const { report } = withImportedPivots([{ name: "S", data: [] }], (part) => {
+      read.push(part);
+      return parts[part] ?? "";
+    });
+    assert.equal(read.filter((part) => /^xl\/pivotTables\/pivotTable\d+\.xml$/.test(part)).length, MAX_XLSX_PIVOTS);
+    assert.equal(report.notKept.length, count);
+    assert.deepEqual(report.notKept.slice(MAX_XLSX_PIVOTS), [
+      { sheet: "S", pivot: `xl/pivotTables/pivotTable${MAX_XLSX_PIVOTS + 1}.xml`, reason: `a sheet keeps at most ${MAX_XLSX_PIVOTS} pivot tables` },
+      { sheet: "S", pivot: `xl/pivotTables/pivotTable${count}.xml`, reason: `a sheet keeps at most ${MAX_XLSX_PIVOTS} pivot tables` },
     ]);
   });
 });

@@ -3,6 +3,7 @@
 // the lists read are capped, so a hostile part costs at most their size.
 
 import { attributesOf } from "./xlsxDataTableImport";
+import { odsDateSerial } from "./odsDate";
 import { elementsOf } from "./xmlElements";
 import { plainXmlMarkup } from "./xmlLexical";
 
@@ -51,11 +52,21 @@ export interface PivotTablePart {
   items: PivotFieldItem[][];
 }
 
+// Excel's first serial past the 29 February 1900 it counts: before it, Excel's serial is one less than the day count.
+const FIRST_SERIAL_AFTER_LEAP_BUG = 61;
+
+/** A date item (`2025-01-01T00:00:00`) as the serial its source cells hold; one that is no date stays its text. */
+function dateItemOf(value: string): PivotCacheItem {
+  const days = odsDateSerial(value);
+  if (days === null) return value;
+  return days < FIRST_SERIAL_AFTER_LEAP_BUG ? days - 1 : days;
+}
+
 const CELL_ITEM_TAGS: Readonly<Record<string, (value: string) => PivotCacheItem>> = {
   s: (value) => value,
   n: (value) => Number(value),
   b: (value) => value === "1" || value === "true",
-  d: (value) => value,
+  d: dateItemOf,
   m: () => null,
   e: () => null,
 };

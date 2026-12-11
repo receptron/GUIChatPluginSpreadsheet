@@ -13,7 +13,9 @@ import { relatedPartsOf, tablePartsOfSheet, type TablePart } from "./xlsxTableIm
 import type { SpreadsheetSheet } from "./types";
 
 /** The most pivot tables a sheet takes from a file; the rest are named. */
-const MAX_XLSX_PIVOTS = 100;
+export const MAX_XLSX_PIVOTS = 100;
+// A pivot past the limit is not read at all, so the reply names it by its part.
+const PAST_LIMIT = `a sheet keeps at most ${MAX_XLSX_PIVOTS} pivot tables`;
 
 const PIVOT_TABLE_RELATIONSHIP = /\/relationships\/pivotTable$/;
 const PIVOT_CACHE_RELATIONSHIP = /\/relationships\/pivotCacheDefinition$/;
@@ -85,15 +87,8 @@ interface SheetPivots {
 /** `sheet` with the pivots its part holds, each one overlapping a pivot kept before it, or past the limit, not kept. */
 function withPivots(sheet: SpreadsheetSheet, read: readonly { name: string; read: ReadPivot | string }[]): SheetPivots {
   const kept: ReadPivot[] = [];
-  const notKept = read.flatMap(({ name, read: pivot }, index) => {
-    const reason =
-      index >= MAX_XLSX_PIVOTS
-        ? `a sheet keeps at most ${MAX_XLSX_PIVOTS} pivot tables`
-        : typeof pivot === "string"
-          ? pivot
-          : kept.some((other) => overlaps(other.area, pivot.area))
-            ? "it overlaps another pivot table"
-            : null;
+  const notKept = read.flatMap(({ name, read: pivot }) => {
+    const reason = typeof pivot === "string" ? pivot : kept.some((other) => overlaps(other.area, pivot.area)) ? "it overlaps another pivot table" : null;
     if (reason === null && typeof pivot !== "string") kept.push(pivot);
     return reason === null ? [] : [{ sheet: sheet.name, pivot: name, reason }];
   });
@@ -116,10 +111,8 @@ export function withImportedPivots(
   const read = sheets.map((sheet) => {
     const part = sheetParts.get(sheet.name);
     const parts = part === undefined ? [] : relatedPartsOf(part, PIVOT_TABLE_RELATIONSHIP, partText);
-    return withPivots(
-      sheet,
-      parts.map((pivotPart) => pivotAt(pivotPart, partText, names, tables)),
-    );
+    const past = parts.slice(MAX_XLSX_PIVOTS).map((pivotPart) => ({ name: pivotPart, read: PAST_LIMIT }));
+    return withPivots(sheet, [...parts.slice(0, MAX_XLSX_PIVOTS).map((pivotPart) => pivotAt(pivotPart, partText, names, tables)), ...past]);
   });
   const report = { found: read.some((entry) => entry.found > 0), notKept: read.flatMap((entry) => entry.notKept) };
   return { sheets: read.map((entry) => entry.sheet), report };
