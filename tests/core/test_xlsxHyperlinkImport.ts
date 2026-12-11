@@ -5,7 +5,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
 import "../../src/engine/functions/index.js";
-import { hyperlinksDropped, withImportedHyperlinks } from "../../src/core/xlsxHyperlinkImport.js";
+import { hyperlinksDropped, MAX_XLSX_HYPERLINKS, withImportedHyperlinks } from "../../src/core/xlsxHyperlinkImport.js";
 import { printSettingsDropped } from "../../src/core/xlsxPrintSettings.js";
 import { openedWorkbook } from "../../src/core/xlsxImport.js";
 import { formulaTokens } from "../../src/engine/formulaTokens.js";
@@ -78,6 +78,21 @@ describe("withImportedHyperlinks", () => {
     });
     assert.deepEqual(sheets[0]?.data, [[quotes, "x"]]);
     assert.deepEqual(report.notKept, [{ sheet: "S", cells: ["A1", "B1"] }]);
+  });
+
+  it(`keeps ${MAX_XLSX_HYPERLINKS} links, counting only links kept`, () => {
+    const count = MAX_XLSX_HYPERLINKS + 1;
+    const data = Array.from({ length: count + 1 }, (_, row) => [row < count - 1 ? "=1" : 1]);
+    const link = { Target: "https://e.example" };
+    const cells = Object.fromEntries(
+      data.map((_, row): [string, unknown] => [`A${row + 1}`, row < count - 1 ? { t: "n", v: 1, f: "1", l: link } : { t: "n", v: 1, l: link }]),
+    );
+    const { sheets, report } = imported(data, cells);
+    assert.deepEqual(sheets[0]?.data.slice(-2), [[{ v: '=HYPERLINK("https://e.example",1)' }], [{ v: '=HYPERLINK("https://e.example",1)' }]]);
+    assert.equal(report.notKept[0]?.cells.length, count - 1);
+    const valid = Array.from({ length: count }, () => [1]);
+    const capped = imported(valid, Object.fromEntries(valid.map((_, row): [string, unknown] => [`A${row + 1}`, { t: "n", v: 1, l: link }])));
+    assert.deepEqual(capped.report.notKept, [{ sheet: "S", cells: [`A${count}`] }]);
   });
 
   it("keeps a linked date of a 1904 workbook on the same day", async () => {

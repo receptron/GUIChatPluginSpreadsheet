@@ -10,7 +10,7 @@ import { listedFew } from "./listedFew";
 import type { SpreadsheetSheet, StorableCell } from "./types";
 
 /** The most hyperlinks a sheet keeps: Excel's own limit per worksheet. */
-const MAX_XLSX_HYPERLINKS = 65_530;
+export const MAX_XLSX_HYPERLINKS = 65_530;
 /** The longest text a formula's string may hold in Excel, so the longest link target HYPERLINK takes. */
 const MAX_TARGET_LENGTH = 255;
 /** The longest formula Excel holds, so the longest `=HYPERLINK(…)` a link is kept as; cell text past it is not read. */
@@ -68,11 +68,11 @@ function linkAt(ref: string, cell: unknown): Link | null {
 const linksOf = (worksheet: unknown): Link[] =>
   isRecord(worksheet) ? Object.entries(worksheet).flatMap(([ref, cell]) => (ref.startsWith("!") ? [] : (linkAt(ref, cell) ?? []))) : [];
 
-/** Whether `link` can be kept on `data`: a value cell the sheet loaded, a target HYPERLINK holds, within the limit. */
-function keepable(link: Link, data: SpreadsheetSheet["data"], index: number): boolean {
+/** Whether `link` can be kept on `data`: a value cell the sheet loaded, a target HYPERLINK holds. */
+function keepable(link: Link, data: SpreadsheetSheet["data"]): boolean {
   const cell = data[link.row]?.[link.col];
   const loaded = cell !== null && cell !== undefined;
-  return loaded && link.shown !== null && link.target !== "" && link.target.length <= MAX_TARGET_LENGTH && index < MAX_XLSX_HYPERLINKS;
+  return loaded && link.shown !== null && link.target !== "" && link.target.length <= MAX_TARGET_LENGTH;
 }
 
 /** The imported cell's number, if it holds one. */
@@ -102,11 +102,13 @@ function linkFormula(link: Link, shown: string | null): string | null {
 /** `sheet` with its kept links, and the cells whose links were not kept. */
 function linkedSheet(sheet: SpreadsheetSheet, links: readonly Link[]): { sheet: SpreadsheetSheet; notKept: string[] } {
   const data = sheet.data.map((row) => [...row]);
-  const notKept = links.flatMap((link, index) => {
+  const kept = { count: 0 };
+  const notKept = links.flatMap((link) => {
     const row = data[link.row] ?? [];
     const formula = linkFormula(link, argumentOn(row[link.col], link));
-    if (!keepable(link, sheet.data, index) || formula === null) return [link.ref];
+    if (!keepable(link, sheet.data) || formula === null || kept.count >= MAX_XLSX_HYPERLINKS) return [link.ref];
     row[link.col] = linkedCell(row[link.col], formula);
+    kept.count += 1;
     return [];
   });
   return { sheet: { ...sheet, data }, notKept };
