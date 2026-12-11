@@ -1,7 +1,8 @@
 // How a note lists what it found: the first few, and how many more, so the reply stays short
 // however many there are. Pure.
 
-import { ERROR_SAMPLES } from "./calculationErrors";
+/** How many erroring cells a reply names; the rest are counted. */
+export const ERROR_SAMPLES = 5;
 
 const andMore = (count: number): string => `, and ${count} more`;
 
