@@ -9,6 +9,9 @@ import { cacheDefinitionXml, pivotPartsPatch, pivotTableXml } from "../../src/vu
 import { pivotCacheOf, pivotTablePartOf } from "../../src/core/xlsxPivotParts.js";
 
 const GRID = [[], ["", "Region", "Year", "Sales", ""], ["", "E", 2024, 10], ["", "W", 2025, 20], ["", "E", 2025, 5], [], []];
+/** XML 1.0 allows tab, line feed and carriage return below the space; every other control character is invalid. */
+const SPACE = 0x20;
+const XML_CONTROLS_ALLOWED = new Set(["\t", "\n", "\r"]);
 const SPILL = [{ anchor: { row: 9, col: 1 }, area: { top: 9, left: 1, bottom: 15, right: 3 } }];
 
 const pivotOf = (raw: Record<string, unknown>): PivotTable => {
@@ -144,7 +147,8 @@ describe("a pivot's parts with characters XML cannot hold", () => {
       location: "D1:E4",
     };
     const parts = [cacheDefinitionXml(plan), pivotTableXml(plan, 1, 1)].join("");
-    assert.doesNotMatch(parts, /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/);
+    const xmlInvalid = [...parts].filter((char) => char.charCodeAt(0) < SPACE && !XML_CONTROLS_ALLOWED.has(char));
+    assert.deepEqual(xmlInvalid, []);
     ["A_x0001_B", "x_x0002_y", "Da_x0003_ta"].forEach((written) => assert.ok(parts.includes(written), written));
   });
 });
