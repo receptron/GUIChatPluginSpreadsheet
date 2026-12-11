@@ -9,7 +9,7 @@ import { isFormulaOrSpilled, shownFormatAt, type ShownSheet } from "../../src/co
 import { applyWorkbookEdits } from "../../src/core/workbookEdits.ts";
 import { readEdits } from "../../src/core/editRequests.ts";
 import { calculatedRange } from "../../src/core/rangeValues.ts";
-import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.ts";
+import type { SpreadsheetCellValue, SpreadsheetSheet, StorableCell } from "../../src/core/types.ts";
 import { forTrials, pick, type Random } from "../engine/seededRandom.ts";
 
 const spill = (top: number, left: number, bottom: number, right: number) => ({ anchor: { row: top, col: left }, area: { top, left, bottom, right } });
@@ -42,7 +42,10 @@ describe("shownFormatAt", () => {
       shown: [["1.00", "2.00", "300%"]],
       spills: [spill(0, 0, 0, 2)],
     });
-    assert.deepEqual([0, 1, 2].map((col) => shownFormatAt(sheet, 0, col)), ["0.00", "0.00", "0%"]);
+    assert.deepEqual(
+      [0, 1, 2].map((col) => shownFormatAt(sheet, 0, col)),
+      ["0.00", "0.00", "0%"],
+    );
   });
 
   it("gives a number the format its formula, or its anchor's, implies", () => {
@@ -52,7 +55,10 @@ describe("shownFormatAt", () => {
 
   it("gives text or a logical its own format, or none, and a blank or a cell past the sheet none", () => {
     const sheet = sheetOf({ stored: [[{ v: '="x"', f: "@" }, { v: "=TRUE()" }, null]], values: [["x", true, null]], shown: [["x", true, null]] });
-    assert.deepEqual([0, 1, 2].map((col) => shownFormatAt(sheet, 0, col)), ["@", undefined, undefined]);
+    assert.deepEqual(
+      [0, 1, 2].map((col) => shownFormatAt(sheet, 0, col)),
+      ["@", undefined, undefined],
+    );
     assert.equal(shownFormatAt(sheet, 9, 9), undefined);
   });
 });
@@ -75,12 +81,12 @@ const FORMULAS = [
   '=TEXT(1200,"#,##0")',
   "=SEQUENCE(1,2,0.5)",
 ];
-const VALUES: StorableCell[] = [{ v: 1200 }, { v: "1,200" }, { v: "kept" }, { v: true }, null];
+const VALUES: { v: SpreadsheetCellValue }[] = [{ v: 1200 }, { v: "1,200" }, { v: "kept" }, { v: true }];
 const FORMATS = ["0.00", "0%", "yyyy-mm-dd", "@", "$#,##0", "h:mm"];
 
 function cellOf(random: Random): StorableCell {
   const base = random() < 0.5 ? { v: pick(random, FORMULAS) } : pick(random, VALUES);
-  return base === null || random() < 0.6 ? base : { ...base, f: pick(random, FORMATS) };
+  return random() < 0.6 ? base : { ...base, f: pick(random, FORMATS) };
 }
 
 const generatedSheet = (random: Random): SpreadsheetSheet[] => [
