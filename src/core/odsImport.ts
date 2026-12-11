@@ -5,6 +5,7 @@
 import { MAX_ODS_STORED_CELLS, odsTables, type OdsTable } from "./odsContent";
 import { odsDroppedFeatures } from "./odsDropped";
 import { correctedOdsWorkbook } from "./odsWorkbook";
+import { odsNames } from "./odsNames";
 import type { PackageParts } from "./zipParts";
 import type { StoredXlsxWorkbook } from "./xlsxWorkbook";
 
@@ -33,8 +34,9 @@ export function odsNote(unreadable: number): string {
   return `${formulas} From an .ods file, number formats are kept where ODS writes them in a form Excel has; others (currency formats among them) show as General.`;
 }
 
-/** `parsed` corrected from the package's tables, with the features its parts hold that are dropped and the reply's added sentences. */
+/** `parsed` corrected from the package's tables, its names read from content.xml, with the features its parts hold that are dropped and the reply's added sentences. */
 export function openedOds(parsed: StoredXlsxWorkbook, { parts, partText }: PackageParts, tables: readonly OdsTable[]): OpenedOds {
   const { workbook, unreadable } = correctedOdsWorkbook(parsed, tables);
-  return { workbook, dropped: odsDroppedFeatures(parts, partText), note: odsNote(unreadable) };
+  const Names = odsNames(partText(CONTENT), workbook.SheetNames);
+  return { workbook: { ...workbook, Workbook: { ...workbook.Workbook, Names } }, dropped: odsDroppedFeatures(parts, partText), note: odsNote(unreadable) };
 }

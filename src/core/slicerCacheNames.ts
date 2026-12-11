@@ -13,19 +13,23 @@ function cachePlace(names: readonly string[], cache: string): number {
   return exact >= 0 ? exact : names.findIndex((name) => sameName(name, cache));
 }
 
-/** The workbook's defined names `definedNames` without the one Excel wrote for each cache of `readCaches`, counted once
- *  however many slicers read it. */
-export function namesWithoutReadCaches(definedNames: readonly string[], readCaches: readonly string[]): string[] {
+/** The places in `definedNames` of the one Excel wrote for each cache of `readCaches`, counted once however many slicers read it. */
+function readCachePlaces(definedNames: readonly string[], readCaches: readonly string[]): ReadonlySet<number> {
   const distinct = readCaches.filter((cache, at) => readCaches.findIndex((other) => sameName(other, cache)) === at);
-  const places = new Set(distinct.map((cache) => cachePlace(definedNames, cache)));
+  return new Set(distinct.map((cache) => cachePlace(definedNames, cache)));
+}
+
+/** The workbook's defined names `definedNames` without the one Excel wrote for each cache of `readCaches`. */
+export function namesWithoutReadCaches(definedNames: readonly string[], readCaches: readonly string[]): string[] {
+  const places = readCachePlaces(definedNames, readCaches);
   return definedNames.filter((_, place) => !places.has(place));
 }
 
-/** `report` with its defined names without those of the caches whose slicers `slicers` read. */
-export const withoutReadCacheNames = <Report extends { definedNames: string[] }>(report: Report, slicers: SlicerImportReport): Report => ({
-  ...report,
-  definedNames: namesWithoutReadCaches(
-    report.definedNames,
+/** `report` with its defined names not kept without those of the caches whose slicers `slicers` read. */
+export function withoutReadCacheNames<Report extends { definedNames: readonly { name: string }[] }>(report: Report, slicers: SlicerImportReport): Report {
+  const places = readCachePlaces(
+    report.definedNames.map(({ name }) => name),
     slicers.read.map(({ cache }) => cache),
-  ),
-});
+  );
+  return { ...report, definedNames: report.definedNames.filter((_, place) => !places.has(place)) };
+}

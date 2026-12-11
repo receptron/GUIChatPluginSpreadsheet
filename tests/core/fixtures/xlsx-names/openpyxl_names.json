@@ -1,0 +1,67 @@
+{
+  "names": [
+    {
+      "name": "TaxRate",
+      "sheet": null,
+      "ref": "Model!$B$1"
+    },
+    {
+      "name": "Qty",
+      "sheet": null,
+      "ref": "Model!$B$2"
+    },
+    {
+      "name": "Total",
+      "sheet": null,
+      "ref": "TaxRate*Qty"
+    },
+    {
+      "name": "Items",
+      "sheet": null,
+      "ref": "Lists!$A$1:$A$4"
+    },
+    {
+      "name": "Half",
+      "sheet": null,
+      "ref": "0.5"
+    },
+    {
+      "name": "Greeting",
+      "sheet": null,
+      "ref": "\"hi\""
+    },
+    {
+      "name": "Rel",
+      "sheet": null,
+      "ref": "Model!B1"
+    },
+    {
+      "name": "Gone",
+      "sheet": null,
+      "ref": "#REF!"
+    },
+    {
+      "name": "UsesGone",
+      "sheet": null,
+      "ref": "Gone*2"
+    },
+    {
+      "name": "Qty",
+      "sheet": 1,
+      "ref": "'Other Sheet'!$A$1"
+    }
+  ],
+  "answers": {
+    "Model!C1": 0.5,
+    "Model!C2": 0.5,
+    "Model!C3": 18,
+    "Model!C4": 5,
+    "Model!C5": "hi!",
+    "Model!C6": 4,
+    "Model!D1": 0,
+    "Model!D2": "#REF!",
+    "Other Sheet!B1": 14,
+    "Other Sheet!B2": 0.5,
+    "Other Sheet!B3": 0.5
+  }
+}
