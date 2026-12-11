@@ -49,6 +49,9 @@ jobs:
         run: yarn run format:check
       - if: steps.scope.outputs.code == 'true'
         run: yarn run build
+      # The engine entry imported by its package name in plain Node, and the packages its bundle loads.
+      - if: steps.scope.outputs.code == 'true'
+        run: yarn run test:dist
       - name: Version the package with a timestamp
         if: steps.scope.outputs.code == 'true'
         shell: bash

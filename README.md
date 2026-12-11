@@ -19,7 +19,7 @@ This plugin provides a full-featured spreadsheet component with:
 - Multi-sheet support: the tab bar adds, renames (double-click), deletes and reorders (drag, or the tab's menu) sheets. A rename rewrites every formula that names the sheet, quoted names and 3-D spans included; a delete turns references to the sheet into `#REF!`, and a 3-D span through it loses that sheet, as Excel does
 - Rows and columns: right-click a row number or a column letter to insert rows above or below (columns left or right) or delete them; with a selection covering the one clicked, as many as are selected. Every formula on every sheet follows, ranges grow or shrink, and a reference to a deleted cell becomes `#REF!`, with merged cells, legacy array formulas, conditional formats, pivots and data tables moving too, as Excel does
 - Excel file export (.xlsx), and opening an .xlsx, .xls or .ods file as a workbook
-- CSV and TSV import (a tool call loads a file or its text into a sheet) and CSV export of the shown sheet
+- CSV and TSV import (a tool call loads a file or its text into a sheet) and CSV export of the shown sheet; JSON and JSON Lines import, flattened as pandas json_normalize
 - Saving to the host's artifacts area, with cell edits written back
 - Paste a block of cells copied from Excel or Sheets (Ctrl/Cmd+V), fill down / right (Ctrl/Cmd+D, Ctrl/Cmd+R) with relative references moved, and fill series from a selection as Excel's AutoFill continues it: numbers, dates, date text in its own form, day and month names, quarters (`Qtr1`), and text with a number (`Product 1`, `1st Period`)
 - A paste from Excel or Sheets reads the table they put on the clipboard, so a number keeps its full value and its format (`$1,234.57` pastes as 1234.5678 in `"$"#,##0.00`), a date stays a date, and text such as `007` stays text; a Sheets formula pastes as a formula with its references moved to where it lands (`=R[-1]C*2` from Sheets' clipboard is `=B4*2` in B5), an Excel formula as its value
@@ -104,7 +104,7 @@ With `files.artifacts`, `presentSpreadsheet` also takes `path` (the saved file a
 | `pasteValues`                    | `range`                  | Excel's Paste Special → Values in place (Google Sheets' `PASTE_VALUES`): each formula of `range`, and each cell a formula's answer spills into, is replaced by the value it calculates to, keeping its style and the number format it shows in (a date a formula made keeps its date format). An error is kept as its code (`=#N/A`, as an opened .xlsx keeps one), and text the cell would read back as a number, date or formula, or empty text (which ISBLANK tells from a blank), as a constant formula (`="1,200"`, `=""`), so the range calculates to exactly what it did. Values written by hand are left alone. Refused over part of a spilled answer or of a legacy array formula; a whole one becomes its values. With the values frozen, a later `deleteSheet` of the sheets they read leaves no `#REF!`                                                                                                                                                                                                                                     |
 | `move`                           | `range`, `to`            | Excel's Cut and Paste (Google Sheets' `CutPasteRequest`): the cells of `range`, with their formats, styles and notes, land with their top-left at `to` (one cell, or a range the block's size), replacing what was there, and `range` is left empty. Every formula, defined name, conditional format and validation formula, and pivot source reading cells of the block follows them, `$` or not, onto another sheet too; one reading cells the paste replaced becomes `#REF!`; a formula moved keeps reading the cells it read, naming their sheet when it lands on another. A reference only partly in the block keeps its address, as in Excel; a whole row or column follows when the block spans it. Refused when the block or where it lands cuts a merged block, a legacy array formula, a table, a pivot, a data table, a conditional format's or validation rule's range (Excel moves those with the cells; this does not yet), or part of a spilled answer, or when an earlier edit of the call wrote or cleared a cell it takes or replaces |
 | `sort`                           | `range`, `by`            | Excel's Data → Sort on the rows of `range` (leave the header row out): `{"op": "sort", "range": "Data!A2:F500", "by": [{"column": "C", "descending": true}]}` orders them by each column of `by` in turn (at most 64, each a column of `range`), ties kept in order, values compared as SORTBY compares them (numbers, text without regard to case, logical values, errors), a blank cell last either way. Each row's cells in `range` move whole, with their format, style and notes; a formula in a moved row has its relative references moved with it, as Excel writes it after a sort, so `=B2*C2` landing in row 5 reads `=B5*C5`, while `$` parts and references from outside the range keep their addresses. Rows past the sheet's data are left alone. Refused over a hidden or filtered row (Excel leaves those in place), a merged block, an array formula or a spilled answer                                                                                                                                                               |
-| `appendRows`                     | `sheet`, `rows`          | writes rows from column A, below the last row holding a value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `appendRows`                     | `sheet`, `rows`          | writes rows from column A, below the last row holding a value. Rows landing right below an Excel table that starts in column A and has no totals row join the table, as pasting below a table does in Excel; the rows a table gains this way or by `insertRows` get each calculated column's formula (one formula in most of the column's rows, `[@Price]` and `A2` read alike), with that cell's number format and style where the new cell has none, where the edit writes nothing |
 | `addSheet`                       | `name`, `rows?`          | adds a sheet at the end                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `renameSheet`                    | `sheet`, `name`          | renames a sheet and rewrites every formula naming it, the cells' and the conditional formats' (`Old!A1`, `'Old'!A1`, `Old:Mar!A1`), as the tab bar and Excel do                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `deleteSheet`                    | `sheet`                  | deletes a sheet; references to it become `#REF!` and its functions move to the sheet before it, as the tab bar and Excel do                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -365,6 +365,15 @@ A tool call opens a workbook the user gave with `"xlsx": {"file": "artifacts/upl
 
 **Files from a call.** A create or edit call can give `export`, a list of files to write once the workbook is made or edited: `[{"file": "artifacts/out/clean.csv", "sheet": "Clean"}, {"file": "artifacts/out/report.xlsx"}]`. An `.xlsx` holds the whole workbook, the bytes the Excel button downloads; a `.csv` holds one sheet (`sheet`, matched without case; may be left out when there is one sheet), as the CSV button writes it. Both are written as a card opened fresh writes them: each sheet's active filter view applied, and dates in the workbook's own order, else month first. A file is written only through the host's `files.artifacts`, under `artifacts/`, with no `.` or `..` folder and only as `.xlsx` or `.csv`, so a call never writes a saved workbook's `.json`. Every entry is checked first (the form, the path, a file named twice, the sheet names); on a problem the call is refused with nothing written, the workbook or its edit included. A file already there is written over, and the reply names each file written. At most `MAX_EXPORTS` (`src/core/exportRequest.ts`) files per call.
 
+## JSON and JSON Lines
+
+A sheet in a `presentSpreadsheet` call can give `json` in place of `data`: `{ "file": "artifacts/data/events.jsonl" }` (a `.json`, `.jsonl` or `.ndjson` file under `artifacts/`, read as UTF-8 through the host's `files.artifacts`, within the CSV import's size limit) or `{ "text": "…" }`. The records are flattened as pandas `json_normalize` flattens them (checked against pandas 3.0.5, `tests/tools/generate_json_normalize_reference.py`): row 1 holds the column names, a nested object's keys joined to its own with `sep` (`.` by default: `user.name`), then a row per record.
+
+- **Records.** A `.json` file or text holds a list of records, or one object (one record); `lines: true`, the default for a `.jsonl` or `.ndjson` file, reads JSON Lines, one record per line, blank lines skipped. A record that is not an object or null is refused, as pandas refuses it; a line that is not JSON is named.
+- **Columns** come in pandas' order: within a record its plain keys where they stand, then its nested objects' keys; across records, in the order they first appear. A key keeps its written place even when it looks like a number (`"2024"`). `maxLevel` (pandas `max_level`) flattens only that many levels (`0`: none). A flattened name spelled like a written key (`a` → `b` and `a.b`) takes the later value in pandas' order; where pandas itself fails with `maxLevel` (such a name written over an object still to flatten), the load is refused, saying to leave `maxLevel` out.
+- **Values.** A number or `true`/`false` is that value; a text stays text (`"007"`, `"15"`, `"=x"`); a list, or an object past the levels flattened, is its JSON text (`["p","q"]`); a missing key or null is a blank cell, as pandas gives NaN; an empty text is a blank cell too, as a sheet holds no empty text apart from a blank. Records that give no columns give an empty row each, as pandas gives a frame of those rows and no columns. A number past what a double holds exactly is read as JavaScript reads it.
+- **Limit.** The same cell and row limits as an opened CSV (`IMPORT_LIMITS`, `src/core/importCellBudget.ts`), header included; the reply names the records left out. Records whose columns alone pass the cell limit are refused.
+
 ## Upgrading from 2.x
 
 3.0.0 changes what a host receives, so it is a major release:
@@ -376,13 +385,54 @@ A tool call opens a workbook the user gave with `"xlsx": {"file": "artifacts/upl
 
 ## Package Exports
 
-| Export                                   | Description                           |
-| ---------------------------------------- | ------------------------------------- |
-| `@gui-chat-plugin/spreadsheet`           | Core (framework-agnostic)             |
-| `@gui-chat-plugin/spreadsheet/vue`       | Vue implementation with UI components |
-| `@gui-chat-plugin/spreadsheet/style.css` | Tailwind CSS styles                   |
+| Export                                                  | Description                                          |
+| ------------------------------------------------------- | ---------------------------------------------------- |
+| `@gui-chat-plugin/spreadsheet`                          | Core (framework-agnostic)                            |
+| `@gui-chat-plugin/spreadsheet/vue`                      | Vue implementation with UI components                |
+| `@gui-chat-plugin/spreadsheet/engine`                   | The calculation engine alone (no Vue, no dependency) |
+| `@gui-chat-plugin/spreadsheet/engine/custom-functions`  | A workbook's own JavaScript functions, run in QuickJS |
+| `@gui-chat-plugin/spreadsheet/style.css`                | Tailwind CSS styles                                  |
 
 A host whose own guidance lists the functions a formula may call can check that list against the engine: `registeredFunctionsByCategory()` (from `./core`) returns each category's function names, sorted, as below, and `isRegisteredFunction(name)` tells whether a name is one of them, in any case.
+
+## Using the engine on its own
+
+`@gui-chat-plugin/spreadsheet/engine` is the calculation engine without the plugin: no Vue, no `gui-chat-protocol`, no `node:` module and no runtime dependency, so it runs in a browser, a worker or plain Node. It calculates a workbook, formats a value with an Excel format code, cuts a formula into tokens, reads A1 addresses, lists the functions, and carries the types and error values those use.
+
+```ts
+import { calculateWorkbook, errorCodeOf, formatNumber, type SheetData } from "@gui-chat-plugin/spreadsheet/engine";
+
+const workbook: SheetData[] = [
+  { name: "Data", data: [[{ v: 2 }], [{ v: 3 }], [{ v: "=SUM(A1:A2)" }]] },
+  { name: "Summary", data: [[{ v: "=Data!A3*10" }, { v: "=1/0" }, { v: 0.25, f: "0.00%" }]] },
+];
+
+const [data, summary] = calculateWorkbook(workbook);
+data.data[2][0]; // 5
+summary.data[0][0]; // 50
+errorCodeOf(summary.data[0][1]); // "#DIV/0!"
+summary.data[0][2]; // "25.00%": a cell with a format code is answered as its display text
+calculateWorkbook(workbook, { skipFormatting: true })[1].data[0][2]; // 0.25
+formatNumber(1234.5, "#,##0.00"); // "1,234.50"
+```
+
+A cell is `{ v, f? }`: `v` a number, text, a logical or a formula starting with `=`, and `f` an optional Excel format code; a bare value or `null` works too. An error answers as a value of its own, read with `errorCodeOf` or `isSpreadsheetErrorValue`, never as text that spells it. `preferDDMMYYYY` and `monthFirstDates` set how date text is read; `prefersDayFirst(locale)` gives the first for a locale.
+
+A workbook's own JavaScript functions sit behind their own entry, so the engine entry does not load QuickJS:
+
+```ts
+import { calculateWorkbook } from "@gui-chat-plugin/spreadsheet/engine";
+import { calculateWith, loadCustomFunctions } from "@gui-chat-plugin/spreadsheet/engine/custom-functions";
+
+const sheets = [{ name: "S", data: [[{ v: "=DOUBLE.IT(21)" }]], functions: [{ name: "DOUBLE.IT", params: ["x"], body: "return x * 2;" }] }];
+const functions = await loadCustomFunctions(sheets);
+const [sheet] = calculateWith(functions, () => calculateWorkbook(sheets)); // sheet.data[0][0] is 42
+functions.dispose();
+```
+
+Import both entries the same way, both with `import` or both with `require`: each module format carries its own copy of the function registry, so functions loaded through one are not seen by a calculation through the other.
+
+Every name these two entries publish, with its type, is recorded in [docs/engine.api.md](docs/engine.api.md). A test fails when the surface changes and that file does not; after a deliberate change, `yarn api:report` rewrites it, and the change shows in review.
 
 ## Supported Functions
 
