@@ -200,11 +200,22 @@ interface StyleLists {
   parents: string[];
 }
 
+/** The parts whose font, fill or border a format names past the ones the styles part lists: Excel draws something there
+ *  this file does not say, so the part is named. */
+function unlistedParts(attributes: ReadonlyMap<string, string>, lists: StyleLists): StyleLoss[] {
+  const sizes: Record<string, number> = { fontId: lists.fonts.length, fillId: lists.fills.length, borderId: lists.borders.length };
+  return APPLIED_PARTS.filter(({ id }) => {
+    const at = Number(attributes.get(id) ?? "0");
+    return id in sizes && Number.isSafeInteger(at) && at >= (sizes[id] ?? 0) && at > 0;
+  }).map(({ loss }) => loss);
+}
+
 /** One `<cellXfs>` format as the style a cell taking it has here. */
 function formatOf(xf: string, lists: StyleLists): ImportedFormat {
   const attributes = xfAttributes(xf);
   const unsettled = unsettledParts(xf, lists.parents[Number(attributes.get("xfId") ?? "0")] ?? "<xf/>");
   const entry = <T>(list: T[], id: AppliedPart): T | undefined => (unsettled.has(id) ? undefined : list[Number(attributes.get(id) ?? "0")]);
+  const unlisted = unlistedParts(attributes, lists);
   const font = entry(lists.fonts, "fontId");
   const fill = entry(lists.fills, "fillId") ?? { lost: [] };
   const border = entry(lists.borders, "borderId") ?? { lost: [] };
@@ -216,7 +227,7 @@ function formatOf(xf: string, lists: StyleLists): ImportedFormat {
     ...alignment.style,
   };
   const named = APPLIED_PARTS.filter(({ id }) => unsettled.has(id)).map(({ loss }) => loss);
-  const lost = [...new Set([...fontLost(font, lists.fonts[0]), ...fill.lost, ...border.lost, ...alignment.lost, ...named])];
+  const lost = [...new Set([...fontLost(font, lists.fonts[0]), ...fill.lost, ...border.lost, ...alignment.lost, ...named, ...unlisted])];
   return { style: orNull(style), lost };
 }
 

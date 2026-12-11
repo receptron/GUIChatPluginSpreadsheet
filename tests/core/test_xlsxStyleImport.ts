@@ -148,12 +148,12 @@ describe("cellFormats", () => {
     ]);
   });
 
-  it("reads nothing from empty, malformed or unrelated markup, and a format naming entries that are not there", () => {
+  it("reads nothing from empty, malformed or unrelated markup, and names a format's entries that are not there", () => {
     assert.deepEqual(cellFormats(""), []);
     assert.deepEqual(cellFormats("<styleSheet><cellXfs><xf"), []);
     assert.deepEqual(cellFormats("<<<>>> not xml"), []);
     assert.deepEqual(cellFormats(styles({ xfs: '<xf fontId="9" fillId="9" borderId="-1"/><xf fontId="x"/>' })).slice(1), [
-      { style: null, lost: [] },
+      { style: null, lost: ["font", "colour"] },
       { style: null, lost: [] },
     ]);
   });
@@ -231,6 +231,19 @@ describe("withImportedStyles", () => {
     const col = opened(sheetXml("", '<cols><col min="1" max="3" style="1"/></cols>'), [["a"]]);
     assert.deepEqual(col.report.lost, [{ sheet: "S", parts: ["row or column"] }]);
     assert.deepEqual(opened(sheetXml("", '<cols><col min="1" max="3" style="0" width="9"/></cols>'), [["a"]]).report.lost, []);
+  });
+
+  it("names a format's font, fill or border that the styles part does not list, and leaves the listed ones alone", () => {
+    const formats = cellFormats(
+      styles({
+        fonts: "<font><b/></font>",
+        xfs: '<xf fontId="999" fillId="999" borderId="999"/><xf fontId="1" fillId="1" borderId="0"/><xf fontId="2"/><xf fillId="2"/><xf borderId="1"/><xf fontId="x"/>',
+      }),
+    );
+    assert.deepEqual(
+      formats.slice(1).map(({ lost }) => lost),
+      [["font", "colour", "border"], [], ["font"], ["colour"], ["border"], []],
+    );
   });
 
   it("names a cell whose format the styles part does not list, and leaves one it lists or none alone", () => {
