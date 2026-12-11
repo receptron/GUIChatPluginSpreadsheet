@@ -4,6 +4,9 @@
 
 import type { ToolDefinition } from "gui-chat-protocol";
 import { MAX_XLSX_MB } from "./xlsxImport";
+import { MAX_RANGE_CELLS } from "./rangeValues";
+import { VALUES_RANGES } from "./rangeValuesNote";
+import { VALUES_CELLS } from "./rangeValuesText";
 import { MAX_XLSX_CELLS } from "./xlsxWorkbook";
 import { MAX_CSV_CELLS, MAX_CSV_MB } from "./csvImport";
 import { CSV_DECIMAL_MARKS, CSV_GROUP_SEPARATORS } from "./csvNumbers";
@@ -302,8 +305,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
       values: {
         type: "array",
         items: { type: "string" },
-        description:
-          'Optional. Ranges whose calculated values the reply should give, e.g. ["Dash!A1:C10", "Summary!B2:B20"] (a range without a sheet name is on the first sheet; at most 5), as Google Sheets\' values.get: each as JSON rows, `Dash!A1:B3 = [["E",40],["N",40],["W",70]]`, trailing blank rows and columns left out and a blank cell inside as null. A number keeps its number when a format shows it as text; a date is its shown text. A range past 200 cells gives its first rows and its size. Use it to read what a summary, a spilled table or a dashboard shows, since the saved file holds formulas, not results.',
+        description: `Optional. Ranges whose calculated values the reply should give, e.g. ["Dash!A1:C10", "Summary!B2:B20"] (a range without a sheet name is on the first sheet; at most ${VALUES_RANGES}), as Google Sheets' values.get: each as JSON rows, \`Dash!A1:B3 = [["E",40],["N",40],["W",70]]\`, trailing blank rows and columns left out and a blank cell inside as null. A number keeps its number when a format shows it as text; a date is its shown text; a long text is cut as other quoted texts in the reply are. A range past ${VALUES_CELLS} cells gives its first rows and its size, and a range that cannot be read (malformed, an unknown sheet, past ${MAX_RANGE_CELLS} cells) is answered with why. Use it to read what a summary, a spilled table or a dashboard shows, since the saved file holds formulas, not results.`,
       },
       dependents: {
         type: "array",
