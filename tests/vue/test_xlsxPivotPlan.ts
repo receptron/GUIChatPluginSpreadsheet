@@ -97,6 +97,15 @@ describe("the pivot parts written", () => {
     assert.match(pivotTableXml({ ...PLAN, pages: [{ field: 1, kept: [1] }] }, 1, 1), /<pageField fld="1" item="1" hier="-1"\/>/);
   });
 
+  it("starts the data below a header row per column field, as LibreOffice and Excel write it", () => {
+    const firstDataRow = (plan: PivotPlan): string | undefined => /firstDataRow="(\d+)"/.exec(pivotTableXml(plan, 1, 1))?.[1];
+    const [sum] = PLAN.data;
+    assert.ok(sum);
+    assert.equal(firstDataRow({ ...PLAN, columns: [], data: [sum] }), "1");
+    assert.equal(firstDataRow(PLAN), "2");
+    assert.equal(firstDataRow({ ...PLAN, columns: [1] }), "3");
+  });
+
   it("adds the parts, relationships, caches and content types, and nothing without a pivot", () => {
     const parts = new Map([
       ["[Content_Types].xml", "<Types></Types>"],
