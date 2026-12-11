@@ -66,6 +66,7 @@ jobs:
       - run: yarn run format:check
         if: runner.os == 'Linux'
       - run: yarn run build
+      - run: yarn run test:dist
       - run: yarn run test:suites
 
   # The published package supports Node >=22, but scoria (a devDependency) declares Node >=24, so Yarn v1
@@ -83,6 +84,7 @@ jobs:
           cache: yarn
       - run: yarn install --frozen-lockfile --ignore-engines --network-timeout 120000
       - run: yarn run build
+      - run: yarn run test:dist
       - run: yarn run test:suites
 
   # The named route for a failed daily run: one open issue collects the failures until someone closes it.

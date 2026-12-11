@@ -356,6 +356,7 @@ A tool call opens a workbook the user gave with `"xlsx": {"file": "artifacts/upl
 - **Typing.** A field becomes what a cell typed with it holds: a plain number (`-1.5`, `2e3`) a number, read exactly as pandas reads it; `TRUE`/`FALSE` in any case a logical; a field starting with `=` a formula, as Excel opens a CSV; an empty field a blank. A date stays its text, which the engine reads as a date. What a conversion would lose stays text: a code with a leading zero (`007`) and a whole number with more digits than a number holds exactly (an ID). A field with an apostrophe before `=`, `+`, `-`, `@`, a tab or a CR is the text after the apostrophe, never a number or formula: that is how the export guards text, so it reads back as itself. Grouped, currency and percent texts (`1,200`, `$5`, `25%`) are kept as written, and the engine reads them as the numbers they spell, shown as written. This is Excel's CSV open with its _Automatic data conversion_ options set to keep data; Excel's default and pandas' default drop leading zeros.
 - **Encoding.** A file is read as bytes (`files.artifacts.readBytes`, within the size limit checked before reading) and decoded with the platform's `TextDecoder`: a UTF-8 or UTF-16 byte-order mark decides; otherwise valid UTF-8 is UTF-8, and bytes that are not UTF-8 but are valid Shift_JIS (CP932, as Japanese Excel saves) are Shift_JIS. `encoding` names another (`cp932`, `windows-1252`, `euc-jp`, …). The reply says when the encoding was detected as other than UTF-8, or given.
 - **Options.** As pandas `read_csv` names them: `decimal` (`","` reads `1.234,56`), `thousands` (a separator between groups of three digits; a misgrouped `1.2.3` stays text, where pandas would drop the separators), `naValues` (fields that become empty cells), `skipRows` (rows at the top left out) and `header` (the row, counted after `skipRows`, holding the column names: rows above it are left out and its fields stay text). Under a decimal comma a field such as `1.5` stays text. The reply names the options applied, and when no `decimal` was given but fields look like decimal commas it says so. Checked against pandas over generated files in Shift_JIS, UTF-8 with and without a BOM, and UTF-16 (`tests/tools/generate_csv_options_reference.py`).
+- **Comments, footer and field counts.** `comment` (one character, e.g. `"#"`) and `skipFooter`, as pandas `read_csv` names `comment` and `skipfooter`, with its C engine's reading: a line starting with the comment character is left out, elsewhere outside quotes it ends the line (inside quotes it is text); `skipRows` counts lines before comment lines are dropped and `header` counts after; `skipFooter` leaves out the last rows after any empty or comment lines that end the file, never the header. The reply names the rows whose field count differs from the header's (or the first row's) as pandas numbers them, by the file's records counting from 1 (`Row 4 of the file has 4 fields where the header has 3`); they load as they are, where pandas would refuse the file.
 
 **Workbook locale.** A whole number format and date order for the workbook, as a Google Sheets spreadsheet keeps its locale: a create or edit call gives `settings: { "locale": "de-DE" }` and/or `{ "dateOrder": "DMY" }` (`"MDY"`). `dateOrder`, else the locale's order, decides how an ambiguous date such as `03/04/2025` reads everywhere it is read (typed cells, VALUE, DATEVALUE, CSV import, the reply, the View and the downloads); without either the View uses the viewer's locale, as before. The locale's marks (from `Intl.NumberFormat`) read text typed into cells (`1.234,5` is 1234.5 in a `de-DE` workbook; a Text-format cell stays text) and are CSV import's default for `decimal` and `thousands`. Under `MDY`, or with no `dateOrder` an English locale that writes the month first (`en-US`), text inside a formula reads as Mac en-US Excel reads it (`DATEVALUE("03/04/2025")` is March 4); without settings, or under a year-first locale such as `ja-JP`, it keeps the engine's default reading, which follows Mac ja-JP (a slash date with a four-digit year is refused). Formulas always use the formula language's `.` and `,`; VALUE reads numbers in them too (NUMBERVALUE takes other marks). With `path`, a settings field given replaces the saved one, `null` removes it, and an edit call may change only the settings. The settings are stored on the first sheet as `settings`, carried to the next first sheet when that sheet is deleted. Numbers are still shown with `.` and `,`.
 
@@ -374,13 +375,54 @@ A tool call opens a workbook the user gave with `"xlsx": {"file": "artifacts/upl
 
 ## Package Exports
 
-| Export                                   | Description                           |
-| ---------------------------------------- | ------------------------------------- |
-| `@gui-chat-plugin/spreadsheet`           | Core (framework-agnostic)             |
-| `@gui-chat-plugin/spreadsheet/vue`       | Vue implementation with UI components |
-| `@gui-chat-plugin/spreadsheet/style.css` | Tailwind CSS styles                   |
+| Export                                                  | Description                                          |
+| ------------------------------------------------------- | ---------------------------------------------------- |
+| `@gui-chat-plugin/spreadsheet`                          | Core (framework-agnostic)                            |
+| `@gui-chat-plugin/spreadsheet/vue`                      | Vue implementation with UI components                |
+| `@gui-chat-plugin/spreadsheet/engine`                   | The calculation engine alone (no Vue, no dependency) |
+| `@gui-chat-plugin/spreadsheet/engine/custom-functions`  | A workbook's own JavaScript functions, run in QuickJS |
+| `@gui-chat-plugin/spreadsheet/style.css`                | Tailwind CSS styles                                  |
 
 A host whose own guidance lists the functions a formula may call can check that list against the engine: `registeredFunctionsByCategory()` (from `./core`) returns each category's function names, sorted, as below, and `isRegisteredFunction(name)` tells whether a name is one of them, in any case.
+
+## Using the engine on its own
+
+`@gui-chat-plugin/spreadsheet/engine` is the calculation engine without the plugin: no Vue, no `gui-chat-protocol`, no `node:` module and no runtime dependency, so it runs in a browser, a worker or plain Node. It calculates a workbook, formats a value with an Excel format code, cuts a formula into tokens, reads A1 addresses, lists the functions, and carries the types and error values those use.
+
+```ts
+import { calculateWorkbook, errorCodeOf, formatNumber, type SheetData } from "@gui-chat-plugin/spreadsheet/engine";
+
+const workbook: SheetData[] = [
+  { name: "Data", data: [[{ v: 2 }], [{ v: 3 }], [{ v: "=SUM(A1:A2)" }]] },
+  { name: "Summary", data: [[{ v: "=Data!A3*10" }, { v: "=1/0" }, { v: 0.25, f: "0.00%" }]] },
+];
+
+const [data, summary] = calculateWorkbook(workbook);
+data.data[2][0]; // 5
+summary.data[0][0]; // 50
+errorCodeOf(summary.data[0][1]); // "#DIV/0!"
+summary.data[0][2]; // "25.00%": a cell with a format code is answered as its display text
+calculateWorkbook(workbook, { skipFormatting: true })[1].data[0][2]; // 0.25
+formatNumber(1234.5, "#,##0.00"); // "1,234.50"
+```
+
+A cell is `{ v, f? }`: `v` a number, text, a logical or a formula starting with `=`, and `f` an optional Excel format code; a bare value or `null` works too. An error answers as a value of its own, read with `errorCodeOf` or `isSpreadsheetErrorValue`, never as text that spells it. `preferDDMMYYYY` and `monthFirstDates` set how date text is read; `prefersDayFirst(locale)` gives the first for a locale.
+
+A workbook's own JavaScript functions sit behind their own entry, so the engine entry does not load QuickJS:
+
+```ts
+import { calculateWorkbook } from "@gui-chat-plugin/spreadsheet/engine";
+import { calculateWith, loadCustomFunctions } from "@gui-chat-plugin/spreadsheet/engine/custom-functions";
+
+const sheets = [{ name: "S", data: [[{ v: "=DOUBLE.IT(21)" }]], functions: [{ name: "DOUBLE.IT", params: ["x"], body: "return x * 2;" }] }];
+const functions = await loadCustomFunctions(sheets);
+const [sheet] = calculateWith(functions, () => calculateWorkbook(sheets)); // sheet.data[0][0] is 42
+functions.dispose();
+```
+
+Import both entries the same way, both with `import` or both with `require`: each module format carries its own copy of the function registry, so functions loaded through one are not seen by a calculation through the other.
+
+Every name these two entries publish, with its type, is recorded in [docs/engine.api.md](docs/engine.api.md). A test fails when the surface changes and that file does not; after a deliberate change, `yarn api:report` rewrites it, and the change shows in review.
 
 ## Supported Functions
 

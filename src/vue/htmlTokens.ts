@@ -4,7 +4,7 @@
 // the rest of the text from each one that fails, so where a tag's attributes end is worked out for every place
 // at once, from the end of the text back. Pure.
 
-import { unmetered, type WorkMeter } from "../core/workMeter";
+import { unmetered, type WorkMeter } from "../engine/workMeter";
 
 export interface HtmlToken {
   /** Where the token ends in the text. */
