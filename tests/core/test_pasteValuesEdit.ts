@@ -205,12 +205,15 @@ const FORMULAS: readonly ((row: number) => string)[] = [
   (row) => `=IF(ISNUMBER(Raw!A${row}),Raw!A${row}>3,"")`,
   (row) => `=Raw!A${row}`,
   (row) => `=Clean!A${row}&"!"`,
-  (row) => `=ISBLANK(Clean!B${row})`,
-  (row) => `=COUNTA(Clean!A${row}:D${row})`,
 ];
 
 function generatedBook(random: Random): SpreadsheetSheet[] {
-  const raw = Array.from({ length: ROWS }, () => [{ v: rawValue(random) }]);
+  // Raw's readers of Clean tell a pasted "" from a blank; Clean reads only Raw!A, so no reference goes round a loop.
+  const raw = Array.from({ length: ROWS }, (_, row) => [
+    { v: rawValue(random) },
+    { v: `=ISBLANK(Clean!B${row + 1})` },
+    { v: `=COUNTA(Clean!A${row + 1}:D${row + 1})` },
+  ]);
   const clean = Array.from({ length: ROWS }, (_, row) =>
     Array.from({ length: COLS }, (): StorableCell => {
       const draw = random();
