@@ -1,5 +1,6 @@
 // The dirt in one column of a table that breaks a GROUPBY or a lookup, as problem lines naming its
-// cells: stray spaces in typed text, one value written several ways, outliers among its typed numbers,
+// cells: stray spaces in typed text, one value written several ways (by case and spaces, and by OpenRefine's
+// fingerprint), outliers among its typed numbers,
 // and numbers or dates typed as text among numbers or dates. A clean column has none. Pure.
 
 import { indexToColumn } from "../engine/parser";
@@ -11,7 +12,8 @@ import { runningTotals } from "../engine/runningTotals";
 import { ERROR_SAMPLES } from "./calculationErrors";
 import { listedFew } from "./listedFew";
 import { stripped } from "./pythonSpace";
-import { spellingVariants } from "./spellingVariants";
+import { foldedSpelling, spellingVariants } from "./spellingVariants";
+import { fingerprintClusters } from "./fingerprintClusters";
 import { straySpaces } from "./textSpaces";
 
 /** A data cell of a column and its row, counted from 0. */
@@ -56,15 +58,29 @@ function spaceLine(col: number, cells: readonly ColumnCell[]): string[] {
 // Spellings apart only by the spaces around them are already named, at their cells, as stray spaces.
 const differInCase = (group: string[]): boolean => new Set(group.map(stripped)).size > 1;
 
-function variantLine(col: number, cells: readonly ColumnCell[]): string[] {
-  const texts = cells.flatMap(({ row, cell }) => (classOf(cell) === "text" ? [{ row, text: String(cell.value) }] : []));
+/** The column's texts, each with its row, in row order. */
+const textsOf = (cells: readonly ColumnCell[]): { row: number; text: string }[] =>
+  cells.flatMap(({ row, cell }) => (classOf(cell) === "text" ? [{ row, text: String(cell.value) }] : []));
+
+/** A line naming each group of spellings at its first cell, `what` saying how they were grouped. */
+function spellingGroupsLine(what: string, col: number, cells: readonly ColumnCell[], groups: (texts: string[]) => string[][]): string[] {
+  const texts = textsOf(cells);
   const firstRow = new Map(texts.toReversed().map(({ row, text }) => [text, row]));
   const named = (text: string): string => `"${cut(text)}" (${cellName(col, firstRow.get(text) ?? 0)})`;
-  const groups = spellingVariants(texts.map(({ text }) => text))
-    .filter(differInCase)
-    .map((group) => listedFew(group.map(named), " / ", SPELLINGS_SHOWN, (count) => ` / ${count} more spellings`));
-  return line("texts that differ only in case or spaces (one value each?)", col, groups);
+  const shown = groups(texts.map(({ text }) => text)).map((group) =>
+    listedFew(group.map(named), " / ", SPELLINGS_SHOWN, (count) => ` / ${count} more spellings`),
+  );
+  return line(what, col, shown);
 }
+
+const variantLine = (col: number, cells: readonly ColumnCell[]): string[] =>
+  spellingGroupsLine("texts that differ only in case or spaces (one value each?)", col, cells, (texts) => spellingVariants(texts).filter(differInCase));
+
+// A group the case-and-spaces line names whole is not named again.
+const fingerprintLine = (col: number, cells: readonly ColumnCell[]): string[] =>
+  spellingGroupsLine("texts that may be one value (OpenRefine's fingerprint)", col, cells, (texts) =>
+    fingerprintClusters(texts).filter((group) => new Set(group.map(foldedSpelling)).size > 1),
+  );
 
 function outlierLine(col: number, cells: readonly ColumnCell[]): string[] {
   // Typed numbers only: a total row or a ratio a formula works out is the model, not data to clean.
@@ -88,5 +104,5 @@ function numberTextLine(col: number, cells: readonly ColumnCell[]): string[] {
 
 /** The problem lines for column `col`'s data cells, one per kind of dirt found, each naming its first cells. */
 export function columnDirt(col: number, cells: readonly ColumnCell[]): string[] {
-  return [spaceLine, variantLine, outlierLine, numberTextLine].flatMap((rule) => rule(col, cells));
+  return [spaceLine, variantLine, fingerprintLine, outlierLine, numberTextLine].flatMap((rule) => rule(col, cells));
 }

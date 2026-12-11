@@ -16,6 +16,9 @@ import { calculateSheet, normalizeData } from "../../src/engine/index.js";
 import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
 import { writtenNumber } from "../../src/engine/writtenNumber.js";
 
+/** Limits no CSV here comes near. */
+const NO_LIMITS = { cells: Number.POSITIVE_INFINITY, rows: Number.POSITIVE_INFINITY };
+
 const OPTIONS = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false };
 const BOM = "\uFEFF";
 
@@ -91,7 +94,7 @@ describe("csvRows and csvFileOf", () => {
   it("imports a calculated text starting with = back as that text", () => {
     const file = csvFileOf([{ name: "S", data: [[{ v: '=CONCAT("=","A1")' }]] }], 0, "T", { ...OPTIONS, withFormulas: false });
     assert.ok(file !== null);
-    const data = csvSheetData(parseCsv(file.text, ",").rows, Number.POSITIVE_INFINITY).data;
+    const data = csvSheetData(parseCsv(file.text, ",").rows, NO_LIMITS).data;
     const calculated = calculateSheet({ name: "S", data: normalizeData(data) }, [{ name: "S", data: normalizeData(data) }], { skipFormatting: true }).data;
     assert.equal(calculated[0]?.[0], "=A1");
   });
@@ -126,8 +129,7 @@ const generatedValue = (random: Random): StorableCell => {
   return { v: pick(random, WORDS) };
 };
 
-const imported = (text: string): unknown[][] =>
-  csvSheetData(parseCsv(text, ",").rows, Number.POSITIVE_INFINITY).data.map((row) => row.map((cell) => cell?.v ?? null));
+const imported = (text: string): unknown[][] => csvSheetData(parseCsv(text, ",").rows, NO_LIMITS).data.map((row) => row.map((cell) => cell?.v ?? null));
 // A number written as text ("+81") is entered as that number (#1184), and CSV writes a number's value; a code ("007") stays text.
 const asStored = (cell: StorableCell): unknown => {
   if (cell === null || typeof cell !== "object" || cell.v === "") return null;
