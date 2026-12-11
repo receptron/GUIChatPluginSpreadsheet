@@ -416,6 +416,8 @@ const [sheet] = calculateWith(functions, () => calculateWorkbook(sheets)); // sh
 functions.dispose();
 ```
 
+Import both entries the same way, both with `import` or both with `require`: each module format carries its own copy of the function registry, so functions loaded through one are not seen by a calculation through the other.
+
 Every name these two entries publish, with its type, is recorded in [docs/engine.api.md](docs/engine.api.md). A test fails when the surface changes and that file does not; after a deliberate change, `yarn api:report` rewrites it, and the change shows in review.
 
 ## Supported Functions
