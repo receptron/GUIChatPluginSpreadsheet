@@ -1,12 +1,13 @@
 // A pivot's fields as Excel's PivotTable Fields pane arranges them — Filters, Columns, Rows and Values — and
 // a stored `pivots` entry after a field is dragged between them, taken out, or its value function changed. A
 // field is in one of Filters, Columns and Rows; a value field may repeat. A change that would leave no row
-// or no value field is refused, as the pivot could not be drawn. Keys other than the areas are kept; an entry
-// the engine cannot read has no areas. Pure.
+// or no value field is refused, as the pivot could not be drawn. Keys other than the areas are kept, and so are
+// a field's date group and a value field's Show Values As; an entry the engine cannot read has no areas. Pure.
 
 import { isRecord } from "../engine/guards";
 import { cellIdentity } from "../engine/functions/array-functions-math";
 import { readPivotTables, type PivotFunction } from "../engine/pivotTables";
+import type { ShowValuesAs } from "../engine/pivotOptions";
 
 export type PivotArea = "filters" | "columns" | "rows" | "values";
 /** Where a dragged field comes from or goes to: an area, or the field list (out of the pivot). */
@@ -15,6 +16,7 @@ export type FieldPlace = PivotArea | "list";
 export interface ValueField {
   field: string;
   function: PivotFunction;
+  showAs?: ShowValuesAs;
 }
 
 export interface PivotAreas {
@@ -42,7 +44,10 @@ const sameField = (a: string, b: string): boolean => cellIdentity(a) === cellIde
 export function pivotAreas(entry: Record<string, unknown>): PivotAreas {
   const pivot = readPivotTables([entry]).pivots[0];
   if (pivot === undefined) return NO_AREAS;
-  const values = pivot.values.map((field, index) => ({ field, function: pivot.functions[index] ?? ADDED_FUNCTION }));
+  const values = pivot.values.map((field, index) => {
+    const showAs = pivot.showAs?.[index] ?? null;
+    return { field, function: pivot.functions[index] ?? ADDED_FUNCTION, ...(showAs === null ? {} : { showAs }) };
+  });
   return { filters: pivot.filters.map((filter) => filter.field), columns: pivot.columns, rows: pivot.rows, values };
 }
 
@@ -82,6 +87,14 @@ function filterEntries(entry: Record<string, unknown>, fields: readonly string[]
   return fields.map((field) => kept(field) ?? { field });
 }
 
+/** The stored row or column entries for `fields`: a field written with its date group (`{field, group}`) in
+ *  either axis keeps that entry, wherever it moves; any other is its name. */
+function axisEntries(entry: Record<string, unknown>, fields: readonly string[]): unknown[] {
+  const stored = [entry["rows"], entry["columns"]].flatMap((list) => (Array.isArray(list) ? list : []));
+  const kept = (field: string): unknown => stored.find((each) => isRecord(each) && typeof each["field"] === "string" && sameField(each["field"], field));
+  return fields.map((field) => kept(field) ?? field);
+}
+
 /** `entry` with `key` set to `list`, or without it when the list is empty and the entry did not have it. */
 const withList = (entry: Record<string, unknown>, key: string, list: unknown[]): Record<string, unknown> => {
   if (list.length > 0 || key in entry) return { ...entry, [key]: list };
@@ -92,8 +105,8 @@ const withList = (entry: Record<string, unknown>, key: string, list: unknown[]):
 function withAreas(entry: Record<string, unknown>, areas: PivotAreas): Record<string, unknown> | string {
   const problem = areasProblem(areas);
   if (problem !== null) return problem;
-  const placed = { ...entry, rows: areas.rows, values: areas.values.map((value) => ({ ...value })) };
-  return withList(withList(placed, "columns", areas.columns), "filters", filterEntries(entry, areas.filters));
+  const placed = { ...entry, rows: axisEntries(entry, areas.rows), values: areas.values.map((value) => ({ ...value })) };
+  return withList(withList(placed, "columns", axisEntries(entry, areas.columns)), "filters", filterEntries(entry, areas.filters));
 }
 
 /** The entry after `move`, or why it is refused. */

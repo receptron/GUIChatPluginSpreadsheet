@@ -55,7 +55,7 @@ describe("solveLinear", () => {
   });
 
   it("answers an empty program: x = 0", () => {
-    assert.deepEqual(solveLinear({ objective: [-1, -2], rows: [] }), { kind: "optimal", x: [0, 0], value: 0 });
+    assert.deepEqual(solveLinear({ objective: [-1, -2], rows: [] }), { kind: "optimal", x: [0, 0], value: 0, prices: { rows: [], variables: [-1, -2] } });
   });
 });
 
