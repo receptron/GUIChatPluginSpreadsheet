@@ -1,0 +1,101 @@
+// An opened worksheet's cell hyperlinks, as SheetJS reads them onto its cells (`l.Target`: a URL, or `#Sheet!A1` for
+// a place in the workbook), kept as `=HYPERLINK(target, value)` on a cell holding a value, which shows the same value
+// and opens the same link in Excel and here. A link on a formula, a blank or an error, or one Excel's HYPERLINK cannot
+// hold, is named instead. Pure: SheetJS's worksheet in.
+
+import { isRecord } from "../engine/guards";
+import { parseSingleCellRef } from "../engine/formulaRefs";
+import { cutText } from "./cutText";
+import { listedFew } from "./listedFew";
+import type { SpreadsheetSheet, StorableCell } from "./types";
+
+/** The most hyperlinks a sheet keeps: Excel's own limit per worksheet. */
+const MAX_XLSX_HYPERLINKS = 65_530;
+/** The longest text a formula's string may hold in Excel, so the longest link target HYPERLINK takes. */
+const MAX_TARGET_LENGTH = 255;
+
+export interface HyperlinkImportReport {
+  /** Each sheet's cells whose links were not kept. */
+  notKept: { sheet: string; cells: string[] }[];
+}
+
+interface Link {
+  ref: string;
+  row: number;
+  col: number;
+  target: string;
+  /** The cell's value as a formula argument, or null when it holds none HYPERLINK can show. */
+  shown: string | null;
+}
+
+const quoted = (text: string): string => `"${text.replaceAll('"', '""')}"`;
+
+/** A stored cell's value as a formula argument: text quoted, a number or a logical as written; null otherwise. */
+function argumentOf(cell: Record<string, unknown>): string | null {
+  if (typeof cell["f"] === "string" && cell["f"] !== "") return null;
+  const value = cell["v"];
+  if (cell["t"] === "s" && typeof value === "string" && value.length <= MAX_TARGET_LENGTH) return quoted(value);
+  if (cell["t"] === "n" && typeof value === "number" && Number.isFinite(value)) return String(value);
+  return cell["t"] === "b" && typeof value === "boolean" ? String(value).toUpperCase() : null;
+}
+
+/** The link SheetJS read onto the cell `ref`, if any. */
+function linkAt(ref: string, cell: unknown): Link | null {
+  const at = parseSingleCellRef(ref);
+  if (at === null || !isRecord(cell) || !isRecord(cell["l"]) || typeof cell["l"]["Target"] !== "string") return null;
+  return { ref, row: at.row, col: at.col, target: cell["l"]["Target"], shown: argumentOf(cell) };
+}
+
+/** The links of a SheetJS worksheet, in the order its cells are listed. */
+const linksOf = (worksheet: unknown): Link[] =>
+  isRecord(worksheet) ? Object.entries(worksheet).flatMap(([ref, cell]) => (ref.startsWith("!") ? [] : (linkAt(ref, cell) ?? []))) : [];
+
+/** Whether `link` can be kept on `data`: a value cell the sheet loaded, a target HYPERLINK holds, within the limit. */
+function keepable(link: Link, data: SpreadsheetSheet["data"], index: number): boolean {
+  const cell = data[link.row]?.[link.col];
+  const loaded = cell !== null && cell !== undefined;
+  return loaded && link.shown !== null && link.target !== "" && link.target.length <= MAX_TARGET_LENGTH && index < MAX_XLSX_HYPERLINKS;
+}
+
+/** `cell` as its link's formula, its number format and style kept. */
+function linkedCell(cell: StorableCell | undefined, link: Link): StorableCell {
+  const formula = `=HYPERLINK(${quoted(link.target)},${link.shown ?? '""'})`;
+  return isRecord(cell) ? { ...cell, v: formula } : { v: formula };
+}
+
+/** `sheet` with its kept links, and the cells whose links were not kept. */
+function linkedSheet(sheet: SpreadsheetSheet, links: readonly Link[]): { sheet: SpreadsheetSheet; notKept: string[] } {
+  const data = sheet.data.map((row) => [...row]);
+  const notKept = links.flatMap((link, index) => {
+    if (!keepable(link, sheet.data, index)) return [link.ref];
+    const row = data[link.row] ?? [];
+    row[link.col] = linkedCell(row[link.col], link);
+    return [];
+  });
+  return { sheet: { ...sheet, data }, notKept };
+}
+
+/** `sheets` with the hyperlinks of each one's SheetJS worksheet (`worksheets`, by sheet name), and what was not kept. */
+export function withImportedHyperlinks(
+  sheets: readonly SpreadsheetSheet[],
+  worksheets: unknown,
+): { sheets: SpreadsheetSheet[]; report: HyperlinkImportReport } {
+  const report: HyperlinkImportReport = { notKept: [] };
+  const linked = sheets.map((sheet) => {
+    const links = linksOf(isRecord(worksheets) ? worksheets[sheet.name] : undefined);
+    if (links.length === 0) return sheet;
+    const result = linkedSheet(sheet, links);
+    if (result.notKept.length > 0) report.notKept.push({ sheet: sheet.name, cells: result.notKept });
+    return result.sheet;
+  });
+  return { sheets: linked, report };
+}
+
+/** The most cells the reply names before saying how many more there are. */
+const LISTED_CELLS = 10;
+
+/** "hyperlinks (…)" for the `Not kept from the file` list, or null when every link was kept. */
+export function hyperlinksDropped(report: HyperlinkImportReport): string | null {
+  const cells = report.notKept.flatMap(({ sheet, cells: refs }) => refs.map((ref) => `${JSON.stringify(cutText(sheet))}!${ref}`));
+  return cells.length === 0 ? null : `hyperlinks on formulas, blanks, errors or past the cells loaded (${listedFew(cells, ", ", LISTED_CELLS)})`;
+}
