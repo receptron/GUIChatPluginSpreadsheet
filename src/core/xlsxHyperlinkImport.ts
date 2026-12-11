@@ -13,6 +13,9 @@ import type { SpreadsheetSheet, StorableCell } from "./types";
 const MAX_XLSX_HYPERLINKS = 65_530;
 /** The longest text a formula's string may hold in Excel, so the longest link target HYPERLINK takes. */
 const MAX_TARGET_LENGTH = 255;
+/** The longest cell text a link keeps: longer text is joined from strings (`"…"&"…"`) to fit Excel's string limit, and
+ *  this keeps the whole formula well inside Excel's 8,192 characters. */
+const MAX_SHOWN_LENGTH = 6_000;
 
 export interface HyperlinkImportReport {
   /** Each sheet's cells whose links were not kept. */
@@ -31,6 +34,18 @@ interface Link {
 
 const quoted = (text: string): string => `"${text.replaceAll('"', '""')}"`;
 
+/** `text` cut into pieces of at most MAX_TARGET_LENGTH UTF-16 units, never inside a character. */
+const piecesOf = (text: string): string[] =>
+  Array.from(text).reduce<string[]>((pieces, character) => {
+    const last = pieces.at(-1) ?? "";
+    if (pieces.length > 0 && last.length + character.length <= MAX_TARGET_LENGTH) pieces[pieces.length - 1] = last + character;
+    else pieces.push(character);
+    return pieces;
+  }, []);
+
+/** `text` as a formula's string: joined from pieces Excel's string limit allows. */
+const joinedText = (text: string): string => (text.length <= MAX_TARGET_LENGTH ? quoted(text) : piecesOf(text).map(quoted).join("&"));
+
 // A number's argument is the imported cell's own number: SheetJS's raw serial is not moved for a 1904 workbook.
 const NUMBER = "number";
 
@@ -38,7 +53,7 @@ const NUMBER = "number";
 function argumentOf(cell: Record<string, unknown>): string | null {
   if (typeof cell["f"] === "string" && cell["f"] !== "") return null;
   const value = cell["v"];
-  if (cell["t"] === "s" && typeof value === "string" && value.length <= MAX_TARGET_LENGTH) return quoted(value);
+  if (cell["t"] === "s" && typeof value === "string" && value.length <= MAX_SHOWN_LENGTH) return joinedText(value);
   if (cell["t"] === "n" && typeof value === "number" && Number.isFinite(value)) return NUMBER;
   return cell["t"] === "b" && typeof value === "boolean" ? String(value).toUpperCase() : null;
 }

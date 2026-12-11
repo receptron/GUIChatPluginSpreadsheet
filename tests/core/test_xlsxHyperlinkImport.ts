@@ -62,6 +62,14 @@ describe("withImportedHyperlinks", () => {
     assert.deepEqual(report.notKept, [{ sheet: "S", cells: ["B1"] }]);
   });
 
+  it("keeps a link on text past Excel's string limit, joining the text from strings that fit, a character never cut", () => {
+    const long = `${"a".repeat(254)}😀${"b".repeat(300)}`;
+    const { sheets, report } = imported([[long]], { A1: { t: "s", v: long, l: { Target: "https://e.example" } } });
+    const expected = `=HYPERLINK("https://e.example","${"a".repeat(254)}"&"😀${"b".repeat(253)}"&"${"b".repeat(47)}")`;
+    assert.deepEqual(sheets[0]?.data, [[{ v: expected }]]);
+    assert.deepEqual(report.notKept, []);
+  });
+
   it("keeps a linked date of a 1904 workbook on the same day", async () => {
     const worksheet = XLSX.utils.aoa_to_sheet([[1]]);
     const cell = worksheet["A1"];
