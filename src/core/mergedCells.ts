@@ -140,11 +140,11 @@ const listed = (cells: readonly string[]): string => listedFew(cells, ", ", MAX_
 
 function reportText({ sheet, dropped, problems }: SheetMergeReport): string {
   const refused = problems.length === 0 ? "" : ` Sheet ${cutJson(sheet)}: these merges were not made: ${listedFew(problems, "; ")}.`;
-  const emptied =
+  const droppedText =
     dropped.length === 0
       ? ""
       : ` Sheet ${cutJson(sheet)}: these covered cells' values were dropped, as a merged block keeps only its top-left cell's value: ${listed(dropped)}.`;
-  return refused + emptied;
+  return refused + droppedText;
 }
 
 /** The reply's sentences about merges, or "" when every merge was made and no covered cell held a value. */
