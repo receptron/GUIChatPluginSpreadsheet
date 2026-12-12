@@ -47,6 +47,8 @@ parameters are within a stated looser tolerance.
   trend term of lower order than d + D (which differencing would remove, and statsmodels refuses) `#NUM!`.
 - Fewer known points than d + D·s + p + q + P·s + Q·s + 1 + regressors `#NUM!`.
 - More than a stated number of states (which bounds s) or points `#NUM!`.
+- A fit whose search would pass a stated work budget (points × states² per likelihood evaluation, summed)
+  stops unconverged, so `#NUM!`, rather than holding the calculation.
 - exog one row per point; future_exog one row per forecast step with the same columns; a forecast of a model
   with exog but no future_exog `#VALUE!`.
 - ARIMA.FILTER: a parameter list of the wrong length `#VALUE!`; a negative sigma2 or a non-stationary AR part
