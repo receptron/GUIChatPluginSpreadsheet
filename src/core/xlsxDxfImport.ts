@@ -3,12 +3,12 @@
 // or indexed colour is left out of the look. Pure: the styles part's text in.
 
 import { attributesOf, isOn } from "./xlsxDataTableImport";
-import { elementsOf } from "./xmlElements";
+import { elementsOf, elementsUpTo, firstElementOf } from "./xmlElements";
 import { plainXmlMarkup } from "./xmlLexical";
 import { unmetered, type WorkMeter } from "../engine/workMeter";
 
 /** The most differential formats read; a rule naming one past them draws nothing that reads. */
-const MAX_XLSX_DXFS = 4_096;
+export const MAX_XLSX_DXFS = 4_096;
 
 /** The highlight a rule draws, as a sheet's `conditionalFormats` writes its `style`. */
 export interface HighlightSpec {
@@ -109,8 +109,6 @@ function highlightOf(dxf: string): DxfLook {
 
 /** The workbook's differential formats in order, each as the highlight it draws. */
 export function differentialFormats(stylesXml: string, meter: WorkMeter = unmetered): DxfLook[] {
-  const list = elementsOf(plainXmlMarkup(stylesXml, meter), "dxfs", meter)[0]?.content ?? "";
-  return elementsOf(list, "dxf", meter)
-    .slice(0, MAX_XLSX_DXFS)
-    .map(({ content }) => highlightOf(content));
+  const list = firstElementOf(plainXmlMarkup(stylesXml, meter), "dxfs", meter)?.content ?? "";
+  return elementsUpTo(list, "dxf", MAX_XLSX_DXFS, meter).map(({ content }) => highlightOf(content));
 }

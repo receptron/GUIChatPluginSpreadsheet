@@ -3,7 +3,7 @@
 // style here draws. What a format sets that a style here cannot hold is told, so the reply can say so. Pure.
 
 import { attributesOf, isOn } from "./xlsxDataTableImport";
-import { elementsOf } from "./xmlElements";
+import { elementsOf, elementsUpTo, firstElementOf } from "./xmlElements";
 import { plainXmlMarkup } from "./xmlLexical";
 import { BORDER_LINES, BORDER_SIDES, type BorderLine, type CellBorder, type CellStyle } from "./cellStyle";
 import { readColour, type StyleColour } from "./styleColour";
@@ -154,9 +154,9 @@ function alignmentOf(xf: string): { style: CellStyle; lost: StyleLoss[] } {
 
 /** The entries of one list element (`fonts`, `fills`…) of the styles part, each its content. */
 const listOf = (markup: string, list: string, entry: string, meter: WorkMeter): string[] =>
-  elementsOf(elementsOf(markup, list, meter)[0]?.content ?? "", entry, meter)
-    .slice(0, MAX_STYLE_ENTRIES)
-    .map(({ attributes, content }) => `<${entry} ${attributes}>${content}</${entry}>`);
+  elementsUpTo(firstElementOf(markup, list, meter)?.content ?? "", entry, MAX_STYLE_ENTRIES, meter).map(
+    ({ attributes, content }) => `<${entry} ${attributes}>${content}</${entry}>`,
+  );
 
 /** What `font` sets that a style here lacks: a face or size, or a theme or indexed colour, other than the default font's. */
 function fontLost(font: Font | undefined, plain: Font | undefined): StyleLoss[] {

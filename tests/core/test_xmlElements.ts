@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { elementsOf, xmlElements } from "../../src/core/xmlElements.js";
+import { elementsOf, elementsUpTo, firstElementOf, PREFIX, xmlElements } from "../../src/core/xmlElements.js";
+import { unmetered } from "../../src/engine/workMeter.js";
 import { plainXmlMarkup } from "../../src/core/xmlLexical.js";
 import { generatedTexts, workBudget } from "./workBudget.ts";
 
@@ -107,5 +108,37 @@ describe("elementsOf: elements of a package part by name, under any namespace pr
 
   it("gives an element's content up to its own end tag, an end tag spaced before > included", () => {
     assert.deepEqual(elementsOf(`<row r="1"><c r="A1"><v>1</v></c ></row>`, "row"), [{ attributes: ' r="1"', content: '<c r="A1"><v>1</v></c >' }]);
+  });
+});
+
+describe("xmlElements and elementsOf with a most-matches limit", () => {
+  // Elements closed, nested, self-closed, prefixed, never closed, stray closings and lookalike names, mixed.
+  const PIECES = ["<b>", "</b>", "<b/>", "<c>", "</c>", "<x:b>", "</x:b>", "<b a='1'>", "<b a='>'>", "<b ", "</b  >", "x", "<", ">", "<c/>", "<bb>", "</bb>"];
+  const NAMES = ["b", "c", "b|c", `${PREFIX}b`, "[A-Za-z][\\w.:-]*"];
+  const MOSTS = [0, 1, 2, 3, 5];
+  const TEXTS = 3000;
+  const MAX_PIECES = 40;
+
+  it("finds the first elements the unlimited scan finds, and no others", () => {
+    generatedTexts(SEED, PIECES, TEXTS, MAX_PIECES).forEach((text, index) => {
+      const names = NAMES[index % NAMES.length] ?? "b";
+      const whole = xmlElements(text, names);
+      MOSTS.forEach((most) => assert.deepEqual(xmlElements(text, names, unmetered, most), whole.slice(0, most), `${text} ${names} ${most}`));
+      const local = names === `${PREFIX}b` ? "b" : "c";
+      const all = elementsOf(text, local);
+      MOSTS.forEach((most) => assert.deepEqual(elementsUpTo(text, local, most), all.slice(0, most)));
+      assert.deepEqual(firstElementOf(text, local), all[0]);
+    });
+  });
+
+  it("reads no further than the elements it keeps", () => {
+    const ELEMENTS = 50_000;
+    const KEPT = 10;
+    ["<b>x</b>", "<b/>", "<b><b/></b>"].forEach((unit) => {
+      const text = unit.repeat(ELEMENTS);
+      const { meter } = workBudget(READS_PER_CHARACTER * (KEPT + 1) * unit.length);
+      assert.equal(xmlElements(text, "b", meter, KEPT).length, KEPT);
+      assert.throws(() => xmlElements(text, "b", workBudget(READS_PER_CHARACTER * (KEPT + 1) * unit.length).meter));
+    });
   });
 });
