@@ -1,0 +1,1075 @@
+{
+  "cells": [
+    {
+      "cell": "A1",
+      "value": "Bold",
+      "bold": true,
+      "italic": false,
+      "color": null,
+      "face": [null, null],
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
+      },
+      "horizontal": null,
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "B1",
+      "value": "Fill",
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "theme",
+        "rgb": null
+      },
+      "face": ["Calibri", 11.0],
+      "fill": {
+        "pattern": "solid",
+        "fg": {
+          "type": "rgb",
+          "rgb": "FFFFF2CC"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
+      },
+      "horizontal": null,
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "C1",
+      "value": "thin",
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "theme",
+        "rgb": null
+      },
+      "face": ["Calibri", 11.0],
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": "thin",
+        "right": null,
+        "bottom": "thin",
+        "left": "thin",
+        "diagonal": null
+      },
+      "horizontal": null,
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "D1",
+      "value": "left",
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "theme",
+        "rgb": null
+      },
+      "face": ["Calibri", 11.0],
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
+      },
+      "horizontal": "left",
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "E1",
+      "value": "top",
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "theme",
+        "rgb": null
+      },
+      "face": ["Calibri", 11.0],
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
+      },
+      "horizontal": null,
+      "vertical": "top",
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "F1",
+      "value": "Wrapped",
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "theme",
+        "rgb": null
+      },
+      "face": ["Calibri", 11.0],
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
+      },
+      "horizontal": "right",
+      "vertical": "top",
+      "wrap": true,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "A2",
+      "value": "Italic red",
+      "bold": false,
+      "italic": true,
+      "color": {
+        "type": "rgb",
+        "rgb": "FFFF0000"
+      },
+      "face": [null, null],
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
+      },
+      "horizontal": null,
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "B2",
+      "value": "Theme fill",
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "theme",
+        "rgb": null
+      },
+      "face": ["Calibri", 11.0],
+      "fill": {
+        "pattern": "solid",
+        "fg": {
+          "type": "theme",
+          "rgb": null
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
+      },
+      "horizontal": null,
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "C2",
+      "value": "medium",
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "theme",
+        "rgb": null
+      },
+      "face": ["Calibri", 11.0],
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": "medium",
+        "right": null,
+        "bottom": "medium",
+        "left": "thin",
+        "diagonal": null
+      },
+      "horizontal": null,
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "D2",
+      "value": "center",
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "theme",
+        "rgb": null
+      },
+      "face": ["Calibri", 11.0],
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
+      },
+      "horizontal": "center",
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "E2",
+      "value": "center",
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "theme",
+        "rgb": null
+      },
+      "face": ["Calibri", 11.0],
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
+      },
+      "horizontal": null,
+      "vertical": "center",
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "F2",
+      "value": "Indented",
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "theme",
+        "rgb": null
+      },
+      "face": ["Calibri", 11.0],
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
+      },
+      "horizontal": "left",
+      "vertical": null,
+      "wrap": null,
+      "indent": 2.0,
+      "rotation": 0
+    },
+    {
+      "cell": "A3",
+      "value": "Not bold",
+      "bold": false,
+      "italic": false,
+      "color": null,
+      "face": [null, null],
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
+      },
+      "horizontal": null,
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "B3",
+      "value": "Pattern",
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "theme",
+        "rgb": null
+      },
+      "face": ["Calibri", 11.0],
+      "fill": {
+        "pattern": "darkGrid",
+        "fg": {
+          "type": "rgb",
+          "rgb": "FF00FF00"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
+      },
+      "horizontal": null,
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "C3",
+      "value": "thick",
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "theme",
+        "rgb": null
+      },
+      "face": ["Calibri", 11.0],
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": "thick",
+        "right": null,
+        "bottom": "thick",
+        "left": "thin",
+        "diagonal": null
+      },
+      "horizontal": null,
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "D3",
+      "value": "right",
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "theme",
+        "rgb": null
+      },
+      "face": ["Calibri", 11.0],
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
+      },
+      "horizontal": "right",
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "E3",
+      "value": "bottom",
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "theme",
+        "rgb": null
+      },
+      "face": ["Calibri", 11.0],
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
+      },
+      "horizontal": null,
+      "vertical": "bottom",
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "F3",
+      "value": "Rotated",
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "theme",
+        "rgb": null
+      },
+      "face": ["Calibri", 11.0],
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
+      },
+      "horizontal": null,
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 45
+    },
+    {
+      "cell": "A4",
+      "value": "Theme colour",
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "theme",
+        "rgb": null
+      },
+      "face": [null, null],
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
+      },
+      "horizontal": null,
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "B4",
+      "value": null,
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "theme",
+        "rgb": null
+      },
+      "face": ["Calibri", 11.0],
+      "fill": {
+        "pattern": "solid",
+        "fg": {
+          "type": "rgb",
+          "rgb": "FF123456"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
+      },
+      "horizontal": null,
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "C4",
+      "value": "double",
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "theme",
+        "rgb": null
+      },
+      "face": ["Calibri", 11.0],
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": "double",
+        "right": null,
+        "bottom": "double",
+        "left": "thin",
+        "diagonal": null
+      },
+      "horizontal": null,
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "D4",
+      "value": "justify",
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "theme",
+        "rgb": null
+      },
+      "face": ["Calibri", 11.0],
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
+      },
+      "horizontal": "justify",
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "E4",
+      "value": "justify",
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "theme",
+        "rgb": null
+      },
+      "face": ["Calibri", 11.0],
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
+      },
+      "horizontal": null,
+      "vertical": "justify",
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "F4",
+      "value": 1234.5,
+      "bold": true,
+      "italic": false,
+      "color": {
+        "type": "rgb",
+        "rgb": "FF0000FF"
+      },
+      "face": [null, null],
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
+      },
+      "horizontal": null,
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "A5",
+      "value": "Indexed colour",
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "indexed",
+        "rgb": null
+      },
+      "face": [null, null],
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
+      },
+      "horizontal": null,
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "C5",
+      "value": "dashed",
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "theme",
+        "rgb": null
+      },
+      "face": ["Calibri", 11.0],
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": "dashed",
+        "right": null,
+        "bottom": "dashed",
+        "left": "thin",
+        "diagonal": null
+      },
+      "horizontal": null,
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "D5",
+      "value": "fill",
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "theme",
+        "rgb": null
+      },
+      "face": ["Calibri", 11.0],
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
+      },
+      "horizontal": "fill",
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "E5",
+      "value": "distributed",
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "theme",
+        "rgb": null
+      },
+      "face": ["Calibri", 11.0],
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
+      },
+      "horizontal": null,
+      "vertical": "distributed",
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "A6",
+      "value": "Other face",
+      "bold": false,
+      "italic": false,
+      "color": null,
+      "face": ["Arial", 14.0],
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
+      },
+      "horizontal": null,
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "C6",
+      "value": "dotted",
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "theme",
+        "rgb": null
+      },
+      "face": ["Calibri", 11.0],
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": "dotted",
+        "right": null,
+        "bottom": "dotted",
+        "left": "thin",
+        "diagonal": null
+      },
+      "horizontal": null,
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "D6",
+      "value": "centerContinuous",
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "theme",
+        "rgb": null
+      },
+      "face": ["Calibri", 11.0],
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
+      },
+      "horizontal": "centerContinuous",
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "C7",
+      "value": "hair",
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "theme",
+        "rgb": null
+      },
+      "face": ["Calibri", 11.0],
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": "hair",
+        "right": null,
+        "bottom": "hair",
+        "left": "thin",
+        "diagonal": null
+      },
+      "horizontal": null,
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "D7",
+      "value": "distributed",
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "theme",
+        "rgb": null
+      },
+      "face": ["Calibri", 11.0],
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
+      },
+      "horizontal": "distributed",
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "C8",
+      "value": "mediumDashed",
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "theme",
+        "rgb": null
+      },
+      "face": ["Calibri", 11.0],
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": "mediumDashed",
+        "right": null,
+        "bottom": "mediumDashed",
+        "left": "thin",
+        "diagonal": null
+      },
+      "horizontal": null,
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "D8",
+      "value": "general",
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "theme",
+        "rgb": null
+      },
+      "face": ["Calibri", 11.0],
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
+      },
+      "horizontal": "general",
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "C9",
+      "value": "Diagonal",
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "theme",
+        "rgb": null
+      },
+      "face": ["Calibri", 11.0],
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": "thin"
+      },
+      "horizontal": null,
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    }
+  ]
+}
