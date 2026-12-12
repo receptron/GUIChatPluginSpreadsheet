@@ -17,12 +17,18 @@ several x or a conditional quantile.
   - Spills LOGIT's layout: a header row, each coefficient (the constant first) with its H1 standard error, z,
     two-sided normal p and 95% interval, then `Scale`, `No. Iterations`, `No. Observations`, `Df Residuals`
     and `Df Model` rows.
-- `QUANTREG(known_y, known_x, q, [has_header])`: statsmodels' `QuantReg(y, add_constant(X)).fit(q)`.
-  - statsmodels' own iteratively reweighted least squares, step for step: the first step is least squares,
-    each next one weights a row by 1 / |r| (|r| floored at 1e-6, times q or 1 − q by its sign), stopping
-    when no coefficient moves by more than 1e-6, at most 1000 steps.
-  - Standard errors are statsmodels' defaults: the robust sandwich with the Epanechnikov kernel and the
-    Hall-Sheather bandwidth. t, p and the interval come from Student's t over n − k degrees of freedom.
+- `QUANTREG(known_y, known_x, q, [has_header])`: statsmodels' `QuantReg(y, add_constant(X)).fit(q)`, solved
+  exactly.
+  - statsmodels' own iteratively reweighted least squares (least squares, then each row weighted by 1 / |r|)
+    only starts the search. It stops within its coefficient tolerance, and on generated data that left the
+    check loss measurably above the linear program's optimum. From the vertex nearest that start, the
+    search follows the steepest edge to the point where the loss stops falling (Barrodale and Roberts' step)
+    until no edge improves: the exact optimum (`quantile-vertex-math.ts`).
+  - Standard errors are statsmodels' defaults evaluated at that optimum: the robust sandwich with the
+    Epanechnikov kernel and the Hall-Sheather bandwidth. The observations the optimum interpolates have a
+    residual of exactly 0, which statsmodels' rule (`e > 0`) weights as below the fit; statsmodels' own
+    iterate leaves them at tiny residuals of either sign, so its errors at its iterate differ from these
+    by that choice, by more the further q is from 0.5. t, p and the interval come from Student's t over n − k degrees of freedom.
   - Spills OLS's layout: a header row, each coefficient with std err, t, P>|t| and the interval, then
     `Pseudo R-squared`, `Bandwidth`, `Sparsity`, `No. Observations`, `Df Residuals` and `Df Model`.
 - `QUANTREG.PREDICT(known_y, known_x, q, [new_x], [alpha])`: the fitted quantile at each new x with
@@ -38,7 +44,9 @@ Both always fit a constant (statsmodels' formula API adds one; the issue's signa
   shape that does not fit is `#REF!`.
 - q outside (0, 1), a tuning at or below 0: `#NUM!`. A norm other than the two: `#VALUE!`.
 - A design whose columns are collinear (no unique least-squares start): `#NUM!`.
-- Not settling within the iteration cap: `#NUM!` (statsmodels warns and answers the last step).
+- RLM not settling within its fit cap: `#NUM!` (statsmodels answers the last step). QUANTREG's vertex
+  search has a step budget growing with the rows; past it, `#NUM!`. A QUANTREG whose statsmodels iteration
+  hits its cap still answers the optimum.
 - A statistic with no finite value is `#DIV/0!`: a perfect fit has a scale of 0 (RLM) or a bandwidth of 0
   (QUANTREG), so z or t, p and the intervals divide by 0; with no residual degrees of freedom the same.
   The coefficients are still answered.
@@ -49,11 +57,12 @@ statsmodels 0.15.0 via `uv run`, from `tests/tools/generate_robust_regression_re
 `tests/engine/fixtures/robust-regression-reference.json`.
 
 - RLM: coefficients, standard errors, scale and the iteration count.
-- QUANTREG: statsmodels stops within 1e-6 of the linear program's optimum. The check-loss objective at the
-  engine's coefficients is compared with an exact LP optimum computed in the test by the simplex in
-  `src/core/solver/simplex.ts`, and the coefficients with statsmodels' to a stated tolerance (they are the
-  same iteration, so they agree far closer than the LP's tie tolerance). Standard errors, pseudo R² and the
-  prediction frame are compared with statsmodels.
+- QUANTREG: the check loss at the engine's coefficients is pinned to the optimum from scipy's `linprog`
+  (HiGHS), and in the test to the simplex in `src/core/solver/simplex.ts`, and it is never above statsmodels'
+  own iterate's. Where the optimum is unique (each coefficient's range over the near-optimal set, from two
+  more programs per coefficient, is negligible), the coefficients are pinned to it, and the standard
+  errors, pseudo R², bandwidth, sparsity and prediction frame to statsmodels' own formulas run at it (the
+  tail of `QuantReg.fit` and `QuantRegResults`, given the exact coefficients).
 
 ## Tests
 
