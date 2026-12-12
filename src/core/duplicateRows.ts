@@ -13,7 +13,8 @@ export type RowValues = readonly unknown[] | null;
 const asCellValue = (value: unknown): CellValue =>
   typeof value === "string" || typeof value === "number" || typeof value === "boolean" || isSpreadsheetErrorValue(value) ? value : "";
 
-const rowIdentity = (values: readonly unknown[]): string => JSON.stringify(values.map((value) => exactIdentity(asCellValue(value))));
+/** A row's calculated values as one key, equal for rows DROPDUPLICATES calls the same. */
+export const rowIdentity = (values: readonly unknown[]): string => JSON.stringify(values.map((value) => exactIdentity(asCellValue(value))));
 
 /** The groups of indices whose rows hold the same values: each group in order, groups by their first index. */
 export function duplicateRowGroups(rows: readonly RowValues[]): number[][] {

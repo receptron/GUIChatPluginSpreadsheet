@@ -17,9 +17,14 @@ import { EXCEL_ROWS } from "./sheetLayout";
 /** The most conditional formats a sheet takes from a file; the rest are named in the reply. */
 const MAX_XLSX_CONDITIONAL_FORMATS = 1_000;
 
+/** The most `<conditionalFormatting>` blocks, and `<cfRule>`s in all, read from a sheet; past it the sheet keeps none. */
+export const MAX_XLSX_CONDITIONAL_FORMATS_READ = 4 * MAX_XLSX_CONDITIONAL_FORMATS;
+
 export interface SheetConditionalFormats {
   conditionalFormats: Record<string, unknown>[];
   notKept: RuleNotKept[];
+  /** The read limit, set only when the sheet holds more rules than it: then none is kept or named. */
+  readLimit?: number;
 }
 
 interface WrittenRule {
@@ -40,17 +45,26 @@ function withoutExtensions(markup: string, meter: WorkMeter): string {
   return starts.map((from, index) => markup.slice(from, ends[index])).join("");
 }
 
-/** Each `<cfRule>` of the sheet's own formatting, with its sqref, in priority order (ties as written). */
-function writtenRules(markup: string, meter: WorkMeter): WrittenRule[] {
-  const rules = elementsOf(markup, "conditionalFormatting", meter).flatMap(({ attributes, content }) => {
-    const sqref = attributesOf(attributes).get("sqref") ?? "";
-    return elementsOf(content, "cfRule", meter).map((rule) => {
-      const ruleAttributes = attributesOf(rule.attributes);
-      const priority = Number(ruleAttributes.get("priority"));
-      return { sqref, priority: Number.isFinite(priority) ? priority : Number.MAX_SAFE_INTEGER, attributes: ruleAttributes, content: rule.content };
+/** One `<cfRule>` with its block's sqref. */
+function writtenRule(sqref: string, rule: { attributes: string; content: string }): WrittenRule {
+  const ruleAttributes = attributesOf(rule.attributes);
+  const priority = Number(ruleAttributes.get("priority"));
+  return { sqref, priority: Number.isFinite(priority) ? priority : Number.MAX_SAFE_INTEGER, attributes: ruleAttributes, content: rule.content };
+}
+
+/** Each `<cfRule>` of the sheet's own formatting, with its sqref, in priority order (ties as written); null when the
+ *  sheet holds more blocks or rules than `readLimit`, read no further than one past it. */
+function writtenRules(markup: string, readLimit: number, meter: WorkMeter): WrittenRule[] | null {
+  const blocks = elementsOf(markup, "conditionalFormatting", meter, readLimit + 1);
+  const rules: WrittenRule[] = [];
+  const past =
+    blocks.length > readLimit ||
+    blocks.some(({ attributes, content }) => {
+      const sqref = attributesOf(attributes).get("sqref") ?? "";
+      rules.push(...elementsOf(content, "cfRule", meter, readLimit - rules.length + 1).map((rule) => writtenRule(sqref, rule)));
+      return rules.length > readLimit;
     });
-  });
-  return rules.toSorted((a, b) => a.priority - b.priority);
+  return past ? null : rules.toSorted((a, b) => a.priority - b.priority);
 }
 
 /** A formula's stored text in `content`, entities decoded: each `<formula>` in order. */
@@ -94,16 +108,20 @@ function formatsRead(formats: readonly Record<string, unknown>[]): RulesRead {
   return { kept: read.formats.length, problems: read.problems };
 }
 
-/** A worksheet's conditional formats as a sheet's `conditionalFormats`, at most `limit`, and each rule not kept with why. */
+/** A worksheet's conditional formats as a sheet's `conditionalFormats`, at most `limit`, and each rule not kept with why;
+ *  none, and `readLimit` told, when the sheet holds more rules than are read. */
 export function worksheetConditionalFormats(
   sheetXml: string,
   read: FormulaReader,
   dxfs: readonly DxfLook[],
   limit: number = MAX_XLSX_CONDITIONAL_FORMATS,
   meter: WorkMeter = unmetered,
+  readLimit: number = MAX_XLSX_CONDITIONAL_FORMATS_READ,
 ): SheetConditionalFormats {
   const markup = withoutExtensions(plainXmlMarkup(sheetXml, meter), meter);
-  const found = writtenRules(markup, meter).map((rule) => formatsOf(rule, read, dxfs));
+  const written = writtenRules(markup, readLimit, meter);
+  if (written === null) return { conditionalFormats: [], notKept: [], readLimit };
+  const found = written.map((rule) => formatsOf(rule, read, dxfs));
   const formats = found.flatMap((each) => ("formats" in each ? each.formats : []));
   const notKept = found.flatMap((each) => ("reason" in each ? [each] : []));
   const cut = formats.slice(limit).map((format) => ({ range: String(format["range"]), reason: `a sheet keeps at most ${limit} conditional formats` }));

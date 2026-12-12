@@ -66,7 +66,7 @@ import { csvFormatOfChange, givenSettingsChange, withSettingsChange } from "./wo
 import type { CustomFunctionSet } from "../engine/customFunctions";
 import { exportRequests, type ExportRequest } from "./exportRequest";
 import { exportTargets } from "./exportTargets";
-import { writtenExports } from "./exportFiles";
+import { madeExports, writtenMadeExports } from "./exportFiles";
 
 // Re-export for convenience
 export { TOOL_NAME, TOOL_DEFINITION, SYSTEM_PROMPT } from "./definition";
@@ -286,10 +286,11 @@ export const executeSpreadsheet = async (context: ToolContext, args: Spreadsheet
   if (!artifacts) {
     return { message: `Created spreadsheet: ${title}${functionNote}`, title, data: { sheets }, instructions };
   }
+  const made = await madeExports(sheets, targets);
   const { relPath, filePath } = spreadsheetArtifactPath();
   const text = JSON.stringify(sheets);
   await artifacts.write(relPath, text);
-  const exported = await writtenExports(artifacts, sheets, targets);
+  const exported = await writtenMadeExports(artifacts, made);
   return {
     message: `Created spreadsheet: ${title}. Saved to ${filePath} (version ${await contentVersion(text)}); the user can edit cells there, so read that file for the current values. To change it, send edits with this path rather than the whole workbook again.${functionNote}${exported}`,
     title,
@@ -318,7 +319,10 @@ export const executeSpreadsheetEditCall = async (context: ToolContext, args: Spr
       exportTargets(exports, sheetNamesOf(sheets));
     },
     notes: (sheets) => workbookNotes(sheets, askedOf(args)),
-    exports: (sheets) => writtenExports(artifacts, sheets, exportTargets(exports, sheetNamesOf(sheets))),
+    exports: async (sheets) => {
+      const made = await madeExports(sheets, exportTargets(exports, sheetNamesOf(sheets)));
+      return () => writtenMadeExports(artifacts, made);
+    },
   });
 };
 

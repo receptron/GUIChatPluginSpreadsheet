@@ -10,15 +10,21 @@ import { unknownFieldsProblem } from "./knownFields";
 
 const COLUMN_LETTERS = /^\s*\$?([A-Za-z]{1,3})\s*$/;
 
+/** A column written as its letters ("C", "$c") as its 0-based index, or -1 when it names no column of Excel's grid. */
+export function columnOfLetters(written: unknown): number {
+  const letters = typeof written === "string" ? COLUMN_LETTERS.exec(written)?.[1] : undefined;
+  const column = letters === undefined ? -1 : columnToIndex(letters.toUpperCase());
+  return column >= 0 && column < EXCEL_COLUMNS ? column : -1;
+}
+
 /** One level of "by", or why it cannot be read. */
 function sortKeyOf(entry: unknown, index: number): SortKey | string {
   const label = `entry ${index + 1} of "by"`;
   if (!isRecord(entry)) return `${label} is ${describeValue(entry)}, not an object such as {"column": "C", "descending": true}`;
   const unknown = unknownFieldsProblem(entry, ["column", "descending"], label);
   if (unknown !== null) return unknown;
-  const letters = typeof entry["column"] === "string" ? COLUMN_LETTERS.exec(entry["column"])?.[1] : undefined;
-  const column = letters === undefined ? -1 : columnToIndex(letters.toUpperCase());
-  if (column < 0 || column >= EXCEL_COLUMNS) return `${label}: "column" is ${describeValue(entry["column"])}, not a column letter such as "C"`;
+  const column = columnOfLetters(entry["column"]);
+  if (column < 0) return `${label}: "column" is ${describeValue(entry["column"])}, not a column letter such as "C"`;
   const descending = entry["descending"] ?? false;
   if (typeof descending !== "boolean") return `${label}: "descending" is ${describeValue(descending)}, not true or false`;
   return { column, descending };

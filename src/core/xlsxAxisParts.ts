@@ -31,7 +31,19 @@ export function sizeParts(written: string | undefined, custom: string | undefine
 /** `parts` with `hidden` on when `flag` is. */
 export const withHiddenFlag = (parts: AxisParts, flag: string | undefined): AxisParts => (isOn(flag) ? { ...parts, hidden: true } : parts);
 
-const sameParts = (a: AxisParts, b: AxisParts): boolean => a.size === b.size && a.hidden === b.hidden;
+const sameParts = (a: AxisParts, b: AxisParts): boolean => a.size === b.size && a.hidden === b.hidden && a.level === b.level && a.collapsed === b.collapsed;
+
+const OUTLINE_LEVEL = /^\s*[1-7]\s*$/;
+
+/** `parts` with the outline level a `<row>` or `<col>` writes (1 to 7; 0 and others are no group) and its collapsed flag. */
+export const withOutlineParts = (parts: AxisParts, attributes: ReadonlyMap<string, string>): AxisParts => {
+  const level = attributes.get("outlineLevel");
+  return {
+    ...parts,
+    ...(level !== undefined && OUTLINE_LEVEL.test(level) ? { level: Number(level) } : {}),
+    ...(isOn(attributes.get("collapsed")) ? { collapsed: true } : {}),
+  };
+};
 
 /** `spans` (sorted, disjoint) with each run of adjacent spans setting the same parts joined into one. */
 export const joinedSpans = (spans: readonly AxisSpan[]): AxisSpan[] =>

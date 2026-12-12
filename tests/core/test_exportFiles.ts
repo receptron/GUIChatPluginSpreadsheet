@@ -92,7 +92,7 @@ describe("export on a new workbook", () => {
   it("writes nothing on an export it cannot read", async () => {
     const files = bytesFiles();
     const problem = await failure(() => call(files, { sheets: BOOK, export: [{ file: "artifacts/spreadsheets/2026/12/0011223344556677.json" }] }));
-    assert.match(problem, /must be an \.xlsx or \.csv file under artifacts\//);
+    assert.match(problem, /must be an \.xlsx, \.csv, \.json, \.jsonl or \.ndjson file under artifacts\//);
     assert.equal(files.store.size, 0);
   });
   it("refuses an export on a host without files.artifacts", async () => {
