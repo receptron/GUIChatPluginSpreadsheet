@@ -38,6 +38,8 @@ as mpmath's own `zeta(s, q)` is unreliable at a large q.
 - HYP2F1 at a non-positive integer c follows scipy's conventions case by case (`src/engine/functions/hyp2f1-pole-c.ts`),
   except where scipy answers inf at a polynomial that sums to exactly 0: HYP2F1 answers 0 there.
 - LAMBERTW refuses a branch other than 0 and −1 before anything else, the branch point included.
+- ZETA and POLYGAMMA with q far below 0 split the sum at q's fraction into three Hurwitz zetas of positive q,
+  where scipy sums a term per unit of q and takes seconds to minutes.
 - SYSTEM_PROMPT is frozen: the guidance sentence goes to #1274.
 
 ## Tests
