@@ -121,7 +121,7 @@ function step(model: Model, edit: WorkbookEdit, at: number): void {
     else model.refused = true;
     return;
   }
-  if (!isAxisOp(edit.op) || !("range" in edit)) throw new Error("only sets, clears and axis edits are generated");
+  if (!isAxisOp(edit.op) || !("range" in edit) || edit.range === null) throw new Error("only sets, clears and axis edits are generated");
   const read = axisRangeOf(edit.range, AXIS_OPS[edit.op].axis);
   if (typeof read === "string" || read.sheet === null) throw new Error(`generated an unreadable range ${edit.range}`);
   const change: SheetAxisChange = { ...AXIS_OPS[edit.op], sheet: read.sheet, at: read.at, count: read.count };
