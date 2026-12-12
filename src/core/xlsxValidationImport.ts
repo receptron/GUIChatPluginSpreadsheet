@@ -59,15 +59,13 @@ function boundOf(stored: string, read: FormulaReader): number | string | null {
 }
 
 /** An inline list rule from the text between its quotes, or why it is not kept. A quote inside is refused: the
- *  Download writes no list holding one, so it would not come back. */
+ *  Download writes no list holding one, so it would not come back; so is an empty item, which a list here cannot hold. */
 function inlineListKind(body: string): Kind {
   if (body.length > EXCEL_LIST_CHARACTERS) return { reason: `its list is longer than Excel's ${EXCEL_LIST_CHARACTERS} characters` };
   if (body.includes('"')) return { reason: "an item of its list holds a quote" };
-  const values = body
-    .split(",")
-    .map(listItem)
-    .filter((item) => item !== "");
-  return values.length === 0 ? { reason: "its list is empty" } : { fields: { type: "list", values } };
+  const values = body.split(",").map(listItem);
+  if (values.every((item) => item === "")) return { reason: "its list is empty" };
+  return values.includes("") ? { reason: "an item of its list is empty" } : { fields: { type: "list", values } };
 }
 
 /** A list rule: its quoted values, or the range it reads. */
