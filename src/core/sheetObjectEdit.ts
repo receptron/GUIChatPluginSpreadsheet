@@ -6,27 +6,8 @@
 
 import { isSheet } from "./sheetGuards";
 import { cutText } from "./cutText";
+import { SHEET_OBJECT_FIELDS, type SheetObjectField } from "./sheetObjectFields";
 import type { SpreadsheetSheet } from "./types";
-
-/** The sheet fields setSheet changes, in the order the tool definition gives a sheet's. */
-export const SHEET_OBJECT_FIELDS = [
-  "conditionalFormats",
-  "filterViews",
-  "activeFilterView",
-  "slicers",
-  "notes",
-  "validations",
-  "columns",
-  "rows",
-  "freeze",
-  "protection",
-  "merges",
-  "names",
-  "tables",
-  "pivots",
-] as const;
-
-export type SheetObjectField = (typeof SHEET_OBJECT_FIELDS)[number];
 
 /** Each field a setSheet gives: its new value, or null to remove it. */
 export type SheetObjectChange = Partial<Record<SheetObjectField, unknown>>;

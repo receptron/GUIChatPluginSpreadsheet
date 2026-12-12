@@ -7,7 +7,7 @@
 
 import { meetsCondition } from "./filterCondition";
 import { rowsHiddenByFilters } from "./filterViewRows";
-import type { ViewColumnFilter } from "./filterViews";
+import type { ViewColumnFilter } from "./viewColumnFilter";
 import type { AutoFilterColumn } from "./xlsxAutoFilterMarkup";
 
 type Texts = readonly (readonly string[])[];

@@ -9,7 +9,7 @@ import { calculateSheet } from "../../src/engine/index.js";
 import { toEngineSheet } from "../../src/core/engineSheets.js";
 import { withAxisChange } from "../../src/core/axisEdit.js";
 import { importedFormula } from "../../src/core/xlsxFormulaImport.js";
-import type { DefinedNameSpec } from "../../src/engine/definedNames.js";
+import type { DefinedNameSpec } from "../../src/engine/types.js";
 import { workbookForExcel } from "../../src/vue/excelDownload.js";
 import { writtenNames } from "../../src/vue/xlsxNames.js";
 import { withoutTableNames } from "../../src/vue/xlsxTableNames.js";
@@ -38,6 +38,13 @@ const cellOf = (book: XLSX.WorkBook, sheetName: string, address: string): [strin
 };
 
 const DATA: Written[][] = [[4], [8], [3]];
+
+const edited = (result: SpreadsheetSheet[] | string): SpreadsheetSheet[] => (typeof result === "string" ? assert.fail(result) : result);
+
+const totalBook = (): SpreadsheetSheet[] => [
+  named("Data", DATA, [{ name: "Total", refersTo: "=LAMBDA(k, SUM(Data!A1:A3)*k)" }]),
+  sheet("Calc", [["=Total(2)"]]),
+];
 
 describe("named LAMBDAs in a download", () => {
   it("writes each with its parameters under _xlpm., and keeps the formulas calling it", () => {
@@ -150,29 +157,28 @@ describe("named LAMBDAs in a download", () => {
   });
 
   it("moves a LAMBDA's references with rows inserted into and deleted from its range", () => {
-    const book = (): SpreadsheetSheet[] => [
-      named("Data", DATA, [{ name: "Total", refersTo: "=LAMBDA(k, SUM(Data!A1:A3)*k)" }]),
-      sheet("Calc", [["=Total(2)"]]),
-    ];
-    const edited = (result: SpreadsheetSheet[] | string): SpreadsheetSheet[] => (typeof result === "string" ? assert.fail(result) : result);
-    const grown = edited(withAxisChange(book(), { sheet: "Data", axis: "row", kind: "insert", at: 2, count: 1 }));
+    const grown = edited(withAxisChange(totalBook(), { sheet: "Data", axis: "row", kind: "insert", at: 2, count: 1 }));
     assert.deepEqual(writtenOf(grown), ["Total = _xlfn.LAMBDA(_xlpm.k,SUM(Data!$A$1:$A$4)*_xlpm.k)"]);
-    const shrunk = edited(withAxisChange(book(), { sheet: "Data", axis: "row", kind: "delete", at: 1, count: 1 }));
+    const shrunk = edited(withAxisChange(totalBook(), { sheet: "Data", axis: "row", kind: "delete", at: 1, count: 1 }));
     assert.deepEqual(writtenOf(shrunk), ["Total = _xlfn.LAMBDA(_xlpm.k,SUM(Data!$A$1:$A$2)*_xlpm.k)"]);
     assert.deepEqual(cellOf(downloaded(shrunk), "Calc", "A1"), ["TOTAL(2)", 22]);
   });
 });
 
+const imported = (stored: string): string => {
+  const read = importedFormula(stored, NO_NAMES);
+  return "formula" in read ? read.formula : assert.fail(`${stored}: ${read.blocker}`);
+};
+
 /** `book`'s sheets as this workbook reads them back: each formula and each name's definition through the import's reading. */
 function readBack(book: XLSX.WorkBook): SpreadsheetSheet[] {
-  const imported = (stored: string): string => {
-    const read = importedFormula(stored, NO_NAMES);
-    return "formula" in read ? read.formula : assert.fail(`${stored}: ${read.blocker}`);
-  };
   const namesOn = (index: number): DefinedNameSpec[] =>
     (book.Workbook?.Names ?? [])
       .filter(({ Sheet }) => Sheet === undefined || Sheet === index)
-      .map(({ Name, Ref, Sheet }) => ({ name: Name, refersTo: imported(Ref), ...(Sheet === undefined ? {} : { scope: "sheet" as const }) }));
+      .map(({ Name, Ref, Sheet }): DefinedNameSpec => {
+        const name = { name: Name, refersTo: imported(Ref) };
+        return Sheet === undefined ? name : Object.assign(name, { scope: "sheet" as const });
+      });
   return book.SheetNames.map((name, index) => {
     const cells = book.Sheets[name] ?? {};
     const range = XLSX.utils.decode_range(cells["!ref"] ?? "A1");
@@ -188,14 +194,15 @@ function readBack(book: XLSX.WorkBook): SpreadsheetSheet[] {
 
 const BLANK_ANSWER = JSON.stringify("");
 
+const answeredRow = (values: readonly unknown[]): string[] => {
+  const texts = values.map((value) => JSON.stringify(value ?? ""));
+  return texts.slice(0, texts.findLastIndex((text) => text !== BLANK_ANSWER) + 1);
+};
+
 /** Each sheet's answers, row by row, without the blanks a read-back range pads a row with. */
 const answers = (sheets: SpreadsheetSheet[]): string[][][] => {
   const engineSheets = sheets.map(toEngineSheet);
-  const row = (values: readonly unknown[]): string[] => {
-    const texts = values.map((value) => JSON.stringify(value ?? ""));
-    return texts.slice(0, texts.findLastIndex((text) => text !== BLANK_ANSWER) + 1);
-  };
-  return engineSheets.map((engineSheet) => calculateSheet(engineSheet, engineSheets, { skipFormatting: true }).data.map(row));
+  return engineSheets.map((engineSheet) => calculateSheet(engineSheet, engineSheets, { skipFormatting: true }).data.map(answeredRow));
 };
 
 describe("a download with named LAMBDAs read back through SheetJS and the import", () => {
@@ -247,6 +254,6 @@ describe("named LAMBDAs beside the tables a download writes", () => {
       ].map(toEngineSheet),
     );
     const kept = withoutTableNames(written, new Set(["SALES"]));
-    assert.deepEqual([kept.names.map(({ Name }) => Name), kept.lambdas.map((arities) => [...arities])], [["Double"], [[["DOUBLE", 1]]]]);
+    assert.deepEqual([kept.names.map(({ Name }) => Name), kept.lambdas.map((arities) => Array.from(arities))], [["Double"], [[["DOUBLE", 1]]]]);
   });
 });

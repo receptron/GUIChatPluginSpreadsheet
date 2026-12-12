@@ -3,13 +3,13 @@
 // `audit`, every finding of the sheets asked for, the empty-reference rule included. Bounded either way.
 
 import { indexToColumn } from "../engine/parser";
-import { ERROR_SAMPLES, FORMULA_QUOTE_LIMIT } from "./calculationErrors";
+import { FORMULA_QUOTE_LIMIT } from "./calculationErrors";
 import { cutText } from "./cutText";
 import type { EmptyReference } from "./emptyReferences";
 import type { SheetAudit } from "./formulaAudit";
 import type { ReferencedArea } from "./formulaAreas";
 import type { GridCell } from "./formulaPattern";
-import { listedFew } from "./listedFew";
+import { listedFew, ERROR_SAMPLES } from "./listedFew";
 import type { OmittedCells } from "./omittedCells";
 import type { PatternBreak } from "./patternBreaks";
 import { reviewTexts } from "./auditReviewText";

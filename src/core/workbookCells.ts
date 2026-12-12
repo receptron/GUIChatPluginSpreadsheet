@@ -15,6 +15,7 @@ import { filteredEngineSheetsOf } from "./filteredEngineSheets";
 import type { SpreadsheetSheet } from "./types";
 import { tableSetOf } from "../engine/tables";
 import { storedValue as storedCellValue } from "../engine/bareCells";
+import { isBlankStored } from "./blankStored";
 import { withStructuredReferences } from "../engine/structuredReferences";
 import { withNamesAndTablesWritten } from "../engine/namesAndTablesWritten";
 
@@ -35,10 +36,6 @@ export interface Workbook {
 
 /** What is written in a cell: its `v`, or the cell itself when it is written as a bare value. */
 export const storedValue = storedCellValue;
-export const isBlankStored = (cell: unknown): boolean => {
-  const value = storedValue(cell);
-  return value === undefined || value === null || value === "";
-};
 export const formulaIn = (cell: unknown): string | null => {
   const value = storedValue(cell);
   return typeof value === "string" && value.startsWith("=") ? value : null;

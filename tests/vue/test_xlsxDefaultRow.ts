@@ -188,15 +188,16 @@ describe("generated: every row shows in Excel as the layout lays it out", () => 
   });
 });
 
+const sheetXmlOf = (bytes: Uint8Array): string => {
+  const found: string[] = [];
+  rewrittenPackage(bytes, (read) => {
+    found.push(read("xl/worksheets/sheet1.xml") ?? "");
+    return new Map();
+  });
+  return found[0] ?? "";
+};
+
 describe("the download with a default row", () => {
-  const sheetXmlOf = (bytes: Uint8Array): string => {
-    const found: string[] = [];
-    rewrittenPackage(bytes, (read) => {
-      found.push(read("xl/worksheets/sheet1.xml") ?? "");
-      return new Map();
-    });
-    return found[0] ?? "";
-  };
   const options = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false };
 
   it("writes the default row, hides the rows holding cells inside it, and writes no row element per sheet row", () => {

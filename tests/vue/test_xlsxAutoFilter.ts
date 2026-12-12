@@ -93,6 +93,8 @@ describe("withFilterColumnsXml with a condition", () => {
   });
 });
 
+const writtenHiddenRows = (bytes: Uint8Array): number[] => [...sheetXml(bytes, 0).matchAll(/<row r="(\d+)"[^>]*hidden="1"/g)].map((match) => Number(match[1]));
+
 describe("xlsxBytes with an active filter", () => {
   it("writes a condition as Excel's custom filter, hiding the rows that do not meet it", () => {
     const condition = { first: { operator: ">" as const, value: "6" }, second: { join: "and" as const, test: { operator: "<>" as const, value: "20" } } };
@@ -137,13 +139,12 @@ describe("xlsxBytes with an active filter", () => {
       data: [[{ v: "Date" }], [{ v: "=DATE(2025,3,4)" }], [{ v: "=DATE(2025,12,1)" }], [{ v: "=DATE(2025,3,4)" }]],
     };
     const kept = { filters: [[{ col: 0, shown: ["03/04/2025"] }]] };
-    const hiddenRows = (bytes: Uint8Array): number[] => [...sheetXml(bytes, 0).matchAll(/<row r="(\d+)"[^>]*hidden="1"/g)].map((match) => Number(match[1]));
     const dayFirst = xlsxBytes([dated], { ...OPTIONS, preferDDMMYYYY: true, ...kept });
     assert.match(sheetXml(dayFirst, 0), /<filter val="04\/03\/2025"\/>/);
-    assert.deepEqual(hiddenRows(dayFirst), [3]);
+    assert.deepEqual(writtenHiddenRows(dayFirst), [3]);
     const monthFirst = xlsxBytes([dated], { ...OPTIONS, ...kept });
     assert.match(sheetXml(monthFirst, 0), /<filter val="03\/04\/2025"\/>/);
-    assert.deepEqual(hiddenRows(monthFirst), [3]);
+    assert.deepEqual(writtenHiddenRows(monthFirst), [3]);
   });
 
   it("writes a lone surrogate in a filter as the cell is written, U+FFFD, so the part stays valid XML and still matches", () => {
@@ -176,11 +177,10 @@ describe("xlsxBytes with an active filter", () => {
       settings: { dateOrder: "DMY" },
     };
     const kept = { filters: [[{ col: 0, shown: ["04/03/2025"] }]] };
-    const hiddenRows = (bytes: Uint8Array): number[] => [...sheetXml(bytes, 0).matchAll(/<row r="(\d+)"[^>]*hidden="1"/g)].map((match) => Number(match[1]));
     [false, true].forEach((preferDDMMYYYY) => {
       const bytes = xlsxBytes([dated], { ...OPTIONS, preferDDMMYYYY, ...kept });
       assert.match(sheetXml(bytes, 0), /<filter val="04\/03\/2025"\/>/, `viewer day-first ${preferDDMMYYYY}`);
-      assert.deepEqual(hiddenRows(bytes), [3], `viewer day-first ${preferDDMMYYYY}`);
+      assert.deepEqual(writtenHiddenRows(bytes), [3], `viewer day-first ${preferDDMMYYYY}`);
     });
   });
 
@@ -262,9 +262,10 @@ describe("xlsxBytes with an active filter", () => {
   });
 });
 
+const area = (top: number, left: number, bottom: number, right: number) => ({ top, left, bottom, right });
+
 describe("filterBesideTables", () => {
   const filter = { ref: "A1:C5", filters: [{ col: 0, shown: ["West"] }], hiddenRows: [2] };
-  const area = (top: number, left: number, bottom: number, right: number) => ({ top, left, bottom, right });
 
   it("keeps the filter when no area meets its range, and drops its range and columns when one does", () => {
     assert.equal(filterBesideTables(filter, []), filter);
@@ -344,9 +345,10 @@ describe("the answers a filtered download writes", () => {
     assert.deepEqual([read?.["B6"]?.v, read?.["B7"]?.v], [1025, 1005]);
   });
 
+  const csv = (options: Omit<Parameters<typeof csvFileOf>[3], "withFormulas">): string =>
+    csvFileOf([totals], 0, "T", { ...options, withFormulas: false })?.text ?? "";
+
   it("leaves them out of the CSV of the sheet, and counts every row without a filter", () => {
-    const csv = (options: Omit<Parameters<typeof csvFileOf>[3], "withFormulas">): string =>
-      csvFileOf([totals], 0, "T", { ...options, withFormulas: false })?.text ?? "";
     assert.match(csv(west), /\r\n,1005\r\n,1005/);
     assert.match(csv(OPTIONS), /\r\n,1025\r\n,1025/);
   });
