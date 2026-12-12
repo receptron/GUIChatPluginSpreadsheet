@@ -6,7 +6,7 @@
 import { cellIdentity } from "../engine/functions/array-functions-math";
 import { indexToColumn } from "../engine/parser";
 import { parseRangeBounds } from "../engine/formulaRefs";
-import type { PivotTable } from "../engine/pivotTables";
+import type { PivotTable } from "../engine/pivotSpec";
 import type { SpillArea } from "../engine/spillAreas";
 import type { CellValue } from "../engine/types";
 

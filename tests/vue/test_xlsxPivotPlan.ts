@@ -3,7 +3,8 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { readPivotTables, type PivotTable } from "../../src/engine/pivotTables.js";
+import { readPivotTables } from "../../src/engine/pivotTables.js";
+import type { PivotTable } from "../../src/engine/pivotSpec.js";
 import { pivotPlan, type PivotPlan } from "../../src/vue/xlsxPivotPlan.js";
 import { cacheDefinitionXml, pivotPartsPatch, pivotTableXml } from "../../src/vue/xlsxPivotTables.js";
 import { pivotCacheOf, pivotTablePartOf } from "../../src/core/xlsxPivotParts.js";
