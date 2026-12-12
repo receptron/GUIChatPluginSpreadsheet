@@ -8,6 +8,13 @@ export interface NelderMeadLimits {
   valueTolerance: number;
   /** ... and its points by at most this, relative to their size. */
   pointTolerance: number;
+  /** A box every point is clipped into, as scipy's search does when given bounds; none when left out. */
+  bounds?: Box;
+}
+
+export interface Box {
+  lower: number[];
+  upper: number[];
 }
 
 export interface NelderMeadResult {
@@ -37,10 +44,15 @@ interface Search {
   evaluations: number;
   budget: number;
   f: (x: number[]) => number;
+  bounds?: Box;
 }
 
+const clipped = (x: number[], box: Box | undefined): number[] =>
+  box ? x.map((value, index) => Math.min(Math.max(value, box.lower[index] ?? value), box.upper[index] ?? value)) : x;
+
 /** f at x, or +∞ without calculating once the budget is spent, so a step cannot overrun it. */
-const evaluate = (search: Search, x: number[]): Vertex => {
+const evaluate = (search: Search, unclipped: number[]): Vertex => {
+  const x = clipped(unclipped, search.bounds);
   if (search.evaluations >= search.budget) return { x, value: Number.POSITIVE_INFINITY };
   search.evaluations += 1;
   const value = search.f(x);
@@ -96,15 +108,34 @@ function converged(search: Search, limits: NelderMeadLimits): boolean {
   return valuesClose && pointsClose;
 }
 
+/** The start's coordinate stepped as scipy steps it: by STEP_SHARE of itself, or by ZERO_STEP from 0. */
+const stepped = (value: number): number => (value === 0 ? ZERO_STEP : value * (1 + STEP_SHARE));
+
+/** A first-vertex coordinate inside [lower, upper], so clipping cannot fold it onto the start and collapse the simplex:
+ *  the usual step, else the same step the other way, else halfway to the farther bound. A fixed coordinate stays put. */
+function steppedInside(value: number, lower: number, upper: number): number {
+  const forward = stepped(value);
+  const inside = (x: number): boolean => x >= lower && x <= upper;
+  if (inside(forward)) return forward;
+  const backward = 2 * value - forward;
+  if (inside(backward)) return backward;
+  return upper - value >= value - lower ? value + (upper - value) / 2 : value - (value - lower) / 2;
+}
+
+function firstStep(value: number, index: number, box: Box | undefined): number {
+  return box ? steppedInside(value, box.lower[index] ?? value, box.upper[index] ?? value) : stepped(value);
+}
+
 /** The first simplex: the start, and the start with each coordinate stepped in turn. */
 function firstVertices(search: Search, start: number[]): Vertex[] {
-  const moved = start.map((_, index) => start.map((value, at) => (at === index ? (value === 0 ? ZERO_STEP : value * (1 + STEP_SHARE)) : value)));
-  return sorted([start, ...moved].map((x) => evaluate(search, x)));
+  const origin = clipped(start, search.bounds);
+  const moved = origin.map((_, index) => origin.map((value, at) => (at === index ? firstStep(value, at, search.bounds) : value)));
+  return sorted([origin, ...moved].map((x) => evaluate(search, x)));
 }
 
 /** A local minimum of f from `start`, within the limits, or wherever it is when `stopped` says so. A value that is no finite number counts as +∞. */
 export function nelderMead(f: (x: number[]) => number, start: number[], limits: NelderMeadLimits, stopped: () => boolean = () => false): NelderMeadResult {
-  const search: Search = { vertices: [], evaluations: 0, budget: limits.evaluations, f };
+  const search: Search = { vertices: [], evaluations: 0, budget: limits.evaluations, f, bounds: limits.bounds };
   search.vertices = firstVertices(search, start);
   while (search.evaluations < limits.evaluations && !converged(search, limits) && !stopped()) step(search);
   const best = search.vertices[0] ?? { x: start, value: Number.POSITIVE_INFINITY };
