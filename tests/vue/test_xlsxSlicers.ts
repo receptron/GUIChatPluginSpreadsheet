@@ -20,7 +20,7 @@ import { tableSetOf } from "../../src/engine/tables.js";
 import { indexToColumn } from "../../src/engine/parser.js";
 import type { CellArea } from "../../src/vue/xlsxTables.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
-import type { DefinedNameSpec } from "../../src/engine/definedNames.js";
+import type { DefinedNameSpec } from "../../src/engine/types.js";
 import { bytesFiles, packageParts } from "../core/xlsxBooks.js";
 import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
 

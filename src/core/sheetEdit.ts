@@ -5,7 +5,8 @@
 import { withSheetChange, type SheetChange } from "../engine/sheetReferenceEdit";
 import { VALIDATION_FORMULA_KEYS, withRuleFormulasRewritten } from "./conditionalFormatRewrite";
 import { withFormulasRewritten } from "./formulaRewrite";
-import { definitionBody, isDefinedNameSpec, isFormulaDefinition, type DefinedNameSpec } from "../engine/definedNames";
+import { definitionBody, isDefinedNameSpec, isFormulaDefinition } from "../engine/definedNames";
+import type { DefinedNameSpec } from "../engine/types";
 import { withSheetOnReferences } from "../engine/sheetlessReferences";
 import { pivotsAfterSheetChange } from "./pivotShift";
 import { tablesGoneWith } from "./tablesGone";

@@ -26,7 +26,7 @@ export function hiddenRuns(entries: unknown): IndexRun[] {
   return hidden.reduce<IndexRun[]>((runs, index) => {
     const previous = runs.at(-1);
     if (previous?.last === index - 1) return [...runs.slice(0, -1), { first: previous.first, last: index }];
-    return [...runs, { first: index, last: index }];
+    return runs.concat([{ first: index, last: index }]);
   }, []);
 }
 

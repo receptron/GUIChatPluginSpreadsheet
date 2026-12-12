@@ -4,7 +4,7 @@
 
 import { readDataTables } from "../engine/dataTables";
 import { plannedTables } from "../engine/dataTableFill";
-import { ERROR_SAMPLES } from "./calculationErrors";
+import { ERROR_SAMPLES } from "./listedFew";
 import { cutText } from "./cutText";
 import { engineSheetsOf } from "./engineSheets";
 import { sampleList, type StyleProblems } from "./styleProblems";

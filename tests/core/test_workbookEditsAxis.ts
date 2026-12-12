@@ -85,22 +85,24 @@ describe("insertColumns and deleteColumns", () => {
   });
 });
 
-describe("axis edits and defined names", () => {
-  const named = (): SpreadsheetSheet[] => {
-    const [data, summary] = workbook();
-    const names = [
-      { name: "Units", refersTo: "=Data!$B$2:$B$3" },
-      { name: "Total", refersTo: "=Data!$B$4" },
-      { name: "Rate", refersTo: "=0.5" },
-    ];
-    return [
-      { ...(data ?? { name: "Data", data: [] }), names },
-      { ...(summary ?? { name: "Summary", data: [] }), data: [[{ v: "=SUM(Units)" }, { v: "=Total*Rate" }]] },
-    ];
-  };
-  const definitions = (result: WorkbookEditResult): unknown[] => (result.sheets[0]?.names ?? []).map((spec) => spec.refersTo);
-  const summaryValues = (result: WorkbookEditResult): unknown[] => calculatedWorkbook(result.sheets, NO_CUSTOM_FUNCTIONS).calculated[1]?.[0] ?? [];
+const named = (): SpreadsheetSheet[] => {
+  const [data, summary] = workbook();
+  const names = [
+    { name: "Units", refersTo: "=Data!$B$2:$B$3" },
+    { name: "Total", refersTo: "=Data!$B$4" },
+    { name: "Rate", refersTo: "=0.5" },
+  ];
+  return [
+    { ...(data ?? { name: "Data", data: [] }), names },
+    { ...(summary ?? { name: "Summary", data: [] }), data: [[{ v: "=SUM(Units)" }, { v: "=Total*Rate" }]] },
+  ];
+};
 
+const definitions = (result: WorkbookEditResult): unknown[] => (result.sheets[0]?.names ?? []).map((spec) => spec.refersTo);
+
+const summaryValues = (result: WorkbookEditResult): unknown[] => calculatedWorkbook(result.sheets, NO_CUSTOM_FUNCTIONS).calculated[1]?.[0] ?? [];
+
+describe("axis edits and defined names", () => {
   it("grows a name's range when rows are inserted inside it, and moves a name past the insert", () => {
     const result = applied(
       [

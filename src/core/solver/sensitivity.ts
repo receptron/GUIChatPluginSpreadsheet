@@ -2,7 +2,7 @@
 // variable's reduced cost, in the objective's own units, as Excel's Sensitivity Report gives them.
 
 import type { LinearPrices } from "./simplex";
-import type { SolveGoal } from "./solveProblem";
+import type { SolveGoal } from "./solveGoal";
 
 /** Each constraint's shadow price (the objective's change per unit its right side rises) and each variable's reduced cost
  *  (its change per unit the variable is forced up from the bound it sits at). */

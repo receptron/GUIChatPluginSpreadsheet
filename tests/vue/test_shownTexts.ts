@@ -44,13 +44,13 @@ describe("shownTexts", () => {
   });
 });
 
-describe("calculatedShownTexts", () => {
-  const dated = (settings?: SpreadsheetSheet["settings"]): SpreadsheetSheet => ({
-    name: "Dated",
-    data: [[{ v: "Date" }], [{ v: "=DATE(2025,3,4)" }]],
-    ...(settings === undefined ? {} : { settings }),
-  });
+const dated = (settings?: SpreadsheetSheet["settings"]): SpreadsheetSheet => ({
+  name: "Dated",
+  data: [[{ v: "Date" }], [{ v: "=DATE(2025,3,4)" }]],
+  ...(settings === undefined ? {} : { settings }),
+});
 
+describe("calculatedShownTexts", () => {
   it("shows dates month-first without settings, and in the workbook's own order with them", () => {
     assert.deepEqual(calculatedShownTexts([dated()], 0, NO_CUSTOM_FUNCTIONS), [["Date"], ["03/04/2025"]]);
     assert.deepEqual(calculatedShownTexts([dated({ dateOrder: "DMY" })], 0, NO_CUSTOM_FUNCTIONS), [["Date"], ["04/03/2025"]]);

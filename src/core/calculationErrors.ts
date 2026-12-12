@@ -3,18 +3,16 @@
 // learn it came out #N/A — in a stress test one handed over a workbook with 82 such cells, unaware.
 
 import { calculateSheet, isSpreadsheetErrorValue, type SheetData } from "../engine";
-import type { CalculatedSheet, CircularCell } from "../engine/types";
+import type { CalculatedSheet, CircularCell, IterationOutcome } from "../engine/types";
 import { calculateWith, NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
 import { indexToColumn } from "../engine/parser";
 import { errorOrigins, type ErrorCell, type ErrorOrigin } from "./errorOrigins";
 import { filteredEngineSheetsOf } from "./filteredEngineSheets";
 import type { SpreadsheetSheet } from "./types";
-import type { IterationOutcome } from "../engine/iterativeCalculation";
 import { namesWriter, type Workbook } from "./workbookCells";
 import { cutText } from "./cutText";
+import { ERROR_SAMPLES } from "./listedFew";
 
-/** How many erroring cells a reply names; the rest are counted. */
-export const ERROR_SAMPLES = 5;
 /** A formula is quoted up to this many characters, so the reply stays short whatever was written. */
 export const FORMULA_QUOTE_LIMIT = 80;
 

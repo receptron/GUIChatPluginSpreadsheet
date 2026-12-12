@@ -5,7 +5,7 @@ import { parseRangeBounds, parseSingleCellRef } from "../engine/formulaRefs";
 import { isRecord } from "../engine/guards";
 import { indexToColumn } from "../engine/parser";
 import { EXCEL_ROWS, isAreaOnExcelGrid, isOnExcelGrid } from "../engine/excelGrid";
-import type { TableSpec } from "../engine/tables";
+import type { TableSpec } from "../engine/types";
 import type { SpreadsheetSheet } from "./types";
 
 /** A data table's least rows: its formula row and one result row; an Excel table's: its header and one data row. */

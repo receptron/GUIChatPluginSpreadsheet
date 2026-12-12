@@ -13,7 +13,7 @@ import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
 import { forTrials, pick } from "../engine/seededRandom.js";
 import { hostContext, memoryFiles } from "./memoryFiles.js";
 import type { SpreadsheetEditArgs, SpreadsheetSheet, StorableCell } from "../../src/core/types.js";
-import type { TableSpec } from "../../src/engine/tables.js";
+import type { TableSpec } from "../../src/engine/types.js";
 
 type Grid = (string | number | null)[][];
 
@@ -62,6 +62,10 @@ describe("majorityKeyIndex", () => {
   });
 });
 
+const amount = (row: number) => ({ v: `=A${row}*B${row}`, f: "0.00", s: { bold: true } });
+
+const grownTo = (range: string): string | undefined => appendGrowth(salesBook([{ name: "Sales", range }]), 0, 3, 2).tables?.[0]?.range;
+
 describe("appendRows right below a table", () => {
   it("grows the table and fills its calculated column, whose spellings of one reference are one form", () => {
     const { sheets, changes } = edited(salesBook(), [{ op: "appendRows", sheet: "Data", rows: [[{ v: 10 }, { v: 10 }]] }]);
@@ -100,7 +104,6 @@ describe("appendRows right below a table", () => {
   });
 
   it("gives a filled cell the format and style of the cell its formula comes from, where it has none", () => {
-    const amount = (row: number) => ({ v: `=A${row}*B${row}`, f: "0.00", s: { bold: true } });
     const sheet: SpreadsheetSheet = {
       name: "Data",
       data: [cellsOf([["Price", "Qty", "Amt"]])[0] ?? [], [{ v: 2 }, { v: 3 }, amount(2)], [{ v: 4 }, { v: 5 }, amount(3)]],
@@ -178,7 +181,6 @@ describe("appendRows right below a table", () => {
   });
 
   it("keeps the range as written but for its end row, and writes it plainly when its end row is not its last", () => {
-    const grownTo = (range: string): string | undefined => appendGrowth(salesBook([{ name: "Sales", range }]), 0, 3, 2).tables?.[0]?.range;
     assert.equal(grownTo("$A$1:$C$3"), "$A$1:$C$5");
     assert.equal(grownTo(" a1:c3 "), "a1:c5");
     assert.equal(grownTo("C3:A1"), "A1:C5");

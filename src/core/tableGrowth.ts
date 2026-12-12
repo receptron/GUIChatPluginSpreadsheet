@@ -7,10 +7,12 @@ import { parseRangeBounds } from "../engine/formulaRefs";
 import { indexToColumn } from "../engine/parser";
 import { withStructuredReferences } from "../engine/structuredReferences";
 import { arrayFormulaRanges } from "../engine/arrayFormulaRanges";
-import { isTableSpec, lastColOf, lastRowOf, tableSetOf, type Table, type TableSpec } from "../engine/tables";
+import { isTableSpec, lastColOf, lastRowOf, tableSetOf, type Table } from "../engine/tables";
+import type { TableSpec } from "../engine/types";
 import { majorityKeyIndex } from "./calculatedColumns";
 import { copiedFormula, patternKey, type GridCell } from "./formulaPattern";
-import { formulaIn, isBlankStored } from "./workbookCells";
+import { formulaIn } from "./workbookCells";
+import { isBlankStored } from "./blankStored";
 import { cutText } from "./cutText";
 import type { SpreadsheetSheet } from "./types";
 

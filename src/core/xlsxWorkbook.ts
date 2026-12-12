@@ -14,7 +14,7 @@ import { calcPrIteration } from "./xlsxIteration";
 import type { IterationSpec } from "../engine/iterationSettings";
 import { isRegisteredFunction } from "./functionList";
 import { importedNames, type NameNotKept } from "./xlsxNameImport";
-import type { DefinedNameSpec } from "../engine/definedNames";
+import type { DefinedNameSpec } from "../engine/types";
 import { keptRowCount, MAX_IMPORTED_CELLS } from "./importCellBudget";
 
 // Days from 1900-01-00 to 1904-01-01: a serial in a 1904 workbook is this much smaller than in a 1900 one.

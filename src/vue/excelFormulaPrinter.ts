@@ -36,7 +36,7 @@ const sheetPrefix = (sheet: SheetPrefix | undefined): string =>
   sheet === undefined ? "" : writtenSheetPrefix(sheet.last === undefined ? [sheet.first] : [sheet.first, sheet.last]);
 
 /** The name a call to `name` is stored under: `_xlfn._xlws.` for worksheet-only functions, `_xlfn.` for newer ones. */
-export function storedCallName(name: string): string {
+function storedCallName(name: string): string {
   if (WORKSHEET_ONLY_FUNCTION_NAMES.has(name)) return `_xlfn._xlws.${name}`;
   return PREFIXED_FUNCTION_NAMES.has(name) ? `_xlfn.${name}` : name;
 }
