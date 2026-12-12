@@ -40,9 +40,12 @@ sorted order (numpy's argmax over `classes_`), so its answers can be pinned exac
 
 ## Answers
 
-- `"predict"`: one label per point, a column (a row when y is a row).
+- `"predict"`: one label per point, a column (a row when y is a row); `#NUM!` for a point whose probabilities are not
+  finite (scikit-learn answers NaN there, as when a value overflows).
 - `"proba"`: a header row of the classes, then each point's probabilities (MNLOGIT.PREDICT's layout).
-- `"transform"`: a header `LD1`, `LD2`, … then each point's projection on min(classes − 1, features) directions.
+- `"transform"`: a header `LD1`, `LD2`, … then each point's projection on the directions the between-class SVD keeps
+  (at most min(classes − 1, features); scikit-learn answers fewer columns when the class means span fewer, and an
+  empty array when they span none, which is `#NUM!` here as a spill cannot be empty).
   An SVD direction's sign is arbitrary (LAPACK's in scikit-learn, the engine's own sign rule here), so each column
   may be the negative of scikit-learn's; tests compare up to that sign.
 
