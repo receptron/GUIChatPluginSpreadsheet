@@ -4,14 +4,14 @@ Part of #1675.
 
 ## Functions
 
-| Function | Answer | Ground truth |
-|---|---|---|
-| `GEODIST(lat1, lon1, lat2, lon2, [unit], [model])` | distance; unit `km` (default), `m`, `mi`, `nmi`; model `wgs84` (default) or `sphere` | geographiclib 2.1 `Geodesic.WGS84.Inverse(...)["s12"]`; scikit-learn 1.10.0 `haversine_distances` × 6371.0088 km |
-| `POLYGON.AREA(polygon)` | shoelace area | shapely 2.2.0 `Polygon.area` |
-| `POLYGON.CENTROID(polygon)` | x and y, spilled | shapely `Polygon.centroid` |
-| `POINT.IN.POLYGON(polygon, points, [boundary])` | a TRUE/FALSE column | shapely `contains`, or `covers` with boundary TRUE |
-| `CONVEXHULL(points)` | the hull's points, counter-clockwise from the lowest x then y | scipy 1.18.1 `ConvexHull(points).vertices`, compared up to rotation |
-| `NEAREST(points, queries, [k], [metric])` | per query: k row numbers, then k distances | scipy `KDTree(points).query(x, k)`; haversine against scikit-learn's `haversine_distances` |
+| Function                                           | Answer                                                                               | Ground truth                                                                                                                                          |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GEODIST(lat1, lon1, lat2, lon2, [unit], [model])` | distance; unit `km` (default), `m`, `mi`, `nmi`; model `wgs84` (default) or `sphere` | geographiclib 2.1 `Geodesic.WGS84.Inverse(...)["s12"]`; scikit-learn 1.10.0 `haversine_distances` times the mean Earth radius its documentation gives |
+| `POLYGON.AREA(polygon)`                            | shoelace area                                                                        | shapely 2.2.0 `Polygon.area`                                                                                                                          |
+| `POLYGON.CENTROID(polygon)`                        | x and y, spilled                                                                     | shapely `Polygon.centroid`                                                                                                                            |
+| `POINT.IN.POLYGON(polygon, points, [boundary])`    | a TRUE/FALSE column                                                                  | shapely `contains`, or `covers` with boundary TRUE                                                                                                    |
+| `CONVEXHULL(points)`                               | the hull's points, counter-clockwise from the lowest x then y                        | scipy 1.18.1 `ConvexHull(points).vertices`, compared up to rotation                                                                                   |
+| `NEAREST(points, queries, [k], [metric])`          | per query: k row numbers, then k distances                                           | scipy `KDTree(points).query(x, k)`; haversine against scikit-learn's `haversine_distances`                                                            |
 
 ## Design
 
@@ -44,6 +44,6 @@ Part of #1675.
 - A generator (`tests/tools/generate_geometry_reference.py`, uv inline dependencies on the pinned versions)
   writes a fixture: random, nearly antipodal, short, polar and equatorial geodesics; star-shaped polygons
   with points inside, outside and on edges; hulls of random clouds; KNN queries without ties.
-- The engine test checks the fixture (ellipsoid to 1e-6 m as the issue pins), argument errors, and seeded
+- The engine test checks the fixture (the ellipsoid to the tolerance the issue pins), argument errors, and seeded
   properties: symmetry and the triangle inequality of GEODIST, area invariance under rotation of the vertex
   list and reversal, every hull point covering the cloud, NEAREST agreeing with DISTANCE.MATRIX.
