@@ -17,8 +17,8 @@ Part of #1583. Ground truth: statsmodels 0.15.0, `PHReg`.
   - covariates is a row of numbers per subject; a row with any blank cell is left out.
   - Columns of different lengths are #N/A; the first error cell is the answer; a covariate that is not a number is #VALUE!.
 - **Fit** (`cox-math.ts`): Newton's method from zero through `newton-math.ts`, as statsmodels.
-  - The partial likelihood for Breslow or Efron ties is summed over strata. η is shifted by its maximum within each stratum so the exponentials do not overflow.
-  - The survival curve takes e^(x·β) relative to the subjects' highest, so a covariate far from zero does not overflow it. A hazard ratio that overflows is #DIV/0!.
+  - The partial likelihood for Breslow or Efron ties is summed over strata. The risk-set sums are kept relative to the highest η added so far, so no weight overflows and the largest never underflows.
+  - The survival curve forms each term of H₀(t)·e^(x·β) in logarithms, so a covariate far from zero neither overflows nor underflows it. A hazard ratio that overflows is #DIV/0!.
   - Covariates are centred first. That leaves β and the likelihood unchanged and keeps the information's subtraction from cancelling.
 - **Errors**:
   - No event is #DIV/0! (statsmodels raises).
