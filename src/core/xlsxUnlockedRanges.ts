@@ -33,7 +33,7 @@ export const MAX_IMPORTED_UNLOCKED_RANGES = 1_000;
 
 /** `runs` sorted, overlapping or touching ones joined. */
 function joined(runs: readonly Run[]): Run[] {
-  const sorted = runs.toSorted((a, b) => a[0] - b[0]);
+  const sorted = [...runs].toSorted((a, b) => a[0] - b[0]);
   return sorted.reduce<Run[]>((all, run) => {
     const last = all.at(-1);
     if (last !== undefined && run[0] <= last[1] + 1) all[all.length - 1] = [last[0], Math.max(last[1], run[1])];
