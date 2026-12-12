@@ -46,7 +46,8 @@ const keptWrites = (written: EditedCell[], reports: readonly SheetMergeReport[])
  *  and a paste of values read calculated values, so the workbook's own functions are loaded for one. */
 async function editedSheets(sheets: SpreadsheetSheet[], edits: WorkbookEdit[]): Promise<WorkbookEditOutcome> {
   if (edits.length === 0) return { ok: true, sheets, written: [], cleared: [], changes: [], before: sheets, origins: unchangedOrigins(sheets.length) };
-  if (!edits.some((edit) => edit.op === "sort" || edit.op === "pasteValues" || edit.op === "move")) return applyWorkbookEdits(sheets, edits);
+  if (!edits.some((edit) => edit.op === "sort" || edit.op === "pasteValues" || edit.op === "move" || edit.op === "removeDuplicates"))
+    return applyWorkbookEdits(sheets, edits);
   const functions = await loadCustomFunctions(sheets);
   try {
     return applyWorkbookEdits(sheets, edits, functions);

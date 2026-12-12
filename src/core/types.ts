@@ -197,7 +197,29 @@ export type SpreadsheetEdit =
   /** The sheet's objects, each as a sheet of a new workbook gives it: a field given replaces the saved one, null removes it. */
   | ({ op: "setSheet"; sheet: string } & Partial<Record<SheetObjectField, unknown>>)
   /** Rows or columns as Excel selects them: `Data!5:7`, `B:C`, `Data!4`; every formula on every sheet follows. */
-  | { op: "insertRows" | "deleteRows" | "insertColumns" | "deleteColumns"; range: string };
+  | { op: "insertRows" | "deleteRows" | "insertColumns" | "deleteColumns"; range: string }
+  /** Find and replace in `range`, on `sheet`, or on every sheet (Google Sheets' FindReplaceRequest). */
+  | {
+      op: "replace";
+      find: string;
+      replacement: string;
+      range?: string;
+      sheet?: string;
+      matchCase?: boolean;
+      matchEntireCell?: boolean;
+      searchByRegex?: boolean;
+      includeFormulas?: boolean;
+    }
+  /** A copy of `sheet` named `name`, right after it, its formulas naming the sheet naming the copy. */
+  | { op: "duplicateSheet"; sheet: string; name: string }
+  /** `sheet` moved to tab position `index`, counting from 0. */
+  | { op: "moveSheet"; sheet: string; index: number }
+  /** Rows of `range` repeating an earlier row's values in `columns` (all of the range's when left out) removed. */
+  | { op: "removeDuplicates"; range: string; columns?: string[] }
+  /** Text to Columns on one column: each text cell split at `delimiter` ("," when left out), its parts written rightwards. */
+  | { op: "splitColumn"; range: string; delimiter?: string }
+  /** Each text cell of `range` with whitespace gone from its ends and inner runs made one space. */
+  | { op: "trimWhitespace"; range: string };
 
 /** An edit of the workbook saved at `path`, instead of a new one: only the cells and sheets that change.
  *  With `baseVersion`, the edit is refused when the file is no longer that version. */
