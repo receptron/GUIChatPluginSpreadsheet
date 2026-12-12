@@ -69,7 +69,7 @@ describe("a change made while a cell edit is still saving", () => {
   });
   it("refuses a pivot change when a save in flight took the pivot out, rather than putting it back", async () => {
     const { host, card, pivots } = await openCard();
-    const withoutPivot = book().map((sheet) => ({ ...sheet, pivots: [] }));
+    const withoutPivot = book().map((sheet) => Object.assign({}, sheet, { pivots: [] }));
     void card.persistSheets(withoutPivot);
     await pivots.apply(addSales);
     await settle();

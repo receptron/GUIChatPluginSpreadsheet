@@ -70,7 +70,31 @@ that does not import back:
 Proof: as PR 1 (emitted JavaScript old against new, file by file), and each moved declaration's source text is
 compared between the trees and found identical. madge over `src` finds no cycle.
 
-## Later PRs
+## PR 3: the oxlint warnings in src
 
-God files (`View.vue`, `calculator.ts`, `workbookEdits.ts`, `definition.ts`) are split only where the split can
-be shown to preserve behaviour; any left whole is costed in that PR.
+- `no-array-sort`: a sort of an array built on the spot (`xlsxUnlockedRanges.ts`, `vue/mergedNav.ts`) becomes
+  `toSorted` with the same comparator.
+- `consistent-function-scoping`: `ranged` (`cellMoveEdit.ts`) and the part mover inside `endMoved`
+  (`referenceShift.ts`, as `partMoved`) move, verbatim, to module scope; neither reads a name of its scope.
+- `no-shadow`: the inner name is renamed (`withBlockWritten`'s unused `_`, `reportText`'s `emptied`,
+  `headOf`'s map parameter `written`).
+- `no-map-spread` / `no-accumulating-spread` on arrays: an appended element becomes `concat`
+  (`anova-math.ts`, `xlsxHiddenAxes.ts`), a key list `Array.from` (`definedNameExpansion.ts`).
+
+Left: the object spreads in `map`/`reduce` (`cellMoveEdit.ts` `withCellsMoved`, `tableGrowth.ts`,
+`mergedCells.ts` `readMerges`). The only rewrite oxlint offers is `Object.assign`, which is not the same on a
+sheet read from a file: an own `__proto__` key that spread copies as data, `Object.assign` turns into a
+prototype change.
+
+Proof: each changed exported function (`unlockedRanges`, `overlaid`, `between`, `nextCellPastMerges`,
+`withBlockMoved`, `withReferencesMoved`, `twoFactorTable`, `withDefinedNames`, `hiddenRuns`) is run old
+against new over generated inputs and the answers compared whole; each changed site is broken in turn to
+confirm the comparison notices. The renames are checked by emitted JavaScript differing only in the name.
+
+## Left whole: the god files
+
+`calculator.ts` is almost all `openSheet`, one closure over the calculation's shared state; moving it out
+needs its options type and date-order helper in a third module and the published barrel re-checked, which
+is its own change. `definition.ts` is the tool schema literal plus the frozen `SYSTEM_PROMPT` (#1274).
+`workbookEdits.ts` and `View.vue` were split before; what is left is wiring, which would move with its
+behaviour argued rather than proved. Each is costed in PR 3.

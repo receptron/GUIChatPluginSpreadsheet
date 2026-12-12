@@ -45,6 +45,8 @@ describe("clippedRange", () => {
   });
 });
 
+const arraySheet = (name: string) => ({ name, data: [], arrayFormulas: ["A1:A20"] });
+
 describe("withinLoadedRows", () => {
   it("cuts array formulas, data tables and row entries at the loaded rows, leaving the rest of the sheet", () => {
     const sheet = {
@@ -146,12 +148,11 @@ describe("withinLoadedRows", () => {
   });
 
   it("cuts only the sheets the report says were cut", () => {
-    const sheet = (name: string) => ({ name, data: [], arrayFormulas: ["A1:A20"] });
     const report = [
       { name: "Cut", rows: 10, totalRows: 30 },
       { name: "Whole", rows: 10, totalRows: 10 },
     ];
-    const clipped = withinLoadedRowsOf([sheet("Cut"), sheet("Whole"), sheet("Unlisted")], report);
+    const clipped = withinLoadedRowsOf([arraySheet("Cut"), arraySheet("Whole"), arraySheet("Unlisted")], report);
     assert.deepEqual(
       clipped.map((each) => each.arrayFormulas),
       [["A1:A10"], ["A1:A20"], ["A1:A20"]],

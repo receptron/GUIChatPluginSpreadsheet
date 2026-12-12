@@ -9,9 +9,9 @@ import { isRecord } from "../../src/engine/guards";
 import en from "../../src/lang/en";
 import type { SpreadsheetSheet, SpreadsheetToolData } from "../../src/core/types";
 
-export const PATH = "artifacts/spreadsheets/book.json";
+const PATH = "artifacts/spreadsheets/book.json";
 
-export function fakeHost(sheets: SpreadsheetSheet[]) {
+function fakeHost(sheets: SpreadsheetSheet[]) {
   const file = { sheets, version: 1 };
   const listeners = new Map<string, () => void>();
 

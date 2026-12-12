@@ -132,25 +132,27 @@ describe("nextCellPastMerges", () => {
   });
 });
 
+const pick = (random: Random, count: number): number[] => Array.from({ length: count }, (_, index) => index).filter(() => random() < 0.25);
+
+const blockOf = (blocks: readonly MergeBlock[], { row, col }: CellPosition): MergeBlock | undefined =>
+  blocks.find((each) => row >= each.top && row <= each.bottom && col >= each.left && col <= each.right);
+
+/** Disjoint blocks, as a sheet's merges are. */
+function generatedBlocks(random: Random): MergeBlock[] {
+  return Array.from({ length: Math.floor(random() * 4) }, () => {
+    const top = Math.floor(random() * GRID.rows);
+    const left = Math.floor(random() * GRID.cols);
+    return block(top, left, Math.min(GRID.rows - 1, top + Math.floor(random() * 3)), Math.min(GRID.cols - 1, left + Math.floor(random() * 3)));
+  }).reduce<MergeBlock[]>((kept, next) => {
+    const overlaps = kept.some((each) => next.top <= each.bottom && each.top <= next.bottom && next.left <= each.right && each.left <= next.right);
+    return overlaps || (next.top === next.bottom && next.left === next.right) ? kept : kept.concat([next]);
+  }, []);
+}
+
 describe("nextCellPastMerges (generated)", () => {
   const SEED = 1299;
   const CASES = 3000;
   const KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
-  const pick = (random: Random, count: number): number[] => Array.from({ length: count }, (_, index) => index).filter(() => random() < 0.25);
-  const blockOf = (blocks: readonly MergeBlock[], { row, col }: CellPosition): MergeBlock | undefined =>
-    blocks.find((each) => row >= each.top && row <= each.bottom && col >= each.left && col <= each.right);
-
-  /** Disjoint blocks, as a sheet's merges are. */
-  function generatedBlocks(random: Random): MergeBlock[] {
-    return Array.from({ length: Math.floor(random() * 4) }, () => {
-      const top = Math.floor(random() * GRID.rows);
-      const left = Math.floor(random() * GRID.cols);
-      return block(top, left, Math.min(GRID.rows - 1, top + Math.floor(random() * 3)), Math.min(GRID.cols - 1, left + Math.floor(random() * 3)));
-    }).reduce<MergeBlock[]>((kept, next) => {
-      const overlaps = kept.some((each) => next.top <= each.bottom && each.top <= next.bottom && next.left <= each.right && each.left <= next.right);
-      return overlaps || (next.top === next.bottom && next.left === next.right) ? kept : [...kept, next];
-    }, []);
-  }
 
   it("with no blocks, moves exactly as nextShownCell", () => {
     const random = seededRandom(SEED);
