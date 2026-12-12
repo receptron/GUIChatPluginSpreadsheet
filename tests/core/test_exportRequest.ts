@@ -45,11 +45,14 @@ describe("exportRequests", () => {
     delete holed[1];
     assert.match(refusal(holed), /^export entry 2 is missing/);
   });
-  it("refuses a file that is not a path, not .xlsx or .csv, or outside artifacts/", () => {
+  it("refuses a file that is not a path, not .xlsx, .csv or JSON, outside artifacts/, or JSON in artifacts/spreadsheets/", () => {
     assert.match(refusal([{ file: 3 }]), /entry 1: file is the number 3, not a path/);
     assert.match(refusal([{}]), /entry 1: file is missing, not a path/);
     [
       "artifacts/spreadsheets/2026/12/abc.json",
+      "artifacts/Spreadsheets/rows.jsonl",
+      "artifacts/\u017Fpreadsheets/2026/12/abc.json",
+      "artifacts/out/data.json5",
       "artifacts/out/report.xls",
       "artifacts/out/data.tsv",
       "out/report.xlsx",
@@ -61,7 +64,7 @@ describe("exportRequests", () => {
       "artifacts/report.csv/",
       "artifacts/",
       "",
-    ].forEach((file) => assert.match(refusal([{ file }]), /must be an \.xlsx or \.csv file under artifacts\//, file));
+    ].forEach((file) => assert.match(refusal([{ file }]), /must be an \.xlsx, \.csv, \.json, \.jsonl or \.ndjson file under artifacts\//, file));
   });
   it("refuses a sheet that is not text, a sheet on an .xlsx, and keys it does not take", () => {
     assert.match(refusal([{ file: "artifacts/a.csv", sheet: 1 }]), /sheet is the number 1, not a sheet name/);
@@ -121,8 +124,24 @@ describe("exportNote", () => {
   });
 });
 
-const SEGMENTS = ["out", "a b", "レポート", "", ".", "..", "x.json", "spreadsheets", "report.csv"];
-const NAMES = ["r.xlsx", "r.XLSX", "c.csv", "c.Csv", "r.xls", "r.xlsm", "r.json", "r.tsv", "r.csv.json", "r.json.csv", "..", ""];
+const SEGMENTS = ["out", "a b", "レポート", "", ".", "..", "x.json", "spreadsheets", "Spreadsheets", "report.csv"];
+const NAMES = [
+  "r.xlsx",
+  "r.XLSX",
+  "c.csv",
+  "c.Csv",
+  "r.xls",
+  "r.xlsm",
+  "r.json",
+  "r.JSONL",
+  "r.ndjson",
+  "r.json5",
+  "r.tsv",
+  "r.csv.json",
+  "r.json.csv",
+  "..",
+  "",
+];
 const pick = (random: Random, items: readonly string[]): string => items[Math.floor(random() * items.length)] ?? "";
 const PATH_TRIALS = 2000;
 
@@ -136,7 +155,7 @@ function generatedPath(random: Random): string {
 const exportSeed = Number(process.env["EXPORT_PATH_SEED"] ?? Date.now() % 1_000_000);
 
 describe(`isArtifactsExportPath on generated paths (seed ${exportSeed})`, () => {
-  it("accepts exactly an .xlsx or .csv under artifacts/ with no traversal, empty or backslash segment", () => {
+  it("accepts exactly an .xlsx, .csv or JSON file under artifacts/ with no traversal, empty or backslash segment, no JSON in spreadsheets/", () => {
     forTrials(exportSeed, PATH_TRIALS, (random) => {
       const path = generatedPath(random);
       const segments = path.split("/");
@@ -145,9 +164,10 @@ describe(`isArtifactsExportPath on generated paths (seed ${exportSeed})`, () => 
         segments.length > 1 &&
         !path.includes("\\") &&
         segments.every((segment) => segment !== "" && segment !== "." && segment !== "..") &&
-        /\.(xlsx|csv)$/i.test(path);
+        /\.(xlsx|csv|json|jsonl|ndjson)$/i.test(path) &&
+        !(/\.(json|jsonl|ndjson)$/i.test(path) && segments[1]?.toLowerCase() === "spreadsheets");
       assert.equal(isArtifactsExportPath(path), expected, `seed ${exportSeed}: ${JSON.stringify(path)}`);
-      if (expected) assert.equal(/\.json$/i.test(path), false);
+      if (expected && /\.json$/i.test(path)) assert.notEqual(segments[1]?.toLowerCase(), "spreadsheets");
     });
   });
 });

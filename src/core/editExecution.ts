@@ -23,12 +23,14 @@ import type { SettingsChange } from "./workbookSettings";
 export interface EditChecks {
   validate: (sheets: SpreadsheetSheet[]) => void;
   notes: (sheets: SpreadsheetSheet[]) => Promise<string>;
-  /** Writes the files the call's `export` asks for from the edited workbook, and the reply's sentence about them. */
-  exports: (sheets: SpreadsheetSheet[]) => Promise<string>;
+  /** Makes the files the call's `export` asks for from the edited workbook, before it is written (throwing on a
+   *  problem), giving what writes them afterwards and returns the reply's sentence about them. */
+  exports: (sheets: SpreadsheetSheet[]) => Promise<() => Promise<string>>;
 }
 
 type FileEdit =
-  { kind: "conflict"; version: string } | { kind: "edited"; result: WorkbookEditResult; version: string; mergeNote: string; settingsNote: string };
+  | { kind: "conflict"; version: string }
+  | { kind: "edited"; result: WorkbookEditResult; version: string; mergeNote: string; settingsNote: string; writeExports: () => Promise<string> };
 
 /** What an edit call asks for: the edits, and the change to the workbook's settings (null for none). */
 interface EditRequest {
@@ -56,6 +58,25 @@ async function editedSheets(sheets: SpreadsheetSheet[], edits: WorkbookEdit[]): 
   }
 }
 
+/** Writes `outcome`'s sheets to the file, as a create writes a workbook: a value written into a merged block's covered
+ *  cell dropped, and said so; the settings asked for applied; the files `export` asks for made first. */
+async function writtenEdit(
+  artifacts: FileOps,
+  relPath: string,
+  outcome: { ok: true } & WorkbookEditResult,
+  settings: SettingsChange | null,
+  checks: EditChecks,
+): Promise<FileEdit> {
+  const merged = withWorkbookMerges(outcome.sheets);
+  const { reports } = merged;
+  const { sheets, note: settingsNote } = withSettingsChange(merged.sheets, settings);
+  const writeExports = await checks.exports(sheets);
+  const text = JSON.stringify(sheets);
+  await artifacts.write(relPath, text);
+  const result = { ...outcome, sheets, written: keptWrites(outcome.written, reports) };
+  return { kind: "edited", result, version: await contentVersion(text), mergeNote: mergedCellsNote(reports), settingsNote, writeExports };
+}
+
 /** Applies the edits to the file under its lock, or finds it changed since `baseVersion`. Throws, writing nothing, on any problem. */
 async function editFile(artifacts: FileOps, path: string, request: EditRequest, baseVersion: string | undefined, checks: EditChecks): Promise<FileEdit> {
   const relPath = toArtifactsRelative(path);
@@ -67,19 +88,7 @@ async function editFile(artifacts: FileOps, path: string, request: EditRequest, 
     const outcome = await editedSheets(parseSheetsText(current, path), request.edits);
     if (!outcome.ok) throw new Error(`Did not edit ${cutText(path)}, and nothing was written: ${editProblemsText(outcome.problems, "; ")}.`);
     checks.validate(outcome.sheets);
-    // As a create does: a value written into a merged block's covered cell is dropped, and said so.
-    const merged = withWorkbookMerges(outcome.sheets);
-    const { reports } = merged;
-    const { sheets, note: settingsNote } = withSettingsChange(merged.sheets, request.settings);
-    const text = JSON.stringify(sheets);
-    await artifacts.write(relPath, text);
-    return {
-      kind: "edited",
-      result: { ...outcome, sheets, written: keptWrites(outcome.written, reports) },
-      version: await contentVersion(text),
-      mergeNote: mergedCellsNote(reports),
-      settingsNote,
-    };
+    return writtenEdit(artifacts, relPath, outcome, request.settings, checks);
   });
 }
 
@@ -124,7 +133,7 @@ export async function executeSpreadsheetEdit(
   if (edited.kind === "conflict") return { message: conflictMessage(path, baseVersion ?? "", edited.version) };
   const title = args.title || path;
   const [change, notes] = [await changeNote(edited.result), await checks.notes(edited.result.sheets)];
-  const exported = await checks.exports(edited.result.sheets);
+  const exported = await edited.writeExports();
   return {
     message: `Edited spreadsheet: ${title}. Saved to ${cutText(path)} (version ${edited.version}).${change}${edited.mergeNote}${edited.settingsNote}${notes}${exported}`,
     title,

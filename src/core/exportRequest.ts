@@ -1,5 +1,5 @@
-// A call's `export`: the files to write once the workbook is made or edited, an .xlsx for the whole workbook or a
-// .csv for one sheet, each under artifacts/ as the files a call reads are. Read before anything is written, so a
+// A call's `export`: the files to write once the workbook is made or edited, an .xlsx for the whole workbook, or a
+// .csv, a .json or a .jsonl / .ndjson (JSON Lines) for one sheet, each under artifacts/ as the files a call reads are. Read before anything is written, so a
 // wrong entry writes nothing. Pure.
 
 import { isRecord } from "../engine/guards";
@@ -7,23 +7,27 @@ import { describeValue } from "./askedRequests";
 import { cutText } from "./cutText";
 import { isArtifactsExportPath } from "./paths";
 
-export type ExportFormat = "xlsx" | "csv";
+export type ExportFormat = "xlsx" | "csv" | "json" | "jsonl";
 
 export interface ExportRequest {
   file: string;
   format: ExportFormat;
-  /** The sheet a .csv writes, as the call names it; null for an .xlsx, or a .csv of the only sheet. */
+  /** The sheet a .csv or JSON file writes, as the call names it; null for an .xlsx, or a file of the only sheet. */
   sheet: string | null;
 }
 
 /** The most files one call writes. */
 export const MAX_EXPORTS = 8;
 
-const XLSX_EXTENSION = /\.xlsx$/i;
+const EXTENSION_FORMATS: readonly (readonly [RegExp, ExportFormat])[] = [
+  [/\.xlsx$/i, "xlsx"],
+  [/\.json$/i, "json"],
+  [/\.(?:jsonl|ndjson)$/i, "jsonl"],
+];
 const ENTRY_KEYS: ReadonlySet<string> = new Set(["file", "sheet"]);
 const ENTRY_SHAPE = '{"file": "artifacts/out/report.xlsx"} or {"file": "artifacts/out/clean.csv", "sheet": "Clean"}';
 
-const formatOf = (file: string): ExportFormat => (XLSX_EXTENSION.test(file) ? "xlsx" : "csv");
+const formatOf = (file: string): ExportFormat => EXTENSION_FORMATS.find(([extension]) => extension.test(file))?.[1] ?? "csv";
 
 /** The problem with an entry's keys and file, or null. */
 function entryProblem(entry: Record<string, unknown>): string | null {
@@ -32,10 +36,11 @@ function entryProblem(entry: Record<string, unknown>): string | null {
   const file = entry["file"];
   if (typeof file !== "string") return `file is ${describeValue(file)}, not a path`;
   if (!isArtifactsExportPath(file))
-    return `file "${cutText(file)}" must be an .xlsx or .csv file under artifacts/ in the workspace, with no "." or ".." folder`;
+    return `file "${cutText(file)}" must be an .xlsx, .csv, .json, .jsonl or .ndjson file under artifacts/ in the workspace, with no "." or ".." folder (and a JSON file not in artifacts/spreadsheets/, where saved workbooks are kept)`;
   const sheet = entry["sheet"];
   if (sheet !== undefined && typeof sheet !== "string") return `sheet is ${describeValue(sheet)}, not a sheet name`;
-  if (sheet !== undefined && formatOf(file) === "xlsx") return "an .xlsx file holds the whole workbook, so it takes no sheet (sheet is for a .csv file)";
+  if (sheet !== undefined && formatOf(file) === "xlsx")
+    return "an .xlsx file holds the whole workbook, so it takes no sheet (sheet is for a .csv or JSON file)";
   return null;
 }
 
