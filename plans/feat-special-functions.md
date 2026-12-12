@@ -15,9 +15,10 @@ as mpmath's own `zeta(s, q)` is unreliable at a large q.
 ## Design
 
 - Numerics in pure files under `src/engine/functions/`: `gamma-real-math.ts` (Γ over the reals, B(a, b)
-  as Cephes), `zeta-math.ts` (Hurwitz by Euler-Maclaurin, Riemann with reflection, ψ, ψ⁽ⁿ⁾),
+  as Cephes, its asymptotic series for far-apart shapes included), `zeta-math.ts` (Hurwitz by Euler-Maclaurin, Riemann with reflection, ψ, ψ⁽ⁿ⁾),
   `exponential-integral-math.ts`, `lambert-w-math.ts` (branch-point series, Halley), `legendre-elliptic-math.ts`
-  (recurrence, AGM), `hyp2f1-math.ts` (every convergent transformation, the least-cancelled one taken),
+  (recurrence, AGM), `hyp2f1-math.ts` (every convergent transformation, the one with the least expected error taken; a gap c − a − b
+  within a whisker of a whole number interpolated across nodes about it; the plain series tried out to |z| ≤ 0.999),
   `incomplete-gamma-beta-math.ts` (domain rules over the engine's existing incomplete gamma and beta).
 - `special-math.ts` registers the functions; each is element-wise.
 - NaN or ±∞ (scipy's nan and inf) is `#NUM!`.
