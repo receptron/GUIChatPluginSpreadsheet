@@ -47,6 +47,7 @@ parameters are within a stated looser tolerance.
   trend term of lower order than d + D (which differencing would remove, and statsmodels refuses) `#NUM!`.
 - Fewer known points than d + D·s + p + q + P·s + Q·s + 1 + regressors `#NUM!`.
 - More than a stated number of states (which bounds s) or points `#NUM!`.
+- A horizon below 1 or above a stated number of steps `#NUM!`, refused before any row is built.
 - A fit whose search would pass a stated work budget (points × states² per likelihood evaluation, summed)
   stops unconverged, so `#NUM!`, rather than holding the calculation.
 - exog one row per point; future_exog one row per forecast step with the same columns; a forecast of a model
