@@ -38,8 +38,9 @@ const rowsOf = (text: string): Row[] =>
 
 const closeTo = (actual: number, expected: number, scale = expected): boolean => Math.abs(actual - expected) <= RELATIVE_CLOSE * Math.max(1, Math.abs(scale));
 
-// A swing is the difference of two results, so its rounding is the results' size, not its own.
-const resultsSize = (row: Row): number => Math.max(Math.abs(row.atLow), Math.abs(row.atHigh));
+// A swing is the difference of two results, so its rounding is the results' size, not its own; and each result is a
+// sum, whose rounding is the size of the terms summed, which cancel to far less than that size when they nearly offset.
+const roundingSize = (row: Row, termsSize: number): number => Math.max(Math.abs(row.atLow), Math.abs(row.atHigh), termsSize);
 
 /** A value other than 0, with a fractional part some of the time. */
 const nonZero = (random: Random): number => {
@@ -63,15 +64,17 @@ describe(`tornadoes over generated models (seed ${SEED})`, () => {
       const values = Array.from({ length: count }, () => nonZero(random));
       const coefficients = Array.from({ length: count }, () => nonZero(random));
       const change = CHANGES[Math.floor(random() * CHANGES.length)] ?? 0.1;
-      const formula = `=${coefficients.map((c, index) => `(${c})*In!A${index + 1}`).join("+")}+${nonZero(random)}`;
+      const constant = nonZero(random);
+      const formula = `=${coefficients.map((c, index) => `(${c})*In!A${index + 1}`).join("+")}+${constant}`;
+      const termsSize = coefficients.reduce((sum, c, index) => sum + Math.abs(c * (values[index] ?? 0)), 0) * (1 + change) + Math.abs(constant);
       const rows = rowsOf(tornadoCells([inputsSheet(values), sheet("M", [[formula]])], [{ cell: "M!A1", change }])[0] ?? "");
       const label = `seed ${SEED} round ${round}: ${formula} at ${JSON.stringify(values)}, change ${change}`;
       assert.equal(rows.length, count, label);
       rows.forEach((row, index) => {
         const position = Number(row.cell.replace("In!A", "")) - 1;
         const expected = 2 * change * Math.abs((coefficients[position] ?? 0) * (values[position] ?? 0));
-        assert.ok(closeTo(row.swing, expected, resultsSize(row)), `${label}: ${row.cell} swing ${row.swing}, by hand ${expected}`);
-        assert.ok(index === 0 || (rows[index - 1]?.swing ?? 0) >= row.swing - RELATIVE_CLOSE * resultsSize(row), `${label}: not ranked`);
+        assert.ok(closeTo(row.swing, expected, roundingSize(row, termsSize)), `${label}: ${row.cell} swing ${row.swing}, by hand ${expected}`);
+        assert.ok(index === 0 || (rows[index - 1]?.swing ?? 0) >= row.swing - RELATIVE_CLOSE * roundingSize(row, termsSize), `${label}: not ranked`);
       });
     });
   });

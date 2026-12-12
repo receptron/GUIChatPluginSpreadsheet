@@ -28,6 +28,8 @@ import { droppedAfterSlicers, xlsxSlicerNote } from "./xlsxSlicerNote";
 import { withoutReadCacheNames } from "./slicerCacheNames";
 import { splitPanesNote, withImportedLayout } from "./xlsxLayoutImport";
 import { withImportedScenarios } from "./xlsxScenarioImport";
+import { withImportedStyles } from "./xlsxCellStyleImport";
+import { xlsxStyleNote } from "./xlsxStyleNote";
 import { hyperlinksDropped, withImportedHyperlinks } from "./xlsxHyperlinkImport";
 import { printSettingsDropped } from "./xlsxPrintSettings";
 import type { SpreadsheetSheet } from "./types";
@@ -162,7 +164,8 @@ export async function openedWorkbook(request: unknown, artifacts: FileOps | null
   const sliced = withImportedSlicers(filtered.sheets, partText);
   const linked = withImportedHyperlinks(sliced.sheets, workbook.Sheets);
   const leftBehind = [hyperlinksDropped(linked.report), printSettingsDropped(partText)].flatMap((feature) => (feature === null ? [] : [feature]));
-  const pivoted = withImportedPivots(linked.sheets, partText);
+  const styled = withImportedStyles(linked.sheets, partText, cutShort);
+  const pivoted = withImportedPivots(styled.sheets, partText);
   const ruled = formatOf(file) === ".xlsx" ? withImportedRules(pivoted.sheets, workbook.Sheets, partText) : null;
   const afterPivots = droppedAfterPivots(droppedAfterSlicers(dropped, sliced.report), pivoted.report);
   const notes = [
@@ -179,6 +182,7 @@ export async function openedWorkbook(request: unknown, artifacts: FileOps | null
     xlsxAutoFilterNote(filtered.report),
     xlsxSlicerNote(sliced.report),
     xlsxPivotNote(pivoted.report),
+    xlsxStyleNote(styled.report),
     ruled === null ? "" : xlsxRulesNote(ruled.report),
   ];
   return { sheets: withinLoadedRowsOf(ruled?.sheets ?? pivoted.sheets, report.sheets), note: notes.join("") };
