@@ -11,6 +11,9 @@ import path from "node:path";
 import { applyWorkbookEdits } from "../../src/core/workbookEdits.ts";
 import { readEdits } from "../../src/core/editRequests.ts";
 import { calculatedWorkbook } from "../../src/core/workbookCells.ts";
+import { filteredEngineSheetsOf } from "../../src/core/filteredEngineSheets.ts";
+import { calculateSheet } from "../../src/engine/index.ts";
+import { isSpreadsheetErrorValue } from "../../src/engine/spreadsheet-errors.ts";
 import { pluginCore } from "../../src/core/plugin.ts";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.ts";
 import { indexToColumn } from "../../src/engine/parser.ts";
@@ -387,6 +390,59 @@ const calculatedBy = (sheets: SpreadsheetSheet[]): Map<string, unknown> => {
   return new Map(sheets.map((sheet, index) => [sheet.name, JSON.stringify(workbook.calculated[index])]));
 };
 
+/** Whether a circular reference runs through `source` and another sheet: the copy, which no sheet reads, is then off it. */
+const loopLeaves = (sheets: SpreadsheetSheet[], source: string): boolean => {
+  const engineSheets = filteredEngineSheetsOf(sheets, NO_CUSTOM_FUNCTIONS);
+  return engineSheets.some((sheet) =>
+    (calculateSheet(sheet, engineSheets, { skipFormatting: true }).circularLoops ?? []).some(
+      (loop) => loop.some((cell) => cell.sheet === source) && loop.some((cell) => cell.sheet !== source),
+    ),
+  );
+};
+
+/** A calculated value stored back as itself: an error as its literal formula, a blank as nothing. */
+const frozenCell = (value: unknown): StorableCell => {
+  if (isSpreadsheetErrorValue(value)) return `=${value.code}`;
+  return typeof value === "number" || typeof value === "string" || typeof value === "boolean" ? value : null;
+};
+
+/** The copy calculated over every other sheet frozen to its values: what it must be, as no sheet reads it. */
+const copyOverFrozen = (after: SpreadsheetSheet[]): unknown => {
+  const calculated = calculatedWorkbook(after, NO_CUSTOM_FUNCTIONS).calculated;
+  const frozen = after.map((sheet, index) => (sheet.name === "Copy" ? sheet : { ...sheet, data: (calculated[index] ?? []).map((row) => row.map(frozenCell)) }));
+  return calculatedBy(frozen).get("Copy");
+};
+
+describe("a copy of a sheet on a loop through another sheet", () => {
+  // HOUSEKEEPING_SEED=977834 drew this: Data!A1 sums Model!A1:B2, and Model!B2 reads Data!A1 back.
+  const book = (modelB2: StorableCell): SpreadsheetSheet[] => [
+    { name: "Data", data: [["=SUM(Model!A1:B2)"], [6], ["=A1*2"]] },
+    {
+      name: "Model",
+      data: [
+        ["=Model!B1+1", '=A2&"x"'],
+        [1, modelB2],
+      ],
+    },
+  ];
+  const copied = (sheets: SpreadsheetSheet[]): Map<string, unknown> =>
+    calculatedBy(accepted(sheets, [{ op: "duplicateSheet", sheet: "Data", name: "Copy" }]).sheets);
+
+  it("is off the loop: it reads the loop as an outside cell does, where its source shows the loop's #REF!", () => {
+    const now = copied(book("=Data!A1"));
+    assert.ok(loopLeaves(book("=Data!A1"), "Data"));
+    assert.equal(now.get("Data"), JSON.stringify([["#REF!"], [6], ["#REF!"]]));
+    assert.equal(now.get("Copy"), JSON.stringify([["#VALUE!"], [6], ["#VALUE!"]]));
+  });
+
+  it("calculates as its source once the loop is broken", () => {
+    const now = copied(book("=#REF!"));
+    assert.ok(!loopLeaves(book("=#REF!"), "Data"));
+    assert.equal(now.get("Copy"), now.get("Data"));
+    assert.equal(now.get("Copy"), JSON.stringify([["#VALUE!"], [6], ["#VALUE!"]]));
+  });
+});
+
 describe(`a copied or moved sheet calculates as before (seed ${SEED})`, () => {
   it("a copy calculates as its source, and every other sheet is stored and calculated as it was", () => {
     forTrials(SEED, TRIALS, (random) => {
@@ -395,7 +451,8 @@ describe(`a copied or moved sheet calculates as before (seed ${SEED})`, () => {
       const after = accepted(sheets, [{ op: "duplicateSheet", sheet: source, name: "Copy" }]).sheets;
       const [before, now] = [calculatedBy(sheets), calculatedBy(after)];
       const context = `seed ${SEED}: ${source} ${JSON.stringify(sheets)}`;
-      assert.equal(now.get("Copy"), now.get(source), context);
+      assert.equal(now.get("Copy"), copyOverFrozen(after), context);
+      if (!loopLeaves(sheets, source)) assert.equal(now.get("Copy"), now.get(source), context);
       sheets.forEach((sheet) => assert.equal(now.get(sheet.name), before.get(sheet.name), context));
       assert.deepEqual(
         after.filter((sheet) => sheet.name !== "Copy"),
