@@ -11,12 +11,20 @@ import type { CustomFunctionSet } from "../engine/customFunctions";
 import { errorMessage as formatErrorMessage } from "../engine/guards";
 import { fileStem, sheetForExport, type DownloadOptions } from "./excelDownload";
 import { csvRows } from "./sheetCsv";
+import type { SheetForExport } from "./xlsxCells";
 
 const BOM = "\uFEFF";
 
 export interface CsvFile {
   filename: string;
   text: string;
+}
+
+/** Sheet `index` of `sheets` calculated as a download writes it, with its name; null when there is no such sheet. */
+export function exportedSheetAt(sheets: SpreadsheetSheet[], index: number, options: DownloadOptions): { name: string; sheet: SheetForExport } | null {
+  const engineSheets: SheetData[] = filteredEngineSheetsOf(sheets, options.customFunctions, options.filters ?? []);
+  const sheet = engineSheets[index];
+  return sheet === undefined ? null : { name: sheet.name, sheet: sheetForExport(sheet, engineSheets, options) };
 }
 
 /** The CSV file of sheet `index` of `sheets`, named after `title` and the sheet; null when there is no such sheet. */
@@ -26,11 +34,10 @@ export function csvFileOf(
   title: string | undefined,
   options: DownloadOptions & { withFormulas: boolean },
 ): CsvFile | null {
-  const engineSheets: SheetData[] = filteredEngineSheetsOf(sheets, options.customFunctions, options.filters ?? []);
-  const sheet = engineSheets[index];
-  if (sheet === undefined) return null;
-  const rows = csvRows(sheetForExport(sheet, engineSheets, options), options.withFormulas);
-  return { filename: `${fileStem(title)}-${fileStem(sheet.name)}.csv`, text: BOM + csvText(rows) };
+  const exported = exportedSheetAt(sheets, index, options);
+  if (exported === null) return null;
+  const rows = csvRows(exported.sheet, options.withFormulas);
+  return { filename: `${fileStem(title)}-${fileStem(exported.name)}.csv`, text: BOM + csvText(rows) };
 }
 
 /** Saves `file` through the browser's download. */
