@@ -21,6 +21,8 @@ import { withImportedProtection } from "./xlsxProtectionImport";
 import { xlsxProtectionNote } from "./xlsxProtectionNote";
 import { withImportedAutoFilters } from "./xlsxAutoFilterImport";
 import { xlsxAutoFilterNote } from "./xlsxAutoFilterNote";
+import { withImportedPivots } from "./xlsxPivotImport";
+import { droppedAfterPivots, xlsxPivotNote } from "./xlsxPivotNote";
 import { withImportedSlicers } from "./xlsxSlicerImport";
 import { droppedAfterSlicers, xlsxSlicerNote } from "./xlsxSlicerNote";
 import { withoutReadCacheNames } from "./slicerCacheNames";
@@ -160,12 +162,14 @@ export async function openedWorkbook(request: unknown, artifacts: FileOps | null
   const sliced = withImportedSlicers(filtered.sheets, partText);
   const linked = withImportedHyperlinks(sliced.sheets, workbook.Sheets);
   const leftBehind = [hyperlinksDropped(linked.report), printSettingsDropped(partText)].flatMap((feature) => (feature === null ? [] : [feature]));
-  const ruled = formatOf(file) === ".xlsx" ? withImportedRules(linked.sheets, workbook.Sheets, partText) : null;
+  const pivoted = withImportedPivots(linked.sheets, partText);
+  const ruled = formatOf(file) === ".xlsx" ? withImportedRules(pivoted.sheets, workbook.Sheets, partText) : null;
+  const afterPivots = droppedAfterPivots(droppedAfterSlicers(dropped, sliced.report), pivoted.report);
   const notes = [
     xlsxImportNote(
       file,
       withoutReadCacheNames(report, sliced.report),
-      [...(ruled === null ? droppedAfterSlicers(dropped, sliced.report) : droppedAfterRules(droppedAfterSlicers(dropped, sliced.report))), ...leftBehind],
+      [...(ruled === null ? afterPivots : droppedAfterRules(afterPivots)), ...leftBehind],
       imported.tables,
       formatOf(file) === ".xlsx",
     ),
@@ -174,9 +178,10 @@ export async function openedWorkbook(request: unknown, artifacts: FileOps | null
     xlsxProtectionNote(kept.report),
     xlsxAutoFilterNote(filtered.report),
     xlsxSlicerNote(sliced.report),
+    xlsxPivotNote(pivoted.report),
     ruled === null ? "" : xlsxRulesNote(ruled.report),
   ];
-  return { sheets: withinLoadedRowsOf(ruled?.sheets ?? linked.sheets, report.sheets), note: notes.join("") };
+  return { sheets: withinLoadedRowsOf(ruled?.sheets ?? pivoted.sheets, report.sheets), note: notes.join("") };
 }
 
 /** The opened sheets followed by the sheets the call gave, or throws when a given sheet takes an opened one's name. */
