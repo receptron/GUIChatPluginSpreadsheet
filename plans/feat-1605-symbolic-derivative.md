@@ -25,3 +25,9 @@ functions therefore read the LAMBDA's body (as `parseLambda` gives it) with thei
 Ground truth: sympy 1.14.0 through `tests/tools/generate_symbolic_reference.py` — `diff` evaluated at
 points (the test re-enters DERIV.TEXT's text as a LAMBDA) and `series(...).removeO()` coefficients.
 Generated expressions check the two independent methods against each other (printed seed).
+
+## Decisions made in review
+
+- TAYLOR decides an IF condition or a comparison whose sides meet at x0 by whether both sides are exactly constant near x0 (free of the variable, a comparison, or built of those), not by the truncated series, which cannot tell x² from 0. A fractional power of a base that is 0 at x0 is `#NUM!` for the same reason. Both are conservative: some constant cases give `#NUM!`, none give a wrong value.
+- The reader reads operator chains in a loop and refuses an argument past a function's arity; every node carries its depth, which the reader caps, and DERIV.TEXT caps each derivative's depth, so no recursive walk can overflow the stack.
+- `0^g` differentiates to 0; a missing IF else branch differentiates to 0.
