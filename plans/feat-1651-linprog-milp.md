@@ -34,7 +34,8 @@ live in `src/core/solver/`, which the engine may not import. Add two live formul
   given without the other, is `#VALUE!`.
 - bounds: left out is scipy's default (0, none) for every variable. One value is every variable's lower bound (no
   upper); a 1×2 pair applies to every variable; an n×2 table gives each variable's (lower, upper). As MINIMIZE reads a
-  bound, a blank cell, `"inf"` / `"-inf"` or a value at or beyond ±1E+308 is no bound. Any other shape is `#VALUE!`.
+  bound, a blank cell, `"inf"` / `"-inf"` or a value at or beyond ±1E+308 is no bound; other text and logicals are
+  `#VALUE!` (stricter than MINIMIZE, which coerces them). Any other shape is `#VALUE!`.
   A lower bound of +inf or an upper of −inf is `#VALUE!`; a lower bound above its upper is infeasible (`#NUM!`), as scipy reports it.
 - integrality: left out is every variable continuous; one value for every variable, or one per variable; each 0 or 1
   (scipy's 2 and 3, semi-continuous, are `#VALUE!`).
