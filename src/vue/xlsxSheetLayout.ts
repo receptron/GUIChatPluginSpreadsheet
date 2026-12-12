@@ -21,14 +21,19 @@ function entriesOf<T extends object>(spans: readonly AxisSpan[], entryOf: (span:
   return entries;
 }
 
-const columnInfo = ({ size, hidden }: AxisSpan): XLSX.ColInfo => ({
-  ...(size === undefined ? {} : { width: excelColumnWidth(size) }),
-  ...(hidden === true ? { hidden } : {}),
+/** The outline level SheetJS writes as `outlineLevel`; 0 on a collapsed summary outside any group, so it is still written. */
+const levelInfo = ({ level, collapsed }: AxisSpan): { level?: number } => (level !== undefined ? { level } : collapsed === true ? { level: 0 } : {});
+
+const columnInfo = (span: AxisSpan): XLSX.ColInfo => ({
+  ...(span.size === undefined ? {} : { width: excelColumnWidth(span.size) }),
+  ...(span.hidden === true ? { hidden: true } : {}),
+  ...levelInfo(span),
 });
 
-const rowInfo = ({ size, hidden }: AxisSpan): XLSX.RowInfo => ({
-  ...(size === undefined ? {} : { hpt: excelRowPoints(size) }),
-  ...(hidden === true ? { hidden } : {}),
+const rowInfo = (span: AxisSpan): XLSX.RowInfo => ({
+  ...(span.size === undefined ? {} : { hpt: excelRowPoints(span.size) }),
+  ...(span.hidden === true ? { hidden: true } : {}),
+  ...levelInfo(span),
 });
 
 /** `!cols` for every column the layout sets something on. */

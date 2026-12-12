@@ -48,6 +48,8 @@ export interface SpreadsheetSheet {
   columns?: unknown;
   rows?: unknown;
   freeze?: unknown;
+  /** `true` when Excel's Hide hides the sheet, `"veryHidden"` when only VBA shows it again (sheetVisibility.ts). */
+  hidden?: unknown;
   /** Names this sheet defines: workbook names any sheet's formulas use, and with `scope: "sheet"` its own (#1080). */
   names?: DefinedNameSpec[];
   /** `true`, or the ranges left unlocked on a protected sheet (sheetProtection.ts). */
