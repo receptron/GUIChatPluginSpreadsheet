@@ -6,14 +6,8 @@ import { type ImportedSheetReport, type WorkbookImportReport } from "./xlsxWorkb
 import { importLimitsText } from "./importCellBudget";
 import { cutText } from "./cutText";
 import { listedFew, sheetSentences } from "./listedFew";
-import type { RefusedTable } from "./xlsxTableImport";
+import type { TablesOpened } from "./xlsxTableImport";
 import type { NameNotKept } from "./xlsxNameImport";
-
-/** The file's Excel tables: those read as sheets' tables, and those not kept with why. */
-export interface TablesOpened {
-  read: string[];
-  refused: RefusedTable[];
-}
 
 const NO_TABLES: TablesOpened = { read: [], refused: [] };
 

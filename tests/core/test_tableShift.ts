@@ -10,7 +10,7 @@ import { applyWorkbookEdits } from "../../src/core/workbookEdits.ts";
 import { calculatedWorkbook } from "../../src/core/workbookCells.ts";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.ts";
 import type { SheetAxisChange } from "../../src/engine/referenceShift.ts";
-import type { TableSpec } from "../../src/engine/tables.ts";
+import type { TableSpec } from "../../src/engine/types.ts";
 import type { SpreadsheetSheet } from "../../src/core/types.ts";
 
 const ON_DATA = { sheet: "Data", sheetNames: ["Data", "Summary"] };

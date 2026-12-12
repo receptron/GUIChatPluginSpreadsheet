@@ -57,7 +57,7 @@ interface SortedHidden {
   columns: () => readonly number[];
 }
 
-const sortedOnce = (hidden: ReadonlySet<number>): (() => readonly number[]) => once(() => [...hidden].sort((one, other) => one - other));
+const sortedOnce = (hidden: ReadonlySet<number>): (() => readonly number[]) => once(() => [...hidden].toSorted((one, other) => one - other));
 
 /** Whether the table draws the block: one of its rows and one of its columns on the grid show. */
 const isDrawn = (block: MergeBlock, grid: DrawnGrid, sorted: SortedHidden): boolean =>
@@ -89,7 +89,7 @@ function blockAlong(key: string, from: CellPosition, blocks: readonly MergeBlock
   const spans = blocks
     .filter((block) => (sideways ? from.row >= block.top && from.row <= block.bottom : from.col >= block.left && from.col <= block.right))
     .map((block): Span => (sideways ? { first: block.left, last: block.right, block } : { first: block.top, last: block.bottom, block }))
-    .sort((one, other) => one.first - other.first);
+    .toSorted((one, other) => one.first - other.first);
   return (cell) => spanAt(spans, sideways ? cell.col : cell.row);
 }
 

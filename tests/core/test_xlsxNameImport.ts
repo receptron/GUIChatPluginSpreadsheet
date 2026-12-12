@@ -24,7 +24,7 @@ import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
 import { calculateSheet } from "../../src/engine/index.js";
 import { parseSingleCellRef } from "../../src/engine/formulaRefs.js";
 import { isSpreadsheetErrorValue } from "../../src/engine/spreadsheet-errors.js";
-import type { DefinedNameSpec } from "../../src/engine/definedNames.js";
+import type { DefinedNameSpec } from "../../src/engine/types.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { bytesFiles } from "./xlsxBooks.js";
 import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
@@ -137,6 +137,8 @@ function formulaOn(names: StoredName[], sheet: number, formula: string): Importe
     cell: { sheet: "Model", row: 0, col: 0 },
   });
 }
+
+const fill = (count: number): StoredName[] => Array.from({ length: count }, (_, index) => ({ Name: `Good_${index}`, Ref: "1" }));
 
 describe("importedNames: names reading names", () => {
   it("drops a name reading a name not kept, followed through a chain", () => {
@@ -273,7 +275,6 @@ describe("importedNames: names reading names", () => {
   });
 
   it("counts the cap after dropping names that read names not kept, and drops the readers of a name the cap cut", () => {
-    const fill = (count: number): StoredName[] => Array.from({ length: count }, (_, index) => ({ Name: `Good_${index}`, Ref: "1" }));
     const dropped = imported([{ Name: "Ext", Ref: "[1]S!$A$1" }, { Name: "Gone", Ref: "Ext" }, ...fill(MAX_XLSX_NAMES - 1), { Name: "Last", Ref: "1" }]);
     assert.equal(dropped.names[0]?.length, MAX_XLSX_NAMES);
     assert.deepEqual(
