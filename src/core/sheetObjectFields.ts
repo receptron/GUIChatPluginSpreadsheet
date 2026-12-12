@@ -9,6 +9,7 @@ export const SHEET_OBJECT_FIELDS = [
   "columns",
   "rows",
   "freeze",
+  "hidden",
   "protection",
   "merges",
   "names",

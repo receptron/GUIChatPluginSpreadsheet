@@ -165,7 +165,7 @@ describe("executeSpreadsheet with xlsx: opening an OpenDocument (.ods) file", ()
       result.message,
       /Opened artifacts\/uploads\/budget\.ods: 3 sheets, "Budget" \(6 rows, 4 columns, 4 formulas\), "Other" \(2 rows, 1 column, 1 formula\)/,
     );
-    assert.match(result.message, /Sheets hidden in Excel are shown here: "Hidden"\./);
+    assert.match(result.message, /Sheets hidden in Excel stay hidden, and a download writes them hidden; the card still shows them: "Hidden"\./);
     assert.match(result.message, /Not kept from the file: comments and notes, merged cells\./);
     assert.match(result.message, /From an \.ods file, number formats are kept where ODS writes them in a form Excel has/);
     const saved = [...files.store.entries()].find(([path]) => path.startsWith("spreadsheets/"));

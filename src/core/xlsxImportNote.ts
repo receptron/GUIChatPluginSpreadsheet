@@ -57,7 +57,7 @@ function tablesNote({ read, refused }: TablesOpened): string {
 function sheetsNote(report: WorkbookImportReport): string {
   const hidden = report.sheets.filter((sheet) => sheet.hidden).map((sheet) => sheet.name);
   return [
-    hidden.length > 0 ? ` Sheets hidden in Excel are shown here: ${quoted(hidden)}.` : "",
+    hidden.length > 0 ? ` Sheets hidden in Excel stay hidden, and a download writes them hidden; the card still shows them: ${quoted(hidden)}.` : "",
     sheetSentences(report.sheets.map(cutNote), (count) => ` ${counted(count, "more sheet was", "more sheets were")} cut the same way.`),
     report.leftOut.length > 0 ? ` Chart sheets and other sheets without cells were left out: ${quoted(report.leftOut)}.` : "",
   ].join("");

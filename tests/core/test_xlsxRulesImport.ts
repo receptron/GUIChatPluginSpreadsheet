@@ -5,8 +5,10 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import "../../src/engine/functions/index.js";
 import { worksheetNotes } from "../../src/core/xlsxNoteImport.js";
-import { EXCEL_LIST_CHARACTERS, worksheetValidations } from "../../src/core/xlsxValidationImport.js";
-import { worksheetConditionalFormats } from "../../src/core/xlsxConditionalFormatImport.js";
+import { EXCEL_LIST_CHARACTERS, MAX_XLSX_VALIDATIONS_READ, worksheetValidations } from "../../src/core/xlsxValidationImport.js";
+import { MAX_XLSX_CONDITIONAL_FORMATS_READ, worksheetConditionalFormats } from "../../src/core/xlsxConditionalFormatImport.js";
+import { unmetered } from "../../src/engine/workMeter.js";
+import { workBudget } from "./workBudget.ts";
 import { differentialFormats, MAX_XLSX_DXFS } from "../../src/core/xlsxDxfImport.js";
 import { DEFAULT_BAR_COLOUR } from "../../src/core/conditionalFormat.js";
 import { MAX_RULE_RANGES, ORIGIN_UNSETTLED_REASON, originsAgree, rangesCut, ruleRanges } from "../../src/core/xlsxRuleRanges.js";
@@ -503,12 +505,105 @@ describe("the reply about an opened file's rules", () => {
     const note = xlsxRulesNote({
       notKept: [{ sheet: "Data", kind: "data validation rule", rule: { range: "A1", reason: "a time rule has no counterpart here" } }],
       notesCut: [{ sheet: "Data", count: 3 }],
+      unread: [],
     });
     assert.equal(
       note,
       ' Not kept from the file\'s rules: the data validation rule on "Data"!A1 (a time rule has no counterpart here). Notes past the most a sheet keeps were left out: 3 on "Data".',
     );
-    assert.equal(xlsxRulesNote({ notKept: [], notesCut: [] }), "");
+    assert.equal(xlsxRulesNote({ notKept: [], notesCut: [], unread: [] }), "");
     assert.deepEqual(droppedAfterRules(["charts", "comments and notes", "conditional formatting", "data validation", "macros"]), ["charts", "macros"]);
+  });
+});
+
+describe("the read limits of conditional formats and data validation", () => {
+  const RULE_KINDS = [
+    '<cfRule type="cellIs" operator="greaterThan" priority="3" dxfId="0"><formula>0</formula></cfRule>',
+    '<cfRule type="expression" priority="1" dxfId="0"><formula>A1&gt;0</formula></cfRule>',
+    '<cfRule type="cellIs" operator="beside" priority="2" dxfId="0"><formula>0</formula></cfRule>',
+    '<cfRule type="duplicateValues" dxfId="0"/>',
+  ];
+  const VALIDATION_KINDS = [
+    '<dataValidation type="list" sqref="A1 B2:B4"><formula1>"a,b"</formula1></dataValidation>',
+    '<dataValidation type="time" sqref="C1"/>',
+    '<dataValidation type="whole" sqref="D1:D9"><formula1>1</formula1><formula2>9</formula2></dataValidation>',
+  ];
+  const SEED_READ = 1684;
+  const TRIALS = 400;
+  const MOST_BLOCKS = 6;
+  const MOST_RULES = 4;
+  const MOST_LIMIT = 8;
+
+  it("reads a sheet at or below its read limit as a read without one, and keeps none past it", () => {
+    forTrials(SEED_READ, TRIALS, (random) => {
+      const [limit, readLimit] = [Math.floor(random() * MOST_LIMIT), Math.floor(random() * MOST_LIMIT)];
+      const blocks = Array.from({ length: Math.floor(random() * MOST_BLOCKS) }, () =>
+        Array.from({ length: Math.floor(random() * MOST_RULES) }, () => pick(random, RULE_KINDS)),
+      );
+      const xml = sheet(blocks.map((rules, index) => `<conditionalFormatting sqref="A${index + 1}">${rules.join("")}</conditionalFormatting>`).join(""));
+      const past = blocks.length > readLimit || blocks.flat().length > readLimit;
+      const unlimited = worksheetConditionalFormats(xml, ruleFormulaReader, DXFS, limit, unmetered, Number.POSITIVE_INFINITY);
+      const read = worksheetConditionalFormats(xml, ruleFormulaReader, DXFS, limit, unmetered, readLimit);
+      assert.deepEqual(read, past ? { conditionalFormats: [], notKept: [], readLimit } : unlimited);
+      const written = Array.from({ length: Math.floor(random() * MOST_LIMIT) }, () => pick(random, VALIDATION_KINDS));
+      const validated = worksheetValidations(validations(written.join("")), ruleFormulaReader, limit, unmetered, readLimit);
+      const whole = worksheetValidations(validations(written.join("")), ruleFormulaReader, limit, unmetered, Number.POSITIVE_INFINITY);
+      assert.deepEqual(validated, written.length > readLimit ? { validations: [], notKept: [], readLimit } : whole);
+    });
+  });
+
+  it("stops at the read limits it is given by default", () => {
+    const rule = '<conditionalFormatting sqref="A1"><cfRule type="duplicateValues" dxfId="0"/></conditionalFormatting>';
+    assert.equal(worksheetConditionalFormats(sheet(rule.repeat(MAX_XLSX_CONDITIONAL_FORMATS_READ)), ruleFormulaReader, DXFS).readLimit, undefined);
+    assert.equal(
+      worksheetConditionalFormats(sheet(rule.repeat(MAX_XLSX_CONDITIONAL_FORMATS_READ + 1)), ruleFormulaReader, DXFS).readLimit,
+      MAX_XLSX_CONDITIONAL_FORMATS_READ,
+    );
+    const check = '<dataValidation type="list" sqref="A1"><formula1>"a"</formula1></dataValidation>';
+    assert.equal(worksheetValidations(validations(check.repeat(MAX_XLSX_VALIDATIONS_READ)), ruleFormulaReader).readLimit, undefined);
+    assert.equal(worksheetValidations(validations(check.repeat(MAX_XLSX_VALIDATIONS_READ + 1)), ruleFormulaReader).readLimit, MAX_XLSX_VALIDATIONS_READ);
+  });
+
+  // The markup's lexical pass reads a part once, and conditional formats also search it once for extension lists;
+  // past those, only the elements up to one past the read limit are read, each a few times at most.
+  const READS_PER_CHARACTER = 3;
+  const RULES = 50_000;
+  const READ_LIMIT = 10;
+  const [FORMATS_WHOLE_PASSES, CHECKS_WHOLE_PASSES] = [2, 1];
+  const budgetFor = (whole: number, wholePasses: number, unit: number): number => wholePasses * whole + READS_PER_CHARACTER * (READ_LIMIT + 1) * unit + 1;
+
+  it("reads no further than one past the read limit, within a budget the whole read exceeds", () => {
+    const rule = '<conditionalFormatting sqref="A1"><cfRule type="duplicateValues" dxfId="0"/></conditionalFormatting>';
+    const formatsXml = sheet(rule.repeat(RULES));
+    const formatsBudget = budgetFor(formatsXml.length, FORMATS_WHOLE_PASSES, rule.length);
+    const formatsRead = worksheetConditionalFormats(formatsXml, ruleFormulaReader, DXFS, 1, workBudget(formatsBudget).meter, READ_LIMIT);
+    assert.equal(formatsRead.readLimit, READ_LIMIT);
+    assert.throws(() => worksheetConditionalFormats(formatsXml, ruleFormulaReader, DXFS, 1, workBudget(formatsBudget).meter, Number.POSITIVE_INFINITY));
+    // One block holding every rule: finding the block's end reads the part once more.
+    const ruleOnly = '<cfRule type="duplicateValues" dxfId="0"/>';
+    const blockXml = formats("A1", ruleOnly.repeat(RULES));
+    const blockBudget = budgetFor(blockXml.length, FORMATS_WHOLE_PASSES + 1, ruleOnly.length);
+    assert.equal(worksheetConditionalFormats(blockXml, ruleFormulaReader, DXFS, 1, workBudget(blockBudget).meter, READ_LIMIT).readLimit, READ_LIMIT);
+    assert.throws(() => worksheetConditionalFormats(blockXml, ruleFormulaReader, DXFS, 1, workBudget(blockBudget).meter, Number.POSITIVE_INFINITY));
+    const check = '<dataValidation type="list" sqref="A1"><formula1>"a"</formula1></dataValidation>';
+    const checksXml = validations(check.repeat(RULES));
+    const checksBudget = budgetFor(checksXml.length, CHECKS_WHOLE_PASSES, check.length);
+    assert.equal(worksheetValidations(checksXml, ruleFormulaReader, 1, workBudget(checksBudget).meter, READ_LIMIT).readLimit, READ_LIMIT);
+    assert.throws(() => worksheetValidations(checksXml, ruleFormulaReader, 1, workBudget(checksBudget).meter, Number.POSITIVE_INFINITY));
+  });
+
+  it("names each sheet's kind of rules left unread, once", () => {
+    const note = xlsxRulesNote({
+      notKept: [],
+      notesCut: [],
+      unread: [
+        { sheet: "Data", kind: "conditional format", readLimit: MAX_XLSX_CONDITIONAL_FORMATS_READ },
+        { sheet: "Inputs", kind: "data validation rule", readLimit: MAX_XLSX_VALIDATIONS_READ },
+      ],
+    });
+    assert.equal(
+      note,
+      ` Not read, a sheet holding more rules than are read: the conditional formats on "Data" (more than ${MAX_XLSX_CONDITIONAL_FORMATS_READ}), the data validation rules on "Inputs" (more than ${MAX_XLSX_VALIDATIONS_READ}).`,
+    );
   });
 });
