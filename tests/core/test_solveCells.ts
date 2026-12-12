@@ -9,6 +9,7 @@ import { BRANCH_NODES } from "../../src/core/solver/branchAndBound.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { sheet } from "./writtenSheet.js";
 import { CASES, MIX, PRODUCT_MIX, requestOf, workbookOf, type ReferenceCase } from "./solverReference.js";
+import { workClock } from "./solverClock.js";
 
 /** The status phrase each reference status is answered with. */
 const STATUS_TEXT: Record<ReferenceCase["status"], RegExp> = {
@@ -32,7 +33,7 @@ describe("solves checked against scipy.optimize", () => {
   it("has the reference cases", () => assert.ok(CASES.length > 0));
   CASES.forEach((reference) => {
     it(`${reference.name} (${reference.command}: ${reference.status})`, () => {
-      const text = solveCells(workbookOf(reference), [requestOf(reference)])[0] ?? "";
+      const text = solveCells(workbookOf(reference), [requestOf(reference)], undefined, workClock().now)[0] ?? "";
       assert.match(text, STATUS_TEXT[reference.status], text);
       if (reference.value === undefined) return;
       const answer = answerOf(text, reference.variables);
@@ -42,7 +43,20 @@ describe("solves checked against scipy.optimize", () => {
   });
 });
 
-const solveOne = (sheets: SpreadsheetSheet[], request: SolveRequest): string => solveCells(sheets, [request])[0] ?? "";
+const solveOne = (sheets: SpreadsheetSheet[], request: SolveRequest): string => solveCells(sheets, [request], undefined, workClock().now)[0] ?? "";
+
+// The most clock reads a reference solve may make: half the time limit, so the limit never decides a test answer.
+const READS_MOST = SOLVE_LIMITS.timeMs / 2;
+
+describe("the work a reference solve takes", () => {
+  it("reads the clock well within the time limit for every reference case", () => {
+    CASES.forEach((reference) => {
+      const clock = workClock();
+      solveCells(workbookOf(reference), [requestOf(reference)], undefined, clock.now);
+      assert.ok(clock.reads() <= READS_MOST, `${reference.name}: ${clock.reads()} reads, at most ${READS_MOST}`);
+    });
+  });
+});
 
 describe("a solve over a sheet laid out as people lay it out", () => {
   it("finds Excel's product mix, with ranges compared cell by cell, and leaves the workbook unchanged", () => {
@@ -224,6 +238,8 @@ describe("the solves asked for", () => {
     const lines = solveCells(
       PRODUCT_MIX,
       Array.from({ length: SOLVE_REQUESTS + 1 }, () => MIX),
+      undefined,
+      workClock().now,
     );
     assert.equal(lines.at(-1), `1 more solve(s) not run: at most ${SOLVE_REQUESTS} a reply.`);
     assert.deepEqual(solveCells(PRODUCT_MIX, []), []);
