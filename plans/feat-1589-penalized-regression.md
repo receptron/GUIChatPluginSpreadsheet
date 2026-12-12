@@ -12,7 +12,8 @@ penalises the coefficients, traces them over the penalty, or picks the penalty b
 - `LASSO(known_y, known_x, alpha, [standardize], [has_header])` and
   `ELASTICNET(known_y, known_x, alpha, l1_ratio, [standardize], [has_header])`: scikit-learn's `Lasso` /
   `ElasticNet` scale, 1/(2n)·‖y − Xw − b‖² + alpha·l1_ratio·‖w‖₁ + alpha·(1 − l1_ratio)/2·‖w‖², by cyclic
-  coordinate descent on the centred data, run to a tight tolerance; not settling within the bound is `#NUM!`.
+  coordinate descent on the centred data until scikit-learn's duality gap is a negligible share of y's spread;
+  not settling within a bound on sweeps and on total work is `#NUM!`. l1_ratio 0 is solved as ridge with n·alpha.
   This is statsmodels' `fit_regularized(method="elastic_net")` objective exactly (its L1_wt = l1_ratio) on
   centred data; RIDGE's alpha is statsmodels' alpha × n with L1_wt = 0.
 - Each spills two columns: a label and a value, the intercept first (not penalised), then one row per x
@@ -48,8 +49,10 @@ penalises the coefficients, traces them over the penalty, or picks the penalty b
   sklearn `Ridge`, `Lasso`, `ElasticNet` with tol tight and max_iter large, `StandardScaler` pipelines for
   standardize, `enet_path`, `ElasticNetCV`; statsmodels `fit_regularized` on centred data through the
   conversion.
-- Tests pin the objective at the optimum tightly and the coefficients to a stated tolerance (exactly unique
-  only when the problem is strictly convex); alpha = 0 equals OLS; CV's chosen alpha exactly.
+- Tests pin the objective at the answer (never above scikit-learn's or statsmodels' at their optimum) and the
+  coefficients to a stated tolerance only where the optimum is unique (not for more columns than rows);
+  statsmodels' elastic net is compared by objective, its ridge by coefficients; alpha = 0 equals OLS; CV's
+  chosen alpha exactly.
 - Argument rules both ways; generated properties with a printed seed (the objective at the answer no worse
   than at nearby points, the KKT conditions, ridge shrinking the norm as alpha grows, path monotone in its
   non-zero count at its ends).
