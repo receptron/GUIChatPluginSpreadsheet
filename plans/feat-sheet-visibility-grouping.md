@@ -15,8 +15,10 @@ is left for a separate UI decision; this keeps the data.
   `@outlineLevelCol` (§18.3.1.81). Levels run 0–7.
 - Excel refuses to hide the last visible sheet, and allows outline levels up to 7.
 - Google Sheets API `SheetProperties.hidden` and `AddDimensionGroupRequest` for the op shapes.
-- Files the plugin writes are opened with LibreOffice headless and converted back to .xlsx; the states, levels and
-  collapsed flags must survive.
+- A file the plugin writes is opened and saved again by LibreOffice headless (`soffice --convert-to xlsx`), and the
+  result is committed as a fixture: the levels and the hidden sheet survive. LibreOffice has no very hidden state (it
+  saves one as hidden) and works a group's collapse out from its hidden rows, so it drops the `collapsed` mark.
+- Excel's own `state="hidden"` is read from `example.xlsx` (saved by Excel).
 
 ## Design
 
