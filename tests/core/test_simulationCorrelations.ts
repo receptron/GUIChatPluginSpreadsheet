@@ -8,7 +8,8 @@ import { askedSimulations, SIMULATION_ASKED } from "../../src/core/askedSimulati
 import { imanConover, ranksOf, scoreCorrelation } from "../../src/core/imanConover.js";
 import { correlatedDraws, inconsistency, targetMatrix, type InputPair } from "../../src/core/simulationCorrelations.js";
 import { simulationCells } from "../../src/core/simulationCells.js";
-import { simulationDraws, type Distribution } from "../../src/core/simulationDraws.js";
+import type { Distribution } from "../../src/engine/functions/numpy-legacy-draws-math.js";
+import { simulationDraws } from "../../src/core/simulationDraws.js";
 import { spearman } from "../../src/core/simulationStats.js";
 import { seededRandom } from "../engine/seededRandom.js";
 import { sheet } from "./writtenSheet.js";

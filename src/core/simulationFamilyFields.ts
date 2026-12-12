@@ -3,7 +3,7 @@
 // scipy's names, as DIST.FIT spills them, so a fit feeds a simulation as it is; the checks are numpy's.
 
 import { describeValue } from "./askedRequests";
-import type { Distribution } from "./simulationDraws";
+import type { Distribution } from "../engine/functions/numpy-legacy-draws-math";
 
 /** A draw from a range's numbers, before the workbook is read. */
 interface EmpiricalSource {

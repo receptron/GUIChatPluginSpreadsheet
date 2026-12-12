@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { askedSimulations, type SimulationRequest } from "../../src/core/askedSimulations.js";
 import { SIMULATE_REQUESTS, SIMULATION_CELL_CALCULATIONS, simulationCells, simulationCellsNote } from "../../src/core/simulationCells.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
-import type { Distribution } from "../../src/core/simulationDraws.js";
+import type { Distribution } from "../../src/engine/functions/numpy-legacy-draws-math.js";
 import type { SpreadsheetArgs, SpreadsheetSheet } from "../../src/core/types.js";
 import { seededRandom, type Random } from "../engine/seededRandom.js";
 import { sheet, type Written } from "./writtenSheet.js";
