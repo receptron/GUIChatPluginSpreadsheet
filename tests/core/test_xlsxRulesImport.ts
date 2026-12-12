@@ -337,6 +337,26 @@ describe("worksheetConditionalFormats", () => {
     ]);
   });
 
+  it("names a cell-value rule whose value is a text starting with =, and keeps one whose value is a formula", () => {
+    const rules = [
+      '<cfRule type="cellIs" operator="equal" priority="1" dxfId="0"><formula>"=A1"</formula></cfRule>',
+      '<cfRule type="cellIs" operator="between" priority="2" dxfId="0"><formula>"a"</formula><formula>"=B1"</formula></cfRule>',
+      '<cfRule type="cellIs" operator="equal" priority="3" dxfId="0"><formula>A1</formula></cfRule>',
+    ].join("");
+    const read = worksheetConditionalFormats(formats("C1:C4", rules), ruleFormulaReader, DXFS);
+    assert.deepEqual(read.conditionalFormats, [{ range: "C1:C4", type: "cellValue", operator: "=", value: "=A1", style: { fill: "#ffc7ce" } }]);
+    assert.deepEqual(
+      read.notKept.map(({ reason }) => reason),
+      Array.from({ length: 2 }, () => "its value is a text starting with =, which a rule here reads as a formula"),
+    );
+  });
+
+  it("keeps an average rule whose equalAverage is written off, as Excel's default", () => {
+    const rule = '<cfRule type="aboveAverage" equalAverage="0" priority="1" dxfId="0"/>';
+    const read = worksheetConditionalFormats(formats("A1:A9", rule), ruleFormulaReader, DXFS);
+    assert.deepEqual(read.conditionalFormats, [{ range: "A1:A9", type: "aboveAverage", style: { fill: "#ffc7ce" } }]);
+  });
+
   it("reads a text rule as text only when it tests containing its text, and any other through its stored formula", () => {
     const rules = [
       '<cfRule type="containsText" operator="containsText" text="x" priority="1" dxfId="0"><formula>NOT(ISERROR(SEARCH("x",A1)))</formula></cfRule>',

@@ -47,11 +47,16 @@ function valueOf(stored: string, read: FormulaReader): number | string | null {
   return text === undefined ? read(stored) : text.replaceAll('""', '"');
 }
 
+/** Whether a stored value is a quoted text starting with `=`, which a rule's value here reads as a formula. */
+const isFormulaLikeText = (stored: string): boolean => QUOTED.exec(stored)?.[1]?.startsWith("=") === true;
+
 function cellIsParts(attributes: ReadonlyMap<string, string>, formulas: readonly string[], read: FormulaReader): RuleParts {
   const operator = COMPARISONS[attributes.get("operator") ?? ""];
   if (operator === undefined) return { reason: `its operator ${attributes.get("operator") ?? "(none)"} is not one a rule here takes` };
   const pair = operator === "between" || operator === "notBetween";
-  const values = formulas.slice(0, pair ? 2 : 1).map((formula) => valueOf(formula, read));
+  const stored = formulas.slice(0, pair ? 2 : 1);
+  if (stored.some(isFormulaLikeText)) return { reason: "its value is a text starting with =, which a rule here reads as a formula" };
+  const values = stored.map((formula) => valueOf(formula, read));
   if (values.length < (pair ? 2 : 1) || values.some((value) => value === null)) return { reason: UNREADABLE_FORMULA };
   return highlight({ type: "cellValue", operator, value: values[0], ...(pair ? { value2: values[1] } : {}) });
 }
