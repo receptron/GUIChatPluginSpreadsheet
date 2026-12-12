@@ -1,6 +1,7 @@
 // The edits an agent asked for on a saved workbook, read from the tool call with one line for each
 // entry that cannot be read: an edit half understood would change cells nobody meant to change.
 
+import type { OutlineAxis } from "./outlineGroup";
 import { isRecord } from "../engine/guards";
 import { describeValue, type Asked } from "./askedRequests";
 import type { SheetAxisChange } from "../engine/referenceShift";
@@ -37,7 +38,17 @@ export type WorkbookEdit =
   | { op: "pasteValues"; range: string }
   | { op: "move"; range: string; to: string }
   | { op: AxisOp; range: string }
+  | { op: GroupOp; range: string }
   | HousekeepingEdit;
+
+export type GroupOp = "groupRows" | "groupColumns";
+
+/** The ops putting rows or columns one outline level deeper, each with its axis. */
+const GROUP_OPS: Readonly<Record<GroupOp, OutlineAxis>> = { groupRows: "row", groupColumns: "column" };
+
+export const isGroupOp = (op: string): op is GroupOp => Object.hasOwn(GROUP_OPS, op);
+
+export const groupAxisOf = (op: GroupOp): OutlineAxis => GROUP_OPS[op];
 
 /** The ops that insert or delete rows or columns, each with the axis and kind of change it makes. */
 export const AXIS_OPS = {
@@ -80,6 +91,8 @@ const OP_SHAPES: Readonly<Record<EditOp, OpShape>> = {
   deleteRows: { texts: ["range"], rows: "none" },
   insertColumns: { texts: ["range"], rows: "none" },
   deleteColumns: { texts: ["range"], rows: "none" },
+  groupRows: { texts: ["range"], rows: "none" },
+  groupColumns: { texts: ["range"], rows: "none" },
   replace: housekeepingShape("replace"),
   duplicateSheet: housekeepingShape("duplicateSheet"),
   moveSheet: housekeepingShape("moveSheet"),
@@ -162,7 +175,7 @@ const rowsIn = (entry: Record<string, unknown>): RowsWrite => {
 };
 
 /** The edit an entry asks for, its fields already checked. */
-function editOf(op: Exclude<EditOp, HousekeepingOp>, entry: Record<string, unknown>): WorkbookEdit | string {
+function editOf(op: Exclude<EditOp, HousekeepingOp | GroupOp>, entry: Record<string, unknown>): WorkbookEdit | string {
   if (op === "set") {
     const write = cellWriteOf(entry);
     return typeof write === "string" ? write : { op, cell: text(entry, "cell"), write };
@@ -185,8 +198,10 @@ function editOf(op: Exclude<EditOp, HousekeepingOp>, entry: Record<string, unkno
   return { op, sheet: text(entry, "sheet") };
 }
 
-const editFor = (op: EditOp, entry: Record<string, unknown>): WorkbookEdit | string =>
-  isHousekeepingOp(op) ? housekeepingEditOf(op, entry) : editOf(op, entry);
+function editFor(op: EditOp, entry: Record<string, unknown>): WorkbookEdit | string {
+  if (isHousekeepingOp(op)) return housekeepingEditOf(op, entry);
+  return isGroupOp(op) ? { op, range: text(entry, "range") } : editOf(op, entry);
+}
 
 /** The edit one entry asks for, or the line saying why it cannot be read. */
 function readEdit(entry: unknown, index: number): WorkbookEdit | string {

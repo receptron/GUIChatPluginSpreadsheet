@@ -7,3 +7,8 @@ they are used here under the MIT License (LICENSE-MIT). Copyright (c) 2023 Equal
 download_resaved_by_libreoffice.xlsx is not from IronCalc: it is this add-in's own Excel download of a workbook with
 column widths, a hidden column, row heights, a hidden row, a frozen pane and a hidden span to the sheet's end, opened
 and saved again by LibreOffice 25.8 (soffice --convert-to xlsx).
+
+outline_resaved_by_libreoffice.xlsx is not from IronCalc either: it is this add-in's own Excel download of a workbook with
+rows grouped two levels deep (hidden, as a collapsed group), a collapsed mark, columns grouped, a hidden sheet and a very
+hidden one, opened and saved again by LibreOffice 25.8 (soffice --convert-to xlsx). LibreOffice has no very hidden
+state, so it saves that sheet as hidden.

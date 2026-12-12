@@ -48,6 +48,8 @@ export interface SpreadsheetSheet {
   columns?: unknown;
   rows?: unknown;
   freeze?: unknown;
+  /** `true` when Excel's Hide hides the sheet, `"veryHidden"` when only VBA shows it again (sheetVisibility.ts). */
+  hidden?: unknown;
   /** Names this sheet defines: workbook names any sheet's formulas use, and with `scope: "sheet"` its own (#1080). */
   names?: DefinedNameSpec[];
   /** `true`, or the ranges left unlocked on a protected sheet (sheetProtection.ts). */
@@ -198,6 +200,8 @@ export type SpreadsheetEdit =
   | ({ op: "setSheet"; sheet: string } & Partial<Record<SheetObjectField, unknown>>)
   /** Rows or columns as Excel selects them: `Data!5:7`, `B:C`, `Data!4`; every formula on every sheet follows. */
   | { op: "insertRows" | "deleteRows" | "insertColumns" | "deleteColumns"; range: string }
+  /** Excel's Group: each row (`Model!5:20`) or column (`Model!B:D`) of range one outline level deeper (outlineGroup.ts). */
+  | { op: "groupRows" | "groupColumns"; range: string }
   /** Find and replace in `range`, on `sheet`, or on every sheet (Google Sheets' FindReplaceRequest). */
   | {
       op: "replace";

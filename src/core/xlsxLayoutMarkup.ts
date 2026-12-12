@@ -3,11 +3,11 @@
 // A split pane that is not frozen has no counterpart in the layout; it is named so the reply can say so. Pure.
 
 import type { AxisParts, AxisSpan } from "./axisSpans";
-import { resolvedSpans } from "./axisSpans";
+import { resolvedSpans, setParts } from "./axisSpans";
 import { parseSingleCellRef } from "../engine/formulaRefs";
 import { columnWidthPx } from "./excelUnits";
 import { EXCEL_COLUMNS, EXCEL_ROWS, WIDEST_COLUMN_PX, type Freeze } from "./sheetLayout";
-import { joinedSpans, sizeParts, withHiddenFlag, type SizeUnit } from "./xlsxAxisParts";
+import { joinedSpans, sizeParts, withHiddenFlag, withOutlineParts, type SizeUnit } from "./xlsxAxisParts";
 import { rowSpans } from "./xlsxRowLayout";
 import { childElements, childNamed, worksheetMarkup, type ChildElement } from "./xlsxWorksheetMarkup";
 import { booleanText } from "./xlsxDataTableImport";
@@ -31,14 +31,15 @@ const isOff = (flag: string | undefined): boolean => ["0", "false"].includes(boo
 
 /** What one `<col>` sets; a `hidden` it writes off stays false, so it shows columns an earlier `<col>` hid. */
 function columnParts(col: ReadonlyMap<string, string>): AxisParts {
-  const parts = withHiddenFlag(sizeParts(col.get("width"), col.get("customWidth"), COLUMN_WIDTH), col.get("hidden"));
+  const parts = withOutlineParts(withHiddenFlag(sizeParts(col.get("width"), col.get("customWidth"), COLUMN_WIDTH), col.get("hidden")), col);
   return parts.hidden === undefined && isOff(col.get("hidden")) ? { ...parts, hidden: false } : parts;
 }
 
 /** `span` without a `hidden` that is off; none when nothing else is left. */
 function withoutShownFlag(span: AxisSpan): AxisSpan[] {
   if (span.hidden !== false) return [span];
-  return span.size === undefined ? [] : [{ first: span.first, last: span.last, size: span.size }];
+  const parts = setParts({ ...span, hidden: undefined });
+  return Object.keys(parts).length === 0 ? [] : [{ first: span.first, last: span.last, ...parts }];
 }
 
 /** The span one `<col>` covers with what it sets, or null when its columns cannot be read or it sets nothing. */

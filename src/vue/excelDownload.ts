@@ -31,6 +31,8 @@ import { withValidationsXml } from "./xlsxValidations";
 import { readSheetLayout, type SheetLayout } from "../core/sheetLayout";
 import { columnInfos, withFrozenPane } from "./xlsxSheetLayout";
 import { rowLayout, defaultRowSpan, withDefaultRow } from "./xlsxDefaultRow";
+import { hasOutline, withOutline } from "./xlsxOutline";
+import { writtenHiddenCodes } from "../core/sheetVisibility";
 import { withDataTablesXml } from "./xlsxDataTables";
 import { withScenariosXml } from "./xlsxScenarios";
 import { readScenarios, type Scenario } from "../core/scenarios";
@@ -168,6 +170,8 @@ function excelWorkbook(sheets: SpreadsheetSheet[], options: DownloadOptions, wit
     XLSX.utils.book_append_sheet(workbook, worksheet, sheet.name);
   });
   if (names.length > 0) workbook.Workbook = { ...workbook.Workbook, Names: names };
+  const hiddenCodes = writtenHiddenCodes(sheets);
+  if (hiddenCodes.some((code) => code > 0)) workbook.Workbook = { ...workbook.Workbook, Sheets: hiddenCodes.map((Hidden) => ({ Hidden })) };
   return { workbook, tables, filters: filters.map((filter) => filter?.filters ?? []), pivots: sheetPivots(engineSheets, exports) };
 }
 
@@ -315,8 +319,8 @@ const rulesOf = (sheet: SpreadsheetSheet): SheetRules => {
 
 /** Whether a sheet's layout writes markup SheetJS does not: a frozen pane, or a default row (xlsxDefaultRow.ts). */
 function needsLayoutMarkup(sheet: SpreadsheetSheet): boolean {
-  const { freeze, rows } = readSheetLayout(sheet).layout;
-  return freeze.rows > 0 || freeze.columns > 0 || defaultRowSpan(rows) !== null;
+  const layout = readSheetLayout(sheet).layout;
+  return layout.freeze.rows > 0 || layout.freeze.columns > 0 || defaultRowSpan(layout.rows) !== null || hasOutline(layout);
 }
 
 const sheetPath = (index: number): string => `xl/worksheets/sheet${index + 1}.xml`;
@@ -354,9 +358,9 @@ function stylePatch(
   return new Map([[STYLES_PATH, patched.stylesXml], ...sheetsXml.map((xml, index): [string, string] => [sheetPath(index), xml])]);
 }
 
-/** `sheetXml` with `layout`'s frozen pane and default row. */
+/** `sheetXml` with `layout`'s frozen pane, default row and outline. */
 const layoutXml = (sheetXml: string, layout: SheetLayout | undefined): string =>
-  layout === undefined ? sheetXml : withDefaultRow(withFrozenPane(sheetXml, layout.freeze), layout.rows);
+  layout === undefined ? sheetXml : withOutline(withDefaultRow(withFrozenPane(sheetXml, layout.freeze), layout.rows), layout);
 
 const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 

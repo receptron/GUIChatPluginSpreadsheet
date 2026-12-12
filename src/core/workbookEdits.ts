@@ -37,7 +37,10 @@ import { indexToColumn } from "../engine/parser";
 import { writtenSheetPrefix } from "../engine/sheetNames";
 import type { SheetAxisChange } from "../engine/referenceShift";
 import type { SheetOrigin } from "./editOrigins";
-import { AXIS_OPS, type AxisOp, type CellWrite, type RowsWrite, type WorkbookEdit } from "./editRequests";
+import { AXIS_OPS, groupAxisOf, isGroupOp, type AxisOp, type CellWrite, type GroupOp, type RowsWrite, type WorkbookEdit } from "./editRequests";
+import { groupedEntries, type OutlineAxis } from "./outlineGroup";
+import { isShown } from "./sheetVisibility";
+import { readSheetLayout } from "./sheetLayout";
 import type { CellArea } from "./errorOrigins";
 import type { CellBlock } from "./cellBlocks";
 import type { SpreadsheetCellValue, SpreadsheetSheet, StorableCell } from "./types";
@@ -560,6 +563,7 @@ function applyDelete(state: EditState, sheetName: string, edit: number): string[
   const tracked = sheetNamed(state, sheetName);
   if (tracked === null) return [`the workbook has no sheet named "${cutText(sheetName)}"`];
   if (state.sheets.length === 1) return [`"${cutText(tracked.sheet.name)}" is the workbook's only sheet, and a workbook needs one`];
+  if (isLastShown(state, tracked)) return [`"${cutText(tracked.sheet.name)}" is the workbook's last shown sheet; show another first, as Excel keeps one shown`];
   const conflict = deleteConflict(state, tracked.id, edit);
   if (conflict !== null) return [conflict];
   const kept = state.sheets.filter((each) => each.id !== tracked.id);
@@ -588,10 +592,44 @@ function applySetSheet(state: EditState, sheetName: string, change: SheetObjectC
   if (tracked === null) return [`the workbook has no sheet named "${cutText(sheetName)}"`];
   const conflict = objectConflict(state, tracked.id, change, edit);
   if (conflict !== null) return [conflict];
-  tracked.sheet = withSheetObjects(tracked.sheet, change);
+  const changed = withSheetObjects(tracked.sheet, change);
+  if (!isShown(changed) && isLastShown(state, tracked))
+    return [`"${cutText(tracked.sheet.name)}" is the workbook's last shown sheet, and Excel keeps one shown`];
+  tracked.sheet = changed;
   Object.keys(change).forEach((field) => state.objectSets.set(`${tracked.id}:${field}`, edit));
   state.sheetChanges.set(tracked.id, edit);
   state.changes.push(sheetObjectChangePhrase(tracked.sheet.name, change));
+  return [];
+}
+
+/** Whether `tracked` is shown and no other sheet of the workbook is. */
+const isLastShown = (state: EditState, tracked: TrackedSheet): boolean =>
+  isShown(tracked.sheet) && !state.sheets.some((each) => each !== tracked && isShown(each.sheet));
+
+const isGroupEdit = (edit: WorkbookEdit): edit is { op: GroupOp; range: string } => isGroupOp(edit.op);
+
+/** `sheet` with `entries` after its own `rows` or `columns` entries, so they set the level over them. */
+function withOutlineEntries(sheet: SpreadsheetSheet, axis: OutlineAxis, entries: Record<string, unknown>[]): SpreadsheetSheet | string {
+  const written = axis === "row" ? sheet.rows : sheet.columns;
+  if (written !== undefined && !Array.isArray(written)) return `the sheet's ${axis}s are not a list of entries to add a group to`;
+  const listed: unknown[] = [...(written ?? []), ...entries];
+  return axis === "row" ? { ...sheet, rows: listed } : { ...sheet, columns: listed };
+}
+
+/** A groupRows or groupColumns: each row or column of the range one outline level deeper (outlineGroup.ts). */
+function applyGroup(state: EditState, edit: { op: GroupOp; range: string }, index: number): string[] {
+  const axis = groupAxisOf(edit.op);
+  const lines = axisRangeOf(edit.range, axis);
+  if (typeof lines === "string") return [lines];
+  const tracked = sheetNamed(state, lines.sheet);
+  if (tracked === null) return [`the workbook has no sheet named "${cutText(lines.sheet ?? "")}"`];
+  const layout = readSheetLayout(tracked.sheet).layout;
+  const entries = groupedEntries(axis === "row" ? layout.rows : layout.columns, lines.at - 1, lines.at + lines.count - 2, axis);
+  const grouped = typeof entries === "string" ? entries : withOutlineEntries(tracked.sheet, axis, entries);
+  if (typeof grouped === "string") return [grouped];
+  tracked.sheet = grouped;
+  state.sheetChanges.set(tracked.id, index);
+  state.changes.push(`grouped ${axis}s ${cutText(edit.range)} one outline level deeper`);
   return [];
 }
 
@@ -947,6 +985,7 @@ function applyEdit(state: EditState, edit: WorkbookEdit, index: number): string[
     if (edit.op === "pasteValues") return applyPasteValues(state, edit.range, index);
     if (edit.op === "move") return applyMove(state, edit.range, edit.to, index);
     if (isHousekeepingEdit(edit)) return applyHousekeeping(state, edit, index);
+    if (isGroupEdit(edit)) return applyGroup(state, edit, index);
     return applyAxisEdit(state, edit.op, edit.range, index);
   })();
   return problems.map((problem) => `${editLabel(edit, index)}: ${problem}`);

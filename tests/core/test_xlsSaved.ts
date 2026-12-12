@@ -102,7 +102,7 @@ describe("executeSpreadsheet with xlsx: opening an Excel 97–2003 (.xls) file",
 
   it("shows a sheet the file hides, and says so", async () => {
     const message = await open("hidden.xls", bytesOf(new URL("hidden.xls", XLS)));
-    assert.match(message, /Sheets hidden in Excel are shown here: "Secret"\./);
+    assert.match(message, /Sheets hidden in Excel stay hidden, and a download writes them hidden; the card still shows them: "Secret"\./);
   });
 
   it("refuses a web page, an XML spreadsheet or a zip package saved as .xls, and a file that is no compound file", async () => {

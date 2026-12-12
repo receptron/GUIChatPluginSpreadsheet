@@ -5,7 +5,7 @@
 import type { AxisParts, AxisSpan } from "./axisSpans";
 import { rowHeightPx } from "./excelUnits";
 import { EXCEL_ROWS, TALLEST_ROW_PX } from "./sheetLayout";
-import { joinedSpans, sizeParts, withHiddenFlag, type SizeUnit } from "./xlsxAxisParts";
+import { joinedSpans, sizeParts, withHiddenFlag, withOutlineParts, type SizeUnit } from "./xlsxAxisParts";
 import { childNamed, XML_PREFIX, type ChildElement } from "./xlsxWorksheetMarkup";
 import { xmlElements } from "./xmlElements";
 import { attributesOf } from "./xlsxDataTableImport";
@@ -21,7 +21,7 @@ const defaultRowParts = (format: ReadonlyMap<string, string> | undefined): AxisP
 function writtenRowParts(row: ReadonlyMap<string, string>, defaultSize: number | undefined): AxisParts {
   const height = row.get("ht");
   const sized = height === undefined ? (defaultSize === undefined ? {} : { size: defaultSize }) : sizeParts(height, row.get("customHeight"), ROW_HEIGHT);
-  return withHiddenFlag(sized, row.get("hidden"));
+  return withOutlineParts(withHiddenFlag(sized, row.get("hidden")), row);
 }
 
 /** The 0-based row a `<row>` writes: its `r`, else the row after the one before it; -1 off the sheet. */
