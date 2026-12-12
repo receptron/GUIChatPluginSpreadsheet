@@ -31,6 +31,8 @@ Part of #1583. Ground truth: statsmodels 0.15.0, `MixedLM(y, add_constant(X), gr
   - BFGS (the existing `minimizeBfgs`) over the Cholesky factor L of Ψ = LLᵀ, starting from Ψ = I, as statsmodels starts.
   - Then Newton over L with the exact Hessian. That Hessian is the chain rule from the analytic Hessian over Ψ plus the constant second derivatives of Ψ in L, and it reaches a maximum on the boundary of Ψ's cone as sharply as one inside.
   - BFGS not converging is #NUM!.
+- **Scale**: the fit is of y / max|y|, so the quadratic form neither overflows nor underflows. The tables scale it back: β, the residuals and the standard deviations by that unit, the variances by its square (#NUM! past the largest number), and the log-likelihood falls by fac · log unit.
+- **Error order**: error cells in the data (header rows included, argument order), then has_header, then shape, then reml.
 - **Likelihood** (`mixedlm-likelihood-math.ts`): statsmodels' `loglike` formula with the scale profiled out and β at its generalised least squares estimate. Each group's V = I + ZΨZᵀ is inverted directly.
 - **Curvature** (`mixedlm-curvature-math.ts`): the gradient and Hessian over Ψ's entries, and the full Hessian over (β, Ψ).
   - Fixed-effect standard errors are √diag((−H)⁻¹). The covariance entries' standard errors are √(scale · diag((−H)⁻¹)), as statsmodels' summary computes them.
