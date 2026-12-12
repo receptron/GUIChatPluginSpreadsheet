@@ -10,7 +10,7 @@ import { answeredRequests, changingCellProblem, fullName, requestsNote, sameCell
 import { allCellsOf, constraintsOf, type ConstraintRow, type LocatedConstraints } from "./solveCellsRead";
 import { sizeOf, solveProblem, type SidedValues, type SolveLimits, type SolveFound, type SolveProblem, type SolveResult } from "./solver/solveProblem";
 import type { SolveGoal } from "./solver/solveGoal";
-import { BRANCH_NODES } from "./solver/branchAndBound";
+import { BRANCH_NODES } from "../engine/functions/branch-and-bound-math";
 import { sensitivityText, type RowAtOptimum } from "./solveSensitivityText";
 import type { SpreadsheetSheet } from "./types";
 

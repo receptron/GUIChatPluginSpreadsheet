@@ -1,0 +1,3719 @@
+{
+  "pandas": "3.1.2",
+  "seed": 1673,
+  "cases": [
+    {
+      "text": " \t  　007   \n           \n",
+      "fwf": {},
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "",
+      "fwf": {
+        "widths": [3, 3, 2, 7]
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "   DéBobTRU\tN/\r\n",
+      "fwf": {
+        "widths": [3, 3, 5, 2]
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": "#",
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "Bob12 00東京  \r\n\r\n        東京  \r\nN/Ax  00DéN/\r\n#c   B😀 a東京 \r\n     \r\nDé12.Nx    \r\n      東京x y\t\r\n",
+      "fwf": {},
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [["東京"], ["N/Ax  00DéN/"], ["Dé12.Nx"], ["東京x y"]]
+    },
+    {
+      "text": "  \n  \nN/\n",
+      "fwf": {
+        "widths": [1]
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [["N"]]
+    },
+    {
+      "text": "\t　     x-3   東京B\r\nBob     \ta   a00\r\n     \r\n             TRU\r\n\r\nDé　     #c　  x y\r\n                \r\naa     \t12.50Dé \r\n",
+      "fwf": {},
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["　", "x-3   東京B"],
+        ["Bob", "a   a00"],
+        ["", "TRU"],
+        ["Dé　", "#c　  x y"],
+        ["aa", "12.50Dé"]
+      ]
+    },
+    {
+      "text": "D007Bo\nB     \n😀     \n  007\t\n     \n   007\n\tx yTR\nx-3Dé \n# #c東京\n",
+      "fwf": {
+        "colspecs": [
+          [2, 4],
+          [2, 5]
+        ]
+      },
+      "skipRows": 2,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": [
+        ["00", "007"],
+        ["0", "00"],
+        ["y", "yT"]
+      ]
+    },
+    {
+      "text": "\nx N/",
+      "fwf": {
+        "widths": [3, 3]
+      },
+      "skipRows": 0,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": []
+    },
+    {
+      "text": "x y      a\r\n",
+      "fwf": {
+        "colspecs": [
+          [6, 9],
+          [5, 6],
+          [10, 16],
+          [9, 10]
+        ]
+      },
+      "skipRows": 1,
+      "skipFooter": 2,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "    😀#c\r\n",
+      "fwf": {
+        "widths": [8]
+      },
+      "skipRows": 2,
+      "skipFooter": 1,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "TRUE 00  \n   \n\n    　Dé   x y\t \n     00Dé      \n007\t \nBob-3  12.50 😀-\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 2
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "00#c\nBo  \n  Bo\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 5
+      },
+      "skipRows": 1,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": [["Bo"]]
+    },
+    {
+      "text": " \n",
+      "fwf": {
+        "widths": [2]
+      },
+      "skipRows": 0,
+      "skipFooter": 1,
+      "comment": "#",
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "",
+      "fwf": {
+        "widths": [3, 4, 4]
+      },
+      "skipRows": 1,
+      "skipFooter": 1,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "   \n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 1
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "東京  \r\n    \r\n-3　 ",
+      "fwf": {
+        "colspecs": [
+          [1, 8],
+          [4, 11],
+          [1, 6],
+          [1, 8]
+        ]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["京", "", "京", "京"],
+        ["3　", "", "3　", "3　"]
+      ]
+    },
+    {
+      "text": "😀       DéDé東京\n-3  N/A DéBob#\n   😀-3TR\t     \nTRUE007--3N/A \n",
+      "fwf": {},
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["😀       DéDé東京"], ["-3  N/A DéBob#"], ["😀-3TR"], ["TRUE007--3N/A"]]
+    },
+    {
+      "text": "\n 12.50\n      \n#     \nTRUE  \n",
+      "fwf": {
+        "widths": [5]
+      },
+      "skipRows": 0,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": [["12.5"], ["#"]]
+    },
+    {
+      "text": "     x東京東京 \r\n     -     \r\n007東京B#    \r\n東京   D#cx y\r\n東京         \r\n     a#    \r\n",
+      "fwf": {
+        "colspecs": [
+          [8, 9],
+          [11, 13],
+          [8, 11],
+          [5, null]
+        ]
+      },
+      "skipRows": 0,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": [
+        ["東", "", "東京", "x東京東京"],
+        ["", "", "", "-"],
+        ["", "", "", "B#"],
+        ["x", "", "x y", "D#cx y"]
+      ]
+    },
+    {
+      "text": "    x ya   #    \n   \n",
+      "fwf": {},
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["x", "ya", "#"]]
+    },
+    {
+      "text": "\n           -3x y   ##\n      #     　x yDé a \n",
+      "fwf": {
+        "widths": [8, 5, 7, 2]
+      },
+      "skipRows": 2,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": []
+    },
+    {
+      "text": "  Déx y\r\n        -3\r\nx y 😀x yDé\r\nx y \r\n",
+      "fwf": {
+        "widths": [4, 5, 2]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [
+        ["", "-", "3"],
+        ["x y", "😀x yD", "é"],
+        ["x y", "", ""]
+      ]
+    },
+    {
+      "text": "N/-3\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 4
+      },
+      "skipRows": 2,
+      "skipFooter": 1,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "N/ABoN/A 東京 \nx y\t 12.5   \nDéDDéx y 😀  \n   aT    aa \n\n    \n",
+      "fwf": {},
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [["N/ABoN/A 東京"], ["x y\t 12.5"], ["DéDDéx y 😀"], ["aT    aa"]]
+    },
+    {
+      "text": "\r\n   #\r\n   a\r\n#12 \r\na  1\r\n     \r\n    \r\n\t東京 \r\n\r\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 5
+      },
+      "skipRows": 2,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": [["a"], ["#12"], ["a  1"]]
+    },
+    {
+      "text": "\n    \t#ca      東京x y\n007TR    \nx yDé        　12.50\n\n     \t東     　\tBob  \nDé😀   #            \n\nDé12.  N/A#c       \n",
+      "fwf": {
+        "colspecs": [
+          [3, 4],
+          [11, 15]
+        ]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["", "東"],
+        ["T", ""],
+        ["D", "　1"],
+        ["", "　\tB"],
+        ["2", "c"]
+      ]
+    },
+    {
+      "text": "B      \n\nT00712.500\n😀       -\nDaa     D0",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 4
+      },
+      "skipRows": 2,
+      "skipFooter": 2,
+      "comment": "#",
+      "rows": [["T00712.500"]]
+    },
+    {
+      "text": "x y  \r\n   Bo\r\nx y#c\r\n\r\n   #c\r\n#c   \r\n##   \r\n#cx  \r\n東京😀#c",
+      "fwf": {
+        "widths": [3, 2]
+      },
+      "skipRows": 0,
+      "skipFooter": 2,
+      "comment": "#",
+      "rows": [
+        ["x y", ""],
+        ["", "Bo"],
+        ["x y", ""]
+      ]
+    },
+    {
+      "text": "TR\r\n  \t\r\n  😀\r\nTRU\r\n# \r\n \r\n     \r\n   \r\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 4
+      },
+      "skipRows": 2,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": [["😀"], ["TRU"], ["#"]]
+    },
+    {
+      "text": "  BobD\r\n    　😀\r\nN/A  B\r\n     　\r\nBobTR \r\n\r\n     　\r\n     0\r\n     B\r\n",
+      "fwf": {
+        "colspecs": [[1, 3]]
+      },
+      "skipRows": 0,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": [["B"], ["/A"], ["ob"]]
+    },
+    {
+      "text": "#cx y\n😀007 \n  \t東京\nTRUEN\n",
+      "fwf": {
+        "widths": [5]
+      },
+      "skipRows": 2,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": []
+    },
+    {
+      "text": "",
+      "fwf": {
+        "widths": [6, 2]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "   \r\n#c     -3a\r\n\t   #東京   \r\n",
+      "fwf": {},
+      "skipRows": 0,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": [["#c", "-3a"]]
+    },
+    {
+      "text": "",
+      "fwf": {
+        "widths": [1, 6]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": "#",
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "  　TRU\n\t     \n  #   \nBoDéx \n00  Dé\n\t   東京\n　 007 ",
+      "fwf": {
+        "colspecs": [
+          [0, 6],
+          [2, 7],
+          [4, 5],
+          [6, 9]
+        ]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [
+        ["　TRU", "　TRU", "R", ""],
+        ["BoDéx", "Déx", "x", ""],
+        ["00  Dé", "Dé", "D", ""],
+        ["東京", "東京", "東", ""],
+        ["　 007", "007", "7", ""]
+      ]
+    },
+    {
+      "text": "   -3東京#-3#  \n　    \tDé     \n\n",
+      "fwf": {
+        "colspecs": [
+          [7, 14],
+          [12, 15],
+          [3, 5],
+          [8, 11]
+        ]
+      },
+      "skipRows": 0,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": [
+        ["#-3#", "", "-3", "-3#"],
+        ["é", "", "", ""]
+      ]
+    },
+    {
+      "text": "     \r\n007  -3\r\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 4
+      },
+      "skipRows": 1,
+      "skipFooter": 2,
+      "comment": "#",
+      "rows": []
+    },
+    {
+      "text": "# Dé  😀\t \r\n\r\nB-Bob#   \r\n #😀     \r\n\r\n  x y0N\r\n-B   aBob\r\n     \r\n",
+      "fwf": {
+        "colspecs": [
+          [7, 12],
+          [8, 11],
+          [5, 7],
+          [6, 13]
+        ]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [
+        ["", "", "0N", "N"],
+        ["ob", "b", "aB", "Bob"]
+      ]
+    },
+    {
+      "text": "　TRUEBob   \r\n\r\n           \r\n     a     \r\nx y        \r\n　#c  #007  \r\n         Dé\r\n",
+      "fwf": {
+        "widths": [6, 7]
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [
+        ["a", ""],
+        ["x y", ""],
+        ["", "Dé"]
+      ]
+    },
+    {
+      "text": "    DéTR\n  \naDé   x \n",
+      "fwf": {
+        "colspecs": [
+          [3, 4],
+          [5, 8],
+          [5, 11],
+          [5, null]
+        ]
+      },
+      "skipRows": 2,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": []
+    },
+    {
+      "text": "",
+      "fwf": {
+        "widths": [4]
+      },
+      "skipRows": 2,
+      "skipFooter": 2,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "BobD\tN/\n 😀　    \nN/A N/A\nN/A Bob\n    TRU\n",
+      "fwf": {
+        "widths": [2, 2, 4]
+      },
+      "skipRows": 2,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": [
+        ["N/", "A", "N/A"],
+        ["N/", "A", "Bob"]
+      ]
+    },
+    {
+      "text": "    #      \nTRUE       \n12.5    東京\t\nx y-       \naDé       \n    東京     \n    a12.50 \n   😀       \n\n",
+      "fwf": {
+        "colspecs": [
+          [2, 4],
+          [11, 12],
+          [11, 18]
+        ]
+      },
+      "skipRows": 2,
+      "skipFooter": 1,
+      "comment": "#",
+      "rows": [
+        [".5", "", ""],
+        ["y-", "", ""],
+        ["é", "", ""],
+        ["😀", "", ""]
+      ]
+    },
+    {
+      "text": " Dé😀    ",
+      "fwf": {
+        "widths": [2, 5]
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "  Bob東京12.50      \t     \n     #c     Dé007  007  \n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 5
+      },
+      "skipRows": 2,
+      "skipFooter": 2,
+      "comment": "#",
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "\n     a TRUEN/A\n  a東京x     007\n          \t   \n     \nx y  TR  \n  x y\t東東京  東京 \nBob　   N/A　TRU\n     😀x    東京T\n",
+      "fwf": {
+        "widths": [6, 1, 4, 3]
+      },
+      "skipRows": 0,
+      "skipFooter": 2,
+      "comment": "#",
+      "rows": [
+        ["a", "", "TRUE", "N/A"],
+        ["a東京x", "", "", "007"],
+        ["x y  T", "R", "", ""],
+        ["x y", "東", "東京", "東京"]
+      ]
+    },
+    {
+      "text": "#c      -3        \r\n                  \r\n               DéD\r\n\r\n",
+      "fwf": {
+        "colspecs": [
+          [5, 9],
+          [10, 18]
+        ]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["", "DéD"]]
+    },
+    {
+      "text": "          \r\n     東京   \r\n          \r\n          \r\n          \r\n TRUE     \r\n\t    \t    \r\n",
+      "fwf": {
+        "colspecs": [
+          [6, 10],
+          [5, 11],
+          [5, null],
+          [9, 14]
+        ]
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "",
+      "fwf": {
+        "widths": [4, 4, 6]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": "#",
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "Bob😀東京Bob \r\n　\t            #東京   Dé　\r\n",
+      "fwf": {},
+      "skipRows": 0,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": [["Bob😀東京Bob", "", ""]]
+    },
+    {
+      "text": "     a　B#007    😀#c\r\n007東京 DéBob😀      😀\r\n      #cx y        \r\n007     Bob    N/Aa\r\n\r\n",
+      "fwf": {
+        "widths": [5, 2, 5, 8]
+      },
+      "skipRows": 2,
+      "skipFooter": 1,
+      "comment": "#",
+      "rows": [["007", "", "Bob", "N/Aa"]]
+    },
+    {
+      "text": "Bob    #       東京-\n       #  N/A     \n",
+      "fwf": {
+        "widths": [8, 2, 8, 1]
+      },
+      "skipRows": 1,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": []
+    },
+    {
+      "text": "東京                        \r\n                   x y#   \r\nx y😀        12.50  N/A    \r\n  \r\n         ##c  #c007Dé     ",
+      "fwf": {
+        "widths": [5, 7, 8, 8]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [
+        ["", "", "x", "y"],
+        ["x y😀", "", "12.50  N", "/A"]
+      ]
+    },
+    {
+      "text": "\r\n-3#     \r\n\t😀      \r\n\r\n    \r\n\tDé     \r\n007😀-3  \r\n   Dé東京 ",
+      "fwf": {
+        "colspecs": [
+          [6, null],
+          [6, 9]
+        ]
+      },
+      "skipRows": 0,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": []
+    },
+    {
+      "text": "",
+      "fwf": {
+        "colspecs": [[7, 15]]
+      },
+      "skipRows": 1,
+      "skipFooter": 2,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "",
+      "fwf": {
+        "colspecs": [
+          [3, 10],
+          [4, 8]
+        ]
+      },
+      "skipRows": 1,
+      "skipFooter": 1,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "007x      \t      \r\n#\t   😀        x y\r\n",
+      "fwf": {
+        "colspecs": [
+          [16, 24],
+          [1, 3]
+        ]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [["y", ""]]
+    },
+    {
+      "text": "BobB  \r\n",
+      "fwf": {},
+      "skipRows": 0,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": []
+    },
+    {
+      "text": "\n    \n    \n    \n    \n東京  \n   \t\n",
+      "fwf": {},
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [["東京"]]
+    },
+    {
+      "text": "",
+      "fwf": {
+        "widths": [2, 6, 3, 6]
+      },
+      "skipRows": 1,
+      "skipFooter": 1,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "    x\r\n  \r\n\r\n\r\n      \r\n    　\r\n\r\n     \r\n",
+      "fwf": {
+        "widths": [4, 2]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [["", "x"]]
+    },
+    {
+      "text": "　     \r\nN/A\r\n 12.50#",
+      "fwf": {
+        "widths": [7]
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["12.50#"]]
+    },
+    {
+      "text": "",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 1
+      },
+      "skipRows": 0,
+      "skipFooter": 2,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "\r\nBob\r\n   \t-3Bob    Bob#N\r\n#cBob #c 　東京    1\r\n         x y    東京\r\n",
+      "fwf": {
+        "colspecs": [[12, 19]]
+      },
+      "skipRows": 2,
+      "skipFooter": 2,
+      "comment": "#",
+      "rows": [["Bob"]]
+    },
+    {
+      "text": "     東京東京N12.       \n\n-3東京      x yN/A    \n\t-3       x y       \n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 5
+      },
+      "skipRows": 0,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": [
+        ["", "東京東京N12."],
+        ["-3東京", "x yN/A"]
+      ]
+    },
+    {
+      "text": " Dé#😀\r\n007😀 \r\n007  \r\n東京  \r\n007#c\r\n",
+      "fwf": {
+        "colspecs": [[1, 7]]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["Dé#😀"], ["07😀"], ["07"], ["京"], ["07#c"]]
+    },
+    {
+      "text": "#\r\n#\r\n",
+      "fwf": {
+        "widths": [1]
+      },
+      "skipRows": 2,
+      "skipFooter": 1,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "\n     N/\t#     0\n",
+      "fwf": {
+        "widths": [5, 1, 8, 2]
+      },
+      "skipRows": 2,
+      "skipFooter": 2,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "                   \n       😀😀   #      \n12.50#c    #     \n    😀#c12.50       \n#c       #c😀 007007\n      \t            \n#c        　a #12.50\n\t東京      😀-3       \n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 2
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [["12.50"], ["😀"], ["東京"]]
+    },
+    {
+      "text": "",
+      "fwf": {
+        "widths": [2, 1, 1, 1]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": "#",
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "    a東京    東京a   -3\r\n-3  Bob    007   TR\r\n#x y　      #c    　x\r\n      \r\n#c-3       N/Ax yDé\r\nx y#\t            \t1\r\n",
+      "fwf": {
+        "widths": [5, 6, 6, 2]
+      },
+      "skipRows": 0,
+      "skipFooter": 2,
+      "comment": "#",
+      "rows": [
+        ["a", "東京", "東京a", "-3"],
+        ["-3  B", "ob", "007", "TR"]
+      ]
+    },
+    {
+      "text": "12.5\t#c   \nx y       \n   #-312.5\n        　a\n     \n Dé#Bob   \n  \n   😀BobBob\n    N/A   \n",
+      "fwf": {
+        "widths": [5, 5]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": "#",
+      "error": "ParserError",
+      "rows": []
+    },
+    {
+      "text": "  \r\nx y   Bob😀        \r\naa        Dé-3#c  \r\na東京             #c\r\n東京#               \r\n",
+      "fwf": {
+        "widths": [7, 6, 7]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["x y   B", "ob😀", ""],
+        ["aa", "Dé-", "3#c"],
+        ["a東京", "", "#c"],
+        ["東京#", "", ""]
+      ]
+    },
+    {
+      "text": "",
+      "fwf": {
+        "colspecs": [
+          [0, 4],
+          [5, 11]
+        ]
+      },
+      "skipRows": 0,
+      "skipFooter": 2,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "#    \n    -3Dé\n Dé     \nT       \n  N/AN/A\n",
+      "fwf": {
+        "widths": [1, 8]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["", "-3Dé"],
+        ["", "Dé"],
+        ["T", ""],
+        ["", "N/AN/A"]
+      ]
+    },
+    {
+      "text": "     \r\n     \r\n-3   \r\n     \r\n     \r\n ",
+      "fwf": {},
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [["-3"]]
+    },
+    {
+      "text": "",
+      "fwf": {
+        "widths": [1, 8]
+      },
+      "skipRows": 0,
+      "skipFooter": 1,
+      "comment": "#",
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "     　#東京 \r\nTRUETR    \r\nTRUE12a   \r\n \r\n\r\n          \r\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 3
+      },
+      "skipRows": 0,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": [["　#東京"], ["TRUETR"], ["TRUE12a"]]
+    },
+    {
+      "text": "TRUEx yD\n    TRUE\n",
+      "fwf": {
+        "colspecs": [
+          [3, 7],
+          [3, 10]
+        ]
+      },
+      "skipRows": 0,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": [["Ex y", "Ex yD"]]
+    },
+    {
+      "text": "12.5#c           \n   　a　 \n      \n    TRUEDé       \n    007-3        \n  \n          Bob12.5\nBoba　　    x y    ",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 4
+      },
+      "skipRows": 1,
+      "skipFooter": 2,
+      "comment": "#",
+      "rows": [["　a　"], ["TRUEDé"], ["007-3"]]
+    },
+    {
+      "text": "##c       \n      x yN\n#ca \nDé007     \n",
+      "fwf": {
+        "colspecs": [
+          [0, 7],
+          [0, 5],
+          [10, 15]
+        ]
+      },
+      "skipRows": 1,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": [
+        ["x", "", ""],
+        ["#ca", "#ca", ""]
+      ]
+    },
+    {
+      "text": "",
+      "fwf": {
+        "colspecs": [[5, 7]]
+      },
+      "skipRows": 0,
+      "skipFooter": 2,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "-3Dé   N/A       x\n東京007  x y　      a\n    007TRUE#c     \nBobx y    #東京     \n007😀             B\n\t#     12.50😀😀　  \t\n      #      -3   \nx y          TRUED\n  \n",
+      "fwf": {
+        "widths": [7, 5, 5, 2]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [
+        ["東京007", "x y　", "", "a"],
+        ["007", "TRUE", "", ""],
+        ["Bobx y", "", "", ""],
+        ["007😀", "", "", "B"],
+        ["x y", "", "TRUE", "D"]
+      ]
+    },
+    {
+      "text": "#      #0\r\n         \r\na  Dé007x\r\n 東京     \r\n",
+      "fwf": {
+        "colspecs": [
+          [9, 15],
+          [0, 8],
+          [7, null],
+          [8, 11]
+        ]
+      },
+      "skipRows": 1,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": [["", "a  Dé007", "7x", "x"]]
+    },
+    {
+      "text": "  東京",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 4
+      },
+      "skipRows": 0,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": []
+    },
+    {
+      "text": "       N/Ax y1\r\n😀東京          \t\r\nN/ATRUE       \r\n             B\r\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 4
+      },
+      "skipRows": 2,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": [["N/ATRUE", ""]]
+    },
+    {
+      "text": "  \r\n\r\n",
+      "fwf": {
+        "colspecs": [
+          [2, 10],
+          [1, 5]
+        ]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "007       12      \r\n\t-3##       Bob12.\r\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 5
+      },
+      "skipRows": 0,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": []
+    },
+    {
+      "text": "",
+      "fwf": {
+        "colspecs": [
+          [1, null],
+          [2, 7]
+        ]
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "\t\t  aTRUE\n   007#  \nBob東京    \n   a#c   \n   x y   \n#00      \n",
+      "fwf": {
+        "colspecs": [
+          [5, 8],
+          [1, 9],
+          [9, 14]
+        ]
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["", "ob東京", ""],
+        ["c", "a#c", ""],
+        ["y", "x y", ""],
+        ["", "00", ""]
+      ]
+    },
+    {
+      "text": "   \n",
+      "fwf": {
+        "widths": [5]
+      },
+      "skipRows": 2,
+      "skipFooter": 1,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "x y    TRUE\n          a東京\n   \n#      東京　   \n   \n  \n",
+      "fwf": {
+        "widths": [8, 7]
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": "#",
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "    \n#cT x yB \n   😀     \n",
+      "fwf": {},
+      "skipRows": 2,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": []
+    },
+    {
+      "text": "a     BoN/Ax y\nDé      　12.50",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 5
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [
+        ["a", "BoN/Ax y"],
+        ["Dé", "　12.50"]
+      ]
+    },
+    {
+      "text": "-3#c#cTRUEDé\n\nTR# 007   #c\n　a😀x     a東京\n  12東京    😀 \n  \t #     x \nx           \n#caT        \n",
+      "fwf": {
+        "widths": [2, 3, 7, 1]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["-3", "#c#", "cTRUEDé", ""],
+        ["TR", "# 0", "07   #c", ""],
+        ["　a", "😀x", "a東京", ""],
+        ["", "12東", "京    😀", ""],
+        ["", "#", "x", ""],
+        ["x", "", "", ""],
+        ["#c", "aT", "", ""]
+      ]
+    },
+    {
+      "text": "#\r\n\r\nD",
+      "fwf": {},
+      "skipRows": 0,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": [["#"]]
+    },
+    {
+      "text": "a    \n     \n",
+      "fwf": {
+        "colspecs": [
+          [5, 9],
+          [0, 2]
+        ]
+      },
+      "skipRows": 0,
+      "skipFooter": 2,
+      "comment": "#",
+      "rows": []
+    },
+    {
+      "text": "\r\n    \t東京TR\r\n😀007 　   \r\nx yN　aBDé\r\n    -DéDé\r\n\r\nax y x   \r\nTR\r\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 2
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["", "東京TR"],
+        ["😀007", "　"],
+        ["x yN", "aBDé"],
+        ["", "DéDé"],
+        ["ax y", "x"],
+        ["TR", ""]
+      ]
+    },
+    {
+      "text": "　#c                \n TRUE　     😀Bob    \n",
+      "fwf": {},
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["TRUE　", "😀Bob"]]
+    },
+    {
+      "text": "",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 1
+      },
+      "skipRows": 1,
+      "skipFooter": 2,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "12.50 -3x y\t#c   \t\nDé007東京#c    TRUET\n     007　  x y東京 😀\n\n     \n   Dé　12.50    #cN\nx y              D\n   a😀x y        😀a\n     Dé    N/A   x\n",
+      "fwf": {},
+      "skipRows": 0,
+      "skipFooter": 1,
+      "comment": "#",
+      "rows": [["12.50 -3x y\t"], ["Dé007東京"], ["007　  x y東京 😀"], ["Dé　12.50    "], ["x y              D"], ["a😀x y        😀a"]]
+    },
+    {
+      "text": "",
+      "fwf": {
+        "widths": [3]
+      },
+      "skipRows": 2,
+      "skipFooter": 1,
+      "comment": "#",
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "",
+      "fwf": {
+        "widths": [5]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": "#",
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "　      東      \n東京Dé    007#c \n  \n      #0      \n       東Bob007\n\n😀#    \n      aB    東京\n    x y東東京#c  \n",
+      "fwf": {
+        "colspecs": [
+          [12, 20],
+          [10, 14],
+          [10, 15],
+          [9, null]
+        ]
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["07", "b007", "b007", "ob007"],
+        ["東京", "東京", "東京", "東京"],
+        ["", "#c", "#c", "京#c"]
+      ]
+    },
+    {
+      "text": "a      x y \n           \n           \n       x y \n           \n           \na      東京  \n       Dé  \n-3     東京# \n",
+      "fwf": {
+        "widths": [6, 5]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["", "x y"],
+        ["a", "東京"],
+        ["", "Dé"],
+        ["-3", "東京#"]
+      ]
+    },
+    {
+      "text": "                 \r\n　         N/A12.5\r\n 12.50    Dé#    \r\n      \t#c        \r\n      12.5       \r\n      Bob😀      #\r\n",
+      "fwf": {},
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["　         N/A12.5"], ["12.50    Dé#"], ["#c"], ["12.5"], ["Bob😀      #"]]
+    },
+    {
+      "text": "東京       #c    \r\n  \r\n12.50東京a   a\t  \r\n       x BoDé\r\nN/A#c    東京    \r\n",
+      "fwf": {
+        "widths": [7, 2, 1, 5]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["東京", "", "#", "c"],
+        ["12.50東京", "a", "", "a"],
+        ["", "x", "B", "oDé"],
+        ["N/A#c", "", "東", "京"]
+      ]
+    },
+    {
+      "text": "a00\n\t00\nT\n   \n　00\n#c \n  \na00\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 2
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [["00"], ["T"], ["　00"], ["a00"]]
+    },
+    {
+      "text": "\r\n",
+      "fwf": {
+        "widths": [7, 7, 2]
+      },
+      "skipRows": 2,
+      "skipFooter": 2,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "    \n\t\n0\n",
+      "fwf": {},
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["0"]]
+    },
+    {
+      "text": "             \r\n       \t12.50\r\n007Dé\r\n      #007N/A\r\n      　Dé    \r\n             \r\n東京#c   N/A   \r\n             ",
+      "fwf": {},
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["007Dé", ""],
+        ["", "#007N/A"],
+        ["", "　Dé"],
+        ["東京#c", "N/A"]
+      ]
+    },
+    {
+      "text": "#-",
+      "fwf": {
+        "colspecs": [[1, 2]]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["-"]]
+    },
+    {
+      "text": "   😀\r\n\r\na   \r\n    \r\n    \r\n-3 \r\nTRUE\r\n",
+      "fwf": {
+        "colspecs": [[3, null]]
+      },
+      "skipRows": 0,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": [["😀"]]
+    },
+    {
+      "text": "  Bo \r\nN/N/     12.50 \r\n",
+      "fwf": {
+        "colspecs": [[9, null]]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [["12.50"]]
+    },
+    {
+      "text": "TRUEN/-3 \r\n      東京a東京Dé  \r\n      \t00Dé    \r\n   x y #cTRUEN/\r\n12.50😀         \r\n#     B\r\n",
+      "fwf": {
+        "widths": [5, 3, 7]
+      },
+      "skipRows": 2,
+      "skipFooter": 2,
+      "comment": "#",
+      "rows": [
+        ["", "0", "0Dé"],
+        ["x", "y ", ""]
+      ]
+    },
+    {
+      "text": "     \n12.50\n     \n     \nBob  \n-3N/A",
+      "fwf": {
+        "colspecs": [[2, 9]]
+      },
+      "skipRows": 2,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": []
+    },
+    {
+      "text": "  \r\n😀-3 12\r\n-3  TR\r\n",
+      "fwf": {},
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["😀-3", "12"],
+        ["-3", "TR"]
+      ]
+    },
+    {
+      "text": "  a     TRU  \r\n\t1   N/A   #c\r\n aN/A#   Dé  \r\n-3   N/AN/ATR\r\n-312.50    ##\r\n12#c12.5😀BoN/\r\n \t   \r\n\r\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 5
+      },
+      "skipRows": 2,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": [["aN/A#   Dé"], ["-3   N/AN/ATR"], ["-312.50    ##"], ["12#c12.5😀BoN/"]]
+    },
+    {
+      "text": "TR  12.    😀\nN/\tD😀  😀    ",
+      "fwf": {
+        "colspecs": [[12, 20]]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "  \r\n\r\nx \r\n  \r\n    \r\nBo\r\n  \r\nx \r\n00\r\n",
+      "fwf": {
+        "colspecs": [[2, 5]]
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "007x y\n",
+      "fwf": {
+        "colspecs": [[3, 10]]
+      },
+      "skipRows": 2,
+      "skipFooter": 2,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "        \t \n   \t   a  \n",
+      "fwf": {
+        "widths": [3, 4, 3]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["", "", "a"]]
+    },
+    {
+      "text": " -3\t    #",
+      "fwf": {
+        "widths": [2, 5, 1]
+      },
+      "skipRows": 0,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": []
+    },
+    {
+      "text": "\n",
+      "fwf": {
+        "widths": [5, 1, 1, 2]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": "#",
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "\n  　東京  　\nN/東京Dé   a\n東京     　-3\n  \nax12.5012.\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 1
+      },
+      "skipRows": 1,
+      "skipFooter": 1,
+      "comment": "#",
+      "rows": [
+        ["　東京", "　"],
+        ["東京D", ""]
+      ]
+    },
+    {
+      "text": "\r\n 　😀x yDé        B\r\n   12.50  a12.50B\r\n Dé     Dé-3    東\r\n#c        -3TRUEN\r\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 5
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["　😀x yDé        B"], ["12.50  a12.50B"], ["Dé     Dé-3    東"], ["#c        -3TRUEN"]]
+    },
+    {
+      "text": "-3          \n   \n       Bob  \n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 5
+      },
+      "skipRows": 2,
+      "skipFooter": 2,
+      "comment": "#",
+      "rows": []
+    },
+    {
+      "text": "aDéTRDé東京     \r\n007#B          　\r\nBobDé       12.5\r\nTRUx Bob#c  #Bob\r\n\r\na-3 　       aTRU\r\n",
+      "fwf": {
+        "widths": [3, 3, 7, 5]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["007", "#B", "", "　"],
+        ["Bob", "Dé", "1", "2.5"],
+        ["TRU", "x B", "ob#c  #", "Bob"],
+        ["a-3", "　", "a", "TRU"]
+      ]
+    },
+    {
+      "text": "#\n東\n\t\nT\n　\n#\n😀\nT\n \n",
+      "fwf": {
+        "colspecs": [
+          [0, 8],
+          [0, 5]
+        ]
+      },
+      "skipRows": 0,
+      "skipFooter": 2,
+      "comment": "#",
+      "rows": [
+        ["東", "東"],
+        ["T", "T"],
+        ["😀", "😀"]
+      ]
+    },
+    {
+      "text": "N\n-\n \n \n\n#\n      \n \n",
+      "fwf": {},
+      "skipRows": 0,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": [["N"], ["-"], ["#"]]
+    },
+    {
+      "text": "x y　　12007#\r\n   \t #c  \t#\r\n\r\n12.5　#c    \r\n    x y   D\r\n N/A   a  0\r\n       Bobx",
+      "fwf": {},
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["x y　　12007#"], ["#c  \t#"], ["12.5　#c"], ["x y   D"], ["N/A   a  0"], ["Bobx"]]
+    },
+    {
+      "text": "a😀#TR\r\n -3  \r\n#  😀N\r\n   Dé\r\n  \r\nT    \r\n-    \r\n",
+      "fwf": {
+        "colspecs": [
+          [5, null],
+          [1, 4]
+        ]
+      },
+      "skipRows": 2,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": [
+        ["", "😀"],
+        ["", "D"]
+      ]
+    },
+    {
+      "text": "       \r\n",
+      "fwf": {
+        "widths": [7]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "N   \r\n　12.50TRUE  \r\n　12.50 007#c\r\n#     Dé    \r\nD     東京Bob \r\n1       東京Dé\r\n　Bob        \r\n",
+      "fwf": {
+        "colspecs": [
+          [9, 11],
+          [2, null],
+          [2, 10],
+          [10, null]
+        ]
+      },
+      "skipRows": 2,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": [
+        ["7#", "2.50 007#c", "2.50 007", "#c"],
+        ["", "Dé", "Dé", ""],
+        ["ob", "東京Bob", "東京Bo", "b"]
+      ]
+    },
+    {
+      "text": " #TRUE  \r\n12.50#00\r\n\r\nax y  N/\r\nx y12.  \r\na\t      \r\n     \r\n",
+      "fwf": {
+        "colspecs": [
+          [6, 14],
+          [7, 8]
+        ]
+      },
+      "skipRows": 0,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": [
+        ["00", "0"],
+        ["N/", "/"]
+      ]
+    },
+    {
+      "text": "\nx -3　",
+      "fwf": {},
+      "skipRows": 1,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": []
+    },
+    {
+      "text": "0\r\n\t\r\n \r\n \r\nT\r\n",
+      "fwf": {
+        "colspecs": [[1, 2]]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": "#",
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "N/Ax \r\n     \r\n",
+      "fwf": {},
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "\r\n-3# x yTRU aBob \r\n  Dé N/A東京 a    \r\n\r\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 5
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [["Dé", "N/A東京", "a"]]
+    },
+    {
+      "text": "12.50  #\t#\r\n  \tTRUE 😀a     \r\n              😀\r\n      \tD#cBob  \r\n\r\n       a　　     \r\n       東x y    \r\n",
+      "fwf": {
+        "widths": [8, 1, 6]
+      },
+      "skipRows": 0,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": [
+        ["12.50  #", "", "#"],
+        ["TRUE", "😀", "a"],
+        ["", "", "😀"],
+        ["D", "#", "cBob"],
+        ["a", "　", "　"]
+      ]
+    },
+    {
+      "text": "12.007 \r\n   \r\n\tTR#   \r\n   x ya\r\n\r\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 4
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": "#",
+      "error": "ParserError",
+      "rows": []
+    },
+    {
+      "text": "         \n12.50　      東東\n12.50 \naa         ax \nTRUE        \t \n",
+      "fwf": {
+        "widths": [6, 8, 2, 1]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [
+        ["12.50　", "東東", "", ""],
+        ["12.50", "", "", ""],
+        ["aa", "ax", "", ""],
+        ["TRUE", "", "", ""]
+      ]
+    },
+    {
+      "text": "    #c    a    \n😀😀        Boba \nx y0TRUE  DéBob\n-3  -3    -3a  \n    007#c TRUEa\n　   TRUEDéa    \nDé  Bob        \n #\n",
+      "fwf": {
+        "colspecs": [
+          [6, 13],
+          [6, 9],
+          [11, 19]
+        ]
+      },
+      "skipRows": 0,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": [
+        ["a", "", ""],
+        ["Bob", "", "oba"],
+        ["UE  DéB", "UE", "éBob"],
+        ["-3a", "", "3a"],
+        ["7#c TRU", "7#c", "RUEa"],
+        ["UEDéa", "UED", ""],
+        ["b", "b", ""]
+      ]
+    },
+    {
+      "text": " ",
+      "fwf": {
+        "widths": [3, 5, 4, 4]
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "#cBob#c00712\n  007TR東京-00\n  -3   12.  \n",
+      "fwf": {},
+      "skipRows": 2,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": []
+    },
+    {
+      "text": "#c😀   N\r\n#Dé  T \r\nTRUE東# \r\n     #\t\r\n  x y　1\r\n-3BobDa\r\n　Dé  a \r\n       \r\n　    T#\r\n",
+      "fwf": {
+        "widths": [4, 2, 2]
+      },
+      "skipRows": 1,
+      "skipFooter": 1,
+      "comment": "#",
+      "error": "ParserError",
+      "rows": []
+    },
+    {
+      "text": "\n   😀       \n#c   　     \n",
+      "fwf": {
+        "colspecs": [
+          [3, 8],
+          [7, 11]
+        ]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["😀", ""]]
+    },
+    {
+      "text": "\tN/A\n    \nTRUE\na12.\n\n    \n    \n",
+      "fwf": {
+        "colspecs": [
+          [1, null],
+          [0, 7],
+          [4, 5]
+        ]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [
+        ["N/A", "N/A", ""],
+        ["RUE", "TRUE", ""],
+        ["12.", "a12.", ""]
+      ]
+    },
+    {
+      "text": "#c          \r\n",
+      "fwf": {
+        "widths": [5, 6]
+      },
+      "skipRows": 1,
+      "skipFooter": 2,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "   N/A       \n             \n12.501    Bob\n             \n\t            \n😀Dé   Bob#c  \n\n      DéBob  \n",
+      "fwf": {
+        "colspecs": [
+          [1, 4],
+          [12, null]
+        ]
+      },
+      "skipRows": 0,
+      "skipFooter": 2,
+      "comment": "#",
+      "rows": [
+        ["N", ""],
+        ["2.5", "b"],
+        ["Dé", ""]
+      ]
+    },
+    {
+      "text": "Bob \n   a\n    \n    \n    \n\n",
+      "fwf": {
+        "widths": [4]
+      },
+      "skipRows": 0,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": [["Bob"], ["a"]]
+    },
+    {
+      "text": "  \r\n  \r\n東京\r\n\r\n12\r\n\r\n　 \r\n# ",
+      "fwf": {
+        "colspecs": [[1, 8]]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["京"], ["2"]]
+    },
+    {
+      "text": "",
+      "fwf": {
+        "colspecs": [[13, null]]
+      },
+      "skipRows": 0,
+      "skipFooter": 1,
+      "comment": "#",
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "\r\n\r\n#x y\r\nx y-\r\n\r\n#c  \r\n  \r\n00\r\n",
+      "fwf": {
+        "widths": [4]
+      },
+      "skipRows": 1,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": [["#x y"], ["x y-"], ["#c"]]
+    },
+    {
+      "text": "x yT007T#cTR\r\nx y 007 Bob0\r\n-3  TRUE　\t  \r\n \r\n    12.5 x y\r\n#-3 x y 　   \r\nTRUE    Bob \r\n#c#cTRUE\t   \r\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 2
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["x", "yT007T#cTR"],
+        ["x", "y 007 Bob0"],
+        ["-", "TRUE　"],
+        ["", "12.5 x y"],
+        ["#", "3 x y 　"],
+        ["T", "UE    Bob"],
+        ["#", "#cTRUE"]
+      ]
+    },
+    {
+      "text": "東京-          　T",
+      "fwf": {
+        "colspecs": [
+          [9, 14],
+          [15, 18],
+          [10, 18],
+          [11, 14]
+        ]
+      },
+      "skipRows": 1,
+      "skipFooter": 1,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "T#        \r\n1-3007 x y\r\na#     Bob\r\n",
+      "fwf": {
+        "colspecs": [
+          [8, 9],
+          [0, null],
+          [6, 14],
+          [2, 8]
+        ]
+      },
+      "skipRows": 0,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": [["", "T#", "", ""]]
+    },
+    {
+      "text": "#cDé\nx y0\n\n  \n-3Dé\n",
+      "fwf": {
+        "widths": [5]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["x y0"], ["-3Dé"]]
+    },
+    {
+      "text": "      \r\nDé\t \r\nTRUEBo\r\n      \r\n#c#   \r\n　     \r\n  TRUE\r\n    #c",
+      "fwf": {
+        "widths": [5]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [["Dé"], ["TRUEB"], ["TRU"]]
+    },
+    {
+      "text": "a007   　\tTRUE \r\n       D      \r\n        　    \r\n       a   😀東京\r\n       -BobBob\r\n   N/Aa\r\n       B      \r\n　a     -12.50 \r\n   N/A\tD\r\n",
+      "fwf": {
+        "widths": [7, 2, 7]
+      },
+      "skipRows": 1,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": [
+        ["", "D", ""],
+        ["", "a", "😀東京"],
+        ["", "-B", "obBob"],
+        ["N/Aa", "", ""],
+        ["", "B", ""]
+      ]
+    },
+    {
+      "text": "TRUE   \r\n       \r\n\r\n       \r\n",
+      "fwf": {
+        "colspecs": [
+          [7, 14],
+          [5, 6]
+        ]
+      },
+      "skipRows": 0,
+      "skipFooter": 1,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "\n",
+      "fwf": {
+        "colspecs": [[3, 5]]
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "T\r\n#\r\n#\r\n\r\nB\r\n#\r\n \r\n",
+      "fwf": {
+        "widths": [1]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [["B"]]
+    },
+    {
+      "text": "-3T😀Bob        東\n😀#c😀     007   1\n  　   007\n     \n007😀           -\n      東京\n\ta       #cx y \t\nN/AaBob     ##c　\n東京              ",
+      "fwf": {
+        "colspecs": [
+          [6, 13],
+          [13, null],
+          [11, 13]
+        ]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [
+        ["007", "1", "7"],
+        ["007", "", ""],
+        ["", "-", ""],
+        ["東京", "", ""],
+        ["b     ", "", ""]
+      ]
+    },
+    {
+      "text": "Bob \n    N     \n#\t        \n-3BoB    \t\n  Dé-\tN/A \nx yN##c   \n  \n N/A1   aa\n    \t     \n",
+      "fwf": {},
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["N"], ["#"], ["-3BoB"], ["Dé-\tN/A"], ["x yN##c"], ["N/A1   aa"]]
+    },
+    {
+      "text": "Bob     x yBob   \n　      Dé😀       \n        \t12.50   \n        N/A007   \n    \n       😀        \n \n",
+      "fwf": {},
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["12.50"], ["N/A007"], ["😀"]]
+    },
+    {
+      "text": "   N/A      東京N/\n\n  \tTRUE  N/A-3aT\n    \n😀             \t\t\n   -3           \n   007          \n12.     \n\t  TRUE  x y  東京\n",
+      "fwf": {},
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["TRUE", "N/A-3aT"],
+        ["😀", ""],
+        ["-3", ""],
+        ["007", ""],
+        ["12.", ""],
+        ["TRUE", "x y  東京"]
+      ]
+    },
+    {
+      "text": "　a  \n\n# \n    \n    \n\t \n    \n    \nTRUE\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 2
+      },
+      "skipRows": 2,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": [["#"]]
+    },
+    {
+      "text": "😀    \n\t 　  \nx TRU\n  -3D\n  12.\n  Bob\n  Bob\n12東京　",
+      "fwf": {
+        "widths": [3, 3]
+      },
+      "skipRows": 0,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": [
+        ["😀", ""],
+        ["x T", "RU"],
+        ["-", "3D"],
+        ["1", "2."],
+        ["B", "ob"],
+        ["B", "ob"]
+      ]
+    },
+    {
+      "text": "BobDé\r\nx y  \r\n     \r\n     \r\n     \r\n  N/A\r\nTRUE\r\n#c東京\r\naBob \r\n",
+      "fwf": {
+        "colspecs": [
+          [1, 3],
+          [0, 7],
+          [4, null],
+          [4, null]
+        ]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [
+        ["ob", "BobDé", "é", "é"],
+        ["y", "x y", "", ""],
+        ["N", "N/A", "A", "A"],
+        ["RU", "TRUE", "", ""],
+        ["c東", "", "", ""],
+        ["Bo", "aBob", "", ""]
+      ]
+    },
+    {
+      "text": "#\r\n \r\n0\r\n1\r\n \r\n \r\n",
+      "fwf": {
+        "colspecs": [
+          [0, null],
+          [0, null],
+          [1, null],
+          [1, 5]
+        ]
+      },
+      "skipRows": 2,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": [
+        ["0", "0", "", ""],
+        ["1", "1", "", ""]
+      ]
+    },
+    {
+      "text": "\tB\t\r\nDB \r\nN B\r\n東  \r\n \r\n N#\r\n0  \r\n　B東\r\n BT\r\n",
+      "fwf": {
+        "widths": [2, 2, 2]
+      },
+      "skipRows": 1,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": [
+        ["DB", "", ""],
+        ["N", "B", ""],
+        ["東", "", ""],
+        ["N", "#", ""],
+        ["0", "", ""],
+        ["　B", "東", ""]
+      ]
+    },
+    {
+      "text": "😀   \t  \r\n12.5-3    \r\n           \r\n\r\n",
+      "fwf": {},
+      "skipRows": 2,
+      "skipFooter": 1,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "",
+      "fwf": {
+        "widths": [3]
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "   \t \n-3-3#\n     \n12.5東\nN/Aa東\n    #\n      \n",
+      "fwf": {
+        "colspecs": [
+          [3, 9],
+          [2, 7]
+        ]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["3#", "-3#"],
+        ["5東", ".5東"],
+        ["a東", "Aa東"],
+        ["#", "#"]
+      ]
+    },
+    {
+      "text": "",
+      "fwf": {
+        "colspecs": [
+          [1, null],
+          [0, 4]
+        ]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": "#",
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "    \r\n  TRUE東\r\n00N/A  \r\nTR    N\r\n  #c00x\r\n\r\nx  Dé😀 ",
+      "fwf": {
+        "colspecs": [
+          [1, 6],
+          [4, 11],
+          [4, 12]
+        ]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [
+        ["TRUE", "UE東", "UE東"],
+        ["0N/A", "A", "A"],
+        ["R", "N", "N"],
+        ["Dé😀", "é😀", "é😀"]
+      ]
+    },
+    {
+      "text": "     \r\n",
+      "fwf": {
+        "widths": [6]
+      },
+      "skipRows": 1,
+      "skipFooter": 1,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "DBo\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 2
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "",
+      "fwf": {
+        "widths": [6, 4, 3]
+      },
+      "skipRows": 1,
+      "skipFooter": 1,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "\n",
+      "fwf": {
+        "widths": [5]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "#c    x yB\r\n    \r\n\r\n     　    \r\n      -3TR\r\n#     -3東京\r\na東京     \t　\r\n       #-3\r\nN/A　  DéBo\r\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 4
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [["-3TR"], ["-3東京"], ["DéBo"]]
+    },
+    {
+      "text": "     12.50      Dé#c \r\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 5
+      },
+      "skipRows": 0,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": []
+    },
+    {
+      "text": "\r\nN/\r\n  \r\n  \r\n#\r\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 5
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": "#",
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "    \n\nDéx \n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 5
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["Déx"]]
+    },
+    {
+      "text": "       \r\n😀  Bob \r\n   #😀  ",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 4
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["#😀"]]
+    },
+    {
+      "text": "                #c      \r\n       -312             \r\n     #\t 😀-3       12.50-\r\n12.5012Bob#\tN/A   #a    \r\n　      x y😀#      Bob   \r\n-3     DéBo          Bob\r\n\tN/A      #-3TRUE a     \r\n#　   \r\n",
+      "fwf": {},
+      "skipRows": 0,
+      "skipFooter": 2,
+      "comment": "#",
+      "rows": [
+        ["-312", ""],
+        ["12.5012Bob", ""],
+        ["　      x y😀", ""],
+        ["-3     DéBo", "Bob"]
+      ]
+    },
+    {
+      "text": "Dé    \n   -3D\n   TRU\na  a😀 \n     \n -3Dé1\n東京東007\n-3 #  \n   　  \n",
+      "fwf": {},
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["-3D"], ["TRU"], ["a  a😀"], ["-3Dé1"], ["東京東007"], ["-3 #"]]
+    },
+    {
+      "text": "007  Dé#c      \nBob#cN/A    007\n-3T           a\nDé\t#c#c  #Bob  \n\t      #\t#     \n",
+      "fwf": {
+        "colspecs": [
+          [2, 8],
+          [3, null],
+          [3, 11]
+        ]
+      },
+      "skipRows": 1,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": [
+        ["b#cN/A", "#cN/A    007", "#cN/A"],
+        ["T", "a", ""],
+        ["#c#c", "#c#c  #Bob", "#c#c  #B"]
+      ]
+    },
+    {
+      "text": "     BN/A#   \r\nx \r\na    T       \r\n     x\t#     \r\n12.50x   \r\n ax y0x yBob \r\nDé    x y    \r\n   \r\n",
+      "fwf": {
+        "widths": [5, 1, 7]
+      },
+      "skipRows": 2,
+      "skipFooter": 2,
+      "comment": "#",
+      "rows": [
+        ["a", "T", ""],
+        ["", "x", ""],
+        ["12.50", "x", ""],
+        ["ax y", "0", "x yBob"]
+      ]
+    },
+    {
+      "text": "   \r\n       \r\n       \r\n  Bob-3\r\n     #c\r\na      \r\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 5
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [
+        ["", "Bob-3"],
+        ["a", ""]
+      ]
+    },
+    {
+      "text": "      \r\n    007    \r\n   \r\n         #D\r\nN/A\t   😀　  \r\n\t      12  ",
+      "fwf": {
+        "colspecs": [
+          [3, 11],
+          [11, 13]
+        ]
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["#D", ""],
+        ["😀　", ""],
+        ["12", ""]
+      ]
+    },
+    {
+      "text": "      #N/A Bobx y\n",
+      "fwf": {},
+      "skipRows": 0,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": []
+    },
+    {
+      "text": "",
+      "fwf": {
+        "widths": [7, 3, 2]
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": "#",
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "T   😀x y\r\n\r\n 😀      \r\n-       ",
+      "fwf": {
+        "widths": [2, 6]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [
+        ["😀", ""],
+        ["-", ""]
+      ]
+    },
+    {
+      "text": "\n😀 0　      \n東京        \n  1       ",
+      "fwf": {},
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["😀 0　"], ["東京"], ["1"]]
+    },
+    {
+      "text": "-12.50　 \r\na   Bob  \r\n😀N/A   12\r\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 1
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["a", "Bob"],
+        ["😀", ""]
+      ]
+    },
+    {
+      "text": " 007      \r\n#c  -3    \r\n  \r\n",
+      "fwf": {
+        "widths": [4, 5]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [["007", ""]]
+    },
+    {
+      "text": "      12.50a007 \n",
+      "fwf": {
+        "colspecs": [
+          [10, null],
+          [4, 10],
+          [7, 12],
+          [11, 14]
+        ]
+      },
+      "skipRows": 0,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": []
+    },
+    {
+      "text": "N/\n  \n      \n\n  \nx ",
+      "fwf": {
+        "colspecs": [
+          [2, 7],
+          [2, 5],
+          [0, 6]
+        ]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["", "", "x"]]
+    },
+    {
+      "text": "\r\n12.512.\r\n  #c東京1\r\n    N/A\r\n12.5東京 \r\n-3N/   \r\n#c  東京-\r\n😀　  007\r\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 5
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [["N/A"], ["12.5東京"], ["-3N/"], ["😀　  007"]]
+    },
+    {
+      "text": "   \r\n     \r\nDé \r\n",
+      "fwf": {
+        "widths": [3]
+      },
+      "skipRows": 1,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": []
+    },
+    {
+      "text": " x y\tBo007東京a    \n       -\n#c    😀     Bob#c\n    a   DéDé     \n   \n     Bo          \n",
+      "fwf": {
+        "widths": [5, 1, 4, 6]
+      },
+      "skipRows": 2,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": [
+        ["#c", "", "😀", "Bob#"],
+        ["a", "", "Dé", "Dé"]
+      ]
+    },
+    {
+      "text": "            \r\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 5
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "　          -3      -3東京\r\n    　-3 -3N/A      N/A \r\nTRUE😀   12.50N/A   a東京 \r\n    aDé      N/A   a007\r\n12.50  \tN/A  12.\r\na      007Bob      \r\n       \r\n",
+      "fwf": {
+        "colspecs": [
+          [11, 16],
+          [7, 9],
+          [17, 25],
+          [2, null]
+        ]
+      },
+      "skipRows": 0,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": [
+        ["-3", "", "-3東京", "-3      -3東京"],
+        ["/A", "-", "N/A", "　-3 -3N/A      N/A"],
+        ["50N/A", "1", "a東京", "UE😀   12.50N/A   a東京"],
+        ["N/A", "", "a007", "aDé      N/A   a007"],
+        ["12.", "N", "", ".50  \tN/A  12."],
+        ["ob", "00", "", "007Bob"]
+      ]
+    },
+    {
+      "text": "\n",
+      "fwf": {
+        "widths": [2, 2, 2, 1]
+      },
+      "skipRows": 1,
+      "skipFooter": 1,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "東京TRUBobx 　      \r\n   #cBob         \r\n      x y😀Dé\t    \r\n   -3#ca    \r\n\r\n       #c　😀TRUE  \r\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 5
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["東京TRUBobx 　"], ["#cBob"], ["x y😀Dé"], ["-3#ca"], ["#c　😀T"]]
+    },
+    {
+      "text": "          \r\n   \r\nN/ABob   #\r\n東京TRUE    \r\n   007#cTR\r\nN/ABob    \r\n  \r\nD\r\n   \r\n",
+      "fwf": {
+        "colspecs": [
+          [1, null],
+          [1, null],
+          [5, 12]
+        ]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["/ABob   #", "/ABob   #", "b   #"],
+        ["京TRUE", "京TRUE", "E"],
+        ["007#cTR", "007#cTR", "7#cTR"],
+        ["/ABob", "/ABob", "b"]
+      ]
+    },
+    {
+      "text": "Dé #c\n",
+      "fwf": {
+        "colspecs": [
+          [1, null],
+          [1, 7],
+          [4, 12]
+        ]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["é #c", "é #c", "c"]]
+    },
+    {
+      "text": "x    \r\n\r\n   \r\n    \r\n#12.5\r\n# 　Dé\r\n",
+      "fwf": {
+        "widths": [1, 5]
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": "#",
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "TRU     \n        \nx y     \n00\n",
+      "fwf": {},
+      "skipRows": 1,
+      "skipFooter": 1,
+      "comment": "#",
+      "rows": [["x y"]]
+    },
+    {
+      "text": "     x         \r\n",
+      "fwf": {
+        "widths": [6, 1, 4, 4]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": "#",
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "# \r\n    \r\n  \r\n\r\nDé\r\n  \r\n　#\r\n\r\n",
+      "fwf": {
+        "colspecs": [[0, 8]]
+      },
+      "skipRows": 0,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": [["#"], ["Dé"], ["　#"]]
+    },
+    {
+      "text": "    \r\n\r\n\r\n \r\n    \r\nN/A-\r\nBob \r\n",
+      "fwf": {},
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["N/A-"], ["Bob"]]
+    },
+    {
+      "text": "aBob東京#c  a   aa     ",
+      "fwf": {
+        "colspecs": [
+          [14, 18],
+          [8, 11],
+          [8, 13]
+        ]
+      },
+      "skipRows": 2,
+      "skipFooter": 1,
+      "comment": "#",
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "x y\r\n  #c\t\r\n東京   \r\n   -3\r\n",
+      "fwf": {},
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["#c"], ["東京"], ["-3"]]
+    },
+    {
+      "text": "\n12.-3           \nBob😀         -3😀\n12. -3Dé\t   N/A \n         Bob    \n   😀Bob  007    \nN/ADé           \n#  \t\t       #c東京\n#   　x yDé  DéDé\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 3
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["12.-3", ""],
+        ["Bob😀", "-3😀"],
+        ["12. -3Dé", "N/A"],
+        ["😀Bob", ""],
+        ["N/ADé", ""],
+        ["#", "#c東京"],
+        ["#   　x y", "DéDé"]
+      ]
+    },
+    {
+      "text": "x    東京#\r\nxTRUE007\r\n      -3\r\nax y\r\nT       \r\nT   😀TR\r\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 1
+      },
+      "skipRows": 2,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": [["-3"]]
+    },
+    {
+      "text": "　          東京007  ax y\n     007   #      x y0\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 1
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 4
+      },
+      "skipRows": 0,
+      "skipFooter": 2,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "-3#D\r\nDé00\r\n-3D \r\n   #\r\n",
+      "fwf": {
+        "colspecs": [[0, 6]]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["-3#D"], ["Dé00"], ["-3D"], ["#"]]
+    },
+    {
+      "text": "    \n\n東京  \n007　\n  \n  \ta\n007　\n",
+      "fwf": {},
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["東京"], ["007　"], ["a"], ["007　"]]
+    },
+    {
+      "text": "\n   \n \n\n",
+      "fwf": {
+        "colspecs": [
+          [0, 8],
+          [1, 8]
+        ]
+      },
+      "skipRows": 0,
+      "skipFooter": 2,
+      "comment": "#",
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "#a    #      \n       BobTR \n\n      😀-3\t   \n\n     a Bob  #\nx y   N     1\n    東京D#\t   #",
+      "fwf": {},
+      "skipRows": 2,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": [
+        ["", "", "😀-3", ""],
+        ["", "", "a Bob", "#"],
+        ["x", "y", "N", "1"]
+      ]
+    },
+    {
+      "text": "\r\nBo       #\r\nBo       #",
+      "fwf": {
+        "widths": [2, 6, 2]
+      },
+      "skipRows": 2,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": []
+    },
+    {
+      "text": "",
+      "fwf": {
+        "widths": [6, 4, 1, 6]
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "😀-3    Bob\r\n#c\r\n         \r\n😀     12.5\r\n",
+      "fwf": {
+        "widths": [7, 5]
+      },
+      "skipRows": 2,
+      "skipFooter": 1,
+      "comment": "#",
+      "rows": []
+    },
+    {
+      "text": "     \r\n😀      \r\n     #c   \t\r\n  東京#　#aTRU\r\n           \r\n#          \r\n",
+      "fwf": {},
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["😀", ""],
+        ["", "#c"],
+        ["", "東京#　#aTRU"],
+        ["#", ""]
+      ]
+    },
+    {
+      "text": "\nBob       \n東京　#      \nx y-3D    \n\t  TR#    \n\n     T N/A\n     😀    \nx y   x y ",
+      "fwf": {
+        "widths": [3, 1, 2, 5]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["Bob", "", "", ""],
+        ["東京　", "#", "", ""],
+        ["x y", "-", "3D", ""],
+        ["", "T", "R#", ""],
+        ["", "", "T", "N/A"],
+        ["", "", "😀", ""],
+        ["x y", "", "", "x y"]
+      ]
+    },
+    {
+      "text": "#c    東京        \n00712.        #c\n　東京      a#     \n#cx y           \nax y  007😀      \n\n00712.　a        \n  N/A　          ",
+      "fwf": {
+        "widths": [5, 4, 6]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["00712", ".", "#"],
+        ["　東京", "", "a#"],
+        ["#cx y", "", ""],
+        ["ax y", "007", "😀"],
+        ["00712", ".　a", ""],
+        ["N/A", "　", ""]
+      ]
+    },
+    {
+      "text": "   \n\n　Bo\nDéD\n",
+      "fwf": {
+        "colspecs": [
+          [2, 8],
+          [0, 8],
+          [1, 5],
+          [3, null]
+        ]
+      },
+      "skipRows": 2,
+      "skipFooter": 1,
+      "comment": "#",
+      "rows": [["o", "　Bo", "Bo", ""]]
+    },
+    {
+      "text": "",
+      "fwf": {},
+      "skipRows": 0,
+      "skipFooter": 1,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "Déa    12.x\n      \t   N\nDéTRUE #c -\n       DéTx\n#c     N/A　\n          #\n        -3 \n",
+      "fwf": {
+        "widths": [7, 4, 1]
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["DéTRUE", "#c -", ""],
+        ["", "DéTx", ""],
+        ["#c", "N/A　", ""],
+        ["", "#", ""],
+        ["", "-3", ""]
+      ]
+    },
+    {
+      "text": "\n     東京\naN/\n",
+      "fwf": {
+        "colspecs": [
+          [7, 15],
+          [2, 7]
+        ]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [
+        ["", "東京"],
+        ["", "/"]
+      ]
+    },
+    {
+      "text": "x y😀\r\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 1
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "N\r\n     \r\n      \r\n\r\n\r\n    東\r\n     \r\n\r\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 3
+      },
+      "skipRows": 0,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": [["N"]]
+    },
+    {
+      "text": "D\nB\n ",
+      "fwf": {
+        "colspecs": [
+          [0, 4],
+          [1, 8],
+          [0, 6],
+          [0, 8]
+        ]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["D", "", "D", "D"],
+        ["B", "", "B", "B"]
+      ]
+    },
+    {
+      "text": "\t007          \r\n       TRUE12.\r\n東京東京   x yTRUE\r\nx y😀   　\t     \r\n       　a     \r\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 2
+      },
+      "skipRows": 2,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": [
+        ["東京東京", "x", "yTRUE"],
+        ["x y😀", "　", ""]
+      ]
+    },
+    {
+      "text": "　         \t\t        \n    \t  \t-3 #cx yx y \n  Déa            -3😀\n#12.5-3      \t      \n#ca  DéBob          \n12.50Dé#c 007TRUE   \n          Dé😀    a-3\n　007    \t#   😀      \n    \t               \n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 5
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [
+        ["", "-3", "y"],
+        ["Déa", "", "-3😀"],
+        ["12.50Dé", "c", ""],
+        ["", "", "a-3"],
+        ["　007", "", ""]
+      ]
+    },
+    {
+      "text": "   TRU　😀        \n\n#           12.5\nx \n   TRUBobBob12.5\n   Bob\n      Dé007 TRUE\n",
+      "fwf": {},
+      "skipRows": 1,
+      "skipFooter": 2,
+      "comment": "#",
+      "rows": [
+        ["x", ""],
+        ["", "TRUBobBob12.5"]
+      ]
+    },
+    {
+      "text": "007          \nDéTRUE TRUETR\nN/A       x y\nTRUEa        \nTRUEBobDé    \n　    \n",
+      "fwf": {
+        "widths": [6, 7]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [
+        ["DéTRUE", "TRUETR"],
+        ["N/A", "x y"],
+        ["TRUEa", ""],
+        ["TRUEBo", "bDé"]
+      ]
+    },
+    {
+      "text": "😀東京\t12\nx y-3#\n",
+      "fwf": {
+        "colspecs": [[6, 14]]
+      },
+      "skipRows": 0,
+      "skipFooter": 1,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "   \r\nx y\r\n   \r\n-3東\r\n  \t\r\n😀x \r\n\r\n",
+      "fwf": {
+        "colspecs": [[2, 4]]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["y"], ["東"]]
+    },
+    {
+      "text": "東京   \n\n   \n    N\n    a\n-3#c \n 007😀\n",
+      "fwf": {
+        "widths": [4, 2]
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["", "N"],
+        ["", "a"],
+        ["-3#c", ""],
+        ["007", "😀"]
+      ]
+    },
+    {
+      "text": "\n D\n😀   \t\n",
+      "fwf": {
+        "widths": [1, 3]
+      },
+      "skipRows": 1,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": []
+    },
+    {
+      "text": " \n😀\n\n\n0\n#\n",
+      "fwf": {},
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["😀"], ["0"], ["#"]]
+    },
+    {
+      "text": "　B東a😀  \r\n  \tx #c    \r\n\r\n",
+      "fwf": {
+        "widths": [3, 2, 3, 6]
+      },
+      "skipRows": 1,
+      "skipFooter": 2,
+      "comment": "#",
+      "rows": []
+    },
+    {
+      "text": "12.　x      \n   \t\t\t     \n   😀12007#c\nDé #12😀    \n",
+      "fwf": {
+        "widths": [4, 1, 2, 5]
+      },
+      "skipRows": 1,
+      "skipFooter": 1,
+      "comment": "#",
+      "rows": [["😀", "1", "20", "07"]]
+    },
+    {
+      "text": "    \r\n T  TRUEa1\r\n\t#       B\r\n1-😀😀      \r\n0B   DéDéx\r\nx#\r\n",
+      "fwf": {
+        "colspecs": [
+          [1, 3],
+          [7, null],
+          [2, 9],
+          [10, 16]
+        ]
+      },
+      "skipRows": 1,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": [
+        ["T", "Ea1", "TRUEa", ""],
+        ["#", "B", "", ""],
+        ["-😀", "", "😀😀", ""],
+        ["B", "Déx", "DéDé", ""]
+      ]
+    },
+    {
+      "text": "     \r\n   DéN/A\r\n        \r\nTRUEx   \r\n#       \r\n\r\n",
+      "fwf": {
+        "colspecs": [[6, 7]]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [["/"]]
+    },
+    {
+      "text": "",
+      "fwf": {
+        "widths": [7]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "      \n    東京x yTRU\t東京      Bob\n DéN/A😀     Dé        東京\n",
+      "fwf": {
+        "colspecs": [[18, 20]]
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "TRUEBo\n      \n😀Bob  \n\t     \nBob   \n",
+      "fwf": {
+        "widths": [5]
+      },
+      "skipRows": 2,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": [["😀Bob"]]
+    },
+    {
+      "text": "",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 5
+      },
+      "skipRows": 2,
+      "skipFooter": 2,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "N/A112.50x 007   \r\nN/A     #東京\t　     \r\n N/A     -3       \r\n東京  x y    TRUETRU\r\n Dé😀#c#c          \r\n",
+      "fwf": {
+        "colspecs": [[1, 3]]
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["N/"], ["京"], ["Dé"]]
+    },
+    {
+      "text": "Dé     \r\n-3     \r\nBob    \r\nDéa    \r\n       \r\n       \r\nDéx y  \r\n    Bob",
+      "fwf": {
+        "widths": [7]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["-3"], ["Bob"], ["Déa"], ["Déx y"], ["Bob"]]
+    },
+    {
+      "text": "  \n  12.   \n-3   007\n",
+      "fwf": {},
+      "skipRows": 1,
+      "skipFooter": 2,
+      "comment": "#",
+      "rows": []
+    },
+    {
+      "text": "",
+      "fwf": {},
+      "skipRows": 0,
+      "skipFooter": 2,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "T\r\n \r\n\t\r\nx\r\n😀\r\n \r\n-\r\n#\r\n",
+      "fwf": {},
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [["x"], ["😀"], ["-"]]
+    },
+    {
+      "text": "",
+      "fwf": {
+        "colspecs": [
+          [9, null],
+          [11, 19]
+        ]
+      },
+      "skipRows": 0,
+      "skipFooter": 1,
+      "comment": "#",
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "             \n\n    \n             \n \n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 2
+      },
+      "skipRows": 1,
+      "skipFooter": 1,
+      "comment": "#",
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": " -3N/ABo😀東京   \r\n",
+      "fwf": {},
+      "skipRows": 0,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": []
+    },
+    {
+      "text": "      \r\nTRUE \r\n#cN/A \r\n",
+      "fwf": {
+        "colspecs": [
+          [6, 13],
+          [6, 13],
+          [1, 6]
+        ]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [
+        ["", "", "RUE"],
+        ["", "", "cN/A"]
+      ]
+    },
+    {
+      "text": "    #\r\n     \r\n　😀             \r\n#c007x y       \r\nx y            \r\nBobx\r\n",
+      "fwf": {
+        "colspecs": [
+          [11, 12],
+          [8, 16]
+        ]
+      },
+      "skipRows": 2,
+      "skipFooter": 1,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "  \r\n-3\r\n#　\r\n      \r\nN/\r\n東京\r\n\r\n",
+      "fwf": {
+        "colspecs": [
+          [1, 8],
+          [0, null],
+          [2, 3]
+        ]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["3", "-3", ""],
+        ["　", "#　", ""],
+        ["/", "N/", ""],
+        ["京", "東京", ""]
+      ]
+    },
+    {
+      "text": "TRUE  \r\nTRUE  \r\n    -3\r\n\r\n\ta    \r\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 1
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [["TRUE"], ["a"]]
+    },
+    {
+      "text": "  \n   \n    \n007a\n12.5\n",
+      "fwf": {
+        "widths": [3]
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["007"], ["12."]]
+    },
+    {
+      "text": "\n12.5 N/A  \n     007  \nN/A\n    😀#c   \nDé#  -3   \n     Dé   \nDé東京\tTRUE \n12.5-   \n",
+      "fwf": {},
+      "skipRows": 2,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": [["007"], ["N/A"], ["😀#c"], ["Dé#  -3"], ["Dé"], ["Dé東京\tTRUE"]]
+    },
+    {
+      "text": "12TRUED\n東京     \n東京     \nDé#    \nx      \n       \n　 007  ",
+      "fwf": {},
+      "skipRows": 0,
+      "skipFooter": 1,
+      "comment": "#",
+      "rows": [["12TRUED"], ["東京"], ["東京"], ["Dé"], ["x"]]
+    },
+    {
+      "text": "\nBob  #\nN/A  -\n      \n#cx yx",
+      "fwf": {
+        "widths": [4, 1]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["Bob", ""],
+        ["N/A", ""],
+        ["#cx", "y"]
+      ]
+    },
+    {
+      "text": "",
+      "fwf": {
+        "colspecs": [
+          [10, null],
+          [4, 11]
+        ]
+      },
+      "skipRows": 2,
+      "skipFooter": 1,
+      "comment": "#",
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "#x     #\n  \t\t    \n",
+      "fwf": {
+        "widths": [1, 6]
+      },
+      "skipRows": 2,
+      "skipFooter": 2,
+      "comment": "#",
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "aN/A#\n😀    \n      \n",
+      "fwf": {
+        "colspecs": [
+          [1, null],
+          [1, 6],
+          [0, 6]
+        ]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [["", "", "😀"]]
+    },
+    {
+      "text": " \n    \nBo\n 東京-3",
+      "fwf": {
+        "colspecs": [[5, 9]]
+      },
+      "skipRows": 2,
+      "skipFooter": 1,
+      "comment": "#",
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "007\r\n   \r\n   \r\nBob\r\n",
+      "fwf": {
+        "colspecs": [[0, null]]
+      },
+      "skipRows": 0,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": [["007"]]
+    },
+    {
+      "text": "NTRUE12 \na      B\n😀12.50 a\n",
+      "fwf": {
+        "colspecs": [
+          [2, 3],
+          [3, 9]
+        ]
+      },
+      "skipRows": 1,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": [["", "B"]]
+    },
+    {
+      "text": "\n\nBob   \n   007\n-3    \n ",
+      "fwf": {},
+      "skipRows": 2,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": [["Bob"], ["007"]]
+    },
+    {
+      "text": "     \n     \n     \n",
+      "fwf": {
+        "colspecs": [
+          [2, 8],
+          [2, 9],
+          [2, 8]
+        ]
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "-3D  ",
+      "fwf": {
+        "widths": [4, 1]
+      },
+      "skipRows": 0,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": []
+    },
+    {
+      "text": "\r\nDa         \r\n😀Bob12.5Dé \r\n\r\n\ta      007\r\n",
+      "fwf": {
+        "widths": [2, 7, 3]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [
+        ["Da", "", ""],
+        ["😀B", "ob12.5D", "é"],
+        ["a", "0", "07"]
+      ]
+    },
+    {
+      "text": "Bob      \r\n     BobB\r\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 4
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["Bob", ""],
+        ["", "BobB"]
+      ]
+    },
+    {
+      "text": "",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 3
+      },
+      "skipRows": 0,
+      "skipFooter": 1,
+      "comment": "#",
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "T-3\r\n\r\n",
+      "fwf": {},
+      "skipRows": 1,
+      "skipFooter": 2,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "😀    12.\t00a\r\n    a  😀   -\r\n",
+      "fwf": {
+        "colspecs": [[5, 9]]
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["😀"]]
+    },
+    {
+      "text": "\n         東京   \n#  a          \n      \n   #cTRUE\naTR12.50　N/A東京\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 1
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["#", "a"],
+        ["", "#"],
+        ["a", "1"]
+      ]
+    },
+    {
+      "text": "0\n#c     12東京    \n       12      \n     #c#c      \n",
+      "fwf": {
+        "colspecs": [
+          [3, 6],
+          [13, 19],
+          [0, 4]
+        ]
+      },
+      "skipRows": 2,
+      "skipFooter": 2,
+      "comment": "#",
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "D\r\n \r\n1\r\n#\r\n \r\n \r\n-\r\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 2
+      },
+      "skipRows": 1,
+      "skipFooter": 2,
+      "comment": null,
+      "rows": [["1"], ["#"]]
+    },
+    {
+      "text": "",
+      "fwf": {
+        "widths": [6, 5, 2]
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "TRUE-3  \nx y -3  \n    #c  \n\nBoba-3😀 \n   #    \n",
+      "fwf": {},
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["#c"], ["Boba-3😀"], ["#"]]
+    },
+    {
+      "text": "\n\tN/\nT😀B\nx#c\nB  \n",
+      "fwf": {
+        "widths": [2, 3]
+      },
+      "skipRows": 1,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": [
+        ["N", "/"],
+        ["T😀", "B"],
+        ["x#", "c"]
+      ]
+    },
+    {
+      "text": "東京007  \r\nx yx y \r\n       \r\n\r\n       \r\n    #ca\r\nTRUETRU\r\n",
+      "fwf": {
+        "colspecs": [
+          [6, 8],
+          [5, 7]
+        ]
+      },
+      "skipRows": 0,
+      "skipFooter": 1,
+      "comment": null,
+      "rows": [
+        ["", "y"],
+        ["a", "ca"]
+      ]
+    },
+    {
+      "text": "x y-3    -3\n\n        Bob\nx y#c      \n        東京東\naBob a   \n",
+      "fwf": {},
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["x y-3", "-3"],
+        ["", "Bob"],
+        ["x y#c", ""],
+        ["", "東京東"],
+        ["aBob a", ""]
+      ]
+    },
+    {
+      "text": "      007Bob   \n",
+      "fwf": {},
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [["007Bob"]]
+    },
+    {
+      "text": " 12.50x \r\n      x \r\n　     😀\r\n\r\n      \r\n      　 \r\n     ",
+      "fwf": {
+        "colspecs": [
+          [4, 11],
+          [2, 6],
+          [6, 9]
+        ]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": "#",
+      "rows": [
+        ["50x", "2.50", "x"],
+        ["x", "", "x"],
+        ["😀", "", "😀"]
+      ]
+    },
+    {
+      "text": "",
+      "fwf": {
+        "colspecs": [[13, 21]]
+      },
+      "skipRows": 0,
+      "skipFooter": 2,
+      "comment": "#",
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "😀      \n",
+      "fwf": {
+        "colspecs": [
+          [5, 11],
+          [6, 13],
+          [2, 10],
+          [7, 15]
+        ]
+      },
+      "skipRows": 1,
+      "skipFooter": 1,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "#c\n",
+      "fwf": {
+        "colspecs": "infer",
+        "inferRows": 3
+      },
+      "skipRows": 1,
+      "skipFooter": 0,
+      "comment": null,
+      "error": "EmptyDataError",
+      "rows": []
+    },
+    {
+      "text": "DéDé \r\n #N/A\r\na#   \r\n#a   \r\n",
+      "fwf": {
+        "colspecs": [[2, 7]]
+      },
+      "skipRows": 0,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["Dé"], ["N/A"]]
+    },
+    {
+      "text": "      \n\n  a　   -3   \n",
+      "fwf": {
+        "colspecs": [
+          [1, 8],
+          [1, 7]
+        ]
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [["a　   -", "a　"]]
+    },
+    {
+      "text": "　  12.x y\n\tBoN/A12.\n   TRU\t\t \n   aN/東京#\nTRUa     \n      Dé0\n \nBobN/A12.\n-3x#c\t   \n",
+      "fwf": {
+        "colspecs": [
+          [8, 16],
+          [9, 10],
+          [4, 7]
+        ]
+      },
+      "skipRows": 2,
+      "skipFooter": 0,
+      "comment": null,
+      "rows": [
+        ["", "", "RU"],
+        ["#", "", "N/東"],
+        ["0", "", "D"],
+        [".", "", "/A1"],
+        ["", "", "c"]
+      ]
+    }
+  ]
+}

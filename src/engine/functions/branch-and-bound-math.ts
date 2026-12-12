@@ -1,7 +1,7 @@
 // A linear program some of whose expressions must be whole numbers, solved by branch and bound over
 // the simplex: depth first, the lower branch first, so the same problem always gives the same answer.
 
-import { solveLinear, type LinearProgram, type LinearResult, type LinearRow } from "./simplex";
+import { solveLinear, type LinearProgram, type LinearResult, type LinearRow } from "./simplex-math";
 
 /** How far from a whole number a value may be and still count as whole. */
 const WHOLE_TOLERANCE = 1e-6;
