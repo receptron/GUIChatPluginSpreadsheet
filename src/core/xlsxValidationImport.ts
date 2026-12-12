@@ -17,6 +17,9 @@ export const EXCEL_LIST_CHARACTERS = 255;
 /** The most validation rules a sheet takes from a file; the rest are named in the reply. */
 const MAX_XLSX_VALIDATIONS = 1_000;
 
+/** The most `<dataValidation>`s read from a sheet; past it the sheet keeps none. */
+export const MAX_XLSX_VALIDATIONS_READ = 4 * MAX_XLSX_VALIDATIONS;
+
 /** An Excel stored formula (without `=`) as this engine reads it (with `=`), or null when it cannot be read here. */
 export type FormulaReader = (stored: string) => string | null;
 
@@ -29,6 +32,8 @@ export interface RuleNotKept {
 export interface SheetValidations {
   validations: Record<string, unknown>[];
   notKept: RuleNotKept[];
+  /** The read limit, set only when the sheet holds more rules than it: then none is kept or named. */
+  readLimit?: number;
 }
 
 const BOUNDED: Readonly<Record<string, string>> = { whole: "wholeNumber", decimal: "decimal", date: "date", textLength: "textLength" };
@@ -163,14 +168,18 @@ function validationsRead(rules: readonly Record<string, unknown>[]): RulesRead {
   return { kept: read.validations.length, problems: read.problems };
 }
 
-/** A worksheet's data validation as a sheet's `validations`, at most `limit` rules, and each rule not kept with why. */
+/** A worksheet's data validation as a sheet's `validations`, at most `limit` rules, and each rule not kept with why;
+ *  none, and `readLimit` told, when the sheet holds more `<dataValidation>`s than are read. */
 export function worksheetValidations(
   sheetXml: string,
   read: FormulaReader,
   limit: number = MAX_XLSX_VALIDATIONS,
   meter: WorkMeter = unmetered,
+  readLimit: number = MAX_XLSX_VALIDATIONS_READ,
 ): SheetValidations {
-  const found = elementsOf(plainXmlMarkup(sheetXml, meter), "dataValidation", meter).map(({ attributes, content }) => rulesOf(attributes, content, read));
+  const written = elementsOf(plainXmlMarkup(sheetXml, meter), "dataValidation", meter, readLimit + 1);
+  if (written.length > readLimit) return { validations: [], notKept: [], readLimit };
+  const found = written.map(({ attributes, content }) => rulesOf(attributes, content, read));
   const validations = found.flatMap((each) => ("rules" in each ? each.rules : []));
   const notKept = found.flatMap((each) => ("reason" in each ? [each] : []));
   const cut = validations.slice(limit).map((rule) => ({ range: String(rule["range"]), reason: `a sheet keeps at most ${limit} rules` }));

@@ -21,10 +21,19 @@ interface RulesNotKept {
   rule: RuleNotKept;
 }
 
+/** A sheet's rules of one kind left unread, the sheet holding more than `readLimit`. */
+interface RulesUnread {
+  sheet: string;
+  kind: RulesNotKept["kind"];
+  readLimit: number;
+}
+
 export interface RulesImportReport {
   notKept: RulesNotKept[];
   /** Notes left out past the limit, by sheet. */
   notesCut: { sheet: string; count: number }[];
+  /** Each sheet's rules of a kind not read, the sheet holding more than are read. */
+  unread: RulesUnread[];
 }
 
 /** A rule's formula as this engine reads it; null for none, or one reading another workbook or an Excel table. */
@@ -38,7 +47,12 @@ interface SheetRules {
   sheet: SpreadsheetSheet;
   notKept: RulesNotKept[];
   notesCut: number;
+  unread: RulesUnread[];
 }
+
+/** The kinds of `sheet`'s rules left unread, from what each reader told. */
+const unreadOf = (sheet: string, told: { kind: RulesNotKept["kind"]; readLimit?: number }[]): RulesUnread[] =>
+  told.flatMap(({ kind, readLimit }) => (readLimit === undefined ? [] : [{ sheet, kind, readLimit }]));
 
 /** `sheet` with what its worksheet holds: `xml` its markup, `cells` SheetJS's worksheet. */
 function withRules(sheet: SpreadsheetSheet, xml: string, cells: Record<string, unknown>, dxfs: ReturnType<typeof differentialFormats>): SheetRules {
@@ -54,7 +68,11 @@ function withRules(sheet: SpreadsheetSheet, xml: string, cells: Record<string, u
     (kind: RulesNotKept["kind"]) =>
     (rule: RuleNotKept): RulesNotKept => ({ sheet: sheet.name, kind, rule });
   const notKept = [...formats.notKept.map(tagged("conditional format")), ...validations.notKept.map(tagged("data validation rule"))];
-  return { sheet: { ...sheet, ...added }, notKept, notesCut: notes.cut };
+  const unread = unreadOf(sheet.name, [
+    { kind: "conditional format", readLimit: formats.readLimit },
+    { kind: "data validation rule", readLimit: validations.readLimit },
+  ]);
+  return { sheet: { ...sheet, ...added }, notKept, notesCut: notes.cut, unread };
 }
 
 /** `sheets` with the notes, conditional formats and data validation of the file's worksheets, and what was not kept. */
@@ -74,6 +92,7 @@ export function withImportedRules(
     report: {
       notKept: read.flatMap(({ notKept }) => notKept),
       notesCut: read.flatMap(({ sheet, notesCut }) => (notesCut === 0 ? [] : [{ sheet: sheet.name, count: notesCut }])),
+      unread: read.flatMap(({ unread }) => unread),
     },
   };
 }
@@ -87,11 +106,14 @@ export const droppedAfterRules = (dropped: readonly string[]): string[] => dropp
 const notKeptText = ({ sheet, kind, rule }: RulesNotKept): string =>
   `the ${kind} on ${JSON.stringify(cutText(sheet))}!${cutText(rule.range)} (${cutText(rule.reason)})`;
 
+const unreadText = ({ sheet, kind, readLimit }: RulesUnread): string => `the ${kind}s on ${JSON.stringify(cutText(sheet))} (more than ${readLimit})`;
+
 /** The reply's sentences about `report`, or "" when everything was kept. */
 export function xlsxRulesNote(report: RulesImportReport): string {
   const cut = report.notesCut.map(({ sheet, count }) => `${count} on ${JSON.stringify(cutText(sheet))}`);
   return [
     report.notKept.length === 0 ? "" : ` Not kept from the file's rules: ${listedFew(report.notKept.map(notKeptText), ", ", LISTED)}.`,
     cut.length === 0 ? "" : ` Notes past the most a sheet keeps were left out: ${listedFew(cut, ", ", LISTED)}.`,
+    report.unread.length === 0 ? "" : ` Not read, a sheet holding more rules than are read: ${listedFew(report.unread.map(unreadText), ", ", LISTED)}.`,
   ].join("");
 }
