@@ -1,7 +1,7 @@
 // A linear optimum's prices read back onto the model: each constraint's shadow price and each
 // variable's reduced cost, in the objective's own units, as Excel's Sensitivity Report gives them.
 
-import type { LinearPrices } from "./simplex";
+import type { LinearPrices } from "../../engine/functions/simplex-math";
 import type { SolveGoal } from "./solveGoal";
 
 /** Each constraint's shadow price (the objective's change per unit its right side rises) and each variable's reduced cost
