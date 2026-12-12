@@ -49,11 +49,11 @@ sorted order (numpy's argmax over `classes_`), so its answers can be pinned exac
 ## Fitting (scikit-learn's algorithms, step for step)
 
 - LDA (`_solve_svd`): priors are class shares; the within-class centred rows, scaled per column by their standard
-  deviation (1 where it is 0) and by 1/√(n − classes), are whitened by an SVD keeping singular values above 1e-4; the
+  deviation (1 where it is 0) and by 1/√n (scikit-learn 1.10.0), are whitened by an SVD keeping singular values above 1e-4; the
   between-class means are taken through the whitening and a second SVD keeps values above 1e-4 times its largest;
   coef, intercept and the projection follow. One class is `#DIV/0!`; no more rows than classes is `#NUM!`
   (scikit-learn raises).
-- QDA: each class's covariance from the SVD of its centred rows over √(n_k − 1). A variance at or below 1e-4 (a
+- QDA: each class's covariance from the SVD of its centred rows over √n_k (scikit-learn 1.10.0 divides by n_k). One row in a class is `#NUM!`. A variance at or below 1e-4 (a
   class with no more rows than features, or collinear) is `#NUM!`: scikit-learn 1.10.0 raises a LinAlgError
   ("covariance matrix of class … is not full rank").
 - NAIVEBAYES: per-class means and population variances, plus 1e-9 times the largest feature variance over all rows.
