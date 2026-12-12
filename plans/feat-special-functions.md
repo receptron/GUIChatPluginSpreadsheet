@@ -26,6 +26,8 @@ as mpmath's own `zeta(s, q)` is unreliable at a large q.
 
 - LEGENDRE with a fractional n is `#NUM!` (scipy evaluates a Legendre function there); a negative n is P₍₋ₙ₋₁₎.
 - Hurwitz ZETA with s ≤ 1 is `#NUM!`, as scipy.
+- LEGENDRE above degree 1,000,000 and a HYP2F1 needing more than 100,000 terms are `#NUM!`, where scipy
+  would loop that many times: `tests/engine/test_finiteAnswer.ts` calls every function with 1E308.
 - LAMBERTW at the double nearest −1/e is −1 (scipy answers nan); other branches than 0 and −1 are `#NUM!`.
 - ELLIPK and ELLIPE take the parameter m = k², as scipy; the README says so.
 - GAMMAINC and BETAINC are held to a looser tolerance than the rest, as they reuse the engine's incomplete
