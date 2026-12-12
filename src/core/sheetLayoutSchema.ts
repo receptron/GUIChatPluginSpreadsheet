@@ -20,10 +20,6 @@ const LEVEL = {
 const COLLAPSED = { type: "boolean", description: "true on the row below, or the column right of, a group shown collapsed, as Excel marks it." };
 
 export const SHEET_LAYOUT_SCHEMA = {
-  hidden: {
-    oneOf: [{ type: "boolean" }, { type: "string", enum: [VERY_HIDDEN] }],
-    description: `Optional. true hides the sheet as Excel's Hide does, "${VERY_HIDDEN}" as only VBA shows it again; kept through an .xlsx. At least one sheet stays shown. The card still shows a hidden sheet.`,
-  },
   columns: {
     type: "array",
     description: `Optional. Column widths and hidden columns, e.g. [{"column": "A", "width": 180}, {"column": "D:E", "hidden": true}]. A later entry wins over an earlier one for what it sets. Width is in pixels (at most ${WIDEST_COLUMN_PX}); a column without one is sized to its content.`,
@@ -62,5 +58,9 @@ export const SHEET_LAYOUT_SCHEMA = {
       rows: { type: "number", description: "Top rows to freeze, 0 for none." },
       columns: { type: "number", description: "Left columns to freeze, 0 for none." },
     },
+  },
+  hidden: {
+    oneOf: [{ type: "boolean" }, { type: "string", enum: [VERY_HIDDEN] }],
+    description: `Optional. true hides the sheet as Excel's Hide does, "${VERY_HIDDEN}" as only VBA shows it again; kept through an .xlsx. At least one sheet stays shown. The card still shows a hidden sheet.`,
   },
 };
