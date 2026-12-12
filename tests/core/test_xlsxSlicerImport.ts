@@ -253,7 +253,7 @@ describe("withImportedSlicers over generated table places", () => {
       const firstRow = below(2) === 0 ? 0 : below(MAX_FIRST);
       const firstCol = below(MAX_FIRST);
       const header = below(MAX_FIRST) > 0;
-      const columnIds = Array.from({ length: 1 + below(MAX_COLUMNS) }, (_, at) => String(at * ID_STEP + below(ID_STEP) + 1));
+      const columnIds = Array.from({ length: 1 + below(MAX_COLUMNS) }, (__, at) => String(at * ID_STEP + below(ID_STEP) + 1));
       const index = below(columnIds.length);
       const ref = `${indexToColumn(firstCol)}${firstRow + 1}:${indexToColumn(firstCol + columnIds.length - 1)}${firstRow + MAX_FIRST + 1}`;
       const table: TableSpec = { id: "7", ref, columnIds, header };
@@ -299,7 +299,7 @@ describe("an Excel-saved workbook with a table slicer", () => {
     );
     assert.match(note, /Excel table slicers open as slicers of their table's sheet: "Product" on "Sheet1" column A\./);
     assert.doesNotMatch(note, /Not kept from the file: [^.]*slicers/);
-    assert.doesNotMatch(note, /defined names are not kept/);
+    assert.doesNotMatch(note, /defined names not kept/);
   });
 
   /** The fixture's note with its part `path` rewritten by `rewrite`. */
@@ -310,18 +310,18 @@ describe("an Excel-saved workbook with a table slicer", () => {
 
   const noteWithCache = (rewrite: (cache: string) => string): Promise<string> => noteWithPart("xl/slicerCaches/slicerCache1.xml", rewrite);
 
-  it("still names a sheet's own name spelled otherwise than the cache, listed before the cache's", async () => {
-    const own = '<definedName name="スライサー_PRODUCT" localSheetId="0">Sheet1!$A$1</definedName>';
+  it("still names a sheet's own name not kept spelled otherwise than the cache, listed before the cache's", async () => {
+    const own = '<definedName name="スライサー_PRODUCT" localSheetId="0">[1]Sheet1!$A$1</definedName>';
     const note = await noteWithPart("xl/workbook.xml", (xml) => xml.replace("<definedNames>", `<definedNames>${own}`));
-    assert.match(note, /The workbook's defined names are not kept: "スライサー_PRODUCT"\./);
+    assert.match(note, /The workbook's defined names not kept: "スライサー_PRODUCT" \(it reads another workbook\)\./);
   });
 
   it("still names the cache's defined name as not kept when its slicer is not read", async () => {
     const missingTable = await noteWithCache((cache) => cache.replace('tableId="1"', 'tableId="9"'));
     assert.match(missingTable, /Slicers not read: "Product" \(the file does not hold its cache, table or column\)/);
-    assert.match(missingTable, /The workbook's defined names are not kept: "スライサー_Product"\./);
+    assert.match(missingTable, /The workbook's defined names not kept: "スライサー_Product" \(it holds only #N\/A\)\./);
     const pivot = await noteWithCache(() => pivotCache("スライサー_Product"));
     assert.match(pivot, /Slicers not read: "Product" \(it filters a pivot table/);
-    assert.match(pivot, /The workbook's defined names are not kept: "スライサー_Product"\./);
+    assert.match(pivot, /The workbook's defined names not kept: "スライサー_Product" \(it holds only #N\/A\)\./);
   });
 });

@@ -29,7 +29,7 @@ const PLAIN: SpreadsheetSheet = { name: "Plain", data: [["h"], [1]] };
 function harness(sheets: SpreadsheetSheet[], lands = true, workbookForm: (text: string) => string = (text) => text) {
   const resolvedSheets = ref(sheets);
   const activeSheetIndex = ref(0);
-  const values = computed(() => (resolvedSheets.value[activeSheetIndex.value]?.data ?? []).map((row) => (Array.isArray(row) ? [...row] : [])));
+  const values = computed(() => (resolvedSheets.value[activeSheetIndex.value]?.data ?? []).map((row) => (Array.isArray(row) ? Array.from(row) : [])));
   const texts = computed(() => displayTexts(values.value));
   const filters = shallowRef<FilterState>(NO_FILTER);
   const sortState = ref<SortState | null>(null);
@@ -170,6 +170,8 @@ describe("useFilterViews after a tab edit", () => {
   });
 });
 
+const dayFirstToMonthFirst = (text: string): string => text.replace(/^(\d\d)\/(\d\d)\//, "$2/$1/");
+
 describe("useFilterViews when the sheet changes while a save is on its way", () => {
   it("leaves the other sheet's picker alone", async () => {
     const view = harness([ORDERS, PLAIN]);
@@ -182,7 +184,6 @@ describe("useFilterViews when the sheet changes while a save is on its way", () 
   });
 
   it("matches a view kept month-first on a card that shows dates day-first, and saves month-first", async () => {
-    const dayFirstToMonthFirst = (text: string): string => text.replace(/^(\d\d)\/(\d\d)\//, "$2/$1/");
     const dated: SpreadsheetSheet = {
       name: "Dated",
       data: [["Date"], ["04/03/2025"], ["01/12/2025"], ["04/03/2025"]],
@@ -200,8 +201,9 @@ describe("useFilterViews when the sheet changes while a save is on its way", () 
   });
 });
 
+const swapDayMonth = (text: string): string => text.replace(/^(\d\d)\/(\d\d)\//, "$2/$1/");
+
 describe("useFilterViews when the card's locale changes", () => {
-  const swapDayMonth = (text: string): string => text.replace(/^(\d\d)\/(\d\d)\//, "$2/$1/");
   const DATED: SpreadsheetSheet = {
     name: "Dated",
     data: [["Date"], ["03/04/2025"], ["12/01/2025"], ["03/04/2025"]],
@@ -212,7 +214,7 @@ describe("useFilterViews when the card's locale changes", () => {
   it("keeps the rows the picked view shows when dates start reading day-first, and back", async () => {
     const locale = ref("ja");
     const resolvedSheets = ref([DATED]);
-    const values = computed(() => (resolvedSheets.value[0]?.data ?? []).map((row) => (Array.isArray(row) ? [...row] : [])));
+    const values = computed(() => (resolvedSheets.value[0]?.data ?? []).map((row) => (Array.isArray(row) ? Array.from(row) : [])));
     const workbookTexts = computed(() => displayTexts(values.value));
     const texts = computed(() => workbookTexts.value.map((row) => row.map((text) => (locale.value === "ja" ? swapDayMonth(text) : text))));
     const filters = shallowRef<FilterState>(NO_FILTER);

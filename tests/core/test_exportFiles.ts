@@ -47,6 +47,8 @@ const DOWNLOAD = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false }
 // The byte-order mark the CSV button writes is kept, to be seen.
 const text = (bytes: Uint8Array | undefined): string => new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
 
+const folded = (rel: string): string => rel.replaceAll("ſ", "s");
+
 describe("export on a new workbook", () => {
   it("writes the workbook as the Excel button's bytes and a sheet as its CSV, and names them", async () => {
     const files = bytesFiles();
@@ -63,7 +65,6 @@ describe("export on a new workbook", () => {
   });
   it("writes in order, so two names a disk takes for one file leave the later one and say so", async () => {
     const files = bytesFiles();
-    const folded = (rel: string): string => rel.replaceAll("ſ", "s");
     const folding: FileOps = { ...files, exists: async (rel) => files.exists(folded(rel)), write: async (rel, content) => files.write(folded(rel), content) };
     const message = await call(folding, {
       sheets: BOOK,

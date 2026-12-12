@@ -12,17 +12,19 @@ import type { FormulaBlocker, TablesKept } from "./xlsxFormulaImport";
 import type { SpreadsheetCell, SpreadsheetSheet } from "./types";
 import { calcPrIteration } from "./xlsxIteration";
 import type { IterationSpec } from "../engine/iterationSettings";
+import { isRegisteredFunction } from "./functionList";
+import { importedNames, type NameNotKept } from "./xlsxNameImport";
+import type { DefinedNameSpec } from "../engine/types";
 import { keptRowCount, MAX_IMPORTED_CELLS } from "./importCellBudget";
 
 // Days from 1900-01-00 to 1904-01-01: a serial in a 1904 workbook is this much smaller than in a 1900 one.
 const DAYS_1904 = 1462;
-const BUILT_IN_NAME = /^_xlnm\./i;
 
 /** The parts of a SheetJS workbook this reads. */
 export interface StoredXlsxWorkbook {
   SheetNames: string[];
   Sheets: Record<string, Record<string, unknown>>;
-  Workbook?: { Names?: { Name?: unknown }[]; WBProps?: { date1904?: boolean }; Sheets?: { Hidden?: number }[]; CalcPr?: unknown };
+  Workbook?: { Names?: unknown[]; WBProps?: { date1904?: boolean }; Sheets?: { Hidden?: number }[]; CalcPr?: unknown };
 }
 
 export interface ImportedSheetReport {
@@ -41,8 +43,8 @@ export interface WorkbookImportReport {
   leftOut: string[];
   /** Formulas kept as the value Excel saved for them, by why. */
   keptAsValues: Record<FormulaBlocker, number>;
-  /** The workbook's defined names, which this workbook does not keep, and those a formula read. */
-  definedNames: string[];
+  /** The workbook's defined names not kept, with why, and those a formula kept as its saved value read. */
+  definedNames: NameNotKept[];
   namesRead: string[];
   date1904: boolean;
 }
@@ -65,7 +67,7 @@ interface ImportedSheet {
   blocked: ImportedCell[];
 }
 
-/** What a sheet's cells are read with: the workbook's names (upper-cased), its date system, its kept tables, and the sheet's name. */
+/** What a sheet's cells are read with: the names it cannot read (upper-cased), its date system, its kept tables, and the sheet's name. */
 interface SheetReading {
   definedNames: ReadonlySet<string>;
   date1904: boolean;
@@ -165,12 +167,6 @@ function importedSheet(sheet: Record<string, unknown>, hidden: boolean, reading:
   return { sheet: merges.length === 0 ? withArrays : { ...withArrays, merges }, report, blocked };
 }
 
-/** The workbook's own defined names (not Excel's built-in `_xlnm.` ones); an entry a malformed file left without a name is skipped. */
-const definedNamesOf = (workbook: StoredXlsxWorkbook): string[] =>
-  (workbook.Workbook?.Names ?? [])
-    .map((name) => name.Name)
-    .filter((name): name is string => typeof name === "string" && name !== "" && !BUILT_IN_NAME.test(name));
-
 /** How many formulas were kept as values for each reason, and the names they read. */
 function blockedSummary(blocked: readonly ImportedCell[]): { keptAsValues: Record<FormulaBlocker, number>; namesRead: string[] } {
   const count = (blocker: FormulaBlocker): number => blocked.filter((cell) => cell.blocker === blocker).length;
@@ -182,19 +178,17 @@ function blockedSummary(blocked: readonly ImportedCell[]): { keptAsValues: Recor
 /** `workbook` as sheets in its order, chart sheets left out, with the report of what changed on the way; a structured
  *  reference to one of `kept.tables` is kept, and a formula naming one of `kept.refused` keeps its saved value. */
 export function workbookImport(workbook: StoredXlsxWorkbook, kept = NO_TABLES): WorkbookImport {
-  const names = definedNamesOf(workbook);
-  const upperNames = new Set(names.map((name) => name.toUpperCase()));
+  const worksheets = workbook.SheetNames.filter((name) => isWorksheet(workbook.Sheets[name]));
+  const names = importedNames(workbook.Workbook?.Names, { workbook: workbook.SheetNames, opened: worksheets }, isRegisteredFunction);
   const date1904 = workbook.Workbook?.WBProps?.date1904 === true;
-  const opened = workbook.SheetNames.map((name, index) => {
-    const sheet = workbook.Sheets[name];
-    const isWorksheet = sheet !== undefined && (sheet["!type"] === undefined || sheet["!type"] === "sheet");
-    const hidden = Boolean(workbook.Workbook?.Sheets?.[index]?.Hidden);
-    return { name, imported: isWorksheet ? importedSheet(sheet, hidden, { definedNames: upperNames, date1904, kept, sheet: name }) : null };
+  const imported = worksheets.map((name, index) => {
+    const hidden = Boolean(workbook.Workbook?.Sheets?.[workbook.SheetNames.indexOf(name)]?.Hidden);
+    const reading = { definedNames: names.blocked[index] ?? new Set<string>(), date1904, kept: { ...kept, qualified: names.qualified }, sheet: name };
+    return withNames(importedSheet(workbook.Sheets[name] ?? {}, hidden, reading), names.names[index] ?? []);
   });
-  const imported = opened.flatMap((entry) => (entry.imported === null ? [] : [entry.imported]));
-  const leftOut = opened.filter((entry) => entry.imported === null).map((entry) => entry.name);
+  const leftOut = workbook.SheetNames.filter((name) => !worksheets.includes(name));
   const summary = blockedSummary(imported.flatMap((entry) => entry.blocked));
-  const report = { sheets: imported.map((entry) => entry.report), leftOut, definedNames: names, date1904, ...summary };
+  const report = { sheets: imported.map((entry) => entry.report), leftOut, definedNames: names.notKept, date1904, ...summary };
   return {
     sheets: withIteration(
       imported.map((entry) => entry.sheet),
@@ -203,6 +197,14 @@ export function workbookImport(workbook: StoredXlsxWorkbook, kept = NO_TABLES): 
     report,
   };
 }
+
+/** Whether `sheet` is a worksheet, not a chart sheet or another sheet without cells. */
+const isWorksheet = (sheet: Record<string, unknown> | undefined): sheet is Record<string, unknown> =>
+  sheet !== undefined && (sheet["!type"] === undefined || sheet["!type"] === "sheet");
+
+/** `imported` with the defined names its sheet holds, when it holds any. */
+const withNames = (imported: ImportedSheet, names: DefinedNameSpec[]): ImportedSheet =>
+  names.length === 0 ? imported : { ...imported, sheet: { ...imported.sheet, names } };
 
 /** `sheets` with the workbook's iterative calculation on the first, where this workbook keeps it. */
 const withIteration = (sheets: SpreadsheetSheet[], iteration: IterationSpec | null): SpreadsheetSheet[] =>

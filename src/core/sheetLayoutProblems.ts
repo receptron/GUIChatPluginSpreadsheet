@@ -1,7 +1,7 @@
 // Layout entries a workbook gives that could not be read, for the reply to whoever wrote them: the card
 // and the Excel download leave such an entry out, so a misspelt column is otherwise invisible.
 
-import { ERROR_SAMPLES } from "./calculationErrors";
+import { ERROR_SAMPLES } from "./listedFew";
 import { readSheetLayout } from "./sheetLayout";
 import { sampleList, type StyleProblems } from "./styleProblems";
 import type { SpreadsheetSheet } from "./types";

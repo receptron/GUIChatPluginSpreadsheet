@@ -20,7 +20,7 @@ import { tableSetOf } from "../../src/engine/tables.js";
 import { indexToColumn } from "../../src/engine/parser.js";
 import type { CellArea } from "../../src/vue/xlsxTables.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
-import type { DefinedNameSpec } from "../../src/engine/definedNames.js";
+import type { DefinedNameSpec } from "../../src/engine/types.js";
 import { bytesFiles, packageParts } from "../core/xlsxBooks.js";
 import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
 
@@ -338,11 +338,14 @@ function cacheNameElements(parts: ReadonlyMap<string, string>): string[] {
   });
 }
 
-/** The names the reply lists as "defined names are not kept". */
+/** The names the reply lists as "defined names not kept", each followed by why. */
 function namesNotKept(note: string): string[] {
-  const listed = /The workbook's defined names are not kept: ((?:"(?:[^"\\]|\\.)*"(?:, )?)+)\./.exec(note)?.[1] ?? "";
-  return [...listed.matchAll(/"(?:[^"\\]|\\.)*"/g)].map(([quoted]) => String(JSON.parse(quoted)));
+  const listed = /The workbook's defined names not kept: ((?:"(?:[^"\\]|\\.)*" \([^)]*\)(?:, )?)+)\./.exec(note)?.[1] ?? "";
+  return [...listed.matchAll(/"(?:[^"\\]|\\.)*"(?= \()/g)].map(([quoted]) => String(JSON.parse(quoted)));
 }
+
+/** The defined names the opened sheets keep, sorted. */
+const namesKept = (sheets: readonly SpreadsheetSheet[]): string[] => sheets.flatMap((sheet) => (sheet.names ?? []).map(({ name }) => name)).toSorted();
 
 /** A workbook downloaded, its package's parts, and the file opened again. */
 async function downloadedAndOpened(sheets: SpreadsheetSheet[]): Promise<{ parts: Map<string, string>; sheets: SpreadsheetSheet[]; note: string }> {
@@ -372,18 +375,19 @@ describe("the slicer caches' defined names", () => {
     assert.deepEqual(cacheNameElements(ours), [...form, ...form]);
   });
 
-  it("are not listed as dropped on opening the download, whose other names still are", async () => {
+  it("are neither kept nor listed as dropped on opening the download, whose other names are kept", async () => {
     const names = [{ name: "Rate", refersTo: "=1" }];
     const kept = await downloadedAndOpened([{ name: "S", tables: [SALES], data: SALES_DATA, names, slicers: [{ column: "A" }, { column: "E" }] }]);
     assert.deepEqual(cacheNamesOf(kept.parts), ["Slicer_Region"]);
-    assert.deepEqual(namesNotKept(kept.note), ["Rate"]);
+    assert.deepEqual(namesNotKept(kept.note), []);
+    assert.deepEqual(kept.sheets[0]?.names, names);
   });
 
   it("are not written for a slicer the download leaves out, as one on a table meeting a merged block", async () => {
     const merged = await downloadedAndOpened([{ name: "S", tables: [SALES], data: SALES_DATA, merges: ["A1:B1"], slicers: [{ column: "A" }] }]);
     assert.deepEqual(cacheNamesOf(merged.parts), []);
     assert.equal(definedNameElements(merged.parts).length, 0);
-    assert.doesNotMatch(merged.note, /defined names are not kept/);
+    assert.doesNotMatch(merged.note, /defined names not kept/);
   });
 });
 
@@ -401,7 +405,7 @@ function withGeneratedNames(random: Random, sheet: SpreadsheetSheet): Spreadshee
 }
 
 describe("the slicer caches' defined names over generated workbooks", () => {
-  it(`are listed as not kept on opening the download exactly when no slicer of theirs opens, and the round trip keeps the slicers (seed ${SEED})`, async () => {
+  it(`are not kept on opening the download, every other name is, and the round trip keeps the slicers (seed ${SEED})`, async () => {
     const random = seededRandom(SEED);
     const workbooks = Array.from({ length: WORKBOOKS }, () => {
       const names = [...TABLE_NAMES].toSorted(() => random() - 0.5);
@@ -414,15 +418,17 @@ describe("the slicer caches' defined names over generated workbooks", () => {
         const first = await downloadedAndOpened(sheets);
         const [caches, written] = [cacheNamesOf(first.parts), definedNameElements(first.parts).map(({ name }) => name)];
         assert.equal(cacheNameElements(first.parts).length, caches.length, label);
-        assert.deepEqual(namesNotKept(first.note), withoutCaches(written, caches), label);
+        assert.deepEqual(namesNotKept(first.note), [], label);
+        assert.deepEqual(namesKept(first.sheets), withoutCaches(written, caches).toSorted(), label);
         const again = await downloadedAndOpened(first.sheets);
         assert.deepEqual(again.sheets.map(slicersOf), first.sheets.map(slicersOf), label);
+        assert.deepEqual(namesNotKept(again.note), [], label);
         assert.deepEqual(
-          namesNotKept(again.note),
+          namesKept(again.sheets),
           withoutCaches(
             definedNameElements(again.parts).map(({ name }) => name),
             cacheNamesOf(again.parts),
-          ),
+          ).toSorted(),
           label,
         );
         counts.caches += caches.length;

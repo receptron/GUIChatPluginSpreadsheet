@@ -61,6 +61,7 @@ describe("sensitivity checked against scipy's linprog marginals", () => {
 });
 
 const frozen = (): number => 0;
+
 const replyOf = (reference: ReferenceCase, extra: Partial<SolveRequest>): string =>
   solveCells(workbookOf(reference), [{ ...requestOf(reference), ...extra }], undefined, frozen)[0] ?? "";
 

@@ -1,7 +1,7 @@
 // Notes a workbook gives that could not be read, for the reply to whoever wrote them: the card and the
 // Excel download leave such a note out, so a misspelt cell is otherwise invisible.
 
-import { ERROR_SAMPLES } from "./calculationErrors";
+import { ERROR_SAMPLES } from "./listedFew";
 import { readCellNotes } from "./cellNotes";
 import { sampleList, type StyleProblems } from "./styleProblems";
 import type { SpreadsheetSheet } from "./types";

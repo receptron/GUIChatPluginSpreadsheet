@@ -4,7 +4,7 @@
 // column reads there as the empty text and a blank value.
 
 import { meetsCondition } from "./filterCondition";
-import type { ViewColumnFilter } from "./filterViews";
+import type { ViewColumnFilter } from "./viewColumnFilter";
 
 type Texts = readonly (readonly string[])[];
 type Values = readonly (readonly unknown[])[];

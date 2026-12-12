@@ -108,28 +108,28 @@ describe("withReferencesMoved", () => {
 
 const plan = (from: number, block: ReturnType<typeof area>, to: number, top: number, left: number): CellMovePlan => ({ from, area: block, to, top, left });
 
-describe("withBlockMoved", () => {
-  const book = (): SpreadsheetSheet[] => [
-    {
-      name: "Data",
-      data: [
-        [1, 2, "=A1+B1"],
-        [3, 4],
-      ],
-      names: [{ name: "Rate", refersTo: "=Data!$B$1" }],
-      notes: [
-        { cell: "A1", text: "moves" },
-        { cell: "E1", text: "replaced" },
-        { cell: "C1", text: "stays" },
-      ],
-      conditionalFormats: [{ range: "H1:H2", type: "formula", formula: "=$A$1>0", style: { bold: true } }],
-      validations: [{ range: "H3", type: "list", source: "=$A$1:$B$1" }],
-    },
-    { name: "Other", data: [["=SUM(Data!A1:B2)"]], pivots: [{ source: "Data!A1:B2", at: "F1", rows: ["x"], values: ["y"] }] },
-  ];
+const blockMoveBook = (): SpreadsheetSheet[] => [
+  {
+    name: "Data",
+    data: [
+      [1, 2, "=A1+B1"],
+      [3, 4],
+    ],
+    names: [{ name: "Rate", refersTo: "=Data!$B$1" }],
+    notes: [
+      { cell: "A1", text: "moves" },
+      { cell: "E1", text: "replaced" },
+      { cell: "C1", text: "stays" },
+    ],
+    conditionalFormats: [{ range: "H1:H2", type: "formula", formula: "=$A$1>0", style: { bold: true } }],
+    validations: [{ range: "H3", type: "list", source: "=$A$1:$B$1" }],
+  },
+  { name: "Other", data: [["=SUM(Data!A1:B2)"]], pivots: [{ source: "Data!A1:B2", at: "F1", rows: ["x"], values: ["y"] }] },
+];
 
+describe("withBlockMoved", () => {
   it("moves the cells and notes, empties the source and makes every formula, name, rule and pivot follow", () => {
-    const after = withBlockMoved(book(), plan(0, area(0, 0, 1, 1), 0, 0, 3), [[], []]);
+    const after = withBlockMoved(blockMoveBook(), plan(0, area(0, 0, 1, 1), 0, 0, 3), [[], []]);
     assert.ok(Array.isArray(after));
     const [data, other] = after;
     assert.deepEqual(data?.data, [
@@ -148,7 +148,7 @@ describe("withBlockMoved", () => {
   });
 
   it("carries the block to another sheet, adding rows only for the cells it writes", () => {
-    const after = withBlockMoved(book(), plan(0, area(0, 0, 0, 2), 1, 2, 1), [[], []]);
+    const after = withBlockMoved(blockMoveBook(), plan(0, area(0, 0, 0, 2), 1, 2, 1), [[], []]);
     assert.ok(Array.isArray(after));
     assert.deepEqual(after[0]?.data, [
       [null, null, null],
@@ -163,7 +163,7 @@ describe("withBlockMoved", () => {
   });
 
   it("leaves the workbook as it was when moved onto itself", () => {
-    assert.deepEqual(withBlockMoved(book(), plan(0, area(0, 0, 1, 2), 0, 0, 0), [[], []]), book());
+    assert.deepEqual(withBlockMoved(blockMoveBook(), plan(0, area(0, 0, 1, 2), 0, 0, 0), [[], []]), blockMoveBook());
   });
 
   it("refuses to cut a merged block, an array formula, a table, a pivot, a rule's range or part of a spill", () => {
@@ -201,33 +201,45 @@ function applied(sheets: SpreadsheetSheet[], raw: unknown[]): SpreadsheetSheet[]
 
 const isSheets = (result: SpreadsheetSheet[] | string[]): result is SpreadsheetSheet[] => result.every((entry) => typeof entry === "object");
 
-describe("move through applyWorkbookEdits", () => {
-  const book = (): SpreadsheetSheet[] => [
-    { name: "Data", data: [[1, 2, "=A1+B1"]] },
-    { name: "Other", data: [["=Data!C1"]] },
-  ];
+const pivoted = (): SpreadsheetSheet[] => [
+  {
+    name: "S",
+    data: [
+      ["k", "v"],
+      ["a", 1],
+      ["b", 2],
+    ],
+    pivots: [{ source: "S!A1:B3", at: "D1", rows: ["k"], values: ["v"] }],
+  },
+];
 
+const editMoveBook = (): SpreadsheetSheet[] => [
+  { name: "Data", data: [[1, 2, "=A1+B1"]] },
+  { name: "Other", data: [["=Data!C1"]] },
+];
+
+describe("move through applyWorkbookEdits", () => {
   it("takes `to` as one cell or a range of the block's size, and refuses another", () => {
     const [one, sized] = [
-      applied(book(), [{ op: "move", range: "Data!A1:B1", to: "Other!B2" }]),
-      applied(book(), [{ op: "move", range: "Data!A1:B1", to: "Other!B2:C2" }]),
+      applied(editMoveBook(), [{ op: "move", range: "Data!A1:B1", to: "Other!B2" }]),
+      applied(editMoveBook(), [{ op: "move", range: "Data!A1:B1", to: "Other!B2:C2" }]),
     ];
     assert.deepEqual(one, sized);
-    assert.deepEqual(applied(book(), [{ op: "move", range: "Data!A1:B1", to: "Other!B2:D2" }]), [
+    assert.deepEqual(applied(editMoveBook(), [{ op: "move", range: "Data!A1:B1", to: "Other!B2:D2" }]), [
       'edit 1 (move): "Other!B2:D2" is not where the block lands: give the one cell its top-left goes to, such as Archive!E1',
     ]);
   });
 
   it("refuses a move over a cell an earlier edit wrote or cleared, and a later write to the cells it moved", () => {
     assert.deepEqual(
-      applied(book(), [
+      applied(editMoveBook(), [
         { op: "set", cell: "Data!E1", v: 1 },
         { op: "move", range: "Data!A1:B1", to: "Data!D1" },
       ]),
       ["edit 2 (move): edits 1 and 2 conflict: edit 1 writes Data!E1 and edit 2 moves over it"],
     );
     assert.deepEqual(
-      applied(book(), [
+      applied(editMoveBook(), [
         { op: "clear", range: "Data!A1" },
         { op: "move", range: "Data!A1:B1", to: "Data!D1" },
       ]),
@@ -235,7 +247,7 @@ describe("move through applyWorkbookEdits", () => {
     );
     assert.match(
       String(
-        applied(book(), [
+        applied(editMoveBook(), [
           { op: "move", range: "Data!A1:B1", to: "Data!D1" },
           { op: "set", cell: "Data!D1", v: 9 },
         ]),
@@ -244,7 +256,7 @@ describe("move through applyWorkbookEdits", () => {
     );
     assert.match(
       String(
-        applied(book(), [
+        applied(editMoveBook(), [
           { op: "move", range: "Data!A1:B1", to: "Data!D1" },
           { op: "set", cell: "Data!A1", v: 9 },
         ]),
@@ -254,17 +266,6 @@ describe("move through applyWorkbookEdits", () => {
   });
 
   it("refuses a move into or out of part of a pivot's calculated output, not only its anchor", () => {
-    const pivoted = (): SpreadsheetSheet[] => [
-      {
-        name: "S",
-        data: [
-          ["k", "v"],
-          ["a", 1],
-          ["b", 2],
-        ],
-        pivots: [{ source: "S!A1:B3", at: "D1", rows: ["k"], values: ["v"] }],
-      },
-    ];
     assert.match(String(applied(pivoted(), [{ op: "move", range: "S!D2", to: "S!F1" }])), /cuts the answer spilled over D1:E4/);
     assert.match(String(applied(pivoted(), [{ op: "move", range: "S!H1", to: "S!D3" }])), /cuts the answer spilled over D1:E4/);
   });
@@ -294,8 +295,8 @@ describe("move through applyWorkbookEdits", () => {
   });
 
   it("refuses a sheet or range that is not there", () => {
-    assert.match(String(applied(book(), [{ op: "move", range: "Nope!A1", to: "Data!D1" }])), /no sheet named "Nope"/);
-    assert.match(String(applied(book(), [{ op: "move", range: "Data!A1", to: "nowhere" }])), /"nowhere" is not a cell or range/);
+    assert.match(String(applied(editMoveBook(), [{ op: "move", range: "Nope!A1", to: "Data!D1" }])), /no sheet named "Nope"/);
+    assert.match(String(applied(editMoveBook(), [{ op: "move", range: "Data!A1", to: "nowhere" }])), /"nowhere" is not a cell or range/);
   });
 });
 

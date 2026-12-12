@@ -8,16 +8,8 @@ import { valueText } from "./explainText";
 import { enteredAt, formulaIn, type NamedCell, type Workbook } from "./workbookCells";
 import { answeredRequests, changingCellProblem, fullName, requestsNote, sameCell, valuesAfter, type CellValue } from "./whatIfValues";
 import { allCellsOf, constraintsOf, type ConstraintRow, type LocatedConstraints } from "./solveCellsRead";
-import {
-  sizeOf,
-  solveProblem,
-  type SidedValues,
-  type SolveGoal,
-  type SolveLimits,
-  type SolveFound,
-  type SolveProblem,
-  type SolveResult,
-} from "./solver/solveProblem";
+import { sizeOf, solveProblem, type SidedValues, type SolveLimits, type SolveFound, type SolveProblem, type SolveResult } from "./solver/solveProblem";
+import type { SolveGoal } from "./solver/solveGoal";
 import { BRANCH_NODES } from "./solver/branchAndBound";
 import { sensitivityText, type RowAtOptimum } from "./solveSensitivityText";
 import type { SpreadsheetSheet } from "./types";
@@ -188,7 +180,7 @@ function sensitivityPart(workbook: Workbook, located: LocatedSolve, request: Sol
 function headOf(workbook: Workbook, located: LocatedSolve, request: SolveRequest): string {
   const objective = fullName(workbook, located.objective);
   const aim = request.goal === "value" ? `make ${objective} = ${request.value ?? ""}` : `${request.goal === "max" ? "maximise" : "minimise"} ${objective}`;
-  return `Solve: ${aim} by changing ${request.changing.map((written) => cutText(written)).join(", ")}`;
+  return `Solve: ${aim} by changing ${request.changing.map((changed) => cutText(changed)).join(", ")}`;
 }
 
 /** How the answer was found, by its kind. */

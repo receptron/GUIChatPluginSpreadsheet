@@ -4,7 +4,7 @@
 import { normalizeData, parseRangeBounds } from "../engine";
 import { isEmptyCell } from "../engine/cellEmpty";
 import { isRecord } from "../engine/guards";
-import type { PivotTable } from "../engine/pivotTables";
+import type { PivotTable } from "../engine/pivotSpec";
 import { sheetNameMatching } from "../engine/sheetNames";
 import { splitSheetReference } from "../engine/sheetReference";
 import type { SpreadsheetSheet } from "./types";
