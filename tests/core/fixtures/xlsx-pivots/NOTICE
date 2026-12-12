@@ -1,0 +1,5 @@
+download_resaved_by_libreoffice.xlsx is this plugin's own Excel download of a workbook with two pivots on "Report"
+over "Data"!A1:D5 (tests/core/test_xlsxPivotImport.ts lists them), opened and saved again by LibreOffice 25.8
+(soffice --headless --convert-to xlsx). LibreOffice rebuilt each pivot from the written pivot table and cache
+definitions and wrote its own parts, records included; it writes the second pivot's one-item filter as hidden items,
+and drops the share the first pivot's second value field is shown as.

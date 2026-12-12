@@ -43,6 +43,8 @@ import { withoutTableNames } from "./xlsxTableNames";
 import { tablePartsPatch, type SheetTableParts } from "./xlsxTableParts";
 import { slicerPartsPatch, type SheetSlicers } from "./xlsxSlicers";
 import { slicerPlan } from "../core/slicerExport";
+import { pivotPartsPatch, type SheetPivots } from "./xlsxPivotTables";
+import { sheetPivots } from "./xlsxPivotSheets";
 import { drawnTables, obstaclesOn, writtenTables } from "../core/writtenTables";
 
 const STYLES_PATH = "xl/styles.xml";
@@ -99,6 +101,7 @@ interface ExcelWorkbook {
   workbook: XLSX.WorkBook;
   tables: Table[][];
   filters: (readonly ViewColumnFilter[])[];
+  pivots: SheetPivots[];
 }
 
 /** A sheet's active filter as the file can hold it beside the tables written on it (xlsxAutoFilter.ts). */
@@ -165,7 +168,7 @@ function excelWorkbook(sheets: SpreadsheetSheet[], options: DownloadOptions, wit
     XLSX.utils.book_append_sheet(workbook, worksheet, sheet.name);
   });
   if (names.length > 0) workbook.Workbook = { ...workbook.Workbook, Names: names };
-  return { workbook, tables, filters: filters.map((filter) => filter?.filters ?? []) };
+  return { workbook, tables, filters: filters.map((filter) => filter?.filters ?? []), pivots: sheetPivots(engineSheets, exports) };
 }
 
 /** `sheets` as a SheetJS workbook ready to write, with its defined names and active filters, carrying no tables: a structured reference is written as its A1 reference. */
@@ -236,7 +239,7 @@ function writtenBytes(workbook: XLSX.WorkBook): Uint8Array {
 
 /** `sheets` written as .xlsx bytes, each cell in its style and unlocked or not (xlsxStyles.ts), each sheet's conditional formats (xlsxConditionalFormats.ts), data validation (xlsxValidations.ts), data tables (xlsxDataTables.ts), scenarios (xlsxScenarios.ts), frozen panes (xlsxSheetLayout.ts), default rows (xlsxDefaultRow.ts), tables (xlsxTables.ts) and their slicers (xlsxSlicers.ts). */
 export function xlsxBytes(sheets: SpreadsheetSheet[], kept: DownloadOptions): Uint8Array {
-  const { workbook, tables: excelTables, filters } = excelWorkbook(sheets, withFiltersShown(sheets, kept), true);
+  const { workbook, tables: excelTables, filters, pivots } = excelWorkbook(sheets, withFiltersShown(sheets, kept), true);
   const parts = tableParts(workbook, excelTables);
   const tables = drawnTables(sheets);
   const styles = workbook.SheetNames.map((name, index) => stylesOf(sheets[index], workbook.Sheets[name]));
@@ -257,6 +260,7 @@ export function xlsxBytes(sheets: SpreadsheetSheet[], kept: DownloadOptions): Ui
       (current) => tablePartsPatch(current, parts),
       (current) => iterationPatch(current, iteration),
       (current) => slicerPartsPatch(current, slicers, tableNames),
+      (current) => pivotPartsPatch(current, pivots),
     ]),
   );
 }
@@ -377,9 +381,11 @@ const needsMarkupPatch = (sheets: SpreadsheetSheet[]): boolean =>
   drawnTables(sheets).some((tables) => tables.length > 0) ||
   tableSetOf(engineSheetsOf(sheets)).tables.size > 0;
 
-/** Whether the package has parts SheetJS does not write alone: styles, conditional formats, unlocked cells, data tables, frozen panes or a filter's columns. */
-const needsPatch = (sheets: SpreadsheetSheet[], options: DownloadOptions): boolean =>
-  needsMarkupPatch(sheets) || workbookIterationSettings(sheets) !== null || sheets.some((_, index) => filtersAt(options, index).length > 0);
+/** Whether the package has parts SheetJS does not write alone: styles, conditional formats, unlocked cells, data tables, frozen panes, a filter's columns or pivot tables. */
+export const needsPatch = (sheets: SpreadsheetSheet[], options: DownloadOptions): boolean =>
+  needsMarkupPatch(sheets) ||
+  workbookIterationSettings(sheets) !== null ||
+  sheets.some((sheet, index) => filtersAt(options, index).length > 0 || (Array.isArray(sheet.pivots) && sheet.pivots.length > 0));
 
 /** `sheets` as the bytes of an .xlsx file: what the Excel button downloads, and what a call's `export` writes. */
 export function workbookFileBytes(sheets: SpreadsheetSheet[], options: DownloadOptions): Uint8Array {
