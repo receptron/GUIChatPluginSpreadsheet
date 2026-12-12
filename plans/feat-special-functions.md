@@ -33,6 +33,8 @@ as mpmath's own `zeta(s, q)` is unreliable at a large q.
 - ELLIPK and ELLIPE take the parameter m = k², as scipy; the README says so.
 - GAMMAINC and BETAINC are held to a looser tolerance than the rest, as they reuse the engine's incomplete
   gamma and beta unchanged.
+- BETA with a far below zero reflects to B(1 − a − b, b)·sin π(a + b)/sin πa, and a negative b past Γ's
+  range steps up to a positive one, so Γ's logs never cancel; there scipy loses digits and mpmath is the truth.
 - SYSTEM_PROMPT is frozen: the guidance sentence goes to #1274.
 
 ## Tests
