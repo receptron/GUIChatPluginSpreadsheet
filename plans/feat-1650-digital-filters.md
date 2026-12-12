@@ -45,3 +45,5 @@ Design and apply digital filters as scipy.signal 1.18.1 does, none of them an Ex
   btype or window name `#VALUE!`.
 - A window may be given as a number, the Kaiser β, as scipy's `get_window` reads a float.
 - An order above a named cap is `#NUM!`: past it the poles crowd so close that rounding dominates.
+- More FIRWIN taps than a named cap is `#NUM!`, so one argument cannot ask for unbounded
+  work; scipy has no such limit.
