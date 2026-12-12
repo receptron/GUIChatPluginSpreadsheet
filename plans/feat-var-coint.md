@@ -41,7 +41,7 @@ the tests are closed-form, so everything is matched tightly (no optimiser).
   reports −∞) `#NUM!`; maxlag outside ADFULLER's range `#NUM!`.
 - JOHANSEN.TEST: det_order other than −1, 0, 1 `#NUM!`; k_ar_diff not a whole number ≥ 0 `#NUM!`; more than 12
   series (beyond the tables) `#NUM!`; too few rows, or singular moment matrices, `#NUM!`.
-- horizon a whole number from 1 to 10,000 (`#NUM!` outside), as ARIMA.
+- horizon truncated to a whole number, 1 to 10,000 (`#NUM!` outside), as ARIMA's.
 - A fit, lag search or Johansen regression whose least-squares work (rows × regressors² per design) passes a
   fixed budget is `#NUM!`, rather than holding the calculation.
 
