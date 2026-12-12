@@ -31,8 +31,8 @@ What scipy.signal 1.18.1 and numpy 2.5.2 answer, none of them an Excel function:
 - `src/engine/functions/window-arg.ts` — the window argument shared with FIRWIN.
 - `src/engine/functions/spectral.ts` — handlers, category Engineering.
 - `tests/tools/generate_spectral_reference.py` → `tests/engine/fixtures/spectral-reference.json`.
-- `tests/engine/test_spectral.ts` — fixture (1e-10), argument cases both ways, seeded properties
-  (`SPECTRAL_SEED`).
+- `tests/engine/test_spectralReference.ts` — every fixture case through formulas, to 1e-10.
+- `tests/engine/test_spectral.ts` — argument cases both ways, seeded properties (`SPECTRAL_SEED`).
 
 ## Decisions
 
