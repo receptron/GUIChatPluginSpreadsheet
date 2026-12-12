@@ -162,7 +162,7 @@ const rowsIn = (entry: Record<string, unknown>): RowsWrite => {
 };
 
 /** The edit an entry asks for, its fields already checked. */
-function editOf(op: EditOp, entry: Record<string, unknown>): WorkbookEdit | string {
+function editOf(op: Exclude<EditOp, HousekeepingOp>, entry: Record<string, unknown>): WorkbookEdit | string {
   if (op === "set") {
     const write = cellWriteOf(entry);
     return typeof write === "string" ? write : { op, cell: text(entry, "cell"), write };

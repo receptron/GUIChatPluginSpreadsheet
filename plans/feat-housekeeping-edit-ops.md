@@ -14,8 +14,8 @@ Each reply line states what it changed and how many cells, as the existing ops d
   `DeleteDuplicatesRequest`, `TextToColumnsRequest`, `TrimWhitespaceRequest`.
 - Excel's Find and Replace, Move or Copy (copy), Remove Duplicates and Text to Columns where Sheets is silent.
 - pandas `drop_duplicates(subset, keep="first")` for which rows `removeDuplicates` keeps (fixture made by a committed script).
-- Each op is checked against the same change written cell by cell with `set` / `setRows` / `clear`, deep-equal on the
-  stored sheets (#1079's method).
+- `replace`, `splitColumn` and `trimWhitespace` are checked against the same change written cell by cell with `set`,
+  deep-equal on the stored sheets (#1079's method); `removeDuplicates` against pandas and an oracle of its own.
 
 ## Design
 
@@ -30,7 +30,7 @@ Every rule is a pure function in its own file; `workbookEdits.ts` only resolves 
      written and is named in the reply. A constant whose new text would start with `=` is not written either.
    - A regular expression is the engine's REGEXREPLACE pattern (`compiledPattern`, which refuses a runaway one),
      and the replacement reads `$1` as REGEXREPLACE does. Plain text is matched literally.
-   - The reply counts occurrences and cells changed (`occurrencesChanged`).
+   - The reply counts occurrences and cells changed.
 2. **duplicateSheet** (`sheetEdit.ts`, `withSheetDuplicated`): `sheet`, `name`. The copy goes right after the source.
    - Its formulas, conditional format and validation formulas, and its own sheet-scoped names that name the source
      sheet are rewritten to name the copy, as Excel does; unqualified references stay on the copy. Formulas on other
@@ -67,7 +67,8 @@ The SYSTEM_PROMPT is frozen (#1274); the sentence it would gain is posted there.
 ## Verification
 
 - Each rule in both directions: normal inputs and abnormal ones (empty, wrong type, boundary, malformed patterns).
-- Each op against the equivalent cell-by-cell edit, deep-equal on the stored JSON, on generated workbooks with a
-  printed seed.
+- `replace`, `splitColumn` and `trimWhitespace` against the equivalent cell-by-cell `set` edits, deep-equal on the
+  stored JSON, on generated workbooks with a printed seed; a copied sheet calculating as its source; tabs moved as a
+  list reorders.
 - `removeDuplicates` against a pandas fixture.
 - The op through the tool call and the request reader.
