@@ -5,7 +5,7 @@
 import type { CellValue } from "../engine/types";
 import type { SpillArea } from "../engine/spillAreas";
 import { isRecord } from "../engine/guards";
-import { numberFormatOf } from "../vue/xlsxCells";
+import { numberFormatOf } from "./cellNumberFormat";
 
 /** A sheet as stored, calculated without display formatting, as shown, and its spills. */
 export interface ShownSheet {

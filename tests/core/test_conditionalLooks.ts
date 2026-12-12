@@ -137,7 +137,7 @@ function referenceLook(
     return look === null || !format.stopIfTrue;
   });
   if (holding.length === 0) return null;
-  const style = holding.reduceRight<RuleStyle>((merged, { look }) => ({ ...merged, ...look.style }), {});
+  const style = holding.reduceRight<RuleStyle>((merged, { look }) => Object.assign(merged, look.style), {});
   const bar = holding.find(({ look }) => look.bar !== undefined)?.look.bar;
   return bar === undefined ? { style } : { style, bar };
 }

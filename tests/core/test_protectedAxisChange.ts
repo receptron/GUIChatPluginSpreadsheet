@@ -23,7 +23,7 @@ const SINGLE_CELL_CHANCE = 0.4;
 const MOST_RANGES = 3;
 const MOST_COUNT = 3;
 
-const grid = (): SpreadsheetSheet["data"] => Array.from({ length: ROWS }, (_, r) => Array.from({ length: COLS }, (_, c) => r * COLS + c));
+const grid = (): SpreadsheetSheet["data"] => Array.from({ length: ROWS }, (_, r) => Array.from({ length: COLS }, (__, c) => r * COLS + c));
 const sheetWith = (protection: unknown): SpreadsheetSheet => ({ name: "S", data: grid(), protection });
 const change = (axis: SheetAxisChange["axis"], kind: SheetAxisChange["kind"], at: number, count = 1): SheetAxisChange => ({
   sheet: "S",
@@ -107,17 +107,18 @@ function modelAllows(sheet: SpreadsheetSheet, asked: SheetAxisChange): boolean {
   return deleted.every(({ row, col }) => mayEditCell(protection, row, col));
 }
 
-describe("unlocked ranges follow an allowed insert or delete", () => {
-  const allowing = (unlocked: string[]): SpreadsheetSheet[] => [
-    { name: "S", data: grid(), protection: { unlocked, allow: [...PROTECTED_ACTIONS] } },
-    { name: "Other", data: [[1]], protection: { unlocked: ["A1:A3"] } },
-  ];
-  const unlockedAfter = (sheets: SpreadsheetSheet[], asked: SheetAxisChange): unknown => {
-    const after = withAxisChange(sheets, asked);
-    assert.ok(Array.isArray(after), String(after));
-    return after.map((sheet) => sheet.protection);
-  };
+const allowing = (unlocked: string[]): SpreadsheetSheet[] => [
+  { name: "S", data: grid(), protection: { unlocked, allow: [...PROTECTED_ACTIONS] } },
+  { name: "Other", data: [[1]], protection: { unlocked: ["A1:A3"] } },
+];
 
+const unlockedAfter = (sheets: SpreadsheetSheet[], asked: SheetAxisChange): unknown => {
+  const after = withAxisChange(sheets, asked);
+  assert.ok(Array.isArray(after), String(after));
+  return after.map((sheet) => sheet.protection);
+};
+
+describe("unlocked ranges follow an allowed insert or delete", () => {
   it("grows a range a row is inserted into, and moves one below it", () => {
     assert.deepEqual(unlockedAfter(allowing(["B1:B3", "C4"]), change("row", "insert", 2)), [
       { unlocked: ["B1:B4", "C5"], allow: [...PROTECTED_ACTIONS] },
@@ -138,8 +139,9 @@ describe("unlocked ranges follow an allowed insert or delete", () => {
   });
 });
 
+const protectedBook = (): SpreadsheetSheet[] => [{ name: "S", data: grid(), protection: { unlocked: ["A1:C2"] } }];
+
 describe("both ways a change is asked for respect the protection", () => {
-  const protectedBook = (): SpreadsheetSheet[] => [{ name: "S", data: grid(), protection: { unlocked: ["A1:C2"] } }];
   const { applied, refused } = editCallsOn(protectedBook);
 
   it("refuses the edit ops on a protected sheet, and applies them once allowed", () => {

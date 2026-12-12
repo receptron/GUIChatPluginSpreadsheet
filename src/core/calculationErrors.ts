@@ -11,9 +11,8 @@ import { filteredEngineSheetsOf } from "./filteredEngineSheets";
 import type { SpreadsheetSheet } from "./types";
 import { namesWriter, type Workbook } from "./workbookCells";
 import { cutText } from "./cutText";
+import { ERROR_SAMPLES } from "./listedFew";
 
-/** How many erroring cells a reply names; the rest are counted. */
-export const ERROR_SAMPLES = 5;
 /** A formula is quoted up to this many characters, so the reply stays short whatever was written. */
 export const FORMULA_QUOTE_LIMIT = 80;
 

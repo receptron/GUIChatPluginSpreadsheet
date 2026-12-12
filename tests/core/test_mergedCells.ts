@@ -134,6 +134,24 @@ const axisChange = (axis: SheetAxisChange["axis"], kind: SheetAxisChange["kind"]
   count,
 });
 
+/** Where each cell of `block` lands after `change`, cell by cell; the deleted ones are gone. */
+function landedCells(block: MergeBlock, change: SheetAxisChange): { row: number; col: number }[] {
+  const moved = (position: number): number | null => {
+    const first = change.at - 1;
+    if (position < first) return position;
+    if (change.kind === "insert") return position + change.count;
+    return position < first + change.count ? null : position - change.count;
+  };
+  const rows = Array.from({ length: block.bottom - block.top + 1 }, (_, offset) => block.top + offset);
+  const cols = Array.from({ length: block.right - block.left + 1 }, (_, offset) => block.left + offset);
+  return rows.flatMap((row) =>
+    cols.flatMap((col) => {
+      const [landedRow, landedCol] = change.axis === "row" ? [moved(row), col] : [row, moved(col)];
+      return landedRow === null || landedCol === null ? [] : [{ row: landedRow, col: landedCol }];
+    }),
+  );
+}
+
 describe("merges follow inserted and deleted rows and columns", () => {
   it("moves, widens, narrows or drops a block as Excel does", () => {
     const merges = ["B2:C3", "A5:D5", "E1:E2"];
@@ -164,24 +182,6 @@ describe("merges follow inserted and deleted rows and columns", () => {
   const SPAN = 12;
   const random = seededRandom(SEED);
   const index = (): number => Math.floor(random() * SPAN);
-
-  /** Where each cell of `block` lands after `change`, cell by cell; the deleted ones are gone. */
-  function landedCells(block: MergeBlock, change: SheetAxisChange): { row: number; col: number }[] {
-    const moved = (position: number): number | null => {
-      const first = change.at - 1;
-      if (position < first) return position;
-      if (change.kind === "insert") return position + change.count;
-      return position < first + change.count ? null : position - change.count;
-    };
-    const rows = Array.from({ length: block.bottom - block.top + 1 }, (_, offset) => block.top + offset);
-    const cols = Array.from({ length: block.right - block.left + 1 }, (_, offset) => block.left + offset);
-    return rows.flatMap((row) =>
-      cols.flatMap((col) => {
-        const [landedRow, landedCol] = change.axis === "row" ? [moved(row), col] : [row, moved(col)];
-        return landedRow === null || landedCol === null ? [] : [{ row: landedRow, col: landedCol }];
-      }),
-    );
-  }
 
   it(`is the bounding box of where the block's cells land, or nothing when at most one does (seed ${SEED})`, () => {
     Array.from({ length: CASES }).forEach(() => {

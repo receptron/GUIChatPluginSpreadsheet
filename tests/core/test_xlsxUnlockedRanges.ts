@@ -176,7 +176,7 @@ describe("unlockedRanges against a cell-by-cell model", () => {
       const locks = generatedLocks(random);
       const { ranges, cut } = unlockedRanges(locks);
       assert.equal(cut, false);
-      assert.deepEqual([...painted(ranges, locks)].sort(), [...modelUnlocked(locks)].sort(), `sheet ${index}: ${JSON.stringify(ranges)}`);
+      assert.deepEqual([...painted(ranges, locks)].toSorted(), [...modelUnlocked(locks)].toSorted(), `sheet ${index}: ${JSON.stringify(ranges)}`);
     });
   });
 });

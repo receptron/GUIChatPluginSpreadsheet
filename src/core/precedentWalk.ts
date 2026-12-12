@@ -7,7 +7,8 @@ import type { SpillArea } from "../engine/spillAreas";
 import type { Place } from "./dependentCells";
 import { referencedAreas, type CellArea } from "./errorOrigins";
 import { clippedArea } from "./explainCells";
-import { calculatedAt, formulaIn, isBlankStored, sheetIndex, type Workbook } from "./workbookCells";
+import { calculatedAt, formulaIn, sheetIndex, type Workbook } from "./workbookCells";
+import { isBlankStored } from "./blankStored";
 
 /** The walk stops once it has found this many formula cells, so a reply costs no more for a result the whole workbook feeds. */
 export const PRECEDENTS_TRACED = 1_000;

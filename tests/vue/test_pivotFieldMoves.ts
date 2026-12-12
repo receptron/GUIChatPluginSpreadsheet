@@ -83,7 +83,7 @@ describe("withFieldMoved", () => {
   });
   it("does not add a columns or filters key an entry did not have when it stays empty", () => {
     const plain = { source: "A1:C9", at: "E1", rows: ["Region"], values: ["Sales"] };
-    assert.deepEqual(Object.keys(moved({ field: "Month", from: "list", index: -1, to: "rows" }, plain)).sort(), ["at", "rows", "source", "values"]);
+    assert.deepEqual(Object.keys(moved({ field: "Month", from: "list", index: -1, to: "rows" }, plain)).toSorted(), ["at", "rows", "source", "values"]);
   });
 });
 
@@ -131,7 +131,7 @@ function checkStep(before: Record<string, unknown>, after: Record<string, unknow
 }
 
 /** The count of each value field and function: a move between areas never changes the functions of values that stay. */
-const valueCounts = (areas: PivotAreas): string[] => areas.values.map((value) => `${value.field}:${value.function}`).sort();
+const valueCounts = (areas: PivotAreas): string[] => areas.values.map((value) => `${value.field}:${value.function}`).toSorted();
 
 function stepDrawn(random: Random, entry: Record<string, unknown>, label: string): Record<string, unknown> {
   const areas = pivotAreas(entry);

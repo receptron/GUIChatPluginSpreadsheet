@@ -3,7 +3,7 @@
 
 import { indexToColumn } from "../engine/parser";
 import { isRecord } from "../engine/guards";
-import { ERROR_SAMPLES } from "./calculationErrors";
+import { ERROR_SAMPLES } from "./listedFew";
 import { readCellStyle } from "./cellStyle";
 import { cutText } from "./cutText";
 import type { SpreadsheetSheet } from "./types";

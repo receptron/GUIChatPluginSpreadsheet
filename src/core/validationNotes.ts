@@ -5,7 +5,7 @@
 import { calculateSheet, type SheetData } from "../engine";
 import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
 import { indexToColumn } from "../engine/parser";
-import { ERROR_SAMPLES } from "./calculationErrors";
+import { ERROR_SAMPLES } from "./listedFew";
 import { extentOf } from "./conditionalLooks";
 import { readValidations, type DataValidation } from "./dataValidation";
 import { cut, valueText } from "./explainText";
