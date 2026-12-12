@@ -6,7 +6,7 @@ Part of #1675.
 
 Five functions over a table whose rows are the subjects (or units, or rated objects) and whose columns are the items (or raters):
 
-- `CRONBACH.ALPHA(items, [detail], [confidence])`: pingouin 0.7.0 `cronbach_alpha`, k/(k − 1)·(1 − Σ item variances / variance of the total). detail TRUE spills alpha, the confidence interval's two ends (confidence 0.95 by default) and n, k, as TOST's detail spills.
+- `CRONBACH.ALPHA(items, [confidence], [detail])`: pingouin 0.7.0 `cronbach_alpha`, k/(k − 1)·(1 − Σ item variances / variance of the total). detail TRUE spills alpha, the confidence interval's two ends (confidence 0.95 by default) and n, k, as TOST's detail spills.
 - `ICC(data, [type])`: pingouin `intraclass_corr`. With type (`"ICC1"`, `"ICC2"`, `"ICC3"`, `"ICC1k"`, `"ICC2k"`, `"ICC3k"`, or pingouin's own names `"ICC(1,1)"`, `"ICC(A,1)"`, `"ICC(C,1)"`, `"ICC(1,k)"`, `"ICC(A,k)"`, `"ICC(C,k)"`), the coefficient; without, pingouin's whole table under a header: Type, ICC, F, df1, df2, pval, CI95 lower and upper.
 - `FLEISS.KAPPA(ratings, [method], [counts])`: statsmodels 0.15.0 `fleiss_kappa`, method `"fleiss"` (default) or `"randolph"`. ratings are a label per subject and rater (statsmodels' `aggregate_raters` builds the counts), or, with counts TRUE, the subjects × categories count table itself.
 - `KRIPPENDORFF.ALPHA(data, [level])`: krippendorff 0.9.0 `alpha`, level `"nominal"` (default), `"ordinal"`, `"interval"`, `"ratio"`. data is units in rows and raters in columns: the transpose of the library's `reliability_data`. A blank is a missing rating.
