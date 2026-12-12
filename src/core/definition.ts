@@ -195,7 +195,25 @@ export const TOOL_DEFINITION: ToolDefinition = {
                   type: "integer",
                   minimum: 0,
                   description:
-                    'Optional. How many rows at the end of the file to leave out (a "Total" line, notes below the table); empty lines at the end go first.',
+                    'Optional. How many rows at the end of the file to leave out (a "Total" line, notes below the table); empty lines at the end go first (with fwf, they count).',
+                },
+                fwf: {
+                  type: "object",
+                  description:
+                    'Optional. Read fixed-width text (bank and mainframe statements) instead of delimited text, as pandas read_fwf reads it: {"colspecs": [[0, 8], [8, 20], [20, 32]]} gives each column\'s characters [from, to) counted from 0 (to null for the rest of the line), {"widths": [8, 12, 12]} their widths from the start of the line, and {} or {"colspecs": "infer"} finds them from the first inferRows lines (100 by default) after skipRows. Each field is stripped of spaces and tabs, a line with no field is left out, and the other options apply as for CSV; delimiter does not.',
+                  properties: {
+                    colspecs: {
+                      oneOf: [
+                        {
+                          type: "array",
+                          items: { type: "array", items: { oneOf: [{ type: "integer", minimum: 0 }, { type: "null" }] }, minItems: 2, maxItems: 2 },
+                        },
+                        { type: "string", enum: ["infer"] },
+                      ],
+                    },
+                    widths: { type: "array", items: { type: "integer", minimum: 1 } },
+                    inferRows: { type: "integer", minimum: 1 },
+                  },
                 },
               },
             },

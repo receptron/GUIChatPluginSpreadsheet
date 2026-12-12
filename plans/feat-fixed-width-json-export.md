@@ -19,8 +19,9 @@ A `csv` sheet takes `fwf` to read fixed-width text in place of delimited text:
   there and the fields after it are empty.
 - A line whose fields are all empty is left out, as `read_fwf` leaves it out; it counts for `skipRows` but not for
   `header`, in pandas' order.
-- Every other `csv` option (encoding, decimal, thousands, naValues, skipRows, header, skipFooter) reads the rows as
-  it reads delimited rows; `delimiter` is refused with `fwf`.
+- `skipFooter` counts the file's last lines, empty ones too, as pandas' Python engine cuts them before dropping empty
+  lines. Every other `csv` option (encoding, decimal, thousands, naValues, skipRows, header) reads the rows as it
+  reads delimited rows; `delimiter` is refused with `fwf`.
 - Pure rules in `src/core/fixedWidth.ts` (split, infer) and `src/core/fixedWidthOptions.ts` (the request).
 
 ## Export: `.json`, `.jsonl`, `.ndjson`
@@ -35,7 +36,9 @@ An `export` entry for a `.json` file writes one sheet as `to_json(orient="record
 - Text is escaped as `to_json` escapes it (`force_ascii`, `\/`); a blank cell is `null`; an error is its code as text;
   formulas give their values.
 - Row 1 must name every column once: a blank or repeated name is refused, as pandas refuses repeated names.
-- A JSON export is never written under `artifacts/spreadsheets/`, where saved workbooks are kept.
+- A JSON export is never written under `artifacts/spreadsheets/` (folded for case and Unicode form), where saved
+  workbooks are kept.
+- Every export file is made before the workbook (or its edit) is written, so a refused JSON export writes nothing.
 - Pure rules in `src/core/jsonExport.ts` (numbers, strings, records); the sheet's typed values in
   `src/vue/sheetJson.ts`, beside `sheetCsv.ts`.
 
