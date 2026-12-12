@@ -7,7 +7,7 @@ import "../../src/engine/functions/index.js";
 import { worksheetNotes } from "../../src/core/xlsxNoteImport.js";
 import { EXCEL_LIST_CHARACTERS, worksheetValidations } from "../../src/core/xlsxValidationImport.js";
 import { worksheetConditionalFormats } from "../../src/core/xlsxConditionalFormatImport.js";
-import { differentialFormats } from "../../src/core/xlsxDxfImport.js";
+import { differentialFormats, MAX_XLSX_DXFS } from "../../src/core/xlsxDxfImport.js";
 import { DEFAULT_BAR_COLOUR } from "../../src/core/conditionalFormat.js";
 import { MAX_RULE_RANGES, ORIGIN_UNSETTLED_REASON, originsAgree, rangesCut, ruleRanges } from "../../src/core/xlsxRuleRanges.js";
 import { forTrials, pick } from "../engine/seededRandom.js";
@@ -261,6 +261,13 @@ describe("differentialFormats", () => {
     );
     assert.deepEqual(read, [{ fill: "#00ff00", color: "#9c0006", bold: false, italic: true }, null]);
     assert.deepEqual(differentialFormats(""), []);
+  });
+
+  it("reads the first dxfs list's formats up to the limit", () => {
+    const dxf = "<dxf><font><b/></font></dxf>";
+    const read = differentialFormats(`<styleSheet><dxfs>${dxf.repeat(MAX_XLSX_DXFS + 2)}</dxfs><dxfs>${dxf}</dxfs></styleSheet>`);
+    assert.equal(read.length, MAX_XLSX_DXFS);
+    assert.deepEqual(read.at(-1), { bold: true });
   });
 
   it("judges only the colours a look draws: a solid fill's bgColor, a fill of no pattern and a border side with no line do not count", () => {
