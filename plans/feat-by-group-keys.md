@@ -46,3 +46,19 @@ compared.
 - Rules in both directions (blank keys, one group, compound keys, wrong-length `by`, errors among keys).
 - A generated property with a printed seed: each grouped answer equals the ungrouped function run on the group's
   points alone.
+
+## Decisions made while implementing
+
+- The shared place is `answersByGroup` (plus `pointsAt`) in `series-groups.ts`: by left out runs the rule over
+  every position exactly as before; given, it runs it over each group's positions only (`withinGroups`), and the
+  first error a group answers is the answer. The whole series is not computed first: pandas checks a duration
+  window's dates within each group, so dates need only be monotonic per group.
+- An error among the keys is the answer, as for the existing `by` functions.
+- The pandas fixture leaves out two cases where the engine already differs from pandas 3.1.2 without `by`
+  (an empty duration window with min_periods 0, and EWM adjust=FALSE across a gap, whose weighting changed
+  between pandas 3.0.5 and 3.1.2). Both are outside this change; the generator's docstring records them.
+- Proof: `diff1648.ts`, a throwaway harness kept outside the repo, generated no-`by` calls of every function
+  shape over column and row layouts, with and without dirty cells, ran on the merge-base and on this branch,
+  and compared whole answers. It reported identical output for every seed tried. The permanent guard it leaves
+  behind is the property in `test_seriesByGroupKeys.ts`: each group answers as the no-`by` call over that
+  group's points alone.
