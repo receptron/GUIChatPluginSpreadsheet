@@ -33,7 +33,7 @@ export const MAX_IMPORTED_UNLOCKED_RANGES = 1_000;
 
 /** `runs` sorted, overlapping or touching ones joined. */
 function joined(runs: readonly Run[]): Run[] {
-  const sorted = [...runs].sort((a, b) => a[0] - b[0]);
+  const sorted = [...runs].toSorted((a, b) => a[0] - b[0]);
   return sorted.reduce<Run[]>((all, run) => {
     const last = all.at(-1);
     if (last !== undefined && run[0] <= last[1] + 1) all[all.length - 1] = [last[0], Math.max(last[1], run[1])];
@@ -108,7 +108,7 @@ export function lastWins(spans: readonly Span[], width: number, meter: WorkMeter
 
 /** `base` with each of `spans` (disjoint) setting its columns, within `width` columns. */
 export function overlaid(base: readonly Run[], spans: readonly Span[], width: number): Run[] {
-  const sorted = spans.filter((span) => span.run[0] < width).sort((a, b) => a.run[0] - b.run[0]);
+  const sorted = spans.filter((span) => span.run[0] < width).toSorted((a, b) => a.run[0] - b.run[0]);
   const { pieces, next } = sorted.reduce<{ pieces: Run[]; next: number }>(
     (walk, { run, unlocked }) => {
       const end = Math.min(run[1], width - 1);
@@ -158,7 +158,7 @@ const joinedBands = (bands: readonly Band[]): Band[] =>
 function bandsOf(locks: CellLocks): Band[] {
   const columns = between(joined(locks.columns), 0, locks.width - 1);
   const byRow = cellsByRow(locks);
-  const special = [...new Set([...byRow.keys(), ...locks.rows.keys()])].filter((row) => row >= 0 && row < locks.height).sort((a, b) => a - b);
+  const special = [...new Set([...byRow.keys(), ...locks.rows.keys()])].filter((row) => row >= 0 && row < locks.height).toSorted((a, b) => a - b);
   const { bands, next } = special.reduce<{ bands: Band[]; next: number }>(
     (walk, row) => {
       if (row > walk.next) walk.bands.push({ top: walk.next, bottom: row - 1, runs: columns });

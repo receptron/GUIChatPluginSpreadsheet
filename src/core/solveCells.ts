@@ -180,7 +180,7 @@ function sensitivityPart(workbook: Workbook, located: LocatedSolve, request: Sol
 function headOf(workbook: Workbook, located: LocatedSolve, request: SolveRequest): string {
   const objective = fullName(workbook, located.objective);
   const aim = request.goal === "value" ? `make ${objective} = ${request.value ?? ""}` : `${request.goal === "max" ? "maximise" : "minimise"} ${objective}`;
-  return `Solve: ${aim} by changing ${request.changing.map((written) => cutText(written)).join(", ")}`;
+  return `Solve: ${aim} by changing ${request.changing.map((changed) => cutText(changed)).join(", ")}`;
 }
 
 /** How the answer was found, by its kind. */
