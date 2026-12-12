@@ -9,6 +9,8 @@ import "../../src/engine/functions/index.js";
 import { hiddenFieldOf, isShown, readSheetVisibility, writtenHiddenCodes } from "../../src/core/sheetVisibility.ts";
 import { groupedEntries } from "../../src/core/outlineGroup.ts";
 import { readSheetLayout } from "../../src/core/sheetLayout.ts";
+import { partsAt } from "../../src/core/axisSpans.ts";
+import { seededRandom, type Random } from "../engine/seededRandom.ts";
 import { withOutlineParts } from "../../src/core/xlsxAxisParts.ts";
 import { markupLayout } from "../../src/core/xlsxLayoutMarkup.ts";
 import { readEdits } from "../../src/core/editRequests.ts";
@@ -51,7 +53,71 @@ describe("readSheetVisibility and the SheetJS codes", () => {
   });
 });
 
+const OUTLINE_SEED = Number(process.env["SHEET_OUTLINE_SEED"] ?? Date.now() % 1_000_000);
+const OUTLINE_TRIALS = 300;
+const OUTLINE_LINES = 12;
+
+/** An entry over a short span of rows setting level 0 to 7, collapsed true or false, or both. */
+const outlineEntry = (random: Random): { first: number; last: number; level?: number; collapsed?: boolean } => {
+  const first = Math.floor(random() * OUTLINE_LINES);
+  const last = Math.min(OUTLINE_LINES - 1, first + Math.floor(random() * 4));
+  return {
+    first,
+    last,
+    ...(random() < 0.6 ? { collapsed: random() < 0.5 } : { level: Math.floor(random() * 8) }),
+    ...(random() < 0.5 ? { level: Math.floor(random() * 8) } : {}),
+  };
+};
+
+/** The level and collapsed mark of `index` read entry by entry, the last to give each winning, level 0 and false meaning none. */
+const modelOutlineAt = (entries: readonly ReturnType<typeof outlineEntry>[], index: number): [number, boolean] => {
+  const covering = entries.filter(({ first, last }) => first <= index && index <= last);
+  const level = covering.findLast((entry) => entry.level !== undefined)?.level ?? 0;
+  return [level, covering.findLast((entry) => entry.collapsed !== undefined)?.collapsed === true];
+};
+
+describe(`outline clears in rows entries (seed ${OUTLINE_SEED})`, () => {
+  it("a later level 0 or collapsed false clears an earlier entry's, and neither is kept", () => {
+    console.log(`SHEET_OUTLINE_SEED=${OUTLINE_SEED}`);
+    const random = seededRandom(OUTLINE_SEED);
+    Array.from({ length: OUTLINE_TRIALS }).forEach((_, trial) => {
+      const entries = Array.from({ length: 1 + Math.floor(random() * 5) }, () => outlineEntry(random));
+      const written = entries.map(({ first, last, ...parts }) => ({ row: `${first + 1}:${last + 1}`, ...parts }));
+      const { layout, problems } = readSheetLayout({ rows: written });
+      const context = `seed ${OUTLINE_SEED}, trial ${trial}: ${JSON.stringify(written)}`;
+      assert.deepEqual(problems, [], context);
+      assert.ok(!layout.rows.some((span) => span.level === 0 || span.collapsed === false), context);
+      Array.from({ length: OUTLINE_LINES }).forEach((__, index) => {
+        const { level, collapsed } = partsAt(layout.rows, index);
+        assert.deepEqual([level ?? 0, collapsed === true], modelOutlineAt(entries, index), `${context} row ${index + 1}`);
+      });
+    });
+  });
+});
+
 describe("outline parts of rows and columns entries", () => {
+  it("ungroups a row inside a group with a later level 0, on rows and columns", () => {
+    const read = readSheetLayout({
+      rows: [
+        { row: "1:3", level: 1 },
+        { row: 2, level: 0, collapsed: false },
+      ],
+      columns: [
+        { column: "A:C", level: 2, collapsed: true },
+        { column: "B", level: 0, collapsed: false },
+      ],
+    });
+    assert.deepEqual(read.problems, []);
+    assert.deepEqual(read.layout.rows, [
+      { first: 0, last: 0, level: 1 },
+      { first: 2, last: 2, level: 1 },
+    ]);
+    assert.deepEqual(read.layout.columns, [
+      { first: 0, last: 0, level: 2, collapsed: true },
+      { first: 2, last: 2, level: 2, collapsed: true },
+    ]);
+  });
+
   it("reads level 1 to 7 and collapsed, level 0 and collapsed false setting nothing", () => {
     const read = readSheetLayout({
       rows: [

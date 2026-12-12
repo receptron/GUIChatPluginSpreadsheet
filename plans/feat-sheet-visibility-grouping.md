@@ -31,7 +31,7 @@ is left for a separate UI decision; this keeps the data.
      (Excel cannot open one with none).
    - Edit: `setSheet` takes `hidden` (true, "veryHidden", false or null). Hiding the last visible sheet, or deleting
      the last visible one, is refused.
-2. **Outline on `rows` and `columns` entries**: `level` (an integer 0–7; 0 is no group) and `collapsed` (boolean, set
+2. **Outline on `rows` and `columns` entries**: `level` (an integer 0–7; 0 is no group, and a later entry's 0 or `collapsed: false` clears an earlier one's) and `collapsed` (boolean, set
    on the summary row below or column right of a collapsed group, as Excel writes it; the group's rows themselves
    are `hidden`). `AxisParts` carries both, so the existing layout reading, overlapping-entry resolution and row
    or column insertion and deletion carry them.

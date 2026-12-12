@@ -4,7 +4,7 @@
 
 import { isRecord } from "../engine/guards";
 import { columnToIndex } from "../engine/parser";
-import { resolvedSpans, type AxisParts, type AxisSpan } from "./axisSpans";
+import { resolvedSpans, setParts, type AxisParts, type AxisSpan } from "./axisSpans";
 
 export const EXCEL_ROWS = 1_048_576;
 export const EXCEL_COLUMNS = 16_384;
@@ -103,15 +103,17 @@ function hiddenPart(written: unknown): PartsReading {
 }
 
 function levelPart(written: unknown): PartsReading {
-  if (written === undefined || written === 0) return { parts: {}, problems: [] };
-  if (typeof written === "number" && Number.isInteger(written) && written > 0 && written <= DEEPEST_OUTLINE_LEVEL)
+  if (written === undefined) return { parts: {}, problems: [] };
+  if (typeof written === "number" && Number.isInteger(written) && written >= 0 && written <= DEEPEST_OUTLINE_LEVEL)
     return { parts: { level: written }, problems: [] };
   return { parts: {}, problems: [`level ${shown(written)} is not a whole number from 0 to ${DEEPEST_OUTLINE_LEVEL}`] };
 }
 
 function collapsedPart(written: unknown): PartsReading {
-  if (written === undefined || written === false) return { parts: {}, problems: [] };
-  return written === true ? { parts: { collapsed: true }, problems: [] } : { parts: {}, problems: [`collapsed ${shown(written)} is not true or false`] };
+  if (written === undefined) return { parts: {}, problems: [] };
+  return typeof written === "boolean"
+    ? { parts: { collapsed: written }, problems: [] }
+    : { parts: {}, problems: [`collapsed ${shown(written)} is not true or false`] };
 }
 
 /** What an entry sets, from its size, hidden, level and collapsed, with a line for each part left out. */
@@ -119,9 +121,6 @@ function entryParts(axis: Axis, entry: Record<string, unknown>): PartsReading {
   const read = [sizePart(axis, entry[axis.size]), hiddenPart(entry["hidden"]), levelPart(entry["level"]), collapsedPart(entry["collapsed"])];
   return { parts: Object.assign({}, ...read.map(({ parts }) => parts)), problems: read.flatMap(({ problems }) => problems) };
 }
-
-/** Parts an entry may give only to clear them: level 0, collapsed false. */
-const OUTLINE_KEYS = ["level", "collapsed"];
 
 /** One entry of `columns` or `rows`: its span with the parts it sets, or null when it sets none that can be read. */
 function readEntry(axis: Axis, entry: unknown, where: string): { span: AxisSpan | null; problems: string[] } {
@@ -132,9 +131,15 @@ function readEntry(axis: Axis, entry: unknown, where: string): { span: AxisSpan 
   const parts = read.parts;
   const problems = read.problems.map((problem) => `${where}: ${problem}`);
   const setsNone = Object.keys(parts).length === 0;
-  const clearsOutline = OUTLINE_KEYS.some((key) => entry[key] !== undefined);
-  if (setsNone && problems.length === 0 && !clearsOutline) problems.push(`${where} sets none of ${axis.size}, hidden, level and collapsed`);
+  if (setsNone && problems.length === 0) problems.push(`${where} sets none of ${axis.size}, hidden, level and collapsed`);
   return { span: setsNone ? null : { ...indexes, ...parts }, problems };
+}
+
+/** `span` without level 0 or collapsed false, which clear an earlier entry's outline but are not kept; none when nothing else is left. */
+function withoutOutlineClears(span: AxisSpan): AxisSpan[] {
+  const { first, last, ...parts } = span;
+  const kept = setParts({ ...parts, level: parts.level === 0 ? undefined : parts.level, collapsed: parts.collapsed === false ? undefined : parts.collapsed });
+  return Object.keys(kept).length === 0 ? [] : [{ first, last, ...kept }];
 }
 
 /** A sheet's `columns` or `rows` as resolved spans. */
@@ -143,7 +148,7 @@ function readAxis(axis: Axis, raw: unknown): { spans: AxisSpan[]; problems: stri
   if (!Array.isArray(raw)) return { spans: [], problems: [`${axis.list} is not a list of entries`] };
   const read = Array.from(raw, (entry: unknown, index) => readEntry(axis, entry, `${axis.list} entry ${index + 1}`));
   const entries = read.flatMap(({ span }) => (span === null ? [] : [span]));
-  return { spans: resolvedSpans(entries), problems: read.flatMap(({ problems }) => problems) };
+  return { spans: resolvedSpans(entries).flatMap(withoutOutlineClears), problems: read.flatMap(({ problems }) => problems) };
 }
 
 function freezeCount(written: unknown, largest: number, name: string): { count: number; problems: string[] } {
