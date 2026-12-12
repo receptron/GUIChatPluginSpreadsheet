@@ -1,4 +1,4 @@
-# VAR, COINT.TEST and JOHANSEN.TEST (#1595)
+# VECTOR.AUTOREG (statsmodels' VAR), COINT.TEST and JOHANSEN.TEST (#1595)
 
 Part of #1583. Vector autoregression with lag selection, forecasts and impulse responses, and the two
 cointegration tests, matched to statsmodels 0.15.0. VAR is ordinary least squares equation by equation and
@@ -6,7 +6,9 @@ the tests are closed-form, so everything is matched tightly (no optimiser).
 
 ## Functions
 
-- `VAR(data, [lags], [trend], [horizon], [part], [has_header])`: statsmodels' `VAR(data).fit(lags, trend)`.
+- `VECTOR.AUTOREG(data, [lags], [trend], [horizon], [part], [has_header])`: statsmodels' `VAR(data).fit(lags, trend)`.
+  The issue proposed the name `VAR`, but `VAR` is Excel's sample variance, already registered; the name
+  follows the single-series `AUTOREG`.
   data is one column per series (at least two). lags is a whole number (1 when left out), or `"aic"` / `"bic"`
   to choose it as `fit(ic=…)` does: `select_order` over 0 … its default maximum (12·(n/100)^¼, at most what the
   rows allow), each order fitted over the same rows, with a constant whatever trend the fit then uses (as
@@ -31,7 +33,7 @@ the tests are closed-form, so everything is matched tightly (no optimiser).
 ## Errors
 
 - A blank or text inside the data is `#VALUE!`; an error cell is itself. y and x of different lengths `#N/A`.
-- VAR with one series `#VALUE!`; lags not a whole number ≥ 0 `#NUM!`; too few rows for the lags × series
+- VECTOR.AUTOREG with one series `#VALUE!`; lags not a whole number ≥ 0 `#NUM!`; too few rows for the lags × series
   (no residual degree of freedom) `#NUM!`; regressors that cannot be told apart, or a residual covariance that
   is not positive definite (needed for the impulse responses), `#NUM!`. statsmodels has no impulse responses
   for a VAR of no lags (it raises): `#NUM!`.
@@ -40,21 +42,23 @@ the tests are closed-form, so everything is matched tightly (no optimiser).
 - JOHANSEN.TEST: det_order other than −1, 0, 1 `#NUM!`; k_ar_diff not a whole number ≥ 0 `#NUM!`; more than 12
   series (beyond the tables) `#NUM!`; too few rows, or singular moment matrices, `#NUM!`.
 - horizon a whole number from 1 to 10,000 (`#NUM!` outside), as ARIMA.
+- A fit, lag search or Johansen regression whose least-squares work (rows × regressors² per design) passes a
+  fixed budget is `#NUM!`, rather than holding the calculation.
 
 ## Code (src/engine/functions)
 
 - `mackinnon-cointegration-math.ts`: MacKinnon's p-value and critical-value surfaces for N = 2 … 6
   (`mackinnon-math.ts` exports its surface helper; its N = 1 values are unchanged).
 - `johansen-critical-math.ts`: the trace and maximum-eigenvalue tables.
-- `var-math.ts`: the fit, lag selection, forecasts and impulse responses.
+- `vector-autoreg-math.ts`: the fit, lag selection, forecasts and impulse responses.
 - `cointegration-math.ts`: the Engle-Granger and Johansen tests.
-- `var.ts`: argument reading, layouts and registration.
+- `vector-autoreg.ts`: argument reading, layouts and registration.
 
 ## Verification
 
-- `tests/tools/generate_var_reference.py` (uv; numpy 2.5.2, statsmodels 0.15.0) writes
-  `tests/engine/fixtures/var-reference.json`: VAR fits over 2–4 series, every trend, fixed lags and both
+- `tests/tools/generate_vector_autoreg_reference.py` (uv; numpy 2.5.2, statsmodels 0.15.0) writes
+  `tests/engine/fixtures/vector-autoreg-reference.json`: VECTOR.AUTOREG fits over 2–4 series, every trend, fixed lags and both
   criteria; COINT.TEST over one to five regressors, every trend and autolag; JOHANSEN.TEST over 2–12 series,
   every det_order and several k_ar_diff.
-- `tests/engine/test_var.ts`: every number against the fixture tightly, the argument rules both ways, and
+- `tests/engine/test_vectorAutoreg.ts`: every number against the fixture tightly, the argument rules both ways, and
   generated properties with a printed seed.
