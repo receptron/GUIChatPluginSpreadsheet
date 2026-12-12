@@ -10,6 +10,7 @@ import type { SortKey } from "./sortEdit";
 import { unknownFieldsProblem } from "./knownFields";
 import { isSheetObjectField, sheetObjectChangeOf, type SheetObjectChange } from "./sheetObjectEdit";
 import { SHEET_OBJECT_FIELDS } from "./sheetObjectFields";
+import { HOUSEKEEPING_SHAPES, housekeepingEditOf, isHousekeepingOp, type HousekeepingEdit, type HousekeepingOp } from "./housekeepingRequests";
 
 /** What one cell is to hold: an omitted `v`, `f` or `s` keeps the cell's own. */
 export interface CellWrite {
@@ -35,7 +36,8 @@ export type WorkbookEdit =
   | { op: "setSheet"; sheet: string; change: SheetObjectChange }
   | { op: "pasteValues"; range: string }
   | { op: "move"; range: string; to: string }
-  | { op: AxisOp; range: string };
+  | { op: AxisOp; range: string }
+  | HousekeepingEdit;
 
 /** The ops that insert or delete rows or columns, each with the axis and kind of change it makes. */
 export const AXIS_OPS = {
@@ -58,6 +60,9 @@ interface OpShape {
   others?: readonly string[];
 }
 
+/** A housekeeping op's shape: its text fields and optional ones, no rows. */
+const housekeepingShape = (op: HousekeepingOp): OpShape => ({ ...HOUSEKEEPING_SHAPES[op], rows: "none" });
+
 const OP_SHAPES: Readonly<Record<EditOp, OpShape>> = {
   set: { texts: ["cell"], rows: "none", others: ["v", "f", "s"] },
   setRows: { texts: ["cell"], rows: "required" },
@@ -75,6 +80,12 @@ const OP_SHAPES: Readonly<Record<EditOp, OpShape>> = {
   deleteRows: { texts: ["range"], rows: "none" },
   insertColumns: { texts: ["range"], rows: "none" },
   deleteColumns: { texts: ["range"], rows: "none" },
+  replace: housekeepingShape("replace"),
+  duplicateSheet: housekeepingShape("duplicateSheet"),
+  moveSheet: housekeepingShape("moveSheet"),
+  removeDuplicates: housekeepingShape("removeDuplicates"),
+  splitColumn: housekeepingShape("splitColumn"),
+  trimWhitespace: housekeepingShape("trimWhitespace"),
 };
 
 const OPS = Object.keys(OP_SHAPES).join(", ");
@@ -174,6 +185,9 @@ function editOf(op: EditOp, entry: Record<string, unknown>): WorkbookEdit | stri
   return { op, sheet: text(entry, "sheet") };
 }
 
+const editFor = (op: EditOp, entry: Record<string, unknown>): WorkbookEdit | string =>
+  isHousekeepingOp(op) ? housekeepingEditOf(op, entry) : editOf(op, entry);
+
 /** The edit one entry asks for, or the line saying why it cannot be read. */
 function readEdit(entry: unknown, index: number): WorkbookEdit | string {
   const label = `edit ${index + 1}`;
@@ -182,7 +196,7 @@ function readEdit(entry: unknown, index: number): WorkbookEdit | string {
   if (!isEditOp(op)) return `${label}: "op" is ${describeValue(op)}, not one of ${OPS}.`;
   const unknown = opFieldsProblem(op, entry);
   const problems = [...(unknown === null ? [] : [unknown]), ...fieldProblems(entry, OP_SHAPES[op])];
-  const edit = problems.length === 0 ? editOf(op, entry) : problems.join("; ");
+  const edit = problems.length === 0 ? editFor(op, entry) : problems.join("; ");
   return typeof edit === "string" ? `${label} (${op}): ${edit}.` : edit;
 }
 
