@@ -36,7 +36,8 @@ KMEANS, CLUSTERS and DBSCAN give labels; nothing scores them. Add two functions,
 - `src/engine/functions/label-classes-math.ts`: labels to class indices (pure).
 - `src/engine/functions/cluster-internal-scores-math.ts`: silhouette, Calinski-Harabasz, Davies-Bouldin (pure).
 - `src/engine/functions/cluster-agreement-math.ts`: contingency, ARI, MI, entropies, NMI, homogeneity, completeness, V-measure (pure).
-- `src/engine/functions/cluster-labelled-rows.ts`: pairing data rows with labels (pure).
+- `src/engine/functions/cluster-score-table-math.ts`: pairing data rows with labels, the refusals, and each internal score over them (pure).
+- `src/engine/functions/metric-arg.ts`: the distance argument, moved from `clustering.ts` so both files share it.
 - `src/engine/functions/cluster-evaluation.ts`: the handlers and registration.
 - Tests: `tests/engine/test_clusterScores.ts`, fixture `tests/engine/fixtures/cluster-scores-reference.json` from `tests/tools/generate_cluster_scores_reference.py` (scikit-learn 1.10.0, numpy 2.5.2, scipy 1.18.1), pinned to the tolerance the issue states.
 - README: the Statistical list and the Clustering section.
