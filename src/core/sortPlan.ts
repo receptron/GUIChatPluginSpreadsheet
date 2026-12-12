@@ -38,16 +38,23 @@ function obstaclesOf(workbook: Workbook, index: number, sheet: SpreadsheetSheet)
   };
 }
 
+/** `area` on `sheet` (sheet `index` of `workbook`) cut to the rows the sheet holds, or why its rows cannot be moved
+ *  as a sort moves them (sortEdit.ts): a range past the data is empty and has nothing in the way. */
+export function movableRows(workbook: Workbook, index: number, sheet: SpreadsheetSheet, area: CellBlock): CellBlock | string {
+  const within = rangeWithinData(area, sheet.data.length);
+  if (within.bottom < within.top) return within;
+  return sortObstacle(within, obstaclesOf(workbook, index, sheet)) ?? within;
+}
+
 /** The sort of `area` on sheet `index` by `keys`, or why it cannot run. */
 export function sortPlan(workbook: Workbook, index: number, area: CellBlock, keys: readonly SortKey[]): SortPlanned | string {
   const sheet = workbook.sheets[index];
   if (sheet === undefined) return "the sheet is not in the workbook";
   const problem = sortKeysProblem(area, keys);
   if (problem !== null) return problem;
-  const within = rangeWithinData(area, sheet.data.length);
+  const within = movableRows(workbook, index, sheet, area);
+  if (typeof within === "string") return within;
   if (within.bottom < within.top) return { area: within, order: [] };
-  const obstacle = sortObstacle(within, obstaclesOf(workbook, index, sheet));
-  if (obstacle !== null) return obstacle;
   const reading = {
     valueAt: (row: number, col: number): unknown => workbook.calculated[index]?.[row]?.[col],
     blankAt: (row: number, col: number): boolean => isBlankStored(sheet.data[row]?.[col]),

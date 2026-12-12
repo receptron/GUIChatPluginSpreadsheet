@@ -51,10 +51,17 @@ interface EntryForm {
 const ROW_ENTRY: EntryForm = { key: "row", size: "height", name: rowName };
 const COLUMN_ENTRY: EntryForm = { key: "column", size: "width", name: indexToColumn };
 
+/** An entry's outline parts: its level when in a group, collapsed when set. */
+const outlineEntryParts = ({ level, collapsed }: AxisSpan): { level?: number; collapsed?: true } => ({
+  ...(level === undefined ? {} : { level }),
+  ...(collapsed === true ? { collapsed } : {}),
+});
+
 /** The entries writing `spans` (sorted and disjoint, from the sheet's layout) in `form`: a span's size and hidden flag. */
 const entriesOf = (spans: readonly AxisSpan[], form: EntryForm): Record<string, unknown>[] =>
-  spans.flatMap(({ first, last, size, hidden }) => {
-    const parts = { ...(size === undefined ? {} : { [form.size]: size }), ...(hidden === true ? { hidden } : {}) };
+  spans.flatMap((span) => {
+    const { first, last, size, hidden } = span;
+    const parts = { ...(size === undefined ? {} : { [form.size]: size }), ...(hidden === true ? { hidden } : {}), ...outlineEntryParts(span) };
     return Object.keys(parts).length === 0 ? [] : [{ [form.key]: spanName({ first, last }, form.name), ...parts }];
   });
 

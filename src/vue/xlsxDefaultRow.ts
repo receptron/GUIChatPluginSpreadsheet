@@ -11,7 +11,7 @@ import { excelRowPoints } from "../core/excelUnits";
 import { rowInfos } from "./xlsxSheetLayout";
 
 // The height of a row Excel has not sized, for the default font the download's cells are written in.
-const ORDINARY_ROW_POINTS = 15;
+export const ORDINARY_ROW_POINTS = 15;
 
 /** The `!rows` to write and the span the sheet's default row stands for, or null when every row is written one by one. */
 export interface RowLayout {
@@ -21,13 +21,18 @@ export interface RowLayout {
 
 const lengthOf = ({ first, last }: AxisSpan): number => last - first + 1;
 
+/** Whether a span is in no group: a grouped row is written with its level, so the default row cannot stand for it. */
+const outsideOutline = ({ level, collapsed }: AxisSpan): boolean => level === undefined && collapsed !== true;
+
 const setsSome = ({ size, hidden }: AxisSpan): boolean => size !== undefined || hidden === true;
 
 /** The longest span of `spans` that Excel stores something for, when writing the others and every row no span sets
  *  makes fewer `<row>`s than writing each row the spans cover. */
 export function defaultRowSpan(spans: readonly AxisSpan[]): AxisSpan | null {
   const stored = spans.filter(setsSome);
-  const longest = stored.reduce<AxisSpan | null>((found, span) => (found === null || lengthOf(span) > lengthOf(found) ? span : found), null);
+  const longest = stored
+    .filter(outsideOutline)
+    .reduce<AxisSpan | null>((found, span) => (found === null || lengthOf(span) > lengthOf(found) ? span : found), null);
   const oneByOne = stored.reduce((sum, span) => sum + lengthOf(span), 0);
   return longest !== null && EXCEL_ROWS - lengthOf(longest) < oneByOne ? longest : null;
 }
@@ -58,11 +63,11 @@ export function sheetFormatXml({ size, hidden }: AxisSpan): string {
   return `<sheetFormatPr defaultRowHeight="${height}"${size === undefined ? "" : ' customHeight="1"'}${hidden === true ? ' zeroHeight="1"' : ""}/>`;
 }
 
-const SHEET_FORMAT = /<sheetFormatPr\b[^>]*\/>/;
+export const SHEET_FORMAT = /<sheetFormatPr\b[^>]*\/>/;
 // What follows <sheetFormatPr> in CT_Worksheet's order, and every sheet SheetJS writes has.
-const AFTER_SHEET_FORMAT = /<(?:cols|sheetData)\b/;
+export const AFTER_SHEET_FORMAT = /<(?:cols|sheetData)\b/;
 
-const ROW = /<row r="(\d+)"([^>]*?)(\/?)>/g;
+export const ROW = /<row r="(\d+)"([^>]*?)(\/?)>/g;
 
 /** `sheetXml` with each `<row>` inside a hidden `defaultRow` hidden: a row written for its cells shows otherwise, as Excel
  *  reads `zeroHeight` only for rows the file leaves out. */

@@ -69,7 +69,7 @@ describe("readSheetLayout", () => {
       'columns entry 1: width "wide" is not a number of pixels above 0 and at most 1790',
       'columns entry 2: column "1" is not a column or columns such as "C" or "C:E"',
       "columns entry 3 is not an object",
-      "columns entry 4 sets neither width nor hidden",
+      "columns entry 4 sets none of width, hidden, level and collapsed",
       "columns entry 5: width 1791 is not a number of pixels above 0 and at most 1790",
       'rows entry 1: row 0 is not a row number or rows such as 5 or "5:9"',
       'rows entry 2: row 2.5 is not a row number or rows such as 5 or "5:9"',
@@ -96,7 +96,7 @@ describe("sheetLayoutProblems", () => {
     assert.equal(found.count, 1);
     assert.match(
       sheetLayoutProblemsNote(found),
-      /^ 1 layout part\(s\) \(columns, rows, freeze\) could not be read and are left out: A: columns entry 1: column "\?"/,
+      /^ 1 layout part\(s\) \(columns, rows, freeze, hidden\) could not be read and are left out: A: columns entry 1: column "\?"/,
     );
     assert.equal(sheetLayoutProblemsNote(sheetLayoutProblems([{ name: "A", data: [] }])), "");
   });
