@@ -40,11 +40,12 @@ const savedSheets = async (args: Record<string, unknown>): Promise<SpreadsheetSh
 };
 
 describe("executeSpreadsheet with xlsx: opening an Excel file", () => {
-  it("opens every sheet of the file and says what was loaded and what was not kept", async () => {
+  it("opens every sheet of the file, its notes included, and says what was loaded", async () => {
     const result = await open({ xlsx: { file: FILE } });
     assert.match(result.message, /Opened artifacts\/uploads\/budget\.xlsx: 1 sheet, "Budget" \(3 rows, 2 columns, 1 formula\)\./);
-    assert.match(result.message, /Not kept from the file: comments and notes\./);
+    assert.doesNotMatch(result.message, /Not kept from the file/);
     const [sheet] = await savedSheets({ xlsx: { file: FILE } });
+    assert.deepEqual(sheet?.notes, [{ cell: "A1", text: "A note", author: "me" }]);
     assert.deepEqual(sheet?.data[2], [{ v: "Total" }, { v: "=SUM(B2:B2)", f: "$#,##0" }]);
     assert.deepEqual(sheet?.merges, ["A1:B1"]);
   });

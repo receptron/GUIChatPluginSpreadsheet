@@ -7,6 +7,7 @@ import { isArtifactsXlsxPath, toArtifactsRelative } from "./paths";
 import { cutText } from "./cutText";
 import { withinLoadedRowsOf } from "./loadedRowsClip";
 import { droppedFeatures } from "./xlsxDropped";
+import { droppedAfterRules, withImportedRules, xlsxRulesNote } from "./xlsxRulesImport";
 import { checkedOdsTables, openedOds } from "./odsImport";
 import { xlsContainerProblem } from "./xlsContainer";
 import { xlsWorkbookStream } from "./xlsImport";
@@ -165,11 +166,13 @@ export async function openedWorkbook(request: unknown, artifacts: FileOps | null
   const leftBehind = [hyperlinksDropped(linked.report), printSettingsDropped(partText)].flatMap((feature) => (feature === null ? [] : [feature]));
   const styled = withImportedStyles(linked.sheets, partText, cutShort);
   const pivoted = withImportedPivots(styled.sheets, partText);
+  const ruled = formatOf(file) === ".xlsx" ? withImportedRules(pivoted.sheets, workbook.Sheets, partText) : null;
+  const afterPivots = droppedAfterPivots(droppedAfterSlicers(dropped, sliced.report), pivoted.report);
   const notes = [
     xlsxImportNote(
       file,
       withoutReadCacheNames(report, sliced.report),
-      [...droppedAfterPivots(droppedAfterSlicers(dropped, sliced.report), pivoted.report), ...leftBehind],
+      [...(ruled === null ? afterPivots : droppedAfterRules(afterPivots)), ...leftBehind],
       imported.tables,
       formatOf(file) === ".xlsx",
     ),
@@ -180,8 +183,9 @@ export async function openedWorkbook(request: unknown, artifacts: FileOps | null
     xlsxSlicerNote(sliced.report),
     xlsxPivotNote(pivoted.report),
     xlsxStyleNote(styled.report),
+    ruled === null ? "" : xlsxRulesNote(ruled.report),
   ];
-  return { sheets: withinLoadedRowsOf(pivoted.sheets, report.sheets), note: notes.join("") };
+  return { sheets: withinLoadedRowsOf(ruled?.sheets ?? pivoted.sheets, report.sheets), note: notes.join("") };
 }
 
 /** The opened sheets followed by the sheets the call gave, or throws when a given sheet takes an opened one's name. */

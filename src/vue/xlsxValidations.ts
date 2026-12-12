@@ -10,6 +10,7 @@ import type { DataValidation, ListItem, ValidationBound } from "../core/dataVali
 import { indexToColumn } from "../engine/parser";
 import { escapeHtml } from "./htmlText";
 import { excelStoredFormula } from "./xlsxFormula";
+import { EXCEL_LIST_CHARACTERS } from "../core/xlsxValidationImport";
 
 const OPERATORS: Readonly<Record<string, string>> = {
   notBetween: "notBetween",
@@ -29,8 +30,6 @@ const TYPES: Readonly<Record<DataValidation["type"], string>> = {
   textLength: "textLength",
   custom: "custom",
 };
-// Excel's limit on a list written into the rule itself, quotes left out.
-const EXCEL_LIST_CHARACTERS = 255;
 // Where a sheet's data validation goes: before the first of these that SheetJS wrote (CT_Worksheet's order).
 const AFTER_VALIDATIONS =
   /<(?:hyperlinks|printOptions|pageMargins|pageSetup|headerFooter|rowBreaks|colBreaks|customProperties|cellWatches|ignoredErrors|smartTags|drawing|legacyDrawing|legacyDrawingHF|picture|oleObjects|controls|webPublishItems|tableParts|extLst)\b|<\/worksheet>/;
