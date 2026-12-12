@@ -5,7 +5,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import "../../src/engine/functions/index.js";
-import { MAX_PIVOT_ITEMS, pivotCacheOf, pivotTablePartOf, type PivotCache, type PivotTablePart } from "../../src/core/xlsxPivotParts.js";
+import { MAX_PIVOT_FIELDS, MAX_PIVOT_ITEMS, pivotCacheOf, pivotTablePartOf, type PivotCache, type PivotTablePart } from "../../src/core/xlsxPivotParts.js";
 import { readPivot } from "../../src/core/xlsxPivotSpec.js";
 import { droppedAfterPivots, xlsxPivotNote } from "../../src/core/xlsxPivotNote.js";
 import { openedWorkbook } from "../../src/core/xlsxImport.js";
@@ -67,6 +67,26 @@ describe("pivotCacheOf and pivotTablePartOf", () => {
     assert.deepEqual(pivotTablePartOf("<pivotTableDefinition"), { name: "", location: "", rows: [], columns: [], pages: [], data: [], items: [] });
     const many = `<cacheFields><cacheField name="N"><sharedItems>${"<n v='1'/>".repeat(MAX_PIVOT_ITEMS + 1)}</sharedItems></cacheField></cacheFields>`;
     assert.equal(pivotCacheOf(many).fields[0]?.items.length, MAX_PIVOT_ITEMS);
+    const fields = pivotCacheOf(`<cacheFields>${'<cacheField name="F"/>'.repeat(MAX_PIVOT_FIELDS + 2)}</cacheFields>`);
+    assert.equal(fields.fields.length, MAX_PIVOT_FIELDS);
+  });
+
+  it("cap a table's fields, each axis and each field's items, reading the first list of each", () => {
+    const repeated = (tag: string, count: number): string => tag.repeat(count);
+    const table = tableOf(
+      [
+        `<pivotFields>${repeated(`<pivotField><items>${repeated('<item x="0"/>', MAX_PIVOT_ITEMS + 2)}</items></pivotField>`, 1)}${repeated("<pivotField/>", MAX_PIVOT_FIELDS + 1)}</pivotFields>`,
+        `<rowFields>${repeated('<field x="0"/>', MAX_PIVOT_FIELDS + 2)}</rowFields><rowFields><field x="1"/></rowFields>`,
+        `<colFields>${repeated('<field x="1"/>', MAX_PIVOT_FIELDS + 2)}</colFields>`,
+        `<pageFields>${repeated('<pageField fld="1"/>', MAX_PIVOT_FIELDS + 2)}</pageFields>`,
+        `<dataFields>${repeated('<dataField fld="2"/>', MAX_PIVOT_FIELDS + 2)}</dataFields>`,
+      ].join(""),
+    );
+    assert.deepEqual(
+      [table.items.length, table.items[0]?.length, table.rows.length, table.columns.length, table.pages.length, table.data.length],
+      [MAX_PIVOT_FIELDS, MAX_PIVOT_ITEMS, MAX_PIVOT_FIELDS, MAX_PIVOT_FIELDS, MAX_PIVOT_FIELDS, MAX_PIVOT_FIELDS],
+    );
+    assert.ok(table.rows.every((field) => field === 0));
     const odd = pivotCacheOf('<cacheFields><cacheField name="C" formula="A*2"/><cacheField name="D"><fieldGroup base="0"/></cacheField></cacheFields>');
     assert.deepEqual(
       odd.fields.map((field) => [field.calculated, field.grouped]),
