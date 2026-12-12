@@ -401,6 +401,22 @@ describe("worksheetConditionalFormats", () => {
     ]);
   });
 
+  it("names a data bar with other than two thresholds or more than one colour", () => {
+    const bars = [
+      '<cfRule type="dataBar" priority="1"><dataBar><cfvo type="min"/><cfvo type="num" val="5"/><cfvo type="max"/><color rgb="FF638EC6"/></dataBar></cfRule>',
+      '<cfRule type="dataBar" priority="2"><dataBar><cfvo type="min"/><color rgb="FF638EC6"/></dataBar></cfRule>',
+      '<cfRule type="dataBar" priority="3"><dataBar><cfvo type="min"/><cfvo type="max"/><color rgb="FF638EC6"/><color rgb="FFFF0000"/></dataBar></cfRule>',
+    ];
+    bars.forEach((bar) => {
+      const read = worksheetConditionalFormats(formats("A1:A9", bar), ruleFormulaReader, DXFS);
+      assert.deepEqual(read.conditionalFormats, []);
+      assert.deepEqual(
+        read.notKept.map(({ reason }) => reason),
+        ["its bar has other than two thresholds or more than one colour"],
+      );
+    });
+  });
+
   it("names each rule it cannot keep, and the rules past the limit", () => {
     const rules = [
       '<cfRule type="cellIs" operator="greaterThan" priority="1" dxfId="1"><formula>0</formula></cfRule>',

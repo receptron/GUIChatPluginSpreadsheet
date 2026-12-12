@@ -132,6 +132,7 @@ const attributesDrawn = (attributes: ReadonlyMap<string, string>, drawn: Readonl
 function barParts(content: string): RuleParts {
   const { stops, colors, attributes } = bodyOf(content, "dataBar");
   if (!attributesDrawn(attributes, DEFAULT_BAR)) return { reason: "its bar sets a length, hides the value or is drawn otherwise than a bar here draws" };
+  if (stops.length !== 2 || colors.length > 1) return { reason: "its bar has other than two thresholds or more than one colour" };
   const [min, max] = stops;
   const [color] = colors;
   if (min === null || max === null || min === undefined || max === undefined || color === null) return { reason: THEME_OR_FORMULA };
