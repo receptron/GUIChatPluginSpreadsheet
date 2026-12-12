@@ -52,7 +52,7 @@ export function unlockedFormats(stylesXml: string): boolean[] {
 }
 
 /** The styles part the workbook's relationships name; Excel's own place when they name none. */
-function stylesPart(relationshipsXml: string): string {
+export function stylesPart(relationshipsXml: string): string {
   const styles = tagsOf(relationshipsXml, "Relationship").find((relationship) => (relationship.get("Type") ?? "").endsWith("/styles"));
   const target = styles?.get("Target");
   return target === undefined ? "xl/styles.xml" : partName(target);
@@ -62,7 +62,7 @@ function stylesPart(relationshipsXml: string): string {
 const unlockedBy = (formats: readonly boolean[], index: string | undefined): boolean => formats[Number(index ?? "0")] === true;
 
 /** A worksheet row as written: its place (0-based), its attributes and its cells' places and format indexes. */
-interface WrittenRow {
+export interface WrittenRow {
   row: number;
   attributes: Map<string, string>;
   cells: { col: number; format: string | undefined }[];
@@ -103,7 +103,7 @@ function rowCells(inner: string, row: number): WrittenRow["cells"] {
 }
 
 /** Each `<row>` of a worksheet with its cells. */
-function writtenRows(markup: string): WrittenRow[] {
+export function writtenRows(markup: string): WrittenRow[] {
   return elementsOf(markup, "row").reduce<{ rows: WrittenRow[]; last: number }>(
     (walk, { attributes: tag, content: inner }) => {
       const attributes = attributesOf(tag);
