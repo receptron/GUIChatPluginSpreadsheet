@@ -94,9 +94,9 @@ function editedBook(random: Random, sheets: SpreadsheetSheet[]): SpreadsheetShee
 }
 
 /** The cell changes of an edit these runs record, which are all cell edits. */
-function cellEdit(edit: Edit): readonly CellChange[] {
-  assert.ok(!isLayoutEdit(edit), "the runs record cell edits only");
-  return edit;
+function cellEdit(changed: Edit): readonly CellChange[] {
+  assert.ok(!isLayoutEdit(changed), "the runs record cell edits only");
+  return changed;
 }
 
 const stepped = (sheets: SpreadsheetSheet[] | null, step: Edit, side: ChangeSide): SpreadsheetSheet[] | null =>

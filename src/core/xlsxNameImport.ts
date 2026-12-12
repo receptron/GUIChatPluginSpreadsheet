@@ -4,7 +4,8 @@
 // formula reading a name not kept keeps the value Excel saved. Pure: whether a name is a built-in function is injected.
 
 import { formulaTokens, isOther, type FormulaToken } from "../engine/formulaTokens";
-import { nameTableOf, type DefinedNameSpec } from "../engine/definedNames";
+import { nameTableOf } from "../engine/definedNames";
+import type { DefinedNameSpec } from "../engine/types";
 import { isRecord } from "../engine/guards";
 import { callsFunction, importedFormula, PARAMETER_PREFIX, qualifierAt, withoutPrefix, type FormulaBlocker, type QualifiedNames } from "./xlsxFormulaImport";
 import { holdsRelativeReference } from "./relativeNameReferences";

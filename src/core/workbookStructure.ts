@@ -7,7 +7,8 @@
 import { formulaReaders, type FormulaCell, type Place } from "./dependentCells";
 import { readsDynamically } from "./precedentWalk";
 import { linkOrder, nodesOnLoops, type Link } from "./sheetOrder";
-import { calculatedAt, formulaIn, isBlankStored, sheetIndex, type Workbook } from "./workbookCells";
+import { calculatedAt, formulaIn, sheetIndex, type Workbook } from "./workbookCells";
+import { isBlankStored } from "./blankStored";
 
 export type CellRole = "input" | "calculation" | "output" | "unused" | "label";
 

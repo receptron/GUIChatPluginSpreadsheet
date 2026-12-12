@@ -56,6 +56,10 @@ describe("writtenCell", () => {
   });
 });
 
+const pivot = (source: string) => ({ source, at: "B2", rows: ["Item"], values: [{ field: "Amount", function: "sum" }], note: "kept" });
+
+const reportPivots = (result: WorkbookEditResult): unknown => result.sheets.find((sheet) => sheet.name === "Report")?.pivots;
+
 describe("applyWorkbookEdits: what a sheet holds besides its cells", () => {
   it("keeps a sheet's conditional formats, pivots and functions through a write and a rename", () => {
     const conditionalFormats = [{ range: "A1:A9", type: "cellValue", operator: ">", value: 1, fill: "#FFC7CE" }];
@@ -73,9 +77,7 @@ describe("applyWorkbookEdits: what a sheet holds besides its cells", () => {
   });
 
   it("moves a pivot's source on another sheet with a renameSheet, and keeps the pivot with a #REF! source on a deleteSheet", () => {
-    const pivot = (source: string) => ({ source, at: "B2", rows: ["Item"], values: [{ field: "Amount", function: "sum" }], note: "kept" });
     const withPivot = (): SpreadsheetSheet[] => [...workbook(), { name: "Report", data: [[null]], pivots: [pivot("Data!A1:B3")] }];
-    const reportPivots = (result: WorkbookEditResult): unknown => result.sheets.find((sheet) => sheet.name === "Report")?.pivots;
     assert.deepEqual(reportPivots(applied([{ op: "renameSheet", sheet: "Data", name: "Raw" }], withPivot())), [pivot("Raw!A1:B3")]);
     assert.deepEqual(reportPivots(applied([{ op: "renameSheet", sheet: "Data", name: "Raw data" }], withPivot())), [pivot("'Raw data'!A1:B3")]);
     assert.deepEqual(reportPivots(applied([{ op: "deleteSheet", sheet: "Data" }], withPivot())), [pivot("#REF!")]);
@@ -102,12 +104,12 @@ describe("applyWorkbookEdits: defined names", () => {
   });
 });
 
-describe("applyWorkbookEdits: cell styles", () => {
-  const styled = (): SpreadsheetSheet[] => [
-    { name: "S", data: [[{ v: 1, s: { bold: true } }, { v: 2 }]] },
-    { name: "T", data: [[{ v: "=S!A1", s: { italic: true } }]] },
-  ];
+const styledSheets = (): SpreadsheetSheet[] => [
+  { name: "S", data: [[{ v: 1, s: { bold: true } }, { v: 2 }]] },
+  { name: "T", data: [[{ v: "=S!A1", s: { italic: true } }]] },
+];
 
+describe("applyWorkbookEdits: cell styles", () => {
   it("keeps a styled cell's style through a set, a setRows and a rename's formula rewrite", () => {
     const result = applied(
       [
@@ -115,7 +117,7 @@ describe("applyWorkbookEdits: cell styles", () => {
         { op: "setRows", cell: "S!B1", rows: [[{ v: 6, s: { fill: "#FFF2CC" } }]] },
         { op: "renameSheet", sheet: "S", name: "U" },
       ],
-      styled(),
+      styledSheets(),
     );
     assert.deepEqual(sheetNamed(result, "U").data[0], [
       { v: 5, s: { bold: true } },
@@ -125,7 +127,7 @@ describe("applyWorkbookEdits: cell styles", () => {
   });
 
   it("styles a cell without touching its value, and clears the style with the value", () => {
-    const restyled = applied([{ op: "set", cell: "S!A1", s: { italic: true } }], styled());
+    const restyled = applied([{ op: "set", cell: "S!A1", s: { italic: true } }], styledSheets());
     assert.deepEqual(sheetNamed(restyled, "S").data[0]?.[0], { v: 1, s: { italic: true } });
     const sheets: SpreadsheetSheet[] = [{ name: "S", data: [[{ s: { fill: "red" } }, { v: 1, s: { bold: true } }]] }];
     const cleared = applied([{ op: "clear", range: "A1:B1" }], sheets);
@@ -584,9 +586,9 @@ describe("applyWorkbookEdits: problems", () => {
   });
 });
 
-describe("applyWorkbookEdits: array formulas", () => {
-  const arrayed = (): SpreadsheetSheet[] => [{ name: "S", data: [[{ v: "=SEQUENCE(2)" }], [null], [5]], arrayFormulas: ["A1:A2"] }];
+const arrayed = (): SpreadsheetSheet[] => [{ name: "S", data: [[{ v: "=SEQUENCE(2)" }], [null], [5]], arrayFormulas: ["A1:A2"] }];
 
+describe("applyWorkbookEdits: array formulas", () => {
   it("refuses a value written into part of an array, naming the cell and the array, and writes nothing", () => {
     const problems = refused([{ op: "set", cell: "S!A2", v: 9 }], arrayed());
     assert.match(problems[0] ?? "", /^edit 1 \(set\): S!A2: it would change part of the array formula over A1:A2/);

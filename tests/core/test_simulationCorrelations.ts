@@ -60,7 +60,7 @@ function randomPairs(random: () => number, count: number): InputPair[] {
   )
     .flat()
     .filter(() => random() < 0.7)
-    .map((pair) => ({ ...pair, rho: Math.round((random() * 1.6 - 0.8) * 100) / 100 }));
+    .map((pair) => Object.assign({}, pair, { rho: Math.round((random() * 1.6 - 0.8) * 100) / 100 }));
   return inconsistency(pairs) === null ? pairs : [];
 }
 

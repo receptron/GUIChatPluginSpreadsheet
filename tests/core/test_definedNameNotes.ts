@@ -14,7 +14,7 @@ import { executeSpreadsheet } from "../../src/core/plugin.js";
 import { csvFileOf } from "../../src/vue/csvDownload.js";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
-import type { DefinedNameSpec } from "../../src/engine/definedNames.js";
+import type { DefinedNameSpec } from "../../src/engine/types.js";
 import { sheet, type Written } from "./writtenSheet.js";
 
 const named = (name: string, rows: Written[][], names: DefinedNameSpec[]): SpreadsheetSheet => ({ ...sheet(name, rows), names });

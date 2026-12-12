@@ -2,7 +2,7 @@
 // Lagrangian outer loop (multipliers and a penalty that grows while the constraints stay violated)
 // around a Nelder–Mead search. Values only, no derivatives; deterministic.
 
-import { nelderMead } from "./nelderMead";
+import { nelderMead } from "../../engine/functions/nelder-mead-math";
 
 /** The objective and the constraints at one point: each inequality ≤ 0, each equality = 0. Null when any is no number. */
 export interface ConstrainedValues {

@@ -261,6 +261,8 @@ const POOL: StorableCell[] = [
 ];
 const DUP_SEED = Number(process.env["DUP_SEED"] ?? Date.now() % 1_000_000);
 
+const three = (row: readonly unknown[] | undefined): unknown[] => [0, 1, 2].map((col) => row?.[col] ?? "");
+
 describe(`the rows the profile calls duplicates are the ones DROPDUPLICATES drops, empty rows apart (seed ${DUP_SEED})`, () => {
   it("for generated tables", () => {
     const random = seededRandom(DUP_SEED);
@@ -286,13 +288,12 @@ describe(`the rows the profile calls duplicates are the ones DROPDUPLICATES drop
       );
       // DROPDUPLICATES keeps the first of several empty rows; the profile names none of them.
       const isEmpty = (index: number): boolean => body[index]?.every((cell) => cell === null) ?? false;
-      const firstEmpty = body.findIndex((_, index) => isEmpty(index));
+      const firstEmpty = body.findIndex((__, index) => isEmpty(index));
       const kept = body
-        .map((_, index) => index)
+        .map((__, index) => index)
         .filter((index) => !isEmpty(index) || index === firstEmpty)
         .map((index) => index + 2)
         .filter((row) => !dropped.has(row));
-      const three = (row: readonly unknown[] | undefined): unknown[] => [0, 1, 2].map((col) => row?.[col] ?? "");
       const keptValues = kept.map((row) => three(workbook.calculated[0]?.[row - 1]));
       const spilled = (workbook.calculated[1] ?? []).map(three);
       assert.deepEqual(spilled, keptValues, `trial ${trial}: ${JSON.stringify(body)}`);

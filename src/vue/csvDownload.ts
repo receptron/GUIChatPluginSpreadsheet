@@ -6,7 +6,7 @@ import type { SpreadsheetSheet } from "../core/types";
 import { csvText } from "../core/csvWrite";
 import { prefersDayFirst, type SheetData } from "../engine";
 import { filteredEngineSheetsOf } from "../core/filteredEngineSheets";
-import type { ViewColumnFilter } from "../core/filterViews";
+import type { ViewColumnFilter } from "../core/viewColumnFilter";
 import type { CustomFunctionSet } from "../engine/customFunctions";
 import { errorMessage as formatErrorMessage } from "../engine/guards";
 import { fileStem, sheetForExport, type DownloadOptions } from "./excelDownload";
