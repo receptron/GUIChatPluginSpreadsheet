@@ -3,8 +3,7 @@
 
 import { indexToColumn } from "../engine/parser";
 import { valueText } from "./explainText";
-import { ERROR_SAMPLES } from "./calculationErrors";
-import { listedFew } from "./listedFew";
+import { listedFew, ERROR_SAMPLES } from "./listedFew";
 import type { ProfiledCell } from "./columnProfile";
 
 /** A table's data: each data row's sheet row (from 0), and each column's cell in each of those rows. */

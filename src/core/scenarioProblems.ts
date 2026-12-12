@@ -1,6 +1,6 @@
 // Scenarios a workbook gives that cannot be read, for the reply to whoever wrote them: the rest are kept.
 
-import { ERROR_SAMPLES } from "./calculationErrors";
+import { ERROR_SAMPLES } from "./listedFew";
 import { readScenarios } from "./scenarios";
 import { sampleList, type StyleProblems } from "./styleProblems";
 import type { SpreadsheetSheet } from "./types";

@@ -10,7 +10,8 @@ import { filteredWithHiddenIn } from "../engine/filterRangeRows";
 import type { RowSpan } from "../engine/types";
 import { engineSheetsOf } from "./engineSheets";
 import { holdsCondition, rowsHiddenByFilters } from "./filterViewRows";
-import { readSheetViews, type ViewColumnFilter } from "./filterViews";
+import { readSheetViews } from "./filterViews";
+import type { ViewColumnFilter } from "./viewColumnFilter";
 import { calculatedShownTexts, calculatedValues } from "./shownTexts";
 import type { SpreadsheetSheet } from "./types";
 

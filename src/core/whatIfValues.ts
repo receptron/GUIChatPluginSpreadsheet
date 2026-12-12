@@ -6,7 +6,8 @@ import { calculateSheet, type SheetData } from "../engine";
 import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
 import { cellName } from "./explainText";
 import { withCellValue } from "../engine/sourceCell";
-import { calculatedWorkbook, enteredAt, formulaIn, isBlankStored, type NamedCell, type Workbook } from "./workbookCells";
+import { calculatedWorkbook, enteredAt, formulaIn, type NamedCell, type Workbook } from "./workbookCells";
+import { isBlankStored } from "./blankStored";
 import type { SpreadsheetCellValue, SpreadsheetSheet } from "./types";
 
 /** A value to write into one cell. */

@@ -10,7 +10,8 @@ import { areaName } from "./explainText";
 import { readMerges } from "./mergedCells";
 import { rangeWithinData, sortKeysProblem, sortObstacle, sortedNotes, sortedOrder, type SortKey, type SortObstacles } from "./sortEdit";
 import type { SpreadsheetSheet } from "./types";
-import { isBlankStored, type Workbook } from "./workbookCells";
+import type { Workbook } from "./workbookCells";
+import { isBlankStored } from "./blankStored";
 
 /** A sort that can run: the rows it covers and the row that lands at each of them. */
 export interface SortPlanned {

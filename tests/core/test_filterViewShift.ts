@@ -111,6 +111,11 @@ describe("withFilterViewsShifted", () => {
   });
 });
 
+const hidden = (sheet: SpreadsheetSheet): number[] => {
+  const texts = sheet.data.map((row) => (Array.isArray(row) ? row.map((cell) => (typeof cell === "string" ? cell : "")) : []));
+  return [...rowsHiddenByFilters(texts, readSheetViews(sheet).active?.filters ?? [], [])];
+};
+
 describe("withAxisChange over generated sheets with views", () => {
   const LETTERS = ["A", "B", "C", "D", "E"];
 
@@ -123,11 +128,6 @@ describe("withAxisChange over generated sheets with views", () => {
     const filters = LETTERS.filter(() => random() < 0.4).map((column) => ({ column, values: ["x", "y", "z"].filter(() => random() < 0.6) }));
     return { name: "Orders", data, filterViews: [{ name: "v", filters }], activeFilterView: "v" };
   }
-
-  const hidden = (sheet: SpreadsheetSheet): number[] => {
-    const texts = sheet.data.map((row) => (Array.isArray(row) ? row.map((cell) => (typeof cell === "string" ? cell : "")) : []));
-    return [...rowsHiddenByFilters(texts, readSheetViews(sheet).active?.filters ?? [], [])];
-  };
 
   it("hides the same rows after inserting columns, and after deleting columns no filter names; insert then delete gives the views back", () => {
     const random = seededRandom(1099);

@@ -253,7 +253,7 @@ describe("withImportedSlicers over generated table places", () => {
       const firstRow = below(2) === 0 ? 0 : below(MAX_FIRST);
       const firstCol = below(MAX_FIRST);
       const header = below(MAX_FIRST) > 0;
-      const columnIds = Array.from({ length: 1 + below(MAX_COLUMNS) }, (_, at) => String(at * ID_STEP + below(ID_STEP) + 1));
+      const columnIds = Array.from({ length: 1 + below(MAX_COLUMNS) }, (__, at) => String(at * ID_STEP + below(ID_STEP) + 1));
       const index = below(columnIds.length);
       const ref = `${indexToColumn(firstCol)}${firstRow + 1}:${indexToColumn(firstCol + columnIds.length - 1)}${firstRow + MAX_FIRST + 1}`;
       const table: TableSpec = { id: "7", ref, columnIds, header };

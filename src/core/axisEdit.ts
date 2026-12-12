@@ -22,7 +22,7 @@ import { withFilterViewsShifted } from "./filterViewShift";
 import { shiftedTables } from "./tableShift";
 import { shiftedProtection } from "./protectionShift";
 import { axisChangeRefusal } from "./protectedAxisChange";
-import { isBlankStored } from "./workbookCells";
+import { isBlankStored } from "./blankStored";
 import { cutText } from "./cutText";
 import type { SpreadsheetSheet, StorableCell } from "./types";
 

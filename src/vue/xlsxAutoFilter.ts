@@ -6,7 +6,7 @@
 import * as XLSX from "xlsx";
 import { rowsHiddenByFilters } from "../core/filterViewRows";
 import type { ConditionTest, ViewCondition } from "../core/filterCondition";
-import type { ViewColumnFilter } from "../core/filterViews";
+import type { ViewColumnFilter } from "../core/viewColumnFilter";
 import { EXCEL_OPERATOR_NAMES } from "../core/xlsxCustomFilters";
 import { filteredSpans } from "../engine/filteredRows";
 import { filteredWithHiddenIn } from "../engine/filterRangeRows";

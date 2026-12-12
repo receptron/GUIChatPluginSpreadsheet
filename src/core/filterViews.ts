@@ -8,17 +8,11 @@ import { isRecord } from "../engine/guards";
 import { columnToIndex, indexToColumn } from "../engine/parser";
 import { EXCEL_SHEET } from "./errorOrigins";
 import type { ViewCondition } from "./filterCondition";
+import type { ViewColumnFilter } from "./viewColumnFilter";
 import { readCondition, storedCondition } from "./filterConditionReading";
 import { readMerges, spansRows } from "./mergedCells";
 
 export type ViewSortDirection = "ascending" | "descending";
-
-export interface ViewColumnFilter {
-  col: number;
-  /** The texts whose rows show; a row whose text is not here is hidden, unless it meets `condition`. */
-  shown: readonly string[];
-  condition?: ViewCondition;
-}
 
 interface ViewSort {
   col: number;

@@ -4,7 +4,7 @@
 
 import { computed, type ComputedRef, type Ref, type ShallowRef } from "vue";
 import type { ViewCondition } from "../core/filterCondition";
-import type { ViewColumnFilter } from "../core/filterViews";
+import type { ViewColumnFilter } from "../core/viewColumnFilter";
 import { tickedUnderCondition, textsMeeting, withAppliedCondition } from "./filterConditionEdit";
 import { ConditionHiddenTexts, columnValues, withColumnFilter, type FilterState } from "./filterView";
 import { hiddenTexts } from "./filterViewState";

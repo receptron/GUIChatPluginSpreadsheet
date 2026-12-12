@@ -64,7 +64,7 @@ describe("Download to Excel", () => {
   it("writes each sheet's merges, styled or not", () => {
     assert.deepEqual(mergesReadBack(xlsxBytes(sheets, OPTIONS)), ["A1:C1"]);
     assert.deepEqual(mergesReadBack(xlsxBytes(sheets, OPTIONS), 1), ["B1:B2", "C3:D4"]);
-    const plain = sheets.map((sheet) => ({ ...sheet, data: [[1]] }));
+    const plain = sheets.map((sheet) => Object.assign({}, sheet, { data: [[1]] }));
     assert.deepEqual(mergesReadBack(unstyledBytes(plain), 1), ["B1:B2", "C3:D4"]);
   });
 });

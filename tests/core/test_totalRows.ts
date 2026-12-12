@@ -3,7 +3,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { totalRows, totalRowsProblem, type TotalRowsTable } from "../../src/core/totalRows.js";
-import { ERROR_SAMPLES } from "../../src/core/calculationErrors.js";
+import { ERROR_SAMPLES } from "../../src/core/listedFew.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
 
 type Cell = number | string | boolean | null | { f: number } | { date: number };
