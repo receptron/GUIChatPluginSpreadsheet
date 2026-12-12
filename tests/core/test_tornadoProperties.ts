@@ -66,7 +66,7 @@ describe(`tornadoes over generated models (seed ${SEED})`, () => {
       const change = CHANGES[Math.floor(random() * CHANGES.length)] ?? 0.1;
       const constant = nonZero(random);
       const formula = `=${coefficients.map((c, index) => `(${c})*In!A${index + 1}`).join("+")}+${constant}`;
-      const termsSize = coefficients.reduce((sum, c, index) => sum + Math.abs(c * (values[index] ?? 0)), Math.abs(constant)) * (1 + change);
+      const termsSize = coefficients.reduce((sum, c, index) => sum + Math.abs(c * (values[index] ?? 0)), 0) * (1 + change) + Math.abs(constant);
       const rows = rowsOf(tornadoCells([inputsSheet(values), sheet("M", [[formula]])], [{ cell: "M!A1", change }])[0] ?? "");
       const label = `seed ${SEED} round ${round}: ${formula} at ${JSON.stringify(values)}, change ${change}`;
       assert.equal(rows.length, count, label);
