@@ -15,7 +15,7 @@ Use a separate, coarser read limit, as defined names do with `MAX_XLSX_NAMES_REA
 
 ## Change
 
-1. **Conditional formats.** `MAX_XLSX_CONDITIONAL_FORMATS_READ = 4 × MAX_XLSX_CONDITIONAL_FORMATS`, counting `<conditionalFormatting>` blocks and `<cfRule>` elements.
+1. **Conditional formats.** `MAX_XLSX_CONDITIONAL_FORMATS_READ = 4 × MAX_XLSX_CONDITIONAL_FORMATS`, limiting the `<conditionalFormatting>` blocks and, separately, the `<cfRule>` elements across all blocks. The two are not added together: each bounds its own scan, so the work stays within a few passes over the part either way.
    - The blocks are read through `elementsOf(..., most)` up to one past the limit.
    - Each block's rules are read up to one past what is left of the limit.
    - Past the limit, the result is `{ conditionalFormats: [], notKept: [], readLimit }`, keeping none. Priority order is not known without every rule, so keeping a part could keep the wrong rules.
