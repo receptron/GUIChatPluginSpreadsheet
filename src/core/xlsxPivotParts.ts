@@ -1,0 +1,151 @@
+// The markup of an .xlsx pivot table and its cache read into plain records: the cache's source and fields (with
+// their shared items), and the table's location and its row, column, page and data fields. Pure: the parts' text in;
+// the lists read are capped, so a hostile part costs at most their size.
+
+import { attributesOf } from "./xlsxDataTableImport";
+import { odsDateSerial } from "./odsDate";
+import { elementsOf } from "./xmlElements";
+import { plainXmlMarkup } from "./xmlLexical";
+import { decodedCharacters } from "./xmlCodedCharacters";
+
+/** The most fields, and shared items of one field, read from a cache; the most fields one pivot axis lists. */
+export const MAX_PIVOT_FIELDS = 1_000;
+export const MAX_PIVOT_ITEMS = 10_000;
+
+/** A shared item of a cache field as a source cell holds it; null for a blank or an error. */
+export type PivotCacheItem = string | number | boolean | null;
+
+export interface PivotCacheField {
+  name: string;
+  items: PivotCacheItem[];
+  /** Whether the field is a calculated field, or grouped (dates, numbers or items), which a pivot here lacks. */
+  calculated: boolean;
+  grouped: boolean;
+}
+
+export interface PivotCache {
+  /** The worksheet range read (`A1:D4`) and its sheet, or the table or name it reads; all empty for another source. */
+  ref: string;
+  sheet: string;
+  name: string;
+  fields: PivotCacheField[];
+}
+
+/** A pivot field's items as the table lists them: each the index of a shared item, and whether it is hidden. */
+export interface PivotFieldItem {
+  shared: number;
+  hidden: boolean;
+}
+
+export interface PivotDataField {
+  field: number;
+  subtotal: string;
+  showDataAs: string;
+}
+
+export interface PivotTablePart {
+  name: string;
+  location: string;
+  rows: number[];
+  columns: number[];
+  pages: { field: number; item: number | null }[];
+  data: PivotDataField[];
+  items: PivotFieldItem[][];
+}
+
+// Excel's first serial past the 29 February 1900 it counts: before it, Excel's serial is one less than the day count.
+const FIRST_SERIAL_AFTER_LEAP_BUG = 61;
+
+/** A date item (`2025-01-01T00:00:00`) as the serial its source cells hold; one that is no date stays its text. */
+function dateItemOf(value: string): PivotCacheItem {
+  const days = odsDateSerial(value);
+  if (days === null) return value;
+  return days < FIRST_SERIAL_AFTER_LEAP_BUG ? days - 1 : days;
+}
+
+const CELL_ITEM_TAGS: Readonly<Record<string, (value: string) => PivotCacheItem>> = {
+  s: decodedCharacters,
+  n: (value) => Number(value),
+  b: (value) => value === "1" || value === "true",
+  d: dateItemOf,
+  m: () => null,
+  e: () => null,
+};
+
+const ITEM_NAME = /^<(\w+)/;
+
+/** The shared items of a `<sharedItems>` body, in order. */
+function sharedItemsOf(content: string): PivotCacheItem[] {
+  const tags = content.match(/<\w+\b[^>]*>/g) ?? [];
+  return tags.slice(0, MAX_PIVOT_ITEMS).map((tag) => {
+    const kind = ITEM_NAME.exec(tag)?.[1] ?? "";
+    return (CELL_ITEM_TAGS[kind] ?? (() => null))(attributesOf(tag.replace(ITEM_NAME, "")).get("v") ?? "");
+  });
+}
+
+/** One `<cacheField>`. */
+function cacheFieldOf(attributes: string, content: string): PivotCacheField {
+  const read = attributesOf(attributes);
+  const shared = elementsOf(content, "sharedItems")[0]?.content ?? "";
+  const grouped = elementsOf(content, "fieldGroup").length > 0;
+  return { name: decodedCharacters(read.get("name") ?? ""), items: sharedItemsOf(shared), calculated: read.has("formula"), grouped };
+}
+
+/** A pivot cache definition's source and fields. */
+export function pivotCacheOf(xml: string): PivotCache {
+  const markup = plainXmlMarkup(xml);
+  const source = attributesOf(elementsOf(markup, "worksheetSource")[0]?.attributes ?? "");
+  const fields = elementsOf(elementsOf(markup, "cacheFields")[0]?.content ?? "", "cacheField").slice(0, MAX_PIVOT_FIELDS);
+  return {
+    ref: source.get("ref") ?? "",
+    sheet: source.get("sheet") ?? "",
+    name: source.get("name") ?? "",
+    fields: fields.map(({ attributes, content }) => cacheFieldOf(attributes, content)),
+  };
+}
+
+/** A whole number written in `value`, or null. */
+const wholeOf = (value: string | undefined): number | null => (value !== undefined && /^-?\d+$/.test(value.trim()) ? Number(value) : null);
+
+/** The `x` of each `<field>` an axis list holds; -2 is the values' own place. */
+function axisOf(markup: string, list: string): number[] {
+  const content = elementsOf(markup, list)[0]?.content ?? "";
+  return elementsOf(content, "field")
+    .slice(0, MAX_PIVOT_FIELDS)
+    .map(({ attributes }) => wholeOf(attributesOf(attributes).get("x")) ?? -1);
+}
+
+/** Each pivot field's listed items, the totals entry (`t="default"`) left out. */
+function fieldItemsOf(markup: string): PivotFieldItem[][] {
+  const fields = elementsOf(elementsOf(markup, "pivotFields")[0]?.content ?? "", "pivotField").slice(0, MAX_PIVOT_FIELDS);
+  return fields.map(({ content }) =>
+    elementsOf(elementsOf(content, "items")[0]?.content ?? "", "item")
+      .slice(0, MAX_PIVOT_ITEMS)
+      .map(({ attributes }) => attributesOf(attributes))
+      .filter((item) => !item.has("t"))
+      .map((item) => ({ shared: wholeOf(item.get("x")) ?? -1, hidden: item.get("h") === "1" || item.get("h") === "true" })),
+  );
+}
+
+/** A pivot table definition's name, location and fields. */
+export function pivotTablePartOf(xml: string): PivotTablePart {
+  const markup = plainXmlMarkup(xml);
+  const root = attributesOf(elementsOf(markup, "pivotTableDefinition")[0]?.attributes ?? "");
+  const pages = elementsOf(elementsOf(markup, "pageFields")[0]?.content ?? "", "pageField").slice(0, MAX_PIVOT_FIELDS);
+  const data = elementsOf(elementsOf(markup, "dataFields")[0]?.content ?? "", "dataField").slice(0, MAX_PIVOT_FIELDS);
+  return {
+    name: root.get("name") ?? "",
+    location: attributesOf(elementsOf(markup, "location")[0]?.attributes ?? "").get("ref") ?? "",
+    rows: axisOf(markup, "rowFields"),
+    columns: axisOf(markup, "colFields"),
+    pages: pages.map(({ attributes }) => {
+      const read = attributesOf(attributes);
+      return { field: wholeOf(read.get("fld")) ?? -1, item: wholeOf(read.get("item")) };
+    }),
+    data: data.map(({ attributes }) => {
+      const read = attributesOf(attributes);
+      return { field: wholeOf(read.get("fld")) ?? -1, subtotal: read.get("subtotal") ?? "sum", showDataAs: read.get("showDataAs") ?? "normal" };
+    }),
+    items: fieldItemsOf(markup),
+  };
+}
