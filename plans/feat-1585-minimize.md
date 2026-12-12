@@ -13,10 +13,11 @@ Formula-level minimisation of a LAMBDA, of one variable or several, checked agai
 3. Pure rules, each in its own file:
    - `brent-minimize-math.ts`: scipy's `bracket` from (0, 1) and its Brent minimiser (tol relative,
      500 iterations), and `fminbound` for a bounded interval (xatol absolute, 500 evaluations).
-   - `quasi-newton-math.ts`: a projected BFGS search with central-difference gradients and a backtracking
+   - `bounded-quasi-newton-math.ts`: a projected BFGS search with central-difference gradients (three-point one-sided ones at a bound) and a backtracking
      line search on the projected path; without bounds it is BFGS, with bounds it plays L-BFGS-B's part
      (small problems, so the full inverse Hessian is kept). Converged when the projected gradient is small.
-   - `minimize-math.ts`: method choice, bounds checks, the evaluation budget, and MAXIMIZE's negation.
+   - `minimize-math.ts`: method choice, bounds checks, the evaluation budget, MAXIMIZE's negation, and Nelder-Mead
+     restarted from its answer until a restart finds nothing lower.
 4. `minimize.ts`: the handlers and registration. The LAMBDA is called through `tableCallee`, with the
    start's shape for MINIMIZE; a 1×1 array answer counts as its value.
 
