@@ -26,13 +26,14 @@ describe("touchesLockedCell", () => {
   });
 });
 
+function historyOver(after: SpreadsheetSheet[]) {
+  const saved: SpreadsheetSheet[][] = [];
+  const editableData = ref(JSON.stringify(after));
+  const history = useEditHistory({ editableData, persistSheets: async (sheets) => void saved.push(sheets), afterStep: () => undefined });
+  return { history, saved, editableData };
+}
+
 describe("useEditHistory on a sheet protected after the edit", () => {
-  function historyOver(after: SpreadsheetSheet[]) {
-    const saved: SpreadsheetSheet[][] = [];
-    const editableData = ref(JSON.stringify(after));
-    const history = useEditHistory({ editableData, persistSheets: async (sheets) => void saved.push(sheets), afterStep: () => undefined });
-    return { history, saved, editableData };
-  }
   const before: SpreadsheetSheet[] = [{ name: "A", data: [[{ v: 1 }, { v: 0 }]] }];
   const after: SpreadsheetSheet[] = [{ name: "A", data: [[{ v: 2 }, { v: 0 }]] }];
 

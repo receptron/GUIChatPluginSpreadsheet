@@ -60,24 +60,25 @@ describe("withSheetRenamed", () => {
   });
 });
 
-describe("conditional formats on a rename or delete", () => {
-  const rule = (fields: Record<string, unknown>): Record<string, unknown> => ({ type: "formula", range: "A1:A3", style: { bold: true }, ...fields });
-  const book = (): SpreadsheetSheet[] => [
-    { name: "Data", data: [[1]], conditionalFormats: [rule({ formula: "A1>0" })] },
-    {
-      name: "Sums",
-      data: [[2]],
-      conditionalFormats: [
-        rule({ formula: "=Data!A1>0" }),
-        rule({ formula: "'Data'!$A$1<A1" }),
-        rule({ type: "cellIs", value: "=Data!A1", value2: "Data!A1" }),
-        "junk",
-      ],
-    },
-  ];
+const rule = (fields: Record<string, unknown>): Record<string, unknown> => ({ type: "formula", range: "A1:A3", style: { bold: true }, ...fields });
 
+const conditionalFormatBook = (): SpreadsheetSheet[] => [
+  { name: "Data", data: [[1]], conditionalFormats: [rule({ formula: "A1>0" })] },
+  {
+    name: "Sums",
+    data: [[2]],
+    conditionalFormats: [
+      rule({ formula: "=Data!A1>0" }),
+      rule({ formula: "'Data'!$A$1<A1" }),
+      rule({ type: "cellIs", value: "=Data!A1", value2: "Data!A1" }),
+      "junk",
+    ],
+  },
+];
+
+describe("conditional formats on a rename or delete", () => {
   it("rewrites every rule formula that names the renamed sheet, `value` text not written with = left alone", () => {
-    const renamed = sheetsOrProblem(withSheetRenamed(book(), 0, "My data"));
+    const renamed = sheetsOrProblem(withSheetRenamed(conditionalFormatBook(), 0, "My data"));
     assert.deepEqual(renamed[1]?.conditionalFormats, [
       rule({ formula: "='My data'!A1>0" }),
       rule({ formula: "'My data'!$A$1<A1" }),
@@ -88,7 +89,7 @@ describe("conditional formats on a rename or delete", () => {
   });
 
   it("turns a rule formula's reference to the deleted sheet into #REF!", () => {
-    const remaining = sheetsOrProblem(withSheetDeleted(book(), 0));
+    const remaining = sheetsOrProblem(withSheetDeleted(conditionalFormatBook(), 0));
     assert.deepEqual(remaining[0]?.conditionalFormats, [
       rule({ formula: "=#REF!>0" }),
       rule({ formula: "#REF!<A1" }),
@@ -257,21 +258,21 @@ describe(`sheet edits over generated workbooks (seed ${baseSeed})`, () => {
   });
 });
 
-describe("renaming and deleting a sheet, with defined names", () => {
-  const named = (): SpreadsheetSheet[] => [
-    { name: "Report", data: [["=TaxRate*100", "=Base", "=Inputs!Local"]] },
-    {
-      name: "Inputs",
-      data: [[0.1, 7, 3]],
-      names: [
-        { name: "TaxRate", refersTo: "=Inputs!$A$1" },
-        { name: "Base", refersTo: "=B1" },
-        { name: "Local", refersTo: "=C1", scope: "sheet" },
-        { name: "Label", refersTo: "Inputs" },
-      ],
-    },
-  ];
+const named = (): SpreadsheetSheet[] => [
+  { name: "Report", data: [["=TaxRate*100", "=Base", "=Inputs!Local"]] },
+  {
+    name: "Inputs",
+    data: [[0.1, 7, 3]],
+    names: [
+      { name: "TaxRate", refersTo: "=Inputs!$A$1" },
+      { name: "Base", refersTo: "=B1" },
+      { name: "Local", refersTo: "=C1", scope: "sheet" },
+      { name: "Label", refersTo: "Inputs" },
+    ],
+  },
+];
 
+describe("renaming and deleting a sheet, with defined names", () => {
   it("renames the sheet in a definition, and every name keeps its value", () => {
     const renamed = sheetsOrProblem(withSheetRenamed(named(), 1, "Rates"));
     assert.deepEqual(

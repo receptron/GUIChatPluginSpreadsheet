@@ -235,6 +235,8 @@ const BOUND_EDGES: readonly (readonly [Partial<Walk>, Partial<Walk>])[] = [
   [{ strings: 1 }, { strings: 2 }],
 ];
 
+const columns = (first: number, last: number): number[] => record(0x007d, [...u16(first), ...u16(last), ...u16(2048), ...u16(15), ...u16(0), 0, 0]);
+
 describe("readableXlsStream against files built to make SheetJS's reading take too long", () => {
   it("passes counts at each bound and refuses counts one past it", () => {
     BOUND_EDGES.forEach(([at, past]) => {
@@ -315,7 +317,6 @@ describe("readableXlsStream against files built to make SheetJS's reading take t
   });
 
   it("refuses a sheet whose column records cover more columns than a sheet has, which SheetJS steps through one by one", () => {
-    const columns = (first: number, last: number): number[] => record(0x007d, [...u16(first), ...u16(last), ...u16(2048), ...u16(15), ...u16(0), 0, 0]);
     const wide = Array.from({ length: 200 }, () => columns(0, 0xffff)).flat();
     assert.match(fileRefusalOf(streamWithSheetRecords(wide)), /column records cover more than \d+ columns/);
     assert.ok("readable" in readableXlsStream(workbookOfSheets([[...columns(0, 9), ...columns(10, 0x100), ...columns(5, 2)], columns(0, 0x100)])));
