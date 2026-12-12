@@ -22,7 +22,7 @@ only; the engine has no runtime dependency on it.
 ## Errors
 
 - A blank or text inside the returns is `#VALUE!`; an error cell is itself.
-- Fewer than 20 points, or more parameters than points, is `#NUM!`.
+- Fewer than 20 or more than 10,000 points (as ARIMA), or more parameters than points, is `#NUM!`.
 - p, q outside their ranges or not whole is `#NUM!`; an unknown dist or part is `#VALUE!`.
 - A search that does not converge, or passes a fixed work budget, is `#NUM!`.
 - Persistence at or above 1: the search keeps alpha + beta below 1 (arch's SLSQP constraint), so the answer
