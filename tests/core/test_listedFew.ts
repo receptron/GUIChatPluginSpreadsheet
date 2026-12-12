@@ -1,9 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { listedFew, listedFewShown, sheetSentences } from "../../src/core/listedFew.js";
+import { listedFew, listedFewShown, sheetSentences, ERROR_SAMPLES } from "../../src/core/listedFew.js";
 import { xlsxImportNote } from "../../src/core/xlsxImportNote.js";
 import type { ImportedSheetReport, WorkbookImportReport } from "../../src/core/xlsxWorkbook.js";
-import { ERROR_SAMPLES } from "../../src/core/calculationErrors.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
 import { forTrials, pick, type Random } from "../engine/seededRandom.js";
 

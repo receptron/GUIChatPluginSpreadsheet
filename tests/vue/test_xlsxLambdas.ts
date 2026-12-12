@@ -9,7 +9,7 @@ import { calculateSheet } from "../../src/engine/index.js";
 import { toEngineSheet } from "../../src/core/engineSheets.js";
 import { withAxisChange } from "../../src/core/axisEdit.js";
 import { importedFormula } from "../../src/core/xlsxFormulaImport.js";
-import type { DefinedNameSpec } from "../../src/engine/definedNames.js";
+import type { DefinedNameSpec } from "../../src/engine/types.js";
 import { workbookForExcel } from "../../src/vue/excelDownload.js";
 import { writtenNames } from "../../src/vue/xlsxNames.js";
 import { withoutTableNames } from "../../src/vue/xlsxTableNames.js";

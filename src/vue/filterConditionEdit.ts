@@ -4,7 +4,7 @@
 // Excel's custom filter replaces its checkboxes. Pure.
 
 import { meetsCondition, type ConditionJoin, type ConditionOperator, type ViewCondition } from "../core/filterCondition";
-import type { ViewColumnFilter } from "../core/filterViews";
+import type { ViewColumnFilter } from "../core/viewColumnFilter";
 
 type Grid = readonly (readonly unknown[])[];
 type Texts = readonly (readonly string[])[];

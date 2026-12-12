@@ -5,7 +5,8 @@
 import { isAreaOnExcelGrid } from "../engine/excelGrid";
 import { sheetIndexMatching } from "../engine/sheetNames";
 import { cellName, areaName } from "./explainText";
-import { formulaIn, isBlankStored } from "./workbookCells";
+import { formulaIn } from "./workbookCells";
+import { isBlankStored } from "./blankStored";
 import { parseRange } from "./rangeValues";
 import { withSheetDeleted, withSheetRenamed } from "./sheetEdit";
 import { arrayClearProblem, arrayWriteProblem, withArrayFormulasCleared } from "./arrayFormulaEdit";

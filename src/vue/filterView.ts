@@ -2,7 +2,7 @@
 // AutoFilter and a Sheets filter view do. Only which rendered rows show changes: each cell keeps its
 // id, its row number and its stored value. The first row is the header and always shows.
 
-import type { ViewColumnFilter } from "../core/filterViews";
+import type { ViewColumnFilter } from "../core/viewColumnFilter";
 import { columnToIndex } from "../engine/parser";
 import { escapeHtml } from "./htmlText";
 import { sortedRowOrder, withBodyRows } from "./sortView";

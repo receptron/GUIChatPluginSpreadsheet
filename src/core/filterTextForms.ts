@@ -3,7 +3,7 @@
 // and the Excel download show dates in the reader's order, so a filter crosses between the two forms row by
 // row: the same cell's text in one form is its text in the other.
 
-import type { ViewColumnFilter } from "./filterViews";
+import type { ViewColumnFilter } from "./viewColumnFilter";
 
 type Texts = readonly (readonly string[])[];
 

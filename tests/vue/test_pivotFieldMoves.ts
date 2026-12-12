@@ -5,7 +5,8 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { pick, seededRandom, type Random } from "../engine/seededRandom.ts";
 import { pivotAreas, withFieldMoved, withValueFunction, type FieldMove, type FieldPlace, type PivotAreas } from "../../src/vue/pivotFieldMoves.ts";
-import { PIVOT_FUNCTIONS, readPivotTables } from "../../src/engine/pivotTables.ts";
+import { readPivotTables } from "../../src/engine/pivotTables.ts";
+import { PIVOT_FUNCTIONS } from "../../src/engine/pivotSpec.ts";
 
 const BASE = {
   source: "Data!A1:E40",

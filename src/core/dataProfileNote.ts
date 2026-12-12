@@ -4,7 +4,7 @@
 import { formatNumber } from "../engine/formatter";
 import { compactNumberText } from "../engine/generalNumberText";
 import { indexToColumn } from "../engine/parser";
-import { ERROR_SAMPLES } from "./calculationErrors";
+import { ERROR_SAMPLES } from "./listedFew";
 import { columnKind, type ColumnProfile } from "./columnProfile";
 import type { DataProfile, ProfiledColumn, SheetProfile, UsedRange } from "./dataProfile";
 import { cut, valueText } from "./explainText";

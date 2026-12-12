@@ -3,7 +3,8 @@
 // column the view does not keep, so the same rows show. A column with a condition hides a text when no row
 // showing it meets the condition, and keeps the condition while its menu edits the list (filterConditionEdit.ts).
 
-import type { FilterView, ViewColumnFilter } from "../core/filterViews";
+import type { FilterView } from "../core/filterViews";
+import type { ViewColumnFilter } from "../core/viewColumnFilter";
 import { ConditionHiddenTexts, NO_FILTER, columnValues, withColumnFilter, type FilterState } from "./filterView";
 import type { SortState } from "./sortView";
 import { textsMeeting } from "./filterConditionEdit";
