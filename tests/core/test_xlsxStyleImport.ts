@@ -149,6 +149,7 @@ describe("cellFormats", () => {
         '<xf fontId="1" fillId="2" applyFont="1" applyFill="true"/>',
         '<xf xfId="1" applyAlignment="0"><alignment horizontal="right"/></xf>',
         '<xf fontId="1" xfId="9" applyFont="0"/>',
+        '<xf fontId="01" xfId="1" applyFont="0" applyAlignment="0"><alignment  horizontal="left" /></xf>',
       ].join(""),
     });
     assert.deepEqual(cellFormats(xml).slice(1), [
@@ -157,7 +158,15 @@ describe("cellFormats", () => {
       { style: { bold: true, fill: "#ffff00" }, lost: [] },
       { style: null, lost: ["alignment"] },
       { style: null, lost: ["font"] },
+      { style: { bold: true, align: "left" }, lost: [] },
     ]);
+    const parents = '<xf/><xf fontId="1"><alignment horizontal="left" vertical="top"/></xf>';
+    const reordered = styles({
+      fonts: "<font><b/></font>",
+      parents,
+      xfs: '<xf fontId="1" xfId="1" applyAlignment="0"><alignment vertical="top" horizontal="left"/></xf>',
+    });
+    assert.deepEqual(cellFormats(reordered).slice(1), [{ style: { bold: true, align: "left", valign: "top" }, lost: [] }]);
   });
 
   it("reads nothing from empty, malformed or unrelated markup, and names a format's entries that are not there", () => {

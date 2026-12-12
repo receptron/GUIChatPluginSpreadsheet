@@ -179,6 +179,19 @@ const APPLIED_PARTS = [
 ] satisfies { flag: string; id: string; loss: StyleLoss }[];
 type AppliedPart = (typeof APPLIED_PARTS)[number]["id"];
 
+/** An alignment's attributes in one order, so two writing the same settings in another order compare equal. */
+const alignmentKey = (attributes: ReadonlyMap<string, string> | undefined): string =>
+  [...(attributes ?? [])]
+    .map(([name, value]) => `${name}=${value.trim()}`)
+    .toSorted()
+    .join(";");
+
+/** A list index as the number it names (`01` is `1`), or as written when it is none. */
+const indexKey = (written: string): string => {
+  const index = Number(written);
+  return Number.isSafeInteger(index) ? String(index) : written;
+};
+
 /**
  * The parts of a format turned off (`applyFont="0"`…) that differ from its cell style's: whether Excel then draws the
  * format's part or the cell style's is not settled, so neither is kept and the part is named.
@@ -186,7 +199,7 @@ type AppliedPart = (typeof APPLIED_PARTS)[number]["id"];
 function unsettledParts(xf: string, parent: string): Set<AppliedPart> {
   const [own, inherited] = [xfAttributes(xf), xfAttributes(parent)];
   const partOf = (markup: string, attributes: ReadonlyMap<string, string>, id: AppliedPart): string =>
-    id === "alignment" ? [...(firstTag(markup, "alignment") ?? [])].join(";") : (attributes.get(id) ?? "0");
+    id === "alignment" ? alignmentKey(firstTag(markup, "alignment")) : indexKey(attributes.get(id) ?? "0");
   const unsettled = APPLIED_PARTS.filter(({ flag, id }) => {
     const value = own.get(flag);
     return value !== undefined && !isOn(value) && partOf(xf, own, id) !== partOf(parent, inherited, id);
