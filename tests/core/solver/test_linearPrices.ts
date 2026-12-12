@@ -4,8 +4,8 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { solveLinear, type LinearProgram, type LinearRow } from "../../../src/core/solver/simplex.js";
-import { solveWhole } from "../../../src/core/solver/branchAndBound.js";
+import { solveLinear, type LinearProgram, type LinearRow } from "../../../src/engine/functions/simplex-math.js";
+import { solveWhole } from "../../../src/engine/functions/branch-and-bound-math.js";
 import { forTrials, pick, type Random } from "../../engine/seededRandom.js";
 
 const row = (coefficients: number[], op: LinearRow["op"], rhs: number): LinearRow => ({ coefficients, op, rhs });

@@ -2,10 +2,10 @@
 // left side minus its right side, as functions of the variables. A model found linear is solved
 // exactly by the simplex (with branch and bound for whole numbers); any other by a bounded local search.
 
-import { solveWhole } from "./branchAndBound";
+import { solveWhole } from "../../engine/functions/branch-and-bound-math";
 import { linearModel, type LinearModel } from "./linearModel";
 import { minimizeConstrained, type ConstrainedValues } from "./augmentedLagrangian";
-import type { LinearPrices, LinearRow } from "./simplex";
+import type { LinearPrices, LinearRow } from "../../engine/functions/simplex-math";
 import { sensitivityOf, type NoSensitivity, type Sensitivity } from "./sensitivity";
 import type { SolveGoal } from "./solveGoal";
 
