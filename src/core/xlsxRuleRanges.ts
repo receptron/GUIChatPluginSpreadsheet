@@ -43,14 +43,14 @@ const LEADING_RANGES = new RegExp(`^\\s*(\\S+(?:\\s+\\S+){0,${MAX_RULE_RANGES}})
 /** The ranges `sqref` writes, as far as one past `MAX_RULE_RANGES`. */
 const leadingRanges = (sqref: string): string[] => LEADING_RANGES.exec(sqref)?.[1]?.split(/\s+/) ?? [];
 
-/** Each range of `sqref` on Excel's grid, at most `MAX_RULE_RANGES`, with its offset from `originOf` its ranges; [] when the first does not read. */
+/** Each range of `sqref` on Excel's grid, at most `MAX_RULE_RANGES`, with its offset from `originOf` its ranges; [] when any of them does not read. */
 export function ruleRanges(sqref: string, originOf: (cells: readonly GridCell[]) => GridCell = boxCorner): RuleRange[] {
   const written = leadingRanges(sqref).slice(0, MAX_RULE_RANGES);
   const placed = written.flatMap((range) => {
     const at = topLeftOf(range);
     return at === null ? [] : [{ range: range.replaceAll("$", ""), at }];
   });
-  if (topLeftOf(written[0] ?? "") === null) return [];
+  if (placed.length === 0 || placed.length < written.length) return [];
   const origin = originOf(placed.map(({ at }) => at));
   return placed.map(({ range, at }) => ({ range, offset: { rows: at.row - origin.row, cols: at.col - origin.col } }));
 }

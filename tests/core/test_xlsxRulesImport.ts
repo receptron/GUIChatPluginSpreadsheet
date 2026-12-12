@@ -103,6 +103,8 @@ describe("ruleRanges", () => {
     ]);
     assert.deepEqual(ruleRanges(""), []);
     assert.deepEqual(ruleRanges("nope B2"), []);
+    assert.deepEqual(ruleRanges("A1 nope"), []);
+    assert.deepEqual(ruleRanges("A1 B2 Sheet2!C3"), []);
     assert.deepEqual(ruleRanges("Sheet2!A1"), []);
     assert.equal(ruleRanges(Array.from({ length: MAX_RULE_RANGES + 5 }, (_, index) => `A${index + 1}`).join(" ")).length, MAX_RULE_RANGES);
   });
@@ -219,6 +221,7 @@ describe("worksheetValidations", () => {
           '<dataValidation type="list" sqref="C1"><formula1>"a""b,c"</formula1></dataValidation>',
           '<dataValidation type="list" sqref="C2"><formula1>"a,,b"</formula1></dataValidation>',
           '<dataValidation type="list" sqref="C3"><formula1>"a,b,"</formula1></dataValidation>',
+          '<dataValidation type="list" sqref="C4 nope"><formula1>"a"</formula1></dataValidation>',
           '<dataValidation type="list" sqref="A8:A9 A9"><formula1>"a"</formula1></dataValidation>',
           '<dataValidation type="whole" operator="notEqual" errorStyle="information" sqref="A10"><formula1>0</formula1></dataValidation>',
           '<dataValidation type="custom" sqref="B1"><formula1>TRUE</formula1></dataValidation>',
@@ -241,6 +244,7 @@ describe("worksheetValidations", () => {
       { range: "C1", reason: "an item of its list holds a quote" },
       { range: "C2", reason: "an item of its list is empty" },
       { range: "C3", reason: "an item of its list is empty" },
+      { range: "C4 nope", reason: "its range is not one on this sheet" },
       { range: "A8:A9 A9", reason: "range A9 overlaps rule 1's; a cell takes one rule, as in Excel" },
       { range: "A10", reason: "its error alert is neither Stop nor Warning, the two a rule here gives" },
       { range: "B2", reason: "a sheet keeps at most 1 rules" },
