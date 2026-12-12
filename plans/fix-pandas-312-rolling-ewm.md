@@ -22,7 +22,7 @@ Part of #1675. Ground truth: pandas 3.1.2. Both cases were left out of #1648's f
 
 - `ewm-math.ts`: drop the com-1 special case (`freshFromAged`); the new weight is alpha without adjust.
 - Empty duration window: a pure rule in its own file says how an empty window is answered for the function
-  argument: SUM, COUNT and COUNTA keep their answer over one blank cell (0, as pandas' sum and count); a LAMBDA
+  argument: SUM, COUNT and COUNTA answer 0, as pandas' sum and count do (COUNTA over one blank cell answered 1); a LAMBDA
   is still called on one blank cell (pandas' `apply` calls its function on the empty window, and the engine
   has no empty range); any other named function is `#N/A`, pandas' NaN. ROLLING's duration path uses it.
 - RESAMPLE gives an empty period one blank cell too, and pandas answers NaN there as well; it is out of
