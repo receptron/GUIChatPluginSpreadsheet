@@ -26,6 +26,8 @@ import { executeSpreadsheet } from "../../src/core/plugin.ts";
 import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.ts";
 import type { SpreadsheetSheet } from "../../src/core/types.ts";
 
+const overlap = (a: MergeBlock, b: MergeBlock): boolean => a.top <= b.bottom && b.top <= a.bottom && a.left <= b.right && b.left <= a.right;
+
 describe("readMerges", () => {
   it("reads A1 ranges in either order and case as blocks", () => {
     assert.deepEqual(readMerges(["A1:C1", "b3:a2", " D5:D9 "]), {
@@ -69,12 +71,12 @@ describe("readMerges", () => {
   const LIST_SEED = Number(process.env["MERGES_SEED"] ?? Math.floor(Math.random() * 1_000_000));
   const LISTS = 1500;
   const LONGEST_LIST = 9;
+  const ROWS_DRAWN = 5;
   const listRandom = seededRandom(LIST_SEED);
   const column = (): string => pick(listRandom, ["A", "B", "C", "D", "E"]);
-  const row = (): number => 1 + Math.floor(listRandom() * 5);
+  const row = (): number => 1 + Math.floor(listRandom() * ROWS_DRAWN);
   const entry = (): unknown =>
     pick(listRandom, [() => `${column()}${row()}:${column()}${row()}`, () => "A1", () => "A1:A1048577", () => 7, () => null, () => ({})])();
-  const overlap = (a: MergeBlock, b: MergeBlock): boolean => a.top <= b.bottom && b.top <= a.bottom && a.left <= b.right && b.left <= a.right;
 
   it(`reads a list as each entry alone, kept in order unless it overlaps a block kept before it (MERGES_SEED=${LIST_SEED})`, () => {
     Array.from({ length: LISTS }).forEach(() => {
