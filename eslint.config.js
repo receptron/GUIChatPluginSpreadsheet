@@ -78,6 +78,8 @@ export default [
         { selector: "ExportNamedDeclaration", message: "The package root re-exports ./core and nothing else." },
         { selector: "ExportDefaultDeclaration", message: "The package root re-exports ./core and nothing else." },
         { selector: "ExportAllDeclaration[source.value!='./core/index']", message: "The package root re-exports ./core and nothing else." },
+        { selector: "ExportAllDeclaration[exported]", message: "The package root re-exports ./core and nothing else." },
+        { selector: "ExportAllDeclaration[exportKind='type']", message: "The package root re-exports ./core and nothing else." },
       ],
     },
   },
