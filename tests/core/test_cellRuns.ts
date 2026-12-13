@@ -68,8 +68,8 @@ describe("runParts, joinedText and runsFit", () => {
     assert.deepEqual(runParts({ bold: true, fill: "red", align: "left", size: 10, underline: "single" }), { bold: true, size: 10, underline: "single" });
     assert.deepEqual(runParts(null), {});
     assert.deepEqual(
-      Object.keys(runParts({ bold: true, italic: true, underline: "double", strike: true, color: "red", font: "A", size: 1 })).sort(),
-      [...RUN_STYLE_KEYS].sort(),
+      Object.keys(runParts({ bold: true, italic: true, underline: "double", strike: true, color: "red", font: "A", size: 1 })).toSorted(),
+      RUN_STYLE_KEYS.toSorted(),
     );
   });
 

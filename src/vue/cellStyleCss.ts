@@ -74,7 +74,7 @@ const ICON_ROOM = "19px";
 const INDENT_PER_LEVEL = "1ch";
 
 /** Whether a style draws an underline. */
-export const drawsUnderline = (style: CellStyle): boolean => style.underline === "single" || style.underline === "double";
+const drawsUnderline = (style: CellStyle): boolean => style.underline === "single" || style.underline === "double";
 
 const underlineDeclarations = (style: CellStyle): string[] => {
   const lines = [...(drawsUnderline(style) ? ["underline"] : []), ...(style.strike ? ["line-through"] : [])];
