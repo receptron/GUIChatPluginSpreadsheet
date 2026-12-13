@@ -52,7 +52,7 @@ export interface SpreadsheetSheet {
   functions?: CustomFunctionSpec[];
   /** Highlight rules, colour scales and data bars, in priority order (conditionalFormat.ts). */
   conditionalFormats?: unknown;
-  /** Saved filter views, the one the sheet opens with, and slicers (filterViews.ts). */
+  /** Saved filter views (filterViews.ts). */
   filterViews?: unknown;
   /** The active filter view. */
   activeFilterView?: unknown;
@@ -64,7 +64,7 @@ export interface SpreadsheetSheet {
   notes?: unknown;
   /** Data validation rules: lists, checkboxes and input rules, in the order written (dataValidation.ts). */
   validations?: unknown;
-  /** Column widths and hidden columns, row heights and hidden rows, and frozen panes (sheetLayout.ts). */
+  /** Column widths and hidden columns (sheetLayout.ts). */
   columns?: unknown;
   /** Row heights and hidden rows. */
   rows?: unknown;

@@ -32,7 +32,7 @@ runs:
           echo "$EVENT_NAME is not a pull request: nothing to narrow against."
           exit 0
         fi
-        if ! changed="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")"; then
+        if ! changed="$(git diff --name-only --no-renames "$BASE_SHA" "$HEAD_SHA")"; then
           echo "code=true" >> "$GITHUB_OUTPUT"
           echo "docs=true" >> "$GITHUB_OUTPUT"
           echo "Could not diff $BASE_SHA..$HEAD_SHA: running everything."
