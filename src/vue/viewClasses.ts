@@ -34,6 +34,19 @@ export const TABLE_CLASSES = [
   "[&_tr.ss-short-row>*]:py-[var(--ss-row-pad)] [&_tr.ss-short-row>*]:leading-[var(--ss-row-line)] [&_tr.ss-short-row>*]:overflow-hidden",
   // A row at a stored height cuts text larger than it holds (cellStyleCss.ts keeps the line to its room), as Excel does.
   "[&_tr.ss-set-row>*]:overflow-hidden",
+  // Its cells' content keeps to the row's room less what the cell's own top and bottom borders take past the grid line
+  // (rowBound.ts), so wrapped text, vertical text and thick borders are cut too; a cut line ends in an ellipsis as the cell's would.
+  // The padding above and below is set by side, since a cell's padding is by writing mode and vertical text would take the sides' padding.
+  "[&_tr.ss-set-row>td:not([data-sparkline])]:pt-[var(--ss-row-pad,6px)] [&_tr.ss-set-row>td:not([data-sparkline])]:pb-[var(--ss-row-pad,6px)]",
+  // The last row draws no grid line under its cells.
+  "[&_.ss-row-bound]:max-h-[max(0px,calc(var(--ss-row-inner)_-_var(--ss-cell-border-top,0px)_-_var(--ss-cell-border-bottom,1px)))]",
+  "[&_tr:last-child_.ss-row-bound]:max-h-[max(0px,calc(var(--ss-row-inner)_-_var(--ss-cell-border-top,0px)_-_var(--ss-cell-border-bottom,0px)))]",
+  "[&_.ss-row-bound]:overflow-hidden [&_table.ss-fixed_.ss-row-bound]:text-ellipsis",
+  // Cut content keeps the end its cell's vertical alignment names (rowBound.ts), its first lines without one.
+  "[&_.ss-row-bound]:[align-content:unsafe_var(--ss-cell-cut,start)]",
+  // Turned text (turnedCells.ts) is drawn past its layout box, so its block lets it show to the cell's edge, which cuts it;
+  // the turned block takes its lines from its parent, so the block passes on the cell's.
+  "[&_.ss-row-bound:has(>.ss-turned)]:overflow-visible [&_.ss-row-bound:has(>.ss-turned)]:[text-decoration:inherit]",
   "[&_td.ss-num]:text-right [&_td.ss-num]:tabular-nums",
   // A SPARKLINE chart (sparklineSvg.ts) fills its cell; its default colours follow the theme.
   // Its writing mode stays across, whatever rotation its cell's style gives the text (cellStyleCss.ts).

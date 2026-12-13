@@ -22,9 +22,20 @@ describe("cellStyleCss", () => {
     const css = cellStyleCss({ bold: true, italic: true, align: "center", valign: "top", wrap: true, border: { top: "thin", bottom: "double" } }, null);
     assert.equal(
       css,
-      "font-weight:700;font-style:italic;text-align:center;vertical-align:top;white-space:normal;overflow-wrap:anywhere;border-top:1px solid var(--ss-text);border-bottom:3px double var(--ss-text)",
+      "font-weight:700;font-style:italic;text-align:center;vertical-align:top;--ss-cell-cut:start;white-space:normal;overflow-wrap:anywhere;border-top:1px solid var(--ss-text);border-bottom:3px double var(--ss-text);--ss-cell-border-top:1px;--ss-cell-border-bottom:3px",
     );
     assert.equal(cellStyleCss({ bold: false }, null), "font-weight:400");
+  });
+
+  it("draws each border line at its width, and says what the top and bottom take only when the cell sets either", () => {
+    assert.equal(cellStyleCss({ border: { left: "thin" } }, null), "border-left:1px solid var(--ss-text)");
+    assert.equal(cellStyleCss({ border: { right: "medium" } }, null), "border-right:2px solid var(--ss-text)");
+    assert.equal(cellStyleCss({ border: { top: "thick" } }, null), "border-top:3px solid var(--ss-text);--ss-cell-border-top:3px");
+    assert.equal(cellStyleCss({ border: { bottom: "double" } }, null), "border-bottom:3px double var(--ss-text);--ss-cell-border-bottom:3px");
+    assert.equal(
+      cellStyleCss({ border: { top: "thick", bottom: "thick", left: "double" } }, null),
+      "border-top:3px solid var(--ss-text);border-bottom:3px solid var(--ss-text);border-left:3px double var(--ss-text);--ss-cell-border-top:3px;--ss-cell-border-bottom:3px",
+    );
   });
 
   it("draws a face with the card's faces behind it, a size in points, underlines and strike-through", () => {

@@ -5,7 +5,7 @@
 // Mirror the padding, line-height and bottom-border classes viewClasses.ts gives a cell.
 export const CELL_PADDING_PX = 6;
 export const CELL_LINE_PX = 20;
-const CELL_BORDER_PX = 1;
+export const CELL_BORDER_PX = 1;
 
 /** The padding above and below and the line height that fit a row of `heightPx`; null when the cells as drawn already fit. */
 export function rowFit(heightPx: number): { paddingPx: number; linePx: number } | null {
@@ -21,10 +21,15 @@ export function rowRoomPx(heightPx: number): number {
   return fit === null ? heightPx - CELL_BORDER_PX - 2 * CELL_PADDING_PX : fit.linePx;
 }
 
-/** The `<tr>` attributes drawing a row at `heightPx`: its height, its line room, and the fit of rowFit as variables the cells' classes read. */
+/** What a row of `heightPx` leaves its cells inside their padding, borders included: the line room can be less, as it caps at a line. */
+export function rowInnerPx(heightPx: number): number {
+  return heightPx - 2 * (rowFit(heightPx)?.paddingPx ?? CELL_PADDING_PX);
+}
+
+/** The `<tr>` attributes drawing a row at `heightPx`: its height, its line room and inner height, and the fit of rowFit as variables the cells' classes read. */
 export function rowAttributes(heightPx: number): string {
   const fit = rowFit(heightPx);
-  const room = `--ss-row-room:${rowRoomPx(heightPx)}px`;
+  const room = `--ss-row-room:${rowRoomPx(heightPx)}px;--ss-row-inner:${rowInnerPx(heightPx)}px`;
   if (fit === null) return `class="ss-set-row" style="height:${heightPx}px;${room}"`;
   return `class="ss-set-row ss-short-row" style="height:${heightPx}px;--ss-row-pad:${fit.paddingPx}px;--ss-row-line:${fit.linePx}px;${room}"`;
 }
