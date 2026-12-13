@@ -30,9 +30,16 @@ function underlinePart(run: CellStyle, cell: CellStyle): RunStyle {
 /** Whether a run's theme or indexed colour cannot be held: one of its own, or the default font's over a coloured cell
  *  when that is not the dark text colour, which reads as black. */
 function colourNotHeld(run: Font, cell: CellStyle, plain: Font | undefined): boolean {
-  if (run.otherColour === "") return false;
-  if (run.otherColour !== plain?.otherColour) return true;
-  return cell.color !== undefined && run.otherColour !== DARK_TEXT;
+  const colour = untinted(run.otherColour);
+  if (colour === "") return false;
+  if (colour !== untinted(plain?.otherColour ?? "")) return true;
+  return cell.color !== undefined && colour !== DARK_TEXT;
+}
+
+/** A theme or indexed colour (otherColourOf's `theme|indexed|tint`) with a zero tint written as none, which it is. */
+function untinted(colour: string): string {
+  const [theme, indexed, tint] = colour.split("|");
+  return tint === undefined || tint === "" || Number(tint) !== 0 ? colour : `${theme ?? ""}|${indexed ?? ""}|`;
 }
 
 /** The run's RGB colour where it differs from the cell's; a theme or indexed one is not held, so the run keeps the cell's. */

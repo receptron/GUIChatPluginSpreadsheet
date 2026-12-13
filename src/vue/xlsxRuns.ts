@@ -13,6 +13,8 @@ import { fontPartsXml } from "./xlsxStyles";
 
 const CELL = /<c r="([A-Z]+\d+)"([^>]*?)(\/>|>[\s\S]*?<\/c>)/g;
 const TYPE_ATTRIBUTE = /\s+t="[^"]*"/;
+// A dynamic array formula's cell metadata, which a cell written as text no longer has.
+const ARRAY_METADATA = /\s+cm="[^"]*"/;
 
 /** One run as `<r>`: its font laid over the cell's when it sets parts of its own, and its text, coded against the
  *  text of the runs after it (`following`), with its spaces kept. */
@@ -31,29 +33,35 @@ export function inlineStringXml(runs: readonly CellRun[], cellStyle: CellStyle |
   return `<is>${runs.map((run, index) => runXml(run, runParts(cellStyle), joined.slice(ends[index], (ends[index] ?? 0) + CODE_LOOKAHEAD))).join("")}</is>`;
 }
 
-/** Each cell of `data` with runs to draw, by A1 address, as its `<is>` element; a cell the written sheet shows another
- *  text in (`writtenText`, as a table header made unique) keeps that text. */
-export function sheetRunsXml(
-  data: readonly (readonly unknown[])[],
-  writtenText: (ref: string) => string | undefined = () => undefined,
-): ReadonlyMap<string, string> {
+/** The text the SheetJS cell written at `ref` holds as plain text, which an inline string can stand for: a string cell, or
+ *  one whose formula is that text as a literal (`="007"`, written as a one-cell array); undefined for a number, another
+ *  formula, an array formula over more cells, or none. */
+export function plainTextOf(written: unknown, ref: string): string | undefined {
+  if (!isRecord(written) || written["t"] !== "s" || typeof written["v"] !== "string") return undefined;
+  if (written["F"] !== undefined && written["F"] !== ref) return undefined;
+  const formula = written["f"];
+  return formula === undefined || formula === `"${written["v"].replaceAll('"', '""')}"` ? written["v"] : undefined;
+}
+
+/** Each cell of `data` with runs to draw, by A1 address, as its `<is>` element. Given the written sheet's plain text by
+ *  address (`writtenText`), a cell written otherwise (a number, a formula, a table header made unique) keeps how it is written. */
+export function sheetRunsXml(data: readonly (readonly unknown[])[], writtenText?: (ref: string) => string | undefined): ReadonlyMap<string, string> {
   const entries = data.flatMap((row, rowIndex) =>
     (Array.isArray(row) ? row : []).flatMap((cell: unknown, col): [string, string][] => {
       const { runs } = readCellRuns(cell);
       const ref = `${indexToColumn(col)}${rowIndex + 1}`;
-      const written = writtenText(ref);
-      if (runs === null || !isRecord(cell) || (written !== undefined && written !== joinedText(runs))) return [];
+      if (runs === null || !isRecord(cell) || (writtenText !== undefined && writtenText(ref) !== joinedText(runs))) return [];
       return [[ref, inlineStringXml(runs, readCellStyle(cell["s"]).style)]];
     }),
   );
   return new Map(entries);
 }
 
-/** `sheetXml` with each cell `runs` names written as an inline string, its other attributes (its format) kept. */
+/** `sheetXml` with each cell `runs` names written as an inline string, its format kept and its array metadata dropped. */
 export function withRunsXml(sheetXml: string, runs: ReadonlyMap<string, string>): string {
   if (runs.size === 0) return sheetXml;
   return sheetXml.replace(CELL, (whole, ref: string, attributes: string) => {
     const inline = runs.get(ref);
-    return inline === undefined ? whole : `<c r="${ref}"${attributes.replace(TYPE_ATTRIBUTE, "")} t="inlineStr">${inline}</c>`;
+    return inline === undefined ? whole : `<c r="${ref}"${attributes.replace(TYPE_ATTRIBUTE, "").replace(ARRAY_METADATA, "")} t="inlineStr">${inline}</c>`;
   });
 }

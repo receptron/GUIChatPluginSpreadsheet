@@ -12,7 +12,7 @@ import { writtenNames } from "./xlsxNames";
 import { readCellStyle, type CellStyle } from "../core/cellStyle";
 import { isRecord } from "agentcalc/internal/guards";
 import { withCellStylesXml, type SheetStyles } from "./xlsxStyles";
-import { sheetRunsXml, withRunsXml } from "./xlsxRuns";
+import { plainTextOf, sheetRunsXml, withRunsXml } from "./xlsxRuns";
 import { rewrittenPackage } from "./xlsxPackage";
 import { withMerges } from "./worksheetMerges";
 import { readConditionalFormats, type ConditionalFormat } from "../core/conditionalFormat";
@@ -320,13 +320,11 @@ function sheetSlicers(sheets: SpreadsheetSheet[], tables: readonly (readonly Tab
   });
 }
 
-/** The text SheetJS writes in a worksheet's cell, where it writes one. */
+/** The plain text SheetJS writes in a worksheet's cell, where it writes one (xlsxRuns.ts' plainTextOf). */
 const writtenTextIn =
   (worksheet: XLSX.WorkSheet | undefined) =>
-  (ref: string): string | undefined => {
-    const cell: unknown = worksheet?.[ref];
-    return isRecord(cell) && cell["t"] === "s" && typeof cell["v"] === "string" ? cell["v"] : undefined;
-  };
+  (ref: string): string | undefined =>
+    plainTextOf(worksheet?.[ref], ref);
 
 /** A sheet's rich text cells, by A1 address, as inline strings (xlsxRuns.ts), kept to the text its worksheet writes. */
 const runsOf = (sheet: SpreadsheetSheet, worksheet?: XLSX.WorkSheet): ReadonlyMap<string, string> =>

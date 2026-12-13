@@ -10,7 +10,8 @@ import "agentcalc/internal/functions/index";
 import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { isRecord } from "agentcalc/internal/guards";
 import { xlsxBytes, needsPatch } from "../../src/vue/excelDownload.js";
-import { inlineStringXml } from "../../src/vue/xlsxRuns.js";
+import { inlineStringXml, plainTextOf } from "../../src/vue/xlsxRuns.js";
+import { sheetXmlOf } from "./xlsxSheetXml.js";
 import { readCellRuns, runParts, type CellRun } from "../../src/core/cellRuns.js";
 import { readCellStyle, type CellStyle } from "../../src/core/cellStyle.js";
 import { colourHex, readColour } from "../../src/core/styleColour.js";
@@ -174,11 +175,32 @@ describe("the Download's rich text, read back by openpyxl", () => {
     );
   });
 
+  it("writes runs only over a cell SheetJS writes as plain text, keeping an array formula and a number as written", () => {
+    const literal = { v: '="007"', runs: [{ t: "0", s: { bold: true } }, { t: "07" }] };
+    const sheet = { name: "A", arrayFormulas: ["A1:A2"], data: [[literal], [null], [literal]] };
+    const xml = sheetXmlOf(xlsxBytes([sheet], OPTIONS), 1);
+    assert.match(xml, /<c r="A1"[^>]*><f t="array" ref="A1:A2">/);
+    assert.match(xml, /<c r="A3" t="inlineStr"><is>/);
+    assert.doesNotMatch(xml, /<c r="A3"[^>]*cm=/);
+  });
+
   it("writes many short runs in time linear in their count", () => {
     const many = Array.from({ length: MANY_RUNS }, (_, index) => ({ t: index % 2 === 0 ? "_x" : "0041_" }));
     const started = performance.now();
     inlineStringXml(many, null);
     assert.ok(performance.now() - started < MANY_RUNS_BUDGET_MS);
+  });
+
+  it("reads a written cell's plain text: a string, or the text literal of a one-cell array formula", () => {
+    assert.equal(plainTextOf({ t: "s", v: "Foo" }, "A1"), "Foo");
+    assert.equal(plainTextOf({ t: "s", v: "007", f: '"007"', F: "A1", D: true }, "A1"), "007");
+    assert.equal(plainTextOf({ t: "s", v: 'say "hi"', f: '"say ""hi"""', F: "B2" }, "B2"), 'say "hi"');
+    assert.equal(plainTextOf({ t: "s", v: "007", f: '"007"', F: "A1:A2" }, "A1"), undefined);
+    assert.equal(plainTextOf({ t: "s", v: "007", f: 'UPPER("007")', F: "A1" }, "A1"), undefined);
+    assert.equal(plainTextOf({ t: "n", v: 1234.5 }, "A1"), undefined);
+    assert.equal(plainTextOf({ t: "s", v: 5 }, "A1"), undefined);
+    assert.equal(plainTextOf(undefined, "A1"), undefined);
+    assert.equal(plainTextOf("x", "A1"), undefined);
   });
 
   it("patches the package only when a sheet has rich text to write", () => {
