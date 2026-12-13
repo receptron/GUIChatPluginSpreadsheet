@@ -56,6 +56,9 @@ function readRun(raw: unknown, index: number): { run: CellRun | null; problems: 
 }
 
 /** The text a cell's runs join to. */
+/** The runs a stored cell holds, as stored: unread, or undefined for a cell without them. */
+export const storedRunsOf = (cell: unknown): unknown => (isRecord(cell) ? cell["runs"] : undefined);
+
 export const joinedText = (runs: readonly CellRun[]): string => runs.map((run) => run.t).join("");
 
 const HIGH_SURROGATE = /[\ud800-\udbff]$/;

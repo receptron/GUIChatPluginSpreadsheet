@@ -4,7 +4,7 @@
 // runs (`<rPh>`) are not read. Pure: the package's parts in.
 
 import { isRecord } from "agentcalc/internal/guards";
-import { joinedText, runsFit, type CellRun } from "./cellRuns";
+import { joinedText, runsFit, storedRunsOf, type CellRun } from "./cellRuns";
 import type { SpreadsheetSheet, StorableCell } from "./types";
 import type { CellStyle } from "./cellStyle";
 import { attributesOf, decodedXml, partName } from "./xlsxDataTableImport";
@@ -153,7 +153,7 @@ export function leavesRunsOut(data: SpreadsheetSheet["data"], cells: readonly Pl
     const loaded = data[row];
     if (loaded === undefined || col >= loaded.length) return false;
     const cell = loaded[col];
-    return !(isRecord(cell) && cell["runs"] === runs);
+    return storedRunsOf(cell) !== runs;
   });
 }
 
