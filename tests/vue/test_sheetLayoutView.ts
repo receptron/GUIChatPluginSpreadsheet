@@ -63,6 +63,15 @@ describe("withRowHeights", () => {
     );
   });
 
+  it("bounds the content of a row given a height, and of no other row (rowBound.ts)", () => {
+    const html = withRowHeights(table, (row) => (row === 1 ? 40 : undefined));
+    const rows = html.split("</tr>");
+    const boundIn = (row: string): number => (row.match(/<div class="ss-row-bound">/g) ?? []).length;
+    assert.deepEqual(rows.map(boundIn), [0, 0, 4, 0, 0]);
+    assert.match(html, /id="spreadsheet-table-C2"[^>]*><div class="ss-row-bound">&lt;b&gt;<\/div><\/td>/);
+    assert.equal(html.replace(/<div class="ss-row-bound">|<\/div>/g, "").replace(/<tr class="[^"]*" style="[^"]*">/g, "<tr>"), table);
+  });
+
   it("is the table as it is when no row has a height", () => {
     assert.equal(
       withRowHeights(table, () => undefined),

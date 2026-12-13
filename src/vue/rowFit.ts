@@ -5,7 +5,7 @@
 // Mirror the padding, line-height and bottom-border classes viewClasses.ts gives a cell.
 export const CELL_PADDING_PX = 6;
 export const CELL_LINE_PX = 20;
-const CELL_BORDER_PX = 1;
+export const CELL_BORDER_PX = 1;
 
 /** The padding above and below and the line height that fit a row of `heightPx`; null when the cells as drawn already fit. */
 export function rowFit(heightPx: number): { paddingPx: number; linePx: number } | null {

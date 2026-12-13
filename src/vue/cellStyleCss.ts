@@ -8,18 +8,14 @@ import { BORDER_SIDES, type BorderLine, type CellBorder, type CellStyle } from "
 import { colourHex, isColourName, type StyleColour } from "../core/styleColour";
 import type { RuleLook } from "../core/conditionalLooks";
 import { iconUrl } from "./iconSvg";
+import { BORDER_WIDTH_PX, cellBorderYPx } from "./rowBound";
 import { strikesInside } from "./struckCells";
 import { rotationDeclarations } from "./turnedCells";
 
 type DataBar = NonNullable<RuleLook["bar"]>;
 type CellIcon = NonNullable<RuleLook["icon"]>;
 
-const BORDER_CSS: Readonly<Record<BorderLine, string>> = {
-  thin: "1px solid",
-  medium: "2px solid",
-  thick: "3px solid",
-  double: "3px double",
-};
+const borderCss = (line: BorderLine): string => `${BORDER_WIDTH_PX[line]}px ${line === "double" ? "double" : "solid"}`;
 
 const DARK_TEXT = "#000000";
 const LIGHT_TEXT = "#ffffff";
@@ -59,11 +55,14 @@ function textColour(style: CellStyle, formatColour: StyleColour | null): string 
   return style.fill === undefined ? null : textOnFill(style.fill);
 }
 
-const borderDeclarations = (border: CellBorder = {}): string[] =>
-  BORDER_SIDES.flatMap((side) => {
+/** The cell's border lines, and what its top and bottom take when it sets either, which a stored row's height bounds (rowBound.ts). */
+const borderDeclarations = (border: CellBorder = {}): string[] => [
+  ...BORDER_SIDES.flatMap((side) => {
     const line = border[side];
-    return line === undefined ? [] : [`border-${side}:${BORDER_CSS[line]} var(--ss-text)`];
-  });
+    return line === undefined ? [] : [`border-${side}:${borderCss(line)} var(--ss-text)`];
+  }),
+  ...(border.top === undefined && border.bottom === undefined ? [] : [`--ss-cell-border-y:${cellBorderYPx(border)}px`]),
+];
 
 // The faces the card's own text falls back to (Tailwind's sans stack): a face the browser lacks draws in one of them.
 const CARD_FACES = "ui-sans-serif,system-ui,sans-serif";

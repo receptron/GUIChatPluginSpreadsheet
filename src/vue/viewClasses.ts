@@ -34,6 +34,11 @@ export const TABLE_CLASSES = [
   "[&_tr.ss-short-row>*]:py-[var(--ss-row-pad)] [&_tr.ss-short-row>*]:leading-[var(--ss-row-line)] [&_tr.ss-short-row>*]:overflow-hidden",
   // A row at a stored height cuts text larger than it holds (cellStyleCss.ts keeps the line to its room), as Excel does.
   "[&_tr.ss-set-row>*]:overflow-hidden",
+  // Its cells' content keeps to the row's room less what the cell's own top and bottom borders take past the grid line
+  // (rowBound.ts), so wrapped text, vertical text and thick borders are cut too; a cut line ends in an ellipsis as the cell's would.
+  // The padding above and below is set by side, since a cell's padding is by writing mode and vertical text would take the sides' padding.
+  "[&_tr.ss-set-row>td:not([data-sparkline])]:pt-[var(--ss-row-pad,6px)] [&_tr.ss-set-row>td:not([data-sparkline])]:pb-[var(--ss-row-pad,6px)]",
+  "[&_.ss-row-bound]:max-h-[max(0px,calc(var(--ss-row-room)_+_1px_-_var(--ss-cell-border-y,1px)))] [&_.ss-row-bound]:overflow-hidden [&_table.ss-fixed_.ss-row-bound]:text-ellipsis",
   "[&_td.ss-num]:text-right [&_td.ss-num]:tabular-nums",
   // A SPARKLINE chart (sparklineSvg.ts) fills its cell; its default colours follow the theme.
   // Its writing mode stays across, whatever rotation its cell's style gives the text (cellStyleCss.ts).
