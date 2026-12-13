@@ -12,8 +12,7 @@ import {
 import { CELL_BORDER_PX, CELL_PADDING_PX, rowFit, rowRoomPx } from "../../src/vue/rowFit.js";
 import { BORDER_LINES, type BorderLine, type CellBorder } from "../../src/core/cellStyle.js";
 import { TALLEST_ROW_PX } from "../../src/core/sheetLayout.js";
-import { pick, seededRandom, type Random } from "../core/seededRandom.js";
-import { CELL } from "../../src/vue/cellTags.js";
+import { seededRandom, type Random } from "../core/seededRandom.js";
 import { renderedSheet } from "./renderedSheet.js";
 
 const bounded = (content: string): string => `<div class="${ROW_BOUND_CLASS}">${content}</div>`;
@@ -152,39 +151,5 @@ describe("withBoundedCells", () => {
 
   it("is the row as it is without cells", () => {
     ["", '<th scope="row" id="t-row-2">2</th>'].forEach((row) => assert.equal(withBoundedCells(row), row));
-  });
-});
-
-// The pattern cells were read with before a quoted value could hold a `>`.
-const PLAIN_CELL = /<td([^>]*)>([\s\S]*?)<\/td>/g;
-const PIECES = ["a", " ", "1", "-", "&quot;", "&lt;b&gt;", "<br/>", "<b>x</b>", "\n", "é", ""];
-const NAMES = ["id", "data-t", "data-v", "data-note", "colspan", "rowspan", "style", "data-sparkline", "xml:space"];
-
-const text = (random: Random, allowed: readonly string[]): string => Array.from({ length: Math.floor(random() * 4) }, () => pick(random, allowed)).join("");
-const attribute = (random: Random, allowed: readonly string[]): string => {
-  const name = pick(random, NAMES);
-  return random() < 0.2 ? ` ${name}` : ` ${name}="${text(random, allowed).replaceAll('"', "")}"`;
-};
-/** A generated cell as its whole, its attributes and its content: what CELL must capture. */
-const cellParts = (random: Random, allowed: readonly string[]): string[] => {
-  const attributes = Array.from({ length: Math.floor(random() * 4) }, () => attribute(random, allowed)).join("");
-  const content = text(random, PIECES);
-  return [`<td${attributes}>${content}</td>`, attributes, content];
-};
-const cellHtml = (random: Random, allowed: readonly string[]): string => cellParts(random, allowed)[0] ?? "";
-const matches = (pattern: RegExp, html: string): string[][] => [...html.matchAll(pattern)].map((match) => [...match]);
-
-describe("generated: a cell is read whole", () => {
-  it("reads cells as the plain pattern does when no value holds a `>`, and each cell whole when one does", () => {
-    const seed = 17851;
-    const random = seededRandom(seed);
-    const noBracket = PIECES.filter((piece) => !piece.includes(">"));
-    Array.from({ length: 1000 }).forEach(() => {
-      const plainRow = Array.from({ length: 1 + Math.floor(random() * 3) }, () => cellHtml(random, noBracket)).join("");
-      assert.deepEqual(matches(CELL, plainRow), matches(PLAIN_CELL, plainRow), `seed ${seed}: ${plainRow}`);
-      const cells = Array.from({ length: 1 + Math.floor(random() * 3) }, () => cellParts(random, PIECES));
-      const row = cells.map(([whole]) => whole).join("");
-      assert.deepEqual(matches(CELL, row), cells, `seed ${seed}: ${row}`);
-    });
   });
 });

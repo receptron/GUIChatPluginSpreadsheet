@@ -19,21 +19,25 @@ line break in a cell's `data-v` as a raw `<br/>`, so a tag read as `<td[^>]*>` e
 ## Fix
 
 - `src/vue/cellTags.ts` (new, pure): `CELL` (a whole data cell: attributes and content) and `CELL_OPENING` (its opening
-  tag), built from one attribute pattern that reads a quoted value to its closing quote and takes any HTML attribute
-  name; `tagAttributes` reads a tag's attributes by name with the same name pattern. `CELL` and `tagAttributes` move here
-  from `cellSpans.ts`.
-- `sheetHeadings`, `markedCells`, `sheetLayoutView`, `sparklineCells`, `cellSpans`, `rowBound` read cells through it. A
-  cell's id and `colspan` come from `tagAttributes`; `sheetLayoutView` rebuilds a narrowed cell from its attributes rather
-  than cutting the tag at its first `>`.
+  tag). A tag ends at its first `>` that does not close a `<br/>`: SheetJS escapes `<`, `>` and `"` in a value but writes
+  a line break as a raw `<br/>`, and a number format in `data-z` as it is, quotes included (`data-z="0 "kg""`), so a
+  pattern that reads a quoted value to its closing quote would lose such a cell. `tagAttributes` reads a tag's attributes
+  by name, any HTML attribute name. `CELL` and `tagAttributes` move here from `cellSpans.ts`.
+- `sheetHeadings`, `markedCells`, `sheetLayoutView`, `sparklineCells`, `cellSpans`, `rowBound` read cells through it.
+  `markedCells`, `sheetLayoutView` and `sparklineCells` read the id with `tagAttributes`; `sheetHeadings` keeps reading
+  the id and `colspan` from the whole tag, as before, and `sheetLayoutView` its `colspan`. `sheetLayoutView` rebuilds a
+  narrowed cell from its attributes and content rather than cutting the tag at its first `>`.
 
 Left out: `th` patterns (the card writes those headings itself, with no `data-v`), and the xlsx XML readers' `[^>]*`
 (another input; XML part writers do not put a raw `>` in an attribute).
 
 ## Tests
 
-- `tests/vue/test_cellTags.ts`: the patterns and `tagAttributes` on plain, line-break, `xml:space` and attribute-looking
-  text; a generated property over SheetJS tables: every pass gives the same table for a sheet with line breaks as for the
-  same sheet with each line break swapped for a character that holds no `>`, swapped back after.
+- `tests/vue/test_cellTags.ts`: the patterns and `tagAttributes` on plain, line-break, `xml:space`, quoted-format and
+  attribute-looking text; a generated property over SheetJS tables (line breaks, quoted number formats, a merge): every
+  cell is read, and every pass (headings, notes, hidden columns, sparklines, cell spans, row bounds) gives the same table
+  for a sheet with line breaks as for the same sheet with each line break swapped for a character that holds no `>`,
+  swapped back after; and generated cells captured whole, attributes and content (moved here from test_rowBound).
 - Each site gets a case with a line-break cell.
 
 ## Verification
