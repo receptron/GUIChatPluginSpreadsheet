@@ -25,6 +25,13 @@ describe("exportRequests", () => {
       { file: "artifacts/out/report.XLSX", format: "xlsx", sheet: null },
     ]);
   });
+  it("reads an .ods of the whole workbook, which takes no sheet", () => {
+    assert.deepEqual(exportRequests([{ file: "artifacts/out/model.ods" }, { file: "artifacts/out/b.ODS" }]), [
+      { file: "artifacts/out/model.ods", format: "ods", sheet: null },
+      { file: "artifacts/out/b.ODS", format: "ods", sheet: null },
+    ]);
+    assert.match(refusal([{ file: "artifacts/a.ods", sheet: "Data" }]), /an \.ods file holds the whole workbook, so it takes no sheet/);
+  });
   it("asks for nothing when export is left out", () => {
     assert.deepEqual(exportRequests(undefined), []);
   });
@@ -64,7 +71,7 @@ describe("exportRequests", () => {
       "artifacts/report.csv/",
       "artifacts/",
       "",
-    ].forEach((file) => assert.match(refusal([{ file }]), /must be an \.xlsx, \.csv, \.json, \.jsonl or \.ndjson file under artifacts\//, file));
+    ].forEach((file) => assert.match(refusal([{ file }]), /must be an \.xlsx, \.ods, \.csv, \.json, \.jsonl or \.ndjson file under artifacts\//, file));
   });
   it("refuses a sheet that is not text, a sheet on an .xlsx, and keys it does not take", () => {
     assert.match(refusal([{ file: "artifacts/a.csv", sheet: 1 }]), /sheet is the number 1, not a sheet name/);
@@ -93,6 +100,9 @@ describe("exportTargets", () => {
       { file: "artifacts/b.csv", format: "csv", sheetIndex: 1 },
     ]);
   });
+  it("matches an .ods to the whole workbook, however many sheets it has", () => {
+    assert.deepEqual(exportTargets(exportRequests([{ file: "artifacts/m.ods" }]), ["A", "B"]), [{ file: "artifacts/m.ods", format: "ods", sheetIndex: null }]);
+  });
   it("prefers the sheet spelled exactly so", () => {
     assert.equal(exportTargets(requests, ["BUDGET", "budget"])[1]?.sheetIndex, 1);
   });
@@ -119,6 +129,13 @@ describe("exportNote", () => {
       ' Wrote artifacts/r.xlsx (the whole workbook); artifacts/c.csv (sheet "Clean", replacing the file that was there).',
     );
   });
+  it("says after a file what it could not keep", () => {
+    assert.equal(
+      exportNote([{ file: "artifacts/m.ods", sheetName: null, replaced: false, shortfall: "LibreOffice has no LAMBDA" }]),
+      " Wrote artifacts/m.ods (the whole workbook): LibreOffice has no LAMBDA.",
+    );
+    assert.equal(exportNote([{ file: "artifacts/m.ods", sheetName: null, replaced: false, shortfall: "" }]), " Wrote artifacts/m.ods (the whole workbook).");
+  });
   it("says nothing for no files", () => {
     assert.equal(exportNote([]), "");
   });
@@ -128,6 +145,10 @@ const SEGMENTS = ["out", "a b", "レポート", "", ".", "..", "x.json", "spread
 const NAMES = [
   "r.xlsx",
   "r.XLSX",
+  "r.ods",
+  "r.Ods",
+  "r.odt",
+  "r.fods",
   "c.csv",
   "c.Csv",
   "r.xls",
@@ -155,7 +176,7 @@ function generatedPath(random: Random): string {
 const exportSeed = Number(process.env["EXPORT_PATH_SEED"] ?? Date.now() % 1_000_000);
 
 describe(`isArtifactsExportPath on generated paths (seed ${exportSeed})`, () => {
-  it("accepts exactly an .xlsx, .csv or JSON file under artifacts/ with no traversal, empty or backslash segment, no JSON in spreadsheets/", () => {
+  it("accepts exactly an .xlsx, .ods, .csv or JSON file under artifacts/ with no traversal, empty or backslash segment, no JSON in spreadsheets/", () => {
     forTrials(exportSeed, PATH_TRIALS, (random) => {
       const path = generatedPath(random);
       const segments = path.split("/");
@@ -164,7 +185,7 @@ describe(`isArtifactsExportPath on generated paths (seed ${exportSeed})`, () => 
         segments.length > 1 &&
         !path.includes("\\") &&
         segments.every((segment) => segment !== "" && segment !== "." && segment !== "..") &&
-        /\.(xlsx|csv|json|jsonl|ndjson)$/i.test(path) &&
+        /\.(xlsx|ods|csv|json|jsonl|ndjson)$/i.test(path) &&
         !(/\.(json|jsonl|ndjson)$/i.test(path) && segments[1]?.toLowerCase() === "spreadsheets");
       assert.equal(isArtifactsExportPath(path), expected, `seed ${exportSeed}: ${JSON.stringify(path)}`);
       if (expected && /\.json$/i.test(path)) assert.notEqual(segments[1]?.toLowerCase(), "spreadsheets");

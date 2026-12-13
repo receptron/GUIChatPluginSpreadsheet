@@ -4,6 +4,8 @@ const en: Messages = {
   untitled: "Spreadsheet",
   sheetCount: (count) => (count === 1 ? "1 sheet" : `${count} sheets`),
   excel: "Excel",
+  ods: "ODS",
+  odsTitle: "Download the workbook as OpenDocument (.ods), for LibreOffice.",
   csv: "CSV",
   csvTitle: "Download this sheet as CSV (values). Shift+click: formulas instead of values.",
   valuePlaceholder: "Value",

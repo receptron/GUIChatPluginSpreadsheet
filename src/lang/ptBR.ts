@@ -4,6 +4,8 @@ const ptBR: Messages = {
   untitled: "Planilha",
   sheetCount: (count) => (count === 1 ? "1 aba" : `${count} abas`),
   excel: "Excel",
+  ods: "ODS",
+  odsTitle: "Baixar a pasta de trabalho como OpenDocument (.ods), para o LibreOffice.",
   csv: "CSV",
   csvTitle: "Baixar esta planilha como CSV (valores). Shift+clique: fórmulas em vez de valores.",
   valuePlaceholder: "Valor",

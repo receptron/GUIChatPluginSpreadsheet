@@ -4,6 +4,8 @@ const fr: Messages = {
   untitled: "Tableur",
   sheetCount: (count) => (count === 1 ? "1 feuille" : `${count} feuilles`),
   excel: "Excel",
+  ods: "ODS",
+  odsTitle: "Télécharger le classeur au format OpenDocument (.ods), pour LibreOffice.",
   csv: "CSV",
   csvTitle: "Télécharger cette feuille en CSV (valeurs). Maj+clic : les formules au lieu des valeurs.",
   valuePlaceholder: "Valeur",

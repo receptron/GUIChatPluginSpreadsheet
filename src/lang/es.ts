@@ -4,6 +4,8 @@ const es: Messages = {
   untitled: "Hoja de cálculo",
   sheetCount: (count) => (count === 1 ? "1 hoja" : `${count} hojas`),
   excel: "Excel",
+  ods: "ODS",
+  odsTitle: "Descargar el libro como OpenDocument (.ods), para LibreOffice.",
   csv: "CSV",
   csvTitle: "Descargar esta hoja como CSV (valores). Mayús+clic: fórmulas en lugar de valores.",
   valuePlaceholder: "Valor",
