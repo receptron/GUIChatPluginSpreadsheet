@@ -31,6 +31,7 @@ const SAMPLES: Record<SheetObjectField, unknown> = {
   columns: [{ column: "A", width: 180 }],
   rows: [{ row: 1, height: 32 }],
   freeze: { rows: 1 },
+  hidden: true,
   protection: { unlocked: ["B2:B3"] },
   merges: ["C3:D3"],
   names: [{ name: "Amt", refersTo: "=Data!$B$2:$B$3" }],

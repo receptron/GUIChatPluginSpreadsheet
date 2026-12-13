@@ -1,6 +1,7 @@
 // An Excel workbook as SheetJS reads it, turned into this plugin's sheets: each worksheet in order with its
 // cells, and an account of what was cut, left out, or kept as a saved value. Pure: the parsed workbook in.
 
+import { hiddenFieldOf } from "./sheetVisibility";
 import { hiddenAxesOf } from "./xlsxHiddenAxes";
 import { isRecord } from "../engine/guards";
 import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
@@ -182,9 +183,9 @@ export function workbookImport(workbook: StoredXlsxWorkbook, kept = NO_TABLES): 
   const names = importedNames(workbook.Workbook?.Names, { workbook: workbook.SheetNames, opened: worksheets }, isRegisteredFunction);
   const date1904 = workbook.Workbook?.WBProps?.date1904 === true;
   const imported = worksheets.map((name, index) => {
-    const hidden = Boolean(workbook.Workbook?.Sheets?.[workbook.SheetNames.indexOf(name)]?.Hidden);
+    const code = workbook.Workbook?.Sheets?.[workbook.SheetNames.indexOf(name)]?.Hidden;
     const reading = { definedNames: names.blocked[index] ?? new Set<string>(), date1904, kept: { ...kept, qualified: names.qualified }, sheet: name };
-    return withNames(importedSheet(workbook.Sheets[name] ?? {}, hidden, reading), names.names[index] ?? []);
+    return withVisibility(withNames(importedSheet(workbook.Sheets[name] ?? {}, Boolean(code), reading), names.names[index] ?? []), code);
   });
   const leftOut = workbook.SheetNames.filter((name) => !worksheets.includes(name));
   const summary = blockedSummary(imported.flatMap((entry) => entry.blocked));
@@ -201,6 +202,9 @@ export function workbookImport(workbook: StoredXlsxWorkbook, kept = NO_TABLES): 
 /** Whether `sheet` is a worksheet, not a chart sheet or another sheet without cells. */
 const isWorksheet = (sheet: Record<string, unknown> | undefined): sheet is Record<string, unknown> =>
   sheet !== undefined && (sheet["!type"] === undefined || sheet["!type"] === "sheet");
+
+/** `imported` with its sheet hidden as SheetJS's `Hidden` `code` says (sheetVisibility.ts). */
+const withVisibility = (imported: ImportedSheet, code: unknown): ImportedSheet => ({ ...imported, sheet: { ...imported.sheet, ...hiddenFieldOf(code) } });
 
 /** `imported` with the defined names its sheet holds, when it holds any. */
 const withNames = (imported: ImportedSheet, names: DefinedNameSpec[]): ImportedSheet =>

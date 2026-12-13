@@ -5,6 +5,10 @@ export interface AxisParts {
   /** A column's width or a row's height, in pixels. */
   size?: number;
   hidden?: boolean;
+  /** The outline level Excel's Group gives it, 1 to 7; left out when it is in no group. */
+  level?: number;
+  /** Set on the summary row below, or the column right of, a group shown collapsed. */
+  collapsed?: boolean;
 }
 
 /** Indexes `first` to `last`, 0-based and both included, with the parts set over them. */
@@ -13,7 +17,13 @@ export interface AxisSpan extends AxisParts {
   last: number;
 }
 
-const setParts = ({ size, hidden }: AxisParts): AxisParts => ({ ...(size === undefined ? {} : { size }), ...(hidden === undefined ? {} : { hidden }) });
+/** The parts `parts` sets, those left undefined dropped. */
+export const setParts = ({ size, hidden, level, collapsed }: AxisParts): AxisParts => ({
+  ...(size === undefined ? {} : { size }),
+  ...(hidden === undefined ? {} : { hidden }),
+  ...(level === undefined ? {} : { level }),
+  ...(collapsed === undefined ? {} : { collapsed }),
+});
 
 /** The parts `entries` set at `index`, a later entry's over an earlier one's. */
 export const partsAt = (entries: readonly AxisSpan[], index: number): AxisParts =>
