@@ -84,6 +84,36 @@ export default [
     },
   },
   {
+    // Components are exported from src/vue/index.ts alone, as documented consts: TypeDoc's one .vue shim would merge
+    // two exported from elsewhere into one symbol.
+    files: ["src/vue/**/*.ts"],
+    ignores: ["src/vue/index.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        { selector: "ImportDeclaration[source.value=/\\.vue$/]", message: "Export components from src/vue/index.ts, as documented consts." },
+        { selector: "ExportNamedDeclaration[source.value=/\\.vue$/]", message: "Export components from src/vue/index.ts, as documented consts." },
+        { selector: "ExportAllDeclaration[source.value=/\\.vue$/]", message: "Export components from src/vue/index.ts, as documented consts." },
+      ],
+    },
+  },
+  {
+    // The ./engine entries are agentcalc, documented by agentcalc's reference; an export of their own would be in neither.
+    files: ["src/engine/publicApi.ts", "src/engine/publicCustomFunctions.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        { selector: "ExportNamedDeclaration", message: "An ./engine entry re-exports agentcalc whole and nothing else." },
+        { selector: "ExportDefaultDeclaration", message: "An ./engine entry re-exports agentcalc whole and nothing else." },
+        { selector: "ExportAllDeclaration[exported]", message: "An ./engine entry re-exports agentcalc whole and nothing else." },
+        {
+          selector: "ExportAllDeclaration[source.value!=/^agentcalc(\\/custom-functions)?$/]",
+          message: "An ./engine entry re-exports agentcalc whole and nothing else.",
+        },
+      ],
+    },
+  },
+  {
     // TypeDoc reads every .vue file through one shim, so two components exported by name, from a .vue file or from
     // a local list, become one symbol and the second's missing comment goes unnoticed; a const is a symbol of its own.
     files: ["src/vue/index.ts"],
