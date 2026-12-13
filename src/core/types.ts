@@ -231,9 +231,9 @@ export interface SpreadsheetArgs {
     seed?: number;
     /** The percentiles, from 0 to 100, to report. */
     percentiles?: number[];
-    /** Thresholds whose share of trials below is reported. */
+    /** Thresholds whose share, among the trials answering a number, below each is reported. */
     below?: number[];
-    /** Thresholds whose share of trials above is reported. */
+    /** Thresholds whose share, among the trials answering a number, above each is reported. */
     above?: number[];
     /** Pairs of inputs drawn with a rank correlation. */
     correlations?: {

@@ -18,17 +18,21 @@ removed or renamed, and no runtime behaviour changes.
   comments and what a model is told agree. `SYSTEM_PROMPT` and `TOOL_DEFINITION` get a doc comment, and their
   content does not change.
 - The entry headers' stale package name (`@anthropic/guichat-plugin-spreadsheet`) is corrected.
-- Each entry file's header carries `@module`, so the site names the modules `@gui-chat-plugin/spreadsheet` and
+- `src/index.ts` and `src/vue/index.ts` carry `@module`, so the site names the modules `@gui-chat-plugin/spreadsheet` and
   `@gui-chat-plugin/spreadsheet/vue`.
 
 ## TypeDoc
 
 - `yarn add -D typedoc` (0.28, which supports TypeScript 6.0), `typedoc.json`, and `yarn docs`, writing `api-docs/`
   (gitignored).
-- Entry points: `src/core/index.ts` and `src/vue/index.ts`. The `./engine` entries are not documented again.
+- Entry points: `src/index.ts` (the package root, which re-exports `./core` whole) and `src/vue/index.ts`. The `./engine` entries are not documented again.
   - The README, which is the site's index page, links agentcalc's reference for them.
   - `externalSymbolLinkMappings` sends references to agentcalc's types to agentcalc's site.
-- Validation: `notExported`, `notDocumented` and `invalidLink`, with `treatWarningsAsErrors`.
+- Validation: `notExported`, `notDocumented` and `invalidLink`, with `treatWarningsAsErrors`. Nothing public may hide from it:
+  - `requiredToBeDocumented` adds modules and namespaces;
+  - `excludeInternal` and `excludePrivate` are off;
+  - `@hidden` and `@ignore` are not modifier tags, so either one is an unknown tag and fails the build.
+- Property comments say what a field is. Defaults, limits and edge rules stay in `TOOL_DEFINITION`'s schema and `docs/edit-ops.md`, which the type comments link, so the two cannot drift apart.
 - `.vue` files: TypeDoc compiles with plain TypeScript, which cannot read a single-file component. The components'
   exports are documented on the re-export in `vue/index.ts`, and their types come from the shim vue-tsc uses.
 
