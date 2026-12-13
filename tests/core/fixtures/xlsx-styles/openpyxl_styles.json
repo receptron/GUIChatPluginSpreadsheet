@@ -7,6 +7,9 @@
       "italic": false,
       "color": null,
       "face": [null, null],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": null,
         "fg": {
@@ -37,6 +40,9 @@
         "rgb": null
       },
       "face": ["Calibri", 11.0],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": "solid",
         "fg": {
@@ -67,6 +73,9 @@
         "rgb": null
       },
       "face": ["Calibri", 11.0],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": null,
         "fg": {
@@ -97,6 +106,9 @@
         "rgb": null
       },
       "face": ["Calibri", 11.0],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": null,
         "fg": {
@@ -127,6 +139,9 @@
         "rgb": null
       },
       "face": ["Calibri", 11.0],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": null,
         "fg": {
@@ -157,6 +172,9 @@
         "rgb": null
       },
       "face": ["Calibri", 11.0],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": null,
         "fg": {
@@ -187,6 +205,9 @@
         "rgb": "FFFF0000"
       },
       "face": [null, null],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": null,
         "fg": {
@@ -217,6 +238,9 @@
         "rgb": null
       },
       "face": ["Calibri", 11.0],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": "solid",
         "fg": {
@@ -247,6 +271,9 @@
         "rgb": null
       },
       "face": ["Calibri", 11.0],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": null,
         "fg": {
@@ -277,6 +304,9 @@
         "rgb": null
       },
       "face": ["Calibri", 11.0],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": null,
         "fg": {
@@ -307,6 +337,9 @@
         "rgb": null
       },
       "face": ["Calibri", 11.0],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": null,
         "fg": {
@@ -337,6 +370,9 @@
         "rgb": null
       },
       "face": ["Calibri", 11.0],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": null,
         "fg": {
@@ -364,6 +400,9 @@
       "italic": false,
       "color": null,
       "face": [null, null],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": null,
         "fg": {
@@ -394,6 +433,9 @@
         "rgb": null
       },
       "face": ["Calibri", 11.0],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": "darkGrid",
         "fg": {
@@ -424,6 +466,9 @@
         "rgb": null
       },
       "face": ["Calibri", 11.0],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": null,
         "fg": {
@@ -454,6 +499,9 @@
         "rgb": null
       },
       "face": ["Calibri", 11.0],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": null,
         "fg": {
@@ -484,6 +532,9 @@
         "rgb": null
       },
       "face": ["Calibri", 11.0],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": null,
         "fg": {
@@ -514,6 +565,9 @@
         "rgb": null
       },
       "face": ["Calibri", 11.0],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": null,
         "fg": {
@@ -544,6 +598,9 @@
         "rgb": null
       },
       "face": [null, null],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": null,
         "fg": {
@@ -574,6 +631,9 @@
         "rgb": null
       },
       "face": ["Calibri", 11.0],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": "solid",
         "fg": {
@@ -604,6 +664,9 @@
         "rgb": null
       },
       "face": ["Calibri", 11.0],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": null,
         "fg": {
@@ -634,6 +697,9 @@
         "rgb": null
       },
       "face": ["Calibri", 11.0],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": null,
         "fg": {
@@ -664,6 +730,9 @@
         "rgb": null
       },
       "face": ["Calibri", 11.0],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": null,
         "fg": {
@@ -694,6 +763,9 @@
         "rgb": "FF0000FF"
       },
       "face": [null, null],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": null,
         "fg": {
@@ -724,6 +796,9 @@
         "rgb": null
       },
       "face": [null, null],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": null,
         "fg": {
@@ -754,6 +829,9 @@
         "rgb": null
       },
       "face": ["Calibri", 11.0],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": null,
         "fg": {
@@ -784,6 +862,9 @@
         "rgb": null
       },
       "face": ["Calibri", 11.0],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": null,
         "fg": {
@@ -814,6 +895,9 @@
         "rgb": null
       },
       "face": ["Calibri", 11.0],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": null,
         "fg": {
@@ -835,12 +919,48 @@
       "rotation": 0
     },
     {
+      "cell": "F5",
+      "value": "Clockwise",
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "theme",
+        "rgb": null
+      },
+      "face": ["Calibri", 11.0],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
+      },
+      "horizontal": null,
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 135
+    },
+    {
       "cell": "A6",
       "value": "Other face",
       "bold": false,
       "italic": false,
       "color": null,
       "face": ["Arial", 14.0],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": null,
         "fg": {
@@ -871,6 +991,9 @@
         "rgb": null
       },
       "face": ["Calibri", 11.0],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": null,
         "fg": {
@@ -901,6 +1024,9 @@
         "rgb": null
       },
       "face": ["Calibri", 11.0],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": null,
         "fg": {
@@ -922,6 +1048,69 @@
       "rotation": 0
     },
     {
+      "cell": "F6",
+      "value": "Stacked",
+      "bold": false,
+      "italic": false,
+      "color": {
+        "type": "theme",
+        "rgb": null
+      },
+      "face": ["Calibri", 11.0],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
+      },
+      "horizontal": "right",
+      "vertical": null,
+      "wrap": null,
+      "indent": 1.0,
+      "rotation": 255
+    },
+    {
+      "cell": "A7",
+      "value": "Underlined",
+      "bold": false,
+      "italic": false,
+      "color": null,
+      "face": [null, null],
+      "underline": "single",
+      "strike": null,
+      "vertAlign": null,
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
+      },
+      "horizontal": null,
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
       "cell": "C7",
       "value": "hair",
       "bold": false,
@@ -931,6 +1120,9 @@
         "rgb": null
       },
       "face": ["Calibri", 11.0],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": null,
         "fg": {
@@ -961,6 +1153,9 @@
         "rgb": null
       },
       "face": ["Calibri", 11.0],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": null,
         "fg": {
@@ -982,6 +1177,36 @@
       "rotation": 0
     },
     {
+      "cell": "A8",
+      "value": "Double, struck",
+      "bold": false,
+      "italic": false,
+      "color": null,
+      "face": [null, 10.5],
+      "underline": "double",
+      "strike": true,
+      "vertAlign": null,
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
+      },
+      "horizontal": null,
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
       "cell": "C8",
       "value": "mediumDashed",
       "bold": false,
@@ -991,6 +1216,9 @@
         "rgb": null
       },
       "face": ["Calibri", 11.0],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": null,
         "fg": {
@@ -1021,6 +1249,9 @@
         "rgb": null
       },
       "face": ["Calibri", 11.0],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": null,
         "fg": {
@@ -1042,6 +1273,36 @@
       "rotation": 0
     },
     {
+      "cell": "A9",
+      "value": "Accounting",
+      "bold": false,
+      "italic": false,
+      "color": null,
+      "face": [null, null],
+      "underline": "singleAccounting",
+      "strike": null,
+      "vertAlign": null,
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
+      },
+      "horizontal": null,
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
       "cell": "C9",
       "value": "Diagonal",
       "bold": false,
@@ -1051,6 +1312,9 @@
         "rgb": null
       },
       "face": ["Calibri", 11.0],
+      "underline": null,
+      "strike": null,
+      "vertAlign": null,
       "fill": {
         "pattern": null,
         "fg": {
@@ -1064,6 +1328,36 @@
         "bottom": null,
         "left": null,
         "diagonal": "thin"
+      },
+      "horizontal": null,
+      "vertical": null,
+      "wrap": null,
+      "indent": 0.0,
+      "rotation": 0
+    },
+    {
+      "cell": "A10",
+      "value": "Superscript",
+      "bold": false,
+      "italic": false,
+      "color": null,
+      "face": [null, null],
+      "underline": null,
+      "strike": null,
+      "vertAlign": "superscript",
+      "fill": {
+        "pattern": null,
+        "fg": {
+          "type": "rgb",
+          "rgb": "00000000"
+        }
+      },
+      "border": {
+        "top": null,
+        "right": null,
+        "bottom": null,
+        "left": null,
+        "diagonal": null
       },
       "horizontal": null,
       "vertical": null,

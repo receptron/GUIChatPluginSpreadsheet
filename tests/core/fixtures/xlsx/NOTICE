@@ -7,3 +7,6 @@ IronCalc is dual-licensed under MIT or Apache-2.0; they are used here under the 
 
 openpyxl_tables.xlsx is not from IronCalc: it was written for this repository with openpyxl (two tables, one with a
 totals row, formulas reading them; no cached values and no dynamic-array flag, as openpyxl writes formulas).
+
+excel_fonts.json is not from IronCalc either: it is what openpyxl 3.1.5 reads of each styled cell's font and alignment
+in the workbooks Excel saved here, written by tests/tools/generate_excel_fonts_reference.py.

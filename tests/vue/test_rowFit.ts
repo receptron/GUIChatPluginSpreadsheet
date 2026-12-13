@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { CELL_LINE_PX, CELL_PADDING_PX, rowAttributes, rowFit } from "../../src/vue/rowFit.js";
+import { CELL_LINE_PX, CELL_PADDING_PX, rowAttributes, rowFit, rowRoomPx } from "../../src/vue/rowFit.js";
 import { TALLEST_ROW_PX } from "../../src/core/sheetLayout.js";
 import { seededRandom } from "../core/seededRandom.js";
 
@@ -29,12 +29,30 @@ describe("rowFit", () => {
 });
 
 describe("rowAttributes", () => {
-  it("writes only the height for a row the cells fit", () => {
-    assert.equal(rowAttributes(40), 'style="height:40px"');
+  it("writes the height and the line room for a row the cells fit", () => {
+    assert.equal(rowAttributes(40), 'class="ss-set-row" style="height:40px;--ss-row-room:27px"');
   });
 
   it("marks a short row and hands its fit to the cells", () => {
-    assert.equal(rowAttributes(15), 'class="ss-short-row" style="height:15px;--ss-row-pad:0px;--ss-row-line:14px"');
+    assert.equal(rowAttributes(15), 'class="ss-set-row ss-short-row" style="height:15px;--ss-row-pad:0px;--ss-row-line:14px;--ss-row-room:14px"');
+  });
+});
+
+describe("rowRoomPx", () => {
+  it("leaves a row its height less the padding and border, and a short row the line it fits", () => {
+    const natural = CELL_LINE_PX + 2 * CELL_PADDING_PX + 1;
+    assert.equal(rowRoomPx(natural), CELL_LINE_PX);
+    assert.equal(rowRoomPx(natural + 100), CELL_LINE_PX + 100);
+    assert.equal(rowRoomPx(natural - 1), rowFit(natural - 1)?.linePx);
+    assert.equal(rowRoomPx(0), 0);
+  });
+
+  it("never leaves less room than a short row's line, nor below nothing, over every height", () => {
+    Array.from({ length: 600 }, (_, height) => height).forEach((height) => {
+      const room = rowRoomPx(height);
+      assert.ok(room >= 0, String(height));
+      assert.ok(room <= Math.max(0, height - 1), String(height));
+    });
   });
 });
 

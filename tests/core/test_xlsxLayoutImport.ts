@@ -96,7 +96,7 @@ describe("opening files with a sheet layout", () => {
   it("says the layout was kept", async () => {
     assert.match(
       (await opened("freeze.xlsx")).note,
-      /cell styles \(bold, italic, colours, fills, borders, alignment\) and each sheet's layout \(column widths, row heights, hidden rows and columns, frozen panes\) are kept\./,
+      /cell styles \(fonts, bold, italic, underline, colours, fills, borders, alignment, indent, rotation\) and each sheet's layout \(column widths, row heights, hidden rows and columns, frozen panes\) are kept\./,
     );
   });
 });
@@ -139,7 +139,7 @@ describe("the reply's sentences about the layout", () => {
     const report = { sheets: [], leftOut: [], keptAsValues: { external: 0, table: 0, name: 0 }, definedNames: [], namesRead: [], date1904: false };
     assert.match(
       xlsxImportNote("f.xlsx", report, [], undefined, true),
-      /Values, formulas, number formats, cell styles \(bold, italic, colours, fills, borders, alignment\) and each sheet's layout/,
+      /Values, formulas, number formats, cell styles \(fonts, bold, italic, underline, colours, fills, borders, alignment, indent, rotation\) and each sheet's layout/,
     );
     assert.match(xlsxImportNote("f.ods", report, []), /Cell styles \(fonts, fills, borders\) and column widths are not kept/);
   });

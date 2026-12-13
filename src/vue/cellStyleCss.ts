@@ -8,6 +8,8 @@ import { BORDER_SIDES, type BorderLine, type CellBorder, type CellStyle } from "
 import { colourHex, isColourName, type StyleColour } from "../core/styleColour";
 import type { RuleLook } from "../core/conditionalLooks";
 import { iconUrl } from "./iconSvg";
+import { strikesInside } from "./struckCells";
+import { rotationDeclarations } from "./turnedCells";
 
 type DataBar = NonNullable<RuleLook["bar"]>;
 type CellIcon = NonNullable<RuleLook["icon"]>;
@@ -63,14 +65,52 @@ const borderDeclarations = (border: CellBorder = {}): string[] =>
     return line === undefined ? [] : [`border-${side}:${BORDER_CSS[line]} var(--ss-text)`];
   });
 
-/** The declarations for everything but colour. */
-const shapeDeclarations = (style: CellStyle): string[] => [
+// The faces the card's own text falls back to (Tailwind's sans stack): a face the browser lacks draws in one of them.
+const CARD_FACES = "ui-sans-serif,system-ui,sans-serif";
+// The card's cell padding (viewClasses.ts, px-3), which an indent adds to.
+const CELL_PADDING = "0.75rem";
+// An icon's room at the cell's left, which the value starts after and a left indent adds to.
+const ICON_ROOM = "19px";
+// The line a sized text takes: about CSS's normal line for its size, kept within a stored row's room (rowFit.ts).
+const SIZED_LINE = "min(1.2em,var(--ss-row-room,1.2em))";
+// Excel's indent level: the width of one character of the cell's font.
+const INDENT_PER_LEVEL = "1ch";
+
+const underlineDeclarations = (style: CellStyle): string[] => {
+  const lines = [...(style.underline ? ["underline"] : []), ...(style.strike && !strikesInside(style) ? ["line-through"] : [])];
+  if (lines.length === 0) return [];
+  return [`text-decoration-line:${lines.join(" ")}`, ...(style.underline === "double" ? ["text-decoration-style:double"] : [])];
+};
+
+/** An indent as padding on the side the text starts from: the right for right-aligned text, else the left past `leftInset`. */
+function indentDeclarations({ indent, align }: CellStyle, leftInset: string): string[] {
+  if (!indent) return [];
+  const [side, inset] = align === "right" ? ["right", CELL_PADDING] : ["left", leftInset];
+  // Without an alignment of its own a number would stand at the right, away from its indent; Excel's indent left-aligns.
+  const startSide = align === undefined ? ["text-align:left"] : [];
+  return [...startSide, `padding-${side}:calc(${inset} + ${indent} * ${INDENT_PER_LEVEL})`];
+}
+
+/** The declarations for the text's face, size, lines, indent and rotation; the text starts `leftInset` from the left. */
+const textDeclarations = (style: CellStyle, leftInset: string): string[] => [
+  ...(style.font ? [`font-family:'${style.font}',${CARD_FACES}`] : []),
+  // The card's rows set a fixed line height, which a larger size would overrun.
+  ...(style.size ? [`font-size:${style.size}pt`, `line-height:${SIZED_LINE}`] : []),
+  ...underlineDeclarations(style),
+  ...indentDeclarations(style, leftInset),
+  ...rotationDeclarations(style.rotate),
+];
+
+/** The declarations for everything but colour; the text starts `leftInset` from the left. */
+const shapeDeclarations = (style: CellStyle, leftInset: string): string[] => [
   ...(style.bold ? ["font-weight:700"] : style.bold === false ? ["font-weight:400"] : []),
   ...(style.italic ? ["font-style:italic"] : style.italic === false ? ["font-style:normal"] : []),
   ...(style.align ? [`text-align:${style.align}`] : []),
   ...(style.valign ? [`vertical-align:${style.valign}`] : []),
-  ...(style.wrap ? ["white-space:normal", "overflow-wrap:anywhere"] : []),
+  // Excel wraps justified text onto as many lines as it takes.
+  ...(style.wrap || style.align === "justify" ? ["white-space:normal", "overflow-wrap:anywhere"] : []),
   ...borderDeclarations(style.border),
+  ...textDeclarations(style, leftInset),
 ];
 
 // A data bar is drawn see-through, so the value stays readable over it in either theme.
@@ -88,7 +128,6 @@ export function dataBarCss(bar: DataBar): string {
 // An icon sits at the cell's left, as Excel draws it, and the value moves right of it.
 const ICON_INSET = "2px";
 const ICON_SIZE = "14px";
-const ICON_ROOM = "19px";
 
 /** An icon set's icon at the left of the cell, over a data bar when the cell has one too; its value hidden when showValue is off. */
 function iconCss({ icon, showValue }: CellIcon, bar?: DataBar): string[] {
@@ -117,7 +156,7 @@ export function cellStyleCss(style: CellStyle | null, formatColour: StyleColour 
     ...(shown.fill === undefined ? [] : [`background-color:${colourHex(shown.fill)}`]),
     ...(colour === null ? [] : [`color:${colour}`]),
     ...drawingDeclarations(bar, icon),
-    ...shapeDeclarations(shown),
+    ...shapeDeclarations(shown, icon === undefined ? CELL_PADDING : ICON_ROOM),
   ];
   return declarations.join(";");
 }

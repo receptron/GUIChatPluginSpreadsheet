@@ -1,12 +1,15 @@
 // The cell formats of an opened workbook's styles.xml (`<cellXfs>`), each as the style a cell here takes (`s`):
-// bold, italic and RGB colour of its font, its solid fill, its alignment and wrapping, and its borders in the lines a
-// style here draws. What a format sets that a style here cannot hold is told, so the reply can say so. Pure.
+// its font (xlsxFontImport.ts), its solid fill, its alignment, indent, rotation and wrapping, and its borders in the
+// lines a style here draws. What a format sets that a style here cannot hold is told, so the reply can say so. Pure.
 
 import { attributesOf, isOn } from "./xlsxDataTableImport";
 import { elementsOf, elementsUpTo, firstElementOf } from "./xmlElements";
 import { plainXmlMarkup } from "./xmlLexical";
 import { BORDER_LINES, BORDER_SIDES, type BorderLine, type CellBorder, type CellStyle } from "./cellStyle";
-import { readColour, type StyleColour } from "./styleColour";
+import type { StyleColour } from "./styleColour";
+import { readIndent, readRotation } from "./styleTextParts";
+import { faceStyle, fontDrops, fontOf, type Font } from "./xlsxFontImport";
+import { firstTag, rgbOf } from "./xlsxStyleXml";
 import { unmetered, type WorkMeter } from "agentcalc/internal/workMeter";
 
 /** The most fonts, fills, borders or cell formats read from a file; a cell naming one past them takes no style, and is named. */
@@ -21,81 +24,16 @@ export interface ImportedFormat {
   lost: StyleLoss[];
 }
 
-interface Font {
-  style: CellStyle;
-  /** Whether it sets a part a style here does not draw (underline, strike-through, superscript, outline…). */
-  more: boolean;
-  /** Its name and size where it gives them, told apart from the workbook's default font's; one left out is the default's. */
-  face: { name?: string; size?: string };
-  /** Its colour when that is no RGB one (a theme or indexed colour), told apart from the default font's; "" for none. */
-  otherColour: string;
-}
-
-const ARGB = /^(?:[0-9a-f]{2})?([0-9a-f]{6})$/i;
-const HORIZONTAL: Readonly<Record<string, CellStyle["align"]>> = { left: "left", center: "center", right: "right" };
+const HORIZONTAL: Readonly<Record<string, CellStyle["align"]>> = { left: "left", center: "center", right: "right", justify: "justify" };
 const VERTICAL: Readonly<Record<string, CellStyle["valign"]>> = { top: "top", center: "middle", bottom: "bottom" };
 // The horizontal alignments that set nothing: none, and Excel's default.
 const PLAIN_HORIZONTAL = new Set(["", "general"]);
 const ELEMENT = /<([A-Za-z][\w.:-]*)([^>]*)>/g;
-// The parts of a font a style here keeps or that only choose its face; any other part changes how its text is drawn.
-const FONT_READ = new Set(["font", "b", "i", "color", "name", "sz", "family", "scheme", "charset"]);
-// The values that turn a font part off (`<u val="none"/>`, `<strike val="0"/>`, `<vertAlign val="baseline"/>`).
-const OFF_VALUES = new Set(["0", "false", "none", "baseline"]);
 const BORDER_READ = new Set(["border", "color", ...BORDER_SIDES]);
-const ALIGNMENT_READ = new Set(["horizontal", "vertical", "wrapText"]);
+const ALIGNMENT_READ = new Set(["horizontal", "vertical", "wrapText", "indent", "textRotation"]);
 // A border line's colours that draw as a style here draws every line: automatic, the system's foreground, black.
 const PLAIN_LINE_COLOUR = /^(?:ff)?000000$/i;
 const SYSTEM_FOREGROUND = "64";
-
-/** The first `name` element's attributes in `markup`, if any. */
-function firstTag(markup: string, name: string): Map<string, string> | undefined {
-  const [found] = elementsOf(markup, name);
-  return found === undefined ? undefined : attributesOf(found.attributes);
-}
-
-/** A `<color>`'s RGB as `#rrggbb`; undefined for a theme, indexed or automatic colour, or none. */
-function rgbOf(attributes: ReadonlyMap<string, string> | undefined): StyleColour | undefined {
-  if (Number(attributes?.get("tint") ?? "0") !== 0) return undefined;
-  const hex = ARGB.exec(attributes?.get("rgb")?.trim() ?? "")?.[1];
-  return hex === undefined ? undefined : (readColour(`#${hex}`) ?? undefined);
-}
-
-/** A `<color>` that names a colour other than RGB (a theme or indexed one), as text; "" for an RGB, automatic or no colour. */
-function otherColourOf(attributes: ReadonlyMap<string, string> | undefined): string {
-  if (attributes === undefined || rgbOf(attributes) !== undefined || isOn(attributes.get("auto"))) return "";
-  return `${attributes.get("theme") ?? ""}|${attributes.get("indexed") ?? ""}|${attributes.get("tint") ?? ""}`;
-}
-
-/** Whether a font's `<b>` or `<i>` is on: present without `val`, or with a true one. */
-function isSet(font: string, tag: "b" | "i"): boolean {
-  const attributes = firstTag(font, tag);
-  return attributes !== undefined && (!attributes.has("val") || isOn(attributes.get("val")));
-}
-
-/** Whether a font is drawn in the theme's heading font (`<scheme val="major"/>`), not the body font the Download writes. */
-const isHeadingFont = (font: string): boolean => firstTag(font, "scheme")?.get("val")?.trim().toLowerCase() === "major";
-
-function fontOf(font: string): Font {
-  const colour = firstTag(font, "color");
-  const color = rgbOf(colour);
-  const [name, size] = [firstTag(font, "name")?.get("val")?.trim(), firstTag(font, "sz")?.get("val")?.trim()];
-  const face = { ...(name === undefined ? {} : { name: name.toLowerCase() }), ...(size === undefined ? {} : { size: String(Number(size)) }) };
-  const style: CellStyle = {
-    ...(isSet(font, "b") ? { bold: true } : {}),
-    ...(isSet(font, "i") ? { italic: true } : {}),
-    ...(color === undefined ? {} : { color }),
-  };
-  return { style, face, more: setsOtherFontPart(font) || isHeadingFont(font), otherColour: otherColourOf(colour) };
-}
-
-/** Whether a font sets a part a style here does not draw: any part but those it reads, unless turned off. */
-function setsOtherFontPart(font: string): boolean {
-  return [...font.matchAll(ELEMENT)].some(([, name = "", attributes = ""]) => {
-    if (FONT_READ.has(name)) return false;
-    const value = attributesOf(attributes).get("val");
-    return value === undefined || !OFF_VALUES.has(value.trim().toLowerCase());
-  });
-}
 
 /** A fill's solid colour, and whether it sets a pattern or colour a style here lacks. */
 function fillOf(fill: string): { fill?: StyleColour; lost: StyleLoss[] } {
@@ -137,17 +75,27 @@ function drawsInColour(border: string): boolean {
   });
 }
 
-/** A format's alignment as a style here, and whether it sets one a style here lacks (justify, indent, rotation…). */
+/** An alignment's indent and rotation as a style here (none for 0), and whether either is one a style cannot hold. */
+function indentAndRotation(attributes: ReadonlyMap<string, string>): { style: CellStyle; unread: boolean } {
+  const indent = readIndent(Number(attributes.get("indent")?.trim() ?? "0"));
+  const rotate = readRotation(Number(attributes.get("textRotation")?.trim() ?? "0"));
+  const style: CellStyle = { ...(indent ? { indent } : {}), ...(rotate ? { rotate } : {}) };
+  return { style, unread: indent === null || rotate === null };
+}
+
+/** A format's alignment as a style here, and whether it sets one a style here lacks (fill, shrink to fit, reading order…). */
 function alignmentOf(xf: string): { style: CellStyle; lost: StyleLoss[] } {
   const attributes = firstTag(xf, "alignment") ?? new Map<string, string>();
   const [horizontal, vertical] = [attributes.get("horizontal")?.trim() ?? "", attributes.get("vertical")?.trim() ?? ""];
   const [align, valign] = [HORIZONTAL[horizontal], VERTICAL[vertical]];
+  const turned = indentAndRotation(attributes);
   const style: CellStyle = {
     ...(align === undefined ? {} : { align }),
     ...(valign === undefined ? {} : { valign }),
     ...(isOn(attributes.get("wrapText")) ? { wrap: true } : {}),
+    ...turned.style,
   };
-  const unread = (align === undefined && !PLAIN_HORIZONTAL.has(horizontal)) || (valign === undefined && vertical !== "");
+  const unread = (align === undefined && !PLAIN_HORIZONTAL.has(horizontal)) || (valign === undefined && vertical !== "") || turned.unread;
   const other = [...attributes].some(([key, value]) => !ALIGNMENT_READ.has(key) && !["0", "false"].includes(value.trim()));
   return { style, lost: unread || other ? ["alignment"] : [] };
 }
@@ -158,13 +106,14 @@ const listOf = (markup: string, list: string, entry: string, meter: WorkMeter): 
     ({ attributes, content }) => `<${entry} ${attributes}>${content}</${entry}>`,
   );
 
-/** What `font` sets that a style here lacks: a face or size, or a theme or indexed colour, other than the default font's. */
+/** What `font` sets that a style here lacks, beside the default font: a font part, or a theme or indexed colour. */
 function fontLost(font: Font | undefined, plain: Font | undefined): StyleLoss[] {
-  if (font === undefined || plain === undefined) return [];
-  const colour = font.otherColour !== "" && font.otherColour !== plain.otherColour;
-  const differs = (part: "name" | "size"): boolean => font.face[part] !== undefined && font.face[part] !== plain.face[part];
-  const lost: StyleLoss[] = font.more || differs("name") || differs("size") ? ["font"] : [];
-  return colour ? [...lost, "colour"] : lost;
+  const drops = fontDrops(font, plain);
+  const parts: [boolean, StyleLoss][] = [
+    [drops.font, "font"],
+    [drops.colour, "colour"],
+  ];
+  return parts.filter(([dropped]) => dropped).map(([, loss]) => loss);
 }
 
 /** `style` without its empty parts, or null when nothing is left. */
@@ -226,6 +175,12 @@ function unlistedParts(attributes: ReadonlyMap<string, string>, lists: StyleList
   }).map(({ loss }) => loss);
 }
 
+/** The fill and border parts of a format's style, where its fill and border give them. */
+const fillAndBorder = (fill: Partial<ReturnType<typeof fillOf>>, border: Partial<ReturnType<typeof borderOf>>): CellStyle => ({
+  ...(fill.fill === undefined ? {} : { fill: fill.fill }),
+  ...(border.border === undefined ? {} : { border: border.border }),
+});
+
 /** One `<cellXfs>` format as the style a cell taking it has here. */
 function formatOf(xf: string, lists: StyleLists): ImportedFormat {
   const attributes = xfAttributes(xf);
@@ -236,12 +191,7 @@ function formatOf(xf: string, lists: StyleLists): ImportedFormat {
   const fill = entry(lists.fills, "fillId") ?? { lost: [] };
   const border = entry(lists.borders, "borderId") ?? { lost: [] };
   const alignment = unsettled.has("alignment") ? { style: {}, lost: [] } : alignmentOf(xf);
-  const style = {
-    ...font?.style,
-    ...(fill.fill === undefined ? {} : { fill: fill.fill }),
-    ...(border.border === undefined ? {} : { border: border.border }),
-    ...alignment.style,
-  };
+  const style = { ...font?.style, ...faceStyle(font, lists.fonts[0]), ...fillAndBorder(fill, border), ...alignment.style };
   const named = APPLIED_PARTS.filter(({ id }) => unsettled.has(id)).map(({ loss }) => loss);
   const lost = [...new Set([...fontLost(font, lists.fonts[0]), ...fill.lost, ...border.lost, ...alignment.lost, ...named, ...unlisted])];
   return { style: orNull(style), lost };

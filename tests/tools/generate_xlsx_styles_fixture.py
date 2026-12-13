@@ -6,8 +6,9 @@
 
 Writes tests/core/fixtures/xlsx-styles/openpyxl_styles.xlsx with openpyxl: bold and italic (one bold written off with
 val="0"), RGB, theme and indexed font colours, solid RGB, solid theme and patterned fills, each border line Excel has
-on each side and a diagonal, each horizontal and vertical alignment, wrapping, indent and rotation, a font of another
-face and size, a styled blank cell, a row style and a column style.
+on each side and a diagonal, each horizontal and vertical alignment, wrapping, indent and rotation (degrees either
+way and stacked), a font of another face and size, single, double and accounting underlines, strike-through and
+superscript, a styled blank cell, a row style and a column style.
 
 Writes tests/core/fixtures/xlsx-styles/openpyxl_styles.json: each written cell's style as openpyxl reads it back from
 the file, which tests/core/test_xlsxStylesFixture.ts compares the import against.
@@ -42,6 +43,14 @@ def style_cells(ws):
     ws["A5"].font = Font(color=Color(indexed=10))
     ws["A6"] = "Other face"
     ws["A6"].font = Font(name="Arial", size=14)
+    ws["A7"] = "Underlined"
+    ws["A7"].font = Font(underline="single")
+    ws["A8"] = "Double, struck"
+    ws["A8"].font = Font(underline="double", strike=True, size=10.5)
+    ws["A9"] = "Accounting"
+    ws["A9"].font = Font(underline="singleAccounting")
+    ws["A10"] = "Superscript"
+    ws["A10"].font = Font(vertAlign="superscript")
     ws["B1"] = "Fill"
     ws["B1"].fill = PatternFill("solid", fgColor="FFFFF2CC")
     ws["B2"] = "Theme fill"
@@ -64,6 +73,10 @@ def style_cells(ws):
     ws["F2"].alignment = Alignment(horizontal="left", indent=2)
     ws["F3"] = "Rotated"
     ws["F3"].alignment = Alignment(text_rotation=45)
+    ws["F5"] = "Clockwise"
+    ws["F5"].alignment = Alignment(text_rotation=135)
+    ws["F6"] = "Stacked"
+    ws["F6"].alignment = Alignment(text_rotation=255, horizontal="right", indent=1)
     ws["F4"] = 1234.5
     ws["F4"].number_format = "#,##0.00"
     ws["F4"].font = Font(bold=True, color="FF0000FF")
@@ -97,6 +110,9 @@ def cell_read(cell):
         "italic": cell.font.i,
         "color": colour(cell.font.color),
         "face": [cell.font.name, cell.font.sz],
+        "underline": cell.font.u,
+        "strike": cell.font.strike,
+        "vertAlign": cell.font.vertAlign,
         "fill": {"pattern": cell.fill.patternType, "fg": colour(cell.fill.fgColor)},
         "border": {name: side(getattr(cell.border, name)) for name in ["top", "right", "bottom", "left", "diagonal"]},
         "horizontal": cell.alignment.horizontal,
