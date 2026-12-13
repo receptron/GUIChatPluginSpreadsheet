@@ -71,6 +71,7 @@
   },
   "dependencies": {
     "@jitl/quickjs-singlefile-mjs-release-sync": "^0.32.0",
+    "hyparquet": "^1.35.1",
     "quickjs-emscripten-core": "^0.32.0"
   },
   "devDependencies": {
