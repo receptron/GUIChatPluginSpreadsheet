@@ -3,7 +3,6 @@
 // workbook, with the reply's sentences about each. Bounded as the CSV import is: the bytes read and the cells loaded.
 
 import type { FileOps } from "gui-chat-protocol";
-import { isRecord } from "../engine/guards";
 import { MAX_CSV_MB } from "./csvImport";
 import { IMPORT_LIMITS, importLimitsText } from "./importCellBudget";
 import { cutText } from "./cutText";
@@ -12,8 +11,7 @@ import { normalizedTable } from "./jsonNormalize";
 import { jsonSheetData, type JsonSheetData } from "./jsonCells";
 import { jsonRequestOf, type JsonRequest } from "./jsonRequest";
 import { isArtifactsJsonPath, toArtifactsRelative } from "./paths";
-import { withHolesAsNull } from "./sheetGuards";
-import { sheetSentences } from "./listedFew";
+import { sheetsFrom } from "./sourcedSheets";
 
 const BYTES_PER_MB = 1024 * 1024;
 /** The largest JSON read, in bytes; the text given is measured in UTF-16 code units. */
@@ -61,32 +59,13 @@ async function loadedJson(request: JsonRequest, artifacts: FileOps | null): Prom
   return { data: loaded.data, note: loadNote(request, loaded, table.columns.length) };
 }
 
-/** A sheet filled from its JSON, without the `json` key, and the reply's sentence about it; a problem names the sheet. */
-async function loadedSheet(sheet: Record<string, unknown>, name: string, artifacts: FileOps | null): Promise<{ sheet: Record<string, unknown>; note: string }> {
-  const request = jsonRequestOf(sheet, name);
-  try {
-    const { data, note } = await loadedJson(request, artifacts);
-    const rest = Object.fromEntries(Object.entries(sheet).filter(([key]) => key !== "json"));
-    return { sheet: { ...rest, data }, note };
-  } catch (error) {
-    throw new Error(`Sheet "${cutText(name)}": ${error instanceof Error ? error.message : String(error)}`, { cause: error });
-  }
-}
-
 /** The sheets with each `json` sheet filled from its JSON, and the reply's sentences about them ("" for none).
  *  Anything that is not a `json` sheet is passed on as it is. */
 export async function sheetsFromJson(sheets: unknown[], artifacts: FileOps | null): Promise<{ sheets: unknown[]; note: string }> {
-  const loaded = await Promise.all(
-    withHolesAsNull(sheets).map(async (sheet) => {
-      if (!isRecord(sheet) || sheet["json"] === undefined) return { sheet, note: "" };
-      return loadedSheet(sheet, typeof sheet["name"] === "string" ? sheet["name"] : "", artifacts);
-    }),
-  );
-  return {
-    sheets: loaded.map((entry) => entry.sheet),
-    note: sheetSentences(
-      loaded.map((entry) => entry.note),
-      (count) => ` ${count} more sheet(s) were loaded from JSON.`,
-    ),
-  };
+  return sheetsFrom(sheets, {
+    key: "json",
+    requestOf: jsonRequestOf,
+    load: async (request) => loadedJson(request, artifacts),
+    more: (count) => ` ${count} more sheet(s) were loaded from JSON.`,
+  });
 }
