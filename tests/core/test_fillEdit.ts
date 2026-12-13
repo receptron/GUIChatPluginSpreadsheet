@@ -12,8 +12,7 @@ import { effectiveWrites, withCellsWritten } from "../../src/vue/cellBlocks.ts";
 import type { CellRange } from "../../src/vue/selection.ts";
 import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.ts";
 import { forTrials, pick, type Random } from "./seededRandom.ts";
-
-const block = (top: number, left: number, bottom: number, right: number) => ({ top, left, bottom, right });
+import { block } from "./editTests.ts";
 
 const sheet = (name: string, data: StorableCell[][], extra: Partial<SpreadsheetSheet> = {}): SpreadsheetSheet => ({ name, data, ...extra });
 

@@ -11,20 +11,13 @@ import type { SheetAxisChange } from "agentcalc/internal/referenceShift";
 import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.ts";
 import { readSheets } from "../../src/core/sheetGuards.ts";
 import { pick, seededRandom, type Random } from "./seededRandom.ts";
+import { axisChange } from "./editTests.ts";
 
 const sheetsOrProblem = (sheets: SpreadsheetSheet[], change: SheetAxisChange): SpreadsheetSheet[] => {
   const result = withAxisChange(sheets, change);
   if (typeof result === "string") assert.fail(result);
   return result;
 };
-
-const change = (sheet: string, axis: SheetAxisChange["axis"], kind: SheetAxisChange["kind"], at: number, count = 1): SheetAxisChange => ({
-  sheet,
-  axis,
-  kind,
-  at,
-  count,
-});
 
 const workbook = (): SpreadsheetSheet[] => [
   {
@@ -40,54 +33,54 @@ const workbook = (): SpreadsheetSheet[] => [
 
 describe("withAxisChange", () => {
   it("inserts rows, moving cells with their formats and styles and every formula on every sheet", () => {
-    const [data, summary] = sheetsOrProblem(workbook(), change("data", "row", "insert", 2));
+    const [data, summary] = sheetsOrProblem(workbook(), axisChange("data", "row", "insert", 2));
     assert.deepEqual(data?.data, [[1, 2], [], [3, { v: 4, f: "0.0", s: { bold: true } }], ["=SUM(A1:A3)", "=B3*2"]]);
     assert.deepEqual(summary?.data, [["=Data!A4", "=SUM(Data!B1:B3)"]]);
   });
 
   it("deletes columns, dropping their cells and making references to them #REF!", () => {
-    const [data, summary] = sheetsOrProblem(workbook(), change("Data", "column", "delete", 2));
+    const [data, summary] = sheetsOrProblem(workbook(), axisChange("Data", "column", "delete", 2));
     assert.deepEqual(data?.data, [[1], [3], ["=SUM(A1:A2)"]]);
     assert.deepEqual(summary?.data, [["=Data!A3", "=SUM(Data!#REF!)"]]);
   });
 
   it("inserts columns as blank cells only into rows that reach them", () => {
-    const [data] = sheetsOrProblem([{ name: "S", data: [[1], [1, 2, 3]] }], change("S", "column", "insert", 2, 2));
+    const [data] = sheetsOrProblem([{ name: "S", data: [[1], [1, 2, 3]] }], axisChange("S", "column", "insert", 2, 2));
     assert.deepEqual(data?.data, [[1], [1, null, null, 2, 3]]);
   });
 
   it("moves references when the changed rows lie past the written cells", () => {
-    const [data] = sheetsOrProblem([{ name: "S", data: [["=A20"]] }], change("S", "row", "delete", 5, 3));
+    const [data] = sheetsOrProblem([{ name: "S", data: [["=A20"]] }], axisChange("S", "row", "delete", 5, 3));
     assert.deepEqual(data?.data, [["=A17"]]);
   });
 
   it("does not change the workbook it is given", () => {
     const sheets = workbook();
     const before = structuredClone(sheets);
-    sheetsOrProblem(sheets, change("Data", "row", "delete", 1));
+    sheetsOrProblem(sheets, axisChange("Data", "row", "delete", 1));
     assert.deepEqual(sheets, before);
   });
 
   it("refuses a missing sheet, a place off the grid, a count below one, and a delete past the grid", () => {
     const sheets = workbook();
-    assert.match(String(withAxisChange(sheets, change("Nope", "row", "insert", 1))), /no sheet named "Nope"/);
-    assert.match(String(withAxisChange(sheets, change("Data", "row", "insert", 0))), /not on the sheet's grid/);
-    assert.match(String(withAxisChange(sheets, change("Data", "column", "insert", 16385))), /not on the sheet's grid/);
-    assert.match(String(withAxisChange(sheets, change("Data", "row", "insert", 1, 0))), /whole number from 1/);
-    assert.match(String(withAxisChange(sheets, change("Data", "row", "insert", 1, 1.5))), /whole number from 1/);
-    assert.match(String(withAxisChange(sheets, change("Data", "row", "delete", 1048576, 2))), /run past/);
-    assert.ok(Array.isArray(withAxisChange(sheets, change("Data", "row", "delete", 1048576, 1))));
+    assert.match(String(withAxisChange(sheets, axisChange("Nope", "row", "insert", 1))), /no sheet named "Nope"/);
+    assert.match(String(withAxisChange(sheets, axisChange("Data", "row", "insert", 0))), /not on the sheet's grid/);
+    assert.match(String(withAxisChange(sheets, axisChange("Data", "column", "insert", 16385))), /not on the sheet's grid/);
+    assert.match(String(withAxisChange(sheets, axisChange("Data", "row", "insert", 1, 0))), /whole number from 1/);
+    assert.match(String(withAxisChange(sheets, axisChange("Data", "row", "insert", 1, 1.5))), /whole number from 1/);
+    assert.match(String(withAxisChange(sheets, axisChange("Data", "row", "delete", 1048576, 2))), /run past/);
+    assert.ok(Array.isArray(withAxisChange(sheets, axisChange("Data", "row", "delete", 1048576, 1))));
   });
 
   it("refuses an insert that would push a written cell past the grid, as Excel does", () => {
     const sheets: SpreadsheetSheet[] = [{ name: "S", data: [[1, "", ""]] }];
-    assert.match(String(withAxisChange(sheets, change("S", "column", "insert", 1, 16384))), /push written cells or notes past/);
-    assert.ok(Array.isArray(withAxisChange(sheets, change("S", "column", "insert", 1, 16383))));
-    assert.ok(Array.isArray(withAxisChange(sheets, change("S", "column", "insert", 2, 16384))));
+    assert.match(String(withAxisChange(sheets, axisChange("S", "column", "insert", 1, 16384))), /push written cells or notes past/);
+    assert.ok(Array.isArray(withAxisChange(sheets, axisChange("S", "column", "insert", 1, 16383))));
+    assert.ok(Array.isArray(withAxisChange(sheets, axisChange("S", "column", "insert", 2, 16384))));
     const wide: SpreadsheetSheet[] = [{ name: "S", data: [["", "", 1]] }];
-    assert.match(String(withAxisChange(wide, change("S", "column", "insert", 1, 16382))), /push written cells or notes past/);
-    assert.ok(Array.isArray(withAxisChange(wide, change("S", "row", "insert", 1, 1048575))));
-    assert.match(String(withAxisChange(wide, change("S", "row", "insert", 1, 1048576))), /push written cells or notes past/);
+    assert.match(String(withAxisChange(wide, axisChange("S", "column", "insert", 1, 16382))), /push written cells or notes past/);
+    assert.ok(Array.isArray(withAxisChange(wide, axisChange("S", "row", "insert", 1, 1048575))));
+    assert.match(String(withAxisChange(wide, axisChange("S", "row", "insert", 1, 1048576))), /push written cells or notes past/);
   });
 });
 
@@ -114,7 +107,7 @@ const randomSheets = (random: Random): SpreadsheetSheet[] =>
   SHEET_NAMES.map((name) => ({ name, data: Array.from({ length: SIZE }, () => Array.from({ length: SIZE }, () => randomCell(random))) }));
 
 const randomChange = (random: Random, kind: SheetAxisChange["kind"]): SheetAxisChange =>
-  change(pick(random, SHEET_NAMES), random() < 0.5 ? "row" : "column", kind, 1 + Math.floor(random() * (SIZE + 1)), 1 + Math.floor(random() * 3));
+  axisChange(pick(random, SHEET_NAMES), random() < 0.5 ? "row" : "column", kind, 1 + Math.floor(random() * (SIZE + 1)), 1 + Math.floor(random() * 3));
 
 const valuesOf = (sheets: SpreadsheetSheet[]): unknown[][][] => calculatedWorkbook(sheets, NO_CUSTOM_FUNCTIONS).calculated;
 
@@ -170,7 +163,7 @@ const named = (): SpreadsheetSheet[] => [
 
 describe("withAxisChange and defined names", () => {
   it("moves a definition's references with the cells, and leaves a constant as written", () => {
-    const moved = sheetsOrProblem(named(), change("Inputs", "row", "insert", 1));
+    const moved = sheetsOrProblem(named(), axisChange("Inputs", "row", "insert", 1));
     assert.deepEqual(
       moved[0]?.names?.map((spec) => spec.refersTo),
       ["=Inputs!$A$2", "=B2", "B1"],
@@ -179,7 +172,7 @@ describe("withAxisChange and defined names", () => {
   });
 
   it("is #REF! where the cell a definition reads is deleted", () => {
-    const moved = sheetsOrProblem(named(), change("Inputs", "column", "delete", 1));
+    const moved = sheetsOrProblem(named(), axisChange("Inputs", "column", "delete", 1));
     assert.deepEqual(
       moved[0]?.names?.map((spec) => spec.refersTo),
       ["=Inputs!#REF!", "=A1", "B1"],
@@ -190,11 +183,11 @@ describe("withAxisChange and defined names", () => {
     const stored: unknown = [{ name: "Bad", refersTo: 3 }, "loose", { name: "Rate", refersTo: "=A1" }];
     const book = readSheets([{ name: "S", data: [[1]], names: stored }]);
     assert.ok(book);
-    const moved = sheetsOrProblem(book, change("S", "row", "insert", 1));
+    const moved = sheetsOrProblem(book, axisChange("S", "row", "insert", 1));
     assert.deepEqual(moved[0]?.names, [{ name: "Bad", refersTo: 3 }, "loose", { name: "Rate", refersTo: "=A2" }]);
   });
 
   it("leaves a sheet without names without a names field", () => {
-    assert.equal("names" in (sheetsOrProblem(named(), change("Inputs", "row", "insert", 1))[1] ?? {}), false);
+    assert.equal("names" in (sheetsOrProblem(named(), axisChange("Inputs", "row", "insert", 1))[1] ?? {}), false);
   });
 });
