@@ -201,9 +201,10 @@ describe("a Parquet file past the import limits", () => {
   });
 });
 
+const refused = async (files: ReturnType<typeof byteFiles> | null, sheets: unknown[]): Promise<string> => failure(() => sheetsFromParquet(sheets, files));
+const one = (file: unknown, extra: Record<string, unknown> = {}): unknown[] => [{ name: "P", parquet: { file }, ...extra }];
+
 describe("a Parquet sheet the import refuses, naming the sheet", () => {
-  const refused = async (files: ReturnType<typeof byteFiles> | null, sheets: unknown[]): Promise<string> => failure(() => sheetsFromParquet(sheets, files));
-  const one = (file: unknown, extra: Record<string, unknown> = {}): unknown[] => [{ name: "P", parquet: { file }, ...extra }];
   it("refuses a compression it cannot read, saying what to write instead", async () => {
     const files = byteFiles({ "data/z.parquet": fixture("zstd.parquet") });
     assert.equal(
