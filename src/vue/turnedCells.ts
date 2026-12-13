@@ -29,9 +29,10 @@ export function turnedDegrees(rotate: number | undefined): number | null {
 export const cellTurns = (stored: readonly (readonly unknown[])[]): ReadonlyMap<string, number> =>
   byCellId(stored, (cell) => turnedDegrees(readCellStyle(cell["s"]).style?.rotate));
 
-// An inline block takes no text decoration from its cell, so the turned text takes the cell's lines itself.
+// An inline block takes no text decoration from its cell, so the turned text takes the cell's lines itself. Turned
+// text can reach over other cells, so it takes no clicks: a click lands on the cell under it.
 const turnedOpening = (degrees: number): string =>
-  `<span class="ss-turned" style="display:inline-block;text-decoration:inherit;transform:rotate(${degrees}deg)">`;
+  `<span class="ss-turned" style="display:inline-block;text-decoration:inherit;pointer-events:none;transform:rotate(${degrees}deg)">`;
 
 /** `html`, a table rendered with sheetHeadings' ids, with each turned cell's text inside a turned inline block. */
 export const withTurnedText = (html: string, turns: ReadonlyMap<string, number>): string =>
