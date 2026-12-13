@@ -305,11 +305,11 @@ export interface SpreadsheetArgs {
     /** How an ambiguous date such as 03/04/2025 reads: `"DMY"` or `"MDY"`; null removes it. */
     dateOrder?: string | null;
   };
-  /** Files to write once the workbook is made or edited: an .xlsx of the whole workbook, or a .csv of one sheet. */
+  /** Files to write once the workbook is made or edited, each in the format its extension names; {@link TOOL_DEFINITION}'s schema lists the formats. */
   export?: {
     /** The file to write under `artifacts/` in the workspace; its extension says what it holds. */
     file: string;
-    /** For a .csv or JSON file: the sheet to write; may be left out when the workbook has one sheet. */
+    /** For a format that holds one sheet, such as .csv or JSON: the sheet to write; may be left out when the workbook has one sheet. */
     sheet?: string;
   }[];
 }
@@ -532,8 +532,8 @@ export type SpreadsheetEditArgs = Omit<SpreadsheetArgs, "sheets" | "xlsx"> & {
   baseVersion?: string;
 };
 
-/** What the View sends through `useRuntime().dispatch`. A save with `baseVersion` is written
- *  only while the file still holds that version, so it cannot overwrite a change made since. */
+/** What the View sends through `useRuntime().dispatch`. A save with `baseVersion` is refused
+ *  when the file exists and its content is not that version's. */
 export type SpreadsheetDispatchArgs =
   | {
       /** Read the workbook at `path`. */

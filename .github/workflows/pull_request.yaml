@@ -35,11 +35,11 @@ jobs:
       - uses: ./.github/actions/changed-scope
         id: scope
       - uses: actions/setup-node@v6
-        if: steps.scope.outputs.code == 'true'
+        if: steps.scope.outputs.docs == 'true'
         with:
           node-version: 24.x
           cache: yarn
-      - if: steps.scope.outputs.code == 'true'
+      - if: steps.scope.outputs.docs == 'true'
         run: yarn install --frozen-lockfile --network-timeout 120000
       - if: steps.scope.outputs.code == 'true'
         run: yarn run typecheck
@@ -49,8 +49,8 @@ jobs:
         run: yarn run format:check
       - if: steps.scope.outputs.code == 'true'
         run: yarn run build
-      # The API reference: a missing doc comment, an unexported reached type or a broken link fails it.
-      - if: steps.scope.outputs.code == 'true'
+      # The API reference, whose index page is README.md: a missing doc comment, an unexported reached type or a broken link fails it.
+      - if: steps.scope.outputs.docs == 'true'
         run: yarn run docs
       # The engine entry imported by its package name in plain Node, and the packages its bundle loads.
       - if: steps.scope.outputs.code == 'true'
