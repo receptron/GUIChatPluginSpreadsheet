@@ -62,11 +62,11 @@ describe("withTurnedText", () => {
     const html = withTurnedText(table(stored), turns);
     assert.match(
       html,
-      /<td[^>]*id="spreadsheet-table-B1"[^>]*><span class="ss-turned" style="display:inline-block;text-decoration:inherit;transform:rotate\(-45deg\)">Turned<\/span><\/td>/,
+      /<td[^>]*id="spreadsheet-table-B1"[^>]*><span class="ss-turned" style="display:inline-block;text-decoration:inherit;pointer-events:none;transform:rotate\(-45deg\)">Turned<\/span><\/td>/,
     );
     assert.match(
       html,
-      /<td[^>]*id="spreadsheet-table-B2"[^>]*><span class="ss-turned" style="display:inline-block;text-decoration:inherit;transform:rotate\(45deg\)">Back<\/span><\/td>/,
+      /<td[^>]*id="spreadsheet-table-B2"[^>]*><span class="ss-turned" style="display:inline-block;text-decoration:inherit;pointer-events:none;transform:rotate\(45deg\)">Back<\/span><\/td>/,
     );
     assert.match(html, /<td[^>]*id="spreadsheet-table-A2"[^>]*>Stacked<\/td>/);
     assert.equal((html.match(/ss-turned/g) ?? []).length, 2);
