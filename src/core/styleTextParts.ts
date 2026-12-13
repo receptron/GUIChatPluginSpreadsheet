@@ -19,12 +19,14 @@ export type Underline = (typeof UNDERLINES)[number];
 
 // Letters (with their marks), digits, spaces and the punctuation font names use: nothing CSS or XML would read as syntax.
 const FONT_NAME = /^[\p{L}\p{M}\p{N} ._-]+$/u;
+// OOXML reads `_xHHHH_` in a name as the character it codes (ST_Xstring), so a name holding one is not written as is.
+const CODED_CHARACTER = /_x[\da-fA-F]{4}_/;
 
 /** A font face name: plain characters only, trimmed, within Excel's length. */
 export function readFontName(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const name = raw.trim();
-  return name.length > 0 && [...name].length <= MAX_FONT_NAME && FONT_NAME.test(name) ? name : null;
+  return name.length > 0 && [...name].length <= MAX_FONT_NAME && FONT_NAME.test(name) && !CODED_CHARACTER.test(name) ? name : null;
 }
 
 const isNumberIn = (raw: unknown, least: number, most: number): raw is number => typeof raw === "number" && Number.isFinite(raw) && raw >= least && raw <= most;

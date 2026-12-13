@@ -95,8 +95,8 @@ function indentDeclarations({ indent, align }: CellStyle, leftInset: string): st
 /** The declarations for the text's face and size. */
 const faceDeclarations = (style: CellStyle): string[] => [
   ...(style.font ? [`font-family:'${style.font}',${CARD_FACES}`] : []),
-  // The card's rows set a fixed line height, which a larger size would overrun.
-  ...(style.size ? [`font-size:${style.size}pt`, "line-height:normal"] : []),
+  // The card's rows set a fixed line height, which a larger size would overrun; a row stored short keeps its own.
+  ...(style.size ? [`font-size:${style.size}pt`, "line-height:var(--ss-row-line,normal)"] : []),
 ];
 
 /** The declarations for bold and italic, each on or off. */

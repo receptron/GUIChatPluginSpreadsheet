@@ -6,6 +6,7 @@ import { attributesOf, isOn } from "./xlsxDataTableImport";
 import type { CellStyle } from "./cellStyle";
 import { readFontName, readFontSize, readUnderline } from "./styleTextParts";
 import { firstTag, otherColourOf, rgbOf } from "./xlsxStyleXml";
+import { decodedCharacters } from "./xmlCodedCharacters";
 
 export interface Font {
   style: CellStyle;
@@ -22,6 +23,8 @@ export interface Font {
 const ELEMENT = /<([A-Za-z][\w.:-]*)([^>]*)>/g;
 // The parts of a font a style here keeps or that only choose its face; any other part changes how its text is drawn.
 const FONT_READ = new Set(["font", "rPr", "b", "i", "u", "strike", "color", "name", "rFont", "sz", "family", "scheme", "charset"]);
+// A part's name without its namespace prefix (`x:u` is `u`).
+const localName = (name: string): string => name.slice(name.lastIndexOf(":") + 1);
 // The values that turn a font part off (`<u val="none"/>`, `<strike val="0"/>`, `<vertAlign val="baseline"/>`).
 const OFF_VALUES = new Set(["0", "false", "none", "baseline"]);
 // An underline written without `val` is a single one.
@@ -46,7 +49,7 @@ const isHeadingFont = (font: string): boolean => firstTag(font, "scheme")?.get("
 /** Whether a font sets a part a style here does not draw: any part but those it reads, unless turned off. */
 function setsOtherFontPart(font: string): boolean {
   return [...font.matchAll(ELEMENT)].some(([, name = "", attributes = ""]) => {
-    if (FONT_READ.has(name)) return false;
+    if (FONT_READ.has(localName(name))) return false;
     const value = attributesOf(attributes).get("val");
     return value === undefined || !OFF_VALUES.has(value.trim().toLowerCase());
   });
@@ -54,7 +57,8 @@ function setsOtherFontPart(font: string): boolean {
 
 /** A font's face and size as written, and as a style here keeps them; a run of rich text names its face with `rFont`. */
 function faceOf(font: string): Pick<Font, "face" | "kept"> {
-  const name = (firstTag(font, "name") ?? firstTag(font, "rFont"))?.get("val")?.trim();
+  const written = (firstTag(font, "name") ?? firstTag(font, "rFont"))?.get("val");
+  const name = written === undefined ? undefined : decodedCharacters(written).trim();
   const size = firstTag(font, "sz")?.get("val")?.trim();
   const [keptName, keptSize] = [readFontName(name), readFontSize(Number(size))];
   return {

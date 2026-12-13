@@ -21,11 +21,13 @@ describe("readFontName", () => {
     assert.equal(readFontName(" Times New Roman "), "Times New Roman");
     assert.equal(readFontName("MS Pゴシック"), "MS Pゴシック");
     assert.equal(readFontName("Source_Sans-3.1"), "Source_Sans-3.1");
+    assert.equal(readFontName("Test_x41_"), "Test_x41_");
+    assert.equal(readFontName("A_x00G1_"), "A_x00G1_");
     assert.equal(readFontName("x".repeat(MAX_FONT_NAME)), "x".repeat(MAX_FONT_NAME));
   });
 
   it("refuses an empty or over-long name, one with CSS or XML syntax in it, and anything but text", () => {
-    ["", "   ", "x".repeat(MAX_FONT_NAME + 1), "Arial;color:red", "A'B", 'A"B', "A<B", "A&B", "A\\B", "A\nB", "A(B)"].forEach((raw) =>
+    ["", "   ", "x".repeat(MAX_FONT_NAME + 1), "Test_x0041_", "_x005f_", "Arial;color:red", "A'B", 'A"B', "A<B", "A&B", "A\\B", "A\nB", "A(B)"].forEach((raw) =>
       assert.equal(readFontName(raw), null, JSON.stringify(raw)),
     );
     [...NOT_VALUES, 12].forEach((raw) => assert.equal(readFontName(raw), null, String(raw)));
