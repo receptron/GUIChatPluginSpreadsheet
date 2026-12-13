@@ -5,6 +5,14 @@ import vuePlugin from "eslint-plugin-vue";
 import vueParser from "vue-eslint-parser";
 import globals from "globals";
 
+// Components are exported from src/vue/index.ts alone, as documented consts: TypeDoc's one .vue shim would merge two
+// exported from elsewhere into one symbol. A later block setting no-restricted-syntax replaces these, so each spreads them.
+const VUE_ONLY_FROM_VUE_INDEX = [
+  { selector: "ImportDeclaration[source.value=/\\.vue$/]", message: "Export components from src/vue/index.ts, as documented consts." },
+  { selector: "ExportNamedDeclaration[source.value=/\\.vue$/]", message: "Export components from src/vue/index.ts, as documented consts." },
+  { selector: "ExportAllDeclaration[source.value=/\\.vue$/]", message: "Export components from src/vue/index.ts, as documented consts." },
+];
+
 export default [
   eslint.configs.recommended,
   {
@@ -57,6 +65,13 @@ export default [
     },
   },
   {
+    files: ["src/**/*.ts"],
+    ignores: ["src/vue/index.ts"],
+    rules: {
+      "no-restricted-syntax": ["error", ...VUE_ONLY_FROM_VUE_INDEX],
+    },
+  },
+  {
     // The package root re-exports ./core with `export *`, which drops a default export: one here would be public
     // through ./core yet missing from the root and from the API reference built from it.
     files: ["src/core/index.ts"],
@@ -68,6 +83,7 @@ export default [
         { selector: "ExportSpecifier[exported.value='default']", message: "./core has no default export: the package root's export * would drop it." },
         { selector: "ExportAllDeclaration[exported.name='default']", message: "./core has no default export: the package root's export * would drop it." },
         { selector: "ExportAllDeclaration[exported.value='default']", message: "./core has no default export: the package root's export * would drop it." },
+        ...VUE_ONLY_FROM_VUE_INDEX,
       ],
     },
   },
@@ -82,20 +98,7 @@ export default [
         { selector: "ExportAllDeclaration[source.value!='./core/index']", message: "The package root re-exports ./core and nothing else." },
         { selector: "ExportAllDeclaration[exported]", message: "The package root re-exports ./core and nothing else." },
         { selector: "ExportAllDeclaration[exportKind='type']", message: "The package root re-exports ./core and nothing else." },
-      ],
-    },
-  },
-  {
-    // Components are exported from src/vue/index.ts alone, as documented consts: TypeDoc's one .vue shim would merge
-    // two exported from elsewhere into one symbol.
-    files: ["src/vue/**/*.ts"],
-    ignores: ["src/vue/index.ts"],
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        { selector: "ImportDeclaration[source.value=/\\.vue$/]", message: "Export components from src/vue/index.ts, as documented consts." },
-        { selector: "ExportNamedDeclaration[source.value=/\\.vue$/]", message: "Export components from src/vue/index.ts, as documented consts." },
-        { selector: "ExportAllDeclaration[source.value=/\\.vue$/]", message: "Export components from src/vue/index.ts, as documented consts." },
+        ...VUE_ONLY_FROM_VUE_INDEX,
       ],
     },
   },
@@ -112,6 +115,7 @@ export default [
           selector: "ExportAllDeclaration[source.value!=/^agentcalc(\\/custom-functions)?$/]",
           message: "An ./engine entry re-exports agentcalc whole and nothing else.",
         },
+        ...VUE_ONLY_FROM_VUE_INDEX,
       ],
     },
   },
