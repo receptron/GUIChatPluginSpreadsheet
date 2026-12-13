@@ -128,17 +128,13 @@ const FORMATS = [
   "0.0#",
   "[Red]0",
 ];
-// No text of spaces only: a reference reads such a cell as blank in the plugin, while every file holds it as text.
-const TEXTS = ["Region", "007", "1,200", "TRUE", 'a"b', "=not a formula", "東京", "a  b", " lead", "x\ny", "\tt"];
+const TEXTS = ["Region", "007", "1,200", "TRUE", 'a"b', "=not a formula", "東京", "a  b", " lead", "x\ny", "\tt", "  "];
 const ROWS = 6;
 const COLUMNS = 6;
 const MAX_TRIES = 50;
 const MONEY_CENTS = 100;
 const LARGEST_CENTS = 1e7;
 
-// A formula whose stored form drops a bracket, as Excel does: the engine reads brackets around an argument or an operand
-// otherwise than the bare one (`SUM((IFERROR(B1:C1,"#")),1)` is #VALUE! where the same without them is the sum).
-const bracketsOf = (formula: string): number => formula.split("(").length;
 // A logical before `:` and a sheet: Excel's grammar reads `FALSE:Sheet2!D4` as a span of sheets from one named FALSE
 // (#REF!), the engine as a range from the logical (#VALUE!).
 const LOGICAL_SHEET_SPAN = /\b(TRUE|FALSE):[A-Za-z_']/;
@@ -149,7 +145,7 @@ function storableFormula(random: Random): string {
   return (
     tries.find((formula) => {
       const stored = excelStoredFormula(formula);
-      return stored !== null && bracketsOf(stored) === bracketsOf(formula) && !LOGICAL_SHEET_SPAN.test(formula);
+      return stored !== null && !LOGICAL_SHEET_SPAN.test(formula);
     }) ?? "=1"
   );
 }
