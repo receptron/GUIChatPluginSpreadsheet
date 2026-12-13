@@ -108,7 +108,7 @@ export interface CsvSource {
   file?: string;
   /** The CSV text itself, for data already held. */
   text?: string;
-  /** `,` `\t` `;` or `|`; when not given, a .tsv file reads tabs and other input has it detected (see {@link TOOL_DEFINITION}'s schema). */
+  /** The field separator: `,` `\t` `;` or `|`. What happens when it is left out is {@link TOOL_DEFINITION}'s schema's to say. */
   delimiter?: string;
   /** For `file`: the file's encoding, e.g. `"utf-8"` or `"cp932"`. */
   encoding?: string;
