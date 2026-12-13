@@ -28,18 +28,25 @@ removed or renamed, and no runtime behaviour changes.
 - Entry points: `src/index.ts` (the package root, which re-exports `./core` whole) and `src/vue/index.ts`. The `./engine` entries are not documented again.
   - The README, which is the site's index page, links agentcalc's reference for them.
   - `externalSymbolLinkMappings` sends references to agentcalc's types to agentcalc's site.
+  - eslint keeps the root to `export * from "./core/index"` and `./core` free of a default export, so the root's
+    `export *` carries all of `./core` and the reference built from the root covers both.
+  - `tests/package/test_docsEntryCoverage.ts` checks `package.json`'s `exports` against `typedoc.json`'s `entryPoints`:
+    each export is documented by an entry point or classified as outside the reference with a reason.
 - Validation: `notExported`, `notDocumented` and `invalidLink`, with `treatWarningsAsErrors`. Nothing public may hide from it:
   - `requiredToBeDocumented` adds modules and namespaces;
   - `excludeInternal` and `excludePrivate` are off;
-  - `@hidden` and `@ignore` are not modifier tags, so either one is an unknown tag and fails the build.
+  - `@hidden` and `@ignore` are not modifier tags, so either one is an unknown tag and fails the build;
+  - `packagesRequiringDocumentation` includes agentcalc, so a declaration re-exported from it needs a comment too.
+- The gate is for a forgotten comment or export in an ordinary change. Constructs written to evade it (a comment of tags only, an
+  anonymous parameter type, a re-exported third-party type) are left to review.
 - Property comments say what a field is. Defaults, limits and edge rules stay in `TOOL_DEFINITION`'s schema and `docs/edit-ops.md`, which the type comments link, so the two cannot drift apart.
 - `.vue` files: TypeDoc compiles with plain TypeScript, which cannot read a single-file component. The components'
   exports are documented on the re-export in `vue/index.ts`, and their types come from the shim vue-tsc uses.
 
 ## CI and Pages
 
-- `pull_request.yaml` gains a job that runs `yarn docs`.
-- `pages.yaml` builds on `main` and deploys:
+- `pull_request.yaml`'s checks job gains a `yarn docs` step.
+- `pages.yaml` builds on every push to `main` and deploys (no manual trigger):
   - top-level `contents: read`;
   - `pages: write` and `id-token: write` on the deploy job only;
   - `persist-credentials: false`.
