@@ -131,6 +131,15 @@ describe("a SPARKLINE cell", () => {
     assert.equal(withTurnedText(withStruckText(html, cellStrikes(stored)), cellTurns(stored)), html);
     assert.notEqual(withTurnedText(table([["chart"]]), cellTurns(stored)), table([["chart"]]));
   });
+
+  it("is not a cell whose text only says data-sparkline", () => {
+    const texts = ["sample data-sparkline=1", 'x data-sparkline="line"'];
+    texts.forEach((text) => {
+      const stored = [[{ v: text, s: { rotate: 45, underline: "double", strike: true } }]];
+      const html = withTurnedText(withStruckText(table(stored), cellStrikes(stored)), cellTurns(stored));
+      assert.match(html, /<span class="ss-turned"[^>]*><span class="ss-struck"/, text);
+    });
+  });
 });
 
 describe("byCellId", () => {
