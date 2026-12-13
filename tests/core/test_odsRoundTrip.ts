@@ -90,10 +90,12 @@ function assertSameCell(original: unknown, opened: unknown, value: unknown, wher
   assert.equal(shown(formatOf(opened), value), shown(expected, value), `${where} format ${format}`);
 }
 
+type SheetName = NonNullable<SpreadsheetSheet["names"]>[number];
+
+const withLeadingEquals = (name: SheetName): SheetName => ({ ...name, refersTo: name.refersTo.replace(/^=?/, "=") });
+
 const namesOf = (sheets: readonly SpreadsheetSheet[]): unknown[] =>
-  sheets
-    .flatMap((sheet) => (sheet.names ?? []).map((name) => ({ ...name, refersTo: name.refersTo.replace(/^=?/, "=") })))
-    .toSorted((a, b) => a.name.localeCompare(b.name));
+  sheets.flatMap((sheet) => (sheet.names ?? []).map(withLeadingEquals)).toSorted((a, b) => a.name.localeCompare(b.name));
 
 const rangeText = (top: number, left: number, bottom: number, right: number): string =>
   `${XLSX.utils.encode_cell({ r: top, c: left })}:${XLSX.utils.encode_cell({ r: bottom, c: right })}`;
@@ -111,6 +113,8 @@ function arrayRanges(sheet: SheetData, sheets: SheetData[], declared: readonly s
   return { allowed: new Set([...declared, ...spilled, ...formulas.map(({ r, c }) => rangeText(r, c, r, c))]), required };
 }
 
+const withArrayFormulas = (sheet: SpreadsheetSheet, ranges: readonly string[]): SpreadsheetSheet => ({ ...sheet, arrayFormulas: [...ranges] });
+
 /** `sheets` as the file holds them: without their column and row layout, which the import keeps none of, and with the
  *  array formulas the file declares, after checking each is one ODS may write and that every blocked spill is one. */
 function asOpened(sheets: readonly SpreadsheetSheet[], opened: readonly SpreadsheetSheet[], label: string): SpreadsheetSheet[] {
@@ -121,7 +125,7 @@ function asOpened(sheets: readonly SpreadsheetSheet[], opened: readonly Spreadsh
     const { allowed, required } = arrayRanges(engineSheets[index] ?? { data: [] }, engineSheets, sheet.arrayFormulas ?? []);
     declared.forEach((range) => assert.ok(allowed.has(range), `${label} ${sheet.name}: array ${range} is no formula's`));
     required.forEach((range) => assert.ok(declared.includes(range), `${label} ${sheet.name}: blocked spill ${range} is no array`));
-    return { ...sheet, arrayFormulas: [...declared] };
+    return withArrayFormulas(sheet, declared);
   });
 }
 
