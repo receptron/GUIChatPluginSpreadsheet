@@ -1,4 +1,4 @@
-// The rendered table with each cell's style and conditional formats drawn (styledCells.ts). The values are read only when a
+// The rendered table with each cell's style and conditional formats drawn (styledCells.ts), and turned text (turnedCells.ts). The values are read only when a
 // cell's format can draw a colour, so a sheet without one costs no extra calculation.
 
 import { computed, type Ref } from "vue";
@@ -6,6 +6,7 @@ import { normalizeData } from "../engine";
 import type { SpillArea } from "../engine/spillAreas";
 import type { RuleLook } from "../core/conditionalLooks";
 import { cellStyles, drawsFormatColours, withCellStyles } from "./styledCells";
+import { cellTurns, withTurnedText } from "./turnedCells";
 
 export interface StyledTableSources {
   renderedHtml: Ref<string>;
@@ -21,6 +22,6 @@ export function useStyledTable({ renderedHtml, storedData, values, spills, looks
     const calculated = drawsFormatColours(stored);
     const sheet = { stored, values: calculated ? values.value : [], spills: calculated ? spills.value : [] };
     const styles = cellStyles({ ...sheet, looks: looks.value });
-    return withCellStyles(renderedHtml.value, styles);
+    return withTurnedText(withCellStyles(renderedHtml.value, styles), cellTurns(stored));
   });
 }

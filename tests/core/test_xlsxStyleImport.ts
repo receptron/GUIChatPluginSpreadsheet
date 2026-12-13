@@ -55,7 +55,7 @@ describe("cellFormats", () => {
 
   it("names what a style here cannot hold, and keeps the rest of the format", () => {
     const xml = styles({
-      fonts: '<font><b/><sz val="14"/><name val="Arial"/></font><font><color theme="4"/></font><font><color indexed="10"/></font>',
+      fonts: '<font><b/><sz val="14"/><name val="Bad;Name"/></font><font><color theme="4"/></font><font><color indexed="10"/></font>',
       fills:
         '<fill><patternFill patternType="darkGrid"><fgColor rgb="FF00FF00"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor theme="5"/></patternFill></fill>',
       borders: '<border><left style="dashed"/><right/><top style="thin"/><bottom/><diagonal style="thin"/></border>',
@@ -63,16 +63,57 @@ describe("cellFormats", () => {
         '<xf fontId="1"/>',
         '<xf fontId="2" fillId="2"/>',
         '<xf fontId="3" fillId="3" borderId="1"/>',
-        '<xf><alignment horizontal="justify" indent="2"/></xf>',
-        '<xf><alignment horizontal="left" textRotation="45"/></xf>',
+        '<xf><alignment horizontal="fill" indent="2"/></xf>',
+        '<xf><alignment horizontal="left" textRotation="200"/></xf>',
+        '<xf><alignment horizontal="right" indent="300" textRotation="90"/></xf>',
       ].join(""),
     });
     assert.deepEqual(cellFormats(xml).slice(1), [
-      { style: { bold: true }, lost: ["font"] },
+      { style: { bold: true, size: 14 }, lost: ["font"] },
       { style: null, lost: ["colour"] },
       { style: { border: { top: "thin" } }, lost: ["colour", "border"] },
-      { style: null, lost: ["alignment"] },
+      { style: { indent: 2 }, lost: ["alignment"] },
       { style: { align: "left" }, lost: ["alignment"] },
+      { style: { align: "right", rotate: 90 }, lost: ["alignment"] },
+    ]);
+  });
+
+  it("keeps a font's face and size where they differ from the default font's, and its underline and strike-through", () => {
+    const xml = styles({
+      fonts: [
+        '<font><sz val="14"/><name val="Arial"/></font>',
+        '<font><sz val="11"/><name val="CALIBRI"/></font>',
+        '<font><sz val="10.5"/></font>',
+        '<font><name val="MS Pゴシック"/><u val="double"/><strike/></font>',
+        '<font><sz val="500"/></font>',
+        '<font><u val="singleAccounting"/></font>',
+      ].join(""),
+      xfs: [1, 2, 3, 4, 5, 6].map((id) => `<xf fontId="${id}"/>`).join(""),
+    });
+    assert.deepEqual(cellFormats(xml).slice(1), [
+      { style: { font: "Arial", size: 14 }, lost: [] },
+      { style: null, lost: [] },
+      { style: { size: 10.5 }, lost: [] },
+      { style: { underline: "double", strike: true, font: "MS Pゴシック" }, lost: [] },
+      { style: null, lost: ["font"] },
+      { style: null, lost: ["font"] },
+    ]);
+  });
+
+  it("keeps an alignment's justify, indent and rotation, none for 0", () => {
+    const xml = styles({
+      xfs: [
+        '<xf><alignment horizontal="justify" indent="2"/></xf>',
+        '<xf><alignment horizontal="left" textRotation="45"/></xf>',
+        '<xf><alignment textRotation="255" indent="0"/></xf>',
+        '<xf><alignment textRotation="0" indent="250"/></xf>',
+      ].join(""),
+    });
+    assert.deepEqual(cellFormats(xml).slice(1), [
+      { style: { align: "justify", indent: 2 }, lost: [] },
+      { style: { align: "left", rotate: 45 }, lost: [] },
+      { style: { rotate: 255 }, lost: [] },
+      { style: { indent: 250 }, lost: [] },
     ]);
   });
 
@@ -121,8 +162,8 @@ describe("cellFormats", () => {
       ].join(""),
     });
     assert.deepEqual(cellFormats(xml).slice(1), [
-      { style: null, lost: ["font"] },
-      { style: { bold: true }, lost: ["font"] },
+      { style: { underline: "single" }, lost: [] },
+      { style: { bold: true, strike: true }, lost: [] },
       { style: null, lost: ["font"] },
       { style: { italic: true }, lost: [] },
       { style: null, lost: ["colour"] },
@@ -329,7 +370,7 @@ describe("xlsxStyleNote", () => {
     });
     assert.equal(
       note,
-      ' Not kept from the cell styles: font faces and sizes, and font parts such as underline, strike-through and superscript ("A"); theme, indexed and tinted colours, and patterned and gradient fills ("A", "B"). The workbook\'s default font (its face, size, colour, weight or parts such as underline) is not kept: its cells take the font the Download writes. Styled blank cells past the cells loaded were left out: "C".',
+      ' Not kept from the cell styles: heading (theme) fonts, a face or size a style cannot hold, and font parts such as accounting underlines, superscript and outline ("A"); theme, indexed and tinted colours, and patterned and gradient fills ("A", "B"). The workbook\'s default font (its face, size, colour, weight or parts such as underline) is not kept: its cells take the font the Download writes. Styled blank cells past the cells loaded were left out: "C".',
     );
   });
 });

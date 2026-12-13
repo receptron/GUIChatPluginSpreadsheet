@@ -80,11 +80,20 @@ const CELL_STYLE_SCHEMA = {
     wrap: { type: "boolean", description: "Wrap long text onto several lines." },
     color: { type: "string", description: "Text colour." },
     fill: { type: "string", description: "Background colour." },
-    align: { type: "string", enum: ["left", "center", "right"] },
+    align: { type: "string", enum: ["left", "center", "right", "justify"] },
     valign: { type: "string", enum: ["top", "middle", "bottom"] },
     border: {
       description: "One line style for all four sides, or a line style per side.",
       oneOf: [BORDER_LINE, { type: "object", properties: { top: BORDER_LINE, right: BORDER_LINE, bottom: BORDER_LINE, left: BORDER_LINE } }],
+    },
+    font: { type: "string", description: "Font face, e.g. Arial; letters, digits, spaces, - _ . only." },
+    size: { type: "number", description: "Font size in points, 1 to 409." },
+    underline: { type: "string", enum: ["single", "double"] },
+    strike: { type: "boolean", description: "Strike-through." },
+    indent: { type: "integer", description: "Indent levels, 0 to 250, from the side the text starts on." },
+    rotate: {
+      type: "integer",
+      description: "Text rotation as Excel stores it: 1-90 degrees counter-clockwise, 91-180 clockwise by (value - 90), 255 stacked.",
     },
   },
 };
@@ -264,7 +273,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
       },
       xlsx: {
         type: "object",
-        description: `Optional: open an Excel workbook the user gave, e.g. {"file": "artifacts/uploads/budget.xlsx"}, instead of retyping its cells. Every worksheet becomes a sheet, in order and with its name, keeping values, formulas (which recalculate here), number formats, cell styles (bold, italic, colours, borders, alignment), notes and threaded comments, conditional formats, data validation, merged cells and the sheet layout (column widths, row heights, hidden rows and columns, outline levels, frozen panes) and hidden sheets, both from .xlsx and .xlsm files, Excel tables (as the sheets' tables, with their structured references), defined names (as the sheets' names) and pivot tables (as the sheets' pivots); sheets in "sheets" are added after them, so "sheets" may be left out. At most ${importLimitsText()} per sheet are loaded. The reply lists the sheets opened and what the file held that was not kept (charts, pivot tables it cannot read alike, the parts of a cell style a cell here cannot hold, defined names it cannot read alike, formulas reading other workbooks, which keep their saved values).`,
+        description: `Optional: open an Excel workbook the user gave, e.g. {"file": "artifacts/uploads/budget.xlsx"}, instead of retyping its cells. Every worksheet becomes a sheet, in order and with its name, keeping values, formulas (which recalculate here), number formats, cell styles (fonts, bold, italic, underline, colours, borders, alignment, indent, rotation), notes and threaded comments, conditional formats, data validation, merged cells and the sheet layout (column widths, row heights, hidden rows and columns, outline levels, frozen panes) and hidden sheets, both from .xlsx and .xlsm files, Excel tables (as the sheets' tables, with their structured references), defined names (as the sheets' names) and pivot tables (as the sheets' pivots); sheets in "sheets" are added after them, so "sheets" may be left out. At most ${importLimitsText()} per sheet are loaded. The reply lists the sheets opened and what the file held that was not kept (charts, pivot tables it cannot read alike, the parts of a cell style a cell here cannot hold, defined names it cannot read alike, formulas reading other workbooks, which keep their saved values).`,
         properties: {
           file: {
             type: "string",

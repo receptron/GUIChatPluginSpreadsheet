@@ -23,6 +23,11 @@ const OPTIONS = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false };
 const COLOURS = ["#FFF2CC", "#9c0006", "red", "blue", "#123", "white"];
 const VALUES: (number | string | boolean)[] = [1, 2.5, "Rate", "日本", "a<b", true, "=1+1"];
 const FORMATS = ["0.00", "#,##0", "0%"];
+// Faces and sizes other than the Download's default font (Calibri 12): one equal to it reads back as the default's, none.
+const FACES = ["Arial", "Times New Roman", "MS Pゴシック"];
+const SIZES = [1, 8, 10.5, 14, 409];
+const INDENTS = [1, 2, 250];
+const ROTATIONS = [1, 45, 90, 91, 135, 180, 255];
 
 const chance = (random: Random): boolean => random() < 0.4;
 
@@ -40,9 +45,15 @@ function style(random: Random): Record<string, unknown> {
     ["wrap", () => true],
     ["color", () => pick(random, COLOURS)],
     ["fill", () => pick(random, COLOURS)],
-    ["align", () => pick(random, ["left", "center", "right"])],
+    ["align", () => pick(random, ["left", "center", "right", "justify"])],
     ["valign", () => pick(random, ["top", "middle", "bottom"])],
     ["border", () => border(random)],
+    ["font", () => pick(random, FACES)],
+    ["size", () => pick(random, SIZES)],
+    ["underline", () => pick(random, ["single", "double"])],
+    ["strike", () => true],
+    ["indent", () => pick(random, INDENTS)],
+    ["rotate", () => pick(random, ROTATIONS)],
   ];
   return Object.fromEntries(parts.filter(() => chance(random)).map(([key, make]) => [key, make()]));
 }

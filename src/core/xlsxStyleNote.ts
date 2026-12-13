@@ -10,10 +10,10 @@ import { MAX_STYLE_ENTRIES } from "./xlsxStyleImport";
 const LISTED_SHEETS = 10;
 
 const LOSS_TEXTS: Readonly<Record<SheetStyleLoss, string>> = {
-  font: "font faces and sizes, and font parts such as underline, strike-through and superscript",
+  font: "heading (theme) fonts, a face or size a style cannot hold, and font parts such as accounting underlines, superscript and outline",
   colour: "theme, indexed and tinted colours, and patterned and gradient fills",
   border: "border lines other than thin, medium, thick and double, coloured lines, and diagonal and inner lines",
-  alignment: "alignment other than left, center, right, top, middle and bottom (justify, indent, rotation, shrink to fit, reading order)",
+  alignment: "alignment other than left, center, right, justify, top, middle and bottom, indent and rotation (fill, distributed, shrink to fit, reading order)",
   "row or column": "a row's or column's own style, which reaches the cells the file does not write",
   "unread format": `cell formats past the first ${MAX_STYLE_ENTRIES} the styles part lists, or that it does not list, whose cells take no style`,
 };

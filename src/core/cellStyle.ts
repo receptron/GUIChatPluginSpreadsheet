@@ -5,6 +5,7 @@
 import { isRecord } from "../engine/guards";
 import { readColour, type StyleColour } from "./styleColour";
 import { cutJson, cutText } from "./cutText";
+import { readFontName, readFontSize, readIndent, readRotation, readUnderline, type Underline } from "./styleTextParts";
 
 export const BORDER_LINES = ["thin", "medium", "thick", "double"] as const;
 export type BorderLine = (typeof BORDER_LINES)[number];
@@ -12,7 +13,7 @@ export const BORDER_SIDES = ["top", "right", "bottom", "left"] as const;
 export type BorderSide = (typeof BORDER_SIDES)[number];
 export type CellBorder = Partial<Record<BorderSide, BorderLine>>;
 
-const ALIGNS = ["left", "center", "right"] as const;
+const ALIGNS = ["left", "center", "right", "justify"] as const;
 const VALIGNS = ["top", "middle", "bottom"] as const;
 
 export interface CellStyle {
@@ -26,6 +27,16 @@ export interface CellStyle {
   align?: (typeof ALIGNS)[number];
   valign?: (typeof VALIGNS)[number];
   border?: CellBorder;
+  /** Font face name; a face the browser lacks draws in the card's own. */
+  font?: string;
+  /** Font size in points. */
+  size?: number;
+  underline?: Underline;
+  strike?: boolean;
+  /** Indent in levels, from the side the text starts on. */
+  indent?: number;
+  /** ECMA-376 `textRotation`: degrees counter-clockwise, past a quarter turn clockwise, or stacked text. */
+  rotate?: number;
 }
 
 /** A style as read, with a line for each part that was dropped. */
@@ -80,6 +91,12 @@ const READERS: { readonly [Key in keyof CellStyle]-?: (raw: unknown) => NonNulla
   align: oneOf(ALIGNS),
   valign: oneOf(VALIGNS),
   border: readBorder,
+  font: readFontName,
+  size: readFontSize,
+  underline: readUnderline,
+  strike: readBoolean,
+  indent: readIndent,
+  rotate: readRotation,
 };
 
 const STYLE_KEYS = Object.keys(READERS);
@@ -94,10 +111,16 @@ const readParts = (raw: Record<string, unknown>): ReadParts => ({
   align: READERS.align(raw["align"]),
   valign: READERS.valign(raw["valign"]),
   border: READERS.border(raw["border"]),
+  font: READERS.font(raw["font"]),
+  size: READERS.size(raw["size"]),
+  underline: READERS.underline(raw["underline"]),
+  strike: READERS.strike(raw["strike"]),
+  indent: READERS.indent(raw["indent"]),
+  rotate: READERS.rotate(raw["rotate"]),
 });
 
-/** The parts that were read, without the empty ones. */
-const withoutEmpty = ({ bold, italic, wrap, color, fill, align, valign, border }: ReadParts): CellStyle => ({
+/** The look parts that were read, without the empty ones. */
+const lookParts = ({ bold, italic, wrap, color, fill, align, valign, border }: ReadParts): CellStyle => ({
   ...(bold === null ? {} : { bold }),
   ...(italic === null ? {} : { italic }),
   ...(wrap === null ? {} : { wrap }),
@@ -107,6 +130,19 @@ const withoutEmpty = ({ bold, italic, wrap, color, fill, align, valign, border }
   ...(valign === null ? {} : { valign }),
   ...(border === null ? {} : { border }),
 });
+
+/** The text-shaping parts that were read, without the empty ones. */
+const textParts = ({ font, size, underline, strike, indent, rotate }: ReadParts): CellStyle => ({
+  ...(font === null ? {} : { font }),
+  ...(size === null ? {} : { size }),
+  ...(underline === null ? {} : { underline }),
+  ...(strike === null ? {} : { strike }),
+  ...(indent === null ? {} : { indent }),
+  ...(rotate === null ? {} : { rotate }),
+});
+
+/** The parts that were read, without the empty ones. */
+const withoutEmpty = (parts: ReadParts): CellStyle => ({ ...lookParts(parts), ...textParts(parts) });
 
 /** A line for each part of `raw` that is no style property or could not be read. */
 function problemsOf(raw: Record<string, unknown>, parts: ReadParts): string[] {

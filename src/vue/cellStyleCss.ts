@@ -8,6 +8,7 @@ import { BORDER_SIDES, type BorderLine, type CellBorder, type CellStyle } from "
 import { colourHex, isColourName, type StyleColour } from "../core/styleColour";
 import type { RuleLook } from "../core/conditionalLooks";
 import { iconUrl } from "./iconSvg";
+import { rotationDeclarations } from "./turnedCells";
 
 type DataBar = NonNullable<RuleLook["bar"]>;
 type CellIcon = NonNullable<RuleLook["icon"]>;
@@ -63,14 +64,44 @@ const borderDeclarations = (border: CellBorder = {}): string[] =>
     return line === undefined ? [] : [`border-${side}:${BORDER_CSS[line]} var(--ss-text)`];
   });
 
+// The faces the card's own text falls back to (Tailwind's sans stack): a face the browser lacks draws in one of them.
+const CARD_FACES = "ui-sans-serif,system-ui,sans-serif";
+// The card's cell padding (viewClasses.ts, px-3), which an indent adds to.
+const CELL_PADDING = "0.75rem";
+// Excel's indent level: the width of one character of the cell's font.
+const INDENT_PER_LEVEL = "1ch";
+
+const underlineDeclarations = (style: CellStyle): string[] => {
+  const lines = [...(style.underline ? ["underline"] : []), ...(style.strike ? ["line-through"] : [])];
+  if (lines.length === 0) return [];
+  return [`text-decoration-line:${lines.join(" ")}`, ...(style.underline === "double" ? ["text-decoration-style:double"] : [])];
+};
+
+/** An indent as padding on the side the text starts from: the right for right-aligned text, else the left. */
+function indentDeclarations({ indent, align }: CellStyle): string[] {
+  if (!indent) return [];
+  return [`padding-${align === "right" ? "right" : "left"}:calc(${CELL_PADDING} + ${indent} * ${INDENT_PER_LEVEL})`];
+}
+
+/** The declarations for the text's face, size, lines, indent and rotation. */
+const textDeclarations = (style: CellStyle): string[] => [
+  ...(style.font ? [`font-family:'${style.font}',${CARD_FACES}`] : []),
+  ...(style.size ? [`font-size:${style.size}pt`] : []),
+  ...underlineDeclarations(style),
+  ...indentDeclarations(style),
+  ...rotationDeclarations(style.rotate),
+];
+
 /** The declarations for everything but colour. */
 const shapeDeclarations = (style: CellStyle): string[] => [
   ...(style.bold ? ["font-weight:700"] : style.bold === false ? ["font-weight:400"] : []),
   ...(style.italic ? ["font-style:italic"] : style.italic === false ? ["font-style:normal"] : []),
   ...(style.align ? [`text-align:${style.align}`] : []),
   ...(style.valign ? [`vertical-align:${style.valign}`] : []),
-  ...(style.wrap ? ["white-space:normal", "overflow-wrap:anywhere"] : []),
+  // Excel wraps justified text onto as many lines as it takes.
+  ...(style.wrap || style.align === "justify" ? ["white-space:normal", "overflow-wrap:anywhere"] : []),
   ...borderDeclarations(style.border),
+  ...textDeclarations(style),
 ];
 
 // A data bar is drawn see-through, so the value stays readable over it in either theme.
