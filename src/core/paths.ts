@@ -43,7 +43,7 @@ export const toArtifactsRelative = (filePath: string): string => filePath.slice(
 const CSV_FILE = /\.(?:csv|tsv|txt)$/i;
 const XLSX_FILE = /\.(?:xls[xm]?|ods)$/i;
 const JSON_FILE = /\.(?:json|jsonl|ndjson)$/i;
-const EXPORT_FILE = /\.(?:xlsx|csv|json|jsonl|ndjson)$/i;
+const EXPORT_FILE = /\.(?:xlsx|ods|csv|json|jsonl|ndjson)$/i;
 
 /** True for a workspace-relative path inside `artifacts/` whose name `extension` matches, with no traversal,
  *  empty, or backslash segments: a file `files.artifacts` can read. */
@@ -66,7 +66,7 @@ const foldedName = (segment: string): string => segment.normalize("NFKC").toUppe
 /** Whether `value` is in `artifacts/spreadsheets/`, where saved workbooks are kept, as a folding disk reads the folder. */
 export const isInSpreadsheetsFolder = (value: string): boolean => foldedName(value.split("/")[1] ?? "") === SPREADSHEET_DIR;
 
-/** An `.xlsx`, `.csv`, `.json`, `.jsonl` or `.ndjson` file under `artifacts/` a call's `export` may write: never a JSON
+/** An `.xlsx`, `.ods`, `.csv`, `.json`, `.jsonl` or `.ndjson` file under `artifacts/` a call's `export` may write: never a JSON
  *  one in `artifacts/spreadsheets/`, so no export can write over a saved workbook's `.json`. */
 export const isArtifactsExportPath = (value: string): boolean =>
   isArtifactsFileOf(value, EXPORT_FILE) && !(JSON_FILE.test(value) && isInSpreadsheetsFolder(value));
