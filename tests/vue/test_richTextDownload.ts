@@ -1,0 +1,145 @@
+// The Download's rich text, read back by openpyxl 3.1.5 (rich_text=True): each run's text and whole font. The file
+// is the Download of SHEETS, committed with what openpyxl read of it
+// (regenerate: uv run tests/tools/generate_rich_text_reference.py), and opened again here.
+
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, writeFileSync } from "node:fs";
+import * as XLSX from "xlsx";
+import "agentcalc/internal/functions/index";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
+import { isRecord } from "agentcalc/internal/guards";
+import { xlsxBytes, needsPatch } from "../../src/vue/excelDownload.js";
+import { readCellRuns, runParts, type CellRun } from "../../src/core/cellRuns.js";
+import { readCellStyle, type CellStyle } from "../../src/core/cellStyle.js";
+import { colourHex, readColour } from "../../src/core/styleColour.js";
+import { zipParts } from "../../src/core/zipParts.js";
+import { openedWorkbook } from "../../src/core/xlsxImport.js";
+import { bytesFiles } from "../core/xlsxBooks.js";
+import type { SpreadsheetSheet } from "../../src/core/types.js";
+
+interface ReadFont {
+  bold: boolean | null;
+  italic: boolean | null;
+  underline: string | null;
+  strike: boolean | null;
+  size: number | null;
+  name: string | null;
+  color: string | null;
+}
+
+interface ReadRun {
+  text: string;
+  font: ReadFont | null;
+}
+
+const fixture = new URL("fixtures/rich-text-download/", import.meta.url);
+const BOOK = new URL("download.xlsx", fixture);
+const OPTIONS = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false };
+const DOWNLOAD_FACE = { name: "Calibri", size: 12 };
+// The Download's default text colour, the theme's dark text.
+const THEME_TEXT = "theme:1";
+
+const SHEETS: SpreadsheetSheet[] = [
+  {
+    name: "Runs",
+    data: [
+      [
+        {
+          v: "Note: check Q3",
+          runs: [
+            { t: "Note: ", s: { bold: true } },
+            { t: "check Q3", s: { color: "red" } },
+          ],
+        },
+      ],
+      [
+        {
+          v: "big & <small>",
+          s: { font: "Georgia", underline: "single", bold: true },
+          runs: [{ t: "big" }, { t: " & <small>", s: { size: 8, underline: "none", bold: false } }],
+        },
+      ],
+      [
+        {
+          v: "line\none  two",
+          runs: [
+            { t: "line\n", s: { italic: true, strike: true } },
+            { t: "one  two", s: { font: "Arial", underline: "double", color: "#1f4e79" } },
+          ],
+        },
+      ],
+      [{ v: '="007"', runs: [{ t: "0", s: { size: 20 } }, { t: "07" }] }],
+    ],
+  },
+];
+
+const isReadBook = (raw: unknown): raw is { cells: { cell: string; runs: ReadRun[] }[] } => isRecord(raw) && Array.isArray(raw["cells"]);
+
+/** What openpyxl should read of a run written over a cell in `style`: no font for a run in the cell's own. */
+function expectedRun(run: CellRun, style: CellStyle | null): ReadRun {
+  if (run.s === undefined) return { text: run.t, font: null };
+  const font: CellStyle = { ...runParts(style), ...run.s };
+  const underline = font.underline === "none" ? undefined : font.underline;
+  return {
+    text: run.t,
+    font: {
+      bold: font.bold === true,
+      italic: font.italic === true,
+      underline: underline ?? null,
+      strike: font.strike === true ? true : null,
+      size: font.size ?? DOWNLOAD_FACE.size,
+      name: font.font ?? DOWNLOAD_FACE.name,
+      color: font.color === undefined ? THEME_TEXT : `FF${colourHex(font.color).slice(1).toUpperCase()}`,
+    },
+  };
+}
+
+/** `run` with its colour as the RGB an .xlsx holds. */
+function withRgb(run: CellRun): CellRun {
+  const rgb = run.s?.color === undefined ? null : readColour(colourHex(run.s.color));
+  return rgb === null ? run : { ...run, s: { ...run.s, color: rgb } };
+}
+
+const download = xlsxBytes(SHEETS, OPTIONS);
+if (process.env["WRITE_RICH_TEXT_DOWNLOAD"] === "1") writeFileSync(BOOK, download);
+
+const partsOf = (bytes: Uint8Array) => zipParts(XLSX.CFB.read(bytes, { type: "array" }));
+const storedCells = (SHEETS[0]?.data ?? []).map((row) => row[0]);
+
+describe("the Download's rich text, read back by openpyxl", () => {
+  it("is the file the Download writes now", () => {
+    const part = "xl/worksheets/sheet1.xml";
+    assert.equal(partsOf(new Uint8Array(readFileSync(BOOK))).partText(part), partsOf(download).partText(part));
+  });
+
+  it("writes each run's text, and the cell's font with the run's parts over it for a run that sets any", () => {
+    const parsed: unknown = JSON.parse(readFileSync(new URL("openpyxl_download.json", fixture), "utf8"));
+    const cells = isReadBook(parsed) ? parsed.cells : [];
+    assert.equal(cells.length, storedCells.length);
+    cells.forEach(({ cell, runs }, row) => {
+      const stored = storedCells[row];
+      const style = readCellStyle(isRecord(stored) ? stored["s"] : undefined).style;
+      const expected = (readCellRuns(stored).runs ?? []).map((run) => expectedRun(run, style));
+      assert.deepEqual(
+        runs.map(({ text, font }) => ({ text, font: font === null ? null : { ...font, vertAlign: undefined } })),
+        expected.map(({ text, font }) => ({ text, font: font === null ? null : { ...font, vertAlign: undefined } })),
+        cell,
+      );
+    });
+  });
+
+  it("opens again with the same runs, a named colour as its RGB", async () => {
+    const book = await openedWorkbook({ file: "artifacts/runs.xlsx" }, bytesFiles({ "runs.xlsx": download }));
+    const opened = (book.sheets[0]?.data ?? []).map((row) => readCellRuns(row[0]).runs);
+    assert.deepEqual(
+      opened,
+      storedCells.map((cell) => readCellRuns(cell).runs?.map(withRgb) ?? null),
+    );
+  });
+
+  it("patches the package only when a sheet has rich text to write", () => {
+    assert.equal(needsPatch(SHEETS, OPTIONS), true);
+    assert.equal(needsPatch([{ name: "S", data: [[{ v: "plain", runs: [{ t: "other" }] }]] }], OPTIONS), false);
+  });
+});

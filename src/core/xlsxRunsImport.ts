@@ -1,0 +1,133 @@
+// An opened .xlsx's rich text: each text cell whose string is written as runs (ECMA-376 §18.4: a shared string `<si>`
+// or an inline string `<is>`, each `<r>` with its `<rPr>` font and `<t>` text), as the runs of that cell here. A run's
+// font is read as a cell format's font is, then as the parts it sets over the cell's style (xlsxRunStyle.ts). Phonetic
+// runs (`<rPh>`) are not read. Pure: the package's parts in.
+
+import { parseSingleCellRef } from "agentcalc/internal/formulaRefs";
+import { isRecord } from "agentcalc/internal/guards";
+import { joinedText, runsFit, type CellRun } from "./cellRuns";
+import type { SpreadsheetSheet, StorableCell } from "./types";
+import type { CellStyle } from "./cellStyle";
+import { attributesOf, decodedXml, partName } from "./xlsxDataTableImport";
+import { fontOf, type Font } from "./xlsxFontImport";
+import { runStyleOver } from "./xlsxRunStyle";
+import type { ImportedFormat, StyleLoss } from "./xlsxStyleImport";
+import { decodedCharacters } from "./xmlCodedCharacters";
+import { elementsOf, firstElementOf } from "./xmlElements";
+
+/** A run as the file writes it: its font's markup (null for none) and its text. */
+export interface WrittenRun {
+  font: string | null;
+  text: string;
+}
+
+/** A cell's runs as placed on its sheet. */
+export interface PlacedRuns {
+  row: number;
+  col: number;
+  runs: CellRun[];
+}
+
+const CELL_DEFAULT_FORMAT = "0";
+
+/** A `<t>`'s text: XML's references read, then OOXML's `_xHHHH_` characters. */
+const textOf = (content: string | undefined): string => decodedCharacters(decodedXml(content ?? ""));
+
+/** A string item's (`<si>`, `<is>`) runs, or null for a plain string. */
+export function writtenRuns(item: string): WrittenRun[] | null {
+  const runs = elementsOf(item, "r").map(({ content }) => ({
+    font: firstElementOf(content, "rPr")?.content ?? null,
+    text: textOf(firstElementOf(content, "t")?.content),
+  }));
+  return runs.length === 0 ? null : runs;
+}
+
+/** The shared strings part the workbook's relationships name, or null for none. */
+export function sharedStringsPart(relationshipsXml: string): string | null {
+  const found = elementsOf(relationshipsXml, "Relationship")
+    .map(({ attributes }) => attributesOf(attributes))
+    .find((relationship) => (relationship.get("Type") ?? "").endsWith("/sharedStrings"));
+  const target = found?.get("Target");
+  return target === undefined ? null : partName(target);
+}
+
+// A run's opening tag, under any namespace prefix: a part without one holds no rich text, and is not read further.
+const RUN_TAG = /<(?:[^\s<>/:"'=!?]+:)?r[\s/>]/;
+
+/** Whether a part writes any run of rich text. */
+export const writesRuns = (xml: string): boolean => RUN_TAG.test(xml);
+
+/** Each shared string's runs, by index; null for a plain one. */
+export const sharedRuns = (sharedStringsXml: string): (WrittenRun[] | null)[] =>
+  writesRuns(sharedStringsXml) ? elementsOf(sharedStringsXml, "si").map(({ content }) => writtenRuns(content)) : [];
+
+/** A written cell's runs: its inline string's, or its shared string's by index. */
+function cellRunsWritten(attributes: ReadonlyMap<string, string>, content: string, shared: readonly (WrittenRun[] | null)[]): WrittenRun[] | null {
+  const type = attributes.get("t");
+  if (type === "inlineStr") return writtenRuns(firstElementOf(content, "is")?.content ?? "");
+  if (type !== "s") return null;
+  const index = Number(firstElementOf(content, "v")?.content.trim());
+  return Number.isSafeInteger(index) ? (shared[index] ?? null) : null;
+}
+
+/** Written runs as runs here, each font read over the cell's style, with what the fonts set that is not kept. */
+export function runsOver(written: readonly WrittenRun[], style: CellStyle | null, plain: Font | undefined): { runs: CellRun[]; lost: StyleLoss[] } {
+  const read = written.map(({ font, text }) => (font === null ? { run: { t: text }, lost: [] } : runOf(text, runStyleOver(fontOf(font), style, plain))));
+  return { runs: read.map(({ run }) => run), lost: [...new Set(read.flatMap(({ lost }) => lost))] };
+}
+
+/** A run with its text and the parts its font sets; no style when it sets none. */
+function runOf(text: string, over: ReturnType<typeof runStyleOver>): { run: CellRun; lost: StyleLoss[] } {
+  return { run: Object.keys(over.style).length === 0 ? { t: text } : { t: text, s: over.style }, lost: over.lost };
+}
+
+/** Each cell of a worksheet (`plainXmlMarkup`) written as runs, with its runs here, and what their fonts set that is not kept. */
+export function sheetRuns(
+  markup: string,
+  shared: readonly (WrittenRun[] | null)[],
+  formats: readonly ImportedFormat[],
+  plain: Font | undefined,
+): { cells: PlacedRuns[]; lost: StyleLoss[] } {
+  const lost = new Set<StyleLoss>();
+  const cells = elementsOf(markup, "c").flatMap(({ attributes: tag, content }): PlacedRuns[] => {
+    const attributes = attributesOf(tag);
+    const place = parseSingleCellRef(attributes.get("r") ?? "");
+    const written = place === null ? null : cellRunsWritten(attributes, content, shared);
+    if (place === null || written === null) return [];
+    const read = runsOver(written, formats[Number(attributes.get("s") ?? CELL_DEFAULT_FORMAT)]?.style ?? null, plain);
+    read.lost.forEach((part) => lost.add(part));
+    return [{ row: place.row, col: place.col, runs: read.runs }];
+  });
+  return { cells, lost: [...lost] };
+}
+
+/** `data` with each placed cell's runs on it, where the cell holds the text they join to. */
+export function withRuns(data: SpreadsheetSheet["data"], cells: readonly PlacedRuns[]): StorableCell[][] {
+  const byPlace = new Map(cells.map(({ row, col, runs }) => [`${row}:${col}`, runs]));
+  return data.map((row, rowIndex) =>
+    row.map((cell, col) => {
+      const runs = byPlace.get(`${rowIndex}:${col}`);
+      return runs !== undefined && isRecord(cell) && runsFit(cell["v"], joinedText(runs)) ? { ...cell, runs } : cell;
+    }),
+  );
+}
+
+/** The workbook's default font, the first of its styles part's fonts, which every cell's text takes unless its format names another. */
+export function defaultFont(stylesMarkup: string): Font | undefined {
+  const first = firstElementOf(firstElementOf(stylesMarkup, "fonts")?.content ?? "", "font");
+  return first === undefined ? undefined : fontOf(first.content);
+}
+
+/** What a workbook's rich text is read against: its shared strings' runs, its cell formats and its default font. */
+export interface RunSources {
+  shared: readonly (WrittenRun[] | null)[];
+  formats: readonly ImportedFormat[];
+  plain: Font | undefined;
+}
+
+/** `sheet` with the runs of its worksheet's (`sheetXml`) rich text cells, and what their fonts set that is not kept. */
+export function withSheetRuns(sheet: SpreadsheetSheet, sheetXml: string, sources: RunSources): { sheet: SpreadsheetSheet; lost: StyleLoss[] } {
+  if (sources.shared.every((runs) => runs === null) && !writesRuns(sheetXml)) return { sheet, lost: [] };
+  const { cells, lost } = sheetRuns(sheetXml, sources.shared, sources.formats, sources.plain);
+  return { sheet: cells.length === 0 ? sheet : { ...sheet, data: withRuns(sheet.data, cells) }, lost };
+}

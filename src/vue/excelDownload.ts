@@ -12,6 +12,7 @@ import { writtenNames } from "./xlsxNames";
 import { readCellStyle, type CellStyle } from "../core/cellStyle";
 import { isRecord } from "agentcalc/internal/guards";
 import { withCellStylesXml, type SheetStyles } from "./xlsxStyles";
+import { sheetRunsXml, withRunsXml } from "./xlsxRuns";
 import { rewrittenPackage } from "./xlsxPackage";
 import { withMerges } from "./worksheetMerges";
 import { readConditionalFormats, type ConditionalFormat } from "../core/conditionalFormat";
@@ -261,6 +262,7 @@ export function xlsxBytes(sheets: SpreadsheetSheet[], kept: DownloadOptions): Ui
   return rewrittenPackage(bytes, (read) =>
     chainedPatches(read, [
       (current) => stylePatch(current, styles, sheets.map(rulesOf), { tables, filters, layouts, scenarios }),
+      (current) => runsPatch(current, sheets.map(runsOf)),
       (current) => tablePartsPatch(current, parts),
       (current) => iterationPatch(current, iteration),
       (current) => slicerPartsPatch(current, slicers, tableNames),
@@ -294,6 +296,17 @@ function sheetSlicers(sheets: SpreadsheetSheet[], tables: readonly (readonly Tab
       columnName: table.columns[col - table.firstCol] ?? "",
     }));
     return { sheetIndex, anchorCol: Math.max(0, ...sheetTables.map(lastColOf)) + 1 + SLICER_GAP_COLUMNS, slicers };
+  });
+}
+
+/** A sheet's rich text cells, by A1 address, as inline strings (xlsxRuns.ts). */
+const runsOf = (sheet: SpreadsheetSheet): ReadonlyMap<string, string> => sheetRunsXml(normalizeData(sheet.data));
+
+/** Each sheet part holding rich text cells, read through `read`, with those cells written as inline strings. */
+function runsPatch(read: (path: string) => string | null, runs: readonly ReadonlyMap<string, string>[]): [string, string][] {
+  return runs.flatMap((cells, index): [string, string][] => {
+    const sheetXml = cells.size === 0 ? null : read(sheetPath(index));
+    return sheetXml === null ? [] : [[sheetPath(index), withRunsXml(sheetXml, cells)]];
   });
 }
 
@@ -374,7 +387,7 @@ export function saveBytes(bytes: Uint8Array, filename: string, type = XLSX_TYPE)
   setTimeout(() => URL.revokeObjectURL(url));
 }
 
-/** Whether a sheet has what SheetJS cannot write: cell styles, conditional formats, data tables, scenarios, frozen panes, a default row or tables. */
+/** Whether a sheet has what SheetJS cannot write: cell styles, rich text, conditional formats, data tables, scenarios, frozen panes, a default row or tables. */
 const needsMarkupPatch = (sheets: SpreadsheetSheet[]): boolean =>
   sheets.some((sheet) => {
     const { formats, validations } = rulesOf(sheet);
@@ -383,6 +396,7 @@ const needsMarkupPatch = (sheets: SpreadsheetSheet[]): boolean =>
     );
   }) ||
   drawnTables(sheets).some((tables) => tables.length > 0) ||
+  sheets.some((sheet) => runsOf(sheet).size > 0) ||
   tableSetOf(engineSheetsOf(sheets)).tables.size > 0;
 
 /** Whether the package has parts SheetJS does not write alone: styles, conditional formats, unlocked cells, data tables, frozen panes, a filter's columns or pivot tables. */

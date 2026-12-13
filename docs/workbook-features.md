@@ -40,7 +40,7 @@ A cell takes an optional `s` beside `v` and `f`, saved with the workbook, drawn 
 - `border`: `thin`, `medium`, `thick` or `double` for all four sides, or an object giving one per side: `{"top": "thin", "bottom": "double"}`.
 - `font`: a face name, such as `"Arial"` or `"MS Pゴシック"`: letters, digits, spaces, `-`, `_` and `.`, up to Excel's 31 characters. A face the browser lacks is drawn in the card's own sans-serif face; the style keeps the name, and the download writes it.
 - `size`: points, 1 to 409 as in Excel; fractions such as `10.5` too.
-- `underline`: `single` or `double`. `strike`: `true` for strike-through.
+- `underline`: `single`, `double`, or `none` (which a run of rich text uses to take off its cell's). `strike`: `true` for strike-through.
 - `indent`: whole levels, 0 to 250, each the width of a character, from the left, or from the right for right-aligned text.
 - `rotate`: the text's rotation as Excel stores it (ECMA-376 `textRotation`): 1 to 90 degrees counter-clockwise, 91 to 180 clockwise by the value less 90, or 255 for text stacked one character above the next. The card draws stacked text and quarter turns as vertical text, which the row grows to fit; another angle turns the text without growing the row.
 
@@ -49,6 +49,25 @@ A cell takes an optional `s` beside `v` and `f`, saved with the workbook, drawn 
 ```
 
 A part that cannot be read (a colour name outside the list, an unknown key) is left out, the rest of the style is drawn, and the reply to the tool call names it. A value the reply quotes back, here or in any other note or error, keeps its first characters, never splitting one, and ends `… [N more characters]` when cut, so a long value cannot make the reply long. A cell's number format colour (`#,##0;[Red]-#,##0`, `[Blue]`, `[Color10]`) draws its value in the colour of the section it is shown with, over the style's text colour, as in Excel; text takes the colour of the format's text section. On the dark theme black, red and blue text on the card's own background is drawn lighter to stay readable; on a fill, colours are drawn as written, and a fill with no text colour gets black or white text, whichever reads on it. Editing a cell's value on the card keeps its style.
+
+### Rich text
+
+A text cell can hold runs of differently styled text, as Excel's and Google Sheets' rich text does: `runs` beside `v`, each run its text `t` and the font parts `s` it sets (`bold`, `italic`, `underline`, `strike`, `color`, `font`, `size`):
+
+```json
+{
+  "v": "Note: check Q3",
+  "runs": [
+    { "t": "Note: ", "s": { "bold": true } },
+    { "t": "check Q3", "s": { "color": "red" } }
+  ]
+}
+```
+
+- `v` keeps the whole text, so formulas, search, sorting and CSV read it as plain text, as in Excel.
+- A run's parts are laid over the cell's style `s`, as Google Sheets' text format runs are: a part the run leaves out is the cell's, and `"bold": false` or `"underline": "none"` takes the cell's off for that run. A run without `s` is in the cell's own font.
+- The runs are drawn only while their texts join to the cell's text: `v` itself, or, for a text that would read as a number, date or formula, the `="…"` formula it is kept as. Typing over the cell on the card replaces its runs with the plain text typed, as in Excel; runs that no longer join to the text are not drawn, and the reply names them.
+- A run part that cannot be read, or a key that is no font part, is left out and named, as for `s`.
 
 ## Merged cells
 

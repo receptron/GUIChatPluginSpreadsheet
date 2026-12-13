@@ -21,7 +21,7 @@ export interface Font {
 
 const ELEMENT = /<([A-Za-z][\w.:-]*)([^>]*)>/g;
 // The parts of a font a style here keeps or that only choose its face; any other part changes how its text is drawn.
-const FONT_READ = new Set(["font", "b", "i", "u", "strike", "color", "name", "sz", "family", "scheme", "charset"]);
+const FONT_READ = new Set(["font", "rPr", "b", "i", "u", "strike", "color", "name", "rFont", "sz", "family", "scheme", "charset"]);
 // The values that turn a font part off (`<u val="none"/>`, `<strike val="0"/>`, `<vertAlign val="baseline"/>`).
 const OFF_VALUES = new Set(["0", "false", "none", "baseline"]);
 // An underline written without `val` is a single one.
@@ -52,9 +52,10 @@ function setsOtherFontPart(font: string): boolean {
   });
 }
 
-/** A font's face and size as written, and as a style here keeps them. */
+/** A font's face and size as written, and as a style here keeps them; a run of rich text names its face with `rFont`. */
 function faceOf(font: string): Pick<Font, "face" | "kept"> {
-  const [name, size] = [firstTag(font, "name")?.get("val")?.trim(), firstTag(font, "sz")?.get("val")?.trim()];
+  const name = (firstTag(font, "name") ?? firstTag(font, "rFont"))?.get("val")?.trim();
+  const size = firstTag(font, "sz")?.get("val")?.trim();
   const [keptName, keptSize] = [readFontName(name), readFontSize(Number(size))];
   return {
     face: { ...(name === undefined ? {} : { name: name.toLowerCase() }), ...(size === undefined ? {} : { size: String(Number(size)) }) },

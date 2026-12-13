@@ -5,6 +5,7 @@ import { indexToColumn } from "agentcalc/internal/parser";
 import { isRecord } from "agentcalc/internal/guards";
 import { ERROR_SAMPLES } from "./listedFew";
 import { readCellStyle } from "./cellStyle";
+import { readCellRuns } from "./cellRuns";
 import { cutText } from "./cutText";
 import type { SpreadsheetSheet } from "./types";
 
@@ -15,9 +16,11 @@ export interface StyleProblems {
 }
 
 const problemsAt = (sheet: string, row: number, col: number, cell: unknown): string[] =>
-  isRecord(cell) ? readCellStyle(cell["s"]).problems.map((problem) => `${cutText(sheet)}!${indexToColumn(col)}${row + 1}: ${problem}`) : [];
+  isRecord(cell)
+    ? [...readCellStyle(cell["s"]).problems, ...readCellRuns(cell).problems].map((problem) => `${cutText(sheet)}!${indexToColumn(col)}${row + 1}: ${problem}`)
+    : [];
 
-/** Every unreadable part of a cell style in the workbook, sheet by sheet in reading order. */
+/** Every unreadable part of a cell style or its rich text in the workbook, sheet by sheet in reading order. */
 export function styleProblems(sheets: SpreadsheetSheet[]): StyleProblems {
   const found = sheets.flatMap((sheet) =>
     Array.from(sheet.data, (row, rowIndex) =>
@@ -36,5 +39,5 @@ export function sampleList({ count, samples }: StyleProblems): string {
 /** The reply's sentence about them, or "" when there are none. */
 export function styleProblemsNote(found: StyleProblems): string {
   if (found.count === 0) return "";
-  return ` ${found.count} cell style part(s) could not be read and are not drawn (a colour is #RRGGBB, #RGB or black, white, red, green, blue, yellow, cyan, magenta): ${sampleList(found)}.`;
+  return ` ${found.count} cell style or rich text part(s) could not be read and are not drawn (a colour is #RRGGBB, #RGB or black, white, red, green, blue, yellow, cyan, magenta): ${sampleList(found)}.`;
 }

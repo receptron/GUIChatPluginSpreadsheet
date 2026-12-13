@@ -1,0 +1,125 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { defaultFont, runsOver, sharedRuns, sharedStringsPart, sheetRuns, withRuns, writesRuns, writtenRuns } from "../../src/core/xlsxRunsImport.js";
+import { runStyleOver } from "../../src/core/xlsxRunStyle.js";
+import { fontOf } from "../../src/core/xlsxFontImport.js";
+import type { ImportedFormat } from "../../src/core/xlsxStyleImport.js";
+
+const PLAIN = fontOf('<sz val="11"/><color theme="1"/><name val="Calibri"/><family val="2"/><scheme val="minor"/>');
+const runFont = (parts: string): ReturnType<typeof fontOf> => fontOf(`${parts}<rFont val="Calibri"/><family val="2"/><scheme val="minor"/>`);
+
+describe("writtenRuns", () => {
+  it("reads each run's font markup and text, references and _xHHHH_ characters decoded", () => {
+    assert.deepEqual(writtenRuns('<r><t>Ho</t></r><r><rPr><b/></rPr><t xml:space="preserve">la &amp; &lt;b&gt;_x000a_&#233;</t></r>'), [
+      { font: null, text: "Ho" },
+      { font: "<b/>", text: "la & <b>\né" },
+    ]);
+  });
+
+  it("gives null for a plain string, and leaves phonetic runs out", () => {
+    assert.equal(writtenRuns("<t>plain</t>"), null);
+    assert.equal(writtenRuns(""), null);
+    assert.deepEqual(writtenRuns('<r><t>漢字</t></r><rPh sb="0" eb="2"><t>かんじ</t></rPh>'), [{ font: null, text: "漢字" }]);
+    assert.deepEqual(writtenRuns("<r><rPr><i/></rPr></r>"), [{ font: "<i/>", text: "" }]);
+  });
+});
+
+describe("sharedStringsPart and sharedRuns", () => {
+  it("finds the part the relationships name, or none", () => {
+    const rels =
+      '<Relationships><Relationship Id="rId1" Type="http://x/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://x/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>';
+    assert.equal(sharedStringsPart(rels), "xl/sharedStrings.xml");
+    assert.equal(sharedStringsPart("<Relationships/>"), null);
+    assert.equal(sharedStringsPart(""), null);
+  });
+
+  it("reads each shared string's runs by index, and nothing from a part without runs", () => {
+    assert.deepEqual(sharedRuns("<sst><si><t>a</t></si><si><r><t>b</t></r></si></sst>"), [null, [{ font: null, text: "b" }]]);
+    assert.deepEqual(sharedRuns("<sst><si><t>a</t></si><si><t>row</t></si></sst>"), []);
+    assert.equal(writesRuns('<row r="1"><c r="A1"/></row>'), false);
+    assert.equal(writesRuns("<x:r>"), true);
+  });
+});
+
+describe("runStyleOver", () => {
+  it("sets the parts a run's font differs from its cell's in, each on or off", () => {
+    assert.deepEqual(runStyleOver(runFont('<b/><sz val="11"/><color theme="1"/>'), null, PLAIN), { style: { bold: true }, lost: [] });
+    assert.deepEqual(runStyleOver(runFont('<sz val="11"/><color theme="1"/>'), { bold: true, underline: "single", strike: true }, PLAIN), {
+      style: { bold: false, strike: false, underline: "none" },
+      lost: [],
+    });
+    assert.deepEqual(runStyleOver(runFont('<i/><u val="double"/><sz val="16"/><color rgb="FFFF0000"/>'), null, PLAIN), {
+      style: { italic: true, underline: "double", color: "#ff0000", size: 16 },
+      lost: [],
+    });
+  });
+
+  it("reads a face against the cell's, or the default font's", () => {
+    const georgia = fontOf('<sz val="11"/><rFont val="Georgia"/>');
+    assert.deepEqual(runStyleOver(georgia, null, PLAIN).style, { font: "Georgia" });
+    assert.deepEqual(runStyleOver(georgia, { font: "georgia" }, PLAIN).style, {});
+    assert.deepEqual(runStyleOver(runFont('<sz val="11"/>'), { font: "Arial", size: 9 }, PLAIN).style, { font: "Calibri", size: 11 });
+  });
+
+  it("draws an automatic colour over a coloured cell in black, and keeps the cell's colour for a theme one", () => {
+    assert.deepEqual(runStyleOver(runFont('<sz val="11"/>'), { color: "#00ff00" }, PLAIN).style, { color: "black" });
+    assert.deepEqual(runStyleOver(runFont('<sz val="11"/><color rgb="FF00FF00"/>'), { color: "#00ff00" }, PLAIN).style, {});
+    assert.deepEqual(runStyleOver(runFont('<sz val="11"/><color theme="4"/>'), null, PLAIN), { style: {}, lost: ["colour"] });
+  });
+
+  it("names a part a style cannot hold as not kept", () => {
+    assert.deepEqual(runStyleOver(runFont('<sz val="11"/><vertAlign val="superscript"/>'), null, PLAIN), { style: {}, lost: ["font"] });
+    assert.deepEqual(runStyleOver(fontOf('<sz val="11"/><rFont val="Bad;Name"/>'), null, PLAIN), { style: {}, lost: ["font"] });
+    assert.deepEqual(runStyleOver(runFont('<sz val="500"/>'), null, PLAIN), { style: {}, lost: ["font"] });
+    assert.deepEqual(runStyleOver(runFont('<sz val="11"/><vertAlign val="baseline"/>'), null, PLAIN), { style: {}, lost: [] });
+    assert.deepEqual(runStyleOver(runFont('<sz val="11"/>'), null, undefined).style, { font: "Calibri", size: 11 });
+  });
+});
+
+describe("sheetRuns, runsOver and withRuns", () => {
+  const formats: ImportedFormat[] = [
+    { style: null, lost: [] },
+    { style: { bold: true }, lost: [] },
+  ];
+  const shared = sharedRuns('<sst><si><t>plain</t></si><si><r><t>a</t></r><r><rPr><b/><sz val="11"/></rPr><t>b</t></r></si></sst>');
+
+  it("reads shared and inline strings' runs, each over its cell's format", () => {
+    const markup =
+      '<sheetData><row r="1"><c r="A1" t="s"><v>1</v></c><c r="B1" t="s"><v>0</v></c><c r="C1" s="1" t="inlineStr"><is><r><rPr><sz val="11"/></rPr><t>x</t></r></is></c><c r="D1"><v>2</v></c></row></sheetData>';
+    assert.deepEqual(sheetRuns(markup, shared, formats, PLAIN), {
+      cells: [
+        { row: 0, col: 0, runs: [{ t: "a" }, { t: "b", s: { bold: true } }] },
+        { row: 0, col: 2, runs: [{ t: "x", s: { bold: false } }] },
+      ],
+      lost: [],
+    });
+  });
+
+  it("skips a cell without a place, a shared index past the list, and one that is no string", () => {
+    const markup =
+      '<c t="s"><v>1</v></c><c r="A2" t="s"><v>9</v></c><c r="A3" t="s"><v>x</v></c><c r="A4" t="str"><v>a</v></c><c r="?" t="inlineStr"><is><r><t>a</t></r></is></c>';
+    assert.deepEqual(sheetRuns(markup, shared, formats, PLAIN), { cells: [], lost: [] });
+    assert.deepEqual(runsOver([], null, PLAIN), { runs: [], lost: [] });
+  });
+
+  it("puts runs on the cells that hold their text, and leaves others", () => {
+    const data = [[{ v: "ab" }, { v: "other" }, "ab", null], [{ v: '="12"' }]];
+    const placed = [
+      { row: 0, col: 0, runs: [{ t: "a" }, { t: "b" }] },
+      { row: 0, col: 1, runs: [{ t: "x" }] },
+      { row: 0, col: 2, runs: [{ t: "ab" }] },
+      { row: 0, col: 3, runs: [{ t: "" }] },
+      { row: 1, col: 0, runs: [{ t: "12" }] },
+      { row: 5, col: 0, runs: [{ t: "z" }] },
+    ];
+    assert.deepEqual(withRuns(data, placed), [
+      [{ v: "ab", runs: [{ t: "a" }, { t: "b" }] }, { v: "other" }, "ab", null],
+      [{ v: '="12"', runs: [{ t: "12" }] }],
+    ]);
+  });
+
+  it("reads the default font, or none without a font list", () => {
+    assert.equal(defaultFont('<styleSheet><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts></styleSheet>')?.face.name, "calibri");
+    assert.equal(defaultFont("<styleSheet/>"), undefined);
+  });
+});

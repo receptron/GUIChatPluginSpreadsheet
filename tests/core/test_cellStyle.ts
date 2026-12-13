@@ -194,7 +194,7 @@ describe("styleProblems", () => {
     ];
     const found = styleProblems([{ name: "S", data }]);
     assert.deepEqual(found, { count: 2, samples: ['S!A1: color "teal" cannot be read', 'S!B2: the style "bold" is not an object'] });
-    assert.match(styleProblemsNote(found), /2 cell style part\(s\) could not be read/);
+    assert.match(styleProblemsNote(found), /2 cell style or rich text part\(s\) could not be read/);
     const many = styleProblems([{ name: "S", data: [Array.from({ length: 8 }, () => ({ v: 1, s: { fill: "x" } }))] }]);
     assert.match(styleProblemsNote(many), /and 3 more\.$/);
   });

@@ -1,0 +1,116 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import * as XLSX from "xlsx";
+import { cellRuns, hasRuns, htmlText, withRunText } from "../../src/vue/runCells.js";
+import { runCss } from "../../src/vue/cellStyleCss.js";
+import { cellStyles } from "../../src/vue/styledCells.js";
+import { inlineStringXml, sheetRunsXml, withRunsXml } from "../../src/vue/xlsxRuns.js";
+import { TABLE_ID, withHeadings } from "../../src/vue/sheetHeadings.js";
+
+const NOTE = {
+  v: 'Note: <check> & "Q3"',
+  runs: [
+    { t: "Note: ", s: { bold: true } },
+    { t: '<check> & "Q3"', s: { color: "red", font: "Georgia" } },
+  ],
+};
+
+/** A table rendered as the card renders it, from cell values. */
+const tableOf = (rows: unknown[][]): string => withHeadings(XLSX.utils.sheet_to_html(XLSX.utils.aoa_to_sheet(rows), { id: TABLE_ID, editable: false }));
+
+describe("htmlText", () => {
+  it("escapes as SheetJS's sheet_to_html does", () => {
+    const text = "a & <b>\nc'\" d  e";
+    assert.equal(htmlText(text), "a &amp; &lt;b&gt;<br/>c&apos;&quot; d  e");
+    assert.ok(tableOf([[text]]).includes(`>${htmlText(text)}</td>`));
+    assert.equal(htmlText(""), "");
+  });
+});
+
+describe("runCss", () => {
+  it("sets each font part a run gives, on or off, over the cell's", () => {
+    assert.equal(runCss({ bold: true }, null), "font-weight:700");
+    assert.equal(runCss({ bold: false, italic: false }, { bold: true, italic: true }), "font-weight:400;font-style:normal");
+    assert.equal(
+      runCss({ color: "red", font: "Georgia", size: 9 }, null),
+      "color:var(--ss-colour-red);font-family:'Georgia',ui-sans-serif,system-ui,sans-serif;font-size:9pt",
+    );
+    assert.equal(runCss({ color: "red" }, { fill: "#000000" }), "color:#ff0000");
+  });
+
+  it("draws the lines the run and its cell give together, which the cell itself leaves to its runs", () => {
+    assert.equal(runCss({}, { underline: "single" }), "text-decoration-line:underline");
+    assert.equal(runCss({ underline: "none", strike: true }, { underline: "double" }), "text-decoration-line:line-through");
+    assert.equal(runCss({ underline: "double" }, null), "text-decoration-line:underline;text-decoration-style:double");
+    assert.equal(runCss({}, null), "");
+    const styles = cellStyles({
+      stored: [
+        [
+          { ...NOTE, s: { underline: "single", bold: true } },
+          { v: "x", s: { underline: "single" } },
+        ],
+      ],
+      values: [],
+      spills: [],
+    });
+    assert.equal(styles.get(`${TABLE_ID}-A1`), "font-weight:700");
+    assert.equal(styles.get(`${TABLE_ID}-B1`), "text-decoration-line:underline");
+  });
+});
+
+describe("cellRuns and withRunText", () => {
+  it("draws a rich text cell as one span per run", () => {
+    const html = withRunText(tableOf([[NOTE.v, "plain"]]), cellRuns([[NOTE, { v: "plain" }]]));
+    assert.ok(
+      html.includes(
+        `<span style="font-weight:700">Note: </span><span style="color:var(--ss-colour-red);font-family:'Georgia',ui-sans-serif,system-ui,sans-serif">&lt;check&gt; &amp; &quot;Q3&quot;</span></td>`,
+      ),
+    );
+    assert.ok(html.includes(">plain</td>"));
+    assert.equal(hasRuns(NOTE), true);
+  });
+
+  it("draws a run in the cell's own font as a bare span", () => {
+    const cell = { v: "ab", runs: [{ t: "a" }, { t: "b", s: { italic: true } }] };
+    assert.ok(withRunText(tableOf([["ab"]]), cellRuns([[cell]])).includes('<span>a</span><span style="font-style:italic">b</span></td>'));
+  });
+
+  it("leaves a cell plain whose shown text is not its runs' text, and a sheet without runs as rendered", () => {
+    const html = tableOf([["Shown otherwise"]]);
+    assert.equal(withRunText(html, cellRuns([[{ v: "abc", runs: [{ t: "ab" }, { t: "c" }] }]])), html);
+    const typedOver = { v: "typed", runs: NOTE.runs };
+    assert.equal(withRunText(tableOf([["typed"]]), cellRuns([[typedOver]])), tableOf([["typed"]]));
+    assert.equal(hasRuns(typedOver), false);
+    assert.equal(withRunText(html, new Map()), html);
+    assert.equal(withRunText(tableOf([["x"]]), new Map([[`${TABLE_ID}-A1`, { text: "y", html: "<span>y</span>" }]])), tableOf([["x"]]));
+    assert.equal(cellRuns([[null, "x", 5, { v: "x" }]]).size, 0);
+  });
+});
+
+describe("the Download's inline strings", () => {
+  it("writes each run, with a whole font for one that sets parts, its text escaped and spaces kept", () => {
+    assert.equal(
+      inlineStringXml([{ t: "a & <b> " }, { t: "c", s: { italic: true } }], { bold: true, font: "Arial", fill: "red" }),
+      '<is><r><t xml:space="preserve">a &amp; &lt;b&gt; </t></r><r><rPr><b/><i/><sz val="12"/><color theme="1"/><rFont val="Arial"/></rPr><t xml:space="preserve">c</t></r></is>',
+    );
+    assert.equal(
+      inlineStringXml([{ t: "d", s: { underline: "none", color: "#1f4e79" } }], { underline: "single" }),
+      '<is><r><rPr><sz val="12"/><color rgb="FF1F4E79"/><rFont val="Calibri"/><family val="2"/><scheme val="minor"/></rPr><t xml:space="preserve">d</t></r></is>',
+    );
+  });
+
+  it("rewrites only the rich text cells, keeping their format", () => {
+    const runs = sheetRunsXml([
+      [{ v: "ab", runs: [{ t: "a" }, { t: "b" }] }, { v: "plain" }],
+      [null, { v: "x", runs: [{ t: "y" }] }],
+    ]);
+    assert.deepEqual([...runs.keys()], ["A1"]);
+    const sheetXml = '<sheetData><row r="1"><c r="A1" t="str" s="3"><v>ab</v></c><c r="B1" t="str"><v>plain</v></c></row></sheetData>';
+    assert.equal(
+      withRunsXml(sheetXml, runs),
+      '<sheetData><row r="1"><c r="A1" s="3" t="inlineStr"><is><r><t xml:space="preserve">a</t></r><r><t xml:space="preserve">b</t></r></is></c><c r="B1" t="str"><v>plain</v></c></row></sheetData>',
+    );
+    assert.equal(withRunsXml(sheetXml, new Map()), sheetXml);
+    assert.equal(sheetRunsXml([]).size, 0);
+  });
+});

@@ -39,7 +39,8 @@ const STYLE_INDEX = /\ss="(\d+)"/;
 const COUNT = /count="(\d+)"/;
 // SheetJS's own default font, which a styled font repeats where the style gives no face or size of its own.
 const DEFAULT_FONT_SIZE = 12;
-const DEFAULT_FONT_FACE = '<name val="Calibri"/><family val="2"/><scheme val="minor"/>';
+const DEFAULT_FACE_NAME = "Calibri";
+const DEFAULT_FACE_PARTS = '<family val="2"/><scheme val="minor"/>';
 const DEFAULT_FONT_COLOUR = '<color theme="1"/>';
 const VERTICAL: Readonly<Record<NonNullable<CellStyle["valign"]>, string>> = { top: "top", middle: "center", bottom: "bottom" };
 
@@ -63,16 +64,22 @@ function newTable(stylesXml: string): StyleTable {
 const setsFont = (style: CellStyle): boolean =>
   Boolean(style.bold || style.italic || style.color || style.font || style.size || style.underline || style.strike);
 
-// A face of its own drops `scheme`, which would have Excel draw the theme's face over the name.
-const faceXml = (font: string | undefined): string => (font === undefined ? DEFAULT_FONT_FACE : `<name val="${font}"/>`);
+/** Where a font names its face: `name` in a cell format's font, `rFont` in a run of rich text. */
+export type FaceTag = "name" | "rFont";
 
-/** A font in CT_Font's order: b, i, strike, u, sz, color, name. */
-function fontXml(style: CellStyle): string {
+// A face of its own drops `scheme`, which would have Excel draw the theme's face over the name.
+const faceXml = (font: string | undefined, tag: FaceTag): string =>
+  font === undefined ? `<${tag} val="${DEFAULT_FACE_NAME}"/>${DEFAULT_FACE_PARTS}` : `<${tag} val="${font}"/>`;
+
+/** A font's parts in CT_Font's (and CT_RPrElt's) order: b, i, strike, u, sz, color, then the face named by `tag`. */
+export function fontPartsXml(style: CellStyle, tag: FaceTag): string {
   const colour = style.color === undefined ? DEFAULT_FONT_COLOUR : `<color rgb="${argb(style.color)}"/>`;
-  const underline = style.underline === undefined ? "" : style.underline === "double" ? '<u val="double"/>' : "<u/>";
+  const underline = style.underline === "double" ? '<u val="double"/>' : style.underline === "single" ? "<u/>" : "";
   const marks = `${style.bold ? "<b/>" : ""}${style.italic ? "<i/>" : ""}${style.strike ? "<strike/>" : ""}${underline}`;
-  return `<font>${marks}<sz val="${style.size ?? DEFAULT_FONT_SIZE}"/>${colour}${faceXml(style.font)}</font>`;
+  return `${marks}<sz val="${style.size ?? DEFAULT_FONT_SIZE}"/>${colour}${faceXml(style.font, tag)}`;
 }
+
+const fontXml = (style: CellStyle): string => `<font>${fontPartsXml(style, "name")}</font>`;
 
 const fillXml = (fill: StyleColour): string =>
   `<fill><patternFill patternType="solid"><fgColor rgb="${argb(fill)}"/><bgColor indexed="64"/></patternFill></fill>`;

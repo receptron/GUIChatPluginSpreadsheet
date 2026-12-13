@@ -64,7 +64,7 @@ export const CELL_STYLE_SCHEMA = {
     },
     font: { type: "string", description: "Font face, e.g. Arial; letters, digits, spaces, - _ . only." },
     size: { type: "number", description: "Font size in points, 1 to 409." },
-    underline: { type: "string", enum: ["single", "double"] },
+    underline: { type: "string", enum: ["single", "double", "none"] },
     strike: { type: "boolean", description: "Strike-through." },
     indent: { type: "integer", description: "Indent levels, 0 to 250, from the side the text starts on." },
     rotate: {
@@ -72,4 +72,25 @@ export const CELL_STYLE_SCHEMA = {
       description: "Text rotation as Excel stores it: 1-90 degrees counter-clockwise, 91-180 clockwise by (value - 90), 255 stacked.",
     },
   },
+};
+
+const RUN_STYLE_SCHEMA = {
+  type: "object",
+  description: "Font parts this run sets over the cell's style s; a part left out is the cell's.",
+  properties: {
+    bold: { type: "boolean" },
+    italic: { type: "boolean" },
+    underline: { type: "string", enum: ["single", "double", "none"] },
+    strike: { type: "boolean" },
+    color: { type: "string", description: "Text colour." },
+    font: { type: "string", description: "Font face." },
+    size: { type: "number", description: "Font size in points, 1 to 409." },
+  },
+};
+
+export const CELL_RUNS_SCHEMA = {
+  type: "array",
+  description:
+    'Optional rich text: runs of the text in v, each with its own font parts, e.g. v "Note: check Q3" with [{"t": "Note: ", "s": {"bold": true}}, {"t": "check Q3", "s": {"color": "red"}}]. The run texts must join to v exactly; formulas read v as plain text.',
+  items: { type: "object", properties: { t: { type: "string" }, s: RUN_STYLE_SCHEMA }, required: ["t"] },
 };

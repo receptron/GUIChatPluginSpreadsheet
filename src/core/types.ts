@@ -18,6 +18,8 @@ export interface SpreadsheetCell {
   f?: string; // Format code (e.g., "$#,##0.00", "0.00%", "#,##0")
   /** Style as written: bold, colours, alignment, border (`readCellStyle` reads it; an unreadable part is ignored). */
   s?: unknown;
+  /** Rich text: runs of the text in `v`, each `{ t, s? }` with the font parts it sets over `s` (cellRuns.ts reads them). */
+  runs?: unknown;
 }
 
 /** A cell as a stored workbook actually holds it. The engine's `normalizeData`

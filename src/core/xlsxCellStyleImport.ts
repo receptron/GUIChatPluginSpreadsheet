@@ -9,6 +9,7 @@ import { plainXmlMarkup } from "./xmlLexical";
 import { stylesPart, writtenRows, type WrittenRow } from "./xlsxProtectionImport";
 import { cellFormats, changesDefaultFont, type ImportedFormat, type StyleLoss } from "./xlsxStyleImport";
 import { IMPORT_LIMITS } from "./importCellBudget";
+import { defaultFont, sharedRuns, sharedStringsPart, withSheetRuns, type RunSources } from "./xlsxRunsImport";
 import type { CellStyle } from "./cellStyle";
 import type { SpreadsheetSheet, StorableCell } from "./types";
 
@@ -110,7 +111,27 @@ function styledData(data: SpreadsheetSheet["data"], cells: readonly StyledCell[]
   return { data: grid, placed: placed.length };
 }
 
-/** `sheets` with the styles each worksheet's cells are written with, and what was not kept. */
+/** `sheet` with the styles its worksheet's cells are written with, and the lines naming what was not kept. */
+function styledSheet(
+  sheet: SpreadsheetSheet,
+  sheetXml: string,
+  formats: readonly ImportedFormat[],
+  cut: boolean,
+): { sheet: SpreadsheetSheet; lost: SheetStyleLoss[]; blanksLeftOut: boolean } {
+  const { cells, lost } = sheetStyles(sheetXml, formats);
+  if (cells.length === 0) return { sheet, lost, blanksLeftOut: false };
+  const loaded = cut ? cells.filter(({ row }) => row < sheet.data.length) : cells;
+  const { data, placed } = styledData(sheet.data, loaded, placesAll(sheet.data, loaded, cut));
+  return { sheet: { ...sheet, data }, lost, blanksLeftOut: placed < loaded.length };
+}
+
+/** What a workbook's rich text is read against, from its parts. */
+function runSources(partText: (part: string) => string, relationships: string, stylesXml: string, formats: readonly ImportedFormat[]): RunSources {
+  const sharedPart = sharedStringsPart(relationships);
+  return { shared: sharedRuns(plainXmlMarkup(sharedPart === null ? "" : partText(sharedPart))), formats, plain: defaultFont(plainXmlMarkup(stylesXml)) };
+}
+
+/** `sheets` with the styles and rich text each worksheet's cells are written with, and what was not kept. */
 export function withImportedStyles(
   sheets: readonly SpreadsheetSheet[],
   partText: (part: string) => string,
@@ -121,17 +142,17 @@ export function withImportedStyles(
   const stylesXml = partText(stylesPart(relationships));
   const formats = cellFormats(stylesXml);
   const report: StyleImportReport = { lost: [], blanksLeftOut: [], defaultFont: changesDefaultFont(stylesXml) };
+  const sources = runSources(partText, relationships, stylesXml, formats);
   const styled = sheets.map((sheet) => {
     const part = parts.get(sheet.name);
     if (part === undefined) return sheet;
-    const { cells, lost } = sheetStyles(partText(part), formats);
+    const sheetXml = partText(part);
+    const withStyles = styledSheet(sheet, sheetXml, formats, cutShort.has(sheet.name));
+    const withText = withSheetRuns(withStyles.sheet, plainXmlMarkup(sheetXml), sources);
+    const lost = [...new Set([...withStyles.lost, ...withText.lost])];
     if (lost.length > 0) report.lost.push({ sheet: sheet.name, parts: lost });
-    if (cells.length === 0) return sheet;
-    const cut = cutShort.has(sheet.name);
-    const loaded = cut ? cells.filter(({ row }) => row < sheet.data.length) : cells;
-    const { data, placed } = styledData(sheet.data, loaded, placesAll(sheet.data, loaded, cut));
-    if (placed < loaded.length) report.blanksLeftOut.push(sheet.name);
-    return { ...sheet, data };
+    if (withStyles.blanksLeftOut) report.blanksLeftOut.push(sheet.name);
+    return withText.sheet;
   });
   return { sheets: styled, report };
 }

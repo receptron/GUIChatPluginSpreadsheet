@@ -2,7 +2,7 @@
 // formats draw over it, and the colour its number format draws its value in (a spilled cell shows in its formula's format, as it does on the
 // card). Put on the rendered table by cell id, before sorting or filtering moves its rows. Pure.
 
-import { readCellStyle } from "../core/cellStyle";
+import { readCellStyle, type CellStyle } from "../core/cellStyle";
 import type { RuleLook } from "../core/conditionalLooks";
 import { mergedLook } from "../core/styleMerge";
 import { formatCodeColour } from "../core/styleColour";
@@ -10,6 +10,7 @@ import { isRecord } from "agentcalc/internal/guards";
 import { formatColourOf } from "agentcalc/internal/formatSectionColour";
 import type { SpillArea } from "agentcalc/internal/spillAreas";
 import { cellStyleCss } from "./cellStyleCss";
+import { hasRuns } from "./runCells";
 import { cellIdOf, TABLE_ID } from "./sheetHeadings";
 
 /** The shown sheet as stored, and its values and spills before display formatting. */
@@ -44,12 +45,18 @@ function spilledFormats(sheet: StyleSheet): ReadonlyMap<string, string> {
   return formats;
 }
 
+/** A rich text cell's style without its lines, which its runs draw (runCells.ts): a line on the cell would run under every run. */
+function withoutRunLines(style: CellStyle | null, cell: unknown): CellStyle | null {
+  if (style === null || !hasRuns(cell)) return style;
+  return Object.fromEntries(Object.entries(style).filter(([part]) => part !== "underline" && part !== "strike"));
+}
+
 /** The CSS for the cell at `row`, `col`; "" for none. */
 function cssAt(sheet: StyleSheet, spilled: ReadonlyMap<string, string>, row: number, col: number): string {
   const cell = sheet.stored[row]?.[col];
   const format = formatOf(cell) || (spilled.get(`${row},${col}`) ?? "");
   const named = format === "" ? null : formatColourOf(format, sheet.values[row]?.[col]);
-  const style = isRecord(cell) ? readCellStyle(cell["s"]).style : null;
+  const style = isRecord(cell) ? withoutRunLines(readCellStyle(cell["s"]).style, cell) : null;
   const look = sheet.looks?.get(`${row},${col}`);
   const merged = mergedLook(style, look?.style, named === null ? null : formatCodeColour(named));
   return cellStyleCss(merged.style, merged.formatColour, look?.bar, look?.icon);

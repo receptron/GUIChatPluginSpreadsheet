@@ -13,7 +13,8 @@ Download writes it plain.
 - openpyxl 3.1.5 `load_workbook(rich_text=True)`: reads runs back as `CellRichText` of `TextBlock(InlineFont, text)`.
   It produces the fixture (inline strings) and reads the plugin's Download back.
 - Excel's own files store runs as shared strings: the import reads both forms. Excel 365 is not available here; the
-  shared-string form is covered by a fixture built to §18.4 and read back by openpyxl.
+  Excel-saved evidence is IronCalc's `example.xlsx` (saved by Excel for Mac, already vendored), whose shared string
+  K15 holds three runs, read by openpyxl too.
 - Google Sheets API `CellData.textFormatRuns`: a list of runs, each with its own format.
 
 ## Design
@@ -24,16 +25,22 @@ Download writes it plain.
   see the joined text unchanged (as in Excel), with no engine change. The issue's example put the runs in `v`; that
   would make every reader of `v` (the sheet guard, the engine boundary, CSV and the editor) handle an array, so the runs
   sit beside `v` instead.
-- **Run style.** The parts a run can carry: bold, italic, underline, strike, color, font, size. Read through
-  `readCellStyle`, so the readers are shared; any other part is dropped and named.
+- **Run style.** The parts a run can carry: bold, italic, underline, strike, color, font, size, read through
+  `readCellStyle`, so the readers are shared; any other part is dropped and named. A run's parts are laid over the
+  cell's style, as Google Sheets' `textFormatRuns` are: a part left out is the cell's, and `bold: false` or the new
+  `underline: "none"` takes the cell's off.
 - **Editing.** The card's editor writes a new value and keeps only `s`, so typing over the cell replaces the runs with
-  plain text, as in Excel. Should runs survive an edit by some other path, a text that no longer matches them leaves
-  them undrawn.
-- **Import.** For each worksheet cell of type `s` (shared string) or `inlineStr`, read its `<r>` runs from
-  `xl/sharedStrings.xml` or the cell's `<is>`. A run's `rPr` is read as a `<font>` is read for a cell format; a part
-  no run style holds (superscript, outline, a theme font) is named in the style note.
-- **Download.** A cell with runs is written as an inline string (`t="inlineStr"`, `<is><r><rPr>…</rPr><t>`).
-- **Card.** The cell's text is drawn as one span per run, each with the run's declarations.
+  plain text, as in Excel. Runs that no longer join to the cell's text are not drawn and are named.
+- **Import.** For each worksheet cell of type `s` (shared string) or `inlineStr`, read its `<r>` runs from the shared
+  strings part or the cell's `<is>`, inside the cell style import. Excel reads a run's `<rPr>` as a whole font, so a run
+  sets each part where its font differs from the cell's style (a plain run in a bold cell sets `bold: false`); an
+  automatic colour over a coloured cell is black. A theme colour, superscript, an unreadable face and other parts no
+  style holds are named in the style note.
+- **Download.** A cell with runs is written as an inline string (`t="inlineStr"`, `<is><r><rPr>…</rPr><t>`): a run that
+  sets parts gets the cell's font with its parts over it, a run in the cell's own font gets no `<rPr>`.
+- **Card.** The cell's text is drawn as one span per run, each with the run's declarations, where the rendered text
+  is exactly the runs' text. The cell's own underline and strike-through move onto the spans, since CSS cannot take a
+  parent's line off a child.
 
 ## Tests
 

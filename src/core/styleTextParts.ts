@@ -13,7 +13,8 @@ export const LARGEST_ROTATION = 180;
 /** ECMA-376's `textRotation` for text stacked one character above the next. */
 export const STACKED_TEXT = 255;
 
-export const UNDERLINES = ["single", "double"] as const;
+// "none" turns off an underline a run of a cell's text would otherwise take from the cell.
+export const UNDERLINES = ["single", "double", "none"] as const;
 export type Underline = (typeof UNDERLINES)[number];
 
 // Letters (with their marks), digits, spaces and the punctuation font names use: nothing CSS or XML would read as syntax.
@@ -31,7 +32,7 @@ const isNumberIn = (raw: unknown, least: number, most: number): raw is number =>
 /** A font size in points, within Excel's range. */
 export const readFontSize = (raw: unknown): number | null => (isNumberIn(raw, SMALLEST_FONT_SIZE, LARGEST_FONT_SIZE) ? raw : null);
 
-/** An underline Excel draws under the text itself: single or double. */
+/** An underline Excel draws under the text itself, single or double, or none. */
 export const readUnderline = (raw: unknown): Underline | null => UNDERLINES.find((line) => line === raw) ?? null;
 
 /** An indent, in whole levels within Excel's range. */
