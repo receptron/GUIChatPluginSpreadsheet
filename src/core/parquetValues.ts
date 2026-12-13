@@ -87,6 +87,8 @@ function scalarCell(value: unknown): SpreadsheetCell | null {
 export function parquetCell(value: unknown, column: ParquetColumnKind): SpreadsheetCell | null {
   if (value === null || value === undefined) return null;
   if (column.kind === "time" && (typeof value === "number" || typeof value === "bigint")) return { v: Number(value) / column.unitsPerDay, f: TIME_FORMAT };
+  // hyparquet makes a Date only from the converted type; a column with the DATE logical type alone gives its day count.
+  if (column.kind === "date" && Number.isInteger(value)) return momentCell(new Date(Number(value) * MS_PER_DAY), false);
   if (value instanceof Date) return momentCell(value, column.kind !== "date");
   return scalarCell(value);
 }

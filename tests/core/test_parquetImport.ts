@@ -5,8 +5,11 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import type { FileOps } from "gui-chat-protocol";
+import { parquetMetadata, parquetRead, parquetSchema } from "hyparquet";
 import { pluginCore } from "../../src/core/plugin.js";
 import { parquetSheetOf, sheetsFromParquet } from "../../src/core/parquetImport.js";
+import { parquetColumnOf } from "../../src/core/parquetColumns.js";
+import { parquetSheetData } from "../../src/core/parquetSheet.js";
 import { exactTextValue } from "../../src/core/csvCells.js";
 import { calculatedValues } from "../../src/core/shownTexts.js";
 import { isRecord } from "../../src/engine/guards.js";
@@ -84,22 +87,51 @@ function assertCell(actual: unknown, expected: ExpectedCell, where: string): voi
   return assert.deepEqual(actual, expected.f === undefined ? { v: expected.n } : { v: expected.n, f: expected.f }, where);
 }
 
+/** Asserts a loaded sheet holds the header and every cell the reference gives for the file. */
+function assertSheet(data: unknown, expected: ExpectedFile, name: string): void {
+  assert.ok(Array.isArray(data));
+  assert.equal(data.length, expected.rows.length + 1, `${name}: the header and a row per record`);
+  assert.deepEqual(
+    data[0],
+    expected.columns.map((column) => ({ v: exactTextValue(column) })),
+  );
+  expected.rows.forEach((row, r) => {
+    const loaded: unknown = data[r + 1];
+    assert.ok(Array.isArray(loaded), `${name} row ${r + 1}`);
+    row.forEach((cell, c) => assertCell(loaded[c], cell, `${name} row ${r + 1} column ${expected.columns[c]}`));
+  });
+}
+
+const referenceFile = (name: string): ExpectedFile => {
+  const expected = reference.files[name];
+  if (expected === undefined) throw new Error(`the reference has no ${name}`);
+  return expected;
+};
+
+/** The sheet a file makes when its DATE columns carry the logical type alone, as writers other than pyarrow may
+ *  leave them: the file's own metadata with the converted type taken off, read the way the import reads it. */
+async function logicalDateData(name: string): Promise<unknown> {
+  const buffer = Uint8Array.from(fixture(name)).buffer;
+  const metadata = parquetMetadata(buffer);
+  const elements = metadata.schema.filter((element) => element.converted_type === "DATE");
+  assert.ok(elements.length > 0, `${name} has a DATE column`);
+  elements.forEach((element) => {
+    assert.deepEqual(element.logical_type, { type: "DATE" }, `${name}: ${element.name} also has the logical type`);
+    delete element.converted_type;
+  });
+  const columns = parquetSchema(metadata).children.map((child) => parquetColumnOf(child.element));
+  const rows: unknown[][][] = [];
+  await parquetRead({ file: buffer, metadata, utf8: false, onComplete: (read) => rows.push(read) });
+  return parquetSheetData(columns, rows[0] ?? []);
+}
+
 describe(`Parquet files against pandas ${reference.pandas} reading pyarrow ${reference.pyarrow}'s files (seed ${reference.seed})`, () => {
   Object.entries(reference.files).forEach(([name, expected]) =>
-    it(`loads every cell of ${name} as pandas reads it`, async () => {
-      const data = await loadedData(name);
-      assert.ok(Array.isArray(data));
-      assert.equal(data.length, expected.rows.length + 1, `${name}: the header and a row per record`);
-      assert.deepEqual(
-        data[0],
-        expected.columns.map((column) => ({ v: exactTextValue(column) })),
-      );
-      expected.rows.forEach((row, r) => {
-        const loaded: unknown = data[r + 1];
-        assert.ok(Array.isArray(loaded), `${name} row ${r + 1}`);
-        row.forEach((cell, c) => assertCell(loaded[c], cell, `${name} row ${r + 1} column ${expected.columns[c]}`));
-      });
-    }),
+    it(`loads every cell of ${name} as pandas reads it`, async () => assertSheet(await loadedData(name), expected, name)),
+  );
+  ["types.parquet", "random.parquet"].forEach((name) =>
+    it(`loads every cell of ${name} as pandas reads it when its DATE columns have only the logical type`, async () =>
+      assertSheet(await logicalDateData(name), referenceFile(name), name)),
   );
 });
 
