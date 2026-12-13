@@ -6,6 +6,7 @@ import { runCss } from "../../src/vue/cellStyleCss.js";
 import { cellStyles } from "../../src/vue/styledCells.js";
 import { inlineStringXml, sheetRunsXml, withRunsXml } from "../../src/vue/xlsxRuns.js";
 import { TABLE_ID, withHeadings } from "../../src/vue/sheetHeadings.js";
+import { withStyleOf } from "../../src/vue/editorFields.js";
 
 const NOTE = {
   v: 'Note: <check> & "Q3"',
@@ -68,6 +69,10 @@ describe("cellRuns and withRunText", () => {
     );
     assert.ok(html.includes(">plain</td>"));
     assert.equal(hasRuns(NOTE), true);
+  });
+
+  it("loses its runs when the card's editor writes a new value, which keeps only the style", () => {
+    assert.deepEqual(withStyleOf({ ...NOTE, s: { bold: true } }, { v: "typed" }), { v: "typed", s: { bold: true } });
   });
 
   it("draws a run in the cell's own font as a bare span", () => {
