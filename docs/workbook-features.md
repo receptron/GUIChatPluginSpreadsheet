@@ -41,7 +41,7 @@ A cell takes an optional `s` beside `v` and `f`, saved with the workbook, drawn 
 - `font`: a face name, such as `"Arial"` or `"MS Pゴシック"`: letters, digits, spaces, `-`, `_` and `.`, up to Excel's 31 characters. A face the browser lacks is drawn in the card's own sans-serif face; the style keeps the name, and the download writes it.
 - `size`: points, 1 to 409 as in Excel; fractions such as `10.5` too.
 - `underline`: `single` or `double`. `strike`: `true` for strike-through.
-- `indent`: whole levels, 0 to 250, each the width of a character, from the left, or from the right for right-aligned text.
+- `indent`: whole levels, 0 to 250, each the width of a character, from the left, or from the right for right-aligned text. A cell with an indent and no `align` is drawn left-aligned, numbers too, as Excel's indent aligns it.
 - `rotate`: the text's rotation as Excel stores it (ECMA-376 `textRotation`): 1 to 90 degrees counter-clockwise, 91 to 180 clockwise by the value less 90, or 255 for text stacked one character above the next. The card draws stacked text and quarter turns as vertical text, which the row grows to fit; another angle turns the text without growing the row.
 
 ```json

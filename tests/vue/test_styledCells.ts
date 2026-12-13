@@ -28,15 +28,19 @@ describe("cellStyleCss", () => {
   });
 
   it("draws a face with the card's faces behind it, a size in points, underlines and strike-through", () => {
-    assert.equal(cellStyleCss({ font: "Arial", size: 14 }, null), "font-family:'Arial',ui-sans-serif,system-ui,sans-serif;font-size:14pt");
+    assert.equal(cellStyleCss({ font: "Arial", size: 14 }, null), "font-family:'Arial',ui-sans-serif,system-ui,sans-serif;font-size:14pt;line-height:normal");
     assert.equal(cellStyleCss({ underline: "single" }, null), "text-decoration-line:underline");
-    assert.equal(cellStyleCss({ underline: "double", strike: true }, null), "text-decoration-line:underline line-through;text-decoration-style:double");
+    assert.equal(cellStyleCss({ underline: "single", strike: true }, null), "text-decoration-line:underline line-through");
+    assert.equal(cellStyleCss({ underline: "double" }, null), "text-decoration-line:underline;text-decoration-style:double");
+    assert.equal(cellStyleCss({ underline: "double", strike: true }, null), "text-decoration-line:underline;text-decoration-style:double");
     assert.equal(cellStyleCss({ strike: true }, null), "text-decoration-line:line-through");
     assert.equal(cellStyleCss({ strike: false, indent: 0, rotate: 0 }, null), "");
   });
 
   it("indents from the side the text starts on, and wraps justified text", () => {
-    assert.equal(cellStyleCss({ indent: 2 }, null), "padding-left:calc(0.75rem + 2 * 1ch)");
+    assert.equal(cellStyleCss({ indent: 2 }, null), "text-align:left;padding-left:calc(0.75rem + 2 * 1ch)");
+    assert.equal(cellStyleCss({ indent: 2, align: "left" }, null), "text-align:left;padding-left:calc(0.75rem + 2 * 1ch)");
+    assert.equal(cellStyleCss({ indent: 2, align: "center" }, null), "text-align:center;padding-left:calc(0.75rem + 2 * 1ch)");
     assert.equal(cellStyleCss({ indent: 1, align: "right" }, null), "text-align:right;padding-right:calc(0.75rem + 1 * 1ch)");
     assert.equal(cellStyleCss({ align: "justify" }, null), "text-align:justify;white-space:normal;overflow-wrap:anywhere");
   });
@@ -55,7 +59,7 @@ describe("cellStyleCss", () => {
   it("draws stacked text and quarter turns as a writing mode, and leaves other angles to the turned text", () => {
     assert.equal(cellStyleCss({ rotate: 255 }, null), "writing-mode:vertical-rl;text-orientation:upright");
     assert.equal(cellStyleCss({ rotate: 90 }, null), "writing-mode:sideways-lr");
-    assert.equal(cellStyleCss({ rotate: 180 }, null), "writing-mode:vertical-rl");
+    assert.equal(cellStyleCss({ rotate: 180 }, null), "writing-mode:vertical-rl;text-orientation:sideways");
     assert.equal(cellStyleCss({ rotate: 45 }, null), "");
   });
 
