@@ -10,6 +10,8 @@ import type { StyleLoss } from "./xlsxStyleImport";
 
 // A run in Excel's automatic colour, laid over a cell with a colour of its own.
 const AUTOMATIC_TEXT = "black";
+// The theme's dark text colour (Text 1) without a tint, as otherColourOf writes it.
+const DARK_TEXT = "1||";
 const MARKS: readonly ("bold" | "italic" | "strike")[] = ["bold", "italic", "strike"];
 const FONT_LOST: StyleLoss[] = ["font"];
 
@@ -25,10 +27,17 @@ function underlinePart(run: CellStyle, cell: CellStyle): RunStyle {
   return runLine === cellLine ? {} : { underline: runLine };
 }
 
+/** Whether a run's theme or indexed colour cannot be held: one of its own, or the default font's over a coloured cell
+ *  when that is not the dark text colour, which reads as black. */
+function colourNotHeld(run: Font, cell: CellStyle, plain: Font | undefined): boolean {
+  if (run.otherColour === "") return false;
+  if (run.otherColour !== plain?.otherColour) return true;
+  return cell.color !== undefined && run.otherColour !== DARK_TEXT;
+}
+
 /** The run's RGB colour where it differs from the cell's; a theme or indexed one is not held, so the run keeps the cell's. */
 function colourPart(run: Font, cell: CellStyle, plain: Font | undefined): { style: RunStyle; lost: StyleLoss[] } {
-  const ownColour = run.otherColour !== "" && run.otherColour !== plain?.otherColour;
-  if (ownColour) return { style: {}, lost: ["colour"] };
+  if (colourNotHeld(run, cell, plain)) return { style: {}, lost: ["colour"] };
   const colour = run.style.color ?? (cell.color === undefined ? undefined : AUTOMATIC_TEXT);
   return { style: colour === cell.color ? {} : { color: colour }, lost: [] };
 }

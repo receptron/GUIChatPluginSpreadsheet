@@ -21,7 +21,7 @@ const SEED = Number(process.env["CODED_SEED"] ?? Date.now() % 100_000);
 const SAMPLES = 2000;
 const LONGEST = 12;
 // The pieces texts are built of: codes and their parts, controls, surrogates and plain letters.
-const PIECES = ["_", "x", "_x", "_x0041_", "_x005F_", "0", "F", "a", "\u0001", "\t", "\r", "\n", "\ud800", "\udc00", "\ud83d\ude00", "\uffff", "&"];
+const PIECES = ["_", "x", "X", "_x", "_X", "_x0041_", "_x005F_", "0", "F", "a", "\u0001", "\t", "\r", "\n", "\ud800", "\udc00", "\ud83d\ude00", "\uffff", "&"];
 
 /** A small seeded generator (mulberry32), so a failing text can be made again from the printed seed. */
 function randomFrom(seed: number): () => number {
@@ -49,6 +49,8 @@ describe("encodedCharacters", () => {
     assert.equal(encodedCharacters("a_xF00", "0_"), "a_x005F_xF00");
     assert.equal(encodedCharacters("\u0001_", "x0041"), "_x0001__x005F_");
     assert.equal(encodedCharacters("_x", "G000"), "_x");
+    assert.equal(encodedCharacters("Hi_X0041_"), "Hi_x005F_X0041_");
+    assert.equal(encodedCharacters("_X", "0041"), "_x005F_X");
     assert.equal(encodedCharacters("_x0", "0"), "_x0");
     assert.equal(encodedCharacters("ab", "_x0041_"), "ab");
   });

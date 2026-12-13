@@ -258,7 +258,11 @@ export function xlsxBytes(sheets: SpreadsheetSheet[], kept: DownloadOptions): Ui
   return rewrittenPackage(bytes, (read) =>
     chainedPatches(read, [
       (current) => stylePatch(current, styles, sheets.map(rulesOf), { tables, filters, layouts, scenarios }),
-      (current) => runsPatch(current, sheets.map(runsOf)),
+      (current) =>
+        runsPatch(
+          current,
+          sheets.map((sheet, index) => runsOf(sheet, workbook.Sheets[workbook.SheetNames[index] ?? ""])),
+        ),
       (current) => tablePartsPatch(current, parts),
       (current) => iterationPatch(current, iteration),
       (current) => slicerPartsPatch(current, slicers, tableNames),
@@ -304,8 +308,17 @@ function sheetSlicers(sheets: SpreadsheetSheet[], tables: readonly (readonly Tab
   });
 }
 
-/** A sheet's rich text cells, by A1 address, as inline strings (xlsxRuns.ts). */
-const runsOf = (sheet: SpreadsheetSheet): ReadonlyMap<string, string> => sheetRunsXml(normalizeData(sheet.data));
+/** The text SheetJS writes in a worksheet's cell, where it writes one. */
+const writtenTextIn =
+  (worksheet: XLSX.WorkSheet | undefined) =>
+  (ref: string): string | undefined => {
+    const cell: unknown = worksheet?.[ref];
+    return isRecord(cell) && cell["t"] === "s" && typeof cell["v"] === "string" ? cell["v"] : undefined;
+  };
+
+/** A sheet's rich text cells, by A1 address, as inline strings (xlsxRuns.ts), kept to the text its worksheet writes. */
+const runsOf = (sheet: SpreadsheetSheet, worksheet?: XLSX.WorkSheet): ReadonlyMap<string, string> =>
+  sheetRunsXml(normalizeData(sheet.data), writtenTextIn(worksheet));
 
 /** Each sheet part holding rich text cells, read through `read`, with those cells written as inline strings. */
 function runsPatch(read: (path: string) => string | null, runs: readonly ReadonlyMap<string, string>[]): [string, string][] {

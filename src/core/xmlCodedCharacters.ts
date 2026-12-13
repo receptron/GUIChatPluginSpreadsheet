@@ -7,15 +7,17 @@ export const decodedCharacters = (text: string): string =>
   text.replace(/_x([\da-fA-F]{4})_/g, (_, code: string) => String.fromCharCode(Number.parseInt(code, HEX)));
 
 const CODE_DIGITS = 4;
-// What a text codes: a character XML 1.0 cannot hold, a carriage return (as SheetJS does) and any `_xHHHH`'s underscore.
-const CODED = /_(?=x[\da-fA-F]{4})|[^\t\n\u0020-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/gu;
+// What a text codes: a character XML 1.0 cannot hold, a carriage return (as SheetJS does) and any `_xHHHH`'s underscore (SheetJS reads `_XHHHH_` too).
+const CODED = /_(?=[xX][\da-fA-F]{4})|[^\t\n\u0020-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/gu;
 
 /** `character` as `_xHHHH_`. */
 const codeOf = (character: string): string => `_x${character.charCodeAt(0).toString(HEX).toUpperCase().padStart(CODE_DIGITS, "0")}_`;
 
-const CODE_START = /^_x[\da-fA-F]{4}/;
+const CODE_START = /^_[xX][\da-fA-F]{4}/;
 // The most of a code's start a text can end with and still need what follows to finish it: `_xHHH`.
 const SPLIT_CODE_LENGTH = 5;
+/** How much of the text after a run encodedCharacters needs to see. */
+export const CODE_LOOKAHEAD = SPLIT_CODE_LENGTH;
 
 /** Where in `text` an underscore starts a code that `following` finishes, or -1 for none. */
 function splitCodeStart(text: string, following: string): number {

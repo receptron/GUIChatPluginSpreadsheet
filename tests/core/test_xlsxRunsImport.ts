@@ -77,6 +77,10 @@ describe("runStyleOver", () => {
     assert.deepEqual(runStyleOver(runFont('<sz val="11"/>'), { color: "#00ff00" }, PLAIN).style, { color: "black" });
     assert.deepEqual(runStyleOver(runFont('<sz val="11"/><color rgb="FF00FF00"/>'), { color: "#00ff00" }, PLAIN).style, {});
     assert.deepEqual(runStyleOver(runFont('<sz val="11"/><color theme="4"/>'), null, PLAIN), { style: {}, lost: ["colour"] });
+    const accented = fontOf('<sz val="11"/><color theme="4"/><name val="Calibri"/><family val="2"/><scheme val="minor"/>');
+    assert.deepEqual(runStyleOver(runFont('<sz val="11"/><color theme="4"/>'), { color: "red" }, accented), { style: {}, lost: ["colour"] });
+    assert.deepEqual(runStyleOver(runFont('<sz val="11"/><color theme="4"/>'), null, accented), { style: {}, lost: [] });
+    assert.deepEqual(runStyleOver(runFont('<sz val="11"/><color theme="1"/>'), { color: "red" }, PLAIN), { style: { color: "black" }, lost: [] });
   });
 
   it("names a part a style cannot hold as not kept", () => {

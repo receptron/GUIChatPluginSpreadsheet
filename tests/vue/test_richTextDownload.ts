@@ -10,6 +10,7 @@ import "agentcalc/internal/functions/index";
 import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { isRecord } from "agentcalc/internal/guards";
 import { xlsxBytes, needsPatch } from "../../src/vue/excelDownload.js";
+import { inlineStringXml } from "../../src/vue/xlsxRuns.js";
 import { readCellRuns, runParts, type CellRun } from "../../src/core/cellRuns.js";
 import { readCellStyle, type CellStyle } from "../../src/core/cellStyle.js";
 import { colourHex, readColour } from "../../src/core/styleColour.js";
@@ -39,6 +40,9 @@ const OPTIONS = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false };
 const DOWNLOAD_FACE = { name: "Calibri", size: 12 };
 // The Download's default text colour, the theme's dark text.
 const THEME_TEXT = "theme:1";
+const MANY_RUNS = 50_000;
+// Far above the linear write on a loaded machine, far below a write that copies the rest of the text for every run.
+const MANY_RUNS_BUDGET_MS = 2000;
 
 const SHEETS: SpreadsheetSheet[] = [
   {
@@ -139,7 +143,7 @@ describe("the Download's rich text, read back by openpyxl", () => {
   });
 
   it("opens again with run texts that read as codes, control characters and tabs as written", async () => {
-    const texts = ["test_x0041_", "a\u0001b", "tab\there", "_xF000\ud800"];
+    const texts = ["test_x0041_", "a\u0001b", "tab\there", "_xF000\t", "Hi_X0041_", "_X0041_"];
     const cells = texts.map((text) => [{ v: text, runs: [{ t: text.slice(0, 2), s: { bold: true } }, { t: text.slice(2) }] }]);
     const coded = xlsxBytes([{ name: "Coded", data: cells }], OPTIONS);
     const book = await openedWorkbook({ file: "artifacts/coded.xlsx" }, bytesFiles({ "coded.xlsx": coded }));
@@ -147,6 +151,34 @@ describe("the Download's rich text, read back by openpyxl", () => {
       (book.sheets[0]?.data ?? []).map((row) => readCellRuns(row[0]).runs?.map((run) => run.t)),
       texts.map((text) => [text.slice(0, 2), text.slice(2)]),
     );
+  });
+
+  it("keeps a table header the Download made unique, and draws the others' runs", async () => {
+    const header = { v: "Foo", runs: [{ t: "F", s: { bold: true } }, { t: "oo" }] };
+    const sheet = {
+      name: "T",
+      tables: [{ name: "Items", range: "A1:B2" }],
+      data: [
+        [header, header],
+        [1, 2],
+      ],
+    };
+    const book = await openedWorkbook({ file: "artifacts/headers.xlsx" }, bytesFiles({ "headers.xlsx": xlsxBytes([sheet], OPTIONS) }));
+    const headers = book.sheets[0]?.data[0] ?? [];
+    assert.deepEqual(
+      headers.map((cell) => (isRecord(cell) ? [cell["v"], readCellRuns(cell).runs?.length ?? 0] : cell)),
+      [
+        ["Foo", 2],
+        ["Foo2", 0],
+      ],
+    );
+  });
+
+  it("writes many short runs in time linear in their count", () => {
+    const many = Array.from({ length: MANY_RUNS }, (_, index) => ({ t: index % 2 === 0 ? "_x" : "0041_" }));
+    const started = performance.now();
+    inlineStringXml(many, null);
+    assert.ok(performance.now() - started < MANY_RUNS_BUDGET_MS);
   });
 
   it("patches the package only when a sheet has rich text to write", () => {

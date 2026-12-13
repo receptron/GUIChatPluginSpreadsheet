@@ -5,10 +5,10 @@
 
 import { isRecord } from "agentcalc/internal/guards";
 import { indexToColumn } from "agentcalc/internal/parser";
-import { readCellRuns, runParts, type CellRun } from "../core/cellRuns";
+import { joinedText, readCellRuns, runParts, type CellRun } from "../core/cellRuns";
 import { readCellStyle, type CellStyle } from "../core/cellStyle";
 import { xmlText } from "../core/odsXml";
-import { encodedCharacters } from "../core/xmlCodedCharacters";
+import { CODE_LOOKAHEAD, encodedCharacters } from "../core/xmlCodedCharacters";
 import { fontPartsXml } from "./xlsxStyles";
 
 const CELL = /<c r="([A-Z]+\d+)"([^>]*?)(\/>|>[\s\S]*?<\/c>)/g;
@@ -23,18 +23,27 @@ function runXml(run: CellRun, cellFont: CellStyle, following: string): string {
 
 /** A cell's runs as the `<is>` element of an inline string. */
 export function inlineStringXml(runs: readonly CellRun[], cellStyle: CellStyle | null): string {
-  const texts = runs.map((run) => run.t);
-  return `<is>${runs.map((run, index) => runXml(run, runParts(cellStyle), texts.slice(index + 1).join(""))).join("")}</is>`;
+  const joined = runs.map((run) => run.t).join("");
+  const ends = runs.reduce<number[]>((places, run) => {
+    places.push((places.at(-1) ?? 0) + run.t.length);
+    return places;
+  }, []);
+  return `<is>${runs.map((run, index) => runXml(run, runParts(cellStyle), joined.slice(ends[index], (ends[index] ?? 0) + CODE_LOOKAHEAD))).join("")}</is>`;
 }
 
-/** Each cell of `data` with runs to draw, by A1 address, as its `<is>` element. */
-export function sheetRunsXml(data: readonly (readonly unknown[])[]): ReadonlyMap<string, string> {
+/** Each cell of `data` with runs to draw, by A1 address, as its `<is>` element; a cell the written sheet shows another
+ *  text in (`writtenText`, as a table header made unique) keeps that text. */
+export function sheetRunsXml(
+  data: readonly (readonly unknown[])[],
+  writtenText: (ref: string) => string | undefined = () => undefined,
+): ReadonlyMap<string, string> {
   const entries = data.flatMap((row, rowIndex) =>
     (Array.isArray(row) ? row : []).flatMap((cell: unknown, col): [string, string][] => {
       const { runs } = readCellRuns(cell);
-      if (runs === null || !isRecord(cell)) return [];
-      const style = readCellStyle(cell["s"]).style;
-      return [[`${indexToColumn(col)}${rowIndex + 1}`, inlineStringXml(runs, style)]];
+      const ref = `${indexToColumn(col)}${rowIndex + 1}`;
+      const written = writtenText(ref);
+      if (runs === null || !isRecord(cell) || (written !== undefined && written !== joinedText(runs))) return [];
+      return [[ref, inlineStringXml(runs, readCellStyle(cell["s"]).style)]];
     }),
   );
   return new Map(entries);

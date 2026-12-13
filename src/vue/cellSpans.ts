@@ -14,11 +14,14 @@ function textCellId(attributes: string): string | undefined {
   return read.has("data-sparkline") ? undefined : read.get("id");
 }
 
-/** What `pick` gives each stored cell, by the cell's id in the rendered table, for the cells it gives one. */
-export function byCellId<T>(stored: readonly (readonly unknown[])[], pick: (cell: Record<string, unknown>) => T | null): ReadonlyMap<string, T> {
+/** What `pick` gives each stored cell (and its place), by the cell's id in the rendered table, for the cells it gives one. */
+export function byCellId<T>(
+  stored: readonly (readonly unknown[])[],
+  pick: (cell: Record<string, unknown>, place: { row: number; col: number }) => T | null,
+): ReadonlyMap<string, T> {
   const picked = stored.flatMap((row, rowIndex) =>
     row.flatMap((cell, col): [string, T][] => {
-      const value = isRecord(cell) ? pick(cell) : null;
+      const value = isRecord(cell) ? pick(cell, { row: rowIndex, col }) : null;
       return value === null ? [] : [[cellIdOf({ row: rowIndex, col }), value]];
     }),
   );

@@ -109,6 +109,31 @@ describe("cellRuns and withRunText", () => {
   });
 });
 
+describe("cellRuns under a conditional format", () => {
+  it("draws the rule's colour, weight and slant over every run, as over the cell's own style", () => {
+    const cell = {
+      v: "ab",
+      runs: [
+        { t: "a", s: { color: "blue", bold: false } },
+        { t: "b", s: { italic: true } },
+      ],
+    };
+    const looks = new Map([["0,0", { style: { color: "red", bold: true } }]]);
+    const html = withRunText(tableOf([["ab"]]), cellRuns([[cell]], looks));
+    assert.ok(
+      html.includes(
+        '<span style="color:var(--ss-colour-red);font-weight:700">a</span><span style="color:var(--ss-colour-red);font-weight:700;font-style:italic">b</span></td>',
+      ),
+      html,
+    );
+    assert.ok(
+      withRunText(tableOf([["ab"]]), cellRuns([[cell]], new Map([["1,0", { style: { color: "red" } }]]))).includes(
+        '<span style="color:var(--ss-colour-blue);font-weight:400">a</span>',
+      ),
+    );
+  });
+});
+
 describe("fittingRuns", () => {
   it("keeps the cells whose rendered text is their runs' text, so a cell shown otherwise keeps its own lines", () => {
     const struck = { v: "ab", s: { underline: "double", strike: true }, runs: [{ t: "a" }, { t: "b", s: { bold: true } }] };
