@@ -65,7 +65,7 @@ export default [
     },
   },
   {
-    files: ["src/**/*.ts"],
+    files: ["src/**/*.ts", "src/**/*.tsx"],
     ignores: ["src/vue/index.ts"],
     rules: {
       "no-restricted-syntax": ["error", ...VUE_ONLY_FROM_VUE_INDEX],
