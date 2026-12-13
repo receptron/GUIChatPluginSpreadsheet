@@ -8,6 +8,7 @@ import { inlineStringXml, sheetRunsXml, withRunsXml } from "../../src/vue/xlsxRu
 import { TABLE_ID, withHeadings } from "../../src/vue/sheetHeadings.js";
 import { withStyleOf } from "../../src/vue/editorFields.js";
 import { cellStrikes } from "../../src/vue/struckCells.js";
+import type { RuleLook } from "../../src/core/conditionalLooks.js";
 
 const NOTE = {
   v: 'Note: <check> & "Q3"',
@@ -118,7 +119,7 @@ describe("cellRuns under a conditional format", () => {
         { t: "b", s: { italic: true } },
       ],
     };
-    const looks = new Map([["0,0", { style: { color: "red", bold: true } }]]);
+    const looks = new Map<string, RuleLook>([["0,0", { style: { color: "red", bold: true } }]]);
     const html = withRunText(tableOf([["ab"]]), cellRuns([[cell]], looks));
     assert.ok(
       html.includes(
@@ -127,7 +128,7 @@ describe("cellRuns under a conditional format", () => {
       html,
     );
     assert.ok(
-      withRunText(tableOf([["ab"]]), cellRuns([[cell]], new Map([["1,0", { style: { color: "red" } }]]))).includes(
+      withRunText(tableOf([["ab"]]), cellRuns([[cell]], new Map<string, RuleLook>([["1,0", { style: { color: "red" } }]]))).includes(
         '<span style="color:var(--ss-colour-blue);font-weight:400">a</span>',
       ),
     );
