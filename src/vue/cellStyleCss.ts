@@ -92,8 +92,8 @@ function indentDeclarations({ indent, align }: CellStyle, leftInset: string): st
 /** The declarations for the text's face, size, lines, indent and rotation; the text starts `leftInset` from the left. */
 const textDeclarations = (style: CellStyle, leftInset: string): string[] => [
   ...(style.font ? [`font-family:'${style.font}',${CARD_FACES}`] : []),
-  // The card's rows set a fixed line height, which a larger size would overrun.
-  ...(style.size ? [`font-size:${style.size}pt`, "line-height:normal"] : []),
+  // The card's rows set a fixed line height, which a larger size would overrun; a row stored short keeps its own.
+  ...(style.size ? [`font-size:${style.size}pt`, "line-height:var(--ss-row-line,normal)"] : []),
   ...underlineDeclarations(style),
   ...indentDeclarations(style, leftInset),
   ...rotationDeclarations(style.rotate),
