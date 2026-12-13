@@ -35,7 +35,7 @@ describe("runCss", () => {
     assert.equal(runCss({ bold: false, italic: false }, { bold: true, italic: true }), "font-weight:400;font-style:normal");
     assert.equal(
       runCss({ color: "red", font: "Georgia", size: 9 }, null),
-      "color:var(--ss-colour-red);font-family:'Georgia',ui-sans-serif,system-ui,sans-serif;font-size:9pt;line-height:var(--ss-row-line,normal)",
+      "color:var(--ss-colour-red);font-family:'Georgia',ui-sans-serif,system-ui,sans-serif;font-size:9pt;line-height:min(1.2em,var(--ss-row-room,1.2em))",
     );
     assert.equal(runCss({ color: "red" }, { fill: "#000000" }), "color:#ff0000");
   });

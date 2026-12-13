@@ -15,9 +15,16 @@ export function rowFit(heightPx: number): { paddingPx: number; linePx: number } 
   return { paddingPx, linePx: Math.min(CELL_LINE_PX, inside - 2 * paddingPx) };
 }
 
-/** The `<tr>` attributes drawing a row at `heightPx`: its height, and the fit of rowFit as variables the cells' classes read. */
+/** The line room a row of `heightPx` leaves inside its cells' padding, which text of a larger size keeps to. */
+export function rowRoomPx(heightPx: number): number {
+  const fit = rowFit(heightPx);
+  return fit === null ? heightPx - CELL_BORDER_PX - 2 * CELL_PADDING_PX : fit.linePx;
+}
+
+/** The `<tr>` attributes drawing a row at `heightPx`: its height, its line room, and the fit of rowFit as variables the cells' classes read. */
 export function rowAttributes(heightPx: number): string {
   const fit = rowFit(heightPx);
-  if (fit === null) return `style="height:${heightPx}px"`;
-  return `class="ss-short-row" style="height:${heightPx}px;--ss-row-pad:${fit.paddingPx}px;--ss-row-line:${fit.linePx}px"`;
+  const room = `--ss-row-room:${rowRoomPx(heightPx)}px`;
+  if (fit === null) return `class="ss-set-row" style="height:${heightPx}px;${room}"`;
+  return `class="ss-set-row ss-short-row" style="height:${heightPx}px;--ss-row-pad:${fit.paddingPx}px;--ss-row-line:${fit.linePx}px;${room}"`;
 }

@@ -71,6 +71,8 @@ const CARD_FACES = "ui-sans-serif,system-ui,sans-serif";
 const CELL_PADDING = "0.75rem";
 // An icon's room at the cell's left, which the value starts after and a left indent adds to.
 const ICON_ROOM = "19px";
+// The line a sized text takes: about CSS's normal line for its size, kept within a stored row's room (rowFit.ts).
+const SIZED_LINE = "min(1.2em,var(--ss-row-room,1.2em))";
 // Excel's indent level: the width of one character of the cell's font.
 const INDENT_PER_LEVEL = "1ch";
 
@@ -95,8 +97,8 @@ function indentDeclarations({ indent, align }: CellStyle, leftInset: string): st
 /** The declarations for the text's face and size. */
 const faceDeclarations = (style: CellStyle): string[] => [
   ...(style.font ? [`font-family:'${style.font}',${CARD_FACES}`] : []),
-  // The card's rows set a fixed line height, which a larger size would overrun; a row stored short keeps its own.
-  ...(style.size ? [`font-size:${style.size}pt`, "line-height:var(--ss-row-line,normal)"] : []),
+  // The card's rows set a fixed line height, which a larger size would overrun.
+  ...(style.size ? [`font-size:${style.size}pt`, `line-height:${SIZED_LINE}`] : []),
 ];
 
 /** The declarations for bold and italic, each on or off. */
