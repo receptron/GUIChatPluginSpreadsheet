@@ -7,6 +7,7 @@ import { cellStyles } from "../../src/vue/styledCells.js";
 import { inlineStringXml, sheetRunsXml, withRunsXml } from "../../src/vue/xlsxRuns.js";
 import { TABLE_ID, withHeadings } from "../../src/vue/sheetHeadings.js";
 import { withStyleOf } from "../../src/vue/editorFields.js";
+import { cellStrikes } from "../../src/vue/struckCells.js";
 
 const NOTE = {
   v: 'Note: <check> & "Q3"',
@@ -34,7 +35,7 @@ describe("runCss", () => {
     assert.equal(runCss({ bold: false, italic: false }, { bold: true, italic: true }), "font-weight:400;font-style:normal");
     assert.equal(
       runCss({ color: "red", font: "Georgia", size: 9 }, null),
-      "color:var(--ss-colour-red);font-family:'Georgia',ui-sans-serif,system-ui,sans-serif;font-size:9pt",
+      "color:var(--ss-colour-red);font-family:'Georgia',ui-sans-serif,system-ui,sans-serif;font-size:9pt;line-height:normal",
     );
     assert.equal(runCss({ color: "red" }, { fill: "#000000" }), "color:#ff0000");
   });
@@ -78,6 +79,20 @@ describe("cellRuns and withRunText", () => {
   it("draws a run in the cell's own font as a bare span", () => {
     const cell = { v: "ab", runs: [{ t: "a" }, { t: "b", s: { italic: true } }] };
     assert.ok(withRunText(tableOf([["ab"]]), cellRuns([[cell]])).includes('<span>a</span><span style="font-style:italic">b</span></td>'));
+  });
+
+  it("strikes a run under a double underline on a span inside it, and leaves the cell's own strike to its runs", () => {
+    const cell = { v: "ab", s: { underline: "double", strike: true }, runs: [{ t: "a" }, { t: "b", s: { strike: false } }] };
+    const html = withRunText(tableOf([["ab"]]), cellRuns([[cell]]));
+    assert.ok(
+      html.includes(
+        '<span style="text-decoration-line:underline;text-decoration-style:double"><span class="ss-struck" style="text-decoration-line:line-through;text-decoration-style:solid">a</span></span><span style="text-decoration-line:underline;text-decoration-style:double">b</span></td>',
+      ),
+    );
+    const single = { v: "ab", runs: [{ t: "a", s: { underline: "single", strike: true } }, { t: "b" }] };
+    assert.ok(!withRunText(tableOf([["ab"]]), cellRuns([[single]])).includes("ss-struck"));
+    assert.equal(cellStrikes([[cell]], cellRuns([[cell]])).size, 0);
+    assert.equal(cellStrikes([[cell]]).size, 1);
   });
 
   it("leaves a cell plain whose shown text is not its runs' text, and a sheet without runs as rendered", () => {

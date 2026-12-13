@@ -4,8 +4,7 @@
 
 import { readCellStyle } from "../core/cellStyle";
 import { LARGEST_ROTATION, STACKED_TEXT } from "../core/styleTextParts";
-import { isRecord } from "agentcalc/internal/guards";
-import { cellIdOf } from "./sheetHeadings";
+import { byCellId, withCellSpans } from "./cellSpans";
 
 // ECMA-376: up to a quarter turn counter-clockwise; past it, the degrees beyond a quarter turn clockwise.
 const QUARTER_TURN = 90;
@@ -13,11 +12,9 @@ const QUARTER_TURN = 90;
 const WRITING_MODES: ReadonlyMap<number, string[]> = new Map([
   [STACKED_TEXT, ["writing-mode:vertical-rl", "text-orientation:upright"]],
   [QUARTER_TURN, ["writing-mode:sideways-lr"]],
-  [LARGEST_ROTATION, ["writing-mode:vertical-rl"]],
+  // Sideways, so a clockwise quarter turn turns upright scripts (CJK) as well.
+  [LARGEST_ROTATION, ["writing-mode:vertical-rl", "text-orientation:sideways"]],
 ]);
-
-const CELL = /<td([^>]*)>([\s\S]*?)<\/td>/g;
-const ID_ATTRIBUTE = /(?:^|\s)id="([^"]*)"/;
 
 /** The declarations a cell takes for its rotation: a writing mode for stacked text and quarter turns, else none. */
 export const rotationDeclarations = (rotate: number | undefined): string[] => (rotate === undefined ? [] : (WRITING_MODES.get(rotate) ?? []));
@@ -29,23 +26,13 @@ export function turnedDegrees(rotate: number | undefined): number | null {
 }
 
 /** Each stored cell whose text is turned inside an inline block, by its id in the rendered table, with the angle. */
-export function cellTurns(stored: readonly (readonly unknown[])[]): ReadonlyMap<string, number> {
-  const turns = stored.flatMap((row, rowIndex) =>
-    row.flatMap((cell, col): [string, number][] => {
-      const degrees = isRecord(cell) ? turnedDegrees(readCellStyle(cell["s"]).style?.rotate) : null;
-      return degrees === null ? [] : [[cellIdOf({ row: rowIndex, col }), degrees]];
-    }),
-  );
-  return new Map(turns);
-}
+export const cellTurns = (stored: readonly (readonly unknown[])[]): ReadonlyMap<string, number> =>
+  byCellId(stored, (cell) => turnedDegrees(readCellStyle(cell["s"]).style?.rotate));
+
+// An inline block takes no text decoration from its cell, so the turned text takes the cell's lines itself.
+const turnedOpening = (degrees: number): string =>
+  `<span class="ss-turned" style="display:inline-block;text-decoration:inherit;transform:rotate(${degrees}deg)">`;
 
 /** `html`, a table rendered with sheetHeadings' ids, with each turned cell's text inside a turned inline block. */
-export function withTurnedText(html: string, turns: ReadonlyMap<string, number>): string {
-  if (turns.size === 0) return html;
-  return html.replace(CELL, (whole, attributes: string, content: string) => {
-    const id = ID_ATTRIBUTE.exec(attributes)?.[1];
-    const degrees = id === undefined ? undefined : turns.get(id);
-    if (degrees === undefined || content === "") return whole;
-    return `<td${attributes}><span class="ss-turned" style="display:inline-block;transform:rotate(${degrees}deg)">${content}</span></td>`;
-  });
-}
+export const withTurnedText = (html: string, turns: ReadonlyMap<string, number>): string =>
+  withCellSpans(html, new Map([...turns].map(([id, degrees]) => [id, turnedOpening(degrees)])));

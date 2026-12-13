@@ -8,6 +8,7 @@ import { BORDER_SIDES, type BorderLine, type CellBorder, type CellStyle } from "
 import { colourHex, isColourName, type StyleColour } from "../core/styleColour";
 import type { RuleLook } from "../core/conditionalLooks";
 import { iconUrl } from "./iconSvg";
+import { strikesInside } from "./struckCells";
 import { rotationDeclarations } from "./turnedCells";
 
 type DataBar = NonNullable<RuleLook["bar"]>;
@@ -77,7 +78,7 @@ const INDENT_PER_LEVEL = "1ch";
 const drawsUnderline = (style: CellStyle): boolean => style.underline === "single" || style.underline === "double";
 
 const underlineDeclarations = (style: CellStyle): string[] => {
-  const lines = [...(drawsUnderline(style) ? ["underline"] : []), ...(style.strike ? ["line-through"] : [])];
+  const lines = [...(drawsUnderline(style) ? ["underline"] : []), ...(style.strike && !strikesInside(style) ? ["line-through"] : [])];
   if (lines.length === 0) return [];
   return [`text-decoration-line:${lines.join(" ")}`, ...(style.underline === "double" ? ["text-decoration-style:double"] : [])];
 };
@@ -86,13 +87,16 @@ const underlineDeclarations = (style: CellStyle): string[] => {
 function indentDeclarations({ indent, align }: CellStyle, leftInset: string): string[] {
   if (!indent) return [];
   const [side, inset] = align === "right" ? ["right", CELL_PADDING] : ["left", leftInset];
-  return [`padding-${side}:calc(${inset} + ${indent} * ${INDENT_PER_LEVEL})`];
+  // Without an alignment of its own a number would stand at the right, away from its indent; Excel's indent left-aligns.
+  const startSide = align === undefined ? ["text-align:left"] : [];
+  return [...startSide, `padding-${side}:calc(${inset} + ${indent} * ${INDENT_PER_LEVEL})`];
 }
 
 /** The declarations for the text's face and size. */
 const faceDeclarations = (style: CellStyle): string[] => [
   ...(style.font ? [`font-family:'${style.font}',${CARD_FACES}`] : []),
-  ...(style.size ? [`font-size:${style.size}pt`] : []),
+  // The card's rows set a fixed line height, which a larger size would overrun.
+  ...(style.size ? [`font-size:${style.size}pt`, "line-height:normal"] : []),
 ];
 
 /** The declarations for bold and italic, each on or off. */

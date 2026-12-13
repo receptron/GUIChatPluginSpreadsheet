@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
 import { cellTurns, rotationDeclarations, turnedDegrees, withTurnedText } from "../../src/vue/turnedCells.js";
 import { TABLE_ID, withHeadings } from "../../src/vue/sheetHeadings.js";
+import { cellStrikes, strikesInside, withStruckText } from "../../src/vue/struckCells.js";
+import { byCellId } from "../../src/vue/cellSpans.js";
 import { LARGEST_ROTATION, STACKED_TEXT } from "../../src/core/styleTextParts.js";
 import { isRecord } from "agentcalc/internal/guards";
 
@@ -59,11 +61,11 @@ describe("withTurnedText", () => {
     const html = withTurnedText(table(stored), turns);
     assert.match(
       html,
-      /<td[^>]*id="spreadsheet-table-B1"[^>]*><span class="ss-turned" style="display:inline-block;transform:rotate\(-45deg\)">Turned<\/span><\/td>/,
+      /<td[^>]*id="spreadsheet-table-B1"[^>]*><span class="ss-turned" style="display:inline-block;text-decoration:inherit;transform:rotate\(-45deg\)">Turned<\/span><\/td>/,
     );
     assert.match(
       html,
-      /<td[^>]*id="spreadsheet-table-B2"[^>]*><span class="ss-turned" style="display:inline-block;transform:rotate\(45deg\)">Back<\/span><\/td>/,
+      /<td[^>]*id="spreadsheet-table-B2"[^>]*><span class="ss-turned" style="display:inline-block;text-decoration:inherit;transform:rotate\(45deg\)">Back<\/span><\/td>/,
     );
     assert.match(html, /<td[^>]*id="spreadsheet-table-A2"[^>]*>Stacked<\/td>/);
     assert.equal((html.match(/ss-turned/g) ?? []).length, 2);
@@ -81,5 +83,51 @@ describe("withTurnedText", () => {
     assert.equal(withTurnedText(html, cellTurns(stored)), html);
     assert.equal(withTurnedText(html, new Map()), html);
     assert.deepEqual([...cellTurns([])], []);
+  });
+});
+
+describe("withStruckText", () => {
+  it("strikes inside only a cell with a double underline and strike-through", () => {
+    assert.equal(strikesInside({ underline: "double", strike: true }), true);
+    assert.equal(strikesInside({ underline: "single", strike: true }), false);
+    assert.equal(strikesInside({ underline: "double" }), false);
+    assert.equal(strikesInside({ underline: "double", strike: false }), false);
+    assert.equal(strikesInside({ strike: true }), false);
+  });
+
+  it("puts the strike-through on a span inside the cell, inside the turned block of a turned cell", () => {
+    const stored = [
+      [
+        { v: "Both", s: { underline: "double", strike: true } },
+        { v: "Turned", s: { underline: "double", strike: true, rotate: 45 } },
+        { v: "Single", s: { underline: "single", strike: true } },
+      ],
+    ];
+    const html = withTurnedText(withStruckText(table(stored), cellStrikes(stored)), cellTurns(stored));
+    assert.match(
+      html,
+      /id="spreadsheet-table-A1"[^>]*><span class="ss-struck" style="text-decoration-line:line-through;text-decoration-style:solid">Both<\/span><\/td>/,
+    );
+    assert.match(html, /id="spreadsheet-table-B1"[^>]*><span class="ss-turned"[^>]*><span class="ss-struck"[^>]*>Turned<\/span><\/span><\/td>/);
+    assert.match(html, /id="spreadsheet-table-C1"[^>]*>Single<\/td>/);
+  });
+
+  it("changes nothing for an empty cell, a style that cannot be read, or no struck cells", () => {
+    const stored = [[{ v: null, s: { underline: "double", strike: true } }, { v: "y", s: "strike" }, "plain"]];
+    const html = table(stored);
+    assert.equal(withStruckText(html, cellStrikes(stored)), html);
+    assert.equal(withStruckText(html, new Map()), html);
+  });
+});
+
+describe("byCellId", () => {
+  it("keys what it picks by the rendered cell's id, skipping plain values and the cells it gives null", () => {
+    const stored = [
+      ["a", { v: 1 }],
+      [{ v: 2 }, null],
+    ];
+    const picked = byCellId(stored, (cell) => (cell["v"] === 2 ? "two" : null));
+    assert.deepEqual([...picked], [[`${TABLE_ID}-A2`, "two"]]);
+    assert.deepEqual([...byCellId([], () => "x")], []);
   });
 });
