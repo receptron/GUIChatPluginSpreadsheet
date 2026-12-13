@@ -111,19 +111,19 @@ export interface CsvSource {
   delimiter?: string;
   /** For `file` only: the file's encoding, e.g. `"utf-8"`, `"shift_jis"` or `"cp932"`; detected when not given. The reading options are named as pandas `read_csv` names them. */
   encoding?: string;
-  /** The decimal mark of numbers in the file: `"."` (the default) or `","`. */
+  /** The decimal mark of numbers in the file: `"."` or `","`; by default the workbook locale's, else `"."`. */
   decimal?: CsvDecimalMark;
-  /** The separator between groups of three digits, other than `decimal`; numbers are read without one by default. */
+  /** The separator between groups of three digits, other than `decimal`; by default the workbook locale's, else none. */
   thousands?: CsvGroupSeparator | null;
-  /** Fields that mark a missing value, e.g. `["N/A", "-"]`; such a field becomes an empty cell. */
+  /** Fields that mark a missing value, e.g. `["N/A", "-"]`; such a field below the header becomes an empty cell. */
   naValues?: string[];
   /** How many rows at the top of the file to leave out. */
   skipRows?: number;
-  /** The row holding the column names, counted from 1 after `skipRows`; rows above it are left out and its fields stay text. */
+  /** The row holding the column names, counted from 1 after `skipRows` and comment lines; rows above it are left out and its fields stay text. */
   header?: number | null;
-  /** A character that starts a comment, e.g. `"#"`: a line starting with it is left out, and elsewhere outside quotes it ends the line. */
+  /** A character that starts a comment, e.g. `"#"`: a line starting with it is left out, and one that starts or interrupts an unquoted field ends the line. */
   comment?: string | null;
-  /** How many rows at the end of the file to leave out. */
+  /** How many rows at the end of the file to leave out, after its trailing empty lines; the header row is kept. */
   skipFooter?: number;
 }
 
@@ -204,9 +204,9 @@ export interface SpreadsheetArgs {
     inputs?: {
       /** The input cell, holding a number or blank. */
       cell: string;
-      /** The value it is moved down to. */
+      /** The input's low value. */
       low: number;
-      /** The value it is moved up to. */
+      /** The input's high value. */
       high: number;
     }[];
   }[];
@@ -221,21 +221,21 @@ export interface SpreadsheetArgs {
       /** The distribution each trial draws it from. */
       distribution: SimulationDistributionName;
     } & Record<string, unknown>)[];
-    /** How many trials, 1 to 10000; default 1000. */
+    /** How many trials, 1 to 10000; default 1000. Fewer run on a large workbook, and the reply says how many. */
     trials?: number;
     /** numpy's RandomState seed; default 0. */
     seed?: number;
     /** Percentiles from 0 to 100 to report; default `[5, 50, 95]`. */
     percentiles?: number[];
-    /** Thresholds: the share of trials strictly below each. */
+    /** Thresholds: the share of the trials answering a number that are strictly below each. */
     below?: number[];
-    /** Thresholds: the share of trials strictly above each. */
+    /** Thresholds: the share of the trials answering a number that are strictly above each. */
     above?: number[];
     /** Pairs of inputs drawn with a rank correlation. */
     correlations?: {
       /** Two input cells, e.g. `["Inputs!B2", "Inputs!B3"]`. */
       cells: string[];
-      /** The Spearman correlation, from -1 to 1. */
+      /** The Spearman correlation to draw them with, from -1 to 1; the drawn one is near it, and the reply gives it. */
       rho: number;
     }[];
   }[];
@@ -317,7 +317,7 @@ export type SimulationDistributionName =
 /** One cell an edit writes: a cell object, a bare value, or null to leave the cell as it is. */
 export type SpreadsheetEditCell =
   | {
-      /** The value or formula; an omitted one keeps the cell's own. */
+      /** The value or formula; an omitted one keeps the cell's own. An object gives at least one of `v`, `f` and `s`. */
       v?: SpreadsheetCellValue;
       /** The number format code; an omitted one keeps the cell's own. */
       f?: string;
@@ -329,7 +329,7 @@ export type SpreadsheetEditCell =
 
 /** One change to a saved workbook. A cell without a sheet name is on the first sheet. */
 export type SpreadsheetEdit =
-  /** Writes one cell; an omitted `v`, `f` or `s` keeps the cell's own, and `"s": null` removes the style. */
+  /** Writes one cell, given at least one of `v`, `f` and `s`; an omitted one keeps the cell's own, and `"s": null` removes the style. */
   | {
       /** The edit's kind. */
       op: "set";
@@ -393,7 +393,7 @@ export type SpreadsheetEdit =
       by: {
         /** A column letter of `range`. */
         column: string;
-        /** Sort this level from largest to smallest. */
+        /** Reverse this level's order. */
         descending?: boolean;
       }[];
     }
@@ -415,7 +415,7 @@ export type SpreadsheetEdit =
       /** Its rows from A1. */
       rows?: SpreadsheetEditCell[][];
     }
-  /** Renames a sheet and rewrites every formula naming it. */
+  /** Renames a sheet and rewrites the references to it in formulas (not text that names it, such as `INDIRECT`'s). */
   | {
       /** The edit's kind. */
       op: "renameSheet";
@@ -424,7 +424,7 @@ export type SpreadsheetEdit =
       /** Its new name. */
       name: string;
     }
-  /** Deletes a sheet; references to it become `#REF!`. */
+  /** Deletes a sheet: a reference to it becomes `#REF!`, and a 3-D reference spanning it loses it. */
   | {
       /** The edit's kind. */
       op: "deleteSheet";
@@ -458,7 +458,7 @@ export type SpreadsheetEdit =
       op: "replace";
       /** The text, or with `searchByRegex` the pattern, to find. */
       find: string;
-      /** What replaces each match. */
+      /** What replaces each match. A change that would turn a constant into a formula, a formula into a constant, or a readable formula into one Excel cannot read is not made. */
       replacement: string;
       /** Where to search; every sheet when neither `range` nor `sheet` is given. */
       range?: string;

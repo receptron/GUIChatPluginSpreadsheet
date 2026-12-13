@@ -28,5 +28,19 @@
     "GitHub": "https://github.com/receptron/GUIChatPluginSpreadsheet",
     "npm": "https://www.npmjs.com/package/@gui-chat-plugin/spreadsheet",
     "Engine (agentcalc)": "https://receptron.github.io/agentcalc/"
-  }
+  },
+  "requiredToBeDocumented": [
+    "Module",
+    "Namespace",
+    "Enum",
+    "EnumMember",
+    "Variable",
+    "Function",
+    "Class",
+    "Interface",
+    "Property",
+    "Method",
+    "Accessor",
+    "TypeAlias"
+  ]
 }

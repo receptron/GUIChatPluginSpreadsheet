@@ -17,7 +17,7 @@ import SpreadsheetPreview from "./Preview.vue";
 
 /** The card a result is shown in: the workbook's sheets, editable, with its downloads. Its prop is `selectedResult`. */
 const View = SpreadsheetView;
-/** The small preview of a result in the list of results: its title and sheet count. Its prop is `result`. */
+/** The small preview of a result in the list of results: its title, and the sheet count of an inline workbook with more than one sheet. Its prop is `result`. */
 const Preview = SpreadsheetPreview;
 
 // ============================================================================
