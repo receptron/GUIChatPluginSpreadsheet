@@ -1,14 +1,14 @@
 // One edit of a saved workbook in the tool's parameters: the op and the fields each op reads.
 
 import type { JsonSchemaProperty } from "gui-chat-protocol";
+import { CELL_NOTES_SCHEMA } from "./cellNoteSchema";
 import { CONDITIONAL_FORMATS_SCHEMA } from "./conditionalFormatSchema";
 import { ACTIVE_FILTER_VIEW_SCHEMA, FILTER_VIEWS_SCHEMA, SLICERS_SCHEMA } from "./filterViewSchema";
-import { CELL_NOTES_SCHEMA } from "./cellNoteSchema";
-import { VALIDATIONS_SCHEMA } from "./validationSchema";
-import { SHEET_LAYOUT_SCHEMA } from "./sheetLayoutSchema";
-import { PROTECTION_SCHEMA } from "./protectionSchema";
 import { PIVOTS_SCHEMA } from "./pivotSchema";
+import { PROTECTION_SCHEMA } from "./protectionSchema";
 import { MERGES_SCHEMA, NAMES_SCHEMA, TABLES_SCHEMA, removable, CELL_STYLE_SCHEMA } from "./sheetFieldSchemas";
+import { SHEET_LAYOUT_SCHEMA } from "./sheetLayoutSchema";
+import { VALIDATIONS_SCHEMA } from "./validationSchema";
 
 export const EDIT_SCHEMA: JsonSchemaProperty = {
   type: "object",
