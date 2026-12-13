@@ -4,7 +4,8 @@
 import { computed, shallowRef, type Ref } from "vue";
 import type { SpreadsheetSheet } from "../core/types";
 import { readSheets } from "../core/sheetGuards";
-import { withCellChanges, type ChangeSide } from "./cellChanges";
+import { withCellChanges } from "./cellChanges";
+import type { ChangeSide } from "./sheetChanges";
 import { touchesLockedCell } from "./lockedChanges";
 import { withLayoutChanges } from "./layoutChanges";
 import { EMPTY_HISTORY, editBetween, isLayoutEdit, redoStep, undoStep, withEdit, type Edit, type HistoryStep, type EditHistory } from "./editHistory";

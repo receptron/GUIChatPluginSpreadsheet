@@ -1,6 +1,7 @@
 // The cells an edit changed, and writing them back one way or the other, for undo and redo.
 
 import type { SpreadsheetSheet, StorableCell } from "../core/types";
+import { changesBySheet, otherSide, type ChangeSide } from "./sheetChanges";
 
 /** A count before an edit and after it. */
 export interface LengthChange {
@@ -18,9 +19,6 @@ export interface CellChange {
   /** Set when the edit lengthened the sheet: its row count, and the length of this cell's row. */
   grown?: { rows: LengthChange; rowLength: LengthChange };
 }
-
-/** Which side of a change to write: `before` takes the edit back, `after` makes it again. */
-export type ChangeSide = "before" | "after";
 
 // A hole in a row is saved as null, so it compares as one.
 const cellText = (cell: StorableCell | undefined): string => JSON.stringify(cell ?? null);
@@ -70,15 +68,8 @@ function sheetEdit(before: SpreadsheetSheet, after: SpreadsheetSheet, sheet: num
  *  changed other than by rows and cells added past the end (sheets, a sheet's name or functions, a row
  *  removed or shortened, or a row lengthened with no changed cell), which cells cannot undo. */
 export function cellChanges(before: readonly SpreadsheetSheet[], after: readonly SpreadsheetSheet[]): CellChange[] | null {
-  if (before.length !== after.length) return null;
-  const edits = before.map((sheet, index) => {
-    const edited = after[index];
-    return edited ? sheetEdit(sheet, edited, index) : null;
-  });
-  return edits.every((edit) => edit !== null) ? edits.flat() : null;
+  return changesBySheet(before, after, sheetEdit);
 }
-
-const otherSide = (side: ChangeSide): ChangeSide => (side === "before" ? "after" : "before");
 
 const holdsLengths = (sheet: SpreadsheetSheet, change: CellChange, side: ChangeSide): boolean =>
   !change.grown || (sheet.data.length === change.grown.rows[side] && rowLength(sheet, change.row) === change.grown.rowLength[side]);

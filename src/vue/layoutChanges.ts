@@ -3,7 +3,7 @@
 
 import { protectionOf } from "../core/sheetProtection";
 import type { SpreadsheetSheet } from "../core/types";
-import type { ChangeSide } from "./cellChanges";
+import { changesBySheet, otherSide, type ChangeSide } from "./sheetChanges";
 
 type LayoutField = "columns" | "rows" | "freeze";
 
@@ -36,15 +36,8 @@ function sheetLayoutChanges(before: SpreadsheetSheet, after: SpreadsheetSheet, s
 /** The layout fields `after` changed from `before`; null when anything else changed (cells, names, sheets), which a layout
  *  step cannot take back. */
 export function layoutChanges(before: readonly SpreadsheetSheet[], after: readonly SpreadsheetSheet[]): LayoutChange[] | null {
-  if (before.length !== after.length) return null;
-  const edits = before.map((sheet, index) => {
-    const edited = after[index];
-    return edited ? sheetLayoutChanges(sheet, edited, index) : null;
-  });
-  return edits.every((edit) => edit !== null) ? edits.flat() : null;
+  return changesBySheet(before, after, sheetLayoutChanges);
 }
-
-const otherSide = (side: ChangeSide): ChangeSide => (side === "before" ? "after" : "before");
 
 /** Whether the change can be written over `sheets`: its sheet is there, not protected now, and still holds the other side. */
 const holds = (sheets: readonly SpreadsheetSheet[], change: LayoutChange, side: ChangeSide): boolean => {
