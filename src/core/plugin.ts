@@ -345,6 +345,7 @@ async function execute(
 // Core Plugin (without UI components)
 // ============================================================================
 
+/** The plugin without UI components: its tool definition, system prompt and `execute`, for any framework. */
 export const pluginCore: ToolPluginCore<SpreadsheetToolData, never, SpreadsheetArgs | SpreadsheetEditArgs | SpreadsheetDispatchArgs> = {
   toolDefinition: TOOL_DEFINITION,
   execute,
