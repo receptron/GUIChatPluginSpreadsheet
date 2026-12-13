@@ -8,7 +8,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { isRecord } from "agentcalc/internal/guards";
 import { distributionOf } from "../../src/core/simulationDistributions.js";
-import { simulationDraws, type Distribution } from "../../src/core/simulationDraws.js";
+import type { Distribution } from "agentcalc/internal/functions/numpy-legacy-draws-math";
+import { simulationDraws } from "../../src/core/simulationDraws.js";
 import { numpyMean, percentileOfSorted, sampleSd, shareBeyond, spearman } from "../../src/core/simulationStats.js";
 
 // numpy's arm64 build fuses `loc + scale * x` into one rounding, its x86-64 build does not, and C's exp and log

@@ -6,7 +6,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { averageRanks, numpyMean, numpySum, pearson, percentileOfSorted, sampleSd, shareBeyond, spearman } from "../../src/core/simulationStats.js";
 import { resultSummary } from "../../src/core/simulationSummary.js";
-import { cumulativeShares, drawsOf, randomState } from "../../src/core/simulationDraws.js";
+import { cumulativeShares, drawsOf, randomState } from "agentcalc/internal/functions/numpy-legacy-draws-math";
 import { seededRandom } from "./seededRandom.js";
 
 const SEED = Number(process.env["SIMULATION_STATS_SEED"] ?? Date.now() % 1_000_000) || 1;
