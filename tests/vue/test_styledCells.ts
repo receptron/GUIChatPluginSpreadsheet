@@ -30,7 +30,7 @@ describe("cellStyleCss", () => {
   it("draws a face with the card's faces behind it, a size in points, underlines and strike-through", () => {
     assert.equal(
       cellStyleCss({ font: "Arial", size: 14 }, null),
-      "font-family:'Arial',ui-sans-serif,system-ui,sans-serif;font-size:14pt;line-height:var(--ss-row-line,normal)",
+      "font-family:'Arial',ui-sans-serif,system-ui,sans-serif;font-size:14pt;line-height:min(1.2em,var(--ss-row-room,1.2em))",
     );
     assert.equal(cellStyleCss({ underline: "single" }, null), "text-decoration-line:underline");
     assert.equal(cellStyleCss({ underline: "single", strike: true }, null), "text-decoration-line:underline line-through");

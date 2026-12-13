@@ -32,6 +32,8 @@ export const TABLE_CLASSES = [
   "[&_th.heading-active]:font-semibold [&_th.heading-active]:text-[var(--ss-accent)] [&_thead_th.heading-active]:shadow-[inset_0_-2px_0_var(--ss-accent)] [&_tbody_th.heading-active]:shadow-[inset_-2px_0_0_var(--ss-accent)]",
   // A row stored shorter than its cells need (rowFit.ts) draws at its height: padding and line give way and the text is cut.
   "[&_tr.ss-short-row>*]:py-[var(--ss-row-pad)] [&_tr.ss-short-row>*]:leading-[var(--ss-row-line)] [&_tr.ss-short-row>*]:overflow-hidden",
+  // A row at a stored height cuts text larger than it holds (cellStyleCss.ts keeps the line to its room), as Excel does.
+  "[&_tr.ss-set-row>*]:overflow-hidden",
   "[&_td.ss-num]:text-right [&_td.ss-num]:tabular-nums",
   // A SPARKLINE chart (sparklineSvg.ts) fills its cell; its default colours follow the theme.
   "[&_td[data-sparkline]]:py-1 [&_svg.ss-sparkline]:block [&_svg.ss-sparkline]:h-5 [&_svg.ss-sparkline]:w-full [&_svg.ss-sparkline]:min-w-24 [&_svg.ss-sparkline]:overflow-hidden",
