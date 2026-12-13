@@ -5,8 +5,9 @@ import { cellIdOf } from "./sheetHeadings";
 
 const CELL = /<td([^>]*)>([\s\S]*?)<\/td>/g;
 const ID_ATTRIBUTE = /(?:^|\s)id="([^"]*)"/;
-// A SPARKLINE cell's content is its chart (sparklineCells.ts), which text styles do not turn or strike.
-const SPARKLINE_ATTRIBUTE = /\sdata-sparkline=/;
+// A SPARKLINE cell's content is its chart (sparklineCells.ts), which text styles do not turn or strike. The opening quote
+// keeps a cell's text out: SheetJS writes a `"` inside an attribute's value as `&quot;`.
+const SPARKLINE_ATTRIBUTE = /\sdata-sparkline="/;
 
 /** What `pick` gives each stored cell, by the cell's id in the rendered table, for the cells it gives one. */
 export function byCellId<T>(stored: readonly (readonly unknown[])[], pick: (cell: Record<string, unknown>) => T | null): ReadonlyMap<string, T> {
