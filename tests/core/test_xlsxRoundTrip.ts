@@ -4,21 +4,18 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
-import { samples } from "../../src/core/samples.js";
-import { readSheets } from "../../src/core/sheetGuards.js";
 import { blockText, withWorkbookMerges } from "../../src/core/mergedCells.js";
 import { workbookImport } from "../../src/core/xlsxWorkbook.js";
-import { toEngineSheet } from "../../src/core/engineSheets.js";
 import { workbookForExcel } from "../../src/vue/excelDownload.js";
 import { excelStoredFormula } from "../../src/vue/xlsxFormula.js";
-import { calculateSheet, type SheetData } from "agentcalc/internal/index";
 import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { isRecord } from "agentcalc/internal/guards";
-import { isSpreadsheetErrorValue, NA_ERROR } from "agentcalc/internal/spreadsheet-errors";
+import { NA_ERROR } from "agentcalc/internal/spreadsheet-errors";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { expression } from "./formulaGenerator.js";
 import { pick, seededRandom, type Random } from "./seededRandom.js";
 import { readBook, xlsxBytes } from "./xlsxBooks.js";
+import { assertSameValues, calculatedValues, cellAt, eachSampleWorkbook, formulaOf, isFormatOnly } from "./roundTripValues.js";
 
 /** `sheets` downloaded as an .xlsx file and opened again. */
 function roundTrip(sheets: SpreadsheetSheet[]): SpreadsheetSheet[] {
@@ -26,34 +23,7 @@ function roundTrip(sheets: SpreadsheetSheet[]): SpreadsheetSheet[] {
   return workbookImport(readBook(new Uint8Array(written))).sheets;
 }
 
-// The errors an .xlsx has a code for; the download writes any other (#SPILL!, #CALC!) as its text.
-/** A cell left with only its format or style, as a covered cell of a merge is: the engine hands it back unread. */
-const isFormatOnly = (value: unknown): boolean => isRecord(value) && !isSpreadsheetErrorValue(value) && value["v"] === undefined;
-const FILE_ERRORS = new Set(["#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A"]);
-const comparable = (value: unknown): unknown => {
-  if (value === "" || isFormatOnly(value)) return null;
-  return isSpreadsheetErrorValue(value) && !FILE_ERRORS.has(value.code) ? value.code : value;
-};
-
-/** Every sheet's values, calculated without display formatting; a blank, "" and a format-only cell read alike, as do an error without a
- *  file code and its text. */
-function calculatedValues(sheets: SpreadsheetSheet[]): unknown[][][] {
-  const engineSheets: SheetData[] = sheets.map(toEngineSheet);
-  return engineSheets.map((sheet) => calculateSheet(sheet, engineSheets, { skipFormatting: true }).data.map((row) => row.map(comparable)));
-}
-
-const cellAt = (sheet: SpreadsheetSheet | undefined, row: number, col: number): unknown => sheet?.data[row]?.[col] ?? null;
-const formulaOf = (cell: unknown): string | null => (isRecord(cell) && typeof cell["v"] === "string" && cell["v"].startsWith("=") ? cell["v"] : null);
 const formatOf = (cell: unknown): unknown => (isRecord(cell) ? cell["f"] : undefined);
-
-/** Values alike: equal, or both blank (an empty row may be cut short). */
-function assertSameValues(actual: unknown[][], expected: unknown[][], label: string): void {
-  const rows = Math.max(actual.length, expected.length);
-  Array.from({ length: rows }, (_, row) => {
-    const width = Math.max(actual[row]?.length ?? 0, expected[row]?.length ?? 0);
-    return Array.from({ length: width }, (__, col) => assert.deepEqual(actual[row]?.[col] ?? null, expected[row]?.[col] ?? null, `${label} ${row},${col}`));
-  });
-}
 
 /** Checks that `sheets` come back with their storable formulas, calculated values, and the explicit formats of their
  *  number cells (the download writes a format only on a number, as Excel keeps one; a format-only cell a spill
@@ -83,11 +53,7 @@ function assertRoundTrips(sheets: SpreadsheetSheet[], label: string): void {
 
 describe("round trip: Download to Excel, then open the file", () => {
   it("brings every sample workbook back with the same cells", () => {
-    samples.forEach((sample) => {
-      const sheets = readSheets(isRecord(sample.args) ? sample.args["sheets"] : null);
-      assert.ok(sheets, sample.name);
-      assertRoundTrips(sheets, sample.name);
-    });
+    eachSampleWorkbook(assertRoundTrips);
   });
 
   it("writes the @ of an opened legacy formula back, so the file opens again as the same formula and answer", () => {
