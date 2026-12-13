@@ -56,7 +56,7 @@ export interface SpreadsheetSheet {
   filterViews?: unknown;
   /** The filter view the sheet opens with. */
   activeFilterView?: unknown;
-  /** Slicers: buttons that filter a table or pivot by a column's values. */
+  /** Slicers: a row of buttons above the sheet, one per value of a column, that filter the sheet by that column. */
   slicers?: unknown;
   /** Excel tables on this sheet, which formulas on any sheet name by structure: =SUM(Sales[Amount]) (#1090). */
   tables?: TableSpec[];
@@ -111,15 +111,15 @@ export interface CsvSource {
   delimiter?: string;
   /** For `file` only: the file's encoding, e.g. `"utf-8"`, `"shift_jis"` or `"cp932"`; detected when not given. The reading options are named as pandas `read_csv` names them. */
   encoding?: string;
-  /** The decimal mark of numbers in the file: `"."` or `","`; by default the workbook locale's, else `"."`. */
+  /** The decimal mark of numbers in the file: `"."` or `","`. Left out, it is the workbook locale's unless that clashes with `thousands`, else `"."`. */
   decimal?: CsvDecimalMark;
-  /** The separator between groups of three digits, other than `decimal`; by default the workbook locale's, else none. */
+  /** The separator between groups of three digits, other than `decimal`. Left out, it is the workbook locale's unless that clashes with `decimal`, else none. */
   thousands?: CsvGroupSeparator | null;
   /** Fields that mark a missing value, e.g. `["N/A", "-"]`; such a field below the header becomes an empty cell. */
   naValues?: string[];
   /** How many rows at the top of the file to leave out. */
   skipRows?: number;
-  /** The row holding the column names, counted from 1 after `skipRows` and comment lines; rows above it are left out and its fields stay text. */
+  /** The row holding the column names, counted from 1 after `skipRows` and comment lines; rows above it are left out. */
   header?: number | null;
   /** A character that starts a comment, e.g. `"#"`: a line starting with it is left out, and one that starts or interrupts an unquoted field ends the line. */
   comment?: string | null;
@@ -235,7 +235,7 @@ export interface SpreadsheetArgs {
     correlations?: {
       /** Two input cells, e.g. `["Inputs!B2", "Inputs!B3"]`. */
       cells: string[];
-      /** The Spearman correlation to draw them with, from -1 to 1; the drawn one is near it, and the reply gives it. */
+      /** The Spearman correlation to draw them with, from -1 to 1; the reply gives the correlation drawn. */
       rho: number;
     }[];
   }[];
