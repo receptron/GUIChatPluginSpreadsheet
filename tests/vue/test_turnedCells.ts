@@ -120,6 +120,19 @@ describe("withStruckText", () => {
   });
 });
 
+describe("a SPARKLINE cell", () => {
+  it("keeps its chart unturned and unstruck, whatever its style", () => {
+    const stored = [[{ v: "", s: { rotate: 45, underline: "double", strike: true } }]];
+    const html = table([["chart"]]).replace(
+      /(<td[^>]*id="spreadsheet-table-A1")([^>]*)>chart<\/td>/,
+      '$1$2 data-sparkline="line"><svg class="ss-sparkline"></svg></td>',
+    );
+    assert.ok(html.includes("data-sparkline"));
+    assert.equal(withTurnedText(withStruckText(html, cellStrikes(stored)), cellTurns(stored)), html);
+    assert.notEqual(withTurnedText(table([["chart"]]), cellTurns(stored)), table([["chart"]]));
+  });
+});
+
 describe("byCellId", () => {
   it("keys what it picks by the rendered cell's id, skipping plain values and the cells it gives null", () => {
     const stored = [
