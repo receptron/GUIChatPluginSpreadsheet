@@ -61,17 +61,18 @@ interface StyleRegistry extends StyleNames {
   xml: () => string;
 }
 
+const cellStyleXml = ([format, name]: [string, string]): string => {
+  const style = odsNumberStyle(format);
+  if (style === null) return "";
+  return `<${style.element} style:name="N${name}">${style.body}</${style.element}><style:style style:name="${name}" style:family="table-cell" style:data-style-name="N${name}"/>`;
+};
+const columnXml = ([width, name]: [string, string]): string =>
+  `<style:style style:name="${name}" style:family="table-column"><style:table-column-properties style:column-width="${inches(Number(width))}"/></style:style>`;
+const rowXml = ([height, name]: [string, string]): string =>
+  `<style:style style:name="${name}" style:family="table-row"><style:table-row-properties style:row-height="${inches(Number(height))}" style:use-optimal-row-height="false"/></style:style>`;
+
 function styleRegistry(): StyleRegistry {
   const [cells, columns, rows] = [namer("ce"), namer("co"), namer("ro")];
-  const cellStyleXml = ([format, name]: [string, string]): string => {
-    const style = odsNumberStyle(format);
-    if (style === null) return "";
-    return `<${style.element} style:name="N${name}">${style.body}</${style.element}><style:style style:name="${name}" style:family="table-cell" style:data-style-name="N${name}"/>`;
-  };
-  const columnXml = ([width, name]: [string, string]): string =>
-    `<style:style style:name="${name}" style:family="table-column"><style:table-column-properties style:column-width="${inches(Number(width))}"/></style:style>`;
-  const rowXml = ([height, name]: [string, string]): string =>
-    `<style:style style:name="${name}" style:family="table-row"><style:table-row-properties style:row-height="${inches(Number(height))}" style:use-optimal-row-height="false"/></style:style>`;
   const tables = [SHOWN_TABLE, HIDDEN_TABLE].map(
     (name) => `<style:style style:name="${name}" style:family="table"><style:table-properties table:display="${name === SHOWN_TABLE}"/></style:style>`,
   );

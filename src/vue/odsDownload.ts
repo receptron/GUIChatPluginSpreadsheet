@@ -58,8 +58,9 @@ function tableSources(sheets: SpreadsheetSheet[], workbook: XLSX.WorkBook): Omit
   });
 }
 
-const namesOf = (workbook: XLSX.WorkBook): WrittenName[] =>
-  (workbook.Workbook?.Names ?? []).map((name) => ({ name: name.Name, ref: name.Ref, ...(name.Sheet === undefined ? {} : { sheet: name.Sheet }) }));
+const writtenName = (name: XLSX.DefinedName): WrittenName => ({ name: name.Name, ref: name.Ref, ...(name.Sheet === undefined ? {} : { sheet: name.Sheet }) });
+
+const namesOf = (workbook: XLSX.WorkBook): WrittenName[] => (workbook.Workbook?.Names ?? []).map(writtenName);
 
 /** `sheets` as the bytes of an .ods file, and what the file could not carry as the workbook has it. */
 export function odsFile(sheets: SpreadsheetSheet[], options: DownloadOptions): { bytes: Uint8Array; report: OdsReport } {
