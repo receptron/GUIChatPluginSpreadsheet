@@ -30,11 +30,14 @@ describe("rowFit", () => {
 
 describe("rowAttributes", () => {
   it("writes the height and the line room for a row the cells fit", () => {
-    assert.equal(rowAttributes(40), 'class="ss-set-row" style="height:40px;--ss-row-room:27px"');
+    assert.equal(rowAttributes(40), 'class="ss-set-row" style="height:40px;--ss-row-room:27px;--ss-row-inner:28px"');
   });
 
   it("marks a short row and hands its fit to the cells", () => {
-    assert.equal(rowAttributes(15), 'class="ss-set-row ss-short-row" style="height:15px;--ss-row-pad:0px;--ss-row-line:14px;--ss-row-room:14px"');
+    assert.equal(
+      rowAttributes(15),
+      'class="ss-set-row ss-short-row" style="height:15px;--ss-row-pad:0px;--ss-row-line:14px;--ss-row-room:14px;--ss-row-inner:15px"',
+    );
   });
 });
 

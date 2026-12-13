@@ -51,7 +51,11 @@ describe("withRowHeights", () => {
   it("draws each row given a height at that height, after a sort moved it", () => {
     const sorted = withRowOrder(table, [0, 2, 1]);
     const html = withRowHeights(sorted, (row) => (row === 2 ? 40 : undefined));
-    assert.equal((html.match(/<tr class="ss-set-row" style="height:40px;--ss-row-room:27px"><th scope="row" id="spreadsheet-table-row-3"/g) ?? []).length, 1);
+    assert.equal(
+      (html.match(/<tr class="ss-set-row" style="height:40px;--ss-row-room:27px;--ss-row-inner:28px"><th scope="row" id="spreadsheet-table-row-3"/g) ?? [])
+        .length,
+      1,
+    );
     assert.equal((html.match(/<tr class="ss-set-row"/g) ?? []).length, 1);
   });
 
@@ -59,7 +63,7 @@ describe("withRowHeights", () => {
     const html = withRowHeights(table, (row) => (row === 1 ? 12 : undefined));
     assert.match(
       html,
-      /<tr class="ss-set-row ss-short-row" style="height:12px;--ss-row-pad:0px;--ss-row-line:11px;--ss-row-room:11px"><th scope="row" id="spreadsheet-table-row-2"/,
+      /<tr class="ss-set-row ss-short-row" style="height:12px;--ss-row-pad:0px;--ss-row-line:11px;--ss-row-room:11px;--ss-row-inner:12px"><th scope="row" id="spreadsheet-table-row-2"/,
     );
   });
 

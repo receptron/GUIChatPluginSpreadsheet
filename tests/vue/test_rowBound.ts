@@ -67,30 +67,39 @@ describe("keptEdgeDeclarations", () => {
 });
 
 describe("cellRoomPx", () => {
-  it("is the row's line room for a cell drawn with the grid line alone", () => {
-    [0, 1, 15, 21, 33, 40, TALLEST_ROW_PX].forEach((height) => assert.equal(cellRoomPx(height, CELL_BORDER_PX), rowRoomPx(height)));
+  it("is the row's line room for a cell drawn with the grid line alone in a row tall enough for its padding", () => {
+    [33, 40, TALLEST_ROW_PX].forEach((height) => assert.equal(cellRoomPx(height, CELL_BORDER_PX), rowRoomPx(height)));
   });
 
-  it("gives up to the cell's own top and bottom lines what they take past the grid line", () => {
+  it("is all a short row leaves inside its padding, which can be more than the line room caps at", () => {
+    [0, 1, 15, 21, 22, 32].forEach((height) => assert.ok(cellRoomPx(height, CELL_BORDER_PX) >= rowRoomPx(height), `${height}px`));
+    assert.equal(cellRoomPx(22.5, 0), 22.5);
+    assert.equal(cellRoomPx(32, CELL_BORDER_PX), 21);
+  });
+
+  it("gives up to the cell's own top and bottom lines what they take", () => {
     assert.equal(cellRoomPx(40, 6), rowRoomPx(40) - 5);
-    assert.equal(cellRoomPx(18, 6), rowRoomPx(18) - 5);
+    assert.equal(cellRoomPx(18, 6), 12);
   });
 
   it("never leaves less than nothing, when the lines take more than the row", () => {
     assert.equal(cellRoomPx(4, 6), 0);
     assert.equal(cellRoomPx(0, 6), 0);
-    assert.equal(cellRoomPx(0, 0), CELL_BORDER_PX);
+    assert.equal(cellRoomPx(0, 0), 0);
   });
 });
+
+const randomHeight = (random: Random): number => (random() < 0.5 ? Math.floor(random() * TALLEST_ROW_PX) : random() * TALLEST_ROW_PX);
+const ROUNDING_PX = 1e-9;
 
 const randomLine = (random: Random): BorderLine | undefined => (random() < 0.4 ? undefined : BORDER_LINES[Math.floor(random() * BORDER_LINES.length)]);
 
 describe("generated: a bounded cell adds up to its row's height", () => {
-  it("fits the cell's lines, padding and content into the height whenever the lines fit at all, leaving at most a pixel, in any row and the last", () => {
+  it("fills the height exactly with the cell's lines, padding and content whenever there is room, in any row and the last, at any height", () => {
     const seed = 1785;
     const random = seededRandom(seed);
     Array.from({ length: 2000 }).forEach(() => {
-      const height = Math.floor(random() * TALLEST_ROW_PX);
+      const height = randomHeight(random);
       const border: CellBorder = { top: randomLine(random), bottom: randomLine(random) };
       const gridBottomPx = random() < 0.5 ? CELL_BORDER_PX : 0;
       const lines = cellBorderYPx(border, gridBottomPx);
@@ -98,8 +107,9 @@ describe("generated: a bounded cell adds up to its row's height", () => {
       const room = cellRoomPx(height, lines);
       const message = `seed ${seed}: ${height}px ${JSON.stringify(border)} grid ${gridBottomPx}px`;
       assert.ok(room >= 0, message);
-      if (lines <= height) assert.ok(lines + 2 * paddingPx + room <= height, message);
-      if (room > 0) assert.ok(height - (lines + 2 * paddingPx + room) <= 1, message);
+      const drawnPx = lines + 2 * paddingPx + room;
+      if (lines <= height) assert.ok(drawnPx <= height + ROUNDING_PX, message);
+      if (room > 0) assert.ok(Math.abs(height - drawnPx) < ROUNDING_PX, message);
     });
   });
 });

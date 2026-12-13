@@ -1,11 +1,11 @@
 // What keeps a row at its stored height whatever its cells hold. A table cell grows to its content and `overflow:hidden`
 // on it does not cap that, so wrapped text, a line break, vertical text or a thick border would draw the row taller than
-// Excel does. Each cell's content goes into a block no taller than the room the row leaves it: the row's line room
-// (rowFit.ts) less what the cell's own top and bottom borders take beyond the grid line. Pure.
+// Excel does. Each cell's content goes into a block no taller than the room the row leaves it: what the row leaves
+// inside its padding (rowInnerPx in rowFit.ts) less what the cell's top and bottom lines take. Pure.
 
 import type { BorderLine, BorderSide, CellBorder, CellStyle } from "../core/cellStyle";
 import { CELL, tagAttributes } from "./cellSpans";
-import { CELL_BORDER_PX, rowRoomPx } from "./rowFit";
+import { CELL_BORDER_PX, rowInnerPx } from "./rowFit";
 
 /** The width each border line is drawn at (cellStyleCss.ts). */
 export const BORDER_WIDTH_PX: Readonly<Record<BorderLine, number>> = { thin: 1, medium: 2, thick: 3, double: 3 };
@@ -31,7 +31,7 @@ export const borderEdgeDeclarations = (border: CellBorder = {}): string[] =>
 
 /** The height a cell's content keeps to in a row of `heightPx`, given its borders take `borderYPx`; never below nothing. */
 export function cellRoomPx(heightPx: number, borderYPx: number): number {
-  return Math.max(0, rowRoomPx(heightPx) + CELL_BORDER_PX - borderYPx);
+  return Math.max(0, rowInnerPx(heightPx) - borderYPx);
 }
 
 type VerticalAlignment = NonNullable<CellStyle["valign"]>;

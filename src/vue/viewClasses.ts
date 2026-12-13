@@ -39,8 +39,8 @@ export const TABLE_CLASSES = [
   // The padding above and below is set by side, since a cell's padding is by writing mode and vertical text would take the sides' padding.
   "[&_tr.ss-set-row>td:not([data-sparkline])]:pt-[var(--ss-row-pad,6px)] [&_tr.ss-set-row>td:not([data-sparkline])]:pb-[var(--ss-row-pad,6px)]",
   // The last row draws no grid line under its cells.
-  "[&_.ss-row-bound]:max-h-[max(0px,calc(var(--ss-row-room)_+_1px_-_var(--ss-cell-border-top,0px)_-_var(--ss-cell-border-bottom,1px)))]",
-  "[&_tr:last-child_.ss-row-bound]:max-h-[max(0px,calc(var(--ss-row-room)_+_1px_-_var(--ss-cell-border-top,0px)_-_var(--ss-cell-border-bottom,0px)))]",
+  "[&_.ss-row-bound]:max-h-[max(0px,calc(var(--ss-row-inner)_-_var(--ss-cell-border-top,0px)_-_var(--ss-cell-border-bottom,1px)))]",
+  "[&_tr:last-child_.ss-row-bound]:max-h-[max(0px,calc(var(--ss-row-inner)_-_var(--ss-cell-border-top,0px)_-_var(--ss-cell-border-bottom,0px)))]",
   "[&_.ss-row-bound]:overflow-hidden [&_table.ss-fixed_.ss-row-bound]:text-ellipsis",
   // Cut content keeps the end its cell's vertical alignment names (rowBound.ts), its first lines without one.
   "[&_.ss-row-bound]:[align-content:unsafe_var(--ss-cell-cut,start)]",
