@@ -5,6 +5,7 @@ import { cellTurns, rotationDeclarations, turnedDegrees, withTurnedText } from "
 import { TABLE_ID, withHeadings } from "../../src/vue/sheetHeadings.js";
 import { cellStrikes, strikesInside, withStruckText } from "../../src/vue/struckCells.js";
 import { byCellId } from "../../src/vue/cellSpans.js";
+import { pick, seededRandom } from "../core/seededRandom.js";
 import { LARGEST_ROTATION, STACKED_TEXT } from "../../src/core/styleTextParts.js";
 import { isRecord } from "agentcalc/internal/guards";
 
@@ -132,8 +133,20 @@ describe("a SPARKLINE cell", () => {
     assert.notEqual(withTurnedText(table([["chart"]]), cellTurns(stored)), table([["chart"]]));
   });
 
+  it("is never a cell of generated text built from the attribute's pieces", () => {
+    const seed = 1785;
+    const random = seededRandom(seed);
+    const pieces = [" ", "data-sparkline", "=", '"', "line", "'", "&", "<", ">", "id", "data-v", "x"];
+    Array.from({ length: 400 }).forEach(() => {
+      const text = Array.from({ length: 1 + Math.floor(random() * 8) }, () => pick(random, pieces)).join("");
+      if (text.trim() === "") return;
+      const stored = [[{ v: text, s: { rotate: 45 } }]];
+      assert.match(withTurnedText(table(stored), cellTurns(stored)), /class="ss-turned"/, `seed ${seed}: ${JSON.stringify(text)}`);
+    });
+  });
+
   it("is not a cell whose text only says data-sparkline", () => {
-    const texts = ["sample data-sparkline=1", 'x data-sparkline="line"'];
+    const texts = ["sample data-sparkline=1", 'x data-sparkline="line"', "sample data-sparkline=", 'a" data-sparkline="b', " data-sparkline"];
     texts.forEach((text) => {
       const stored = [[{ v: text, s: { rotate: 45, underline: "double", strike: true } }]];
       const html = withTurnedText(withStruckText(table(stored), cellStrikes(stored)), cellTurns(stored));
