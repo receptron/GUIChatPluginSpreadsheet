@@ -10,26 +10,29 @@ download beside Excel and CSV. The file holds the whole workbook:
 - every sheet, the hidden ones marked hidden (an Excel "very hidden" sheet is hidden: ODS has no
   third state);
 - each cell's calculated value, typed as LibreOffice types it: a number, text, TRUE/FALSE, a date
-  or time when its format shows one, a percentage when its format is a percent, and an error as the
-  formula `of:=#N/A` typed error, which is how LibreOffice writes an error constant;
+  or time when its format shows one, a percentage when its format is a percent; an error answer as
+  text holding its code, as LibreOffice writes one, and an error constant as the formula `of:=#N/A`;
 - each formula Excel can store, written in OpenFormula and spelled as LibreOffice spells it;
 - the number formats ODS can hold;
 - merged cells, column widths, row heights, hidden rows and columns, and the defined names.
 
 ## Ground truth
 
-- **Formulas.** LibreOffice 25.8.3.2 converts an .xlsx the plugin wrote to .ods, and its
-  `table:formula` texts are recorded. `tests/tools/generate_ods_function_names.py` records how it
-  spells each function the Excel download writes: `COM.MICROSOFT.` for Excel's newer functions,
-  `LEGACY.` for the old distributions, a few renamed (`FORMULATEXT` is `FORMULA`), and `_xlfn.name`
-  lower-cased for the ones it does not know. A second generator records LibreOffice's formulas for
-  generated and hand-picked workbooks, and the tests require the writer's text to equal them.
-- **The file.** odfpy 1.4.1 reads the written file back: the tables, each cell's value type and
-  value, the formulas, the spans, the column and row styles, and the names. A generator records
-  what odfpy reads from fixed workbooks, and the test compares it with what the writer gives.
+- **Formulas.** LibreOffice converts an .xlsx the plugin wrote to .ods, and its `table:formula`
+  texts are recorded. `tests/tools/generate_ods_function_names.py` records how it spells each
+  function the Excel download writes: `COM.MICROSOFT.` for Excel's newer functions, `LEGACY.` for
+  the old distributions, a few renamed (`FORMULATEXT` is `FORMULA`), and `_xlfn.name` lower-cased
+  for the ones it does not know. `tests/tools/generate_ods_export_fixtures.py` records its formulas
+  for a workbook of each kind of formula, and the test requires the writer's text to equal them.
+  The IronCalc fixtures' LibreOffice conversions were checked the same way while building.
+- **The file.** The same generator records what odfpy 1.4.1 (through pandas `read_excel`) reads
+  from the hand-made workbook's .ods, and what LibreOffice shows once it recalculates every formula
+  on loading it. The test requires the writer to give that file byte for byte, odfpy's values to be
+  the plugin's, and LibreOffice's to be the plugin's but where it lacks a function the reply names.
 - **The import.** The plugin's own .ods import reads the file back with the same formulas and
   calculated values, and with number formats that show each value as the original format does.
-  This runs over the samples and over generated workbooks, as the .xlsx round trip does.
+  This runs over the samples, the hand-made workbook and generated workbooks, as the .xlsx round
+  trip does.
 
 ## Design
 
@@ -37,44 +40,34 @@ All of it lives outside `src/engine`.
 
 - `src/core/odsFunctionNames.ts`: LibreOffice's spelling of each function it spells otherwise,
   taken from `tests/core/fixtures/ods/function-names.json`. A test pins the table to the fixture.
-- `src/core/odsFormulaWrite.ts`: an Excel stored formula (`_xlfn.` prefixes and all) in OpenFormula:
-  - parsed with the download's own parser (`excelFormulaParser.ts`), then printed:
-    - references bracketed (`[.A1]`, `[$'My data'.A1:.B2]`, `[.A:.C]`, `[.1:.3]`, and
-      `[$First.A1:$Last.A1]` across sheets);
-    - `;` between arguments, `~` for a union, `!` for an intersection;
-    - `{1;2|3;4}` for an array;
-    - `TRUE()` and `FALSE()`;
-    - a spill reference as `_xlfn.anchorarray([.A1])`, as LibreOffice writes one;
-  - null when the formula holds something OpenFormula cannot say. The cell then keeps its value,
-    as the .xlsx download does for a formula Excel lacks.
-- `src/core/odsNumberStyle.ts`: an Excel number format code as an ODS number style, for the codes
-  ODS holds:
-  - General;
-  - fixed and grouped decimals;
-  - percentages;
-  - scientific notation;
-  - text (`@`);
-  - dates and times built from y, m, d, h, m, s, AM/PM, the weekday, literal text and separators.
-  Any other code (several sections, colours, elapsed `[h]`, fractions, currency locales) is left
-  out: the cell is written in General, and the reply counts those cells.
-- `src/core/odsContentWrite.ts`: content.xml from the SheetJS workbook the Excel download builds
-  (`workbookForExcel`). Each cell is typed from its value and format. Each formula's answer is
-  written beside it. An array formula is written with its matrix spans. A dynamic formula whose
-  answer spills is written as a plain formula with its spilled cells left empty, so the plugin's
-  import spills it again; LibreOffice, which has no dynamic arrays, shows the first value. The file
-  also carries merges (spans and covered cells), column and row styles, the table styles that hide
-  sheets, and named ranges and named expressions, each sheet's own inside its table.
-- `src/vue/odsDownload.ts`: `odsFileBytes(sheets, options)`. SheetJS writes the package around it
-  (mimetype first and stored, manifest, meta, styles), and `rewrittenPackage` (xlsxPackage.ts)
-  puts the content in.
-- `exportRequest.ts` / `exportTargets.ts` / `exportFiles.ts`: `.ods` as a whole-workbook format,
-  like `.xlsx`.
-- The reply's note for an .ods file names what it does not carry: styles, notes, conditional
-  formats, data validation, protection, filters, tables, pivots, data tables, scenarios, and the
-  number formats it left in General.
-- The card: an ODS download button beside CSV, with its title in the 8 UI languages.
+- `src/vue/formulaPrinter.ts`: the .xlsx download's formula printer made generic over a dialect;
+  `excelFormulaPrinter.ts` is its Excel dialect, proved unchanged against the old printer over
+  generated formulas.
+- `src/core/odsFormulaWrite.ts`: an Excel stored formula in OpenFormula, through the ODS dialect:
+  bracketed references (`[.A1]`, `[$'My data'.A1:.B2]`, 3-D spans), `;` between arguments, `~` for
+  a union, `!` for an intersection, `{1;2|3;4}` arrays, `TRUE()`, and a spill as
+  `_xlfn.anchorarray([.A1])`. Null when OpenFormula cannot say a part of it (a name of another
+  sheet, a spill of a range): the cell keeps its value and the reply names it. It also says which
+  functions LibreOffice lacks, and whether implicit intersection would read the formula otherwise.
+- `src/core/odsNumberStyle.ts`: an Excel number format code as an ODS number style (fixed and
+  grouped decimals, percentages, scientific, text, dates and times with literal text). Any other
+  code is written in General, and the reply counts those cells.
+- `src/core/odsCells.ts`, `odsTableWrite.ts`, `odsWorkbookWrite.ts`, `odsXml.ts`: each cell, each
+  table, and content.xml with its styles and names. A formula gets matrix spans when it is a CSE
+  array formula, when it spills (over its spill), when its spill is blocked (one cell: ODS has no
+  `#SPILL!`), or when implicit intersection would read it otherwise (one cell); otherwise it is a
+  plain formula, which LibreOffice and the import both read with implicit intersection. An element
+  spanning a merge or a matrix is never written as a repeated run.
+- `src/core/storedZip.ts`: the package as a stored zip, mimetype first, as ODF requires; SheetJS's
+  zip writer sorts its entries.
+- `src/core/odsShortfall.ts`: the reply's sentence on what the file could not keep.
+- `src/vue/odsDownload.ts`: `odsFile(sheets, options)` from `workbookForExcel`, and the card's
+  download.
+- `exportRequest.ts` / `exportTargets.ts` / `exportFiles.ts` / `exportNote.ts`: `.ods` as a
+  whole-workbook format, like `.xlsx`, with the shortfall after the file's note.
+- The card: an ODS download button after CSV, with its title in the 8 UI languages.
 
 ## Docs
 
-`docs/import-export.md`: the export paragraph and "Files from a call". Also `exportSchema.ts`'s
-description, and the README feature line on file formats.
+`docs/import-export.md`: a "Download as OpenDocument (.ods)" section and "Files from a call". Also
+`exportSchema.ts`'s description, and the README feature line on file formats.
