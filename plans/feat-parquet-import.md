@@ -50,6 +50,14 @@ Each refusal names the sheet, as the other importers do:
   by default);
 - a sheet that also gives `data`, `csv` or `json`.
 
+## Shared shell with the JSON import
+
+The per-sheet wrapper and the sheets loop of `jsonImport.ts` move to `src/core/sourcedSheets.ts`; the JSON and
+Parquet imports both use them. A sheet of the source becomes a sheet without the source's key, others and holes
+pass as they are, and a problem names the sheet once. The JSON import must behave exactly as before: proved by
+running the old file beside the new over generated calls (results, refusals and their causes compared), and the
+properties kept as `tests/core/test_sourcedSheets.ts`.
+
 ## Scope
 
 - Plugin side only: `src/core`. No engine changes, since engine PRs are frozen until #1756.
