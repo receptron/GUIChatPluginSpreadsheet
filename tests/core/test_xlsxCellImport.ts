@@ -1,8 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { importedCell, readsAsOtherThanText, storedValue, textValue } from "../../src/core/xlsxCellImport.js";
-import { calculateSheet } from "../../src/engine/index.js";
-import { pick, seededRandom } from "../engine/seededRandom.js";
+import { calculateSheet } from "agentcalc/internal/index";
+import { pick, seededRandom } from "./seededRandom.js";
 
 const NO_NAMES: ReadonlySet<string> = new Set();
 

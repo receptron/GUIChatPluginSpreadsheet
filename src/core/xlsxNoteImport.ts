@@ -1,7 +1,7 @@
 // An opened worksheet's notes: the comments SheetJS reads onto its cells (`c`), Excel's notes and threaded
 // comments alike, as the sheet's `notes` (cellNotes.ts reads them). Pure: SheetJS's worksheet in.
 
-import { isRecord } from "../engine/guards";
+import { isRecord } from "agentcalc/internal/guards";
 import { readNoteCell } from "./cellNotes";
 
 /** The most notes a sheet takes from a file; the rest are counted in the reply. */

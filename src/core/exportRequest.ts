@@ -2,7 +2,7 @@
 // .csv, a .json or a .jsonl / .ndjson (JSON Lines) for one sheet, each under artifacts/ as the files a call reads are. Read before anything is written, so a
 // wrong entry writes nothing. Pure.
 
-import { isRecord } from "../engine/guards";
+import { isRecord } from "agentcalc/internal/guards";
 import { describeValue } from "./askedRequests";
 import { cutText } from "./cutText";
 import { isArtifactsExportPath } from "./paths";

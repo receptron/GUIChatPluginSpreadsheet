@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { layoutChanges, withLayoutChanges } from "../../src/vue/layoutChanges.ts";
 import { editBetween, isLayoutEdit } from "../../src/vue/editHistory.ts";
 import type { SpreadsheetSheet } from "../../src/core/types.ts";
-import { seededRandom, type Random } from "../engine/seededRandom.ts";
+import { seededRandom, type Random } from "../core/seededRandom.ts";
 
 const sheet = (extra: Partial<SpreadsheetSheet> = {}): SpreadsheetSheet => ({ name: "S", data: [[1, 2]], ...extra });
 const B_WIDE = [{ column: "B", width: 140 }];

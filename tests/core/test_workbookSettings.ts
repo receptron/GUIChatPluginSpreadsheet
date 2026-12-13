@@ -25,14 +25,14 @@ import { calculatedWorkbook } from "../../src/core/workbookCells.js";
 import { withSheetAdded, withSheetDeleted, withSheetMoved } from "../../src/core/sheetEdit.js";
 import { ruleTests } from "../../src/core/ruleTests.js";
 import { readConditionalFormats } from "../../src/core/conditionalFormat.js";
-import { calculateSheet } from "../../src/engine/calculator.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
-import { errorCodeOf } from "../../src/engine/spreadsheet-errors.js";
+import { calculateSheet } from "agentcalc/internal/calculator";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
+import { errorCodeOf } from "agentcalc/internal/spreadsheet-errors";
 import type { StorableCell, SpreadsheetSheet } from "../../src/core/types.js";
 import { executeSpreadsheet, pluginCore } from "../../src/core/plugin.js";
 import { hostContext, memoryFiles } from "./memoryFiles.js";
 import { csvOptionsOf } from "../../src/core/csvOptions.js";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
+import { pick, seededRandom, type Random } from "./seededRandom.js";
 
 const knowsAll: LocaleCheck = () => true;
 const knowsNone: LocaleCheck = () => false;

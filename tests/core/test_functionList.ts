@@ -1,8 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { isRegisteredFunction, registeredFunctionsByCategory } from "../../src/core/index.js";
-import { functionRegistry } from "../../src/engine/functions/index.js";
-import { calculateWith, loadCustomFunctions } from "../../src/engine/customFunctions.js";
+import { functionRegistry } from "agentcalc/internal/functions/index";
+import { calculateWith, loadCustomFunctions } from "agentcalc/internal/customFunctions";
 
 const listedNames = (): string[] => Object.values(registeredFunctionsByCategory()).flat();
 

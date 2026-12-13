@@ -6,10 +6,10 @@
 // the seed cell it continues. Pure.
 
 import type { StorableCell } from "../core/types";
-import { addMonths, LAST_SERIAL } from "../engine/date-calendar";
-import { dateSerialFromText } from "../engine/dateText";
-import { isDateFormat } from "../engine/formatter";
-import { civilFromSerial } from "../engine/serialCalendar";
+import { addMonths, LAST_SERIAL } from "agentcalc/internal/date-calendar";
+import { dateSerialFromText } from "agentcalc/internal/dateText";
+import { isDateFormat } from "agentcalc/internal/formatter";
+import { civilFromSerial } from "agentcalc/internal/serialCalendar";
 import { copiedCell, isEmptyCell, storedValue, withValue, type CellWrite } from "./cellBlocks";
 import { dateTextForms, writtenDate, type DateTextForm } from "./dateTextForm";
 import { linearContinuation, takenWhile } from "./seriesLine";

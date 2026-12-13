@@ -6,7 +6,7 @@
 
 import { isAnchorCell, type BinaryOperator, type FormulaNode, type SheetPrefix } from "./excelFormulaAst";
 import { PREFIXED_FUNCTION_NAMES, WORKSHEET_ONLY_FUNCTION_NAMES } from "./excelFunctionNames";
-import { writtenSheetPrefix } from "../engine/sheetNames";
+import { writtenSheetPrefix } from "agentcalc/internal/sheetNames";
 
 // How tightly each operator binds, as Excel's grammar reads them; an atom binds tightest.
 const ATOM = 100;

@@ -4,10 +4,10 @@
 // or no value field is refused, as the pivot could not be drawn. Keys other than the areas are kept, and so are
 // a field's date group and a value field's Show Values As; an entry the engine cannot read has no areas. Pure.
 
-import { isRecord } from "../engine/guards";
-import { cellIdentity } from "../engine/functions/array-functions-math";
-import { readPivotTables } from "../engine/pivotTables";
-import type { PivotFunction, ShowValuesAs } from "../engine/pivotSpec";
+import { isRecord } from "agentcalc/internal/guards";
+import { cellIdentity } from "agentcalc/internal/functions/array-functions-math";
+import { readPivotTables } from "agentcalc/internal/pivotTables";
+import type { PivotFunction, ShowValuesAs } from "agentcalc/internal/pivotSpec";
 
 export type PivotArea = "filters" | "columns" | "rows" | "values";
 /** Where a dragged field comes from or goes to: an area, or the field list (out of the pivot). */

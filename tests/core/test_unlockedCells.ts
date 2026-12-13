@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { unlockedCells } from "../../src/core/unlockedCells.js";
 import { mayEditCell } from "../../src/core/editableCell.js";
-import { seededRandom } from "../engine/seededRandom.js";
+import { seededRandom } from "./seededRandom.js";
 
 const SEED = 61106;
 const CASES = 200;

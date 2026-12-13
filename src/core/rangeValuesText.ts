@@ -1,7 +1,7 @@
 // How a reply writes a calculated range: its rows as JSON, as Google Sheets' values.get gives them,
 // trailing blank rows and columns left out, and only so many cells a range. Pure.
 
-import { indexToColumn } from "../engine/parser";
+import { indexToColumn } from "agentcalc/internal/parser";
 import { cutText } from "./cutText";
 import type { RangeCell } from "./rangeValues";
 

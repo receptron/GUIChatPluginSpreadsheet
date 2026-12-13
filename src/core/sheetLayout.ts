@@ -2,8 +2,8 @@
 // rows, and the rows and columns frozen at the top left. An entry or part that cannot be read is left
 // out and named, so a workbook is never refused for its layout.
 
-import { isRecord } from "../engine/guards";
-import { columnToIndex } from "../engine/parser";
+import { isRecord } from "agentcalc/internal/guards";
+import { columnToIndex } from "agentcalc/internal/parser";
 import { resolvedSpans, setParts, type AxisParts, type AxisSpan } from "./axisSpans";
 
 export const EXCEL_ROWS = 1_048_576;

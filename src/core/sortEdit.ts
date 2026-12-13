@@ -3,9 +3,9 @@
 // cell last either way). Each row's cells move whole, a formula copied as Excel writes it after a sort (its relative
 // references move with the row, `$` parts stay), and the notes on them go along. Rows are 0-based. Pure.
 
-import { sortTableBy } from "../engine/functions/array-functions-math";
-import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
-import type { CellValue } from "../engine/types";
+import { sortTableBy } from "agentcalc/internal/functions/array-functions-math";
+import { isSpreadsheetErrorValue } from "agentcalc/internal/spreadsheet-errors";
+import type { CellValue } from "agentcalc/internal/types";
 import { copiedCell, effectiveWrites, type CellWrite } from "../vue/cellBlocks";
 import { readNoteCell } from "./cellNotes";
 import type { CellBlock } from "./cellBlocks";

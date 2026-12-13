@@ -5,12 +5,12 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import "../../src/engine/functions/index.js";
+import "agentcalc/internal/functions/index";
 import { hiddenFieldOf, isShown, readSheetVisibility, writtenHiddenCodes } from "../../src/core/sheetVisibility.ts";
 import { groupedEntries } from "../../src/core/outlineGroup.ts";
 import { readSheetLayout } from "../../src/core/sheetLayout.ts";
 import { partsAt } from "../../src/core/axisSpans.ts";
-import { seededRandom, type Random } from "../engine/seededRandom.ts";
+import { seededRandom, type Random } from "./seededRandom.ts";
 import { withOutlineParts } from "../../src/core/xlsxAxisParts.ts";
 import { markupLayout } from "../../src/core/xlsxLayoutMarkup.ts";
 import { readEdits } from "../../src/core/editRequests.ts";

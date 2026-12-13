@@ -2,7 +2,7 @@
 // name too, for the checks that walk a workbook's formulas up or down. Rows and columns are 0-based.
 
 import type { SpreadsheetSheet } from "../../src/core/types.js";
-import { pick, type Random } from "../engine/seededRandom.js";
+import { pick, type Random } from "./seededRandom.js";
 import type { Written } from "./writtenSheet.js";
 
 const GRAPH_SHEETS = ["A", "B b"];

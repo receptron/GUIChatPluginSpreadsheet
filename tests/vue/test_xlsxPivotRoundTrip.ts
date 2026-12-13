@@ -5,14 +5,14 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
-import "../../src/engine/functions/index.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import "agentcalc/internal/functions/index";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { xlsxBytes } from "../../src/vue/excelDownload.js";
 import { openedWorkbook } from "../../src/core/xlsxImport.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
-import { isRecord } from "../../src/engine/guards.js";
+import { isRecord } from "agentcalc/internal/guards";
 import { bytesFiles } from "../core/xlsxBooks.js";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
+import { pick, seededRandom, type Random } from "../core/seededRandom.js";
 
 const SEED = Number(process.env["XLSX_PIVOTS_SEED"] ?? "1539");
 const TRIALS = 12;

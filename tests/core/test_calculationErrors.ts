@@ -9,7 +9,7 @@ import { calculationErrors, calculationErrorsNote, FORMULA_QUOTE_LIMIT } from ".
 import { ERROR_SAMPLES } from "../../src/core/listedFew.js";
 import { calculatedRange } from "../../src/core/rangeValues.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
-import { loadCustomFunctions } from "../../src/engine/customFunctions.js";
+import { loadCustomFunctions } from "agentcalc/internal/customFunctions";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 
 const sheet = (rows: (string | number)[][], name = "S"): SpreadsheetSheet => ({ name, data: rows.map((row) => row.map((v) => ({ v }))) });

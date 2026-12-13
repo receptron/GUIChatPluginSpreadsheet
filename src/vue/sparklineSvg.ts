@@ -3,7 +3,7 @@
 // light and dark themes colour (style.css). A colour from the options is already a hex code or a
 // colour name (sparklineColor.ts) and is escaped again here, so no option text becomes markup.
 
-import type { SparklineChart, SparklineColorKey, SparklineOptions } from "../engine/functions/sparklineChart";
+import type { SparklineChart, SparklineColorKey, SparklineOptions } from "agentcalc/internal/functions/sparklineChart";
 import { escapeHtml } from "./htmlText";
 
 export const SPARKLINE_WIDTH = 100;

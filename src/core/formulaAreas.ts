@@ -1,10 +1,10 @@
 // The areas a formula's references read: cells, ranges, whole columns and rows, each with the sheet
 // its prefix names. Text in quotes and in square brackets (a table's column) is not read. Pure.
 
-import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
-import { sameSheetName } from "../engine/sheetNames";
-import { formulaTokens, isOther } from "../engine/formulaTokens";
-import { pastBrackets, referenceAt, type AxisPart, type FormulaReference } from "../engine/formulaReferenceSpans";
+import { EXCEL_COLUMNS, EXCEL_ROWS } from "agentcalc/internal/excelGrid";
+import { sameSheetName } from "agentcalc/internal/sheetNames";
+import { formulaTokens, isOther } from "agentcalc/internal/formulaTokens";
+import { pastBrackets, referenceAt, type AxisPart, type FormulaReference } from "agentcalc/internal/formulaReferenceSpans";
 
 /** A rectangle a reference reads, 0-based and inclusive; `sheet` null for the formula's own sheet. */
 export interface ReferencedArea {

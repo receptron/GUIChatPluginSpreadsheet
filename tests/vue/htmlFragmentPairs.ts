@@ -2,7 +2,7 @@
 // must see past (a `>` in a quoted value, single quotes, upper case, `</style >`, style tags inside comments and
 // attribute values, a `<style-x>` element) and `plain` with none of it; `css` is the text of their style blocks.
 
-import { pick, type Random } from "../engine/seededRandom.ts";
+import { pick, type Random } from "../core/seededRandom.ts";
 
 export interface FragmentPair {
   raw: string;

@@ -3,12 +3,12 @@
 // calculated once more. In the cell's own place, `ROW()` and a whole column read as they do there,
 // which a part evaluated in some other cell would not.
 
-import { calculateSheet, type FormulaValue, type FunctionDefinition, type SheetData } from "../engine";
-import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
-import { classifyThrownError } from "../engine/formulaError";
-import { spreadsheetError } from "../engine/spreadsheet-errors";
-import type { CellCoordinates } from "../engine/cellCoordinates";
-import { withCellValue } from "../engine/sourceCell";
+import { calculateSheet, type FormulaValue, type FunctionDefinition, type SheetData } from "agentcalc/internal/index";
+import { calculateWith, type CustomFunctionSet } from "agentcalc/internal/customFunctions";
+import { classifyThrownError } from "agentcalc/internal/formulaError";
+import { spreadsheetError } from "agentcalc/internal/spreadsheet-errors";
+import type { CellCoordinates } from "agentcalc/internal/cellCoordinates";
+import { withCellValue } from "agentcalc/internal/sourceCell";
 
 const RECORDING_NAME = "Z.EXPLAIN.PARTS";
 

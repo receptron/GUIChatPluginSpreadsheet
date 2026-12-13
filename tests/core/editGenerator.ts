@@ -2,8 +2,8 @@
 // applied to the independent model (editModel.ts) as it is generated, so the model ends holding the
 // workbook the edits should make, or knowing that they must be refused.
 
-import { indexToColumn } from "../../src/engine/parser.js";
-import { pick, type Random } from "../engine/seededRandom.js";
+import { indexToColumn } from "agentcalc/internal/parser";
+import { pick, type Random } from "./seededRandom.js";
 import {
   cellKey,
   formulaText,

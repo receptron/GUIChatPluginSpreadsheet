@@ -11,8 +11,8 @@ import { detectTakenDelimiter, firstTakenWidth, type DetectOptions } from "../..
 import { CSV_DELIMITERS, parseCommentedCsv, type CsvDelimiter } from "../../src/core/csvParse.js";
 import { csvRowsTaken } from "../../src/core/csvRowsTaken.js";
 import { sheetsFromCsv } from "../../src/core/csvImport.js";
-import { isRecord } from "../../src/engine/guards.js";
-import { forTrials, pick, type Random } from "../engine/seededRandom.js";
+import { isRecord } from "agentcalc/internal/guards";
+import { forTrials, pick, type Random } from "./seededRandom.js";
 
 const DETECT_SEED = Number(process.env["CSV_DETECT_SEED"] ?? 1575);
 const DETECT_TRIALS = 2000;

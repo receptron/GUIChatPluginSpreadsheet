@@ -3,7 +3,7 @@
 // sheet already has (in any case) replaces it; deleting the view a sheet opens with also clears
 // `activeFilterView`, so the workbook never names a view it lacks.
 
-import { isRecord } from "../engine/guards";
+import { isRecord } from "agentcalc/internal/guards";
 import { storedView, type FilterView } from "./filterViews";
 import type { SpreadsheetSheet } from "./types";
 

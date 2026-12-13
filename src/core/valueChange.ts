@@ -2,7 +2,7 @@
 // spilled. Errors gained or lost come first, then numbers by the size of their relative change, then
 // any other change, then the results that stayed the same. Pure.
 
-import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
+import { isSpreadsheetErrorValue } from "agentcalc/internal/spreadsheet-errors";
 import { valueText } from "./explainText";
 
 /** A formula cell's result: its value, and the table it spilled with that value at its top left

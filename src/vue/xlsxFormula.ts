@@ -9,7 +9,7 @@ import { printExcelFormula } from "./excelFormulaPrinter";
 import { withReferencesAbsolute } from "./excelAbsoluteReferences";
 import { storedLambdaTree } from "./excelLambda";
 import type { FormulaNode } from "./excelFormulaAst";
-import { readsEverySpan } from "../engine/threeDReferences";
+import { readsEverySpan } from "agentcalc/internal/threeDReferences";
 import { importedFormula } from "../core/xlsxFormulaImport";
 
 // Excel's specification limit on the characters of a formula.

@@ -10,7 +10,7 @@ import { correlatedDraws, inconsistency, targetMatrix, type InputPair } from "..
 import { simulationCells } from "../../src/core/simulationCells.js";
 import { simulationDraws, type Distribution } from "../../src/core/simulationDraws.js";
 import { spearman } from "../../src/core/simulationStats.js";
-import { seededRandom } from "../engine/seededRandom.js";
+import { seededRandom } from "./seededRandom.js";
 import { sheet } from "./writtenSheet.js";
 
 /** How far a drawn Spearman correlation may sit from the asked one: a sampling error's few standard errors. */

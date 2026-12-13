@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { NOTHING_HIDDEN, gridWithBlocks, nextCellPastMerges, type HiddenAxes } from "../../src/vue/mergedNav.ts";
 import { nextShownCell, type CellPosition } from "../../src/vue/keyboardNav.ts";
 import type { MergeBlock } from "../../src/core/mergedCells.ts";
-import { seededRandom, type Random } from "../engine/seededRandom.ts";
+import { seededRandom, type Random } from "../core/seededRandom.ts";
 
 const GRID = { rows: 6, cols: 5 };
 const nothingHidden = NOTHING_HIDDEN;

@@ -4,7 +4,7 @@ import { withColumnWidthWritten, withSheetColumnWidth } from "../../src/core/col
 import { readSheetLayout, WIDEST_COLUMN_PX } from "../../src/core/sheetLayout.ts";
 import { partsAt } from "../../src/core/axisSpans.ts";
 import type { SpreadsheetSheet } from "../../src/core/types.ts";
-import { seededRandom } from "../engine/seededRandom.ts";
+import { seededRandom } from "./seededRandom.ts";
 
 const sheetWith = (columns?: unknown): SpreadsheetSheet => ({ name: "S", data: [[1, 2, 3]], ...(columns === undefined ? {} : { columns }) });
 const widthAt = (sheet: SpreadsheetSheet | null, col: number): number | undefined => partsAt(readSheetLayout(sheet ?? {}).layout.columns, col).size;

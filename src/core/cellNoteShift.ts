@@ -1,8 +1,8 @@
 // A sheet's notes after rows or columns of one sheet are inserted or deleted: a note moves with its cell,
 // as Excel moves a note, and goes with it when its row or column is deleted. Pure.
 
-import { isRecord } from "../engine/guards";
-import { withReferencesShifted, type FormulaHome, type SheetAxisChange } from "../engine/referenceShift";
+import { isRecord } from "agentcalc/internal/guards";
+import { withReferencesShifted, type FormulaHome, type SheetAxisChange } from "agentcalc/internal/referenceShift";
 import { readCellNotes, readNoteCell } from "./cellNotes";
 
 const DELETED = "#REF!";

@@ -5,7 +5,7 @@
 
 import { hiddenSpans, type AxisSpan } from "../core/axisSpans";
 import type { MergeBlock } from "../core/mergedCells";
-import { columnToIndex } from "../engine/parser";
+import { columnToIndex } from "agentcalc/internal/parser";
 import { rowAttributes } from "./rowFit";
 import { TABLE_ID } from "./sheetHeadings";
 

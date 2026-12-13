@@ -3,9 +3,9 @@
 // REGEXREPLACE reads one (regex-math.ts), runaway ones refused, and its replacement reads `$1` as REGEXREPLACE does.
 // A formula is searched only with `includeFormulas`, on its whole text with the `=`. Pure.
 
-import { compiledPattern, regexReplace } from "../engine/functions/regex-math";
-import { backtracksWithoutEnd } from "../engine/functions/regexRunaway";
-import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
+import { compiledPattern, regexReplace } from "agentcalc/internal/functions/regex-math";
+import { backtracksWithoutEnd } from "agentcalc/internal/functions/regexRunaway";
+import { isSpreadsheetErrorValue } from "agentcalc/internal/spreadsheet-errors";
 
 export interface ReplaceOptions {
   matchCase: boolean;

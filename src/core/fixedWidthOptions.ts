@@ -1,8 +1,8 @@
 // What a sheet's `csv.fwf` asks for, as pandas `read_fwf` names it: `colspecs` (spans, or "infer"), `widths`, and
 // `inferRows` (its `infer_nrows`). Each check throws the sentence saying what is wrong. Pure.
 
-import { isRecord } from "../engine/guards";
-import { EXCEL_COLUMNS } from "../engine/excelGrid";
+import { isRecord } from "agentcalc/internal/guards";
+import { EXCEL_COLUMNS } from "agentcalc/internal/excelGrid";
 import { describeValue } from "./askedRequests";
 import type { ColumnSpan } from "./fixedWidth";
 

@@ -2,7 +2,7 @@
 // formula reads and what its parts come to. A workbook holds formulas, not results, so an agent has
 // no other way to see why `=VLOOKUP(A2,…)` is #N/A when A2 holds "Widget " with a trailing space.
 
-import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
+import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "agentcalc/internal/customFunctions";
 import { EXCEL_SHEET, referencedAreas, type CellArea } from "./errorOrigins";
 import { formulaParts } from "./formulaParts";
 import { partValues } from "./partValues";

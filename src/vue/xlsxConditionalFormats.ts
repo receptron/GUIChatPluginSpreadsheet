@@ -8,7 +8,7 @@
 import type { ConditionalFormat, RuleStyle, RuleValue, Threshold } from "../core/conditionalFormat";
 import { ruleFormulaOf } from "../core/ruleFormula";
 import { colourHex, type StyleColour } from "../core/styleColour";
-import { indexToColumn } from "../engine/parser";
+import { indexToColumn } from "agentcalc/internal/parser";
 import { excelStoredFormula } from "./xlsxFormula";
 
 const OPERATORS: Readonly<Record<string, string>> = {

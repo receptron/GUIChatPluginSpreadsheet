@@ -9,8 +9,8 @@ import { elementsOf } from "./xmlElements";
 import { plainXmlMarkup } from "./xmlLexical";
 import { decodedCharacters } from "./xmlCodedCharacters";
 import { workbookImport, type StoredXlsxWorkbook, type WorkbookImport } from "./xlsxWorkbook";
-import { tableSetOf, type Table, type TabledSheet } from "../engine/tables";
-import type { TableSpec } from "../engine/types";
+import { tableSetOf, type Table, type TabledSheet } from "agentcalc/internal/tables";
+import type { TableSpec } from "agentcalc/internal/types";
 
 /** One table part as the file holds it. */
 export interface TablePart {

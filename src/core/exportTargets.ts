@@ -1,7 +1,7 @@
 // Each file a call's `export` asks for, matched to the workbook it writes: a .csv or JSON file to the sheet it names, as Excel
 // matches sheet names without case, or to the only sheet. Checked before the workbook is written. Pure.
 
-import { sheetIndexMatching } from "../engine/sheetNames";
+import { sheetIndexMatching } from "agentcalc/internal/sheetNames";
 import { cutText } from "./cutText";
 import { listedFew } from "./listedFew";
 import type { ExportFormat, ExportRequest } from "./exportRequest";

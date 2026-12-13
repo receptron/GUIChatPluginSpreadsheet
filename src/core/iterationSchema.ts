@@ -1,6 +1,6 @@
 // The tool schema of the workbook's iterative-calculation setting (engine/iterationSettings.ts reads it).
 
-import { DEFAULT_MAX_CHANGE, DEFAULT_MAX_ITERATIONS, MAX_ITERATIONS_LIMIT } from "../engine/iterationSettings";
+import { DEFAULT_MAX_CHANGE, DEFAULT_MAX_ITERATIONS, MAX_ITERATIONS_LIMIT } from "agentcalc/internal/iterationSettings";
 
 export const ITERATIVE_CALCULATION_SCHEMA = {
   type: "object",

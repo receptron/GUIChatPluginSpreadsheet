@@ -4,7 +4,7 @@ import { rowsWithin, workbookImport, type StoredXlsxWorkbook } from "../../src/c
 import { readBook, xlsxBytes } from "./xlsxBooks.js";
 import { withWorkbookMerges } from "../../src/core/mergedCells.js";
 import { toEngineSheet } from "../../src/core/engineSheets.js";
-import { calculateSheet } from "../../src/engine/index.js";
+import { calculateSheet } from "agentcalc/internal/index";
 import { MAX_IMPORTED_CELLS, MAX_IMPORTED_ROWS } from "../../src/core/importCellBudget.js";
 
 const book = (sheets: Record<string, Record<string, unknown>>, Workbook?: StoredXlsxWorkbook["Workbook"]): StoredXlsxWorkbook => ({

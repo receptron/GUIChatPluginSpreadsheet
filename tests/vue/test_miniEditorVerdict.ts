@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import type { SpreadsheetCell } from "../../src/engine/index.js";
+import type { SpreadsheetCell } from "agentcalc/internal/index";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { useMiniEditor } from "../../src/vue/useMiniEditor.js";
 import type { Verdict } from "../../src/vue/useValidation.js";

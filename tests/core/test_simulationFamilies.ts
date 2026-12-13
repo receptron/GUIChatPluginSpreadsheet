@@ -11,9 +11,9 @@ import { betaDraw, standardGamma, weibullDraw, type FamilyStream } from "../../s
 import { simulationCells } from "../../src/core/simulationCells.js";
 import { sourceNumbers } from "../../src/core/simulationSource.js";
 import { calculatedWorkbook } from "../../src/core/workbookCells.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { MAX_RANGE_CELLS } from "../../src/core/rangeValues.js";
-import { seededRandom } from "../engine/seededRandom.js";
+import { seededRandom } from "./seededRandom.js";
 import { sheet } from "./writtenSheet.js";
 
 const read = (fields: Record<string, unknown>): unknown => distributionOf(fields);

@@ -3,19 +3,19 @@
 
 import { hiddenFieldOf } from "./sheetVisibility";
 import { hiddenAxesOf } from "./xlsxHiddenAxes";
-import { isRecord } from "../engine/guards";
-import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
-import { isDateFormat } from "../engine/formatter";
-import { parseSingleCellRef, type CellCoord } from "../engine/formulaRefs";
+import { isRecord } from "agentcalc/internal/guards";
+import { EXCEL_COLUMNS, EXCEL_ROWS } from "agentcalc/internal/excelGrid";
+import { isDateFormat } from "agentcalc/internal/formatter";
+import { parseSingleCellRef, type CellCoord } from "agentcalc/internal/formulaRefs";
 import { importedCell, type ImportedCell, type StoredXlsxCell } from "./xlsxCellImport";
 import { importedMerges } from "./xlsxMerges";
 import type { FormulaBlocker, TablesKept } from "./xlsxFormulaImport";
 import type { SpreadsheetCell, SpreadsheetSheet } from "./types";
 import { calcPrIteration } from "./xlsxIteration";
-import type { IterationSpec } from "../engine/iterationSettings";
+import type { IterationSpec } from "agentcalc/internal/iterationSettings";
 import { isRegisteredFunction } from "./functionList";
 import { importedNames, type NameNotKept } from "./xlsxNameImport";
-import type { DefinedNameSpec } from "../engine/types";
+import type { DefinedNameSpec } from "agentcalc/internal/types";
 import { keptRowCount, MAX_IMPORTED_CELLS } from "./importCellBudget";
 
 // Days from 1900-01-00 to 1904-01-01: a serial in a 1904 workbook is this much smaller than in a 1900 one.

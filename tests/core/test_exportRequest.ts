@@ -7,7 +7,7 @@ import { exportRequests, MAX_EXPORTS } from "../../src/core/exportRequest.js";
 import { exportTargets } from "../../src/core/exportTargets.js";
 import { exportNote } from "../../src/core/exportNote.js";
 import { isArtifactsExportPath } from "../../src/core/paths.js";
-import { forTrials, type Random } from "../engine/seededRandom.js";
+import { forTrials, type Random } from "./seededRandom.js";
 
 const refusal = (raw: unknown): string => {
   try {

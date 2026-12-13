@@ -2,9 +2,9 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { importedFormula } from "../../src/core/xlsxFormulaImport.js";
 import { excelStoredFormula } from "../../src/vue/xlsxFormula.js";
-import { formulaTokens } from "../../src/engine/formulaTokens.js";
-import { expression } from "../engine/formulaGenerator.js";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
+import { formulaTokens } from "agentcalc/internal/formulaTokens";
+import { expression } from "./formulaGenerator.js";
+import { pick, seededRandom, type Random } from "./seededRandom.js";
 
 const NO_NAMES: ReadonlySet<string> = new Set();
 const read = (stored: string, names: ReadonlySet<string> = NO_NAMES): string => {

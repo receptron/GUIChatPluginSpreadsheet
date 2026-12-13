@@ -2,7 +2,7 @@
 // equals numpy's: one stream, each input's draws taken in turn from it (numpy 2.5.2, `mtrand.pyx` and
 // `legacy-distributions.c`).
 
-import { boundedIndex, mersenneTwister } from "../engine/functions/mt19937";
+import { boundedIndex, mersenneTwister } from "agentcalc/internal/functions/mt19937";
 import { betaDraw, standardExponential, standardGamma, weibullDraw, type FamilyStream } from "./simulationFamilies";
 
 /** A distribution an input is drawn from. `lognormal`'s mean and sigma are those of the underlying normal. */

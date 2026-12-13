@@ -2,8 +2,8 @@
 // what `isSheet` accepts, so a call that passed with anything else would be
 // answered "Created" beside a card that cannot display it.
 
-import { isRecord } from "../engine/guards";
-import { indexToColumn } from "../engine/parser";
+import { isRecord } from "agentcalc/internal/guards";
+import { indexToColumn } from "agentcalc/internal/parser";
 import { isStorableCell, withHolesAsNull } from "./sheetGuards";
 import { cutText } from "./cutText";
 

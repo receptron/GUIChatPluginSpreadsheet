@@ -3,8 +3,8 @@
 
 import type { SpreadsheetCellValue, SpreadsheetSheet, StorableCell } from "../core/types";
 import { storedValue } from "../core/workbookCells";
-import { parseNonStringInput } from "../engine";
-import { isRecord } from "../engine/guards";
+import { parseNonStringInput } from "agentcalc/internal/index";
+import { isRecord } from "agentcalc/internal/guards";
 import { parseExcelFormula } from "./excelFormulaParser";
 import { excelStoredFormula } from "./xlsxFormula";
 import { storedTextOf, textHolds, type MatchOptions } from "./findCells";

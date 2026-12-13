@@ -4,7 +4,7 @@
 // RANDBETWEEN does. SUMIF, volatile only for some arguments the page does not name, is left out. A
 // workbook full of them recalculates slowly, and OFFSET and INDIRECT hide what a formula reads. Pure.
 
-import { formulaTokens, isWhitespace } from "../engine/formulaTokens";
+import { formulaTokens, isWhitespace } from "agentcalc/internal/formulaTokens";
 
 const VOLATILE_FUNCTIONS: ReadonlySet<string> = new Set(["RAND", "RANDBETWEEN", "RANDARRAY", "NOW", "TODAY", "OFFSET", "INDIRECT", "CELL", "INFO"]);
 

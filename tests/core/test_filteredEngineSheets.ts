@@ -4,11 +4,11 @@ import { filteredEngineSheetsOf, openingFilters, rowsFilteredOut, withFilteredRo
 import { calculatedWorkbook } from "../../src/core/workbookCells.js";
 import { calculatedRange } from "../../src/core/rangeValues.js";
 import { calculationErrors } from "../../src/core/calculationErrors.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
-import { isRowHiddenIn } from "../../src/engine/hiddenRows.js";
-import type { SheetData } from "../../src/engine/types.js";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
+import { isRowHiddenIn } from "agentcalc/internal/hiddenRows";
+import type { SheetData } from "agentcalc/internal/types";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
-import { seededRandom } from "../engine/seededRandom.ts";
+import { seededRandom } from "./seededRandom.ts";
 
 const bare = (name: string): SheetData => ({ name, data: [[{ v: 1 }]] });
 

@@ -3,7 +3,7 @@
 // SheetJS's own General cuts an 11-digit number's fraction off where Excel rounds it.
 
 import * as XLSX from "xlsx";
-import { generalDisplayText } from "../engine/generalDisplayText";
+import { generalDisplayText } from "agentcalc/internal/generalDisplayText";
 
 const isSheetCell = (key: string): boolean => !key.startsWith("!");
 

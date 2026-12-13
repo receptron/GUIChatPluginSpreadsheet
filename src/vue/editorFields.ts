@@ -1,9 +1,9 @@
 // What the mini editor shows for a stored cell. A bare value (`"=A1+1"`, `5`) is read as the
 // `{ v }` it stands for, as the calculation reads it, so the editor shows it the same way.
 
-import { extractCellReferences } from "../engine";
+import { extractCellReferences } from "agentcalc/internal/index";
 import type { StorableCell } from "../core/types";
-import { isRecord } from "../engine/guards";
+import { isRecord } from "agentcalc/internal/guards";
 
 export interface EditorFields {
   type: "number" | "string" | "object";

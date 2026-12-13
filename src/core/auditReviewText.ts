@@ -2,7 +2,7 @@
 // cells, calculated-column exceptions and two-digit-year text dates, then constants written into a run
 // of formulas and volatile calls, to review. Pure.
 
-import { indexToColumn } from "../engine/parser";
+import { indexToColumn } from "agentcalc/internal/parser";
 import { FORMULA_QUOTE_LIMIT } from "./calculationErrors";
 import { cutText } from "./cutText";
 import type { AuditReview } from "./auditReview";

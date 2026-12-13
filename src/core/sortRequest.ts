@@ -1,9 +1,9 @@
 // The sort levels a sort edit asks for, read from its "by": each a column letter such as "C" and an optional
 // "descending", or the reason the list cannot be read. Pure.
 
-import { isRecord } from "../engine/guards";
-import { EXCEL_COLUMNS } from "../engine/excelGrid";
-import { columnToIndex } from "../engine/parser";
+import { isRecord } from "agentcalc/internal/guards";
+import { EXCEL_COLUMNS } from "agentcalc/internal/excelGrid";
+import { columnToIndex } from "agentcalc/internal/parser";
 import { describeValue } from "./askedRequests";
 import type { SortKey } from "./sortEdit";
 import { unknownFieldsProblem } from "./knownFields";

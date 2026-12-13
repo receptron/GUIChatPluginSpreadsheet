@@ -9,7 +9,7 @@ import { SIMULATE_REQUESTS, SIMULATION_CELL_CALCULATIONS, simulationCells, simul
 import { executeSpreadsheet } from "../../src/core/plugin.js";
 import type { Distribution } from "../../src/core/simulationDraws.js";
 import type { SpreadsheetArgs, SpreadsheetSheet } from "../../src/core/types.js";
-import { seededRandom, type Random } from "../engine/seededRandom.js";
+import { seededRandom, type Random } from "./seededRandom.js";
 import { sheet, type Written } from "./writtenSheet.js";
 
 const requestOf = (raw: Record<string, unknown>): SimulationRequest => {

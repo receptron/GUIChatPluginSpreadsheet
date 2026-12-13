@@ -5,8 +5,8 @@
 import type { SheetCalculation } from "../core/ruleTests";
 import type { SpreadsheetSheet } from "../core/types";
 import { engineSheetsOf } from "../core/engineSheets";
-import { calculateSheet, prefersDayFirst, type SheetData } from "../engine";
-import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
+import { calculateSheet, prefersDayFirst, type SheetData } from "agentcalc/internal/index";
+import { calculateWith, type CustomFunctionSet } from "agentcalc/internal/customFunctions";
 
 export function scratchCalculation(
   resolved: readonly SpreadsheetSheet[],

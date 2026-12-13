@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { headingChange, headingLabel, headingTargetOf, placeAfterChange, type HeadingTarget } from "../../src/vue/headingTarget.ts";
 import { columnHeadingIdOf, rowHeadingIdOf } from "../../src/vue/sheetHeadings.ts";
 import { rangeBetween } from "../../src/vue/selection.ts";
-import type { SheetAxisChange } from "../../src/engine/referenceShift.ts";
+import type { SheetAxisChange } from "agentcalc/internal/referenceShift";
 
 const rowsAt = (first: number, count: number): HeadingTarget => ({ axis: "row", first, count });
 const columnsAt = (first: number, count: number): HeadingTarget => ({ axis: "column", first, count });

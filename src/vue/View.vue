@@ -245,7 +245,7 @@ import { computed, inject, nextTick, ref, shallowRef, watch, onMounted, onUnmoun
 import { PLUGIN_RUNTIME_KEY, type ToolResult } from "gui-chat-protocol/vue";
 import type { SpreadsheetToolData } from "../core/types";
 import { noteAt, readCellNotes, type CellNote } from "../core/cellNotes";
-import { indexToColumn, prefersDayFirst } from "../engine";
+import { indexToColumn, prefersDayFirst } from "agentcalc/internal/index";
 import { applyCellHighlights, clearCellHighlights, highlightFound, highlightRange } from "./cellHighlights";
 import { useAppearance } from "./appearance";
 import { markNumericCells } from "./numericCell";
@@ -273,7 +273,7 @@ import {
 import { isCrossOriginHttpUrl } from "./htmlText";
 import { useT } from "../lang";
 import { useSheetFile } from "./useSheetFile";
-import { errorMessage as formatErrorMessage } from "../engine/guards";
+import { errorMessage as formatErrorMessage } from "agentcalc/internal/guards";
 import { useCustomFunctions } from "./useCustomFunctions";
 import { useMiniEditor } from "./useMiniEditor";
 import { selectCellInEditor } from "./editorSelection";
@@ -328,7 +328,7 @@ import { PINNED_COLUMN_CLASS, PINNED_ROW_CLASS, pinFrozenPanes } from "./frozenP
 import { FILTER_COLUMN_ATTRIBUTE, NO_FILTER, columnValues, hiddenRowsOf, withFilterButtons, withoutRows, type FilterState } from "./filterView";
 
 // Import all spreadsheet functions to populate the function registry
-import "../engine/functions";
+import "agentcalc/internal/functions/index";
 
 const t = useT();
 

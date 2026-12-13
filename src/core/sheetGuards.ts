@@ -1,7 +1,7 @@
 // Runtime checks for a workbook that arrived from outside the type system —
 // a tool call, a session replay, a file on disk, a dispatch body.
 
-import { isRecord } from "../engine/guards";
+import { isRecord } from "agentcalc/internal/guards";
 import type { SpreadsheetCellValue, SpreadsheetSheet, StorableCell } from "./types";
 
 const isCellValue = (value: unknown): value is SpreadsheetCellValue => typeof value === "string" || typeof value === "number" || typeof value === "boolean";

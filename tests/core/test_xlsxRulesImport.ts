@@ -3,16 +3,16 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import "../../src/engine/functions/index.js";
+import "agentcalc/internal/functions/index";
 import { worksheetNotes } from "../../src/core/xlsxNoteImport.js";
 import { EXCEL_LIST_CHARACTERS, MAX_XLSX_VALIDATIONS_READ, worksheetValidations } from "../../src/core/xlsxValidationImport.js";
 import { MAX_XLSX_CONDITIONAL_FORMATS_READ, worksheetConditionalFormats } from "../../src/core/xlsxConditionalFormatImport.js";
-import { unmetered } from "../../src/engine/workMeter.js";
+import { unmetered } from "agentcalc/internal/workMeter";
 import { workBudget } from "./workBudget.ts";
 import { differentialFormats, MAX_XLSX_DXFS } from "../../src/core/xlsxDxfImport.js";
 import { DEFAULT_BAR_COLOUR } from "../../src/core/conditionalFormat.js";
 import { MAX_RULE_RANGES, ORIGIN_UNSETTLED_REASON, originsAgree, rangesCut, ruleRanges } from "../../src/core/xlsxRuleRanges.js";
-import { forTrials, pick } from "../engine/seededRandom.js";
+import { forTrials, pick } from "./seededRandom.js";
 import { droppedAfterRules, ruleFormulaReader, xlsxRulesNote } from "../../src/core/xlsxRulesImport.js";
 
 const sheet = (inside: string): string => `<worksheet><sheetData/>${inside}</worksheet>`;

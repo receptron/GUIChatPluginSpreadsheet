@@ -2,8 +2,8 @@
 // conversion would lose (`007`, a 20-digit ID) as text. Pure.
 
 import { unguardedCsvText } from "./csvGuard";
-import { isCodeText } from "../engine/codeText";
-import { parseNumericString } from "../engine/numericCoercion";
+import { isCodeText } from "agentcalc/internal/codeText";
+import { parseNumericString } from "agentcalc/internal/numericCoercion";
 import { DEFAULT_CSV_NUMBER_FORMAT, isDefaultNumberFormat, plainNumberText, type CsvNumberFormat } from "./csvNumbers";
 import type { SpreadsheetCell, SpreadsheetCellValue } from "./types";
 import { keptRowCount, type ImportLimits } from "./importCellBudget";

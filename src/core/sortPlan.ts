@@ -1,9 +1,9 @@
 // What a sort edit does on a calculated workbook: the range cut to the rows its sheet holds, the reasons it cannot
 // run (sortEdit.ts), and the order its rows land in, read from the workbook's calculated values. Pure.
 
-import { arrayFormulaRanges } from "../engine/arrayFormulaRanges";
-import { isRowHiddenIn } from "../engine/hiddenRows";
-import { indexToColumn } from "../engine/parser";
+import { arrayFormulaRanges } from "agentcalc/internal/arrayFormulaRanges";
+import { isRowHiddenIn } from "agentcalc/internal/hiddenRows";
+import { indexToColumn } from "agentcalc/internal/parser";
 import type { CellBlock } from "./cellBlocks";
 import type { CellArea } from "./errorOrigins";
 import { areaName } from "./explainText";

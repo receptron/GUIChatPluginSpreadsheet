@@ -4,11 +4,11 @@
 
 import { computed, type Ref } from "vue";
 import type { SpreadsheetSheet } from "../core/types";
-import { calculateSheet, prefersDayFirst } from "../engine";
+import { calculateSheet, prefersDayFirst } from "agentcalc/internal/index";
 import { engineSheetsOf } from "../core/engineSheets";
-import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
-import type { CalculatedSheet, SheetData } from "../engine/types";
-import type { SpillArea } from "../engine/spillAreas";
+import { calculateWith, type CustomFunctionSet } from "agentcalc/internal/customFunctions";
+import type { CalculatedSheet, SheetData } from "agentcalc/internal/types";
+import type { SpillArea } from "agentcalc/internal/spillAreas";
 import { displayTexts } from "./copyRange";
 import type { useCustomFunctions } from "./useCustomFunctions";
 

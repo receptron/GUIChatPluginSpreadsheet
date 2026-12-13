@@ -9,12 +9,12 @@ import { sortKeysOf } from "../../src/core/sortRequest.ts";
 import { applyWorkbookEdits } from "../../src/core/workbookEdits.ts";
 import { readEdits } from "../../src/core/editRequests.ts";
 import { calculatedWorkbook } from "../../src/core/workbookCells.ts";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.ts";
-import { NA_ERROR } from "../../src/engine/spreadsheet-errors.ts";
-import { indexToColumn } from "../../src/engine/parser.ts";
-import { isRecord } from "../../src/engine/guards.ts";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
+import { NA_ERROR } from "agentcalc/internal/spreadsheet-errors";
+import { indexToColumn } from "agentcalc/internal/parser";
+import { isRecord } from "agentcalc/internal/guards";
 import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.ts";
-import { forTrials, pick, type Random } from "../engine/seededRandom.ts";
+import { forTrials, pick, type Random } from "./seededRandom.ts";
 
 const block = (top: number, left: number, bottom: number, right: number) => ({ top, left, bottom, right });
 

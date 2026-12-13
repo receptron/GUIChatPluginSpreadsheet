@@ -6,11 +6,11 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { newSheetName, withSheetAdded, withSheetDeleted, withSheetMoved, withSheetRenamed } from "../../src/core/sheetEdit.ts";
 import { calculatedWorkbook } from "../../src/core/workbookCells.ts";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.ts";
-import { isSpreadsheetErrorValue } from "../../src/engine/spreadsheet-errors.ts";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
+import { isSpreadsheetErrorValue } from "agentcalc/internal/spreadsheet-errors";
 import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.ts";
 import { sheet } from "./writtenSheet.ts";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.ts";
+import { pick, seededRandom, type Random } from "./seededRandom.ts";
 
 const sheetsOrProblem = (result: SpreadsheetSheet[] | string): SpreadsheetSheet[] => {
   if (typeof result === "string") throw new Error(result);

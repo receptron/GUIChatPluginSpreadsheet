@@ -5,8 +5,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import "../../src/engine/functions/index.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import "agentcalc/internal/functions/index";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { openedWorkbook } from "../../src/core/xlsxImport.js";
 import { workbookImport } from "../../src/core/xlsxWorkbook.js";
 import { filteredEngineSheetsOf, openingFilters } from "../../src/core/filteredEngineSheets.js";
@@ -14,11 +14,11 @@ import { readSheetViews } from "../../src/core/filterViews.js";
 import { AUTO_FILTER_VIEW, withImportedAutoFilters } from "../../src/core/xlsxAutoFilterImport.js";
 import { xlsxAutoFilterNote } from "../../src/core/xlsxAutoFilterNote.js";
 import { xlsxBytes } from "../../src/vue/excelDownload.js";
-import { calculateSheet } from "../../src/engine/index.js";
+import { calculateSheet } from "agentcalc/internal/index";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { bytesFiles, readBook } from "./xlsxBooks.js";
 import { handHidden, openingHidden, rowsOf } from "./openingRows.js";
-import { pick, seededRandom } from "../engine/seededRandom.ts";
+import { pick, seededRandom } from "./seededRandom.ts";
 
 const FIXTURES = new URL("./fixtures/xlsx-filters/", import.meta.url);
 const IRONCALC = new URL("./fixtures/xlsx/", import.meta.url);

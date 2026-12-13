@@ -2,7 +2,7 @@
 // vocabulary the View and the Excel download draw. A part that cannot be read is dropped and named,
 // never the whole workbook: a style only decorates, and refusing data over a typo would hide it. Pure.
 
-import { isRecord } from "../engine/guards";
+import { isRecord } from "agentcalc/internal/guards";
 import { readColour, type StyleColour } from "./styleColour";
 import { cutJson, cutText } from "./cutText";
 

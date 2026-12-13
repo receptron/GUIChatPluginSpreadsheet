@@ -7,7 +7,7 @@
  */
 
 import type { DataValidation, ListItem, ValidationBound } from "../core/dataValidation";
-import { indexToColumn } from "../engine/parser";
+import { indexToColumn } from "agentcalc/internal/parser";
 import { escapeHtml } from "./htmlText";
 import { excelStoredFormula } from "./xlsxFormula";
 import { EXCEL_LIST_CHARACTERS } from "../core/xlsxValidationImport";

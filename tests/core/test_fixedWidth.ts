@@ -9,8 +9,8 @@ import { fixedWidthFields, fixedWidthLines, fixedWidthRows, inferredSpans, type 
 import { DEFAULT_INFER_ROWS, fixedWidthLayoutOf } from "../../src/core/fixedWidthOptions.ts";
 import { fixedWidthRead, fixedWidthTaken } from "../../src/core/fixedWidthRead.ts";
 import { sheetsFromCsv } from "../../src/core/csvImport.ts";
-import { isRecord } from "../../src/engine/guards.ts";
-import { forTrials, type Random } from "../engine/seededRandom.ts";
+import { isRecord } from "agentcalc/internal/guards";
+import { forTrials, type Random } from "./seededRandom.ts";
 
 interface FwfCase {
   text: string;

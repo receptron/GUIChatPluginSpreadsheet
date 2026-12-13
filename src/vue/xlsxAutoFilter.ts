@@ -8,9 +8,9 @@ import { rowsHiddenByFilters } from "../core/filterViewRows";
 import type { ConditionTest, ViewCondition } from "../core/filterCondition";
 import type { ViewColumnFilter } from "../core/viewColumnFilter";
 import { EXCEL_OPERATOR_NAMES } from "../core/xlsxCustomFilters";
-import { filteredSpans } from "../engine/filteredRows";
-import { filteredWithHiddenIn } from "../engine/filterRangeRows";
-import type { RowSpan, SheetData } from "../engine/types";
+import { filteredSpans } from "agentcalc/internal/filteredRows";
+import { filteredWithHiddenIn } from "agentcalc/internal/filterRangeRows";
+import type { RowSpan, SheetData } from "agentcalc/internal/types";
 import { xmlText } from "./xmlAttributeText";
 
 export interface SheetAutoFilter {

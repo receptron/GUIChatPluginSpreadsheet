@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { meetsCondition, CONDITION_OPERATORS, type ViewCondition } from "../../src/core/filterCondition.ts";
 import { conditionOfDraft, draftOf, type ConditionDraft, textsMeeting, tickedUnderCondition, withAppliedCondition } from "../../src/vue/filterConditionEdit.ts";
 import { rowsHiddenByFilters } from "../../src/core/filterViewRows.ts";
-import { seededRandom, pick } from "../engine/seededRandom.ts";
+import { seededRandom, pick } from "../core/seededRandom.ts";
 
 const OVER_20: ViewCondition = { first: { operator: ">", value: "20" }, second: null };
 const VALUES = [["N"], [5], [25], [45], [""], ["x"]];

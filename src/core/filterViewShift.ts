@@ -3,11 +3,11 @@
 // goes with it. Rows do not move them: a view names columns only, and row 1 stays the header. An entry that
 // cannot be read is kept as written, for the reply to name. Pure.
 
-import { shiftedSpan } from "../engine/axisShift";
-import { EXCEL_COLUMNS } from "../engine/excelGrid";
-import { isRecord } from "../engine/guards";
-import { indexToColumn } from "../engine/parser";
-import type { SheetAxisChange } from "../engine/referenceShift";
+import { shiftedSpan } from "agentcalc/internal/axisShift";
+import { EXCEL_COLUMNS } from "agentcalc/internal/excelGrid";
+import { isRecord } from "agentcalc/internal/guards";
+import { indexToColumn } from "agentcalc/internal/parser";
+import type { SheetAxisChange } from "agentcalc/internal/referenceShift";
 import { viewColumn } from "./filterViews";
 import type { SpreadsheetSheet } from "./types";
 

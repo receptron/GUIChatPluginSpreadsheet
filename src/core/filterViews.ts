@@ -4,8 +4,8 @@
 // as Excel's custom filter. A part that cannot be read is left out and named, so a workbook is never
 // refused for its views.
 
-import { isRecord } from "../engine/guards";
-import { columnToIndex, indexToColumn } from "../engine/parser";
+import { isRecord } from "agentcalc/internal/guards";
+import { columnToIndex, indexToColumn } from "agentcalc/internal/parser";
 import { EXCEL_SHEET } from "./errorOrigins";
 import type { ViewCondition } from "./filterCondition";
 import type { ViewColumnFilter } from "./viewColumnFilter";

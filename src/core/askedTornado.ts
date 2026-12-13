@@ -1,7 +1,7 @@
 // The tornado requests an agent asked for, read with one line for each part that cannot be read, as the
 // other what-if requests are: an agent reads silence as "nothing to report".
 
-import { isRecord } from "../engine/guards";
+import { isRecord } from "agentcalc/internal/guards";
 import { describeValue, type Asked } from "./askedRequests";
 
 /** An input moved to the two values given, rather than by the relative change. */

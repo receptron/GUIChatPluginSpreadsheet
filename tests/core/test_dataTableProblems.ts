@@ -7,8 +7,8 @@ import { dataTableProblems, dataTableProblemsNote } from "../../src/core/dataTab
 import { shiftedDataTables } from "../../src/core/dataTableShift.ts";
 import { withAxisChange } from "../../src/core/axisEdit.ts";
 import { executeSpreadsheet } from "../../src/core/plugin.ts";
-import { DATA_TABLE_LIMITS } from "../../src/engine/dataTables.ts";
-import type { SheetAxisChange } from "../../src/engine/referenceShift.ts";
+import { DATA_TABLE_LIMITS } from "agentcalc/internal/dataTables";
+import type { SheetAxisChange } from "agentcalc/internal/referenceShift";
 import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.ts";
 
 const MODEL: StorableCell[][] = [[null, { v: "=C1*2" }], [1], [2]];

@@ -67,7 +67,7 @@ jobs:
           name: npm-package
           path: "*.tgz"
 
-  # Always runs, docs-only changes included: test_documentedFunctions.ts reads docs/functions.md.
+  # Always runs, docs-only changes included, so the gate never skips the tests.
   test:
     name: Test (ubuntu, shard ${{ matrix.shard }})
     runs-on: ubuntu-latest

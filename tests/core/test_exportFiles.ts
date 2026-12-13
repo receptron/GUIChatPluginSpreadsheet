@@ -8,12 +8,12 @@ import * as XLSX from "xlsx";
 import type { FileOps } from "gui-chat-protocol";
 import { pluginCore } from "../../src/core/plugin.js";
 import { workbookFileBytes, workbookForExcel, xlsxBytes } from "../../src/vue/excelDownload.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { calculatedValues } from "../../src/core/shownTexts.js";
 import { openingFilters } from "../../src/core/filteredEngineSheets.js";
 import type { SpreadsheetArgs, SpreadsheetEditArgs, SpreadsheetSheet } from "../../src/core/types.js";
 import { bytesFiles, filesContext } from "./xlsxBooks.js";
-import { forTrials, type Random } from "../engine/seededRandom.js";
+import { forTrials, type Random } from "./seededRandom.js";
 
 const BOOK: SpreadsheetSheet[] = [
   {

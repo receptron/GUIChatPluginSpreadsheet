@@ -3,12 +3,12 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import "../../src/engine/functions/index.js";
+import "agentcalc/internal/functions/index";
 import { withImportedAutoFilters } from "../../src/core/xlsxAutoFilterImport.js";
 import type { AutoFilterMarkup } from "../../src/core/xlsxAutoFilterMarkup.js";
 import { sheetFilterChoice } from "../../src/core/xlsxSheetFilterChoice.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
-import { pick, seededRandom } from "../engine/seededRandom.ts";
+import { pick, seededRandom } from "./seededRandom.ts";
 import { openingFiltered, openingHidden } from "./openingRows.js";
 
 const READ: AutoFilterMarkup = { columns: [{ col: 0, values: ["a"] }], lastRow: 3, problem: null };

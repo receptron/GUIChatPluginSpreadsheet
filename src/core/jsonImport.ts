@@ -3,7 +3,7 @@
 // workbook, with the reply's sentences about each. Bounded as the CSV import is: the bytes read and the cells loaded.
 
 import type { FileOps } from "gui-chat-protocol";
-import { isRecord } from "../engine/guards";
+import { isRecord } from "agentcalc/internal/guards";
 import { MAX_CSV_MB } from "./csvImport";
 import { IMPORT_LIMITS, importLimitsText } from "./importCellBudget";
 import { cutText } from "./cutText";

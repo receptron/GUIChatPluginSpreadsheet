@@ -3,7 +3,7 @@
 
 import { readFileSync } from "node:fs";
 import type { SolveRequest } from "../../src/core/solveCells.js";
-import { isRecord } from "../../src/engine/guards.js";
+import { isRecord } from "agentcalc/internal/guards";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { sheet } from "./writtenSheet.js";
 

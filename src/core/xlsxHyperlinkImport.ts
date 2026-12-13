@@ -3,8 +3,8 @@
 // and opens the same link in Excel and here. A link on a formula, a blank or an error, or one Excel's HYPERLINK cannot
 // hold, is named instead. Pure: SheetJS's worksheet in.
 
-import { isRecord } from "../engine/guards";
-import { parseSingleCellRef } from "../engine/formulaRefs";
+import { isRecord } from "agentcalc/internal/guards";
+import { parseSingleCellRef } from "agentcalc/internal/formulaRefs";
 import { cutText } from "./cutText";
 import { listedFew } from "./listedFew";
 import type { SpreadsheetSheet, StorableCell } from "./types";

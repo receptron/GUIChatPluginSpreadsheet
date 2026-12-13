@@ -7,7 +7,7 @@ import { cellStyleCss, dataBarCss } from "../../src/vue/cellStyleCss.js";
 import { cellStyles } from "../../src/vue/styledCells.js";
 import { cellIdOf } from "../../src/vue/sheetHeadings.js";
 import { xlsxBytes } from "../../src/vue/excelDownload.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { readSheets } from "../../src/core/sheetGuards.js";
 
 describe("mergedLook", () => {

@@ -4,15 +4,15 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import "../../src/engine/functions/index.js";
+import "agentcalc/internal/functions/index";
 import { clippedRange, withinLoadedRows, withinLoadedRowsOf } from "../../src/core/loadedRowsClip.js";
 import { openedWorkbook } from "../../src/core/xlsxImport.js";
 import { MAX_IMPORTED_ROWS } from "../../src/core/importCellBudget.js";
 import { toEngineSheet } from "../../src/core/engineSheets.js";
-import { calculateSheet } from "../../src/engine/index.js";
-import { parseRangeBounds } from "../../src/engine/formulaRefs.js";
+import { calculateSheet } from "agentcalc/internal/index";
+import { parseRangeBounds } from "agentcalc/internal/formulaRefs";
 import { bytesFiles, xlsxBytes } from "./xlsxBooks.js";
-import { forTrials, type Random } from "../engine/seededRandom.js";
+import { forTrials, type Random } from "./seededRandom.js";
 
 const SEED = Number(process.env["LOADED_ROWS_SEED"] ?? "1562");
 const TRIALS = 2_000;

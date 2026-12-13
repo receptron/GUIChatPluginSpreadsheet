@@ -7,7 +7,7 @@ import { MAX_CSV_MB, sheetsFromCsv } from "../../src/core/csvImport.js";
 import { MAX_IMPORTED_CELLS, MAX_IMPORTED_ROWS } from "../../src/core/importCellBudget.js";
 import { isArtifactsCsvPath } from "../../src/core/paths.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
-import { isRecord } from "../../src/engine/guards.js";
+import { isRecord } from "agentcalc/internal/guards";
 import { hostContext, memoryFiles } from "./memoryFiles.js";
 
 /** More rows than `Math.max(...rows)` takes before the call stack overflows. */
