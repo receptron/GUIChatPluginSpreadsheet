@@ -18,6 +18,8 @@ function xlsxOf(sheetData: string): Uint8Array {
   return rewrittenPackage(bytes, (read) => new Map([[path, (read(path) ?? "").replace(/<sheetData>[\s\S]*<\/sheetData>/, sheetData)]]));
 }
 
+const SHARED_REFERENCES = 500;
+
 const runFont = (parts: string): ReturnType<typeof fontOf> => fontOf(`${parts}<rFont val="Calibri"/><family val="2"/><scheme val="minor"/>`);
 
 describe("writtenRuns", () => {
@@ -129,6 +131,17 @@ describe("sheetRuns, runsOver and withRuns", () => {
       '<c t="s"><v>1</v></c><sheetData><row r="2"><c r="A2" t="s"><v>9</v></c><c r="A3" t="s"><v>1</v></c></row><row r="3"><c r="A3" t="s"><v>x</v></c><c r="B3" t="str"><v>a</v></c><c r="?" t="inlineStr"><is><r><t>a</t></r></is></c></row></sheetData>';
     assert.deepEqual(sheetRuns(markup, shared, formats, PLAIN), { cells: [], lost: [] });
     assert.deepEqual(runsOver([], null, PLAIN), { runs: [], lost: [] });
+  });
+
+  it("reads a shared string once for each format, however many cells name it", () => {
+    const many = Array.from(
+      { length: SHARED_REFERENCES },
+      (_, row) => `<row r="${row + 1}"><c r="A${row + 1}" t="s"><v>1</v></c><c r="B${row + 1}" s="1" t="s"><v>1</v></c></row>`,
+    );
+    const { cells } = sheetRuns(`<sheetData>${many.join("")}</sheetData>`, shared, formats, PLAIN);
+    assert.equal(cells.length, SHARED_REFERENCES * 2);
+    assert.equal(new Set(cells.map(({ runs }) => runs)).size, 2);
+    assert.deepEqual(cells[1]?.runs, [{ t: "a" }, { t: "b" }]);
   });
 
   it("reads a CRLF as LF, as SheetJS reads the cell's text, within a run and across two", () => {

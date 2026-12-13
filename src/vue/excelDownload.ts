@@ -249,26 +249,38 @@ export function xlsxBytes(sheets: SpreadsheetSheet[], kept: DownloadOptions): Ui
   const tables = drawnTables(sheets);
   const styles = workbook.SheetNames.map((name, index) => stylesOf(sheets[index], workbook.Sheets[name]));
   withBlanksPlaced(workbook, styles, tables);
-  const bytes = writtenBytes(workbook);
+  const runs = sheets.map((sheet, index) => runsOf(sheet, workbook.Sheets[workbook.SheetNames[index] ?? ""]));
+  const patches = markupPatches(sheets, { excelTables, parts, styles, tables, filters, pivots, runs });
+  return rewrittenPackage(writtenBytes(workbook), (read) => chainedPatches(read, patches));
+}
+
+/** What the written workbook holds beyond SheetJS's own parts, as the Download patches it in. */
+interface WrittenExtras {
+  excelTables: ExcelWorkbook["tables"];
+  parts: ReturnType<typeof tableParts>;
+  styles: readonly SheetStyles[];
+  tables: readonly (readonly DataTable[])[];
+  filters: ExcelWorkbook["filters"];
+  pivots: ExcelWorkbook["pivots"];
+  runs: readonly ReadonlyMap<string, string>[];
+}
+
+/** The patches that write `extras` into the package, in the order each reads what the ones before it wrote. */
+function markupPatches(sheets: SpreadsheetSheet[], extras: WrittenExtras): PackagePatch[] {
+  const { excelTables, parts, styles, tables, filters, pivots, runs } = extras;
   const layouts = sheets.map((sheet) => readSheetLayout(sheet).layout);
   const scenarios = sheets.map(scenariosOf);
   const iteration = workbookIterationSettings(sheets);
   const slicers = sheetSlicers(sheets, excelTables, parts);
   const tableNames = excelTables.flat().map((table) => table.name);
-  return rewrittenPackage(bytes, (read) =>
-    chainedPatches(read, [
-      (current) => stylePatch(current, styles, sheets.map(rulesOf), { tables, filters, layouts, scenarios }),
-      (current) =>
-        runsPatch(
-          current,
-          sheets.map((sheet, index) => runsOf(sheet, workbook.Sheets[workbook.SheetNames[index] ?? ""])),
-        ),
-      (current) => tablePartsPatch(current, parts),
-      (current) => iterationPatch(current, iteration),
-      (current) => slicerPartsPatch(current, slicers, tableNames),
-      (current) => pivotPartsPatch(current, pivots),
-    ]),
-  );
+  return [
+    (current) => stylePatch(current, styles, sheets.map(rulesOf), { tables, filters, layouts, scenarios }),
+    (current) => runsPatch(current, runs),
+    (current) => tablePartsPatch(current, parts),
+    (current) => iterationPatch(current, iteration),
+    (current) => slicerPartsPatch(current, slicers, tableNames),
+    (current) => pivotPartsPatch(current, pivots),
+  ];
 }
 
 /** Each worksheet of `workbook` with its styled blanks written as placeholders and its tables' anchors, in place. */

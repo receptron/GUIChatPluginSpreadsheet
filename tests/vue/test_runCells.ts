@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
 import { cellRuns, fittingRuns, htmlText, withRunText } from "../../src/vue/runCells.js";
 import { runCss } from "../../src/vue/cellStyleCss.js";
-import { cellStyles } from "../../src/vue/styledCells.js";
+import { cellStyles, runOverlayAt } from "../../src/vue/styledCells.js";
 import { inlineStringXml, sheetRunsXml, withRunsXml } from "../../src/vue/xlsxRuns.js";
 import { TABLE_ID, withHeadings } from "../../src/vue/sheetHeadings.js";
 import { withStyleOf } from "../../src/vue/editorFields.js";
-import { cellStrikes } from "../../src/vue/struckCells.js";
+import { cellStrikes, withStruckText } from "../../src/vue/struckCells.js";
 import type { RuleLook } from "../../src/core/conditionalLooks.js";
 
 const NOTE = {
@@ -110,28 +110,48 @@ describe("cellRuns and withRunText", () => {
   });
 });
 
-describe("cellRuns under a conditional format", () => {
+describe("cellRuns under a conditional format or a format colour", () => {
+  const cell = {
+    v: "ab",
+    runs: [
+      { t: "a", s: { color: "blue", bold: false } },
+      { t: "b", s: { italic: true } },
+    ],
+  };
+  const overlaid = (sheet: { stored: unknown[][]; values?: unknown[][]; looks?: Map<string, RuleLook> }): string =>
+    withRunText(
+      tableOf([["ab"]]),
+      cellRuns(sheet.stored, (row, col) => runOverlayAt({ spills: [], values: [], ...sheet }, row, col)),
+    );
+
   it("draws the rule's colour, weight and slant over every run, as over the cell's own style", () => {
-    const cell = {
-      v: "ab",
-      runs: [
-        { t: "a", s: { color: "blue", bold: false } },
-        { t: "b", s: { italic: true } },
-      ],
-    };
     const looks = new Map<string, RuleLook>([["0,0", { style: { color: "red", bold: true } }]]);
-    const html = withRunText(tableOf([["ab"]]), cellRuns([[cell]], looks));
     assert.ok(
-      html.includes(
+      overlaid({ stored: [[cell]], looks }).includes(
         '<span style="color:var(--ss-colour-red);font-weight:700">a</span><span style="color:var(--ss-colour-red);font-weight:700;font-style:italic">b</span></td>',
       ),
-      html,
     );
     assert.ok(
-      withRunText(tableOf([["ab"]]), cellRuns([[cell]], new Map<string, RuleLook>([["1,0", { style: { color: "red" } }]]))).includes(
+      overlaid({ stored: [[cell]], looks: new Map([["1,0", { style: { color: "red" } }]]) }).includes(
         '<span style="color:var(--ss-colour-blue);font-weight:400">a</span>',
       ),
     );
+  });
+
+  it("draws a rule's fill under the runs' colours, as the cell's own fill", () => {
+    const looks = new Map<string, RuleLook>([["0,0", { style: { fill: "white", color: "black" } }]]);
+    assert.ok(overlaid({ stored: [[cell]], looks }).includes('<span style="color:#000000;font-weight:400">a</span>'));
+  });
+
+  it("draws the number format's colour over the runs', and a rule's colour over both", () => {
+    const formatted = { ...cell, f: "0;0;0;[Blue]@" };
+    assert.ok(
+      overlaid({ stored: [[formatted]], values: [["ab"]] }).includes(
+        '<span style="color:var(--ss-colour-blue);font-weight:400">a</span><span style="color:var(--ss-colour-blue);font-style:italic">b</span>',
+      ),
+    );
+    const looks = new Map<string, RuleLook>([["0,0", { style: { color: "red" } }]]);
+    assert.ok(overlaid({ stored: [[formatted]], values: [["ab"]], looks }).includes('<span style="color:var(--ss-colour-red);font-style:italic">b</span>'));
   });
 });
 
@@ -145,6 +165,14 @@ describe("fittingRuns", () => {
     assert.equal(styles.get(`${TABLE_ID}-A1`), "text-decoration-line:underline;text-decoration-style:double");
     assert.equal(cellStrikes(stored, shown).size, 1);
     assert.equal(fittingRuns(tableOf([["ab", NOTE.v]]), cellRuns(stored)).size, 2);
+  });
+
+  it("finds a cell whose text runs over lines, which SheetJS writes into its data-v as <br/>", () => {
+    const lines = { v: "a\nb", runs: [{ t: "a\n", s: { bold: true } }, { t: "b" }] };
+    assert.equal(fittingRuns(tableOf([[lines.v]]), cellRuns([[lines]])).size, 1);
+    assert.ok(withRunText(tableOf([[lines.v]]), cellRuns([[lines]])).includes('<span style="font-weight:700">a<br/></span><span>b</span></td>'));
+    const struck = { v: "a\nb", s: { underline: "double", strike: true } };
+    assert.ok(withStruckText(tableOf([[struck.v]]), cellStrikes([[struck]])).includes('<span class="ss-struck"'));
   });
 
   it("gives none for a sheet without runs or a table without their cells", () => {

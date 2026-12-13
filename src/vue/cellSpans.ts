@@ -3,7 +3,8 @@
 import { isRecord } from "agentcalc/internal/guards";
 import { cellIdOf } from "./sheetHeadings";
 
-const CELL = /<td([^>]*)>([\s\S]*?)<\/td>/g;
+// A cell's tag read attribute by attribute: SheetJS writes a line break inside `data-v` as `<br/>`, so a tag does not end at the first `>`.
+const CELL = /<td((?:\s+[\w:.-]+(?:="[^"]*")?)*)>([\s\S]*?)<\/td>/g;
 // A tag's attributes one whole at a time: SheetJS writes a `"` inside a value as `&quot;`, so a value ends at the next quote.
 const ATTRIBUTE = /\s([\w-]+)(?:="([^"]*)")?/g;
 

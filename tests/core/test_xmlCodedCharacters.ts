@@ -17,6 +17,16 @@ describe("decodedCharacters", () => {
   });
 });
 
+const TAB = 0x09;
+const LINE_FEED = 0x0a;
+const FIRST_PRINTABLE = 0x20;
+
+/** Whether XML holds `character` as written, a carriage return aside, which a parser reads as a line feed. */
+const isXmlCharacter = (character: string): boolean => {
+  const code = character.codePointAt(0) ?? 0;
+  return code >= FIRST_PRINTABLE || code === TAB || code === LINE_FEED;
+};
+
 const SEED = Number(process.env["CODED_SEED"] ?? Date.now() % 100_000);
 const SAMPLES = 2000;
 const LONGEST = 12;
@@ -68,7 +78,7 @@ describe("encodedCharacters", () => {
         text,
         `seed ${SEED}: ${JSON.stringify([before, after])}`,
       );
-      assert.ok(!/[\u0000-\u0008\u000b-\u001f]/.test(coded), `seed ${SEED}: ${JSON.stringify(text)}`);
+      assert.ok([...coded].every(isXmlCharacter), `seed ${SEED}: ${JSON.stringify(text)}`);
     });
   });
 });

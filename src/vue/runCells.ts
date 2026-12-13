@@ -2,8 +2,8 @@
 // the font parts its run sets over the cell's style. A cell's text is replaced only where the rendered table shows
 // exactly the runs' text, so a number format that rewrites the text leaves it plain. Pure.
 
-import { readCellRuns, runParts, type CellRun, type RunStyle } from "../core/cellRuns";
-import type { RuleLook } from "../core/conditionalLooks";
+import { readCellRuns, type CellRun, type RunStyle } from "../core/cellRuns";
+import type { RunOverlay } from "./styledCells";
 import { readCellStyle, type CellStyle } from "../core/cellStyle";
 import { runCss } from "./cellStyleCss";
 import { byCellId, cellContents, withCellContent } from "./cellSpans";
@@ -26,8 +26,7 @@ export interface DrawnRuns {
   html: string;
 }
 
-/** A cell's runs as spans, each with its run's CSS over the cell's style, and the font parts a conditional format
- *  draws (`ruled`) over the run's, as a rule draws over the cell's own style. */
+/** A cell's runs as spans, each with its run's CSS over the cell's style, and the parts drawn over every run (`ruled`). */
 function runsHtml(runs: readonly CellRun[], style: CellStyle | null, ruled: RunStyle): string {
   return runs
     .map((run) => {
@@ -39,13 +38,19 @@ function runsHtml(runs: readonly CellRun[], style: CellStyle | null, ruled: RunS
     .join("");
 }
 
-/** Each stored cell with runs to draw, by its id in the rendered table; `looks` are what the sheet's conditional formats draw, by `row,col`. */
-export const cellRuns = (stored: readonly (readonly unknown[])[], looks: ReadonlyMap<string, RuleLook> = new Map()): ReadonlyMap<string, DrawnRuns> =>
+const NO_OVERLAY: RunOverlay = { parts: {} };
+
+/** Each stored cell with runs to draw, by its id in the rendered table, each drawn under what `overlayAt` lays over its runs. */
+export const cellRuns = (
+  stored: readonly (readonly unknown[])[],
+  overlayAt: (row: number, col: number) => RunOverlay = () => NO_OVERLAY,
+): ReadonlyMap<string, DrawnRuns> =>
   byCellId(stored, (cell, { row, col }) => {
     const { runs } = readCellRuns(cell);
     if (runs === null) return null;
-    const ruled = runParts(looks.get(`${row},${col}`)?.style ?? null);
-    return { text: htmlText(runs.map((run) => run.t).join("")), html: runsHtml(runs, readCellStyle(cell["s"]).style, ruled) };
+    const { parts, fill } = overlayAt(row, col);
+    const style = readCellStyle(cell["s"]).style;
+    return { text: htmlText(runs.map((run) => run.t).join("")), html: runsHtml(runs, fill === undefined ? style : { ...style, fill }, parts) };
   });
 
 /** The rich text cells of `html`, a table rendered with sheetHeadings' ids, that are drawn as their runs: those whose

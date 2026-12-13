@@ -92,16 +92,31 @@ export function sheetRuns(
   plain: Font | undefined,
 ): { cells: PlacedRuns[]; lost: StyleLoss[] } {
   const lost = new Set<StyleLoss>();
+  const readRuns = readOnce(formats, plain);
   const cells = writtenRows(markup).flatMap(({ row, cells: written }) =>
     written.flatMap(({ col, format, attributes, content }): PlacedRuns[] => {
       const runs = cellRunsWritten(attributes, content, shared);
       if (runs === null) return [];
-      const read = runsOver(runs, formats[Number(format ?? CELL_DEFAULT_FORMAT)]?.style ?? null, plain);
+      const read = readRuns(runs, format ?? CELL_DEFAULT_FORMAT);
       read.lost.forEach((part) => lost.add(part));
       return [{ row, col, runs: read.runs }];
     }),
   );
   return { cells, lost: [...lost] };
+}
+
+/** runsOver for written runs in a cell format, read once for each shared string and format however many cells name them. */
+function readOnce(formats: readonly ImportedFormat[], plain: Font | undefined): (runs: readonly WrittenRun[], format: string) => ReturnType<typeof runsOver> {
+  const read = new Map<readonly WrittenRun[], Map<string, ReturnType<typeof runsOver>>>();
+  return (runs, format) => {
+    const byFormat = read.get(runs) ?? new Map<string, ReturnType<typeof runsOver>>();
+    read.set(runs, byFormat);
+    const known = byFormat.get(format);
+    if (known !== undefined) return known;
+    const fresh = runsOver(runs, formats[Number(format)]?.style ?? null, plain);
+    byFormat.set(format, fresh);
+    return fresh;
+  };
 }
 
 /** `data` with each placed cell's runs on it, where the cell holds the text they join to. */
