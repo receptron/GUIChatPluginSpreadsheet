@@ -6,7 +6,7 @@ import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
 import { readValidations } from "../../src/core/dataValidation.js";
 import { xlsxBytes } from "../../src/vue/excelDownload.js";
 import { validationXml, withValidationsXml } from "../../src/vue/xlsxValidations.js";
-import { rewrittenPackage } from "../../src/vue/xlsxPackage.js";
+import { sheetXmlOf } from "./xlsxSheetXml.js";
 
 const SHEET = '<worksheet><sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData><ignoredErrors><ignoredError sqref="A1"/></ignoredErrors></worksheet>';
 
@@ -82,16 +82,6 @@ describe("withValidationsXml", () => {
     assert.equal(withValidationsXml(SHEET, rulesOf([{ range: "A1", type: "list", values: ["a,b"] }])), SHEET);
   });
 });
-
-/** Sheet `index`'s XML in the package `bytes`. */
-function sheetXmlOf(bytes: Uint8Array, index: number): string {
-  const found: string[] = [];
-  rewrittenPackage(bytes, (read) => {
-    found.push(read(`xl/worksheets/sheet${index}.xml`) ?? "");
-    return new Map();
-  });
-  return found[0] ?? "";
-}
 
 describe("xlsxBytes with data validation", () => {
   const OPTIONS = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false };
