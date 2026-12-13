@@ -18,7 +18,7 @@ import {
 } from "../../src/core/xlsStream.js";
 import { xlsWorkbookStream } from "../../src/core/xlsImport.js";
 import { readBook } from "./xlsxBooks.js";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
+import { pick, seededRandom, type Random } from "./seededRandom.js";
 import { arrayRecord, formulaRecord, plainStream, ptgExp, ptgInt, record, sharedFormulaRecord, streamWithSheetRecords, u16, xlsFile } from "./biffBooks.js";
 
 /** The most array formulas times formula cells a sheet may hold: SheetJS looks each formula cell up in every array

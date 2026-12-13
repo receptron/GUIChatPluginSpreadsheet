@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { getArrowKeyOffset, nextShownCell, type CellPosition } from "../../src/vue/keyboardNav.ts";
 import { isInGrid } from "../../src/vue/editableCell.ts";
-import { seededRandom } from "../engine/seededRandom.ts";
+import { seededRandom } from "../core/seededRandom.ts";
 
 const GRID = { rows: 6, cols: 5 };
 const nothingHidden = (): boolean => false;

@@ -2,9 +2,9 @@
 // table's anchor's, or the one its formula implies (`=TO_PERCENT(…)`), so pasteValues and a calculated range read the
 // same format a pasted cell is written with. Pure.
 
-import type { CellValue } from "../engine/types";
-import type { SpillArea } from "../engine/spillAreas";
-import { isRecord } from "../engine/guards";
+import type { CellValue } from "agentcalc/internal/types";
+import type { SpillArea } from "agentcalc/internal/spillAreas";
+import { isRecord } from "agentcalc/internal/guards";
 import { numberFormatOf } from "./cellNumberFormat";
 
 /** A sheet as stored, calculated without display formatting, as shown, and its spills. */

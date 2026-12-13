@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { hostContext, memoryFiles } from "./memoryFiles.js";
 import { executeSpreadsheet, pluginCore } from "../../src/core/plugin.js";
-import type { CustomFunctionSpec } from "../../src/engine/customFunctionSpecs.js";
+import type { CustomFunctionSpec } from "agentcalc/internal/customFunctionSpecs";
 import { executeSpreadsheetDispatch, isSpreadsheetDispatchArgs } from "../../src/core/dispatch.js";
 import type { SpreadsheetDispatchArgs, SpreadsheetSheet } from "../../src/core/types.js";
 

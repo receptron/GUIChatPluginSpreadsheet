@@ -4,8 +4,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { criterionNumber, meetsCondition, meetsTest, type ConditionOperator, type ConditionTest, type ViewCondition } from "../../src/core/filterCondition.js";
-import { spreadsheetError } from "../../src/engine/spreadsheet-errors.js";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.ts";
+import { spreadsheetError } from "agentcalc/internal/spreadsheet-errors";
+import { pick, seededRandom, type Random } from "./seededRandom.ts";
 
 const test = (operator: ConditionOperator, value: string): ConditionTest => ({ operator, value });
 const one = (operator: ConditionOperator, value: string): ViewCondition => ({ first: test(operator, value), second: null });

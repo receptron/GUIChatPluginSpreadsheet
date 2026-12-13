@@ -2,10 +2,10 @@
 // newer names under dropped, and the calls it writes for `A1#` and `@A1` turned back into the operators.
 // Pure; works on tokens, so text inside a string literal is never changed.
 
-import { formulaTokens, isOther, type FormulaToken } from "../engine/formulaTokens";
+import { formulaTokens, isOther, type FormulaToken } from "agentcalc/internal/formulaTokens";
 import { isRegisteredFunction } from "./functionList";
-import { withStructuredReferences, type FormulaCell } from "../engine/structuredReferences";
-import type { Table } from "../engine/tables";
+import { withStructuredReferences, type FormulaCell } from "agentcalc/internal/structuredReferences";
+import type { Table } from "agentcalc/internal/tables";
 import { indirectNameReads } from "./indirectNameReads";
 import { STORED_PREFIXES } from "./storedPrefixes";
 

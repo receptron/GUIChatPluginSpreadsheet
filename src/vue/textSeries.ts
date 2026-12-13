@@ -5,8 +5,8 @@
 // cell is repeated. Text read as a date, and a formula, never count here. Pure.
 
 import type { StorableCell } from "../core/types";
-import { DAY_NAMES_FULL, DAY_NAMES_SHORT, MONTH_NAMES_FULL, MONTH_NAMES_SHORT } from "../engine/date-utils";
-import { dateSerialFromText } from "../engine/dateText";
+import { DAY_NAMES_FULL, DAY_NAMES_SHORT, MONTH_NAMES_FULL, MONTH_NAMES_SHORT } from "agentcalc/internal/date-utils";
+import { dateSerialFromText } from "agentcalc/internal/dateText";
 import { storedValue, withValue } from "./cellBlocks";
 import { inLetterCase, letterCaseOf } from "./letterCase";
 import { linearContinuation } from "./seriesLine";

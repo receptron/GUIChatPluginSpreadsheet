@@ -3,7 +3,7 @@
 
 import { partsAt, type AxisSpan } from "./axisSpans";
 import { DEEPEST_OUTLINE_LEVEL } from "./sheetLayout";
-import { indexToColumn } from "../engine/parser";
+import { indexToColumn } from "agentcalc/internal/parser";
 
 export type OutlineAxis = "row" | "column";
 

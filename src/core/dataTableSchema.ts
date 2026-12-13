@@ -2,7 +2,7 @@
  * The tool schema of a sheet's `dataTables` (read by engine/dataTables.ts).
  */
 
-import { DATA_TABLE_LIMITS } from "../engine/dataTables";
+import { DATA_TABLE_LIMITS } from "agentcalc/internal/dataTables";
 
 export const DATA_TABLES_SCHEMA = {
   type: "array",

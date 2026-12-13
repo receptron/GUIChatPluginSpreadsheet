@@ -1,9 +1,9 @@
 // Which cells of an opened sheet are unlocked, as Excel decides a cell's format: a written cell's own, else its
 // row's when the row is formatted, else its column's. Written as A1 ranges over the loaded grid. Pure.
 
-import { blockText } from "../engine/dataTables";
-import { indexToColumn } from "../engine/parser";
-import { unmetered, type WorkMeter } from "../engine/workMeter";
+import { blockText } from "agentcalc/internal/dataTables";
+import { indexToColumn } from "agentcalc/internal/parser";
+import { unmetered, type WorkMeter } from "agentcalc/internal/workMeter";
 
 /** Columns `[first, last]`, 0-based and inclusive. */
 export type Run = readonly [number, number];

@@ -2,7 +2,7 @@
 // agent asked for `audit`, every finding of the sheets it named. The workbook is calculated only when an
 // audit is asked for: the always-on rules read the formulas and numbers as written.
 
-import type { CustomFunctionSet } from "../engine/customFunctions";
+import type { CustomFunctionSet } from "agentcalc/internal/customFunctions";
 import { formulaAudit, type AuditSource } from "./formulaAudit";
 import { askedAuditNote, formulaAuditNote } from "./formulaAuditNote";
 import type { SheetsRequest } from "./sheetsRequest";

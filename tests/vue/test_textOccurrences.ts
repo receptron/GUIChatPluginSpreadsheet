@@ -5,7 +5,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { occurrences, type TextRange } from "../../src/vue/textOccurrences.ts";
 import { textHolds } from "../../src/vue/findCells.ts";
-import { pick, seededRandom } from "../engine/seededRandom.ts";
+import { pick, seededRandom } from "../core/seededRandom.ts";
 
 describe("occurrences", () => {
   it("finds each occurrence left to right, without overlap", () => {

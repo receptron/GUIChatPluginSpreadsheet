@@ -1,8 +1,8 @@
 // A column width the card's drag (or double-click back to the content's width) writes into a sheet's `columns`
 // (sheetLayout.ts). The column's own width-only entries are replaced, so dragging again does not grow the list. Pure.
 
-import { isRecord } from "../engine/guards";
-import { indexToColumn } from "../engine/parser";
+import { isRecord } from "agentcalc/internal/guards";
+import { indexToColumn } from "agentcalc/internal/parser";
 import { readSheetLayout, WIDEST_COLUMN_PX } from "./sheetLayout";
 import { protectionOf } from "./sheetProtection";
 import type { SpreadsheetSheet } from "./types";

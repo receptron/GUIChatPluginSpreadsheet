@@ -5,11 +5,11 @@ import assert from "node:assert/strict";
 import { dataProfile, PROFILE_COLUMNS, repeatedHeaders } from "../../src/core/dataProfile.js";
 import { dataProfileNote, PROFILE_CHAR_LIMIT } from "../../src/core/dataProfileNote.js";
 import { calculatedWorkbook } from "../../src/core/workbookCells.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
 import type { SpreadsheetArgs, SpreadsheetSheet, StorableCell } from "../../src/core/types.js";
 import { duplicateRowGroups } from "../../src/core/duplicateRows.js";
-import { pick, seededRandom } from "../engine/seededRandom.js";
+import { pick, seededRandom } from "./seededRandom.js";
 
 const sheet = (rows: StorableCell[][], name = "S"): SpreadsheetSheet => ({ name, data: rows });
 const profileOf = (sheets: SpreadsheetSheet[], request: { sheets: "all" | string[] } = { sheets: "all" }) =>

@@ -9,10 +9,10 @@ import { applyWorkbookEdits } from "../../src/core/workbookEdits.js";
 import { AXIS_OPS, isAxisOp, readEdits, type WorkbookEdit } from "../../src/core/editRequests.js";
 import { axisRangeOf } from "../../src/core/axisRange.js";
 import { withAxisChange } from "../../src/core/axisEdit.js";
-import { indexToColumn } from "../../src/engine/parser.js";
-import type { SheetAxisChange } from "../../src/engine/referenceShift.js";
+import { indexToColumn } from "agentcalc/internal/parser";
+import type { SheetAxisChange } from "agentcalc/internal/referenceShift";
 import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.js";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
+import { pick, seededRandom, type Random } from "./seededRandom.js";
 
 const CASES = 600;
 const SEED = Number(process.env["AXIS_EDITS_SEED"] ?? Date.now() % 1_000_000);

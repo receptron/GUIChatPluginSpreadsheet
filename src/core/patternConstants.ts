@@ -5,7 +5,7 @@
 // and 1 (no change, or a step). A number that is itself a function's argument (ROUND's digits) is not such an
 // operand; one in arithmetic inside an argument (`SUM(B1*2)`) is. Pure.
 
-import { formulaTokens, isWhitespace, type FormulaToken } from "../engine/formulaTokens";
+import { formulaTokens, isWhitespace, type FormulaToken } from "agentcalc/internal/formulaTokens";
 import type { AuditCells } from "./auditCells";
 import { patternKey, type GridCell } from "./formulaPattern";
 

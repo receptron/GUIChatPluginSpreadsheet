@@ -1,10 +1,10 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { calculatedShownTexts, shownTexts } from "../../src/core/shownTexts.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { displayTexts } from "../../src/vue/copyRange.js";
-import { seededRandom, type Random } from "../engine/seededRandom.ts";
+import { seededRandom, type Random } from "../core/seededRandom.ts";
 
 const VALUES: readonly unknown[] = [
   "",

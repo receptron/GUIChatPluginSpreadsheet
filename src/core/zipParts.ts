@@ -1,7 +1,7 @@
 // The parts of a zip package as SheetJS's zip reader (`XLSX.CFB.read`) gives them, a container its types
 // declare `any`: each part's name, and a part's text. Pure: the container in, checked before use.
 
-import { isRecord } from "../engine/guards";
+import { isRecord } from "agentcalc/internal/guards";
 
 export interface PackageParts {
   parts: string[];

@@ -3,7 +3,7 @@
  * it could start, and the formula once one is picked. Pure.
  */
 
-import { formulaTokens, isOther, type FormulaToken } from "../engine/formulaTokens";
+import { formulaTokens, isOther, type FormulaToken } from "agentcalc/internal/formulaTokens";
 
 /** The part of a formula holding a name being typed: from `start` to `end`, `prefix` the part before the caret. */
 export interface TypedName {

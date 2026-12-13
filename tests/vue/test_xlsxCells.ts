@@ -1,9 +1,9 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
-import "../../src/engine/functions/index.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
-import { DIV_ZERO_ERROR, NA_ERROR, SpreadsheetError, type SpreadsheetErrorCode } from "../../src/engine/spreadsheet-errors.js";
+import "agentcalc/internal/functions/index";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
+import { DIV_ZERO_ERROR, NA_ERROR, SpreadsheetError, type SpreadsheetErrorCode } from "agentcalc/internal/spreadsheet-errors";
 import { typedValue, xlsxCells, type SheetForExport } from "../../src/vue/xlsxCells.js";
 import { numberFormatOf } from "../../src/core/cellNumberFormat.js";
 import { workbookForExcel } from "../../src/vue/excelDownload.js";

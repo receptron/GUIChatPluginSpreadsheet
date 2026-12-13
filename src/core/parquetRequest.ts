@@ -1,7 +1,7 @@
 // What a sheet's `parquet` asks for: the file to read. It is the sheet's only source, and its only key is `file`, a
 // string. Each check throws the sentence, naming the sheet, saying what is wrong. Pure.
 
-import { isRecord } from "../engine/guards";
+import { isRecord } from "agentcalc/internal/guards";
 import { cutText } from "./cutText";
 
 const OTHER_SOURCES: readonly string[] = ["data", "csv", "json"];

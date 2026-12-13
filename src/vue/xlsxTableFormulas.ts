@@ -4,10 +4,10 @@
  * as any other (xlsxFormula.ts), each kept reference standing in it as a name the formula does not hold. Pure.
  */
 
-import { withStructuredReferences, type FormulaCell, type ReferenceWriter } from "../engine/structuredReferences";
-import { storedStructuredReference } from "../engine/structuredReferenceSpelling";
-import { storedValue } from "../engine/bareCells";
-import type { Table } from "../engine/tables";
+import { withStructuredReferences, type FormulaCell, type ReferenceWriter } from "agentcalc/internal/structuredReferences";
+import { storedStructuredReference } from "agentcalc/internal/structuredReferenceSpelling";
+import { storedValue } from "agentcalc/internal/bareCells";
+import type { Table } from "agentcalc/internal/tables";
 import { EXCEL_MAX_FORMULA_LENGTH, excelStoredFormula } from "./xlsxFormula";
 import type { LambdaArities } from "./excelFormulaAllowlist";
 

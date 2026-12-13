@@ -10,7 +10,7 @@ drawn from a fixed seed:
 - numbers: the positions outside the IQR fences, with the quartiles from series.quantile (linear), as
   OUTLIERS computes them.
 
-Writes tests/engine/fixtures/column-dirt-reference.json, which tests/core/test_columnDirtReference.ts
+Writes tests/core/fixtures/column-dirt-reference.json, which tests/core/test_columnDirtReference.ts
 compares src/core/spellingVariants.ts and src/core/columnOutliers.ts against.
 Regenerate with:  uv run tests/tools/generate_column_dirt_reference.py && yarn format
 """
@@ -23,7 +23,7 @@ import pandas as pd
 
 SEED = 20261210
 CASES = 300
-OUT = Path(__file__).resolve().parents[1] / "engine" / "fixtures" / "column-dirt-reference.json"
+OUT = Path(__file__).resolve().parents[1] / "core" / "fixtures" / "column-dirt-reference.json"
 WORDS = ["NY", "ny", "New York", "LA", "la", "Straße", "STRASSE", "aB", "ab", "x"]
 PADS = ["", "", "", " ", "  ", "\t", " "]
 FENCE = 1.5

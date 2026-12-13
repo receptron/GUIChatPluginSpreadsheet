@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { monthStep, seriesCells, seriesWrites } from "../../src/vue/fillSeries.ts";
 import { linearContinuation } from "../../src/vue/seriesLine.ts";
 import { withCellsWritten } from "../../src/vue/cellBlocks.ts";
-import { LAST_SERIAL } from "../../src/engine/date-calendar.ts";
+import { LAST_SERIAL } from "agentcalc/internal/date-calendar";
 import type { StorableCell } from "../../src/core/types.ts";
 
 // 2025-01-15 and the 15th of the months after it, as Excel serials.

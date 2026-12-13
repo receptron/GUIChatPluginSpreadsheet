@@ -5,7 +5,7 @@
 // THIRD_PARTY_NOTICES), less the cases this port leaves out (`outOfScope`), for which the formula is kept as
 // written. Pure.
 
-import { formulaTokens, type FormulaToken } from "../engine/formulaTokens";
+import { formulaTokens, type FormulaToken } from "agentcalc/internal/formulaTokens";
 import { parseExcelFormula } from "../vue/excelFormulaParser";
 import { nodesOf, type CallNode, type FormulaNode } from "../vue/excelFormulaAst";
 import { arrayOperandShape, isBuiltin, legacyLetter, returnsArray, shapeOf } from "./legacyShapes";

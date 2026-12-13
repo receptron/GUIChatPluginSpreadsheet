@@ -6,8 +6,8 @@
  */
 
 /** Mirrors the engine's `StoredCellValue`. */
-import type { CustomFunctionSpec } from "../engine/customFunctionSpecs";
-import type { DefinedNameSpec, TableSpec } from "../engine/types";
+import type { CustomFunctionSpec } from "agentcalc/internal/customFunctionSpecs";
+import type { DefinedNameSpec, TableSpec } from "agentcalc/internal/types";
 import type { CsvDecimalMark, CsvGroupSeparator } from "./csvNumbers";
 import type { SheetObjectField } from "./sheetObjectFields";
 

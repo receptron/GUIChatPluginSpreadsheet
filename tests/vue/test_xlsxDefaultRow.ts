@@ -5,9 +5,9 @@ import { EXCEL_ROWS, readSheetLayout } from "../../src/core/sheetLayout.js";
 import type { AxisSpan } from "../../src/core/axisSpans.js";
 import { rowLayout, sheetFormatXml, defaultRowSpan, withDefaultRow } from "../../src/vue/xlsxDefaultRow.js";
 import { excelRowPoints } from "../../src/core/excelUnits.js";
-import { seededRandom, type Random } from "../engine/seededRandom.js";
-import "../../src/engine/functions/index.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import { seededRandom, type Random } from "../core/seededRandom.js";
+import "agentcalc/internal/functions/index";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { xlsxBytes } from "../../src/vue/excelDownload.js";
 import { rewrittenPackage } from "../../src/vue/xlsxPackage.js";
 

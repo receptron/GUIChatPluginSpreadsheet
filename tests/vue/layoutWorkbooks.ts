@@ -5,9 +5,9 @@
 import { EXCEL_COLUMNS, EXCEL_ROWS, readSheetLayout, TALLEST_ROW_PX, WIDEST_COLUMN_PX, type SheetLayout } from "../../src/core/sheetLayout.js";
 import type { AxisSpan } from "../../src/core/axisSpans.js";
 import { joinedSpans } from "../../src/core/xlsxAxisParts.js";
-import { indexToColumn } from "../../src/engine/parser.js";
+import { indexToColumn } from "agentcalc/internal/parser";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
-import type { Random } from "../engine/seededRandom.js";
+import type { Random } from "../core/seededRandom.js";
 
 const NEAR = 40;
 const SHORT_SPAN = 8;

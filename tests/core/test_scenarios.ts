@@ -11,11 +11,11 @@ import { withAxisChange } from "../../src/core/axisEdit.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
 import { calculatedWorkbook, locateCell } from "../../src/core/workbookCells.js";
 import { valueText } from "../../src/core/explainText.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { sheet, type Written } from "./writtenSheet.js";
-import { pick, seededRandom } from "../engine/seededRandom.js";
-import { indexToColumn } from "../../src/engine/parser.js";
+import { pick, seededRandom } from "./seededRandom.js";
+import { indexToColumn } from "agentcalc/internal/parser";
 
 const LOAN = 200_000;
 const PAYMENT_CENTS = 100;

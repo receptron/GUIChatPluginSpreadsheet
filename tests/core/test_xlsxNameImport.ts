@@ -20,15 +20,15 @@ import { importedFormula, type ImportedFormula } from "../../src/core/xlsxFormul
 import { isRegisteredFunction } from "../../src/core/functionList.js";
 import { engineSheetsOf } from "../../src/core/engineSheets.js";
 import { xlsxBytes } from "../../src/vue/excelDownload.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
-import { calculateSheet } from "../../src/engine/index.js";
-import { parseSingleCellRef } from "../../src/engine/formulaRefs.js";
-import { isSpreadsheetErrorValue } from "../../src/engine/spreadsheet-errors.js";
-import type { DefinedNameSpec } from "../../src/engine/types.js";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
+import { calculateSheet } from "agentcalc/internal/index";
+import { parseSingleCellRef } from "agentcalc/internal/formulaRefs";
+import { isSpreadsheetErrorValue } from "agentcalc/internal/spreadsheet-errors";
+import type { DefinedNameSpec } from "agentcalc/internal/types";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { bytesFiles } from "./xlsxBooks.js";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
-import { indexToColumn } from "../../src/engine/parser.js";
+import { pick, seededRandom, type Random } from "./seededRandom.js";
+import { indexToColumn } from "agentcalc/internal/parser";
 
 // A run of names visited once each takes well under this; one rescanned per name takes far longer.
 const LONG_RUN_MS = 5_000;

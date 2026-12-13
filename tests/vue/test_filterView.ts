@@ -4,8 +4,8 @@ import * as XLSX from "xlsx";
 import { NO_FILTER, columnValues, hiddenRowsOf, withColumnFilter, withFilterButtons, withHiddenRowsEmpty, withoutRows } from "../../src/vue/filterView.js";
 import { withRowOrder, withSortMark } from "../../src/vue/sortView.js";
 import { TABLE_ID, withHeadings } from "../../src/vue/sheetHeadings.js";
-import { SpreadsheetError } from "../../src/engine/spreadsheet-errors.js";
-import { lcgBelow } from "../engine/seededRandom.ts";
+import { SpreadsheetError } from "agentcalc/internal/spreadsheet-errors";
+import { lcgBelow } from "../core/seededRandom.ts";
 
 const render = (values: unknown[][]): string => withHeadings(XLSX.utils.sheet_to_html(XLSX.utils.aoa_to_sheet(values), { id: TABLE_ID, editable: false }));
 const shownRowNumbers = (html: string): number[] => [...html.matchAll(/id="spreadsheet-table-row-(\d+)"/g)].map((match) => Number(match[1]));

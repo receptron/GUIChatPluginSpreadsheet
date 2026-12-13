@@ -14,7 +14,7 @@ import {
 import { executeSpreadsheet } from "../../src/core/plugin.js";
 import { QUOTE_CHARACTER_LIMIT } from "../../src/core/cutText.js";
 import type { SpreadsheetArgs, SpreadsheetSheet } from "../../src/core/types.js";
-import { pick, seededRandom } from "../engine/seededRandom.js";
+import { pick, seededRandom } from "./seededRandom.js";
 
 const NOT_VALUES = "not a list of finite numbers, texts not starting with = and true/false";
 

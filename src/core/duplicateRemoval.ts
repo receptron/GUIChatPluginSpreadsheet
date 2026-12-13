@@ -3,7 +3,7 @@
 // order, values compared as DROPDUPLICATES compares them (case and type told apart, a blank read as empty text, so
 // blank rows are duplicates of each other). Pure.
 
-import { isRecord } from "../engine/guards";
+import { isRecord } from "agentcalc/internal/guards";
 import { readNoteCell } from "./cellNotes";
 import { rowIdentity } from "./duplicateRows";
 import type { CellBlock } from "./cellBlocks";

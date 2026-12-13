@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { cellsIn, isMultiCell, rangeBetween, selectionStats, selectionSummary } from "../../src/vue/selection.js";
 import en from "../../src/lang/en.js";
 import ja from "../../src/lang/ja.js";
-import { SpreadsheetError } from "../../src/engine/spreadsheet-errors.js";
+import { SpreadsheetError } from "agentcalc/internal/spreadsheet-errors";
 
 describe("rangeBetween", () => {
   it("orders the corners whichever way the selection was dragged", () => {

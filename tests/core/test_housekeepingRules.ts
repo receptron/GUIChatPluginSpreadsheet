@@ -11,7 +11,7 @@ import { emptySheetsOf, formulaReadable } from "../../src/core/formulaReadable.t
 import { firstOfEach, notesOutside, removalOrder } from "../../src/core/duplicateRemoval.ts";
 import { wholeLinesBlock, wholeLinesOf } from "../../src/core/axisRange.ts";
 import { readEdits } from "../../src/core/editRequests.ts";
-import { SpreadsheetError } from "../../src/engine/spreadsheet-errors.ts";
+import { SpreadsheetError } from "agentcalc/internal/spreadsheet-errors";
 
 const OPTIONS: ReplaceOptions = { matchCase: false, matchEntireCell: false, searchByRegex: false, includeFormulas: false };
 

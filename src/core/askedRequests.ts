@@ -1,7 +1,7 @@
 // What an agent asked about in explain, values, dependents, goalSeek, sensitivity, scenarioSummary and solve, read with one line for each part
 // that cannot be read: an agent reads silence as "nothing to report", so a malformed request is answered.
 
-import { isRecord } from "../engine/guards";
+import { isRecord } from "agentcalc/internal/guards";
 import { cut } from "./explainText";
 import { inputProblemsText } from "./inputProblems";
 import { listedFewShown } from "./listedFew";

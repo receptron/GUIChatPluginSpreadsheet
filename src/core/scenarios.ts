@@ -2,10 +2,10 @@
 // of values for cells on the sheet (its changing cells), with an optional comment. An entry that cannot be
 // read is left out and named, so a workbook is never refused for one. Pure.
 
-import { isRecord } from "../engine/guards";
-import { parseSingleCellRef, type CellCoord } from "../engine/formulaRefs";
-import { isOnExcelGrid } from "../engine/excelGrid";
-import { indexToColumn } from "../engine/parser";
+import { isRecord } from "agentcalc/internal/guards";
+import { parseSingleCellRef, type CellCoord } from "agentcalc/internal/formulaRefs";
+import { isOnExcelGrid } from "agentcalc/internal/excelGrid";
+import { indexToColumn } from "agentcalc/internal/parser";
 import type { SpreadsheetCellValue } from "./types";
 
 /** Excel's bounds: changing cells in one scenario, and characters in a name. Scenarios on one sheet are bounded too. */

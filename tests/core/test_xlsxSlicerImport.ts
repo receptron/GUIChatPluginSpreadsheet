@@ -5,15 +5,15 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import "../../src/engine/functions/index.js";
-import { indexToColumn } from "../../src/engine/parser.js";
+import "agentcalc/internal/functions/index";
+import { indexToColumn } from "agentcalc/internal/parser";
 import { openedWorkbook } from "../../src/core/xlsxImport.js";
 import { withImportedSlicers } from "../../src/core/xlsxSlicerImport.js";
 import { droppedAfterSlicers, xlsxSlicerNote } from "../../src/core/xlsxSlicerNote.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { rewrittenPackage } from "../../src/vue/xlsxPackage.js";
 import { bytesFiles } from "./xlsxBooks.js";
-import { seededRandom } from "../engine/seededRandom.ts";
+import { seededRandom } from "./seededRandom.ts";
 
 const TABLE_TYPE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/table";
 const SLICER_TYPE = "http://schemas.microsoft.com/office/2007/relationships/slicer";

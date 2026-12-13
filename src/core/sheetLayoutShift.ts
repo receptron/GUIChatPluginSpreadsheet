@@ -1,11 +1,11 @@
 // A sheet's `columns`, `rows` and `freeze` (sheetLayout.ts) after rows or columns are inserted or deleted: each entry's span
 // moves as a reference's does (axisShift.ts), and the frozen count grows or shrinks with the frozen rows or columns. Pure.
 
-import { shiftedSpan, type AxisChange } from "../engine/axisShift";
-import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
-import { isRecord } from "../engine/guards";
-import { indexToColumn } from "../engine/parser";
-import type { SheetAxisChange } from "../engine/referenceShift";
+import { shiftedSpan, type AxisChange } from "agentcalc/internal/axisShift";
+import { EXCEL_COLUMNS, EXCEL_ROWS } from "agentcalc/internal/excelGrid";
+import { isRecord } from "agentcalc/internal/guards";
+import { indexToColumn } from "agentcalc/internal/parser";
+import type { SheetAxisChange } from "agentcalc/internal/referenceShift";
 import { columnSpan, rowSpan } from "./sheetLayout";
 import type { SpreadsheetSheet } from "./types";
 

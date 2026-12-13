@@ -1,12 +1,12 @@
 // The parts of a formula worth showing the values of, when explaining a cell: what Excel's Evaluate
 // Formula would step through first. Decided from the text alone; nothing is calculated here.
 
-import { arrayOperands, type CallNames } from "../engine/arrayExpression";
-import { maskStringLiterals, parseFunctionArgs } from "../engine/expressionText";
-import { isCallableName } from "../engine/registry";
-import { unionPieces } from "../engine/referenceAreas";
-import { isSheetSpanReference } from "../engine/threeDReferences";
-import { withSheetNamedOnceAtEnds } from "../engine/sheetRangeEnds";
+import { arrayOperands, type CallNames } from "agentcalc/internal/arrayExpression";
+import { maskStringLiterals, parseFunctionArgs } from "agentcalc/internal/expressionText";
+import { isCallableName } from "agentcalc/internal/registry";
+import { unionPieces } from "agentcalc/internal/referenceAreas";
+import { isSheetSpanReference } from "agentcalc/internal/threeDReferences";
+import { withSheetNamedOnceAtEnds } from "agentcalc/internal/sheetRangeEnds";
 
 /** Every call counts here, whether or not it answers a table. */
 const ANY_CALL: CallNames = { isCall: isCallableName, answersTable: () => true };

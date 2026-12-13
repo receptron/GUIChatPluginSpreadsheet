@@ -9,7 +9,7 @@ import { rowEntriesOf, withRowsShown } from "../../src/core/xlsxHiddenAxes.js";
 import { readSheetLayout } from "../../src/core/sheetLayout.js";
 import type { AutoFilterColumn } from "../../src/core/xlsxAutoFilterMarkup.js";
 import type { AxisSpan } from "../../src/core/axisSpans.js";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.ts";
+import { pick, seededRandom, type Random } from "./seededRandom.ts";
 
 const TEXTS = [
   ["Region", "Item"],

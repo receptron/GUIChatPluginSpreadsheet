@@ -2,7 +2,7 @@
 // range calculates to (read by the engine, so a source on another sheet or filled by formulas works),
 // blanks and errors left out and each choice once, in the order they first appear.
 
-import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
+import { isSpreadsheetErrorValue } from "agentcalc/internal/spreadsheet-errors";
 import type { DataValidation, ListItem } from "./dataValidation";
 import { movedFormula } from "./ruleFormula";
 import { formulaSheet, type RuleSheets, type SheetCalculation } from "./ruleTests";

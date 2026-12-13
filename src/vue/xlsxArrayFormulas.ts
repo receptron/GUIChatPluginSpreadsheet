@@ -2,8 +2,8 @@
 // cell holds a formula that filled exactly that range, so Excel reads it as the array formula the engine
 // answered. A range something else blocked (a written value, another table) is written as a dynamic-array formula. Pure.
 
-import { arrayFormulaRanges, arrayRangeText, type ArrayFormulaRange } from "../engine/arrayFormulaRanges";
-import type { SpillArea } from "../engine/spillAreas";
+import { arrayFormulaRanges, arrayRangeText, type ArrayFormulaRange } from "agentcalc/internal/arrayFormulaRanges";
+import type { SpillArea } from "agentcalc/internal/spillAreas";
 import { formulaIn } from "../core/workbookCells";
 
 /** Whether the formula at `range`'s top-left cell filled the range: one cell always does; a larger range, when the

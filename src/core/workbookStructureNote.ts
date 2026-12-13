@@ -7,7 +7,7 @@ import { readCellNotes, noteAt } from "./cellNotes";
 import type { Place } from "./dependentCells";
 import { areaName, cellName, cut } from "./explainText";
 import { listedFew } from "./listedFew";
-import { runningTotals } from "../engine/runningTotals";
+import { runningTotals } from "agentcalc/internal/runningTotals";
 import type { Workbook } from "./workbookCells";
 import type { CellRole, SheetLink, SheetStructure, WorkbookStructure } from "./workbookStructure";
 

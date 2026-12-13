@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { ANY_CASE_ANYWHERE, findMatches, indexAfter, indexFrom, stepMatch, storedTextOf, textHolds } from "../../src/vue/findCells.js";
-import { pick, seededRandom } from "../engine/seededRandom.js";
+import { pick, seededRandom } from "../core/seededRandom.js";
 
 describe("findMatches", () => {
   const data = [

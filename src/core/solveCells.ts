@@ -2,7 +2,7 @@
 // formula cell by changing several cells, under constraints. Each trial writes the values into a
 // copy of the sheets and calculates; the workbook itself is never changed.
 
-import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
+import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "agentcalc/internal/customFunctions";
 import { cutText } from "./cutText";
 import { valueText } from "./explainText";
 import { enteredAt, formulaIn, type NamedCell, type Workbook } from "./workbookCells";
@@ -10,7 +10,7 @@ import { answeredRequests, changingCellProblem, fullName, requestsNote, sameCell
 import { allCellsOf, constraintsOf, type ConstraintRow, type LocatedConstraints } from "./solveCellsRead";
 import { sizeOf, solveProblem, type SidedValues, type SolveLimits, type SolveFound, type SolveProblem, type SolveResult } from "./solver/solveProblem";
 import type { SolveGoal } from "./solver/solveGoal";
-import { BRANCH_NODES } from "../engine/functions/branch-and-bound-math";
+import { BRANCH_NODES } from "agentcalc/internal/functions/branch-and-bound-math";
 import { sensitivityText, type RowAtOptimum } from "./solveSensitivityText";
 import type { SpreadsheetSheet } from "./types";
 

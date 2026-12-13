@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { barShare, blended, duplicateKey, isRanked, keyCounts, meanOf, numbersOf, rankCutoff, scaleColour, thresholdValue } from "../../src/core/rangeRules.js";
-import { pick, seededRandom } from "../engine/seededRandom.js";
+import { pick, seededRandom } from "./seededRandom.js";
 
 describe("range rules over mixed values", () => {
   const mixed: unknown[] = [5, "text", true, null, undefined, "", { code: "#DIV/0!" }, Number.NaN, 3, 9];

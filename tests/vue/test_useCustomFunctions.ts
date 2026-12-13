@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { effectScope, nextTick, ref } from "vue";
 import { useCustomFunctions, definitionsKey } from "../../src/vue/useCustomFunctions.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
-import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../../src/engine/customFunctions.js";
+import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "agentcalc/internal/customFunctions";
 
 const withFunction = (body: string, value = 1): SpreadsheetSheet[] => [{ name: "S", functions: [{ name: "F", params: [], body }], data: [[{ v: value }]] }];
 

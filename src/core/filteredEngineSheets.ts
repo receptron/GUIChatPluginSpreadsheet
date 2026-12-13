@@ -3,11 +3,11 @@
 // a filter once and calculates the totals after, so a total in a filtered column never decides which rows it hides.
 // While a sheet filters, its rows hidden by hand below the header count as filtered too (engine/filterRangeRows.ts).
 
-import type { SheetData } from "../engine";
-import type { CustomFunctionSet } from "../engine/customFunctions";
-import { filteredSpans } from "../engine/filteredRows";
-import { filteredWithHiddenIn } from "../engine/filterRangeRows";
-import type { RowSpan } from "../engine/types";
+import type { SheetData } from "agentcalc/internal/index";
+import type { CustomFunctionSet } from "agentcalc/internal/customFunctions";
+import { filteredSpans } from "agentcalc/internal/filteredRows";
+import { filteredWithHiddenIn } from "agentcalc/internal/filterRangeRows";
+import type { RowSpan } from "agentcalc/internal/types";
 import { engineSheetsOf } from "./engineSheets";
 import { holdsCondition, rowsHiddenByFilters } from "./filterViewRows";
 import { readSheetViews } from "./filterViews";

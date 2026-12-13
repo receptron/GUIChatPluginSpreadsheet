@@ -5,11 +5,11 @@
 
 import type { FileOps } from "gui-chat-protocol";
 // The engine index, not calculator.ts alone: it is what registers the functions.
-import { calculateSheet, parseRangeBounds, parseSingleCellRef, type SheetData, type StoredCellValue } from "../engine";
-import { calculateWith, loadCustomFunctions, NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
+import { calculateSheet, parseRangeBounds, parseSingleCellRef, type SheetData, type StoredCellValue } from "agentcalc/internal/index";
+import { calculateWith, loadCustomFunctions, NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "agentcalc/internal/customFunctions";
 import { isSpreadsheetArtifactPath, toArtifactsRelative } from "./paths";
 import { readSheets } from "./sheetGuards";
-import { sheetIndexMatching } from "../engine/sheetNames";
+import { sheetIndexMatching } from "agentcalc/internal/sheetNames";
 import { filteredEngineSheetsOf } from "./filteredEngineSheets";
 import type { SpreadsheetSheet } from "./types";
 import { toEngineSheet } from "./engineSheets";

@@ -10,7 +10,7 @@ import { droppedFeatures } from "../../src/core/xlsxDropped.js";
 import { mayEditCell } from "../../src/core/editableCell.js";
 import { allowedActionsOf, protectionOf } from "../../src/core/sheetProtection.js";
 import { xlsxBytes } from "../../src/vue/excelDownload.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { bytesFiles } from "./xlsxBooks.js";
 

@@ -9,10 +9,10 @@ import { sheetInsights, type SheetInsights, type SheetInsightsResult } from "../
 import { insightsNote } from "../../src/core/insightsNote.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
 import { calculatedWorkbook, type Workbook } from "../../src/core/workbookCells.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import type { SpreadsheetArgs, StorableCell } from "../../src/core/types.js";
-import { referenceCases } from "../engine/referenceFixture.js";
-import { seededRandom, type Random } from "../engine/seededRandom.js";
+import { referenceCases } from "./referenceFixture.js";
+import { seededRandom, type Random } from "./seededRandom.js";
 
 type Value = number | string | null;
 

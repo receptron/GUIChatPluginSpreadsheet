@@ -1,8 +1,8 @@
 // A sheet's scenarios after rows or columns are inserted or deleted: each changing cell moves with its
 // cell, as a reference in a formula does, and a deleted cell's value is dropped. Pure.
 
-import { isRecord } from "../engine/guards";
-import { withReferencesShifted, type FormulaHome, type SheetAxisChange } from "../engine/referenceShift";
+import { isRecord } from "agentcalc/internal/guards";
+import { withReferencesShifted, type FormulaHome, type SheetAxisChange } from "agentcalc/internal/referenceShift";
 
 const DELETED = "#REF!";
 

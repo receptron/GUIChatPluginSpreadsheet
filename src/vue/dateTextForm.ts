@@ -2,10 +2,10 @@
 // which run of digits or letters holds its year, month and day, with the run's zero padding and a month name's length
 // and case; every other run kept as written. Pure.
 
-import { MONTH_NAMES_FULL, MONTH_NAMES_SHORT } from "../engine/date-utils";
-import { civilFromSerial } from "../engine/serialCalendar";
+import { MONTH_NAMES_FULL, MONTH_NAMES_SHORT } from "agentcalc/internal/date-utils";
+import { civilFromSerial } from "agentcalc/internal/serialCalendar";
 import { inLetterCase, letterCaseOf, type LetterCase } from "./letterCase";
-import { unmetered, type WorkMeter } from "../engine/workMeter";
+import { unmetered, type WorkMeter } from "agentcalc/internal/workMeter";
 
 const RUNS = /\d+|[A-Za-z]+|[^\dA-Za-z]+/g;
 const DIGITS = /^\d+$/;

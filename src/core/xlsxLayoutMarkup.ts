@@ -4,7 +4,7 @@
 
 import type { AxisParts, AxisSpan } from "./axisSpans";
 import { resolvedSpans, setParts } from "./axisSpans";
-import { parseSingleCellRef } from "../engine/formulaRefs";
+import { parseSingleCellRef } from "agentcalc/internal/formulaRefs";
 import { columnWidthPx } from "./excelUnits";
 import { EXCEL_COLUMNS, EXCEL_ROWS, WIDEST_COLUMN_PX, type Freeze } from "./sheetLayout";
 import { joinedSpans, sizeParts, withHiddenFlag, withOutlineParts, type SizeUnit } from "./xlsxAxisParts";

@@ -2,7 +2,7 @@
 // `Sheet!`. Which text reaches INDIRECT is not followed; any such text in a formula calling INDIRECT counts, so a
 // name not kept freezes the formula rather than leave it answering #REF!. Pure.
 
-import { isOther, type FormulaToken } from "../engine/formulaTokens";
+import { isOther, type FormulaToken } from "agentcalc/internal/formulaTokens";
 import { STORED_PREFIXES } from "./storedPrefixes";
 
 export interface IndirectRead {

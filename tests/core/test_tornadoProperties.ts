@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { tornadoCells } from "../../src/core/tornadoCells.js";
 import { sensitivityCells } from "../../src/core/sensitivityCells.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
-import { seededRandom, type Random } from "../engine/seededRandom.js";
+import { seededRandom, type Random } from "./seededRandom.js";
 import { sheet, type Written } from "./writtenSheet.js";
 
 const MODELS = 30;

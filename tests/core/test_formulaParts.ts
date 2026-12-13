@@ -3,8 +3,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { formulaParts } from "../../src/core/formulaParts.js";
-import { isSheetSpanReference } from "../../src/engine/threeDReferences.js";
-import { pick, seededRandom } from "../engine/seededRandom.js";
+import { isSheetSpanReference } from "agentcalc/internal/threeDReferences";
+import { pick, seededRandom } from "./seededRandom.js";
 
 describe("formulaParts", () => {
   it("is the calls written at the top of a formula", () => {

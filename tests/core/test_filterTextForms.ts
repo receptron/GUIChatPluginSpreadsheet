@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { filtersInForm } from "../../src/core/filterTextForms.js";
 import { rowsHiddenByFilters } from "../../src/core/filterViewRows.js";
-import { pick, seededRandom } from "../engine/seededRandom.ts";
+import { pick, seededRandom } from "./seededRandom.ts";
 
 const MONTH_FIRST = [
   ["Date", "Region"],

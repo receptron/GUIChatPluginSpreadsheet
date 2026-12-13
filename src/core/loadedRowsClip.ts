@@ -1,11 +1,11 @@
 // What an opened sheet cut at the rows it loaded (importCellBudget.ts) keeps of what reaches past them: ranges end at
 // the last loaded row, and what would write past it is left out, so recalculating never grows the sheet. Pure.
 
-import { parseRangeBounds, parseSingleCellRef } from "../engine/formulaRefs";
-import { isRecord } from "../engine/guards";
-import { indexToColumn } from "../engine/parser";
-import { EXCEL_ROWS, isAreaOnExcelGrid, isOnExcelGrid } from "../engine/excelGrid";
-import type { TableSpec } from "../engine/types";
+import { parseRangeBounds, parseSingleCellRef } from "agentcalc/internal/formulaRefs";
+import { isRecord } from "agentcalc/internal/guards";
+import { indexToColumn } from "agentcalc/internal/parser";
+import { EXCEL_ROWS, isAreaOnExcelGrid, isOnExcelGrid } from "agentcalc/internal/excelGrid";
+import type { TableSpec } from "agentcalc/internal/types";
 import type { SpreadsheetSheet } from "./types";
 
 /** A data table's least rows: its formula row and one result row; an Excel table's: its header and one data row. */

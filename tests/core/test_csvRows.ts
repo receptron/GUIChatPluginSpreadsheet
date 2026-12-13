@@ -12,9 +12,9 @@ import { detectTakenDelimiter } from "../../src/core/csvDetect.js";
 import { parseCommentedCsv, type CsvDelimiter } from "../../src/core/csvParse.js";
 import { csvRowsTaken } from "../../src/core/csvRowsTaken.js";
 import { fieldCountMismatches, fieldCountSaid, MAX_NAMED_ROWS } from "../../src/core/csvFieldCounts.js";
-import { isRecord } from "../../src/engine/guards.js";
+import { isRecord } from "agentcalc/internal/guards";
 import { workBudget, generatedTexts } from "./workBudget.ts";
-import { seededRandom } from "../engine/seededRandom.js";
+import { seededRandom } from "./seededRandom.js";
 
 const ROWS_SEED = Number(process.env["CSV_ROWS_SEED"] ?? 1537);
 const ROWS_TRIALS = 300;

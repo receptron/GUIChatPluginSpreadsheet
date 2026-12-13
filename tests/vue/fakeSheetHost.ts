@@ -5,7 +5,7 @@ import { ref } from "vue";
 import type { BrowserPluginRuntime, SubscribeOptions, ToolResult } from "gui-chat-protocol/vue";
 import { useSheetFile } from "../../src/vue/useSheetFile";
 import { useEditHistory } from "../../src/vue/useEditHistory";
-import { isRecord } from "../../src/engine/guards";
+import { isRecord } from "agentcalc/internal/guards";
 import en from "../../src/lang/en";
 import type { SpreadsheetSheet, SpreadsheetToolData } from "../../src/core/types";
 

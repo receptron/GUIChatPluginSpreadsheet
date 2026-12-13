@@ -5,7 +5,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { blockSize, cellBlocks } from "../../src/core/cellBlocks.js";
-import { seededRandom } from "../engine/seededRandom.js";
+import { seededRandom } from "./seededRandom.js";
 
 const at = (row: number, col: number) => ({ row, col });
 

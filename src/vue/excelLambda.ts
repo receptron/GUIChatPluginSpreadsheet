@@ -4,7 +4,7 @@
  * this engine does (excelFormulaAllowlist.ts) is written; the engine's own optional `[y]` parameters never parse here. Pure.
  */
 
-import { MAX_NAME_CHARACTERS } from "../engine/definedNames";
+import { MAX_NAME_CHARACTERS } from "agentcalc/internal/definedNames";
 import { isExcelSafe, type LambdaArities } from "./excelFormulaAllowlist";
 import { withLeavesMapped, type FormulaNode, type NameNode } from "./excelFormulaAst";
 

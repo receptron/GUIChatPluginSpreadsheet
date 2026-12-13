@@ -1,8 +1,8 @@
 // How an explanation writes values, cells and ranges for an agent to read: text in quotes so a
 // stray space shows, every quote cut short, a range as its size, its kinds of cells and first values.
 
-import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
-import { indexToColumn } from "../engine/parser";
+import { isSpreadsheetErrorValue } from "agentcalc/internal/spreadsheet-errors";
+import { indexToColumn } from "agentcalc/internal/parser";
 import type { CellArea } from "./errorOrigins";
 import { cutText } from "./cutText";
 

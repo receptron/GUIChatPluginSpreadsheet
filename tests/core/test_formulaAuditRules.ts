@@ -11,7 +11,7 @@ import { omittedCells } from "../../src/core/omittedCells.ts";
 import { emptyReferences } from "../../src/core/emptyReferences.ts";
 import { copiedFormula, followsPattern } from "../../src/core/formulaPattern.ts";
 import { referencedAreas } from "../../src/core/formulaAreas.ts";
-import { pick, seededRandom } from "../engine/seededRandom.ts";
+import { pick, seededRandom } from "./seededRandom.ts";
 import { auditGrid, columnOf, type GridValue } from "./auditGrid.ts";
 
 const named = (found: { cell: { row: number; col: number } }[]): string[] => found.map(({ cell }) => `${String.fromCharCode(65 + cell.col)}${cell.row + 1}`);

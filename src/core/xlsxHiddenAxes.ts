@@ -1,8 +1,8 @@
 // The rows and columns an opened .xlsx hides, as the sheet's `rows` and `columns` entries (sheetLayout.ts); SheetJS's widths and heights do not come back as the pixels written, so they are not read.
 
-import { indexToColumn } from "../engine/parser";
+import { indexToColumn } from "agentcalc/internal/parser";
 import type { AxisSpan } from "./axisSpans";
-import { isRecord } from "../engine/guards";
+import { isRecord } from "agentcalc/internal/guards";
 
 interface HiddenRow {
   row: string;

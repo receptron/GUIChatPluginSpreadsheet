@@ -5,8 +5,8 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { applyWorkbookEdits } from "../../src/core/workbookEdits.js";
 import { readEdits } from "../../src/core/editRequests.js";
-import { EXCEL_COLUMNS, EXCEL_ROWS } from "../../src/engine/excelGrid.js";
-import { indexToColumn } from "../../src/engine/parser.js";
+import { EXCEL_COLUMNS, EXCEL_ROWS } from "agentcalc/internal/excelGrid";
+import { indexToColumn } from "agentcalc/internal/parser";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 
 const notesOn = (notes: unknown): SpreadsheetSheet[] => [

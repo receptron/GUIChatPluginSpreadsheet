@@ -1,7 +1,7 @@
 // What one column of a table holds, as pandas' describe() and info() give it: its kinds of cell, its
 // blanks, errors and formulas, how many distinct values, and for numbers, dates and text a summary.
 
-import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
+import { isSpreadsheetErrorValue } from "agentcalc/internal/spreadsheet-errors";
 
 /** How many distinct texts a column profile keeps, in the order they first appear. */
 export const PROFILE_TEXT_SAMPLES = 3;

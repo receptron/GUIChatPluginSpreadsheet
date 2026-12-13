@@ -2,8 +2,8 @@
 // custom lists), or by whether the cell's own style carries a colour (Sort by Cell Colour / Font Colour). A lower
 // rank sorts first. Pure.
 
-import { cellIdentity } from "../engine/functions/array-functions-math";
-import type { CellValue } from "../engine/types";
+import { cellIdentity } from "agentcalc/internal/functions/array-functions-math";
+import type { CellValue } from "agentcalc/internal/types";
 import type { CellStyle } from "./cellStyle";
 import { colourHex, type StyleColour } from "./styleColour";
 

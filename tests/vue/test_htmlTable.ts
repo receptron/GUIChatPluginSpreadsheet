@@ -3,7 +3,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { attributesOf, decodedEntities, holdsUncertainReference, htmlTable, shownText, styleText } from "../../src/vue/htmlTable.ts";
-import { seededRandom } from "../engine/seededRandom.ts";
+import { seededRandom } from "../core/seededRandom.ts";
 import { fragmentPair } from "./htmlFragmentPairs.ts";
 import { workBudget } from "../core/workBudget.ts";
 import { EXCEL_FRAGMENT, SHEETS_FRAGMENT } from "./clipboardFragments.ts";

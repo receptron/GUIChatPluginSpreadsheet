@@ -8,10 +8,10 @@ import { askedSimulations, SIMULATION_ASKED } from "../../src/core/askedSimulati
 import { imanConover, ranksOf, scoreCorrelation } from "../../src/core/imanConover.js";
 import { correlatedDraws, inconsistency, targetMatrix, type InputPair } from "../../src/core/simulationCorrelations.js";
 import { simulationCells } from "../../src/core/simulationCells.js";
-import type { Distribution } from "../../src/engine/functions/numpy-legacy-draws-math.js";
+import type { Distribution } from "agentcalc/internal/functions/numpy-legacy-draws-math";
 import { simulationDraws } from "../../src/core/simulationDraws.js";
 import { spearman } from "../../src/core/simulationStats.js";
-import { seededRandom } from "../engine/seededRandom.js";
+import { seededRandom } from "./seededRandom.js";
 import { sheet } from "./writtenSheet.js";
 
 /** How far a drawn Spearman correlation may sit from the asked one: a sampling error's few standard errors. */

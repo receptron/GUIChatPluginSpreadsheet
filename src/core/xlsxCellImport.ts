@@ -1,9 +1,9 @@
 // One cell of an Excel worksheet, as SheetJS reads it, written as a cell here: its value with its type, its
 // number format, and its formula in this engine's spelling. Pure.
 
-import { parseDate } from "../engine/date-parser";
-import { parseNumericString } from "../engine/numericCoercion";
-import { SPREADSHEET_ERRORS } from "../engine/spreadsheet-errors";
+import { parseDate } from "agentcalc/internal/date-parser";
+import { parseNumericString } from "agentcalc/internal/numericCoercion";
+import { SPREADSHEET_ERRORS } from "agentcalc/internal/spreadsheet-errors";
 import { importedFormula, type FormulaBlocker, type TableReading } from "./xlsxFormulaImport";
 import { withLegacyIntersections } from "./legacyIntersections";
 import type { SpreadsheetCell } from "./types";

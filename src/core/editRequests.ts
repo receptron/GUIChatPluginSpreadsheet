@@ -2,9 +2,9 @@
 // entry that cannot be read: an edit half understood would change cells nobody meant to change.
 
 import type { OutlineAxis } from "./outlineGroup";
-import { isRecord } from "../engine/guards";
+import { isRecord } from "agentcalc/internal/guards";
 import { describeValue, type Asked } from "./askedRequests";
-import type { SheetAxisChange } from "../engine/referenceShift";
+import type { SheetAxisChange } from "agentcalc/internal/referenceShift";
 import type { SpreadsheetCellValue } from "./types";
 import { sortKeysOf } from "./sortRequest";
 import type { SortKey } from "./sortEdit";

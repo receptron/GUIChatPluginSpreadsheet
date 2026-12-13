@@ -2,7 +2,7 @@
 // values with the sheet as it is, then with each of the sheet's scenarios' values written into a copy of
 // the sheets and calculated. The workbook itself is never changed.
 
-import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
+import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "agentcalc/internal/customFunctions";
 import { valueText } from "./explainText";
 import { readScenarios, type Scenario, type ScenarioValue } from "./scenarios";
 import { calculatedAt, locateCell, sheetIndex, type NamedCell, type Workbook } from "./workbookCells";

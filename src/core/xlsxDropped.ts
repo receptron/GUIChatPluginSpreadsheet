@@ -3,7 +3,7 @@
 // what opening the file left behind. Pure.
 
 import { plainXmlMarkup } from "./xmlLexical";
-import { unmetered, type WorkMeter } from "../engine/workMeter";
+import { unmetered, type WorkMeter } from "agentcalc/internal/workMeter";
 
 /** Features recognised by a part of the package. */
 const PART_FEATURES: readonly { feature: string; part: RegExp }[] = [

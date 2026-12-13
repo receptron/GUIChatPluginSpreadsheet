@@ -2,10 +2,10 @@
 // a range moves with its cells, a delete covering a whole range removes it, and a change that would cut through
 // one is refused, as Excel refuses to change part of an array. Pure.
 
-import { arrayFormulaRanges, arrayRangeText, type ArrayFormulaRange } from "../engine/arrayFormulaRanges";
-import { shiftedSpan } from "../engine/axisShift";
-import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
-import type { SheetAxisChange } from "../engine/referenceShift";
+import { arrayFormulaRanges, arrayRangeText, type ArrayFormulaRange } from "agentcalc/internal/arrayFormulaRanges";
+import { shiftedSpan } from "agentcalc/internal/axisShift";
+import { EXCEL_COLUMNS, EXCEL_ROWS } from "agentcalc/internal/excelGrid";
+import type { SheetAxisChange } from "agentcalc/internal/referenceShift";
 
 /** The 1-based rows or columns a range covers along the change's axis. */
 const spanOf = (range: ArrayFormulaRange, change: SheetAxisChange): { low: number; high: number } =>

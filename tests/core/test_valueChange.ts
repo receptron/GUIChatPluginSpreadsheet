@@ -4,7 +4,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { changeOrder, changeText, isUnchanged, resultChange, sameValue, type ResultState } from "../../src/core/valueChange.js";
-import { SpreadsheetError } from "../../src/engine/spreadsheet-errors.js";
+import { SpreadsheetError } from "agentcalc/internal/spreadsheet-errors";
 
 const state = (value: unknown, table: unknown[][] = [[value]]): ResultState => ({ value, table });
 
