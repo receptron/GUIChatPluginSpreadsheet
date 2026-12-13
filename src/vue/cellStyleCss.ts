@@ -8,7 +8,7 @@ import { BORDER_SIDES, type BorderLine, type CellBorder, type CellStyle } from "
 import { colourHex, isColourName, type StyleColour } from "../core/styleColour";
 import type { RuleLook } from "../core/conditionalLooks";
 import { iconUrl } from "./iconSvg";
-import { BORDER_WIDTH_PX, cellBorderYPx, keptEdgeDeclarations } from "./rowBound";
+import { BORDER_WIDTH_PX, borderEdgeDeclarations, keptEdgeDeclarations } from "./rowBound";
 import { strikesInside } from "./struckCells";
 import { rotationDeclarations } from "./turnedCells";
 
@@ -61,7 +61,7 @@ const borderDeclarations = (border: CellBorder = {}): string[] => [
     const line = border[side];
     return line === undefined ? [] : [`border-${side}:${borderCss(line)} var(--ss-text)`];
   }),
-  ...(border.top === undefined && border.bottom === undefined ? [] : [`--ss-cell-border-y:${cellBorderYPx(border)}px`]),
+  ...borderEdgeDeclarations(border),
 ];
 
 // The faces the card's own text falls back to (Tailwind's sans stack): a face the browser lacks draws in one of them.

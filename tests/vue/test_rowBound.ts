@@ -1,6 +1,14 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { BORDER_WIDTH_PX, cellBorderYPx, cellRoomPx, keptEdgeDeclarations, ROW_BOUND_CLASS, withBoundedCells } from "../../src/vue/rowBound.js";
+import {
+  BORDER_WIDTH_PX,
+  borderEdgeDeclarations,
+  cellBorderYPx,
+  cellRoomPx,
+  keptEdgeDeclarations,
+  ROW_BOUND_CLASS,
+  withBoundedCells,
+} from "../../src/vue/rowBound.js";
 import { CELL_BORDER_PX, CELL_PADDING_PX, rowFit, rowRoomPx } from "../../src/vue/rowFit.js";
 import { BORDER_LINES, type BorderLine, type CellBorder } from "../../src/core/cellStyle.js";
 import { TALLEST_ROW_PX } from "../../src/core/sheetLayout.js";
@@ -28,6 +36,21 @@ describe("cellBorderYPx", () => {
     BORDER_LINES.forEach((top) =>
       BORDER_LINES.forEach((bottom) => assert.equal(cellBorderYPx({ top, bottom }), BORDER_WIDTH_PX[top] + BORDER_WIDTH_PX[bottom])),
     );
+  });
+
+  it("counts no grid line in the last row, which draws none", () => {
+    assert.equal(cellBorderYPx({}, 0), 0);
+    assert.equal(cellBorderYPx({ top: "thick" }, 0), 3);
+    assert.equal(cellBorderYPx({ bottom: "double" }, 0), 3);
+  });
+});
+
+describe("borderEdgeDeclarations", () => {
+  it("says what each of the cell's own top and bottom lines takes, and nothing for the sides or no line", () => {
+    assert.deepEqual(borderEdgeDeclarations({ top: "thick", bottom: "thin" }), ["--ss-cell-border-top:3px", "--ss-cell-border-bottom:1px"]);
+    assert.deepEqual(borderEdgeDeclarations({ bottom: "medium" }), ["--ss-cell-border-bottom:2px"]);
+    assert.deepEqual(borderEdgeDeclarations({ left: "thick", right: "double" }), []);
+    assert.deepEqual(borderEdgeDeclarations(), []);
   });
 });
 
@@ -63,18 +86,20 @@ describe("cellRoomPx", () => {
 const randomLine = (random: Random): BorderLine | undefined => (random() < 0.4 ? undefined : BORDER_LINES[Math.floor(random() * BORDER_LINES.length)]);
 
 describe("generated: a bounded cell adds up to its row's height", () => {
-  it("fits the cell's lines, padding and content into the height whenever the lines fit at all", () => {
+  it("fits the cell's lines, padding and content into the height whenever the lines fit at all, leaving at most a pixel, in any row and the last", () => {
     const seed = 1785;
     const random = seededRandom(seed);
     Array.from({ length: 2000 }).forEach(() => {
       const height = Math.floor(random() * TALLEST_ROW_PX);
       const border: CellBorder = { top: randomLine(random), bottom: randomLine(random) };
-      const lines = cellBorderYPx(border);
+      const gridBottomPx = random() < 0.5 ? CELL_BORDER_PX : 0;
+      const lines = cellBorderYPx(border, gridBottomPx);
       const paddingPx = rowFit(height)?.paddingPx ?? CELL_PADDING_PX;
       const room = cellRoomPx(height, lines);
-      const message = `seed ${seed}: ${height}px ${JSON.stringify(border)}`;
+      const message = `seed ${seed}: ${height}px ${JSON.stringify(border)} grid ${gridBottomPx}px`;
       assert.ok(room >= 0, message);
       if (lines <= height) assert.ok(lines + 2 * paddingPx + room <= height, message);
+      if (room > 0) assert.ok(height - (lines + 2 * paddingPx + room) <= 1, message);
     });
   });
 });

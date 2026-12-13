@@ -18,8 +18,8 @@ A row with a stored height (`rows[].height`) is drawn at that height, whatever i
 - `src/vue/rowBound.ts` (pure): `withBoundedCells` puts each cell's content of a row at a stored height in a `div.ss-row-bound`; `cellBorderYPx` is what a cell's top and bottom lines take; `cellRoomPx` is the height its content keeps to: the row's line room (`rowRoomPx`) less what its own lines take past the grid line, never below 0.
 - `cellSpans.CELL` reads a cell's attributes (any HTML attribute name, as SheetJS writes `xml:space`) to each closing quote: SheetJS writes a line break in `data-v` as a raw `<br/>`, and the old `<td([^>]*)>` cut such a cell's tag in two (bounding every cell made that visible: the block was written into the attribute). Read by the old pattern, such a cell had no id, so turned or struck text with a line break was left unturned and unstruck; it now is.
 - `sheetLayoutView.withRowHeights` routes every row with a stored height through `withBoundedCells`.
-- `cellStyleCss` writes `--ss-cell-border-y` on a cell that sets a top or bottom line (border widths now come from `BORDER_WIDTH_PX` in rowBound.ts, so the drawn width and the counted width cannot drift).
-- `viewClasses.ts` bounds the block with `max-height: max(0px, row-room + 1px - cell-border-y)` (the CSS form of `cellRoomPx`) and `overflow:hidden`, keeps the ellipsis of a resized table, and gives cells in a stored row physical top and bottom padding, so vertical text takes the row's padding rather than its inline padding.
+- `cellStyleCss` writes `--ss-cell-border-top` / `--ss-cell-border-bottom` for the cell's own top and bottom lines (`borderEdgeDeclarations`; widths from `BORDER_WIDTH_PX` in rowBound.ts, so the drawn and counted widths cannot drift).
+- `viewClasses.ts` bounds the block with `max-height: max(0px, row-room + 1px - border-top - border-bottom)`, the bottom defaulting to the 1px grid line and to none in the last row, which draws none (the CSS form of `cellRoomPx`) and `overflow:hidden`, keeps the ellipsis of a resized table, and gives cells in a stored row physical top and bottom padding, so vertical text takes the row's padding rather than its inline padding.
 
 - Turned text (an angle drawn by `transform`, turnedCells.ts) is drawn past its layout box, so its block does not clip (the cell's own `overflow:hidden` cuts it at the cell), and the block passes the cell's text decoration on to the turned inline block, which inherits its lines from its parent.
 
@@ -30,13 +30,14 @@ Left as they were, on purpose:
 - a cell merged down over rows (`rowspan` > 1): its room is the rows' together, and not every one of them need have a height;
 - a SPARKLINE chart cell: it already fits a short row itself;
 - rows without a stored height: they still grow to their cells;
+- vertical text taller than its row keeps its start whatever its `valign` (#1796);
 - a row shorter than a cell's own top and bottom lines (under 6px with two 3px lines) still draws the lines.
 
 ## Tests
 
 - `tests/vue/test_rowBound.ts`: border widths for every line pair, the room for normal, short and too-short rows, a seeded generated check that lines + padding + room never pass the height, and the wrapping (bounded cells; empty, sparkline, `rowspan` > 1 left alone; a span read from attributes, not text).
 - `tests/vue/test_sheetLayoutView.ts`: only rows with a height are bounded, and removing the blocks gives back the table.
-- `tests/vue/test_styledCells.ts`: each border line's CSS, and `--ss-cell-border-y` only with a top or bottom line.
+- `tests/vue/test_styledCells.ts`: each border line's CSS, and `--ss-cell-border-top` / `--ss-cell-border-bottom` only for the lines the cell sets.
 
 ## Verification in the app
 

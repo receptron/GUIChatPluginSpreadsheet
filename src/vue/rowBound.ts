@@ -3,7 +3,7 @@
 // Excel does. Each cell's content goes into a block no taller than the room the row leaves it: the row's line room
 // (rowFit.ts) less what the cell's own top and bottom borders take beyond the grid line. Pure.
 
-import type { BorderLine, CellBorder, CellStyle } from "../core/cellStyle";
+import type { BorderLine, BorderSide, CellBorder, CellStyle } from "../core/cellStyle";
 import { CELL, tagAttributes } from "./cellSpans";
 import { CELL_BORDER_PX, rowRoomPx } from "./rowFit";
 
@@ -13,12 +13,21 @@ export const BORDER_WIDTH_PX: Readonly<Record<BorderLine, number>> = { thin: 1, 
 /** The class of the block holding a cell's content in a row at a stored height; viewClasses.ts bounds it. */
 export const ROW_BOUND_CLASS = "ss-row-bound";
 
-/** What a cell's top and bottom borders take: its own lines, the grid's bottom line where it sets none. */
-export function cellBorderYPx(border: CellBorder = {}): number {
+/** What a cell's top and bottom borders take: its own lines, the grid's bottom line (`gridBottomPx`, none in the last row) where it sets none. */
+export function cellBorderYPx(border: CellBorder = {}, gridBottomPx = CELL_BORDER_PX): number {
   const top = border.top === undefined ? 0 : BORDER_WIDTH_PX[border.top];
-  const bottom = border.bottom === undefined ? CELL_BORDER_PX : BORDER_WIDTH_PX[border.bottom];
+  const bottom = border.bottom === undefined ? gridBottomPx : BORDER_WIDTH_PX[border.bottom];
   return top + bottom;
 }
+
+const HEIGHT_SIDES: readonly BorderSide[] = ["top", "bottom"];
+
+/** The declarations telling a cell's bounded block what its own top and bottom lines take (viewClasses.ts reads the grid's in their place). */
+export const borderEdgeDeclarations = (border: CellBorder = {}): string[] =>
+  HEIGHT_SIDES.flatMap((side) => {
+    const line = border[side];
+    return line === undefined ? [] : [`--ss-cell-border-${side}:${BORDER_WIDTH_PX[line]}px`];
+  });
 
 /** The height a cell's content keeps to in a row of `heightPx`, given its borders take `borderYPx`; never below nothing. */
 export function cellRoomPx(heightPx: number, borderYPx: number): number {
