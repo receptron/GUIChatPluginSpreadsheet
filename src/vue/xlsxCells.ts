@@ -12,6 +12,7 @@ import { MAX_TEXT_LENGTH } from "agentcalc/internal/textLengthCap";
 import { excelStoredFormula } from "./xlsxFormula";
 import type { LambdaArities } from "./excelFormulaAllowlist";
 import { numberFormatOf, writtenOf } from "../core/cellNumberFormat";
+import type { ShownSheet } from "../core/shownCellFormat";
 import { writtenArrayRanges } from "./xlsxArrayFormulas";
 
 /** One worksheet cell, in the shape SheetJS writes: `D` marks a dynamic-array formula over `F`. */
@@ -25,12 +26,7 @@ export interface XlsxCell {
 }
 
 /** A sheet to write: as stored, calculated without display formatting, and as the card shows it. */
-export interface SheetForExport {
-  stored: readonly (readonly unknown[])[];
-  values: readonly (readonly (CellValue | null)[])[];
-  shown: readonly (readonly unknown[])[];
-  spills: readonly SpillArea[];
-  preferDDMMYYYY: boolean;
+export interface SheetForExport extends ShownSheet {
   /** The sheet's array formulas (Ctrl+Shift+Enter), each an A1 range (arrayFormulaRanges.ts). */
   arrayFormulas?: readonly string[];
   /** Formulas kept with their structured references, by `row,col`, for a file that carries their tables (xlsxTableFormulas.ts). */
