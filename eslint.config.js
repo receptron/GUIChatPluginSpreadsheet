@@ -55,6 +55,18 @@ export default [
     },
   },
   {
+    // The package root re-exports ./core with `export *`, which drops a default export: one here would be public
+    // through ./core yet missing from the root and from the API reference built from it.
+    files: ["src/core/index.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        { selector: "ExportDefaultDeclaration", message: "./core has no default export: the package root's export * would drop it." },
+        { selector: "ExportSpecifier[exported.name='default']", message: "./core has no default export: the package root's export * would drop it." },
+      ],
+    },
+  },
+  {
     ignores: ["dist/**", "node_modules/**"],
   },
 ];
