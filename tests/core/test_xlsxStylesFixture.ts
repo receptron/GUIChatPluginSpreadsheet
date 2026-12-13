@@ -22,6 +22,11 @@ interface ReadCell {
   horizontal: string | null;
   vertical: string | null;
   wrap: boolean | null;
+  face: [string | null, number | null];
+  underline: string | null;
+  strike: boolean | null;
+  indent: number;
+  rotation: number;
 }
 
 const isReadBook = (raw: unknown): raw is { cells: ReadCell[] } => isRecord(raw) && Array.isArray(raw["cells"]);
@@ -30,9 +35,15 @@ const expected: ReadCell[] = isReadBook(parsed) ? parsed.cells : [];
 
 const LINES = new Set(["thin", "medium", "thick", "double"]);
 const SIDES: readonly ("top" | "right" | "bottom" | "left")[] = ["top", "right", "bottom", "left"];
-const ALIGNS = new Set(["left", "center", "right"]);
+const ALIGNS = new Set(["left", "center", "right", "justify"]);
+const UNDERLINES = new Set(["single", "double"]);
+// The workbook's default font (openpyxl writes Calibri 11 as font 0): a cell keeps a face or size only where it differs.
+const DEFAULT_FACE: ReadCell["face"] = ["Calibri", 11];
 const VALIGNS: Readonly<Record<string, string>> = { top: "top", center: "middle", bottom: "bottom" };
 const rgb = (colour: ReadColour | null): string | undefined => (colour?.type === "rgb" && colour.rgb ? `#${colour.rgb.slice(2).toLowerCase()}` : undefined);
+
+/** A font's face or size where it gives one other than the default's; one it leaves out (null) is the default's. */
+const ownFace = <T>(given: T | null, plain: T): T | undefined => (given === null || given === plain ? undefined : given);
 
 /** The borders openpyxl reads that a style here draws. */
 function bordersOf(border: ReadCell["border"]): Record<string, string> | undefined {
@@ -54,6 +65,12 @@ function styleOf(read: ReadCell): Record<string, unknown> | undefined {
     ["align", read.horizontal !== null && ALIGNS.has(read.horizontal) ? read.horizontal : undefined],
     ["valign", read.vertical === null ? undefined : VALIGNS[read.vertical]],
     ["wrap", read.wrap ? true : undefined],
+    ["font", ownFace(read.face[0], DEFAULT_FACE[0])],
+    ["size", ownFace(read.face[1], DEFAULT_FACE[1])],
+    ["underline", read.underline !== null && UNDERLINES.has(read.underline) ? read.underline : undefined],
+    ["strike", read.strike ? true : undefined],
+    ["indent", read.indent > 0 ? read.indent : undefined],
+    ["rotate", read.rotation > 0 ? read.rotation : undefined],
   ];
   const style = Object.fromEntries(entries.filter(([, value]) => value !== undefined));
   return Object.keys(style).length === 0 ? undefined : style;
@@ -76,7 +93,10 @@ describe("opening a workbook openpyxl wrote", () => {
   it("names what a style here cannot hold, by kind and sheet", async () => {
     const { note } = await opened();
     const said = /Not kept from the cell styles: ([^.]*)\./.exec(note)?.[1] ?? "";
-    assert.match(said, /font faces and sizes, and font parts such as underline, strike-through and superscript \("Styles"\)/);
+    assert.match(
+      said,
+      /heading \(theme\) fonts, a face or size a style cannot hold, and font parts such as accounting underlines, superscript and outline \("Styles"\)/,
+    );
     assert.match(said, /theme, indexed and tinted colours, and patterned and gradient fills \("Styles"\)/);
     assert.match(said, /border lines other than thin, medium, thick and double, coloured lines, and diagonal and inner lines \("Styles"\)/);
     assert.match(said, /alignment other than .*\("Styles"\)/);

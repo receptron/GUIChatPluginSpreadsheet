@@ -8,6 +8,9 @@ import { cellStyles, drawsFormatColours, withCellStyles } from "../../src/vue/st
 import { withErrorMarks } from "../../src/vue/errorCells.js";
 import { TABLE_ID, withHeadings } from "../../src/vue/sheetHeadings.js";
 import { withStyleOf } from "../../src/vue/editorFields.js";
+import type { Icon } from "../../src/core/iconSets.js";
+
+const ICON: Icon = { shape: "circle", colour: "green" };
 
 describe("cellStyleCss", () => {
   it("draws nothing for no style and no format colour", () => {
@@ -22,6 +25,45 @@ describe("cellStyleCss", () => {
       "font-weight:700;font-style:italic;text-align:center;vertical-align:top;white-space:normal;overflow-wrap:anywhere;border-top:1px solid var(--ss-text);border-bottom:3px double var(--ss-text)",
     );
     assert.equal(cellStyleCss({ bold: false }, null), "font-weight:400");
+  });
+
+  it("draws a face with the card's faces behind it, a size in points, underlines and strike-through", () => {
+    assert.equal(
+      cellStyleCss({ font: "Arial", size: 14 }, null),
+      "font-family:'Arial',ui-sans-serif,system-ui,sans-serif;font-size:14pt;line-height:min(1.2em,var(--ss-row-room,1.2em))",
+    );
+    assert.equal(cellStyleCss({ underline: "single" }, null), "text-decoration-line:underline");
+    assert.equal(cellStyleCss({ underline: "single", strike: true }, null), "text-decoration-line:underline line-through");
+    assert.equal(cellStyleCss({ underline: "double" }, null), "text-decoration-line:underline;text-decoration-style:double");
+    assert.equal(cellStyleCss({ underline: "double", strike: true }, null), "text-decoration-line:underline;text-decoration-style:double");
+    assert.equal(cellStyleCss({ strike: true }, null), "text-decoration-line:line-through");
+    assert.equal(cellStyleCss({ strike: false, indent: 0, rotate: 0 }, null), "");
+  });
+
+  it("indents from the side the text starts on, and wraps justified text", () => {
+    assert.equal(cellStyleCss({ indent: 2 }, null), "text-align:left;padding-left:calc(0.75rem + 2 * 1ch)");
+    assert.equal(cellStyleCss({ indent: 2, align: "left" }, null), "text-align:left;padding-left:calc(0.75rem + 2 * 1ch)");
+    assert.equal(cellStyleCss({ indent: 2, align: "center" }, null), "text-align:center;padding-left:calc(0.75rem + 2 * 1ch)");
+    assert.equal(cellStyleCss({ indent: 1, align: "right" }, null), "text-align:right;padding-right:calc(0.75rem + 1 * 1ch)");
+    assert.equal(cellStyleCss({ align: "justify" }, null), "text-align:justify;white-space:normal;overflow-wrap:anywhere");
+  });
+
+  it("indents past an icon's room on the left, and from the cell's padding on the right", () => {
+    const icon = { icon: ICON, showValue: true };
+    const left = cellStyleCss({ indent: 2 }, null, undefined, icon).split(";");
+    assert.equal(left.filter((declaration) => declaration.startsWith("padding-left:")).at(-1), "padding-left:calc(19px + 2 * 1ch)");
+    const right = cellStyleCss({ indent: 1, align: "right" }, null, undefined, icon).split(";");
+    assert.deepEqual(
+      right.filter((declaration) => declaration.startsWith("padding-")),
+      ["padding-left:19px", "padding-right:calc(0.75rem + 1 * 1ch)"],
+    );
+  });
+
+  it("draws stacked text and quarter turns as a writing mode, and leaves other angles to the turned text", () => {
+    assert.equal(cellStyleCss({ rotate: 255 }, null), "writing-mode:vertical-rl;text-orientation:upright");
+    assert.equal(cellStyleCss({ rotate: 90 }, null), "writing-mode:sideways-lr");
+    assert.equal(cellStyleCss({ rotate: 180 }, null), "writing-mode:vertical-rl;text-orientation:sideways");
+    assert.equal(cellStyleCss({ rotate: 45 }, null), "");
   });
 
   it("draws a named text colour through the theme on the card, and as written on a fill", () => {

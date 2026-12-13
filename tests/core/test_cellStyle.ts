@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { BORDER_LINES, BORDER_SIDES, readCellStyle, type CellStyle } from "../../src/core/cellStyle.js";
+import { UNDERLINES } from "../../src/core/styleTextParts.js";
 import { COLOUR_NAMES, colourHex, formatCodeColour, readColour } from "../../src/core/styleColour.js";
 import { styleProblems, styleProblemsNote } from "../../src/core/styleProblems.js";
 import { pick, seededRandom, type Random } from "./seededRandom.js";
@@ -51,6 +52,12 @@ describe("readCellStyle", () => {
       align: "center",
       valign: "middle",
       border: { top: "thin", bottom: "double" },
+      font: " Arial Narrow ",
+      size: 10.5,
+      underline: "double",
+      strike: true,
+      indent: 2,
+      rotate: 255,
     });
     assert.deepEqual(style, {
       bold: true,
@@ -61,6 +68,12 @@ describe("readCellStyle", () => {
       align: "center",
       valign: "middle",
       border: { top: "thin", bottom: "double" },
+      font: "Arial Narrow",
+      size: 10.5,
+      underline: "double",
+      strike: true,
+      indent: 2,
+      rotate: 255,
     });
     assert.deepEqual(problems, []);
   });
@@ -70,9 +83,16 @@ describe("readCellStyle", () => {
   });
 
   it("drops each unreadable part, keeps the rest, and names what it dropped", () => {
-    const { style, problems } = readCellStyle({ bold: "yes", color: "teal", fill: "#00ff00", size: 14, align: "justify" });
+    const { style, problems } = readCellStyle({ bold: "yes", color: "teal", fill: "#00ff00", shadow: true, align: "fill", size: 500, rotate: 200 });
     assert.deepEqual(style, { fill: "#00ff00" });
-    assert.deepEqual(problems, ['bold "yes" cannot be read', 'color "teal" cannot be read', '"size" is no style property', 'align "justify" cannot be read']);
+    assert.deepEqual(problems, [
+      'bold "yes" cannot be read',
+      'color "teal" cannot be read',
+      '"shadow" is no style property',
+      'align "fill" cannot be read',
+      "size 500 cannot be read",
+      "rotate 200 cannot be read",
+    ]);
   });
 
   it("keeps each readable side of a border and names the sides and keys it drops", () => {
@@ -124,6 +144,9 @@ function writtenStyle(random: Random): { written: Record<string, unknown>; expec
     assert.ok(isHexColour(hex), `${name} has a hex colour`);
     expected.color = typeof written["color"] === "string" && written["color"].startsWith("#") ? hex : name;
   }
+  if (random() < 0.5) written["size"] = expected.size = pick(random, [1, 8, 10.5, 14, 409]);
+  if (random() < 0.5) written["underline"] = expected.underline = pick(random, UNDERLINES);
+  if (random() < 0.5) written["rotate"] = expected.rotate = pick(random, [0, 45, 90, 135, 180, 255]);
   if (random() < 0.5) {
     const side = pick(random, BORDER_SIDES);
     const line = pick(random, BORDER_LINES);
@@ -133,8 +156,9 @@ function writtenStyle(random: Random): { written: Record<string, unknown>; expec
   return { written, expected };
 }
 
-const GARBAGE: readonly unknown[] = [null, 0, -1, "", "bold", "#zzz", "dotted", true, [], {}, { top: 1 }, Number.NaN];
-const KEYS = ["bold", "italic", "wrap", "color", "fill", "align", "valign", "border", "size", "font"];
+const GARBAGE: readonly unknown[] = [null, 0, -1, 1.5, 410, "", "bold", "#zzz", "dotted", "Arial;x", true, [], {}, { top: 1 }, Number.NaN];
+const VOCABULARY = ["bold", "italic", "wrap", "color", "fill", "align", "valign", "border", "font", "size", "underline", "strike", "indent", "rotate"];
+const KEYS = [...VOCABULARY, "shadow", "fontSize"];
 
 describe(`generated styles (seed ${seed})`, () => {
   it("a style written in the vocabulary reads back as written, with no problem", () => {
@@ -154,7 +178,7 @@ describe(`generated styles (seed ${seed})`, () => {
       const { style, problems } = readCellStyle(raw);
       const kept = Object.keys(style ?? {});
       assert.equal(kept.length + problems.length, Object.keys(raw).length, `seed ${seed}: ${JSON.stringify(raw)}`);
-      kept.forEach((key) => assert.ok(KEYS.slice(0, 8).includes(key), key));
+      kept.forEach((key) => assert.ok(VOCABULARY.includes(key), key));
     });
   });
 });

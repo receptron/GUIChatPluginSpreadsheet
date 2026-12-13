@@ -37,8 +37,9 @@ const CELL = /<c r="([A-Z]+\d+)"([^>]*?)(\/>|>[\s\S]*?<\/c>)/g;
 const STYLE_ATTRIBUTE = /\s+s="\d+"/;
 const STYLE_INDEX = /\ss="(\d+)"/;
 const COUNT = /count="(\d+)"/;
-// SheetJS's own default font, which a styled font repeats beside its bold, italic and colour.
-const DEFAULT_FONT_BODY = '<sz val="12"/>{color}<name val="Calibri"/><family val="2"/><scheme val="minor"/>';
+// SheetJS's own default font, which a styled font repeats where the style gives no face or size of its own.
+const DEFAULT_FONT_SIZE = 12;
+const DEFAULT_FONT_FACE = '<name val="Calibri"/><family val="2"/><scheme val="minor"/>';
 const DEFAULT_FONT_COLOUR = '<color theme="1"/>';
 const VERTICAL: Readonly<Record<NonNullable<CellStyle["valign"]>, string>> = { top: "top", middle: "center", bottom: "bottom" };
 
@@ -58,9 +59,19 @@ function newTable(stylesXml: string): StyleTable {
   return { baseXfs, fonts: [], fills: [], borders: [], xfs: [], xfIndex: new Map(), counts };
 }
 
+/** Whether a style sets a part of the font, so its cells need a font of their own. */
+const setsFont = (style: CellStyle): boolean =>
+  Boolean(style.bold || style.italic || style.color || style.font || style.size || style.underline || style.strike);
+
+// A face of its own drops `scheme`, which would have Excel draw the theme's face over the name.
+const faceXml = (font: string | undefined): string => (font === undefined ? DEFAULT_FONT_FACE : `<name val="${font}"/>`);
+
+/** A font in CT_Font's order: b, i, strike, u, sz, color, name. */
 function fontXml(style: CellStyle): string {
   const colour = style.color === undefined ? DEFAULT_FONT_COLOUR : `<color rgb="${argb(style.color)}"/>`;
-  return `<font>${style.bold ? "<b/>" : ""}${style.italic ? "<i/>" : ""}${DEFAULT_FONT_BODY.replace("{color}", colour)}</font>`;
+  const underline = style.underline === undefined ? "" : style.underline === "double" ? '<u val="double"/>' : "<u/>";
+  const marks = `${style.bold ? "<b/>" : ""}${style.italic ? "<i/>" : ""}${style.strike ? "<strike/>" : ""}${underline}`;
+  return `<font>${marks}<sz val="${style.size ?? DEFAULT_FONT_SIZE}"/>${colour}${faceXml(style.font)}</font>`;
 }
 
 const fillXml = (fill: StyleColour): string =>
@@ -79,6 +90,8 @@ function alignmentXml(style: CellStyle): string {
     ...(style.align ? [`horizontal="${style.align}"`] : []),
     ...(style.valign ? [`vertical="${VERTICAL[style.valign]}"`] : []),
     ...(style.wrap ? ['wrapText="1"'] : []),
+    ...(style.indent ? [`indent="${style.indent}"`] : []),
+    ...(style.rotate ? [`textRotation="${style.rotate}"`] : []),
   ];
   return attributes.length === 0 ? "" : `<alignment ${attributes.join(" ")}/>`;
 }
@@ -94,7 +107,7 @@ function indexIn(list: string[], existing: number, xml: string): number {
 const UNLOCKED_XML = '<protection locked="0"/>';
 
 function xfXml(table: StyleTable, numberFormatId: string, style: CellLook): string {
-  const fontId = style.bold || style.italic || style.color ? indexIn(table.fonts, table.counts.fonts, fontXml(style)) : 0;
+  const fontId = setsFont(style) ? indexIn(table.fonts, table.counts.fonts, fontXml(style)) : 0;
   const fillId = style.fill === undefined ? 0 : indexIn(table.fills, table.counts.fills, fillXml(style.fill));
   const borderId = style.border === undefined ? 0 : indexIn(table.borders, table.counts.borders, borderXml(style));
   const alignment = alignmentXml(style);

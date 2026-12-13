@@ -56,11 +56,20 @@ export const CELL_STYLE_SCHEMA = {
     wrap: { type: "boolean", description: "Wrap long text onto several lines." },
     color: { type: "string", description: "Text colour." },
     fill: { type: "string", description: "Background colour." },
-    align: { type: "string", enum: ["left", "center", "right"] },
+    align: { type: "string", enum: ["left", "center", "right", "justify"] },
     valign: { type: "string", enum: ["top", "middle", "bottom"] },
     border: {
       description: "One line style for all four sides, or a line style per side.",
       oneOf: [BORDER_LINE, { type: "object", properties: { top: BORDER_LINE, right: BORDER_LINE, bottom: BORDER_LINE, left: BORDER_LINE } }],
+    },
+    font: { type: "string", description: "Font face, e.g. Arial; letters, digits, spaces, - _ . only, and no _xHHHH_ sequence." },
+    size: { type: "number", description: "Font size in points, 1 to 409." },
+    underline: { type: "string", enum: ["single", "double"] },
+    strike: { type: "boolean", description: "Strike-through." },
+    indent: { type: "integer", description: "Indent levels, 0 to 250, from the side the text starts on." },
+    rotate: {
+      type: "integer",
+      description: "Text rotation as Excel stores it: 1-90 degrees counter-clockwise, 91-180 clockwise by (value - 90), 255 stacked.",
     },
   },
 };
