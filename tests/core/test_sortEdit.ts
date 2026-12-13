@@ -15,8 +15,7 @@ import { indexToColumn } from "agentcalc/internal/parser";
 import { isRecord } from "agentcalc/internal/guards";
 import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.ts";
 import { forTrials, pick, type Random } from "./seededRandom.ts";
-
-const block = (top: number, left: number, bottom: number, right: number) => ({ top, left, bottom, right });
+import { block } from "./editTests.ts";
 
 /** A reading of one column of values; `undefined` is a blank cell. */
 const columnReading = (values: readonly unknown[]) => ({

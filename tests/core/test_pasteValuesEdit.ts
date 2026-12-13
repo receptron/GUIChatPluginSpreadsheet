@@ -6,29 +6,19 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { pasteSpillProblem, pastedCells, pastedValue } from "../../src/core/pasteValuesEdit.ts";
-import { applyWorkbookEdits } from "../../src/core/workbookEdits.ts";
-import { readEdits } from "../../src/core/editRequests.ts";
 import { calculatedRange, parseRange } from "../../src/core/rangeValues.ts";
 import { pluginCore } from "../../src/core/plugin.ts";
 import { SPREADSHEET_ERRORS, SpreadsheetError } from "agentcalc/internal/spreadsheet-errors";
 import type { SpreadsheetCellValue, SpreadsheetSheet, StorableCell } from "../../src/core/types.ts";
 import { hostContext, memoryFiles } from "./memoryFiles.ts";
 import { forTrials, pick, type Random } from "./seededRandom.ts";
-
-const block = (top: number, left: number, bottom: number, right: number) => ({ top, left, bottom, right });
+import { applied, block } from "./editTests.ts";
 
 const spill = (top: number, left: number, bottom: number, right: number) => ({ anchor: { row: top, col: left }, area: block(top, left, bottom, right) });
 
 /** Rows written short: a bare value is the cell `{ v }`, an object or null as it is. */
 const cells = (rows: StorableCell[][]): StorableCell[][] =>
   rows.map((row) => row.map((cell) => (cell === null || typeof cell === "object" ? cell : { v: cell })));
-
-function applied(sheets: SpreadsheetSheet[], raw: unknown[]): SpreadsheetSheet[] | string[] {
-  const read = readEdits(raw);
-  assert.deepEqual(read.problems, []);
-  const outcome = applyWorkbookEdits(sheets, read.requests);
-  return outcome.ok ? outcome.sheets : outcome.problems;
-}
 
 const isSheets = (result: SpreadsheetSheet[] | string[]): result is SpreadsheetSheet[] => result.every((entry) => typeof entry !== "string");
 
