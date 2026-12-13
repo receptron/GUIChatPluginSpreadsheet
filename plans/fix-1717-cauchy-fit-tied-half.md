@@ -6,11 +6,11 @@
 
 ## Cause
 
-With k values tied at loc, the Cauchy log-likelihood behaves as `(n − 2k)·log s` plus a constant as the scale s → 0 at that loc. More than half tied: it grows without bound. Exactly half tied: it falls as s grows, so its supremum is the limit at s → 0, never attained (Copas 1975: the maximum exists, and is unique, only when no value holds n/2 or more of the sample). Either way there is no maximum, and the climb stops wherever its tolerance stops it. scipy 1.18.1 does the same, ending at a scale near 0.
+With k values tied at loc, the Cauchy log-likelihood behaves as `(n − 2k)·log s` plus a constant as the scale s → 0 at that loc. More than half tied: it grows without bound. Exactly half tied: it falls as s grows, so its supremum is the limit at s → 0, never attained (Copas 1975: the maximum exists, and is unique, when no value holds n/2 or more of the sample; two values in equal shares are the exception, with a circle of maxima). Either way there is no maximum, and the climb stops wherever its tolerance stops it. scipy 1.18.1 does the same, ending at a scale near 0.
 
 ## Rule
 
-- Free loc: no maximum when some value occurs at least twice and at least n/2 times. "At least twice" keeps two distinct values (each n/2 of a sample of two) as they are: that is a ridge of maxima, not a spike, and out of this issue.
+- Free loc: no maximum when some value occurs at least n/2 times, unless the sample is exactly two distinct values in equal shares (two values, or [0, 0, 1, 1]). There the likelihood peaks on a circle of maxima through (midpoint, half the gap), as scipy finds, and the fit stands.
 - Loc held: no maximum when at least n/2 of the values equal loc (the held fit already answered null for over half, through its bracket; exactly half answered a near-zero scale).
 - Both answer null, which DIST.FIT reports as `#NUM!`, as documented ("a fit that … has no maximum is #NUM!").
 
@@ -24,6 +24,6 @@ Sweeping the property's own random stream turned up a second, unrelated failure.
 
 ## Tests
 
-- The rule both ways: over half and exactly half tied answer null, free and held; fewer than half tied, two distinct values, and loc held off the tie still fit.
+- The rule both ways: over half and exactly half tied answer null, free and held; fewer than half tied, two values in equal shares (free), and loc held off the tie still fit; two values in equal shares with loc held on one are null.
 - The issue's sample is `#NUM!` through `fitDistribution`.
 - The generated property reruns any seed with `DIST_FIT_SEED`.
