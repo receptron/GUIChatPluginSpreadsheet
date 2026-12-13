@@ -68,7 +68,7 @@ export const isArtifactsParquetPath = (value: string): boolean => isArtifactsFil
 const foldedName = (segment: string): string => segment.normalize("NFKC").toUpperCase().toLowerCase();
 
 /** Whether `value` is in `artifacts/spreadsheets/`, where saved workbooks are kept, as a folding disk reads the folder. */
-export const isInSpreadsheetsFolder = (value: string): boolean => foldedName(value.split("/")[1] ?? "") === SPREADSHEET_DIR;
+const isInSpreadsheetsFolder = (value: string): boolean => foldedName(value.split("/")[1] ?? "") === SPREADSHEET_DIR;
 
 /** An `.xlsx`, `.ods`, `.csv`, `.json`, `.jsonl` or `.ndjson` file under `artifacts/` a call's `export` may write: never a JSON
  *  one in `artifacts/spreadsheets/`, so no export can write over a saved workbook's `.json`. */

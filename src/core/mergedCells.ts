@@ -51,20 +51,25 @@ function blockOf(written: unknown): MergeBlock | string {
 const overlaps = (left: MergeBlock, right: MergeBlock): boolean =>
   left.top <= right.bottom && right.top <= left.bottom && left.left <= right.right && right.left <= left.right;
 
+/** Adds `written` to `read`: its block, or the problem that leaves it out. */
+function addMerge(read: ReadMerges, written: unknown): void {
+  const block = blockOf(written);
+  if (typeof block === "string") {
+    read.problems.push(`${cutJson(written)} ${block}`);
+    return;
+  }
+  const earlier = read.blocks.find((other) => overlaps(other, block));
+  if (earlier === undefined) read.blocks.push(block);
+  else read.problems.push(`${cutJson(written)} overlaps ${blockText(earlier)}`);
+}
+
 /** The blocks of `merges`, in order; an entry that is not a block, or overlaps an earlier one, is left out and said why. */
 export function readMerges(merges: unknown): ReadMerges {
   if (merges === undefined) return { blocks: [], problems: [] };
   if (!Array.isArray(merges)) return { blocks: [], problems: ['merges is not a list of ranges such as ["A1:C1"]'] };
-  return merges.reduce<ReadMerges>(
-    (read, written) => {
-      const block = blockOf(written);
-      if (typeof block === "string") return { ...read, problems: [...read.problems, `${cutJson(written)} ${block}`] };
-      const earlier = read.blocks.find((other) => overlaps(other, block));
-      if (earlier !== undefined) return { ...read, problems: [...read.problems, `${cutJson(written)} overlaps ${blockText(earlier)}`] };
-      return { ...read, blocks: [...read.blocks, block] };
-    },
-    { blocks: [], problems: [] },
-  );
+  const read: ReadMerges = { blocks: [], problems: [] };
+  merges.forEach((written: unknown) => addMerge(read, written));
+  return read;
 }
 
 /** Whether the cell at `row`, `col` is covered: in a block, and not its top-left cell. */
