@@ -31,7 +31,7 @@ const fixture = new URL("fixtures/xlsx/", import.meta.url);
 const isReadBooks = (raw: unknown): raw is { books: ReadBook[] } => isRecord(raw) && Array.isArray(raw["books"]);
 const parsed: unknown = JSON.parse(readFileSync(new URL("excel_fonts.json", fixture), "utf8"));
 const books: ReadBook[] = isReadBooks(parsed) ? parsed.books : [];
-const TEXT_PARTS = ["font", "size", "underline", "strike", "indent", "rotate"];
+const TEXT_PARTS = new Set(["font", "size", "underline", "strike", "indent", "rotate"]);
 const UNDERLINES = new Set(["single", "double"]);
 
 /** A face or size other than the default font's; none for one left out, which is the default's. */
@@ -55,7 +55,7 @@ function importedParts(data: readonly (readonly unknown[])[], ref: string): Reco
   const at = parseSingleCellRef(ref);
   const cell = at === null ? undefined : data[at.row]?.[at.col];
   const style = isRecord(cell) && isRecord(cell["s"]) ? cell["s"] : {};
-  return Object.fromEntries(Object.entries(style).filter(([key]) => TEXT_PARTS.includes(key)));
+  return Object.fromEntries(Object.entries(style).filter(([key]) => TEXT_PARTS.has(key)));
 }
 
 describe("opening workbooks Excel saved", () => {
