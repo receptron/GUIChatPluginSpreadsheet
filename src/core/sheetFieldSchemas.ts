@@ -62,7 +62,7 @@ export const CELL_STYLE_SCHEMA = {
       description: "One line style for all four sides, or a line style per side.",
       oneOf: [BORDER_LINE, { type: "object", properties: { top: BORDER_LINE, right: BORDER_LINE, bottom: BORDER_LINE, left: BORDER_LINE } }],
     },
-    font: { type: "string", description: "Font face, e.g. Arial; letters, digits, spaces, - _ . only." },
+    font: { type: "string", description: "Font face, e.g. Arial; letters, digits, spaces, - _ . only, and no _xHHHH_ sequence." },
     size: { type: "number", description: "Font size in points, 1 to 409." },
     underline: { type: "string", enum: ["single", "double"] },
     strike: { type: "boolean", description: "Strike-through." },

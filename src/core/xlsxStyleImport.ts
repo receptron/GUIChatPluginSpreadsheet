@@ -175,6 +175,12 @@ function unlistedParts(attributes: ReadonlyMap<string, string>, lists: StyleList
   }).map(({ loss }) => loss);
 }
 
+/** The fill and border parts of a format's style, where its fill and border give them. */
+const fillAndBorder = (fill: Partial<ReturnType<typeof fillOf>>, border: Partial<ReturnType<typeof borderOf>>): CellStyle => ({
+  ...(fill.fill === undefined ? {} : { fill: fill.fill }),
+  ...(border.border === undefined ? {} : { border: border.border }),
+});
+
 /** One `<cellXfs>` format as the style a cell taking it has here. */
 function formatOf(xf: string, lists: StyleLists): ImportedFormat {
   const attributes = xfAttributes(xf);
@@ -185,13 +191,7 @@ function formatOf(xf: string, lists: StyleLists): ImportedFormat {
   const fill = entry(lists.fills, "fillId") ?? { lost: [] };
   const border = entry(lists.borders, "borderId") ?? { lost: [] };
   const alignment = unsettled.has("alignment") ? { style: {}, lost: [] } : alignmentOf(xf);
-  const style = {
-    ...font?.style,
-    ...faceStyle(font, lists.fonts[0]),
-    ...(fill.fill === undefined ? {} : { fill: fill.fill }),
-    ...(border.border === undefined ? {} : { border: border.border }),
-    ...alignment.style,
-  };
+  const style = { ...font?.style, ...faceStyle(font, lists.fonts[0]), ...fillAndBorder(fill, border), ...alignment.style };
   const named = APPLIED_PARTS.filter(({ id }) => unsettled.has(id)).map(({ loss }) => loss);
   const lost = [...new Set([...fontLost(font, lists.fonts[0]), ...fill.lost, ...border.lost, ...alignment.lost, ...named, ...unlisted])];
   return { style: orNull(style), lost };
