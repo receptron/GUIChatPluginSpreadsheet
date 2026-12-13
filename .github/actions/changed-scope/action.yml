@@ -39,13 +39,14 @@ runs:
           exit 0
         fi
         printf '%s\n' "$changed"
-        if printf '%s\n' "$changed" | grep -qvE '^(docs/|plans/)|\.md$'; then
+        # A here-string, not a pipe: grep -q stops reading at its first match, and under pipefail the writer's SIGPIPE would read as no match.
+        if grep -qvE '^(docs/|plans/)|\.md$' <<< "$changed"; then
           echo "code=true" >> "$GITHUB_OUTPUT"
           echo "docs=true" >> "$GITHUB_OUTPUT"
         else
           echo "code=false" >> "$GITHUB_OUTPUT"
           echo "Only docs, plans and markdown changed."
-          if printf '%s\n' "$changed" | grep -qvE '^plans/'; then
+          if grep -qvE '^plans/' <<< "$changed"; then
             echo "docs=true" >> "$GITHUB_OUTPUT"
           else
             echo "docs=false" >> "$GITHUB_OUTPUT"

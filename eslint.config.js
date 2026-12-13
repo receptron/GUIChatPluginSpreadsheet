@@ -31,6 +31,8 @@ export default [
     },
     rules: {
       ...tseslint.configs.strict.rules,
+      // One declaration per statement: TypeDoc gives every name in `export const A = 1, B = 2` the one comment above it.
+      "one-var": ["error", "never"],
       // as を止める consistent-type-assertions は stylistic にしか入っていない
       ...tseslint.configs.stylistic.rules,
       ...vuePlugin.configs["flat/recommended"].rules,
