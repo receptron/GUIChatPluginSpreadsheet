@@ -4,8 +4,20 @@ import { defaultFont, runsOver, sharedRuns, sharedStringsPart, sheetRuns, withRu
 import { runStyleOver } from "../../src/core/xlsxRunStyle.js";
 import { fontOf } from "../../src/core/xlsxFontImport.js";
 import type { ImportedFormat } from "../../src/core/xlsxStyleImport.js";
+import * as XLSX from "xlsx";
+import { rewrittenPackage } from "../../src/vue/xlsxPackage.js";
 
 const PLAIN = fontOf('<sz val="11"/><color theme="1"/><name val="Calibri"/><family val="2"/><scheme val="minor"/>');
+/** A one-sheet .xlsx whose sheet data is `sheetData`, so SheetJS's own reading of it can be compared. */
+function xlsxOf(sheetData: string): Uint8Array {
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([["x"]]), "Sheet1");
+  const written: unknown = XLSX.write(book, { type: "array", bookType: "xlsx" });
+  const bytes = written instanceof ArrayBuffer ? new Uint8Array(written) : new Uint8Array();
+  const path = "xl/worksheets/sheet1.xml";
+  return rewrittenPackage(bytes, (read) => new Map([[path, (read(path) ?? "").replace(/<sheetData>[\s\S]*<\/sheetData>/, sheetData)]]));
+}
+
 const runFont = (parts: string): ReturnType<typeof fontOf> => fontOf(`${parts}<rFont val="Calibri"/><family val="2"/><scheme val="minor"/>`);
 
 describe("writtenRuns", () => {
@@ -95,11 +107,35 @@ describe("sheetRuns, runsOver and withRuns", () => {
     });
   });
 
-  it("skips a cell without a place, a shared index past the list, and one that is no string", () => {
+  it("places a cell without an address after the one before it, as Excel reads it", () => {
     const markup =
-      '<c t="s"><v>1</v></c><c r="A2" t="s"><v>9</v></c><c r="A3" t="s"><v>x</v></c><c r="A4" t="str"><v>a</v></c><c r="?" t="inlineStr"><is><r><t>a</t></r></is></c>';
+      '<sheetData><row><c t="inlineStr"><is><r><rPr><b/></rPr><t>Test</t></r></is></c><c t="s"><v>1</v></c></row><row r="3"><c r="B3"/><c t="s"><v>1</v></c></row></sheetData>';
+    assert.deepEqual(
+      sheetRuns(markup, shared, formats, PLAIN).cells.map(({ row, col }) => [row, col]),
+      [
+        [0, 0],
+        [0, 1],
+        [2, 2],
+      ],
+    );
+  });
+
+  it("skips a cell outside a row or of another row, a shared index past the list, and one that is no string", () => {
+    const markup =
+      '<c t="s"><v>1</v></c><sheetData><row r="2"><c r="A2" t="s"><v>9</v></c><c r="A3" t="s"><v>1</v></c></row><row r="3"><c r="A3" t="s"><v>x</v></c><c r="B3" t="str"><v>a</v></c><c r="?" t="inlineStr"><is><r><t>a</t></r></is></c></row></sheetData>';
     assert.deepEqual(sheetRuns(markup, shared, formats, PLAIN), { cells: [], lost: [] });
     assert.deepEqual(runsOver([], null, PLAIN), { runs: [], lost: [] });
+  });
+
+  it("reads a CRLF as LF, as SheetJS reads the cell's text, within a run and across two", () => {
+    const markup =
+      '<sheetData><row r="1"><c r="A1" t="inlineStr"><is><r><rPr><b/></rPr><t>a\r\nb\r</t></r><r><t>\nc</t></r></is></c><c r="B1" t="inlineStr"><is><r><t>a</t></r><r><rPr><b/></rPr><t>_x000D_</t></r><r><t>\nd</t></r></is></c></row></sheetData>';
+    const [first, second] = sheetRuns(markup, [], formats, PLAIN).cells;
+    assert.deepEqual(first?.runs, [{ t: "a\nb", s: { bold: true } }, { t: "\nc" }]);
+    assert.deepEqual(second?.runs, [{ t: "a" }, { t: "\nd" }]);
+    const data = XLSX.read(xlsxOf(markup), { type: "array" }).Sheets["Sheet1"];
+    assert.equal(data?.["A1"]?.v, "a\nb\nc");
+    assert.equal(data?.["B1"]?.v, "a\nd");
   });
 
   it("puts runs on the cells that hold their text, and leaves others", () => {

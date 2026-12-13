@@ -91,6 +91,6 @@ const RUN_STYLE_SCHEMA = {
 export const CELL_RUNS_SCHEMA = {
   type: "array",
   description:
-    'Optional rich text: runs of the text in v, each with its own font parts, e.g. v "Note: check Q3" with [{"t": "Note: ", "s": {"bold": true}}, {"t": "check Q3", "s": {"color": "red"}}]. The run texts must join to v exactly; formulas read v as plain text.',
+    'Optional rich text: runs of the text in v, each with its own font parts, e.g. v "Note: check Q3" with [{"t": "Note: ", "s": {"bold": true}}, {"t": "check Q3", "s": {"color": "red"}}]. The run texts must join to the text of the cell: v itself, or for a text that would read as a number, date or formula, the text inside the ="…" formula v keeps it as (v "=\"007\"" with runs joining to "007"); formulas read v as plain text.',
   items: { type: "object", properties: { t: { type: "string" }, s: RUN_STYLE_SCHEMA }, required: ["t"] },
 };

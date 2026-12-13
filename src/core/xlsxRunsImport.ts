@@ -3,14 +3,15 @@
 // font is read as a cell format's font is, then as the parts it sets over the cell's style (xlsxRunStyle.ts). Phonetic
 // runs (`<rPh>`) are not read. Pure: the package's parts in.
 
-import { parseSingleCellRef } from "agentcalc/internal/formulaRefs";
 import { isRecord } from "agentcalc/internal/guards";
 import { joinedText, runsFit, type CellRun } from "./cellRuns";
 import type { SpreadsheetSheet, StorableCell } from "./types";
 import type { CellStyle } from "./cellStyle";
 import { attributesOf, decodedXml, partName } from "./xlsxDataTableImport";
 import { fontOf, type Font } from "./xlsxFontImport";
+import { writtenRows } from "./xlsxProtectionImport";
 import { runStyleOver } from "./xlsxRunStyle";
+import { withLineFeeds } from "./runLineFeeds";
 import type { ImportedFormat, StyleLoss } from "./xlsxStyleImport";
 import { decodedCharacters } from "./xmlCodedCharacters";
 import { elementsOf, firstElementOf } from "./xmlElements";
@@ -70,10 +71,11 @@ function cellRunsWritten(attributes: ReadonlyMap<string, string>, content: strin
   return Number.isSafeInteger(index) ? (shared[index] ?? null) : null;
 }
 
-/** Written runs as runs here, each font read over the cell's style, with what the fonts set that is not kept. */
+/** Written runs as runs here, each font read over the cell's style and line ends read as SheetJS reads them, with what
+ *  the fonts set that is not kept. */
 export function runsOver(written: readonly WrittenRun[], style: CellStyle | null, plain: Font | undefined): { runs: CellRun[]; lost: StyleLoss[] } {
   const read = written.map(({ font, text }) => (font === null ? { run: { t: text }, lost: [] } : runOf(text, runStyleOver(fontOf(font), style, plain))));
-  return { runs: read.map(({ run }) => run), lost: [...new Set(read.flatMap(({ lost }) => lost))] };
+  return { runs: withLineFeeds(read.map(({ run }) => run)), lost: [...new Set(read.flatMap(({ lost }) => lost))] };
 }
 
 /** A run with its text and the parts its font sets; no style when it sets none. */
@@ -81,7 +83,8 @@ function runOf(text: string, over: ReturnType<typeof runStyleOver>): { run: Cell
   return { run: Object.keys(over.style).length === 0 ? { t: text } : { t: text, s: over.style }, lost: over.lost };
 }
 
-/** Each cell of a worksheet (`plainXmlMarkup`) written as runs, with its runs here, and what their fonts set that is not kept. */
+/** Each cell of a worksheet (`plainXmlMarkup`) written as runs, placed as Excel reads it (writtenRows), with its runs
+ *  here, and what their fonts set that is not kept. */
 export function sheetRuns(
   markup: string,
   shared: readonly (WrittenRun[] | null)[],
@@ -89,15 +92,15 @@ export function sheetRuns(
   plain: Font | undefined,
 ): { cells: PlacedRuns[]; lost: StyleLoss[] } {
   const lost = new Set<StyleLoss>();
-  const cells = elementsOf(markup, "c").flatMap(({ attributes: tag, content }): PlacedRuns[] => {
-    const attributes = attributesOf(tag);
-    const place = parseSingleCellRef(attributes.get("r") ?? "");
-    const written = place === null ? null : cellRunsWritten(attributes, content, shared);
-    if (place === null || written === null) return [];
-    const read = runsOver(written, formats[Number(attributes.get("s") ?? CELL_DEFAULT_FORMAT)]?.style ?? null, plain);
-    read.lost.forEach((part) => lost.add(part));
-    return [{ row: place.row, col: place.col, runs: read.runs }];
-  });
+  const cells = writtenRows(markup).flatMap(({ row, cells: written }) =>
+    written.flatMap(({ col, format, attributes, content }): PlacedRuns[] => {
+      const runs = cellRunsWritten(attributes, content, shared);
+      if (runs === null) return [];
+      const read = runsOver(runs, formats[Number(format ?? CELL_DEFAULT_FORMAT)]?.style ?? null, plain);
+      read.lost.forEach((part) => lost.add(part));
+      return [{ row, col, runs: read.runs }];
+    }),
+  );
   return { cells, lost: [...lost] };
 }
 

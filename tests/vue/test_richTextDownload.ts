@@ -138,6 +138,17 @@ describe("the Download's rich text, read back by openpyxl", () => {
     );
   });
 
+  it("opens again with run texts that read as codes, control characters and tabs as written", async () => {
+    const texts = ["test_x0041_", "a\u0001b", "tab\there", "_xF000\ud800"];
+    const cells = texts.map((text) => [{ v: text, runs: [{ t: text.slice(0, 2), s: { bold: true } }, { t: text.slice(2) }] }]);
+    const coded = xlsxBytes([{ name: "Coded", data: cells }], OPTIONS);
+    const book = await openedWorkbook({ file: "artifacts/coded.xlsx" }, bytesFiles({ "coded.xlsx": coded }));
+    assert.deepEqual(
+      (book.sheets[0]?.data ?? []).map((row) => readCellRuns(row[0]).runs?.map((run) => run.t)),
+      texts.map((text) => [text.slice(0, 2), text.slice(2)]),
+    );
+  });
+
   it("patches the package only when a sheet has rich text to write", () => {
     assert.equal(needsPatch(SHEETS, OPTIONS), true);
     assert.equal(needsPatch([{ name: "S", data: [[{ v: "plain", runs: [{ t: "other" }] }]] }], OPTIONS), false);

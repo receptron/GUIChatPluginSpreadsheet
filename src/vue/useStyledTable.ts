@@ -8,7 +8,7 @@ import type { RuleLook } from "../core/conditionalLooks";
 import { cellStyles, drawsFormatColours, withCellStyles } from "./styledCells";
 import { cellStrikes, withStruckText } from "./struckCells";
 import { cellTurns, withTurnedText } from "./turnedCells";
-import { cellRuns, withRunText } from "./runCells";
+import { cellRuns, fittingRuns, withRunText } from "./runCells";
 
 export interface StyledTableSources {
   renderedHtml: Ref<string>;
@@ -23,8 +23,8 @@ export function useStyledTable({ renderedHtml, storedData, values, spills, looks
     const stored = normalizeData(storedData.value);
     const calculated = drawsFormatColours(stored);
     const sheet = { stored, values: calculated ? values.value : [], spills: calculated ? spills.value : [] };
-    const styles = cellStyles({ ...sheet, looks: looks.value });
-    const runs = cellRuns(stored);
+    const runs = fittingRuns(renderedHtml.value, cellRuns(stored));
+    const styles = cellStyles({ ...sheet, looks: looks.value, drawnAsRuns: runs });
     return withTurnedText(withStruckText(withRunText(withCellStyles(renderedHtml.value, styles), runs), cellStrikes(stored, runs)), cellTurns(stored));
   });
 }

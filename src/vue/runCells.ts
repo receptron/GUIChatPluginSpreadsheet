@@ -5,13 +5,19 @@
 import { readCellRuns, type CellRun } from "../core/cellRuns";
 import { readCellStyle, type CellStyle } from "../core/cellStyle";
 import { runCss } from "./cellStyleCss";
-import { byCellId, withCellContent } from "./cellSpans";
+import { byCellId, cellContents, withCellContent } from "./cellSpans";
 import { strikesInside, struckHtml } from "./struckCells";
-// SheetJS's sheet_to_html escapes these, and writes a line break as <br/>.
+// SheetJS's sheet_to_html escapes these, writes a line break as <br/> and any other control character as a hex reference.
 const HTML_ESCAPES: Readonly<Record<string, string>> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;", "\n": "<br/>" };
+const HEX = 16;
+const REFERENCE_DIGITS = 4;
+
+/** A control character as SheetJS writes it: `&#x0009;` for a tab. */
+const controlReference = (character: string): string => `&#x${character.charCodeAt(0).toString(HEX).padStart(REFERENCE_DIGITS, "0")};`;
 
 /** `text` as SheetJS's sheet_to_html writes a cell's text. */
-export const htmlText = (text: string): string => text.replace(/[&<>"'\n]/g, (character) => HTML_ESCAPES[character] ?? character);
+export const htmlText = (text: string): string =>
+  text.replace(/[&<>"']|[^\u0020-\u{10ffff}]/gu, (character) => HTML_ESCAPES[character] ?? controlReference(character));
 
 /** What the card draws for a rich text cell: its text as rendered, and the spans that replace it. */
 export interface DrawnRuns {
@@ -30,9 +36,6 @@ function runsHtml(runs: readonly CellRun[], style: CellStyle | null): string {
     .join("");
 }
 
-/** Whether a stored cell has runs the card draws. */
-export const hasRuns = (cell: unknown): boolean => readCellRuns(cell).runs !== null;
-
 /** Each stored cell with runs to draw, by its id in the rendered table. */
 export const cellRuns = (stored: readonly (readonly unknown[])[]): ReadonlyMap<string, DrawnRuns> =>
   byCellId(stored, (cell) => {
@@ -40,6 +43,14 @@ export const cellRuns = (stored: readonly (readonly unknown[])[]): ReadonlyMap<s
     if (runs === null) return null;
     return { text: htmlText(runs.map((run) => run.t).join("")), html: runsHtml(runs, readCellStyle(cell["s"]).style) };
   });
+
+/** The rich text cells of `html`, a table rendered with sheetHeadings' ids, that are drawn as their runs: those whose
+ *  rendered text is exactly their runs' text. */
+export function fittingRuns(html: string, drawn: ReadonlyMap<string, DrawnRuns>): ReadonlyMap<string, DrawnRuns> {
+  if (drawn.size === 0) return drawn;
+  const contents = cellContents(html);
+  return new Map([...drawn].filter(([id, runs]) => contents.get(id) === runs.text));
+}
 
 /** `html`, a table rendered with sheetHeadings' ids, with each rich text cell's text drawn as its runs. */
 export function withRunText(html: string, drawn: ReadonlyMap<string, DrawnRuns>): string {

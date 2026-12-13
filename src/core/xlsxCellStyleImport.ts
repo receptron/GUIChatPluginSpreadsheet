@@ -146,13 +146,22 @@ export function withImportedStyles(
   const styled = sheets.map((sheet) => {
     const part = parts.get(sheet.name);
     if (part === undefined) return sheet;
-    const sheetXml = partText(part);
-    const withStyles = styledSheet(sheet, sheetXml, formats, cutShort.has(sheet.name));
-    const withText = withSheetRuns(withStyles.sheet, plainXmlMarkup(sheetXml), sources);
-    const lost = [...new Set([...withStyles.lost, ...withText.lost])];
-    if (lost.length > 0) report.lost.push({ sheet: sheet.name, parts: lost });
-    if (withStyles.blanksLeftOut) report.blanksLeftOut.push(sheet.name);
-    return withText.sheet;
+    const imported = importedSheet(sheet, partText(part), sources, cutShort.has(sheet.name));
+    if (imported.lost.length > 0) report.lost.push({ sheet: sheet.name, parts: imported.lost });
+    if (imported.blanksLeftOut) report.blanksLeftOut.push(sheet.name);
+    return imported.sheet;
   });
   return { sheets: styled, report };
+}
+
+/** `sheet` with the styles and rich text its worksheet (`sheetXml`) writes, what was not kept, and whether blanks were left out. */
+function importedSheet(
+  sheet: SpreadsheetSheet,
+  sheetXml: string,
+  sources: RunSources,
+  cutShort: boolean,
+): { sheet: SpreadsheetSheet; lost: SheetStyleLoss[]; blanksLeftOut: boolean } {
+  const withStyles = styledSheet(sheet, sheetXml, sources.formats, cutShort);
+  const withText = withSheetRuns(withStyles.sheet, plainXmlMarkup(sheetXml), sources);
+  return { sheet: withText.sheet, lost: [...new Set([...withStyles.lost, ...withText.lost])], blanksLeftOut: withStyles.blanksLeftOut };
 }

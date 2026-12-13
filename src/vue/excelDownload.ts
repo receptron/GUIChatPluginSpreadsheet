@@ -248,11 +248,7 @@ export function xlsxBytes(sheets: SpreadsheetSheet[], kept: DownloadOptions): Ui
   const parts = tableParts(workbook, excelTables);
   const tables = drawnTables(sheets);
   const styles = workbook.SheetNames.map((name, index) => stylesOf(sheets[index], workbook.Sheets[name]));
-  workbook.SheetNames.forEach((name, index) => {
-    const worksheet = workbook.Sheets[name];
-    const blanks = styles[index]?.blanks;
-    if (worksheet && blanks) workbook.Sheets[name] = withTableAnchors(withPlaceholders(worksheet, blanks), tables[index] ?? []);
-  });
+  withBlanksPlaced(workbook, styles, tables);
   const bytes = writtenBytes(workbook);
   const layouts = sheets.map((sheet) => readSheetLayout(sheet).layout);
   const scenarios = sheets.map(scenariosOf);
@@ -269,6 +265,15 @@ export function xlsxBytes(sheets: SpreadsheetSheet[], kept: DownloadOptions): Ui
       (current) => pivotPartsPatch(current, pivots),
     ]),
   );
+}
+
+/** Each worksheet of `workbook` with its styled blanks written as placeholders and its tables' anchors, in place. */
+function withBlanksPlaced(workbook: XLSX.WorkBook, styles: readonly SheetStyles[], tables: readonly (readonly DataTable[])[]): void {
+  workbook.SheetNames.forEach((name, index) => {
+    const worksheet = workbook.Sheets[name];
+    const blanks = styles[index]?.blanks;
+    if (worksheet && blanks) workbook.Sheets[name] = withTableAnchors(withPlaceholders(worksheet, blanks), tables[index] ?? []);
+  });
 }
 
 /** What rewrites a package's parts: the parts it writes, by path, reading the package through `read`. */

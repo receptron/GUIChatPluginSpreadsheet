@@ -25,6 +25,15 @@ export function byCellId<T>(stored: readonly (readonly unknown[])[], pick: (cell
   return new Map(picked);
 }
 
+/** Each text cell's content in `html`, by its id. */
+export function cellContents(html: string): ReadonlyMap<string, string> {
+  const read = [...html.matchAll(CELL)].flatMap(([, attributes = "", content = ""]): [string, string][] => {
+    const id = textCellId(attributes);
+    return id === undefined ? [] : [[id, content]];
+  });
+  return new Map(read);
+}
+
 /** `html` with each cell's content replaced by what `replace` gives for its id and content; null keeps it. */
 export function withCellContent(html: string, replace: (id: string, content: string) => string | null): string {
   return html.replace(CELL, (whole, attributes: string, content: string) => {

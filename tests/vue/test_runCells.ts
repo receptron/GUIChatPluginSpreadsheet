@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
-import { cellRuns, hasRuns, htmlText, withRunText } from "../../src/vue/runCells.js";
+import { cellRuns, fittingRuns, htmlText, withRunText } from "../../src/vue/runCells.js";
 import { runCss } from "../../src/vue/cellStyleCss.js";
 import { cellStyles } from "../../src/vue/styledCells.js";
 import { inlineStringXml, sheetRunsXml, withRunsXml } from "../../src/vue/xlsxRuns.js";
@@ -27,6 +27,11 @@ describe("htmlText", () => {
     assert.ok(tableOf([[text]]).includes(`>${htmlText(text)}</td>`));
     assert.equal(htmlText(""), "");
   });
+
+  it("writes a control character as SheetJS's hex reference", () => {
+    ["a\tb", "a\r\nb", "\u0001x\u001f"].forEach((text) => assert.ok(tableOf([[text]]).includes(`>${htmlText(text)}</td>`), JSON.stringify(text)));
+    assert.equal(htmlText("a\tb"), "a&#x0009;b");
+  });
 });
 
 describe("runCss", () => {
@@ -45,16 +50,13 @@ describe("runCss", () => {
     assert.equal(runCss({ underline: "none", strike: true }, { underline: "double" }), "text-decoration-line:line-through");
     assert.equal(runCss({ underline: "double" }, null), "text-decoration-line:underline;text-decoration-style:double");
     assert.equal(runCss({}, null), "");
-    const styles = cellStyles({
-      stored: [
-        [
-          { ...NOTE, s: { underline: "single", bold: true } },
-          { v: "x", s: { underline: "single" } },
-        ],
+    const stored = [
+      [
+        { ...NOTE, s: { underline: "single", bold: true } },
+        { v: "x", s: { underline: "single" } },
       ],
-      values: [],
-      spills: [],
-    });
+    ];
+    const styles = cellStyles({ stored, values: [], spills: [], drawnAsRuns: cellRuns(stored) });
     assert.equal(styles.get(`${TABLE_ID}-A1`), "font-weight:700");
     assert.equal(styles.get(`${TABLE_ID}-B1`), "text-decoration-line:underline");
   });
@@ -69,7 +71,7 @@ describe("cellRuns and withRunText", () => {
       ),
     );
     assert.ok(html.includes(">plain</td>"));
-    assert.equal(hasRuns(NOTE), true);
+    assert.equal(cellRuns([[NOTE]]).size, 1);
   });
 
   it("loses its runs when the card's editor writes a new value, which keeps only the style", () => {
@@ -100,10 +102,30 @@ describe("cellRuns and withRunText", () => {
     assert.equal(withRunText(html, cellRuns([[{ v: "abc", runs: [{ t: "ab" }, { t: "c" }] }]])), html);
     const typedOver = { v: "typed", runs: NOTE.runs };
     assert.equal(withRunText(tableOf([["typed"]]), cellRuns([[typedOver]])), tableOf([["typed"]]));
-    assert.equal(hasRuns(typedOver), false);
+    assert.equal(cellRuns([[typedOver]]).size, 0);
     assert.equal(withRunText(html, new Map()), html);
     assert.equal(withRunText(tableOf([["x"]]), new Map([[`${TABLE_ID}-A1`, { text: "y", html: "<span>y</span>" }]])), tableOf([["x"]]));
     assert.equal(cellRuns([[null, "x", 5, { v: "x" }]]).size, 0);
+  });
+});
+
+describe("fittingRuns", () => {
+  it("keeps the cells whose rendered text is their runs' text, so a cell shown otherwise keeps its own lines", () => {
+    const struck = { v: "ab", s: { underline: "double", strike: true }, runs: [{ t: "a" }, { t: "b", s: { bold: true } }] };
+    const stored = [[struck, NOTE]];
+    const shown = fittingRuns(tableOf([["a-b", NOTE.v]]), cellRuns(stored));
+    assert.deepEqual([...shown.keys()], [`${TABLE_ID}-B1`]);
+    const styles = cellStyles({ stored, values: [], spills: [], drawnAsRuns: shown });
+    assert.equal(styles.get(`${TABLE_ID}-A1`), "text-decoration-line:underline;text-decoration-style:double");
+    assert.equal(cellStrikes(stored, shown).size, 1);
+    assert.equal(fittingRuns(tableOf([["ab", NOTE.v]]), cellRuns(stored)).size, 2);
+  });
+
+  it("gives none for a sheet without runs or a table without their cells", () => {
+    const none = new Map();
+    assert.equal(fittingRuns(tableOf([["x"]]), none), none);
+    assert.equal(fittingRuns("", cellRuns([[NOTE]])).size, 0);
+    assert.equal(fittingRuns(`<td id="${TABLE_ID}-A1" data-sparkline="1">${htmlText(NOTE.v)}</td>`, cellRuns([[NOTE]])).size, 0);
   });
 });
 
@@ -116,6 +138,10 @@ describe("the Download's inline strings", () => {
     assert.equal(
       inlineStringXml([{ t: "d", s: { underline: "none", color: "#1f4e79" } }], { underline: "single" }),
       '<is><r><rPr><sz val="12"/><color rgb="FF1F4E79"/><rFont val="Calibri"/><family val="2"/><scheme val="minor"/></rPr><t xml:space="preserve">d</t></r></is>',
+    );
+    assert.equal(
+      inlineStringXml([{ t: "test_x0041_" }, { t: "a\u0001\r\n" }], null),
+      '<is><r><t xml:space="preserve">test_x005F_x0041_</t></r><r><t xml:space="preserve">a_x0001__x000D_\n</t></r></is>',
     );
   });
 

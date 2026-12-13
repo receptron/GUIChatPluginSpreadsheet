@@ -1,26 +1,31 @@
 // A text cell's runs (cellRuns.ts) written into a worksheet part as an inline rich string (ECMA-376 §18.4: `<is>`, one
 // `<r>` per run). A run with font parts of its own gets a whole font (`<rPr>`): the cell's font with the run's parts
-// laid over it, since Excel reads a run's font as complete; a run in the cell's own font gets none. Pure.
+// laid over it, since Excel reads a run's font as complete; a run in the cell's own font gets none. A run's text is
+// written as ST_Xstring, so a character XML cannot hold, or text that reads as a code, opens as itself. Pure.
 
 import { isRecord } from "agentcalc/internal/guards";
 import { indexToColumn } from "agentcalc/internal/parser";
 import { readCellRuns, runParts, type CellRun } from "../core/cellRuns";
 import { readCellStyle, type CellStyle } from "../core/cellStyle";
 import { xmlText } from "../core/odsXml";
+import { encodedCharacters } from "../core/xmlCodedCharacters";
 import { fontPartsXml } from "./xlsxStyles";
 
 const CELL = /<c r="([A-Z]+\d+)"([^>]*?)(\/>|>[\s\S]*?<\/c>)/g;
 const TYPE_ATTRIBUTE = /\s+t="[^"]*"/;
 
-/** One run as `<r>`: its font laid over the cell's when it sets parts of its own, and its text with its spaces kept. */
-function runXml(run: CellRun, cellFont: CellStyle): string {
+/** One run as `<r>`: its font laid over the cell's when it sets parts of its own, and its text, coded against the
+ *  text of the runs after it (`following`), with its spaces kept. */
+function runXml(run: CellRun, cellFont: CellStyle, following: string): string {
   const font = run.s === undefined ? "" : `<rPr>${fontPartsXml({ ...cellFont, ...run.s }, "rFont")}</rPr>`;
-  return `<r>${font}<t xml:space="preserve">${xmlText(run.t)}</t></r>`;
+  return `<r>${font}<t xml:space="preserve">${xmlText(encodedCharacters(run.t, following))}</t></r>`;
 }
 
 /** A cell's runs as the `<is>` element of an inline string. */
-export const inlineStringXml = (runs: readonly CellRun[], cellStyle: CellStyle | null): string =>
-  `<is>${runs.map((run) => runXml(run, runParts(cellStyle))).join("")}</is>`;
+export function inlineStringXml(runs: readonly CellRun[], cellStyle: CellStyle | null): string {
+  const texts = runs.map((run) => run.t);
+  return `<is>${runs.map((run, index) => runXml(run, runParts(cellStyle), texts.slice(index + 1).join(""))).join("")}</is>`;
+}
 
 /** Each cell of `data` with runs to draw, by A1 address, as its `<is>` element. */
 export function sheetRunsXml(data: readonly (readonly unknown[])[]): ReadonlyMap<string, string> {
