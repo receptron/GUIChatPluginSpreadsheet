@@ -53,7 +53,7 @@ describe("xlsxImportNote: the reply about an opened workbook", () => {
       ["charts", "macros"],
     );
     [
-      `Sheets hidden in Excel are shown here: "Big".`,
+      `Sheets hidden in Excel stay hidden, and a download writes them hidden; the card still shows them: "Big".`,
       `Only the first 10 of the 900 rows of sheet "Big" were loaded: a sheet takes at most 1,000,000 cells and 250,000 rows from a workbook.`,
       `Chart sheets and other sheets without cells were left out: "Chart1".`,
       `1 formula reading other workbooks, 2 formulas using Excel tables' structured references, 3 formulas using defined names ("rate") could not be kept as formulas here`,

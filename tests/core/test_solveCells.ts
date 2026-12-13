@@ -5,7 +5,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { SOLVE_LIMITS, SOLVE_REQUESTS, solveCells, solveCellsNote, type SolveRequest } from "../../src/core/solveCells.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
-import { BRANCH_NODES } from "../../src/core/solver/branchAndBound.js";
+import { BRANCH_NODES } from "../../src/engine/functions/branch-and-bound-math.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { sheet } from "./writtenSheet.js";
 import { CASES, MIX, PRODUCT_MIX, requestOf, workbookOf, type ReferenceCase } from "./solverReference.js";

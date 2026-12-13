@@ -1,5 +1,5 @@
 // Sheets of a tool call that load their cells from CSV or TSV (`csv: { file | text, delimiter, … }`, with
-// pandas-style reading options), turned into ordinary sheets before anything else reads the workbook,
+// pandas-style reading options), or from fixed-width text (`csv.fwf`, as pandas read_fwf reads it), turned into ordinary sheets before anything else reads the workbook,
 // with the reply's sentences about each.
 
 import type { FileOps } from "gui-chat-protocol";
@@ -8,7 +8,9 @@ import { CSV_DELIMITERS, parseCommentedCsv, type CsvDelimiter } from "./csvParse
 import { detectTakenDelimiter } from "./csvDetect";
 import { csvSheetData, type CsvSheetData } from "./csvCells";
 import { decodeCsvBytes, type DecodedCsv } from "./csvDecode";
-import { csvLoadNote, type CsvLoad } from "./csvImportNote";
+import { csvLoadNote, type CsvLoad, type CsvReading } from "./csvImportNote";
+import { fixedWidthLayoutOf, type FixedWidthLayout } from "./fixedWidthOptions";
+import { fixedWidthRead, fixedWidthTaken } from "./fixedWidthRead";
 import { csvOptionsOf, type CsvOptions } from "./csvOptions";
 import { csvRowsTaken, type TakenRows } from "./csvRowsTaken";
 import { fieldCountMismatches } from "./csvFieldCounts";
@@ -34,16 +36,24 @@ interface CsvRequest {
   file: string | null;
   text: string | null;
   delimiter: CsvDelimiter | null;
+  /** The fixed-width columns asked for, or null for delimited text. */
+  fixedWidth: FixedWidthLayout | null;
   options: CsvOptions;
 }
 
-/** The reading options of `csv`, numbers in `fallback` unless it says otherwise; the sentence about a wrong one prefixed by the sheet's name. */
-function optionsOf(csv: Record<string, unknown>, fail: (problem: string) => never, fallback: CsvNumberFormat): CsvOptions {
+/** What `read` gives, or the sentence about its problem passed to `fail`. */
+function readOr<T>(read: () => T, fail: (problem: string) => never): T {
   try {
-    return csvOptionsOf(csv, fallback);
+    return read();
   } catch (error) {
     return fail(error instanceof Error ? error.message : String(error));
   }
+}
+
+/** The fixed-width columns `csv.fwf` asks for (null for delimited text), the problem with them passed to `fail`. */
+function fixedWidthOf(csv: Record<string, unknown>, fail: (problem: string) => never): FixedWidthLayout | null {
+  if (csv["delimiter"] !== undefined && csv["fwf"] !== undefined) fail("csv.delimiter does not apply with csv.fwf, which reads columns by position");
+  return readOr(() => fixedWidthLayoutOf(csv["fwf"]), fail);
 }
 
 /** What a sheet's `csv` asks for, or throws the sentence saying what is wrong with it. */
@@ -63,7 +73,8 @@ function csvRequestOf(sheet: Record<string, unknown>, name: string, fallback: Cs
     file: typeof file === "string" ? file : null,
     text: typeof text === "string" ? text : null,
     delimiter: isDelimiter(delimiter) ? delimiter : null,
-    options: optionsOf(csv, fail, fallback),
+    fixedWidth: fixedWidthOf(csv, fail),
+    options: readOr(() => csvOptionsOf(csv, fallback), fail),
   };
 }
 
@@ -82,9 +93,11 @@ async function fileBytes(file: string, artifacts: FileOps | null): Promise<Uint8
   return bytes;
 }
 
-interface CsvSource {
-  text: string;
-  delimiter: CsvDelimiter;
+/** A request's text split into rows, the rows the options take, and how it was split. */
+interface SplitSource {
+  parsed: { rows: string[][]; unclosedQuoteLine: number | null };
+  taken: TakenRows;
+  reading: CsvReading;
   decoded: DecodedCsv | null;
 }
 
@@ -95,14 +108,31 @@ async function textOf(request: CsvRequest, artifacts: FileOps | null): Promise<{
   return { text: decoded.text, decoded };
 }
 
-/** The text and delimiter a request reads. */
-async function sourceOf(request: CsvRequest, artifacts: FileOps | null): Promise<CsvSource> {
-  const { text, decoded } = await textOf(request, artifacts);
-  if (text.length > MAX_CSV_BYTES) throw tooLarge(`The CSV of sheet "${cutText(request.sheet)}"`, text.length);
+/** `text` split at the request's delimiter, given or detected. */
+function delimitedSplit(request: CsvRequest, text: string): Omit<SplitSource, "decoded"> {
   const fallback = request.file !== null && TSV_FILE.test(request.file) ? "\t" : detectTakenDelimiter(text, request.options);
   const delimiter = request.delimiter ?? fallback;
   if (request.options.comment === delimiter) throw new Error(`Sheet "${cutText(request.sheet)}": csv.comment must differ from the delimiter`);
-  return { text, delimiter, decoded };
+  const parsed = parseCommentedCsv(text, delimiter, request.options.comment);
+  return { parsed, taken: csvRowsTaken(parsed, request.options), reading: { delimiter } };
+}
+
+/** `text` split into the fixed-width columns `layout` gives or infers. */
+function fixedWidthSplit(request: CsvRequest, layout: FixedWidthLayout, text: string): Omit<SplitSource, "decoded"> {
+  const fail = (problem: string): never => {
+    throw new Error(`Sheet "${cutText(request.sheet)}": ${problem}`);
+  };
+  const read = readOr(() => fixedWidthRead(text, layout, request.options), fail);
+  const inferredFrom = layout.kind === "inferred" ? Math.min(layout.inferRows, Math.max(0, read.rows.length - request.options.skipRows)) : null;
+  return { parsed: { rows: read.rows, unclosedQuoteLine: null }, taken: fixedWidthTaken(read, request.options), reading: { spans: read.spans, inferredFrom } };
+}
+
+/** The rows a request's text splits into, and how its file's bytes were decoded. */
+async function splitSourceOf(request: CsvRequest, artifacts: FileOps | null): Promise<SplitSource> {
+  const { text, decoded } = await textOf(request, artifacts);
+  if (text.length > MAX_CSV_BYTES) throw tooLarge(`The CSV of sheet "${cutText(request.sheet)}"`, text.length);
+  const split = request.fixedWidth === null ? delimitedSplit(request, text) : fixedWidthSplit(request, request.fixedWidth, text);
+  return { ...split, decoded };
 }
 
 /** What the load note says about the rows taken, `keptRows` of them loaded. */
@@ -124,14 +154,12 @@ function takenSaid(
 /** A request's cells as the sheet takes them, and the reply's sentences about them. */
 async function loadedCsv(request: CsvRequest, artifacts: FileOps | null): Promise<{ data: CsvSheetData["data"]; note: string }> {
   const { options } = request;
-  const { text, delimiter, decoded } = await sourceOf(request, artifacts);
-  const parsed = parseCommentedCsv(text, delimiter, options.comment);
-  const taken = csvRowsTaken(parsed, options);
+  const { parsed, taken, reading, decoded } = await splitSourceOf(request, artifacts);
   const header = options.header !== null;
   const loaded = csvSheetData(taken.rows, IMPORT_LIMITS, { format: options.format, naValues: new Set(options.naValues), header });
   const note = csvLoadNote({
     sheet: request.sheet,
-    delimiter,
+    reading,
     loaded,
     unclosedQuoteLine: parsed.unclosedQuoteLine,
     decoded,

@@ -4,7 +4,7 @@
 
 import { attributesOf } from "./xlsxDataTableImport";
 import { odsDateSerial } from "./odsDate";
-import { elementsOf } from "./xmlElements";
+import { elementsOf, elementsUpTo, firstElementOf } from "./xmlElements";
 import { plainXmlMarkup } from "./xmlLexical";
 import { decodedCharacters } from "./xmlCodedCharacters";
 
@@ -74,10 +74,19 @@ const CELL_ITEM_TAGS: Readonly<Record<string, (value: string) => PivotCacheItem>
 
 const ITEM_NAME = /^<(\w+)/;
 
+/** The first `limit` tags of `content`, read no further. */
+function firstTags(content: string, limit: number): string[] {
+  const tags: string[] = [];
+  for (const [tag] of content.matchAll(/<\w+\b[^>]*>/g)) {
+    if (tags.length >= limit) break;
+    tags.push(tag);
+  }
+  return tags;
+}
+
 /** The shared items of a `<sharedItems>` body, in order. */
 function sharedItemsOf(content: string): PivotCacheItem[] {
-  const tags = content.match(/<\w+\b[^>]*>/g) ?? [];
-  return tags.slice(0, MAX_PIVOT_ITEMS).map((tag) => {
+  return firstTags(content, MAX_PIVOT_ITEMS).map((tag) => {
     const kind = ITEM_NAME.exec(tag)?.[1] ?? "";
     return (CELL_ITEM_TAGS[kind] ?? (() => null))(attributesOf(tag.replace(ITEM_NAME, "")).get("v") ?? "");
   });
@@ -86,7 +95,7 @@ function sharedItemsOf(content: string): PivotCacheItem[] {
 /** One `<cacheField>`. */
 function cacheFieldOf(attributes: string, content: string): PivotCacheField {
   const read = attributesOf(attributes);
-  const shared = elementsOf(content, "sharedItems")[0]?.content ?? "";
+  const shared = firstElementOf(content, "sharedItems")?.content ?? "";
   const grouped = elementsOf(content, "fieldGroup").length > 0;
   return { name: decodedCharacters(read.get("name") ?? ""), items: sharedItemsOf(shared), calculated: read.has("formula"), grouped };
 }
@@ -95,7 +104,7 @@ function cacheFieldOf(attributes: string, content: string): PivotCacheField {
 export function pivotCacheOf(xml: string): PivotCache {
   const markup = plainXmlMarkup(xml);
   const source = attributesOf(elementsOf(markup, "worksheetSource")[0]?.attributes ?? "");
-  const fields = elementsOf(elementsOf(markup, "cacheFields")[0]?.content ?? "", "cacheField").slice(0, MAX_PIVOT_FIELDS);
+  const fields = elementsUpTo(firstElementOf(markup, "cacheFields")?.content ?? "", "cacheField", MAX_PIVOT_FIELDS);
   return {
     ref: source.get("ref") ?? "",
     sheet: source.get("sheet") ?? "",
@@ -109,18 +118,15 @@ const wholeOf = (value: string | undefined): number | null => (value !== undefin
 
 /** The `x` of each `<field>` an axis list holds; -2 is the values' own place. */
 function axisOf(markup: string, list: string): number[] {
-  const content = elementsOf(markup, list)[0]?.content ?? "";
-  return elementsOf(content, "field")
-    .slice(0, MAX_PIVOT_FIELDS)
-    .map(({ attributes }) => wholeOf(attributesOf(attributes).get("x")) ?? -1);
+  const content = firstElementOf(markup, list)?.content ?? "";
+  return elementsUpTo(content, "field", MAX_PIVOT_FIELDS).map(({ attributes }) => wholeOf(attributesOf(attributes).get("x")) ?? -1);
 }
 
 /** Each pivot field's listed items, the totals entry (`t="default"`) left out. */
 function fieldItemsOf(markup: string): PivotFieldItem[][] {
-  const fields = elementsOf(elementsOf(markup, "pivotFields")[0]?.content ?? "", "pivotField").slice(0, MAX_PIVOT_FIELDS);
+  const fields = elementsUpTo(firstElementOf(markup, "pivotFields")?.content ?? "", "pivotField", MAX_PIVOT_FIELDS);
   return fields.map(({ content }) =>
-    elementsOf(elementsOf(content, "items")[0]?.content ?? "", "item")
-      .slice(0, MAX_PIVOT_ITEMS)
+    elementsUpTo(firstElementOf(content, "items")?.content ?? "", "item", MAX_PIVOT_ITEMS)
       .map(({ attributes }) => attributesOf(attributes))
       .filter((item) => !item.has("t"))
       .map((item) => ({ shared: wholeOf(item.get("x")) ?? -1, hidden: item.get("h") === "1" || item.get("h") === "true" })),
@@ -131,8 +137,8 @@ function fieldItemsOf(markup: string): PivotFieldItem[][] {
 export function pivotTablePartOf(xml: string): PivotTablePart {
   const markup = plainXmlMarkup(xml);
   const root = attributesOf(elementsOf(markup, "pivotTableDefinition")[0]?.attributes ?? "");
-  const pages = elementsOf(elementsOf(markup, "pageFields")[0]?.content ?? "", "pageField").slice(0, MAX_PIVOT_FIELDS);
-  const data = elementsOf(elementsOf(markup, "dataFields")[0]?.content ?? "", "dataField").slice(0, MAX_PIVOT_FIELDS);
+  const pages = elementsUpTo(firstElementOf(markup, "pageFields")?.content ?? "", "pageField", MAX_PIVOT_FIELDS);
+  const data = elementsUpTo(firstElementOf(markup, "dataFields")?.content ?? "", "dataField", MAX_PIVOT_FIELDS);
   return {
     name: root.get("name") ?? "",
     location: attributesOf(elementsOf(markup, "location")[0]?.attributes ?? "").get("ref") ?? "",

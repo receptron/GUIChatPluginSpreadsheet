@@ -108,6 +108,41 @@ export function withSheetDeleted(sheets: readonly SpreadsheetSheet[], index: num
   return withSettingsKeptFirst(sheets, withNamesInherited(withFunctionsInherited(remaining, sheet, heirIndex(index)), all[index] ?? sheet, heirIndex(index)));
 }
 
+/** The objects a copied sheet may not hold, their names being the workbook's own: Excel renames them and the
+ *  structured references to them on the copy, which a copy here does not do. */
+const WORKBOOK_NAMED_OBJECTS: readonly ("tables" | "pivots" | "slicers")[] = ["tables", "pivots", "slicers"];
+
+const holds = (field: unknown): boolean => field !== undefined && field !== null && !(Array.isArray(field) && field.length === 0);
+
+/** `sheet` as its copy named `name` starts: everything of its own, and none of the workbook's (functions, settings,
+ *  iterative calculation, workbook names). */
+function copiedSheet(sheet: SpreadsheetSheet, name: string): SpreadsheetSheet {
+  const copy: SpreadsheetSheet = { ...structuredClone(sheet), name };
+  delete copy.functions;
+  delete copy.settings;
+  delete copy.iterativeCalculation;
+  const own = (copy.names ?? []).filter((entry) => isDefinedNameSpec(entry) && entry.scope === "sheet");
+  if (own.length > 0) copy.names = own;
+  else delete copy.names;
+  return copy;
+}
+
+/** The workbook with a copy of the sheet at `index`, named `name`, right after it, or why there can be none. The
+ *  copy's formulas naming the sheet name the copy instead, as Excel's Move or Copy writes them; other sheets are unchanged. */
+export function withSheetDuplicated(sheets: readonly SpreadsheetSheet[], index: number, name: string): { sheets: SpreadsheetSheet[]; index: number } | string {
+  const sheet = sheets[index];
+  if (sheet === undefined) return "there is no such sheet";
+  const problem = sheetNameProblem(name, namesOf(sheets));
+  if (problem !== null) return problem;
+  const held = WORKBOOK_NAMED_OBJECTS.find((field) => holds(sheet[field]));
+  if (held !== undefined) return `the sheet holds ${held}, whose names belong to the whole workbook; a copy of it is not made yet`;
+  const change: SheetChange = { kind: "rename", sheet: sheet.name, to: name };
+  const rewrite = (formula: string): string => withSheetChange(formula, namesOf(sheets), change);
+  const [copied = sheet] = withFormulasRewritten([copiedSheet(sheet, name)], rewrite);
+  const copy = withAsidesRewritten(copied, namesOf(sheets), change, rewrite);
+  return { sheets: withSettingsKeptFirst(sheets, [...sheets.slice(0, index + 1), copy, ...sheets.slice(index + 1)]), index: index + 1 };
+}
+
 /** The workbook with the sheet at `from` moved to position `to`; formulas are unchanged. */
 export function withSheetMoved(sheets: readonly SpreadsheetSheet[], from: number, to: number): SpreadsheetSheet[] {
   const sheet = sheets[from];

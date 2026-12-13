@@ -359,7 +359,7 @@ describe("executeSpreadsheet — sheet layout", () => {
     const result = await executeSpreadsheet({}, { title: "t", sheets: laidOut });
     assert.match(
       result.message ?? "",
-      /1 layout part\(s\) \(columns, rows, freeze\) could not be read and are left out: S: columns entry 2: column "\?" is not a column/,
+      /1 layout part\(s\) \(columns, rows, freeze, hidden\) could not be read and are left out: S: columns entry 2: column "\?" is not a column/,
     );
   });
 
