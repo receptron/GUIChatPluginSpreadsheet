@@ -43,6 +43,12 @@ const table = (stored: unknown[][]): string =>
   withHeadings(XLSX.utils.sheet_to_html(XLSX.utils.aoa_to_sheet(stored.map((row) => row.map(valueOf))), { id: TABLE_ID, editable: false }));
 
 describe("withTurnedText", () => {
+  it("turns a cell whose value breaks lines, which SheetJS writes as a raw <br/> inside its data-v", () => {
+    const stored = [[{ v: "one\ntwo", s: { rotate: 45 } }]];
+    const html = withHeadings(XLSX.utils.sheet_to_html(XLSX.utils.aoa_to_sheet([["one\ntwo"]]), { id: TABLE_ID, editable: false }));
+    assert.match(withTurnedText(html, cellTurns(stored)), /id="spreadsheet-table-A1"><span class="ss-turned"[^>]*>one<br\/>two<\/span><\/td>/);
+  });
+
   it("wraps each turned cell's text in a turned inline block, and leaves the rest alone", () => {
     const stored = [
       ["Plain", { v: "Turned", s: { rotate: 45 } }],

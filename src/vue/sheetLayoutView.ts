@@ -7,11 +7,12 @@ import { hiddenSpans, type AxisSpan } from "../core/axisSpans";
 import type { MergeBlock } from "../core/mergedCells";
 import { columnToIndex } from "agentcalc/internal/parser";
 import { rowAttributes } from "./rowFit";
+import { withBoundedCells } from "./rowBound";
 import { TABLE_ID } from "./sheetHeadings";
 
 const DATA_CELL = new RegExp(String.raw`<td\b[^>]*\bid="${TABLE_ID}-([A-Z]+)[1-9]\d*"[^>]*>[\s\S]*?</td>`, "g");
 const COLUMN_HEADING = new RegExp(String.raw`<th scope="col" id="${TABLE_ID}-col-([A-Z]+)"[^>]*>[\s\S]*?</th>`, "g");
-const ROW_START = new RegExp(String.raw`<tr>(<th scope="row" id="${TABLE_ID}-row-(\d+)")`, "g");
+const DATA_ROW = new RegExp(String.raw`<tr>(<th scope="row" id="${TABLE_ID}-row-(\d+)"[\s\S]*?)</tr>`, "g");
 
 const COLSPAN = /\bcolspan="([1-9]\d*)"/;
 
@@ -51,10 +52,11 @@ export function layoutRowsToLeaveOut(spans: readonly AxisSpan[], valueRows: numb
 
 const rowsFrom = (first: number, last: number): number[] => Array.from({ length: Math.max(0, last - first + 1) }, (_, offset) => first + offset);
 
-/** `html` with each row `heightOf` gives a height drawn at that height (rowFit.ts); the others as they are. */
+/** `html` with each row `heightOf` gives a height drawn at that height, its cells' content bounded by it (rowFit.ts, rowBound.ts);
+ *  the others as they are. */
 export function withRowHeights(html: string, heightOf: (row: number) => number | undefined): string {
-  return html.replace(ROW_START, (whole, head: string, number: string) => {
+  return html.replace(DATA_ROW, (whole, inside: string, number: string) => {
     const px = heightOf(Number(number) - 1);
-    return px === undefined ? whole : `<tr ${rowAttributes(px)}>${head}`;
+    return px === undefined ? whole : `<tr ${rowAttributes(px)}>${withBoundedCells(inside)}</tr>`;
   });
 }

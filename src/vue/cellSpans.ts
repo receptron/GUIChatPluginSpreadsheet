@@ -3,15 +3,19 @@
 import { isRecord } from "agentcalc/internal/guards";
 import { cellIdOf } from "./sheetHeadings";
 
-// A cell's tag read attribute by attribute: SheetJS writes a line break inside `data-v` as `<br/>`, so a tag does not end at the first `>`.
-const CELL = /<td((?:\s+[\w:.-]+(?:="[^"]*")?)*)>([\s\S]*?)<\/td>/g;
+/** A data cell of a rendered table: its attributes and its content. A value is read to its closing quote, since SheetJS writes a
+ *  line break in a cell's `data-v` as a raw `<br/>`. */
+export const CELL = /<td((?:\s+[^\s"'>/=]+(?:="[^"]*")?)*)\s*>([\s\S]*?)<\/td>/g;
 // A tag's attributes one whole at a time: SheetJS writes a `"` inside a value as `&quot;`, so a value ends at the next quote.
 const ATTRIBUTE = /\s([\w-]+)(?:="([^"]*)")?/g;
 
-/** A cell's id, read from its attributes whole so no cell text can pass for one; none for a SPARKLINE chart (sparklineCells.ts),
- *  which text styles do not turn or strike. */
+/** A tag's attributes by name, each read whole so no cell text can pass for one. */
+export const tagAttributes = (attributes: string): ReadonlyMap<string, string> =>
+  new Map([...attributes.matchAll(ATTRIBUTE)].map(([, name = "", value = ""]) => [name, value]));
+
+/** A cell's id; none for a SPARKLINE chart (sparklineCells.ts), which text styles do not turn or strike. */
 function textCellId(attributes: string): string | undefined {
-  const read = new Map([...attributes.matchAll(ATTRIBUTE)].map(([, name = "", value = ""]) => [name, value]));
+  const read = tagAttributes(attributes);
   return read.has("data-sparkline") ? undefined : read.get("id");
 }
 
