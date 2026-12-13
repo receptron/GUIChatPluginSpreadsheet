@@ -36,7 +36,7 @@ The calculation engine leaves this repository for its own package, `agentcalc` (
 ## Order
 
 1. agentcalc is ready: built, tested, packed and smoke-tested from the tarball.
-2. This PR is verified locally against the packed tarball, while the committed dependency is `agentcalc@^1.0.0`.
+2. This PR is verified locally against the packed tarball, while the committed dependency is `agentcalc@1.0.0`, pinned exactly because the plugin uses `agentcalc/internal/*`, which semver does not cover.
 3. The user publishes agentcalc. Then the lockfile is resolved, CI runs, and engine commits merged since the import are carried into agentcalc before this PR merges.
 4. The user publishes the plugin.
 
