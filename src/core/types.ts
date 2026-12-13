@@ -32,7 +32,7 @@ export interface SpreadsheetCell {
 export type StorableCell =
   | SpreadsheetCell
   | {
-      /** No value: a blank cell that still carries a format or a style. */
+      /** No value: a blank cell. */
       v?: null;
       /** An Excel number format code. */
       f?: string;
@@ -54,9 +54,9 @@ export interface SpreadsheetSheet {
   conditionalFormats?: unknown;
   /** Saved filter views, the one the sheet opens with, and slicers (filterViews.ts). */
   filterViews?: unknown;
-  /** The filter view the sheet opens with. */
+  /** The active filter view. */
   activeFilterView?: unknown;
-  /** Slicers: a row of buttons above the sheet, one per value of a column, that filter the sheet by that column. */
+  /** Slicers: buttons that filter the sheet by a column's values. */
   slicers?: unknown;
   /** Excel tables on this sheet, which formulas on any sheet name by structure: =SUM(Sales[Amount]) (#1090). */
   tables?: TableSpec[];
@@ -101,7 +101,8 @@ export interface SpreadsheetToolData {
 }
 
 /** Where a sheet's cells come from when a tool call loads them from CSV or TSV instead of giving `data`:
- *  a file under `artifacts/` in the workspace, or the text itself. */
+ *  a file under `artifacts/` in the workspace, or the text itself. How each option reads the file is what
+ *  {@link TOOL_DEFINITION}'s schema tells the model. */
 export interface CsvSource {
   /** A .csv, .tsv or .txt file under `artifacts/` in the workspace, e.g. `artifacts/data/sales.csv`. Give `file` or `text`, not both. */
   file?: string;
@@ -109,21 +110,21 @@ export interface CsvSource {
   text?: string;
   /** `,` `\t` `;` or `|`; detected from the first record when not given. */
   delimiter?: string;
-  /** For `file` only: the file's encoding, e.g. `"utf-8"`, `"shift_jis"` or `"cp932"`; detected when not given. The reading options are named as pandas `read_csv` names them. */
+  /** For `file`: the file's encoding, e.g. `"utf-8"` or `"cp932"`. */
   encoding?: string;
-  /** The decimal mark of numbers in the file: `"."` or `","`. Left out, it is the workbook locale's unless that clashes with `thousands`, else `"."`. */
+  /** The decimal mark of numbers in the file: `"."` or `","`. */
   decimal?: CsvDecimalMark;
-  /** The separator between groups of three digits, other than `decimal`. Left out, it is the workbook locale's unless that clashes with `decimal`, else none. */
+  /** The separator between groups of three digits. */
   thousands?: CsvGroupSeparator | null;
-  /** Fields that mark a missing value, e.g. `["N/A", "-"]`; such a field below the header becomes an empty cell. */
+  /** Fields that mark a missing value, e.g. `["N/A", "-"]`. */
   naValues?: string[];
   /** How many rows at the top of the file to leave out. */
   skipRows?: number;
-  /** The row holding the column names, counted from 1 after `skipRows` and comment lines; rows above it are left out. */
+  /** The row holding the column names. */
   header?: number | null;
-  /** A character that starts a comment, e.g. `"#"`: a line starting with it is left out, and one that starts or interrupts an unquoted field ends the line. */
+  /** A character that starts a comment, e.g. `"#"`. */
   comment?: string | null;
-  /** How many rows at the end of the file to leave out, after its trailing empty lines; the header row is kept. */
+  /** How many rows at the end of the file to leave out. */
   skipFooter?: number;
 }
 
@@ -145,15 +146,15 @@ export interface CsvSheet {
 export interface JsonSheet extends Omit<CsvSheet, "csv"> {
   /** Where its records come from, and how they are flattened. */
   json: {
-    /** A .json, .jsonl or .ndjson file under `artifacts/` in the workspace, read as UTF-8. Give `file` or `text`, not both. */
+    /** A .json, .jsonl or .ndjson file under `artifacts/` in the workspace. Give `file` or `text`, not both. */
     file?: string;
     /** The JSON text itself. */
     text?: string;
-    /** JSON Lines: one record per line. True by default for a .jsonl or .ndjson file; otherwise the JSON is a list of records, or one object. */
+    /** Whether the input is JSON Lines, one record per line. */
     lines?: boolean;
-    /** What joins a nested key to its parent's: `"."` by default. */
+    /** What joins a nested key to its parent's in a column name. */
     sep?: string;
-    /** How many levels of nested objects are flattened (0: none); deeper objects are kept as their JSON text. All levels by default. */
+    /** How many levels of nested objects are flattened. */
     maxLevel?: number;
   };
 }
@@ -164,7 +165,10 @@ export interface XlsxSource {
   file: string;
 }
 
-/** The arguments of a call that makes a new workbook, and the analyses its reply carries. */
+/**
+ * The arguments of a call that makes a new workbook, and the analyses its reply carries.
+ * What each field does, with its defaults and limits, is what {@link TOOL_DEFINITION}'s schema tells the model.
+ */
 export interface SpreadsheetArgs {
   /** The spreadsheet's title. */
   title: string;
@@ -184,7 +188,7 @@ export interface SpreadsheetArgs {
         };
       })
   )[];
-  /** A workbook to open instead of retyping its cells; every worksheet becomes a sheet. */
+  /** A workbook file to open. */
   xlsx?: XlsxSource;
   /** Cells whose value the reply explains: `Summary!B4`, or `B4` on the first sheet. */
   explain?: string[];
@@ -198,11 +202,11 @@ export interface SpreadsheetArgs {
   tornado?: {
     /** The formula cell whose inputs to rank, e.g. `Model!B4`. */
     cell: string;
-    /** How far each input is moved either way, as a share of its value: above 0, at most 1; default 0.1. */
+    /** How far each input is moved either way, as a share of its value. */
     change?: number;
-    /** Inputs moved to their own low and high instead. */
+    /** Inputs with their own low and high values. */
     inputs?: {
-      /** The input cell, holding a number or blank. */
+      /** The input cell. */
       cell: string;
       /** The input's low value. */
       low: number;
@@ -214,28 +218,28 @@ export interface SpreadsheetArgs {
   simulate?: {
     /** The formula cells to summarise, e.g. `["Model!B5"]`. */
     cells: string[];
-    /** The input cells, each holding a number or blank, with its distribution and that distribution's parameters. */
+    /** The input cells, each with its distribution and that distribution's parameters. */
     inputs: ({
       /** The input cell, e.g. `Inputs!B1`. */
       cell: string;
       /** The distribution each trial draws it from. */
       distribution: SimulationDistributionName;
     } & Record<string, unknown>)[];
-    /** How many trials, 1 to 10000; default 1000. Fewer run on a large workbook, and the reply says how many. */
+    /** How many trials to run. */
     trials?: number;
-    /** numpy's RandomState seed; default 0. */
+    /** numpy's RandomState seed. */
     seed?: number;
-    /** Percentiles from 0 to 100 to report; default `[5, 50, 95]`. */
+    /** The percentiles, from 0 to 100, to report. */
     percentiles?: number[];
-    /** Thresholds: the share of the trials answering a number that are strictly below each. */
+    /** Thresholds whose share of trials below is reported. */
     below?: number[];
-    /** Thresholds: the share of the trials answering a number that are strictly above each. */
+    /** Thresholds whose share of trials above is reported. */
     above?: number[];
     /** Pairs of inputs drawn with a rank correlation. */
     correlations?: {
       /** Two input cells, e.g. `["Inputs!B2", "Inputs!B3"]`. */
       cells: string[];
-      /** The Spearman correlation to draw them with, from -1 to 1; the reply gives the correlation drawn. */
+      /** The Spearman correlation to draw them with, from -1 to 1. */
       rho: number;
     }[];
   }[];
@@ -245,7 +249,7 @@ export interface SpreadsheetArgs {
     cell: string;
     /** The value it should equal. */
     value: number;
-    /** The cell to change, holding a number or blank, e.g. `Inputs!B1`. */
+    /** The cell to change, e.g. `Inputs!B1`. */
     changing: string;
   }[];
   /** Data tables: the output cells' values for each value of one input cell, or each pair of values of two. */
@@ -254,7 +258,7 @@ export interface SpreadsheetArgs {
     cells: string[];
     /** One or two input cells, each with the values it takes in turn. */
     inputs: {
-      /** The input cell, holding a value or blank (not a formula), e.g. `Inputs!B1`. */
+      /** The input cell, e.g. `Inputs!B1`. */
       cell: string;
       /** The values to try, e.g. `[0.04, 0.05, 0.06]`. */
       values: SpreadsheetCellValue[];
@@ -266,7 +270,7 @@ export interface SpreadsheetArgs {
     sheet: string;
     /** The result cells, e.g. `["Model!B5"]`. */
     cells: string[];
-    /** Scenarios given by name, each a value for each of its cells, in place of the sheet's own. */
+    /** Scenarios by name, each giving its cells' values. */
     scenarios?: Record<string, Record<string, SpreadsheetCellValue>>;
   }[];
   /** Solves: maximise, minimise or reach a value in `objective` by changing cells, under constraints such as "Model!E1 <= 100". */
@@ -281,7 +285,7 @@ export interface SpreadsheetArgs {
     changing: string[];
     /** Constraints such as `"Model!E1 <= 100"`. */
     constraints?: string[];
-    /** Default true, as in Excel: a changing cell with no lower bound of its own must be 0 or more. */
+    /** Whether a changing cell without a lower bound of its own must be 0 or more. */
     nonNegative?: boolean;
     /** Add each constraint's slack and shadow price and each changing cell's reduced cost (a linear max or min model). */
     sensitivity?: boolean;
@@ -296,9 +300,9 @@ export interface SpreadsheetArgs {
   insights?: boolean | string[];
   /** The workbook's locale and date order (workbookSettings.ts); a field null removes it. */
   settings?: {
-    /** A locale tag, e.g. `"de-DE"`, giving the date order and the number marks; null removes it. */
+    /** A locale tag, e.g. `"de-DE"`; null removes it. */
     locale?: string | null;
-    /** How 03/04/2025 reads: `"DMY"` (3 April) or `"MDY"` (March 4); null removes it. */
+    /** How an ambiguous date such as 03/04/2025 reads: `"DMY"` or `"MDY"`; null removes it. */
     dateOrder?: string | null;
   };
   /** Files to write once the workbook is made or edited: an .xlsx of the whole workbook, or a .csv of one sheet. */
@@ -317,19 +321,19 @@ export type SimulationDistributionName =
 /** One cell an edit writes: a cell object, a bare value, or null to leave the cell as it is. */
 export type SpreadsheetEditCell =
   | {
-      /** The value or formula; an omitted one keeps the cell's own. An object gives at least one of `v`, `f` and `s`. */
+      /** The value or formula. */
       v?: SpreadsheetCellValue;
-      /** The number format code; an omitted one keeps the cell's own. */
+      /** The number format code. */
       f?: string;
-      /** The style; an omitted one keeps the cell's own, and null removes it. */
+      /** The style, or null for none. */
       s?: unknown;
     }
   | SpreadsheetCellValue
   | null;
 
-/** One change to a saved workbook. A cell without a sheet name is on the first sheet. */
+/** One change to a saved workbook. A cell without a sheet name is on the first sheet. What each op does, in full: [Edit ops](https://github.com/receptron/GUIChatPluginSpreadsheet/blob/main/docs/edit-ops.md). */
 export type SpreadsheetEdit =
-  /** Writes one cell, given at least one of `v`, `f` and `s`; an omitted one keeps the cell's own, and `"s": null` removes the style. */
+  /** Writes one cell. */
   | {
       /** The edit's kind. */
       op: "set";
@@ -339,10 +343,10 @@ export type SpreadsheetEdit =
       v?: SpreadsheetCellValue;
       /** The number format code to write. */
       f?: string;
-      /** The style to write, as a cell's `s`; null removes it. */
+      /** The style to write, or null for none. */
       s?: unknown;
     }
-  /** Writes a block whose top-left is `cell`; a null entry leaves its cell as it is. */
+  /** Writes a block of cells whose top-left is `cell`. */
   | {
       /** The edit's kind. */
       op: "setRows";
@@ -351,53 +355,53 @@ export type SpreadsheetEdit =
       /** The block's rows of cells. */
       rows: SpreadsheetEditCell[][];
     }
-  /** Blanks the range's cells: value, format and style. */
+  /** Blanks a range's cells. */
   | {
       /** The edit's kind. */
       op: "clear";
       /** The cells to blank, e.g. `Data!A2:C9`. */
       range: string;
     }
-  /** Excel's Fill Down / Copy and Paste: each cell of `range` gets the `from` cell, or the `from` block repeated, a formula's relative references moved. */
+  /** Fills `range` from the `from` cell or block, as Excel's Fill Down does. */
   | {
       /** The edit's kind. */
       op: "fill";
       /** The cell or block to copy. */
       from: string;
-      /** The cells to fill, a whole number of `from` blocks. */
+      /** The cells to fill. */
       range: string;
     }
-  /** Each formula of `range`, and each cell an answer spills into, replaced by the value it calculates to (Paste Special > Values). */
+  /** Replaces the formulas in `range` by their values, as Paste Special > Values does. */
   | {
       /** The edit's kind. */
       op: "pasteValues";
       /** The cells to replace by their values. */
       range: string;
     }
-  /** The cells of `range` cut and pasted with their top-left at the cell `to`, references to them following (Cut and Paste). */
+  /** Moves the cells of `range` to `to`, as Cut and Paste does. */
   | {
       /** The edit's kind. */
       op: "move";
       /** The cells to move. */
       range: string;
-      /** Where the block's top-left lands: one cell, or a range the block's size. */
+      /** Where the block's top-left lands. */
       to: string;
     }
-  /** Rows of `range` reordered by each level of `by` in turn; a column letter of the range, ascending unless `descending`. */
+  /** Sorts the rows of `range` by the levels of `by`. */
   | {
       /** The edit's kind. */
       op: "sort";
-      /** The rows to sort, the header row left out. */
+      /** The rows to sort. */
       range: string;
       /** The sort levels, in order. */
       by: {
         /** A column letter of `range`. */
         column: string;
-        /** Reverse this level's order. */
+        /** Sort this level in reverse. */
         descending?: boolean;
       }[];
     }
-  /** Writes rows from column A, below the last row holding a value. */
+  /** Appends rows to a sheet. */
   | {
       /** The edit's kind. */
       op: "appendRows";
@@ -412,10 +416,10 @@ export type SpreadsheetEdit =
       op: "addSheet";
       /** The new sheet's name. */
       name: string;
-      /** Its rows from A1. */
+      /** Its rows. */
       rows?: SpreadsheetEditCell[][];
     }
-  /** Renames a sheet and rewrites the references to it in formulas (not text that names it, such as `INDIRECT`'s). */
+  /** Renames a sheet. */
   | {
       /** The edit's kind. */
       op: "renameSheet";
@@ -424,56 +428,56 @@ export type SpreadsheetEdit =
       /** Its new name. */
       name: string;
     }
-  /** Deletes a sheet: a reference to it becomes `#REF!`, and a 3-D reference spanning it loses it. */
+  /** Deletes a sheet. */
   | {
       /** The edit's kind. */
       op: "deleteSheet";
       /** The sheet to delete. */
       sheet: string;
     }
-  /** The sheet's objects, each as a sheet of a new workbook gives it: a field given replaces the saved one, null removes it. */
+  /** Changes a saved sheet's objects: its conditional formats, filter views, tables and the rest. */
   | ({
       /** The edit's kind. */
       op: "setSheet";
       /** The sheet to change. */
       sheet: string;
     } & Partial<Record<SheetObjectField, unknown>>)
-  /** Rows or columns as Excel selects them: `Data!5:7`, `B:C`, `Data!4`; every formula on every sheet follows. */
+  /** Inserts or deletes rows or columns, written as Excel selects them (`Data!5:7`, `Data!B:C`). */
   | {
       /** The edit's kind. */
       op: "insertRows" | "deleteRows" | "insertColumns" | "deleteColumns";
       /** The rows or columns. */
       range: string;
     }
-  /** Excel's Group: each row (`Model!5:20`) or column (`Model!B:D`) of range one outline level deeper. */
+  /** Groups rows or columns one outline level deeper, as Excel's Group does. */
   | {
       /** The edit's kind. */
       op: "groupRows" | "groupColumns";
       /** The rows or columns to group. */
       range: string;
     }
-  /** Find and replace in `range`, on `sheet`, or on every sheet (Google Sheets' FindReplaceRequest). */
+  /** Finds and replaces text, as Find and Replace does. */
   | {
       /** The edit's kind. */
       op: "replace";
       /** The text, or with `searchByRegex` the pattern, to find. */
       find: string;
-      /** What replaces each match. A change that would turn a constant into a formula, a formula into a constant, or a readable formula into one Excel cannot read is not made. */
+      /** What replaces each match. */
       replacement: string;
-      /** Where to search; every sheet when neither `range` nor `sheet` is given. */
+      /** The cells to search. */
       range?: string;
       /** The sheet to search, in place of `range`. */
       sheet?: string;
-      /** Match case; any case by default. */
+      /** Match case. */
       matchCase?: boolean;
-      /** Match the whole cell; anywhere in the cell by default. */
+      /** Match the whole cell. */
       matchEntireCell?: boolean;
       /** Read `find` as a regular expression. */
       searchByRegex?: boolean;
-      /** Search formulas' text too. */
+      /** Search formulas too. */
       includeFormulas?: boolean;
     }
-  /** A copy of `sheet` named `name`, right after it, its formulas naming the sheet naming the copy. */
+  /** Copies a sheet. */
   | {
       /** The edit's kind. */
       op: "duplicateSheet";
@@ -482,7 +486,7 @@ export type SpreadsheetEdit =
       /** The copy's name. */
       name: string;
     }
-  /** `sheet` moved to tab position `index`, counting from 0. */
+  /** Moves a sheet to another tab position. */
   | {
       /** The edit's kind. */
       op: "moveSheet";
@@ -491,25 +495,25 @@ export type SpreadsheetEdit =
       /** Its new tab position, from 0. */
       index: number;
     }
-  /** Rows of `range` repeating an earlier row's values in `columns` (all of the range's when left out) removed. */
+  /** Removes rows that repeat an earlier row's values. */
   | {
       /** The edit's kind. */
       op: "removeDuplicates";
-      /** The rows to check, the header row left out. */
+      /** The rows to check. */
       range: string;
       /** The column letters compared, such as `["A", "C"]`. */
       columns?: string[];
     }
-  /** Text to Columns on one column: each text cell split at `delimiter` ("," when left out), its parts written rightwards. */
+  /** Splits one column's text into the columns to its right, as Text to Columns does. */
   | {
       /** The edit's kind. */
       op: "splitColumn";
       /** The column of cells to split. */
       range: string;
-      /** Where to split; `","` by default. */
+      /** Where to split. */
       delimiter?: string;
     }
-  /** Each text cell of `range` with whitespace gone from its ends and inner runs made one space. */
+  /** Trims extra whitespace from text cells. */
   | {
       /** The edit's kind. */
       op: "trimWhitespace";
@@ -524,7 +528,7 @@ export type SpreadsheetEditArgs = Omit<SpreadsheetArgs, "sheets" | "xlsx"> & {
   path: string;
   /** The changes, applied in order. */
   edits: SpreadsheetEdit[];
-  /** The version a reply named; the edits are refused when the file has changed since. */
+  /** The version a reply named, checked before the edits are written. */
   baseVersion?: string;
 };
 
@@ -544,7 +548,7 @@ export type SpreadsheetDispatchArgs =
       path: string;
       /** The workbook to write. */
       sheets: SpreadsheetSheet[];
-      /** The version the View last read; the save is refused when the file has changed since. */
+      /** The version the View last read, checked before the save. */
       baseVersion?: string;
     };
 
@@ -556,6 +560,6 @@ export interface SpreadsheetFileData {
   sheets: SpreadsheetSheet[] | string;
   /** The file's content version, as the answer leaves it. */
   version: string;
-  /** Set when a save was not written because the file had changed since `baseVersion`. */
+  /** Set when a save was refused because the file had changed. */
   conflict?: true;
 }
