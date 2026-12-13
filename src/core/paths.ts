@@ -43,6 +43,7 @@ export const toArtifactsRelative = (filePath: string): string => filePath.slice(
 const CSV_FILE = /\.(?:csv|tsv|txt)$/i;
 const XLSX_FILE = /\.(?:xls[xm]?|ods)$/i;
 const JSON_FILE = /\.(?:json|jsonl|ndjson)$/i;
+const PARQUET_FILE = /\.parquet$/i;
 const EXPORT_FILE = /\.(?:xlsx|ods|csv|json|jsonl|ndjson)$/i;
 
 /** True for a workspace-relative path inside `artifacts/` whose name `extension` matches, with no traversal,
@@ -60,6 +61,9 @@ export const isArtifactsXlsxPath = (value: string): boolean => isArtifactsFileOf
 
 /** A `.json`, `.jsonl` or `.ndjson` file under `artifacts/` a JSON import can read. */
 export const isArtifactsJsonPath = (value: string): boolean => isArtifactsFileOf(value, JSON_FILE);
+
+/** A `.parquet` file under `artifacts/` a Parquet import can read. */
+export const isArtifactsParquetPath = (value: string): boolean => isArtifactsFileOf(value, PARQUET_FILE);
 /** A folder name as a disk that ignores case and Unicode form may read it ("ſpreadsheets" is "spreadsheets" there). */
 const foldedName = (segment: string): string => segment.normalize("NFKC").toUpperCase().toLowerCase();
 

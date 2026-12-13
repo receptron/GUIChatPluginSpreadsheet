@@ -247,6 +247,7 @@ describe("the fields that define a workbook's functions and names", () => {
       "data",
       "csv",
       "json",
+      "parquet",
       "conditionalFormats",
       "filterViews",
       "activeFilterView",

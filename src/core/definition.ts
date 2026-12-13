@@ -23,6 +23,7 @@ import { ITERATIVE_CALCULATION_SCHEMA } from "./iterationSchema";
 import { DATA_TABLES_SCHEMA } from "./dataTableSchema";
 import { SCENARIOS_SCHEMA } from "./scenarioSchema";
 import { JSON_SHEET_SCHEMA } from "./jsonSchema";
+import { PARQUET_SHEET_SCHEMA } from "./parquetToolSchema";
 import { EXPORT_SCHEMA } from "./exportSchema";
 
 export const TOOL_NAME = "presentSpreadsheet";
@@ -103,7 +104,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
       sheets: {
         type: "array",
         description:
-          "Sheets to render as spreadsheet tabs. Each sheet includes a name and either a 2D array of cells (rows x columns) in data, csv to load its cells from a CSV or TSV file, or json to load them from JSON or JSON Lines records. May be left out when xlsx opens a workbook. This is for a new workbook: to change a workbook already saved, give path and edits instead.",
+          "Sheets to render as spreadsheet tabs. Each sheet includes a name and either a 2D array of cells (rows x columns) in data, csv to load its cells from a CSV or TSV file, json to load them from JSON or JSON Lines records, or parquet to load them from a Parquet file. May be left out when xlsx opens a workbook. This is for a new workbook: to change a workbook already saved, give path and edits instead.",
         items: {
           type: "object",
           properties: {
@@ -218,6 +219,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
               },
             },
             json: JSON_SHEET_SCHEMA,
+            parquet: PARQUET_SHEET_SCHEMA,
             conditionalFormats: CONDITIONAL_FORMATS_SCHEMA,
             filterViews: FILTER_VIEWS_SCHEMA,
             activeFilterView: ACTIVE_FILTER_VIEW_SCHEMA,
