@@ -4,7 +4,6 @@ import * as XLSX from "xlsx";
 import "agentcalc/internal/functions/index";
 import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { workbookForExcel, xlsxBytes } from "../../src/vue/excelDownload.js";
-import { rewrittenPackage } from "../../src/vue/xlsxPackage.js";
 import { columnInfos, paneXml, rowInfos, withFrozenPane } from "../../src/vue/xlsxSheetLayout.js";
 import { excelColumnWidth, excelRowPoints } from "../../src/core/excelUnits.js";
 import { readSheetLayout } from "../../src/core/sheetLayout.js";
@@ -12,20 +11,12 @@ import { workbookImport } from "../../src/core/xlsxWorkbook.js";
 import { readBook } from "../core/xlsxBooks.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { seededRandom } from "../core/seededRandom.js";
+import { sheetXmlOf } from "./xlsxSheetXml.js";
 
 const OPTIONS = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false };
 // Excel's pixels from a stored width and points, as Excel draws them at 100%.
 const DIGIT_WIDTH_PX = 7;
 const PX_PER_POINT = 4 / 3;
-
-const sheetXml = (bytes: Uint8Array, index = 1): string => {
-  const found: string[] = [];
-  rewrittenPackage(bytes, (read) => {
-    found.push(read(`xl/worksheets/sheet${index}.xml`) ?? "");
-    return new Map();
-  });
-  return found[0] ?? "";
-};
 
 describe("paneXml and withFrozenPane", () => {
   it("writes the split, the first cell that scrolls and the pane that does, as Excel writes a frozen pane", () => {
@@ -169,10 +160,10 @@ describe("the download's layout, read back", () => {
 
   it("writes the frozen pane only on the sheet that freezes one", () => {
     assert.match(
-      sheetXml(bytes, 1),
+      sheetXmlOf(bytes, 1),
       /<sheetView workbookViewId="0"><pane xSplit="1" ySplit="1" topLeftCell="B2" activePane="bottomRight" state="frozen"\/><\/sheetView>/,
     );
-    assert.doesNotMatch(sheetXml(bytes, 2), /<pane/);
+    assert.doesNotMatch(sheetXmlOf(bytes, 2), /<pane/);
   });
 
   it("writes the totals as calculated over the rows shown", () => {

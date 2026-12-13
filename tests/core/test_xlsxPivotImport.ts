@@ -32,6 +32,8 @@ const FIELDS = (yearItems: string) =>
   `<pivotFields count="4"><pivotField axis="axisRow"><items count="3"><item x="0"/><item x="1"/><item t="default"/></items></pivotField><pivotField axis="axisPage">${yearItems}</pivotField><pivotField dataField="1"/><pivotField/></pivotFields>`;
 const ROWS = '<rowFields count="1"><field x="0"/></rowFields>';
 
+const repeated = (tag: string, count: number): string => tag.repeat(count);
+
 describe("pivotCacheOf and pivotTablePartOf", () => {
   it("read a cache's source, fields and shared items, and a table's fields", () => {
     assert.deepEqual(CACHE.fields[0], { name: "Region", items: ["E", "W <x>", null], calculated: false, grouped: false });
@@ -72,7 +74,6 @@ describe("pivotCacheOf and pivotTablePartOf", () => {
   });
 
   it("cap a table's fields, each axis and each field's items, reading the first list of each", () => {
-    const repeated = (tag: string, count: number): string => tag.repeat(count);
     const table = tableOf(
       [
         `<pivotFields>${repeated(`<pivotField><items>${repeated('<item x="0"/>', MAX_PIVOT_ITEMS + 2)}</items></pivotField>`, 1)}${repeated("<pivotField/>", MAX_PIVOT_FIELDS + 1)}</pivotFields>`,
@@ -263,11 +264,12 @@ describe("withImportedPivots source sheet", () => {
   });
 });
 
+const relationship = (n: number): string =>
+  `<Relationship Id="rId${n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/pivotTable" Target="../pivotTables/pivotTable${n}.xml"/>`;
+
 describe("withImportedPivots past the limit", () => {
   it("reads no pivot part past a sheet's limit, and names each by its part", () => {
     const count = MAX_XLSX_PIVOTS + 2;
-    const relationship = (n: number): string =>
-      `<Relationship Id="rId${n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/pivotTable" Target="../pivotTables/pivotTable${n}.xml"/>`;
     const parts: Record<string, string> = {
       "xl/workbook.xml": '<workbook><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>',
       "xl/_rels/workbook.xml.rels":

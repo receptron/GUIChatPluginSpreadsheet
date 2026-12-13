@@ -112,13 +112,16 @@ describe("ruleRanges", () => {
   });
 });
 
+const custom = (sqref: string, formula: string): string =>
+  validations(`<dataValidation showErrorMessage="1" type="custom" sqref="${sqref}"><formula1>${formula}</formula1></dataValidation>`);
+const expression = (sqref: string, formula: string): string =>
+  formats(sqref, `<cfRule type="expression" dxfId="0" priority="1"><formula>${formula}</formula></cfRule>`);
+
+const place = (formula: string) => (ranges: readonly { offset: { rows: number; cols: number } }[]) =>
+  ranges.map(({ offset }) => (formula.includes("$") ? formula : offset));
+
 // Ground truth: LibreOffice 25.8 opening an .xlsx with these sqrefs (converted to .ods, read from its base-cell-address).
 describe("the cell a multi-range rule's formulas are stored for", () => {
-  const custom = (sqref: string, formula: string): string =>
-    validations(`<dataValidation showErrorMessage="1" type="custom" sqref="${sqref}"><formula1>${formula}</formula1></dataValidation>`);
-  const expression = (sqref: string, formula: string): string =>
-    formats(sqref, `<cfRule type="expression" dxfId="0" priority="1"><formula>${formula}</formula></cfRule>`);
-
   it("is the top-left of the box around every range, whichever range is listed first", () => {
     assert.deepEqual(ruleRanges("H5 F2:F3"), [
       { range: "H5", offset: { rows: 3, cols: 2 } },
@@ -142,8 +145,6 @@ describe("the cell a multi-range rule's formulas are stored for", () => {
   });
 
   it("leaves a rule out when its ranges share no top-left cell and its formulas move, and keeps one whose formulas do not", () => {
-    const place = (formula: string) => (ranges: readonly { offset: { rows: number; cols: number } }[]) =>
-      ranges.map(({ offset }) => (formula.includes("$") ? formula : offset));
     assert.equal(originsAgree("D2 B5", place("A1")), false);
     assert.equal(originsAgree("D2 B5", place("$A$1")), true);
     assert.equal(originsAgree("H5 F2:F3", place("A1")), true);
