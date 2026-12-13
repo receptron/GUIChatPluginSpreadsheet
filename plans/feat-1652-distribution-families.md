@@ -50,3 +50,22 @@ scipy 1.18.1. The issue is large, so it lands in two PRs by family group:
 - Tests: closed forms at 1e-12 of scipy's value; closed-form and root-solved fits likewise; the logistic
   and Cauchy fits pinned on loglik (ours at least scipy's, within a tolerance), parameters to a stated
   tolerance, as round 7 pinned fits.
+
+## Second PR: the families with shapes
+
+- A family takes any number of shapes (`StandardFamily.shapes`, checked by `validShapes`); DIST and the
+  spill read them positionally and by name.
+- t, triang, pareto, genpareto and genextreme are written as scipy's `_logpdf`/`_cdf`/`_sf`/`_ppf`
+  (genpareto through scipy.special's Box-Cox helpers, `box-cox-math.ts`). genextreme keeps scipy's
+  sign, c = −ξ, and the README says so.
+- truncnorm works in logs as scipy does (`log_ndtr`, `ndtri_exp` in `log-normal-tail-math.ts`). Its
+  quantile inverts from whichever end the answer lies nearer, not on a's sign as scipy does: scipy's split
+  loses digits for q near 1 when a < 0 < b. Its cdf, sf and ppf are pinned against mpmath's exact values.
+- Fits: pareto with loc held is scipy's closed form. The others have no closed form; scipy runs its
+  generic simplex from one start and often stops short of the highest peak. DIST.FIT runs MINIMIZE's
+  restarted simplex from several starts and keeps the highest converged peak, so it is pinned on a
+  loglik never below scipy's, and on scipy's parameters where both reach the same peak.
+- truncnorm's a and b sit at the sample's ends (that maximises the likelihood for any loc and scale);
+  triang is searched with its ends as squared gaps beyond the sample, so an end can reach a value.
+- No maximum, #NUM!: genpareto c < −1 or genextreme c > 1 (the density at one value is unbounded), and a
+  climb that never converges (truncnorm whose likelihood keeps rising toward the exponential limit).
