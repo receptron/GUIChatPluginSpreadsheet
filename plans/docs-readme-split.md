@@ -26,9 +26,9 @@ Development, Test Prompts, License, Related.
 - `tests/engine/test_documentedFunctions.ts` reads the "Supported Functions" section: its path moves to
   `docs/functions.md`.
 - Comments that say the suite reads README (`.github/workflows/pull_request.yaml`,
-  `.github/actions/changed-scope/action.yml`) and comments pointing at README sections that move
-  (`src/vue/functionCatalog.ts`, `tests/engine/test_covMatrixReference.ts`, `test_tableProfileReference.ts`,
-  `test_groupBy.ts`, `tests/tools/generate_table_profile_reference.py`) name the new page.
+  `.github/actions/changed-scope/action.yml`) and the one naming README as the function list
+  (`src/vue/functionCatalog.ts`) name the new page. Test comments saying "as the README says" refer to the
+  documentation as a whole and are left, so the change touches no more test files than it must.
 - CI's ubuntu test job runs on docs-only changes too, so a change to `docs/functions.md` is still tested.
 
 ## Proof that nothing is lost
@@ -42,3 +42,11 @@ A script compares the old README with the new README and `docs/` pages:
 - every backticked function name survives. The script prints the counts.
 
 A second script checks every relative link and anchor in README and `docs/`.
+
+## Corrections found while checking examples
+
+- STL and MSTL said "a blank or text point is `#VALUE!`", but they read the series through the shared `seriesArg`, which
+  takes text that is a number as that number. The wording (page and `stl.ts` header) now says so, and
+  `test_stlRules.ts` pins it, typed as text and as a formula's text answer.
+- Package Exports lacked the `./core` entry `package.json` publishes; it is added as a row.
+- The SheetJS note now says the build bundles SheetJS, so a host installs nothing for it.
