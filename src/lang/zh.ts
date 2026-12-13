@@ -4,6 +4,8 @@ const zh: Messages = {
   untitled: "电子表格",
   sheetCount: (count) => `${count} 个工作表`,
   excel: "Excel",
+  ods: "ODS",
+  odsTitle: "将工作簿下载为 OpenDocument（.ods），供 LibreOffice 使用。",
   csv: "CSV",
   csvTitle: "将此工作表下载为 CSV（值）。Shift+点击：下载公式而非值。",
   valuePlaceholder: "值",

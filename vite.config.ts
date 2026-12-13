@@ -23,7 +23,9 @@ export default defineConfig({
       // runtime by injection Symbol, and a bundled copy has a different one.
       // agentcalc stays a dependency the host resolves, so the engine entries and core share one
       // function registry with any other user of agentcalc in the host.
-      external: ["vue", /^gui-chat-protocol(\/.*)?$/, /^agentcalc(\/.*)?$/],
+      // hyparquet stays a dependency the host resolves too: only the Parquet import loads it, by dynamic import, so a
+      // host's bundler puts it in a chunk of its own that no other path fetches.
+      external: ["vue", /^gui-chat-protocol(\/.*)?$/, /^agentcalc(\/.*)?$/, "hyparquet"],
       output: {
         exports: "named",
         globals: {

@@ -4,6 +4,8 @@ const ja: Messages = {
   untitled: "スプレッドシート",
   sheetCount: (count) => `${count} シート`,
   excel: "Excel",
+  ods: "ODS",
+  odsTitle: "ブックを LibreOffice 向けに OpenDocument（.ods）でダウンロード。",
   csv: "CSV",
   csvTitle: "このシートを CSV でダウンロード（値）。Shift+クリックで値の代わりに数式。",
   valuePlaceholder: "値",

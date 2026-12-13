@@ -3,12 +3,14 @@
 // cell last either way). Each row's cells move whole, a formula copied as Excel writes it after a sort (its relative
 // references move with the row, `$` parts stay), and the notes on them go along. Rows are 0-based. Pure.
 
-import { sortTableBy } from "agentcalc/internal/functions/array-functions-math";
+import { sortTableBy, type ByArray } from "agentcalc/internal/functions/array-functions-math";
 import { isSpreadsheetErrorValue } from "agentcalc/internal/spreadsheet-errors";
 import type { CellValue } from "agentcalc/internal/types";
 import { copiedCell, effectiveWrites, type CellWrite } from "../vue/cellBlocks";
 import { readNoteCell } from "./cellNotes";
 import type { CellBlock } from "./cellBlocks";
+import type { CellStyle } from "./cellStyle";
+import { colourRank, orderRank, type SortRank } from "./sortRank";
 import type { StorableCell } from "./types";
 
 /** Excel's Sort dialog takes at most this many levels. */
@@ -17,16 +19,20 @@ export const SORT_KEYS_LIMIT = 64;
 const ASCENDING = 1;
 const DESCENDING = -1;
 
-/** One sort level: a column of the sheet (0-based) and its direction. */
+/** One sort level: a column of the sheet (0-based), its direction, and a custom order or colour it ranks by
+ *  before (an order) or instead of (a colour) the values (sortRank.ts). */
 export interface SortKey {
   column: number;
   descending: boolean;
+  rank?: SortRank;
 }
 
-/** The range's rows read for sorting: a key cell's calculated value, and whether it is blank (nothing stored). */
+/** The range's rows read for sorting: a key cell's calculated value, whether it is blank (nothing stored), and
+ *  its own style. */
 export interface SortReading {
   valueAt: (row: number, col: number) => unknown;
   blankAt: (row: number, col: number) => boolean;
+  styleAt: (row: number, col: number) => CellStyle | null;
 }
 
 /** A calculated value as the engine compares it; nothing calculated is an empty text. */
@@ -37,14 +43,25 @@ const keyValue = (value: unknown): CellValue => {
 
 const rowsOf = (range: CellBlock): number[] => Array.from({ length: range.bottom - range.top + 1 }, (_, offset) => range.top + offset);
 
+/** The SORTBY levels one key sorts `rows` by: its values; a custom order's rank, blanks last, then its values;
+ *  or only a colour's rank, which reads a blank cell's style like any other. */
+function levelsOf({ column, descending, rank }: SortKey, rows: readonly number[], reading: SortReading): ByArray[] {
+  if (rank !== undefined && !("order" in rank)) {
+    const rankOf = colourRank(rank, descending);
+    return [{ table: rows.map((row) => [rankOf(reading.styleAt(row, column))]), order: ASCENDING }];
+  }
+  const values = rows.map((row) => keyValue(reading.valueAt(row, column)));
+  const blankRows = rows.map((row) => [reading.blankAt(row, column)]);
+  const valueLevel = { table: values.map((value) => [value]), blankRows, order: descending ? DESCENDING : ASCENDING };
+  if (rank === undefined) return [valueLevel];
+  const rankOf = orderRank(rank.order, descending);
+  return [{ table: values.map((value) => [rankOf(value)]), blankRows, order: ASCENDING }, valueLevel];
+}
+
 /** The sheet rows of `range` in their sorted order: position i holds the row that lands at `range.top + i`. */
 export function sortedOrder(range: CellBlock, keys: readonly SortKey[], reading: SortReading): number[] {
   const rows = rowsOf(range);
-  const byArrays = keys.map(({ column, descending }) => ({
-    table: rows.map((row) => [keyValue(reading.valueAt(row, column))]),
-    blankRows: rows.map((row) => [reading.blankAt(row, column)]),
-    order: descending ? DESCENDING : ASCENDING,
-  }));
+  const byArrays = keys.flatMap((key) => levelsOf(key, rows, reading));
   const sorted = sortTableBy(
     rows.map((row) => [row]),
     byArrays,

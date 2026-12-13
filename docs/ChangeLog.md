@@ -2,7 +2,13 @@
 
 ## @gui-chat-plugin/spreadsheet@6.0.0
 
-The calculation engine is now its own package, [agentcalc](https://github.com/receptron/agentcalc), and this plugin depends on it (#1554). Formulas answer as in 5.9.x. Engine work continues in the agentcalc repository, and the function list, the engine guide and the API report now live there.
+The calculation engine is now its own package, [agentcalc](https://github.com/receptron/agentcalc), and this plugin depends on it (#1554). Formulas answer as in 5.9.x, except that binomial, Poisson and incomplete-gamma probabilities can differ in their last digits: agentcalc re-implements them from the papers (Loader 2000, Temme 1979). Engine work continues in the agentcalc repository, and the function list, the engine guide and the API report now live there.
+
+### Added
+
+- **.ods export**: download the workbook as OpenDocument, or write `.ods` files from a call, with formulas, formats, merges and layout (#1748).
+- **Sort by a custom order or by cell colour**, per sort level (#1750).
+- **Parquet import**: a sheet can give `parquet: { file }` in place of `data`, read with hyparquet, which is loaded only when a Parquet file is opened (#1761). See [Import and export](import-export.md#parquet).
 
 ### Migrating from 5.x
 

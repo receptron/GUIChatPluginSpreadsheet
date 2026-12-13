@@ -364,9 +364,9 @@ const layoutXml = (sheetXml: string, layout: SheetLayout | undefined): string =>
 
 const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-/** Hand `bytes` to the browser as a download named `filename`. */
-function saveBytes(bytes: Uint8Array, filename: string): void {
-  const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: XLSX_TYPE }));
+/** Hand `bytes` to the browser as a download named `filename`, of the media type `type`. */
+export function saveBytes(bytes: Uint8Array, filename: string, type = XLSX_TYPE): void {
+  const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type }));
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;

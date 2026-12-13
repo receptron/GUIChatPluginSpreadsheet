@@ -22,6 +22,7 @@ const block = (top: number, left: number, bottom: number, right: number) => ({ t
 const columnReading = (values: readonly unknown[]) => ({
   valueAt: (row: number) => values[row] ?? "",
   blankAt: (row: number) => values[row] === undefined,
+  styleAt: () => null,
 });
 
 const valueOf = (cell: StorableCell | undefined): unknown => (isRecord(cell) ? cell["v"] : cell);
@@ -59,7 +60,7 @@ describe("sortedOrder", () => {
   it("keeps ties in their order and breaks them by the next key", () => {
     const first = [2, 1, 2, 1];
     const second = ["b", "z", "a", "y"];
-    const reading = { valueAt: (row: number, col: number) => (col === 0 ? first[row] : second[row]), blankAt: () => false };
+    const reading = { valueAt: (row: number, col: number) => (col === 0 ? first[row] : second[row]), blankAt: () => false, styleAt: () => null };
     assert.deepEqual(sortedOrder(block(0, 0, 3, 1), [{ column: 0, descending: false }], reading), [1, 3, 0, 2]);
     const both = [
       { column: 0, descending: true },
@@ -70,7 +71,7 @@ describe("sortedOrder", () => {
 
   it("reads sheet rows from the range's top, and a formula's empty text is not blank", () => {
     const values = [undefined, undefined, "", 5];
-    const reading = { valueAt: (row: number) => values[row] ?? "", blankAt: (row: number) => row === 1 };
+    const reading = { valueAt: (row: number) => values[row] ?? "", blankAt: (row: number) => row === 1, styleAt: () => null };
     assert.deepEqual(sortedOrder(block(1, 0, 3, 0), [{ column: 0, descending: false }], reading), [3, 2, 1]);
   });
 });

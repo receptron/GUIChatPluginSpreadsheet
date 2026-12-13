@@ -119,7 +119,8 @@ export interface XlsxSource {
 export interface SpreadsheetArgs {
   title: string;
   /** Optional when `xlsx` opens a workbook; then these are added after its sheets. */
-  sheets?: (SpreadsheetSheet | CsvSheet | JsonSheet)[];
+  /** A sheet gives its cells in data, or loads them from csv, json, or parquet (a .parquet file under `artifacts/`). */
+  sheets?: (SpreadsheetSheet | CsvSheet | JsonSheet | (Omit<CsvSheet, "csv"> & { parquet: { file: string } }))[];
   xlsx?: XlsxSource;
   /** Cells whose value the reply explains: `Summary!B4`, or `B4` on the first sheet. */
   explain?: string[];

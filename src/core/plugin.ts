@@ -60,6 +60,7 @@ import { tableListing, tableListingNote } from "./tableNotes";
 import { openedWorkbook, withOpenedSheets } from "./xlsxImport";
 import { sheetsFromCsv } from "./csvImport";
 import { sheetsFromJson } from "./jsonImport";
+import { sheetsFromParquet } from "./parquetImport";
 import { filterViewNote } from "./filterViewNote";
 import { calculatedShownTexts, calculatedSpills, calculatedValues } from "./shownTexts";
 import { csvFormatOfChange, givenSettingsChange, withSettingsChange } from "./workbookSettingsCall";
@@ -274,7 +275,8 @@ export const executeSpreadsheet = async (context: ToolContext, args: Spreadsheet
   const exports = askedExports(args.export, artifacts);
   const opened = await openedWorkbook(args.xlsx, artifacts);
   const given = withOpenedSheets(opened.sheets, parseSheets(args.sheets));
-  const { sheets: fromJson, note: jsonNote } = await sheetsFromJson(Array.isArray(given) ? given : [], artifacts);
+  const { sheets: fromParquet, note: parquetNote } = await sheetsFromParquet(Array.isArray(given) ? given : [], artifacts);
+  const { sheets: fromJson, note: jsonNote } = await sheetsFromJson(fromParquet, artifacts);
   const { sheets: loaded, note: csvNote } = await sheetsFromCsv(fromJson, artifacts, csvFormatOfChange(settingsChange));
   validateSheets(loaded);
   const { sheets: merged, reports: merges } = withWorkbookMerges(loaded);
@@ -282,7 +284,7 @@ export const executeSpreadsheet = async (context: ToolContext, args: Spreadsheet
   const targets = exportTargets(exports, sheetNamesOf(sheets));
 
   const instructions = "Acknowledge that the spreadsheet has been created and is displayed to the user.";
-  const functionNote = opened.note + jsonNote + csvNote + mergedCellsNote(merges) + settingsNote + (await workbookNotes(sheets, askedOf(args)));
+  const functionNote = opened.note + parquetNote + jsonNote + csvNote + mergedCellsNote(merges) + settingsNote + (await workbookNotes(sheets, askedOf(args)));
   if (!artifacts) {
     return { message: `Created spreadsheet: ${title}${functionNote}`, title, data: { sheets }, instructions };
   }

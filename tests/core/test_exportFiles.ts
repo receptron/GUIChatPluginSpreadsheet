@@ -8,6 +8,7 @@ import * as XLSX from "xlsx";
 import type { FileOps } from "gui-chat-protocol";
 import { pluginCore } from "../../src/core/plugin.js";
 import { workbookFileBytes, workbookForExcel, xlsxBytes } from "../../src/vue/excelDownload.js";
+import { odsFile } from "../../src/vue/odsDownload.js";
 import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { calculatedValues } from "../../src/core/shownTexts.js";
 import { openingFilters } from "../../src/core/filteredEngineSheets.js";
@@ -58,6 +59,17 @@ describe("export on a new workbook", () => {
     assert.match(message, / Wrote artifacts\/out\/clean.csv \(sheet "Clean"\); artifacts\/out\/report.xlsx \(the whole workbook\)\.$/);
     assert.equal([...files.store.keys()].filter((key) => key.startsWith("spreadsheets/")).length, 1);
   });
+  it("writes an .ods as the ODS button's bytes, and says after it what the file could not keep", async () => {
+    const files = bytesFiles();
+    const book: SpreadsheetSheet[] = [...BOOK, { name: "More", data: [[{ v: 1.5, f: "[h]:mm" }, { v: "=Data!B2#" }]] }];
+    const message = await call(files, { sheets: book, export: [{ file: "artifacts/out/report.ods" }] });
+    assert.deepEqual(files.store.get("out/report.ods"), odsFile(book, { ...DOWNLOAD, filters: openingFilters(book) }).bytes);
+    assert.match(
+      message,
+      / Wrote artifacts\/out\/report.ods \(the whole workbook\): LibreOffice has no ANCHORARRAY, so it shows #NAME\? there when it recalculates; 1 number cell shows in General, as ODS has no style here for its format\.$/,
+    );
+  });
+
   it("writes the only sheet for a .csv without a sheet, quoting as RFC 4180 does", async () => {
     const files = bytesFiles();
     await call(files, { sheets: BOOK.slice(0, 1), export: [{ file: "artifacts/a.csv" }] });
@@ -92,7 +104,7 @@ describe("export on a new workbook", () => {
   it("writes nothing on an export it cannot read", async () => {
     const files = bytesFiles();
     const problem = await failure(() => call(files, { sheets: BOOK, export: [{ file: "artifacts/spreadsheets/2026/12/0011223344556677.json" }] }));
-    assert.match(problem, /must be an \.xlsx, \.csv, \.json, \.jsonl or \.ndjson file under artifacts\//);
+    assert.match(problem, /must be an \.xlsx, \.ods, \.csv, \.json, \.jsonl or \.ndjson file under artifacts\//);
     assert.equal(files.store.size, 0);
   });
   it("refuses an export on a host without files.artifacts", async () => {
