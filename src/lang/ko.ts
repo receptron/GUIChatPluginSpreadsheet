@@ -4,6 +4,8 @@ const ko: Messages = {
   untitled: "스프레드시트",
   sheetCount: (count) => `${count}개 시트`,
   excel: "Excel",
+  ods: "ODS",
+  odsTitle: "통합 문서를 LibreOffice용 OpenDocument(.ods)로 다운로드.",
   csv: "CSV",
   csvTitle: "이 시트를 CSV로 다운로드(값). Shift+클릭: 값 대신 수식.",
   valuePlaceholder: "값",
