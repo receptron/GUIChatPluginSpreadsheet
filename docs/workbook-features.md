@@ -160,7 +160,7 @@ A sheet takes optional `tables` and `names` beside `name` and `data`, saved with
 How formulas read them is the engine's, in agentcalc's [Tables and structured references](https://github.com/receptron/agentcalc/blob/main/docs/functions.md#tables-and-structured-references) and [Defined names](https://github.com/receptron/agentcalc/blob/main/docs/functions.md#defined-names). The plugin adds:
 
 - The reply to the tool call lists each table with its range and columns, and each name with what it refers to (a long list up to a cap, then how many more), so an agent writes structured references with the column names the header row really gives.
-- It also lists the tables and names that cannot be used, with why: structured references to such a table, and formulas using such a name, show `#NAME?`. A name that refers to itself is listed too, and formulas using it show `#REF!`.
+- It also lists the tables and names that cannot be used, with why. A table or name refused outright leaves its structured references and formulas showing `#NAME?`; of two with the same name (and, for names, the same scope), the first is kept and used. A name that refers to itself, other than a LAMBDA calling itself, is listed too, and formulas using it show `#REF!`.
 - `explain`, `dependents` and `precedents` follow a formula through its names.
 - Download to Excel writes tables as Excel tables and names to the Name Manager, and opening an .xlsx file reads them back (see [Import and export](import-export.md)).
 
