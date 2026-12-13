@@ -20,6 +20,7 @@ const VALUE_EXPORTS = [
   "SPREADSHEET_ERRORS",
   "calculateSheet",
   "calculateWorkbook",
+  "describeFunction",
   "errorCodeOf",
   "formatNumber",
   "indexToColumn",
