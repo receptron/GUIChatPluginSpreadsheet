@@ -62,7 +62,7 @@ describe("generated: a bounded cell adds up to its row's height", () => {
       const room = cellRoomPx(height, lines);
       const message = `seed ${seed}: ${height}px ${JSON.stringify(border)}`;
       assert.ok(room >= 0, message);
-      if (room > 0 || lines + 2 * paddingPx <= height) assert.ok(lines + 2 * paddingPx + room <= height, message);
+      if (lines <= height) assert.ok(lines + 2 * paddingPx + room <= height, message);
     });
   });
 });
@@ -116,8 +116,13 @@ const attribute = (random: Random, allowed: readonly string[]): string => {
   const name = pick(random, NAMES);
   return random() < 0.2 ? ` ${name}` : ` ${name}="${text(random, allowed).replaceAll('"', "")}"`;
 };
-const cellHtml = (random: Random, allowed: readonly string[]): string =>
-  `<td${Array.from({ length: Math.floor(random() * 4) }, () => attribute(random, allowed)).join("")}>${text(random, PIECES)}</td>`;
+/** A generated cell as its whole, its attributes and its content: what CELL must capture. */
+const cellParts = (random: Random, allowed: readonly string[]): string[] => {
+  const attributes = Array.from({ length: Math.floor(random() * 4) }, () => attribute(random, allowed)).join("");
+  const content = text(random, PIECES);
+  return [`<td${attributes}>${content}</td>`, attributes, content];
+};
+const cellHtml = (random: Random, allowed: readonly string[]): string => cellParts(random, allowed)[0] ?? "";
 const matches = (pattern: RegExp, html: string): string[][] => [...html.matchAll(pattern)].map((match) => [...match]);
 
 describe("generated: a cell is read whole", () => {
@@ -128,12 +133,9 @@ describe("generated: a cell is read whole", () => {
     Array.from({ length: 1000 }).forEach(() => {
       const plainRow = Array.from({ length: 1 + Math.floor(random() * 3) }, () => cellHtml(random, noBracket)).join("");
       assert.deepEqual(matches(CELL, plainRow), matches(PLAIN_CELL, plainRow), `seed ${seed}: ${plainRow}`);
-      const cells = Array.from({ length: 1 + Math.floor(random() * 3) }, () => cellHtml(random, PIECES));
-      assert.deepEqual(
-        matches(CELL, cells.join("")).map(([whole]) => whole),
-        cells,
-        `seed ${seed}: ${cells.join("")}`,
-      );
+      const cells = Array.from({ length: 1 + Math.floor(random() * 3) }, () => cellParts(random, PIECES));
+      const row = cells.map(([whole]) => whole).join("");
+      assert.deepEqual(matches(CELL, row), cells, `seed ${seed}: ${row}`);
     });
   });
 });

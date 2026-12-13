@@ -21,6 +21,8 @@ A row with a stored height (`rows[].height`) is drawn at that height, whatever i
 - `cellStyleCss` writes `--ss-cell-border-y` on a cell that sets a top or bottom line (border widths now come from `BORDER_WIDTH_PX` in rowBound.ts, so the drawn width and the counted width cannot drift).
 - `viewClasses.ts` bounds the block with `max-height: max(0px, row-room + 1px - cell-border-y)` (the CSS form of `cellRoomPx`) and `overflow:hidden`, keeps the ellipsis of a resized table, and gives cells in a stored row physical top and bottom padding, so vertical text takes the row's padding rather than its inline padding.
 
+- Turned text (an angle drawn by `transform`, turnedCells.ts) is drawn past its layout box, so its block does not clip (the cell's own `overflow:hidden` cuts it at the cell), and the block passes the cell's text decoration on to the turned inline block, which inherits its lines from its parent.
+
 Left as they were, on purpose:
 
 - a cell merged down over rows (`rowspan` > 1): its room is the rows' together, and not every one of them need have a height;

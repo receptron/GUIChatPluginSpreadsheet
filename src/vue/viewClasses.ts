@@ -39,6 +39,9 @@ export const TABLE_CLASSES = [
   // The padding above and below is set by side, since a cell's padding is by writing mode and vertical text would take the sides' padding.
   "[&_tr.ss-set-row>td:not([data-sparkline])]:pt-[var(--ss-row-pad,6px)] [&_tr.ss-set-row>td:not([data-sparkline])]:pb-[var(--ss-row-pad,6px)]",
   "[&_.ss-row-bound]:max-h-[max(0px,calc(var(--ss-row-room)_+_1px_-_var(--ss-cell-border-y,1px)))] [&_.ss-row-bound]:overflow-hidden [&_table.ss-fixed_.ss-row-bound]:text-ellipsis",
+  // Turned text (turnedCells.ts) is drawn past its layout box, so its block lets it show to the cell's edge, which cuts it;
+  // the turned block takes its lines from its parent, so the block passes on the cell's.
+  "[&_.ss-row-bound:has(>.ss-turned)]:overflow-visible [&_.ss-row-bound:has(>.ss-turned)]:[text-decoration:inherit]",
   "[&_td.ss-num]:text-right [&_td.ss-num]:tabular-nums",
   // A SPARKLINE chart (sparklineSvg.ts) fills its cell; its default colours follow the theme.
   // Its writing mode stays across, whatever rotation its cell's style gives the text (cellStyleCss.ts).
