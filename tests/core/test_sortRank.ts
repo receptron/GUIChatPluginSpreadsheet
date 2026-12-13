@@ -14,6 +14,7 @@ import { compareCellValues } from "../../src/engine/textComparison.ts";
 import { NA_ERROR } from "../../src/engine/spreadsheet-errors.ts";
 import { isRecord } from "../../src/engine/guards.ts";
 import type { CellValue } from "../../src/engine/types.ts";
+import type { CellStyle } from "../../src/core/cellStyle.ts";
 import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.ts";
 import { forTrials, pick, type Random } from "../engine/seededRandom.ts";
 
@@ -44,12 +45,14 @@ describe("orderRank", () => {
 describe("colourRank", () => {
   it("puts a cell whose own fill is the colour first, whichever way the colour is written, and the rest after", () => {
     const rank = colourRank({ fill: "yellow" }, false);
-    assert.deepEqual([{ fill: "#ffff00" }, { fill: "yellow" }, { fill: "#ff0000" }, { color: "#ffff00" }, {}, null].map(rank), [0, 0, 1, 1, 1, 1]);
+    const styles: (CellStyle | null)[] = [{ fill: "#ffff00" }, { fill: "yellow" }, { fill: "#ff0000" }, { color: "#ffff00" }, {}, null];
+    assert.deepEqual(styles.map(rank), [0, 0, 1, 1, 1, 1]);
   });
 
   it("puts them last when descending, and reads the text colour for a color level", () => {
     const rank = colourRank({ color: "#ff0000" }, true);
-    assert.deepEqual([{ color: "red" }, { fill: "#ff0000" }, null].map(rank), [1, 0, 0]);
+    const styles: (CellStyle | null)[] = [{ color: "red" }, { fill: "#ff0000" }, null];
+    assert.deepEqual(styles.map(rank), [1, 0, 0]);
   });
 
   it("matches no cell without a colour, not even to black or white", () => {
