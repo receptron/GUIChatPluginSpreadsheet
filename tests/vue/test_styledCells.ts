@@ -8,6 +8,9 @@ import { cellStyles, drawsFormatColours, withCellStyles } from "../../src/vue/st
 import { withErrorMarks } from "../../src/vue/errorCells.js";
 import { TABLE_ID, withHeadings } from "../../src/vue/sheetHeadings.js";
 import { withStyleOf } from "../../src/vue/editorFields.js";
+import type { Icon } from "../../src/core/iconSets.js";
+
+const ICON: Icon = { shape: "circle", colour: "green" };
 
 describe("cellStyleCss", () => {
   it("draws nothing for no style and no format colour", () => {
@@ -36,6 +39,17 @@ describe("cellStyleCss", () => {
     assert.equal(cellStyleCss({ indent: 2 }, null), "padding-left:calc(0.75rem + 2 * 1ch)");
     assert.equal(cellStyleCss({ indent: 1, align: "right" }, null), "text-align:right;padding-right:calc(0.75rem + 1 * 1ch)");
     assert.equal(cellStyleCss({ align: "justify" }, null), "text-align:justify;white-space:normal;overflow-wrap:anywhere");
+  });
+
+  it("indents past an icon's room on the left, and from the cell's padding on the right", () => {
+    const icon = { icon: ICON, showValue: true };
+    const left = cellStyleCss({ indent: 2 }, null, undefined, icon).split(";");
+    assert.equal(left.filter((declaration) => declaration.startsWith("padding-left:")).at(-1), "padding-left:calc(19px + 2 * 1ch)");
+    const right = cellStyleCss({ indent: 1, align: "right" }, null, undefined, icon).split(";");
+    assert.deepEqual(
+      right.filter((declaration) => declaration.startsWith("padding-")),
+      ["padding-left:19px", "padding-right:calc(0.75rem + 1 * 1ch)"],
+    );
   });
 
   it("draws stacked text and quarter turns as a writing mode, and leaves other angles to the turned text", () => {
