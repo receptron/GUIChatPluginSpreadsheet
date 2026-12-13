@@ -1,0 +1,32 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "name": "@gui-chat-plugin/spreadsheet",
+  "entryPoints": ["src/core/index.ts", "src/vue/index.ts"],
+  "tsconfig": "tsconfig.docs.json",
+  "out": "api-docs",
+  "readme": "README.md",
+  "excludePrivate": true,
+  "excludeInternal": true,
+  "treatWarningsAsErrors": true,
+  "intentionallyNotExported": ["SHEET_OBJECT_FIELDS"],
+  "validation": {
+    "notExported": true,
+    "notDocumented": true,
+    "invalidLink": true,
+    "rewrittenLink": true,
+    "unusedMergeModuleWith": true
+  },
+  "externalSymbolLinkMappings": {
+    "agentcalc": {
+      "CustomFunctionSpec": "https://receptron.github.io/agentcalc/interfaces/agentcalc_custom-functions.CustomFunctionSpec.html",
+      "DefinedNameSpec": "https://receptron.github.io/agentcalc/interfaces/agentcalc.DefinedNameSpec.html",
+      "TableSpec": "https://receptron.github.io/agentcalc/interfaces/agentcalc.TableSpec.html",
+      "*": "https://receptron.github.io/agentcalc/"
+    }
+  },
+  "navigationLinks": {
+    "GitHub": "https://github.com/receptron/GUIChatPluginSpreadsheet",
+    "npm": "https://www.npmjs.com/package/@gui-chat-plugin/spreadsheet",
+    "Engine (agentcalc)": "https://receptron.github.io/agentcalc/"
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["src/**/*.ts", "typedoc/vue-shim.d.ts"],
+  "exclude": ["node_modules", "dist", "demo"]
+}
