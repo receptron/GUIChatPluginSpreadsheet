@@ -175,6 +175,12 @@ describe("fittingRuns", () => {
     assert.ok(withStruckText(tableOf([[struck.v]]), cellStrikes([[struck]])).includes('<span class="ss-struck"'));
   });
 
+  it("draws a cell plain whose runs split a character, which no two spans draw whole", () => {
+    const split = { v: "\ud83d\ude00", runs: [{ t: "\ud83d", s: { bold: true } }, { t: "\ude00" }] };
+    assert.equal(cellRuns([[split]]).size, 0);
+    assert.equal(withRunText(tableOf([[split.v]]), cellRuns([[split]])), tableOf([[split.v]]));
+  });
+
   it("gives none for a sheet without runs or a table without their cells", () => {
     const none = new Map();
     assert.equal(fittingRuns(tableOf([["x"]]), none), none);

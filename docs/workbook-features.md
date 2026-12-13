@@ -60,7 +60,7 @@ A text cell can hold runs of differently styled text, as Excel's and Google Shee
 
 - `v` keeps the whole text, so formulas, search, sorting and CSV read it as plain text, as in Excel.
 - A run's parts are laid over the cell's style `s`, as Google Sheets' text format runs are: a part the run leaves out is the cell's, and `"bold": false` or `"underline": "none"` takes the cell's off for that run. A run without `s` is in the cell's own font.
-- The runs are drawn only while their texts join to the cell's text: `v` itself, or, for a text that would read as a number, date or formula, the `="…"` formula it is kept as. A conditional format's colour, bold and italic, and a number format's colour (`[Blue]@`), draw over every run, as they draw over the cell's own style. Typing over the cell on the card replaces its runs with the plain text typed, as in Excel; runs that no longer join to the text are not drawn, and the reply names them.
+- The runs are drawn only while their texts join to the cell's text: `v` itself, or, for a text that would read as a number, date or formula, the `="…"` formula it is kept as. A conditional format's colour, bold and italic, and a number format's colour (`[Blue]@`), draw over every run, as they draw over the cell's own style. Runs that split one character (the halves of an emoji) are drawn as the plain text. Typing over the cell on the card replaces its runs with the plain text typed, as in Excel; runs that no longer join to the text are not drawn, and the reply names them.
 - A run part that cannot be read, or a key that is no font part, is left out and named, as for `s`.
 
 ## Merged cells

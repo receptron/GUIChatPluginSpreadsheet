@@ -58,6 +58,13 @@ function readRun(raw: unknown, index: number): { run: CellRun | null; problems: 
 /** The text a cell's runs join to. */
 export const joinedText = (runs: readonly CellRun[]): string => runs.map((run) => run.t).join("");
 
+const HIGH_SURROGATE = /[\ud800-\udbff]$/;
+const LOW_SURROGATE = /^[\udc00-\udfff]/;
+
+/** Whether a boundary between two runs falls inside one character (a surrogate pair), which no span can draw whole. */
+export const splitsCharacter = (runs: readonly CellRun[]): boolean =>
+  runs.some((run, index) => HIGH_SURROGATE.test(run.t) && LOW_SURROGATE.test(runs[index + 1]?.t ?? ""));
+
 /** Whether runs joining to `joined` draw a cell holding `value`: the text as a cell keeps it, as it is or as the formula
  *  a text that would read as a number, a date or a formula is kept as. */
 export const runsFit = (value: unknown, joined: string): boolean => value === textValue(joined);

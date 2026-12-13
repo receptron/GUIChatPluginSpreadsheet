@@ -2,7 +2,7 @@
 // the font parts its run sets over the cell's style. A cell's text is replaced only where the rendered table shows
 // exactly the runs' text, so a number format that rewrites the text leaves it plain. Pure.
 
-import { readCellRuns, type CellRun, type RunStyle } from "../core/cellRuns";
+import { readCellRuns, splitsCharacter, type CellRun, type RunStyle } from "../core/cellRuns";
 import type { RunOverlay } from "./styledCells";
 import { readCellStyle, type CellStyle } from "../core/cellStyle";
 import { runCss } from "./cellStyleCss";
@@ -47,7 +47,7 @@ export const cellRuns = (
 ): ReadonlyMap<string, DrawnRuns> =>
   byCellId(stored, (cell, { row, col }) => {
     const { runs } = readCellRuns(cell);
-    if (runs === null) return null;
+    if (runs === null || splitsCharacter(runs)) return null;
     const { parts, fill } = overlayAt(row, col);
     const style = readCellStyle(cell["s"]).style;
     return { text: htmlText(runs.map((run) => run.t).join("")), html: runsHtml(runs, fill === undefined ? style : { ...style, fill }, parts) };

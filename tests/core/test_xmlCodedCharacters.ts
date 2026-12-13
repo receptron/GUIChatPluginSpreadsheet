@@ -3,6 +3,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { decodedCharacters, encodedCharacters } from "../../src/core/xmlCodedCharacters.ts";
+import { forTrials, pick } from "./seededRandom.ts";
 
 describe("decodedCharacters", () => {
   it("reads each _xHHHH_ as the character it codes, in either case of hex digit", () => {
@@ -33,17 +34,6 @@ const LONGEST = 12;
 // The pieces texts are built of: codes and their parts, controls, surrogates and plain letters.
 const PIECES = ["_", "x", "X", "_x", "_X", "_x0041_", "_x005F_", "0", "F", "a", "\u0001", "\t", "\r", "\n", "\ud800", "\udc00", "\ud83d\ude00", "\uffff", "&"];
 
-/** A small seeded generator (mulberry32), so a failing text can be made again from the printed seed. */
-function randomFrom(seed: number): () => number {
-  const state = { value: seed };
-  return () => {
-    state.value = (state.value + 0x6d2b79f5) | 0;
-    const mixed = Math.imul(state.value ^ (state.value >>> 15), 1 | state.value);
-    const scrambled = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-    return ((scrambled ^ (scrambled >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 describe("encodedCharacters", () => {
   it("codes what XML cannot hold or a parser reads otherwise, and the underscore of a text that reads as a code", () => {
     assert.equal(encodedCharacters("test_x0041_"), "test_x005F_x0041_");
@@ -66,9 +56,8 @@ describe("encodedCharacters", () => {
   });
 
   it(`reads back as written for generated texts (seed ${SEED})`, () => {
-    const random = randomFrom(SEED);
-    Array.from({ length: SAMPLES }, () => {
-      const text = Array.from({ length: Math.floor(random() * LONGEST) }, () => PIECES[Math.floor(random() * PIECES.length)] ?? "").join("");
+    forTrials(SEED, SAMPLES, (random) => {
+      const text = Array.from({ length: Math.floor(random() * LONGEST) }, () => pick(random, PIECES)).join("");
       const coded = encodedCharacters(text);
       assert.equal(decodedCharacters(coded), text, `seed ${SEED}: ${JSON.stringify(text)}`);
       const cut = Math.floor(random() * (text.length + 1));

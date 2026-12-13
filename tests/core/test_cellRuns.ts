@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { joinedText, readCellRuns, runParts, runsFit, RUN_STYLE_KEYS, type CellRun } from "../../src/core/cellRuns.js";
+import { joinedText, readCellRuns, runParts, runsFit, splitsCharacter, RUN_STYLE_KEYS, type CellRun } from "../../src/core/cellRuns.js";
 import { styleProblems } from "../../src/core/styleProblems.js";
 
 const RUNS: CellRun[] = [
@@ -83,5 +83,16 @@ describe("runParts, joinedText and runsFit", () => {
     assert.equal(runsFit("=12", "12"), false);
     assert.equal(runsFit(12, "12"), false);
     assert.equal(runsFit(undefined, ""), false);
+  });
+});
+
+describe("splitsCharacter", () => {
+  it("finds a boundary inside a surrogate pair, and only there", () => {
+    assert.equal(splitsCharacter([{ t: "a\ud83d" }, { t: "\ude00b" }]), true);
+    assert.equal(splitsCharacter([{ t: "\ud83d\ude00" }, { t: "b" }]), false);
+    assert.equal(splitsCharacter([{ t: "\ud83d" }, { t: "x" }]), false);
+    assert.equal(splitsCharacter([{ t: "x" }, { t: "\ude00" }]), false);
+    assert.equal(splitsCharacter([{ t: "\ud83d" }]), false);
+    assert.equal(splitsCharacter([]), false);
   });
 });

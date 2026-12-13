@@ -14,7 +14,7 @@ import type { CellStyle } from "./cellStyle";
 import type { SpreadsheetSheet, StorableCell } from "./types";
 
 /** What a sheet's formats set that was not kept: the parts by kind, and whether a row or column had its own. */
-export type SheetStyleLoss = StyleLoss | "row or column" | "unread format";
+export type SheetStyleLoss = StyleLoss | "row or column" | "unread format" | "rich text";
 
 export interface StyleImportReport {
   /** Each sheet that lost part of a style, with what it lost. */
@@ -163,5 +163,7 @@ function importedSheet(
 ): { sheet: SpreadsheetSheet; lost: SheetStyleLoss[]; blanksLeftOut: boolean } {
   const withStyles = styledSheet(sheet, sheetXml, sources.formats, cutShort);
   const withText = withSheetRuns(withStyles.sheet, plainXmlMarkup(sheetXml), sources);
-  return { sheet: withText.sheet, lost: [...new Set([...withStyles.lost, ...withText.lost])], blanksLeftOut: withStyles.blanksLeftOut };
+  const runsLost: SheetStyleLoss[] = withText.runsLeftOut ? ["rich text"] : [];
+  const lost: SheetStyleLoss[] = [...withStyles.lost, ...withText.lost, ...runsLost];
+  return { sheet: withText.sheet, lost: [...new Set(lost)], blanksLeftOut: withStyles.blanksLeftOut };
 }

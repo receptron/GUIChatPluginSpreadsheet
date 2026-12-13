@@ -16,8 +16,9 @@ const LOSS_TEXTS: Readonly<Record<SheetStyleLoss, string>> = {
   alignment: "alignment other than left, center, right, justify, top, middle and bottom, indent and rotation (fill, distributed, shrink to fit, reading order)",
   "row or column": "a row's or column's own style, which reaches the cells the file does not write",
   "unread format": `cell formats past the first ${MAX_STYLE_ENTRIES} the styles part lists, or that it does not list, whose cells take no style`,
+  "rich text": "rich text in a cell whose text is read otherwise, such as a hyperlink's, which keeps its plain text",
 };
-const LOSS_ORDER: readonly SheetStyleLoss[] = ["font", "colour", "border", "alignment", "row or column", "unread format"];
+const LOSS_ORDER: readonly SheetStyleLoss[] = ["font", "colour", "border", "alignment", "row or column", "unread format", "rich text"];
 
 const quoted = (names: readonly string[]): string =>
   listedFew(

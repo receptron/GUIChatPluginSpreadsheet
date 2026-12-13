@@ -130,6 +130,17 @@ export function withRuns(data: SpreadsheetSheet["data"], cells: readonly PlacedR
   );
 }
 
+/** Whether a placed cell of the loaded `data` cannot keep its runs: its text is read otherwise (a hyperlink's formula). A
+ *  cell past the cells loaded is not counted, as the import's limits leave it out. */
+export function leavesRunsOut(data: SpreadsheetSheet["data"], cells: readonly PlacedRuns[]): boolean {
+  return cells.some(({ row, col, runs }) => {
+    const loaded = data[row];
+    if (loaded === undefined || col >= loaded.length) return false;
+    const cell = loaded[col];
+    return !(isRecord(cell) && runsFit(cell["v"], joinedText(runs)));
+  });
+}
+
 /** The workbook's default font, the first of its styles part's fonts, which every cell's text takes unless its format names another. */
 export function defaultFont(stylesMarkup: string): Font | undefined {
   const first = firstElementOf(firstElementOf(stylesMarkup, "fonts")?.content ?? "", "font");
@@ -143,9 +154,15 @@ export interface RunSources {
   plain: Font | undefined;
 }
 
-/** `sheet` with the runs of its worksheet's (`sheetXml`) rich text cells, and what their fonts set that is not kept. */
-export function withSheetRuns(sheet: SpreadsheetSheet, sheetXml: string, sources: RunSources): { sheet: SpreadsheetSheet; lost: StyleLoss[] } {
-  if (sources.shared.every((runs) => runs === null) && !writesRuns(sheetXml)) return { sheet, lost: [] };
+/** `sheet` with the runs of its worksheet's (`sheetXml`) rich text cells, what their fonts set that is not kept, and
+ *  whether a loaded cell could not keep its runs. */
+export function withSheetRuns(
+  sheet: SpreadsheetSheet,
+  sheetXml: string,
+  sources: RunSources,
+): { sheet: SpreadsheetSheet; lost: StyleLoss[]; runsLeftOut: boolean } {
+  if (sources.shared.every((runs) => runs === null) && !writesRuns(sheetXml)) return { sheet, lost: [], runsLeftOut: false };
   const { cells, lost } = sheetRuns(sheetXml, sources.shared, sources.formats, sources.plain);
-  return { sheet: cells.length === 0 ? sheet : { ...sheet, data: withRuns(sheet.data, cells) }, lost };
+  const data = cells.length === 0 ? sheet.data : withRuns(sheet.data, cells);
+  return { sheet: cells.length === 0 ? sheet : { ...sheet, data }, lost, runsLeftOut: leavesRunsOut(sheet.data, cells) };
 }
