@@ -39,6 +39,7 @@
     "Class",
     "Interface",
     "Property",
+    "Constructor",
     "Method",
     "Accessor",
     "TypeAlias"
