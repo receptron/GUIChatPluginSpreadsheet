@@ -4,7 +4,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import type { FileOps } from "gui-chat-protocol";
 import { parquetMetadata } from "hyparquet";
 import { pluginCore } from "../../src/core/plugin.js";
 import { parquetSheetOf, parquetTableOf, sheetsFromParquet } from "../../src/core/parquetImport.js";
@@ -16,6 +15,8 @@ import { isRecord } from "agentcalc/internal/guards";
 import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import type { SpreadsheetArgs, SpreadsheetSheet } from "../../src/core/types.js";
 import { hostContext } from "./memoryFiles.js";
+import { bytesFiles } from "./xlsxBooks.js";
+import { thrownMessage } from "./thrownMessage.js";
 
 const FIXTURES = new URL("./fixtures/parquet/", import.meta.url);
 const fixture = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(name, FIXTURES)));
@@ -37,32 +38,8 @@ const parsedReference: unknown = JSON.parse(readFileSync(new URL("pandas_read_pa
 if (!isReference(parsedReference)) throw new Error("tests/core/fixtures/parquet/pandas_read_parquet.json is not a reference");
 const reference = parsedReference;
 
-/** `files.artifacts` holding bytes, keyed by the artifacts-relative path; `sizes` overrides what stat reports. */
-function byteFiles(initial: Record<string, Uint8Array>, sizes: Record<string, number> = {}): FileOps & { store: Map<string, Uint8Array> } {
-  const store = new Map(Object.entries(initial));
-  const readBytes = async (rel: string): Promise<Uint8Array> => {
-    const content = store.get(rel);
-    if (content === undefined) throw new Error(`ENOENT: ${rel}`);
-    return content;
-  };
-  return {
-    store,
-    read: async (rel) => new TextDecoder().decode(await readBytes(rel)),
-    readBytes,
-    write: async (rel, content) => {
-      store.set(rel, typeof content === "string" ? new TextEncoder().encode(content) : content);
-    },
-    readDir: async () => [],
-    stat: async (rel) => ({ mtimeMs: 0, size: sizes[rel] ?? (await readBytes(rel)).length }),
-    exists: async (rel) => store.has(rel),
-    unlink: async (rel) => {
-      store.delete(rel);
-    },
-  };
-}
-
 const loadedData = async (name: string): Promise<unknown> => {
-  const files = byteFiles({ [`data/${name}`]: fixture(name) });
+  const files = bytesFiles({ [`data/${name}`]: fixture(name) });
   const { sheets } = await sheetsFromParquet([{ name: "S", parquet: { file: `artifacts/data/${name}` } }], files);
   const [sheet] = sheets;
   return isRecord(sheet) ? sheet["data"] : undefined;
@@ -135,26 +112,17 @@ describe(`Parquet files against pandas ${reference.pandas} reading pyarrow ${ref
   );
 });
 
-const created = async (files: ReturnType<typeof byteFiles>, sheets: SpreadsheetArgs["sheets"]): Promise<{ message: string; sheets: SpreadsheetSheet[] }> => {
+const created = async (files: ReturnType<typeof bytesFiles>, sheets: SpreadsheetArgs["sheets"]): Promise<{ message: string; sheets: SpreadsheetSheet[] }> => {
   const result = await pluginCore.execute(hostContext(files), { title: "Parquet", sheets });
   const saved = [...files.store.entries()].find(([key]) => key.startsWith("spreadsheets/"))?.[1];
   return { message: result.message ?? "", sheets: JSON.parse(saved === undefined ? "[]" : new TextDecoder().decode(saved)) };
-};
-
-const failure = async (run: () => Promise<unknown>): Promise<string> => {
-  try {
-    await run();
-  } catch (error) {
-    return error instanceof Error ? error.message : String(error);
-  }
-  return "";
 };
 
 const parquetSheet = (file: string, extra: Record<string, unknown> = {}): SpreadsheetArgs["sheets"] => [{ name: "P", parquet: { file }, ...extra }];
 
 describe("a sheet loaded from Parquet through the tool", () => {
   it("lets formulas read the loaded cells, and says what was loaded", async () => {
-    const files = byteFiles({ "data/types.parquet": fixture("types.parquet") });
+    const files = bytesFiles({ "data/types.parquet": fixture("types.parquet") });
     const { message, sheets } = await created(files, [
       { name: "Types", parquet: { file: "artifacts/data/types.parquet" } },
       { name: "Sum", data: [[{ v: "=SUM(Types!C2:C7)" }, { v: "=COUNTA(Types!Q2:Q7)" }, { v: "=YEAR(Types!Q2)" }]] },
@@ -164,13 +132,13 @@ describe("a sheet loaded from Parquet through the tool", () => {
     assert.doesNotMatch(message, /JSON text/);
   });
   it("says when lists, structs and maps are kept as JSON text", async () => {
-    const files = byteFiles({ "data/nested.parquet": fixture("nested.parquet") });
+    const files = bytesFiles({ "data/nested.parquet": fixture("nested.parquet") });
     const { message } = await created(files, parquetSheet("artifacts/data/nested.parquet"));
     assert.match(message, /Lists, structs and maps are kept as their JSON text\./);
     assert.doesNotMatch(message, /Zoned/);
   });
   it("loads a file of no rows as its header alone", async () => {
-    const files = byteFiles({ "data/empty.parquet": fixture("empty.parquet") });
+    const files = bytesFiles({ "data/empty.parquet": fixture("empty.parquet") });
     const { message, sheets } = await created(files, parquetSheet("artifacts/data/empty.parquet"));
     assert.equal(sheets[0]?.data.length, 1);
     assert.match(message, /loaded from Parquet: 0 rows, 26 columns/);
@@ -195,38 +163,39 @@ describe("a Parquet file past the import limits", () => {
     const { data } = await parquetSheetOf(buffer, "r.parquet", "R", { cells: 7 * 10, rows: 1000 });
     assert.equal(data.length, 10);
     assert.match(
-      await failure(() => parquetSheetOf(buffer, "r.parquet", "R", { cells: 6, rows: 1000 })),
+      await thrownMessage(() => parquetSheetOf(buffer, "r.parquet", "R", { cells: 6, rows: 1000 })),
       /the file has 7 columns; a sheet takes at most 6 cells from Parquet/,
     );
   });
 });
 
-const refused = async (files: ReturnType<typeof byteFiles> | null, sheets: unknown[]): Promise<string> => failure(() => sheetsFromParquet(sheets, files));
+const refused = async (files: ReturnType<typeof bytesFiles> | null, sheets: unknown[]): Promise<string> =>
+  thrownMessage(() => sheetsFromParquet(sheets, files));
 const one = (file: unknown, extra: Record<string, unknown> = {}): unknown[] => [{ name: "P", parquet: { file }, ...extra }];
 
 describe("a Parquet sheet the import refuses, naming the sheet", () => {
   it("refuses a compression it cannot read, saying what to write instead", async () => {
-    const files = byteFiles({ "data/z.parquet": fixture("zstd.parquet") });
+    const files = bytesFiles({ "data/z.parquet": fixture("zstd.parquet") });
     assert.equal(
       await refused(files, one("artifacts/data/z.parquet")),
       'Sheet "P": parquet.file "artifacts/data/z.parquet" is compressed with ZSTD, which this import cannot read: write it uncompressed or with Snappy (pyarrow\'s default)',
     );
   });
   it("refuses a file that is not Parquet, with the reader's words", async () => {
-    const files = byteFiles({ "data/x.parquet": new TextEncoder().encode("a,b\n1,2\n") });
+    const files = bytesFiles({ "data/x.parquet": new TextEncoder().encode("a,b\n1,2\n") });
     assert.match(
       await refused(files, one("artifacts/data/x.parquet")),
       /^Sheet "P": parquet\.file "artifacts\/data\/x\.parquet" could not be read as Parquet \(parquet /,
     );
   });
   it("refuses a missing file, a file past the size limit, and a host without files", async () => {
-    const files = byteFiles({ "data/big.parquet": fixture("types.parquet") }, { "data/big.parquet": Number.MAX_SAFE_INTEGER });
+    const files = bytesFiles({ "data/big.parquet": fixture("types.parquet") }, { "data/big.parquet": Number.MAX_SAFE_INTEGER });
     assert.match(await refused(files, one("artifacts/data/none.parquet")), /parquet\.file "artifacts\/data\/none\.parquet" does not exist$/);
     assert.match(await refused(files, one("artifacts/data/big.parquet")), /is \d+ bytes; a Parquet import reads at most \d+$/);
     assert.match(await refused(null, one("artifacts/data/big.parquet")), /This host does not provide files\.artifacts/);
   });
   it("refuses a path that is not a .parquet file under artifacts/", async () => {
-    const files = byteFiles({});
+    const files = bytesFiles({});
     await Promise.all(
       ["data/x.parquet", "artifacts/x.csv", "artifacts/../x.parquet", "/artifacts/x.parquet", "artifacts\\x.parquet", ""].map(async (path) =>
         assert.match(await refused(files, one(path)), /must be a \.parquet file under artifacts\//, path),
@@ -234,7 +203,7 @@ describe("a Parquet sheet the import refuses, naming the sheet", () => {
     );
   });
   it("refuses a parquet that is not { file } or that comes with another source", async () => {
-    const files = byteFiles({});
+    const files = bytesFiles({});
     assert.match(await refused(files, one(3)), /^Sheet "P": parquet must be \{"file": /);
     assert.match(await refused(files, [{ name: "P", parquet: "artifacts/x.parquet" }]), /parquet must be \{"file": /);
     assert.match(await refused(files, [{ name: "P", parquet: null }]), /parquet must be \{"file": /);
@@ -245,7 +214,7 @@ describe("a Parquet sheet the import refuses, naming the sheet", () => {
   });
   it("passes on sheets without parquet, and holes, as they are", async () => {
     const sheets = [{ name: "D", data: [[1]] }, null, "x"];
-    const loaded = await sheetsFromParquet(sheets, byteFiles({}));
+    const loaded = await sheetsFromParquet(sheets, bytesFiles({}));
     assert.deepEqual(loaded, { sheets, note: "" });
   });
 });

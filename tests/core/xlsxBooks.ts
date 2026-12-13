@@ -42,8 +42,8 @@ export function calculatedCells(book: StoredXlsxWorkbook): Map<string, string> {
   );
 }
 
-/** In-memory `files.artifacts` holding binary files, keyed by the artifacts-relative path. */
-export function bytesFiles(initial: Record<string, Uint8Array> = {}): FileOps & { store: Map<string, Uint8Array> } {
+/** In-memory `files.artifacts` holding binary files, keyed by the artifacts-relative path; `sizes` overrides what stat reports. */
+export function bytesFiles(initial: Record<string, Uint8Array> = {}, sizes: Record<string, number> = {}): FileOps & { store: Map<string, Uint8Array> } {
   const store = new Map(Object.entries(initial));
   const readBytes = async (rel: string): Promise<Uint8Array> => {
     const content = store.get(rel);
@@ -58,7 +58,7 @@ export function bytesFiles(initial: Record<string, Uint8Array> = {}): FileOps & 
       store.set(rel, typeof content === "string" ? new TextEncoder().encode(content) : content);
     },
     readDir: async () => [],
-    stat: async (rel) => ({ mtimeMs: 0, size: (await readBytes(rel)).length }),
+    stat: async (rel) => ({ mtimeMs: 0, size: sizes[rel] ?? (await readBytes(rel)).length }),
     exists: async (rel) => store.has(rel),
     unlink: async (rel) => {
       store.delete(rel);

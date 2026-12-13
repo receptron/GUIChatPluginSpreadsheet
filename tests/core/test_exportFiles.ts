@@ -15,6 +15,7 @@ import { openingFilters } from "../../src/core/filteredEngineSheets.js";
 import type { SpreadsheetArgs, SpreadsheetEditArgs, SpreadsheetSheet } from "../../src/core/types.js";
 import { bytesFiles, filesContext } from "./xlsxBooks.js";
 import { forTrials, type Random } from "./seededRandom.js";
+import { thrownMessage } from "./thrownMessage.js";
 
 const BOOK: SpreadsheetSheet[] = [
   {
@@ -33,15 +34,6 @@ type CallArgs = Omit<SpreadsheetArgs, "title"> | Omit<SpreadsheetEditArgs, "titl
 const call = async (files: FileOps | null, args: CallArgs): Promise<string> => {
   const result = await pluginCore.execute(files === null ? {} : filesContext(files), { title: "Report", ...args });
   return result.message ?? "";
-};
-
-const failure = async (run: () => Promise<unknown>): Promise<string> => {
-  try {
-    await run();
-  } catch (error) {
-    return error instanceof Error ? error.message : String(error);
-  }
-  return "";
 };
 
 const DOWNLOAD = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false };
@@ -97,19 +89,21 @@ describe("export on a new workbook", () => {
   });
   it("writes nothing, not even the workbook, when an export names no sheet of it", async () => {
     const files = bytesFiles();
-    const problem = await failure(() => call(files, { sheets: BOOK, export: [{ file: "artifacts/r.xlsx" }, { file: "artifacts/a.csv", sheet: "Nope" }] }));
+    const problem = await thrownMessage(() =>
+      call(files, { sheets: BOOK, export: [{ file: "artifacts/r.xlsx" }, { file: "artifacts/a.csv", sheet: "Nope" }] }),
+    );
     assert.match(problem, /export "artifacts\/a.csv": there is no sheet "Nope"; the sheets are "Data", "Clean"/);
     assert.equal(files.store.size, 0);
   });
   it("writes nothing on an export it cannot read", async () => {
     const files = bytesFiles();
-    const problem = await failure(() => call(files, { sheets: BOOK, export: [{ file: "artifacts/spreadsheets/2026/12/0011223344556677.json" }] }));
+    const problem = await thrownMessage(() => call(files, { sheets: BOOK, export: [{ file: "artifacts/spreadsheets/2026/12/0011223344556677.json" }] }));
     assert.match(problem, /must be an \.xlsx, \.ods, \.csv, \.json, \.jsonl or \.ndjson file under artifacts\//);
     assert.equal(files.store.size, 0);
   });
   it("refuses an export on a host without files.artifacts", async () => {
     assert.match(
-      await failure(() => call(null, { sheets: BOOK, export: [{ file: "artifacts/r.xlsx" }] })),
+      await thrownMessage(() => call(null, { sheets: BOOK, export: [{ file: "artifacts/r.xlsx" }] })),
       /does not provide files.artifacts, so export cannot write files/,
     );
     assert.match(await call(null, { sheets: BOOK }), /^Created spreadsheet: Report/);
@@ -135,7 +129,9 @@ describe("export on an edit", () => {
   it("leaves the saved workbook as it was when an export names no sheet of the edited one", async () => {
     const files = await savedBook();
     const before = text(files.store.get(REL_PATH));
-    const problem = await failure(() => call(files, { path: PATH, edits: [{ op: "set", cell: "Data!B2", v: 100 }], export: [{ file: "artifacts/c.csv" }] }));
+    const problem = await thrownMessage(() =>
+      call(files, { path: PATH, edits: [{ op: "set", cell: "Data!B2", v: 100 }], export: [{ file: "artifacts/c.csv" }] }),
+    );
     assert.match(problem, /the workbook has 2 sheets, so a \.csv file needs sheet/);
     assert.equal(text(files.store.get(REL_PATH)), before);
     assert.deepEqual([...files.store.keys()], [REL_PATH]);
