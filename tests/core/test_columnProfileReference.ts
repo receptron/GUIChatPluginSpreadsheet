@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { columnProfile } from "../../src/core/columnProfile.ts";
-import { closeToPandas, describeReference, isCellList, pandasReference } from "../engine/pandasReference.ts";
+import { closeToPandas, describeReference, isCellList, pandasReference } from "./pandasReference.ts";
 
 interface ProfileExpectation {
   blank: number;

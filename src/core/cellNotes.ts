@@ -2,9 +2,9 @@
 // shows, the Excel download writes and the reply reads back. A note that cannot be read is left out and
 // named; the others are kept, and the workbook is never refused over one. Pure.
 
-import { isRecord } from "../engine/guards";
-import { isOnExcelGrid } from "../engine/excelGrid";
-import { columnToIndex, indexToColumn } from "../engine/parser";
+import { isRecord } from "agentcalc/internal/guards";
+import { isOnExcelGrid } from "agentcalc/internal/excelGrid";
+import { columnToIndex, indexToColumn } from "agentcalc/internal/parser";
 import { cutJson } from "./cutText";
 
 export interface CellNote {

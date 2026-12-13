@@ -4,12 +4,9 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import "../../src/engine/functions/index.js";
-import { openedWorkbook } from "../../src/core/xlsxImport.js";
-import { parseSingleCellRef } from "../../src/engine/formulaRefs.js";
-import { isRecord } from "../../src/engine/guards.js";
-import { bytesFiles } from "./xlsxBooks.js";
+import "agentcalc/internal/functions/index";
+import { isRecord } from "agentcalc/internal/guards";
+import { cellAtRef, openedFixture, openpyxlReading } from "./openpyxlFixture.js";
 
 interface ReadColour {
   type: string;
@@ -32,9 +29,8 @@ interface ReadCell {
   rotation: number;
 }
 
-const fixture = new URL("fixtures/xlsx-styles/", import.meta.url);
 const isReadBook = (raw: unknown): raw is { cells: ReadCell[] } => isRecord(raw) && Array.isArray(raw["cells"]);
-const parsed: unknown = JSON.parse(readFileSync(new URL("openpyxl_styles.json", fixture), "utf8"));
+const parsed = openpyxlReading("xlsx-styles", "openpyxl_styles.json");
 const expected: ReadCell[] = isReadBook(parsed) ? parsed.cells : [];
 
 const LINES = new Set(["thin", "medium", "thick", "double"]);
@@ -80,15 +76,10 @@ function styleOf(read: ReadCell): Record<string, unknown> | undefined {
   return Object.keys(style).length === 0 ? undefined : style;
 }
 
-async function opened(): Promise<{ data: unknown[][]; note: string }> {
-  const bytes = new Uint8Array(readFileSync(new URL("openpyxl_styles.xlsx", fixture)));
-  const book = await openedWorkbook({ file: "artifacts/styles.xlsx" }, bytesFiles({ "styles.xlsx": bytes }));
-  return { data: book.sheets[0]?.data ?? [], note: book.note };
-}
+const opened = (): Promise<{ data: unknown[][]; note: string }> => openedFixture("xlsx-styles", "openpyxl_styles.xlsx", "styles.xlsx");
 
 const styleAt = (data: unknown[][], ref: string): unknown => {
-  const at = parseSingleCellRef(ref);
-  const cell = at === null ? undefined : data[at.row]?.[at.col];
+  const cell = cellAtRef(data, ref);
   return isRecord(cell) ? cell["s"] : undefined;
 };
 

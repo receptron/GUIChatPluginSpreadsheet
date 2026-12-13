@@ -1,7 +1,7 @@
 // The values pivots' anchors calculate to, for the reply's pivot problems: the workbook is calculated
 // only when a pivot is asked about, so a workbook without pivots costs nothing.
 
-import type { CustomFunctionSet } from "../engine/customFunctions";
+import type { CustomFunctionSet } from "agentcalc/internal/customFunctions";
 import type { PivotAnchorValue } from "./pivotProblems";
 import type { SpreadsheetSheet } from "./types";
 import { calculatedAt, calculatedWorkbook, type Workbook } from "./workbookCells";

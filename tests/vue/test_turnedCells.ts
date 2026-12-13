@@ -4,7 +4,7 @@ import * as XLSX from "xlsx";
 import { cellTurns, rotationDeclarations, turnedDegrees, withTurnedText } from "../../src/vue/turnedCells.js";
 import { TABLE_ID, withHeadings } from "../../src/vue/sheetHeadings.js";
 import { LARGEST_ROTATION, STACKED_TEXT } from "../../src/core/styleTextParts.js";
-import { isRecord } from "../../src/engine/guards.js";
+import { isRecord } from "agentcalc/internal/guards";
 
 const QUARTER_TURN = 90;
 

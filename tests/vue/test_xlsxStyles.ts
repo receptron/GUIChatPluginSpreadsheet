@@ -1,15 +1,15 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
-import "../../src/engine/functions/index.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import "agentcalc/internal/functions/index";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { workbookForExcel, xlsxBytes } from "../../src/vue/excelDownload.js";
 import { withCellStylesXml } from "../../src/vue/xlsxStyles.js";
 import { rewrittenPackage } from "../../src/vue/xlsxPackage.js";
 import { BORDER_LINES, BORDER_SIDES, type CellStyle } from "../../src/core/cellStyle.js";
 import { COLOUR_NAMES, colourHex, readColour } from "../../src/core/styleColour.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
+import { pick, seededRandom, type Random } from "../core/seededRandom.js";
 
 const OPTIONS = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false };
 

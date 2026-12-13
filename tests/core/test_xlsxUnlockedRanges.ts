@@ -14,7 +14,7 @@ import {
   type Span,
 } from "../../src/core/xlsxUnlockedRanges.js";
 import { readArea } from "../../src/core/conditionalFormat.js";
-import { seededRandom, type Random } from "../engine/seededRandom.js";
+import { seededRandom, type Random } from "./seededRandom.js";
 import { workBudget } from "./workBudget.ts";
 
 const SEED = 1290;

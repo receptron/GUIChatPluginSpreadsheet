@@ -4,8 +4,8 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import "../../src/engine/functions/index.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import "agentcalc/internal/functions/index";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { xlsxBytes } from "../../src/vue/excelDownload.js";
 import { openedWorkbook } from "../../src/core/xlsxImport.js";
 import { readCellNotes } from "../../src/core/cellNotes.js";
@@ -13,10 +13,10 @@ import { readConditionalFormats } from "../../src/core/conditionalFormat.js";
 import { readValidations } from "../../src/core/dataValidation.js";
 import { colourHex, readColour } from "../../src/core/styleColour.js";
 import { ICON_SET_NAMES, ICON_SETS } from "../../src/core/iconSets.js";
-import { indexToColumn } from "../../src/engine/parser.js";
+import { indexToColumn } from "agentcalc/internal/parser";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { bytesFiles } from "../core/xlsxBooks.js";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
+import { pick, seededRandom, type Random } from "../core/seededRandom.js";
 
 const SEED = Number(process.env["XLSX_RULES_SEED"] ?? "1530");
 const WORKBOOKS = 30;
@@ -90,14 +90,25 @@ function validation(random: Random, column: number): Record<string, unknown> {
   return { range: where, ...pick(random, kinds)(), ...extras };
 }
 
+/** A note as a sheet's `notes` gives it: the cell, the text and, for some, the author. */
+interface WrittenNote {
+  cell: string;
+  text: string;
+  author?: string;
+}
+
+function generatedNote(random: Random, at: string): WrittenNote {
+  const note: WrittenNote = { cell: at, text: `${pick(random, WORDS)}\n${pick(random, WORDS)}` };
+  if (random() < 0.5) note.author = pick(random, ["Ann", "Bo"]);
+  return note;
+}
+
+const numberedRow = (row: number): { v: number }[] => Array.from({ length: COLUMNS }, (_, col) => ({ v: row * COLUMNS + col }));
+
 function generatedSheet(random: Random, index: number): SpreadsheetSheet {
-  const data = Array.from({ length: ROWS }, (_, row) => Array.from({ length: COLUMNS }, (_, col) => ({ v: row * COLUMNS + col })));
+  const data = Array.from({ length: ROWS }, (_, row) => numberedRow(row));
   const noted = [...new Set(Array.from({ length: below(random, 5) }, () => cell(random)))];
-  const notes = noted.map((at) => ({
-    cell: at,
-    text: `${pick(random, WORDS)}\n${pick(random, WORDS)}`,
-    ...(random() < 0.5 ? { author: pick(random, ["Ann", "Bo"]) } : {}),
-  }));
+  const notes = noted.map((at) => generatedNote(random, at));
   const conditionalFormats = Array.from({ length: below(random, MOST_RULES) }, () => format(random));
   const validations = Array.from({ length: below(random, MOST_RULES) }, (_, column) => validation(random, column));
   return { name: `R ${index}`, data, notes, conditionalFormats, validations };
@@ -123,12 +134,14 @@ describe("downloading a workbook and opening it again", () => {
   it(`gives back its notes, conditional formats and data validation (XLSX_RULES_SEED=${SEED})`, async () => {
     const random = seededRandom(SEED);
     const books = Array.from({ length: WORKBOOKS }, (_, book) => [generatedSheet(random, book * 2), generatedSheet(random, book * 2 + 1)]);
-    for (const sheets of books) {
-      const bytes = xlsxBytes(sheets, OPTIONS);
-      const reopened = (await openedWorkbook({ file: "artifacts/book.xlsx" }, bytesFiles({ "book.xlsx": bytes }))).sheets;
-      sheets.forEach((sheet, index) =>
-        assert.deepEqual(rulesOf(reopened[index] ?? { name: "", data: [] }), rulesOf(sheet), `XLSX_RULES_SEED=${SEED} ${sheet.name}`),
-      );
-    }
+    await Promise.all(
+      books.map(async (sheets) => {
+        const bytes = xlsxBytes(sheets, OPTIONS);
+        const reopened = (await openedWorkbook({ file: "artifacts/book.xlsx" }, bytesFiles({ "book.xlsx": bytes }))).sheets;
+        sheets.forEach((sheet, index) =>
+          assert.deepEqual(rulesOf(reopened[index] ?? { name: "", data: [] }), rulesOf(sheet), `XLSX_RULES_SEED=${SEED} ${sheet.name}`),
+        );
+      }),
+    );
   });
 });

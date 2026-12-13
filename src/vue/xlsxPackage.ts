@@ -2,7 +2,7 @@
 // ships (its CFB library, typed `any` there, so each result is checked before use).
 
 import * as XLSX from "xlsx";
-import { isRecord } from "../engine/guards";
+import { isRecord } from "agentcalc/internal/guards";
 
 interface ZipEntry {
   content: unknown;

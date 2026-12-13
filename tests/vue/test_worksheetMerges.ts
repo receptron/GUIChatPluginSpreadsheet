@@ -8,10 +8,10 @@ import * as XLSX from "xlsx";
 import { withMerges } from "../../src/vue/worksheetMerges.ts";
 import { withHeadings } from "../../src/vue/sheetHeadings.ts";
 import { workbookForExcel, xlsxBytes } from "../../src/vue/excelDownload.ts";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.ts";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { blockText, readMerges, type MergeBlock } from "../../src/core/mergedCells.ts";
 import type { SpreadsheetSheet } from "../../src/core/types.ts";
-import { seededRandom, type Random } from "../engine/seededRandom.ts";
+import { seededRandom, type Random } from "../core/seededRandom.ts";
 
 const OPTIONS = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false };
 

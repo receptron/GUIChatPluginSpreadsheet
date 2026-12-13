@@ -14,7 +14,7 @@ White_Space; sort the tokens by UTF-16 code units (Java's String.compareTo); dro
 a space. One difference, made on purpose and made here too: empty tokens are dropped, where Java's
 splitAsStream keeps a leading one ("- Acme" keys apart from "Acme" in OpenRefine).
 
-Writes tests/engine/fixtures/fingerprint-reference.json, compared by tests/core/test_fingerprintKey.ts.
+Writes tests/core/fixtures/fingerprint-reference.json, compared by tests/core/test_fingerprintKey.ts.
 Regenerate with:  uv run tests/tools/generate_fingerprint_reference.py && yarn format
 """
 
@@ -26,7 +26,7 @@ from pathlib import Path
 
 SEED = 20261211
 CASES = 600
-OUT = Path(__file__).resolve().parents[1] / "engine" / "fixtures" / "fingerprint-reference.json"
+OUT = Path(__file__).resolve().parents[1] / "core" / "fixtures" / "fingerprint-reference.json"
 
 NONDIACRITICS = {
     "ß": "ss", "æ": "ae", "ø": "oe", "å": "aa", "©": "c", "ð": "d", "đ": "d", "ɖ": "d",

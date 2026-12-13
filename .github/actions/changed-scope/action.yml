@@ -1,8 +1,8 @@
 name: Changed scope
 description: >-
   Decide whether this event changed anything lint, typecheck, build or a second platform's test run
-  can see. A change confined to docs/, plans/ and *.md cannot. The test suite does read docs/functions.md,
-  so a caller gates only its extra platforms on this, never its first one.
+  can see. A change confined to docs/, plans/ and *.md cannot. A caller gates only its extra platforms
+  on this, never its first one.
   Requires a checkout with `fetch-depth: 0`, so the base commit is present to diff against.
 
 outputs:

@@ -9,19 +9,19 @@ import { sortKeysOf } from "../../src/core/sortRequest.ts";
 import { applyWorkbookEdits } from "../../src/core/workbookEdits.ts";
 import { readEdits } from "../../src/core/editRequests.ts";
 import { calculatedWorkbook } from "../../src/core/workbookCells.ts";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.ts";
-import { NA_ERROR } from "../../src/engine/spreadsheet-errors.ts";
-import { indexToColumn } from "../../src/engine/parser.ts";
-import { isRecord } from "../../src/engine/guards.ts";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
+import { NA_ERROR } from "agentcalc/internal/spreadsheet-errors";
+import { indexToColumn } from "agentcalc/internal/parser";
+import { isRecord } from "agentcalc/internal/guards";
 import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.ts";
-import { forTrials, pick, type Random } from "../engine/seededRandom.ts";
-
-const block = (top: number, left: number, bottom: number, right: number) => ({ top, left, bottom, right });
+import { forTrials, pick, type Random } from "./seededRandom.ts";
+import { block } from "./editTests.ts";
 
 /** A reading of one column of values; `undefined` is a blank cell. */
 const columnReading = (values: readonly unknown[]) => ({
   valueAt: (row: number) => values[row] ?? "",
   blankAt: (row: number) => values[row] === undefined,
+  styleAt: () => null,
 });
 
 const valueOf = (cell: StorableCell | undefined): unknown => (isRecord(cell) ? cell["v"] : cell);
@@ -59,7 +59,7 @@ describe("sortedOrder", () => {
   it("keeps ties in their order and breaks them by the next key", () => {
     const first = [2, 1, 2, 1];
     const second = ["b", "z", "a", "y"];
-    const reading = { valueAt: (row: number, col: number) => (col === 0 ? first[row] : second[row]), blankAt: () => false };
+    const reading = { valueAt: (row: number, col: number) => (col === 0 ? first[row] : second[row]), blankAt: () => false, styleAt: () => null };
     assert.deepEqual(sortedOrder(block(0, 0, 3, 1), [{ column: 0, descending: false }], reading), [1, 3, 0, 2]);
     const both = [
       { column: 0, descending: true },
@@ -70,7 +70,7 @@ describe("sortedOrder", () => {
 
   it("reads sheet rows from the range's top, and a formula's empty text is not blank", () => {
     const values = [undefined, undefined, "", 5];
-    const reading = { valueAt: (row: number) => values[row] ?? "", blankAt: (row: number) => row === 1 };
+    const reading = { valueAt: (row: number) => values[row] ?? "", blankAt: (row: number) => row === 1, styleAt: () => null };
     assert.deepEqual(sortedOrder(block(1, 0, 3, 0), [{ column: 0, descending: false }], reading), [3, 2, 1]);
   });
 });

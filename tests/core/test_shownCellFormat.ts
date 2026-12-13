@@ -10,7 +10,7 @@ import { applyWorkbookEdits } from "../../src/core/workbookEdits.ts";
 import { readEdits } from "../../src/core/editRequests.ts";
 import { calculatedRange } from "../../src/core/rangeValues.ts";
 import type { SpreadsheetCellValue, SpreadsheetSheet, StorableCell } from "../../src/core/types.ts";
-import { forTrials, pick, type Random } from "../engine/seededRandom.ts";
+import { forTrials, pick, type Random } from "./seededRandom.ts";
 
 const spill = (top: number, left: number, bottom: number, right: number) => ({ anchor: { row: top, col: left }, area: { top, left, bottom, right } });
 

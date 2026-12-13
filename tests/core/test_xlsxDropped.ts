@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { droppedFeatures } from "../../src/core/xlsxDropped.js";
 import { plainXmlMarkup } from "../../src/core/xmlLexical.js";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.ts";
+import { pick, seededRandom, type Random } from "./seededRandom.ts";
 import { workBudget } from "./workBudget.ts";
 
 const SHEET = "xl/worksheets/sheet1.xml";

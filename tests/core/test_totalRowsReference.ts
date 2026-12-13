@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { totalRows } from "../../src/core/totalRows.ts";
-import { describeReference, isCellTable, pandasReference } from "../engine/pandasReference.ts";
+import { describeReference, isCellTable, pandasReference } from "./pandasReference.ts";
 
 interface ExpectedTotal {
   index: number;

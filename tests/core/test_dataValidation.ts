@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import "../../src/engine/functions/index.js";
-import { calculateSheet, type SheetData, type SpreadsheetCell } from "../../src/engine/index.js";
+import "agentcalc/internal/functions/index";
+import { calculateSheet, type SheetData, type SpreadsheetCell } from "agentcalc/internal/index";
 import {
   readSource,
   readValidations,
@@ -17,9 +17,9 @@ import { validationFormula } from "../../src/core/validationFormula.js";
 import { acceptsCell, brokenCells, withCell } from "../../src/core/validationTests.js";
 import { listChoices } from "../../src/core/validationChoices.js";
 import { extentOf } from "../../src/core/conditionalLooks.js";
-import { isSpreadsheetErrorValue } from "../../src/engine/spreadsheet-errors.js";
+import { isSpreadsheetErrorValue } from "agentcalc/internal/spreadsheet-errors";
 import type { SheetCalculation } from "../../src/core/ruleTests.js";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
+import { pick, seededRandom, type Random } from "./seededRandom.js";
 
 const calculate: SheetCalculation = (sheet, all) => calculateSheet(sheet, all, { skipFormatting: true }).data;
 

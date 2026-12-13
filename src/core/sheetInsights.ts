@@ -3,13 +3,13 @@
 // date column, and number columns whose means differ across a text column's levels. Every p is
 // adjusted (Holm) for how many tests the sheet ran, so the list is not a fishing trip.
 
-import { correlation, rSquared, slope } from "../engine/functions/analysis-math";
-import { correlationCoefficient, correlationProbability } from "../engine/functions/correlation-tests-math";
-import { fUpper } from "../engine/functions/distribution-families-math";
-import { oneWayAnovaStatistic } from "../engine/functions/hypothesis-tests-math";
-import type { NumericPairs } from "../engine/functions/numericPairs";
-import { adjustedPValues } from "../engine/functions/padjust-math";
-import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
+import { correlation, rSquared, slope } from "agentcalc/internal/functions/analysis-math";
+import { correlationCoefficient, correlationProbability } from "agentcalc/internal/functions/correlation-tests-math";
+import { fUpper } from "agentcalc/internal/functions/distribution-families-math";
+import { oneWayAnovaStatistic } from "agentcalc/internal/functions/hypothesis-tests-math";
+import type { NumericPairs } from "agentcalc/internal/functions/numericPairs";
+import { adjustedPValues } from "agentcalc/internal/functions/padjust-math";
+import { isSpreadsheetErrorValue } from "agentcalc/internal/spreadsheet-errors";
 import { classOf, type CellClass } from "./columnProfile";
 import { sheetTable, type TableColumn } from "./dataProfile";
 import { formulaReaders } from "./dependentCells";

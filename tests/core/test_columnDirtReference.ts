@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { foldedSpelling, spellingVariants } from "../../src/core/spellingVariants.ts";
 import { outlierIndices } from "../../src/core/columnOutliers.ts";
-import { describeReference, pandasReference } from "../engine/pandasReference.ts";
+import { describeReference, pandasReference } from "./pandasReference.ts";
 
 interface DirtCase {
   texts: string[];

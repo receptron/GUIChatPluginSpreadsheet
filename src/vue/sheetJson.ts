@@ -3,9 +3,9 @@
 // as its milliseconds since 1970, as pandas `to_json` writes a date by default. Formulas give their values.
 
 import * as XLSX from "xlsx";
-import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
-import { indexToColumn } from "../engine/parser";
-import type { CellValue } from "../engine/types";
+import { isSpreadsheetErrorValue } from "agentcalc/internal/spreadsheet-errors";
+import { indexToColumn } from "agentcalc/internal/parser";
+import type { CellValue } from "agentcalc/internal/types";
 import { cutText } from "../core/cutText";
 import { jsonRecordsText, type JsonExportTable, type JsonExportValue } from "../core/jsonExport";
 import type { SpreadsheetSheet } from "../core/types";

@@ -3,16 +3,16 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import "../../src/engine/functions/index.js";
+import "agentcalc/internal/functions/index";
 import { worksheetNotes } from "../../src/core/xlsxNoteImport.js";
 import { EXCEL_LIST_CHARACTERS, MAX_XLSX_VALIDATIONS_READ, worksheetValidations } from "../../src/core/xlsxValidationImport.js";
 import { MAX_XLSX_CONDITIONAL_FORMATS_READ, worksheetConditionalFormats } from "../../src/core/xlsxConditionalFormatImport.js";
-import { unmetered } from "../../src/engine/workMeter.js";
+import { unmetered } from "agentcalc/internal/workMeter";
 import { workBudget } from "./workBudget.ts";
 import { differentialFormats, MAX_XLSX_DXFS } from "../../src/core/xlsxDxfImport.js";
 import { DEFAULT_BAR_COLOUR } from "../../src/core/conditionalFormat.js";
 import { MAX_RULE_RANGES, ORIGIN_UNSETTLED_REASON, originsAgree, rangesCut, ruleRanges } from "../../src/core/xlsxRuleRanges.js";
-import { forTrials, pick } from "../engine/seededRandom.js";
+import { forTrials, pick } from "./seededRandom.js";
 import { droppedAfterRules, ruleFormulaReader, xlsxRulesNote } from "../../src/core/xlsxRulesImport.js";
 
 const sheet = (inside: string): string => `<worksheet><sheetData/>${inside}</worksheet>`;
@@ -112,13 +112,16 @@ describe("ruleRanges", () => {
   });
 });
 
+const custom = (sqref: string, formula: string): string =>
+  validations(`<dataValidation showErrorMessage="1" type="custom" sqref="${sqref}"><formula1>${formula}</formula1></dataValidation>`);
+const expression = (sqref: string, formula: string): string =>
+  formats(sqref, `<cfRule type="expression" dxfId="0" priority="1"><formula>${formula}</formula></cfRule>`);
+
+const place = (formula: string) => (ranges: readonly { offset: { rows: number; cols: number } }[]) =>
+  ranges.map(({ offset }) => (formula.includes("$") ? formula : offset));
+
 // Ground truth: LibreOffice 25.8 opening an .xlsx with these sqrefs (converted to .ods, read from its base-cell-address).
 describe("the cell a multi-range rule's formulas are stored for", () => {
-  const custom = (sqref: string, formula: string): string =>
-    validations(`<dataValidation showErrorMessage="1" type="custom" sqref="${sqref}"><formula1>${formula}</formula1></dataValidation>`);
-  const expression = (sqref: string, formula: string): string =>
-    formats(sqref, `<cfRule type="expression" dxfId="0" priority="1"><formula>${formula}</formula></cfRule>`);
-
   it("is the top-left of the box around every range, whichever range is listed first", () => {
     assert.deepEqual(ruleRanges("H5 F2:F3"), [
       { range: "H5", offset: { rows: 3, cols: 2 } },
@@ -142,8 +145,6 @@ describe("the cell a multi-range rule's formulas are stored for", () => {
   });
 
   it("leaves a rule out when its ranges share no top-left cell and its formulas move, and keeps one whose formulas do not", () => {
-    const place = (formula: string) => (ranges: readonly { offset: { rows: number; cols: number } }[]) =>
-      ranges.map(({ offset }) => (formula.includes("$") ? formula : offset));
     assert.equal(originsAgree("D2 B5", place("A1")), false);
     assert.equal(originsAgree("D2 B5", place("$A$1")), true);
     assert.equal(originsAgree("H5 F2:F3", place("A1")), true);

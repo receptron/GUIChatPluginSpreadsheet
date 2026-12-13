@@ -2,12 +2,12 @@
 // rewrites every formula that names the sheet, a delete turns references to it into `#REF!`
 // (sheetReferenceEdit.ts), and a reorder rewrites nothing, since a 3-D span is read by tab position. Pure.
 
-import { withSheetChange, type SheetChange } from "../engine/sheetReferenceEdit";
+import { withSheetChange, type SheetChange } from "agentcalc/internal/sheetReferenceEdit";
 import { VALIDATION_FORMULA_KEYS, withRuleFormulasRewritten } from "./conditionalFormatRewrite";
 import { withFormulasRewritten } from "./formulaRewrite";
-import { definitionBody, isDefinedNameSpec, isFormulaDefinition } from "../engine/definedNames";
-import type { DefinedNameSpec } from "../engine/types";
-import { withSheetOnReferences } from "../engine/sheetlessReferences";
+import { definitionBody, isDefinedNameSpec, isFormulaDefinition } from "agentcalc/internal/definedNames";
+import type { DefinedNameSpec } from "agentcalc/internal/types";
+import { withSheetOnReferences } from "agentcalc/internal/sheetlessReferences";
 import { pivotsAfterSheetChange } from "./pivotShift";
 import { tablesGoneWith } from "./tablesGone";
 import { sheetNameProblem } from "./sheetNameRules";

@@ -3,7 +3,7 @@
 // space's operands only references, a missing argument never alone).
 
 import type { BinaryOperator, FormulaNode, SheetPrefix, ValueOperator } from "../../src/vue/excelFormulaAst.ts";
-import { pick, type Random } from "../engine/seededRandom.ts";
+import { pick, type Random } from "../core/seededRandom.ts";
 
 const LEAF_SHARE = 0.35;
 const MAX_ARGUMENTS = 3;

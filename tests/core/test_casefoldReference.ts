@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { stripped } from "../../src/core/pythonSpace.ts";
 import { foldedSpelling } from "../../src/core/spellingVariants.ts";
 import { straySpaces } from "../../src/core/textSpaces.ts";
-import { pandasReference } from "../engine/pandasReference.ts";
+import { pandasReference } from "./pandasReference.ts";
 
 type Fold = [number, string];
 const isFold = (value: unknown): value is Fold => Array.isArray(value) && typeof value[0] === "number" && typeof value[1] === "string";
@@ -24,7 +24,7 @@ const NEWER_THAN_REFERENCE: readonly [number, number][] = [
   [0x16ea0, 0x16ed3],
 ];
 const isNumberList = (value: unknown): value is number[] => Array.isArray(value) && value.every((each) => typeof each === "number");
-const recorded: unknown = JSON.parse(readFileSync(new URL("../engine/fixtures/casefold-reference.json", import.meta.url), "utf8"));
+const recorded: unknown = JSON.parse(readFileSync(new URL("./fixtures/casefold-reference.json", import.meta.url), "utf8"));
 const pythonSpaces = new Set(typeof recorded === "object" && recorded !== null && "spaces" in recorded && isNumberList(recorded.spaces) ? recorded.spaces : []);
 const codePoints = (): number[] =>
   Array.from({ length: LAST_CODE_POINT + 1 }, (_, code) => code).filter((code) => code < SURROGATE_START || code > SURROGATE_END);

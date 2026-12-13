@@ -3,9 +3,9 @@
 // gone, so the reply names the pivot; the `at` cell moves with its cell, and the pivot is removed when that
 // cell is deleted, as a spill formula is. Pure.
 
-import { isRecord } from "../engine/guards";
-import { withReferencesShifted, type FormulaHome, type SheetAxisChange } from "../engine/referenceShift";
-import { withSheetChange, type SheetChange } from "../engine/sheetReferenceEdit";
+import { isRecord } from "agentcalc/internal/guards";
+import { withReferencesShifted, type FormulaHome, type SheetAxisChange } from "agentcalc/internal/referenceShift";
+import { withSheetChange, type SheetChange } from "agentcalc/internal/sheetReferenceEdit";
 
 const DELETED = "#REF!";
 

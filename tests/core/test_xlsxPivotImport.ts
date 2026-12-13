@@ -4,13 +4,13 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import "../../src/engine/functions/index.js";
+import "agentcalc/internal/functions/index";
 import { MAX_PIVOT_FIELDS, MAX_PIVOT_ITEMS, pivotCacheOf, pivotTablePartOf, type PivotCache, type PivotTablePart } from "../../src/core/xlsxPivotParts.js";
 import { readPivot } from "../../src/core/xlsxPivotSpec.js";
 import { droppedAfterPivots, xlsxPivotNote } from "../../src/core/xlsxPivotNote.js";
 import { openedWorkbook } from "../../src/core/xlsxImport.js";
 import { MAX_XLSX_PIVOTS, withImportedPivots } from "../../src/core/xlsxPivotImport.js";
-import { isRecord } from "../../src/engine/guards.js";
+import { isRecord } from "agentcalc/internal/guards";
 import { bytesFiles } from "./xlsxBooks.js";
 
 const CACHE = pivotCacheOf(
@@ -31,6 +31,8 @@ const tableOf = (inside: string, location = "B6:D9"): PivotTablePart =>
 const FIELDS = (yearItems: string) =>
   `<pivotFields count="4"><pivotField axis="axisRow"><items count="3"><item x="0"/><item x="1"/><item t="default"/></items></pivotField><pivotField axis="axisPage">${yearItems}</pivotField><pivotField dataField="1"/><pivotField/></pivotFields>`;
 const ROWS = '<rowFields count="1"><field x="0"/></rowFields>';
+
+const repeated = (tag: string, count: number): string => tag.repeat(count);
 
 describe("pivotCacheOf and pivotTablePartOf", () => {
   it("read a cache's source, fields and shared items, and a table's fields", () => {
@@ -72,7 +74,6 @@ describe("pivotCacheOf and pivotTablePartOf", () => {
   });
 
   it("cap a table's fields, each axis and each field's items, reading the first list of each", () => {
-    const repeated = (tag: string, count: number): string => tag.repeat(count);
     const table = tableOf(
       [
         `<pivotFields>${repeated(`<pivotField><items>${repeated('<item x="0"/>', MAX_PIVOT_ITEMS + 2)}</items></pivotField>`, 1)}${repeated("<pivotField/>", MAX_PIVOT_FIELDS + 1)}</pivotFields>`,
@@ -263,11 +264,12 @@ describe("withImportedPivots source sheet", () => {
   });
 });
 
+const relationship = (n: number): string =>
+  `<Relationship Id="rId${n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/pivotTable" Target="../pivotTables/pivotTable${n}.xml"/>`;
+
 describe("withImportedPivots past the limit", () => {
   it("reads no pivot part past a sheet's limit, and names each by its part", () => {
     const count = MAX_XLSX_PIVOTS + 2;
-    const relationship = (n: number): string =>
-      `<Relationship Id="rId${n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/pivotTable" Target="../pivotTables/pivotTable${n}.xml"/>`;
     const parts: Record<string, string> = {
       "xl/workbook.xml": '<workbook><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>',
       "xl/_rels/workbook.xml.rels":

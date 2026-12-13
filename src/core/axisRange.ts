@@ -2,10 +2,10 @@
 // `Data!5:7` (rows 5 to 7 of Data), `B:C`, `Data!4` or `D` (one row or column, on the first sheet when
 // no sheet is named). Inserting at `5:7` puts three new rows there; deleting `5:7` removes those three. Pure.
 
-import { formulaTokens } from "../engine/formulaTokens";
-import { referenceAt, type AxisPart } from "../engine/formulaReferenceSpans";
-import type { SheetAxisChange } from "../engine/referenceShift";
-import { sameSheetName } from "../engine/sheetNames";
+import { formulaTokens } from "agentcalc/internal/formulaTokens";
+import { referenceAt, type AxisPart } from "agentcalc/internal/formulaReferenceSpans";
+import type { SheetAxisChange } from "agentcalc/internal/referenceShift";
+import { sameSheetName } from "agentcalc/internal/sheetNames";
 import { cutText } from "./cutText";
 import type { CellBlock } from "./cellBlocks";
 

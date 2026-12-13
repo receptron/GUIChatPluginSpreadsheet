@@ -5,10 +5,10 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import "../../src/engine/functions/index.js";
+import "agentcalc/internal/functions/index";
 import { openedWorkbook } from "../../src/core/xlsxImport.js";
-import { parseSingleCellRef } from "../../src/engine/formulaRefs.js";
-import { isRecord } from "../../src/engine/guards.js";
+import { parseSingleCellRef } from "agentcalc/internal/formulaRefs";
+import { isRecord } from "agentcalc/internal/guards";
 import { bytesFiles } from "./xlsxBooks.js";
 
 interface ReadCell {

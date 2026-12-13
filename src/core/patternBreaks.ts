@@ -3,11 +3,11 @@
 // linked to those neighbours is left out: a total reading them, or an opening balance they build on. A
 // number typed inside the pattern is a break, as is a formula writing a number where it reads a cell. Pure.
 
-import { formulaTokens, isWhitespace, type FormulaToken } from "../engine/formulaTokens";
-import { EXCEL_COLUMNS } from "../engine/excelGrid";
+import { formulaTokens, isWhitespace, type FormulaToken } from "agentcalc/internal/formulaTokens";
+import { EXCEL_COLUMNS } from "agentcalc/internal/excelGrid";
 import type { AuditCells } from "./auditCells";
 import { areasOnSheet, holdsCell, type ReferencedArea } from "./formulaAreas";
-import { sameSheetName } from "../engine/sheetNames";
+import { sameSheetName } from "agentcalc/internal/sheetNames";
 import { copiedFormula, patternKey, type GridCell } from "./formulaPattern";
 
 type BreakKind = "inconsistent" | "number in formula" | "typed number";

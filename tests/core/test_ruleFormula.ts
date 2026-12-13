@@ -1,8 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { movedFormula, ruleFormulaOf, valueText } from "../../src/core/ruleFormula.js";
-import { quotedSheetName } from "../../src/engine/sheetNameQuoting.ts";
-import { pick, seededRandom } from "../engine/seededRandom.ts";
+import { quotedSheetName } from "agentcalc/internal/sheetNameQuoting";
+import { pick, seededRandom } from "./seededRandom.ts";
 import { ruleFormulaCase, ruleOffset } from "./ruleFormulaGenerator.ts";
 
 // Rerun a generated failure with RULE_FORMULA_SEED=<seed>.

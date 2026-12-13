@@ -4,16 +4,16 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import "../../src/engine/functions/index.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import "agentcalc/internal/functions/index";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { xlsxBytes } from "../../src/vue/excelDownload.js";
 import { openedWorkbook } from "../../src/core/xlsxImport.js";
 import { BORDER_LINES, BORDER_SIDES, readCellStyle } from "../../src/core/cellStyle.js";
 import { colourHex } from "../../src/core/styleColour.js";
-import { isRecord } from "../../src/engine/guards.js";
+import { isRecord } from "agentcalc/internal/guards";
 import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.js";
 import { bytesFiles } from "../core/xlsxBooks.js";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
+import { pick, seededRandom, type Random } from "../core/seededRandom.js";
 
 const SEED = Number(process.env["XLSX_STYLES_SEED"] ?? "1535");
 const WORKBOOKS = 30;

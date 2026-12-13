@@ -1,14 +1,14 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
-import "../../src/engine/functions/index.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
-import { calculateSheet } from "../../src/engine/index.js";
+import "agentcalc/internal/functions/index";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
+import { calculateSheet } from "agentcalc/internal/index";
 import { workbookImport } from "../../src/core/xlsxWorkbook.js";
 import { toEngineSheet } from "../../src/core/engineSheets.js";
 import { withAxisChange } from "../../src/core/axisEdit.js";
 import { withSheetRenamed } from "../../src/core/sheetEdit.js";
-import type { DefinedNameSpec } from "../../src/engine/types.js";
+import type { DefinedNameSpec } from "agentcalc/internal/types";
 import { workbookForExcel } from "../../src/vue/excelDownload.js";
 import { writtenNames } from "../../src/vue/xlsxNames.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";

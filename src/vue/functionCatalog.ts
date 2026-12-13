@@ -2,10 +2,10 @@
 // and one function's description and examples from the registry.
 
 import { registeredFunctionsByCategory } from "../core/functionList";
-import { functionRegistry } from "../engine/functions/index";
+import { functionRegistry } from "agentcalc/internal/functions/index";
 import type { FunctionHelp } from "./argumentHint";
 
-/** Every function a formula may call, as docs/functions.md and the model guidance list them. */
+/** Every function a formula may call, as agentcalc's docs/functions.md and the model guidance list them. */
 export const documentedFunctionNames = (): string[] => Object.values(registeredFunctionsByCategory()).flat();
 
 /** What the registry says of the function `name`, or null for a name it lacks or keeps internal. */

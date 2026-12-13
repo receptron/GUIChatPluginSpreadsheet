@@ -12,15 +12,15 @@ import { applyWorkbookEdits } from "../../src/core/workbookEdits.ts";
 import { readEdits } from "../../src/core/editRequests.ts";
 import { calculatedWorkbook } from "../../src/core/workbookCells.ts";
 import { filteredEngineSheetsOf } from "../../src/core/filteredEngineSheets.ts";
-import { calculateSheet } from "../../src/engine/index.ts";
-import { isSpreadsheetErrorValue } from "../../src/engine/spreadsheet-errors.ts";
+import { calculateSheet } from "agentcalc/internal/index";
+import { isSpreadsheetErrorValue } from "agentcalc/internal/spreadsheet-errors";
 import { pluginCore } from "../../src/core/plugin.ts";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.ts";
-import { indexToColumn } from "../../src/engine/parser.ts";
-import { isRecord } from "../../src/engine/guards.ts";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
+import { indexToColumn } from "agentcalc/internal/parser";
+import { isRecord } from "agentcalc/internal/guards";
 import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.ts";
 import { hostContext, memoryFiles } from "./memoryFiles.ts";
-import { forTrials, pick, type Random } from "../engine/seededRandom.ts";
+import { forTrials, pick, type Random } from "./seededRandom.ts";
 
 const SEED = Number(process.env["HOUSEKEEPING_SEED"] ?? Date.now() % 1_000_000);
 const TRIALS = 150;
@@ -413,31 +413,31 @@ const copyOverFrozen = (after: SpreadsheetSheet[]): unknown => {
   return calculatedBy(frozen).get("Copy");
 };
 
-describe("a copy of a sheet on a loop through another sheet", () => {
-  // HOUSEKEEPING_SEED=977834 drew this: Data!A1 sums Model!A1:B2, and Model!B2 reads Data!A1 back.
-  const book = (modelB2: StorableCell): SpreadsheetSheet[] => [
-    { name: "Data", data: [["=SUM(Model!A1:B2)"], [6], ["=A1*2"]] },
-    {
-      name: "Model",
-      data: [
-        ["=Model!B1+1", '=A2&"x"'],
-        [1, modelB2],
-      ],
-    },
-  ];
-  const copied = (sheets: SpreadsheetSheet[]): Map<string, unknown> =>
-    calculatedBy(accepted(sheets, [{ op: "duplicateSheet", sheet: "Data", name: "Copy" }]).sheets);
+// HOUSEKEEPING_SEED=977834 drew this: Data!A1 sums Model!A1:B2, and Model!B2 reads Data!A1 back.
+const loopBook = (modelB2: StorableCell): SpreadsheetSheet[] => [
+  { name: "Data", data: [["=SUM(Model!A1:B2)"], [6], ["=A1*2"]] },
+  {
+    name: "Model",
+    data: [
+      ["=Model!B1+1", '=A2&"x"'],
+      [1, modelB2],
+    ],
+  },
+];
+const copied = (sheets: SpreadsheetSheet[]): Map<string, unknown> =>
+  calculatedBy(accepted(sheets, [{ op: "duplicateSheet", sheet: "Data", name: "Copy" }]).sheets);
 
+describe("a copy of a sheet on a loop through another sheet", () => {
   it("is off the loop: it reads the loop as an outside cell does, where its source shows the loop's #REF!", () => {
-    const now = copied(book("=Data!A1"));
-    assert.ok(loopLeaves(book("=Data!A1"), "Data"));
+    const now = copied(loopBook("=Data!A1"));
+    assert.ok(loopLeaves(loopBook("=Data!A1"), "Data"));
     assert.equal(now.get("Data"), JSON.stringify([["#REF!"], [6], ["#REF!"]]));
     assert.equal(now.get("Copy"), JSON.stringify([["#VALUE!"], [6], ["#VALUE!"]]));
   });
 
   it("calculates as its source once the loop is broken", () => {
-    const now = copied(book("=#REF!"));
-    assert.ok(!loopLeaves(book("=#REF!"), "Data"));
+    const now = copied(loopBook("=#REF!"));
+    assert.ok(!loopLeaves(loopBook("=#REF!"), "Data"));
     assert.equal(now.get("Copy"), now.get("Data"));
     assert.equal(now.get("Copy"), JSON.stringify([["#VALUE!"], [6], ["#VALUE!"]]));
   });

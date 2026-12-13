@@ -2,7 +2,7 @@
 // value, single quotes, spaces around `=`, comments, processing instructions and CDATA sections holding tags) and
 // `plain` the same markup with none of them, so a reader must answer both alike.
 
-import { pick, type Random } from "../engine/seededRandom.ts";
+import { pick, type Random } from "./seededRandom.ts";
 
 /** A tag the part holds outside comments, processing instructions and CDATA: its name and its attributes by local name. */
 export interface WrittenTag {

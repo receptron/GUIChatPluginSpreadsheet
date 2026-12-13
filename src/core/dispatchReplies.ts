@@ -1,7 +1,7 @@
 // Reading what a load or save dispatch answered, on the View's side of the
 // round trip. The answer arrives as `unknown` from the host.
 
-import { isRecord } from "../engine/guards";
+import { isRecord } from "agentcalc/internal/guards";
 import { readSheets } from "./sheetGuards";
 import type { SpreadsheetSheet } from "./types";
 

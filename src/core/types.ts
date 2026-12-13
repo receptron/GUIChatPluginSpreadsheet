@@ -6,8 +6,8 @@
  */
 
 /** Mirrors the engine's `StoredCellValue`. */
-import type { CustomFunctionSpec } from "../engine/customFunctionSpecs";
-import type { DefinedNameSpec, TableSpec } from "../engine/types";
+import type { CustomFunctionSpec } from "agentcalc/internal/customFunctionSpecs";
+import type { DefinedNameSpec, TableSpec } from "agentcalc/internal/types";
 import type { CsvDecimalMark, CsvGroupSeparator } from "./csvNumbers";
 import type { SheetObjectField } from "./sheetObjectFields";
 
@@ -119,7 +119,8 @@ export interface XlsxSource {
 export interface SpreadsheetArgs {
   title: string;
   /** Optional when `xlsx` opens a workbook; then these are added after its sheets. */
-  sheets?: (SpreadsheetSheet | CsvSheet | JsonSheet)[];
+  /** A sheet gives its cells in data, or loads them from csv, json, or parquet (a .parquet file under `artifacts/`). */
+  sheets?: (SpreadsheetSheet | CsvSheet | JsonSheet | (Omit<CsvSheet, "csv"> & { parquet: { file: string } }))[];
   xlsx?: XlsxSource;
   /** Cells whose value the reply explains: `Summary!B4`, or `B4` on the first sheet. */
   explain?: string[];

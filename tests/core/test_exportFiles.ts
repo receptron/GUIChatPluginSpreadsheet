@@ -8,12 +8,14 @@ import * as XLSX from "xlsx";
 import type { FileOps } from "gui-chat-protocol";
 import { pluginCore } from "../../src/core/plugin.js";
 import { workbookFileBytes, workbookForExcel, xlsxBytes } from "../../src/vue/excelDownload.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import { odsFile } from "../../src/vue/odsDownload.js";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { calculatedValues } from "../../src/core/shownTexts.js";
 import { openingFilters } from "../../src/core/filteredEngineSheets.js";
 import type { SpreadsheetArgs, SpreadsheetEditArgs, SpreadsheetSheet } from "../../src/core/types.js";
 import { bytesFiles, filesContext } from "./xlsxBooks.js";
-import { forTrials, type Random } from "../engine/seededRandom.js";
+import { forTrials, type Random } from "./seededRandom.js";
+import { thrownMessage } from "./thrownMessage.js";
 
 const BOOK: SpreadsheetSheet[] = [
   {
@@ -34,15 +36,6 @@ const call = async (files: FileOps | null, args: CallArgs): Promise<string> => {
   return result.message ?? "";
 };
 
-const failure = async (run: () => Promise<unknown>): Promise<string> => {
-  try {
-    await run();
-  } catch (error) {
-    return error instanceof Error ? error.message : String(error);
-  }
-  return "";
-};
-
 const DOWNLOAD = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false };
 // The byte-order mark the CSV button writes is kept, to be seen.
 const text = (bytes: Uint8Array | undefined): string => new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
@@ -58,6 +51,17 @@ describe("export on a new workbook", () => {
     assert.match(message, / Wrote artifacts\/out\/clean.csv \(sheet "Clean"\); artifacts\/out\/report.xlsx \(the whole workbook\)\.$/);
     assert.equal([...files.store.keys()].filter((key) => key.startsWith("spreadsheets/")).length, 1);
   });
+  it("writes an .ods as the ODS button's bytes, and says after it what the file could not keep", async () => {
+    const files = bytesFiles();
+    const book: SpreadsheetSheet[] = [...BOOK, { name: "More", data: [[{ v: 1.5, f: "[h]:mm" }, { v: "=Data!B2#" }]] }];
+    const message = await call(files, { sheets: book, export: [{ file: "artifacts/out/report.ods" }] });
+    assert.deepEqual(files.store.get("out/report.ods"), odsFile(book, { ...DOWNLOAD, filters: openingFilters(book) }).bytes);
+    assert.match(
+      message,
+      / Wrote artifacts\/out\/report.ods \(the whole workbook\): LibreOffice has no ANCHORARRAY, so it shows #NAME\? there when it recalculates; 1 number cell shows in General, as ODS has no style here for its format\.$/,
+    );
+  });
+
   it("writes the only sheet for a .csv without a sheet, quoting as RFC 4180 does", async () => {
     const files = bytesFiles();
     await call(files, { sheets: BOOK.slice(0, 1), export: [{ file: "artifacts/a.csv" }] });
@@ -85,19 +89,21 @@ describe("export on a new workbook", () => {
   });
   it("writes nothing, not even the workbook, when an export names no sheet of it", async () => {
     const files = bytesFiles();
-    const problem = await failure(() => call(files, { sheets: BOOK, export: [{ file: "artifacts/r.xlsx" }, { file: "artifacts/a.csv", sheet: "Nope" }] }));
+    const problem = await thrownMessage(() =>
+      call(files, { sheets: BOOK, export: [{ file: "artifacts/r.xlsx" }, { file: "artifacts/a.csv", sheet: "Nope" }] }),
+    );
     assert.match(problem, /export "artifacts\/a.csv": there is no sheet "Nope"; the sheets are "Data", "Clean"/);
     assert.equal(files.store.size, 0);
   });
   it("writes nothing on an export it cannot read", async () => {
     const files = bytesFiles();
-    const problem = await failure(() => call(files, { sheets: BOOK, export: [{ file: "artifacts/spreadsheets/2026/12/0011223344556677.json" }] }));
-    assert.match(problem, /must be an \.xlsx, \.csv, \.json, \.jsonl or \.ndjson file under artifacts\//);
+    const problem = await thrownMessage(() => call(files, { sheets: BOOK, export: [{ file: "artifacts/spreadsheets/2026/12/0011223344556677.json" }] }));
+    assert.match(problem, /must be an \.xlsx, \.ods, \.csv, \.json, \.jsonl or \.ndjson file under artifacts\//);
     assert.equal(files.store.size, 0);
   });
   it("refuses an export on a host without files.artifacts", async () => {
     assert.match(
-      await failure(() => call(null, { sheets: BOOK, export: [{ file: "artifacts/r.xlsx" }] })),
+      await thrownMessage(() => call(null, { sheets: BOOK, export: [{ file: "artifacts/r.xlsx" }] })),
       /does not provide files.artifacts, so export cannot write files/,
     );
     assert.match(await call(null, { sheets: BOOK }), /^Created spreadsheet: Report/);
@@ -123,7 +129,9 @@ describe("export on an edit", () => {
   it("leaves the saved workbook as it was when an export names no sheet of the edited one", async () => {
     const files = await savedBook();
     const before = text(files.store.get(REL_PATH));
-    const problem = await failure(() => call(files, { path: PATH, edits: [{ op: "set", cell: "Data!B2", v: 100 }], export: [{ file: "artifacts/c.csv" }] }));
+    const problem = await thrownMessage(() =>
+      call(files, { path: PATH, edits: [{ op: "set", cell: "Data!B2", v: 100 }], export: [{ file: "artifacts/c.csv" }] }),
+    );
     assert.match(problem, /the workbook has 2 sheets, so a \.csv file needs sheet/);
     assert.equal(text(files.store.get(REL_PATH)), before);
     assert.deepEqual([...files.store.keys()], [REL_PATH]);

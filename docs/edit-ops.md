@@ -48,6 +48,13 @@ Fields: `range`, `by`.
 
 Excel's Data → Sort on the rows of `range` (leave the header row out): `{"op": "sort", "range": "Data!A2:F500", "by": [{"column": "C", "descending": true}]}` orders them by each column of `by` in turn (at most 64, each a column of `range`), ties kept in order, values compared as SORTBY compares them (numbers, text without regard to case, logical values, errors), a blank cell last either way. Each row's cells in `range` move whole, with their format, style and notes; a formula in a moved row has its relative references moved with it, as Excel writes it after a sort, so `=B2*C2` landing in row 5 reads `=B5*C5`, while `$` parts and references from outside the range keep their addresses. Rows past the sheet's data are left alone. Refused over a hidden or filtered row (Excel leaves those in place), a merged block, an array formula or a spilled answer.
 
+A level of `by` may sort by one of these instead of plain values:
+
+- **`order`**: a custom order, as Excel's custom lists sort, e.g. `{"column": "C", "order": ["High", "Medium", "Low"]}`. Cells matching an entry come first, in the list's order. The rest follow in value order, as a plain level orders them, and a blank cell comes last, even when the list names empty text (which a formula answering `""` matches). An entry is a text, a number or `true` / `false`, matched as SORTBY compares: text without regard to case, and a number never matches its text (`1` is not `"1"`). With `descending: true`, the list runs backwards, the rest follow it in descending order, and a blank cell is still last. A repeated entry keeps its first place.
+- **`fill`** or **`color`**: a colour, written as a cell style writes one (`"#ffff00"`, `"#ff0"` or `"yellow"`), as Excel's Sort by Cell Colour / Font Colour and Google Sheets' `SortSpec` colour sorts do. Cells whose own style has that fill (or text colour) come first, and the rest keep their order. With `descending: true` they go to the bottom instead (Excel's "On Bottom"). A blank cell is placed by its style like any other cell. A cell whose style names no colour matches none, not even `"black"` or `"white"`.
+
+Only the cell's own style is compared. **A conditional format's colour is not read**, unlike Excel, which also sorts by the colour a conditional format draws. To sort by what a rule highlights, sort by the values the rule tests. A level giving two of `order`, `fill` and `color`, an empty or malformed `order`, or a colour a style could not read, is refused. The reply names the form: `sorted Data!A2:F9 by C in a custom order, then B with fill #ffff00 on top`.
+
 ### `appendRows`
 
 Fields: `sheet`, `rows`.

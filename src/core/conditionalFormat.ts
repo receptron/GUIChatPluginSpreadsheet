@@ -2,9 +2,9 @@
 // rules the View draws and the Excel download writes. A rule that cannot be read is left out and named;
 // the others still apply, and the workbook is never refused over one. Pure.
 
-import { isRecord } from "../engine/guards";
-import { isAreaOnExcelGrid } from "../engine/excelGrid";
-import { referenceBounds } from "../engine/referenceArithmetic";
+import { isRecord } from "agentcalc/internal/guards";
+import { isAreaOnExcelGrid } from "agentcalc/internal/excelGrid";
+import { referenceBounds } from "agentcalc/internal/referenceArithmetic";
 import { readCellStyle, type CellStyle } from "./cellStyle";
 import { readColour, type StyleColour } from "./styleColour";
 import { fail, isOneOf, type Read } from "./lenientRead";

@@ -5,8 +5,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import "../../src/engine/functions/index.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import "agentcalc/internal/functions/index";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { openedWorkbook } from "../../src/core/xlsxImport.js";
 import { workbookImport } from "../../src/core/xlsxWorkbook.js";
 import { filteredEngineSheetsOf, openingFilters } from "../../src/core/filteredEngineSheets.js";
@@ -14,11 +14,11 @@ import { readSheetViews } from "../../src/core/filterViews.js";
 import { AUTO_FILTER_VIEW, withImportedAutoFilters } from "../../src/core/xlsxAutoFilterImport.js";
 import { xlsxAutoFilterNote } from "../../src/core/xlsxAutoFilterNote.js";
 import { xlsxBytes } from "../../src/vue/excelDownload.js";
-import { calculateSheet } from "../../src/engine/index.js";
+import { calculateSheet } from "agentcalc/internal/index";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { bytesFiles, readBook } from "./xlsxBooks.js";
 import { handHidden, openingHidden, rowsOf } from "./openingRows.js";
-import { pick, seededRandom } from "../engine/seededRandom.ts";
+import { pick, seededRandom } from "./seededRandom.ts";
 
 const FIXTURES = new URL("./fixtures/xlsx-filters/", import.meta.url);
 const IRONCALC = new URL("./fixtures/xlsx/", import.meta.url);
@@ -215,6 +215,19 @@ describe("the Excel download opened again", () => {
   });
 });
 
+/** Downloads each case alone and opens it again; checks it opens with the rows the file hides, then runs `check` on it. */
+async function eachReopened(cases: SpreadsheetSheet[], check: (sheets: SpreadsheetSheet[], original: SpreadsheetSheet, label: string) => void): Promise<void> {
+  await Promise.all(
+    cases.map(async (original, index) => {
+      const bytes = downloaded([original]);
+      const { sheets } = await opened(bytes);
+      const label = `case ${index}: ${JSON.stringify(original)}`;
+      assert.deepEqual(openingHidden(sheets, 0), hiddenWithoutFilters(bytes)[0], label);
+      check(sheets, original, label);
+    }),
+  );
+}
+
 describe("downloaded and opened again over generated sheets", () => {
   const SEED = 1321;
   const CASES = 40;
@@ -237,15 +250,9 @@ describe("downloaded and opened again over generated sheets", () => {
         ...(hidden.length === 0 ? {} : { rows: hidden.map((row) => ({ row: String(row), hidden: true })) }),
       };
     });
-    await Promise.all(
-      cases.map(async (original, index) => {
-        const bytes = downloaded([original]);
-        const { sheets } = await opened(bytes);
-        const label = `case ${index}: ${JSON.stringify(original)}`;
-        assert.deepEqual(openingHidden(sheets, 0), hiddenWithoutFilters(bytes)[0], label);
-        if (original.rows === undefined && original.filterViews !== undefined) assert.deepEqual(openingHidden(sheets, 0), openingHidden([original], 0), label);
-      }),
-    );
+    await eachReopened(cases, (sheets, original, label) => {
+      if (original.rows === undefined && original.filterViews !== undefined) assert.deepEqual(openingHidden(sheets, 0), openingHidden([original], 0), label);
+    });
   });
 });
 
@@ -307,16 +314,10 @@ describe("conditions downloaded and opened again over generated sheets", () => {
         });
       return { name: "S", data: [[{ v: "H0" }, { v: "H1" }], ...body], filterViews: [{ name: "V", filters }], activeFilterView: "V" };
     });
-    await Promise.all(
-      cases.map(async (original, index) => {
-        const bytes = downloaded([original]);
-        const { sheets } = await opened(bytes);
-        const label = `case ${index}: ${JSON.stringify(original)}`;
-        assert.deepEqual(openingHidden(sheets, 0), hiddenWithoutFilters(bytes)[0], label);
-        assert.deepEqual(openingHidden(sheets, 0), openingHidden([original], 0), label);
-        assert.deepEqual(conditionsOf(sheets[0]), conditionsOf(original), label);
-      }),
-    );
+    await eachReopened(cases, (sheets, original, label) => {
+      assert.deepEqual(openingHidden(sheets, 0), openingHidden([original], 0), label);
+      assert.deepEqual(conditionsOf(sheets[0]), conditionsOf(original), label);
+    });
   });
 });
 

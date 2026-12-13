@@ -5,8 +5,8 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { movedReference, type CellMove } from "../../src/engine/cellMove.ts";
-import { withReferencesMoved } from "../../src/engine/referenceShift.ts";
+import { movedReference, type CellMove } from "agentcalc/internal/cellMove";
+import { withReferencesMoved } from "agentcalc/internal/referenceShift";
 import { withBlockMoved, type CellMovePlan } from "../../src/core/cellMoveEdit.ts";
 import { applyWorkbookEdits } from "../../src/core/workbookEdits.ts";
 import { readEdits } from "../../src/core/editRequests.ts";
@@ -14,7 +14,8 @@ import { calculatedRange } from "../../src/core/rangeValues.ts";
 import { pluginCore } from "../../src/core/plugin.ts";
 import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.ts";
 import { hostContext, memoryFiles } from "./memoryFiles.ts";
-import { forTrials, pick, type Random } from "../engine/seededRandom.ts";
+import { forTrials, pick, type Random } from "./seededRandom.ts";
+import { applied } from "./editTests.ts";
 
 const area = (top: number, left: number, bottom: number, right: number) => ({ top, left, bottom, right });
 
@@ -191,13 +192,6 @@ describe("withBlockMoved", () => {
     assert.match(String(withBlockMoved(onto, plan(0, area(0, 0, 0, 0), 0, 0, 2), [[area(0, 2, 1, 2)]])), /cuts the answer spilled over C1:C2/);
   });
 });
-
-function applied(sheets: SpreadsheetSheet[], raw: unknown[]): SpreadsheetSheet[] | string[] {
-  const read = readEdits(raw);
-  assert.deepEqual(read.problems, []);
-  const outcome = applyWorkbookEdits(sheets, read.requests);
-  return outcome.ok ? outcome.sheets : outcome.problems;
-}
 
 const isSheets = (result: SpreadsheetSheet[] | string[]): result is SpreadsheetSheet[] => result.every((entry) => typeof entry === "object");
 

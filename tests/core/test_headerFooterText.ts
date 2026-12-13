@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { printsHeaderText } from "../../src/core/headerFooterText.js";
-import { pick, seededRandom } from "../engine/seededRandom.ts";
+import { pick, seededRandom } from "./seededRandom.ts";
 
 const LAYOUT = ["&L", "&C", "&R", "&B", "&I", "&U", "&E", "&S", "&X", "&Y", "&KFF0000", "&K01+050", '&"Arial,Bold"', "&12", " "];
 const PRINTED = ["&P", "&N", "&D", "&T", "&F", "&A", "&Z", "&G", "&&", "x", "&l", "&K12", "&"];

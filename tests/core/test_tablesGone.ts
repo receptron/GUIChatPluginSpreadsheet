@@ -5,9 +5,9 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { tablesGoneWith, tablesOnSheet } from "../../src/core/tablesGone.ts";
-import { withStructuredReferences } from "../../src/engine/structuredReferences.ts";
-import type { TabledSheet } from "../../src/engine/tables.ts";
-import { pick, seededRandom } from "../engine/seededRandom.ts";
+import { withStructuredReferences } from "agentcalc/internal/structuredReferences";
+import type { TabledSheet } from "agentcalc/internal/tables";
+import { pick, seededRandom } from "./seededRandom.ts";
 
 const DATA: TabledSheet = {
   name: "Data",

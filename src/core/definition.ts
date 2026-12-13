@@ -2,101 +2,18 @@
  * Spreadsheet Tool Definition (Schema)
  */
 
-import type { JsonSchemaProperty, ToolDefinition } from "gui-chat-protocol";
+import type { ToolDefinition } from "gui-chat-protocol";
 import { MAX_XLSX_MB } from "./xlsxImport";
 import { importLimitsText } from "./importCellBudget";
 import { MAX_RANGE_CELLS } from "./rangeValues";
 import { VALUES_RANGES } from "./rangeValuesNote";
 import { VALUES_CELLS } from "./rangeValuesText";
-import { MAX_CSV_MB } from "./csvImport";
-import { CSV_DECIMAL_MARKS, CSV_GROUP_SEPARATORS } from "./csvNumbers";
-import { MAX_CSV_NA_VALUES } from "./csvOptions";
 import { DATE_ORDERS } from "./workbookSettings";
-import { CONDITIONAL_FORMATS_SCHEMA } from "./conditionalFormatSchema";
-import { ACTIVE_FILTER_VIEW_SCHEMA, FILTER_VIEWS_SCHEMA, SLICERS_SCHEMA } from "./filterViewSchema";
-import { CELL_NOTES_SCHEMA } from "./cellNoteSchema";
-import { VALIDATIONS_SCHEMA } from "./validationSchema";
-import { SHEET_LAYOUT_SCHEMA } from "./sheetLayoutSchema";
-import { PROTECTION_SCHEMA } from "./protectionSchema";
-import { PIVOTS_SCHEMA } from "./pivotSchema";
-import { ITERATIVE_CALCULATION_SCHEMA } from "./iterationSchema";
-import { DATA_TABLES_SCHEMA } from "./dataTableSchema";
-import { SCENARIOS_SCHEMA } from "./scenarioSchema";
-import { JSON_SHEET_SCHEMA } from "./jsonSchema";
 import { EXPORT_SCHEMA } from "./exportSchema";
+import { SHEET_SCHEMA } from "./sheetSchema";
+import { EDIT_SCHEMA } from "./editSchema";
 
 export const TOOL_NAME = "presentSpreadsheet";
-
-const MERGES_SCHEMA = {
-  type: "array",
-  description:
-    "Optional. Blocks of cells merged into one, as Excel's Merge & Center does, each an A1 range on this sheet: [\"A1:D1\"] for a title across four columns. Write the value in the block's top-left cell; its other cells are blank (a value written there is dropped, and the reply says so). Merges may not overlap. Sorting and filtering are off on a sheet with a block merged across rows.",
-  items: { type: "string" },
-};
-
-const NAMES_SCHEMA = {
-  type: "array",
-  description:
-    'Optional. Defined names (Excel\'s Name Manager), so formulas read as what they mean: =SUM(Sales), =Price*(1+TaxRate), =TAX(B2). A name refers to a range or cell ("=Data!$B$2:$B$100"), a constant ("=0.08"), a formula ("=SUM(Data!$B$2:$B$100)") or a LAMBDA ("=LAMBDA(x, x*(1+TaxRate))"), which formulas call like a function and which may call itself. Write the sheet in a reference; one without a sheet is on this sheet. A name is a letter or _ followed by letters, digits, . and _, not a cell reference such as A1 or R1C1, not R or C, TRUE or FALSE; names ignore case. Workbook names are seen from every sheet; a "sheet" name only from this sheet, where it wins over a workbook name of the same spelling, and from another sheet as Sheet!Name. To remove a name, leave it out. The reply lists the names (a long list is cut short with a count) and any that cannot be used; a formula using an undefined name shows #NAME?.',
-  items: {
-    type: "object",
-    properties: {
-      name: { type: "string", description: "The name, e.g. TaxRate." },
-      refersTo: { type: "string", description: 'What it refers to, starting with "=", e.g. "=Inputs!$B$1".' },
-      scope: { type: "string", enum: ["workbook", "sheet"], description: 'Optional. "workbook" (the default) or "sheet".' },
-      comment: { type: "string", description: "Optional. What it stands for." },
-    },
-    required: ["name", "refersTo"],
-  },
-};
-
-const TABLES_SCHEMA = {
-  type: "array",
-  description:
-    "Optional. Excel tables on this sheet (Insert > Table), so formulas name data by column: =SUM(Sales[Amount]), =[@Price]*[@Qty] in the table's own rows, =Sales[[#Totals],[Amount]]. A table's range starts with its header row, whose cells are the column names; with totalsRow its last row is the totals row. Sales or Sales[#Data] is the data rows, Sales[#All] the whole table, Sales[#Headers] and Sales[#Totals] those rows, Sales[[Jan]:[Dec]] a span of columns, Sales[@Amount] the Amount on the formula's own row; a column name with spaces or symbols goes in double brackets: Sales[[Unit Price]]. Formulas on any sheet can use a table. To add rows, widen range; every formula on the table follows. A name is a letter or _ followed by letters, digits, . and _, not a cell reference; names ignore case. The reply lists each table with its columns, and any that cannot be used.",
-  items: {
-    type: "object",
-    properties: {
-      name: { type: "string", description: "The table name, e.g. Sales." },
-      range: { type: "string", description: "Its cells on this sheet, header row first, e.g. A1:D20." },
-      totalsRow: { type: "boolean", description: "Optional. Whether the range's last row is a totals row." },
-    },
-    required: ["name", "range"],
-  },
-};
-
-/** A sheet field as a setSheet edit takes it: the value a sheet gives, or null to remove it. */
-const removable = (schema: JsonSchemaProperty): JsonSchemaProperty => ({ oneOf: [schema, { type: "null", description: "Removes it from the sheet." }] });
-
-const BORDER_LINE = { type: "string", enum: ["thin", "medium", "thick", "double"] };
-
-const CELL_STYLE_SCHEMA = {
-  type: "object",
-  description:
-    'Optional cell style, e.g. {"bold": true, "fill": "#FFF2CC", "border": {"bottom": "thin"}}. A colour is #RRGGBB, #RGB or black, white, red, green, blue, yellow, cyan, magenta.',
-  properties: {
-    bold: { type: "boolean" },
-    italic: { type: "boolean" },
-    wrap: { type: "boolean", description: "Wrap long text onto several lines." },
-    color: { type: "string", description: "Text colour." },
-    fill: { type: "string", description: "Background colour." },
-    align: { type: "string", enum: ["left", "center", "right", "justify"] },
-    valign: { type: "string", enum: ["top", "middle", "bottom"] },
-    border: {
-      description: "One line style for all four sides, or a line style per side.",
-      oneOf: [BORDER_LINE, { type: "object", properties: { top: BORDER_LINE, right: BORDER_LINE, bottom: BORDER_LINE, left: BORDER_LINE } }],
-    },
-    font: { type: "string", description: "Font face, e.g. Arial; letters, digits, spaces, - _ . only." },
-    size: { type: "number", description: "Font size in points, 1 to 409." },
-    underline: { type: "string", enum: ["single", "double"] },
-    strike: { type: "boolean", description: "Strike-through." },
-    indent: { type: "integer", description: "Indent levels, 0 to 250, from the side the text starts on." },
-    rotate: {
-      type: "integer",
-      description: "Text rotation as Excel stores it: 1-90 degrees counter-clockwise, 91-180 clockwise by (value - 90), 255 stacked.",
-    },
-  },
-};
 
 export const TOOL_DEFINITION: ToolDefinition = {
   type: "function",
@@ -112,164 +29,8 @@ export const TOOL_DEFINITION: ToolDefinition = {
       sheets: {
         type: "array",
         description:
-          "Sheets to render as spreadsheet tabs. Each sheet includes a name and either a 2D array of cells (rows x columns) in data, csv to load its cells from a CSV or TSV file, or json to load them from JSON or JSON Lines records. May be left out when xlsx opens a workbook. This is for a new workbook: to change a workbook already saved, give path and edits instead.",
-        items: {
-          type: "object",
-          properties: {
-            name: {
-              type: "string",
-              description: "Sheet name (e.g., 'Sales Q1', 'Summary')",
-            },
-            data: {
-              type: "array",
-              description:
-                'Rows of cells. Each cell is an object with \'v\' (value) and \'f\' (format). Use Excel-style A1 notation in formulas: columns are letters (A, B, C...), rows are 1-based numbers (1, 2, 3...). Values can be text, numbers, dates, or formulas. Examples: [{"v": "Product"}, {"v": 2024, "f": "#,##0"}, {"v": "01/15/2025", "f": "MM/DD/YYYY"}, {"v": "=B2*1.05", "f": "$#,##0.00"}]. Format codes: \'$#,##0.00\' (currency), \'#,##0\' (integer), \'0.00%\' (percent), \'0.00\' (decimal), \'MM/DD/YYYY\' (date), \'DD-MMM-YYYY\' (date), \'YYYY-MM-DD\' (ISO date).',
-              items: {
-                type: "array",
-                description: "Row of cells. Each cell is an object with value and format.",
-                items: {
-                  type: "object",
-                  description: "Cell object with value and optional format. If value is a string starting with '=', it's treated as a formula.",
-                  properties: {
-                    v: {
-                      oneOf: [{ type: "string" }, { type: "number" }, { type: "boolean" }],
-                      description:
-                        "Cell value. Can be text, number, date, or formula (string starting with '='). Examples: 'Revenue', 1500000, '01/15/2025', '=SUM(A1:A10)', '=B2-TODAY()'. Date strings like '01/15/2025' are automatically parsed to date serial numbers.",
-                    },
-                    f: {
-                      type: "string",
-                      description:
-                        "Optional format code for displaying the value. Common formats: '$#,##0.00' (currency), '#,##0' (integer), '0.00%' (percent), '0.00' (decimal), 'MM/DD/YYYY' (date), 'DD-MMM-YYYY' (date), 'YYYY-MM-DD' (ISO date)",
-                    },
-                    s: CELL_STYLE_SCHEMA,
-                  },
-                  required: ["v"],
-                },
-              },
-            },
-            csv: {
-              type: "object",
-              description: `Optional, in place of data: load the sheet's cells from CSV or TSV, e.g. {"file": "artifacts/data/sales.csv"} or {"text": "Region,Sales\\nEast,100\\n"}. Row 1 is the file's first row (its header, if it has one). Quoting follows RFC 4180. A plain number becomes a number and TRUE/FALSE a logical; a date stays its text, which reads as a date; a code with a leading zero (007) or a whole number with more digits than a number keeps exactly (a 20-digit ID) stays text, as does anything else; a field starting with = is a formula, and one starting with an apostrophe before = + - or @ (as spreadsheets guard exported text) is the text after the apostrophe. Formulas on other sheets can read it like any sheet. At most ${importLimitsText()} are loaded; the reply gives the rows and columns loaded, and says when a file was cut short. A file's encoding is detected (UTF-8, with or without a byte-order mark, UTF-16 by its mark, else Shift_JIS as Japanese Excel saves it) and the reply says which was read. Options as pandas read_csv names them read files from other locales and reports: e.g. {"file": "artifacts/data/uriage.csv", "encoding": "cp932", "decimal": ",", "thousands": ".", "naValues": ["N/A", "-"], "skipRows": 2, "header": 1}.`,
-              properties: {
-                file: {
-                  type: "string",
-                  description: `A .csv, .tsv or .txt file under artifacts/ in the workspace, e.g. artifacts/data/sales.csv (at most ${MAX_CSV_MB} MB). Give file or text, not both.`,
-                },
-                text: { type: "string", description: "The CSV text itself, for data you already hold." },
-                delimiter: {
-                  type: "string",
-                  enum: [",", "\t", ";", "|"],
-                  description: "Optional. The field separator; detected from the first row taken when left out (a .tsv file is tab-separated).",
-                },
-                encoding: {
-                  type: "string",
-                  description:
-                    'Optional, for file only. The file\'s encoding, e.g. "utf-8", "shift_jis" or "cp932" (Japanese Excel), "windows-1252", "euc-jp"; detected when left out.',
-                },
-                decimal: {
-                  type: "string",
-                  enum: [...CSV_DECIMAL_MARKS],
-                  description: 'Optional. The decimal mark of numbers in the file: "." (default) or "," (1.234,56).',
-                },
-                thousands: {
-                  type: "string",
-                  enum: [...CSV_GROUP_SEPARATORS],
-                  description:
-                    "Optional. The separator between groups of three digits (1,234 or 1.234 or 1 234), other than decimal; numbers are read without one by default.",
-                },
-                naValues: {
-                  type: "array",
-                  items: { type: "string" },
-                  maxItems: MAX_CSV_NA_VALUES,
-                  description:
-                    'Optional. Fields that mark a missing value, e.g. ["N/A", "-", "なし"]; such a field becomes an empty cell. An empty field is always empty.',
-                },
-                skipRows: {
-                  type: "integer",
-                  minimum: 0,
-                  description: "Optional. How many rows at the top of the file to leave out (a title, notes above the table).",
-                },
-                header: {
-                  type: "integer",
-                  minimum: 1,
-                  description:
-                    "Optional. The row holding the column names, counted from 1 after skipRows; rows above it are left out and its fields stay text (a heading 2024 stays a heading). Without it, row 1 is read like any row.",
-                },
-                comment: {
-                  type: "string",
-                  description:
-                    'Optional. A character that starts a comment, e.g. "#": a line starting with it is left out, and elsewhere outside quotes it ends the line. Lines left out by skipRows count before comment lines are dropped; header counts after.',
-                },
-                skipFooter: {
-                  type: "integer",
-                  minimum: 0,
-                  description:
-                    'Optional. How many rows at the end of the file to leave out (a "Total" line, notes below the table); empty lines at the end go first (with fwf, they count).',
-                },
-                fwf: {
-                  type: "object",
-                  description:
-                    'Optional. Read fixed-width text (bank and mainframe statements) instead of delimited text, as pandas read_fwf reads it: {"colspecs": [[0, 8], [8, 20], [20, 32]]} gives each column\'s characters [from, to) counted from 0 (to null for the rest of the line), {"widths": [8, 12, 12]} their widths from the start of the line, and {} or {"colspecs": "infer"} finds them from the first inferRows lines (100 by default) after skipRows. Each field is stripped of spaces and tabs, a line with no field is left out, and the other options apply as for CSV; delimiter does not.',
-                  properties: {
-                    colspecs: {
-                      oneOf: [
-                        {
-                          type: "array",
-                          items: { type: "array", items: { oneOf: [{ type: "integer", minimum: 0 }, { type: "null" }] }, minItems: 2, maxItems: 2 },
-                        },
-                        { type: "string", enum: ["infer"] },
-                      ],
-                    },
-                    widths: { type: "array", items: { type: "integer", minimum: 1 } },
-                    inferRows: { type: "integer", minimum: 1 },
-                  },
-                },
-              },
-            },
-            json: JSON_SHEET_SCHEMA,
-            conditionalFormats: CONDITIONAL_FORMATS_SCHEMA,
-            filterViews: FILTER_VIEWS_SCHEMA,
-            activeFilterView: ACTIVE_FILTER_VIEW_SCHEMA,
-            slicers: SLICERS_SCHEMA,
-            notes: CELL_NOTES_SCHEMA,
-            validations: VALIDATIONS_SCHEMA,
-            ...SHEET_LAYOUT_SCHEMA,
-            protection: PROTECTION_SCHEMA,
-            merges: MERGES_SCHEMA,
-            arrayFormulas: {
-              type: "array",
-              description:
-                'Optional; written when an .xlsx is opened, and kept as it is when the sheet is written back. Legacy array formulas (Ctrl+Shift+Enter), each an A1 range such as "C2:C5" whose top-left cell holds the formula and whose other cells are blank: the answer fills exactly that range, as Excel fits it (one value repeated, one row repeated down, one column across, #N/A past its size), instead of spilling. A new formula needs none: it spills.',
-              items: { type: "string" },
-            },
-            functions: {
-              type: "array",
-              description:
-                "Optional. Functions this workbook defines, for an analysis no built-in function does (a moving average, a custom score). A formula on any sheet calls one by name, e.g. =MOVING.AVG(B2:B100, 7), and it recalculates like any formula. Each is a JavaScript function body (at most 20,000 characters) run in a sandbox with no network, files, DOM, timers or regular expressions (use REGEXTEST, REGEXEXTRACT or REGEXREPLACE in a formula instead), at most 50 ms per call. A range argument arrives as rows of cells (an array of arrays; a blank cell is null); a single cell and any other argument as its value. A whole column (A:A) arrives as the rows its sheet's data reaches. Return a number, text or true/false, or a table as an array of rows ([[1, 2], [3, 4]]; a flat array is one column), which spills from the cell; anything else, a thrown error or a time-out shows as an error in the cell.",
-              items: {
-                type: "object",
-                properties: {
-                  name: { type: "string", description: "Letters and digits, parts joined by dots (MOVING.AVG). Not the name of a built-in function." },
-                  params: { type: "array", items: { type: "string" }, description: 'Parameter names, in call order, e.g. ["values", "n"].' },
-                  body: {
-                    type: "string",
-                    description:
-                      "The function body, e.g. \"const xs = values.flat().filter((v) => typeof v === 'number'); const tail = xs.slice(-n); return tail.reduce((a, b) => a + b, 0) / tail.length;\"",
-                  },
-                  description: { type: "string", description: "What it computes." },
-                },
-                required: ["name", "params", "body"],
-              },
-            },
-            names: NAMES_SCHEMA,
-            tables: TABLES_SCHEMA,
-            pivots: PIVOTS_SCHEMA,
-            iterativeCalculation: ITERATIVE_CALCULATION_SCHEMA,
-            dataTables: DATA_TABLES_SCHEMA,
-            scenarios: SCENARIOS_SCHEMA,
-          },
-          required: ["name"],
-        },
+          "Sheets to render as spreadsheet tabs. Each sheet includes a name and either a 2D array of cells (rows x columns) in data, csv to load its cells from a CSV or TSV file, json to load them from JSON or JSON Lines records, or parquet to load them from a Parquet file. May be left out when xlsx opens a workbook. This is for a new workbook: to change a workbook already saved, give path and edits instead.",
+        items: SHEET_SCHEMA,
       },
       xlsx: {
         type: "object",
@@ -308,88 +69,8 @@ export const TOOL_DEFINITION: ToolDefinition = {
       edits: {
         type: "array",
         description:
-          'With path: the changes, applied in order. A cell without a sheet name is on the first sheet. Ops: {"op": "set", "cell": "Data!B2", "v": 5, "f": "0.0%", "s": {"bold": true}} (an omitted v, f or s keeps the cell\'s own; "s": null removes the style); {"op": "setRows", "cell": "Data!B2", "rows": [[{"v": 1}, null]]} (a block from that cell; null leaves a cell as it is); {"op": "clear", "range": "Data!B2:D9"}; {"op": "fill", "from": "Data!D2", "range": "Data!D3:D1000"} (Excel\'s Fill Down / Copy and Paste: each cell of range gets the from cell, or the from block repeated from range\'s top-left, with its format and style and a formula\'s relative references moved, $ parts kept: =B2*C2 in D2 writes =B3*C3 to D3; range must hold the block a whole number of times; copying an empty cell blanks it); {"op": "pasteValues", "range": "Clean!A1:F5000"} (Excel\'s Paste Special > Values in place: each formula of range, and each cell an answer spills into, gets the value it calculates to, keeping its style and the number format it shows in, so a later deleteSheet of the sheets it read leaves no #REF!; {"op": "move", "range": "Data!A1:C9", "to": "Archive!E1"} (Excel\'s Cut and Paste: the cells, their formats and notes land with their top-left at to, replacing what was there, and the range is left empty; every formula and name reading the cells follows them, one reading the cells the paste replaced becomes #REF!, and a formula moved keeps reading the cells it read; refused when the range or where it lands cuts a merged block, array formula, table, pivot, conditional format or validation rule, or part of a spilled answer); an error stays as its code; refused over part of a spilled answer or of an array formula); {"op": "sort", "range": "Data!A2:F500", "by": [{"column": "C", "descending": true}]} (Excel\'s Data > Sort, header row left out of range: the rows of range reordered by each column of by in turn, ties kept in order, compared as SORTBY compares, blanks last; each row\'s cells move whole with their formats, styles and notes, a formula\'s relative references moving with its row; references from outside the range keep their addresses; refused over a hidden row, a merged block or an array formula); {"op": "appendRows", "sheet": "Data", "rows": [[...]]} (from column A, below the last row holding a value; rows landing right below a table starting in column A, without a totals row, join it, and every row a table gains, by appendRows or insertRows, gets each calculated column\'s formula where nothing is written, as in Excel); {"op": "addSheet", "name": "Q2", "rows": [[...]]}; {"op": "renameSheet", "sheet": "Old", "name": "New"} (formulas naming it are rewritten); {"op": "deleteSheet", "sheet": "Old"} (references to it become #REF!); {"op": "setSheet", "sheet": "Data", "conditionalFormats": [...], "names": [...]} (the sheet\'s conditionalFormats, filterViews, activeFilterView, slicers, notes, validations, columns, rows (row heights and hidden rows here), freeze, hidden (true or "veryHidden"; the last shown sheet cannot be hidden), protection, merges, names, tables or pivots, each written as a sheet of a new workbook writes it: a field given replaces the saved one whole, null removes it, one left out is kept; two setSheets of the same field on a sheet are refused); {"op": "insertRows", "range": "Data!5:7"} (three new rows where rows 5 to 7 were; also "deleteRows", and "insertColumns" / "deleteColumns" with columns such as "Data!B:C"): every formula on every sheet, merged cells, conditional formats and pivots follow, ranges grow or shrink, and a reference to a deleted cell becomes #REF!, as in Excel; a later edit names cells where they are after it. Housekeeping, as Google Sheets\' batchUpdate requests: {"op": "replace", "find": "Widget A", "replacement": "Widget Alpha", "range": "Data!B:B"} (Find and Replace; "range" or "sheet", neither for every sheet; matchCase, matchEntireCell, searchByRegex (REGEXREPLACE\'s patterns, $1 in the replacement) and includeFormulas, all false by default; a constant\'s new text is entered as typed; a formula is searched only with includeFormulas, and one the replace would break is left as it was and named); {"op": "duplicateSheet", "sheet": "Model", "name": "Model (High)"} (a copy right after it, its formulas naming the sheet naming the copy, as Excel copies one; refused for a sheet holding tables, pivots or slicers); {"op": "moveSheet", "sheet": "Model", "index": 0} (the tab position counting from 0; formulas unchanged); {"op": "removeDuplicates", "range": "Data!A2:F5000", "columns": ["A", "C"]} (header row left out; the first row of each group with the same values in columns, all the range\'s when left out, is kept, case and type told apart; the kept rows shift up inside the range as a sort moves them and the rest of it is cleared; cells outside it neither change nor move; refused as a sort is); {"op": "splitColumn", "range": "Data!B2:B500", "delimiter": ";"} (Text to Columns on one column, "," when delimiter is left out: each text cell\'s parts are written from it rightwards, entered as typed, over what is there; formulas and numbers are left alone); {"op": "trimWhitespace", "range": "Data!A:F"} (each text cell loses whitespace at its ends and has inner runs made one space, unless it would then read as a number, date or formula). range may be whole columns or rows for these four; {"op": "groupRows", "range": "Model!5:20"} (Excel\'s Group: each row of range one outline level deeper, up to 7, as the sheet\'s rows entries; also "groupColumns" with columns such as "Model!B:D"). Two edits writing the same cell, writing and clearing it, or writing a cell and deleting its row or column, are refused. A field an op does not read is refused, not ignored. When any edit cannot be applied, nothing is written. The reply says what changed and gives the recalculated values of the cells written, and each formula cell reading them with its value before and after the edit and the change (difference, relative change for numbers): the results that became or stopped being errors first, then the largest relative changes, counting those that stayed the same.',
-        items: {
-          type: "object",
-          properties: {
-            op: {
-              type: "string",
-              enum: [
-                "set",
-                "setRows",
-                "clear",
-                "fill",
-                "pasteValues",
-                "move",
-                "sort",
-                "appendRows",
-                "addSheet",
-                "renameSheet",
-                "deleteSheet",
-                "setSheet",
-                "insertRows",
-                "deleteRows",
-                "insertColumns",
-                "deleteColumns",
-                "groupRows",
-                "groupColumns",
-                "replace",
-                "duplicateSheet",
-                "moveSheet",
-                "removeDuplicates",
-                "splitColumn",
-                "trimWhitespace",
-              ],
-            },
-            cell: { type: "string" },
-            range: { type: "string" },
-            from: { type: "string" },
-            to: { type: "string" },
-            by: {
-              type: "array",
-              items: { type: "object", properties: { column: { type: "string" }, descending: { type: "boolean" } }, required: ["column"] },
-            },
-            sheet: { type: "string" },
-            name: { type: "string" },
-            find: { type: "string" },
-            replacement: { type: "string" },
-            matchCase: { type: "boolean" },
-            matchEntireCell: { type: "boolean" },
-            searchByRegex: { type: "boolean" },
-            includeFormulas: { type: "boolean" },
-            index: { type: "integer", minimum: 0 },
-            delimiter: { type: "string" },
-            v: { oneOf: [{ type: "string" }, { type: "number" }, { type: "boolean" }] },
-            f: { type: "string" },
-            s: { oneOf: [CELL_STYLE_SCHEMA, { type: "null", description: "Removes the cell's style." }] },
-            rows: {
-              description:
-                "Rows of cells for setRows, appendRows and addSheet; for setSheet, the sheet's row heights and hidden rows as a sheet gives them, or null.",
-              oneOf: [{ type: "array", items: { oneOf: [{ type: "array" }, { type: "object" }] } }, { type: "null" }],
-            },
-            conditionalFormats: removable(CONDITIONAL_FORMATS_SCHEMA),
-            filterViews: removable(FILTER_VIEWS_SCHEMA),
-            activeFilterView: removable(ACTIVE_FILTER_VIEW_SCHEMA),
-            slicers: removable(SLICERS_SCHEMA),
-            notes: removable(CELL_NOTES_SCHEMA),
-            validations: removable(VALIDATIONS_SCHEMA),
-            columns: {
-              oneOf: [
-                SHEET_LAYOUT_SCHEMA.columns,
-                { type: "array", items: { type: "string" }, description: 'removeDuplicates: the column letters compared, such as ["A", "C"].' },
-                { type: "null", description: "Removes it from the sheet." },
-              ],
-            },
-            freeze: removable(SHEET_LAYOUT_SCHEMA.freeze),
-            hidden: removable(SHEET_LAYOUT_SCHEMA.hidden),
-            protection: removable(PROTECTION_SCHEMA),
-            merges: removable(MERGES_SCHEMA),
-            names: removable(NAMES_SCHEMA),
-            tables: removable(TABLES_SCHEMA),
-            pivots: removable(PIVOTS_SCHEMA),
-          },
-          required: ["op"],
-        },
+          'With path: the changes, applied in order. A cell without a sheet name is on the first sheet. Ops: {"op": "set", "cell": "Data!B2", "v": 5, "f": "0.0%", "s": {"bold": true}} (an omitted v, f or s keeps the cell\'s own; "s": null removes the style); {"op": "setRows", "cell": "Data!B2", "rows": [[{"v": 1}, null]]} (a block from that cell; null leaves a cell as it is); {"op": "clear", "range": "Data!B2:D9"}; {"op": "fill", "from": "Data!D2", "range": "Data!D3:D1000"} (Excel\'s Fill Down / Copy and Paste: each cell of range gets the from cell, or the from block repeated from range\'s top-left, with its format and style and a formula\'s relative references moved, $ parts kept: =B2*C2 in D2 writes =B3*C3 to D3; range must hold the block a whole number of times; copying an empty cell blanks it); {"op": "pasteValues", "range": "Clean!A1:F5000"} (Excel\'s Paste Special > Values in place: each formula of range, and each cell an answer spills into, gets the value it calculates to, keeping its style and the number format it shows in, so a later deleteSheet of the sheets it read leaves no #REF!; {"op": "move", "range": "Data!A1:C9", "to": "Archive!E1"} (Excel\'s Cut and Paste: the cells, their formats and notes land with their top-left at to, replacing what was there, and the range is left empty; every formula and name reading the cells follows them, one reading the cells the paste replaced becomes #REF!, and a formula moved keeps reading the cells it read; refused when the range or where it lands cuts a merged block, array formula, table, pivot, conditional format or validation rule, or part of a spilled answer); an error stays as its code; refused over part of a spilled answer or of an array formula); {"op": "sort", "range": "Data!A2:F500", "by": [{"column": "C", "descending": true}]} (Excel\'s Data > Sort, header row left out of range: the rows of range reordered by each column of by in turn, ties kept in order, compared as SORTBY compares, blanks last; a level may instead take "order": ["High", "Medium", "Low"] (Excel\'s custom list: matching values first in that order, text without regard to case, the rest after in value order) or "fill" / "color": "#ffff00" (Sort by Cell or Font Colour: cells whose own style has it on top, at the bottom with descending, the rest kept in order; a conditional format\'s colour is not read); each row\'s cells move whole with their formats, styles and notes, a formula\'s relative references moving with its row; references from outside the range keep their addresses; refused over a hidden row, a merged block or an array formula); {"op": "appendRows", "sheet": "Data", "rows": [[...]]} (from column A, below the last row holding a value; rows landing right below a table starting in column A, without a totals row, join it, and every row a table gains, by appendRows or insertRows, gets each calculated column\'s formula where nothing is written, as in Excel); {"op": "addSheet", "name": "Q2", "rows": [[...]]}; {"op": "renameSheet", "sheet": "Old", "name": "New"} (formulas naming it are rewritten); {"op": "deleteSheet", "sheet": "Old"} (references to it become #REF!); {"op": "setSheet", "sheet": "Data", "conditionalFormats": [...], "names": [...]} (the sheet\'s conditionalFormats, filterViews, activeFilterView, slicers, notes, validations, columns, rows (row heights and hidden rows here), freeze, hidden (true or "veryHidden"; the last shown sheet cannot be hidden), protection, merges, names, tables or pivots, each written as a sheet of a new workbook writes it: a field given replaces the saved one whole, null removes it, one left out is kept; two setSheets of the same field on a sheet are refused); {"op": "insertRows", "range": "Data!5:7"} (three new rows where rows 5 to 7 were; also "deleteRows", and "insertColumns" / "deleteColumns" with columns such as "Data!B:C"): every formula on every sheet, merged cells, conditional formats and pivots follow, ranges grow or shrink, and a reference to a deleted cell becomes #REF!, as in Excel; a later edit names cells where they are after it. Housekeeping, as Google Sheets\' batchUpdate requests: {"op": "replace", "find": "Widget A", "replacement": "Widget Alpha", "range": "Data!B:B"} (Find and Replace; "range" or "sheet", neither for every sheet; matchCase, matchEntireCell, searchByRegex (REGEXREPLACE\'s patterns, $1 in the replacement) and includeFormulas, all false by default; a constant\'s new text is entered as typed; a formula is searched only with includeFormulas, and one the replace would break is left as it was and named); {"op": "duplicateSheet", "sheet": "Model", "name": "Model (High)"} (a copy right after it, its formulas naming the sheet naming the copy, as Excel copies one; refused for a sheet holding tables, pivots or slicers); {"op": "moveSheet", "sheet": "Model", "index": 0} (the tab position counting from 0; formulas unchanged); {"op": "removeDuplicates", "range": "Data!A2:F5000", "columns": ["A", "C"]} (header row left out; the first row of each group with the same values in columns, all the range\'s when left out, is kept, case and type told apart; the kept rows shift up inside the range as a sort moves them and the rest of it is cleared; cells outside it neither change nor move; refused as a sort is); {"op": "splitColumn", "range": "Data!B2:B500", "delimiter": ";"} (Text to Columns on one column, "," when delimiter is left out: each text cell\'s parts are written from it rightwards, entered as typed, over what is there; formulas and numbers are left alone); {"op": "trimWhitespace", "range": "Data!A:F"} (each text cell loses whitespace at its ends and has inner runs made one space, unless it would then read as a number, date or formula). range may be whole columns or rows for these four; {"op": "groupRows", "range": "Model!5:20"} (Excel\'s Group: each row of range one outline level deeper, up to 7, as the sheet\'s rows entries; also "groupColumns" with columns such as "Model!B:D"). Two edits writing the same cell, writing and clearing it, or writing a cell and deleting its row or column, are refused. A field an op does not read is refused, not ignored. When any edit cannot be applied, nothing is written. The reply says what changed and gives the recalculated values of the cells written, and each formula cell reading them with its value before and after the edit and the change (difference, relative change for numbers): the results that became or stopped being errors first, then the largest relative changes, counting those that stayed the same.',
+        items: EDIT_SCHEMA,
       },
       explain: {
         type: "array",

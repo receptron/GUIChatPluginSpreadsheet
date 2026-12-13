@@ -8,8 +8,8 @@ import { emptyReferences, type EmptyReference } from "./emptyReferences";
 import type { GridCell } from "./formulaPattern";
 import { omittedCells, type OmittedCells } from "./omittedCells";
 import { patternBreaks, type PatternBreak } from "./patternBreaks";
-import { TEXT_FORMAT } from "../engine/writtenEntry";
-import { writtenNumber } from "../engine/writtenNumber";
+import { TEXT_FORMAT } from "agentcalc/internal/writtenEntry";
+import { writtenNumber } from "agentcalc/internal/writtenNumber";
 import type { SpreadsheetSheet } from "./types";
 import { formulaIn, isBlankAt, sheetIndex, storedValue, type Workbook } from "./workbookCells";
 

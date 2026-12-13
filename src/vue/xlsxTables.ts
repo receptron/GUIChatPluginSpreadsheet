@@ -6,8 +6,8 @@
 
 import * as XLSX from "xlsx";
 import { escapeHtml } from "./htmlText";
-import { indexToColumn } from "../engine/parser";
-import { lastColOf, lastRowOf, type Table } from "../engine/tables";
+import { indexToColumn } from "agentcalc/internal/parser";
+import { lastColOf, lastRowOf, type Table } from "agentcalc/internal/tables";
 
 /** A block of cells, rows and columns 0-based. */
 export interface CellArea {

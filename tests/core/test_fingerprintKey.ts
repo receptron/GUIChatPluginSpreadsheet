@@ -7,7 +7,7 @@ import { fingerprintKey } from "../../src/core/fingerprintKey.ts";
 import { fingerprintClusters } from "../../src/core/fingerprintClusters.ts";
 import { columnDirt } from "../../src/core/columnDirt.ts";
 import { executeSpreadsheet } from "../../src/core/plugin.ts";
-import { pandasReference } from "../engine/pandasReference.ts";
+import { pandasReference } from "./pandasReference.ts";
 
 interface KeyCase {
   text: string;

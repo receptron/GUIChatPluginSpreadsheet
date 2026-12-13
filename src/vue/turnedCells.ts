@@ -4,7 +4,7 @@
 
 import { readCellStyle } from "../core/cellStyle";
 import { LARGEST_ROTATION, STACKED_TEXT } from "../core/styleTextParts";
-import { isRecord } from "../engine/guards";
+import { isRecord } from "agentcalc/internal/guards";
 import { cellIdOf } from "./sheetHeadings";
 
 // ECMA-376: up to a quarter turn counter-clockwise; past it, the degrees beyond a quarter turn clockwise.

@@ -2,8 +2,8 @@
 // cell's format can draw a colour, so a sheet without one costs no extra calculation.
 
 import { computed, type Ref } from "vue";
-import { normalizeData } from "../engine";
-import type { SpillArea } from "../engine/spillAreas";
+import { normalizeData } from "agentcalc/internal/index";
+import type { SpillArea } from "agentcalc/internal/spillAreas";
 import type { RuleLook } from "../core/conditionalLooks";
 import { cellStyles, drawsFormatColours, withCellStyles } from "./styledCells";
 import { cellTurns, withTurnedText } from "./turnedCells";

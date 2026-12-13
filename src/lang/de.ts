@@ -4,6 +4,8 @@ const de: Messages = {
   untitled: "Tabelle",
   sheetCount: (count) => (count === 1 ? "1 Blatt" : `${count} Blätter`),
   excel: "Excel",
+  ods: "ODS",
+  odsTitle: "Die Arbeitsmappe als OpenDocument (.ods) für LibreOffice herunterladen.",
   csv: "CSV",
   csvTitle: "Dieses Blatt als CSV herunterladen (Werte). Umschalt+Klick: Formeln statt Werte.",
   valuePlaceholder: "Wert",

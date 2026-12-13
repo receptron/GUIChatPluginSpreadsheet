@@ -1,6 +1,6 @@
 // The workbook part's `calcPr` written for iterative calculation, which SheetJS does not write. Pure: XML text in and out.
 
-import type { IterationSettings } from "../engine/iterationSettings";
+import type { IterationSettings } from "agentcalc/internal/iterationSettings";
 
 // CT_Workbook's children that follow calcPr, so it goes before the first of them (ECMA-376 18.2.27).
 const AFTER_CALC_PR =

@@ -2,11 +2,11 @@
 // the pivots and data tables it draws, its array formulas, the rows it hides, and the workbook's iterative-calculation
 // setting when it holds it.
 
-import { normalizeData, type SheetData } from "../engine";
-import { nameSpecsOf } from "../engine/definedNames";
-import { readPivotTables } from "../engine/pivotTables";
-import { readDataTables } from "../engine/dataTables";
-import { tableSpecsOf } from "../engine/tables";
+import { normalizeData, type SheetData } from "agentcalc/internal/index";
+import { nameSpecsOf } from "agentcalc/internal/definedNames";
+import { readPivotTables } from "agentcalc/internal/pivotTables";
+import { readDataTables } from "agentcalc/internal/dataTables";
+import { tableSpecsOf } from "agentcalc/internal/tables";
 import { hiddenSpans } from "./axisSpans";
 import { readSheetLayout } from "./sheetLayout";
 import type { SpreadsheetSheet } from "./types";

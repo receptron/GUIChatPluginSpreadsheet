@@ -3,8 +3,8 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { readPivotTables } from "../../src/engine/pivotTables.js";
-import type { PivotTable } from "../../src/engine/pivotSpec.js";
+import { readPivotTables } from "agentcalc/internal/pivotTables";
+import type { PivotTable } from "agentcalc/internal/pivotSpec";
 import { pivotPlan, type PivotPlan } from "../../src/vue/xlsxPivotPlan.js";
 import { cacheDefinitionXml, pivotPartsPatch, pivotTableXml } from "../../src/vue/xlsxPivotTables.js";
 import { pivotCacheOf, pivotTablePartOf } from "../../src/core/xlsxPivotParts.js";
@@ -84,6 +84,10 @@ const PLAN: PivotPlan = {
   location: "B5:E9",
 };
 
+const firstDataRow = (plan: PivotPlan): string | undefined => /firstDataRow="(\d+)"/.exec(pivotTableXml(plan, 1, 1))?.[1];
+
+const firstDataCol = (rows: number[]): string | undefined => /firstDataCol="(\d+)"/.exec(pivotTableXml({ ...PLAN, rows }, 1, 1))?.[1];
+
 describe("the pivot parts written", () => {
   it("read back as the plan: source, fields and items, axes, filter and data fields", () => {
     const cache = pivotCacheOf(cacheDefinitionXml(PLAN));
@@ -105,7 +109,6 @@ describe("the pivot parts written", () => {
   });
 
   it("starts the data below a header row per column field, as LibreOffice and Excel write it", () => {
-    const firstDataRow = (plan: PivotPlan): string | undefined => /firstDataRow="(\d+)"/.exec(pivotTableXml(plan, 1, 1))?.[1];
     const [sum] = PLAN.data;
     assert.ok(sum);
     assert.equal(firstDataRow({ ...PLAN, columns: [], data: [sum] }), "1");
@@ -114,7 +117,6 @@ describe("the pivot parts written", () => {
   });
 
   it("puts every row field in one label column, as the compact layout it declares does", () => {
-    const firstDataCol = (rows: number[]): string | undefined => /firstDataCol="(\d+)"/.exec(pivotTableXml({ ...PLAN, rows }, 1, 1))?.[1];
     assert.deepEqual([firstDataCol([]), firstDataCol([0]), firstDataCol([0, 1])], ["0", "1", "1"]);
   });
 

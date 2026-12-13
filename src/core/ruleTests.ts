@@ -5,8 +5,8 @@
 // A formula holds where it answers TRUE or a number other than zero, as Excel takes a rule's answer;
 // text, FALSE, zero, a blank and an error leave the cell alone.
 
-import { indexToColumn } from "../engine/parser";
-import type { SheetData, SpreadsheetCell } from "../engine/types";
+import { indexToColumn } from "agentcalc/internal/parser";
+import type { SheetData, SpreadsheetCell } from "agentcalc/internal/types";
 import type { ConditionalFormat } from "./conditionalFormat";
 import { cellsOf, type SheetExtent } from "./conditionalLooks";
 import { movedFormula, ruleFormulaOf } from "./ruleFormula";

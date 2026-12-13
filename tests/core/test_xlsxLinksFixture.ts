@@ -4,12 +4,9 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import "../../src/engine/functions/index.js";
-import { openedWorkbook } from "../../src/core/xlsxImport.js";
-import { parseSingleCellRef } from "../../src/engine/formulaRefs.js";
-import { isRecord } from "../../src/engine/guards.js";
-import { bytesFiles } from "./xlsxBooks.js";
+import "agentcalc/internal/functions/index";
+import { isRecord } from "agentcalc/internal/guards";
+import { cellAtRef, openedFixture, openpyxlReading } from "./openpyxlFixture.js";
 
 interface ReadLink {
   cell: string;
@@ -22,21 +19,15 @@ interface ReadBook {
   print: { printArea: string; printTitleRows: string; orientation: string; header: string; plainOrientation: string | null };
 }
 
-const fixture = new URL("fixtures/xlsx-links/", import.meta.url);
 const isReadBook = (raw: unknown): raw is ReadBook => isRecord(raw) && Array.isArray(raw["links"]) && isRecord(raw["print"]);
-const parsed: unknown = JSON.parse(readFileSync(new URL("openpyxl_links.json", fixture), "utf8"));
+const parsed = openpyxlReading("xlsx-links", "openpyxl_links.json");
 const expected: ReadBook | null = isReadBook(parsed) ? parsed : null;
 const quoted = (text: string): string => `"${text.replaceAll('"', '""')}"`;
 
-async function opened(): Promise<{ data: unknown[][]; note: string }> {
-  const bytes = new Uint8Array(readFileSync(new URL("openpyxl_links.xlsx", fixture)));
-  const book = await openedWorkbook({ file: "artifacts/links.xlsx" }, bytesFiles({ "links.xlsx": bytes }));
-  return { data: book.sheets[0]?.data ?? [], note: book.note };
-}
+const opened = (): Promise<{ data: unknown[][]; note: string }> => openedFixture("xlsx-links", "openpyxl_links.xlsx", "links.xlsx");
 
 const valueAt = (data: unknown[][], ref: string): unknown => {
-  const at = parseSingleCellRef(ref);
-  const cell = at === null ? undefined : data[at.row]?.[at.col];
+  const cell = cellAtRef(data, ref);
   return isRecord(cell) ? cell["v"] : cell;
 };
 

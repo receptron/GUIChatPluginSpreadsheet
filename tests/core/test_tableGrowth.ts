@@ -9,11 +9,11 @@ import { appendGrowth, rowInsertGrowth } from "../../src/core/tableGrowth.js";
 import { calculatedWorkbook } from "../../src/core/workbookCells.js";
 import { readEdits } from "../../src/core/editRequests.js";
 import { pluginCore } from "../../src/core/plugin.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
-import { forTrials, pick } from "../engine/seededRandom.js";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
+import { forTrials, pick } from "./seededRandom.js";
 import { hostContext, memoryFiles } from "./memoryFiles.js";
 import type { SpreadsheetEditArgs, SpreadsheetSheet, StorableCell } from "../../src/core/types.js";
-import type { TableSpec } from "../../src/engine/types.js";
+import type { TableSpec } from "agentcalc/internal/types";
 
 type Grid = (string | number | null)[][];
 

@@ -3,15 +3,15 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import "../../src/engine/functions/index.js";
+import "agentcalc/internal/functions/index";
 import { calculatedWorkbook } from "../../src/core/workbookCells.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { valueText } from "../../src/core/explainText.js";
-import { DATA_TABLE_LIMITS } from "../../src/engine/dataTables.js";
-import { calculateSheet } from "../../src/engine/index.js";
+import { DATA_TABLE_LIMITS } from "agentcalc/internal/dataTables";
+import { calculateSheet } from "agentcalc/internal/index";
 import { toEngineSheet } from "../../src/core/engineSheets.js";
 import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.js";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
+import { pick, seededRandom, type Random } from "./seededRandom.js";
 import { samples } from "../../src/core/samples.js";
 import { dataTableProblems } from "../../src/core/dataTableProblems.js";
 

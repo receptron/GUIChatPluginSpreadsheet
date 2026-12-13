@@ -8,7 +8,7 @@ import { ANY_CASE_ANYWHERE } from "../../src/vue/findCells.ts";
 import { mayEditCell } from "../../src/core/editableCell.ts";
 import { protectionOf } from "../../src/core/sheetProtection.ts";
 import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.ts";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.ts";
+import { pick, seededRandom, type Random } from "../core/seededRandom.ts";
 
 const SEED = 1106;
 const CASES = 200;

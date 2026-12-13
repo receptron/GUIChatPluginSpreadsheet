@@ -1,8 +1,8 @@
 // Each sheet's pivots the Download writes as Excel pivot tables (xlsxPivotPlan.ts), read from the sheets as the
 // calculation saw them: the source's values from its own sheet, the drawn table from the pivot's sheet. Pure.
 
-import type { SheetData } from "../engine";
-import { sameSheetName, unquotedSheetName } from "../engine/sheetNames";
+import type { SheetData } from "agentcalc/internal/index";
+import { sameSheetName, unquotedSheetName } from "agentcalc/internal/sheetNames";
 import { pivotPlan } from "./xlsxPivotPlan";
 import type { SheetForExport } from "./xlsxCells";
 import type { SheetPivots } from "./xlsxPivotTables";

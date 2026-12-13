@@ -41,7 +41,7 @@ for (const [format, engine] of [
   ["CommonJS", cjsEngine],
 ] as const) {
   describe(`the engine entry as ${format}`, () => {
-    it("publishes the values docs/engine.api.md records, and no other", () => {
+    it("publishes the values agentcalc's docs/engine.api.md records, and no other", () => {
       assert.deepEqual(
         Object.keys(engine)
           .filter((name) => name !== "default" && name !== "__esModule")

@@ -4,10 +4,11 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { EMPTY_HISTORY, MAX_UNDO_EDITS, isLayoutEdit, redoStep, undoStep, withEdit, type Edit, type EditHistory } from "../../src/vue/editHistory.ts";
-import { cellChanges, withCellChanges, type CellChange, type ChangeSide } from "../../src/vue/cellChanges.ts";
+import { cellChanges, withCellChanges, type CellChange } from "../../src/vue/cellChanges.ts";
+import type { ChangeSide } from "../../src/vue/sheetChanges.ts";
 import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.ts";
 import { withCellWritten } from "../../src/vue/editableCell.ts";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.ts";
+import { pick, seededRandom, type Random } from "../core/seededRandom.ts";
 
 const edit = (value: number): Edit => [{ sheet: 0, row: 0, col: 0, before: value - 1, after: value }];
 

@@ -12,13 +12,13 @@ import {
   type LocatedSensitivity,
 } from "../../src/core/sensitivityCells.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
-import { loadCustomFunctions } from "../../src/engine/customFunctions.js";
+import { loadCustomFunctions } from "agentcalc/internal/customFunctions";
 import { calculatedWorkbook, locateCell, type NamedCell, type Workbook } from "../../src/core/workbookCells.js";
 import { valueText } from "../../src/core/explainText.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import type { SpreadsheetArgs, SpreadsheetCellValue, SpreadsheetSheet } from "../../src/core/types.js";
 import { sheet } from "./writtenSheet.js";
-import { pick, seededRandom } from "../engine/seededRandom.js";
+import { pick, seededRandom } from "./seededRandom.js";
 
 type Input = { cell: string; values: SpreadsheetCellValue[] };
 

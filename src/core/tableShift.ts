@@ -3,10 +3,10 @@
 // header row are gone, since its column names are that row. A deleted totals row leaves the table without one,
 // so its last data row is not read as totals. Pure.
 
-import { parseRangeBounds } from "../engine/formulaRefs";
-import { withReferencesShifted, type FormulaHome, type SheetAxisChange } from "../engine/referenceShift";
-import { isTableSpec } from "../engine/tables";
-import type { TableSpec } from "../engine/types";
+import { parseRangeBounds } from "agentcalc/internal/formulaRefs";
+import { withReferencesShifted, type FormulaHome, type SheetAxisChange } from "agentcalc/internal/referenceShift";
+import { isTableSpec } from "agentcalc/internal/tables";
+import type { TableSpec } from "agentcalc/internal/types";
 
 const DELETED = "#REF!";
 

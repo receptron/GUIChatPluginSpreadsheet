@@ -6,7 +6,7 @@
 import { csvFieldValue } from "../core/csvCells";
 import { parseCsv } from "../core/csvParse";
 import type { SpreadsheetCellValue, StorableCell } from "../core/types";
-import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
+import { EXCEL_COLUMNS, EXCEL_ROWS } from "agentcalc/internal/excelGrid";
 import type { CellWrite } from "./cellBlocks";
 import { clipboardBlock, placedValue, type PastedBlock, type PastedValue, type PlacedValue } from "./clipboardCells";
 import type { CellCoord } from "./sheetHeadings";

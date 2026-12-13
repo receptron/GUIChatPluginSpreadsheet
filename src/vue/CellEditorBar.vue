@@ -60,7 +60,7 @@
 </template>
 
 <script setup lang="ts">
-import { indexToColumn } from "../engine";
+import { indexToColumn } from "agentcalc/internal/index";
 import { useT } from "../lang";
 import type { CellCoord } from "./sheetHeadings";
 import type { CellNote } from "../core/cellNotes";

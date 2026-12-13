@@ -1,7 +1,7 @@
 // The input cells each asked-about result rests on, as the reply tells the agent: with their values,
 // their notes (where a person wrote an input's source) and the formula cells in between.
 
-import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
+import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "agentcalc/internal/customFunctions";
 import type { Place } from "./dependentCells";
 import { noteAt, readCellNotes } from "./cellNotes";
 import { cutJson } from "./cutText";

@@ -3,7 +3,8 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { applyWorkbookEdits, writtenCell, type WorkbookEditResult } from "../../src/core/workbookEdits.js";
+import { applyWorkbookEdits, type WorkbookEditResult } from "../../src/core/workbookEdits.js";
+import { writtenCell } from "../../src/core/workbookEditState.js";
 import { editCallsOn } from "./editCalls.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 

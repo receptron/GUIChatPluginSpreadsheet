@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { useMiniEditor } from "../../src/vue/useMiniEditor";
 import { useColumnWidthSave } from "../../src/vue/useColumnWidthSave";
 import { gridSizeOf } from "../../src/vue/editableCell";
-import { calculateSheet } from "../../src/engine";
+import { calculateSheet } from "agentcalc/internal/index";
 import { toEngineSheet } from "../../src/core/engineSheets";
 import type { SpreadsheetSheet } from "../../src/core/types";
 import { openFileCard, settle } from "./fakeSheetHost";

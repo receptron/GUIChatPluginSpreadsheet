@@ -4,7 +4,7 @@ import type { FileOps } from "gui-chat-protocol";
 import { calculatedRange, MAX_RANGE_CELLS, readCalculatedRange } from "../../src/core/index.js";
 import { parseRange, rangeCellValue } from "../../src/core/rangeValues.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 
 const DATA: SpreadsheetSheet = {
   name: "Data",

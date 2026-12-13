@@ -10,7 +10,7 @@ import type { StyleColour } from "./styleColour";
 import { readIndent, readRotation } from "./styleTextParts";
 import { faceStyle, fontDrops, fontOf, type Font } from "./xlsxFontImport";
 import { firstTag, rgbOf } from "./xlsxStyleXml";
-import { unmetered, type WorkMeter } from "../engine/workMeter";
+import { unmetered, type WorkMeter } from "agentcalc/internal/workMeter";
 
 /** The most fonts, fills, borders or cell formats read from a file; a cell naming one past them takes no style, and is named. */
 export const MAX_STYLE_ENTRIES = 65_536;

@@ -5,8 +5,8 @@ import { withAxisChange } from "../../src/core/axisEdit.js";
 import { readSheetViews, storedView } from "../../src/core/filterViews.js";
 import { rowsHiddenByFilters } from "../../src/core/filterViewRows.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
-import type { SheetAxisChange } from "../../src/engine/referenceShift.js";
-import { pick, seededRandom } from "../engine/seededRandom.ts";
+import type { SheetAxisChange } from "agentcalc/internal/referenceShift";
+import { pick, seededRandom } from "./seededRandom.ts";
 
 const ORDERS: SpreadsheetSheet = {
   name: "Orders",

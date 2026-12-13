@@ -2,8 +2,8 @@
 // the block grows, shrinks or moves as a range in a formula does, and the table is removed once its block is
 // deleted; an input cell moves with its cell and is `#REF!` once deleted, so the reply names the table. Pure.
 
-import { isRecord } from "../engine/guards";
-import { withReferencesShifted, type FormulaHome, type SheetAxisChange } from "../engine/referenceShift";
+import { isRecord } from "agentcalc/internal/guards";
+import { withReferencesShifted, type FormulaHome, type SheetAxisChange } from "agentcalc/internal/referenceShift";
 
 const DELETED = "#REF!";
 const PLACES = ["rowInput", "columnInput"] as const;

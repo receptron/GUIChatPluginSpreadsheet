@@ -3,7 +3,7 @@
 // left out and named, and the sheet stays protected: a typo locks an input cell, it never unprotects
 // the sheet. Pure.
 
-import { isRecord } from "../engine/guards";
+import { isRecord } from "agentcalc/internal/guards";
 import { readArea, type RuleArea } from "./conditionalFormat";
 
 /** A protected sheet: the areas the person may still edit (0-based, inclusive). */

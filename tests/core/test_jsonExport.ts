@@ -12,12 +12,13 @@ import { epochMilliseconds, jsonExportValue, jsonFileText } from "../../src/vue/
 import { sheetsFromJson } from "../../src/core/jsonImport.ts";
 import { calculatedValues } from "../../src/core/shownTexts.ts";
 import { pluginCore } from "../../src/core/plugin.ts";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.ts";
-import { isRecord } from "../../src/engine/guards.ts";
-import { DIV_ZERO_ERROR } from "../../src/engine/spreadsheet-errors.ts";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
+import { isRecord } from "agentcalc/internal/guards";
+import { DIV_ZERO_ERROR } from "agentcalc/internal/spreadsheet-errors";
 import type { SpreadsheetArgs, SpreadsheetEditArgs, SpreadsheetSheet } from "../../src/core/types.ts";
 import { bytesFiles, filesContext } from "./xlsxBooks.ts";
-import { forTrials, type Random } from "../engine/seededRandom.ts";
+import { forTrials, type Random } from "./seededRandom.ts";
+import { thrownMessage } from "./thrownMessage.ts";
 
 interface ToJsonCase {
   keys: string[];
@@ -125,14 +126,6 @@ const DOWNLOAD = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false, 
 
 type CallArgs = Omit<SpreadsheetArgs, "title"> | Omit<SpreadsheetEditArgs, "title">;
 const call = async (files: FileOps, args: CallArgs): Promise<string> => (await pluginCore.execute(filesContext(files), { title: "T", ...args })).message ?? "";
-const refusal = async (run: () => Promise<unknown>): Promise<string> => {
-  try {
-    await run();
-  } catch (error) {
-    return error instanceof Error ? error.message : String(error);
-  }
-  return "";
-};
 const text = (bytes: Uint8Array | undefined): string => new TextDecoder().decode(bytes);
 
 const SALES: SpreadsheetSheet[] = [
@@ -172,11 +165,14 @@ describe("export to a .json, .jsonl or .ndjson file", () => {
     const files = bytesFiles();
     const blank: SpreadsheetSheet[] = [{ name: "S", data: [[{ v: "a" }, null, { v: "c" }], [{ v: 1 }]] }];
     assert.match(
-      await refusal(() => call(files, { sheets: blank, export: [{ file: "artifacts/a.csv" }, { file: "artifacts/s.json" }] })),
+      await thrownMessage(() => call(files, { sheets: blank, export: [{ file: "artifacts/a.csv" }, { file: "artifacts/s.json" }] })),
       /^export "artifacts\/s.json": row 1 has no name for column B; a JSON export takes row 1's values as the keys/,
     );
     const repeated: SpreadsheetSheet[] = [{ name: "S", data: [[{ v: "a" }, { v: '="a"' }]] }];
-    assert.match(await refusal(() => call(files, { sheets: repeated, export: [{ file: "artifacts/s.jsonl" }] })), /row 1 names "a" for more than one column/);
+    assert.match(
+      await thrownMessage(() => call(files, { sheets: repeated, export: [{ file: "artifacts/s.jsonl" }] })),
+      /row 1 names "a" for more than one column/,
+    );
     assert.equal(files.store.size, 0);
   });
   it("leaves a saved workbook as it was when the edited sheet cannot be written as JSON", async () => {
@@ -185,14 +181,19 @@ describe("export to a .json, .jsonl or .ndjson file", () => {
     const relPath = path.slice("artifacts/".length);
     await files.write(relPath, JSON.stringify(SALES));
     const before = text(files.store.get(relPath));
-    const problem = await refusal(() => call(files, { path, edits: [{ op: "set", cell: "Sales!B1", v: "Region" }], export: [{ file: "artifacts/s.json" }] }));
+    const problem = await thrownMessage(() =>
+      call(files, { path, edits: [{ op: "set", cell: "Sales!B1", v: "Region" }], export: [{ file: "artifacts/s.json" }] }),
+    );
     assert.match(problem, /row 1 names "Region" for more than one column/);
     assert.equal(text(files.store.get(relPath)), before);
     assert.deepEqual([...files.store.keys()], [relPath]);
   });
   it("refuses a JSON file in artifacts/spreadsheets/, where saved workbooks are kept", async () => {
     const files = bytesFiles();
-    assert.match(await refusal(() => call(files, { sheets: SALES, export: [{ file: "artifacts/Spreadsheets/x.json" }] })), /not in artifacts\/spreadsheets\//);
+    assert.match(
+      await thrownMessage(() => call(files, { sheets: SALES, export: [{ file: "artifacts/Spreadsheets/x.json" }] })),
+      /not in artifacts\/spreadsheets\//,
+    );
     assert.equal(files.store.size, 0);
   });
 });

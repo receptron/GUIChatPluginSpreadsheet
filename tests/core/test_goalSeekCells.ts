@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { GOAL_SEEK_LIMITS, GOAL_SEEK_REQUESTS, goalSeekCells, goalSeekCellsNote } from "../../src/core/goalSeekCells.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
-import { loadCustomFunctions } from "../../src/engine/customFunctions.js";
+import { loadCustomFunctions } from "agentcalc/internal/customFunctions";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 
 type Written = string | number | boolean;

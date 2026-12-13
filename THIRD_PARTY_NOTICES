@@ -3,23 +3,6 @@ Third-party notices
 This package includes code ported from Formulon (https://github.com/libraz/formulon),
 commit e49de9e5fcd9308af6d1f4849fc33f14a6c1db4e, licensed under the Apache License 2.0:
 
-- src/engine/accruedInterest.ts, from src/eval/builtins/financial_accrual.cpp
-- src/engine/functions/etsHoltWinters.ts, from src/eval/holt_winters.cpp
-- src/engine/functions/forecast-ets-target.ts, from forecast_ets_lazy.cpp and ets_series.cpp
-- src/engine/functions/etsBits.ts, from src/eval/ets_series_internal.h
-- src/engine/functions/etsCalendar.ts, from src/eval/ets_calendar.cpp and ets_series.cpp
-- src/engine/functions/etsDetect.ts, from src/eval/ets_detect.cpp
-- src/engine/functions/etsGrid.ts, from src/eval/ets_grid.cpp
-- src/engine/functions/etsSeries.ts, from src/eval/ets_series.cpp
-- src/engine/functions/etsSort.ts, from src/eval/ets_series.cpp
-- src/engine/functions/etsStep.ts, from src/eval/ets_grid.cpp
-- src/engine/functions/groupOrder.ts, from src/eval/groupby_pivotby/common.cpp
-- src/engine/functions/pivotLayout.ts, from src/eval/groupby_pivotby/pivotby.cpp
-- src/engine/functions/pivotRelativeTo.ts, from src/eval/groupby_pivotby/pivotby.cpp and common.cpp
-- src/engine/functions/regexReplacement.ts and regexReplacementExpansion.ts, from src/eval/regex_replacement.cpp
-- axisNodes in src/engine/functions/group-by-math.ts, from src/eval/groupby_pivotby/common.cpp
-- src/engine/functions/lookupSearch.ts, from src/eval/lookups/binary_search.h
-- crossTypeOrder and binarySearchIndex in src/engine/functions/lookup-math.ts, from src/eval/lookups/xlookup.cpp
 - src/core/legacyShapes.ts, from src/io/xlsb/ptg_operand_class.cpp and the kArrayResults and kLegacyParameterClasses
   tables of src/io/xlsb/func_id_table.cpp
 - src/core/legacyIntersections.ts, from src/io/xlsb/ptg_formula_flags.cpp
@@ -27,34 +10,26 @@ commit e49de9e5fcd9308af6d1f4849fc33f14a6c1db4e, licensed under the Apache Licen
 It also includes data taken from Formulon at the same commit:
 
 - src/vue/excelFunctionNames.ts, the names of Excel's functions and the prefixes Excel stores them under, from src/io/future_functions.cpp and tools/catalog/functions.txt
-- src/engine/parameterClasses.ts, the class Excel 365 gives a reference passed as each argument of a built-in, from
-  kParameterClasses in src/io/xlsb/func_id_table.cpp
-- src/engine/lenbWidths.ts, the byte widths Mac Excel 365 ja-JP's LENB gives each BMP code point, generated from tools/dbcs/lenb_widths.json (key jis0208)
 
-The ported code was translated from C++ to TypeScript and adapted to this engine.
+The ported code was translated from C++ to TypeScript and adapted to this plugin.
+
+The calculation engine is the agentcalc package, a dependency; its notices are in agentcalc's
+THIRD_PARTY_NOTICES (https://github.com/receptron/agentcalc).
 
 The repository's tests also use material taken from third parties. The tests are not part of the
 npm package, which holds dist, this file, README.md and package.json.
 
 From Formulon at the same commit (Apache License 2.0):
 
-- tests/engine/fixtures/lenb-widths-mac-ja.json, the runs of tools/dbcs/lenb_widths.json (key jis0208)
-- every JSON file in tests/engine/fixtures/ whose "source" names formulon, and every test source in
-  tests/ whose comments name formulon as where its expected answers come from: Excel's answers from
-  tests/oracle/targets/*/golden and tests/oracle/external/ironcalc/golden, and in
-  tests/engine/test_etsDetect.ts the periods formulon's src/eval/ets_detect.cpp answers
+- every test source in tests/ whose comments name formulon as where its expected answers come from:
+  Excel's answers from tests/oracle/targets/*/golden and tests/oracle/external/ironcalc/golden
 
 From IronCalc (https://github.com/ironcalc/IronCalc), licensed under either the MIT License or the
 Apache License 2.0 and used here under the Apache License 2.0, Copyright (c) 2023 EqualTo GmbH,
 2023 Nicolas Hatcher:
 
-- tests/engine/fixtures/convert-reference.json, the answers Excel saved in
-  xlsx/tests/calc_tests/ENGINEERING/CONVERT.xlsx and CONVERT_issue_1725.xlsx, read by
-  tests/tools/extract_convert_reference.py
-- every JSON file in tests/engine/fixtures/ whose "source" names IronCalc, which includes those
-  holding answers from formulon's tests/oracle/external/ironcalc/golden (formulon's copy of IronCalc's
-  workbooks), and every test source in tests/ whose comments say it holds answers Excel saved in
-  IronCalc's test workbooks
+- every test source in tests/ whose comments say it holds answers Excel saved in IronCalc's test
+  workbooks, including those taken through formulon's tests/oracle/external/ironcalc/golden
 
 Formulon's NOTICE file:
 
@@ -282,41 +257,3 @@ Apache License 2.0:
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific permissions and
    limitations under the License.
-
-======================================================================
-
-This package also includes code ported from GeographicLib for Python (https://github.com/geographiclib/geographiclib-python),
-version 2.1, licensed under the MIT License:
-
-- src/engine/functions/geodesic-angles-math.ts, from geographiclib/geomath.py
-- src/engine/functions/geodesic-series-math.ts, geodesic-math.ts and geodesic-inverse-math.ts, from geographiclib/geodesic.py
-
-The ported code was translated from Python to TypeScript, for the inverse problem's distance only.
-
-GeographicLib's LICENSE:
-
-----------------------------------------------------------------------
-The MIT License (MIT).
-
-Copyright (c) 2012-2025, Charles Karney
-
-Permission is hereby granted, free of charge, to any person
-obtaining a copy of this software and associated documentation
-files (the "Software"), to deal in the Software without
-restriction, including without limitation the rights to use, copy,
-modify, merge, publish, distribute, sublicense, and/or sell copies
-of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be
-included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
-NONINFRINGEMENT.  IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
-HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
-WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-----------------------------------------------------------------------

@@ -2,9 +2,9 @@
 // formulas as each range reads them: stored for the top-left cell of the box around every range, each range reads
 // them moved by its distance from there, as a copied formula is. Pure.
 
-import { isAreaOnExcelGrid } from "../engine/excelGrid";
-import { referenceBounds } from "../engine/referenceArithmetic";
-import { withReferencesOffset, type CellOffset } from "../engine/referenceShift";
+import { isAreaOnExcelGrid } from "agentcalc/internal/excelGrid";
+import { referenceBounds } from "agentcalc/internal/referenceArithmetic";
+import { withReferencesOffset, type CellOffset } from "agentcalc/internal/referenceShift";
 
 /** The most ranges one rule's sqref is read for; Excel's own editor writes far fewer. */
 export const MAX_RULE_RANGES = 64;

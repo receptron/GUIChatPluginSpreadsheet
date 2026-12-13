@@ -10,7 +10,7 @@ import { ref, toRaw, watch, type Ref } from "vue";
 import type { SpreadsheetSheet } from "../core/types";
 import { withSheetAdded, withSheetDeleted, withSheetMoved, withSheetRenamed } from "../core/sheetEdit";
 import { withAxisChange } from "../core/axisEdit";
-import type { SheetAxisChange } from "../engine/referenceShift";
+import type { SheetAxisChange } from "agentcalc/internal/referenceShift";
 import { activeAfterDelete, activeAfterMove } from "./sheetTabIndex";
 import { tabEditBase } from "./tabEditBase";
 

@@ -2,9 +2,9 @@
 // right) and delete them. The rows or columns are the selection's when it covers the one clicked, as Excel
 // inserts as many as are selected, else the one clicked. Indexes are 0-based here, 1-based in a change. Pure.
 
-import { indexToColumn } from "../engine/parser";
+import { indexToColumn } from "agentcalc/internal/parser";
 import { movedPlace } from "../core/axisEditTracking";
-import type { SheetAxisChange } from "../engine/referenceShift";
+import type { SheetAxisChange } from "agentcalc/internal/referenceShift";
 import type { CellRange } from "./selection";
 import { columnFromHeadingId, rowFromHeadingId, type CellCoord } from "./sheetHeadings";
 

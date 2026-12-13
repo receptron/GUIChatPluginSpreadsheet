@@ -7,7 +7,7 @@ import { INPUT_PROBLEMS_LISTED, inputProblemsText } from "../../src/core/inputPr
 import { executeSpreadsheet } from "../../src/core/plugin.js";
 import { SIMULATION_ASKED } from "../../src/core/askedSimulations.js";
 import type { SpreadsheetArgs, SpreadsheetSheet } from "../../src/core/types.js";
-import { forTrials } from "../engine/seededRandom.js";
+import { forTrials } from "./seededRandom.js";
 
 const problems = (count: number): string[] => Array.from({ length: count }, (_, index) => `input ${index + 1} is null`);
 

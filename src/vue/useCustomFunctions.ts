@@ -2,7 +2,7 @@
 // load lands the previous set stays in use, so a cell calling one keeps its value rather than
 // flashing #NAME? while QuickJS starts.
 import { onScopeDispose, shallowRef, watch, type Ref } from "vue";
-import { loadCustomFunctions, NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
+import { loadCustomFunctions, NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "agentcalc/internal/customFunctions";
 import type { SpreadsheetSheet } from "../core/types";
 
 /** What decides the set: every sheet's definitions, as text, so an unrelated cell edit does not reload. */

@@ -2,7 +2,7 @@
 // in Excel's A1 syntax (`SUM(A1:B2,Data!C3)`) the import reads. Pure; a scan over the text, so a string
 // literal is never changed, and null for anything it cannot read: a link to another file, a `#REF!`.
 
-import { quotedSheetName } from "../engine/sheetNameQuoting";
+import { quotedSheetName } from "agentcalc/internal/sheetNameQuoting";
 
 // `of:=` and `ooow:=` hold OpenFormula; `msoxl:=` holds a formula in Excel's own syntax.
 const NAMESPACE = /^([A-Za-z][\w-]*):(?==)/;

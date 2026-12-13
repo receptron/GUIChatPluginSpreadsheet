@@ -3,7 +3,7 @@
  * except where the parser asks whether one stood (Excel's intersection operator). Pure.
  */
 
-import { formulaTokens, isOther, type FormulaToken } from "../engine/formulaTokens";
+import { formulaTokens, isOther, type FormulaToken } from "agentcalc/internal/formulaTokens";
 import type { FormulaNode } from "./excelFormulaAst";
 
 /** How the text is spelled: as a user types it, or as a file stores it (`_xlfn.XLOOKUP`). */

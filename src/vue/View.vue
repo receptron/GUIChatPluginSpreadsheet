@@ -59,6 +59,14 @@
               <span class="material-icons text-[16px]" aria-hidden="true">download</span>
               {{ t.csv }}
             </button>
+            <button
+              class="ods-download-btn flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-[var(--ss-border)] bg-[var(--ss-bg-subtle)] px-3 text-[13px] font-medium text-[var(--ss-text)] transition-colors hover:border-[var(--ss-accent)] hover:text-[var(--ss-accent)]"
+              :title="t.odsTitle"
+              @click="downloadOdsFile"
+            >
+              <span class="material-icons text-[16px]" aria-hidden="true">download</span>
+              {{ t.ods }}
+            </button>
           </div>
 
           <div v-if="replaceOpen" :class="REPLACE_BAR_CLASSES">
@@ -245,7 +253,7 @@ import { computed, inject, nextTick, ref, shallowRef, watch, onMounted, onUnmoun
 import { PLUGIN_RUNTIME_KEY, type ToolResult } from "gui-chat-protocol/vue";
 import type { SpreadsheetToolData } from "../core/types";
 import { noteAt, readCellNotes, type CellNote } from "../core/cellNotes";
-import { indexToColumn, prefersDayFirst } from "../engine";
+import { indexToColumn, prefersDayFirst } from "agentcalc/internal/index";
 import { applyCellHighlights, clearCellHighlights, highlightFound, highlightRange } from "./cellHighlights";
 import { useAppearance } from "./appearance";
 import { markNumericCells } from "./numericCell";
@@ -273,11 +281,12 @@ import {
 import { isCrossOriginHttpUrl } from "./htmlText";
 import { useT } from "../lang";
 import { useSheetFile } from "./useSheetFile";
-import { errorMessage as formatErrorMessage } from "../engine/guards";
+import { errorMessage as formatErrorMessage } from "agentcalc/internal/guards";
 import { useCustomFunctions } from "./useCustomFunctions";
 import { useMiniEditor } from "./useMiniEditor";
 import { selectCellInEditor } from "./editorSelection";
 import { downloadWorkbook } from "./excelDownload";
+import { downloadOds } from "./odsDownload";
 import { csvDownloadHandler } from "./csvDownload";
 import { useRenderedTable } from "./useRenderedTable";
 import { useShownCalculation } from "./useShownCalculation";
@@ -328,7 +337,7 @@ import { PINNED_COLUMN_CLASS, PINNED_ROW_CLASS, pinFrozenPanes } from "./frozenP
 import { FILTER_COLUMN_ATTRIBUTE, NO_FILTER, columnValues, hiddenRowsOf, withFilterButtons, withoutRows, type FilterState } from "./filterView";
 
 // Import all spreadsheet functions to populate the function registry
-import "../engine/functions";
+import "agentcalc/internal/functions/index";
 
 const t = useT();
 
@@ -787,12 +796,13 @@ function changePivot(change: Parameters<typeof applyPivot>[0]) {
   void applyPivot(change);
 }
 
-const downloadExcel = () =>
-  downloadWorkbook(resolvedSheets.value, props.selectedResult.title, {
-    customFunctions: customFunctions.value,
-    preferDDMMYYYY: prefersDayFirst(locale.value),
-    filters: activeFilters(),
-  });
+const downloadOptions = () => ({
+  customFunctions: customFunctions.value,
+  preferDDMMYYYY: prefersDayFirst(locale.value),
+  filters: activeFilters(),
+});
+const downloadExcel = () => downloadWorkbook(resolvedSheets.value, props.selectedResult.title, downloadOptions());
+const downloadOdsFile = () => downloadOds(resolvedSheets.value, props.selectedResult.title, downloadOptions());
 
 const downloadCsv = csvDownloadHandler({
   resolvedSheets,

@@ -1,9 +1,11 @@
-import type { SpreadsheetErrorCode } from "../engine/spreadsheet-errors";
+import type { SpreadsheetErrorCode } from "agentcalc/internal/spreadsheet-errors";
 
 export interface Messages {
   untitled: string;
   sheetCount(count: number): string;
   excel: string;
+  ods: string;
+  odsTitle: string;
   csv: string;
   /** The CSV button's tooltip: what it downloads, and that Shift downloads formulas. */
   csvTitle: string;

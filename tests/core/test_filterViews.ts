@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readSheetViews, storedView, viewColumn, type FilterView, type ViewSortDirection } from "../../src/core/filterViews.js";
 import type { ConditionOperator, ConditionTest, ViewCondition } from "../../src/core/filterCondition.js";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.ts";
+import { pick, seededRandom, type Random } from "./seededRandom.ts";
 
 describe("viewColumn", () => {
   it("reads column letters in either case, and nothing else", () => {

@@ -2,10 +2,10 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { formulaTokens } from "../../src/engine/formulaTokens.js";
+import { formulaTokens } from "agentcalc/internal/formulaTokens";
 import { indirectNameReads } from "../../src/core/indirectNameReads.js";
 import { importedFormula } from "../../src/core/xlsxFormulaImport.js";
-import { pick, seededRandom } from "../engine/seededRandom.js";
+import { pick, seededRandom } from "./seededRandom.js";
 
 const NAMES = new Set(["GONE", "RATE"]);
 const reads = (formula: string) => indirectNameReads(formulaTokens(formula), NAMES);

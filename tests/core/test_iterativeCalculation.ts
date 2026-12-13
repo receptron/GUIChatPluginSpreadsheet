@@ -14,8 +14,8 @@ import type { CsvSheet } from "../../src/core/types.js";
 import { workbookImport } from "../../src/core/xlsxWorkbook.js";
 import { xlsxBytes as downloadedBytes } from "../../src/vue/excelDownload.js";
 import { withIterationCalcPr } from "../../src/vue/xlsxCalcPr.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
-import { isRecord } from "../../src/engine/guards.js";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
+import { isRecord } from "agentcalc/internal/guards";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { bytesFiles, readBook, xlsxBytes } from "./xlsxBooks.js";
 

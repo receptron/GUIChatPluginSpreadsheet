@@ -4,7 +4,7 @@ import { BORDER_LINES, BORDER_SIDES, readCellStyle, type CellStyle } from "../..
 import { UNDERLINES } from "../../src/core/styleTextParts.js";
 import { COLOUR_NAMES, colourHex, formatCodeColour, readColour } from "../../src/core/styleColour.js";
 import { styleProblems, styleProblemsNote } from "../../src/core/styleProblems.js";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
+import { pick, seededRandom, type Random } from "./seededRandom.js";
 
 describe("readColour", () => {
   it("reads hex in either length and case, and the eight format-code names in any case", () => {

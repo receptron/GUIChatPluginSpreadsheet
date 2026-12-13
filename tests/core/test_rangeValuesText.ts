@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { originArea, rangeValuesLine, shownSize, trimmedRows, VALUES_CELLS } from "../../src/core/rangeValuesText.js";
 import { QUOTE_CHARACTER_LIMIT } from "../../src/core/cutText.js";
 import type { RangeCell } from "../../src/core/rangeValues.js";
-import { forTrials, pick, type Random } from "../engine/seededRandom.js";
+import { forTrials, pick, type Random } from "./seededRandom.js";
 
 const AT_A1 = { prefix: "", top: 0, left: 0 };
 const AT_DASH_B2 = { prefix: "Dash!", top: 1, left: 1 };

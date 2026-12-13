@@ -2,9 +2,9 @@
 // rules the card's editor applies, the reply checks and the Excel download writes. A rule that cannot be
 // read is left out and named; the others still apply, and the workbook is never refused over one. Pure.
 
-import { isRecord } from "../engine/guards";
-import { referenceBounds } from "../engine/referenceArithmetic";
-import { isAreaOnExcelGrid } from "../engine/excelGrid";
+import { isRecord } from "agentcalc/internal/guards";
+import { referenceBounds } from "agentcalc/internal/referenceArithmetic";
+import { isAreaOnExcelGrid } from "agentcalc/internal/excelGrid";
 import { readArea, type RuleArea } from "./conditionalFormat";
 import { fail, isOneOf, type Read } from "./lenientRead";
 import { cutJson } from "./cutText";
