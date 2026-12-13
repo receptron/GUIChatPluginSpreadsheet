@@ -4,12 +4,15 @@ import { isRecord } from "agentcalc/internal/guards";
 import { cellIdOf } from "./sheetHeadings";
 
 const CELL = /<td([^>]*)>([\s\S]*?)<\/td>/g;
-const ID_ATTRIBUTE = /(?:^|\s)id="([^"]*)"/;
 // A tag's attributes one whole at a time: SheetJS writes a `"` inside a value as `&quot;`, so a value ends at the next quote.
-const ATTRIBUTE = /\s([\w-]+)(?:="[^"]*")?/g;
+const ATTRIBUTE = /\s([\w-]+)(?:="([^"]*)")?/g;
 
-/** Whether a cell's attributes mark a SPARKLINE chart (sparklineCells.ts), which text styles do not turn or strike. */
-const isSparkline = (attributes: string): boolean => [...attributes.matchAll(ATTRIBUTE)].some(([, name]) => name === "data-sparkline");
+/** A cell's id, read from its attributes whole so no cell text can pass for one; none for a SPARKLINE chart (sparklineCells.ts),
+ *  which text styles do not turn or strike. */
+function textCellId(attributes: string): string | undefined {
+  const read = new Map([...attributes.matchAll(ATTRIBUTE)].map(([, name = "", value = ""]) => [name, value]));
+  return read.has("data-sparkline") ? undefined : read.get("id");
+}
 
 /** What `pick` gives each stored cell, by the cell's id in the rendered table, for the cells it gives one. */
 export function byCellId<T>(stored: readonly (readonly unknown[])[], pick: (cell: Record<string, unknown>) => T | null): ReadonlyMap<string, T> {
@@ -25,7 +28,7 @@ export function byCellId<T>(stored: readonly (readonly unknown[])[], pick: (cell
 /** `html` with each cell's content replaced by what `replace` gives for its id and content; null keeps it. */
 export function withCellContent(html: string, replace: (id: string, content: string) => string | null): string {
   return html.replace(CELL, (whole, attributes: string, content: string) => {
-    const id = isSparkline(attributes) ? undefined : ID_ATTRIBUTE.exec(attributes)?.[1];
+    const id = textCellId(attributes);
     const replaced = id === undefined ? null : replace(id, content);
     return replaced === null ? whole : `<td${attributes}>${replaced}</td>`;
   });

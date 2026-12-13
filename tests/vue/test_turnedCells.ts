@@ -133,20 +133,29 @@ describe("a SPARKLINE cell", () => {
     assert.notEqual(withTurnedText(table([["chart"]]), cellTurns(stored)), table([["chart"]]));
   });
 
-  it("is never a cell of generated text built from the attribute's pieces", () => {
+  it("is never a cell of generated text built from the attributes' pieces, which keeps its own id", () => {
     const seed = 1785;
     const random = seededRandom(seed);
-    const pieces = [" ", "data-sparkline", "=", '"', "line", "'", "&", "<", ">", "id", "data-v", "x"];
+    const pieces = [" ", "data-sparkline", "=", '"', "line", "'", "&", "<", ">", "id", "data-v", "x", "spreadsheet-table-A1"];
     Array.from({ length: 400 }).forEach(() => {
       const text = Array.from({ length: 1 + Math.floor(random() * 8) }, () => pick(random, pieces)).join("");
       if (text.trim() === "") return;
-      const stored = [[{ v: text, s: { rotate: 45 } }]];
-      assert.match(withTurnedText(table(stored), cellTurns(stored)), /class="ss-turned"/, `seed ${seed}: ${JSON.stringify(text)}`);
+      const stored = [[{ v: text, s: { rotate: 45, underline: "double", strike: true } }]];
+      const html = withTurnedText(withStruckText(table(stored), cellStrikes(stored)), cellTurns(stored));
+      assert.match(html, /<span class="ss-turned"[^>]*><span class="ss-struck"/, `seed ${seed}: ${JSON.stringify(text)}`);
     });
   });
 
   it("is not a cell whose text only says data-sparkline", () => {
-    const texts = ["sample data-sparkline=1", 'x data-sparkline="line"', "sample data-sparkline=", 'a" data-sparkline="b', " data-sparkline"];
+    const texts = [
+      "sample data-sparkline=1",
+      'x data-sparkline="line"',
+      "sample data-sparkline=",
+      'a" data-sparkline="b',
+      " data-sparkline",
+      "sample id=",
+      'x id="spreadsheet-table-B9"',
+    ];
     texts.forEach((text) => {
       const stored = [[{ v: text, s: { rotate: 45, underline: "double", strike: true } }]];
       const html = withTurnedText(withStruckText(table(stored), cellStrikes(stored)), cellTurns(stored));

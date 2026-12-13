@@ -38,7 +38,7 @@ A cell takes an optional `s` beside `v` and `f`, saved with the workbook, drawn 
 - `color` (text) and `fill` (background): `#RRGGBB`, `#RGB`, or one of the eight colour names a format code takes: black, white, red, green, blue, yellow, cyan, magenta, drawn in Excel's values for them.
 - `align`: `left`, `center`, `right` or `justify` (which wraps, as in Excel). `valign`: `top`, `middle` or `bottom`.
 - `border`: `thin`, `medium`, `thick` or `double` for all four sides, or an object giving one per side: `{"top": "thin", "bottom": "double"}`.
-- `font`: a face name, such as `"Arial"` or `"MS Pゴシック"`: letters, digits, spaces, `-`, `_` and `.`, up to Excel's 31 characters. A face the browser lacks is drawn in the card's own sans-serif face; the style keeps the name, and the download writes it.
+- `font`: a face name, such as `"Arial"` or `"MS Pゴシック"`: letters, digits, spaces, `-`, `_` and `.`, up to Excel's 31 characters, without an `_xHHHH_` sequence, which an .xlsx reads as a coded character. A face the browser lacks is drawn in the card's own sans-serif face; the style keeps the name, and the download writes it.
 - `size`: points, 1 to 409 as in Excel; fractions such as `10.5` too. A row with a height of its own (see Sheet layout) cuts text larger than it holds, as Excel does; other rows grow to fit it.
 - `underline`: `single`, `double`, or `none` (which a run of rich text uses to take off its cell's). `strike`: `true` for strike-through.
 - `indent`: whole levels, 0 to 250, each the width of a character, from the left, or from the right for right-aligned text. A cell with an indent and no `align` is drawn left-aligned, numbers too, as Excel's indent aligns it.
