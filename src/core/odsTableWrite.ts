@@ -76,13 +76,14 @@ function stretches(spans: readonly AxisSpan[], from: number, to: number): { coun
   return sorted.slice(0, -1).map((first, index) => ({ count: (sorted[index + 1] ?? first) - first, span: partsAt(spans, first) }));
 }
 
+const laidOut = (spans: readonly AxisSpan[]): number => Math.max(0, ...spans.map((span) => span.last + 1));
+
 /** The extent a table must reach: past its last cell, merged block, spill and laid-out row or column. */
 function extentOf(source: TableSource): { rows: number; columns: number; dataRows: number; dataColumns: number } {
   const places = [...source.cells.keys()].map((key) => key.split(",").map(Number));
   const blocks = [...source.merges, ...source.arrays.values()];
   const dataRows = Math.max(0, ...places.map(([row = 0]) => row + 1), ...blocks.map((block) => block.bottom + 1));
   const dataColumns = Math.max(1, ...places.map(([, col = 0]) => col + 1), ...blocks.map((block) => block.right + 1));
-  const laidOut = (spans: readonly AxisSpan[]): number => Math.max(0, ...spans.map((span) => span.last + 1));
   return { rows: Math.max(dataRows, laidOut(source.rows)), columns: Math.max(dataColumns, laidOut(source.columns)), dataRows, dataColumns };
 }
 
