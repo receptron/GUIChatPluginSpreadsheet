@@ -61,9 +61,12 @@ export const joinedText = (runs: readonly CellRun[]): string => runs.map((run) =
 const HIGH_SURROGATE = /[\ud800-\udbff]$/;
 const LOW_SURROGATE = /^[\udc00-\udfff]/;
 
-/** Whether a boundary between two runs falls inside one character (a surrogate pair), which no span can draw whole. */
-export const splitsCharacter = (runs: readonly CellRun[]): boolean =>
-  runs.some((run, index) => HIGH_SURROGATE.test(run.t) && LOW_SURROGATE.test(runs[index + 1]?.t ?? ""));
+/** Whether a boundary between two runs falls inside one character (a surrogate pair), which no span can draw whole;
+ *  runs without text between the halves do not join them. */
+export function splitsCharacter(runs: readonly CellRun[]): boolean {
+  const texts = runs.map((run) => run.t).filter((text) => text !== "");
+  return texts.some((text, index) => HIGH_SURROGATE.test(text) && LOW_SURROGATE.test(texts[index + 1] ?? ""));
+}
 
 /** Whether runs joining to `joined` draw a cell holding `value`: the text as a cell keeps it, as it is or as the formula
  *  a text that would read as a number, a date or a formula is kept as. */

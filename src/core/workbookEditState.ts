@@ -82,12 +82,22 @@ export const formatOf = (cell: StorableCell | undefined): string | undefined => 
 
 export const styleOf = (cell: StorableCell | undefined): unknown => (cell !== null && typeof cell === "object" ? cell.s : undefined);
 
-/** The cell after a write: what the write gives, and the cell's own value, format or style where it gives none; `"s": null` removes the style. */
+/** A cell's rich text runs, kept by a write that leaves its value as it is. */
+const runsOf = (cell: StorableCell | undefined): unknown => (cell !== null && typeof cell === "object" ? cell.runs : undefined);
+
+/** The cell after a write: what the write gives, and the cell's own value, format or style where it gives none; `"s": null` removes the style.
+ *  A write that leaves the value keeps the cell's rich text. */
 export function writtenCell(existing: StorableCell | undefined, write: CellWrite): StorableCell {
   const v = write.v ?? cellValueOf(existing);
   const f = write.f ?? formatOf(existing);
   const s = Object.hasOwn(write, "s") ? write.s : styleOf(existing);
-  const cell = { ...(v === undefined ? {} : { v }), ...(f === undefined ? {} : { f }), ...(s === undefined || s === null ? {} : { s }) };
+  const runs = write.v === undefined ? runsOf(existing) : undefined;
+  const cell = {
+    ...(v === undefined ? {} : { v }),
+    ...(f === undefined ? {} : { f }),
+    ...(s === undefined || s === null ? {} : { s }),
+    ...(runs === undefined ? {} : { runs }),
+  };
   return Object.keys(cell).length === 0 ? null : cell;
 }
 

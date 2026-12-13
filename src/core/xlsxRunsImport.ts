@@ -119,25 +119,41 @@ function readOnce(formats: readonly ImportedFormat[], plain: Font | undefined): 
   };
 }
 
-/** `data` with each placed cell's runs on it, where the cell holds the text they join to. */
-export function withRuns(data: SpreadsheetSheet["data"], cells: readonly PlacedRuns[]): StorableCell[][] {
+/** The most runs a workbook's import keeps: every cell's runs are saved in full, so a shared string of many runs named
+ *  by many cells is cut off here, and the rest named as not kept. */
+export const MAX_IMPORTED_RUNS = 1_000_000;
+
+/** How many more runs an import keeps (MAX_IMPORTED_RUNS), drawn down as cells take theirs. */
+export interface RunBudget {
+  left: number;
+}
+
+/** `data` with each placed cell's runs on it, where the cell holds the text they join to and `budget` has room. */
+export function withRuns(
+  data: SpreadsheetSheet["data"],
+  cells: readonly PlacedRuns[],
+  budget: RunBudget = { left: Number.POSITIVE_INFINITY },
+): StorableCell[][] {
   const byPlace = new Map(cells.map(({ row, col, runs }) => [`${row}:${col}`, runs]));
   return data.map((row, rowIndex) =>
     row.map((cell, col) => {
       const runs = byPlace.get(`${rowIndex}:${col}`);
-      return runs !== undefined && isRecord(cell) && runsFit(cell["v"], joinedText(runs)) ? { ...cell, runs } : cell;
+      if (runs === undefined || !isRecord(cell) || !runsFit(cell["v"], joinedText(runs)) || runs.length > budget.left) return cell;
+      budget.left -= runs.length;
+      return { ...cell, runs };
     }),
   );
 }
 
-/** Whether a placed cell of the loaded `data` cannot keep its runs: its text is read otherwise (a hyperlink's formula). A
- *  cell past the cells loaded is not counted, as the import's limits leave it out. */
+/** Whether a placed cell of the loaded `data` (with runs placed, withRuns) did not take its runs: its text is read
+ *  otherwise (a hyperlink's formula), or the run budget ran out. A cell past the cells loaded is not counted, as the
+ *  import's limits leave it out. */
 export function leavesRunsOut(data: SpreadsheetSheet["data"], cells: readonly PlacedRuns[]): boolean {
   return cells.some(({ row, col, runs }) => {
     const loaded = data[row];
     if (loaded === undefined || col >= loaded.length) return false;
     const cell = loaded[col];
-    return !(isRecord(cell) && runsFit(cell["v"], joinedText(runs)));
+    return !(isRecord(cell) && cell["runs"] === runs);
   });
 }
 
@@ -152,6 +168,7 @@ export interface RunSources {
   shared: readonly (WrittenRun[] | null)[];
   formats: readonly ImportedFormat[];
   plain: Font | undefined;
+  budget: RunBudget;
 }
 
 /** `sheet` with the runs of its worksheet's (`sheetXml`) rich text cells, what their fonts set that is not kept, and
@@ -163,6 +180,6 @@ export function withSheetRuns(
 ): { sheet: SpreadsheetSheet; lost: StyleLoss[]; runsLeftOut: boolean } {
   if (sources.shared.every((runs) => runs === null) && !writesRuns(sheetXml)) return { sheet, lost: [], runsLeftOut: false };
   const { cells, lost } = sheetRuns(sheetXml, sources.shared, sources.formats, sources.plain);
-  const data = cells.length === 0 ? sheet.data : withRuns(sheet.data, cells);
-  return { sheet: cells.length === 0 ? sheet : { ...sheet, data }, lost, runsLeftOut: leavesRunsOut(sheet.data, cells) };
+  const data = cells.length === 0 ? sheet.data : withRuns(sheet.data, cells, sources.budget);
+  return { sheet: cells.length === 0 ? sheet : { ...sheet, data }, lost, runsLeftOut: leavesRunsOut(data, cells) };
 }

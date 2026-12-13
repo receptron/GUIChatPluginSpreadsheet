@@ -95,4 +95,11 @@ describe("splitsCharacter", () => {
     assert.equal(splitsCharacter([{ t: "\ud83d" }]), false);
     assert.equal(splitsCharacter([]), false);
   });
+
+  it("looks past runs without text to the next one", () => {
+    assert.equal(splitsCharacter([{ t: "\ud83d" }, { t: "" }, { t: "\ude00" }]), true);
+    assert.equal(splitsCharacter([{ t: "\ud83d" }, { t: "" }, { t: "" }, { t: "\ude00" }]), true);
+    assert.equal(splitsCharacter([{ t: "\ud83d\ude00" }, { t: "" }, { t: "\ude00" }]), false);
+    assert.equal(splitsCharacter([{ t: "" }, { t: "" }]), false);
+  });
 });

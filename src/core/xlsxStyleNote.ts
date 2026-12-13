@@ -5,6 +5,7 @@ import { cutText } from "./cutText";
 import { listedFew } from "./listedFew";
 import type { SheetStyleLoss, StyleImportReport } from "./xlsxCellStyleImport";
 import { MAX_STYLE_ENTRIES } from "./xlsxStyleImport";
+import { MAX_IMPORTED_RUNS } from "./xlsxRunsImport";
 
 /** The most sheets a sentence names before saying how many more there are. */
 const LISTED_SHEETS = 10;
@@ -16,7 +17,7 @@ const LOSS_TEXTS: Readonly<Record<SheetStyleLoss, string>> = {
   alignment: "alignment other than left, center, right, justify, top, middle and bottom, indent and rotation (fill, distributed, shrink to fit, reading order)",
   "row or column": "a row's or column's own style, which reaches the cells the file does not write",
   "unread format": `cell formats past the first ${MAX_STYLE_ENTRIES} the styles part lists, or that it does not list, whose cells take no style`,
-  "rich text": "rich text in a cell whose text is read otherwise, such as a hyperlink's, which keeps its plain text",
+  "rich text": `rich text in a cell whose text is read otherwise, such as a hyperlink's, or past the first ${MAX_IMPORTED_RUNS} runs of the workbook; those cells keep their plain text`,
 };
 const LOSS_ORDER: readonly SheetStyleLoss[] = ["font", "colour", "border", "alignment", "row or column", "unread format", "rich text"];
 

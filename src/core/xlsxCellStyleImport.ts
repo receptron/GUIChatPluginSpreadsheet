@@ -9,7 +9,7 @@ import { plainXmlMarkup } from "./xmlLexical";
 import { stylesPart, writtenRows, type WrittenRow } from "./xlsxProtectionImport";
 import { cellFormats, changesDefaultFont, type ImportedFormat, type StyleLoss } from "./xlsxStyleImport";
 import { IMPORT_LIMITS } from "./importCellBudget";
-import { defaultFont, sharedRuns, sharedStringsPart, withSheetRuns, type RunSources } from "./xlsxRunsImport";
+import { defaultFont, MAX_IMPORTED_RUNS, sharedRuns, sharedStringsPart, withSheetRuns, type RunSources } from "./xlsxRunsImport";
 import type { CellStyle } from "./cellStyle";
 import type { SpreadsheetSheet, StorableCell } from "./types";
 
@@ -128,7 +128,8 @@ function styledSheet(
 /** What a workbook's rich text is read against, from its parts. */
 function runSources(partText: (part: string) => string, relationships: string, stylesXml: string, formats: readonly ImportedFormat[]): RunSources {
   const sharedPart = sharedStringsPart(relationships);
-  return { shared: sharedRuns(plainXmlMarkup(sharedPart === null ? "" : partText(sharedPart))), formats, plain: defaultFont(plainXmlMarkup(stylesXml)) };
+  const shared = sharedRuns(plainXmlMarkup(sharedPart === null ? "" : partText(sharedPart)));
+  return { shared, formats, plain: defaultFont(plainXmlMarkup(stylesXml)), budget: { left: MAX_IMPORTED_RUNS } };
 }
 
 /** `sheets` with the styles and rich text each worksheet's cells are written with, and what was not kept. */

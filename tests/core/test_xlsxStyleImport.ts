@@ -352,7 +352,10 @@ describe("withImportedStyles", () => {
       '<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><r><rPr><b/></rPr><t>Li</t></r><r><t>nk</t></r></is></c><c r="B1" t="inlineStr"><is><r><rPr><b/></rPr><t>x</t></r></is></c></row></sheetData></worksheet>';
     const report = opened(linked, [[{ v: '=HYPERLINK("https://example.com","Link")' }, { v: "x" }]]).report;
     assert.deepEqual(report.lost, [{ sheet: "S", parts: ["rich text"] }]);
-    assert.match(xlsxStyleNote(report), /rich text in a cell whose text is read otherwise, such as a hyperlink's, which keeps its plain text \("S"\)/);
+    assert.match(
+      xlsxStyleNote(report),
+      /rich text in a cell whose text is read otherwise, such as a hyperlink's, or past the first \d+ runs of the workbook; those cells keep their plain text \("S"\)/,
+    );
     assert.deepEqual(opened(linked, [[{ v: "Link" }]]).report.lost, []);
     assert.deepEqual(opened(linked, [[{ v: "Link" }, { v: "y" }]]).report.lost, [{ sheet: "S", parts: ["rich text"] }]);
   });

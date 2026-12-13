@@ -1,6 +1,16 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { defaultFont, runsOver, sharedRuns, sharedStringsPart, sheetRuns, withRuns, writesRuns, writtenRuns } from "../../src/core/xlsxRunsImport.js";
+import {
+  defaultFont,
+  leavesRunsOut,
+  runsOver,
+  sharedRuns,
+  sharedStringsPart,
+  sheetRuns,
+  withRuns,
+  writesRuns,
+  writtenRuns,
+} from "../../src/core/xlsxRunsImport.js";
 import { runStyleOver } from "../../src/core/xlsxRunStyle.js";
 import { fontOf } from "../../src/core/xlsxFontImport.js";
 import type { ImportedFormat } from "../../src/core/xlsxStyleImport.js";
@@ -172,6 +182,26 @@ describe("sheetRuns, runsOver and withRuns", () => {
       [{ v: "ab", runs: [{ t: "a" }, { t: "b" }] }, { v: "other" }, "ab", null],
       [{ v: '="12"', runs: [{ t: "12" }] }],
     ]);
+  });
+
+  it("keeps runs while the budget has room, and names the cells past it as left out", () => {
+    const runs = [{ t: "a" }, { t: "b" }];
+    const data = [[{ v: "ab" }, { v: "ab" }, { v: "ab" }]];
+    const placed = [0, 1, 2].map((col) => ({ row: 0, col, runs }));
+    const budget = { left: 5 };
+    const withText = withRuns(data, placed, budget);
+    assert.deepEqual(withText, [[{ v: "ab", runs }, { v: "ab", runs }, { v: "ab" }]]);
+    assert.equal(budget.left, 1);
+    assert.equal(leavesRunsOut(withText, placed), true);
+    assert.equal(leavesRunsOut(withRuns(data, placed), placed), false, "without a budget every cell keeps its runs");
+    assert.deepEqual(withRuns(data, placed, { left: 0 }), data);
+  });
+
+  it("names a loaded cell whose text is read otherwise, and not one past the cells loaded", () => {
+    const placed = [{ row: 0, col: 0, runs: [{ t: "x" }] }];
+    assert.equal(leavesRunsOut([[{ v: '=HYPERLINK("u","x")' }]], placed), true);
+    assert.equal(leavesRunsOut([[]], placed), false);
+    assert.equal(leavesRunsOut([], placed), false);
   });
 
   it("reads the default font, or none without a font list", () => {
