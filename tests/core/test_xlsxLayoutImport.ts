@@ -4,7 +4,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import "../../src/engine/functions/index.js";
+import "agentcalc/internal/functions/index";
 import { openedWorkbook, type OpenedWorkbook } from "../../src/core/xlsxImport.js";
 import { splitPanesNote, withImportedLayout } from "../../src/core/xlsxLayoutImport.js";
 import { xlsxImportNote } from "../../src/core/xlsxImportNote.js";

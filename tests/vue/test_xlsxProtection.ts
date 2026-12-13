@@ -4,8 +4,8 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import "../../src/engine/functions/index.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import "agentcalc/internal/functions/index";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { xlsxBytes } from "../../src/vue/excelDownload.js";
 import { rewrittenPackage } from "../../src/vue/xlsxPackage.js";
 import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.js";
@@ -13,7 +13,7 @@ import { protectionOf } from "../../src/core/sheetProtection.js";
 import { mayEditCell } from "../../src/core/editableCell.js";
 import { BORDER_LINES, BORDER_SIDES } from "../../src/core/cellStyle.js";
 import { COLOUR_NAMES } from "../../src/core/styleColour.js";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
+import { pick, seededRandom, type Random } from "../core/seededRandom.js";
 import * as XLSX from "xlsx";
 
 const OPTIONS = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false };

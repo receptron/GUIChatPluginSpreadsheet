@@ -1,5 +1,24 @@
 # ChangeLog
 
+## @gui-chat-plugin/spreadsheet@6.0.0
+
+The calculation engine is now its own package, [agentcalc](https://github.com/receptron/agentcalc), and this plugin depends on it (#1554). Formulas answer as in 5.9.x, except that binomial, Poisson and incomplete-gamma probabilities can differ in their last digits: agentcalc re-implements them from the papers (Loader 2000, Temme 1979). Engine work continues in the agentcalc repository, and the function list, the engine guide and the API report now live there.
+
+### Added
+
+- **.ods export**: download the workbook as OpenDocument, or write `.ods` files from a call, with formulas, formats, merges and layout (#1748).
+- **Sort by a custom order or by cell colour**, per sort level (#1750).
+- **Parquet import**: a sheet can give `parquet: { file }` in place of `data`, read with hyparquet, which is loaded only when a Parquet file is opened (#1761). See [Import and export](import-export.md#parquet).
+
+### Migrating from 5.x
+
+- **`@gui-chat-plugin/spreadsheet/engine` and `/engine/custom-functions` keep working.** They re-export `agentcalc` and `agentcalc/custom-functions`, with the same names and types. A project that only calculates can depend on `agentcalc` directly and drop the plugin:
+  - `import { calculateWorkbook } from "@gui-chat-plugin/spreadsheet/engine"` becomes `import { calculateWorkbook } from "agentcalc"`.
+  - `import { loadCustomFunctions } from "@gui-chat-plugin/spreadsheet/engine/custom-functions"` becomes `import { loadCustomFunctions } from "agentcalc/custom-functions"`.
+- **`agentcalc` is now a dependency, pinned to exactly the version this release was built against** (`1.0.0`), because the plugin uses agentcalc's internal modules, which agentcalc's semantic versioning does not cover. A project that depends on `agentcalc` directly as well should take the same version, so the host resolves one copy. QuickJS comes with it, so the plugin no longer lists QuickJS itself. A bundler that inlined the plugin's engine now resolves `agentcalc` from `node_modules`.
+- **One copy of `agentcalc` per host.** The plugin's entries and any direct use of `agentcalc` share one function registry when the host resolves a single `agentcalc`. A workbook's custom functions loaded through either are seen by a calculation through the other, provided both use the same module format.
+- **The bundles are smaller.** `core`, `vue` and the engine entries no longer carry the engine's code.
+
 ## @gui-chat-plugin/spreadsheet@5.9.0 — 2026-12-09
 
 The card becomes a workbook editor: open an .xlsx or CSV file, undo and redo, find and replace, add and reorder sheets, merge cells, and give cells styles and conditional formats. Pivot tables are workbook objects that GETPIVOTDATA reads, and agents get what-if data tables. Statistics grows into hypothesis tests, OLS and logistic regression, and more pandas functions. A number written as text is now one number everywhere. Most of the rest are answers that now match Excel's recorded ones, including Mac ja-JP Excel's text, dates and codes. *Changed behaviour* lists what a workbook can notice.

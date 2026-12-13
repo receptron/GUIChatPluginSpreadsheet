@@ -4,9 +4,9 @@
 
 import { errorOriginOf, type ErrorCell } from "../core/errorOrigins";
 import { formulaIn } from "../core/workbookCells";
-import { normalizeData } from "../engine/normalizeData";
-import type { ErrorPosition } from "../engine/errorPositions";
-import { indexToColumn } from "../engine/parser";
+import { normalizeData } from "agentcalc/internal/normalizeData";
+import type { ErrorPosition } from "agentcalc/internal/errorPositions";
+import { indexToColumn } from "agentcalc/internal/parser";
 import type { Messages } from "../lang/messages";
 import { cellIdOf, TABLE_ID, type CellCoord } from "./sheetHeadings";
 import { escapeHtml } from "./htmlText";

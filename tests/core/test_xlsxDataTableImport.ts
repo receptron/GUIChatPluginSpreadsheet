@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { attributesOf, dataTablesInSheetXml, worksheetParts } from "../../src/core/xlsxDataTableImport.ts";
 import { xmlElements } from "../../src/core/xmlElements.ts";
 import { plainXmlMarkup } from "../../src/core/xmlLexical.ts";
-import { seededRandom } from "../engine/seededRandom.ts";
+import { seededRandom } from "./seededRandom.ts";
 import { partPair } from "./xmlPartPairs.ts";
 import { workBudget } from "./workBudget.ts";
 

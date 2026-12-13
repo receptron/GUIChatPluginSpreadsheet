@@ -2,7 +2,7 @@
 // SheetJS, and turned into sheets (xlsxWorkbook.ts) before anything else reads the workbook, with the reply's sentences.
 
 import type { FileOps } from "gui-chat-protocol";
-import { errorMessage, isRecord } from "../engine/guards";
+import { errorMessage, isRecord } from "agentcalc/internal/guards";
 import { isArtifactsXlsxPath, toArtifactsRelative } from "./paths";
 import { cutText } from "./cutText";
 import { withinLoadedRowsOf } from "./loadedRowsClip";

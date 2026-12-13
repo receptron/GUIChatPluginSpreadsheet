@@ -6,8 +6,8 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { placeBefore, unchangedOrigins, type SheetOrigin } from "../../src/core/editOrigins.js";
 import { movedPlace } from "../../src/core/axisEditTracking.js";
-import type { SheetAxisChange } from "../../src/engine/referenceShift.js";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
+import type { SheetAxisChange } from "agentcalc/internal/referenceShift";
+import { pick, seededRandom, type Random } from "./seededRandom.js";
 
 const change = (axis: "row" | "column", kind: "insert" | "delete", at: number, count: number): SheetAxisChange => ({ sheet: "S", axis, kind, at, count });
 

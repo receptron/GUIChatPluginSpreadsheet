@@ -22,10 +22,10 @@ import { checkedOdsTables, openedOds } from "../../src/core/odsImport.js";
 import { workbookImport } from "../../src/core/xlsxWorkbook.js";
 import { readBook } from "./xlsxBooks.js";
 import { excelStoredFormula } from "../../src/vue/xlsxFormula.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
-import { isRecord } from "../../src/engine/guards.js";
-import { expression } from "../engine/formulaGenerator.js";
-import { forTrials } from "../engine/seededRandom.js";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
+import { isRecord } from "agentcalc/internal/guards";
+import { expression } from "./formulaGenerator.js";
+import { forTrials } from "./seededRandom.js";
 
 const OPTIONS = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false };
 const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text);

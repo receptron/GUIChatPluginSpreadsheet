@@ -2,7 +2,7 @@
 // cells that hold something, and the sum, average, minimum and maximum of its numbers. Read from
 // calculated values, not display text, so `$1,234.50` is 1234.5 and a date its serial.
 
-import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
+import { isSpreadsheetErrorValue } from "agentcalc/internal/spreadsheet-errors";
 import type { SelectionLabels } from "../lang/messages";
 import type { CellCoord } from "./sheetHeadings";
 

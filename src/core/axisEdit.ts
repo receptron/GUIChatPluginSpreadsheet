@@ -5,9 +5,9 @@
 // cellNoteShift.ts, pivotShift.ts, tableShift.ts, scenarioShift.ts, protectionShift.ts, sheetLayoutShift.ts), and filter views and slicers (filterViewShift.ts). A protected sheet refuses the
 // change unless its protection allows it (protectedAxisChange.ts). Pure.
 
-import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
-import { withReferencesShifted, type FormulaHome, type SheetAxisChange } from "../engine/referenceShift";
-import { sheetNameMatching } from "../engine/sheetNames";
+import { EXCEL_COLUMNS, EXCEL_ROWS } from "agentcalc/internal/excelGrid";
+import { withReferencesShifted, type FormulaHome, type SheetAxisChange } from "agentcalc/internal/referenceShift";
+import { sheetNameMatching } from "agentcalc/internal/sheetNames";
 import { shiftedConditionalFormats } from "./conditionalFormatShift";
 import { lastNoted, shiftedNotes } from "./cellNoteShift";
 import { VALIDATION_FORMULA_KEYS } from "./conditionalFormatRewrite";

@@ -8,8 +8,8 @@ import { withLegacyIntersections } from "../../src/core/legacyIntersections.js";
 import { shapeOf } from "../../src/core/legacyShapes.js";
 import { parseExcelFormula } from "../../src/vue/excelFormulaParser.js";
 import { nodesOf, type FormulaNode } from "../../src/vue/excelFormulaAst.js";
-import { formulaTokens } from "../../src/engine/formulaTokens.js";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
+import { formulaTokens } from "agentcalc/internal/formulaTokens";
+import { pick, seededRandom, type Random } from "./seededRandom.js";
 
 const SEED = Number(process.env["LEGACY_FORMULA_SEED"] ?? Date.now() % 100000);
 const GENERATED_FORMULAS = 3000;

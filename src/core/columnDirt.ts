@@ -3,12 +3,12 @@
 // fingerprint), outliers among its typed numbers,
 // and numbers or dates typed as text among numbers or dates. A clean column has none. Pure.
 
-import { indexToColumn } from "../engine/parser";
-import { writtenEntry } from "../engine/writtenEntry";
+import { indexToColumn } from "agentcalc/internal/parser";
+import { writtenEntry } from "agentcalc/internal/writtenEntry";
 import { classOf, type ProfiledCell } from "./columnProfile";
 import { profiledOutlierIndices } from "./columnOutliers";
 import { cut, valueText } from "./explainText";
-import { runningTotals } from "../engine/runningTotals";
+import { runningTotals } from "agentcalc/internal/runningTotals";
 import { listedFew, ERROR_SAMPLES } from "./listedFew";
 import { stripped } from "./pythonSpace";
 import { foldedSpelling, spellingVariants } from "./spellingVariants";

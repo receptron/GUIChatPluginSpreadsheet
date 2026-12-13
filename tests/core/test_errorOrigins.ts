@@ -7,7 +7,7 @@ import { errorOriginOf, errorOrigins, referencedAreas, type ErrorCell } from "..
 import { calculationErrors, calculationErrorsNote } from "../../src/core/calculationErrors.js";
 import { ERROR_SAMPLES } from "../../src/core/listedFew.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
-import { pick, seededRandom } from "../engine/seededRandom.js";
+import { pick, seededRandom } from "./seededRandom.js";
 import { readBudget } from "./readBudget.ts";
 
 const cell = (sheet: string, row: number, col: number, formula: string, code = "#N/A"): ErrorCell => ({ sheet, row, col, code, formula });

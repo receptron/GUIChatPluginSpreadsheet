@@ -2,10 +2,10 @@
 // pivot draws there; a pivot a workbook here cannot hold keeps Excel's saved values and is named with why. Pure: the
 // package's parts come through `partText`.
 
-import { readPivotTables } from "../engine/pivotTables";
-import { indexToColumn } from "../engine/parser";
-import { quotedSheetName } from "../engine/sheetNameQuoting";
-import { sheetNameMatching } from "../engine/sheetNames";
+import { readPivotTables } from "agentcalc/internal/pivotTables";
+import { indexToColumn } from "agentcalc/internal/parser";
+import { quotedSheetName } from "agentcalc/internal/sheetNameQuoting";
+import { sheetNameMatching } from "agentcalc/internal/sheetNames";
 import { parseRange } from "./rangeValues";
 import { worksheetParts } from "./xlsxDataTableImport";
 import { pivotCacheOf, pivotTablePartOf, type PivotCache } from "./xlsxPivotParts";

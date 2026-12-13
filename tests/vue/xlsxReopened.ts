@@ -1,7 +1,7 @@
 // A workbook downloaded as .xlsx and opened again through the tool call, as a user's file would be.
 
 import assert from "node:assert/strict";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { xlsxBytes } from "../../src/vue/excelDownload.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
 import { bytesFiles, filesContext } from "../core/xlsxBooks.js";

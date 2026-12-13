@@ -4,10 +4,10 @@
 // no sheet is put on the rule's sheet. Sheet prefixes include 3-D spans and other workbooks; table columns,
 // quoted text and calls are never references.
 
-import { EXCEL_COLUMNS, EXCEL_ROWS } from "../../src/engine/excelGrid.ts";
-import { indexToColumn } from "../../src/engine/parser.ts";
-import type { CellOffset } from "../../src/engine/referenceShift.ts";
-import { pick, type Random } from "../engine/seededRandom.ts";
+import { EXCEL_COLUMNS, EXCEL_ROWS } from "agentcalc/internal/excelGrid";
+import { indexToColumn } from "agentcalc/internal/parser";
+import type { CellOffset } from "agentcalc/internal/referenceShift";
+import { pick, type Random } from "./seededRandom.ts";
 
 /** A formula as written, and as Excel copies it `offset` away onto the sheet `ownPrefix` names. */
 export interface RuleFormulaCase {

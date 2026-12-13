@@ -3,10 +3,10 @@
 // reads back as that date. Pure: the download hands over the sheet as written and calculated.
 
 import * as XLSX from "xlsx";
-import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
-import type { CellValue } from "../engine/types";
-import { isRecord } from "../engine/guards";
-import { dateSerialFromText } from "../engine/dateText";
+import { isSpreadsheetErrorValue } from "agentcalc/internal/spreadsheet-errors";
+import type { CellValue } from "agentcalc/internal/types";
+import { isRecord } from "agentcalc/internal/guards";
+import { dateSerialFromText } from "agentcalc/internal/dateText";
 import { xlsxCells, type SheetForExport } from "./xlsxCells";
 import { guardedCsvText } from "../core/csvGuard";
 

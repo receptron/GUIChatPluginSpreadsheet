@@ -2,10 +2,10 @@
 // and read other cells. The workbook itself is never changed.
 // Also how a reply answers a list of such requests: a few run, the rest counted.
 
-import { calculateSheet, type SheetData } from "../engine";
-import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
+import { calculateSheet, type SheetData } from "agentcalc/internal/index";
+import { calculateWith, type CustomFunctionSet } from "agentcalc/internal/customFunctions";
 import { cellName } from "./explainText";
-import { withCellValue } from "../engine/sourceCell";
+import { withCellValue } from "agentcalc/internal/sourceCell";
 import { calculatedWorkbook, enteredAt, formulaIn, type NamedCell, type Workbook } from "./workbookCells";
 import { isBlankStored } from "./blankStored";
 import type { SpreadsheetCellValue, SpreadsheetSheet } from "./types";

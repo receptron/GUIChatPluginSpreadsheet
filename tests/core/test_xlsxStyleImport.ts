@@ -197,9 +197,9 @@ function opened(sheetXml: string, data: SpreadsheetSheet["data"], cut = false, s
 
 const sheetXml = (rows: string, extra = ""): string => `<worksheet>${extra}<sheetData>${rows}</sheetData></worksheet>`;
 
-describe("changesDefaultFont", () => {
-  const withFont = (font: string): string => `<styleSheet><fonts>${font}</fonts></styleSheet>`;
+const withFont = (font: string): string => `<styleSheet><fonts>${font}</fonts></styleSheet>`;
 
+describe("changesDefaultFont", () => {
   it("is false for the Download's own default font, or none", () => {
     assert.equal(
       changesDefaultFont(withFont('<font><sz val="12"/><color theme="1"/><name val="Calibri"/><family val="2"/><scheme val="minor"/></font>')),

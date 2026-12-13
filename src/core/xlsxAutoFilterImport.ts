@@ -3,7 +3,7 @@
 // The rows the filter hides are taken out of the rows hidden by hand; with an account of the filters not read, whose
 // rows stay hidden as the file has them. Pure: the package's parts come through `partText`.
 
-import { NO_CUSTOM_FUNCTIONS } from "../engine/customFunctions";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { hiddenSpans, type AxisSpan } from "./axisSpans";
 import { readSheetViews, storedView } from "./filterViews";
 import { readSheetLayout } from "./sheetLayout";

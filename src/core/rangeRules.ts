@@ -5,7 +5,7 @@
 // lowest to highest, or a percentile as PERCENTILE.INC). Only numbers count for the numeric rules;
 // text, TRUE/FALSE, blanks and errors are skipped. Pure.
 
-import { percentileInclusive } from "../engine/functions/analysis-math";
+import { percentileInclusive } from "agentcalc/internal/functions/analysis-math";
 import { colourHex, type StyleColour } from "./styleColour";
 import type { Threshold } from "./conditionalFormat";
 

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { ref, shallowRef } from "vue";
 import { useActiveCalculation } from "../../src/vue/useActiveCalculation.ts";
 import { useShownCalculation } from "../../src/vue/useShownCalculation.ts";
-import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../../src/engine/customFunctions.ts";
+import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "agentcalc/internal/customFunctions";
 import type { SpreadsheetSheet } from "../../src/core/types.ts";
 
 const SALES: SpreadsheetSheet = {

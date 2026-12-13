@@ -2,12 +2,12 @@
 // plain values, found in each worksheet's markup and read back as the sheet's `dataTables`, its result cells
 // left blank (their format kept) for the table to fill. Pure: the package's parts are read through `partText`.
 
-import { parseRangeBounds } from "../engine/formulaRefs";
-import { blockText } from "../engine/dataTables";
-import { isRecord } from "../engine/guards";
+import { parseRangeBounds } from "agentcalc/internal/formulaRefs";
+import { blockText } from "agentcalc/internal/dataTables";
+import { isRecord } from "agentcalc/internal/guards";
 import { elementsOf } from "./xmlElements";
 import { plainXmlMarkup } from "./xmlLexical";
-import { unmetered, type WorkMeter } from "../engine/workMeter";
+import { unmetered, type WorkMeter } from "agentcalc/internal/workMeter";
 import type { SpreadsheetSheet, StorableCell } from "./types";
 
 /** A data table as a sheet's `dataTables` writes it. */

@@ -4,8 +4,8 @@
  * arguments stand for them. Pure.
  */
 
-import { parseFunctionArgs } from "../engine/expressionText";
-import { formulaTokens, isOther, type FormulaToken } from "../engine/formulaTokens";
+import { parseFunctionArgs } from "agentcalc/internal/expressionText";
+import { formulaTokens, isOther, type FormulaToken } from "agentcalc/internal/formulaTokens";
 
 /** What the registry says of a function, as far as the hint uses it. */
 export interface FunctionHelp {

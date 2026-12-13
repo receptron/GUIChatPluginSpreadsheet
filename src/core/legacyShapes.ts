@@ -3,9 +3,9 @@
 // legacy formula an operator over a range takes one value of it. Ported from formulon's `Shapes` with lifting off
 // (src/io/xlsb/ptg_operand_class.cpp, Apache-2.0; see THIRD_PARTY_NOTICES). Pure.
 
-import { parameterLetter } from "../engine/parameterClasses";
-import { columnToIndex } from "../engine/parser";
-import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
+import { parameterLetter } from "agentcalc/internal/parameterClasses";
+import { columnToIndex } from "agentcalc/internal/parser";
+import { EXCEL_COLUMNS, EXCEL_ROWS } from "agentcalc/internal/excelGrid";
 import { EXCEL_FUNCTION_NAMES } from "../vue/excelFunctionNames";
 import { childrenOf, type CallNode, type FormulaNode } from "../vue/excelFormulaAst";
 

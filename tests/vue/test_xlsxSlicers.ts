@@ -6,8 +6,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import "../../src/engine/functions/index.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import "agentcalc/internal/functions/index";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { xlsxBytes } from "../../src/vue/excelDownload.js";
 import { openedWorkbook } from "../../src/core/xlsxImport.js";
 import { readSheetViews } from "../../src/core/filterViews.js";
@@ -16,13 +16,13 @@ import { slicerPlan, slicersLeftOut } from "../../src/core/slicerExport.js";
 import { drawnTables, obstaclesOn, writtenTables } from "../../src/core/writtenTables.js";
 import { calculatedSpills } from "../../src/core/shownTexts.js";
 import { engineSheetsOf } from "../../src/core/engineSheets.js";
-import { tableSetOf } from "../../src/engine/tables.js";
-import { indexToColumn } from "../../src/engine/parser.js";
+import { tableSetOf } from "agentcalc/internal/tables";
+import { indexToColumn } from "agentcalc/internal/parser";
 import type { CellArea } from "../../src/vue/xlsxTables.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
-import type { DefinedNameSpec } from "../../src/engine/types.js";
+import type { DefinedNameSpec } from "agentcalc/internal/types";
 import { bytesFiles, packageParts } from "../core/xlsxBooks.js";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
+import { pick, seededRandom, type Random } from "../core/seededRandom.js";
 
 const OPTIONS = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false };
 const NO_SPILLS = (): CellArea[] => [];

@@ -4,7 +4,7 @@
 // kept in `extLst`) makes the filter one not read. An Excel table's own filter, in its table part, has the same markup.
 // Pure.
 
-import { parseRangeBounds } from "../engine/formulaRefs";
+import { parseRangeBounds } from "agentcalc/internal/formulaRefs";
 import type { ViewCondition } from "./filterCondition";
 import { customFiltersCondition } from "./xlsxCustomFilters";
 import { attributesOf, isOn } from "./xlsxDataTableImport";

@@ -6,11 +6,11 @@ import assert from "node:assert/strict";
 import { withAxisChange } from "../../src/core/axisEdit.ts";
 import { lastNoted, shiftedNotes } from "../../src/core/cellNoteShift.ts";
 import { readCellNotes } from "../../src/core/cellNotes.ts";
-import { indexToColumn } from "../../src/engine/parser.ts";
+import { indexToColumn } from "agentcalc/internal/parser";
 import type { SpreadsheetSheet } from "../../src/core/types.ts";
-import { pick, seededRandom } from "../engine/seededRandom.ts";
+import { pick, seededRandom } from "./seededRandom.ts";
 import { axisChange } from "./axisChanges.ts";
-import type { SheetAxisChange } from "../../src/engine/referenceShift.ts";
+import type { SheetAxisChange } from "agentcalc/internal/referenceShift";
 
 const HOME = { sheet: "S", sheetNames: ["S", "T"] };
 const change = axisChange;

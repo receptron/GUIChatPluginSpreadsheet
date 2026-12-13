@@ -4,11 +4,11 @@
  * kept with its answer. Pure: the download hands over the sheet as written and as calculated.
  */
 
-import { indexToColumn } from "../engine/parser";
-import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
-import type { SpillArea } from "../engine/spillAreas";
-import type { CellValue } from "../engine/types";
-import { MAX_TEXT_LENGTH } from "../engine/textLengthCap";
+import { indexToColumn } from "agentcalc/internal/parser";
+import { isSpreadsheetErrorValue } from "agentcalc/internal/spreadsheet-errors";
+import type { SpillArea } from "agentcalc/internal/spillAreas";
+import type { CellValue } from "agentcalc/internal/types";
+import { MAX_TEXT_LENGTH } from "agentcalc/internal/textLengthCap";
 import { excelStoredFormula } from "./xlsxFormula";
 import type { LambdaArities } from "./excelFormulaAllowlist";
 import { numberFormatOf, writtenOf } from "../core/cellNumberFormat";

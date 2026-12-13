@@ -2,13 +2,13 @@
 // top-left cell's value, and every other cell of it (a covered cell) is blank. A sheet lists its blocks
 // as A1 ranges in `merges`. Pure.
 
-import { shiftedSpan } from "../engine/axisShift";
-import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
-import { columnToIndex, indexToColumn } from "../engine/parser";
+import { shiftedSpan } from "agentcalc/internal/axisShift";
+import { EXCEL_COLUMNS, EXCEL_ROWS } from "agentcalc/internal/excelGrid";
+import { columnToIndex, indexToColumn } from "agentcalc/internal/parser";
 import { isBlankStored } from "./blankStored";
 import { cutJson } from "./cutText";
 import { listedFew, sheetSentences } from "./listedFew";
-import type { SheetAxisChange } from "../engine/referenceShift";
+import type { SheetAxisChange } from "agentcalc/internal/referenceShift";
 import type { SpreadsheetSheet, StorableCell } from "./types";
 
 /** A merged block: 0-based rows and columns, inclusive. */

@@ -5,7 +5,7 @@
  * malformed formula answers what has been read so far. Pure.
  */
 
-import { formulaTokens, isOther, type FormulaToken } from "../engine/formulaTokens";
+import { formulaTokens, isOther, type FormulaToken } from "agentcalc/internal/formulaTokens";
 
 export interface CallAtCaret {
   /** The function's name, upper-cased as the registry keys it. */

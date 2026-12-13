@@ -4,13 +4,13 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import "../../src/engine/functions/index.js";
+import "agentcalc/internal/functions/index";
 import { MAX_PIVOT_FIELDS, MAX_PIVOT_ITEMS, pivotCacheOf, pivotTablePartOf, type PivotCache, type PivotTablePart } from "../../src/core/xlsxPivotParts.js";
 import { readPivot } from "../../src/core/xlsxPivotSpec.js";
 import { droppedAfterPivots, xlsxPivotNote } from "../../src/core/xlsxPivotNote.js";
 import { openedWorkbook } from "../../src/core/xlsxImport.js";
 import { MAX_XLSX_PIVOTS, withImportedPivots } from "../../src/core/xlsxPivotImport.js";
-import { isRecord } from "../../src/engine/guards.js";
+import { isRecord } from "agentcalc/internal/guards";
 import { bytesFiles } from "./xlsxBooks.js";
 
 const CACHE = pivotCacheOf(

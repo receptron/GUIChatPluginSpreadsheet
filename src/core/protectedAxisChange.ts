@@ -2,7 +2,7 @@
 // protected sheet refuses them unless its protection allows the action, and even then a delete is refused
 // while a deleted cell is locked. Cells past the sheet's grid hold nothing, so only the grid is checked. Pure.
 
-import type { SheetAxisChange } from "../engine/referenceShift";
+import type { SheetAxisChange } from "agentcalc/internal/referenceShift";
 import { mayEditCell } from "./editableCell";
 import { allowedActionsOf, protectionOf, type ProtectedAction, type SheetProtection } from "./sheetProtection";
 import type { SpreadsheetSheet } from "./types";

@@ -11,12 +11,12 @@ import { importedWithTables } from "../../src/core/xlsxTableImport.js";
 import { withWorkbookMerges } from "../../src/core/mergedCells.js";
 import { withImportedAutoFilters } from "../../src/core/xlsxAutoFilterImport.js";
 import { filteredEngineSheetsOf } from "../../src/core/filteredEngineSheets.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
-import { calculateSheet, type CellValue } from "../../src/engine/index.js";
-import { isSpreadsheetErrorValue } from "../../src/engine/spreadsheet-errors.js";
-import { parseSingleCellRef } from "../../src/engine/formulaRefs.js";
-import { isRecord } from "../../src/engine/guards.js";
-import { RELATIVE_TOLERANCE } from "../engine/closeness.js";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
+import { calculateSheet, type CellValue } from "agentcalc/internal/index";
+import { isSpreadsheetErrorValue } from "agentcalc/internal/spreadsheet-errors";
+import { parseSingleCellRef } from "agentcalc/internal/formulaRefs";
+import { isRecord } from "agentcalc/internal/guards";
+import { RELATIVE_TOLERANCE } from "./closeness.js";
 import { readBook } from "./xlsxBooks.js";
 
 const FIXTURES = new URL("./fixtures/xlsx/", import.meta.url);

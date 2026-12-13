@@ -1,9 +1,9 @@
 // The workbook's defined names, for the reply to the agent that wrote them: each name and what it refers to, so the
 // agent can list them without reading the file, and the names that cannot be used, with why.
 
-import { everyName, nameSpecsOf, nameTableOf, type DefinedName } from "../engine/definedNames";
-import { isCircularIn } from "../engine/definedNameScope";
-import { functionRegistry } from "../engine/registry";
+import { everyName, nameSpecsOf, nameTableOf, type DefinedName } from "agentcalc/internal/definedNames";
+import { isCircularIn } from "agentcalc/internal/definedNameScope";
+import { functionRegistry } from "agentcalc/internal/registry";
 import { toEngineSheet } from "./engineSheets";
 import type { SpreadsheetSheet } from "./types";
 

@@ -5,7 +5,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { namesWithoutReadCaches, withoutReadCacheNames } from "../../src/core/slicerCacheNames.js";
 import type { SlicerImportReport } from "../../src/core/xlsxSlicerImport.js";
-import { pick, seededRandom } from "../engine/seededRandom.js";
+import { pick, seededRandom } from "./seededRandom.js";
 
 describe("namesWithoutReadCaches", () => {
   it("drops the name of each cache read, ignoring case, and keeps the others in order", () => {

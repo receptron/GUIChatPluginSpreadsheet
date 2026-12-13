@@ -9,10 +9,10 @@ import { axisChangeRefusal } from "../../src/core/protectedAxisChange.js";
 import { withAxisChange } from "../../src/core/axisEdit.js";
 import { mayEditCell } from "../../src/core/editableCell.js";
 import { protectionOf, readSheetProtection, PROTECTED_ACTIONS } from "../../src/core/sheetProtection.js";
-import type { SheetAxisChange } from "../../src/engine/referenceShift.js";
+import type { SheetAxisChange } from "agentcalc/internal/referenceShift";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { editCallsOn } from "./editCalls.js";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
+import { pick, seededRandom, type Random } from "./seededRandom.js";
 
 const SEED = 1106;
 const CASES = 300;

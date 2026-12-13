@@ -4,7 +4,7 @@
 import { mayEditCell } from "../core/editableCell";
 import type { SheetProtection } from "../core/sheetProtection";
 import type { StorableCell } from "../core/types";
-import { withReferencesOffset, type CellOffset } from "../engine/referenceShift";
+import { withReferencesOffset, type CellOffset } from "agentcalc/internal/referenceShift";
 import type { CellCoord } from "./sheetHeadings";
 
 /** One cell to write: where, and the stored cell it becomes. */

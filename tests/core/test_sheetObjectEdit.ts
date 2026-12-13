@@ -11,7 +11,7 @@ import { SHEET_OBJECT_FIELDS } from "../../src/core/sheetObjectFields.ts";
 import { readEdits } from "../../src/core/editRequests.ts";
 import { applyWorkbookEdits } from "../../src/core/workbookEdits.ts";
 import type { SpreadsheetSheet } from "../../src/core/types.ts";
-import { forTrials, pick, type Random } from "../engine/seededRandom.ts";
+import { forTrials, pick, type Random } from "./seededRandom.ts";
 
 const data = (): SpreadsheetSheet["data"] => [
   [{ v: "Item" }, { v: "Amount" }],

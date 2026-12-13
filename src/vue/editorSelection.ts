@@ -1,6 +1,6 @@
 // With the JSON editor open, a click on a table cell selects that cell's JSON in the editor.
 
-import { findCellJsonPosition, normalizeData } from "../engine";
+import { findCellJsonPosition, normalizeData } from "agentcalc/internal/index";
 
 /** Select, in `textarea` holding `editableJson`, the JSON of the cell at `rowIndex`, `colIndex` of the
  *  sheet at `sheetIndex`, and scroll it into view; nothing when the cell is not in the JSON. */

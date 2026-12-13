@@ -12,8 +12,8 @@ import { IMPORT_LIMITS } from "../../src/core/importCellBudget.js";
 import { parquetSheetData } from "../../src/core/parquetSheet.js";
 import { exactTextValue } from "../../src/core/csvCells.js";
 import { calculatedValues } from "../../src/core/shownTexts.js";
-import { isRecord } from "../../src/engine/guards.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import { isRecord } from "agentcalc/internal/guards";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import type { SpreadsheetArgs, SpreadsheetSheet } from "../../src/core/types.js";
 import { hostContext } from "./memoryFiles.js";
 

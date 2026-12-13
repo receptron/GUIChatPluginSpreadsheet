@@ -8,7 +8,7 @@ import { sheetProblem } from "../../src/core/sheetProblems.js";
 import { isSheet } from "../../src/core/sheetGuards.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
 import type { SpreadsheetArgs } from "../../src/core/types.js";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
+import { pick, seededRandom, type Random } from "./seededRandom.js";
 
 /** `items` with a hole at `index`: a sparse array, as only a JavaScript caller can send. */
 const withHoleAt = (items: unknown[], index: number): unknown[] => {

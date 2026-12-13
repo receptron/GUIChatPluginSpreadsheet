@@ -2,7 +2,7 @@
 // `source`, and `value` / `value2` written with `=`) rewritten by a formula rule, as a sheet rename or delete
 // rewrites a cell's formula. Pure.
 
-import { isRecord } from "../engine/guards";
+import { isRecord } from "agentcalc/internal/guards";
 
 /** The fields of a rule that hold a formula. */
 export type FormulaKey = "formula" | "value" | "value2" | "source";

@@ -1,7 +1,7 @@
 // The rendered table with each SPARKLINE cell's chart drawn in it. The cell is found by the id
 // SheetJS gives it (sheetHeadings.ts); its text is the "" SPARKLINE answers, so the chart replaces nothing.
 
-import type { SparklineCell } from "../engine/sparklineCells";
+import type { SparklineCell } from "agentcalc/internal/sparklineCells";
 import { cellIdOf } from "./sheetHeadings";
 import { sparklineSvg } from "./sparklineSvg";
 

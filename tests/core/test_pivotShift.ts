@@ -3,16 +3,16 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { SALES } from "../engine/pivotWorkbook.ts";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.ts";
+import { SALES } from "./pivotWorkbook.ts";
+import { pick, seededRandom, type Random } from "./seededRandom.ts";
 import { pivotsAfterSheetChange, shiftedPivots } from "../../src/core/pivotShift.ts";
 import { withSheetDeleted, withSheetRenamed } from "../../src/core/sheetEdit.ts";
 import { withAxisChange } from "../../src/core/axisEdit.ts";
 import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.ts";
-import type { SheetAxisChange } from "../../src/engine/referenceShift.ts";
+import type { SheetAxisChange } from "agentcalc/internal/referenceShift";
 import { calculatedWorkbook } from "../../src/core/workbookCells.ts";
-import { indexToColumn } from "../../src/engine/parser.ts";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.ts";
+import { indexToColumn } from "agentcalc/internal/parser";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 
 const NAMES = ["Data", "P"];
 const ON_P = { sheet: "P", sheetNames: NAMES };

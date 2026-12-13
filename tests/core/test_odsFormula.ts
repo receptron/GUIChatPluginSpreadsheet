@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { excelFormulaOfOds, excelReference } from "../../src/core/odsFormula.js";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
+import { pick, seededRandom, type Random } from "./seededRandom.js";
 
 const READ: readonly [string, string][] = [
   ["of:=SUM([.A1:.B2])", "SUM(A1:B2)"],

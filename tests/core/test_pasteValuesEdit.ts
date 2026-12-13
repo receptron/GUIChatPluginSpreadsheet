@@ -10,10 +10,10 @@ import { applyWorkbookEdits } from "../../src/core/workbookEdits.ts";
 import { readEdits } from "../../src/core/editRequests.ts";
 import { calculatedRange, parseRange } from "../../src/core/rangeValues.ts";
 import { pluginCore } from "../../src/core/plugin.ts";
-import { SPREADSHEET_ERRORS, SpreadsheetError } from "../../src/engine/spreadsheet-errors.ts";
+import { SPREADSHEET_ERRORS, SpreadsheetError } from "agentcalc/internal/spreadsheet-errors";
 import type { SpreadsheetCellValue, SpreadsheetSheet, StorableCell } from "../../src/core/types.ts";
 import { hostContext, memoryFiles } from "./memoryFiles.ts";
-import { forTrials, pick, type Random } from "../engine/seededRandom.ts";
+import { forTrials, pick, type Random } from "./seededRandom.ts";
 
 const block = (top: number, left: number, bottom: number, right: number) => ({ top, left, bottom, right });
 

@@ -3,7 +3,7 @@
 // written out with each sheet's name only when the workbook is built from scratch at the end. It also
 // decides, by its own bookkeeping, which edit lists must be refused.
 
-import { writtenSheetPrefix } from "../../src/engine/sheetNames.js";
+import { writtenSheetPrefix } from "agentcalc/internal/sheetNames";
 import type { SpreadsheetCellValue, SpreadsheetSheet, StorableCell } from "../../src/core/types.js";
 
 /** A piece of a formula: text as written, or a reference to a cell of a sheet known by id; `renamed`

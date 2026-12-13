@@ -6,7 +6,7 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { odsFile } from "../../src/vue/odsDownload";
 import { workbookFileBytes } from "../../src/vue/excelDownload";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { handMadeWorkbook, spellingWorkbook } from "../core/odsWorkbooks";
 
 const OPTIONS = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false };

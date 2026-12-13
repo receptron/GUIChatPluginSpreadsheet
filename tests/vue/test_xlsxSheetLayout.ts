@@ -1,8 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
-import "../../src/engine/functions/index.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import "agentcalc/internal/functions/index";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { workbookForExcel, xlsxBytes } from "../../src/vue/excelDownload.js";
 import { rewrittenPackage } from "../../src/vue/xlsxPackage.js";
 import { columnInfos, paneXml, rowInfos, withFrozenPane } from "../../src/vue/xlsxSheetLayout.js";
@@ -11,7 +11,7 @@ import { readSheetLayout } from "../../src/core/sheetLayout.js";
 import { workbookImport } from "../../src/core/xlsxWorkbook.js";
 import { readBook } from "../core/xlsxBooks.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
-import { seededRandom } from "../engine/seededRandom.js";
+import { seededRandom } from "../core/seededRandom.js";
 
 const OPTIONS = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false };
 // Excel's pixels from a stored width and points, as Excel draws them at 100%.

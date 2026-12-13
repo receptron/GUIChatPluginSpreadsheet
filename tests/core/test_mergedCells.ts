@@ -19,11 +19,11 @@ import {
   type ReadMerges,
 } from "../../src/core/mergedCells.ts";
 import { withAxisChange } from "../../src/core/axisEdit.ts";
-import type { SheetAxisChange } from "../../src/engine/referenceShift.ts";
-import { pick, seededRandom } from "../engine/seededRandom.ts";
+import type { SheetAxisChange } from "agentcalc/internal/referenceShift";
+import { pick, seededRandom } from "./seededRandom.ts";
 import { calculatedWorkbook } from "../../src/core/workbookCells.ts";
 import { executeSpreadsheet } from "../../src/core/plugin.ts";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.ts";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import type { SpreadsheetSheet } from "../../src/core/types.ts";
 
 const overlap = (a: MergeBlock, b: MergeBlock): boolean => a.top <= b.bottom && b.top <= a.bottom && a.left <= b.right && b.left <= a.right;

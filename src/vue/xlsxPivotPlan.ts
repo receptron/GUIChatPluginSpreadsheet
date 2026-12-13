@@ -3,12 +3,12 @@
 // column, page and data fields by place, and the location of the table it drew. Null for a pivot Excel's pivot table
 // cannot describe (MEDIAN, a date group) or one that drew nothing; it stays as its values. Pure.
 
-import { cellIdentity } from "../engine/functions/array-functions-math";
-import { indexToColumn } from "../engine/parser";
-import { parseRangeBounds } from "../engine/formulaRefs";
-import type { PivotTable } from "../engine/pivotSpec";
-import type { SpillArea } from "../engine/spillAreas";
-import type { CellValue } from "../engine/types";
+import { cellIdentity } from "agentcalc/internal/functions/array-functions-math";
+import { indexToColumn } from "agentcalc/internal/parser";
+import { parseRangeBounds } from "agentcalc/internal/formulaRefs";
+import type { PivotTable } from "agentcalc/internal/pivotSpec";
+import type { SpillArea } from "agentcalc/internal/spillAreas";
+import type { CellValue } from "agentcalc/internal/types";
 
 export type PivotItemValue = string | number | boolean;
 

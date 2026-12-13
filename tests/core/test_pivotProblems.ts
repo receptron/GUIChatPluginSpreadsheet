@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { pivotProblems, pivotProblemsNote } from "../../src/core/pivotProblems.js";
-import { VALUE_ERROR } from "../../src/engine/spreadsheet-errors.js";
+import { VALUE_ERROR } from "agentcalc/internal/spreadsheet-errors";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 
 const DATA: SpreadsheetSheet = {

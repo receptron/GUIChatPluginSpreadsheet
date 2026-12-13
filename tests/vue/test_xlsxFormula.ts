@@ -1,10 +1,10 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import "../../src/engine/functions/index.js";
-import { functionRegistry } from "../../src/engine/registry.js";
+import "agentcalc/internal/functions/index";
+import { functionRegistry } from "agentcalc/internal/registry";
 import { EXCEL_MAX_FORMULA_LENGTH, excelStoredFormula } from "../../src/vue/xlsxFormula.js";
 import { EXCEL_MAX_NESTED_CALLS, EXCEL_MAX_TEXT_CONSTANT_LENGTH } from "../../src/vue/excelFormulaAllowlist.js";
-import { formulaTokens } from "../../src/engine/formulaTokens.js";
+import { formulaTokens } from "agentcalc/internal/formulaTokens";
 import { EXCEL_FUNCTION_NAMES, PREFIXED_FUNCTION_NAMES, WORKSHEET_ONLY_FUNCTION_NAMES } from "../../src/vue/excelFunctionNames.js";
 import { BARE_FUNCTION_NAMES } from "../../src/vue/excelBareFunctionNames.js";
 

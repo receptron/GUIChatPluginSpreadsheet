@@ -4,8 +4,8 @@
 // is why they are there; a workbook function is not loaded, so a call to one still answers #NAME? first. A formula
 // reading its own cell would answer a circular reference first too, so such a one is tried again at a second cell.
 
-import { calculateSheet, type SheetData } from "../engine";
-import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
+import { calculateSheet, type SheetData } from "agentcalc/internal/index";
+import { isSpreadsheetErrorValue } from "agentcalc/internal/spreadsheet-errors";
 import type { SpreadsheetSheet } from "./types";
 
 const UNREADABLE = "#ERROR!";

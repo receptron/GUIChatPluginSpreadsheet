@@ -8,7 +8,7 @@ import * as XLSX from "xlsx";
 import { SHEET_NAME_FORBIDDEN, SHEET_NAME_MAX_LENGTH, sheetNameNote, sheetNameProblems } from "../../src/core/sheetNameRules.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
 import type { ToolContext } from "gui-chat-protocol";
-import { pick, seededRandom } from "../engine/seededRandom.js";
+import { pick, seededRandom } from "./seededRandom.js";
 
 const problemsOf = (...names: string[]): string[] => sheetNameProblems(names);
 

@@ -1,8 +1,8 @@
 // A work meter with a limit: past it, the scan stops with an error at once, so work that grows faster than its
 // input fails a test without running on, and without a clock.
 
-import type { WorkMeter } from "../../src/engine/workMeter.ts";
-import { pick, seededRandom } from "../engine/seededRandom.ts";
+import type { WorkMeter } from "agentcalc/internal/workMeter";
+import { pick, seededRandom } from "./seededRandom.ts";
 
 export interface WorkBudget {
   meter: WorkMeter;

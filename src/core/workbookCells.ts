@@ -1,23 +1,23 @@
 // A workbook calculated once, and its cells as written and as calculated: what an explanation of a
 // cell and the list of cells that read one both look at.
 
-import { calculateSheet, type SheetData } from "../engine";
-import type { SpillArea } from "../engine/spillAreas";
-import { sheetNameScope } from "../engine/definedNameScope";
-import { withDefinedNames } from "../engine/definedNameExpansion";
-import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
-import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
+import { calculateSheet, type SheetData } from "agentcalc/internal/index";
+import type { SpillArea } from "agentcalc/internal/spillAreas";
+import { sheetNameScope } from "agentcalc/internal/definedNameScope";
+import { withDefinedNames } from "agentcalc/internal/definedNameExpansion";
+import { isSpreadsheetErrorValue } from "agentcalc/internal/spreadsheet-errors";
+import { calculateWith, type CustomFunctionSet } from "agentcalc/internal/customFunctions";
 import { parseRange } from "./rangeValues";
 import { EXCEL_SHEET } from "./errorOrigins";
 import { cut } from "./explainText";
-import { sheetIndexMatching } from "../engine/sheetNames";
+import { sheetIndexMatching } from "agentcalc/internal/sheetNames";
 import { filteredEngineSheetsOf } from "./filteredEngineSheets";
 import type { SpreadsheetSheet } from "./types";
-import { tableSetOf } from "../engine/tables";
-import { storedValue as storedCellValue } from "../engine/bareCells";
+import { tableSetOf } from "agentcalc/internal/tables";
+import { storedValue as storedCellValue } from "agentcalc/internal/bareCells";
 import { isBlankStored } from "./blankStored";
-import { withStructuredReferences } from "../engine/structuredReferences";
-import { withNamesAndTablesWritten } from "../engine/namesAndTablesWritten";
+import { withStructuredReferences } from "agentcalc/internal/structuredReferences";
+import { withNamesAndTablesWritten } from "agentcalc/internal/namesAndTablesWritten";
 
 export interface Workbook {
   sheets: SpreadsheetSheet[];

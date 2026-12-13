@@ -1,8 +1,8 @@
 // Cell styles a workbook gives that could not be read, for the reply to whoever wrote them. The card
 // and the Excel download draw only the parts they read, so a misspelt colour is otherwise invisible.
 
-import { indexToColumn } from "../engine/parser";
-import { isRecord } from "../engine/guards";
+import { indexToColumn } from "agentcalc/internal/parser";
+import { isRecord } from "agentcalc/internal/guards";
 import { ERROR_SAMPLES } from "./listedFew";
 import { readCellStyle } from "./cellStyle";
 import { cutText } from "./cutText";

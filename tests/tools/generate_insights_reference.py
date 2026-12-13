@@ -4,7 +4,7 @@
 # ///
 """Reference answers for the `insights` request, from pandas, scipy and statsmodels.
 
-Writes tests/engine/fixtures/insights-reference.json, which tests/core/test_sheetInsights.ts compares
+Writes tests/core/fixtures/insights-reference.json, which tests/core/test_sheetInsights.ts compares
 src/core/sheetInsights.ts against. Each case is a sheet with a header row: maybe a date column
 (ISO date text), maybe a text column of a few levels, and number columns (some cells blank), one
 pair related on purpose and the rest noise; the first case is the issue's example. For it:
@@ -28,7 +28,7 @@ from statsmodels.stats.multitest import multipletests
 
 SEED = 1448
 CASES = 40
-OUT = Path(__file__).resolve().parents[1] / "engine" / "fixtures" / "insights-reference.json"
+OUT = Path(__file__).resolve().parents[1] / "core" / "fixtures" / "insights-reference.json"
 MIN_ROWS = 3
 
 EXAMPLE = """date,region,ads,visits,sales

@@ -3,10 +3,10 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import "../../src/engine/functions/index.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import "agentcalc/internal/functions/index";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { dataTableFormulaXml, withDataTablesXml } from "../../src/vue/xlsxDataTables.js";
-import { readDataTables, type DataTable } from "../../src/engine/dataTables.js";
+import { readDataTables, type DataTable } from "agentcalc/internal/dataTables";
 import { dataTablesInSheetXml, withImportedDataTables, worksheetParts } from "../../src/core/xlsxDataTableImport.js";
 import { calculatedWorkbook } from "../../src/core/workbookCells.js";
 import { downloadedAndOpened } from "./xlsxReopened.js";

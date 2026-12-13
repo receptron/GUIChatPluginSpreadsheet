@@ -5,7 +5,7 @@
  * included), `r1` the row input when there is one and `r2` the column input of a two-input table. Pure.
  */
 
-import { blockText, cellAddress, resultBlock, type DataTable } from "../engine/dataTables";
+import { blockText, cellAddress, resultBlock, type DataTable } from "agentcalc/internal/dataTables";
 
 /** The `<f>` Excel stores for `table`. */
 export function dataTableFormulaXml(table: DataTable): string {

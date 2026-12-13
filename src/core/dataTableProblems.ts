@@ -2,8 +2,8 @@
 // read, and one whose result cells hold something, that overlaps a table drawn before it, or that would take
 // the workbook past its calculations for data tables. The card shows nothing in their result cells.
 
-import { readDataTables } from "../engine/dataTables";
-import { plannedTables } from "../engine/dataTableFill";
+import { readDataTables } from "agentcalc/internal/dataTables";
+import { plannedTables } from "agentcalc/internal/dataTableFill";
 import { ERROR_SAMPLES } from "./listedFew";
 import { cutText } from "./cutText";
 import { engineSheetsOf } from "./engineSheets";

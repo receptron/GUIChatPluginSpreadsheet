@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { csvFieldValue, csvSheetData } from "../../src/core/csvCells.js";
 import type { ImportLimits } from "../../src/core/importCellBudget.js";
-import { calculateSheet, normalizeData } from "../../src/engine/index.js";
+import { calculateSheet, normalizeData } from "agentcalc/internal/index";
 
 describe("csvFieldValue", () => {
   it("reads a plain number as the number JavaScript and pandas read", () => {

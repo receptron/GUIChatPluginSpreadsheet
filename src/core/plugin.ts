@@ -10,7 +10,7 @@ import type { SpreadsheetToolData, SpreadsheetArgs, SpreadsheetDispatchArgs, Spr
 import { TOOL_DEFINITION, SYSTEM_PROMPT } from "./definition";
 import { artifactsFileOps, executeSpreadsheetDispatch, isSpreadsheetDispatchArgs } from "./dispatch";
 import { spreadsheetArtifactPath } from "./paths";
-import { loadCustomFunctions } from "../engine/customFunctions";
+import { loadCustomFunctions } from "agentcalc/internal/customFunctions";
 import { calculationErrors, calculationErrorsNote } from "./calculationErrors";
 import { sheetNameNote, sheetNameProblems } from "./sheetNameRules";
 import { mergedCellsNote, withWorkbookMerges } from "./mergedCells";
@@ -64,7 +64,7 @@ import { sheetsFromParquet } from "./parquetImport";
 import { filterViewNote } from "./filterViewNote";
 import { calculatedShownTexts, calculatedSpills, calculatedValues } from "./shownTexts";
 import { csvFormatOfChange, givenSettingsChange, withSettingsChange } from "./workbookSettingsCall";
-import type { CustomFunctionSet } from "../engine/customFunctions";
+import type { CustomFunctionSet } from "agentcalc/internal/customFunctions";
 import { exportRequests, type ExportRequest } from "./exportRequest";
 import { exportTargets } from "./exportTargets";
 import { madeExports, writtenMadeExports } from "./exportFiles";

@@ -3,7 +3,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { seek, type SeekLimits, type SeekResult } from "../../src/core/goalSeek.js";
-import { seededRandom } from "../engine/seededRandom.js";
+import { seededRandom } from "./seededRandom.js";
 
 const LIMITS: SeekLimits = { evaluations: 100, timeMs: 2_000, tolerance: 1e-9 };
 const still = (): number => 0;

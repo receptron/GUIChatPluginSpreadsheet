@@ -6,7 +6,7 @@ import type { BrowserPluginRuntime, ToolResult } from "gui-chat-protocol/vue";
 import type { SpreadsheetToolData, SpreadsheetSheet } from "../core/types";
 import { isSpreadsheetArtifactPath } from "../core/paths";
 import { readLoadReply, readSaveReply, type LoadedWorkbook, type SaveReply } from "../core/dispatchReplies";
-import { errorMessage as formatErrorMessage } from "../engine/guards";
+import { errorMessage as formatErrorMessage } from "agentcalc/internal/guards";
 import type { Messages } from "../lang/messages";
 import { createSheetSession, type LoadOutcome } from "./sheetSession";
 import { fileChangeAction } from "./fileFollow";

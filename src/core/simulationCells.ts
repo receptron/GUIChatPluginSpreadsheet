@@ -3,11 +3,11 @@
 // path), and each result's spread, percentiles, shares beyond thresholds and correlation with each input are
 // reported. The workbook is never changed.
 
-import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
+import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "agentcalc/internal/customFunctions";
 import type { SimulationRequest } from "./askedSimulations";
 import { valueText } from "./explainText";
 import { resultSummary, type ResultSummary } from "./simulationSummary";
-import type { Distribution } from "../engine/functions/numpy-legacy-draws-math";
+import type { Distribution } from "agentcalc/internal/functions/numpy-legacy-draws-math";
 import { simulationDraws } from "./simulationDraws";
 import type { AskedDistribution } from "./simulationFamilyFields";
 import { sourceNumbers } from "./simulationSource";
@@ -15,7 +15,7 @@ import { correlatedDraws, correlatedInputs, correlationsText, inconsistency, inp
 import { shown } from "./tornadoCells";
 import { locateCell, formulaIn, type NamedCell, type Workbook } from "./workbookCells";
 import { answeredRequests, changingCellProblem, fullName, requestsNote, sameCell, valuesAfter, withValues } from "./whatIfValues";
-import { unmetered, type WorkMeter } from "../engine/workMeter";
+import { unmetered, type WorkMeter } from "agentcalc/internal/workMeter";
 import type { SpreadsheetSheet } from "./types";
 
 /** How many simulations one reply runs; the rest are counted. */

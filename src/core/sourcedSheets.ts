@@ -2,7 +2,7 @@
 // key becomes an ordinary sheet holding the cells loaded, without that key, and a problem in loading names the sheet.
 // Other sheets, and holes, are passed on as they are.
 
-import { isRecord } from "../engine/guards";
+import { isRecord } from "agentcalc/internal/guards";
 import { cutText } from "./cutText";
 import { sheetSentences } from "./listedFew";
 import { withHolesAsNull } from "./sheetGuards";

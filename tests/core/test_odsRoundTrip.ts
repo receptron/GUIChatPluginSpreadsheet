@@ -20,12 +20,12 @@ import { toEngineSheet } from "../../src/core/engineSheets.js";
 import { odsNumberStyle } from "../../src/core/odsNumberStyle.js";
 import { odsFile } from "../../src/vue/odsDownload.js";
 import { excelStoredFormula } from "../../src/vue/xlsxFormula.js";
-import { calculateSheet, type SheetData } from "../../src/engine/index.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
-import { isRecord } from "../../src/engine/guards.js";
-import { isSpreadsheetErrorValue } from "../../src/engine/spreadsheet-errors.js";
+import { calculateSheet, type SheetData } from "agentcalc/internal/index";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
+import { isRecord } from "agentcalc/internal/guards";
+import { isSpreadsheetErrorValue } from "agentcalc/internal/spreadsheet-errors";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
-import { seededRandom } from "../engine/seededRandom.js";
+import { seededRandom } from "./seededRandom.js";
 import { readBook } from "./xlsxBooks.js";
 import { generatedWorkbook, handMadeWorkbook } from "./odsWorkbooks.js";
 

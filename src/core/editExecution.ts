@@ -3,7 +3,7 @@
 // back over the same file, and tell the agent what changed.
 
 import type { FileOps, ToolResult } from "gui-chat-protocol";
-import { loadCustomFunctions } from "../engine/customFunctions";
+import { loadCustomFunctions } from "agentcalc/internal/customFunctions";
 import { currentText, lockFor, parseSheetsText } from "./dispatch";
 import { contentVersion, isStaleBase } from "./contentVersion";
 import { isSpreadsheetArtifactPath, toArtifactsRelative } from "./paths";
@@ -14,7 +14,7 @@ import { unchangedOrigins } from "./editOrigins";
 import { editProblemsText } from "./editProblems";
 import { cutText } from "./cutText";
 import { mergedCellsNote, withWorkbookMerges, type SheetMergeReport } from "./mergedCells";
-import { indexToColumn } from "../engine/parser";
+import { indexToColumn } from "agentcalc/internal/parser";
 import type { SpreadsheetEditArgs, SpreadsheetSheet, SpreadsheetToolData } from "./types";
 import { givenSettingsChange, withSettingsChange } from "./workbookSettingsCall";
 import type { SettingsChange } from "./workbookSettings";

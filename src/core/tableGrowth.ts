@@ -3,12 +3,12 @@
 // written. A calculated column is one whose formula, read with its structured references resolved, fills more than
 // half its other data rows. Pure: the edit applies what this returns.
 
-import { parseRangeBounds } from "../engine/formulaRefs";
-import { indexToColumn } from "../engine/parser";
-import { withStructuredReferences } from "../engine/structuredReferences";
-import { arrayFormulaRanges } from "../engine/arrayFormulaRanges";
-import { isTableSpec, lastColOf, lastRowOf, tableSetOf, type Table } from "../engine/tables";
-import type { TableSpec } from "../engine/types";
+import { parseRangeBounds } from "agentcalc/internal/formulaRefs";
+import { indexToColumn } from "agentcalc/internal/parser";
+import { withStructuredReferences } from "agentcalc/internal/structuredReferences";
+import { arrayFormulaRanges } from "agentcalc/internal/arrayFormulaRanges";
+import { isTableSpec, lastColOf, lastRowOf, tableSetOf, type Table } from "agentcalc/internal/tables";
+import type { TableSpec } from "agentcalc/internal/types";
 import { majorityKeyIndex } from "./calculatedColumns";
 import { copiedFormula, patternKey, type GridCell } from "./formulaPattern";
 import { formulaIn } from "./workbookCells";

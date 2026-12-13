@@ -1,7 +1,7 @@
 // What a sheet's `json` asks for: a file or text, whether it is JSON Lines, and how records are flattened (pandas
 // `json_normalize`'s `sep` and `max_level`). Each check throws the sentence saying what is wrong. Pure.
 
-import { isRecord } from "../engine/guards";
+import { isRecord } from "agentcalc/internal/guards";
 import { cutText } from "./cutText";
 import type { NormalizeOptions } from "./jsonNormalize";
 import { isOneStringSource } from "./sourceFields";
