@@ -70,6 +70,18 @@ export default [
     },
   },
   {
+    // The root is ./core, whole: an export of its own could shadow one of ./core's or stand outside the API reference.
+    files: ["src/index.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        { selector: "ExportNamedDeclaration", message: "The package root re-exports ./core and nothing else." },
+        { selector: "ExportDefaultDeclaration", message: "The package root re-exports ./core and nothing else." },
+        { selector: "ExportAllDeclaration[source.value!='./core/index']", message: "The package root re-exports ./core and nothing else." },
+      ],
+    },
+  },
+  {
     ignores: ["dist/**", "node_modules/**"],
   },
 ];
