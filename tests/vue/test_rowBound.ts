@@ -126,6 +126,8 @@ describe("withBoundedCells", () => {
   it("bounds turned and struck text with its span, and a cell merged across columns or over one row", () => {
     const turned = '<td id="t-A2"><span class="ss-turned">v</span></td>';
     assert.equal(withBoundedCells(turned), `<td id="t-A2">${bounded('<span class="ss-turned">v</span>')}</td>`);
+    const struckSpan = '<span class="ss-struck" style="text-decoration-line:line-through;text-decoration-style:solid">v</span>';
+    assert.equal(withBoundedCells(`<td id="t-A2">${struckSpan}</td>`), `<td id="t-A2">${bounded(struckSpan)}</td>`);
     assert.equal(withBoundedCells('<td colspan="3" id="t-A2">x</td>'), `<td colspan="3" id="t-A2">${bounded("x")}</td>`);
     assert.equal(withBoundedCells('<td rowspan="1" id="t-A2">x</td>'), `<td rowspan="1" id="t-A2">${bounded("x")}</td>`);
   });
