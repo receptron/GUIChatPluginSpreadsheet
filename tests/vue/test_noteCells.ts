@@ -31,6 +31,12 @@ describe("withNoteMarks", () => {
     assert.equal(html.match(/data-note/g)?.length, 1);
   });
 
+  it("marks a cell whose value breaks lines, its value kept", () => {
+    const broken = withHeadings(XLSX.utils.sheet_to_html(XLSX.utils.aoa_to_sheet([["one\ntwo"]]), { id: TABLE_ID, editable: false }));
+    const html = withNoteMarks(broken, noteTexts([note(0, 0, "Source")]));
+    assert.ok(html.includes(`<td ${NOTE_ATTRIBUTE}="" data-t="s" data-v="one<br/>two" id="${TABLE_ID}-A1" title="Source">one<br/>two</td>`), html);
+  });
+
   it("marks a blank cell the table has, and changes nothing for a cell it does not", () => {
     const blank = withNoteMarks(table(), noteTexts([note(1, 0, "Fill in")]));
     assert.match(tagOf(blank, "A2"), /title="Fill in"/);

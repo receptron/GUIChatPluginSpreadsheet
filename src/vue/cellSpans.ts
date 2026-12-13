@@ -1,17 +1,8 @@
 // Wrapping chosen cells' text, in a table rendered with sheetHeadings' ids, in a span of their own. Pure.
 
 import { isRecord } from "agentcalc/internal/guards";
+import { CELL, tagAttributes } from "./cellTags";
 import { cellIdOf } from "./sheetHeadings";
-
-/** A data cell of a rendered table: its attributes and its content. A value is read to its closing quote, since SheetJS writes a
- *  line break in a cell's `data-v` as a raw `<br/>`. */
-export const CELL = /<td((?:\s+[^\s"'>/=]+(?:="[^"]*")?)*)\s*>([\s\S]*?)<\/td>/g;
-// A tag's attributes one whole at a time: SheetJS writes a `"` inside a value as `&quot;`, so a value ends at the next quote.
-const ATTRIBUTE = /\s([\w-]+)(?:="([^"]*)")?/g;
-
-/** A tag's attributes by name, each read whole so no cell text can pass for one. */
-export const tagAttributes = (attributes: string): ReadonlyMap<string, string> =>
-  new Map([...attributes.matchAll(ATTRIBUTE)].map(([, name = "", value = ""]) => [name, value]));
 
 /** A cell's id; none for a SPARKLINE chart (sparklineCells.ts), which text styles do not turn or strike. */
 function textCellId(attributes: string): string | undefined {

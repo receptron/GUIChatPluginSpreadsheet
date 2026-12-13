@@ -4,7 +4,7 @@
 // inside its padding (rowInnerPx in rowFit.ts) less what the cell's top and bottom lines take. Pure.
 
 import type { BorderLine, BorderSide, CellBorder, CellStyle } from "../core/cellStyle";
-import { CELL, tagAttributes } from "./cellSpans";
+import { CELL, tagAttributes } from "./cellTags";
 import { CELL_BORDER_PX, rowInnerPx } from "./rowFit";
 
 /** The width each border line is drawn at (cellStyleCss.ts). */

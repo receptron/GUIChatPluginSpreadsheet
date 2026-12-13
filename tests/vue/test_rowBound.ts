@@ -13,7 +13,7 @@ import { CELL_BORDER_PX, CELL_PADDING_PX, rowFit, rowRoomPx } from "../../src/vu
 import { BORDER_LINES, type BorderLine, type CellBorder } from "../../src/core/cellStyle.js";
 import { TALLEST_ROW_PX } from "../../src/core/sheetLayout.js";
 import { pick, seededRandom, type Random } from "../core/seededRandom.js";
-import { CELL } from "../../src/vue/cellSpans.js";
+import { CELL } from "../../src/vue/cellTags.js";
 import { renderedSheet } from "./renderedSheet.js";
 
 const bounded = (content: string): string => `<div class="${ROW_BOUND_CLASS}">${content}</div>`;
