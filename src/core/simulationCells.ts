@@ -7,7 +7,8 @@ import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFun
 import type { SimulationRequest } from "./askedSimulations";
 import { valueText } from "./explainText";
 import { resultSummary, type ResultSummary } from "./simulationSummary";
-import { simulationDraws, type Distribution } from "./simulationDraws";
+import type { Distribution } from "../engine/functions/numpy-legacy-draws-math";
+import { simulationDraws } from "./simulationDraws";
 import type { AskedDistribution } from "./simulationFamilyFields";
 import { sourceNumbers } from "./simulationSource";
 import { correlatedDraws, correlatedInputs, correlationsText, inconsistency, inputPairs, type InputPair } from "./simulationCorrelations";
