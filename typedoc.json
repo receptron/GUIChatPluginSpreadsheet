@@ -76,5 +76,6 @@
     "@showGroups",
     "@useDeclaredType",
     "@primaryExport"
-  ]
+  ],
+  "packagesRequiringDocumentation": ["@gui-chat-plugin/spreadsheet", "agentcalc"]
 }

@@ -202,7 +202,7 @@ export interface SpreadsheetArgs {
   tornado?: {
     /** The formula cell whose inputs to rank, e.g. `Model!B4`. */
     cell: string;
-    /** How far each input is moved either way, as a share of its value. */
+    /** How far each input without its own `low` and `high` is moved either way, as a share of its value. */
     change?: number;
     /** Inputs with their own low and high values. */
     inputs?: {
