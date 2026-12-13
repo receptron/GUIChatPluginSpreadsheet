@@ -1,8 +1,8 @@
 // The workbook's Excel tables, for the reply to the agent that wrote them: each table, its range and its column names, so
 // the agent writes structured references with the names the header row really gives, and the tables that cannot be used.
 
-import { indexToColumn } from "../engine/parser";
-import { lastColOf, lastRowOf, tableSetOf, tableSpecsOf, type Table } from "../engine/tables";
+import { indexToColumn } from "agentcalc/internal/parser";
+import { lastColOf, lastRowOf, tableSetOf, tableSpecsOf, type Table } from "agentcalc/internal/tables";
 import { engineSheetsOf } from "./engineSheets";
 import type { SpreadsheetSheet } from "./types";
 

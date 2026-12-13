@@ -7,9 +7,9 @@ import { dependentsOf, type Place } from "../../src/core/dependentCells.js";
 import { precedentsOf, type Precedents } from "../../src/core/precedentWalk.js";
 import { valueText } from "../../src/core/explainText.js";
 import { calculatedAt, calculatedWorkbook, formulaIn, type Workbook } from "../../src/core/workbookCells.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
-import { seededRandom } from "../engine/seededRandom.js";
+import { seededRandom } from "./seededRandom.js";
 import { GRAPH_COLS, GRAPH_ROWS, formulaGraph } from "./formulaGraphGenerator.js";
 
 const WORKBOOKS = 40;

@@ -2,7 +2,7 @@
 // logicals) of one input cell, or over a grid of values of two, as Excel's Data Table shows them. Each value is
 // written into a copy of the sheets and calculated; the workbook itself is never changed.
 
-import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
+import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "agentcalc/internal/customFunctions";
 import { cutText } from "./cutText";
 import { valueText } from "./explainText";
 import { formulaIn, locateCell, type NamedCell, type Workbook } from "./workbookCells";

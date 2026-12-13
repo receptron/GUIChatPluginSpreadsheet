@@ -3,8 +3,8 @@
 // the import reads only such tables (xlsxSlicerImport.ts). The download decides with the tables it writes; the reply
 // with the workbook's usable tables whose names Excel holds, as it does not calculate where spills land. Pure.
 
-import { indexToColumn } from "../engine/parser";
-import { lastColOf, type Table } from "../engine/tables";
+import { indexToColumn } from "agentcalc/internal/parser";
+import { lastColOf, type Table } from "agentcalc/internal/tables";
 import { isPartText, type CellArea } from "../vue/xlsxTables";
 import { engineSheetsOf } from "./engineSheets";
 import { readSheetViews, type ViewFields } from "./filterViews";

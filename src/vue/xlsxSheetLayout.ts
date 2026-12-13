@@ -5,7 +5,7 @@
 import type * as XLSX from "xlsx";
 import type { AxisSpan } from "../core/axisSpans";
 import type { Freeze } from "../core/sheetLayout";
-import { indexToColumn } from "../engine/parser";
+import { indexToColumn } from "agentcalc/internal/parser";
 import { excelColumnWidth, excelRowPoints } from "../core/excelUnits";
 
 /** One entry per index a span of `spans` (sorted, disjoint) covers, at its index; the others, and a span's that sets nothing

@@ -11,9 +11,9 @@ import { applyWorkbookEdits, type WorkbookEditResult } from "../../src/core/work
 import { readEdits } from "../../src/core/editRequests.js";
 import { isUnchanged, sameValue } from "../../src/core/valueChange.js";
 import { calculatedAt, calculatedWorkbook, sheetIndex, type Workbook } from "../../src/core/workbookCells.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.js";
-import { seededRandom, type Random } from "../engine/seededRandom.js";
+import { seededRandom, type Random } from "./seededRandom.js";
 
 const calculated = (sheets: SpreadsheetSheet[]): Workbook => calculatedWorkbook(sheets, NO_CUSTOM_FUNCTIONS);
 

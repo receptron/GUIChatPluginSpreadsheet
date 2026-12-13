@@ -2,7 +2,7 @@
 // written into part of an array is refused, a formula written at the array's top-left cell re-enters it over the
 // same range, a clear covering the whole range removes it, and a clear cutting through one is refused. Pure.
 
-import { arrayFormulaRanges, arrayRangeText, type ArrayFormulaRange } from "../engine/arrayFormulaRanges";
+import { arrayFormulaRanges, arrayRangeText, type ArrayFormulaRange } from "agentcalc/internal/arrayFormulaRanges";
 import type { CellWrite } from "./editRequests";
 import type { CellArea } from "./errorOrigins";
 

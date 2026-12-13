@@ -1,8 +1,8 @@
 // A worksheet's merged cells as SheetJS reads them from <mergeCells> (`!merges`), turned into the A1 ranges a
 // sheet's `merges` holds (mergedCells.ts). Pure.
 
-import { isRecord } from "../engine/guards";
-import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
+import { isRecord } from "agentcalc/internal/guards";
+import { EXCEL_COLUMNS, EXCEL_ROWS } from "agentcalc/internal/excelGrid";
 import { blockText, type MergeBlock } from "./mergedCells";
 
 interface CellPlace {

@@ -2,10 +2,10 @@
 // card's worksheet: a formatted value is already its text, a number shows in General's display form and a
 // logical as TRUE or FALSE. What filters match a row by, in the reply and in the Excel download.
 
-import { calculateSheet, type CalculatedSheet, type SheetData } from "../engine";
-import type { ReadArea } from "../engine/spillProbe";
-import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
-import { generalDisplayText } from "../engine/generalDisplayText";
+import { calculateSheet, type CalculatedSheet, type SheetData } from "agentcalc/internal/index";
+import type { ReadArea } from "agentcalc/internal/spillProbe";
+import { calculateWith, type CustomFunctionSet } from "agentcalc/internal/customFunctions";
+import { generalDisplayText } from "agentcalc/internal/generalDisplayText";
 import { engineSheetsOf } from "./engineSheets";
 import type { SpreadsheetSheet } from "./types";
 

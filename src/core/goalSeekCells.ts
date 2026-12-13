@@ -2,7 +2,7 @@
 // equal a target. Each step writes the value into a copy of the sheets and calculates the formula
 // cell's sheet; the workbook itself is never changed, and the reply says what was found or why not.
 
-import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
+import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "agentcalc/internal/customFunctions";
 import { seek, type SeekLimits, type SeekStop } from "./goalSeek";
 import { enteredAt, formulaIn, locateCell, type NamedCell, type Workbook } from "./workbookCells";
 import { answeredRequests, changingCellProblem, fullName, requestsNote, sameCell, valuesAfter } from "./whatIfValues";

@@ -1,13 +1,13 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
-import { SpreadsheetEngine, normalizeData, type SheetData } from "../../src/engine/index.js";
-import "../../src/engine/functions/index.js";
+import { SpreadsheetEngine, normalizeData, type SheetData } from "agentcalc/internal/index";
+import "agentcalc/internal/functions/index";
 import en from "../../src/lang/en.js";
 import ja from "../../src/lang/ja.js";
 import { errorMarks, withErrorMarks, ERROR_CELL_CLASS, type ErrorSheet } from "../../src/vue/errorCells.js";
 import { TABLE_ID, withHeadings } from "../../src/vue/sheetHeadings.js";
-import { SPREADSHEET_ERRORS } from "../../src/engine/spreadsheet-errors.js";
+import { SPREADSHEET_ERRORS } from "agentcalc/internal/spreadsheet-errors";
 
 type Stored = string | number | null | { v: string | number };
 

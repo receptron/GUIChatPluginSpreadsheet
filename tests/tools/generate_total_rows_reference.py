@@ -10,7 +10,7 @@ since the previous total (or over every data row above that is not a total), np.
 rtol 1e-9 and atol 0, of two numbers or more, not every sum 0, and a label, two columns summed or its
 key (a column left of the sums that every row summed holds a number in) left out says so.
 
-Writes tests/engine/fixtures/total-rows-reference.json, which tests/core/test_totalRowsReference.ts
+Writes tests/core/fixtures/total-rows-reference.json, which tests/core/test_totalRowsReference.ts
 compares src/core/totalRows.ts against.
 Regenerate with:  uv run tests/tools/generate_total_rows_reference.py && yarn format
 """
@@ -26,7 +26,7 @@ import numpy as np
 SEED = 20261211
 CASES = 400
 RTOL = 1e-9
-OUT = Path(__file__).resolve().parents[1] / "engine" / "fixtures" / "total-rows-reference.json"
+OUT = Path(__file__).resolve().parents[1] / "core" / "fixtures" / "total-rows-reference.json"
 LABEL = re.compile(r"^(?:grand\s+|sub-?\s?)?totals?\b|^sum\b|^(?:合計|小計|総計|総合計)", re.IGNORECASE)
 LABELS = ["Total", "Subtotal", "Grand total", "合計", "小計", "Sum", "TOTAL:", "note", ""]
 

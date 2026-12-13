@@ -6,9 +6,9 @@ import { readCellStyle } from "../core/cellStyle";
 import type { RuleLook } from "../core/conditionalLooks";
 import { mergedLook } from "../core/styleMerge";
 import { formatCodeColour } from "../core/styleColour";
-import { isRecord } from "../engine/guards";
-import { formatColourOf } from "../engine/formatSectionColour";
-import type { SpillArea } from "../engine/spillAreas";
+import { isRecord } from "agentcalc/internal/guards";
+import { formatColourOf } from "agentcalc/internal/formatSectionColour";
+import type { SpillArea } from "agentcalc/internal/spillAreas";
 import { cellStyleCss } from "./cellStyleCss";
 import { cellIdOf, TABLE_ID } from "./sheetHeadings";
 

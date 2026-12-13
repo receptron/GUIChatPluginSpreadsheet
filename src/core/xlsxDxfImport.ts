@@ -5,7 +5,7 @@
 import { attributesOf, isOn } from "./xlsxDataTableImport";
 import { elementsOf, elementsUpTo, firstElementOf } from "./xmlElements";
 import { plainXmlMarkup } from "./xmlLexical";
-import { unmetered, type WorkMeter } from "../engine/workMeter";
+import { unmetered, type WorkMeter } from "agentcalc/internal/workMeter";
 
 /** The most differential formats read; a rule naming one past them draws nothing that reads. */
 export const MAX_XLSX_DXFS = 4_096;

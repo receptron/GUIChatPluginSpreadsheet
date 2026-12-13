@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { CSV_DELIMITERS, parseCsv, type CsvDelimiter } from "../../src/core/csvParse.js";
 import { csvSheetData } from "../../src/core/csvCells.js";
-import { isRecord } from "../../src/engine/guards.js";
+import { isRecord } from "agentcalc/internal/guards";
 
 /** Limits no CSV here comes near. */
 const NO_LIMITS = { cells: Number.POSITIVE_INFINITY, rows: Number.POSITIVE_INFINITY };

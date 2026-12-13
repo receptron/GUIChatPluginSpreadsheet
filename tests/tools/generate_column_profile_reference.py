@@ -8,7 +8,7 @@ distinct values (Series.nunique(), where 1 and "1" are two), and the min, max an
 Columns mix whole numbers, decimals, numeric and other texts and blanks; logicals are left out, since
 pandas hashes True as 1 while the profile keeps them apart.
 
-Writes tests/engine/fixtures/column-profile-reference.json, which tests/core/test_columnProfileReference.ts
+Writes tests/core/fixtures/column-profile-reference.json, which tests/core/test_columnProfileReference.ts
 compares src/core/columnProfile.ts against, the mean at a relative error of 1e-9.
 Regenerate with:  uv run tests/tools/generate_column_profile_reference.py && yarn format
 (the fixture is committed as yarn format writes it)
@@ -22,7 +22,7 @@ import pandas as pd
 
 SEED = 20261208
 CASES = 300
-OUT = Path(__file__).resolve().parents[1] / "engine" / "fixtures" / "column-profile-reference.json"
+OUT = Path(__file__).resolve().parents[1] / "core" / "fixtures" / "column-profile-reference.json"
 TEXTS = ["x", "y", "1", "Z", "2.5"]
 
 

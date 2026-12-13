@@ -2,10 +2,10 @@
 // A workbook stores formulas, not results, so an agent that wrote `=VLOOKUP(…)` has no other way to
 // learn it came out #N/A — in a stress test one handed over a workbook with 82 such cells, unaware.
 
-import { calculateSheet, isSpreadsheetErrorValue, type SheetData } from "../engine";
-import type { CalculatedSheet, CircularCell, IterationOutcome } from "../engine/types";
-import { calculateWith, NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
-import { indexToColumn } from "../engine/parser";
+import { calculateSheet, isSpreadsheetErrorValue, type SheetData } from "agentcalc/internal/index";
+import type { CalculatedSheet, CircularCell, IterationOutcome } from "agentcalc/internal/types";
+import { calculateWith, NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "agentcalc/internal/customFunctions";
+import { indexToColumn } from "agentcalc/internal/parser";
 import { errorOrigins, type ErrorCell, type ErrorOrigin } from "./errorOrigins";
 import { filteredEngineSheetsOf } from "./filteredEngineSheets";
 import type { SpreadsheetSheet } from "./types";

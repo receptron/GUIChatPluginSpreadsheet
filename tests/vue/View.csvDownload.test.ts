@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import View from "../../src/vue/View.vue";
 import en from "../../src/lang/en";
 import { csvDownloadHandler } from "../../src/vue/csvDownload";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import type { SpreadsheetSheet } from "../../src/core/types";
 
 const sheets: SpreadsheetSheet[] = [

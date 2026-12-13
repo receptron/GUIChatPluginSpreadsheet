@@ -2,7 +2,7 @@
 // changes: each cell keeps its id, its row number and its stored value, so clicks, highlights and the
 // editor still reach the right cell. The first row is the header and stays on top.
 
-import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
+import { isSpreadsheetErrorValue } from "agentcalc/internal/spreadsheet-errors";
 import { columnHeadingIdOf } from "./sheetHeadings";
 
 type SortDirection = "ascending" | "descending";

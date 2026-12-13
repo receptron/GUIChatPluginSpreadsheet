@@ -10,11 +10,11 @@ import { STRUCTURE_BLOCKS_LISTED, STRUCTURE_CHAR_LIMIT, workbookStructureNote } 
 import { dependentsOf } from "../../src/core/dependentCells.js";
 import { calculatedWorkbook, formulaIn, type Workbook } from "../../src/core/workbookCells.js";
 import { isBlankStored } from "../../src/core/blankStored.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
-import { indexToColumn } from "../../src/engine/parser.js";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
+import { indexToColumn } from "agentcalc/internal/parser";
 import type { SpreadsheetArgs, SpreadsheetSheet, StorableCell } from "../../src/core/types.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
-import { seededRandom, type Random } from "../engine/seededRandom.js";
+import { seededRandom, type Random } from "./seededRandom.js";
 
 const cells = (rows: (number | string | boolean | null)[][]): StorableCell[][] => rows.map((row) => row.map((value) => (value === null ? null : { v: value })));
 

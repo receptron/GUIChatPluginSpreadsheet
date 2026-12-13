@@ -4,7 +4,7 @@ import * as XLSX from "xlsx";
 import type { FileOps, ToolContext } from "gui-chat-protocol";
 import { workbookImport, type StoredXlsxWorkbook } from "../../src/core/xlsxWorkbook.js";
 import { toEngineSheet } from "../../src/core/engineSheets.js";
-import { calculateSheet, type SheetData } from "../../src/engine/index.js";
+import { calculateSheet, type SheetData } from "agentcalc/internal/index";
 
 export type BookSheet = Record<string, XLSX.CellObject | string | XLSX.Range[] | undefined>;
 

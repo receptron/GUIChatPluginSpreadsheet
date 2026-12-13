@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { arrayFormulaCut, withArrayFormulasShifted } from "../../src/core/arrayFormulaShift.ts";
 import { withAxisChange } from "../../src/core/axisEdit.ts";
-import type { SheetAxisChange } from "../../src/engine/referenceShift.ts";
+import type { SheetAxisChange } from "agentcalc/internal/referenceShift";
 import type { SpreadsheetSheet } from "../../src/core/types.ts";
 
 const change = (axis: SheetAxisChange["axis"], kind: SheetAxisChange["kind"], at: number, count = 1): SheetAxisChange => ({

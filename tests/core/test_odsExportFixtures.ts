@@ -14,10 +14,10 @@ import { odsShortfall } from "../../src/core/odsShortfall.js";
 import { toEngineSheet } from "../../src/core/engineSheets.js";
 import { odsFile } from "../../src/vue/odsDownload.js";
 import { workbookForExcel } from "../../src/vue/excelDownload.js";
-import { calculateSheet, type SheetData } from "../../src/engine/index.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
-import { isRecord } from "../../src/engine/guards.js";
-import { isSpreadsheetErrorValue } from "../../src/engine/spreadsheet-errors.js";
+import { calculateSheet, type SheetData } from "agentcalc/internal/index";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
+import { isRecord } from "agentcalc/internal/guards";
+import { isSpreadsheetErrorValue } from "agentcalc/internal/spreadsheet-errors";
 import { handMadeWorkbook, SPELLED_FORMULAS, spellingWorkbook } from "./odsWorkbooks.js";
 
 const OPTIONS = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false };

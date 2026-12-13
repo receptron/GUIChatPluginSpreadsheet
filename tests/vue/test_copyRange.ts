@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
 import { copyIsTables, displayTexts, rangeAsTsv, tsvField } from "../../src/vue/copyRange.js";
 import { shownWorksheet } from "../../src/vue/shownSheet.js";
-import { lcgBelow } from "../engine/seededRandom.ts";
+import { lcgBelow } from "../core/seededRandom.ts";
 
 describe("tsvField", () => {
   it("leaves plain text alone", () => {

@@ -5,8 +5,8 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
 import { shownWorksheet } from "../../src/vue/shownSheet.ts";
-import { generalDisplayText } from "../../src/engine/generalDisplayText.ts";
-import { seededRandom } from "../engine/seededRandom.ts";
+import { generalDisplayText } from "agentcalc/internal/generalDisplayText";
+import { seededRandom } from "../core/seededRandom.ts";
 
 const SEED = Number(process.env["SHOWN_SHEET_SEED"] ?? Date.now() % 1_000_000);
 const ROUNDS = 2000;

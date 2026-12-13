@@ -4,11 +4,11 @@
 // every sheet has its references to the block follow it, and those to the cells the paste overwrote become `#REF!`
 // (cellMove.ts). A formula moved keeps reading the cells it read: it is not offset as a copy is. Pure.
 
-import { arrayFormulaRanges } from "../engine/arrayFormulaRanges";
-import { withReferencesMoved } from "../engine/referenceShift";
-import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
-import { isRecord } from "../engine/guards";
-import type { CellMove } from "../engine/cellMove";
+import { arrayFormulaRanges } from "agentcalc/internal/arrayFormulaRanges";
+import { withReferencesMoved } from "agentcalc/internal/referenceShift";
+import { EXCEL_COLUMNS, EXCEL_ROWS } from "agentcalc/internal/excelGrid";
+import { isRecord } from "agentcalc/internal/guards";
+import type { CellMove } from "agentcalc/internal/cellMove";
 import type { CellBlock } from "./cellBlocks";
 import { readArea } from "./conditionalFormat";
 import { VALIDATION_FORMULA_KEYS, withRuleFormulasRewritten } from "./conditionalFormatRewrite";
@@ -17,7 +17,7 @@ import { withFormulasRewritten } from "./formulaRewrite";
 import { readMerges } from "./mergedCells";
 import { readNoteCell } from "./cellNotes";
 import { formulaIn } from "./workbookCells";
-import { indexToColumn } from "../engine/parser";
+import { indexToColumn } from "agentcalc/internal/parser";
 import type { SpreadsheetSheet, StorableCell } from "./types";
 
 /** A move asked for: `area` of the sheet at `from` put with its top-left at `top`, `left` of the sheet at `to`; 0-based. */

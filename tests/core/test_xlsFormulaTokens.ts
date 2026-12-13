@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { extraDataFits, formulaTokens, PTG_ARRAY, PTG_EXP, PTG_MEM_AREA } from "../../src/core/xlsFormulaTokens.js";
 import { sheetJsInternals } from "./sheetJsInternals.js";
-import { lcgRandom, pick, type Random } from "../engine/seededRandom.js";
+import { lcgRandom, pick, type Random } from "./seededRandom.js";
 
 const bytes = (...values: number[]): Uint8Array => Uint8Array.from(values);
 

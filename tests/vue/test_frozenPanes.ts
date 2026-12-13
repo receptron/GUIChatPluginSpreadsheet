@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { frozenCount, pinnedLayer, pinnedLeft, stickyOffsets, unpinCells, PINNED_COLUMN_CLASS, PINNED_ROW_CLASS } from "../../src/vue/frozenPanes.js";
-import { seededRandom } from "../engine/seededRandom.js";
+import { seededRandom } from "../core/seededRandom.js";
 
 describe("frozenCount", () => {
   it("counts the drawn indexes that are frozen, the hidden ones left out", () => {

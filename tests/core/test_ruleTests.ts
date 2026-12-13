@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { readConditionalFormats } from "../../src/core/conditionalFormat.js";
 import { extentOf } from "../../src/core/conditionalLooks.js";
 import { holdsAnswer, ruleTests, type SheetCalculation } from "../../src/core/ruleTests.js";
-import { calculateSheet } from "../../src/engine/index.js";
-import type { SheetData, SpreadsheetCell } from "../../src/engine/types.js";
-import { pick, seededRandom } from "../engine/seededRandom.js";
+import { calculateSheet } from "agentcalc/internal/index";
+import type { SheetData, SpreadsheetCell } from "agentcalc/internal/types";
+import { pick, seededRandom } from "./seededRandom.js";
 
 const calculate: SheetCalculation = (sheet, sheets) => calculateSheet(sheet, sheets, { skipFormatting: true }).data;
 const cells = (rows: (string | number | boolean)[][]): SpreadsheetCell[][] => rows.map((row) => row.map((v) => ({ v })));

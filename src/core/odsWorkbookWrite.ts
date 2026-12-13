@@ -2,7 +2,7 @@
 // automatic styles they use (data styles, column widths, row heights, hidden sheets) and the defined names, then the
 // package around it: `mimetype` first and stored, the manifest, styles.xml and meta.xml. Pure.
 
-import { indexToColumn } from "../engine/parser";
+import { indexToColumn } from "agentcalc/internal/parser";
 import { odsNameDefinition, odsSheetName } from "./odsFormulaWrite";
 import { odsNumberStyle } from "./odsNumberStyle";
 import { odsTableXml, type PlacedNotes, type StyleNames, type TableSource } from "./odsTableWrite";

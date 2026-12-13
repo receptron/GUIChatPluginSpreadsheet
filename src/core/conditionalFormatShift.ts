@@ -4,10 +4,10 @@
 // references moved as a cell's are. A rule formula is written for the range's top-left cell, so when that
 // cell is deleted it is first rewritten for the first cell that survives. Pure.
 
-import { isRecord } from "../engine/guards";
-import { withReferencesOffset, withReferencesShifted, type CellOffset, type FormulaHome, type SheetAxisChange } from "../engine/referenceShift";
-import { formulaTokens } from "../engine/formulaTokens";
-import { referenceAt } from "../engine/formulaReferenceSpans";
+import { isRecord } from "agentcalc/internal/guards";
+import { withReferencesOffset, withReferencesShifted, type CellOffset, type FormulaHome, type SheetAxisChange } from "agentcalc/internal/referenceShift";
+import { formulaTokens } from "agentcalc/internal/formulaTokens";
+import { referenceAt } from "agentcalc/internal/formulaReferenceSpans";
 import { FORMULA_KEYS, rewrittenFormula, type FormulaKey } from "./conditionalFormatRewrite";
 
 const DELETED = "#REF!";

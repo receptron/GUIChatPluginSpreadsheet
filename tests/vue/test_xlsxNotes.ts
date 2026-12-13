@@ -1,13 +1,13 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
-import "../../src/engine/functions/index.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import "agentcalc/internal/functions/index";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { workbookForExcel, xlsxBytes } from "../../src/vue/excelDownload.js";
 import { withNotes } from "../../src/vue/xlsxNotes.js";
 import { rewrittenPackage } from "../../src/vue/xlsxPackage.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
-import { seededRandom } from "../engine/seededRandom.js";
+import { seededRandom } from "../core/seededRandom.js";
 
 const OPTIONS = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false };
 const SEED = Number(process.env["XLSX_NOTES_SEED"] ?? Date.now() % 1_000_000);

@@ -1,7 +1,7 @@
 // The calculated values of the ranges an agent asked for in `values`: what a summary, a spill or a
 // dashboard shows. The saved file holds formulas, not results, so the reply is where they are read.
 
-import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
+import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "agentcalc/internal/customFunctions";
 import { calculatedRange, parseRange } from "./rangeValues";
 import { rangeValuesLine } from "./rangeValuesText";
 import { listedFewShown } from "./listedFew";

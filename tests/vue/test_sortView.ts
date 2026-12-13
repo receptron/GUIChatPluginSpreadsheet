@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
 import { nextSort, sortedRowOrder, withRowOrder, withSortMark } from "../../src/vue/sortView.js";
 import { TABLE_ID, columnFromHeadingId, withHeadings } from "../../src/vue/sheetHeadings.js";
-import { SpreadsheetError } from "../../src/engine/spreadsheet-errors.js";
-import { lcgBelow } from "../engine/seededRandom.ts";
+import { SpreadsheetError } from "agentcalc/internal/spreadsheet-errors";
+import { lcgBelow } from "../core/seededRandom.ts";
 
 describe("nextSort", () => {
   it("cycles ascending, descending, then the stored order, and starts over on another column", () => {

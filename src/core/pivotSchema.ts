@@ -2,7 +2,7 @@
  * The tool schema of a sheet's `pivots` (read by engine/pivotTables.ts).
  */
 
-import { PIVOT_FUNCTIONS, DATE_GROUPS, SHOW_VALUES_AS } from "../engine/pivotSpec";
+import { PIVOT_FUNCTIONS, DATE_GROUPS, SHOW_VALUES_AS } from "agentcalc/internal/pivotSpec";
 
 const AXIS_FIELDS = {
   type: "array",

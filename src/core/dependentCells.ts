@@ -1,7 +1,7 @@
 // The cells a change to one cell would move: the formula cells that read it, and the ones that read
 // those, for the agent about to change it. Excel shows this only by hand, an arrow level at a time.
 
-import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
+import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "agentcalc/internal/customFunctions";
 import { referencedAreas, type CellArea } from "./errorOrigins";
 import { cellName, cut, valueText } from "./explainText";
 import { calculatedAt, calculatedWorkbook, formulaIn, locateCell, sheetIndex, type Workbook } from "./workbookCells";

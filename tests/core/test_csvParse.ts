@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { CSV_DELIMITERS, parseCsv, type CsvDelimiter } from "../../src/core/csvParse.js";
 import { detectTakenDelimiter } from "../../src/core/csvDetect.js";
 import { csvField, csvText } from "../../src/core/csvWrite.js";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
+import { pick, seededRandom, type Random } from "./seededRandom.js";
 import { workBudget } from "./workBudget.ts";
 
 const rows = (text: string, delimiter: CsvDelimiter = ","): string[][] => parseCsv(text, delimiter).rows;

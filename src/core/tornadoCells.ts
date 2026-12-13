@@ -2,7 +2,7 @@
 // (the walk of `precedents`) holding a number is moved down and up in turn, the others held, on a copy
 // of the workbook, and the inputs are ranked by how far the result moves. The workbook is never changed.
 
-import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
+import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "agentcalc/internal/customFunctions";
 import type { TornadoInput, TornadoRequest } from "./askedTornado";
 import { valueText } from "./explainText";
 import { precedentsOf, type Precedents } from "./precedentWalk";

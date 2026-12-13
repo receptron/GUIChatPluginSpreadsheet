@@ -4,8 +4,8 @@
 // starts from the sheets last sent, so a cell edit still saving is kept.
 
 import { computed, ref, watch, type Ref } from "vue";
-import { isRecord } from "../engine/guards";
-import { readPivotTables } from "../engine/pivotTables";
+import { isRecord } from "agentcalc/internal/guards";
+import { readPivotTables } from "agentcalc/internal/pivotTables";
 import { storedHeader } from "../core/pivotSourceHeader";
 import { pivotChangeRefusal } from "../core/pivotChangeRefusal";
 import type { SpreadsheetSheet } from "../core/types";

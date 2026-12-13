@@ -12,7 +12,7 @@ import { contentVersion, isStaleBase } from "../../src/core/contentVersion.js";
 import { executeSpreadsheetDispatch, isSpreadsheetDispatchArgs } from "../../src/core/dispatch.js";
 import { readLoadReply, readSaveReply } from "../../src/core/dispatchReplies.js";
 import type { SpreadsheetFileData, SpreadsheetSheet } from "../../src/core/types.js";
-import { seededRandom } from "../engine/seededRandom.ts";
+import { seededRandom } from "./seededRandom.ts";
 
 const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
 

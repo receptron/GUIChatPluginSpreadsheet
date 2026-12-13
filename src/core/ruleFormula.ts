@@ -3,8 +3,8 @@
 // top-left (`=$C2>100` over A2:D20 reads `=$C3>100` in row 3). A cell-value or text rule is the formula
 // Excel itself stores for it. Pure.
 
-import { withReferencesOffsetOnto, type CellOffset } from "../engine/referenceShift";
-import { quotedSheetName } from "../engine/sheetNameQuoting";
+import { withReferencesOffsetOnto, type CellOffset } from "agentcalc/internal/referenceShift";
+import { quotedSheetName } from "agentcalc/internal/sheetNameQuoting";
 import type { RuleKind, RuleValue } from "./conditionalFormat";
 
 /** `formula` moved by `offset`, each reference without a sheet put on `sheet`, so it reads the same from any sheet. */

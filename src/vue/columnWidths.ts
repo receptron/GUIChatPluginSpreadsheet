@@ -4,7 +4,7 @@
 // width they had, and the table is laid out fixed so a column can be narrower than its text, which is
 // cut with an ellipsis.
 
-import { columnToIndex } from "../engine/parser";
+import { columnToIndex } from "agentcalc/internal/parser";
 
 export const MIN_COLUMN_WIDTH_PX = 32;
 export const MAX_COLUMN_WIDTH_PX = 1200;

@@ -4,8 +4,8 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import "../../src/engine/functions/index.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import "agentcalc/internal/functions/index";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { xlsxBytes } from "../../src/vue/excelDownload.js";
 import { openedWorkbook } from "../../src/core/xlsxImport.js";
 import { readCellNotes } from "../../src/core/cellNotes.js";
@@ -13,10 +13,10 @@ import { readConditionalFormats } from "../../src/core/conditionalFormat.js";
 import { readValidations } from "../../src/core/dataValidation.js";
 import { colourHex, readColour } from "../../src/core/styleColour.js";
 import { ICON_SET_NAMES, ICON_SETS } from "../../src/core/iconSets.js";
-import { indexToColumn } from "../../src/engine/parser.js";
+import { indexToColumn } from "agentcalc/internal/parser";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { bytesFiles } from "../core/xlsxBooks.js";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
+import { pick, seededRandom, type Random } from "../core/seededRandom.js";
 
 const SEED = Number(process.env["XLSX_RULES_SEED"] ?? "1530");
 const WORKBOOKS = 30;

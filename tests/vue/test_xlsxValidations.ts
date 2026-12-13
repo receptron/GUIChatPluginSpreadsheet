@@ -1,8 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
-import "../../src/engine/functions/index.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import "agentcalc/internal/functions/index";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { readValidations } from "../../src/core/dataValidation.js";
 import { xlsxBytes } from "../../src/vue/excelDownload.js";
 import { validationXml, withValidationsXml } from "../../src/vue/xlsxValidations.js";

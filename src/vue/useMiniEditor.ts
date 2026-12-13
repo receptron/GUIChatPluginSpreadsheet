@@ -3,8 +3,8 @@
 
 import { computed, ref, type Ref } from "vue";
 import type { SpreadsheetSheet, SpreadsheetCell } from "../core/types";
-import { extractCellReferences, buildCellFromInput, normalizeData } from "../engine";
-import { errorMessage as formatErrorMessage, isRecord } from "../engine/guards";
+import { extractCellReferences, buildCellFromInput, normalizeData } from "agentcalc/internal/index";
+import { errorMessage as formatErrorMessage, isRecord } from "agentcalc/internal/guards";
 import { NOTHING_HIDDEN, nextCellPastMerges, type HiddenAxes } from "./mergedNav";
 import type { MergeBlock } from "../core/mergedCells";
 import { isInGrid, storedCellAt, withCellWritten, type GridSize } from "./editableCell";

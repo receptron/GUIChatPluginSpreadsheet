@@ -3,7 +3,7 @@
 // with the reply's sentences about each.
 
 import type { FileOps } from "gui-chat-protocol";
-import { isRecord } from "../engine/guards";
+import { isRecord } from "agentcalc/internal/guards";
 import { CSV_DELIMITERS, parseCommentedCsv, type CsvDelimiter } from "./csvParse";
 import { detectTakenDelimiter } from "./csvDetect";
 import { csvSheetData, type CsvSheetData } from "./csvCells";

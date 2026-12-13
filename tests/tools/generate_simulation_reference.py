@@ -24,7 +24,7 @@ rs.choice(data) for empirical). Shapes sit below, at and above 1 (gamma's two al
 gamma ratio, Johnk's log fallback at tiny shapes), shapes and scales of 0, loc and scale sometimes left out
 for their defaults, and data of 1 value and of sizes either side of a power of 2 (randint's mask).
 
-Writes tests/engine/fixtures/simulation-reference.json, which tests/core/test_simulationReference.ts compares
+Writes tests/core/fixtures/simulation-reference.json, which tests/core/test_simulationReference.ts compares
 the engine against.
 Regenerate with:  uv run tests/tools/generate_simulation_reference.py && yarn format
 (the fixture is committed as yarn format writes it)
@@ -44,7 +44,7 @@ DRAW_CASES = 120
 SUMMARY_CASES = 60
 KEPT_EVERY = 37
 FULL_UP_TO = 60
-OUT = Path(__file__).resolve().parents[1] / "engine" / "fixtures" / "simulation-reference.json"
+OUT = Path(__file__).resolve().parents[1] / "core" / "fixtures" / "simulation-reference.json"
 MAX_SEED = 2**32 - 1
 FAMILY_SEED = 20261211
 FAMILY_CASES = 120

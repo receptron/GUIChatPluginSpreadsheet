@@ -3,7 +3,7 @@
 // resend the workbook; without this it would have to read the whole file back, and keep the old one,
 // to learn what its edit did.
 
-import type { CustomFunctionSet } from "../engine/customFunctions";
+import type { CustomFunctionSet } from "agentcalc/internal/customFunctions";
 import type { Place } from "./dependentCells";
 import { movedLine } from "./movedResults";
 import { cellName, cut, valueText } from "./explainText";

@@ -1,6 +1,6 @@
 // The rows an opened sheet hides: by hand, and by the filter view it opens with.
 
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { hiddenSpans } from "../../src/core/axisSpans.js";
 import { readSheetLayout } from "../../src/core/sheetLayout.js";
 import { openingFilters, rowsFilteredOut } from "../../src/core/filteredEngineSheets.js";

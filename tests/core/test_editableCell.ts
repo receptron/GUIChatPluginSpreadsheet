@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { mayEditCell } from "../../src/core/editableCell.js";
 import type { RuleArea } from "../../src/core/conditionalFormat.js";
 import type { SheetProtection } from "../../src/core/sheetProtection.js";
-import { seededRandom, type Random } from "../engine/seededRandom.js";
+import { seededRandom, type Random } from "./seededRandom.js";
 
 const GRID = 8;
 const CASES = 300;

@@ -3,14 +3,14 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.ts";
+import { pick, seededRandom, type Random } from "./seededRandom.ts";
 import { shiftedTables } from "../../src/core/tableShift.ts";
 import { withAxisChange } from "../../src/core/axisEdit.ts";
 import { applyWorkbookEdits } from "../../src/core/workbookEdits.ts";
 import { calculatedWorkbook } from "../../src/core/workbookCells.ts";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.ts";
-import type { SheetAxisChange } from "../../src/engine/referenceShift.ts";
-import type { TableSpec } from "../../src/engine/types.ts";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
+import type { SheetAxisChange } from "agentcalc/internal/referenceShift";
+import type { TableSpec } from "agentcalc/internal/types";
 import type { SpreadsheetSheet } from "../../src/core/types.ts";
 
 const ON_DATA = { sheet: "Data", sheetNames: ["Data", "Summary"] };

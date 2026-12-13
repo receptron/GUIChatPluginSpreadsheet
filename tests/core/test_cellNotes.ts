@@ -1,11 +1,11 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import "../../src/engine/functions/index.js";
+import "agentcalc/internal/functions/index";
 import { noteAt, readCellNotes, readNoteCell } from "../../src/core/cellNotes.js";
 import { cellNoteProblems, cellNoteProblemsNote } from "../../src/core/cellNoteProblems.js";
 import { explainCells } from "../../src/core/explainCells.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
+import { pick, seededRandom, type Random } from "./seededRandom.js";
 
 describe("readNoteCell", () => {
   it("reads one A1 cell, absolute or not, in either case", () => {

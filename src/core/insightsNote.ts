@@ -2,7 +2,7 @@
 // correlations, trends and group differences each with its statistic, p, adjusted p and n, then what
 // was left out. Every list is capped and the rest counted; sheets past a length are counted.
 
-import { runningTotals } from "../engine/runningTotals";
+import { runningTotals } from "agentcalc/internal/runningTotals";
 import { cut } from "./explainText";
 import { listedFew } from "./listedFew";
 import { INSIGHT_COLUMNS, type Correlation, type GroupDifference, type SheetInsights, type SheetInsightsResult, type Trend } from "./sheetInsights";

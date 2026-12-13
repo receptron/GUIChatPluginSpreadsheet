@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { DEPENDENTS_CELLS, DEPENDENTS_LISTED, DEPENDENTS_TRACED, dependentCells, dependentCellsNote } from "../../src/core/dependentCells.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
-import { seededRandom } from "../engine/seededRandom.js";
+import { seededRandom } from "./seededRandom.js";
 import { sheet, type Written } from "./writtenSheet.js";
 
 const dependentsOf = (sheets: SpreadsheetSheet[], cell: string): string => dependentCells(sheets, [cell])[0] ?? "";

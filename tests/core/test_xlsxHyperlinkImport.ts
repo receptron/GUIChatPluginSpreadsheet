@@ -4,15 +4,15 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
-import "../../src/engine/functions/index.js";
+import "agentcalc/internal/functions/index";
 import { hyperlinksDropped, MAX_XLSX_HYPERLINKS, withImportedHyperlinks } from "../../src/core/xlsxHyperlinkImport.js";
 import { printSettingsDropped } from "../../src/core/xlsxPrintSettings.js";
 import { openedWorkbook } from "../../src/core/xlsxImport.js";
-import { formulaTokens } from "../../src/engine/formulaTokens.js";
-import { isRecord } from "../../src/engine/guards.js";
+import { formulaTokens } from "agentcalc/internal/formulaTokens";
+import { isRecord } from "agentcalc/internal/guards";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { bytesFiles } from "./xlsxBooks.js";
-import { pick, seededRandom } from "../engine/seededRandom.js";
+import { pick, seededRandom } from "./seededRandom.js";
 
 const SEED = Number(process.env["XLSX_LINKS_SEED"] ?? "1540");
 const TRIALS = 40;

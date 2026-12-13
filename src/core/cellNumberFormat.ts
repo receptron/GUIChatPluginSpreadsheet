@@ -3,10 +3,10 @@
  * its table's anchor's, the one its written text implies, or the one its formula implies. Pure.
  */
 
-import { dateFormat, impliedFormatOf } from "../engine/impliedFormat";
-import type { CellValue } from "../engine/types";
-import { isRecord } from "../engine/guards";
-import { writtenEntry } from "../engine/writtenEntry";
+import { dateFormat, impliedFormatOf } from "agentcalc/internal/impliedFormat";
+import type { CellValue } from "agentcalc/internal/types";
+import { isRecord } from "agentcalc/internal/guards";
+import { writtenEntry } from "agentcalc/internal/writtenEntry";
 
 /** A cell as written: its formula (null for none) and its number format ("" for none). */
 export function writtenOf(stored: unknown): { formula: string | null; format: string } {

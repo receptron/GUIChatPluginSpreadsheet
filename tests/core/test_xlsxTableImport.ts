@@ -4,15 +4,15 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import "../../src/engine/functions/index.js";
+import "agentcalc/internal/functions/index";
 import { keptTables, relatedPart, tablePartOf, tablePartsOfSheet, type TablePart } from "../../src/core/xlsxTableImport.js";
 import { importedFormula } from "../../src/core/xlsxFormulaImport.js";
 import { importedCell } from "../../src/core/xlsxCellImport.js";
 import { openedWorkbook } from "../../src/core/xlsxImport.js";
 import { engineSheetsOf } from "../../src/core/engineSheets.js";
-import { tableSetOf } from "../../src/engine/tables.js";
-import { calculateSheet } from "../../src/engine/index.js";
-import { parseSingleCellRef } from "../../src/engine/formulaRefs.js";
+import { tableSetOf } from "agentcalc/internal/tables";
+import { calculateSheet } from "agentcalc/internal/index";
+import { parseSingleCellRef } from "agentcalc/internal/formulaRefs";
 import { bytesFiles } from "./xlsxBooks.js";
 
 const NO_NAMES: ReadonlySet<string> = new Set();

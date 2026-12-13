@@ -4,11 +4,11 @@
 import type { Ref } from "vue";
 import type { SpreadsheetSheet } from "../core/types";
 import { csvText } from "../core/csvWrite";
-import { prefersDayFirst, type SheetData } from "../engine";
+import { prefersDayFirst, type SheetData } from "agentcalc/internal/index";
 import { filteredEngineSheetsOf } from "../core/filteredEngineSheets";
 import type { ViewColumnFilter } from "../core/viewColumnFilter";
-import type { CustomFunctionSet } from "../engine/customFunctions";
-import { errorMessage as formatErrorMessage } from "../engine/guards";
+import type { CustomFunctionSet } from "agentcalc/internal/customFunctions";
+import { errorMessage as formatErrorMessage } from "agentcalc/internal/guards";
 import { fileStem, sheetForExport, type DownloadOptions } from "./excelDownload";
 import { csvRows } from "./sheetCsv";
 import type { SheetForExport } from "./xlsxCells";

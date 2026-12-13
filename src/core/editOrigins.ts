@@ -2,7 +2,7 @@
 // the rows and columns an edit inserted or deleted are unwound, last first. Rows and columns are
 // 0-based here; a change's `at` is 1-based, as axisShift.ts reads it. Pure.
 
-import type { SheetAxisChange } from "../engine/referenceShift";
+import type { SheetAxisChange } from "agentcalc/internal/referenceShift";
 import type { GridPlace } from "./axisEditTracking";
 
 /** A sheet of the edited workbook: its index before the edits (null for a sheet they added), and

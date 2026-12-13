@@ -9,7 +9,7 @@ import { trimmedRows } from "../../src/core/rangeValuesText.js";
 import { rangeValuesNote, VALUES_RANGES } from "../../src/core/rangeValuesNote.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { hostContext, memoryFiles } from "./memoryFiles.js";
-import { forTrials, pick, type Random } from "../engine/seededRandom.js";
+import { forTrials, pick, type Random } from "./seededRandom.js";
 
 const DATA: SpreadsheetSheet = {
   name: "Data",

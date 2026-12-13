@@ -2,9 +2,9 @@
 // Excel download leave them out, so a misspelt type is otherwise invisible), and cells whose value already
 // breaks the rule that applies to them, which an agent should fix or a person should know about.
 
-import { calculateSheet, type SheetData } from "../engine";
-import { calculateWith, type CustomFunctionSet } from "../engine/customFunctions";
-import { indexToColumn } from "../engine/parser";
+import { calculateSheet, type SheetData } from "agentcalc/internal/index";
+import { calculateWith, type CustomFunctionSet } from "agentcalc/internal/customFunctions";
+import { indexToColumn } from "agentcalc/internal/parser";
 import { ERROR_SAMPLES } from "./listedFew";
 import { extentOf } from "./conditionalLooks";
 import { readValidations, type DataValidation } from "./dataValidation";

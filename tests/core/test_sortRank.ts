@@ -9,14 +9,14 @@ import { colourRank, orderRank } from "../../src/core/sortRank.ts";
 import { sortKeysOf } from "../../src/core/sortRequest.ts";
 import { applyWorkbookEdits } from "../../src/core/workbookEdits.ts";
 import { readEdits } from "../../src/core/editRequests.ts";
-import { cellIdentity } from "../../src/engine/functions/array-functions-math.ts";
-import { compareCellValues } from "../../src/engine/textComparison.ts";
-import { NA_ERROR } from "../../src/engine/spreadsheet-errors.ts";
-import { isRecord } from "../../src/engine/guards.ts";
-import type { CellValue } from "../../src/engine/types.ts";
+import { cellIdentity } from "agentcalc/internal/functions/array-functions-math";
+import { compareCellValues } from "agentcalc/internal/textComparison";
+import { NA_ERROR } from "agentcalc/internal/spreadsheet-errors";
+import { isRecord } from "agentcalc/internal/guards";
+import type { CellValue } from "agentcalc/internal/types";
 import type { CellStyle } from "../../src/core/cellStyle.ts";
 import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.ts";
-import { forTrials, pick, type Random } from "../engine/seededRandom.ts";
+import { forTrials, pick, type Random } from "./seededRandom.ts";
 
 describe("orderRank", () => {
   const listed = ["High", "Medium", "Low"];

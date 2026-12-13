@@ -5,7 +5,7 @@ import * as XLSX from "xlsx";
 import { odsTables } from "../../src/core/odsContent.js";
 import { correctedOdsWorkbook } from "../../src/core/odsWorkbook.js";
 import { zipParts } from "../../src/core/zipParts.js";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
+import { pick, seededRandom, type Random } from "./seededRandom.js";
 
 const SEED = 7;
 const CASES = 60;

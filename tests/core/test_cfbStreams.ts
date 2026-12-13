@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import * as XLSX from "xlsx";
 import { cfbRoot, rootEntries, sectorChain, type DirectoryEntry } from "../../src/core/cfbStreams.js";
-import { lcgRandom } from "../engine/seededRandom.js";
+import { lcgRandom } from "./seededRandom.js";
 import { readBudget } from "./readBudget.ts";
 
 const XLS = new URL("./fixtures/xls/", import.meta.url);

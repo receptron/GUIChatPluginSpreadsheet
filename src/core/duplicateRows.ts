@@ -2,9 +2,9 @@
 // profile calls duplicates are the rows DROPDUPLICATES over the same table drops, empty rows apart:
 // DROPDUPLICATES keeps one of several, but an empty row is a gap, not a row entered twice. Pure.
 
-import { exactIdentity } from "../engine/functions/table-reshape-math";
-import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
-import type { CellValue } from "../engine/types";
+import { exactIdentity } from "agentcalc/internal/functions/table-reshape-math";
+import { isSpreadsheetErrorValue } from "agentcalc/internal/spreadsheet-errors";
+import type { CellValue } from "agentcalc/internal/types";
 
 /** A row's calculated values, or null for a row with nothing in it, which is a duplicate of nothing. */
 export type RowValues = readonly unknown[] | null;

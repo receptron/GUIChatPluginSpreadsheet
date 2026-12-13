@@ -2,9 +2,9 @@
 // draws numpy gave it, reordered across trials so their rank correlations come near the targets. The scores
 // start from the draws' own ranks, so nothing more is taken from the stream and a run stays reproducible.
 
-import { cholesky } from "../engine/functions/linear-algebra-math";
-import { normalQuantile } from "../engine/functions/distribution-math";
-import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
+import { cholesky } from "agentcalc/internal/functions/linear-algebra-math";
+import { normalQuantile } from "agentcalc/internal/functions/distribution-math";
+import { isSpreadsheetErrorValue } from "agentcalc/internal/spreadsheet-errors";
 
 type Matrix = number[][];
 

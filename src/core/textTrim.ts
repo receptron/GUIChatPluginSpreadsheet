@@ -2,7 +2,7 @@
 // of whitespace (spaces, tabs, line breaks) made one space. A trim never changes what a cell is read as: text that
 // would then read as a number, a date or a formula is left as it is. Pure.
 
-import { writtenEntry } from "../engine/writtenEntry";
+import { writtenEntry } from "agentcalc/internal/writtenEntry";
 
 const WHITESPACE_RUN = /\s+/gu;
 

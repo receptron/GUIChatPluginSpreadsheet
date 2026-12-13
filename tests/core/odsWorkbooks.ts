@@ -3,8 +3,8 @@
 
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { excelStoredFormula } from "../../src/vue/xlsxFormula.js";
-import { expression } from "../engine/formulaGenerator.js";
-import { pick, type Random } from "../engine/seededRandom.js";
+import { expression } from "./formulaGenerator.js";
+import { pick, type Random } from "./seededRandom.js";
 
 /** Each thing the file carries: typed values, formats, text with spaces, tabs and lines, formulas across quoted
  *  sheets, an array formula, a spill, merged cells, widths, heights, hidden rows, columns and sheet, and names. */

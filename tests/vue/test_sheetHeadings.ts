@@ -10,7 +10,7 @@ import {
   TABLE_ID,
   withHeadings,
 } from "../../src/vue/sheetHeadings.js";
-import { lcgBelow } from "../engine/seededRandom.ts";
+import { lcgBelow } from "../core/seededRandom.ts";
 
 type Cell = string | number | boolean | null;
 

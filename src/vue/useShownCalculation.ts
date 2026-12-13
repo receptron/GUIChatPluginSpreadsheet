@@ -3,8 +3,8 @@
 // opens with. Without a filtered row anywhere it is the unfiltered calculation itself, at no extra cost.
 
 import { computed, type Ref } from "vue";
-import { prefersDayFirst } from "../engine";
-import type { SheetData } from "../engine/types";
+import { prefersDayFirst } from "agentcalc/internal/index";
+import type { SheetData } from "agentcalc/internal/types";
 import { engineSheetsOf } from "../core/engineSheets";
 import { openingFilters, rowsFilteredOut, withFilteredRows } from "../core/filteredEngineSheets";
 import { calculatedShownTexts, calculatedValues } from "../core/shownTexts";

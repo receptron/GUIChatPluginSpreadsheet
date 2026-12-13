@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { replacedCell, replacedInSheet, replacedText } from "../../src/vue/replaceCells.ts";
 import { ANY_CASE_ANYWHERE, findMatches, textHolds, type MatchOptions } from "../../src/vue/findCells.ts";
 import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.ts";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.ts";
+import { pick, seededRandom, type Random } from "../core/seededRandom.ts";
 
 const CASE: MatchOptions = { matchCase: true, wholeCell: false };
 const WHOLE: MatchOptions = { matchCase: false, wholeCell: true };

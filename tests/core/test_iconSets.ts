@@ -10,7 +10,7 @@ import { defaultIconStops, iconBand, iconOf, ICON_SET_NAMES, ICON_SETS, type Ico
 import { cellStyleCss } from "../../src/vue/cellStyleCss.js";
 import { iconSvg, iconUrl } from "../../src/vue/iconSvg.js";
 import { withConditionalFormatsXml } from "../../src/vue/xlsxConditionalFormats.js";
-import { forTrials } from "../engine/seededRandom.js";
+import { forTrials } from "./seededRandom.js";
 
 const ONE_TO_TEN = Array.from({ length: 10 }, (_, index) => [index + 1]);
 const never = (): boolean => false;

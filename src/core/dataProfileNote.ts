@@ -1,15 +1,15 @@
 // The data profile as the reply writes it: a sentence per column, kept short whatever the workbook's
 // size. Columns past a limit, and sheets past a length, are counted and named, never left out silently.
 
-import { formatNumber } from "../engine/formatter";
-import { compactNumberText } from "../engine/generalNumberText";
-import { indexToColumn } from "../engine/parser";
+import { formatNumber } from "agentcalc/internal/formatter";
+import { compactNumberText } from "agentcalc/internal/generalNumberText";
+import { indexToColumn } from "agentcalc/internal/parser";
 import { ERROR_SAMPLES } from "./listedFew";
 import { columnKind, type ColumnProfile } from "./columnProfile";
 import type { DataProfile, ProfiledColumn, SheetProfile, UsedRange } from "./dataProfile";
 import { cut, valueText } from "./explainText";
 import { longestCutText } from "./cutText";
-import { runningTotals } from "../engine/runningTotals";
+import { runningTotals } from "agentcalc/internal/runningTotals";
 
 /** The profile stops adding sheets past this many characters; the first sheet is always written. */
 export const PROFILE_CHAR_LIMIT = 4000;

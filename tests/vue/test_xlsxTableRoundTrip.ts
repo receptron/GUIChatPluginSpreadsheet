@@ -6,18 +6,18 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
-import "../../src/engine/functions/index.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import "agentcalc/internal/functions/index";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { workbookForExcel, xlsxBytes } from "../../src/vue/excelDownload.js";
 import { openedWorkbook } from "../../src/core/xlsxImport.js";
 import { engineSheetsOf } from "../../src/core/engineSheets.js";
-import { withStructuredReferences } from "../../src/engine/structuredReferences.js";
-import { tableSetOf } from "../../src/engine/tables.js";
-import { calculateSheet } from "../../src/engine/index.js";
-import { indexToColumn } from "../../src/engine/parser.js";
+import { withStructuredReferences } from "agentcalc/internal/structuredReferences";
+import { tableSetOf } from "agentcalc/internal/tables";
+import { calculateSheet } from "agentcalc/internal/index";
+import { indexToColumn } from "agentcalc/internal/parser";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { bytesFiles, packageParts } from "../core/xlsxBooks.js";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
+import { pick, seededRandom, type Random } from "../core/seededRandom.js";
 
 const OPTIONS = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false };
 const SEED = Number(process.env["XLSX_TABLE_SEED"] ?? Date.now() % 1_000_000);

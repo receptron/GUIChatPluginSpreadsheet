@@ -4,8 +4,8 @@
  * atoms. Every binary operator is left-associative, `^` included, as in Excel. Pure.
  */
 
-import { isOther } from "../engine/formulaTokens";
-import { literalAsRead } from "../engine/literalDigits";
+import { isOther } from "agentcalc/internal/formulaTokens";
+import { literalAsRead } from "agentcalc/internal/literalDigits";
 import { isAnchorCell, type FormulaNode, type PrefixOperator, type ValueOperator } from "./excelFormulaAst";
 import {
   atLayout,
