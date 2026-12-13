@@ -46,23 +46,25 @@ function opened(protection?: unknown) {
 const apply = (editor: ReturnType<typeof opened>["editor"]) => editor.apply((entry) => withValueFunction(entry, 0, "AVERAGE"));
 
 describe("the pivot field editor on a protected sheet", () => {
-  it("shows why and saves nothing when the protection does not allow pivot tables", async () => {
-    for (const protection of [true, { unlocked: ["A1:B3"] }, { allow: ["insertRows"] }]) {
+  it.each([true, { unlocked: ["A1:B3"] }, { allow: ["insertRows"] }])(
+    "shows why and saves nothing when the protection does not allow pivot tables (%j)",
+    async (protection) => {
       const { editor, saved } = opened(protection);
       expect(editor.refusal.value).toMatch(/protected and does not allow changing pivot tables/);
       await apply(editor);
       expect(saved).toHaveLength(0);
-    }
-  });
+    },
+  );
 
-  it("saves the change when the protection allows pivot tables, or the sheet is not protected", async () => {
-    for (const protection of [{ allow: ["pivotTables"] }, undefined, false]) {
+  it.each([{ allow: ["pivotTables"] }, undefined, false])(
+    "saves the change when the protection allows pivot tables, or the sheet is not protected (%j)",
+    async (protection) => {
       const { editor, saved } = opened(protection);
       expect(editor.refusal.value).toBe("");
       await apply(editor);
       expect(saved).toHaveLength(1);
-    }
-  });
+    },
+  );
 
   it("refuses a change once the sheet is protected after the pivot was opened", async () => {
     const { editor, saved, resolvedSheets } = opened();
