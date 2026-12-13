@@ -74,7 +74,7 @@ export interface SpreadsheetSheet {
   hidden?: unknown;
   /** Names this sheet defines: workbook names any sheet's formulas use, and with `scope: "sheet"` its own (#1080). */
   names?: DefinedNameSpec[];
-  /** `true`, or the ranges left unlocked on a protected sheet (sheetProtection.ts). */
+  /** The sheet's protection: `true`, or `{ unlocked: [...] }` naming the ranges left unlocked (sheetProtection.ts). */
   protection?: unknown;
   /** Merged blocks, each an A1 range such as `A1:D1`: the block shows its top-left cell, and its other cells are blank (mergedCells.ts). */
   merges?: string[];
