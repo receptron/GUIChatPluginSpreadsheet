@@ -23,6 +23,8 @@ A row with a stored height (`rows[].height`) is drawn at that height, whatever i
 
 - Turned text (an angle drawn by `transform`, turnedCells.ts) is drawn past its layout box, so its block does not clip (the cell's own `overflow:hidden` cuts it at the cell), and the block passes the cell's text decoration on to the turned inline block, which inherits its lines from its parent.
 
+- Cut content keeps the end its cell's own `valign` names (bottom: the last lines, as Excel; middle: the middle; top: the first): `cellStyleCss` writes `--ss-cell-cut` (`keptEdgeDeclarations` in rowBound.ts) and the block aligns its content with `align-content: unsafe`. A cell without a `valign` keeps its first lines.
+
 Left as they were, on purpose:
 
 - a cell merged down over rows (`rowspan` > 1): its room is the rows' together, and not every one of them need have a height;

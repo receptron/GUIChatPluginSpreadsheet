@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { BORDER_WIDTH_PX, cellBorderYPx, cellRoomPx, ROW_BOUND_CLASS, withBoundedCells } from "../../src/vue/rowBound.js";
+import { BORDER_WIDTH_PX, cellBorderYPx, cellRoomPx, keptEdgeDeclarations, ROW_BOUND_CLASS, withBoundedCells } from "../../src/vue/rowBound.js";
 import { CELL_BORDER_PX, CELL_PADDING_PX, rowFit, rowRoomPx } from "../../src/vue/rowFit.js";
 import { BORDER_LINES, type BorderLine, type CellBorder } from "../../src/core/cellStyle.js";
 import { TALLEST_ROW_PX } from "../../src/core/sheetLayout.js";
@@ -28,6 +28,18 @@ describe("cellBorderYPx", () => {
     BORDER_LINES.forEach((top) =>
       BORDER_LINES.forEach((bottom) => assert.equal(cellBorderYPx({ top, bottom }), BORDER_WIDTH_PX[top] + BORDER_WIDTH_PX[bottom])),
     );
+  });
+});
+
+describe("keptEdgeDeclarations", () => {
+  it("keeps the last lines of bottom-aligned text, the middle of middle-aligned and the first of top-aligned", () => {
+    assert.deepEqual(keptEdgeDeclarations("bottom"), ["--ss-cell-cut:end"]);
+    assert.deepEqual(keptEdgeDeclarations("middle"), ["--ss-cell-cut:center"]);
+    assert.deepEqual(keptEdgeDeclarations("top"), ["--ss-cell-cut:start"]);
+  });
+
+  it("says nothing for a cell without an alignment of its own", () => {
+    assert.deepEqual(keptEdgeDeclarations(undefined), []);
   });
 });
 

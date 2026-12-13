@@ -39,6 +39,8 @@ export const TABLE_CLASSES = [
   // The padding above and below is set by side, since a cell's padding is by writing mode and vertical text would take the sides' padding.
   "[&_tr.ss-set-row>td:not([data-sparkline])]:pt-[var(--ss-row-pad,6px)] [&_tr.ss-set-row>td:not([data-sparkline])]:pb-[var(--ss-row-pad,6px)]",
   "[&_.ss-row-bound]:max-h-[max(0px,calc(var(--ss-row-room)_+_1px_-_var(--ss-cell-border-y,1px)))] [&_.ss-row-bound]:overflow-hidden [&_table.ss-fixed_.ss-row-bound]:text-ellipsis",
+  // Cut content keeps the end its cell's vertical alignment names (rowBound.ts), its first lines without one.
+  "[&_.ss-row-bound]:[align-content:unsafe_var(--ss-cell-cut,start)]",
   // Turned text (turnedCells.ts) is drawn past its layout box, so its block lets it show to the cell's edge, which cuts it;
   // the turned block takes its lines from its parent, so the block passes on the cell's.
   "[&_.ss-row-bound:has(>.ss-turned)]:overflow-visible [&_.ss-row-bound:has(>.ss-turned)]:[text-decoration:inherit]",

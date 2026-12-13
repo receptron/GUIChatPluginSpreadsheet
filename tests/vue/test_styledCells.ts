@@ -22,7 +22,7 @@ describe("cellStyleCss", () => {
     const css = cellStyleCss({ bold: true, italic: true, align: "center", valign: "top", wrap: true, border: { top: "thin", bottom: "double" } }, null);
     assert.equal(
       css,
-      "font-weight:700;font-style:italic;text-align:center;vertical-align:top;white-space:normal;overflow-wrap:anywhere;border-top:1px solid var(--ss-text);border-bottom:3px double var(--ss-text);--ss-cell-border-y:4px",
+      "font-weight:700;font-style:italic;text-align:center;vertical-align:top;--ss-cell-cut:start;white-space:normal;overflow-wrap:anywhere;border-top:1px solid var(--ss-text);border-bottom:3px double var(--ss-text);--ss-cell-border-y:4px",
     );
     assert.equal(cellStyleCss({ bold: false }, null), "font-weight:400");
   });

@@ -3,7 +3,7 @@
 // Excel does. Each cell's content goes into a block no taller than the room the row leaves it: the row's line room
 // (rowFit.ts) less what the cell's own top and bottom borders take beyond the grid line. Pure.
 
-import type { BorderLine, CellBorder } from "../core/cellStyle";
+import type { BorderLine, CellBorder, CellStyle } from "../core/cellStyle";
 import { CELL, tagAttributes } from "./cellSpans";
 import { CELL_BORDER_PX, rowRoomPx } from "./rowFit";
 
@@ -24,6 +24,14 @@ export function cellBorderYPx(border: CellBorder = {}): number {
 export function cellRoomPx(heightPx: number, borderYPx: number): number {
   return Math.max(0, rowRoomPx(heightPx) + CELL_BORDER_PX - borderYPx);
 }
+
+type VerticalAlignment = NonNullable<CellStyle["valign"]>;
+
+/** Which end of a cell's cut content stays in view for each vertical alignment: bottom-aligned text keeps its last lines, as in Excel. */
+const KEPT_EDGE: Readonly<Record<VerticalAlignment, string>> = { top: "start", middle: "center", bottom: "end" };
+
+/** The declaration telling a cell's bounded block which end to keep (viewClasses.ts); none without an alignment of its own. */
+export const keptEdgeDeclarations = (valign: CellStyle["valign"]): string[] => (valign === undefined ? [] : [`--ss-cell-cut:${KEPT_EDGE[valign]}`]);
 
 /** Whether a cell's content is bounded by its row: not a SPARKLINE chart, which fits its row itself (viewClasses.ts),
  *  nor a cell merged down over rows, whose room is theirs together; and only when it holds something. */

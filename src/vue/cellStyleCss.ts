@@ -8,7 +8,7 @@ import { BORDER_SIDES, type BorderLine, type CellBorder, type CellStyle } from "
 import { colourHex, isColourName, type StyleColour } from "../core/styleColour";
 import type { RuleLook } from "../core/conditionalLooks";
 import { iconUrl } from "./iconSvg";
-import { BORDER_WIDTH_PX, cellBorderYPx } from "./rowBound";
+import { BORDER_WIDTH_PX, cellBorderYPx, keptEdgeDeclarations } from "./rowBound";
 import { strikesInside } from "./struckCells";
 import { rotationDeclarations } from "./turnedCells";
 
@@ -106,6 +106,7 @@ const shapeDeclarations = (style: CellStyle, leftInset: string): string[] => [
   ...(style.italic ? ["font-style:italic"] : style.italic === false ? ["font-style:normal"] : []),
   ...(style.align ? [`text-align:${style.align}`] : []),
   ...(style.valign ? [`vertical-align:${style.valign}`] : []),
+  ...keptEdgeDeclarations(style.valign),
   // Excel wraps justified text onto as many lines as it takes.
   ...(style.wrap || style.align === "justify" ? ["white-space:normal", "overflow-wrap:anywhere"] : []),
   ...borderDeclarations(style.border),
