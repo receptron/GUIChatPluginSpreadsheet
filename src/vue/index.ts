@@ -1,8 +1,8 @@
 /**
- * Spreadsheet Plugin - Vue Implementation
+ * The spreadsheet plugin for Vue, with its card and preview components. Import it from
+ * `@gui-chat-plugin/spreadsheet/vue`, and its styles from `@gui-chat-plugin/spreadsheet/style.css`.
  *
- * Full Vue plugin with UI components.
- * Import from "@anthropic/guichat-plugin-spreadsheet/vue"
+ * @module @gui-chat-plugin/spreadsheet/vue
  */
 
 // Import styles for Vue components
@@ -12,8 +12,13 @@ import type { ToolPlugin } from "gui-chat-protocol/vue";
 import type { SpreadsheetToolData, SpreadsheetArgs, SpreadsheetDispatchArgs } from "../core/types";
 import { pluginCore } from "../core/plugin";
 import { samples } from "../core/samples";
-import View from "./View.vue";
-import Preview from "./Preview.vue";
+import SpreadsheetView from "./View.vue";
+import SpreadsheetPreview from "./Preview.vue";
+
+/** The card a result is shown in: the workbook's sheets, editable, with its downloads. Its prop is `selectedResult`. */
+export const View = SpreadsheetView;
+/** The small preview of a result in the list of results: its title, and the sheet count of an inline workbook with more than one sheet. Its prop is `result`. */
+export const Preview = SpreadsheetPreview;
 
 // ============================================================================
 // Vue Plugin (with components)
@@ -48,8 +53,5 @@ export { isSpreadsheetArtifactPath } from "../core/paths";
 
 export { samples } from "../core/samples";
 
-// Export components for direct use
-export { View, Preview };
-
-// Default export for MulmoChat compatibility: { plugin }
+/** `{ plugin }`, the default export MulmoChat loads. */
 export default { plugin };

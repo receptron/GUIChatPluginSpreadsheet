@@ -24,6 +24,7 @@ function storeRow(store: string, index: number) {
   return [{ v: store }, ...months, { v: `=SUM(B${row}:M${row})`, f: "#,##0" }, { v: `=LOWER(A${row})` }];
 }
 
+/** Example tool calls, as a host offers them to try the plugin. */
 export const samples: ToolSample[] = [
   {
     name: "Simple Budget",

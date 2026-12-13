@@ -1,9 +1,4 @@
-/**
- * Spreadsheet Plugin - Core (Framework-agnostic)
- *
- * This module exports the core plugin logic without UI components.
- * Import from "@gui-chat-plugin/spreadsheet" or "@gui-chat-plugin/spreadsheet/core"
- */
+// The plugin without UI components: `@gui-chat-plugin/spreadsheet/core`, which the package root re-exports whole.
 
 // Export plugin-specific types
 export type {
@@ -18,10 +13,13 @@ export type {
   SpreadsheetEditCell,
   CsvSheet,
   CsvSource,
+  JsonSheet,
+  SimulationDistributionName,
   SpreadsheetDispatchArgs,
   SpreadsheetFileData,
   XlsxSource,
 } from "./types";
+export type { SheetObjectField } from "./sheetObjectFields";
 
 // Export plugin utilities
 export { TOOL_NAME, TOOL_DEFINITION, SYSTEM_PROMPT, executeSpreadsheet, executeSpreadsheetEditCall, pluginCore } from "./plugin";

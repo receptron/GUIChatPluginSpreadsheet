@@ -11,6 +11,12 @@ import { readSheets } from "./sheetGuards";
 import { contentVersion, isStaleBase } from "./contentVersion";
 import type { SpreadsheetDispatchArgs, SpreadsheetFileData, SpreadsheetSheet } from "./types";
 
+/**
+ * Whether a value is a call from the View to load or save a workbook file.
+ *
+ * @param value - The arguments a host received.
+ * @returns True for a {@link SpreadsheetDispatchArgs} shape: a `path` and a `kind`, and for a save `sheets` each with a name and cell rows (their other fields are not checked) and an optional string `baseVersion`.
+ */
 export function isSpreadsheetDispatchArgs(value: unknown): value is SpreadsheetDispatchArgs {
   if (!isRecord(value) || typeof value["path"] !== "string") return false;
   if (value["kind"] === "loadSpreadsheet") return true;
@@ -81,6 +87,15 @@ async function saveSheets(
   });
 }
 
+/**
+ * Loads or saves a workbook file under `artifacts/spreadsheets/`, for a host that mounts its own route for the View's calls.
+ * A save given a `baseVersion` is refused, the file left as it is, when the file exists and its content is not that version's.
+ *
+ * @param artifacts - The host's file access, rooted at the workspace's `artifacts/` directory.
+ * @param args - The call: load or save, and the file's path.
+ * @returns The version, with the workbook for a load, its path for a save, and for a refused save the file's current workbook with `conflict` set.
+ * @throws When the path is not a .json file under `artifacts/spreadsheets/`.
+ */
 export async function executeSpreadsheetDispatch(artifacts: FileOps, args: SpreadsheetDispatchArgs): Promise<ToolResult<SpreadsheetFileData, never>> {
   if (!isSpreadsheetArtifactPath(args.path)) {
     throw new Error("path must be a .json file under artifacts/spreadsheets/");
