@@ -11,8 +11,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
-import { samples } from "../../src/core/samples.js";
-import { readSheets } from "../../src/core/sheetGuards.js";
 import { checkedOdsTables, openedOds } from "../../src/core/odsImport.js";
 import { zipParts } from "../../src/core/zipParts.js";
 import { workbookImport } from "../../src/core/xlsxWorkbook.js";
@@ -23,11 +21,11 @@ import { excelStoredFormula } from "../../src/vue/xlsxFormula.js";
 import { calculateSheet, type SheetData } from "agentcalc/internal/index";
 import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { isRecord } from "agentcalc/internal/guards";
-import { isSpreadsheetErrorValue } from "agentcalc/internal/spreadsheet-errors";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { seededRandom } from "./seededRandom.js";
 import { readBook } from "./xlsxBooks.js";
 import { generatedWorkbook, handMadeWorkbook } from "./odsWorkbooks.js";
+import { assertSameValues, calculatedValues, cellAt, comparable, eachSampleWorkbook, formulaOf, isFormatOnly } from "./roundTripValues.js";
 
 const OPTIONS = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false };
 
@@ -38,20 +36,6 @@ function roundTrip(sheets: SpreadsheetSheet[]): SpreadsheetSheet[] {
   return workbookImport(openedOds(readBook(bytes), parts, checkedOdsTables(parts)).workbook).sheets;
 }
 
-const isFormatOnly = (value: unknown): boolean => isRecord(value) && !isSpreadsheetErrorValue(value) && value["v"] === undefined;
-const FILE_ERRORS = new Set(["#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A"]);
-const comparable = (value: unknown): unknown => {
-  if (value === "" || isFormatOnly(value)) return null;
-  return isSpreadsheetErrorValue(value) && !FILE_ERRORS.has(value.code) ? value.code : value;
-};
-
-function calculatedValues(sheets: SpreadsheetSheet[]): unknown[][][] {
-  const engineSheets: SheetData[] = sheets.map(toEngineSheet);
-  return engineSheets.map((sheet) => calculateSheet(sheet, engineSheets, { skipFormatting: true }).data.map((row) => row.map(comparable)));
-}
-
-const cellAt = (sheet: SpreadsheetSheet | undefined, row: number, col: number): unknown => sheet?.data[row]?.[col] ?? null;
-const formulaOf = (cell: unknown): string | null => (isRecord(cell) && typeof cell["v"] === "string" && cell["v"].startsWith("=") ? cell["v"] : null);
 const formatOf = (cell: unknown): string => (isRecord(cell) && typeof cell["f"] === "string" ? cell["f"] : "");
 
 // `Sheet!A1:Sheet!B2` is `Sheet!A1:B2`, and `First:Last!A1:A1` is `First:Last!A1`: ODS writes both in the shorter form.
@@ -66,14 +50,6 @@ const storedForm = (formula: string): string | null => {
     ? null
     : stored.replace(SAME_SHEET_RANGE, "$1$2:").replace(ONE_CELL_RANGE, (whole, first: string, last: string) => (first.slice(1) === last ? first : whole));
 };
-
-function assertSameValues(actual: unknown[][], expected: unknown[][], label: string): void {
-  const rows = Math.max(actual.length, expected.length);
-  Array.from({ length: rows }, (_, row) => {
-    const width = Math.max(actual[row]?.length ?? 0, expected[row]?.length ?? 0);
-    return Array.from({ length: width }, (__, col) => assert.deepEqual(actual[row]?.[col] ?? null, expected[row]?.[col] ?? null, `${label} ${row},${col}`));
-  });
-}
 
 /** A number as `format` shows it; an empty format is General. */
 const shown = (format: string, value: number): string => XLSX.SSF.format(format === "" ? "General" : format, value);
@@ -153,11 +129,7 @@ describe("round trip: download as .ods, then open the file", () => {
   });
 
   it("brings every sample workbook back with the same cells", () => {
-    samples.forEach((sample) => {
-      const sheets = readSheets(isRecord(sample.args) ? sample.args["sheets"] : null);
-      assert.ok(sheets, sample.name);
-      assertRoundTrips(sheets, sample.name);
-    });
+    eachSampleWorkbook(assertRoundTrips);
   });
 
   const seed = Number(process.env["ODS_ROUND_TRIP_SEED"] ?? Date.now() % 1_000_000);
