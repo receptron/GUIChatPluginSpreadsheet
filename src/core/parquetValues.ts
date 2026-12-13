@@ -8,7 +8,7 @@ import type { ParquetColumnKind } from "./parquetColumns";
 import type { SpreadsheetCell, SpreadsheetCellValue } from "./types";
 
 const EPOCH_MS = Date.UTC(1899, 11, 30);
-/** 1900-03-01: from here on a serial is Excel's, which counts a 29 February 1900 that never was before it. */
+/** The first day Excel's serials count as the calendar does: before it Excel counts a leap day that year never had. */
 const FIRST_SERIAL_MS = Date.UTC(1900, 2, 1);
 const MS_PER_DAY = 86_400_000;
 const DATE_FORMAT = "yyyy-mm-dd";
@@ -48,7 +48,7 @@ function isoText(date: Date, withTime: boolean): string {
   return `${day} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}:${pad(date.getUTCSeconds())}${fraction}`;
 }
 
-/** A date or a timestamp (its UTC wall time) as its serial, or as ISO text before 1900-03-01. */
+/** A date or a timestamp (its UTC wall time) as its serial, or as ISO text before serials match the calendar. */
 function momentCell(date: Date, withTime: boolean): SpreadsheetCell | null {
   const ms = date.getTime();
   if (Number.isNaN(ms)) return null;
@@ -87,8 +87,6 @@ function scalarCell(value: unknown): SpreadsheetCell | null {
 export function parquetCell(value: unknown, column: ParquetColumnKind): SpreadsheetCell | null {
   if (value === null || value === undefined) return null;
   if (column.kind === "time" && (typeof value === "number" || typeof value === "bigint")) return { v: Number(value) / column.unitsPerDay, f: TIME_FORMAT };
-  // hyparquet makes a Date only from the converted type; a column with the DATE logical type alone gives its day count.
-  if (column.kind === "date" && Number.isInteger(value)) return momentCell(new Date(Number(value) * MS_PER_DAY), false);
   if (value instanceof Date) return momentCell(value, column.kind !== "date");
   return scalarCell(value);
 }

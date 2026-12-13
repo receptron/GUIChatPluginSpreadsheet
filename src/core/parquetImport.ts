@@ -4,10 +4,12 @@
 // the cells loaded.
 
 import type { FileOps } from "gui-chat-protocol";
+import type { FileMetaData } from "hyparquet";
 import { MAX_CSV_MB } from "./csvImport";
 import { cutText } from "./cutText";
 import { IMPORT_LIMITS, importLimitsText, type ImportLimits } from "./importCellBudget";
 import { parquetColumnOf, type ParquetColumn } from "./parquetColumns";
+import { withConvertedType } from "./parquetConvertedTypes";
 import { parquetProblem } from "./parquetProblem";
 import { parquetFileOf } from "./parquetRequest";
 import { keptParquetRows, parquetSheetData } from "./parquetSheet";
@@ -37,22 +39,28 @@ async function fileBytes(file: string, artifacts: FileOps | null): Promise<Array
 }
 
 /** What a Parquet file loads: its columns, the rows kept, and how many rows it holds. */
-interface ParquetTable {
+export interface ParquetTable {
   columns: ParquetColumn[];
   rows: unknown[][];
   totalRows: number;
 }
 
-/** The file's columns and the rows that fit `limits`; binary stays bytes rather than being read as UTF-8. */
-async function readTable(buffer: ArrayBuffer, limits: ImportLimits): Promise<ParquetTable> {
-  const { parquetMetadata, parquetSchema, parquetRead } = await import("hyparquet");
-  const metadata = parquetMetadata(buffer);
+/** The columns and the rows that fit `limits` of a file whose metadata is read; each column is decoded as its logical
+ *  type says, and binary stays bytes rather than being read as UTF-8. */
+export async function parquetTableOf(buffer: ArrayBuffer, fileMetadata: FileMetaData, limits: ImportLimits): Promise<ParquetTable> {
+  const { parquetSchema, parquetRead } = await import("hyparquet");
+  const metadata = { ...fileMetadata, schema: fileMetadata.schema.map(withConvertedType) };
   const columns = parquetSchema(metadata).children.map((child) => parquetColumnOf(child.element));
   const totalRows = Number(metadata.num_rows);
   const kept = keptParquetRows(totalRows, columns.length, limits);
   const read: unknown[][][] = [];
   if (kept > 0) await parquetRead({ file: buffer, metadata, utf8: false, rowStart: 0, rowEnd: kept, onComplete: (rows) => read.push(rows) });
   return { columns, rows: read[0] ?? [], totalRows };
+}
+
+async function readTable(buffer: ArrayBuffer, limits: ImportLimits): Promise<ParquetTable> {
+  const { parquetMetadata } = await import("hyparquet");
+  return parquetTableOf(buffer, parquetMetadata(buffer), limits);
 }
 
 /** The reply's sentence about one sheet loaded from Parquet. */

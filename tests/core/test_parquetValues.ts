@@ -78,22 +78,6 @@ describe("parquetCell", () => {
     yearOne.setUTCFullYear(1, 0, 1);
     assert.deepEqual(parquetCell(yearOne, DATE), text("0001-01-01"));
   });
-  it("reads a whole day count in a date column (the DATE logical type alone) by the same date rules", () => {
-    const daysTo = (ms: number): number => ms / MS_PER_DAY;
-    assert.deepEqual(parquetCell(daysTo(Date.UTC(1900, 2, 1)), DATE), { v: 61, f: "yyyy-mm-dd" });
-    assert.deepEqual(parquetCell(daysTo(Date.UTC(2024, 1, 29)), DATE), { v: 45351, f: "yyyy-mm-dd" });
-    assert.deepEqual(parquetCell(0, DATE), { v: 25569, f: "yyyy-mm-dd" });
-    assert.deepEqual(parquetCell(daysTo(Date.UTC(1900, 1, 28)), DATE), text("1900-02-28"));
-    assert.deepEqual(parquetCell(daysTo(Date.UTC(9999, 11, 31)), DATE), { v: 2958465, f: "yyyy-mm-dd" });
-    assert.deepEqual(parquetCell(daysTo(Date.UTC(2024, 1, 29)), VALUE), { v: 19782 });
-  });
-  it("keeps a date column's value that is no whole day count by the value rules", () => {
-    assert.deepEqual(parquetCell(1.5, DATE), { v: 1.5 });
-    assert.equal(parquetCell(Number.NaN, DATE), null);
-    assert.deepEqual(parquetCell(Number.POSITIVE_INFINITY, DATE), text("inf"));
-    assert.deepEqual(parquetCell("2024-02-29", DATE), text("2024-02-29"));
-    assert.deepEqual(parquetCell(19782n, DATE), { v: 19782 });
-  });
   it("gives a timestamp its serial and a time format, to the millisecond", () => {
     assert.deepEqual(parquetCell(new Date(Date.UTC(1970, 0, 1, 12)), VALUE), { v: 25569.5, f: "yyyy-mm-dd h:mm:ss" });
   });

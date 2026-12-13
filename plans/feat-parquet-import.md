@@ -36,6 +36,9 @@ The columns the file stores, in its order. Each value:
 - binary → its bytes as lowercase hex text.
 - list, struct, map → JSON text: numbers as numbers (an integer past a double as its digits in a string), dates and
   timestamps as ISO text, binary as hex.
+- A type is read from what the file says, whether it marks a field with the converted type (as pyarrow does) or with
+  the logical type alone. hyparquet decodes DATE, DECIMAL and JSON only from the converted type, so the import fills it
+  in from the logical type before reading (`src/core/parquetConvertedTypes.ts`); an ENUM, by either type, is text.
 
 ## Refusals
 
@@ -75,6 +78,8 @@ properties kept as `tests/core/test_sourcedSheets.ts`.
   several row groups, an uncompressed file, and a zstd file for the refusal.
 - Each is read back with `pd.read_parquet(dtype_backend="pyarrow")`, and the expected cell is recorded for every cell.
 - `tests/core/test_parquetImport.ts` loads each file through the importer and compares cell by cell. It prints the seed.
+- The same files, with the DATE and DECIMAL converted types taken off their metadata, must give the same cells: the
+  fixtures stand in for writers that leave the logical type alone.
 
 ## Verification
 

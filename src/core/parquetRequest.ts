@@ -4,7 +4,7 @@
 import { isRecord } from "../engine/guards";
 import { cutText } from "./cutText";
 
-const OTHER_SOURCES = ["data", "csv", "json"] as const;
+const OTHER_SOURCES: readonly string[] = ["data", "csv", "json"];
 const PARQUET_SHAPE = 'parquet must be {"file": "artifacts/…/x.parquet"}';
 
 /** The file a sheet's `parquet` names, or throws the sentence, naming the sheet, saying what is wrong with it. */

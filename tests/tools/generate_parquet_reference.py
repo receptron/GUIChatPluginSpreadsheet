@@ -211,6 +211,10 @@ def nested_table():
         "floats": pa.array([[0.5, float("nan")], [float("inf")], None, [1e21], [-0.25], [1.0]], pa.list_(pa.float64())),
         "blobs": pa.array([[b"\x00\x01"], [], None, [None], [b"z"], [b""]], pa.list_(pa.binary())),
         "nested": pa.array([[[1], [2, 3]], [[]], None, [None], [[4]], []], pa.list_(pa.list_(pa.int32()))),
+        "days": pa.array([[datetime.date(2024, 2, 29), None], [], None, [datetime.date(1899, 12, 31)], [datetime.date(1970, 1, 1)],
+                          [datetime.date(9999, 12, 31)]], pa.list_(pa.date32())),
+        "decs": pa.array([[decimal.Decimal("1.25"), None], [], None, [decimal.Decimal("-0.01")], [decimal.Decimal("12345.67")],
+                          [decimal.Decimal("0")]], pa.list_(pa.decimal128(9, 2))),
     })
 
 
