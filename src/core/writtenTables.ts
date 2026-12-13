@@ -1,10 +1,10 @@
 // The tables the Excel download writes as table parts: those whose names Excel holds and that meet none of their
 // sheet's merged blocks, spills or drawn data tables, which Excel does not let a table overlap. Pure: the spills come in.
 
-import type { SheetData } from "../engine";
-import { plannedTables } from "../engine/dataTableFill";
-import type { DataTable } from "../engine/dataTables";
-import { tableSetOf, type Table } from "../engine/tables";
+import type { SheetData } from "agentcalc/internal/index";
+import { plannedTables } from "agentcalc/internal/dataTableFill";
+import type { DataTable } from "agentcalc/internal/dataTables";
+import { tableSetOf, type Table } from "agentcalc/internal/tables";
 import { isWritableTable, type CellArea } from "../vue/xlsxTables";
 import { engineSheetsOf } from "./engineSheets";
 import { readMerges } from "./mergedCells";

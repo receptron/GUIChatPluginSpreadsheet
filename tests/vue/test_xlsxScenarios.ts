@@ -2,7 +2,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import "../../src/engine/functions/index.js";
+import "agentcalc/internal/functions/index";
 import { scenariosXml, withScenariosXml } from "../../src/vue/xlsxScenarios.js";
 import { readScenarios } from "../../src/core/scenarios.js";
 import { scenariosInSheetXml } from "../../src/core/xlsxScenarioImport.js";

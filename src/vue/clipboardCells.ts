@@ -7,8 +7,8 @@
 
 import { csvFieldValue, csvTextValue } from "../core/csvCells";
 import type { SpreadsheetCellValue } from "../core/types";
-import { isRecord } from "../engine/guards";
-import { r1c1FormulaToA1, type FormulaCell } from "../engine/r1c1Formula";
+import { isRecord } from "agentcalc/internal/guards";
+import { r1c1FormulaToA1, type FormulaCell } from "agentcalc/internal/r1c1Formula";
 import { htmlTable, namedCharacter, styleText, type TableCell } from "./htmlTable";
 
 /** What a pasted cell holds: a value, or one with the format it was shown in; null for an empty cell. */

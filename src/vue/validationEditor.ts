@@ -1,7 +1,7 @@
 // What the cell editor offers for a cell under a data validation rule, and the cell a choice saves. Pure.
 
 import type { DataValidation, ListItem } from "../core/dataValidation";
-import type { SpreadsheetCell } from "../engine";
+import type { SpreadsheetCell } from "agentcalc/internal/index";
 
 /** The attribute that circles a cell whose value breaks its rule. */
 export const INVALID_ATTRIBUTE = "data-invalid";

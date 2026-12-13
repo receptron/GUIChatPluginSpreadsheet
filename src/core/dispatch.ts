@@ -4,7 +4,7 @@
 // `files.artifacts`, so no host needs a spreadsheet route.
 
 import { createSerialLock, type FileOps, type SerialLock, type ToolResult } from "gui-chat-protocol";
-import { isRecord } from "../engine/guards";
+import { isRecord } from "agentcalc/internal/guards";
 import { cutText } from "./cutText";
 import { isSpreadsheetArtifactPath, toArtifactsRelative } from "./paths";
 import { readSheets } from "./sheetGuards";

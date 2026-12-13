@@ -7,7 +7,7 @@
 import type { FormulaNode, ReferenceNode, SheetPrefix } from "./excelFormulaAst";
 import { PREFIXED_FUNCTION_NAMES, WORKSHEET_ONLY_FUNCTION_NAMES } from "./excelFunctionNames";
 import { printFormula, type FormulaDialect } from "./formulaPrinter";
-import { writtenSheetPrefix } from "../engine/sheetNames";
+import { writtenSheetPrefix } from "agentcalc/internal/sheetNames";
 
 /** A sheet prefix with its `!` (writtenSheetPrefix in sheetNames.ts). */
 const sheetPrefix = (sheet: SheetPrefix | undefined): string =>

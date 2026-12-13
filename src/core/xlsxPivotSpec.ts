@@ -1,7 +1,7 @@
 // One Excel pivot table, read from its definition and cache (xlsxPivotParts.ts), as a sheet's `pivots` entry
 // (engine/pivotTables.ts reads it), with the area its saved values cover; or why a pivot here cannot hold it. Pure.
 
-import { indexToColumn } from "../engine/parser";
+import { indexToColumn } from "agentcalc/internal/parser";
 import { parseRange } from "./rangeValues";
 import type { PivotCache, PivotCacheItem, PivotFieldItem, PivotTablePart } from "./xlsxPivotParts";
 

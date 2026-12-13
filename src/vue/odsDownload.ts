@@ -5,7 +5,7 @@
 import * as XLSX from "xlsx";
 import type { SpreadsheetSheet } from "../core/types";
 import { readSheetLayout } from "../core/sheetLayout";
-import { errorMessage as formatErrorMessage } from "../engine/guards";
+import { errorMessage as formatErrorMessage } from "agentcalc/internal/guards";
 import { odsContentXml, odsPackage, type OdsReport, type WrittenName } from "../core/odsWorkbookWrite";
 import type { CellBlock, TableSource } from "../core/odsTableWrite";
 import type { WrittenCell } from "../core/odsCells";

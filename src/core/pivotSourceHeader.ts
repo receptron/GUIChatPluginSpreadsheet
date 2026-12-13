@@ -1,12 +1,12 @@
 // A pivot's source as the stored cells hold it: the sheet it lies on, and its header row's values when they can
 // be told without calculating (no formula among them). Pure.
 
-import { normalizeData, parseRangeBounds } from "../engine";
-import { isEmptyCell } from "../engine/cellEmpty";
-import { isRecord } from "../engine/guards";
-import type { PivotTable } from "../engine/pivotSpec";
-import { sheetNameMatching } from "../engine/sheetNames";
-import { splitSheetReference } from "../engine/sheetReference";
+import { normalizeData, parseRangeBounds } from "agentcalc/internal/index";
+import { isEmptyCell } from "agentcalc/internal/cellEmpty";
+import { isRecord } from "agentcalc/internal/guards";
+import type { PivotTable } from "agentcalc/internal/pivotSpec";
+import { sheetNameMatching } from "agentcalc/internal/sheetNames";
+import { splitSheetReference } from "agentcalc/internal/sheetReference";
 import type { SpreadsheetSheet } from "./types";
 
 /** The sheet `pivot`'s source lies on, or undefined when it names a sheet the workbook lacks. */

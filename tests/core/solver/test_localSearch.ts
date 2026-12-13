@@ -3,7 +3,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { nelderMead } from "../../../src/engine/functions/nelder-mead-math.js";
+import { nelderMead } from "agentcalc/internal/functions/nelder-mead-math";
 import { minimizeConstrained, violation, type ConstrainedValues } from "../../../src/core/solver/augmentedLagrangian.js";
 import { linearModel } from "../../../src/core/solver/linearModel.js";
 import { parseConstraint } from "../../../src/core/solver/solveConstraints.js";

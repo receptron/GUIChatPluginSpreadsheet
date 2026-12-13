@@ -2,8 +2,8 @@
 // sheets added, renamed or deleted, rows and columns inserted or deleted. All or nothing: when any edit cannot be applied, the problems are
 // returned and no workbook, so a half-applied call never reaches the file. Pure.
 
-import { EXCEL_COLUMNS, isAreaOnExcelGrid } from "../engine/excelGrid";
-import { sheetIndexMatching } from "../engine/sheetNames";
+import { EXCEL_COLUMNS, isAreaOnExcelGrid } from "agentcalc/internal/excelGrid";
+import { sheetIndexMatching } from "agentcalc/internal/sheetNames";
 import { cellName, areaName } from "./explainText";
 import { formulaIn } from "./workbookCells";
 import { isBlankStored } from "./blankStored";
@@ -15,7 +15,7 @@ import { cutText } from "./cutText";
 import { withAxisChange } from "./axisEdit";
 import { fillProblem, filledCells } from "./fillEdit";
 import { calculatedWorkbook } from "./workbookCells";
-import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "../engine/customFunctions";
+import { NO_CUSTOM_FUNCTIONS, type CustomFunctionSet } from "agentcalc/internal/customFunctions";
 import { sortedBlocks, sortedWrites, type SortKey } from "./sortEdit";
 import { movableRows, sortPlan, sortedNotesOn, sortChange, type SortPlanned } from "./sortPlan";
 import { axisRangeOf, wholeLinesBlock, wholeLinesOf } from "./axisRange";
@@ -30,12 +30,12 @@ import { sheetObjectChangePhrase, withSheetObjects, type SheetObjectChange } fro
 import { pasteSpillProblem, pastedCells, type PasteSource } from "./pasteValuesEdit";
 import { filteredEngineSheetsOf } from "./filteredEngineSheets";
 import { destinationOf, withBlockMoved, type CellMovePlan } from "./cellMoveEdit";
-import { calculateSheet } from "../engine";
-import { calculateWith } from "../engine/customFunctions";
+import { calculateSheet } from "agentcalc/internal/index";
+import { calculateWith } from "agentcalc/internal/customFunctions";
 import { formulasRewritten, movedArea, movedPlace } from "./axisEditTracking";
-import { indexToColumn } from "../engine/parser";
-import { writtenSheetPrefix } from "../engine/sheetNames";
-import type { SheetAxisChange } from "../engine/referenceShift";
+import { indexToColumn } from "agentcalc/internal/parser";
+import { writtenSheetPrefix } from "agentcalc/internal/sheetNames";
+import type { SheetAxisChange } from "agentcalc/internal/referenceShift";
 import type { SheetOrigin } from "./editOrigins";
 import { AXIS_OPS, groupAxisOf, isGroupOp, type AxisOp, type CellWrite, type GroupOp, type RowsWrite, type WorkbookEdit } from "./editRequests";
 import { groupedEntries, type OutlineAxis } from "./outlineGroup";

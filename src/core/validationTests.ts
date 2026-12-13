@@ -1,8 +1,8 @@
 // Whether cells pass their data validation rule, answered by the engine: the rule's formula
 // (validationFormula.ts) moved to each cell as Excel moves it, on a sheet of its own (ruleTests.ts).
 
-import { indexToColumn } from "../engine/parser";
-import type { SheetData, SpreadsheetCell } from "../engine/types";
+import { indexToColumn } from "agentcalc/internal/parser";
+import type { SheetData, SpreadsheetCell } from "agentcalc/internal/types";
 import type { DataValidation } from "./dataValidation";
 import { cellsOf } from "./conditionalLooks";
 import { formulaSheet, holdsAnswer, type RuleSheets, type SheetCalculation } from "./ruleTests";

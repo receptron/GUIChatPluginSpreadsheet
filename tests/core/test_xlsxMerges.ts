@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { importedMerges } from "../../src/core/xlsxMerges.js";
-import { EXCEL_COLUMNS, EXCEL_ROWS } from "../../src/engine/excelGrid.js";
+import { EXCEL_COLUMNS, EXCEL_ROWS } from "agentcalc/internal/excelGrid";
 
 const range = (top: number, left: number, bottom: number, right: number): unknown => ({ s: { r: top, c: left }, e: { r: bottom, c: right } });
 const ALL_ROWS = EXCEL_ROWS;

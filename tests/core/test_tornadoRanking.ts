@@ -3,7 +3,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { rankedRuns, relativeEnds, swingOf } from "../../src/core/tornadoRanking.js";
-import { SpreadsheetError } from "../../src/engine/spreadsheet-errors.js";
+import { SpreadsheetError } from "agentcalc/internal/spreadsheet-errors";
 
 const run = (input: string, atLow: unknown, atHigh: unknown) => ({ input, low: 0, high: 1, atLow, atHigh });
 

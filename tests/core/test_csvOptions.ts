@@ -13,7 +13,7 @@ import { looksDecimalComma, plainNumberText } from "../../src/core/csvNumbers.js
 import { csvOptionsOf } from "../../src/core/csvOptions.js";
 import { detectTakenDelimiter } from "../../src/core/csvDetect.js";
 import { csvFieldValue, csvReadValue, csvTextValue, DEFAULT_CSV_READING } from "../../src/core/csvCells.js";
-import { isRecord } from "../../src/engine/guards.js";
+import { isRecord } from "agentcalc/internal/guards";
 import { memoryFiles } from "./memoryFiles.js";
 
 /** `files.artifacts` holding one file's bytes at `d/x.csv`. */

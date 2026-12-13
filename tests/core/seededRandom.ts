@@ -1,0 +1,54 @@
+// The seeded generator the generated-input tests share, so a failing case can be
+// replayed from the seed it prints.
+
+export type Random = () => number;
+
+const UINT32_RANGE = 4294967296;
+
+/** mulberry32. */
+export function seededRandom(seed: number): Random {
+  const state = { value: seed >>> 0 };
+  return () => {
+    state.value = (state.value + 0x6d2b79f5) >>> 0;
+    const mixed = Math.imul(state.value ^ (state.value >>> 15), 1 | state.value);
+    const scrambled = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+    return ((scrambled ^ (scrambled >>> 14)) >>> 0) / UINT32_RANGE;
+  };
+}
+
+/** `check` run `trials` times, each told the random source drawn from `seed`. */
+export function forTrials(seed: number, trials: number, check: (random: Random) => void): void {
+  const random = seededRandom(seed);
+  Array.from({ length: trials }).forEach(() => check(random));
+}
+
+/** One of `items`, chosen by `random`. */
+export const pick = <T>(random: Random, items: readonly T[]): T => {
+  const item = items[Math.floor(random() * items.length)];
+  if (item === undefined) throw new Error("pick needs at least one item");
+  return item;
+};
+
+const LCG_MULTIPLIER = 1103515245;
+const LCG_INCREMENT = 12345;
+const LCG_MODULUS = 2147483648;
+
+const lcgStep = (value: number): number => (value * LCG_MULTIPLIER + LCG_INCREMENT) % LCG_MODULUS;
+
+/** The linear congruential stream the older generated tests draw from, kept so their seeds replay. */
+export function lcgRandom(seed: number): Random {
+  const state = { value: seed };
+  return () => {
+    state.value = lcgStep(state.value);
+    return state.value / LCG_MODULUS;
+  };
+}
+
+/** The same stream as whole numbers below each asked limit, a seed of 0 starting from 1. */
+export function lcgBelow(seed: number): (limit: number) => number {
+  const state = { value: seed || 1 };
+  return (limit) => {
+    state.value = lcgStep(state.value);
+    return state.value % limit;
+  };
+}

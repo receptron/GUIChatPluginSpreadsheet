@@ -2,7 +2,7 @@
 // something (inconsistent formulas and overrides, ranges omitting numbers); when the agent asks for
 // `audit`, every finding of the sheets asked for, the empty-reference rule included. Bounded either way.
 
-import { indexToColumn } from "../engine/parser";
+import { indexToColumn } from "agentcalc/internal/parser";
 import { FORMULA_QUOTE_LIMIT } from "./calculationErrors";
 import { cutText } from "./cutText";
 import type { EmptyReference } from "./emptyReferences";

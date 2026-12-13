@@ -4,7 +4,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { guardedCsvText, unguardedCsvText } from "../../src/core/csvGuard.js";
-import { pick, seededRandom } from "../engine/seededRandom.js";
+import { pick, seededRandom } from "./seededRandom.js";
 
 describe("guardedCsvText", () => {
   it("puts an apostrophe before text starting with = + - @ tab or CR", () => {

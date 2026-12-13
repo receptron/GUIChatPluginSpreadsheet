@@ -1,7 +1,7 @@
 // The simulations an agent asked for, read with one line for each part that cannot be read, as the other
 // what-if requests are: an agent reads silence as "nothing to report". Defaults are filled in here.
 
-import { isRecord } from "../engine/guards";
+import { isRecord } from "agentcalc/internal/guards";
 import { describeValue, type Asked } from "./askedRequests";
 import { inputProblemsText } from "./inputProblems";
 import { distributionOf } from "./simulationDistributions";

@@ -4,7 +4,7 @@ import { listedFew, listedFewShown, sheetSentences, ERROR_SAMPLES } from "../../
 import { xlsxImportNote } from "../../src/core/xlsxImportNote.js";
 import type { ImportedSheetReport, WorkbookImportReport } from "../../src/core/xlsxWorkbook.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
-import { forTrials, pick, type Random } from "../engine/seededRandom.js";
+import { forTrials, pick, type Random } from "./seededRandom.js";
 
 const items = (count: number): string[] => Array.from({ length: count }, (_, index) => `p${index + 1}`);
 

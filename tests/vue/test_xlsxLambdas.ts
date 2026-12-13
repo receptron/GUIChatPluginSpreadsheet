@@ -3,20 +3,20 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
-import "../../src/engine/functions/index.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
-import { calculateSheet } from "../../src/engine/index.js";
+import "agentcalc/internal/functions/index";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
+import { calculateSheet } from "agentcalc/internal/index";
 import { toEngineSheet } from "../../src/core/engineSheets.js";
 import { withAxisChange } from "../../src/core/axisEdit.js";
 import { importedFormula } from "../../src/core/xlsxFormulaImport.js";
-import type { DefinedNameSpec } from "../../src/engine/types.js";
+import type { DefinedNameSpec } from "agentcalc/internal/types";
 import { workbookForExcel } from "../../src/vue/excelDownload.js";
 import { writtenNames } from "../../src/vue/xlsxNames.js";
 import { withoutTableNames } from "../../src/vue/xlsxTableNames.js";
 import { excelStoredFormulaWithTables } from "../../src/vue/xlsxTableFormulas.js";
-import { tableSetOf } from "../../src/engine/tables.js";
+import { tableSetOf } from "agentcalc/internal/tables";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
-import { isRecord } from "../../src/engine/guards.js";
+import { isRecord } from "agentcalc/internal/guards";
 import { sheet, type Written } from "../core/writtenSheet.js";
 import { readBook } from "../core/xlsxBooks.js";
 

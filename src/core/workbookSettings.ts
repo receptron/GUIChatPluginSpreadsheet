@@ -2,8 +2,8 @@
 // tag) and `dateOrder`. They are stored on the first sheet, since the saved file is a list of sheets;
 // the workbook's are the first sheet's that has them. Pure: whether a tag is a known locale is injected.
 
-import { prefersDayFirst } from "../engine/date-locale";
-import { isRecord } from "../engine/guards";
+import { prefersDayFirst } from "agentcalc/internal/date-locale";
+import { isRecord } from "agentcalc/internal/guards";
 import type { SpreadsheetSheet } from "./types";
 
 type DateOrder = "DMY" | "MDY";

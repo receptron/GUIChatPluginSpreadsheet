@@ -5,12 +5,12 @@ import { readSheetLayout } from "../../src/core/sheetLayout.ts";
 import { partsAt, type AxisParts, type AxisSpan } from "../../src/core/axisSpans.ts";
 import { withAxisChange } from "../../src/core/axisEdit.ts";
 import { calculatedWorkbook } from "../../src/core/workbookCells.ts";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.ts";
-import { EXCEL_ROWS } from "../../src/engine/excelGrid.ts";
-import type { AxisChange } from "../../src/engine/axisShift.ts";
-import type { SheetAxisChange } from "../../src/engine/referenceShift.ts";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
+import { EXCEL_ROWS } from "agentcalc/internal/excelGrid";
+import type { AxisChange } from "agentcalc/internal/axisShift";
+import type { SheetAxisChange } from "agentcalc/internal/referenceShift";
 import type { SpreadsheetSheet } from "../../src/core/types.ts";
-import { seededRandom, type Random } from "../engine/seededRandom.ts";
+import { seededRandom, type Random } from "./seededRandom.ts";
 
 const rowChange = (kind: "insert" | "delete", at: number, count = 1): SheetAxisChange => ({ sheet: "S", axis: "row", kind, at, count });
 const columnChange = (kind: "insert" | "delete", at: number, count = 1): SheetAxisChange => ({ sheet: "S", axis: "column", kind, at, count });

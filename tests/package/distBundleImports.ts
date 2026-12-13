@@ -1,5 +1,5 @@
-// The built engine entry loads no package at all, so no Vue, no gui-chat-protocol and no `node:` module; the
-// custom-functions entry loads QuickJS and nothing else. Run after `yarn build`: `yarn test:dist`.
+// The built engine entries load agentcalc's matching entry and nothing else, so no Vue, no gui-chat-protocol and no `node:` module;
+// agentcalc itself loads QuickJS for the custom functions. Run after `yarn build`: `yarn test:dist`.
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
@@ -11,16 +11,12 @@ const DIST = fileURLToPath(new URL("../../dist/", import.meta.url))
   .split("\\")
   .join("/");
 const readBuilt: ReadBuiltFile = (path) => readFileSync(path, "utf8");
-const QUICKJS = ["@jitl/quickjs-singlefile-mjs-release-sync", "quickjs-emscripten-core"];
 
 describe("the built engine entries", () => {
   for (const format of ["js", "cjs"]) {
-    it(`engineApi.${format} loads no package`, () => {
-      assert.deepEqual(packagesLoadedFrom(`${DIST}engineApi.${format}`, readBuilt), []);
-    });
-
-    it(`engineCustomFunctions.${format} loads QuickJS and nothing else`, () => {
-      assert.deepEqual(packagesLoadedFrom(`${DIST}engineCustomFunctions.${format}`, readBuilt), QUICKJS);
+    it(`engineApi.${format} and engineCustomFunctions.${format} load agentcalc's entries and nothing else`, () => {
+      assert.deepEqual(packagesLoadedFrom(`${DIST}engineApi.${format}`, readBuilt), ["agentcalc"]);
+      assert.deepEqual(packagesLoadedFrom(`${DIST}engineCustomFunctions.${format}`, readBuilt), ["agentcalc/custom-functions"]);
     });
 
     it(`core.${format} is seen loading gui-chat-protocol, so a package a chunk imports is not missed`, () => {

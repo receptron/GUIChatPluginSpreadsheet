@@ -1,7 +1,7 @@
 // JSON text as the records a sheet loads: a JSON document holding a list of objects (or one object, one record), or
 // JSON Lines, one JSON value per line with blank lines skipped, as pandas `read_json(lines=True)` reads them. Pure.
 
-import { errorMessage } from "../engine/guards";
+import { errorMessage } from "agentcalc/internal/guards";
 import { cutText } from "./cutText";
 import { orderedJson, type JsonValue } from "./orderedJson";
 

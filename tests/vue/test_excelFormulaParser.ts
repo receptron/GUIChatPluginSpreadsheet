@@ -5,8 +5,8 @@ import { printExcelFormula } from "../../src/vue/excelFormulaPrinter.js";
 import type { BinaryOperator, CellNode, FormulaNode } from "../../src/vue/excelFormulaAst.js";
 import { isExcelSafe } from "../../src/vue/excelFormulaAllowlist.js";
 import { expression } from "./formulaAstGenerator.js";
-import { pick, seededRandom } from "../engine/seededRandom.js";
-import { formulaTokens } from "../../src/engine/formulaTokens.js";
+import { pick, seededRandom } from "../core/seededRandom.js";
+import { formulaTokens } from "agentcalc/internal/formulaTokens";
 
 const SEED = Number(process.env["FORMULA_AST_SEED"] ?? Date.now() % 100000);
 const GENERATED_TREES = 3000;

@@ -1,9 +1,9 @@
 // Whether two formulas follow one pattern, as Excel compares a formula with its neighbours: the same
 // formula in R1C1 form (each relative reference as an offset from its own cell), case and spaces aside. Pure.
 
-import { closingBracket, referenceAt, type AxisPart, type FormulaReference, type ReferenceEnd } from "../engine/formulaReferenceSpans";
-import { formulaTokens, isOther, isWhitespace, type FormulaToken } from "../engine/formulaTokens";
-import { withReferencesOffset } from "../engine/referenceShift";
+import { closingBracket, referenceAt, type AxisPart, type FormulaReference, type ReferenceEnd } from "agentcalc/internal/formulaReferenceSpans";
+import { formulaTokens, isOther, isWhitespace, type FormulaToken } from "agentcalc/internal/formulaTokens";
+import { withReferencesOffset } from "agentcalc/internal/referenceShift";
 
 /** A 0-based cell of a sheet. */
 export interface GridCell {

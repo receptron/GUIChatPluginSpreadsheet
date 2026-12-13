@@ -6,7 +6,7 @@
 (str.isspace), which the data profile's spelling check (src/core/spellingVariants.ts) must agree with:
 pandas' series.str.strip() and series.str.casefold() call them per value.
 
-Writes tests/engine/fixtures/casefold-reference.json, which tests/core/test_casefoldReference.ts reads.
+Writes tests/core/fixtures/casefold-reference.json, which tests/core/test_casefoldReference.ts reads.
 Regenerate with:  uv run tests/tools/generate_casefold_reference.py && yarn format
 """
 
@@ -15,7 +15,7 @@ import sys
 import unicodedata
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parents[1] / "engine" / "fixtures" / "casefold-reference.json"
+OUT = Path(__file__).resolve().parents[1] / "core" / "fixtures" / "casefold-reference.json"
 LAST_CODE_POINT = 0x10FFFF
 SURROGATES = range(0xD800, 0xE000)
 

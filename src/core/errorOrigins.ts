@@ -1,13 +1,13 @@
 // Where each erroring formula cell's error starts: one bad cell can make a whole column and the
 // summary reading it error too, and an agent fixing the workbook needs the one, not the rest.
 
-import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
-import { columnToIndex } from "../engine/parser";
-import { UNQUOTED_SHEET_NAME } from "../engine/sheetReference";
-import { sheetNameMatching } from "../engine/sheetNames";
-import { boundWholeReferences } from "../engine/wholeReferences";
-import { withSheetNamedOnceAtEnds } from "../engine/sheetRangeEnds";
-import { withSheetSpansWritten } from "../engine/threeDReferences";
+import { EXCEL_COLUMNS, EXCEL_ROWS } from "agentcalc/internal/excelGrid";
+import { columnToIndex } from "agentcalc/internal/parser";
+import { UNQUOTED_SHEET_NAME } from "agentcalc/internal/sheetReference";
+import { sheetNameMatching } from "agentcalc/internal/sheetNames";
+import { boundWholeReferences } from "agentcalc/internal/wholeReferences";
+import { withSheetNamedOnceAtEnds } from "agentcalc/internal/sheetRangeEnds";
+import { withSheetSpansWritten } from "agentcalc/internal/threeDReferences";
 
 /** A rectangle of one sheet, rows and columns 0-based and inclusive. */
 export interface CellArea {

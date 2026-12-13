@@ -1,7 +1,7 @@
 // Typed total and subtotal rows inside a table's data: a row whose numbers each are the sum of their
 // column over the rows above it, so a SUM or GROUPBY over the column counts the data twice. Pure.
 
-import { indexToColumn } from "../engine/parser";
+import { indexToColumn } from "agentcalc/internal/parser";
 import { valueText } from "./explainText";
 import { listedFew, ERROR_SAMPLES } from "./listedFew";
 import type { ProfiledCell } from "./columnProfile";

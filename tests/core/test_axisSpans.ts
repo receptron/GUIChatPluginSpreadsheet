@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { hiddenSpans, isHiddenAt, partsAt, resolvedSpans, spanAt, type AxisSpan } from "../../src/core/axisSpans.ts";
-import { seededRandom, type Random } from "../engine/seededRandom.ts";
+import { seededRandom, type Random } from "./seededRandom.ts";
 
 describe("resolvedSpans", () => {
   it("lets a later entry win for the parts it sets, keeping the earlier one's other parts", () => {

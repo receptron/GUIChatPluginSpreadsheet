@@ -3,10 +3,10 @@
 // this workbook cannot read as Excel does is not kept, with why, and neither is one whose definition reads it; a
 // formula reading a name not kept keeps the value Excel saved. Pure: whether a name is a built-in function is injected.
 
-import { formulaTokens, isOther, type FormulaToken } from "../engine/formulaTokens";
-import { nameTableOf } from "../engine/definedNames";
-import type { DefinedNameSpec } from "../engine/types";
-import { isRecord } from "../engine/guards";
+import { formulaTokens, isOther, type FormulaToken } from "agentcalc/internal/formulaTokens";
+import { nameTableOf } from "agentcalc/internal/definedNames";
+import type { DefinedNameSpec } from "agentcalc/internal/types";
+import { isRecord } from "agentcalc/internal/guards";
 import { callsFunction, importedFormula, PARAMETER_PREFIX, qualifierAt, withoutPrefix, type FormulaBlocker, type QualifiedNames } from "./xlsxFormulaImport";
 import { holdsRelativeReference } from "./relativeNameReferences";
 import { indirectNameReads } from "./indirectNameReads";

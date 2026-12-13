@@ -4,7 +4,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { linkOrder, nodesOnLoops, type Link } from "../../src/core/sheetOrder.js";
-import { seededRandom } from "../engine/seededRandom.js";
+import { seededRandom } from "./seededRandom.js";
 
 const link = (from: number, to: number): Link => ({ from, to });
 

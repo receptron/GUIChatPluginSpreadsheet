@@ -2,8 +2,8 @@
 // grows, shrinks or moves with its cells, as a conditional format's range does, and is gone when every cell
 // of it is deleted. A range that does not read is kept as written, so it still names the problem. Pure.
 
-import { isRecord } from "../engine/guards";
-import type { FormulaHome, SheetAxisChange } from "../engine/referenceShift";
+import { isRecord } from "agentcalc/internal/guards";
+import type { FormulaHome, SheetAxisChange } from "agentcalc/internal/referenceShift";
 import { shiftedRange } from "./conditionalFormatShift";
 
 const shiftedRanges = (ranges: readonly unknown[], home: FormulaHome, change: SheetAxisChange): unknown[] =>

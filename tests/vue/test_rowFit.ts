@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { CELL_LINE_PX, CELL_PADDING_PX, rowAttributes, rowFit } from "../../src/vue/rowFit.js";
 import { TALLEST_ROW_PX } from "../../src/core/sheetLayout.js";
-import { seededRandom } from "../engine/seededRandom.js";
+import { seededRandom } from "../core/seededRandom.js";
 
 const BORDER_PX = 1;
 const NATURAL_PX = CELL_LINE_PX + 2 * CELL_PADDING_PX + BORDER_PX;

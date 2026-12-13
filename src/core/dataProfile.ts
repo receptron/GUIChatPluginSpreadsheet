@@ -1,9 +1,9 @@
 // What each sheet of a calculated workbook holds, for an agent that cannot look at the grid: its used
 // range, whether its first row is a header, and a profile of each column's data cells.
 
-import { isDateFormat } from "../engine/formatter";
-import { writtenEntry } from "../engine/writtenEntry";
-import { indexToColumn } from "../engine/parser";
+import { isDateFormat } from "agentcalc/internal/formatter";
+import { writtenEntry } from "agentcalc/internal/writtenEntry";
+import { indexToColumn } from "agentcalc/internal/parser";
 import { cut } from "./explainText";
 import { columnProfile, type ColumnProfile, type ProfiledCell } from "./columnProfile";
 import { columnDirt } from "./columnDirt";

@@ -2,9 +2,9 @@
 // deleted, by the rule references move by (axisShift.ts), so a later edit of the call is checked against where
 // they are now; and how many formulas a change rewrote. Rows and columns are 0-based here. Pure.
 
-import { shiftedSpan, type AxisChange } from "../engine/axisShift";
-import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
-import type { SheetAxisChange } from "../engine/referenceShift";
+import { shiftedSpan, type AxisChange } from "agentcalc/internal/axisShift";
+import { EXCEL_COLUMNS, EXCEL_ROWS } from "agentcalc/internal/excelGrid";
+import type { SheetAxisChange } from "agentcalc/internal/referenceShift";
 import { formulaIn } from "./workbookCells";
 import type { SpreadsheetSheet } from "./types";
 

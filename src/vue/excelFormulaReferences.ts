@@ -3,9 +3,9 @@
  * prefix (`Data!`, `'My data'!`, `Jan:Mar!`, `'Q1:Q2'!`), and a column or row as a range's end. Pure.
  */
 
-import { isOnExcelGrid } from "../engine/excelGrid";
-import { isOther, type FormulaToken } from "../engine/formulaTokens";
-import { isNameSpelling } from "../engine/nameCharacters";
+import { isOnExcelGrid } from "agentcalc/internal/excelGrid";
+import { isOther, type FormulaToken } from "agentcalc/internal/formulaTokens";
+import { isNameSpelling } from "agentcalc/internal/nameCharacters";
 import type { FormulaNode, SheetPrefix } from "./excelFormulaAst";
 import { FormulaSyntaxError, touching, type FormulaCursor } from "./excelFormulaCursor";
 

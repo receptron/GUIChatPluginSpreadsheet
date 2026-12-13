@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { elementsOf, elementsUpTo, firstElementOf, PREFIX, xmlElements } from "../../src/core/xmlElements.js";
-import { unmetered } from "../../src/engine/workMeter.js";
+import { unmetered } from "agentcalc/internal/workMeter";
 import { plainXmlMarkup } from "../../src/core/xmlLexical.js";
 import { generatedTexts, workBudget } from "./workBudget.ts";
 

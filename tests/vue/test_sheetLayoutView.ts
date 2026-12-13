@@ -4,7 +4,7 @@ import * as XLSX from "xlsx";
 import { layoutRowsToLeaveOut, rowsToLeaveOut, withoutColumns, withRowHeights } from "../../src/vue/sheetLayoutView.js";
 import { isHiddenAt, resolvedSpans, type AxisSpan } from "../../src/core/axisSpans.js";
 import type { MergeBlock } from "../../src/core/mergedCells.js";
-import { seededRandom, type Random } from "../engine/seededRandom.js";
+import { seededRandom, type Random } from "../core/seededRandom.js";
 import { TABLE_ID, withHeadings } from "../../src/vue/sheetHeadings.js";
 import { withoutRows } from "../../src/vue/filterView.js";
 import { withRowOrder } from "../../src/vue/sortView.js";

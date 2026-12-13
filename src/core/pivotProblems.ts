@@ -3,12 +3,12 @@
 // fields its source's header row does not name, and, when no such reason can be told from the stored
 // cells, one whose anchor calculates to an error. The card shows only an error or nothing for them.
 
-import { errorCodeOf } from "../engine/spreadsheet-errors";
-import { normalizeData } from "../engine";
-import { anchorIsFree } from "../engine/pivotAnchors";
-import { readPivotTables } from "../engine/pivotTables";
-import type { PivotTable } from "../engine/pivotSpec";
-import { cellIdentity } from "../engine/functions/array-functions-math";
+import { errorCodeOf } from "agentcalc/internal/spreadsheet-errors";
+import { normalizeData } from "agentcalc/internal/index";
+import { anchorIsFree } from "agentcalc/internal/pivotAnchors";
+import { readPivotTables } from "agentcalc/internal/pivotTables";
+import type { PivotTable } from "agentcalc/internal/pivotSpec";
+import { cellIdentity } from "agentcalc/internal/functions/array-functions-math";
 import { sourceSheet, storedHeader } from "./pivotSourceHeader";
 import { sampleList, type StyleProblems } from "./styleProblems";
 import { cutText } from "./cutText";

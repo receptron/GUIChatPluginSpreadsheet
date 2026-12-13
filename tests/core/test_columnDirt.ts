@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { columnDirt, type ColumnCell } from "../../src/core/columnDirt.ts";
 import type { ProfiledCell } from "../../src/core/columnProfile.ts";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.ts";
+import { pick, seededRandom, type Random } from "./seededRandom.ts";
 
 const cell = (value: unknown, formula = false): ProfiledCell => ({ value, blank: value === null, formula, date: false });
 const column = (values: unknown[], firstRow = 1): ColumnCell[] => values.map((value, index) => ({ row: firstRow + index, cell: cell(value) }));

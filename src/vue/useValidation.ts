@@ -10,7 +10,7 @@ import type { RuleSheets, SheetCalculation } from "../core/ruleTests";
 import type { SpreadsheetSheet } from "../core/types";
 import { listChoices } from "../core/validationChoices";
 import { acceptsCell, brokenCells } from "../core/validationTests";
-import type { SpreadsheetCell } from "../engine";
+import type { SpreadsheetCell } from "agentcalc/internal/index";
 import { scratchCalculation } from "./scratchCalculation";
 import type { Messages } from "../lang/messages";
 import { cellIdOf, type CellCoord } from "./sheetHeadings";

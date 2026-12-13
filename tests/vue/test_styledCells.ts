@@ -1,8 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
-import "../../src/engine/functions/index.js";
-import { calculateSheet, normalizeData } from "../../src/engine/index.js";
+import "agentcalc/internal/functions/index";
+import { calculateSheet, normalizeData } from "agentcalc/internal/index";
 import { cellStyleCss, luminanceOf, textOnFill } from "../../src/vue/cellStyleCss.js";
 import { cellStyles, drawsFormatColours, withCellStyles } from "../../src/vue/styledCells.js";
 import { withErrorMarks } from "../../src/vue/errorCells.js";

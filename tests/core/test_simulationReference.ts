@@ -6,9 +6,9 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { isRecord } from "../../src/engine/guards.js";
+import { isRecord } from "agentcalc/internal/guards";
 import { distributionOf } from "../../src/core/simulationDistributions.js";
-import type { Distribution } from "../../src/engine/functions/numpy-legacy-draws-math.js";
+import type { Distribution } from "agentcalc/internal/functions/numpy-legacy-draws-math";
 import { simulationDraws } from "../../src/core/simulationDraws.js";
 import { numpyMean, percentileOfSorted, sampleSd, shareBeyond, spearman } from "../../src/core/simulationStats.js";
 
@@ -17,7 +17,7 @@ import { numpyMean, percentileOfSorted, sampleSd, shareBeyond, spearman } from "
 const DRAW_CLOSE = 1e-13;
 const SUMMARY_CLOSE = 1e-12;
 
-const fixture: unknown = JSON.parse(readFileSync(new URL("../engine/fixtures/simulation-reference.json", import.meta.url), "utf8"));
+const fixture: unknown = JSON.parse(readFileSync(new URL("./fixtures/simulation-reference.json", import.meta.url), "utf8"));
 
 const listIn = (value: unknown, key: string): unknown[] =>
   isRecord(value) && Array.isArray(value[key]) ? Array.from(value[key], (each: unknown) => each) : [];

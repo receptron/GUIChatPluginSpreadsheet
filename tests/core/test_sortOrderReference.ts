@@ -7,8 +7,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { applyWorkbookEdits } from "../../src/core/workbookEdits.ts";
 import { readEdits } from "../../src/core/editRequests.ts";
-import { indexToColumn } from "../../src/engine/parser.ts";
-import { isRecord } from "../../src/engine/guards.ts";
+import { indexToColumn } from "agentcalc/internal/parser";
+import { isRecord } from "agentcalc/internal/guards";
 import type { StorableCell } from "../../src/core/types.ts";
 
 type ReferenceValue = number | string | null;

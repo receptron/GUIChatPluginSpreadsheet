@@ -3,7 +3,7 @@
 // leaves out (slicerExport.ts), a kept value no row shows (a typo hides every row), and the parts that could not be
 // read. The rows are counted from the texts the card shows, which `textsOf` gives for a sheet, and for a condition from its values, which `valuesOf` gives.
 
-import { indexToColumn } from "../engine/parser";
+import { indexToColumn } from "agentcalc/internal/parser";
 import { ERROR_SAMPLES } from "./listedFew";
 import { readSheetViews, type FilterView, type SheetViews } from "./filterViews";
 import { criterionNumber, type ConditionTest, type ViewCondition } from "./filterCondition";

@@ -5,8 +5,8 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { movedReference, type CellMove } from "../../src/engine/cellMove.ts";
-import { withReferencesMoved } from "../../src/engine/referenceShift.ts";
+import { movedReference, type CellMove } from "agentcalc/internal/cellMove";
+import { withReferencesMoved } from "agentcalc/internal/referenceShift";
 import { withBlockMoved, type CellMovePlan } from "../../src/core/cellMoveEdit.ts";
 import { applyWorkbookEdits } from "../../src/core/workbookEdits.ts";
 import { readEdits } from "../../src/core/editRequests.ts";
@@ -14,7 +14,7 @@ import { calculatedRange } from "../../src/core/rangeValues.ts";
 import { pluginCore } from "../../src/core/plugin.ts";
 import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.ts";
 import { hostContext, memoryFiles } from "./memoryFiles.ts";
-import { forTrials, pick, type Random } from "../engine/seededRandom.ts";
+import { forTrials, pick, type Random } from "./seededRandom.ts";
 
 const area = (top: number, left: number, bottom: number, right: number) => ({ top, left, bottom, right });
 

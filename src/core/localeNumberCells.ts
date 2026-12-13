@@ -2,7 +2,7 @@
 // marks (`1.234,5` under a decimal comma) holds it as the formula language writes it (`1234.5`), so the
 // engine reads it as the number. A formula, and a Text-format (`@`) cell, stay as written. Pure.
 
-import { TEXT_FORMAT } from "../engine/writtenEntry";
+import { TEXT_FORMAT } from "agentcalc/internal/writtenEntry";
 import { plainNumberText, type CsvNumberFormat } from "./csvNumbers";
 import type { StorableCell } from "./types";
 

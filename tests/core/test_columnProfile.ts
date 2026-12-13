@@ -3,7 +3,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { classOf, columnKind, columnProfile, PROFILE_TEXT_SAMPLES, type ProfiledCell } from "../../src/core/columnProfile.js";
-import { SpreadsheetError } from "../../src/engine/spreadsheet-errors.js";
+import { SpreadsheetError } from "agentcalc/internal/spreadsheet-errors";
 
 const cell = (value: unknown, extra: Partial<ProfiledCell> = {}): ProfiledCell => ({ value, blank: false, formula: false, date: false, ...extra });
 const blank = (): ProfiledCell => cell(null, { blank: true });

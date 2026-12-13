@@ -12,12 +12,12 @@ import { epochMilliseconds, jsonExportValue, jsonFileText } from "../../src/vue/
 import { sheetsFromJson } from "../../src/core/jsonImport.ts";
 import { calculatedValues } from "../../src/core/shownTexts.ts";
 import { pluginCore } from "../../src/core/plugin.ts";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.ts";
-import { isRecord } from "../../src/engine/guards.ts";
-import { DIV_ZERO_ERROR } from "../../src/engine/spreadsheet-errors.ts";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
+import { isRecord } from "agentcalc/internal/guards";
+import { DIV_ZERO_ERROR } from "agentcalc/internal/spreadsheet-errors";
 import type { SpreadsheetArgs, SpreadsheetEditArgs, SpreadsheetSheet } from "../../src/core/types.ts";
 import { bytesFiles, filesContext } from "./xlsxBooks.ts";
-import { forTrials, type Random } from "../engine/seededRandom.ts";
+import { forTrials, type Random } from "./seededRandom.ts";
 
 interface ToJsonCase {
   keys: string[];

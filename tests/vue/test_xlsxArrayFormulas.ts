@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { writtenArrayRanges } from "../../src/vue/xlsxArrayFormulas.js";
-import type { SpillArea } from "../../src/engine/spillAreas.js";
+import type { SpillArea } from "agentcalc/internal/spillAreas";
 
 const spill = (row: number, col: number, bottom: number, right: number): SpillArea => ({ anchor: { row, col }, area: { top: row, left: col, bottom, right } });
 

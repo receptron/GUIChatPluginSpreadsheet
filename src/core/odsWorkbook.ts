@@ -7,9 +7,9 @@
 // reads are left out: the .ods import does not keep them, and its reply lists them as not kept (odsDropped.ts).
 // Pure: a new workbook, the input untouched.
 
-import { isRecord } from "../engine/guards";
-import { parseSingleCellRef } from "../engine/formulaRefs";
-import { cellAddress } from "../engine/dataTables";
+import { isRecord } from "agentcalc/internal/guards";
+import { parseSingleCellRef } from "agentcalc/internal/formulaRefs";
+import { cellAddress } from "agentcalc/internal/dataTables";
 import { excelFormulaOfOds } from "./odsFormula";
 import { MAX_ODS_STORED_CELLS, type OdsCellBlock, type OdsTable } from "./odsContent";
 import { decodedXml } from "./xlsxDataTableImport";

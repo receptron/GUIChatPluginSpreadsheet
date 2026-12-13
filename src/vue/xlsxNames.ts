@@ -4,10 +4,19 @@
 // circular name is left out, and so is one holding a 3-D reference no function reads (threeDReferences.ts).
 
 import type * as XLSX from "xlsx";
-import { everyName, isLambdaBody, namesSeenBy, namesSeenFrom, nameTableOf, type DefinedName, type NamedSheet, type NameTable } from "../engine/definedNames";
-import { isCircularIn } from "../engine/definedNameScope";
-import { functionRegistry } from "../engine/registry";
-import { readsEverySpan } from "../engine/threeDReferences";
+import {
+  everyName,
+  isLambdaBody,
+  namesSeenBy,
+  namesSeenFrom,
+  nameTableOf,
+  type DefinedName,
+  type NamedSheet,
+  type NameTable,
+} from "agentcalc/internal/definedNames";
+import { isCircularIn } from "agentcalc/internal/definedNameScope";
+import { functionRegistry } from "agentcalc/internal/registry";
+import { readsEverySpan } from "agentcalc/internal/threeDReferences";
 import { definedNameKey, type LambdaArities } from "./excelFormulaAllowlist";
 import { parseExcelFormula } from "./excelFormulaParser";
 import { lambdaArity } from "./excelLambda";

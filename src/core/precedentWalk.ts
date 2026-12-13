@@ -1,9 +1,9 @@
 // The input cells a result rests on, through any number of formulas: the walk up that `dependents`
 // walks down. Excel's Trace Precedents draws the same chain as arrows, one level a click.
 
-import { calculateSheet } from "../engine";
-import { calculateWith } from "../engine/customFunctions";
-import type { SpillArea } from "../engine/spillAreas";
+import { calculateSheet } from "agentcalc/internal/index";
+import { calculateWith } from "agentcalc/internal/customFunctions";
+import type { SpillArea } from "agentcalc/internal/spillAreas";
 import type { Place } from "./dependentCells";
 import { referencedAreas, type CellArea } from "./errorOrigins";
 import { clippedArea } from "./explainCells";

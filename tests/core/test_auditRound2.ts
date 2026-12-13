@@ -10,7 +10,7 @@ import { calculatedColumnExceptions } from "../../src/core/calculatedColumns.js"
 import { arithmeticConstants, MIN_RUN, patternConstants } from "../../src/core/patternConstants.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
 import { auditGrid, columnOf, type GridValue } from "./auditGrid.js";
-import { forTrials, pick, type Random } from "../engine/seededRandom.js";
+import { forTrials, pick, type Random } from "./seededRandom.js";
 
 describe("volatileCalls", () => {
   it("names each volatile function called, once, without case or Excel's _xlfn. prefix", () => {

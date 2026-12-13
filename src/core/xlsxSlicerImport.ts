@@ -4,7 +4,7 @@
 // table's own filter, read by xlsxAutoFilterImport.ts. A view's header is row 1, so a table whose header is elsewhere
 // is not read. Pure: the package's parts come through `partText`.
 
-import { indexToColumn } from "../engine/parser";
+import { indexToColumn } from "agentcalc/internal/parser";
 import { readSheetViews } from "./filterViews";
 import { parseRange } from "./rangeValues";
 import { attributesOf, worksheetParts } from "./xlsxDataTableImport";

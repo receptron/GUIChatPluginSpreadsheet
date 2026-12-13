@@ -5,7 +5,7 @@
 // so a sheet a JSON file cannot hold refuses the call with nothing written; then written (`writtenMadeExports`).
 
 import type { FileOps } from "gui-chat-protocol";
-import { loadCustomFunctions, type CustomFunctionSet } from "../engine/customFunctions";
+import { loadCustomFunctions, type CustomFunctionSet } from "agentcalc/internal/customFunctions";
 import { openingFilters } from "./filteredEngineSheets";
 import { exportNote, type WrittenExport } from "./exportNote";
 import type { ExportTarget } from "./exportTargets";

@@ -8,7 +8,7 @@ import { sheetsFromJson } from "../../src/core/jsonImport.js";
 import { MAX_IMPORTED_ROWS } from "../../src/core/importCellBudget.js";
 import { isArtifactsJsonPath } from "../../src/core/paths.js";
 import { calculatedValues } from "../../src/core/shownTexts.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import type { SpreadsheetArgs, SpreadsheetSheet } from "../../src/core/types.js";
 import { hostContext, memoryFiles } from "./memoryFiles.js";
 

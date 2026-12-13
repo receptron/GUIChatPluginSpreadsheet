@@ -8,9 +8,9 @@ import { EXPLAIN_RANGE_VALUES, tableText } from "../../src/core/explainText.js";
 import { QUOTE_CHARACTER_LIMIT } from "../../src/core/cutText.js";
 import { executeSpreadsheet } from "../../src/core/plugin.js";
 import { recordingName } from "../../src/core/partValues.js";
-import { loadCustomFunctions } from "../../src/engine/customFunctions.js";
+import { loadCustomFunctions } from "agentcalc/internal/customFunctions";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
-import { seededRandom } from "../engine/seededRandom.js";
+import { seededRandom } from "./seededRandom.js";
 import { sheet, type Written } from "./writtenSheet.js";
 
 const explainOne = (sheets: SpreadsheetSheet[], cell: string): string => explainCells(sheets, [cell])[0] ?? "";

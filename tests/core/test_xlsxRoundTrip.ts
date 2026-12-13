@@ -11,13 +11,13 @@ import { workbookImport } from "../../src/core/xlsxWorkbook.js";
 import { toEngineSheet } from "../../src/core/engineSheets.js";
 import { workbookForExcel } from "../../src/vue/excelDownload.js";
 import { excelStoredFormula } from "../../src/vue/xlsxFormula.js";
-import { calculateSheet, type SheetData } from "../../src/engine/index.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
-import { isRecord } from "../../src/engine/guards.js";
-import { isSpreadsheetErrorValue, NA_ERROR } from "../../src/engine/spreadsheet-errors.js";
+import { calculateSheet, type SheetData } from "agentcalc/internal/index";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
+import { isRecord } from "agentcalc/internal/guards";
+import { isSpreadsheetErrorValue, NA_ERROR } from "agentcalc/internal/spreadsheet-errors";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
-import { expression } from "../engine/formulaGenerator.js";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
+import { expression } from "./formulaGenerator.js";
+import { pick, seededRandom, type Random } from "./seededRandom.js";
 import { readBook, xlsxBytes } from "./xlsxBooks.js";
 
 /** `sheets` downloaded as an .xlsx file and opened again. */

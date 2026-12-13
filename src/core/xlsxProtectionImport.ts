@@ -2,8 +2,8 @@
 // in styles.xml, read back as the sheet's `protection`. SheetJS reads neither, so the package's markup is read.
 // Pure: the parts come through `partText`.
 
-import { EXCEL_COLUMNS, EXCEL_ROWS } from "../engine/excelGrid";
-import { parseSingleCellRef } from "../engine/formulaRefs";
+import { EXCEL_COLUMNS, EXCEL_ROWS } from "agentcalc/internal/excelGrid";
+import { parseSingleCellRef } from "agentcalc/internal/formulaRefs";
 import { attributesOf, booleanText, isOn, partName, worksheetParts } from "./xlsxDataTableImport";
 import { elementsOf } from "./xmlElements";
 import { plainXmlMarkup } from "./xmlLexical";

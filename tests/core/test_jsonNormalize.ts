@@ -11,7 +11,7 @@ import { jsonRecords } from "../../src/core/jsonRecords.js";
 import { jsonCellValue, jsonSheetData } from "../../src/core/jsonCells.js";
 import type { ImportLimits } from "../../src/core/importCellBudget.js";
 import { jsonText, orderedJson, type JsonValue } from "../../src/core/orderedJson.js";
-import { isRecord } from "../../src/engine/guards.js";
+import { isRecord } from "agentcalc/internal/guards";
 
 const DOTS: NormalizeOptions = { sep: ".", maxLevel: null };
 

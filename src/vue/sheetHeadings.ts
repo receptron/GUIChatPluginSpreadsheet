@@ -3,7 +3,7 @@
 // (`spreadsheet-table-B4`), so a cell is found by what it is rather than where it sits among the
 // headings.
 
-import { columnToIndex, indexToColumn } from "../engine/parser";
+import { columnToIndex, indexToColumn } from "agentcalc/internal/parser";
 
 export const TABLE_ID = "spreadsheet-table";
 

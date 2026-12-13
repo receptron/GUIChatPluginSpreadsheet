@@ -3,18 +3,18 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import "../../src/engine/functions/index.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
-import { DIV_ZERO_ERROR } from "../../src/engine/spreadsheet-errors.js";
+import "agentcalc/internal/functions/index";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
+import { DIV_ZERO_ERROR } from "agentcalc/internal/spreadsheet-errors";
 import { csvRows, csvValueText } from "../../src/vue/sheetCsv.js";
-import { dateSerialFromText } from "../../src/engine/dateText.js";
+import { dateSerialFromText } from "agentcalc/internal/dateText";
 import { csvFileOf } from "../../src/vue/csvDownload.js";
 import { parseCsv } from "../../src/core/csvParse.js";
 import { csvSheetData } from "../../src/core/csvCells.js";
 import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.js";
-import { calculateSheet, normalizeData } from "../../src/engine/index.js";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
-import { writtenNumber } from "../../src/engine/writtenNumber.js";
+import { calculateSheet, normalizeData } from "agentcalc/internal/index";
+import { pick, seededRandom, type Random } from "../core/seededRandom.js";
+import { writtenNumber } from "agentcalc/internal/writtenNumber";
 
 /** Limits no CSV here comes near. */
 const NO_LIMITS = { cells: Number.POSITIVE_INFINITY, rows: Number.POSITIVE_INFINITY };

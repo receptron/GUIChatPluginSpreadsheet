@@ -5,12 +5,12 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { withAxisChange } from "../../src/core/axisEdit.ts";
 import { calculatedWorkbook } from "../../src/core/workbookCells.ts";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.ts";
-import { indexToColumn } from "../../src/engine/parser.ts";
-import type { SheetAxisChange } from "../../src/engine/referenceShift.ts";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
+import { indexToColumn } from "agentcalc/internal/parser";
+import type { SheetAxisChange } from "agentcalc/internal/referenceShift";
 import type { SpreadsheetSheet, StorableCell } from "../../src/core/types.ts";
 import { readSheets } from "../../src/core/sheetGuards.ts";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.ts";
+import { pick, seededRandom, type Random } from "./seededRandom.ts";
 
 const sheetsOrProblem = (sheets: SpreadsheetSheet[], change: SheetAxisChange): SpreadsheetSheet[] => {
   const result = withAxisChange(sheets, change);

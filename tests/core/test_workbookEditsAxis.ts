@@ -7,10 +7,10 @@ import type { WorkbookEditResult } from "../../src/core/workbookEdits.js";
 import { readEdits } from "../../src/core/editRequests.js";
 import { editCallsOn } from "./editCalls.js";
 import { formulasRewritten, indexBefore, movedArea, movedPlace } from "../../src/core/axisEditTracking.js";
-import { EXCEL_ROWS } from "../../src/engine/excelGrid.js";
+import { EXCEL_ROWS } from "agentcalc/internal/excelGrid";
 import { calculatedWorkbook } from "../../src/core/workbookCells.js";
-import { NO_CUSTOM_FUNCTIONS } from "../../src/engine/customFunctions.js";
-import type { SheetAxisChange } from "../../src/engine/referenceShift.js";
+import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
+import type { SheetAxisChange } from "agentcalc/internal/referenceShift";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 
 const workbook = (): SpreadsheetSheet[] => [

@@ -3,8 +3,8 @@
 //   yarn bench [shape|all] [rows,rows,…] [calculate|reply|both]
 //   node --cpu-prof --import tsx/esm tests/bench/largeWorkbooks.ts lookups 1000 calculate
 
-import { calculateWorkbook } from "../../src/engine/index.ts";
-import type { SourceCell, SpreadsheetCell } from "../../src/engine/types.ts";
+import { calculateWorkbook } from "agentcalc/internal/index";
+import type { SourceCell, SpreadsheetCell } from "agentcalc/internal/types";
 import { executeSpreadsheet } from "../../src/core/plugin.ts";
 
 const DEFAULT_SIZES = "250,500,1000,2000";

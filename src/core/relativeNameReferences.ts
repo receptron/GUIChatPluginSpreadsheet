@@ -2,7 +2,7 @@
 // reads one from the cell that uses the name, while a name here reads every reference as written, so such a name
 // would answer differently. Pure; works on tokens, so text inside a string literal is never read.
 
-import { formulaTokens, isOther, type FormulaToken } from "../engine/formulaTokens";
+import { formulaTokens, isOther, type FormulaToken } from "agentcalc/internal/formulaTokens";
 
 const CELL = /^(\$?)[A-Za-z]{1,3}(\$?)\d+$/;
 const COLUMN = /^(\$?)[A-Za-z]{1,3}$/;

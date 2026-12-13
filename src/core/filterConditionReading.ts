@@ -2,7 +2,7 @@
 // under `and` or `or`, read into filterCondition.ts's form, or the reason it cannot be. A value may be written as a
 // number, kept as its text. Pure.
 
-import { isRecord } from "../engine/guards";
+import { isRecord } from "agentcalc/internal/guards";
 import { CONDITION_OPERATORS, type ConditionJoin, type ConditionOperator, type ConditionTest, type ViewCondition } from "./filterCondition";
 
 type Reading<T> = { value: T; problem: null } | { value: null; problem: string };

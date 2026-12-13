@@ -6,10 +6,10 @@ import assert from "node:assert/strict";
 import { shiftedConditionalFormats } from "../../src/core/conditionalFormatShift.ts";
 import { withAxisChange } from "../../src/core/axisEdit.ts";
 import { readArea } from "../../src/core/conditionalFormat.ts";
-import { withReferencesOffset, withReferencesShifted, type SheetAxisChange } from "../../src/engine/referenceShift.ts";
-import { indexToColumn } from "../../src/engine/parser.ts";
-import { isRecord } from "../../src/engine/guards.ts";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.ts";
+import { withReferencesOffset, withReferencesShifted, type SheetAxisChange } from "agentcalc/internal/referenceShift";
+import { indexToColumn } from "agentcalc/internal/parser";
+import { isRecord } from "agentcalc/internal/guards";
+import { pick, seededRandom, type Random } from "./seededRandom.ts";
 
 const HOME = { sheet: "Data", sheetNames: ["Data", "Sums"] };
 const OTHER = { sheet: "Sums", sheetNames: ["Data", "Sums"] };

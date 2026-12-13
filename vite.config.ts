@@ -21,11 +21,11 @@ export default defineConfig({
     rollupOptions: {
       // gui-chat-protocol must stay the host's copy: useRuntime/createUseT find the
       // runtime by injection Symbol, and a bundled copy has a different one.
-      // QuickJS stays a dependency the host resolves: bundled here, Vite swaps Node's `module` for a
-      // browser stub and the WebAssembly loader stops working under Node (readCalculatedRange).
+      // agentcalc stays a dependency the host resolves, so the engine entries and core share one
+      // function registry with any other user of agentcalc in the host.
       // hyparquet stays a dependency the host resolves too: only the Parquet import loads it, by dynamic import, so a
       // host's bundler puts it in a chunk of its own that no other path fetches.
-      external: ["vue", /^gui-chat-protocol(\/.*)?$/, "quickjs-emscripten-core", /^@jitl\/quickjs-/, "hyparquet"],
+      external: ["vue", /^gui-chat-protocol(\/.*)?$/, /^agentcalc(\/.*)?$/, "hyparquet"],
       output: {
         exports: "named",
         globals: {

@@ -1,4 +1,4 @@
-import type { SpreadsheetErrorCode } from "../engine/spreadsheet-errors";
+import type { SpreadsheetErrorCode } from "agentcalc/internal/spreadsheet-errors";
 
 export interface Messages {
   untitled: string;

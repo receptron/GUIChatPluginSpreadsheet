@@ -1,9 +1,9 @@
 // A column's outliers, by the rule OUTLIERS applies by default: beyond 1.5 interquartile ranges from
 // the quartiles, the quartiles as pandas' quantile finds them. Pure.
 
-import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
-import { percentileInclusive } from "../engine/functions/analysis-math";
-import { IQR_FENCE, LOWER_QUARTILE, UPPER_QUARTILE, outlierFlags } from "../engine/functions/outliers-math";
+import { isSpreadsheetErrorValue } from "agentcalc/internal/spreadsheet-errors";
+import { percentileInclusive } from "agentcalc/internal/functions/analysis-math";
+import { IQR_FENCE, LOWER_QUARTILE, UPPER_QUARTILE, outlierFlags } from "agentcalc/internal/functions/outliers-math";
 
 /** The positions in `values` of its outliers, as OUTLIERS flags them; none when there are no values or the spread overflows. */
 export function outlierIndices(values: readonly number[]): number[] {

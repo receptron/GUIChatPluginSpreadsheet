@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readConditionalFormats, type ConditionalFormat, type RuleStyle } from "../../src/core/conditionalFormat.js";
 import { cellsOf, conditionalLooks, extentOf, type RuleLook } from "../../src/core/conditionalLooks.js";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.js";
+import { pick, seededRandom, type Random } from "./seededRandom.js";
 
 const formatsOf = (raw: unknown[], rows = 10): ConditionalFormat[] => {
   const { formats, problems } = readConditionalFormats(raw, rows);

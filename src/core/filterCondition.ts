@@ -3,8 +3,8 @@
 // the other kind meets only `<>`. A blank cell or an empty text is equal to a criterion of spaces only (Excel's "non
 // blanks" is `<> " "`) and meets no ordering. A logical or an error meets only `<>`. Pure.
 
-import { compareText } from "../engine/textCollation";
-import { composedCharacterFold, hasWildcard, unescapedPattern, wildcardMatcher } from "../engine/textFold";
+import { compareText } from "agentcalc/internal/textCollation";
+import { composedCharacterFold, hasWildcard, unescapedPattern, wildcardMatcher } from "agentcalc/internal/textFold";
 
 export const CONDITION_OPERATORS = ["=", "<>", "<", "<=", ">", ">="] as const;
 

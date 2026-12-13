@@ -4,11 +4,11 @@
 // that value is kept as a constant formula with no reference: an error as `=#N/A`, as an opened .xlsx keeps
 // one, and text that would read as a number, date or formula as `="1,200"`. Pure.
 
-import { writtenEntry } from "../engine/writtenEntry";
-import { isSpreadsheetErrorValue } from "../engine/spreadsheet-errors";
-import type { CellValue } from "../engine/types";
-import type { SpillArea } from "../engine/spillAreas";
-import { isRecord } from "../engine/guards";
+import { writtenEntry } from "agentcalc/internal/writtenEntry";
+import { isSpreadsheetErrorValue } from "agentcalc/internal/spreadsheet-errors";
+import type { CellValue } from "agentcalc/internal/types";
+import type { SpillArea } from "agentcalc/internal/spillAreas";
+import { isRecord } from "agentcalc/internal/guards";
 import { areaName } from "./explainText";
 import type { CellBlock } from "./cellBlocks";
 import type { SpreadsheetCellValue, StorableCell } from "./types";

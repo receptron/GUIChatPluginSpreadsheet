@@ -6,7 +6,7 @@ import { NO_FILTER, columnValues, hiddenRowsOf, withColumnFilter, type FilterSta
 import { toggledValue } from "../../src/vue/filterChoices.js";
 import { displayTexts } from "../../src/vue/copyRange.js";
 import { filtersOfState, stateOfView, viewOfState } from "../../src/vue/filterViewState.js";
-import { pick, seededRandom, type Random } from "../engine/seededRandom.ts";
+import { pick, seededRandom, type Random } from "../core/seededRandom.ts";
 
 const CELLS: readonly unknown[] = ["West", "East", "west", "", null, 1, 2.5, 1000, true, false, "1"];
 const DIRECTIONS: readonly ViewSortDirection[] = ["ascending", "descending"];
