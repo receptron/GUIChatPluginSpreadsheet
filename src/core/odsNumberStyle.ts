@@ -20,7 +20,7 @@ type Token = { kind: "literal"; text: string } | { kind: "code"; text: string };
 // A quoted literal, an escaped character, AM/PM, a run of one date letter, a run of digits and separators, an exponent, any other character.
 const TOKEN = /"[^"]*"|\\[\s\S]|AM\/PM|y+|m+|d+|h+|s+|[0#,.]+|E\+0+|[\s\S]/giy;
 // Characters Excel shows as they are, unquoted.
-const PLAIN_LITERALS = new Set([..."$-+():^'{}<>=!&~ /"]);
+const PLAIN_LITERALS = new Set("$-+():^'{}<>=!&~ /");
 const NUMBER = /^(0+|#,##0)(?:\.(0+))?$/;
 const SCIENTIFIC_MANTISSA = /^0\.(0+)$/;
 

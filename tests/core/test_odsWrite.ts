@@ -57,7 +57,7 @@ describe("storedZip", () => {
 
   it("writes an empty archive as its end record alone", () => {
     const END_RECORD = [0x50, 0x4b, 0x05, 0x06];
-    assert.deepEqual([...storedZip([]).slice(0, END_RECORD.length)], END_RECORD);
+    assert.deepEqual(Array.from(storedZip([]).slice(0, END_RECORD.length)), END_RECORD);
     assert.equal(storedZip([]).length, 22);
   });
 });

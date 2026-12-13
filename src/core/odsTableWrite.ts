@@ -97,7 +97,7 @@ function columnsXml(source: TableSource, columns: number, styles: StyleNames): s
 }
 
 /** The attributes spanning a merged block or an array formula's matrix from the cell at `key`. */
-function spans(source: TableSource, placement: Placement, key: string, asArray: boolean): string {
+function spanAttributes(source: TableSource, placement: Placement, key: string, asArray: boolean): string {
   const merge = placement.mergeAnchors.get(key);
   const array = source.arrays.get(key) ?? (asArray ? { top: 0, left: 0, bottom: 0, right: 0 } : undefined);
   const merged =
@@ -125,10 +125,10 @@ export interface PlacedNotes extends CellNotes {
 function cellXml(source: TableSource, placement: Placement, key: string, styles: StyleNames): { xml: string; notes: CellNotes | null } {
   const name = placement.merged.has(key) ? "table:covered-table-cell" : "table:table-cell";
   const cell = source.cells.get(key);
-  if (cell === undefined) return { xml: `<${name}${spans(source, placement, key, false)}/>`, notes: null };
+  if (cell === undefined) return { xml: `<${name}${spanAttributes(source, placement, key, false)}/>`, notes: null };
   const written = odsCell(cell, source.name, placement.inArrays.has(key));
   const style = written.format === null ? "" : ` table:style-name="${styles.cellStyle(written.format)}"`;
-  const element = `<${name}${style} ${written.attributes}${spans(source, placement, key, written.asArray && !placement.inArrays.has(key))}`;
+  const element = `<${name}${style} ${written.attributes}${spanAttributes(source, placement, key, written.asArray && !placement.inArrays.has(key))}`;
   return { xml: written.content === "" ? `${element}/>` : `${element}>${written.content}</${name}>`, notes: written.notes };
 }
 

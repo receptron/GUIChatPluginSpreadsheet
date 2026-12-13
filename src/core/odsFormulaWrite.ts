@@ -82,7 +82,7 @@ const odsDialect = (sheetName: string): FormulaDialect => ({
 const treeOf = (stored: string): FormulaNode | null => parseExcelFormula(stored, "stored");
 
 /** `tree` in OpenFormula without its `of:=`, or null when a part of it cannot be said. */
-function printed(tree: FormulaNode, sheetName: string): string | null {
+function printedFormula(tree: FormulaNode, sheetName: string): string | null {
   try {
     return printFormula(tree, odsDialect(sheetName));
   } catch (error) {
@@ -113,7 +113,7 @@ const calledName = (node: FormulaNode): string[] => (node.kind === "call" ? [nod
 /** A cell's formula as an .ods file holds it; null when it cannot be written. */
 export function odsCellFormula(stored: string, sheetName: string): OdsCellFormula | null {
   const tree = treeOf(stored);
-  const body = tree === null ? null : printed(tree, sheetName);
+  const body = tree === null ? null : printedFormula(tree, sheetName);
   if (tree === null || body === null) return null;
   const calls = nodesOf(tree).flatMap((node) => calledName(node));
   return { formula: `of:=${body}`, lacking: calls.filter((name) => !isLibreOfficeFunction(odsFunctionName(name))), intersects: intersects(body) };
@@ -126,6 +126,6 @@ export function odsNameDefinition(stored: string, sheetName: string): { range: s
   if (tree.kind === "cell" && tree.sheet !== undefined && tree.sheet.last === undefined) return { range: `${odsSheetName(tree.sheet.first)}${address(tree)}` };
   const ends = tree.kind === "binary" && tree.operator === ":" ? joins(tree.left, tree.right) : null;
   if (ends !== null && ends[0].sheet !== undefined && ends[0].sheet.last === undefined) return { range: rangeText(...ends) };
-  const expression = printed(tree, sheetName);
+  const expression = printedFormula(tree, sheetName);
   return expression === null ? null : { expression };
 }
