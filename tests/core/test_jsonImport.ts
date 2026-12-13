@@ -11,6 +11,7 @@ import { calculatedValues } from "../../src/core/shownTexts.js";
 import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import type { SpreadsheetArgs, SpreadsheetSheet } from "../../src/core/types.js";
 import { hostContext, memoryFiles } from "./memoryFiles.js";
+import { thrownMessage } from "./thrownMessage.js";
 
 const EVENTS = '{"id":1,"user":{"name":"a","city":"X"},"tags":["p","q"]}\n{"id":2,"user":{"name":"b"}}\n';
 
@@ -18,15 +19,6 @@ const created = async (files: ReturnType<typeof memoryFiles>, sheets: Spreadshee
   const result = await pluginCore.execute(hostContext(files), { title: "Events", sheets });
   const saved = [...files.store.entries()].find(([key]) => key.startsWith("spreadsheets/"))?.[1] ?? "[]";
   return { message: result.message ?? "", sheets: JSON.parse(saved) };
-};
-
-const failure = async (run: () => Promise<unknown>): Promise<string> => {
-  try {
-    await run();
-  } catch (error) {
-    return error instanceof Error ? error.message : String(error);
-  }
-  return "";
 };
 
 describe("a sheet loaded from JSON Lines", () => {
@@ -53,7 +45,7 @@ describe("a sheet loaded from JSON Lines", () => {
   });
   it("names the line that is not JSON, and the sheet", async () => {
     const files = memoryFiles({ "data/bad.jsonl": '{"id":1}\nnot json\n' });
-    const problem = await failure(() => created(files, [{ name: "Bad", json: { file: "artifacts/data/bad.jsonl" } }]));
+    const problem = await thrownMessage(() => created(files, [{ name: "Bad", json: { file: "artifacts/data/bad.jsonl" } }]));
     assert.match(problem, /^Sheet "Bad": Line 2 is not valid JSON \(/);
   });
 });
@@ -95,7 +87,7 @@ describe("a sheet loaded from JSON", () => {
 });
 
 const refused = async (json: unknown, extra: Record<string, unknown> = {}, files = memoryFiles()): Promise<string> =>
-  failure(() => sheetsFromJson([{ name: "S", json, ...extra }], files));
+  thrownMessage(() => sheetsFromJson([{ name: "S", json, ...extra }], files));
 
 describe("a json sheet refused", () => {
   it("with data or csv beside it, or not an object", async () => {
@@ -119,7 +111,7 @@ describe("a json sheet refused", () => {
     assert.match(await refused({ file: "artifacts/../a.json" }), /must be a \.json, \.jsonl or \.ndjson file under artifacts\//);
     assert.match(await refused({ file: "artifacts/a.csv" }), /must be a \.json, \.jsonl or \.ndjson file/);
     assert.match(await refused({ file: "artifacts/none.json" }), /json.file "artifacts\/none.json" does not exist/);
-    assert.match(await failure(() => sheetsFromJson([{ name: "S", json: { file: "artifacts/a.json" } }], null)), /does not provide files.artifacts/);
+    assert.match(await thrownMessage(() => sheetsFromJson([{ name: "S", json: { file: "artifacts/a.json" } }], null)), /does not provide files.artifacts/);
   });
   it("with records that are not objects", async () => {
     assert.match(await refused({ text: "[1]" }), /^Sheet "S": record 1 is a number; each record must be an object \(or null\)$/);
