@@ -9,9 +9,12 @@ import type { CellArea } from "./errorOrigins";
 import { areaName } from "./explainText";
 import { readMerges } from "./mergedCells";
 import { rangeWithinData, sortKeysProblem, sortObstacle, sortedNotes, sortedOrder, type SortKey, type SortObstacles } from "./sortEdit";
-import type { SpreadsheetSheet } from "./types";
+import type { SpreadsheetSheet, StorableCell } from "./types";
 import type { Workbook } from "./workbookCells";
 import { isBlankStored } from "./blankStored";
+import { readCellStyle, type CellStyle } from "./cellStyle";
+import { colourHex } from "./styleColour";
+import { isRecord } from "../engine/guards";
 
 /** A sort that can run: the rows it covers and the row that lands at each of them. */
 export interface SortPlanned {
@@ -46,6 +49,9 @@ export function movableRows(workbook: Workbook, index: number, sheet: Spreadshee
   return sortObstacle(within, obstaclesOf(workbook, index, sheet)) ?? within;
 }
 
+/** The style a cell stores itself, not one a conditional format draws. */
+const ownStyle = (cell: StorableCell | undefined): CellStyle | null => (isRecord(cell) ? readCellStyle(cell["s"]).style : null);
+
 /** The sort of `area` on sheet `index` by `keys`, or why it cannot run. */
 export function sortPlan(workbook: Workbook, index: number, area: CellBlock, keys: readonly SortKey[]): SortPlanned | string {
   const sheet = workbook.sheets[index];
@@ -58,6 +64,7 @@ export function sortPlan(workbook: Workbook, index: number, area: CellBlock, key
   const reading = {
     valueAt: (row: number, col: number): unknown => workbook.calculated[index]?.[row]?.[col],
     blankAt: (row: number, col: number): boolean => isBlankStored(sheet.data[row]?.[col]),
+    styleAt: (row: number, col: number): CellStyle | null => ownStyle(sheet.data[row]?.[col]),
   };
   return { area: within, order: sortedOrder(within, keys, reading) };
 }
@@ -67,6 +74,14 @@ export function sortedNotesOn(sheet: SpreadsheetSheet, plan: SortPlanned): void 
   if (sheet.notes !== undefined) sheet.notes = sortedNotes(sheet.notes, plan.area, plan.order);
 }
 
+/** One level as the changes name it: `C descending`, `C in a custom order`, `C with fill #ffff00 on top`. */
+function levelPhrase({ column, descending, rank }: SortKey): string {
+  const letters = indexToColumn(column);
+  if (rank === undefined) return `${letters}${descending ? " descending" : ""}`;
+  if ("order" in rank) return `${letters} in a custom order${descending ? ", reversed" : ""}`;
+  const [part, colour] = "fill" in rank ? ["fill", rank.fill] : ["text colour", rank.color];
+  return `${letters} with ${part} ${colourHex(colour)} ${descending ? "at the bottom" : "on top"}`;
+}
+
 /** The phrase naming a sort among the changes: `sorted Data!A2:F9 by C descending, then A`. */
-export const sortChange = (area: CellArea, keys: readonly SortKey[]): string =>
-  `sorted ${areaName(area, "")} by ${keys.map(({ column, descending }) => `${indexToColumn(column)}${descending ? " descending" : ""}`).join(", then ")}`;
+export const sortChange = (area: CellArea, keys: readonly SortKey[]): string => `sorted ${areaName(area, "")} by ${keys.map(levelPhrase).join(", then ")}`;
