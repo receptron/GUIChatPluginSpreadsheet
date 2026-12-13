@@ -17,4 +17,5 @@ export const SHEET_OBJECT_FIELDS = [
   "pivots",
 ] as const;
 
+/** A sheet field a `setSheet` edit may give: `conditionalFormats`, `filterViews`, `activeFilterView`, `slicers`, `notes`, `validations`, `columns`, `rows`, `freeze`, `hidden`, `protection`, `merges`, `names`, `tables` or `pivots`. */
 export type SheetObjectField = (typeof SHEET_OBJECT_FIELDS)[number];

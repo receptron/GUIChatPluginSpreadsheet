@@ -13,8 +13,10 @@ import { EXPORT_SCHEMA } from "./exportSchema";
 import { SHEET_SCHEMA } from "./sheetSchema";
 import { EDIT_SCHEMA } from "./editSchema";
 
+/** The tool's name, as a model calls it. */
 export const TOOL_NAME = "presentSpreadsheet";
 
+/** The tool's definition: its name, its description and the JSON schema of its arguments, as a model is given them. */
 export const TOOL_DEFINITION: ToolDefinition = {
   type: "function",
   name: TOOL_NAME,
@@ -348,4 +350,5 @@ const SYSTEM_PROMPT_SENTENCES = [
   `When a sheet runs one test per column or segment, adjust the p-values for the number of tests with PADJUST(p_values, [method]) ("holm" by default, "bonferroni", or "bh" for the false discovery rate), e.g. =PADJUST({0.01;0.04;0.03}, "bh") <= 0.05 over the p-values, rather than comparing each raw p-value with 0.05.`,
 ];
 
+/** Guidance for the model on using the tool, added to the host's system prompt. */
 export const SYSTEM_PROMPT = SYSTEM_PROMPT_SENTENCES.join(" ");

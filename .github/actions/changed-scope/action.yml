@@ -9,6 +9,9 @@ outputs:
   code:
     description: "true when something outside docs/, plans/ and *.md changed"
     value: ${{ steps.decide.outputs.code }}
+  docs:
+    description: "true when anything outside plans/ changed: README.md, the API reference's index page, links docs/ files"
+    value: ${{ steps.decide.outputs.docs }}
 
 runs:
   using: composite
@@ -25,18 +28,27 @@ runs:
         set -uo pipefail
         if [ "$EVENT_NAME" != "pull_request" ]; then
           echo "code=true" >> "$GITHUB_OUTPUT"
+          echo "docs=true" >> "$GITHUB_OUTPUT"
           echo "$EVENT_NAME is not a pull request: nothing to narrow against."
           exit 0
         fi
-        if ! changed="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")"; then
+        if ! changed="$(git diff --name-only --no-renames "$BASE_SHA" "$HEAD_SHA")"; then
           echo "code=true" >> "$GITHUB_OUTPUT"
+          echo "docs=true" >> "$GITHUB_OUTPUT"
           echo "Could not diff $BASE_SHA..$HEAD_SHA: running everything."
           exit 0
         fi
         printf '%s\n' "$changed"
-        if printf '%s\n' "$changed" | grep -qvE '^(docs/|plans/)|\.md$'; then
+        # A here-string, not a pipe: grep -q stops reading at its first match, and under pipefail the writer's SIGPIPE would read as no match.
+        if grep -qvE '^(docs/|plans/)|\.md$' <<< "$changed"; then
           echo "code=true" >> "$GITHUB_OUTPUT"
+          echo "docs=true" >> "$GITHUB_OUTPUT"
         else
           echo "code=false" >> "$GITHUB_OUTPUT"
           echo "Only docs, plans and markdown changed."
+          if grep -qvE '^plans/' <<< "$changed"; then
+            echo "docs=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "docs=false" >> "$GITHUB_OUTPUT"
+          fi
         fi
