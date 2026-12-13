@@ -5,7 +5,7 @@
   "tsconfig": "tsconfig.docs.json",
   "out": "api-docs",
   "readme": "README.md",
-  "excludePrivate": true,
+  "excludePrivate": false,
   "excludeInternal": false,
   "treatWarningsAsErrors": true,
   "intentionallyNotExported": ["SHEET_OBJECT_FIELDS"],

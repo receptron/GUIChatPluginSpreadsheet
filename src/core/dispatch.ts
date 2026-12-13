@@ -91,7 +91,7 @@ async function saveSheets(
  * Loads or saves a workbook file under `artifacts/spreadsheets/`, for a host that mounts its own route for the View's calls.
  * A save given a `baseVersion` is refused, the file left as it is, when the file exists and has changed since.
  *
- * @param artifacts - The host's file access to the workspace.
+ * @param artifacts - The host's file access, rooted at the workspace's `artifacts/` directory.
  * @param args - The call: load or save, and the file's path.
  * @returns The version, with the workbook for a load, its path for a save, and for a refused save the file's current workbook with `conflict` set.
  * @throws When the path is not a .json file under `artifacts/spreadsheets/`.

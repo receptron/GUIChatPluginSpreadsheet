@@ -504,7 +504,7 @@ export type SpreadsheetEdit =
       /** The column letters compared, such as `["A", "C"]`. */
       columns?: string[];
     }
-  /** Splits one column's text into the columns to its right, as Text to Columns does. */
+  /** Splits one column's text cells at a delimiter, writing the parts from that column rightwards, as Text to Columns does. */
   | {
       /** The edit's kind. */
       op: "splitColumn";
@@ -548,7 +548,7 @@ export type SpreadsheetDispatchArgs =
       path: string;
       /** The workbook to write. */
       sheets: SpreadsheetSheet[];
-      /** The version the View last read, checked before the save. */
+      /** The version the View's workbook is based on, checked before the save. */
       baseVersion?: string;
     };
 
@@ -558,7 +558,7 @@ export type SpreadsheetDispatchArgs =
 export interface SpreadsheetFileData {
   /** The workbook, or the path it is saved at. */
   sheets: SpreadsheetSheet[] | string;
-  /** The file's content version, as the answer leaves it. */
+  /** The version of the content this answer read or wrote. */
   version: string;
   /** Set when a save was refused because the file had changed. */
   conflict?: true;
