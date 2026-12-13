@@ -160,15 +160,16 @@ function withBlockWritten(data: readonly (readonly StorableCell[])[], block: Cel
   });
 }
 
+const withData = (sheet: SpreadsheetSheet, data: StorableCell[][]): SpreadsheetSheet => ({ ...sheet, data });
+
 /** The workbook's cells moved: the source emptied, then the block written at the destination. */
 function withCellsMoved(sheets: readonly SpreadsheetSheet[], plan: CellMovePlan, block: readonly (readonly StorableCell[])[]): SpreadsheetSheet[] {
   const destination = destinationOf(plan);
-  const emptied = sheets.map((sheet, index) => (index === plan.from ? { ...sheet, data: withBlockWritten(sheet.data, plan.area, () => null) } : sheet));
-  return emptied.map((sheet, index) =>
-    index === plan.to
-      ? { ...sheet, data: withBlockWritten(sheet.data, destination, (row, col) => block[row - destination.top]?.[col - destination.left] ?? null) }
-      : sheet,
-  );
+  const emptiedData = (sheet: SpreadsheetSheet): StorableCell[][] => withBlockWritten(sheet.data, plan.area, () => null);
+  const movedData = (sheet: SpreadsheetSheet): StorableCell[][] =>
+    withBlockWritten(sheet.data, destination, (row, col) => block[row - destination.top]?.[col - destination.left] ?? null);
+  const emptied = sheets.map((sheet, index) => (index === plan.from ? withData(sheet, emptiedData(sheet)) : sheet));
+  return emptied.map((sheet, index) => (index === plan.to ? withData(sheet, movedData(sheet)) : sheet));
 }
 
 const noteText = (cell: { row: number; col: number }): string => `${indexToColumn(cell.col)}${cell.row + 1}`;

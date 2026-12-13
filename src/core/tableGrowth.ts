@@ -134,6 +134,8 @@ function grownRange(spec: TableSpec, table: Table, lastRow: number): string {
 
 const isNamed = (spec: unknown, name: string): spec is TableSpec => isTableSpec(spec) && spec.name.toUpperCase() === name.toUpperCase();
 
+const withRange = (spec: TableSpec, range: string): TableSpec => ({ ...spec, range });
+
 /** Whether rows appended from sheet row `row` join `table`: right below it, from its first column, with no totals row below. */
 const joinsTable = (table: Table, row: number, firstCol: number): boolean =>
   table.totalsRow === null && lastRowOf(table) + 1 === row && table.firstCol === firstCol;
@@ -145,7 +147,7 @@ export function appendGrowth(sheets: readonly SpreadsheetSheet[], index: number,
   const { all, own } = sheetTables(sheets, index);
   const joined = own.find((table) => joinsTable(table, row, 0));
   if (sheet === undefined || joined === undefined || height <= 0) return NO_GROWTH;
-  const tables = (sheet.tables ?? []).map((spec) => (isNamed(spec, joined.name) ? { ...spec, range: grownRange(spec, joined, row + height - 1) } : spec));
+  const tables = (sheet.tables ?? []).map((spec) => (isNamed(spec, joined.name) ? withRange(spec, grownRange(spec, joined, row + height - 1)) : spec));
   const range = tables.find((spec) => isNamed(spec, joined.name))?.range ?? "";
   const { fills, changes } = tableFills(sheet, calculatedColumns(sheet, all, joined, []), rowsBetween(row, row + height - 1), joined.name);
   return { tables, fills, changes: [`table ${joined.name} grew to ${range}`, ...changes] };

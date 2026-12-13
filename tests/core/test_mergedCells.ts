@@ -14,7 +14,9 @@ import {
   withMergesApplied,
   withMergesShifted,
   withWorkbookMerges,
+  blockText,
   type MergeBlock,
+  type ReadMerges,
 } from "../../src/core/mergedCells.ts";
 import { withAxisChange } from "../../src/core/axisEdit.ts";
 import type { SheetAxisChange } from "../../src/engine/referenceShift.ts";
@@ -62,6 +64,32 @@ describe("readMerges", () => {
     assert.equal(isCovered(blocks, 3, 1), false);
     assert.equal(spansRows(blocks), true);
     assert.equal(spansRows(readMerges(["A1:D1"]).blocks), false);
+  });
+
+  const LIST_SEED = Number(process.env["MERGES_SEED"] ?? Math.floor(Math.random() * 1_000_000));
+  const LISTS = 1500;
+  const LONGEST_LIST = 9;
+  const listRandom = seededRandom(LIST_SEED);
+  const column = (): string => pick(listRandom, ["A", "B", "C", "D", "E"]);
+  const row = (): number => 1 + Math.floor(listRandom() * 5);
+  const entry = (): unknown =>
+    pick(listRandom, [() => `${column()}${row()}:${column()}${row()}`, () => "A1", () => "A1:A1048577", () => 7, () => null, () => ({})])();
+  const overlap = (a: MergeBlock, b: MergeBlock): boolean => a.top <= b.bottom && b.top <= a.bottom && a.left <= b.right && b.left <= a.right;
+
+  it(`reads a list as each entry alone, kept in order unless it overlaps a block kept before it (MERGES_SEED=${LIST_SEED})`, () => {
+    Array.from({ length: LISTS }).forEach(() => {
+      const list: unknown[] = Array.from({ length: Math.floor(listRandom() * LONGEST_LIST) }, entry);
+      const expected: ReadMerges = { blocks: [], problems: [] };
+      list.forEach((written) => {
+        const alone = readMerges([written]);
+        const [block] = alone.blocks;
+        const earlier = block === undefined ? undefined : expected.blocks.find((kept) => overlap(kept, block));
+        if (block === undefined) expected.problems.push(...alone.problems);
+        else if (earlier === undefined) expected.blocks.push(block);
+        else expected.problems.push(`${JSON.stringify(written)} overlaps ${blockText(earlier)}`);
+      });
+      assert.deepEqual(readMerges(list), expected, `MERGES_SEED=${LIST_SEED} ${JSON.stringify(list)}`);
+    });
   });
 });
 
