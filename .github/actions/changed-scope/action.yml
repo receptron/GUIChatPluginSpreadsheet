@@ -10,7 +10,7 @@ outputs:
     description: "true when something outside docs/, plans/ and *.md changed"
     value: ${{ steps.decide.outputs.code }}
   docs:
-    description: "true when code is, or when README.md, the API reference's index page, changed"
+    description: "true when anything outside plans/ changed: README.md, the API reference's index page, links docs/ files"
     value: ${{ steps.decide.outputs.docs }}
 
 runs:
@@ -45,7 +45,7 @@ runs:
         else
           echo "code=false" >> "$GITHUB_OUTPUT"
           echo "Only docs, plans and markdown changed."
-          if printf '%s\n' "$changed" | grep -qx 'README.md'; then
+          if printf '%s\n' "$changed" | grep -qvE '^plans/'; then
             echo "docs=true" >> "$GITHUB_OUTPUT"
           else
             echo "docs=false" >> "$GITHUB_OUTPUT"

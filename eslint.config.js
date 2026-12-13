@@ -84,14 +84,18 @@ export default [
     },
   },
   {
-    // TypeDoc reads every .vue file through one shim, so two components re-exported straight from .vue files
-    // become one symbol and the second's missing comment goes unnoticed; a const alias is a symbol of its own.
+    // TypeDoc reads every .vue file through one shim, so two components exported by name, from a .vue file or from
+    // a local list, become one symbol and the second's missing comment goes unnoticed; a const is a symbol of its own.
     files: ["src/vue/index.ts"],
     rules: {
       "no-restricted-syntax": [
         "error",
         { selector: "ExportNamedDeclaration[source.value=/\\.vue$/]", message: "Import the component and export a documented const alias of it." },
         { selector: "ExportAllDeclaration[source.value=/\\.vue$/]", message: "Import the component and export a documented const alias of it." },
+        {
+          selector: "ExportNamedDeclaration[source=null][declaration=null]",
+          message: "Export a documented const declaration rather than a local export list.",
+        },
       ],
     },
   },

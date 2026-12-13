@@ -16,9 +16,9 @@ import SpreadsheetView from "./View.vue";
 import SpreadsheetPreview from "./Preview.vue";
 
 /** The card a result is shown in: the workbook's sheets, editable, with its downloads. Its prop is `selectedResult`. */
-const View = SpreadsheetView;
+export const View = SpreadsheetView;
 /** The small preview of a result in the list of results: its title, and the sheet count of an inline workbook with more than one sheet. Its prop is `result`. */
-const Preview = SpreadsheetPreview;
+export const Preview = SpreadsheetPreview;
 
 // ============================================================================
 // Vue Plugin (with components)
@@ -52,9 +52,6 @@ export { executeSpreadsheetDispatch, isSpreadsheetDispatchArgs } from "../core/d
 export { isSpreadsheetArtifactPath } from "../core/paths";
 
 export { samples } from "../core/samples";
-
-// Export components for direct use
-export { View, Preview };
 
 /** `{ plugin }`, the default export MulmoChat loads. */
 export default { plugin };
