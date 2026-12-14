@@ -124,6 +124,24 @@ describe("runStyleOver", () => {
     assert.deepEqual(overlays, [{}, { color: "black" }, { bold: false }, { color: "black" }], "a long zero tint is read once and the same under each format");
   });
 
+  it("compares a run's font with each default font for itself, the same as fresh fonts, long parts included", () => {
+    const long = "9".repeat(LONG_TINT_DIGITS);
+    const markups = [
+      `<b/><sz val="11"/><rFont val="F${long}"/><color theme="1" tint="0.${long}"/>`,
+      '<sz val="11"/><rFont val="Calibri"/><color theme="1"/>',
+      `<i/><color theme="1" tint="0.${long}"/>`,
+    ];
+    const plains = [`<sz val="11"/><name val="F${long}"/><color theme="1" tint="0.${long}"/>`, '<sz val="11"/><name val="Calibri"/><color theme="1"/>'];
+    const cells: (CellStyle | null)[] = [null, { color: "red" }, { font: "Georgia" }, { size: 11 }];
+    const runs = markups.map((markup) => fontOf(markup));
+    const defaults = plains.map((markup) => fontOf(markup));
+    const pairs = cells.flatMap((cell) => markups.flatMap((_, run) => plains.map((__, plain) => ({ cell, run, plain }))));
+    pairs.concat(pairs).forEach(({ cell, run, plain }) => {
+      const fresh = runStyleOver(fontOf(markups[run] ?? ""), cell, fontOf(plains[plain] ?? ""));
+      assert.deepEqual(runStyleOver(runs[run] ?? fontOf(""), cell, defaults[plain]), fresh, `run ${run} over default ${plain}`);
+    });
+  });
+
   it("writes a zero tint as none, and leaves any other colour as it is", () => {
     assert.equal(untinted("1||0"), "1||");
     assert.equal(untinted("1||0.000"), "1||");

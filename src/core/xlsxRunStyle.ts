@@ -32,7 +32,7 @@ function underlinePart(run: CellStyle, cell: CellStyle): RunStyle {
 function colourNotHeld(run: Font, cell: CellStyle, plain: Font | undefined): boolean {
   const colour = untintedOf(run);
   if (colour === "") return false;
-  if (colour !== (plain === undefined ? "" : untintedOf(plain))) return true;
+  if (!likeDefault(run, plain).colour) return true;
   return cell.color !== undefined && colour !== DARK_TEXT;
 }
 
@@ -52,6 +52,30 @@ function untintedOf(font: Font): string {
   return fresh;
 }
 
+/** Which of a run font's colour, face and size are the default font's. */
+interface LikeDefault {
+  colour: boolean;
+  name: boolean;
+  size: boolean;
+}
+
+/** likeDefault's answers by run font and default font: a font's parts are as long as its markup, so each pair is
+ *  compared once however many formats the run is laid over. */
+const likeDefaults = new WeakMap<Font, WeakMap<Font, LikeDefault>>();
+const NO_DEFAULT_FONT: Font = { style: {}, more: false, face: {}, kept: {}, otherColour: "" };
+
+/** Which of a run font's colour (untinted), face and size are the default font's; none for a workbook without one. */
+function likeDefault(run: Font, plain: Font | undefined): LikeDefault {
+  const against = plain ?? NO_DEFAULT_FONT;
+  const byDefault = likeDefaults.get(run) ?? new WeakMap<Font, LikeDefault>();
+  likeDefaults.set(run, byDefault);
+  const known = byDefault.get(against);
+  if (known !== undefined) return known;
+  const fresh = { colour: untintedOf(run) === untintedOf(against), name: run.face.name === against.face.name, size: run.face.size === against.face.size };
+  byDefault.set(against, fresh);
+  return fresh;
+}
+
 /** The run's RGB colour where it differs from the cell's; a theme or indexed one is not held, so the run keeps the cell's. */
 function colourPart(run: Font, cell: CellStyle, plain: Font | undefined): { style: RunStyle; lost: StyleLoss[] } {
   if (colourNotHeld(run, cell, plain)) return { style: {}, lost: ["colour"] };
@@ -65,10 +89,17 @@ function facePart(run: Font, cell: CellStyle, plain: Font | undefined, part: "fo
   const key = part === "font" ? "name" : "size";
   const source = run.face[key] === undefined ? plain : run;
   const written = source?.face[key];
-  const cellValue = cell[part] === undefined ? plain?.face[key] : String(cell[part]).toLowerCase();
-  if (written === undefined || written === cellValue) return { style: {}, lost: [] };
+  if (written === undefined || sameAsCell(run, cell, plain, part)) return { style: {}, lost: [] };
   const kept = source?.kept[part];
   return kept === undefined ? { style: {}, lost: FONT_LOST } : { style: { [part]: kept }, lost: [] };
+}
+
+/** Whether the run's face or size (the default font's where it gives none) is the cell's, which is the default font's
+ *  where the cell gives none. */
+function sameAsCell(run: Font, cell: CellStyle, plain: Font | undefined, part: "font" | "size"): boolean {
+  const key = part === "font" ? "name" : "size";
+  if (cell[part] === undefined) return run.face[key] === undefined || likeDefault(run, plain)[key];
+  return (run.face[key] ?? plain?.face[key]) === String(cell[part]).toLowerCase();
 }
 
 /** A run's font (`fontOf` its `<rPr>`) as the parts it sets over its cell's `style`, and what it sets that is not kept. */
