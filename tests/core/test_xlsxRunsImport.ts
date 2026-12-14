@@ -256,6 +256,15 @@ describe("sheetRuns, runsOver and withRuns", () => {
     assert.deepEqual(runsOver([superscript, { font: null, text: "b" }], null, PLAIN).lost, ["font"]);
   });
 
+  it("reads a shared string in a format once for the whole workbook, however many sheets name it", () => {
+    const sheetMarkup = (format: string) => `<sheetData><row r="1"><c r="A1" s="${format}" t="s"><v>1</v></c></row></sheetData>`;
+    const [first, second, third] = ["1", "01", "0"].map((format) => sheetRuns(sheetMarkup(format), shared, formats, PLAIN).cells[0]?.runs);
+    assert.equal(first, second, "two sheets in one format share one read");
+    assert.notEqual(first, third, "another format is read for itself");
+    const otherPlain = fontOf('<sz val="14"/><name val="Arial"/>');
+    assert.notEqual(sheetRuns(sheetMarkup("1"), shared, formats, otherPlain).cells[0]?.runs, first, "another default font is another workbook");
+  });
+
   it("reads a CRLF as LF, as SheetJS reads the cell's text, within a run and across two", () => {
     const markup =
       '<sheetData><row r="1"><c r="A1" t="inlineStr"><is><r><rPr><b/></rPr><t>a\r\nb\r</t></r><r><t>\nc</t></r></is></c><c r="B1" t="inlineStr"><is><r><t>a</t></r><r><rPr><b/></rPr><t>_x000D_</t></r><r><t>\nd</t></r></is></c></row></sheetData>';

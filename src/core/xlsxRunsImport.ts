@@ -82,6 +82,16 @@ interface KeptRun {
 /** Written runs with each CRLF of their joined text read as LF, and the runs left without text by that dropped. */
 const keptRuns = (written: readonly WrittenRun[]): KeptRun[] => withLineFeeds(written.map((run) => ({ t: run.text, run })));
 
+/** keptRuns by written runs: a shared string's runs are one array for every cell and sheet that names it. */
+const keptByWritten = new WeakMap<readonly WrittenRun[], KeptRun[]>();
+function keptOnce(written: readonly WrittenRun[]): KeptRun[] {
+  const known = keptByWritten.get(written);
+  if (known !== undefined) return known;
+  const fresh = keptRuns(written);
+  keptByWritten.set(written, fresh);
+  return fresh;
+}
+
 /** Written runs as runs here, each font read over the cell's style and line ends read as SheetJS reads them, with what
  *  the fonts set that is not kept. */
 export function runsOver(
@@ -135,7 +145,7 @@ function admittedRuns(
   row: number,
   { col, format, attributes, content }: WrittenCell,
   shared: readonly (WrittenRun[] | null)[],
-  readRuns: ReturnType<typeof readOnce>,
+  readRuns: ReadRuns,
   admission: RunAdmission,
 ): ReturnType<typeof runsOver> | null {
   const source = runsSource(attributes, content, shared);
@@ -182,18 +192,34 @@ export function fontReadOnce(run: WrittenRun, font: string): Font {
   return fresh;
 }
 
-/** runsOver for written runs in a cell format, read once for each shared string and format however many cells name
- *  them: line ends once per string, fonts once per format, a format by its number however it is spelled. */
-function readOnce(formats: readonly ImportedFormat[], plain: Font | undefined): (runs: readonly WrittenRun[], format: string) => ReturnType<typeof runsOver> {
-  const read = new Map<readonly WrittenRun[], { kept: KeptRun[]; byFormat: Map<number, ReturnType<typeof runsOver>> }>();
+type ReadRuns = (runs: readonly WrittenRun[], format: string) => ReturnType<typeof runsOver>;
+
+/** readOnce's readers by a workbook's formats and default font, so every sheet of the workbook shares one. */
+const readers = new WeakMap<readonly ImportedFormat[], Map<Font | undefined, ReadRuns>>();
+
+/** runsOver for written runs in a cell format, read once for each shared string and format however many cells and
+ *  sheets name them: line ends once per string, fonts once per format, a format by its number however it is spelled. */
+function readOnce(formats: readonly ImportedFormat[], plain: Font | undefined): ReadRuns {
+  const byPlain = readers.get(formats) ?? new Map<Font | undefined, ReadRuns>();
+  readers.set(formats, byPlain);
+  const known = byPlain.get(plain);
+  if (known !== undefined) return known;
+  const fresh = formatsReader(formats, plain);
+  byPlain.set(plain, fresh);
+  return fresh;
+}
+
+/** A reader of written runs in each of `formats`, each string and format read once. */
+function formatsReader(formats: readonly ImportedFormat[], plain: Font | undefined): ReadRuns {
+  const read = new Map<readonly WrittenRun[], Map<number, ReturnType<typeof runsOver>>>();
   return (runs, format) => {
-    const entry = read.get(runs) ?? { kept: keptRuns(runs), byFormat: new Map<number, ReturnType<typeof runsOver>>() };
-    read.set(runs, entry);
+    const byFormat = read.get(runs) ?? new Map<number, ReturnType<typeof runsOver>>();
+    read.set(runs, byFormat);
     const index = Number(format);
-    const known = entry.byFormat.get(index);
+    const known = byFormat.get(index);
     if (known !== undefined) return known;
-    const fresh = overlaid(entry.kept, formats[index]?.style ?? null, plain, fontReadOnce);
-    entry.byFormat.set(index, fresh);
+    const fresh = overlaid(keptOnce(runs), formats[index]?.style ?? null, plain, fontReadOnce);
+    byFormat.set(index, fresh);
     return fresh;
   };
 }
