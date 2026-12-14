@@ -23,14 +23,30 @@ function runXml(run: CellRun, cellFont: CellStyle, following: string): string {
   return `<r>${font}<t xml:space="preserve">${xmlText(encodedCharacters(run.t, following))}</t></r>`;
 }
 
-/** A cell's runs as the `<is>` element of an inline string. */
-export function inlineStringXml(runs: readonly CellRun[], cellStyle: CellStyle | null): string {
+/** The run text after each run's end, as far as a code there could reach. */
+function followingTexts(runs: readonly CellRun[]): string[] {
   const joined = runs.map((run) => run.t).join("");
   const ends = runs.reduce<number[]>((places, run) => {
     places.push((places.at(-1) ?? 0) + run.t.length);
     return places;
   }, []);
-  return `<is>${runs.map((run, index) => runXml(run, runParts(cellStyle), joined.slice(ends[index], (ends[index] ?? 0) + CODE_LOOKAHEAD))).join("")}</is>`;
+  return ends.map((end) => joined.slice(end, end + CODE_LOOKAHEAD));
+}
+
+/** A cell's runs as the `<is>` element of an inline string; null once its runs pass `room` characters, which is checked
+ *  run by run so a cell of very many runs stops before its markup is built whole. */
+export function inlineStringXml(runs: readonly CellRun[], cellStyle: CellStyle | null, room = Number.POSITIVE_INFINITY): string | null {
+  const following = followingTexts(runs);
+  const cellFont = runParts(cellStyle);
+  const budget = { left: room - "<is></is>".length };
+  const parts: string[] = [];
+  const fits = runs.every((run, index) => {
+    const xml = runXml(run, cellFont, following[index] ?? "");
+    budget.left -= xml.length;
+    parts.push(xml);
+    return budget.left >= 0;
+  });
+  return fits && budget.left >= 0 ? `<is>${parts.join("")}</is>` : null;
 }
 
 /** The text the SheetJS cell written at `ref` holds as plain text, which an inline string can stand for: a string cell, or
@@ -67,9 +83,13 @@ export function sheetRunsXml(data: readonly (readonly unknown[])[], writtenText?
   return new Map(entries);
 }
 
-/** A cell's markup written as an inline string, its format kept and its array metadata dropped. */
-const inlineCellXml = (ref: string, attributes: string, cell: RichTextCell): string =>
-  `<c r="${ref}"${attributes.replace(TYPE_ATTRIBUTE, "").replace(ARRAY_METADATA, "")} t="inlineStr">${inlineStringXml(cell.runs, cell.style)}</c>`;
+/** A cell's markup written as an inline string, its format kept and its array metadata dropped; null when that markup
+ *  would pass `room` characters. */
+function inlineCellXml(ref: string, attributes: string, cell: RichTextCell, room: number): string | null {
+  const open = `<c r="${ref}"${attributes.replace(TYPE_ATTRIBUTE, "").replace(ARRAY_METADATA, "")} t="inlineStr">`;
+  const inline = inlineStringXml(cell.runs, cell.style, room - open.length - "</c>".length);
+  return inline === null ? null : `${open}${inline}</c>`;
+}
 
 /** `sheetXml` with each cell `cells` names written as an inline string, in sheet order while the characters they add fit
  *  in `room`; from the first that does not, the cells keep their plain text. */
@@ -79,8 +99,8 @@ export function withRunsXml(sheetXml: string, cells: ReadonlyMap<string, RichTex
   return sheetXml.replace(CELL, (whole, ref: string, attributes: string) => {
     const cell = cells.get(ref);
     if (cell === undefined || budget.left < 0) return whole;
-    const inline = inlineCellXml(ref, attributes, cell);
-    budget.left -= inline.length - whole.length;
-    return budget.left < 0 ? whole : inline;
+    const inline = inlineCellXml(ref, attributes, cell, budget.left + whole.length);
+    budget.left = inline === null ? -1 : budget.left - (inline.length - whole.length);
+    return inline ?? whole;
   });
 }

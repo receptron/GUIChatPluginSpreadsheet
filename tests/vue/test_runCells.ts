@@ -273,6 +273,29 @@ describe("the Download's inline strings", () => {
     assert.equal(withRunsXml(sheetXml, cells, MAX_WORKSHEET_XML_CHARACTERS - sheetXml.length), whole);
   });
 
+  it("writes a cell's inline string only when it fits its room, the same as unbounded when it does", () => {
+    const runs = [{ t: "a & <b>" }, { t: "", s: { bold: true } }, { t: "test_x0041_", s: { italic: true } }];
+    const full = inlineStringXml(runs, { underline: "single" });
+    assert.ok(full !== null);
+    Array.from({ length: full.length + ROOM_STEP }, (_, room) => room).forEach((room) => {
+      assert.equal(inlineStringXml(runs, { underline: "single" }, room), room < full.length ? null : full, `room ${room}`);
+    });
+  });
+
+  it("stops reading a cell's runs once they pass its room", () => {
+    const fontsRead = { count: 0 };
+    const counted = (): { t: string; s: { bold: boolean } } => ({
+      t: "",
+      get s() {
+        fontsRead.count += 1;
+        return { bold: true };
+      },
+    });
+    const runs = [...Array.from({ length: MANY_EMPTY_RUNS }, counted), { t: "x" }];
+    assert.equal(inlineStringXml(runs, null, ROOM_STEP * ROOM_STEP), null);
+    assert.ok(fontsRead.count < MANY_ROOM_CELLS * ROOM_STEP, `${fontsRead.count} fonts read`);
+  });
+
   it("never grows a worksheet past its room, whatever the room", () => {
     const row = Array.from({ length: MANY_ROOM_CELLS }, (_, col) => ({ v: "&".repeat(col), runs: [{ t: "&".repeat(col), s: { bold: true } }] }));
     const cells = sheetRunsXml([row]);
