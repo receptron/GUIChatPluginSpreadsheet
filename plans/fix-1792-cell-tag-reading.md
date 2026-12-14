@@ -37,7 +37,7 @@ Left out: `th` patterns (the card writes those headings itself, with no `data-v`
 
 ## Tests
 
-- `tests/vue/test_sheetTable.ts`: formats SheetJS writes unescaped are dropped and every pass reads those cells; the
+- `tests/vue/test_sheetTable.ts`: formats SheetJS writes unescaped are dropped and every pass reads those cells; generated sparse and dense sheets with error cells and `;;;` draw each cell as SheetJS draws an untouched copy; the
   card's own worksheet draws as SheetJS draws it; generated sheets keep each cell's text and the sheet's other keys.
 - `tests/vue/test_cellTags.ts`: the patterns and `tagAttributes` on plain, line-break, `xml:space` and
   attribute-looking text; a generated property over drawn tables (line breaks, number formats, a merge): no `data-z`, every
