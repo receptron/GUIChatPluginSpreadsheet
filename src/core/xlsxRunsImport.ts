@@ -73,6 +73,15 @@ function runsSource(attributes: ReadonlyMap<string, string>, content: string, sh
   return runs === null ? null : () => runs;
 }
 
+/** A written run's text after line ends are read as SheetJS reads them, beside the run it was written as. */
+interface KeptRun {
+  t: string;
+  run: WrittenRun;
+}
+
+/** Written runs with each CRLF of their joined text read as LF, and the runs left without text by that dropped. */
+const keptRuns = (written: readonly WrittenRun[]): KeptRun[] => withLineFeeds(written.map((run) => ({ t: run.text, run })));
+
 /** Written runs as runs here, each font read over the cell's style and line ends read as SheetJS reads them, with what
  *  the fonts set that is not kept. */
 export function runsOver(
@@ -81,10 +90,18 @@ export function runsOver(
   plain: Font | undefined,
   fontIn: (run: WrittenRun, font: string) => Font = (_run, font) => fontOf(font),
 ): { runs: CellRun[]; lost: StyleLoss[] } {
-  const read = written.map((run) =>
-    run.font === null ? { run: { t: run.text }, lost: [] } : runOf(run.text, runStyleOver(fontIn(run, run.font), style, plain)),
-  );
-  return { runs: withLineFeeds(read.map(({ run }) => run)), lost: [...new Set(read.flatMap(({ lost }) => lost))] };
+  return overlaid(keptRuns(written), style, plain, fontIn);
+}
+
+/** Kept runs with each font read over the cell's style, and what the fonts set that is not kept. */
+function overlaid(
+  kept: readonly KeptRun[],
+  style: CellStyle | null,
+  plain: Font | undefined,
+  fontIn: (run: WrittenRun, font: string) => Font,
+): { runs: CellRun[]; lost: StyleLoss[] } {
+  const read = kept.map(({ t, run }) => (run.font === null ? { run: { t }, lost: [] } : runOf(t, runStyleOver(fontIn(run, run.font), style, plain))));
+  return { runs: read.map(({ run }) => run), lost: [...new Set(read.flatMap(({ lost }) => lost))] };
 }
 
 /** A run with its text and the parts its font sets; no style when it sets none. */
@@ -165,16 +182,18 @@ export function fontReadOnce(run: WrittenRun, font: string): Font {
   return fresh;
 }
 
-/** runsOver for written runs in a cell format, read once for each shared string and format however many cells name them. */
+/** runsOver for written runs in a cell format, read once for each shared string and format however many cells name
+ *  them: line ends once per string, fonts once per format, a format by its number however it is spelled. */
 function readOnce(formats: readonly ImportedFormat[], plain: Font | undefined): (runs: readonly WrittenRun[], format: string) => ReturnType<typeof runsOver> {
-  const read = new Map<readonly WrittenRun[], Map<string, ReturnType<typeof runsOver>>>();
+  const read = new Map<readonly WrittenRun[], { kept: KeptRun[]; byFormat: Map<number, ReturnType<typeof runsOver>> }>();
   return (runs, format) => {
-    const byFormat = read.get(runs) ?? new Map<string, ReturnType<typeof runsOver>>();
-    read.set(runs, byFormat);
-    const known = byFormat.get(format);
+    const entry = read.get(runs) ?? { kept: keptRuns(runs), byFormat: new Map<number, ReturnType<typeof runsOver>>() };
+    read.set(runs, entry);
+    const index = Number(format);
+    const known = entry.byFormat.get(index);
     if (known !== undefined) return known;
-    const fresh = runsOver(runs, formats[Number(format)]?.style ?? null, plain, fontReadOnce);
-    byFormat.set(format, fresh);
+    const fresh = overlaid(entry.kept, formats[index]?.style ?? null, plain, fontReadOnce);
+    entry.byFormat.set(index, fresh);
     return fresh;
   };
 }

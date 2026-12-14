@@ -239,6 +239,23 @@ describe("sheetRuns, runsOver and withRuns", () => {
     );
   });
 
+  it("reads a format however its number is spelled as one format, and a string's line ends once", () => {
+    const spelled = ["0", "00", "000", "0.0"].map((format, row) => `<row r="${row + 1}"><c r="A${row + 1}" s="${format}" t="s"><v>0</v></c></row>`);
+    const lineShared = sharedRuns(`<sst><si>${"<r><rPr><b/></rPr><t></t></r>".repeat(3)}<r><t>a\r</t></r><r><rPr><i/></rPr><t>\nb</t></r></si></sst>`);
+    const { cells } = sheetRuns(`<sheetData>${spelled.join("")}</sheetData>`, lineShared, formats, PLAIN);
+    assert.equal(new Set(cells.map(({ runs }) => runs)).size, 1, "one read for every spelling of format 0");
+    assert.deepEqual(cells[0]?.runs, [{ t: "a" }, { t: "\nb", s: { italic: true } }], "the empty runs go with the carriage return");
+  });
+
+  it("names no part of a run that line ends leave without text", () => {
+    const superscript = { font: '<sz val="11"/><vertAlign val="superscript"/>', text: "\r" };
+    assert.deepEqual(runsOver([{ font: null, text: "a" }, superscript, { font: null, text: "\nb" }], null, PLAIN), {
+      runs: [{ t: "a" }, { t: "\nb" }],
+      lost: [],
+    });
+    assert.deepEqual(runsOver([superscript, { font: null, text: "b" }], null, PLAIN).lost, ["font"]);
+  });
+
   it("reads a CRLF as LF, as SheetJS reads the cell's text, within a run and across two", () => {
     const markup =
       '<sheetData><row r="1"><c r="A1" t="inlineStr"><is><r><rPr><b/></rPr><t>a\r\nb\r</t></r><r><t>\nc</t></r></is></c><c r="B1" t="inlineStr"><is><r><t>a</t></r><r><rPr><b/></rPr><t>_x000D_</t></r><r><t>\nd</t></r></is></c></row></sheetData>';
