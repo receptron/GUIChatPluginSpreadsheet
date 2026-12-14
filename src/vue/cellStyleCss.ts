@@ -106,7 +106,7 @@ const shapeDeclarations = (style: CellStyle, leftInset: string): string[] => [
   ...(style.italic ? ["font-style:italic"] : style.italic === false ? ["font-style:normal"] : []),
   ...(style.align ? [`text-align:${style.align}`] : []),
   ...(style.valign ? [`vertical-align:${style.valign}`] : []),
-  ...keptEdgeDeclarations(style.valign),
+  ...keptEdgeDeclarations(style.valign, style.rotate),
   // Excel wraps justified text onto as many lines as it takes.
   ...(style.wrap || style.align === "justify" ? ["white-space:normal", "overflow-wrap:anywhere"] : []),
   ...borderDeclarations(style.border),

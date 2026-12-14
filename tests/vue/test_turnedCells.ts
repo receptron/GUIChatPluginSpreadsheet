@@ -1,7 +1,17 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
-import { cellTurns, rotationDeclarations, turnedDegrees, withTurnedText } from "../../src/vue/turnedCells.js";
+import {
+  cellCutsAlong,
+  CUT_ALONG_CLASS,
+  cellTurns,
+  rotationDeclarations,
+  textRun,
+  turnedDegrees,
+  withCutsAlong,
+  withTurnedText,
+} from "../../src/vue/turnedCells.js";
+import { withBoundedCells } from "../../src/vue/rowBound.js";
 import { TABLE_ID, withHeadings } from "../../src/vue/sheetHeadings.js";
 import { cellStrikes, strikesInside, withStruckText } from "../../src/vue/struckCells.js";
 import { byCellId } from "../../src/vue/cellSpans.js";
@@ -41,6 +51,52 @@ const valueOf = (cell: unknown): unknown => (isRecord(cell) ? cell["v"] : cell);
 
 const table = (stored: unknown[][]): string =>
   withHeadings(XLSX.utils.sheet_to_html(XLSX.utils.aoa_to_sheet(stored.map((row) => row.map(valueOf))), { id: TABLE_ID, editable: false }));
+
+describe("textRun", () => {
+  it("runs stacked text and a clockwise quarter turn down the cell, a counter-clockwise quarter turn up it", () => {
+    assert.equal(textRun(STACKED_TEXT), "down");
+    assert.equal(textRun(LARGEST_ROTATION), "down");
+    assert.equal(textRun(QUARTER_TURN), "up");
+  });
+
+  it("gives no run for text no writing mode draws", () => {
+    [undefined, 0, 1, 45, 89, 91, 179, 181, 254, 256, -90, Number.NaN].forEach((rotate) => assert.equal(textRun(rotate), undefined, `rotate ${rotate}`));
+  });
+});
+
+describe("cellCutsAlong and withCutsAlong", () => {
+  const stored = [
+    [
+      { v: "down", s: { rotate: STACKED_TEXT, valign: "bottom" } },
+      { v: "up", s: { rotate: QUARTER_TURN, valign: "top" } },
+      { v: "no align", s: { rotate: LARGEST_ROTATION } },
+      { v: "across", s: { rotate: 45, valign: "bottom" } },
+      { v: "flat", s: { valign: "middle" } },
+      "plain",
+    ],
+  ];
+
+  it("wraps only a cell a writing mode draws with a vertical alignment of its own", () => {
+    const wrapper = `<span class="${CUT_ALONG_CLASS}">`;
+    assert.deepEqual(
+      [...cellCutsAlong(stored)],
+      [
+        [`${TABLE_ID}-A1`, wrapper],
+        [`${TABLE_ID}-B1`, wrapper],
+      ],
+    );
+    assert.equal(cellCutsAlong([[null, {}, { s: "bad" }, { v: 1, s: { rotate: STACKED_TEXT, valign: "sideways" } }]]).size, 0);
+  });
+
+  it("puts the wrapper inside the row's bounded block, as the one thing it holds", () => {
+    const table = withHeadings(XLSX.utils.sheet_to_html(XLSX.utils.aoa_to_sheet([["down", "up\nline", "x"]]), { id: TABLE_ID, editable: false }));
+    const cut = withCutsAlong(table, cellCutsAlong(stored));
+    assert.ok(cut.includes(`id="${TABLE_ID}-A1"><span class="${CUT_ALONG_CLASS}">down</span></td>`), cut);
+    assert.ok(cut.includes(`id="${TABLE_ID}-B1"><span class="${CUT_ALONG_CLASS}">up<br/>line</span></td>`), cut);
+    assert.ok(cut.includes(`id="${TABLE_ID}-C1">x</td>`), cut);
+    assert.ok(withBoundedCells(cut).includes(`><div class="ss-row-bound"><span class="${CUT_ALONG_CLASS}">down</span></div></td>`));
+  });
+});
 
 describe("withTurnedText", () => {
   it("turns a cell whose value breaks lines, which SheetJS writes as a raw <br/> inside its data-v", () => {
