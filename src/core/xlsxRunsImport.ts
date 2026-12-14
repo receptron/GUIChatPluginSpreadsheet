@@ -9,7 +9,7 @@ import type { SpreadsheetSheet, StorableCell } from "./types";
 import type { CellStyle } from "./cellStyle";
 import { attributesOf, decodedXml, partName } from "./xlsxDataTableImport";
 import { fontOf, type Font } from "./xlsxFontImport";
-import { writtenRows } from "./xlsxProtectionImport";
+import { writtenRows, type WrittenCell } from "./xlsxProtectionImport";
 import { runStyleOver } from "./xlsxRunStyle";
 import { withLineFeeds } from "./runLineFeeds";
 import type { ImportedFormat, StyleLoss } from "./xlsxStyleImport";
@@ -62,13 +62,15 @@ export const writesRuns = (xml: string): boolean => RUN_TAG.test(xml);
 export const sharedRuns = (sharedStringsXml: string): (WrittenRun[] | null)[] =>
   writesRuns(sharedStringsXml) ? elementsOf(sharedStringsXml, "si").map(({ content }) => writtenRuns(content)) : [];
 
-/** A written cell's runs: its inline string's, or its shared string's by index. */
-function cellRunsWritten(attributes: ReadonlyMap<string, string>, content: string, shared: readonly (WrittenRun[] | null)[]): WrittenRun[] | null {
+/** Where a written cell's runs come from, read only when asked: its inline string, or its shared string by index; null
+ *  for a cell that writes none. */
+function runsSource(attributes: ReadonlyMap<string, string>, content: string, shared: readonly (WrittenRun[] | null)[]): (() => WrittenRun[] | null) | null {
   const type = attributes.get("t");
-  if (type === "inlineStr") return writtenRuns(firstElementOf(content, "is")?.content ?? "");
+  if (type === "inlineStr") return writesRuns(content) ? () => writtenRuns(firstElementOf(content, "is")?.content ?? "") : null;
   if (type !== "s") return null;
   const index = Number(firstElementOf(content, "v")?.content.trim());
-  return Number.isSafeInteger(index) ? (shared[index] ?? null) : null;
+  const runs = Number.isSafeInteger(index) ? (shared[index] ?? null) : null;
+  return runs === null ? null : () => runs;
 }
 
 /** Written runs as runs here, each font read over the cell's style and line ends read as SheetJS reads them, with what
@@ -95,16 +97,29 @@ export function sheetRuns(
   const lost = new Set<StyleLoss>();
   const readRuns = readOnce(formats, plain);
   const cells = writtenRows(markup).flatMap(({ row, cells: written }) =>
-    written.flatMap(({ col, format, attributes, content }): PlacedRuns[] => {
-      const runs = cellRunsWritten(attributes, content, shared);
-      if (runs === null || !isLoaded(admission.data, row, col) || !hasRoom(admission.budget)) return [];
-      const read = readRuns(runs, format ?? CELL_DEFAULT_FORMAT);
-      if (!admitted(admission.budget, read.runs)) return [];
-      read.lost.forEach((part) => lost.add(part));
-      return [{ row, col, runs: read.runs }];
+    written.flatMap((cell): PlacedRuns[] => {
+      const read = admittedRuns(row, cell, shared, readRuns, admission);
+      read?.lost.forEach((part) => lost.add(part));
+      return read === null ? [] : [{ row, col: cell.col, runs: read.runs }];
     }),
   );
   return { cells, lost: [...lost] };
+}
+
+/** A written cell's runs here, read only when the cell is loaded and the budget has room for them; null otherwise. */
+function admittedRuns(
+  row: number,
+  { col, format, attributes, content }: WrittenCell,
+  shared: readonly (WrittenRun[] | null)[],
+  readRuns: ReturnType<typeof readOnce>,
+  admission: RunAdmission,
+): ReturnType<typeof runsOver> | null {
+  const source = runsSource(attributes, content, shared);
+  if (source === null || !isLoaded(admission.data, row, col) || !hasRoom(admission.budget)) return null;
+  const written = source();
+  if (written === null) return null;
+  const read = readRuns(written, format ?? CELL_DEFAULT_FORMAT);
+  return admitted(admission.budget, read.runs) ? read : null;
 }
 
 /** Whether `data` loaded the cell at `row`, `col`; any cell, without data to check. */

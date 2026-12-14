@@ -211,6 +211,17 @@ describe("sheetRuns, runsOver and withRuns", () => {
     assert.deepEqual(budget, { left: SHARED_SIZE, turnedAway: 0 });
   });
 
+  it("admits inline strings as shared ones, and does not count a plain inline string against the budget", () => {
+    const inline = (row: number, body: string) => `<row r="${row}"><c r="A${row}" t="inlineStr"><is>${body}</is></c></row>`;
+    const markup = `<sheetData>${inline(1, "<r><t>ab</t></r>")}${inline(2, "<t>plain</t>")}${inline(3, "<r><t>cd</t></r>")}</sheetData>`;
+    const closed = { left: 0, turnedAway: 0 };
+    assert.deepEqual(sheetRuns(markup, [], formats, PLAIN, { budget: closed, data: loadedRows(3) }).cells, []);
+    assert.equal(closed.turnedAway, 2);
+    const roomy = { left: Number.POSITIVE_INFINITY, turnedAway: 0 };
+    const { cells } = sheetRuns(markup, [], formats, PLAIN, { budget: roomy, data: loadedRows(1) });
+    assert.deepEqual(cells, [{ row: 0, col: 0, runs: [{ t: "ab" }] }], "an inline string past the cells loaded is not read");
+  });
+
   it("names a sheet's rich text not kept when the budget turns a cell away, and keeps the cell's plain text", () => {
     const sheet = { name: "S", data: loadedRows(2) };
     const sources = (left: number) => ({ shared, formats, plain: PLAIN, budget: { left, turnedAway: 0 } });

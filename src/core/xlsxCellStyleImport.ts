@@ -126,9 +126,10 @@ function styledSheet(
 }
 
 /** What a workbook's rich text is read against, from its parts. */
-function runSources(partText: (part: string) => string, relationships: string, stylesXml: string, formats: readonly ImportedFormat[]): RunSources {
+function runSources(partText: (part: string) => string, relationships: string, stylesXml: string): RunSources {
   const sharedPart = sharedStringsPart(relationships);
   const shared = sharedRuns(plainXmlMarkup(sharedPart === null ? "" : partText(sharedPart)));
+  const formats = cellFormats(stylesXml);
   return { shared, formats, plain: defaultFont(plainXmlMarkup(stylesXml)), budget: { left: MAX_IMPORTED_RUN_CHARACTERS, turnedAway: 0 } };
 }
 
@@ -141,18 +142,20 @@ export function withImportedStyles(
   const relationships = plainXmlMarkup(partText("xl/_rels/workbook.xml.rels"));
   const parts = worksheetParts(plainXmlMarkup(partText("xl/workbook.xml")), relationships);
   const stylesXml = partText(stylesPart(relationships));
-  const formats = cellFormats(stylesXml);
   const report: StyleImportReport = { lost: [], blanksLeftOut: [], defaultFont: changesDefaultFont(stylesXml) };
-  const sources = runSources(partText, relationships, stylesXml, formats);
+  const sources = runSources(partText, relationships, stylesXml);
   const styled = sheets.map((sheet) => {
     const part = parts.get(sheet.name);
-    if (part === undefined) return sheet;
-    const imported = importedSheet(sheet, partText(part), sources, cutShort.has(sheet.name));
-    if (imported.lost.length > 0) report.lost.push({ sheet: sheet.name, parts: imported.lost });
-    if (imported.blanksLeftOut) report.blanksLeftOut.push(sheet.name);
-    return imported.sheet;
+    return part === undefined ? sheet : reported(report, sheet.name, importedSheet(sheet, partText(part), sources, cutShort.has(sheet.name)));
   });
   return { sheets: styled, report };
+}
+
+/** An imported sheet, with what it did not keep added to `report`. */
+function reported(report: StyleImportReport, name: string, imported: ReturnType<typeof importedSheet>): SpreadsheetSheet {
+  if (imported.lost.length > 0) report.lost.push({ sheet: name, parts: imported.lost });
+  if (imported.blanksLeftOut) report.blanksLeftOut.push(name);
+  return imported.sheet;
 }
 
 /** `sheet` with the styles and rich text its worksheet (`sheetXml`) writes, what was not kept, and whether blanks were left out. */

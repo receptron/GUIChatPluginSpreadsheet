@@ -64,6 +64,23 @@ describe("runCss", () => {
 });
 
 describe("cellRuns and withRunText", () => {
+  it("draws runs while the budget has room for their spans, then the cells' plain text", () => {
+    const long = { v: "abc", runs: [{ t: "a", s: { bold: true } }, { t: "bc" }] };
+    const short = { v: "x", runs: [{ t: "x", s: { italic: true } }] };
+    const sizeOf = (cell: unknown): number => [...cellRuns([[cell]]).values()].reduce((sum, drawn) => sum + drawn.html.length, 0);
+    const budget = { left: sizeOf(long) * 2 + sizeOf(short) - 1 };
+    const drawn = cellRuns([[long, long, long, short]], undefined, budget);
+    assert.equal(drawn.size, 2, "the third does not fit, and closes the budget for the fourth");
+    assert.equal(budget.left, 0);
+    assert.equal(cellRuns([[long, short]], undefined, { left: sizeOf(long) + sizeOf(short) }).size, 2, "spans that fill it exactly are drawn");
+    assert.equal(cellRuns([[long]], undefined, { left: 0 }).size, 0);
+    const underlined = [[{ ...long, s: { underline: "single" } }]];
+    const tdStyle = (left: number) =>
+      [...cellStyles({ stored: underlined, values: [], spills: [], drawnAsRuns: cellRuns(underlined, undefined, { left }) }).values()].join("");
+    assert.match(tdStyle(0), /underline/, "a cell not drawn as runs keeps its own underline");
+    assert.doesNotMatch(tdStyle(Number.POSITIVE_INFINITY), /underline/);
+  });
+
   it("draws a rich text cell as one span per run", () => {
     const html = withRunText(tableOf([[NOTE.v, "plain"]]), cellRuns([[NOTE, { v: "plain" }]]));
     assert.ok(

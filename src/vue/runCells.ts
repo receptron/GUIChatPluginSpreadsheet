@@ -40,18 +40,37 @@ function runsHtml(runs: readonly CellRun[], style: CellStyle | null, ruled: RunS
 
 const NO_OVERLAY: RunOverlay = { parts: {} };
 
-/** Each stored cell with runs to draw, by its id in the rendered table, each drawn under what `overlayAt` lays over its runs. */
+/** The most characters of spans the card draws runs as: past it, a cell's text is drawn plain in its own style, so a
+ *  sheet of many cells sharing long runs still renders. */
+export const MAX_DRAWN_RUN_HTML = 32_000_000;
+
+/** How many more characters of spans the card draws. */
+interface DrawBudget {
+  left: number;
+}
+
+/** Each stored cell with runs to draw, by its id in the rendered table, each drawn under what `overlayAt` lays over its
+ *  runs, while `budget` has room for their spans. */
 export const cellRuns = (
   stored: readonly (readonly unknown[])[],
   overlayAt: (row: number, col: number) => RunOverlay = () => NO_OVERLAY,
+  budget: DrawBudget = { left: MAX_DRAWN_RUN_HTML },
 ): ReadonlyMap<string, DrawnRuns> =>
   byCellId(stored, (cell, { row, col }) => {
     const { runs } = readCellRuns(cell);
-    if (runs === null || splitsCharacter(runs)) return null;
+    if (budget.left <= 0 || runs === null || splitsCharacter(runs)) return null;
     const { parts, fill } = overlayAt(row, col);
     const style = readCellStyle(cell["s"]).style;
-    return { text: htmlText(runs.map((run) => run.t).join("")), html: runsHtml(runs, fill === undefined ? style : { ...style, fill }, parts) };
+    const html = runsHtml(runs, fill === undefined ? style : { ...style, fill }, parts);
+    return drawnWithin(budget, html) ? { text: htmlText(runs.map((run) => run.t).join("")), html } : null;
   });
+
+/** Whether spans of `html` fit the budget, drawn down by their length; spans that do not fit close it. */
+function drawnWithin(budget: DrawBudget, html: string): boolean {
+  const fits = html.length <= budget.left;
+  budget.left = fits ? budget.left - html.length : 0;
+  return fits;
+}
 
 /** The rich text cells of `html`, a table rendered with sheetHeadings' ids, that are drawn as their runs: those whose
  *  rendered text is exactly their runs' text. */
