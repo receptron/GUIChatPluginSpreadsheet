@@ -8,29 +8,29 @@ import type { MergeBlock } from "../core/mergedCells";
 import { columnToIndex } from "agentcalc/internal/parser";
 import { rowAttributes } from "./rowFit";
 import { withBoundedCells } from "./rowBound";
-import { TABLE_ID } from "./sheetHeadings";
+import { CELL, columnSpan, openingTag, tagAttributes } from "./cellTags";
+import { cellAddressFromId, TABLE_ID } from "./sheetHeadings";
 
-const DATA_CELL = new RegExp(String.raw`<td\b[^>]*\bid="${TABLE_ID}-([A-Z]+)[1-9]\d*"[^>]*>[\s\S]*?</td>`, "g");
 const COLUMN_HEADING = new RegExp(String.raw`<th scope="col" id="${TABLE_ID}-col-([A-Z]+)"[^>]*>[\s\S]*?</th>`, "g");
 const DATA_ROW = new RegExp(String.raw`<tr>(<th scope="row" id="${TABLE_ID}-row-(\d+)"[\s\S]*?)</tr>`, "g");
 
-const COLSPAN = /\bcolspan="([1-9]\d*)"/;
-
 /** A drawn cell with the columns `isHidden` names taken out of it: gone when it stands in no other, its `colspan` cut to the ones left when it is merged across them. */
-function fittedCell(cell: string, first: number, isHidden: (col: number) => boolean): string {
-  const open = cell.slice(0, cell.indexOf(">") + 1);
-  const span = Number(COLSPAN.exec(open)?.[1] ?? 1);
+function fittedCell(whole: string, attributes: string, content: string, isHidden: (col: number) => boolean): string {
+  const read = tagAttributes(attributes);
+  const first = cellAddressFromId(read.get("id") ?? "")?.col;
+  if (first === undefined) return whole;
+  const span = columnSpan(read);
   const shown = Array.from({ length: span }, (_, offset) => first + offset).filter((col) => !isHidden(col)).length;
   if (shown === 0) return "";
-  return shown === span ? cell : open.replace(COLSPAN, `colspan="${shown}"`) + cell.slice(open.length);
+  return shown === span ? whole : `${openingTag(new Map(read).set("colspan", String(shown)))}${content}</td>`;
 }
 
 /** `html`, a table rendered with sheetHeadings' letters and numbers, without the cells and letters of the columns `isHidden` names;
  *  a merged cell stays while any column of its block shows. */
 export function withoutColumns(html: string, isHidden: (col: number) => boolean): string {
   const unlessHidden = (whole: string, letters: string): string => (isHidden(columnToIndex(letters)) ? "" : whole);
-  const fitted = (whole: string, letters: string): string => fittedCell(whole, columnToIndex(letters), isHidden);
-  return html.replace(DATA_CELL, fitted).replace(COLUMN_HEADING, unlessHidden);
+  const fitted = (whole: string, attributes: string, content: string): string => fittedCell(whole, attributes, content, isHidden);
+  return html.replace(CELL, fitted).replace(COLUMN_HEADING, unlessHidden);
 }
 
 /** The rows of `hidden` the card can leave out: a row that cuts a block merged across rows, with another of its rows shown, is drawn still,

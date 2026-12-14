@@ -56,6 +56,10 @@ describe("withHeadings on a SheetJS table", () => {
     );
   });
 
+  it("puts a letter over a first-row cell whose value breaks lines", () => {
+    assert.deepEqual(headText(withHeadings(rendered([["a", "one\ntwo", "c"]]))), ["", "A", "B", "C"]);
+  });
+
   it("names columns past Z with two letters", () => {
     const wide: Cell[] = Array.from({ length: 28 }, (_, index) => index);
     assert.deepEqual(headText(withHeadings(rendered([wide]))).slice(-3), ["Z", "AA", "AB"]);
