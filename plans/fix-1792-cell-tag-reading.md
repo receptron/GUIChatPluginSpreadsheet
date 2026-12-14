@@ -28,9 +28,9 @@ line break in a cell's `data-v` as a raw `<br/>`, so a tag read as `<td[^>]*>` e
   format after giving the cell the text the format produced, and the table shows the same text. The card's own
   worksheet (`shownWorksheet`) sets a format only on a `Date` value, so this changes no table the card draws today.
 - `sheetHeadings`, `markedCells`, `sheetLayoutView`, `sparklineCells`, `cellSpans`, `rowBound` read cells through it.
-  `markedCells`, `sheetLayoutView` and `sparklineCells` read the id with `tagAttributes`; `sheetHeadings` keeps reading
-  the id and `colspan` from the whole tag, as before, and `sheetLayoutView` its `colspan`. `sheetLayoutView` rebuilds a
-  narrowed cell from its attributes and content rather than cutting the tag at its first `>`.
+  Each reads the attributes it needs (id, `colspan`, `title`) with `tagAttributes`, never with a pattern over the whole
+  tag: a value ending in `title=` reads as `title="` followed by the next attribute. `markedCells` and `sheetLayoutView`
+  write the changed tag back with `openingTag` (attributes in their order), and `columnSpan` reads a valid `colspan`.
 
 Left out: `th` patterns (the card writes those headings itself, with no `data-v`), and the xlsx XML readers' `[^>]*`
 (another input; XML part writers do not put a raw `>` in an attribute).

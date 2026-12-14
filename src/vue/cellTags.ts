@@ -16,3 +16,14 @@ const ATTRIBUTE = new RegExp(String.raw`\s+(${NAME})(?:="([^"]*)")?`, "g");
 /** A tag's attributes by name, each value read whole so no cell text can pass for one. */
 export const tagAttributes = (attributes: string): ReadonlyMap<string, string> =>
   new Map([...attributes.matchAll(ATTRIBUTE)].map(([, name = "", value = ""]) => [name, value]));
+
+/** A data cell's opening tag written from its attributes by name, in their order. */
+export const openingTag = (attributes: ReadonlyMap<string, string>): string => `<td${[...attributes].map(([name, value]) => ` ${name}="${value}"`).join("")}>`;
+
+const SPAN = /^[1-9]\d*$/;
+
+/** How many columns a cell spans: its `colspan`, or 1 without a valid one. */
+export const columnSpan = (attributes: ReadonlyMap<string, string>): number => {
+  const span = attributes.get("colspan") ?? "";
+  return SPAN.test(span) ? Number(span) : 1;
+};

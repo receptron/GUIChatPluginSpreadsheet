@@ -4,7 +4,7 @@
 import * as XLSX from "xlsx";
 import { TABLE_ID } from "./sheetHeadings";
 
-const isFormattedCell = (value: unknown): value is XLSX.CellObject => typeof value === "object" && value !== null && "t" in value && "z" in value;
+const isSheetCell = (value: unknown): value is XLSX.CellObject => typeof value === "object" && value !== null && "t" in value;
 
 // sheet_to_html shows a cell's cached text, else what formatting caches on it; an error cell caches none and shows "".
 const shownText = (cell: XLSX.CellObject): string => {
@@ -13,11 +13,12 @@ const shownText = (cell: XLSX.CellObject): string => {
   return probe.w ?? "";
 };
 
-const formatless = (cell: XLSX.CellObject): XLSX.CellObject => ({ ...cell, w: shownText(cell), z: undefined });
+// Every cell is copied: sheet_to_html caches each cell's text on it, which must not reach the caller's worksheet.
+const formatless = (cell: XLSX.CellObject): XLSX.CellObject => (cell.z === undefined ? { ...cell } : { ...cell, w: shownText(cell), z: undefined });
 
-const withoutFormat = <Value>(value: Value): Value | XLSX.CellObject => (isFormattedCell(value) ? formatless(value) : value);
+const withoutFormat = <Value>(value: Value): Value | XLSX.CellObject => (isSheetCell(value) ? formatless(value) : value);
 
-/** `worksheet` with every number format dropped, each cell showing the same text; a dense sheet's `!data` too. */
+/** A copy of `worksheet` with every number format dropped, each cell showing the same text; a dense sheet's `!data` too. */
 export const withoutNumberFormats = (worksheet: XLSX.WorkSheet): XLSX.WorkSheet => {
   const sparse = Object.fromEntries(Object.entries(worksheet).map(([key, value]: [string, unknown]) => [key, withoutFormat(value)]));
   const dense = worksheet["!data"];

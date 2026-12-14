@@ -37,6 +37,12 @@ describe("withNoteMarks", () => {
     assert.ok(html.includes(`<td ${NOTE_ATTRIBUTE}="" data-t="s" data-v="one<br/>two" id="${TABLE_ID}-A1" title="Source">one<br/>two</td>`), html);
   });
 
+  it("does not take a value that ends in title= for the cell's tooltip", () => {
+    const titled = withHeadings(XLSX.utils.sheet_to_html(XLSX.utils.aoa_to_sheet([["one\ntitle="]]), { id: TABLE_ID, editable: false }));
+    const html = withNoteMarks(titled, noteTexts([note(0, 0, "hello")]));
+    assert.ok(html.includes(`<td ${NOTE_ATTRIBUTE}="" data-t="s" data-v="one<br/>title=" id="${TABLE_ID}-A1" title="hello">`), html);
+  });
+
   it("marks a blank cell the table has, and changes nothing for a cell it does not", () => {
     const blank = withNoteMarks(table(), noteTexts([note(1, 0, "Fill in")]));
     assert.match(tagOf(blank, "A2"), /title="Fill in"/);

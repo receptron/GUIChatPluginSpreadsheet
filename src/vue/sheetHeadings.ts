@@ -4,7 +4,7 @@
 // headings.
 
 import { columnToIndex, indexToColumn } from "agentcalc/internal/parser";
-import { CELL_OPENING } from "./cellTags";
+import { CELL_OPENING, columnSpan, tagAttributes } from "./cellTags";
 
 export const TABLE_ID = "spreadsheet-table";
 
@@ -63,14 +63,12 @@ export function columnIndexFromAttribute(attribute: string | null): number | nul
 const cellsOf = (rowHtml: string): CellCoord[] =>
   [...rowHtml.matchAll(CELL_ID)].flatMap((match) => (match[1] && match[2] ? [{ row: Number(match[2]) - 1, col: columnToIndex(match[1]) }] : []));
 
-const COLSPAN = /\bcolspan="([1-9]\d*)"/;
-
 /** The columns a row's cells stand in, a merged cell's `colspan` counted: every column of the table, read from its first row. */
 const spannedColumns = (rowHtml: string): number[] =>
-  [...rowHtml.matchAll(CELL_OPENING)].flatMap(([tag]) => {
-    const cell = cellsOf(tag)[0];
-    const span = Number(COLSPAN.exec(tag)?.[1] ?? 1);
-    return cell === undefined ? [] : Array.from({ length: span }, (_, offset) => cell.col + offset);
+  [...rowHtml.matchAll(CELL_OPENING)].flatMap(([, attributes = ""]) => {
+    const read = tagAttributes(attributes);
+    const cell = cellAddressFromId(read.get("id") ?? "");
+    return cell === null ? [] : Array.from({ length: columnSpan(read) }, (_, offset) => cell.col + offset);
   });
 
 const columnHeadings = (columns: number[]): string =>

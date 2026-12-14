@@ -35,6 +35,13 @@ describe("sheetTableHtml", () => {
     assert.ok(html.includes(`id="${TABLE_ID}-A1">&gt;12</td>`) && html.includes(`id="${TABLE_ID}-B1" xml:space="preserve"> Total=13.00</td>`), html);
   });
 
+  it("leaves the worksheet it draws as it was", () => {
+    const sheet = formattedSheet(UNREADABLE);
+    const before = structuredClone(sheet);
+    sheetTableHtml(sheet);
+    assert.deepEqual(sheet, before);
+  });
+
   it("draws the card's own worksheet as SheetJS does", () => {
     const sheet = shownWorksheet([
       ["a", 1.5, "one\ntwo"],
@@ -73,7 +80,9 @@ describe("generated: dropping formats keeps every cell's text", () => {
     Array.from({ length: 300 }).forEach((_, trial) => {
       const sheet = randomSheet(random);
       const message = `seed ${seed} trial ${trial}: ${JSON.stringify(sheet)}`;
-      const drawn = sheetTableHtml(structuredClone(sheet));
+      const before = structuredClone(sheet);
+      const drawn = sheetTableHtml(sheet);
+      assert.deepEqual(sheet, before, `worksheet untouched: ${message}`);
       assert.ok(!drawn.includes("data-z"), message);
       assert.deepEqual(
         shownTexts(drawn, addresses),

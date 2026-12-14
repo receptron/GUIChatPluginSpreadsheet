@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
 import { DEFAULT_SPARKLINE_OPTIONS } from "agentcalc/internal/functions/sparkline-math";
-import { CELL, CELL_OPENING, tagAttributes } from "../../src/vue/cellTags.js";
+import { CELL, CELL_OPENING, columnSpan, openingTag, tagAttributes } from "../../src/vue/cellTags.js";
 import { sheetTableHtml } from "../../src/vue/sheetTable.js";
 import { cellAddressFromId, withHeadings } from "../../src/vue/sheetHeadings.js";
 import { withMarkedCells } from "../../src/vue/markedCells.js";
@@ -68,7 +68,26 @@ describe("tagAttributes", () => {
   });
 });
 
-const VALUES: readonly unknown[] = ["a", "plain", "one\ntwo", "\nlead", "x\n\ny", " spaced ", "a<b", 'q"u', "c&d", "$&", 12, 0, true, "", null];
+const VALUES: readonly unknown[] = [
+  "one\ntitle=",
+  "x colspan=",
+  "a\nid=",
+  "a",
+  "plain",
+  "one\ntwo",
+  "\nlead",
+  "x\n\ny",
+  " spaced ",
+  "a<b",
+  'q"u',
+  "c&d",
+  "$&",
+  12,
+  0,
+  true,
+  "",
+  null,
+];
 // A character no generated value holds and that has no `>`: a line break swapped for it is plain text to every pass.
 const STAND_IN = "␤";
 const LINE_BREAK = "<br/>";
@@ -116,6 +135,18 @@ const randomPasses = (random: Random, headed: string): Record<string, Pass> => {
 const withStandIn = (html: string): string => html.split(LINE_BREAK).join(STAND_IN);
 const withLineBreaks = (html: string): string => html.split(STAND_IN).join(LINE_BREAK);
 
+describe("openingTag and columnSpan", () => {
+  it("write a tag from its attributes in order, and read a span only from a valid colspan", () => {
+    const read = tagAttributes(' colspan="2" data-v="a<br/>title=" id="t-A1"');
+    assert.equal(openingTag(read), '<td colspan="2" data-v="a<br/>title=" id="t-A1">');
+    assert.equal(columnSpan(read), 2);
+    assert.deepEqual(
+      ["", ' colspan="0"', ' colspan="x"', ' data-v="colspan=" id="t-A1"'].map((attributes) => columnSpan(tagAttributes(attributes))),
+      [1, 1, 1, 1],
+    );
+  });
+});
+
 describe("generated: a line break reads as any other character", () => {
   it("gives every pass over the rendered table the same table as for the line break swapped for plain text", () => {
     const seed = 1792;
@@ -127,6 +158,9 @@ describe("generated: a line break reads as any other character", () => {
       assert.equal(withHeadings(raw), withLineBreaks(withHeadings(withStandIn(raw))), message);
       const headed = withHeadings(raw);
       assert.equal(cellIdsOf(headed).length, headed.split("<td ").length - 1, `every cell read: ${message}`);
+      [...headed.matchAll(CELL_OPENING)].forEach(([tag, attributes = ""]) =>
+        assert.equal(openingTag(tagAttributes(attributes)), tag, `tag rebuilt: ${message}`),
+      );
       Object.entries(randomPasses(random, headed)).forEach(([name, pass]) =>
         assert.equal(pass(headed), withLineBreaks(pass(withStandIn(headed))), `${name}: ${message}`),
       );

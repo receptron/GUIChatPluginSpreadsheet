@@ -8,22 +8,21 @@ import type { MergeBlock } from "../core/mergedCells";
 import { columnToIndex } from "agentcalc/internal/parser";
 import { rowAttributes } from "./rowFit";
 import { withBoundedCells } from "./rowBound";
-import { CELL, tagAttributes } from "./cellTags";
+import { CELL, columnSpan, openingTag, tagAttributes } from "./cellTags";
 import { cellAddressFromId, TABLE_ID } from "./sheetHeadings";
 
 const COLUMN_HEADING = new RegExp(String.raw`<th scope="col" id="${TABLE_ID}-col-([A-Z]+)"[^>]*>[\s\S]*?</th>`, "g");
 const DATA_ROW = new RegExp(String.raw`<tr>(<th scope="row" id="${TABLE_ID}-row-(\d+)"[\s\S]*?)</tr>`, "g");
 
-const COLSPAN = /\bcolspan="([1-9]\d*)"/;
-
 /** A drawn cell with the columns `isHidden` names taken out of it: gone when it stands in no other, its `colspan` cut to the ones left when it is merged across them. */
 function fittedCell(whole: string, attributes: string, content: string, isHidden: (col: number) => boolean): string {
-  const first = cellAddressFromId(tagAttributes(attributes).get("id") ?? "")?.col;
+  const read = tagAttributes(attributes);
+  const first = cellAddressFromId(read.get("id") ?? "")?.col;
   if (first === undefined) return whole;
-  const span = Number(COLSPAN.exec(attributes)?.[1] ?? 1);
+  const span = columnSpan(read);
   const shown = Array.from({ length: span }, (_, offset) => first + offset).filter((col) => !isHidden(col)).length;
   if (shown === 0) return "";
-  return shown === span ? whole : `<td${attributes.replace(COLSPAN, `colspan="${shown}"`)}>${content}</td>`;
+  return shown === span ? whole : `${openingTag(new Map(read).set("colspan", String(shown)))}${content}</td>`;
 }
 
 /** `html`, a table rendered with sheetHeadings' letters and numbers, without the cells and letters of the columns `isHidden` names;
