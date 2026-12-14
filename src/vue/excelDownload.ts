@@ -12,7 +12,7 @@ import { writtenNames } from "./xlsxNames";
 import { readCellStyle, type CellStyle } from "../core/cellStyle";
 import { isRecord } from "agentcalc/internal/guards";
 import { withCellStylesXml, type SheetStyles } from "./xlsxStyles";
-import { plainTextOf, sheetRunsXml, withRunsXml } from "./xlsxRuns";
+import { plainTextOf, sheetRunsXml, withRunsXml, type RichTextCell } from "./xlsxRuns";
 import { rewrittenPackage } from "./xlsxPackage";
 import { withMerges } from "./worksheetMerges";
 import { readConditionalFormats, type ConditionalFormat } from "../core/conditionalFormat";
@@ -262,7 +262,7 @@ interface WrittenExtras {
   tables: readonly (readonly DataTable[])[];
   filters: ExcelWorkbook["filters"];
   pivots: ExcelWorkbook["pivots"];
-  runs: readonly ReadonlyMap<string, string>[];
+  runs: readonly ReadonlyMap<string, RichTextCell>[];
 }
 
 /** The patches that write `extras` into the package, in the order each reads what the ones before it wrote. */
@@ -326,15 +326,15 @@ const writtenTextIn =
   (ref: string): string | undefined =>
     plainTextOf(worksheet?.[ref], ref);
 
-/** A sheet's rich text cells, by A1 address, as inline strings (xlsxRuns.ts), kept to the text its worksheet writes. */
-const runsOf = (sheet: SpreadsheetSheet, worksheet: XLSX.WorkSheet | undefined): ReadonlyMap<string, string> =>
+/** A sheet's rich text cells, by A1 address (xlsxRuns.ts), kept to the text its worksheet writes. */
+const runsOf = (sheet: SpreadsheetSheet, worksheet: XLSX.WorkSheet | undefined): ReadonlyMap<string, RichTextCell> =>
   sheetRunsXml(normalizeData(sheet.data), writtenTextIn(worksheet));
 
 /** Whether a sheet has rich text cells to write, before SheetJS has written the worksheet that runsOf checks them against. */
 const hasRichText = (sheet: SpreadsheetSheet): boolean => sheetRunsXml(normalizeData(sheet.data)).size > 0;
 
 /** Each sheet part holding rich text cells, read through `read`, with those cells written as inline strings. */
-function runsPatch(read: (path: string) => string | null, runs: readonly ReadonlyMap<string, string>[]): [string, string][] {
+function runsPatch(read: (path: string) => string | null, runs: readonly ReadonlyMap<string, RichTextCell>[]): [string, string][] {
   return runs.flatMap((cells, index): [string, string][] => {
     const sheetXml = cells.size === 0 ? null : read(sheetPath(index));
     return sheetXml === null ? [] : [[sheetPath(index), withRunsXml(sheetXml, cells)]];

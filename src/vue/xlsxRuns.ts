@@ -43,25 +43,44 @@ export function plainTextOf(written: unknown, ref: string): string | undefined {
   return formula === undefined || formula === `"${written["v"].replaceAll('"', '""')}"` ? written["v"] : undefined;
 }
 
-/** Each cell of `data` with runs to draw, by A1 address, as its `<is>` element. Given the written sheet's plain text by
- *  address (`writtenText`), a cell written otherwise (a number, a formula, a table header made unique) keeps how it is written. */
-export function sheetRunsXml(data: readonly (readonly unknown[])[], writtenText?: (ref: string) => string | undefined): ReadonlyMap<string, string> {
+/** A text cell's runs and its style, from which its inline string is written. */
+export interface RichTextCell {
+  readonly runs: readonly CellRun[];
+  readonly style: CellStyle | null;
+}
+
+/** A worksheet part's most characters once its rich text cells are written as inline strings, kept well under the
+ *  longest string a JavaScript engine builds (V8's is about 2^29), so a sheet of many cells sharing long runs still downloads. */
+export const MAX_WORKSHEET_XML_CHARACTERS = 256_000_000;
+
+/** Each cell of `data` with runs to draw, by A1 address. Given the written sheet's plain text by address
+ *  (`writtenText`), a cell written otherwise (a number, a formula, a table header made unique) keeps how it is written. */
+export function sheetRunsXml(data: readonly (readonly unknown[])[], writtenText?: (ref: string) => string | undefined): ReadonlyMap<string, RichTextCell> {
   const entries = data.flatMap((row, rowIndex) =>
-    (Array.isArray(row) ? row : []).flatMap((cell: unknown, col): [string, string][] => {
+    (Array.isArray(row) ? row : []).flatMap((cell: unknown, col): [string, RichTextCell][] => {
       const { runs } = readCellRuns(cell);
       const ref = `${indexToColumn(col)}${rowIndex + 1}`;
       if (runs === null || !isRecord(cell) || (writtenText !== undefined && writtenText(ref) !== joinedText(runs))) return [];
-      return [[ref, inlineStringXml(runs, readCellStyle(cell["s"]).style)]];
+      return [[ref, { runs, style: readCellStyle(cell["s"]).style }]];
     }),
   );
   return new Map(entries);
 }
 
-/** `sheetXml` with each cell `runs` names written as an inline string, its format kept and its array metadata dropped. */
-export function withRunsXml(sheetXml: string, runs: ReadonlyMap<string, string>): string {
-  if (runs.size === 0) return sheetXml;
+/** A cell's markup written as an inline string, its format kept and its array metadata dropped. */
+const inlineCellXml = (ref: string, attributes: string, cell: RichTextCell): string =>
+  `<c r="${ref}"${attributes.replace(TYPE_ATTRIBUTE, "").replace(ARRAY_METADATA, "")} t="inlineStr">${inlineStringXml(cell.runs, cell.style)}</c>`;
+
+/** `sheetXml` with each cell `cells` names written as an inline string, in sheet order while the characters they add fit
+ *  in `room`; from the first that does not, the cells keep their plain text. */
+export function withRunsXml(sheetXml: string, cells: ReadonlyMap<string, RichTextCell>, room = MAX_WORKSHEET_XML_CHARACTERS - sheetXml.length): string {
+  if (cells.size === 0) return sheetXml;
+  const budget = { left: room };
   return sheetXml.replace(CELL, (whole, ref: string, attributes: string) => {
-    const inline = runs.get(ref);
-    return inline === undefined ? whole : `<c r="${ref}"${attributes.replace(TYPE_ATTRIBUTE, "").replace(ARRAY_METADATA, "")} t="inlineStr">${inline}</c>`;
+    const cell = cells.get(ref);
+    if (cell === undefined || budget.left < 0) return whole;
+    const inline = inlineCellXml(ref, attributes, cell);
+    budget.left -= inline.length - whole.length;
+    return budget.left < 0 ? whole : inline;
   });
 }

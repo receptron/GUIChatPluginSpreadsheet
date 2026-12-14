@@ -1,10 +1,11 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
+import { indexToColumn } from "agentcalc/internal/parser";
 import { cellRuns, fittingRuns, htmlText, withRunText } from "../../src/vue/runCells.js";
 import { runCss } from "../../src/vue/cellStyleCss.js";
 import { cellStyles, runOverlayAt } from "../../src/vue/styledCells.js";
-import { inlineStringXml, sheetRunsXml, withRunsXml } from "../../src/vue/xlsxRuns.js";
+import { inlineStringXml, MAX_WORKSHEET_XML_CHARACTERS, sheetRunsXml, withRunsXml } from "../../src/vue/xlsxRuns.js";
 import { TABLE_ID, withHeadings } from "../../src/vue/sheetHeadings.js";
 import { withStyleOf } from "../../src/vue/editorFields.js";
 import { cellStrikes, withStruckText } from "../../src/vue/struckCells.js";
@@ -64,6 +65,8 @@ describe("runCss", () => {
 });
 
 const MANY_EMPTY_RUNS = 10_000;
+const MANY_ROOM_CELLS = 40;
+const ROOM_STEP = 30;
 
 describe("cellRuns and withRunText", () => {
   it("draws runs while the budget has room for their spans, then the cells' plain text", () => {
@@ -245,5 +248,37 @@ describe("the Download's inline strings", () => {
     );
     assert.equal(withRunsXml(sheetXml, new Map()), sheetXml);
     assert.equal(sheetRunsXml([]).size, 0);
+  });
+
+  it("writes rich text cells in sheet order only while they fit in the worksheet's room, then keeps the rest plain", () => {
+    const cells = sheetRunsXml([
+      [
+        { v: "ab", runs: [{ t: "a" }, { t: "b" }] },
+        { v: "c", runs: [{ t: "c" }] },
+        { v: "d", runs: [{ t: "d" }] },
+      ],
+    ]);
+    const plain = (ref: string, text: string): string => `<c r="${ref}" t="str"><v>${text}</v></c>`;
+    const sheetXml = `<sheetData><row r="1">${plain("A1", "ab")}${plain("B1", "c")}${plain("C1", "d")}</row></sheetData>`;
+    const whole = withRunsXml(sheetXml, cells, Number.POSITIVE_INFINITY);
+    const added = whole.length - sheetXml.length;
+    assert.equal(withRunsXml(sheetXml, cells), whole);
+    assert.equal(withRunsXml(sheetXml, cells, added), whole);
+    const allButLast = withRunsXml(sheetXml, cells, added - 1);
+    assert.ok(allButLast.includes('<c r="B1" t="inlineStr">') && allButLast.includes(plain("C1", "d")));
+    const firstAdded = withRunsXml(sheetXml, new Map([...cells].filter(([ref]) => ref === "A1")), Number.POSITIVE_INFINITY).length - sheetXml.length;
+    const firstOnly = withRunsXml(sheetXml, cells, firstAdded);
+    assert.ok(firstOnly.includes('<c r="A1" t="inlineStr">') && firstOnly.includes(plain("B1", "c")) && firstOnly.includes(plain("C1", "d")));
+    assert.equal(withRunsXml(sheetXml, cells, 0), sheetXml);
+    assert.equal(withRunsXml(sheetXml, cells, MAX_WORKSHEET_XML_CHARACTERS - sheetXml.length), whole);
+  });
+
+  it("never grows a worksheet past its room, whatever the room", () => {
+    const row = Array.from({ length: MANY_ROOM_CELLS }, (_, col) => ({ v: "&".repeat(col), runs: [{ t: "&".repeat(col), s: { bold: true } }] }));
+    const cells = sheetRunsXml([row]);
+    const sheetXml = `<sheetData><row r="1">${row.map((cell, col) => `<c r="${indexToColumn(col)}1" t="str"><v>${cell.v}</v></c>`).join("")}</row></sheetData>`;
+    Array.from({ length: MANY_ROOM_CELLS * ROOM_STEP }, (_, room) => room).forEach((room) => {
+      assert.ok(withRunsXml(sheetXml, cells, room).length - sheetXml.length <= room, `room ${room}`);
+    });
   });
 });
