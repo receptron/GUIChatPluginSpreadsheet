@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   defaultFont,
+  fontsReadOnce,
   leavesRunsOut,
   runsOver,
   sharedRuns,
@@ -11,6 +12,7 @@ import {
   withSheetRuns,
   writesRuns,
   writtenRuns,
+  type WrittenRun,
 } from "../../src/core/xlsxRunsImport.js";
 import { runStyleOver } from "../../src/core/xlsxRunStyle.js";
 import { storedRunsOf } from "../../src/core/cellRuns.js";
@@ -167,6 +169,18 @@ describe("sheetRuns, runsOver and withRuns", () => {
     assert.equal(cells.length, SHARED_REFERENCES * 2);
     assert.equal(new Set(cells.map(({ runs }) => runs)).size, 2);
     assert.deepEqual(cells[1]?.runs, [{ t: "a" }, { t: "b" }]);
+  });
+
+  it("reads a shared run's font once, and lays it over each format that names it", () => {
+    const fontIn = fontsReadOnce();
+    const run = { font: '<b/><sz val="11"/><rFont val="Calibri"/>', text: "a" };
+    assert.equal(fontIn(run, run.font), fontIn(run, run.font));
+    assert.notEqual(fontIn(run, run.font), fontIn({ ...run }, run.font), "another run is read for itself");
+    const reads = { count: 0 };
+    const counted = (written: WrittenRun, font: string) => ((reads.count += 1), fontIn(written, font));
+    assert.deepEqual(runsOver([run], null, PLAIN, counted).runs, [{ t: "a", s: { bold: true } }]);
+    assert.deepEqual(runsOver([run], { bold: true }, PLAIN, counted).runs, [{ t: "a" }]);
+    assert.equal(reads.count, 2, "runsOver reads each run's font through the reader it is given");
   });
 
   it("reads a CRLF as LF, as SheetJS reads the cell's text, within a run and across two", () => {

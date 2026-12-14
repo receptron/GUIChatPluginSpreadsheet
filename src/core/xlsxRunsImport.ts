@@ -75,8 +75,15 @@ function runsSource(attributes: ReadonlyMap<string, string>, content: string, sh
 
 /** Written runs as runs here, each font read over the cell's style and line ends read as SheetJS reads them, with what
  *  the fonts set that is not kept. */
-export function runsOver(written: readonly WrittenRun[], style: CellStyle | null, plain: Font | undefined): { runs: CellRun[]; lost: StyleLoss[] } {
-  const read = written.map(({ font, text }) => (font === null ? { run: { t: text }, lost: [] } : runOf(text, runStyleOver(fontOf(font), style, plain))));
+export function runsOver(
+  written: readonly WrittenRun[],
+  style: CellStyle | null,
+  plain: Font | undefined,
+  fontIn: (run: WrittenRun, font: string) => Font = (_run, font) => fontOf(font),
+): { runs: CellRun[]; lost: StyleLoss[] } {
+  const read = written.map((run) =>
+    run.font === null ? { run: { t: run.text }, lost: [] } : runOf(run.text, runStyleOver(fontIn(run, run.font), style, plain)),
+  );
   return { runs: withLineFeeds(read.map(({ run }) => run)), lost: [...new Set(read.flatMap(({ lost }) => lost))] };
 }
 
@@ -145,15 +152,28 @@ function admitted(budget: RunBudget, runs: readonly CellRun[]): boolean {
   return false;
 }
 
+/** Each written run's font (`<rPr>`) read once, however many cells and formats name the run. */
+export function fontsReadOnce(): (run: WrittenRun, font: string) => Font {
+  const read = new WeakMap<WrittenRun, Font>();
+  return (run, font) => {
+    const known = read.get(run);
+    if (known !== undefined) return known;
+    const fresh = fontOf(font);
+    read.set(run, fresh);
+    return fresh;
+  };
+}
+
 /** runsOver for written runs in a cell format, read once for each shared string and format however many cells name them. */
 function readOnce(formats: readonly ImportedFormat[], plain: Font | undefined): (runs: readonly WrittenRun[], format: string) => ReturnType<typeof runsOver> {
   const read = new Map<readonly WrittenRun[], Map<string, ReturnType<typeof runsOver>>>();
+  const fontIn = fontsReadOnce();
   return (runs, format) => {
     const byFormat = read.get(runs) ?? new Map<string, ReturnType<typeof runsOver>>();
     read.set(runs, byFormat);
     const known = byFormat.get(format);
     if (known !== undefined) return known;
-    const fresh = runsOver(runs, formats[Number(format)]?.style ?? null, plain);
+    const fresh = runsOver(runs, formats[Number(format)]?.style ?? null, plain, fontIn);
     byFormat.set(format, fresh);
     return fresh;
   };
