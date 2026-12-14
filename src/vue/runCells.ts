@@ -26,16 +26,25 @@ export interface DrawnRuns {
   html: string;
 }
 
-/** A cell's runs as spans, each with its run's CSS over the cell's style, and the parts drawn over every run (`ruled`). */
-function runsHtml(runs: readonly CellRun[], style: CellStyle | null, ruled: RunStyle): string {
-  return runs
-    .map((run) => {
-      const parts = { ...run.s, ...ruled };
-      const css = runCss(parts, style);
-      const text = strikesInside({ ...style, ...parts }) ? struckHtml(htmlText(run.t)) : htmlText(run.t);
-      return css === "" ? `<span>${text}</span>` : `<span style="${css}">${text}</span>`;
-    })
-    .join("");
+/** A run as a span, with its run's CSS over the cell's style and the parts drawn over every run (`ruled`). */
+function runSpan(run: CellRun, style: CellStyle | null, ruled: RunStyle): string {
+  const parts = { ...run.s, ...ruled };
+  const css = runCss(parts, style);
+  const text = strikesInside({ ...style, ...parts }) ? struckHtml(htmlText(run.t)) : htmlText(run.t);
+  return css === "" ? `<span>${text}</span>` : `<span style="${css}">${text}</span>`;
+}
+
+/** A cell's runs as spans, or null once they pass `room` characters; spans are not built past it. */
+function runsHtml(runs: readonly CellRun[], style: CellStyle | null, ruled: RunStyle, room: number): string | null {
+  const spans: string[] = [];
+  const drawn = { length: 0 };
+  const fits = runs.every((run) => {
+    const span = runSpan(run, style, ruled);
+    drawn.length += span.length;
+    spans.push(span);
+    return drawn.length <= room;
+  });
+  return fits ? spans.join("") : null;
 }
 
 const NO_OVERLAY: RunOverlay = { parts: {} };
@@ -57,20 +66,15 @@ export const cellRuns = (
   budget: DrawBudget = { left: MAX_DRAWN_RUN_HTML },
 ): ReadonlyMap<string, DrawnRuns> =>
   byCellId(stored, (cell, { row, col }) => {
+    if (budget.left <= 0) return null;
     const { runs } = readCellRuns(cell);
-    if (budget.left <= 0 || runs === null || splitsCharacter(runs)) return null;
+    if (runs === null || splitsCharacter(runs)) return null;
     const { parts, fill } = overlayAt(row, col);
     const style = readCellStyle(cell["s"]).style;
-    const html = runsHtml(runs, fill === undefined ? style : { ...style, fill }, parts);
-    return drawnWithin(budget, html) ? { text: htmlText(runs.map((run) => run.t).join("")), html } : null;
+    const html = runsHtml(runs, fill === undefined ? style : { ...style, fill }, parts, budget.left);
+    budget.left = html === null ? 0 : budget.left - html.length;
+    return html === null ? null : { text: htmlText(runs.map((run) => run.t).join("")), html };
   });
-
-/** Whether spans of `html` fit the budget, drawn down by their length; spans that do not fit close it. */
-function drawnWithin(budget: DrawBudget, html: string): boolean {
-  const fits = html.length <= budget.left;
-  budget.left = fits ? budget.left - html.length : 0;
-  return fits;
-}
 
 /** The rich text cells of `html`, a table rendered with sheetHeadings' ids, that are drawn as their runs: those whose
  *  rendered text is exactly their runs' text. */

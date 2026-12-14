@@ -63,6 +63,8 @@ describe("runCss", () => {
   });
 });
 
+const MANY_EMPTY_RUNS = 10_000;
+
 describe("cellRuns and withRunText", () => {
   it("draws runs while the budget has room for their spans, then the cells' plain text", () => {
     const long = { v: "abc", runs: [{ t: "a", s: { bold: true } }, { t: "bc" }] };
@@ -74,6 +76,14 @@ describe("cellRuns and withRunText", () => {
     assert.equal(budget.left, 0);
     assert.equal(cellRuns([[long, short]], undefined, { left: sizeOf(long) + sizeOf(short) }).size, 2, "spans that fill it exactly are drawn");
     assert.equal(cellRuns([[long]], undefined, { left: 0 }).size, 0);
+    const read = { count: 0 };
+    const watched = Object.defineProperty({ v: "x" }, "runs", { enumerable: true, get: () => ((read.count += 1), [{ t: "x" }]) });
+    cellRuns([[long, long, long, watched]], undefined, { left: sizeOf(long) * 2 });
+    assert.equal(read.count, 0, "a closed budget reads no further cell's runs");
+    const emptyRuns = { v: "x", s: { underline: "double", strike: true }, runs: [{ t: "x" }, ...Array.from({ length: MANY_EMPTY_RUNS }, () => ({ t: "" }))] };
+    const many = { left: sizeOf(long) };
+    assert.equal(cellRuns([[emptyRuns]], undefined, many).size, 0, "spans past the room are not drawn");
+    assert.equal(many.left, 0);
     const underlined = [[{ ...long, s: { underline: "single" } }]];
     const tdStyle = (left: number) =>
       [...cellStyles({ stored: underlined, values: [], spills: [], drawnAsRuns: cellRuns(underlined, undefined, { left }) }).values()].join("");
