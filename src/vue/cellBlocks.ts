@@ -4,6 +4,7 @@
 import { mayEditCell } from "../core/editableCell";
 import type { SheetProtection } from "../core/sheetProtection";
 import type { StorableCell } from "../core/types";
+import { writtenCell } from "../core/workbookEditState";
 import { withReferencesOffset, type CellOffset } from "agentcalc/internal/referenceShift";
 import type { CellCoord } from "./sheetHeadings";
 
@@ -15,9 +16,9 @@ export interface CellWrite extends CellCoord {
 /** The value a stored cell holds, whether written bare (`5`, `"=A1"`) or as `{ v }`; undefined for none. */
 export const storedValue = (cell: StorableCell | undefined): unknown => (typeof cell === "object" && cell !== null ? cell.v : cell);
 
-/** `value` in the place of `template`'s, its format and style kept. */
+/** `value` in the place of `template`'s, its format and style kept and its rich text left with the old text (writtenCell). */
 export const withValue = (template: StorableCell | undefined, value: number | string): StorableCell =>
-  typeof template === "object" && template !== null ? { ...template, v: value } : value;
+  typeof template === "object" && template !== null ? writtenCell(template, { v: value }) : value;
 
 /** Whether the cell holds nothing a person would see: no cell, null, or an empty text. */
 export const isEmptyCell = (cell: StorableCell | undefined): boolean => {

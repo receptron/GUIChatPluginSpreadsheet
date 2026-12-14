@@ -104,6 +104,15 @@ describe("replacedCell", () => {
     });
   });
 
+  it("drops a cell's rich text with its old text, so replacing back does not bring it back", () => {
+    const bold = { v: "abc", s: { italic: true }, f: "@", runs: [{ t: "abc", s: { bold: true } }] };
+    const replaced = replacedCell(bold, "abc", "xyz", WHOLE);
+    assert.deepEqual(replaced, { kind: "replaced", cell: { v: "xyz", f: "@", s: { italic: true } } });
+    const back = replaced.kind === "replaced" ? replacedCell(replaced.cell, "xyz", "abc", WHOLE) : replaced;
+    assert.deepEqual(back, { kind: "replaced", cell: { v: "abc", f: "@", s: { italic: true } } });
+    assert.deepEqual(replacedCell(bold, "zzz", "y", WHOLE), { kind: "unmatched" });
+  });
+
   it("keeps a number a number while it reads as one, and text otherwise", () => {
     assert.deepEqual(replacedCell({ v: 500, f: "0.0" }, "5", "6", ANY_CASE_ANYWHERE), { kind: "replaced", cell: { v: 600, f: "0.0" } });
     assert.deepEqual(replacedCell(1.5, ".", ",", ANY_CASE_ANYWHERE), { kind: "replaced", cell: "1,5" });
