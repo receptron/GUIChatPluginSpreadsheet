@@ -30,16 +30,26 @@ function underlinePart(run: CellStyle, cell: CellStyle): RunStyle {
 /** Whether a run's theme or indexed colour cannot be held: one of its own, or the default font's over a coloured cell
  *  when that is not the dark text colour, which reads as black. */
 function colourNotHeld(run: Font, cell: CellStyle, plain: Font | undefined): boolean {
-  const colour = untinted(run.otherColour);
+  const colour = untintedOf(run);
   if (colour === "") return false;
-  if (colour !== untinted(plain?.otherColour ?? "")) return true;
+  if (colour !== (plain === undefined ? "" : untintedOf(plain))) return true;
   return cell.color !== undefined && colour !== DARK_TEXT;
 }
 
 /** A theme or indexed colour (otherColourOf's `theme|indexed|tint`) with a zero tint written as none, which it is. */
-function untinted(colour: string): string {
+export function untinted(colour: string): string {
   const [theme, indexed, tint] = colour.split("|");
   return tint === undefined || tint === "" || Number(tint) !== 0 ? colour : `${theme ?? ""}|${indexed ?? ""}|`;
+}
+
+/** Fonts' colours as untinted gives them, worked out once per font however many formats a run is laid over. */
+const untintedColours = new WeakMap<Font, string>();
+function untintedOf(font: Font): string {
+  const known = untintedColours.get(font);
+  if (known !== undefined) return known;
+  const fresh = untinted(font.otherColour);
+  untintedColours.set(font, fresh);
+  return fresh;
 }
 
 /** The run's RGB colour where it differs from the cell's; a theme or indexed one is not held, so the run keeps the cell's. */

@@ -14,13 +14,15 @@ import {
   writtenRuns,
   type WrittenRun,
 } from "../../src/core/xlsxRunsImport.js";
-import { runStyleOver } from "../../src/core/xlsxRunStyle.js";
+import { runStyleOver, untinted } from "../../src/core/xlsxRunStyle.js";
 import { storedRunsOf } from "../../src/core/cellRuns.js";
 import { fontOf } from "../../src/core/xlsxFontImport.js";
 import type { ImportedFormat } from "../../src/core/xlsxStyleImport.js";
+import type { CellStyle } from "../../src/core/cellStyle.js";
 import * as XLSX from "xlsx";
 import { rewrittenPackage } from "../../src/vue/xlsxPackage.js";
 
+const LONG_TINT_DIGITS = 1_000;
 const PLAIN = fontOf('<sz val="11"/><color theme="1"/><name val="Calibri"/><family val="2"/><scheme val="minor"/>');
 /** A one-sheet .xlsx whose sheet data is `sheetData`, so SheetJS's own reading of it can be compared. */
 function xlsxOf(sheetData: string): Uint8Array {
@@ -110,6 +112,20 @@ describe("runStyleOver", () => {
     assert.deepEqual(runStyleOver(runFont('<sz val="11"/><color theme="1" tint="0"/>'), { color: "red" }, PLAIN), { style: { color: "black" }, lost: [] });
     assert.deepEqual(runStyleOver(runFont('<sz val="11"/><color theme="1" tint="0.0"/>'), null, PLAIN), { style: {}, lost: [] });
     assert.deepEqual(runStyleOver(runFont('<sz val="11"/><color theme="1" tint="0.5"/>'), { color: "red" }, PLAIN), { style: {}, lost: ["colour"] });
+    const longZero = runFont(`<sz val="11"/><color theme="1" tint="0.${"0".repeat(LONG_TINT_DIGITS)}"/>`);
+    const cells: (CellStyle | null)[] = [null, { color: "red" }, { bold: true }, { color: "red" }];
+    const overlays = cells.map((cell) => runStyleOver(longZero, cell, PLAIN).style);
+    assert.deepEqual(overlays, [{}, { color: "black" }, { bold: false }, { color: "black" }], "a long zero tint is read once and the same under each format");
+  });
+
+  it("writes a zero tint as none, and leaves any other colour as it is", () => {
+    assert.equal(untinted("1||0"), "1||");
+    assert.equal(untinted("1||0.000"), "1||");
+    assert.equal(untinted("|8|-0"), "|8|");
+    assert.equal(untinted("1||0.5"), "1||0.5");
+    assert.equal(untinted("1||"), "1||");
+    assert.equal(untinted(""), "");
+    assert.equal(untinted("1||x"), "1||x");
   });
 
   it("names a part a style cannot hold as not kept", () => {
