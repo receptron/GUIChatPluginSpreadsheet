@@ -20,7 +20,8 @@ the start ("A", "AB") for every alignment.
   `--ss-cell-cut`, mapped along the run: down keeps top→start, middle→center, bottom→end; up keeps the other ends.
 - `viewClasses.ts`: a bounded block holding the wrapper is a flex container whose main axis is the text's inline axis;
   `justify-content: unsafe var(--ss-cell-cut-along)` lets the one item overflow away from the kept end, and the
-  wrapper's `text-align` takes the same end so a shorter line (after a line break) is not left at the start and cut off.
+  wrapper's `text-align` takes the same end so a shorter line (after a line break) is not left at the start and cut off. The container is `direction: ltr`,
+  since the ends are mapped for left-to-right text and a right-to-left page would swap them.
 - `cellStyleCss.ts` passes the rotation; `useStyledTable.ts` adds the wrapping pass.
 
 Consequences, stated in the PR:
@@ -28,7 +29,7 @@ Consequences, stated in the PR:
 - Such a cut shows no ellipsis (a flex item's overflow takes none). Excel draws none.
 - Without a `valign` of its own, vertical text keeps its start as before. Rows without a stored height are unchanged.
 
-Left out: placing vertical text by `valign` in rows without a stored height, where `text-align` (the horizontal
+Left out: vertical text without a `valign` in a right-to-left page, which is mirrored on main already; placing vertical text by `valign` in rows without a stored height, where `text-align` (the horizontal
 alignment) still runs along the text — a wider change to how alignment maps onto vertical cells.
 
 ## Tests
