@@ -19,12 +19,14 @@ line break in a cell's `data-v` as a raw `<br/>`, so a tag read as `<td[^>]*>` e
 ## Fix
 
 - `src/vue/cellTags.ts` (new, pure): `CELL` (a whole data cell: attributes and content) and `CELL_OPENING` (its opening
-  tag). SheetJS escapes a cell value's `"` but writes a line break in `data-v` as a raw `<br/>`, and a number format in
-  `data-z` as it is, quotes and `>` included (`data-z="0 "kg""`, `data-z="[>10]0;0"`). So a value ends at the quote that
-  the next attribute (`name="` or a bare name closing the tag) or the tag's end follows: neither "up to the first `>`"
-  nor "up to the next quote" reads all three. `tagAttributes` reads a tag's attributes by name with the same rule, any
-  HTML attribute name. `CELL` and `tagAttributes` move here from `cellSpans.ts`. A format whose quoted text itself holds
-  `" name="` would still be misread; no real format does.
+  tag). SheetJS escapes `<`, `>` and `"` in a cell's value but writes a line break in `data-v` as a raw `<br/>`, so a
+  tag ends at the first `>` outside a quoted value. `tagAttributes` reads a tag's attributes by name, any HTML attribute
+  name, each value up to its closing quote. `CELL` and `tagAttributes` move here from `cellSpans.ts`.
+- `src/vue/sheetTable.ts` (new, pure): the drawn table carries no `data-z`. SheetJS writes a number format into it
+  unescaped (`">"0`, `" Total="0.00`, `[>10]0;0`), and no pattern can read such a tag back: each attempt to read it moved
+  the misreading to another format. Nothing reads a format from the drawn table, so `sheetTableHtml` drops each cell's
+  format after giving the cell the text the format produced, and the table shows the same text. The card's own
+  worksheet (`shownWorksheet`) sets a format only on a `Date` value, so this changes no table the card draws today.
 - `sheetHeadings`, `markedCells`, `sheetLayoutView`, `sparklineCells`, `cellSpans`, `rowBound` read cells through it.
   `markedCells`, `sheetLayoutView` and `sparklineCells` read the id with `tagAttributes`; `sheetHeadings` keeps reading
   the id and `colspan` from the whole tag, as before, and `sheetLayoutView` its `colspan`. `sheetLayoutView` rebuilds a
@@ -35,8 +37,10 @@ Left out: `th` patterns (the card writes those headings itself, with no `data-v`
 
 ## Tests
 
-- `tests/vue/test_cellTags.ts`: the patterns and `tagAttributes` on plain, line-break, `xml:space`, number-format (quotes and `>`) and
-  attribute-looking text; a generated property over SheetJS tables (line breaks, number formats with quotes and `>`, a merge): every
+- `tests/vue/test_sheetTable.ts`: formats SheetJS writes unescaped are dropped and every pass reads those cells; the
+  card's own worksheet draws as SheetJS draws it; generated sheets keep each cell's text and the sheet's other keys.
+- `tests/vue/test_cellTags.ts`: the patterns and `tagAttributes` on plain, line-break, `xml:space` and
+  attribute-looking text; a generated property over drawn tables (line breaks, number formats, a merge): no `data-z`, every
   cell is read, and every pass (headings, notes, hidden columns, sparklines, cell spans, row bounds) gives the same table
   for a sheet with line breaks as for the same sheet with each line break swapped for a character that holds no `>`,
   swapped back after; and generated cells captured whole, attributes and content (moved here from test_rowBound).
