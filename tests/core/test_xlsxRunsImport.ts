@@ -8,10 +8,12 @@ import {
   sharedStringsPart,
   sheetRuns,
   withRuns,
+  withSheetRuns,
   writesRuns,
   writtenRuns,
 } from "../../src/core/xlsxRunsImport.js";
 import { runStyleOver } from "../../src/core/xlsxRunStyle.js";
+import { storedRunsOf } from "../../src/core/cellRuns.js";
 import { fontOf } from "../../src/core/xlsxFontImport.js";
 import type { ImportedFormat } from "../../src/core/xlsxStyleImport.js";
 import * as XLSX from "xlsx";
@@ -184,17 +186,40 @@ describe("sheetRuns, runsOver and withRuns", () => {
     ]);
   });
 
-  it("keeps runs while the budget has room, and names the cells past it as left out", () => {
-    const runs = [{ t: "a" }, { t: "b" }];
-    const data = [[{ v: "ab" }, { v: "ab" }, { v: "ab" }]];
-    const placed = [0, 1, 2].map((col) => ({ row: 0, col, runs }));
-    const budget = { left: 5 };
-    const withText = withRuns(data, placed, budget);
-    assert.deepEqual(withText, [[{ v: "ab", runs }, { v: "ab", runs }, { v: "ab" }]]);
-    assert.equal(budget.left, 1);
-    assert.equal(leavesRunsOut(withText, placed), true);
-    assert.equal(leavesRunsOut(withRuns(data, placed), placed), false, "without a budget every cell keeps its runs");
-    assert.deepEqual(withRuns(data, placed, { left: 0 }), data);
+  const sharedRows = (formatsByRow: readonly number[]): string =>
+    `<sheetData>${formatsByRow.map((format, row) => `<row r="${row + 1}"><c r="A${row + 1}" s="${format}" t="s"><v>1</v></c></row>`).join("")}</sheetData>`;
+  const loadedRows = (count: number) => Array.from({ length: count }, () => [{ v: "ab" }]);
+  const SHARED_SIZE = JSON.stringify([{ t: "a" }, { t: "b", s: { bold: true } }]).length;
+
+  it("admits loaded cells while the budget has room for their saved runs, and closes it at the first that does not fit", () => {
+    const budget = { left: SHARED_SIZE * 2 + 1, turnedAway: 0 };
+    const { cells } = sheetRuns(sharedRows([0, 0, 0, 0]), shared, formats, PLAIN, { budget, data: loadedRows(4) });
+    assert.deepEqual(
+      cells.map(({ row }) => row),
+      [0, 1],
+    );
+    assert.deepEqual(budget, { left: 0, turnedAway: 2 });
+  });
+
+  it("reads no cell past those loaded, and charges none", () => {
+    const budget = { left: SHARED_SIZE * 2, turnedAway: 0 };
+    const { cells } = sheetRuns(sharedRows([0, 1, 0]), shared, formats, PLAIN, { budget, data: loadedRows(1) });
+    assert.deepEqual(
+      cells.map(({ row }) => row),
+      [0],
+    );
+    assert.deepEqual(budget, { left: SHARED_SIZE, turnedAway: 0 });
+  });
+
+  it("names a sheet's rich text not kept when the budget turns a cell away, and keeps the cell's plain text", () => {
+    const sheet = { name: "S", data: loadedRows(2) };
+    const sources = (left: number) => ({ shared, formats, plain: PLAIN, budget: { left, turnedAway: 0 } });
+    const short = withSheetRuns(sheet, sharedRows([0, 1]), sources(SHARED_SIZE));
+    assert.equal(short.runsLeftOut, true);
+    assert.deepEqual(short.sheet.data[1], [{ v: "ab" }]);
+    const roomy = withSheetRuns(sheet, sharedRows([0, 1]), sources(Number.POSITIVE_INFINITY));
+    assert.equal(roomy.runsLeftOut, false);
+    assert.equal(roomy.sheet.data.filter((row) => storedRunsOf(row[0]) !== undefined).length, 2);
   });
 
   it("names a loaded cell whose text is read otherwise, and not one past the cells loaded", () => {

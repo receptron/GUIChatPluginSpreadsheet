@@ -84,25 +84,50 @@ function runOf(text: string, over: ReturnType<typeof runStyleOver>): { run: Cell
 }
 
 /** Each cell of a worksheet (`plainXmlMarkup`) written as runs, placed as Excel reads it (writtenRows), with its runs
- *  here, and what their fonts set that is not kept. */
+ *  here, and what their fonts set that is not kept. With `admission`, only loaded cells the budget has room for are read. */
 export function sheetRuns(
   markup: string,
   shared: readonly (WrittenRun[] | null)[],
   formats: readonly ImportedFormat[],
   plain: Font | undefined,
+  admission: RunAdmission = UNBOUNDED,
 ): { cells: PlacedRuns[]; lost: StyleLoss[] } {
   const lost = new Set<StyleLoss>();
   const readRuns = readOnce(formats, plain);
   const cells = writtenRows(markup).flatMap(({ row, cells: written }) =>
     written.flatMap(({ col, format, attributes, content }): PlacedRuns[] => {
       const runs = cellRunsWritten(attributes, content, shared);
-      if (runs === null) return [];
+      if (runs === null || !isLoaded(admission.data, row, col) || !hasRoom(admission.budget)) return [];
       const read = readRuns(runs, format ?? CELL_DEFAULT_FORMAT);
+      if (!admitted(admission.budget, read.runs)) return [];
       read.lost.forEach((part) => lost.add(part));
       return [{ row, col, runs: read.runs }];
     }),
   );
   return { cells, lost: [...lost] };
+}
+
+/** Whether `data` loaded the cell at `row`, `col`; any cell, without data to check. */
+const isLoaded = (data: SpreadsheetSheet["data"] | null, row: number, col: number): boolean => data === null || col < (data[row]?.length ?? 0);
+
+/** Whether the budget has room left, counting a cell it turns away when it has none. */
+function hasRoom(budget: RunBudget): boolean {
+  if (budget.left > 0) return true;
+  budget.turnedAway += 1;
+  return false;
+}
+
+/** Whether a cell's runs fit the budget, drawn down by their saved size; one that does not fit closes it, so no
+ *  further string and format is read. */
+function admitted(budget: RunBudget, runs: readonly CellRun[]): boolean {
+  const { size } = measured(runs);
+  if (size <= budget.left) {
+    budget.left -= size;
+    return true;
+  }
+  budget.left = 0;
+  budget.turnedAway += 1;
+  return false;
 }
 
 /** runsOver for written runs in a cell format, read once for each shared string and format however many cells name them. */
@@ -119,35 +144,47 @@ function readOnce(formats: readonly ImportedFormat[], plain: Font | undefined): 
   };
 }
 
-/** The most runs a workbook's import keeps: every cell's runs are saved in full, so a shared string of many runs named
- *  by many cells is cut off here, and the rest named as not kept. */
-export const MAX_IMPORTED_RUNS = 1_000_000;
+/** The most characters of runs a workbook's import keeps, as they are saved: every cell's runs are saved in full, so a
+ *  shared string named by many cells is cut off here, the rest named as not kept, and the workbook stays savable. */
+export const MAX_IMPORTED_RUN_CHARACTERS = 64_000_000;
 
-/** How many more runs an import keeps (MAX_IMPORTED_RUNS), drawn down as cells take theirs. */
+/** How many more characters of runs an import keeps, drawn down as cells take theirs, and the cells turned away. */
 export interface RunBudget {
   left: number;
+  turnedAway: number;
 }
 
-/** `data` with each placed cell's runs on it, where the cell holds the text they join to and `budget` has room. */
-export function withRuns(
-  data: SpreadsheetSheet["data"],
-  cells: readonly PlacedRuns[],
-  budget: RunBudget = { left: Number.POSITIVE_INFINITY },
-): StorableCell[][] {
+/** What a sheet's run cells are admitted against: the budget, and the cells the import loaded (null: all). */
+export interface RunAdmission {
+  budget: RunBudget;
+  data: SpreadsheetSheet["data"] | null;
+}
+
+const UNBOUNDED: RunAdmission = { budget: { left: Number.POSITIVE_INFINITY, turnedAway: 0 }, data: null };
+
+/** Runs' joined text and saved size, worked out once for runs many cells share. */
+const measures = new WeakMap<readonly CellRun[], { joined: string; size: number }>();
+function measured(runs: readonly CellRun[]): { joined: string; size: number } {
+  const known = measures.get(runs);
+  if (known !== undefined) return known;
+  const fresh = { joined: joinedText(runs), size: JSON.stringify(runs).length };
+  measures.set(runs, fresh);
+  return fresh;
+}
+
+/** `data` with each placed cell's runs on it, where the cell holds the text they join to. */
+export function withRuns(data: SpreadsheetSheet["data"], cells: readonly PlacedRuns[]): StorableCell[][] {
   const byPlace = new Map(cells.map(({ row, col, runs }) => [`${row}:${col}`, runs]));
   return data.map((row, rowIndex) =>
     row.map((cell, col) => {
       const runs = byPlace.get(`${rowIndex}:${col}`);
-      if (runs === undefined || !isRecord(cell) || !runsFit(cell["v"], joinedText(runs)) || runs.length > budget.left) return cell;
-      budget.left -= runs.length;
-      return { ...cell, runs };
+      return runs !== undefined && isRecord(cell) && runsFit(cell["v"], measured(runs).joined) ? { ...cell, runs } : cell;
     }),
   );
 }
 
 /** Whether a placed cell of the loaded `data` (with runs placed, withRuns) did not take its runs: its text is read
- *  otherwise (a hyperlink's formula), or the run budget ran out. A cell past the cells loaded is not counted, as the
- *  import's limits leave it out. */
+ *  otherwise (a hyperlink's formula). A cell past the cells loaded is not counted, as the import's limits leave it out. */
 export function leavesRunsOut(data: SpreadsheetSheet["data"], cells: readonly PlacedRuns[]): boolean {
   return cells.some(({ row, col, runs }) => {
     const loaded = data[row];
@@ -179,7 +216,9 @@ export function withSheetRuns(
   sources: RunSources,
 ): { sheet: SpreadsheetSheet; lost: StyleLoss[]; runsLeftOut: boolean } {
   if (sources.shared.every((runs) => runs === null) && !writesRuns(sheetXml)) return { sheet, lost: [], runsLeftOut: false };
-  const { cells, lost } = sheetRuns(sheetXml, sources.shared, sources.formats, sources.plain);
-  const data = cells.length === 0 ? sheet.data : withRuns(sheet.data, cells, sources.budget);
-  return { sheet: cells.length === 0 ? sheet : { ...sheet, data }, lost, runsLeftOut: leavesRunsOut(data, cells) };
+  const turnedAway = sources.budget.turnedAway;
+  const { cells, lost } = sheetRuns(sheetXml, sources.shared, sources.formats, sources.plain, { budget: sources.budget, data: sheet.data });
+  const data = cells.length === 0 ? sheet.data : withRuns(sheet.data, cells);
+  const runsLeftOut = sources.budget.turnedAway > turnedAway || leavesRunsOut(data, cells);
+  return { sheet: cells.length === 0 ? sheet : { ...sheet, data }, lost, runsLeftOut };
 }

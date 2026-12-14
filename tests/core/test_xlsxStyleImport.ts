@@ -354,7 +354,7 @@ describe("withImportedStyles", () => {
     assert.deepEqual(report.lost, [{ sheet: "S", parts: ["rich text"] }]);
     assert.match(
       xlsxStyleNote(report),
-      /rich text in a cell whose text is read otherwise, such as a hyperlink's, or past the first \d+ runs of the workbook; those cells keep their plain text \("S"\)/,
+      /rich text in a cell whose text is read otherwise, such as a hyperlink's, or past the workbook's limit on rich text; those cells keep their plain text \("S"\)/,
     );
     assert.deepEqual(opened(linked, [[{ v: "Link" }]]).report.lost, []);
     assert.deepEqual(opened(linked, [[{ v: "Link" }, { v: "y" }]]).report.lost, [{ sheet: "S", parts: ["rich text"] }]);

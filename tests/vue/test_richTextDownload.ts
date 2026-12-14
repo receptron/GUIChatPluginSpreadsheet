@@ -9,7 +9,7 @@ import * as XLSX from "xlsx";
 import "agentcalc/internal/functions/index";
 import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
 import { isRecord } from "agentcalc/internal/guards";
-import { xlsxBytes, needsPatch } from "../../src/vue/excelDownload.js";
+import { xlsxBytes, needsPatch, workbookFileBytes } from "../../src/vue/excelDownload.js";
 import { inlineStringXml, plainTextOf } from "../../src/vue/xlsxRuns.js";
 import { sheetXmlOf } from "./xlsxSheetXml.js";
 import { readCellRuns, runParts, type CellRun } from "../../src/core/cellRuns.js";
@@ -206,5 +206,16 @@ describe("the Download's rich text, read back by openpyxl", () => {
   it("patches the package only when a sheet has rich text to write", () => {
     assert.equal(needsPatch(SHEETS, OPTIONS), true);
     assert.equal(needsPatch([{ name: "S", data: [[{ v: "plain", runs: [{ t: "other" }] }]] }], OPTIONS), false);
+    assert.equal(needsPatch([{ name: "S", data: [[{ v: "ab", runs: [{ t: "a", s: { bold: true } }, { t: "b" }] }]] }], OPTIONS), true);
+  });
+
+  it("writes a sheet whose only formatting is rich text with its runs, through the Download's own path", async () => {
+    const runs = [{ t: "a", s: { bold: true } }, { t: "b" }];
+    const sheet: SpreadsheetSheet = { name: "S", data: [[{ v: "ab", runs }]] };
+    const bytes = workbookFileBytes([sheet], OPTIONS);
+    const xml = sheetXmlOf(bytes, 1);
+    assert.match(xml, /<c r="A1"[^>]*t="inlineStr"[^>]*><is><r><rPr>[^]*?<b\/>[^]*?<t[^>]*>a<\/t><\/r><r>[^]*?<t[^>]*>b<\/t><\/r><\/is><\/c>/);
+    const book = await openedWorkbook({ file: "artifacts/only-runs.xlsx" }, bytesFiles({ "only-runs.xlsx": bytes }));
+    assert.deepEqual(readCellRuns(book.sheets[0]?.data[0]?.[0]).runs, runs);
   });
 });

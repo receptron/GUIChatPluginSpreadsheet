@@ -327,8 +327,11 @@ const writtenTextIn =
     plainTextOf(worksheet?.[ref], ref);
 
 /** A sheet's rich text cells, by A1 address, as inline strings (xlsxRuns.ts), kept to the text its worksheet writes. */
-const runsOf = (sheet: SpreadsheetSheet, worksheet?: XLSX.WorkSheet): ReadonlyMap<string, string> =>
+const runsOf = (sheet: SpreadsheetSheet, worksheet: XLSX.WorkSheet | undefined): ReadonlyMap<string, string> =>
   sheetRunsXml(normalizeData(sheet.data), writtenTextIn(worksheet));
+
+/** Whether a sheet has rich text cells to write, before SheetJS has written the worksheet that runsOf checks them against. */
+const hasRichText = (sheet: SpreadsheetSheet): boolean => sheetRunsXml(normalizeData(sheet.data)).size > 0;
 
 /** Each sheet part holding rich text cells, read through `read`, with those cells written as inline strings. */
 function runsPatch(read: (path: string) => string | null, runs: readonly ReadonlyMap<string, string>[]): [string, string][] {
@@ -424,7 +427,7 @@ const needsMarkupPatch = (sheets: SpreadsheetSheet[]): boolean =>
     );
   }) ||
   drawnTables(sheets).some((tables) => tables.length > 0) ||
-  sheets.some((sheet) => runsOf(sheet).size > 0) ||
+  sheets.some(hasRichText) ||
   tableSetOf(engineSheetsOf(sheets)).tables.size > 0;
 
 /** Whether the package has parts SheetJS does not write alone: styles, conditional formats, unlocked cells, data tables, frozen panes, a filter's columns or pivot tables. */
