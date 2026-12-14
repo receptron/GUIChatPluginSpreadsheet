@@ -221,6 +221,8 @@ export interface RunSources {
   formats: readonly ImportedFormat[];
   plain: Font | undefined;
   budget: RunBudget;
+  /** Whether any shared string has runs, found once for every sheet. */
+  sharedHasRuns: boolean;
 }
 
 /** `sheet` with the runs of its worksheet's (`sheetXml`) rich text cells, what their fonts set that is not kept, and
@@ -230,7 +232,7 @@ export function withSheetRuns(
   sheetXml: string,
   sources: RunSources,
 ): { sheet: SpreadsheetSheet; lost: StyleLoss[]; runsLeftOut: boolean } {
-  if (sources.shared.every((runs) => runs === null) && !writesRuns(sheetXml)) return { sheet, lost: [], runsLeftOut: false };
+  if (!sources.sharedHasRuns && !writesRuns(sheetXml)) return { sheet, lost: [], runsLeftOut: false };
   const turnedAway = sources.budget.turnedAway;
   const { cells, lost } = sheetRuns(sheetXml, sources.shared, sources.formats, sources.plain, { budget: sources.budget, data: sheet.data });
   const data = cells.length === 0 ? sheet.data : withRuns(sheet.data, cells);

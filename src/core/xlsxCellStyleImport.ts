@@ -130,7 +130,13 @@ function runSources(partText: (part: string) => string, relationships: string, s
   const sharedPart = sharedStringsPart(relationships);
   const shared = sharedRuns(plainXmlMarkup(sharedPart === null ? "" : partText(sharedPart)));
   const formats = cellFormats(stylesXml);
-  return { shared, formats, plain: defaultFont(plainXmlMarkup(stylesXml)), budget: { left: MAX_IMPORTED_RUN_CHARACTERS, turnedAway: 0 } };
+  return {
+    shared,
+    formats,
+    plain: defaultFont(plainXmlMarkup(stylesXml)),
+    budget: { left: MAX_IMPORTED_RUN_CHARACTERS, turnedAway: 0 },
+    sharedHasRuns: shared.some((runs) => runs !== null),
+  };
 }
 
 /** `sheets` with the styles and rich text each worksheet's cells are written with, and what was not kept. */

@@ -87,6 +87,16 @@ describe("runStyleOver", () => {
     assert.deepEqual(runStyleOver(runFont('<sz val="11"/>'), { font: "Arial", size: 9 }, PLAIN).style, { font: "Calibri", size: 11 });
   });
 
+  it("reads a face or size a run's font leaves out as the default font's, not the cell's, and a run without one as the cell's", () => {
+    const cell = { font: "Georgia", size: 24 };
+    assert.deepEqual(runStyleOver(fontOf("<b/>"), cell, PLAIN).style, { bold: true, font: "Calibri", size: 11 });
+    assert.deepEqual(runStyleOver(fontOf("<b/>"), cell, PLAIN), runStyleOver(fontOf('<b/><sz val="11"/><rFont val="Calibri"/>'), cell, PLAIN));
+    assert.deepEqual(runStyleOver(fontOf('<sz val="24"/>'), cell, PLAIN).style, { font: "Calibri" });
+    assert.deepEqual(runStyleOver(fontOf("<b/>"), null, PLAIN).style, { bold: true }, "the default font over a plain cell sets nothing");
+    assert.deepEqual(runStyleOver(fontOf("<b/>"), cell, undefined).style, { bold: true }, "without a default font, nothing to read it as");
+    assert.deepEqual(runsOver([{ font: null, text: "x" }], cell, PLAIN).runs, [{ t: "x" }]);
+  });
+
   it("draws an automatic colour over a coloured cell in black, and keeps the cell's colour for a theme one", () => {
     assert.deepEqual(runStyleOver(runFont('<sz val="11"/>'), { color: "#00ff00" }, PLAIN).style, { color: "black" });
     assert.deepEqual(runStyleOver(runFont('<sz val="11"/><color rgb="FF00FF00"/>'), { color: "#00ff00" }, PLAIN).style, {});
@@ -224,7 +234,7 @@ describe("sheetRuns, runsOver and withRuns", () => {
 
   it("names a sheet's rich text not kept when the budget turns a cell away, and keeps the cell's plain text", () => {
     const sheet = { name: "S", data: loadedRows(2) };
-    const sources = (left: number) => ({ shared, formats, plain: PLAIN, budget: { left, turnedAway: 0 } });
+    const sources = (left: number) => ({ shared, formats, plain: PLAIN, budget: { left, turnedAway: 0 }, sharedHasRuns: true });
     const short = withSheetRuns(sheet, sharedRows([0, 1]), sources(SHARED_SIZE));
     assert.equal(short.runsLeftOut, true);
     assert.deepEqual(short.sheet.data[1], [{ v: "ab" }]);

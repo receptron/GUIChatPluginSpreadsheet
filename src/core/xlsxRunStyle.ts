@@ -49,12 +49,15 @@ function colourPart(run: Font, cell: CellStyle, plain: Font | undefined): { styl
   return { style: colour === cell.color ? {} : { color: colour }, lost: [] };
 }
 
-/** The run's face or size where it differs from the cell's, which is the default font's where the cell gives none. */
+/** The run's face or size where it differs from the cell's, which is the default font's where the cell gives none. A
+ *  run's font is whole, so a face or size it leaves out is the default font's, not the cell's. */
 function facePart(run: Font, cell: CellStyle, plain: Font | undefined, part: "font" | "size"): { style: RunStyle; lost: StyleLoss[] } {
-  const written = part === "font" ? run.face.name : run.face.size;
-  const cellValue = cell[part] ?? (part === "font" ? plain?.face.name : plain?.face.size);
+  const key = part === "font" ? "name" : "size";
+  const source = run.face[key] === undefined ? plain : run;
+  const written = source?.face[key];
+  const cellValue = cell[part] ?? plain?.face[key];
   if (written === undefined || written === String(cellValue).toLowerCase()) return { style: {}, lost: [] };
-  const kept = run.kept[part];
+  const kept = source?.kept[part];
   return kept === undefined ? { style: {}, lost: FONT_LOST } : { style: { [part]: kept }, lost: [] };
 }
 
