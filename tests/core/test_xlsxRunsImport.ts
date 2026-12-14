@@ -91,6 +91,12 @@ describe("runStyleOver", () => {
     assert.deepEqual(runStyleOver(runFont('<sz val="11"/>'), { font: "Arial", size: 9 }, PLAIN).style, { font: "Calibri", size: 11 });
   });
 
+  it("reads a face against a cell that names none as the default font's, and a font named like a missing value as any other", () => {
+    const plainUndefined = fontOf('<sz val="11"/><name val="undefined"/>');
+    assert.deepEqual(runStyleOver(fontOf('<sz val="11"/><rFont val="undefined"/>'), null, plainUndefined).style, {});
+    assert.deepEqual(runStyleOver(fontOf('<sz val="11"/><rFont val="undefined"/>'), null, undefined).style, { font: "undefined", size: 11 });
+  });
+
   it("reads a face or size a run's font leaves out as the default font's, not the cell's, and a run without one as the cell's", () => {
     const cell = { font: "Georgia", size: 24 };
     assert.deepEqual(runStyleOver(fontOf("<b/>"), cell, PLAIN).style, { bold: true, font: "Calibri", size: 11 });

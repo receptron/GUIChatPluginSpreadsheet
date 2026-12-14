@@ -65,8 +65,8 @@ function facePart(run: Font, cell: CellStyle, plain: Font | undefined, part: "fo
   const key = part === "font" ? "name" : "size";
   const source = run.face[key] === undefined ? plain : run;
   const written = source?.face[key];
-  const cellValue = cell[part] ?? plain?.face[key];
-  if (written === undefined || written === String(cellValue).toLowerCase()) return { style: {}, lost: [] };
+  const cellValue = cell[part] === undefined ? plain?.face[key] : String(cell[part]).toLowerCase();
+  if (written === undefined || written === cellValue) return { style: {}, lost: [] };
   const kept = source?.kept[part];
   return kept === undefined ? { style: {}, lost: FONT_LOST } : { style: { [part]: kept }, lost: [] };
 }
