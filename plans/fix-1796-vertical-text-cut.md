@@ -19,7 +19,8 @@ the start ("A", "AB") for every alignment.
 - `rowBound.ts`: `keptEdgeDeclarations(valign, rotate)` gives such a cell `--ss-cell-cut-along` instead of
   `--ss-cell-cut`, mapped along the run: down keeps top→start, middle→center, bottom→end; up keeps the other ends.
 - `viewClasses.ts`: a bounded block holding the wrapper is a flex container whose main axis is the text's inline axis;
-  `justify-content: unsafe var(--ss-cell-cut-along)` lets the one item overflow away from the kept end.
+  `justify-content: unsafe var(--ss-cell-cut-along)` lets the one item overflow away from the kept end, and the
+  wrapper's `text-align` takes the same end so a shorter line (after a line break) is not left at the start and cut off.
 - `cellStyleCss.ts` passes the rotation; `useStyledTable.ts` adds the wrapping pass.
 
 Consequences, stated in the PR:

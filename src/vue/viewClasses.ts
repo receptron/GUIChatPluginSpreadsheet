@@ -45,8 +45,9 @@ export const TABLE_CLASSES = [
   // Cut content keeps the end its cell's vertical alignment names (rowBound.ts), its first lines without one.
   "[&_.ss-row-bound]:[align-content:unsafe_var(--ss-cell-cut,start)]",
   // Vertical text is cut along its lines, where align-content does not reach: its wrapper (turnedCells.ts) is the one flex
-  // item of its block, laid along the text so it overflows away from the end the cell keeps.
+  // item of its block, laid along the text so it overflows away from the end the cell keeps, and its shorter lines keep that end too.
   "[&_.ss-row-bound:has(>.ss-cut-along)]:flex [&_.ss-row-bound:has(>.ss-cut-along)]:[justify-content:unsafe_var(--ss-cell-cut-along,start)]",
+  "[&_.ss-row-bound>.ss-cut-along]:[text-align:var(--ss-cell-cut-along,start)]",
   // Turned text (turnedCells.ts) is drawn past its layout box, so its block lets it show to the cell's edge, which cuts it;
   // the turned block takes its lines from its parent, so the block passes on the cell's.
   "[&_.ss-row-bound:has(>.ss-turned)]:overflow-visible [&_.ss-row-bound:has(>.ss-turned)]:[text-decoration:inherit]",
