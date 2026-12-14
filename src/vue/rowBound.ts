@@ -5,6 +5,7 @@
 
 import type { BorderLine, BorderSide, CellBorder, CellStyle } from "../core/cellStyle";
 import { CELL, tagAttributes } from "./cellTags";
+import { textRun } from "./turnedCells";
 import { CELL_BORDER_PX, rowInnerPx } from "./rowFit";
 
 /** The width each border line is drawn at (cellStyleCss.ts). */
@@ -36,11 +37,21 @@ export function cellRoomPx(heightPx: number, borderYPx: number): number {
 
 type VerticalAlignment = NonNullable<CellStyle["valign"]>;
 
-/** Which end of a cell's cut content stays in view for each vertical alignment: bottom-aligned text keeps its last lines, as in Excel. */
+/** Which end of a cell's cut content stays in view for each vertical alignment, along an axis that runs down the cell:
+ *  bottom-aligned text keeps its last lines, as in Excel. */
 const KEPT_EDGE: Readonly<Record<VerticalAlignment, string>> = { top: "start", middle: "center", bottom: "end" };
 
-/** The declaration telling a cell's bounded block which end to keep (viewClasses.ts); none without an alignment of its own. */
-export const keptEdgeDeclarations = (valign: CellStyle["valign"]): string[] => (valign === undefined ? [] : [`--ss-cell-cut:${KEPT_EDGE[valign]}`]);
+/** The same along text that runs up the cell, whose start is at the bottom. */
+const KEPT_EDGE_UP: Readonly<Record<VerticalAlignment, string>> = { top: "end", middle: "center", bottom: "start" };
+
+/** The declaration telling a cell's bounded block which end to keep (viewClasses.ts); none without an alignment of its own.
+ *  Vertical text (`rotate`) is cut along its lines, which a writing mode runs down or up the cell, so its end is kept there. */
+export function keptEdgeDeclarations(valign: CellStyle["valign"], rotate?: number): string[] {
+  if (valign === undefined) return [];
+  const run = textRun(rotate);
+  if (run === undefined) return [`--ss-cell-cut:${KEPT_EDGE[valign]}`];
+  return [`--ss-cell-cut-along:${(run === "up" ? KEPT_EDGE_UP : KEPT_EDGE)[valign]}`];
+}
 
 /** Whether a cell's content is bounded by its row: not a SPARKLINE chart, which fits its row itself (viewClasses.ts),
  *  nor a cell merged down over rows, whose room is theirs together; and only when it holds something. */
