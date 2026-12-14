@@ -17,7 +17,7 @@ import { DATA_TABLES_SCHEMA } from "./dataTableSchema";
 import { SCENARIOS_SCHEMA } from "./scenarioSchema";
 import { JSON_SHEET_SCHEMA } from "./jsonSchema";
 import { PARQUET_SHEET_SCHEMA } from "./parquetToolSchema";
-import { MERGES_SCHEMA, NAMES_SCHEMA, TABLES_SCHEMA, CELL_STYLE_SCHEMA } from "./sheetFieldSchemas";
+import { MERGES_SCHEMA, NAMES_SCHEMA, TABLES_SCHEMA, CELL_STYLE_SCHEMA, CELL_RUNS_SCHEMA } from "./sheetFieldSchemas";
 
 export const SHEET_SCHEMA: JsonSchemaProperty = {
   type: "object",
@@ -48,6 +48,7 @@ export const SHEET_SCHEMA: JsonSchemaProperty = {
                 "Optional format code for displaying the value. Common formats: '$#,##0.00' (currency), '#,##0' (integer), '0.00%' (percent), '0.00' (decimal), 'MM/DD/YYYY' (date), 'DD-MMM-YYYY' (date), 'YYYY-MM-DD' (ISO date)",
             },
             s: CELL_STYLE_SCHEMA,
+            runs: CELL_RUNS_SCHEMA,
           },
           required: ["v"],
         },

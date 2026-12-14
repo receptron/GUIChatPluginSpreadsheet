@@ -10,24 +10,43 @@ function textCellId(attributes: string): string | undefined {
   return read.has("data-sparkline") ? undefined : read.get("id");
 }
 
-/** What `pick` gives each stored cell, by the cell's id in the rendered table, for the cells it gives one. */
-export function byCellId<T>(stored: readonly (readonly unknown[])[], pick: (cell: Record<string, unknown>) => T | null): ReadonlyMap<string, T> {
+/** What `pick` gives each stored cell (and its place), by the cell's id in the rendered table, for the cells it gives one. */
+export function byCellId<T>(
+  stored: readonly (readonly unknown[])[],
+  pick: (cell: Record<string, unknown>, place: { row: number; col: number }) => T | null,
+): ReadonlyMap<string, T> {
   const picked = stored.flatMap((row, rowIndex) =>
     row.flatMap((cell, col): [string, T][] => {
-      const value = isRecord(cell) ? pick(cell) : null;
+      const value = isRecord(cell) ? pick(cell, { row: rowIndex, col }) : null;
       return value === null ? [] : [[cellIdOf({ row: rowIndex, col }), value]];
     }),
   );
   return new Map(picked);
 }
 
+/** Each text cell's content in `html`, by its id. */
+export function cellContents(html: string): ReadonlyMap<string, string> {
+  const read = [...html.matchAll(CELL)].flatMap(([, attributes = "", content = ""]): [string, string][] => {
+    const id = textCellId(attributes);
+    return id === undefined ? [] : [[id, content]];
+  });
+  return new Map(read);
+}
+
+/** `html` with each cell's content replaced by what `replace` gives for its id and content; null keeps it. */
+export function withCellContent(html: string, replace: (id: string, content: string) => string | null): string {
+  return html.replace(CELL, (whole, attributes: string, content: string) => {
+    const id = textCellId(attributes);
+    const replaced = id === undefined ? null : replace(id, content);
+    return replaced === null ? whole : `<td${attributes}>${replaced}</td>`;
+  });
+}
+
 /** `html` with each cell in `openings` (its id to a span's opening tag) holding its content inside that span. */
 export function withCellSpans(html: string, openings: ReadonlyMap<string, string>): string {
   if (openings.size === 0) return html;
-  return html.replace(CELL, (whole, attributes: string, content: string) => {
-    const id = textCellId(attributes);
-    const opening = id === undefined ? undefined : openings.get(id);
-    if (opening === undefined || content === "") return whole;
-    return `<td${attributes}>${opening}${content}</span></td>`;
+  return withCellContent(html, (id, content) => {
+    const opening = openings.get(id);
+    return opening === undefined || content === "" ? null : `${opening}${content}</span>`;
   });
 }

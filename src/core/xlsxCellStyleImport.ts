@@ -9,11 +9,12 @@ import { plainXmlMarkup } from "./xmlLexical";
 import { stylesPart, writtenRows, type WrittenRow } from "./xlsxProtectionImport";
 import { cellFormats, changesDefaultFont, type ImportedFormat, type StyleLoss } from "./xlsxStyleImport";
 import { IMPORT_LIMITS } from "./importCellBudget";
+import { defaultFont, MAX_IMPORTED_RUN_CHARACTERS, sharedRuns, sharedStringsPart, withSheetRuns, type RunSources } from "./xlsxRunsImport";
 import type { CellStyle } from "./cellStyle";
 import type { SpreadsheetSheet, StorableCell } from "./types";
 
 /** What a sheet's formats set that was not kept: the parts by kind, and whether a row or column had its own. */
-export type SheetStyleLoss = StyleLoss | "row or column" | "unread format";
+export type SheetStyleLoss = StyleLoss | "row or column" | "unread format" | "rich text";
 
 export interface StyleImportReport {
   /** Each sheet that lost part of a style, with what it lost. */
@@ -110,7 +111,35 @@ function styledData(data: SpreadsheetSheet["data"], cells: readonly StyledCell[]
   return { data: grid, placed: placed.length };
 }
 
-/** `sheets` with the styles each worksheet's cells are written with, and what was not kept. */
+/** `sheet` with the styles its worksheet's cells are written with, and the lines naming what was not kept. */
+function styledSheet(
+  sheet: SpreadsheetSheet,
+  sheetXml: string,
+  formats: readonly ImportedFormat[],
+  cut: boolean,
+): { sheet: SpreadsheetSheet; lost: SheetStyleLoss[]; blanksLeftOut: boolean } {
+  const { cells, lost } = sheetStyles(sheetXml, formats);
+  if (cells.length === 0) return { sheet, lost, blanksLeftOut: false };
+  const loaded = cut ? cells.filter(({ row }) => row < sheet.data.length) : cells;
+  const { data, placed } = styledData(sheet.data, loaded, placesAll(sheet.data, loaded, cut));
+  return { sheet: { ...sheet, data }, lost, blanksLeftOut: placed < loaded.length };
+}
+
+/** What a workbook's rich text is read against, from its parts. */
+function runSources(partText: (part: string) => string, relationships: string, stylesXml: string): RunSources {
+  const sharedPart = sharedStringsPart(relationships);
+  const shared = sharedRuns(plainXmlMarkup(sharedPart === null ? "" : partText(sharedPart)));
+  const formats = cellFormats(stylesXml);
+  return {
+    shared,
+    formats,
+    plain: defaultFont(plainXmlMarkup(stylesXml)),
+    budget: { left: MAX_IMPORTED_RUN_CHARACTERS, turnedAway: 0 },
+    sharedHasRuns: shared.some((runs) => runs !== null),
+  };
+}
+
+/** `sheets` with the styles and rich text each worksheet's cells are written with, and what was not kept. */
 export function withImportedStyles(
   sheets: readonly SpreadsheetSheet[],
   partText: (part: string) => string,
@@ -119,19 +148,32 @@ export function withImportedStyles(
   const relationships = plainXmlMarkup(partText("xl/_rels/workbook.xml.rels"));
   const parts = worksheetParts(plainXmlMarkup(partText("xl/workbook.xml")), relationships);
   const stylesXml = partText(stylesPart(relationships));
-  const formats = cellFormats(stylesXml);
   const report: StyleImportReport = { lost: [], blanksLeftOut: [], defaultFont: changesDefaultFont(stylesXml) };
+  const sources = runSources(partText, relationships, stylesXml);
   const styled = sheets.map((sheet) => {
     const part = parts.get(sheet.name);
-    if (part === undefined) return sheet;
-    const { cells, lost } = sheetStyles(partText(part), formats);
-    if (lost.length > 0) report.lost.push({ sheet: sheet.name, parts: lost });
-    if (cells.length === 0) return sheet;
-    const cut = cutShort.has(sheet.name);
-    const loaded = cut ? cells.filter(({ row }) => row < sheet.data.length) : cells;
-    const { data, placed } = styledData(sheet.data, loaded, placesAll(sheet.data, loaded, cut));
-    if (placed < loaded.length) report.blanksLeftOut.push(sheet.name);
-    return { ...sheet, data };
+    return part === undefined ? sheet : reported(report, sheet.name, importedSheet(sheet, partText(part), sources, cutShort.has(sheet.name)));
   });
   return { sheets: styled, report };
+}
+
+/** An imported sheet, with what it did not keep added to `report`. */
+function reported(report: StyleImportReport, name: string, imported: ReturnType<typeof importedSheet>): SpreadsheetSheet {
+  if (imported.lost.length > 0) report.lost.push({ sheet: name, parts: imported.lost });
+  if (imported.blanksLeftOut) report.blanksLeftOut.push(name);
+  return imported.sheet;
+}
+
+/** `sheet` with the styles and rich text its worksheet (`sheetXml`) writes, what was not kept, and whether blanks were left out. */
+function importedSheet(
+  sheet: SpreadsheetSheet,
+  sheetXml: string,
+  sources: RunSources,
+  cutShort: boolean,
+): { sheet: SpreadsheetSheet; lost: SheetStyleLoss[]; blanksLeftOut: boolean } {
+  const withStyles = styledSheet(sheet, sheetXml, sources.formats, cutShort);
+  const withText = withSheetRuns(withStyles.sheet, plainXmlMarkup(sheetXml), sources);
+  const runsLost: SheetStyleLoss[] = withText.runsLeftOut ? ["rich text"] : [];
+  const lost: SheetStyleLoss[] = [...withStyles.lost, ...withText.lost, ...runsLost];
+  return { sheet: withText.sheet, lost: [...new Set(lost)], blanksLeftOut: withStyles.blanksLeftOut };
 }

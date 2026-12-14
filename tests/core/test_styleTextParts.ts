@@ -45,10 +45,11 @@ describe("readFontSize", () => {
 });
 
 describe("readUnderline", () => {
-  it("reads single and double only, as written", () => {
+  it("reads single, double and none (a run taking its cell's underline off) only, as written", () => {
     assert.equal(readUnderline("single"), "single");
     assert.equal(readUnderline("double"), "double");
-    ["Single", "singleAccounting", "none", "", true, ...NOT_VALUES].forEach((raw) => assert.equal(readUnderline(raw), null, String(raw)));
+    assert.equal(readUnderline("none"), "none");
+    ["Single", "None", "singleAccounting", "", true, ...NOT_VALUES].forEach((raw) => assert.equal(readUnderline(raw), null, String(raw)));
   });
 });
 

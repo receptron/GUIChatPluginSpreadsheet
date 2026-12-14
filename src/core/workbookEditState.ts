@@ -9,6 +9,7 @@ import { isBlankStored } from "./blankStored";
 import { parseRange } from "./rangeValues";
 import { arrayWriteProblem, withArrayFormulasCleared } from "./arrayFormulaEdit";
 import { cutText } from "./cutText";
+import { storedRunsOf } from "./cellRuns";
 import type { CustomFunctionSet } from "agentcalc/internal/customFunctions";
 import type { SheetAxisChange } from "agentcalc/internal/referenceShift";
 import type { CellWrite, RowsWrite } from "./editRequests";
@@ -82,12 +83,19 @@ export const formatOf = (cell: StorableCell | undefined): string | undefined => 
 
 export const styleOf = (cell: StorableCell | undefined): unknown => (cell !== null && typeof cell === "object" ? cell.s : undefined);
 
-/** The cell after a write: what the write gives, and the cell's own value, format or style where it gives none; `"s": null` removes the style. */
+/** The cell after a write: what the write gives, and the cell's own value, format or style where it gives none; `"s": null` removes the style.
+ *  A write that leaves the value keeps the cell's rich text. */
 export function writtenCell(existing: StorableCell | undefined, write: CellWrite): StorableCell {
   const v = write.v ?? cellValueOf(existing);
   const f = write.f ?? formatOf(existing);
   const s = Object.hasOwn(write, "s") ? write.s : styleOf(existing);
-  const cell = { ...(v === undefined ? {} : { v }), ...(f === undefined ? {} : { f }), ...(s === undefined || s === null ? {} : { s }) };
+  const runs = write.v === undefined ? storedRunsOf(existing) : undefined;
+  const cell = {
+    ...(v === undefined ? {} : { v }),
+    ...(f === undefined ? {} : { f }),
+    ...(s === undefined || s === null ? {} : { s }),
+    ...(runs === undefined ? {} : { runs }),
+  };
   return Object.keys(cell).length === 0 ? null : cell;
 }
 

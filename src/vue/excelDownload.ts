@@ -12,6 +12,7 @@ import { writtenNames } from "./xlsxNames";
 import { readCellStyle, type CellStyle } from "../core/cellStyle";
 import { isRecord } from "agentcalc/internal/guards";
 import { withCellStylesXml, type SheetStyles } from "./xlsxStyles";
+import { plainTextOf, sheetRunsXml, withRunsXml, type RichTextCell } from "./xlsxRuns";
 import { rewrittenPackage } from "./xlsxPackage";
 import { withMerges } from "./worksheetMerges";
 import { readConditionalFormats, type ConditionalFormat } from "../core/conditionalFormat";
@@ -247,26 +248,48 @@ export function xlsxBytes(sheets: SpreadsheetSheet[], kept: DownloadOptions): Ui
   const parts = tableParts(workbook, excelTables);
   const tables = drawnTables(sheets);
   const styles = workbook.SheetNames.map((name, index) => stylesOf(sheets[index], workbook.Sheets[name]));
-  workbook.SheetNames.forEach((name, index) => {
-    const worksheet = workbook.Sheets[name];
-    const blanks = styles[index]?.blanks;
-    if (worksheet && blanks) workbook.Sheets[name] = withTableAnchors(withPlaceholders(worksheet, blanks), tables[index] ?? []);
-  });
-  const bytes = writtenBytes(workbook);
+  withBlanksPlaced(workbook, styles, tables);
+  const runs = sheets.map((sheet, index) => runsOf(sheet, workbook.Sheets[workbook.SheetNames[index] ?? ""]));
+  const patches = markupPatches(sheets, { excelTables, parts, styles, tables, filters, pivots, runs });
+  return rewrittenPackage(writtenBytes(workbook), (read) => chainedPatches(read, patches));
+}
+
+/** What the written workbook holds beyond SheetJS's own parts, as the Download patches it in. */
+interface WrittenExtras {
+  excelTables: ExcelWorkbook["tables"];
+  parts: ReturnType<typeof tableParts>;
+  styles: readonly SheetStyles[];
+  tables: readonly (readonly DataTable[])[];
+  filters: ExcelWorkbook["filters"];
+  pivots: ExcelWorkbook["pivots"];
+  runs: readonly ReadonlyMap<string, RichTextCell>[];
+}
+
+/** The patches that write `extras` into the package, in the order each reads what the ones before it wrote. */
+function markupPatches(sheets: SpreadsheetSheet[], extras: WrittenExtras): PackagePatch[] {
+  const { excelTables, parts, styles, tables, filters, pivots, runs } = extras;
   const layouts = sheets.map((sheet) => readSheetLayout(sheet).layout);
   const scenarios = sheets.map(scenariosOf);
   const iteration = workbookIterationSettings(sheets);
   const slicers = sheetSlicers(sheets, excelTables, parts);
   const tableNames = excelTables.flat().map((table) => table.name);
-  return rewrittenPackage(bytes, (read) =>
-    chainedPatches(read, [
-      (current) => stylePatch(current, styles, sheets.map(rulesOf), { tables, filters, layouts, scenarios }),
-      (current) => tablePartsPatch(current, parts),
-      (current) => iterationPatch(current, iteration),
-      (current) => slicerPartsPatch(current, slicers, tableNames),
-      (current) => pivotPartsPatch(current, pivots),
-    ]),
-  );
+  return [
+    (current) => stylePatch(current, styles, sheets.map(rulesOf), { tables, filters, layouts, scenarios }),
+    (current) => runsPatch(current, runs),
+    (current) => tablePartsPatch(current, parts),
+    (current) => iterationPatch(current, iteration),
+    (current) => slicerPartsPatch(current, slicers, tableNames),
+    (current) => pivotPartsPatch(current, pivots),
+  ];
+}
+
+/** Each worksheet of `workbook` with its styled blanks written as placeholders and its tables' anchors, in place. */
+function withBlanksPlaced(workbook: XLSX.WorkBook, styles: readonly SheetStyles[], tables: readonly (readonly DataTable[])[]): void {
+  workbook.SheetNames.forEach((name, index) => {
+    const worksheet = workbook.Sheets[name];
+    const blanks = styles[index]?.blanks;
+    if (worksheet && blanks) workbook.Sheets[name] = withTableAnchors(withPlaceholders(worksheet, blanks), tables[index] ?? []);
+  });
 }
 
 /** What rewrites a package's parts: the parts it writes, by path, reading the package through `read`. */
@@ -294,6 +317,27 @@ function sheetSlicers(sheets: SpreadsheetSheet[], tables: readonly (readonly Tab
       columnName: table.columns[col - table.firstCol] ?? "",
     }));
     return { sheetIndex, anchorCol: Math.max(0, ...sheetTables.map(lastColOf)) + 1 + SLICER_GAP_COLUMNS, slicers };
+  });
+}
+
+/** The plain text SheetJS writes in a worksheet's cell, where it writes one (xlsxRuns.ts' plainTextOf). */
+const writtenTextIn =
+  (worksheet: XLSX.WorkSheet | undefined) =>
+  (ref: string): string | undefined =>
+    plainTextOf(worksheet?.[ref], ref);
+
+/** A sheet's rich text cells, by A1 address (xlsxRuns.ts), kept to the text its worksheet writes. */
+const runsOf = (sheet: SpreadsheetSheet, worksheet: XLSX.WorkSheet | undefined): ReadonlyMap<string, RichTextCell> =>
+  sheetRunsXml(normalizeData(sheet.data), writtenTextIn(worksheet));
+
+/** Whether a sheet has rich text cells to write, before SheetJS has written the worksheet that runsOf checks them against. */
+const hasRichText = (sheet: SpreadsheetSheet): boolean => sheetRunsXml(normalizeData(sheet.data)).size > 0;
+
+/** Each sheet part holding rich text cells, read through `read`, with those cells written as inline strings. */
+function runsPatch(read: (path: string) => string | null, runs: readonly ReadonlyMap<string, RichTextCell>[]): [string, string][] {
+  return runs.flatMap((cells, index): [string, string][] => {
+    const sheetXml = cells.size === 0 ? null : read(sheetPath(index));
+    return sheetXml === null ? [] : [[sheetPath(index), withRunsXml(sheetXml, cells)]];
   });
 }
 
@@ -374,7 +418,7 @@ export function saveBytes(bytes: Uint8Array, filename: string, type = XLSX_TYPE)
   setTimeout(() => URL.revokeObjectURL(url));
 }
 
-/** Whether a sheet has what SheetJS cannot write: cell styles, conditional formats, data tables, scenarios, frozen panes, a default row or tables. */
+/** Whether a sheet has what SheetJS cannot write: cell styles, rich text, conditional formats, data tables, scenarios, frozen panes, a default row or tables. */
 const needsMarkupPatch = (sheets: SpreadsheetSheet[]): boolean =>
   sheets.some((sheet) => {
     const { formats, validations } = rulesOf(sheet);
@@ -383,6 +427,7 @@ const needsMarkupPatch = (sheets: SpreadsheetSheet[]): boolean =>
     );
   }) ||
   drawnTables(sheets).some((tables) => tables.length > 0) ||
+  sheets.some(hasRichText) ||
   tableSetOf(engineSheetsOf(sheets)).tables.size > 0;
 
 /** Whether the package has parts SheetJS does not write alone: styles, conditional formats, unlocked cells, data tables, frozen panes, a filter's columns or pivot tables. */

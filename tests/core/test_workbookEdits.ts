@@ -47,6 +47,14 @@ describe("writtenCell", () => {
     assert.deepEqual(writtenCell(3, { s: bold }), { v: 3, s: bold });
   });
 
+  it("keeps the cell's rich text only where the write leaves the value", () => {
+    const runs = [{ t: "x", s: { bold: true } }];
+    assert.deepEqual(writtenCell({ v: "x", runs }, { s: { italic: true } }), { v: "x", s: { italic: true }, runs });
+    assert.deepEqual(writtenCell({ v: "x", runs }, { f: "@" }), { v: "x", f: "@", runs });
+    assert.deepEqual(writtenCell({ v: "x", runs }, { v: "x" }), { v: "x" }, "a value written again drops the runs");
+    assert.deepEqual(writtenCell({ v: "x", runs }, { v: "y", s: { bold: true } }), { v: "y", s: { bold: true } });
+  });
+
   it('removes the style for "s": null, and leaves a cell that held only a style blank', () => {
     const bold = { bold: true };
     assert.deepEqual(writtenCell({ v: 1, f: "0%", s: bold }, { s: null }), { v: 1, f: "0%" });
@@ -134,6 +142,35 @@ describe("applyWorkbookEdits: cell styles", () => {
     const cleared = applied([{ op: "clear", range: "A1:B1" }], sheets);
     assert.deepEqual(cleared.sheets[0]?.data[0], [null, null]);
     assert.equal(cleared.cleared.length, 2, "a style-only cell held something");
+  });
+
+  it("keeps a cell's rich text through a style or format write, and drops it with a new value", () => {
+    const runs = [{ t: "a", s: { bold: true } }, { t: "b" }];
+    const sheets = (): SpreadsheetSheet[] => [
+      {
+        name: "S",
+        data: [
+          [
+            { v: "ab", runs },
+            { v: "ab", runs },
+            { v: "ab", runs },
+          ],
+        ],
+      },
+    ];
+    const kept = applied(
+      [
+        { op: "set", cell: "S!A1", s: { fill: "red" } },
+        { op: "setRows", cell: "S!B1", rows: [[{ s: { italic: true }, f: "@" }]] },
+      ],
+      sheets(),
+    );
+    assert.deepEqual(sheetNamed(kept, "S").data[0]?.slice(0, 2), [
+      { v: "ab", s: { fill: "red" }, runs },
+      { v: "ab", f: "@", s: { italic: true }, runs },
+    ]);
+    const rewritten = applied([{ op: "setRows", cell: "S!A1", rows: [[{ v: "ab" }, { v: "cd", s: { bold: true } }]] }], sheets());
+    assert.deepEqual(sheetNamed(rewritten, "S").data[0], [{ v: "ab" }, { v: "cd", s: { bold: true } }, { v: "ab", runs }]);
   });
 
   it('removes a cell\'s style for "s": null and keeps its value, in a set and in a setRows entry', () => {

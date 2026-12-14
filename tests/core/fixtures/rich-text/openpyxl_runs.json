@@ -1,0 +1,290 @@
+{
+  "openpyxl_runs.xlsx": {
+    "cells": [
+      {
+        "sheet": "Runs",
+        "cell": "A1",
+        "font": {
+          "bold": false,
+          "italic": false,
+          "underline": null,
+          "strike": null,
+          "size": 11.0,
+          "name": "Calibri",
+          "color": "theme:1",
+          "vertAlign": null
+        },
+        "runs": [
+          {
+            "text": "Note: ",
+            "font": {
+              "bold": true,
+              "italic": false,
+              "underline": null,
+              "strike": null,
+              "size": null,
+              "name": null,
+              "color": null,
+              "vertAlign": null
+            }
+          },
+          {
+            "text": "check Q3",
+            "font": {
+              "bold": false,
+              "italic": false,
+              "underline": null,
+              "strike": null,
+              "size": null,
+              "name": null,
+              "color": "FFFF0000",
+              "vertAlign": null
+            }
+          }
+        ]
+      },
+      {
+        "sheet": "Runs",
+        "cell": "A2",
+        "font": {
+          "bold": false,
+          "italic": false,
+          "underline": null,
+          "strike": null,
+          "size": 11.0,
+          "name": "Calibri",
+          "color": "theme:1",
+          "vertAlign": null
+        },
+        "runs": [
+          {
+            "text": "plain then ",
+            "font": null
+          },
+          {
+            "text": "fancy",
+            "font": {
+              "bold": false,
+              "italic": true,
+              "underline": "double",
+              "strike": true,
+              "size": 14.0,
+              "name": "Georgia",
+              "color": null,
+              "vertAlign": null
+            }
+          }
+        ]
+      },
+      {
+        "sheet": "Runs",
+        "cell": "A3",
+        "font": {
+          "bold": true,
+          "italic": false,
+          "underline": "single",
+          "strike": null,
+          "size": null,
+          "name": null,
+          "color": null,
+          "vertAlign": null
+        },
+        "runs": [
+          {
+            "text": "bold ",
+            "font": {
+              "bold": true,
+              "italic": false,
+              "underline": null,
+              "strike": null,
+              "size": null,
+              "name": null,
+              "color": null,
+              "vertAlign": null
+            }
+          },
+          {
+            "text": "plain",
+            "font": {
+              "bold": false,
+              "italic": false,
+              "underline": null,
+              "strike": null,
+              "size": null,
+              "name": null,
+              "color": null,
+              "vertAlign": null
+            }
+          }
+        ]
+      },
+      {
+        "sheet": "Runs",
+        "cell": "A4",
+        "font": {
+          "bold": false,
+          "italic": false,
+          "underline": null,
+          "strike": null,
+          "size": 11.0,
+          "name": "Calibri",
+          "color": "theme:1",
+          "vertAlign": null
+        },
+        "runs": [
+          {
+            "text": "theme ",
+            "font": {
+              "bold": false,
+              "italic": false,
+              "underline": null,
+              "strike": null,
+              "size": null,
+              "name": null,
+              "color": "theme:4",
+              "vertAlign": null
+            }
+          },
+          {
+            "text": "2",
+            "font": {
+              "bold": false,
+              "italic": false,
+              "underline": null,
+              "strike": null,
+              "size": null,
+              "name": null,
+              "color": null,
+              "vertAlign": "superscript"
+            }
+          }
+        ]
+      },
+      {
+        "sheet": "Runs",
+        "cell": "A5",
+        "font": {
+          "bold": false,
+          "italic": false,
+          "underline": null,
+          "strike": null,
+          "size": 11.0,
+          "name": "Calibri",
+          "color": "theme:1",
+          "vertAlign": null
+        },
+        "runs": [
+          {
+            "text": "same ",
+            "font": {
+              "bold": false,
+              "italic": false,
+              "underline": null,
+              "strike": null,
+              "size": 11.0,
+              "name": "Calibri",
+              "color": null,
+              "vertAlign": null
+            }
+          },
+          {
+            "text": "odd",
+            "font": {
+              "bold": false,
+              "italic": false,
+              "underline": null,
+              "strike": null,
+              "size": 11.0,
+              "name": "Bad;Name",
+              "color": null,
+              "vertAlign": null
+            }
+          }
+        ]
+      },
+      {
+        "sheet": "Runs",
+        "cell": "A6",
+        "font": {
+          "bold": false,
+          "italic": false,
+          "underline": null,
+          "strike": null,
+          "size": 11.0,
+          "name": "Calibri",
+          "color": "theme:1",
+          "vertAlign": null
+        },
+        "runs": [
+          {
+            "text": "a & <b>",
+            "font": {
+              "bold": true,
+              "italic": false,
+              "underline": null,
+              "strike": null,
+              "size": null,
+              "name": null,
+              "color": null,
+              "vertAlign": null
+            }
+          },
+          {
+            "text": "\n'quoted'",
+            "font": null
+          }
+        ]
+      }
+    ]
+  },
+  "example.xlsx": {
+    "cells": [
+      {
+        "sheet": "Sheet1",
+        "cell": "K15",
+        "font": {
+          "bold": false,
+          "italic": false,
+          "underline": null,
+          "strike": null,
+          "size": 11.0,
+          "name": "Calibri",
+          "color": "theme:1",
+          "vertAlign": null
+        },
+        "runs": [
+          {
+            "text": "Ho",
+            "font": null
+          },
+          {
+            "text": "la ",
+            "font": {
+              "bold": true,
+              "italic": false,
+              "underline": null,
+              "strike": null,
+              "size": 11.0,
+              "name": "Calibri",
+              "color": "FFFF0000",
+              "vertAlign": null
+            }
+          },
+          {
+            "text": "Tu",
+            "font": {
+              "bold": false,
+              "italic": true,
+              "underline": null,
+              "strike": null,
+              "size": 16.0,
+              "name": "Calibri",
+              "color": "FFFF0000",
+              "vertAlign": null
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

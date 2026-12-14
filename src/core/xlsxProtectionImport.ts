@@ -61,11 +61,19 @@ export function stylesPart(relationshipsXml: string): string {
 /** A format index's lock: unlocked only when the index names an unlocked format. */
 const unlockedBy = (formats: readonly boolean[], index: string | undefined): boolean => formats[Number(index ?? "0")] === true;
 
-/** A worksheet row as written: its place (0-based), its attributes and its cells' places and format indexes. */
+/** A cell as written in its row: its column (0-based), its format index, its attributes and its content. */
+export interface WrittenCell {
+  col: number;
+  format: string | undefined;
+  attributes: Map<string, string>;
+  content: string;
+}
+
+/** A worksheet row as written: its place (0-based), its attributes and its cells. */
 export interface WrittenRow {
   row: number;
   attributes: Map<string, string>;
-  cells: { col: number; format: string | undefined }[];
+  cells: WrittenCell[];
 }
 
 /** A cell's or row's place: after the last one when it has no `r`, as Excel reads a file without them; its own
@@ -89,12 +97,13 @@ const columnIn =
   };
 
 /** One row's cells, in the order written. */
-function rowCells(inner: string, row: number): WrittenRow["cells"] {
-  const placed = tagsOf(inner, "c").reduce<{ cells: WrittenRow["cells"]; last: number }>(
-    (walk, cell) => {
-      const col = placeOf(cell.get("r"), columnIn(row), walk.last, EXCEL_COLUMNS);
+function rowCells(inner: string, row: number): WrittenCell[] {
+  const placed = elementsOf(inner, "c").reduce<{ cells: WrittenCell[]; last: number }>(
+    (walk, { attributes: tag, content }) => {
+      const attributes = attributesOf(tag);
+      const col = placeOf(attributes.get("r"), columnIn(row), walk.last, EXCEL_COLUMNS);
       if (col === null) return walk;
-      walk.cells.push({ col, format: cell.get("s") });
+      walk.cells.push({ col, format: attributes.get("s"), attributes, content });
       return { cells: walk.cells, last: col };
     },
     { cells: [], last: -1 },

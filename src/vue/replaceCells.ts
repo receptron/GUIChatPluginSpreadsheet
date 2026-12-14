@@ -12,6 +12,7 @@ import { occurrences } from "./textOccurrences";
 import type { CellCoord } from "./sheetHeadings";
 import { mayEditCell } from "../core/editableCell";
 import { protectionOf } from "../core/sheetProtection";
+import { writtenCell } from "../core/workbookEditState";
 
 /** A cell's replace: the cell it becomes; no match in what it stores; a match whose replace changes nothing
  *  (`t` by `T` in `T`, ignoring case); or refused because its formula would not read. */
@@ -64,7 +65,7 @@ function breaksFormula(was: SpreadsheetCellValue, now: SpreadsheetCellValue): bo
 
 const isCellValue = (value: unknown): value is SpreadsheetCellValue => typeof value === "string" || typeof value === "number" || typeof value === "boolean";
 
-/** `cell` with `query` replaced in what it stores, its format and style kept. */
+/** `cell` with `query` replaced in what it stores, its format and style kept; its rich text goes with the old text, as any value write's does (writtenCell). */
 export function replacedCell(cell: StorableCell | undefined, query: string, replacement: string, options: MatchOptions): CellReplace {
   const was = storedValue(cell);
   const stored = storedTextOf(cell);
@@ -74,7 +75,7 @@ export function replacedCell(cell: StorableCell | undefined, query: string, repl
   const now = retyped(text, was);
   if (now === was) return { kind: "unchanged" };
   if (breaksFormula(was, now)) return { kind: "refused" };
-  return { kind: "replaced", cell: isRecord(cell) ? { ...cell, v: now } : now };
+  return { kind: "replaced", cell: isRecord(cell) ? writtenCell(cell, { v: now }) : now };
 }
 
 /** A replace over some cells of a sheet: the sheets after it, and how many cells were replaced, refused, or left as locked. */

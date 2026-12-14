@@ -347,6 +347,19 @@ describe("withImportedStyles", () => {
     assert.match(xlsxStyleNote(past.report), new RegExp(`cell formats past the first ${MAX_STYLE_ENTRIES} .*\\("S"\\)`));
   });
 
+  it("names rich text a loaded cell could not keep, as a hyperlink's formula, and not a cell past those loaded", () => {
+    const linked =
+      '<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><r><rPr><b/></rPr><t>Li</t></r><r><t>nk</t></r></is></c><c r="B1" t="inlineStr"><is><r><rPr><b/></rPr><t>x</t></r></is></c></row></sheetData></worksheet>';
+    const report = opened(linked, [[{ v: '=HYPERLINK("https://example.com","Link")' }, { v: "x" }]]).report;
+    assert.deepEqual(report.lost, [{ sheet: "S", parts: ["rich text"] }]);
+    assert.match(
+      xlsxStyleNote(report),
+      /rich text in a cell whose text is read otherwise, such as a hyperlink's, or past the workbook's limit on rich text; those cells keep their plain text \("S"\)/,
+    );
+    assert.deepEqual(opened(linked, [[{ v: "Link" }]]).report.lost, []);
+    assert.deepEqual(opened(linked, [[{ v: "Link" }, { v: "y" }]]).report.lost, [{ sheet: "S", parts: ["rich text"] }]);
+  });
+
   it("leaves a sheet with no worksheet part, or unreadable markup, as it was", () => {
     const sheet: SpreadsheetSheet = { name: "Other", data: [["a"]] };
     assert.deepEqual(withImportedStyles([sheet], () => "", new Set()).sheets, [sheet]);

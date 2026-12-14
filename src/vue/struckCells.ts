@@ -9,12 +9,17 @@ const STRUCK_OPENING = '<span class="ss-struck" style="text-decoration-line:line
 /** Whether a style's strike-through is drawn inside the cell rather than on it. */
 export const strikesInside = (style: CellStyle): boolean => style.underline === "double" && style.strike === true;
 
-/** Each stored cell whose strike-through is drawn inside it, by its id in the rendered table. */
-export const cellStrikes = (stored: readonly (readonly unknown[])[]): ReadonlyMap<string, string> =>
-  byCellId(stored, (cell) => {
+/** `html` inside a strike-through span of its own. */
+export const struckHtml = (html: string): string => `${STRUCK_OPENING}${html}</span>`;
+
+/** Each stored cell whose strike-through is drawn inside it, by its id in the rendered table, but those `drawnElsewhere` has. */
+export function cellStrikes(stored: readonly (readonly unknown[])[], drawnElsewhere: ReadonlyMap<string, unknown> = new Map()): ReadonlyMap<string, string> {
+  const strikes = byCellId(stored, (cell) => {
     const { style } = readCellStyle(cell["s"]);
     return style !== null && strikesInside(style) ? STRUCK_OPENING : null;
   });
+  return new Map([...strikes].filter(([id]) => !drawnElsewhere.has(id)));
+}
 
 /** `html`, a table rendered with sheetHeadings' ids, with each struck cell's text inside its strike-through span. */
 export const withStruckText = (html: string, strikes: ReadonlyMap<string, string>): string => withCellSpans(html, strikes);

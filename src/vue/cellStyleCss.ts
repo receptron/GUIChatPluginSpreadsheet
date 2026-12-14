@@ -75,8 +75,11 @@ const SIZED_LINE = "min(1.2em,var(--ss-row-room,1.2em))";
 // Excel's indent level: the width of one character of the cell's font.
 const INDENT_PER_LEVEL = "1ch";
 
+/** Whether a style draws an underline. */
+const drawsUnderline = (style: CellStyle): boolean => style.underline === "single" || style.underline === "double";
+
 const underlineDeclarations = (style: CellStyle): string[] => {
-  const lines = [...(style.underline ? ["underline"] : []), ...(style.strike && !strikesInside(style) ? ["line-through"] : [])];
+  const lines = [...(drawsUnderline(style) ? ["underline"] : []), ...(style.strike && !strikesInside(style) ? ["line-through"] : [])];
   if (lines.length === 0) return [];
   return [`text-decoration-line:${lines.join(" ")}`, ...(style.underline === "double" ? ["text-decoration-style:double"] : [])];
 };
@@ -90,11 +93,22 @@ function indentDeclarations({ indent, align }: CellStyle, leftInset: string): st
   return [...startSide, `padding-${side}:calc(${inset} + ${indent} * ${INDENT_PER_LEVEL})`];
 }
 
-/** The declarations for the text's face, size, lines, indent and rotation; the text starts `leftInset` from the left. */
-const textDeclarations = (style: CellStyle, leftInset: string): string[] => [
+/** The declarations for the text's face and size. */
+const faceDeclarations = (style: CellStyle): string[] => [
   ...(style.font ? [`font-family:'${style.font}',${CARD_FACES}`] : []),
   // The card's rows set a fixed line height, which a larger size would overrun.
   ...(style.size ? [`font-size:${style.size}pt`, `line-height:${SIZED_LINE}`] : []),
+];
+
+/** The declarations for bold and italic, each on or off. */
+const markDeclarations = (style: CellStyle): string[] => [
+  ...(style.bold ? ["font-weight:700"] : style.bold === false ? ["font-weight:400"] : []),
+  ...(style.italic ? ["font-style:italic"] : style.italic === false ? ["font-style:normal"] : []),
+];
+
+/** The declarations for the text's face, size, lines, indent and rotation; the text starts `leftInset` from the left. */
+const textDeclarations = (style: CellStyle, leftInset: string): string[] => [
+  ...faceDeclarations(style),
   ...underlineDeclarations(style),
   ...indentDeclarations(style, leftInset),
   ...rotationDeclarations(style.rotate),
@@ -102,8 +116,7 @@ const textDeclarations = (style: CellStyle, leftInset: string): string[] => [
 
 /** The declarations for everything but colour; the text starts `leftInset` from the left. */
 const shapeDeclarations = (style: CellStyle, leftInset: string): string[] => [
-  ...(style.bold ? ["font-weight:700"] : style.bold === false ? ["font-weight:400"] : []),
-  ...(style.italic ? ["font-style:italic"] : style.italic === false ? ["font-style:normal"] : []),
+  ...markDeclarations(style),
   ...(style.align ? [`text-align:${style.align}`] : []),
   ...(style.valign ? [`vertical-align:${style.valign}`] : []),
   ...keptEdgeDeclarations(style.valign, style.rotate),
@@ -159,4 +172,12 @@ export function cellStyleCss(style: CellStyle | null, formatColour: StyleColour 
     ...shapeDeclarations(shown, icon === undefined ? CELL_PADDING : ICON_ROOM),
   ];
   return declarations.join(";");
+}
+
+/** The inline CSS for a run of a cell's rich text: the font parts it sets over the cell's `style`, and the lines the
+ *  two draw together, since a line the cell drew would run under every run. */
+export function runCss(run: CellStyle, style: CellStyle | null): string {
+  const cell = style ?? {};
+  const colour = run.color === undefined ? [] : [`color:${textColourCss(run.color, cell.fill !== undefined)}`];
+  return [...colour, ...markDeclarations(run), ...faceDeclarations(run), ...underlineDeclarations({ ...cell, ...run })].join(";");
 }

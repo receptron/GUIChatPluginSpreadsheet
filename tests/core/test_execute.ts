@@ -219,7 +219,7 @@ describe("executeSpreadsheet — cell styles", () => {
 
   it("names a style part it cannot read", async () => {
     const result = await executeSpreadsheet({}, { title: "t", sheets: styled });
-    assert.match(result.message ?? "", /1 cell style part\(s\) could not be read and are not drawn .*: S!A1: color "teal" cannot be read\./);
+    assert.match(result.message ?? "", /1 cell style or rich text part\(s\) could not be read and are not drawn .*: S!A1: color "teal" cannot be read\./);
   });
 
   it("says nothing extra when every style reads", async () => {

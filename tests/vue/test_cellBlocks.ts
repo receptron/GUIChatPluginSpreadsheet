@@ -2,7 +2,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { copiedCell, effectiveWrites, isEmptyCell, storedValue, withCellsWritten, writesLockedCell } from "../../src/vue/cellBlocks.ts";
+import { copiedCell, effectiveWrites, isEmptyCell, storedValue, withCellsWritten, withValue, writesLockedCell } from "../../src/vue/cellBlocks.ts";
 import type { StorableCell } from "../../src/core/types.ts";
 
 const holed = (cells: StorableCell[], index: number): StorableCell[] => {
@@ -23,6 +23,16 @@ describe("storedValue and isEmptyCell", () => {
   it("count no cell, null, {} and empty text as empty, and 0, FALSE and a space as filled", () => {
     [undefined, null, "", { v: "" }, { v: null }, {}, { s: { bold: true } }].forEach((cell) => assert.equal(isEmptyCell(cell), true, JSON.stringify(cell)));
     [0, false, " ", { v: 0 }, { v: false }, "=A1"].forEach((cell) => assert.equal(isEmptyCell(cell), false, JSON.stringify(cell)));
+  });
+});
+
+describe("withValue", () => {
+  it("keeps the template's format and style, and leaves its rich text with the old text", () => {
+    const template: StorableCell = { v: "Item 1", f: "@", s: { italic: true }, runs: [{ t: "Item", s: { bold: true } }, { t: " 1" }] };
+    assert.deepEqual(withValue(template, "Item 2"), { v: "Item 2", f: "@", s: { italic: true } });
+    assert.deepEqual(withValue({ v: 1, f: "0.0" }, 2), { v: 2, f: "0.0" });
+    assert.equal(withValue(5, 6), 6);
+    assert.equal(withValue(undefined, "a"), "a");
   });
 });
 
