@@ -16,6 +16,13 @@ const WRITING_MODES: ReadonlyMap<number, string[]> = new Map([
   [LARGEST_ROTATION, ["writing-mode:vertical-rl", "text-orientation:sideways"]],
 ]);
 
+/** Which way a writing mode runs a cell's text: down the cell (vertical-rl), or up it for a counter-clockwise quarter turn
+ *  (sideways-lr); undefined for text no writing mode draws. */
+export function textRun(rotate: number | undefined): "down" | "up" | undefined {
+  if (rotate === undefined || !WRITING_MODES.has(rotate)) return undefined;
+  return rotate === QUARTER_TURN ? "up" : "down";
+}
+
 /** The declarations a cell takes for its rotation: a writing mode for stacked text and quarter turns, else none. */
 export const rotationDeclarations = (rotate: number | undefined): string[] => (rotate === undefined ? [] : (WRITING_MODES.get(rotate) ?? []));
 
@@ -37,3 +44,17 @@ const turnedOpening = (degrees: number): string =>
 /** `html`, a table rendered with sheetHeadings' ids, with each turned cell's text inside a turned inline block. */
 export const withTurnedText = (html: string, turns: ReadonlyMap<string, number>): string =>
   withCellSpans(html, new Map([...turns].map(([id, degrees]) => [id, turnedOpening(degrees)])));
+
+/** The class around the text of a cell a writing mode draws with a vertical alignment, which viewClasses.ts lays along the
+ *  text so a row at a stored height cuts it at the end the alignment does not keep (rowBound.ts). */
+export const CUT_ALONG_CLASS = "ss-cut-along";
+
+/** Each stored cell a writing mode draws with a vertical alignment of its own, by its id in the rendered table, with its wrapper. */
+export const cellCutsAlong = (stored: readonly (readonly unknown[])[]): ReadonlyMap<string, string> =>
+  byCellId(stored, (cell) => {
+    const style = readCellStyle(cell["s"]).style;
+    return style?.valign !== undefined && textRun(style.rotate) !== undefined ? `<span class="${CUT_ALONG_CLASS}">` : null;
+  });
+
+/** `html`, a table rendered with sheetHeadings' ids, with the text of each cell in `cuts` inside its wrapper. */
+export const withCutsAlong = (html: string, cuts: ReadonlyMap<string, string>): string => withCellSpans(html, cuts);

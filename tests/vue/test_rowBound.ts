@@ -10,6 +10,9 @@ import {
   withBoundedCells,
 } from "../../src/vue/rowBound.js";
 import { CELL_BORDER_PX, CELL_PADDING_PX, rowFit, rowRoomPx } from "../../src/vue/rowFit.js";
+import type { CellStyle } from "../../src/core/cellStyle.js";
+
+type VerticalAlignment = NonNullable<CellStyle["valign"]>;
 import { BORDER_LINES, type BorderLine, type CellBorder } from "../../src/core/cellStyle.js";
 import { TALLEST_ROW_PX } from "../../src/core/sheetLayout.js";
 import { seededRandom, type Random } from "../core/seededRandom.js";
@@ -62,6 +65,23 @@ describe("keptEdgeDeclarations", () => {
 
   it("says nothing for a cell without an alignment of its own", () => {
     assert.deepEqual(keptEdgeDeclarations(undefined), []);
+    assert.deepEqual(keptEdgeDeclarations(undefined, 255), []);
+    assert.deepEqual(keptEdgeDeclarations(undefined, 90), []);
+  });
+
+  it("keeps vertical text's end along its lines: the same ends for text running down, the other ends for text running up", () => {
+    const valigns: readonly VerticalAlignment[] = ["top", "middle", "bottom"];
+    const along = (rotate: number) => valigns.map((valign) => keptEdgeDeclarations(valign, rotate));
+    const down = [["--ss-cell-cut-along:start"], ["--ss-cell-cut-along:center"], ["--ss-cell-cut-along:end"]];
+    assert.deepEqual(along(255), down);
+    assert.deepEqual(along(180), down);
+    assert.deepEqual(along(90), [["--ss-cell-cut-along:end"], ["--ss-cell-cut-along:center"], ["--ss-cell-cut-along:start"]]);
+  });
+
+  it("cuts text no writing mode draws across its lines, whatever its angle", () => {
+    [0, 45, 89, 91, 135, 179, 254, 256, -1, Number.NaN].forEach((rotate) =>
+      assert.deepEqual(keptEdgeDeclarations("bottom", rotate), ["--ss-cell-cut:end"], `rotate ${rotate}`),
+    );
   });
 });
 

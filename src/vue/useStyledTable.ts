@@ -7,7 +7,7 @@ import type { SpillArea } from "agentcalc/internal/spillAreas";
 import type { RuleLook } from "../core/conditionalLooks";
 import { cellStyles, drawsFormatColours, runOverlayAt, withCellStyles } from "./styledCells";
 import { cellStrikes, withStruckText } from "./struckCells";
-import { cellTurns, withTurnedText } from "./turnedCells";
+import { cellCutsAlong, cellTurns, withCutsAlong, withTurnedText } from "./turnedCells";
 import { cellRuns, fittingRuns, withRunText } from "./runCells";
 
 export interface StyledTableSources {
@@ -28,6 +28,7 @@ export function useStyledTable({ renderedHtml, storedData, values, spills, looks
       cellRuns(stored, (row, col) => runOverlayAt({ ...sheet, looks: looks.value }, row, col)),
     );
     const styles = cellStyles({ ...sheet, looks: looks.value, drawnAsRuns: runs });
-    return withTurnedText(withStruckText(withRunText(withCellStyles(renderedHtml.value, styles), runs), cellStrikes(stored, runs)), cellTurns(stored));
+    const drawn = withStruckText(withRunText(withCellStyles(renderedHtml.value, styles), runs), cellStrikes(stored, runs));
+    return withCutsAlong(withTurnedText(drawn, cellTurns(stored)), cellCutsAlong(stored));
   });
 }
