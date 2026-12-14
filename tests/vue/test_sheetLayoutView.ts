@@ -10,13 +10,15 @@ import { withoutRows } from "../../src/vue/filterView.js";
 import { withRowOrder } from "../../src/vue/sortView.js";
 import { headingColumns, withColumnWidths, withResizeHandles, widthsAtDragStart } from "../../src/vue/columnWidths.js";
 import { renderedSheet as render } from "./renderedSheet.js";
+import { CELL_OPENING, tagAttributes } from "../../src/vue/cellTags.js";
 
 const table = render([
   ["h", "k", "m", "n"],
   ["a", 1, "<b>", 3],
   ["b", null, 5, 6],
 ]);
-const cellIds = (html: string): string[] => [...html.matchAll(/<td[^>]*id="spreadsheet-table-([A-Z]+\d+)"/g)].map((match) => match[1] ?? "");
+const cellIds = (html: string): string[] =>
+  [...html.matchAll(CELL_OPENING)].flatMap(([, attributes = ""]) => tagAttributes(attributes).get("id")?.replace(`${TABLE_ID}-`, "") ?? []);
 
 describe("withoutColumns", () => {
   it("takes the hidden columns' cells and letters out, every other cell keeping its id", () => {
@@ -24,6 +26,17 @@ describe("withoutColumns", () => {
     assert.deepEqual(headingColumns(html), [0, 2]);
     assert.deepEqual(cellIds(html), ["A1", "C1", "A2", "C2", "A3", "C3"]);
     assert.match(html, /&lt;b&gt;/);
+  });
+
+  it("takes out a hidden column's cell whose value breaks lines, and narrows such a cell merged across it", () => {
+    const sheet = XLSX.utils.aoa_to_sheet([
+      ["a", "one\ntwo", "c"],
+      ["merged\nbreak", null, "e"],
+    ]);
+    sheet["!merges"] = [{ s: { r: 1, c: 0 }, e: { r: 1, c: 1 } }];
+    const html = withoutColumns(withHeadings(XLSX.utils.sheet_to_html(sheet, { id: TABLE_ID, editable: false })), (col) => col === 1);
+    assert.deepEqual(cellIds(html), ["A1", "C1", "A2", "C2"]);
+    assert.ok(html.includes(`<td colspan="1" data-t="s" data-v="merged<br/>break" id="${TABLE_ID}-A2">merged<br/>break</td>`), html);
   });
 
   it("is the table as it is when no column is hidden, and keeps the row numbers when every one is", () => {

@@ -1,7 +1,6 @@
 // The active sheet calculated and rendered as the HTML table the View shows.
 
 import { computed, type Ref } from "vue";
-import * as XLSX from "xlsx";
 import type { SpreadsheetSheet } from "../core/types";
 import { SpreadsheetEngine, prefersDayFirst, type SheetData } from "agentcalc/internal/index";
 import type { CalculatedSheet } from "agentcalc/internal/types";
@@ -13,8 +12,9 @@ import { withSparklines } from "./sparklineCells";
 import { errorMessage as formatErrorMessage } from "agentcalc/internal/guards";
 import { calculateWith } from "agentcalc/internal/customFunctions";
 import { escapeHtml } from "./htmlText";
-import { TABLE_ID, withHeadings } from "./sheetHeadings";
+import { withHeadings } from "./sheetHeadings";
 import { shownWorksheet } from "./shownSheet";
+import { sheetTableHtml } from "./sheetTable";
 import { withMerges } from "./worksheetMerges";
 import type { useCustomFunctions } from "./useCustomFunctions";
 import { engineSheetsOf, toEngineSheet } from "../core/engineSheets";
@@ -68,7 +68,7 @@ export function useRenderedTable({ resolvedSheets, activeSheetIndex, customFunct
       const worksheet = withMerges(shownWorksheet(calculated.data), sheet.merges);
 
       // Generate HTML table, with column letters and row numbers around it and error cells marked
-      const table = withHeadings(XLSX.utils.sheet_to_html(worksheet, { id: TABLE_ID, editable: false }));
+      const table = withHeadings(sheetTableHtml(worksheet));
       const writeNames = namesWriter(resolvedSheets.value.map(toEngineSheet));
       const namesWritten = (formula: string): string => writeNames(activeSheetIndex.value, formula);
       const errorSheet = { name: sheet.name, data: sheet.data, workbookSheets: resolvedSheets.value.map((each) => each.name), namesWritten };
