@@ -11,6 +11,7 @@ import { withCellSpans } from "../../src/vue/cellSpans.js";
 import { withBoundedCells } from "../../src/vue/rowBound.js";
 import { pick, seededRandom, type Random } from "../core/seededRandom.js";
 
+const headingLetters = (html: string): string[] => [...html.matchAll(/<th scope="col" id="[^"]*">([A-Z]+)<\/th>/g)].map(([, letters = ""]) => letters);
 const BROKEN = '<td data-t="s" data-v="one<br/>two" id="t-B1">one<br/>two</td>';
 
 describe("CELL and CELL_OPENING", () => {
@@ -31,15 +32,24 @@ describe("CELL and CELL_OPENING", () => {
     assert.equal([...spaced.matchAll(CELL_OPENING)].length, 1);
   });
 
-  it("read a cell whose number format SheetJS writes with its quotes, and finds its id", () => {
-    const sheet = XLSX.utils.aoa_to_sheet([[12, "one\ntwo"]]);
-    const first = sheet["A1"];
+  it("read a cell whose number format SheetJS writes as it is, quotes and > included, and find its id", () => {
+    const sheet = XLSX.utils.aoa_to_sheet([[12, 13, "one\ntwo"]]);
+    const [first, second] = [sheet["A1"], sheet["B1"]];
     if (first !== undefined) first.z = '0 "kg"';
+    if (second !== undefined) second.z = "[>10]0;0";
     const html = XLSX.utils.sheet_to_html(sheet, { id: TABLE_ID, editable: false });
-    assert.ok(html.includes('data-z="0 "kg""'), html);
-    const ids = [...html.matchAll(CELL_OPENING)].map(([, attributes = ""]) => tagAttributes(attributes).get("id"));
-    assert.deepEqual(ids, [`${TABLE_ID}-A1`, `${TABLE_ID}-B1`]);
-    assert.deepEqual(withHeadings(html).match(/scope="col" id="[^"]*"/g), [`scope="col" id="${TABLE_ID}-col-A"`, `scope="col" id="${TABLE_ID}-col-B"`]);
+    assert.ok(html.includes('data-z="0 "kg""') && html.includes('data-z="[>10]0;0"'), html);
+    const read = [...html.matchAll(CELL_OPENING)].map(([, attributes = ""]) => tagAttributes(attributes));
+    assert.deepEqual(
+      read.map((attributes) => attributes.get("id")),
+      [`${TABLE_ID}-A1`, `${TABLE_ID}-B1`, `${TABLE_ID}-C1`],
+    );
+    assert.deepEqual(
+      read.map((attributes) => attributes.get("data-z")),
+      ['0 "kg"', "[>10]0;0", undefined],
+    );
+    assert.deepEqual(headingLetters(withHeadings(html)), ["A", "B", "C"]);
+    assert.ok(withBoundedCells(html).includes(`data-z="[>10]0;0" id="${TABLE_ID}-B1"><div class="ss-row-bound">13</div></td>`));
   });
 
   it("read nothing from a heading or from text that only looks like a cell", () => {
@@ -82,8 +92,8 @@ const VALUES: readonly unknown[] = ["a", "plain", "one\ntwo", "\nlead", "x\n\ny"
 // A character no generated value holds and that has no `>`: a line break swapped for it is plain text to every pass.
 const STAND_IN = "␤";
 const LINE_BREAK = "<br/>";
-// SheetJS writes a number format into `data-z` as it is, quotes included.
-const QUOTED_FORMATS = ['0 "kg"', '"$"#,##0.00', "0.0%"];
+// SheetJS writes a number format into `data-z` as it is, quotes and `>` included.
+const FORMATS = ['0 "kg"', '"$"#,##0.00', '0" per unit"', "[>10]0;0", "[<=9999999]###-####;(###) ###-####", "0.0%"];
 const isNumberCell = (cell: unknown): cell is XLSX.CellObject => typeof cell === "object" && cell !== null && "t" in cell && cell.t === "n";
 
 const randomSheet = (random: Random): XLSX.WorkSheet => {
@@ -92,7 +102,7 @@ const randomSheet = (random: Random): XLSX.WorkSheet => {
   const values = Array.from({ length: height }, () => Array.from({ length: width }, () => pick(random, VALUES)));
   const sheet = XLSX.utils.aoa_to_sheet(values);
   Object.values(sheet).forEach((cell: unknown) => {
-    if (isNumberCell(cell) && random() < 0.5) cell.z = pick(random, QUOTED_FORMATS);
+    if (isNumberCell(cell) && random() < 0.5) cell.z = pick(random, FORMATS);
   });
   const col = Math.floor(random() * width);
   const span = Math.floor(random() * (width - col));
@@ -143,7 +153,7 @@ describe("generated: a line break reads as any other character", () => {
   });
 });
 
-// What SheetJS can write in a value: escaped text, a raw <br/> for a line break, and in `data-z` a format's own quotes.
+// What SheetJS can write: every attribute with a value; in a value, escaped text and a raw <br/> for a line break; in `data-z`, a format as it is.
 const VALUE_PIECES = ["a", " ", "1", "-", "&quot;", "&lt;b&gt;", "<br/>", "\n", "é", ""];
 const CONTENT_PIECES = [...VALUE_PIECES, "<b>x</b>", '<span class="s">y</span>'];
 const NAMES = ["id", "data-t", "data-v", "data-z", "data-note", "colspan", "rowspan", "style", "data-sparkline", "xml:space"];
@@ -151,8 +161,7 @@ const NAMES = ["id", "data-t", "data-v", "data-z", "data-note", "colspan", "rows
 const text = (random: Random, pieces: readonly string[]): string => Array.from({ length: Math.floor(random() * 4) }, () => pick(random, pieces)).join("");
 const attribute = (random: Random): string => {
   const name = pick(random, NAMES);
-  if (random() < 0.2) return ` ${name}`;
-  const value = name === "data-z" ? text(random, [...VALUE_PIECES, '"']) : text(random, VALUE_PIECES);
+  const value = name === "data-z" ? pick(random, FORMATS) : text(random, VALUE_PIECES);
   return ` ${name}="${value}"`;
 };
 /** A generated cell as its whole, its attributes and its content: what CELL must capture. */
