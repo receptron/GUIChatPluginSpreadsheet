@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   defaultFont,
-  fontsReadOnce,
+  fontReadOnce,
   leavesRunsOut,
   runsOver,
   sharedRuns,
@@ -172,7 +172,7 @@ describe("sheetRuns, runsOver and withRuns", () => {
   });
 
   it("reads a shared run's font once, and lays it over each format that names it", () => {
-    const fontIn = fontsReadOnce();
+    const fontIn = fontReadOnce;
     const run = { font: '<b/><sz val="11"/><rFont val="Calibri"/>', text: "a" };
     assert.equal(fontIn(run, run.font), fontIn(run, run.font));
     assert.notEqual(fontIn(run, run.font), fontIn({ ...run }, run.font), "another run is read for itself");
@@ -181,6 +181,22 @@ describe("sheetRuns, runsOver and withRuns", () => {
     assert.deepEqual(runsOver([run], null, PLAIN, counted).runs, [{ t: "a", s: { bold: true } }]);
     assert.deepEqual(runsOver([run], { bold: true }, PLAIN, counted).runs, [{ t: "a" }]);
     assert.equal(reads.count, 2, "runsOver reads each run's font through the reader it is given");
+  });
+
+  it("reads a shared run's font once across sheets, which share the run's object", () => {
+    const sheetWith = (format: number) => `<sheetData><row r="1"><c r="A1" s="${format}" t="s"><v>1</v></c></row></sheetData>`;
+    const [first] = sheetRuns(sheetWith(0), shared, formats, PLAIN).cells;
+    const [second] = sheetRuns(sheetWith(1), shared, formats, PLAIN).cells;
+    const boldRun = shared[1]?.[1];
+    assert.ok(boldRun !== undefined && boldRun.font !== null);
+    assert.equal(fontReadOnce(boldRun, boldRun.font), fontReadOnce(boldRun, boldRun.font));
+    assert.deepEqual(
+      [first?.runs, second?.runs],
+      [
+        [{ t: "a" }, { t: "b", s: { bold: true } }],
+        [{ t: "a" }, { t: "b" }],
+      ],
+    );
   });
 
   it("reads a CRLF as LF, as SheetJS reads the cell's text, within a run and across two", () => {

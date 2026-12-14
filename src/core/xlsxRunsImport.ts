@@ -152,28 +152,28 @@ function admitted(budget: RunBudget, runs: readonly CellRun[]): boolean {
   return false;
 }
 
-/** Each written run's font (`<rPr>`) read once, however many cells and formats name the run. */
-export function fontsReadOnce(): (run: WrittenRun, font: string) => Font {
-  const read = new WeakMap<WrittenRun, Font>();
-  return (run, font) => {
-    const known = read.get(run);
-    if (known !== undefined) return known;
-    const fresh = fontOf(font);
-    read.set(run, fresh);
-    return fresh;
-  };
+/** Written runs' fonts, read once per run: a shared string's runs are the same objects for every cell, format and sheet
+ *  that names them, and go with the import. */
+const fontsRead = new WeakMap<WrittenRun, Font>();
+
+/** A written run's font (`<rPr>` markup `font`), read once however many cells, formats and sheets name the run. */
+export function fontReadOnce(run: WrittenRun, font: string): Font {
+  const known = fontsRead.get(run);
+  if (known !== undefined) return known;
+  const fresh = fontOf(font);
+  fontsRead.set(run, fresh);
+  return fresh;
 }
 
 /** runsOver for written runs in a cell format, read once for each shared string and format however many cells name them. */
 function readOnce(formats: readonly ImportedFormat[], plain: Font | undefined): (runs: readonly WrittenRun[], format: string) => ReturnType<typeof runsOver> {
   const read = new Map<readonly WrittenRun[], Map<string, ReturnType<typeof runsOver>>>();
-  const fontIn = fontsReadOnce();
   return (runs, format) => {
     const byFormat = read.get(runs) ?? new Map<string, ReturnType<typeof runsOver>>();
     read.set(runs, byFormat);
     const known = byFormat.get(format);
     if (known !== undefined) return known;
-    const fresh = runsOver(runs, formats[Number(format)]?.style ?? null, plain, fontIn);
+    const fresh = runsOver(runs, formats[Number(format)]?.style ?? null, plain, fontReadOnce);
     byFormat.set(format, fresh);
     return fresh;
   };
