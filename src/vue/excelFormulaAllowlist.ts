@@ -15,7 +15,7 @@ import {
   type SheetPrefix,
 } from "./excelFormulaAst";
 import { EXCEL_FUNCTION_NAMES } from "./excelFunctionNames";
-import { isOneSheetRange, readsAsSheetSpan } from "./rangeSheets";
+import { isOneSheetRange } from "./rangeSheets";
 
 // Calls whose parameters or function arguments Excel stores under prefixes of their own
 // (`_xlpm.x`, `_xleta.SUM`), which the export does not write.
@@ -47,7 +47,7 @@ const isLineEnd = (node: FormulaNode, kind: "column" | "row"): boolean =>
 function isRange(node: BinaryNode): boolean {
   const { left, right } = node;
   const lines = LINE_KINDS.some((kind) => isLineEnd(left, kind) && isLineEnd(right, kind));
-  return (lines || (isAreaEnd(left) && isAreaEnd(right))) && isOneSheetRange(node) && !readsAsSheetSpan(node);
+  return (lines || (isAreaEnd(left) && isAreaEnd(right))) && isOneSheetRange(node);
 }
 
 function isSafeBinary(node: BinaryNode): boolean {

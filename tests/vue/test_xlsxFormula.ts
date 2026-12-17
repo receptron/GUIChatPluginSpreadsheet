@@ -74,6 +74,7 @@ describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
       ["=SUM((Data!A:$B):Data!C)", "SUM(Data!A:$B:Data!C)"],
       ["=SUM((Data!A:B):(Data!C:D))", "SUM(Data!A:B:(Data!C:D))"],
     ].forEach(([formula = "", stored]) => assert.equal(excelStoredFormula(formula), stored, formula));
+    assert.equal(excelStoredFormula("=SUM((Data!A:B):Data!C)", { absoluteReferences: true }), "SUM(Data!$A:$B:Data!$C)");
   });
 
   it("quotes a sheet name only where Excel needs quotes", () => {

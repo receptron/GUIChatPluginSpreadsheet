@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { isOneSheetRange, isSetApart, rangeBracket, readsAsSheetSpan, sheetOf } from "../../src/vue/rangeSheets.js";
+import { holdsSheetSpanReading, isOneSheetRange, isSetApart, rangeBracket, readsAsSheetSpan, sheetOf } from "../../src/vue/rangeSheets.js";
 import type { BinaryNode, FormulaNode, SheetPrefix } from "../../src/vue/excelFormulaAst.js";
 
 const DATA: SheetPrefix = { first: "Data" };
@@ -154,5 +154,21 @@ describe("readsAsSheetSpan", () => {
       range(number, cell(DATA)),
       range(range(column(DATA), range(column(), column())), column(DATA)),
     ].forEach((node) => assert.equal(readsAsSheetSpan(node), false, JSON.stringify(node)));
+  });
+});
+
+describe("holdsSheetSpanReading", () => {
+  it("finds a range reading as a span anywhere in a formula, and none where there is none", () => {
+    const span = range(range(column(DATA), column()), column(DATA));
+    [span, { kind: "call", name: "SUM", args: [number, span] } satisfies FormulaNode, { kind: "spill", operand: span } satisfies FormulaNode].forEach((node) =>
+      assert.equal(holdsSheetSpanReading(node), true, JSON.stringify(node)),
+    );
+    [
+      range(range(column(DATA), column(DATA)), column(DATA)),
+      call,
+      number,
+      cell(DATA),
+      { kind: "call", name: "SUM", args: [range(column(DATA), column())] } satisfies FormulaNode,
+    ].forEach((node) => assert.equal(holdsSheetSpanReading(node), false, JSON.stringify(node)));
   });
 });
