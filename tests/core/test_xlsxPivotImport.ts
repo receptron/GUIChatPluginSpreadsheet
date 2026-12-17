@@ -36,6 +36,10 @@ const listedWhole: PivotCache = { ...CACHE, fields: CACHE.fields.map((field, at)
 
 const repeated = (tag: string, count: number): string => tag.repeat(count);
 
+/** The shared items a cache field whose `<sharedItems>` holds `body` reads. */
+const itemsOf = (body: string) =>
+  pivotCacheOf(`<cacheFields><cacheField name="F"><sharedItems>${body}</sharedItems></cacheField></cacheFields>`).fields[0]?.items;
+
 describe("pivotCacheOf and pivotTablePartOf", () => {
   it("read a cache's source, fields and shared items, and a table's fields", () => {
     assert.deepEqual(CACHE.fields[0], { name: "Region", items: ["E", "W <x>", null], calculated: false, grouped: false });
@@ -64,6 +68,35 @@ describe("pivotCacheOf and pivotTablePartOf", () => {
       '<cacheFields><cacheField name="D"><sharedItems><d v="2025-01-01T00:00:00"/><d v="2024-03-10T12:00:00"/><d v="1900-01-01T00:00:00"/><d v="1900-03-01T00:00:00"/><d v="soon"/></sharedItems></cacheField></cacheFields>',
     );
     assert.deepEqual(dates.fields[0]?.items, [45658, 45361.5, 1, 61, "soon"]);
+  });
+
+  it("read each shared item once, the member properties and tuples it holds not read as items", () => {
+    assert.deepEqual(itemsOf('<s v="A"><x v="0"/></s><s v="B"/><s v="C"/>'), ["A", "B", "C"]);
+    const plain = '<s v="A"/><n v="2"/><b v="1"/><d v="2025-01-01T00:00:00"/><e v="#N/A"/><m/><s v="Z"/>';
+    const nested = [
+      '<s v="A"><tpls c="1"><tpl fld="0" item="0"/></tpls><x v="1"/></s>',
+      '<n v="2"><tpls c="1"><tpl fld="1" item="0"/></tpls><x v="0"/><x v="2"/></n>',
+      '<b v="1"><x v="0"/></b>',
+      '<d v="2025-01-01T00:00:00"><x v="0"/></d>',
+      '<e v="#N/A"><tpls c="1"><tpl fld="0" item="1"/></tpls><x v="0"/></e>',
+      '<m><tpls c="1"><tpl fld="0" item="0"/></tpls><x v="0"/></m>',
+      '<s v="Z"></s>',
+    ].join("");
+    const expected = ["A", 2, true, 45658, null, null, "Z"];
+    assert.deepEqual([itemsOf(plain), itemsOf(nested)], [expected, expected]);
+    assert.deepEqual(itemsOf('<x:s v="A"><x:x v="0"/></x:s><x:n v="2"/><s v="a>b"/>'), ["A", 2, "a>b"]);
+    assert.deepEqual(itemsOf('<constructor v="1"/><toString/><other v="2"/><s v="A"/>'), [null, null, null, "A"]);
+  });
+
+  it("read a broken shared items body as far as its items can be told apart", () => {
+    assert.deepEqual(itemsOf(""), []);
+    assert.deepEqual(itemsOf('<s v="A"><x v="0"></s><s v="B"/>'), ["A", "B"]);
+    assert.deepEqual(itemsOf('</x><s v="A"/><s v="B/><s v="C"/>'), ["A", "C"]);
+    const many = `<cacheFields><cacheField name="N"><sharedItems>${'<n v="1"><x v="0"/></n>'.repeat(MAX_PIVOT_ITEMS + 1)}</sharedItems></cacheField></cacheFields>`;
+    assert.deepEqual(
+      pivotCacheOf(many).fields[0]?.items,
+      Array.from({ length: MAX_PIVOT_ITEMS }, () => 1),
+    );
   });
 
   it("read nothing from empty or broken markup, and cap a field's items", () => {
@@ -287,10 +320,14 @@ describe("opening files with pivot tables", () => {
     assert.doesNotMatch(book.note, /pivot tables/);
   });
 
-  it("keeps the pivots LibreOffice rebuilt from a download's definitions", async () => {
-    const bytes = fixture("fixtures/xlsx-pivots/download_resaved_by_libreoffice.xlsx");
-    const book = await openedWorkbook({ file: "artifacts/l.xlsx" }, bytesFiles({ "l.xlsx": bytes }));
-    assert.deepEqual(book.sheets[1]?.pivots, [
+  it("keeps the pivots LibreOffice rebuilt from a download's definitions, and when a shared item holds a member property", async () => {
+    const pivotsOf = async (name: string): Promise<unknown> => {
+      const book = await openedWorkbook({ file: "artifacts/l.xlsx" }, bytesFiles({ "l.xlsx": fixture(`fixtures/xlsx-pivots/${name}`) }));
+      return book.sheets[1]?.pivots;
+    };
+    const resaved = await pivotsOf("download_resaved_by_libreoffice.xlsx");
+    assert.deepEqual(await pivotsOf("member_property_in_shared_item.xlsx"), resaved);
+    assert.deepEqual(resaved, [
       {
         source: "Data!A1:D5",
         at: "B4",
