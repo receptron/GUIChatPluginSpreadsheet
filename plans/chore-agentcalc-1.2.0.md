@@ -26,7 +26,9 @@ agentcalc 1.2.0 (on npm since 2026-12-14) ships engine work three plugin issues 
 
 ## Issues
 
-- None of the three is fully delivered, so each is "Part of", not closed.
+- None of the three is fully delivered by 1.2.0. The maintainer moved the rest of #1744 to
+  receptron/agentcalc#258 and IMPUTE `"iterative"` to receptron/agentcalc#259, so this PR closes #1744 and #1726.
+- #1745 stays open: STRUVE merged in receptron/agentcalc#140 after 1.2.0 and comes with the next release.
 
 ## Out of scope
 
