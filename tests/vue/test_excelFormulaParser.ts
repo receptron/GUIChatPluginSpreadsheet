@@ -120,6 +120,67 @@ describe("parseExcelFormula: references", () => {
   });
 });
 
+describe("parseExcelFormula and printExcelFormula: a bracket between a range's ends (#1807)", () => {
+  const apartOf = (body: string): (true | undefined)[] => {
+    const tree = parseExcelFormula(body);
+    const ranges: (true | undefined)[] = [];
+    for (let node = tree; node?.kind === "binary" && node.operator === ":"; node = node.left) ranges.unshift(node.apart);
+    return ranges;
+  };
+
+  it("sets a range apart when a bracket keeps a sheet prefix off its right end", () => {
+    assert.deepEqual(apartOf("('My Sheet'!D1):$B2"), [true]);
+    assert.deepEqual(apartOf("Data!A1:(B2)"), [true]);
+    assert.deepEqual(apartOf("('Jan:Mar'!A1):B2"), [true]);
+    assert.deepEqual(apartOf("(Data!A1:B2):C3"), [undefined, true]);
+    assert.deepEqual(apartOf("Data!A1:(B2):C3"), [true, undefined]);
+    assert.deepEqual(apartOf("(Data!A:A):B:B"), [undefined, true, undefined]);
+    assert.deepEqual(parseExcelFormula("Data!A1:(B2:C3)"), {
+      ...binary(":", { ...cell("A", 1), sheet: { first: "Data" } }, binary(":", cell("B", 2), cell("C", 3))),
+      apart: true,
+    });
+  });
+
+  it("leaves a range bare where the prefix covers both ends, or the bracket changes no sheet", () => {
+    [
+      "'My Sheet'!D1:$B2",
+      "Data!A1:B2:C3",
+      "(A1):(B2)",
+      "(Data!A1):Data!B2",
+      "Data!A1:(Data!B2)",
+      "Data!A1:(rate)",
+      "Data!A1:(INDEX(B:B,2))",
+      "(INDEX(Data!A:A,1)):B2",
+    ].forEach((body) =>
+      assert.ok(
+        apartOf(body).every((apart) => apart === undefined),
+        body,
+      ),
+    );
+  });
+
+  it("prints the bracket back: around the right end, or around the left before a whole column or row", () => {
+    [
+      ["('My Sheet'!D1):$B2", "'My Sheet'!D1:($B2)"],
+      ["'My Sheet'!D1:($B2)", "'My Sheet'!D1:($B2)"],
+      ["(Data!A1:B2):C3", "Data!A1:B2:(C3)"],
+      ["Data!A1:(B2):C3", "Data!A1:(B2):C3"],
+      ["Data!A1:(B2:C3)", "Data!A1:(B2:C3)"],
+      ["(Data!A:A):B:B", "(Data!A:A):B:B"],
+      ["(Data!1:1):2", "(Data!1:1):2"],
+      ["(Data!A1):B", "(Data!A1):B"],
+      ["'My Sheet'!D1:$B2", "'My Sheet'!D1:$B2"],
+      ["(A1):(B2)", "A1:B2"],
+      ["Data!A:B:C", "Data!A:B:C"],
+    ].forEach(([typed, printed]) => assert.equal(roundTrip(typed ?? ""), printed, typed));
+  });
+
+  it("prints a long chain of ranges set apart without overflowing the stack", () => {
+    const body = `Data!A1${":(B2)".repeat(1600)}`;
+    assert.equal(roundTrip(body), body);
+  });
+});
+
 describe("parseExcelFormula: text Excel's grammar refuses", () => {
   it("answers null for unbalanced brackets, unclosed quotes and operators missing an operand", () => {
     ["SUM(", "SUM(A1))", "(1}", "{1,2", '"abc""', "'sheet!A1", "1+", "*2", "1**2", "=<", "A1:", "Data!", "", "  "].forEach((body) =>

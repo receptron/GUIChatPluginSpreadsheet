@@ -13,6 +13,7 @@
 
 ### Fixed
 
+- **A range with a bracket between its ends in the Excel and .ods downloads.** `=('My Sheet'!D1):B2` was written as `'My Sheet'!D1:B2`, which reads `B2` on My Sheet; the bracket keeps it on the formula's own sheet, so the file's formula answered otherwise. Such a range, whose ends are on two sheets, is now written as its value, as `=B2:'My Sheet'!D1` already was (#1807). See [Import and export](import-export.md).
 - **Opening an .xlsx pivot table** whose cache holds a shared item with member properties or tuples inside it (`<s v="A"><x v="0"/></s>`) read each of those as another item, so every later item, and the filters and base items naming them, named the wrong item; such a pivot often opened as its saved values. A prefixed item (`<x:s>`) read as a blank, and a value holding `>` was cut short (#1806).
 
 ## @gui-chat-plugin/spreadsheet@6.0.0

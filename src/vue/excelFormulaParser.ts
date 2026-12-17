@@ -6,7 +6,7 @@
 
 import { isOther } from "agentcalc/internal/formulaTokens";
 import { literalAsRead } from "agentcalc/internal/literalDigits";
-import { isAnchorCell, type FormulaNode, type PrefixOperator, type ValueOperator } from "./excelFormulaAst";
+import { isAnchorCell, type BinaryNode, type FormulaNode, type PrefixOperator, type ValueOperator } from "./excelFormulaAst";
 import {
   atLayout,
   cursorOver,
@@ -25,6 +25,7 @@ import {
 } from "./excelFormulaCursor";
 import { asRangeEnd, readSheetPrefix, sheetedReference, wordNode } from "./excelFormulaReferences";
 import { STORED_FUNCTION_NAMES } from "./excelFunctionNames";
+import { isSetApart } from "./rangeSheets";
 
 // A literal past Excel's significant digits is written as the value Excel and the engine read from it.
 const numberText = (written: string): string => literalAsRead(written).toUpperCase();
@@ -120,15 +121,23 @@ function rangeEnd(cursor: FormulaCursor, { node, bare }: Operand, begin: number)
   return bare ? startingAt(cursor, asRangeEnd(node), begin) : node;
 }
 
+/** A range from `left` to `right`, set apart (rangeSheets.ts) when a bracket stood around either. */
+function rangeNode(left: FormulaNode, right: FormulaNode, bracketed: boolean): BinaryNode {
+  const range: BinaryNode = { kind: "binary", operator: ":", left, right };
+  return isSetApart(left, right, bracketed) ? { ...range, apart: true } : range;
+}
+
 function parseRange(cursor: FormulaCursor): FormulaNode {
   const begin = nextIndex(cursor);
   const first = parseRangeOperand(cursor);
   if (!nextIs(cursor, ":")) return first.node;
   let node = rangeEnd(cursor, first, begin);
+  let leftBracketed = isOther(cursor.tokens[begin], "(");
   while (takeIf(cursor, ":")) {
     const at = nextIndex(cursor);
     const right = rangeEnd(cursor, parseRangeOperand(cursor), at);
-    node = startingAt(cursor, { kind: "binary", operator: ":", left: node, right }, begin);
+    node = startingAt(cursor, rangeNode(node, right, leftBracketed || isOther(cursor.tokens[at], "(")), begin);
+    leftBracketed = false;
   }
   return node;
 }

@@ -5,6 +5,7 @@
  */
 
 import { isAnchorCell, type BinaryNode, type BinaryOperator, type CellNode, type FormulaNode, type ReferenceNode } from "./excelFormulaAst";
+import { rangeBracket } from "./rangeSheets";
 
 /** How one file's formula language spells what the tree holds. A part it cannot say throws UnwritableFormula. */
 export interface FormulaDialect {
@@ -82,12 +83,20 @@ export function printFormula(root: FormulaNode, dialect: FormulaDialect): string
     if (node.operator === ",") return `(${printNode(node.left)}${dialect.operator(",")}${printNode(node.right)})`;
     const binding = BINDING[node.operator];
     const { leftmost, links } = leftChain(node);
-    const tail = links.map((link) => `${dialect.operator(link.operator)}${operand(link.right, binding, true)}`);
-    return `${operand(leftmost, binding)}${tail.join("")}`;
+    return links.reduce(
+      (before, link) => {
+        const bracket = link.operator === ":" ? rangeBracket(link) : "none";
+        const left = bracket === "left" ? `(${before})` : before;
+        const right = bracket === "right" ? `(${printNode(link.right)})` : operand(link.right, binding, true);
+        return `${left}${dialect.operator(link.operator)}${right}`;
+      },
+      operand(leftmost, binding),
+    );
   }
 
   /** A range the dialect writes as one reference, or the operator chain otherwise. */
-  const printRange = (node: BinaryNode): string => (node.operator === ":" ? (dialect.range(node.left, node.right) ?? printBinary(node)) : printBinary(node));
+  const printRange = (node: BinaryNode): string =>
+    node.operator === ":" && node.apart !== true ? (dialect.range(node.left, node.right) ?? printBinary(node)) : printBinary(node);
 
   /** A run of signs, printed in a loop so a long run cannot overflow the stack; an `@` in it is stored as the call it
    *  stands for, `SINGLE(…)`, as Excel stores it in a dynamic-array formula. */

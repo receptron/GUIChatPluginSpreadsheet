@@ -15,6 +15,7 @@ import {
   type SheetPrefix,
 } from "./excelFormulaAst";
 import { EXCEL_FUNCTION_NAMES } from "./excelFunctionNames";
+import { isOneSheetRange } from "./rangeSheets";
 
 // Calls whose parameters or function arguments Excel stores under prefixes of their own
 // (`_xlpm.x`, `_xleta.SUM`), which the export does not write.
@@ -38,27 +39,15 @@ const isReference = (node: FormulaNode): boolean => REFERENCE_OPERAND.has(node.k
 const isAreaEnd = (node: FormulaNode): boolean =>
   node.kind === "cell" || node.kind === "call" || (node.kind === "binary" && node.operator === ":" && isAreaEnd(node.left) && isAreaEnd(node.right));
 
-const sheetOf = (node: FormulaNode): SheetPrefix | undefined => {
-  if (node.kind === "cell" || node.kind === "column" || node.kind === "row") return node.sheet;
-  return node.kind === "binary" && node.operator === ":" ? sheetOf(node.left) : undefined;
-};
-
-/** Whether a range's right end names no sheet, or the one sheet its left end names (`Data!B:Data!B`). */
-function sameSheet(left: FormulaNode, right: FormulaNode): boolean {
-  const rightSheet = sheetOf(right);
-  if (rightSheet === undefined) return true;
-  const leftSheet = sheetOf(left);
-  return rightSheet.last === undefined && leftSheet?.last === undefined && leftSheet?.first === rightSheet.first;
-}
-
 /** Whether a range's end is a whole column (or row), or a chain of them (`A:C:E`). */
 const isLineEnd = (node: FormulaNode, kind: "column" | "row"): boolean =>
   node.kind === kind || (node.kind === "binary" && node.operator === ":" && isLineEnd(node.left, kind) && isLineEnd(node.right, kind));
 
-/** Whether `:` joins ends of one kind: columns, rows, or corners of an area. */
-function isRange({ left, right }: BinaryNode): boolean {
+/** Whether `:` joins ends of one kind on one sheet: columns, rows, or corners of an area. */
+function isRange(node: BinaryNode): boolean {
+  const { left, right } = node;
   const lines = LINE_KINDS.some((kind) => isLineEnd(left, kind) && isLineEnd(right, kind));
-  return (lines || (isAreaEnd(left) && isAreaEnd(right))) && sameSheet(left, right);
+  return (lines || (isAreaEnd(left) && isAreaEnd(right))) && isOneSheetRange(node);
 }
 
 function isSafeBinary(node: BinaryNode): boolean {
