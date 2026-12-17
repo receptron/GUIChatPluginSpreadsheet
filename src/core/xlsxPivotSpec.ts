@@ -73,7 +73,7 @@ function partLookup(table: PivotTablePart, cache: PivotCache): XlsxPartLookup {
     itemAt: (field, place) => named(field, (table.items[field] ?? []).slice(place, place + 1))?.[0],
     drawnInOrder: (field) => {
       const items = named(field, table.items[field] ?? []);
-      return items !== undefined && drawnInOrder(table.sortTypes[field] ?? "manual", items);
+      return items !== undefined && drawnInOrder(table.sortTypes[field] ?? "manual", items, cache.fields[field]?.items.length ?? 0);
     },
   };
 }

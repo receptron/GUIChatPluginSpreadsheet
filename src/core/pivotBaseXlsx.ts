@@ -2,6 +2,7 @@
 // baseItem), from a pivot here's showAs and base, and back. Fields and items are passed in as lookups. Pure.
 
 import { cellIdentity, compareForSort } from "agentcalc/internal/functions/array-functions-math";
+import { MAX_PIVOT_ITEMS } from "./xlsxPivotParts";
 import { BASE_SHOW_VALUES_AS, RELATIVE_BASE_ITEMS, SHOW_VALUES_AS, type PivotBase, type PivotItem, type ShowValuesAs } from "agentcalc/internal/pivotSpec";
 
 /** The baseItem Excel writes for `(previous)` and `(next)`, past any item's index. */
@@ -76,12 +77,12 @@ export interface XlsxPartLookup {
   drawnInOrder: (field: number) => boolean;
 }
 
-/** Whether a field shows its items in the order a pivot here draws them, ascending as SORT orders them: sorted
- *  ascending, or left in the order of its listed items (Excel's manual order) when those already are. */
-export function drawnInOrder(sortType: string, items: readonly PivotItem[]): boolean {
-  if (sortType === "ascending") return true;
-  if (sortType !== "manual") return false;
-  return items.every((item, at) => at === 0 || compareForSort(items[at - 1] ?? item, item, 1) <= 0);
+/** Whether a field shows its items in the order a pivot here draws them, ascending as SORT orders them: in its
+ *  listed order (Excel's manual sort), every shared item listed, and that list already ascending. Excel's own sorts
+ *  (by label in its collation, or by a value) are not taken to match, nor is a list the reading cut short. */
+export function drawnInOrder(sortType: string, listed: readonly PivotItem[], sharedCount: number): boolean {
+  if (sortType !== "manual" || listed.length !== sharedCount || listed.length >= MAX_PIVOT_ITEMS) return false;
+  return listed.every((item, at) => at === 0 || compareForSort(listed[at - 1] ?? item, item, 1) <= 0);
 }
 
 const isRelative = (item: PivotItem): boolean => RELATIVE_ITEMS.some(([name]) => name === item);

@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { NEXT_BASE_ITEM, PREVIOUS_BASE_ITEM, drawnInOrder, shownAsKeys, xlsxShownAs, type XlsxPartLookup } from "../../src/core/pivotBaseXlsx.ts";
 import { SHOW_VALUES_AS, type PivotBase, type PivotItem, type ShowValuesAs } from "agentcalc/internal/pivotSpec";
 import { pick, seededRandom } from "./seededRandom.ts";
+import { MAX_PIVOT_ITEMS } from "../../src/core/xlsxPivotParts.ts";
 
 const HEADER = ["Region", "Year", "Sales", "Ok"];
 const ITEMS: Record<number, PivotItem[]> = { 0: ["East", "West", ""], 1: [2024, 2025], 3: [true, false] };
@@ -113,19 +114,24 @@ describe("shownAsKeys", () => {
 });
 
 describe("drawnInOrder", () => {
-  it("holds for a field sorted ascending, or one whose listed items already run as SORT orders them", () => {
-    assert.equal(drawnInOrder("ascending", ["b", "a"]), true);
-    assert.equal(drawnInOrder("manual", [2, 10, "a", "B", "c", false, true]), true);
-    assert.equal(drawnInOrder("manual", []), true);
-    assert.equal(drawnInOrder("manual", ["x"]), true);
+  it("holds for a field in its listed order, every shared item listed and already running as SORT orders them", () => {
+    const listed: PivotItem[] = [2, 10, "a", "B", "c", false, true];
+    assert.equal(drawnInOrder("manual", listed, listed.length), true);
+    assert.equal(drawnInOrder("manual", [], 0), true);
+    assert.equal(drawnInOrder("manual", ["x"], 1), true);
   });
 
-  it("fails for a field sorted descending, an unknown sort, or listed items out of that order", () => {
-    assert.equal(drawnInOrder("descending", [1, 2]), false);
-    assert.equal(drawnInOrder("", [1, 2]), false);
-    assert.equal(drawnInOrder("manual", [10, 2]), false);
-    assert.equal(drawnInOrder("manual", ["b", "a"]), false);
-    assert.equal(drawnInOrder("manual", [true, "a"]), false);
+  it("fails for Excel's own sorts, an unknown sort, items out of that order, or a list missing items or cut at the cap", () => {
+    assert.equal(drawnInOrder("ascending", [1, 2], 2), false);
+    assert.equal(drawnInOrder("descending", [1, 2], 2), false);
+    assert.equal(drawnInOrder("", [1, 2], 2), false);
+    assert.equal(drawnInOrder("manual", [10, 2], 2), false);
+    assert.equal(drawnInOrder("manual", ["b", "a"], 2), false);
+    assert.equal(drawnInOrder("manual", [true, "a"], 2), false);
+    assert.equal(drawnInOrder("manual", [1, 2], 3), false);
+    const capped = Array.from({ length: MAX_PIVOT_ITEMS }, (_, at) => at);
+    assert.equal(drawnInOrder("manual", capped, MAX_PIVOT_ITEMS), false);
+    assert.equal(drawnInOrder("manual", capped.slice(1), MAX_PIVOT_ITEMS - 1), true);
   });
 });
 
