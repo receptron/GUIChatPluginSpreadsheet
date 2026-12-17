@@ -77,6 +77,7 @@ describe("pivotCacheOf and pivotTablePartOf", () => {
       data: [],
       items: [],
       sortTypes: [],
+      totalsLast: [],
     });
     const many = `<cacheFields><cacheField name="N"><sharedItems>${"<n v='1'/>".repeat(MAX_PIVOT_ITEMS + 1)}</sharedItems></cacheField></cacheFields>`;
     assert.equal(pivotCacheOf(many).fields[0]?.items.length, MAX_PIVOT_ITEMS);
@@ -176,6 +177,10 @@ describe("readPivot", () => {
     const cut = ["E", "W <x>", null, ...Array.from({ length: MAX_PIVOT_ITEMS - 3 }, (_, at) => at)];
     const cutShort: PivotCache = { ...CACHE, fields: CACHE.fields.map((field, at) => (at === 0 ? { ...field, items: cut } : field)) };
     assert.equal(specOf(`${FIELDS("")}${ROWS}${fixed}`, cutShort, "B4:D9"), 'its value "Sales" is summarised or shown in a way a pivot here lacks');
+    const totalsBetween = FIELDS("").replace('<item x="0"/><item x="1"/><item t="default"/>', '<item x="0"/><item t="default"/><item x="1"/>');
+    assert.equal(specOf(`${totalsBetween}${ROWS}${fixed}`, listedWhole, "B4:D9"), 'its value "Sales" is summarised or shown in a way a pivot here lacks');
+    const noTotals = FIELDS("").replace('<item t="default"/>', "");
+    assert.ok([FIELDS(""), noTotals].every((fields) => isRecord(specOf(`${fields}${ROWS}${fixed}`, listedWhole, "B4:D9"))));
   });
 
   it("counts a t=\"data\" item among a field's items, and reads each field's sortType", () => {
@@ -187,6 +192,7 @@ describe("readPivot", () => {
       { shared: 0, hidden: false },
     ]);
     assert.deepEqual(table.sortTypes, ["descending", "manual"]);
+    assert.deepEqual(table.totalsLast, [true, true]);
   });
 
   it("keeps as values a running total or previous / next item along a field Excel sorts itself, lists out of order, or lists only in part", () => {

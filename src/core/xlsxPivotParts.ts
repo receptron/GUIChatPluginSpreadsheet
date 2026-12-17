@@ -55,6 +55,7 @@ export interface PivotTablePart {
   data: PivotDataField[];
   items: PivotFieldItem[][];
   sortTypes: string[];
+  totalsLast: boolean[];
 }
 
 // Excel's first serial past the 29 February 1900 it counts: before it, Excel's serial is one less than the day count.
@@ -128,14 +129,27 @@ function axisOf(markup: string, list: string): number[] {
 
 const pivotFieldsOf = (markup: string) => elementsUpTo(firstElementOf(markup, "pivotFields")?.content ?? "", "pivotField", MAX_PIVOT_FIELDS);
 
+const listedOf = (content: string): Map<string, string>[] =>
+  elementsUpTo(firstElementOf(content, "items")?.content ?? "", "item", MAX_PIVOT_ITEMS).map(({ attributes }) => attributesOf(attributes));
+
+const isDataItem = (item: Map<string, string>): boolean => (item.get("t") ?? "data") === "data";
+
 /** Each pivot field's listed items, the totals entries (`t="default"`, `t="sum"` …) left out; a `t="data"` item is one of its items. */
 function fieldItemsOf(markup: string): PivotFieldItem[][] {
   return pivotFieldsOf(markup).map(({ content }) =>
-    elementsUpTo(firstElementOf(content, "items")?.content ?? "", "item", MAX_PIVOT_ITEMS)
-      .map(({ attributes }) => attributesOf(attributes))
-      .filter((item) => (item.get("t") ?? "data") === "data")
+    listedOf(content)
+      .filter(isDataItem)
       .map((item) => ({ shared: wholeOf(item.get("x")) ?? -1, hidden: item.get("h") === "1" || item.get("h") === "true" })),
   );
+}
+
+/** Whether each pivot field lists its totals entries after all its items, so an item's place among its items is its place in the list. */
+function totalsLastOf(markup: string): boolean[] {
+  return pivotFieldsOf(markup).map(({ content }) => {
+    const kinds = listedOf(content).map(isDataItem);
+    const firstTotal = kinds.indexOf(false);
+    return firstTotal < 0 || !kinds.slice(firstTotal).includes(true);
+  });
 }
 
 /** Each pivot field's sortType: "manual" (its items' listed order, the default), "ascending" or "descending". */
@@ -169,5 +183,6 @@ export function pivotTablePartOf(xml: string): PivotTablePart {
     }),
     items: fieldItemsOf(markup),
     sortTypes: sortTypesOf(markup),
+    totalsLast: totalsLastOf(markup),
   };
 }
