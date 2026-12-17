@@ -110,12 +110,12 @@ function pageFieldsXml(plan: PivotPlan): string {
 /** The data fields, each named as Excel names it ("Sum of Sales"), a repeated name numbered. */
 function dataFieldsXml(plan: PivotPlan): string {
   const taken = new Set(plan.fields.map((field) => field.name.toUpperCase()));
-  const fields = plan.data.map(({ field, subtotal, showDataAs }) => {
+  const fields = plan.data.map(({ field, subtotal, showDataAs, baseField, baseItem }) => {
     const base = `${CAPTIONS[subtotal] ?? "Sum"} of ${plan.fields[field]?.name ?? ""}`;
     const name = [base, ...plan.data.map((_, at) => `${base}${at + 2}`)].find((each) => !taken.has(each.toUpperCase())) ?? base;
     taken.add(name.toUpperCase());
     const shown = showDataAs === null ? "" : ` showDataAs="${showDataAs}"`;
-    return `<dataField name="${xmlText(name)}" fld="${field}" subtotal="${subtotal}"${shown} baseField="0" baseItem="0"/>`;
+    return `<dataField name="${xmlText(name)}" fld="${field}" subtotal="${subtotal}"${shown} baseField="${baseField}" baseItem="${baseItem}"/>`;
   });
   return `<dataFields count="${fields.length}">${fields.join("")}</dataFields>`;
 }

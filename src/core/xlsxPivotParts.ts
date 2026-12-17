@@ -41,6 +41,9 @@ export interface PivotDataField {
   field: number;
   subtotal: string;
   showDataAs: string;
+  /** The base field and item of a Show Values As that reads one, -1 when absent. */
+  baseField: number;
+  baseItem: number;
 }
 
 export interface PivotTablePart {
@@ -51,6 +54,8 @@ export interface PivotTablePart {
   pages: { field: number; item: number | null }[];
   data: PivotDataField[];
   items: PivotFieldItem[][];
+  sortTypes: string[];
+  totalsLast: boolean[];
 }
 
 // Excel's first serial past the 29 February 1900 it counts: before it, Excel's serial is one less than the day count.
@@ -122,16 +127,33 @@ function axisOf(markup: string, list: string): number[] {
   return elementsUpTo(content, "field", MAX_PIVOT_FIELDS).map(({ attributes }) => wholeOf(attributesOf(attributes).get("x")) ?? -1);
 }
 
-/** Each pivot field's listed items, the totals entry (`t="default"`) left out. */
+const pivotFieldsOf = (markup: string) => elementsUpTo(firstElementOf(markup, "pivotFields")?.content ?? "", "pivotField", MAX_PIVOT_FIELDS);
+
+const listedOf = (content: string): Map<string, string>[] =>
+  elementsUpTo(firstElementOf(content, "items")?.content ?? "", "item", MAX_PIVOT_ITEMS).map(({ attributes }) => attributesOf(attributes));
+
+const isDataItem = (item: Map<string, string>): boolean => (item.get("t") ?? "data") === "data";
+
+/** Each pivot field's listed items, the totals entries (`t="default"`, `t="sum"` …) left out; a `t="data"` item is one of its items. */
 function fieldItemsOf(markup: string): PivotFieldItem[][] {
-  const fields = elementsUpTo(firstElementOf(markup, "pivotFields")?.content ?? "", "pivotField", MAX_PIVOT_FIELDS);
-  return fields.map(({ content }) =>
-    elementsUpTo(firstElementOf(content, "items")?.content ?? "", "item", MAX_PIVOT_ITEMS)
-      .map(({ attributes }) => attributesOf(attributes))
-      .filter((item) => !item.has("t"))
+  return pivotFieldsOf(markup).map(({ content }) =>
+    listedOf(content)
+      .filter(isDataItem)
       .map((item) => ({ shared: wholeOf(item.get("x")) ?? -1, hidden: item.get("h") === "1" || item.get("h") === "true" })),
   );
 }
+
+/** Whether each pivot field lists its totals entries after all its items, so an item's place among its items is its place in the list. */
+function totalsLastOf(markup: string): boolean[] {
+  return pivotFieldsOf(markup).map(({ content }) => {
+    const kinds = listedOf(content).map(isDataItem);
+    const firstTotal = kinds.indexOf(false);
+    return firstTotal < 0 || !kinds.slice(firstTotal).includes(true);
+  });
+}
+
+/** Each pivot field's sortType: "manual" (its items' listed order, the default), "ascending" or "descending". */
+const sortTypesOf = (markup: string): string[] => pivotFieldsOf(markup).map(({ attributes }) => attributesOf(attributes).get("sortType") ?? "manual");
 
 /** A pivot table definition's name, location and fields. */
 export function pivotTablePartOf(xml: string): PivotTablePart {
@@ -150,8 +172,17 @@ export function pivotTablePartOf(xml: string): PivotTablePart {
     }),
     data: data.map(({ attributes }) => {
       const read = attributesOf(attributes);
-      return { field: wholeOf(read.get("fld")) ?? -1, subtotal: read.get("subtotal") ?? "sum", showDataAs: read.get("showDataAs") ?? "normal" };
+      const [field, baseField, baseItem] = ["fld", "baseField", "baseItem"].map((name) => wholeOf(read.get(name)) ?? -1);
+      return {
+        field: field ?? -1,
+        subtotal: read.get("subtotal") ?? "sum",
+        showDataAs: read.get("showDataAs") ?? "normal",
+        baseField: baseField ?? -1,
+        baseItem: baseItem ?? -1,
+      };
     }),
     items: fieldItemsOf(markup),
+    sortTypes: sortTypesOf(markup),
+    totalsLast: totalsLastOf(markup),
   };
 }

@@ -21,7 +21,18 @@ const OPTIONS = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false };
 const AXES = ["Region", "Item", "Year"];
 const ITEMS: Record<string, (string | number)[]> = { Region: ["East", "West", "North"], Item: ["a", "b"], Year: [2024, 2025, 2026] };
 const FUNCTIONS = ["SUM", "COUNT", "COUNTA", "AVERAGE", "MAX", "MIN", "PRODUCT", "STDEV.S", "STDEV.P", "VAR.S", "VAR.P"];
-const SHARES = [null, null, "percentOfGrandTotal", "percentOfColumnTotal", "percentOfRowTotal"];
+const SHOWN = [null, null, "percentOfGrandTotal", "percentOfColumnTotal", "percentOfRowTotal", "runningTotalIn", "differenceFrom", "percentDifferenceFrom"];
+const RELATIVE_ITEMS = ["(previous)", "(next)"];
+
+/** A value's Show Values As, with a base field among `axes` (and a base item, for a difference) when it reads one. */
+function shownAs(random: Random, axes: readonly string[]): Record<string, unknown> {
+  const showAs = pick(random, SHOWN);
+  if (showAs === null) return {};
+  if (!["runningTotalIn", "differenceFrom", "percentDifferenceFrom"].includes(showAs)) return { showAs };
+  const baseField = pick(random, axes);
+  if (showAs === "runningTotalIn") return { showAs, baseField };
+  return { showAs, baseField, baseItem: pick(random, [...(ITEMS[baseField] ?? []), ...RELATIVE_ITEMS]) };
+}
 
 /** Source rows: every Region, Item and Year at least once, with sales. */
 function sourceData(random: Random): (string | number)[][] {
@@ -50,10 +61,11 @@ function generatedPivot(random: Random): Record<string, unknown> {
     placed.slice(2, 3),
     placed.length === 3 ? null : AXES.find((axis) => !placed.includes(axis)),
   ];
-  const values = Array.from({ length: 1 + Math.floor(random() * 2) }, () => {
-    const showAs = pick(random, SHARES);
-    return { field: "Sales", function: pick(random, FUNCTIONS), ...(showAs === null ? {} : { showAs }) };
-  });
+  const values = Array.from({ length: 1 + Math.floor(random() * 2) }, () => ({
+    field: "Sales",
+    function: pick(random, FUNCTIONS),
+    ...shownAs(random, [...rows, ...columns]),
+  }));
   const items = filter === null || filter === undefined ? [] : keptSome(random, ITEMS[filter] ?? []);
   const filters = items.length === 0 || filter === undefined || filter === null ? {} : { filters: [{ field: filter, items }] };
   return { source: "Data!A1:D13", at: "B4", rows, ...(columns.length === 0 ? {} : { columns }), values, ...filters };

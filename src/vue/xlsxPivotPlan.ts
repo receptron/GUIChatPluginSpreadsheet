@@ -1,27 +1,27 @@
 // What the Download writes for one of a sheet's pivots as an Excel pivot table (xlsxPivotTables.ts): its source
 // trimmed of blank edges as the pivot reads it, the source's fields with the items of each placed field, the row,
 // column, page and data fields by place, and the location of the table it drew. Null for a pivot Excel's pivot table
-// cannot describe (MEDIAN, a date group) or one that drew nothing; it stays as its values. Pure.
+// cannot describe (MEDIAN, a date group, a base item the source lacks) or one that drew nothing; it stays as its values. Pure.
 
-import { cellIdentity } from "agentcalc/internal/functions/array-functions-math";
+import { cellIdentity, compareForSort } from "agentcalc/internal/functions/array-functions-math";
 import { indexToColumn } from "agentcalc/internal/parser";
 import { parseRangeBounds } from "agentcalc/internal/formulaRefs";
 import type { PivotTable } from "agentcalc/internal/pivotSpec";
 import type { SpillArea } from "agentcalc/internal/spillAreas";
 import type { CellValue } from "agentcalc/internal/types";
+import { xlsxShownAs, type XlsxShownAs } from "../core/pivotBaseXlsx";
 
 export type PivotItemValue = string | number | boolean;
 
 export interface PlannedField {
   name: string;
-  /** The field's distinct values in source order, for a field placed on an axis or as a filter; empty otherwise. */
+  /** The field's distinct values: in the order a pivot draws them on an axis, in source order as a filter; empty otherwise. */
   items: PivotItemValue[];
 }
 
-export interface PivotDataPlan {
+export interface PivotDataPlan extends XlsxShownAs {
   field: number;
   subtotal: string;
-  showDataAs: string | null;
 }
 
 export interface PivotPlan {
@@ -51,12 +51,6 @@ const SUBTOTALS: Readonly<Record<string, string>> = {
   "VAR.P": "varp",
 };
 
-const SHOW_DATA_AS: Readonly<Record<string, string>> = {
-  percentOfGrandTotal: "percentOfTotal",
-  percentOfColumnTotal: "percentOfCol",
-  percentOfRowTotal: "percentOfRow",
-};
-
 type Grid = readonly (readonly (CellValue | null)[])[];
 
 interface Bounds {
@@ -82,7 +76,7 @@ function trimmed(grid: Grid, bounds: Bounds): Bounds | null {
 const itemOf = (value: CellValue | null | undefined): PivotItemValue | null =>
   typeof value === "string" || typeof value === "number" || typeof value === "boolean" ? (value === "" ? null : value) : null;
 
-/** The distinct values of column `col` below the header, in first order, compared as GROUPBY keys are. */
+/** The distinct values of column `col` below the header, compared as GROUPBY keys are, in source order. */
 function distinctItems(grid: Grid, bounds: Bounds, col: number): PivotItemValue[] {
   const seen = new Map<string, PivotItemValue>();
   Array.from({ length: bounds.bottom - bounds.top }, (_, at) => itemOf(grid[bounds.top + 1 + at]?.[col])).forEach((item) => {
@@ -90,6 +84,9 @@ function distinctItems(grid: Grid, bounds: Bounds, col: number): PivotItemValue[
   });
   return [...seen.values()];
 }
+
+// Excel shows an axis field's items in their listed order, so they are listed as the pivot draws them; a filter's keep source order.
+const drawnOrder = (items: PivotItemValue[]): PivotItemValue[] => items.sort((left, right) => compareForSort(left, right, 1));
 
 /** The source's header names, as the pivot matches them: without case. */
 const headerOf = (grid: Grid, bounds: Bounds): string[] =>
@@ -138,17 +135,22 @@ function pagesOf(pivot: PivotTable, header: readonly string[], fields: readonly 
   });
 }
 
-/** Each value field with Excel's function and share for it. */
-const dataFieldsOf = (pivot: PivotTable, header: readonly string[]): PivotPlan["data"] =>
-  pivot.values.map((name, at) => ({
-    field: placeOf(header, name),
-    subtotal: SUBTOTALS[pivot.functions[at] ?? "SUM"] ?? "sum",
-    showDataAs: SHOW_DATA_AS[pivot.showAs?.[at] ?? ""] ?? null,
-  }));
+/** Each value field with Excel's function and Show Values As for it; null when a base has no place in the fields written. */
+function dataFieldsOf(pivot: PivotTable, header: readonly string[], fields: readonly PlannedField[]): PivotPlan["data"] | null {
+  const lookup = { placeOf: (field: string) => placeOf(header, field), itemsOf: (place: number) => fields[place]?.items ?? [] };
+  const data = pivot.values.map((name, at) => {
+    const shown = xlsxShownAs(pivot.showAs?.[at] ?? null, pivot.bases?.[at] ?? null, lookup);
+    return shown === null ? null : { field: placeOf(header, name), subtotal: SUBTOTALS[pivot.functions[at] ?? "SUM"] ?? "sum", ...shown };
+  });
+  return data.every((each) => each !== null) ? data.filter((each) => each !== null) : null;
+}
 
 /** The fields, each placed one with its items. */
-function fieldsOf(grid: Grid, bounds: Bounds, header: readonly string[], placed: ReadonlySet<number>): PlannedField[] {
-  return header.map((name, at) => ({ name, items: placed.has(at) ? distinctItems(grid, bounds, bounds.left + at) : [] }));
+function fieldsOf(grid: Grid, bounds: Bounds, header: readonly string[], placed: { axes: ReadonlySet<number>; pages: ReadonlySet<number> }): PlannedField[] {
+  return header.map((name, at) => {
+    const items = placed.axes.has(at) || placed.pages.has(at) ? distinctItems(grid, bounds, bounds.left + at) : [];
+    return { name, items: placed.axes.has(at) ? drawnOrder(items) : items };
+  });
 }
 
 /** `pivot` as an Excel pivot table over `grid` (its source sheet's values) on `sourceSheet`; null when it cannot be one. */
@@ -162,8 +164,9 @@ export function pivotPlan(pivot: PivotTable, sourceSheet: string, grid: Grid, sp
   const places = (names: readonly string[]): number[] => names.map((name) => placeOf(header, name));
   const [rows, columns, pageFields] = [places(pivot.rows), places(pivot.columns), places(pivot.filters.map((filter) => filter.field))];
   if ([...rows, ...columns, ...pageFields, ...places(pivot.values)].some((at) => at < 0)) return null;
-  const fields = fieldsOf(grid, bounds, header, new Set([...rows, ...columns, ...pageFields]));
+  const fields = fieldsOf(grid, bounds, header, { axes: new Set([...rows, ...columns]), pages: new Set(pageFields) });
   const pages = pagesOf(pivot, header, fields);
-  if (pages.some((page) => page.kept?.length === 0)) return null;
-  return { sourceSheet, sourceRef: refOf(bounds), fields, rows, columns, pages, data: dataFieldsOf(pivot, header), location };
+  const data = dataFieldsOf(pivot, header, fields);
+  if (pages.some((page) => page.kept?.length === 0) || data === null) return null;
+  return { sourceSheet, sourceRef: refOf(bounds), fields, rows, columns, pages, data, location };
 }
