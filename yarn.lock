@@ -1361,10 +1361,10 @@ acorn@^8.16.0:
   resolved "https://registry.yarnpkg.com/acorn/-/acorn-8.19.0.tgz#6b26fd97ce1cc9dc50bdf7ad305e9f1384d4f28a"
   integrity sha512-oJlA3XiRm7Cyk6qFD2Jn8ak9B7jSy0qy00ADO3+8dpT0LSjFihQYv4C02LFCSYJV3Q37xYwwRy5m+IpIiUzqWw==
 
-agentcalc@1.1.0:
-  version "1.1.0"
-  resolved "https://registry.yarnpkg.com/agentcalc/-/agentcalc-1.1.0.tgz#8611042eb0cbe60e50e7e37bad05b41e3b7d4d0b"
-  integrity sha512-UhXlF5kCNb+YIDpyVekTOCJj/T9llGi/oyC++3ioMcc3DRipAOA4aeuakXAP4x5P1jq1U+Sjf4dVBIh3IAbAIA==
+agentcalc@1.2.0:
+  version "1.2.0"
+  resolved "https://registry.yarnpkg.com/agentcalc/-/agentcalc-1.2.0.tgz#a38f7d32a926840d0cad5b65f2bae7589d95d32f"
+  integrity sha512-9FMPTIhW+w5GH4jl+5Ab5382kPgXpUfJ/k3lIqt0mASFx48Ux/cDOD82GXWj7H99zCCRN+ccx+bE5K7PquWEtA==
   dependencies:
     "@jitl/quickjs-singlefile-mjs-release-sync" "^0.32.0"
     quickjs-emscripten-core "^0.32.0"
