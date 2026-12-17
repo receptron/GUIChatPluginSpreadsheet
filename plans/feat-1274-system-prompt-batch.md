@@ -21,7 +21,7 @@ Edit ops and requests
 - #1499 fill, #1505 sort, #1538 move, #1549 pasteValues: one sentence.
 - #1543 setSheet with #1692 hidden sheets and groupRows / groupColumns.
 - #1691 replace, duplicateSheet, moveSheet, removeDuplicates, splitColumn, trimWhitespace.
-- #1545 rows joining a table get its calculated columns.
+- #1545 rows joining a table get its calculated columns (formula, format and style, as workbookEdits.ts copies them).
 - #1544 export with #1699's JSON export; #1546 values.
 - #1419 precedents; #1469 structure; #1473 insights; #1422 tornado; #1503 solve sensitivity.
 - #1420 profile with #1551 (total rows inside the data) and #1557 (one value spelled several ways).
@@ -72,7 +72,6 @@ Functions
 - #1418's sentence: #1449 covers the same functions and more; merged into one.
 - #1507's "OR 6.65 [1.08, 55.7]": a figure from one data set, not guidance.
 - #1691's "each names the cells it left as they were": duplicateSheet and moveSheet leave nothing to name.
-- #1545's "and format": the calculated column copies the formula; the schema says nothing of its format.
 - #1543's "a field an edit op does not read is refused", #1426's blank-cell note and the other detail already in
   the tool schema or agentcalc's docs: left there to keep the prompt short.
 - No proposal was withdrawn, and every proposed function and request is on main.
