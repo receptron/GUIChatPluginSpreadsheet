@@ -43,12 +43,13 @@ export function isOneSheetRange({ left, right, apart }: BinaryNode): boolean {
   return rightSheet.last === undefined && leftSheet?.last === undefined && leftSheet?.first === rightSheet.first;
 }
 
-/** Whether a range, printed bare, reads back as another: a left side ending in a whole column naming no sheet before a
- *  right end naming one (`(Data!A:B):Data!C` prints as `Data!A:B:Data!C`, whose `B:Data!C` reads as a 3-D span). */
+/** Whether a range, printed bare, reads back as another: a left side ending in a relative whole column naming no sheet
+ *  before a right end naming one (`(Data!A:B):Data!C` prints as `Data!A:B:Data!C`, whose `B:Data!C` reads as a 3-D span;
+ *  `$B` cannot name a sheet). */
 export function readsAsSheetSpan({ left, right }: BinaryNode): boolean {
   const lastEnd = isRange(left) ? left.right : left;
   const opensSpan = (right.kind === "cell" || isLine(right)) && right.sheet !== undefined;
-  return lastEnd.kind === "column" && lastEnd.sheet === undefined && opensSpan;
+  return lastEnd.kind === "column" && !lastEnd.absolute && lastEnd.sheet === undefined && opensSpan;
 }
 
 /** Which operand of a range the printer brackets to keep it set apart: none for a range not set apart; its right end,

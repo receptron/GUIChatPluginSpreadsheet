@@ -143,6 +143,7 @@ describe("readsAsSheetSpan", () => {
   it("is false for a left side ending otherwise, a right end naming no sheet, or a right side in brackets", () => {
     [
       range(range(column(DATA), column(DATA)), column(DATA)),
+      range(range(column(DATA), { kind: "column", column: "B", absolute: true }), column(DATA)),
       range(range(column(DATA), column()), column()),
       range(range(row(DATA), row()), row(DATA)),
       range(range(cell(DATA), cell()), cell(DATA)),

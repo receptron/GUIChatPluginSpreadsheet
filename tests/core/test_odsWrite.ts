@@ -16,6 +16,7 @@ import { isLibreOfficeFunction, odsFunctionName } from "../../src/core/odsFuncti
 import { odsShortfall } from "../../src/core/odsShortfall.js";
 import { xmlText } from "../../src/core/odsXml.js";
 import { odsTables } from "../../src/core/odsContent.js";
+import { odsTableXml } from "../../src/core/odsTableWrite.js";
 import { zipParts } from "../../src/core/zipParts.js";
 import { odsFile } from "../../src/vue/odsDownload.js";
 import { checkedOdsTables, openedOds } from "../../src/core/odsImport.js";
@@ -340,6 +341,53 @@ describe("cells spanning others", () => {
     const parts = zipParts(XLSX.CFB.read(bytes.slice(), { type: "array" }));
     const opened = workbookImport(openedOds(readBook(bytes), parts, checkedOdsTables(parts)).workbook).sheets;
     assert.deepEqual(opened[0]?.arrayFormulas, ["A1:A1", "B1:B1"]);
+  });
+
+  it("keep each answer of an array formula ODS cannot hold in its own cell, spanning no matrix (#1808)", () => {
+    const sheets = [
+      { name: "S", data: [[{ v: "=IF({1;0},ROWS(Data!3:8:Data!2),42)" }, { v: "=IF({1;0},42,ROWS(Data!3:8:Data!2))" }]] },
+      { name: "Data", data: [[{ v: 1 }]] },
+    ];
+    const { bytes } = odsFile(sheets, OPTIONS);
+    const parts = zipParts(XLSX.CFB.read(bytes.slice(), { type: "array" }));
+    const content = parts.partText("content.xml");
+    assert.doesNotMatch(content, /matrix/);
+    assert.match(content, /table:formula="of:=#VALUE!"/);
+    const opened = workbookImport(openedOds(readBook(bytes), parts, checkedOdsTables(parts)).workbook).sheets;
+    assert.deepEqual(
+      opened[0]?.data.map((row) => row.map((cell) => (isRecord(cell) ? cell["v"] : cell))),
+      [
+        ["=#VALUE!", 42],
+        [42, "=#VALUE!"],
+      ],
+    );
+  });
+
+  it("span an array formula's matrix only from an anchor holding a formula ODS can hold (#1808)", () => {
+    const STYLES = { cellStyle: () => "ce1", columnStyle: () => "co1", rowStyle: () => "ro1" };
+    const tableOf = (anchor: { t: string; v: number; f?: string }): string =>
+      odsTableXml(
+        {
+          name: "S",
+          cells: new Map([
+            ["0,0", anchor],
+            ["1,0", { t: "n", v: 2 }],
+          ]),
+          arrays: new Map([["0,0", { top: 0, left: 0, bottom: 1, right: 0 }]]),
+          merges: [],
+          columns: [],
+          rows: [],
+          hidden: false,
+          namesXml: "",
+        },
+        STYLES,
+        "ta1",
+      ).xml;
+    assert.match(tableOf({ t: "n", v: 1, f: "SEQUENCE(2)" }), /table:number-matrix-rows-spanned="2"/);
+    [
+      { t: "n", v: 1, f: "ROWS(Data!3:8:Data!2)" },
+      { t: "n", v: 1 },
+    ].forEach((anchor) => assert.doesNotMatch(tableOf(anchor), /matrix/, JSON.stringify(anchor)));
   });
 });
 

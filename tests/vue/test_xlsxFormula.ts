@@ -71,6 +71,7 @@ describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
       ["=SUM((Data!1:2):Data!3)", "SUM(Data!1:2:Data!3)"],
       ["=SUM(Data!A:B:C)", "SUM(Data!A:B:C)"],
       ["=ROWS(3:8:2)", "ROWS(3:8:2)"],
+      ["=SUM((Data!A:$B):Data!C)", "SUM(Data!A:$B:Data!C)"],
       ["=SUM((Data!A:B):(Data!C:D))", "SUM(Data!A:B:(Data!C:D))"],
     ].forEach(([formula = "", stored]) => assert.equal(excelStoredFormula(formula), stored, formula));
   });
