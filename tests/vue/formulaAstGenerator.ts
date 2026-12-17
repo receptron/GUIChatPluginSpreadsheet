@@ -2,7 +2,7 @@
 // only where its printed text reads back as the same node (a whole column only as a range's end, a
 // space's operands only references, a missing argument never alone).
 
-import type { BinaryOperator, FormulaNode, SheetPrefix, ValueOperator } from "../../src/vue/excelFormulaAst.ts";
+import type { BinaryNode, BinaryOperator, FormulaNode, SheetPrefix, ValueOperator } from "../../src/vue/excelFormulaAst.ts";
 import { pick, type Random } from "../core/seededRandom.ts";
 
 const LEAF_SHARE = 0.35;
@@ -110,7 +110,7 @@ function rangeOf(random: Random, left: FormulaNode, right: FormulaNode): Formula
   const opensSpan = OPENS_SPAN.has(before.kind) && !("sheet" in before && before.sheet !== undefined);
   const number = right.kind === "number" ? PLAIN_CELL : right;
   const end = opensSpan ? withoutSheet(number) : number;
-  const range = binary(":", left, end);
+  const range: BinaryNode = { kind: "binary", operator: ":", left, right: end };
   return setsApart(random, left, end) ? { ...range, apart: true } : range;
 }
 
