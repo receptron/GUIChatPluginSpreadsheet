@@ -8,8 +8,9 @@ import { SHOW_VALUES_AS, type PivotBase, type PivotItem, type ShowValuesAs } fro
 import { pick, seededRandom } from "./seededRandom.ts";
 import { MAX_PIVOT_ITEMS } from "../../src/core/xlsxPivotParts.ts";
 
-const HEADER = ["Region", "Year", "Sales", "Ok"];
-const ITEMS: Record<number, PivotItem[]> = { 0: ["East", "West", ""], 1: [2024, 2025], 3: [true, false] };
+const HEADER = ["Region", "Year", "Sales", "Ok", "Mixed"];
+// Mixed holds 2024 and "2024": the engine may take either as the base under different keys, which one index cannot say.
+const ITEMS: Record<number, PivotItem[]> = { 0: ["East", "West", ""], 1: [2024, 2025], 3: [true, false], 4: [2024, "2024", 2025] };
 const EXPORT = {
   placeOf: (field: string) => HEADER.findIndex((name) => name.toUpperCase() === field.toUpperCase()),
   itemsOf: (place: number) => ITEMS[place] ?? [],
@@ -39,18 +40,21 @@ describe("xlsxShownAs", () => {
     assert.deepEqual(xlsxShownAs("differenceFrom", { field: "Region", item: "west" }, EXPORT), { showDataAs: "difference", baseField: 0, baseItem: 1 });
     assert.deepEqual(xlsxShownAs("percentDifferenceFrom", { field: "Year", item: 2025 }, EXPORT), { showDataAs: "percentDiff", baseField: 1, baseItem: 1 });
     assert.deepEqual(xlsxShownAs("differenceFrom", { field: "Ok", item: false }, EXPORT)?.baseItem, 1);
+    assert.deepEqual(xlsxShownAs("differenceFrom", { field: "Mixed", item: 2025 }, EXPORT)?.baseItem, 2);
     assert.deepEqual(xlsxShownAs("differenceFrom", { field: "Year", item: "2025" }, EXPORT)?.baseItem, 1);
     assert.deepEqual(xlsxShownAs("differenceFrom", { field: "Region", item: "WEST" }, EXPORT)?.baseItem, 1);
     assert.deepEqual(xlsxShownAs("differenceFrom", { field: "Year", item: "(previous)" }, EXPORT)?.baseItem, PREVIOUS_BASE_ITEM);
     assert.deepEqual(xlsxShownAs("differenceFrom", { field: "Year", item: "(next)" }, EXPORT)?.baseItem, NEXT_BASE_ITEM);
   });
 
-  it("gives none when the base field or item has no index: a field the header lacks, an item the source lacks", () => {
+  it("gives none when the base field or item has no index: a field the header lacks, an item the source lacks, an item matched twice", () => {
     const cases: [ShowValuesAs, PivotBase][] = [
       ["runningTotalIn", { field: "Missing" }],
       ["differenceFrom", { field: "Region", item: "North" }],
       ["percentDifferenceFrom", { field: "Year", item: "(Previous)" }],
       ["differenceFrom", { field: "Sales", item: 1 }],
+      ["differenceFrom", { field: "Mixed", item: 2024 }],
+      ["differenceFrom", { field: "Mixed", item: "2024" }],
     ];
     assert.deepEqual(
       cases.map(([showAs, base]) => xlsxShownAs(showAs, base, EXPORT)),
@@ -129,6 +133,9 @@ describe("drawnInOrder", () => {
     assert.equal(drawnInOrder("manual", ["b", "a"], 2), false);
     assert.equal(drawnInOrder("manual", [true, "a"], 2), false);
     assert.equal(drawnInOrder("manual", [1, 2], 3), false);
+    assert.equal(drawnInOrder("manual", ["A", "A"], 2), false);
+    assert.equal(drawnInOrder("manual", ["a", "A"], 2), false);
+    assert.equal(drawnInOrder("manual", ["", "B"], 2), false);
     const capped = Array.from({ length: MAX_PIVOT_ITEMS }, (_, at) => at);
     assert.equal(drawnInOrder("manual", capped, MAX_PIVOT_ITEMS), false);
     assert.equal(drawnInOrder("manual", capped.slice(1), MAX_PIVOT_ITEMS - 1), true);

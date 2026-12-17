@@ -42,12 +42,13 @@ export interface XlsxFieldLookup {
 // The engine matches a base item to the same cell first, else to a number written as text (2024 is "2024"), text without case.
 const looseIdentity = (item: PivotItem): string => cellIdentity(typeof item === "number" ? String(item) : item);
 
-/** The baseItem for `item` among `items`: the previous / next constant, its index, or -1 when it is not there. */
+/** The baseItem for `item` among `items`: the previous / next constant, its index, or -1 when it is not there or when
+ *  another item matches it as loosely (2024 beside "2024"), as the engine may then take either under different keys. */
 function baseItemIndex(item: PivotItem, items: readonly PivotItem[]): number {
   const relative = RELATIVE_ITEMS.find(([name]) => name === item);
   if (relative !== undefined) return relative[1];
-  const same = items.findIndex((each) => cellIdentity(each) === cellIdentity(item));
-  return same >= 0 ? same : items.findIndex((each) => looseIdentity(each) === looseIdentity(item));
+  if (items.filter((each) => looseIdentity(each) === looseIdentity(item)).length > 1) return -1;
+  return items.findIndex((each) => looseIdentity(each) === looseIdentity(item));
 }
 
 /** `showAs` and `base` as the part writes them; null when its base field or item has no index there. */
@@ -78,11 +79,12 @@ export interface XlsxPartLookup {
 }
 
 /** Whether a field shows its items in the order a pivot here draws them, ascending as SORT orders them: in its
- *  listed order (Excel's manual sort), every shared item listed, and that list already ascending. Excel's own sorts
+ *  listed order (Excel's manual sort), every shared item listed once, none blank, and that list strictly ascending. Excel's own sorts
  *  (by label in its collation, or by a value) are not taken to match, nor is a list the reading cut short. */
 export function drawnInOrder(sortType: string, listed: readonly PivotItem[], sharedCount: number): boolean {
   if (sortType !== "manual" || listed.length !== sharedCount || listed.length >= MAX_PIVOT_ITEMS) return false;
-  return listed.every((item, at) => at === 0 || compareForSort(listed[at - 1] ?? item, item, 1) <= 0);
+  if (listed.includes("")) return false;
+  return listed.every((item, at) => at === 0 || compareForSort(listed[at - 1] ?? item, item, 1) < 0);
 }
 
 const isRelative = (item: PivotItem): boolean => RELATIVE_ITEMS.some(([name]) => name === item);

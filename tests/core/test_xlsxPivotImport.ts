@@ -189,6 +189,8 @@ describe("readPivot", () => {
       [LACKS, LACKS, LACKS, LACKS, LACKS, LACKS],
     );
     assert.equal(specOf(`${FIELDS("")}${ROWS}${running}`, CACHE, "B4:D9"), LACKS);
+    const twice = FIELDS("").replace('<item x="0"/><item x="1"/>', '<item x="0"/><item x="0"/>');
+    assert.equal(specOf(`${twice}${ROWS}${running}`, listedWhole, "B4:D9"), LACKS);
     const kept = [`${descending}${ROWS}${fixed}`, `${FIELDS("")}${ROWS}${running}`, `${FIELDS("")}${ROWS}${previous}`].map((inside) =>
       specOf(inside, listedWhole, "B4:D9"),
     );
