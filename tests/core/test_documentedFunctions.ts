@@ -217,6 +217,15 @@ describe("documented functions match the registry", () => {
     assertListedAndAnswering(DOMAIN_FUNCTIONS);
   });
 
+  it("each example of QUERY's expressions and of WORKDAY over HOLIDAYS answers a value over a table, not an error", () => {
+    const examples = examplesCalling(["QUERY", "WORKDAY"], SYSTEM_PROMPT);
+    assert.ok(examples.some((formula) => formula.startsWith("=QUERY(")) && examples.some((formula) => formula.startsWith("=WORKDAY(")));
+    examples.forEach((formula) => {
+      const answer = spilledBeside(formula, EXAMPLE_TABLE).flat();
+      assert.ok(answer.length > 0 && !answer.some(isSpreadsheetError), `${formula}: ${JSON.stringify(answer.slice(0, 3))}`);
+    });
+  });
+
   it("the model guidance names the timestamp functions, and each example answers a date-time, not an error", () => {
     const listed = new Set(listedFunctions(SYSTEM_PROMPT));
     assert.deepEqual(
