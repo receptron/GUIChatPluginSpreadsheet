@@ -51,7 +51,7 @@ Functions
 - Regression: #1501 OLS.PREDICT, #1509 OLS.INFLUENCE, #1431 POISSON.REG / WLS, #1518 GLM, #1625 RLM / QUANTREG,
   #1475 THEILSLOPES / SIEGELSLOPES; #1676 cluster and HAC errors; #1589 RIDGE / LASSO / ELASTICNET;
   #1628 MNLOGIT / ORDLOGIT, #1636 MIXEDLM, #1678 IV2SLS / PANELOLS; #1433 CURVEFIT with #1612 polynomials.
-- Machine learning: #1418 with #1449 scoring; #1704 classifiers; #1620 clustering with #1681 cluster scores;
+- Machine learning: #1418 with #1449 scoring (complementary: each names functions the other does not); #1704 classifiers; #1620 clustering with #1681 cluster scores;
   #1611 PCA / FACTOR.ANALYSIS with #1804's IMPUTE.
 - #1477 WINSORIZE / BOXCOX / YEOJOHNSON; #1426 EWM, #1502 LOWESS, #1511 SAVGOL / CONVOLVE, #1478 FINDPEAKS.
 - Time series: #1435 AUTOREG, #1627 ARIMA, #1701 ETS / HOLTWINTERS / THETA, #1629 VECTOR.AUTOREG, #1631 GARCH;
@@ -69,7 +69,6 @@ Functions
   feature's sentence after it shipped; that one is used.
 - #1356's PADJUST sentence (already in SYSTEM_PROMPT): #1610 replaces it.
 - #1688's family list: #1711 says it replaces it.
-- #1418's sentence: #1449 covers the same functions and more; merged into one.
 - #1507's "OR 6.65 [1.08, 55.7]": a figure from one data set, not guidance.
 - #1691's "each names the cells it left as they were": duplicateSheet and moveSheet leave nothing to name.
 - #1543's "a field an edit op does not read is refused", #1426's blank-cell note and the other detail already in
