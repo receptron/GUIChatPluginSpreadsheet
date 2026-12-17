@@ -202,6 +202,12 @@ describe("odsCellFormula", () => {
     );
   });
 
+  it("keeps the bracket of a range set apart, as LibreOffice writes it, not one reference on the left end's sheet (#1807)", () => {
+    assert.equal(odsCellFormula("Data!A1:(B2)", "Sheet1")?.formula, "of:=[$Data.A1]:([.B2])");
+    assert.equal(odsCellFormula("Data!A1:B2", "Sheet1")?.formula, "of:=[$Data.A1:.B2]");
+    assert.deepEqual(odsNameDefinition("Data!$A$1:($B$2)", "Data"), { expression: "[$Data.$A$1]:([.$B$2])" });
+  });
+
   it("refuses what OpenFormula cannot say: a name of another sheet, and what Excel cannot read", () => {
     assert.equal(odsCellFormula("Other!Rate", "Data"), null);
     assert.equal(odsCellFormula("First:Last!Rate", "Data"), null);

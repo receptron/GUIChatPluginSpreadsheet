@@ -124,7 +124,7 @@ export function odsNameDefinition(stored: string, sheetName: string): { range: s
   const tree = treeOf(stored);
   if (tree === null) return null;
   if (tree.kind === "cell" && tree.sheet !== undefined && tree.sheet.last === undefined) return { range: `${odsSheetName(tree.sheet.first)}${address(tree)}` };
-  const ends = tree.kind === "binary" && tree.operator === ":" ? joins(tree.left, tree.right) : null;
+  const ends = tree.kind === "binary" && tree.operator === ":" && tree.apart !== true ? joins(tree.left, tree.right) : null;
   if (ends !== null && ends[0].sheet !== undefined && ends[0].sheet.last === undefined) return { range: rangeText(...ends) };
   const expression = printedFormula(tree, sheetName);
   return expression === null ? null : { expression };

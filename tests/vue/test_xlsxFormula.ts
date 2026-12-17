@@ -52,6 +52,16 @@ describe("excelStoredFormula: formulas Excel reads as this engine does", () => {
     assert.equal(excelStoredFormula("=B:B 2:2"), "B:B 2:2");
   });
 
+  it("refuses a range a bracket sets on two sheets, and keeps one the prefix covers whole (#1807)", () => {
+    ["=('My Sheet'!D1):$B2", "=SUM(Data!A1:(B2))", "=SUM(Data!A1:(B2:C3))", "=ROWS((Data!A:A):B:B)", "=SUM((Jan:Mar!A1):B2)", "=SUM((Data!A1:B2):C3)"].forEach(
+      (formula) => assert.equal(excelStoredFormula(formula), null, formula),
+    );
+    assert.equal(excelStoredFormula("='My Sheet'!D1:$B2"), "'My Sheet'!D1:$B2");
+    assert.equal(excelStoredFormula("=SUM((Data!A1):Data!B2)"), "SUM(Data!A1:Data!B2)");
+    assert.equal(excelStoredFormula("=SUM((A1):(B2))"), "SUM(A1:B2)");
+    assert.equal(excelStoredFormula("=SUM(Data!A1:B2:C3)"), "SUM(Data!A1:B2:C3)");
+  });
+
   it("quotes a sheet name only where Excel needs quotes", () => {
     [
       ["='Data'!A1", "Data!A1"],

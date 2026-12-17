@@ -88,22 +88,39 @@ const withoutSheet = (node: FormulaNode): FormulaNode => {
   return unsheeted;
 };
 
+const isEnd = (node: FormulaNode): node is Extract<FormulaNode, { kind: "cell" | "column" | "row" }> =>
+  node.kind === "cell" || node.kind === "column" || node.kind === "row";
+const isRange = (node: FormulaNode): node is Extract<FormulaNode, { kind: "binary" }> => node.kind === "binary" && node.operator === ":";
+const leftSheet = (node: FormulaNode): SheetPrefix | undefined => (isEnd(node) ? node.sheet : isRange(node) ? leftSheet(node.left) : undefined);
+const startsUnsheeted = (node: FormulaNode): boolean => (isEnd(node) ? node.sheet === undefined : isRange(node) && startsUnsheeted(node.left));
+const isLine = (node: FormulaNode): boolean => node.kind === "column" || node.kind === "row";
+
+/** Whether a range from a left end naming a sheet to a right one naming none is printed with a bracket between them,
+ *  which leaves the right end on the formula's own sheet: always for a right end that is itself a range, by chance
+ *  otherwise, but never between a lone column or row and another, which in brackets would read as a name. */
+function setsApart(random: Random, left: FormulaNode, right: FormulaNode): boolean {
+  if (leftSheet(left) === undefined || !startsUnsheeted(right)) return false;
+  return isRange(right) || (!(isLine(left) && isLine(right)) && random() < 0.5);
+}
+
 /** A range's right end that reads back as itself: a bare number would read as a row, and after a bare word
  *  (`B`, a name, TRUE) a sheet prefix would read as a 3-D span (`B:Data!C`), which no spelling avoids. */
-function rangeOf(left: FormulaNode, right: FormulaNode): FormulaNode {
+function rangeOf(random: Random, left: FormulaNode, right: FormulaNode): FormulaNode {
   const before = rightmostEnd(left);
   const opensSpan = OPENS_SPAN.has(before.kind) && !("sheet" in before && before.sheet !== undefined);
-  const end = right.kind === "number" ? PLAIN_CELL : right;
-  return binary(":", left, opensSpan ? withoutSheet(end) : end);
+  const number = right.kind === "number" ? PLAIN_CELL : right;
+  const end = opensSpan ? withoutSheet(number) : number;
+  const range = binary(":", left, end);
+  return setsApart(random, left, end) ? { ...range, apart: true } : range;
 }
 
 /** A range: columns with columns, rows with rows, or any other operands. */
 const range: Grow = (random, depth) =>
   pick(random, [
-    () => rangeOf(column(random), column(random)),
-    () => rangeOf(wholeRow(random), wholeRow(random)),
-    () => rangeOf(cell(random), cell(random)),
-    () => rangeOf(reference(random, depth - 1), expression(random, depth - 1)),
+    () => rangeOf(random, column(random), column(random)),
+    () => rangeOf(random, wholeRow(random), wholeRow(random)),
+    () => rangeOf(random, cell(random), cell(random)),
+    () => rangeOf(random, reference(random, depth - 1), expression(random, depth - 1)),
   ])();
 
 const intersection: Grow = (random, depth) => binary(" ", reference(random, depth - 1), reference(random, depth - 1));

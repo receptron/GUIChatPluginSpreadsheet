@@ -108,6 +108,9 @@ export interface BinaryNode {
   operator: BinaryOperator;
   left: FormulaNode;
   right: FormulaNode;
+  /** A range written with a bracket between its ends (`(Data!A1):B2`): its right end, naming no sheet, is on the
+   *  formula's own sheet rather than the left end's (rangeSheets.ts). */
+  apart?: true;
 }
 
 /** An array constant; each element a number (a sign may lead it), text, a boolean or an error. */

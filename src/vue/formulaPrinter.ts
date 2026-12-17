@@ -63,7 +63,9 @@ function bindingOf(node: FormulaNode): number {
 function leftChain(node: BinaryNode): { leftmost: FormulaNode; links: BinaryNode[] } {
   const links: BinaryNode[] = [node];
   const binding = BINDING[node.operator];
-  for (let left = node.left; left.kind === "binary" && left.operator !== "," && BINDING[left.operator] === binding; left = left.left) links.push(left);
+  const chains = (left: FormulaNode): left is BinaryNode =>
+    left.kind === "binary" && left.operator !== "," && left.apart !== true && BINDING[left.operator] === binding;
+  for (let left = node.left; chains(left); left = left.left) links.push(left);
   return { leftmost: links[links.length - 1]?.left ?? node.left, links: links.toReversed() };
 }
 
@@ -80,14 +82,24 @@ export function printFormula(root: FormulaNode, dialect: FormulaDialect): string
 
   function printBinary(node: BinaryNode): string {
     if (node.operator === ",") return `(${printNode(node.left)}${dialect.operator(",")}${printNode(node.right)})`;
+    if (node.apart === true) return printApart(node);
     const binding = BINDING[node.operator];
     const { leftmost, links } = leftChain(node);
     const tail = links.map((link) => `${dialect.operator(link.operator)}${operand(link.right, binding, true)}`);
     return `${operand(leftmost, binding)}${tail.join("")}`;
   }
 
+  /** A range set apart, with its bracket: around the right end, or around the left when the right is a whole column or
+   *  row, which in brackets would read as a name or a number. */
+  function printApart({ left, right }: BinaryNode): string {
+    const range = dialect.operator(":");
+    if (right.kind === "column" || right.kind === "row") return `(${printNode(left)})${range}${printNode(right)}`;
+    return `${operand(left, BINDING[":"])}${range}(${printNode(right)})`;
+  }
+
   /** A range the dialect writes as one reference, or the operator chain otherwise. */
-  const printRange = (node: BinaryNode): string => (node.operator === ":" ? (dialect.range(node.left, node.right) ?? printBinary(node)) : printBinary(node));
+  const printRange = (node: BinaryNode): string =>
+    node.operator === ":" && node.apart !== true ? (dialect.range(node.left, node.right) ?? printBinary(node)) : printBinary(node);
 
   /** A run of signs, printed in a loop so a long run cannot overflow the stack; an `@` in it is stored as the call it
    *  stands for, `SINGLE(…)`, as Excel stores it in a dynamic-array formula. */
