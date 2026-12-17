@@ -208,6 +208,34 @@ describe("odsCellFormula", () => {
     assert.deepEqual(odsNameDefinition("Data!$A$1:($B$2)", "Data"), { expression: "[$Data.$A$1]:([.$B$2])" });
   });
 
+  it("writes a chain of whole rows or columns as LibreOffice writes it, each read back as stored (#1808)", () => {
+    [
+      ["Sheet2!E6=3:8:2", "[$Sheet2.E6]=[.3:.8]:2"],
+      ["ROWS(3:4:5:6)", "ROWS([.3:.4]:[.5:.6])"],
+      ["ROWS(1:2:3:4:5)", "ROWS([.1:.2]:[.3:.4]:5)"],
+      ["COLUMNS(A:C:B)", "COLUMNS([.A:.C]:B)"],
+      ["ROWS($3:8:$2)", "ROWS([.$3:.8]:$2)"],
+      ["ROWS(Data!3:8:2)", "ROWS([$Data.3:.8]:2)"],
+      ["SUM(A:B:C:D)", "SUM([.A:.B]:[.C:.D])"],
+      ["SUM(A1:B2:C3)", "SUM([.A1]:[.B2]:[.C3])"],
+    ].forEach(([stored = "", written]) => {
+      const formula = odsCellFormula(stored, "Sheet1")?.formula;
+      assert.equal(formula, `of:=${written}`, stored);
+      assert.equal(readBack(formula ?? ""), stored, stored);
+    });
+  });
+
+  it("writes a whole row beside a cell bare, as LibreOffice does, though Excel's download never holds one", () => {
+    assert.equal(odsCellFormula("ROWS(A1:3:4)", "Sheet1")?.formula, "of:=ROWS([.A1]:[.3:.4])");
+    assert.equal(odsCellFormula("ROWS(3:A1)", "Sheet1")?.formula, "of:=ROWS(3:[.A1])");
+    assert.equal(odsCellFormula("ROWS((Data!A1):3:4)", "Sheet1")?.formula, "of:=ROWS(([$Data.A1]):[.3:.4])");
+  });
+
+  it("refuses a whole row or column left alone in a chain on a sheet: OpenFormula has no spelling for it", () => {
+    assert.equal(odsCellFormula("ROWS(Data!3:8:Data!2)", "Sheet1"), null);
+    assert.equal(odsCellFormula("ROWS(3:4:Data!5)", "Sheet1"), null);
+  });
+
   it("refuses what OpenFormula cannot say: a name of another sheet, and what Excel cannot read", () => {
     assert.equal(odsCellFormula("Other!Rate", "Data"), null);
     assert.equal(odsCellFormula("First:Last!Rate", "Data"), null);
@@ -254,6 +282,18 @@ describe("odsCell", () => {
     assert.match(odsCell({ t: "e", v: DIV_ZERO }, "S").attributes, /^table:formula="of:=#DIV\/0!"/);
     assert.doesNotMatch(odsCell({ t: "e", v: DIV_ZERO }, "S", true).attributes, /table:formula/);
     assert.equal(odsCell({ t: "e", v: DIV_ZERO }, "S").content, "<text:p>#DIV/0!</text:p>");
+  });
+
+  it("writes the error a formula it cannot hold answers as that error's constant, still noting it kept as a value (#1808)", () => {
+    const VALUE = 15;
+    const errorCell = odsCell({ t: "e", v: VALUE, f: "ROWS(Data!3:8:Data!2)" }, "S");
+    assert.match(errorCell.attributes, /^table:formula="of:=#VALUE!"/);
+    assert.equal(errorCell.notes.keptAsValue, true);
+    assert.doesNotMatch(odsCell({ t: "e", v: VALUE, f: "ROWS(Data!3:8:Data!2)" }, "S", true).attributes, /table:formula/);
+    const numberCell = odsCell({ t: "n", v: 2, f: "ROWS(Data!3:8:Data!2)" }, "S");
+    assert.doesNotMatch(numberCell.attributes, /table:formula/);
+    assert.equal(numberCell.notes.keptAsValue, true);
+    assert.match(odsCell({ t: "e", v: VALUE, f: "1/0" }, "S").attributes, /^table:formula="of:=1\/0"/);
   });
 
   it("writes a dated number as a date, with its shown text", () => {

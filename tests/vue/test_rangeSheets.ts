@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { isOneSheetRange, isSetApart, rangeBracket, sheetOf } from "../../src/vue/rangeSheets.js";
+import { isOneSheetRange, isSetApart, rangeBracket, readsAsSheetSpan, sheetOf } from "../../src/vue/rangeSheets.js";
 import type { BinaryNode, FormulaNode, SheetPrefix } from "../../src/vue/excelFormulaAst.js";
 
 const DATA: SheetPrefix = { first: "Data" };
@@ -125,5 +125,33 @@ describe("rangeBracket", () => {
       range(name(), cell(DATA)),
       range(number, number),
     ].forEach((node) => assert.equal(rangeBracket(node), "none", JSON.stringify(node)));
+  });
+});
+
+describe("readsAsSheetSpan", () => {
+  it("is true where a left side ending in a column naming no sheet meets a right end naming one", () => {
+    [
+      range(range(column(DATA), column()), column(DATA)),
+      range(range(column(DATA), column()), cell(DATA)),
+      range(range(column(DATA), column()), row(DATA)),
+      range(range(range(column(DATA), column()), column()), column(OTHER)),
+      range(column(), column(DATA)),
+      range(range(column(DATA), column()), column(SPAN)),
+    ].forEach((node) => assert.equal(readsAsSheetSpan(node), true, JSON.stringify(node)));
+  });
+
+  it("is false for a left side ending otherwise, a right end naming no sheet, or a right side in brackets", () => {
+    [
+      range(range(column(DATA), column(DATA)), column(DATA)),
+      range(range(column(DATA), column()), column()),
+      range(range(row(DATA), row()), row(DATA)),
+      range(range(cell(DATA), cell()), cell(DATA)),
+      range(range(column(DATA), column()), range(column(DATA), column())),
+      range(range(column(DATA), column()), name(DATA)),
+      range(range(column(DATA), column()), call),
+      range(name(), cell(DATA)),
+      range(number, cell(DATA)),
+      range(range(column(DATA), range(column(), column())), column(DATA)),
+    ].forEach((node) => assert.equal(readsAsSheetSpan(node), false, JSON.stringify(node)));
   });
 });

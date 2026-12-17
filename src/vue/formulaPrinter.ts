@@ -5,6 +5,7 @@
  */
 
 import { isAnchorCell, type BinaryNode, type BinaryOperator, type CellNode, type FormulaNode, type ReferenceNode } from "./excelFormulaAst";
+import { joinedLinks, leftEndOf, rangeChain } from "./rangeChain";
 import { rangeBracket } from "./rangeSheets";
 
 /** How one file's formula language spells what the tree holds. A part it cannot say throws UnwritableFormula. */
@@ -81,16 +82,29 @@ export function printFormula(root: FormulaNode, dialect: FormulaDialect): string
 
   function printBinary(node: BinaryNode): string {
     if (node.operator === ",") return `(${printNode(node.left)}${dialect.operator(",")}${printNode(node.right)})`;
+    if (node.operator === ":") return printRangeChain(node);
     const binding = BINDING[node.operator];
     const { leftmost, links } = leftChain(node);
-    return links.reduce(
-      (before, link) => {
-        const bracket = link.operator === ":" ? rangeBracket(link) : "none";
+    const tail = links.map((link) => `${dialect.operator(link.operator)}${operand(link.right, binding, true)}`);
+    return `${operand(leftmost, binding)}${tail.join("")}`;
+  }
+
+  /** A chain of ranges, each link the dialect writes as one reference (`[.3:.8]`) in place of its two ends, and a
+   *  bracket kept where one sets an end apart from the sheet of the end before it. */
+  function printRangeChain(top: BinaryNode): string {
+    const binding = BINDING[":"];
+    const chain = rangeChain(top);
+    const joins = joinedLinks(chain);
+    const joined = chain.links.map((link, index) => (joins[index] === true ? dialect.range(leftEndOf(chain, index), link.right) : null));
+    return chain.links.reduce(
+      (before, link, index) => {
+        if (joined[index] !== null) return before;
+        const bracket = rangeBracket(link);
         const left = bracket === "left" ? `(${before})` : before;
-        const right = bracket === "right" ? `(${printNode(link.right)})` : operand(link.right, binding, true);
-        return `${left}${dialect.operator(link.operator)}${right}`;
+        const right = joined[index + 1] ?? (bracket === "right" ? `(${printNode(link.right)})` : operand(link.right, binding, true));
+        return `${left}${dialect.operator(":")}${right}`;
       },
-      operand(leftmost, binding),
+      joined[0] ?? operand(chain.leftmost, binding),
     );
   }
 
