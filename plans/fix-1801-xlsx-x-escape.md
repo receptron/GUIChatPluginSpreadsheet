@@ -23,8 +23,9 @@ worksheet bound: past the bound a cell keeps SheetJS's markup, as a rich text ce
 
 ## Scope
 
-In: plain text cells, styled or not, including the workbook that SheetJS writes alone today (`needsPatch` now
-sends such a workbook through the patch).
+In: plain text cells, styled or not, including the workbook that SheetJS writes alone today: `workbookFileBytes` checks the
+worksheets SheetJS would write, so a formula written as its answer counts too. A cell whose markup an earlier patch
+gave a formula (a data table's first result cell) keeps it.
 
 Left out, with the reason:
 - Formulas (`<f>`) and a formula's cached string (`t="str"` `<v>`): readers disagree on whether `<f>` is decoded

@@ -37,5 +37,16 @@ export function codedTextCells(worksheet: unknown): ReadonlyMap<string, PlainTex
   );
 }
 
+/** Whether a SheetJS workbook has a cell that codedTextCells keeps, on any sheet. */
+export function holdsCodedText(workbook: unknown): boolean {
+  const sheets = isRecord(workbook) && isRecord(workbook["Sheets"]) ? Object.values(workbook["Sheets"]) : [];
+  return sheets.some((worksheet) => codedTextCells(worksheet).size > 0);
+}
+
+const FORMULA_ELEMENT = /<f[\s/>]/;
+
+/** Whether a cell's markup carries a formula, which a patch before (a data table's `<f t="dataTable">`) may have added: the cell keeps its markup. */
+export const holdsFormula = (cellXml: string): boolean => FORMULA_ELEMENT.test(cellXml);
+
 /** `text` as the `<is>` element of an inline string, coded so it opens as itself. */
 export const plainInlineStringXml = (text: string): string => `<is><t xml:space="preserve">${xmlText(encodedCharacters(text))}</t></is>`;

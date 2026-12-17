@@ -5,9 +5,9 @@ import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
 import "agentcalc/internal/functions/index";
 import { NO_CUSTOM_FUNCTIONS } from "agentcalc/internal/customFunctions";
-import { codedTextCells, codedTextOf, plainInlineStringXml, readsAsCode } from "../../src/vue/xlsxCodedText.js";
+import { codedTextCells, codedTextOf, holdsCodedText, holdsFormula, plainInlineStringXml, readsAsCode } from "../../src/vue/xlsxCodedText.js";
 import { withRunsXml } from "../../src/vue/xlsxRuns.js";
-import { needsPatch, workbookFileBytes } from "../../src/vue/excelDownload.js";
+import { needsPatch, workbookFileBytes, workbookForExcel } from "../../src/vue/excelDownload.js";
 import { sheetXmlOf } from "./xlsxSheetXml.js";
 import { downloadedAndOpened } from "./xlsxReopened.js";
 import { forTrials, pick } from "../core/seededRandom.js";
@@ -66,6 +66,32 @@ describe("codedTextCells", () => {
   });
 });
 
+describe("holdsCodedText", () => {
+  it("holds when any sheet has a plain text cell that reads as a code", () => {
+    assert.equal(holdsCodedText({ Sheets: { A: { A1: { t: "s", v: "a" } }, B: { B2: { t: "s", v: "_x0041_" } } } }), true);
+  });
+
+  it("does not hold for other cells, no sheets or no workbook", () => {
+    [{ Sheets: { A: { A1: { t: "s", v: "a" }, A2: { t: "s", v: "_x0041_", f: "x" } } } }, { Sheets: {} }, { Sheets: null }, {}, null, undefined].forEach(
+      (workbook) => assert.equal(holdsCodedText(workbook), false, JSON.stringify(workbook)),
+    );
+  });
+});
+
+describe("holdsFormula", () => {
+  it("holds for a cell whose markup carries a formula element", () => {
+    ['<c r="B2"><f t="dataTable" ref="B2:B3"/><v>1</v></c>', '<c r="A1"><f>A2</f></c>', '<c r="A1"><f/></c>'].forEach((xml) =>
+      assert.equal(holdsFormula(xml), true, xml),
+    );
+  });
+
+  it("does not hold for a value, an inline string or an element only starting with f", () => {
+    ['<c r="A1" t="str"><v>f</v></c>', '<c r="A1" t="inlineStr"><is><t>&lt;f&gt;</t></is></c>', '<c r="A1"><foo/></c>', ""].forEach((xml) =>
+      assert.equal(holdsFormula(xml), false, xml),
+    );
+  });
+});
+
 describe("plainInlineStringXml", () => {
   it("codes the underscore of each code and escapes XML, its spaces kept", () => {
     assert.equal(plainInlineStringXml("test_x0041_"), '<is><t xml:space="preserve">test_x005F_x0041_</t></is>');
@@ -108,13 +134,14 @@ function readBack(texts: readonly string[]): unknown[] {
 }
 
 describe("the Download of a text that reads as a code", () => {
-  it("opens as itself, styled or not, and through the patch only when a text needs it", () => {
+  it("opens as itself, styled or not, and through the patch only when a written text needs it", () => {
     const texts = ["test_x0041_", "_x005F_", "a_X0041_b", "a\r_x0041_\u0001\n", "plain", "_x00G1_"];
     assert.deepEqual(readBack(texts), texts);
-    assert.equal(needsPatch(sheetOf(texts), OPTIONS), true);
-    assert.equal(needsPatch(sheetOf(["plain", "_x00G1_"]), OPTIONS), false);
-    assert.equal(needsPatch([{ name: "S", data: [[{ v: "test_x0041_" }]] }], OPTIONS), true);
-    assert.equal(needsPatch([{ name: "S", data: [[{ v: "plain" }]] }], OPTIONS), false);
+    const plain = sheetOf(["plain", "_x00G1_"]);
+    const alone = new Uint8Array(XLSX.write(workbookForExcel(plain, OPTIONS), { type: "array", bookType: "xlsx" }));
+    assert.equal(sheetXmlOf(workbookFileBytes(plain, OPTIONS), 1), sheetXmlOf(alone, 1));
+    assert.doesNotMatch(sheetXmlOf(workbookFileBytes(plain, OPTIONS), 1), /inlineStr/);
+    assert.equal(needsPatch(sheetOf(texts), OPTIONS), false);
     const styled: SpreadsheetSheet[] = [{ name: "S", data: [[{ v: "test_x0041_", s: { bold: true } }]] }];
     const xml = sheetXmlOf(workbookFileBytes(styled, OPTIONS), 1);
     assert.match(xml, /<c r="A1" s="\d+" t="inlineStr"><is><t xml:space="preserve">test_x005F_x0041_<\/t><\/is><\/c>/);
@@ -129,6 +156,22 @@ describe("the Download of a text that reads as a code", () => {
       1,
     );
     assert.match(xml, /<c r="B1"[^>]*><f[^>]*>&quot;b_x0042_&quot;<\/f>/);
+  });
+
+  it("opens as itself when a formula written as its answer calculates it, with nothing else to patch", () => {
+    const sheets: SpreadsheetSheet[] = [{ name: "S", data: [[{ v: '=LET(x,"_x00",x&"41_")' }]] }];
+    assert.equal(needsPatch(sheets, OPTIONS), false);
+    const book = XLSX.read(workbookFileBytes(sheets, OPTIONS), { type: "array" });
+    assert.equal(book.Sheets["S"]?.["A1"]?.v, "_x0041_");
+  });
+
+  it("keeps a data table's formula on its first result cell", () => {
+    const sheets: SpreadsheetSheet[] = [
+      { name: "S", data: [[null, { v: '=C1&"_x0041_"' }, 0], [1], [2]], dataTables: [{ range: "A1:B3", columnInput: "C1" }] },
+    ];
+    const xml = sheetXmlOf(workbookFileBytes(sheets, OPTIONS), 1);
+    assert.match(xml, /<c r="B2" t="str"><f t="dataTable"[^>]*\/><v>1_x0041_<\/v><\/c>/);
+    assert.match(xml, /<c r="B3" t="inlineStr"><is><t xml:space="preserve">2_x005F_x0041_<\/t><\/is><\/c>/);
   });
 
   it(`opens as itself for generated texts (seed ${SEED})`, () => {

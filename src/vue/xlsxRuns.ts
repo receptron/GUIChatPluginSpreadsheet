@@ -10,7 +10,7 @@ import { readCellStyle, type CellStyle } from "../core/cellStyle";
 import { xmlText } from "../core/odsXml";
 import { CODE_LOOKAHEAD, encodedCharacters } from "../core/xmlCodedCharacters";
 import { fontPartsXml } from "./xlsxStyles";
-import { plainInlineStringXml, type PlainTextCell } from "./xlsxCodedText";
+import { holdsFormula, plainInlineStringXml, type PlainTextCell } from "./xlsxCodedText";
 
 const CELL = /<c r="([A-Z]+\d+)"([^>]*?)(\/>|>[\s\S]*?<\/c>)/g;
 const TYPE_ATTRIBUTE = /\s+t="[^"]*"/;
@@ -109,7 +109,7 @@ export function withRunsXml(sheetXml: string, cells: ReadonlyMap<string, InlineC
   const budget = { left: room };
   return sheetXml.replace(CELL, (whole, ref: string, attributes: string) => {
     const cell = cells.get(ref);
-    if (cell === undefined || budget.left < 0) return whole;
+    if (cell === undefined || budget.left < 0 || (!("runs" in cell) && holdsFormula(whole))) return whole;
     const inline = inlineCellXml(ref, attributes, cell, budget.left + whole.length);
     budget.left = inline === null ? -1 : budget.left - (inline.length - whole.length);
     return inline ?? whole;
