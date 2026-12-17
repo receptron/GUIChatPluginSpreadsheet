@@ -6,14 +6,22 @@ import assert from "node:assert/strict";
 import { childTagsUpTo } from "../../src/core/xmlChildTags.js";
 
 const ALL = Number.POSITIVE_INFINITY;
-const namesOf = (content: string, limit = ALL): string[] => childTagsUpTo(content, limit).map(({ name, attributes }) => `${name}${attributes}`);
+/** Each child read from `content`, as its local name and its attributes written `name="value"`. */
+const namesOf = (content: string, limit = ALL): string[] =>
+  childTagsUpTo(content, limit).map(({ name, attributes }) => [name, ...[...attributes].map(([key, value]) => `${key}="${value}"`)].join(" "));
 
 describe("childTagsUpTo", () => {
-  it("reads each child, self-closed or with content, with its attributes' text", () => {
-    assert.deepEqual(childTagsUpTo('<s v="A"/><n v="2"></n><m/>', ALL), [
-      { name: "s", attributes: ' v="A"' },
-      { name: "n", attributes: ' v="2"' },
-      { name: "m", attributes: "" },
+  it("reads each child, self-closed or with content, with its attributes", () => {
+    assert.deepEqual(childTagsUpTo('<s v="A"/><n v="2" u=\'x\'></n><m/>', ALL), [
+      { name: "s", attributes: new Map([["v", "A"]]) },
+      {
+        name: "n",
+        attributes: new Map([
+          ["v", "2"],
+          ["u", "x"],
+        ]),
+      },
+      { name: "m", attributes: new Map() },
     ]);
   });
 
@@ -23,16 +31,20 @@ describe("childTagsUpTo", () => {
     assert.deepEqual(namesOf("<a><b><c><d/></c></b></a><e/>"), ["a", "e"]);
   });
 
-  it("drops a namespace prefix from a child's name, and reads a value holding > or a single quote", () => {
-    assert.deepEqual(namesOf('<x:s v="A"><x:x v="0"/></x:s><x:n v="2"/>'), ['s v="A"', 'n v="2"']);
-    assert.deepEqual(namesOf(`<s v="a>b"/><s v='it"s'/><s v="it's"/>`), ['s v="a>b"', `s v='it"s'`, `s v="it's"`]);
+  it("drops a namespace prefix from a child's and an attribute's name, and reads a value holding > or a quote", () => {
+    assert.deepEqual(namesOf('<x:s v="A"><x:x v="0"/></x:s><x:n x:v="2"/>'), ['s v="A"', 'n v="2"']);
+    assert.deepEqual(namesOf(`<s v="a>b"/><s v='it"s'/><s v="it's"/>`), ['s v="a>b"', 's v="it"s"', `s v="it's"`]);
+  });
+
+  it("keeps each value as written, and the last of two attributes of one local name", () => {
+    assert.deepEqual(namesOf('<s v="&amp;lt;" w = "1"/><s v="A" p:v="B"/>'), ['s v="&amp;lt;" w="1"', 's v="B"']);
   });
 
   it("takes only XML's whitespace as whitespace, so a name may hold U+1680, which JavaScript's \\s matches", () => {
     assert.deepEqual(namesOf('<s v="A" xmlns:p\u1680q="urn:t"/><s\u1680x v="B"></s\u1680x><s\tv="C"\r\n/>'), [
-      's v="A" xmlns:p\u1680q="urn:t"',
+      's v="A" p\u1680q="urn:t"',
       's\u1680x v="B"',
-      's\tv="C"',
+      's v="C"',
     ]);
   });
 
@@ -69,5 +81,10 @@ describe("childTagsUpTo", () => {
     assert.deepEqual(namesOf(`<a>${"<b>".repeat(count)}</a><c/>`), ["a", "c"]);
     assert.deepEqual(namesOf(`<a>${"</b>".repeat(count)}</a><c/>`), ["a", "c"]);
     assert.deepEqual(namesOf(`<a>${"<b>".repeat(count)}${"</z>".repeat(count)}</a><c/>`), ["a", "c"]);
+  });
+
+  it("stays linear on a long attribute name holding U+1680", () => {
+    const name = "a".repeat(200_000);
+    assert.deepEqual(namesOf(`<s v="A" c=">" xmlns:${name}\u1680q="u"/><s v="B"/>`), [`s v="A" c=">" ${name}\u1680q="u"`, 's v="B"']);
   });
 });

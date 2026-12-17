@@ -2,7 +2,7 @@
 // their shared items), and the table's location and its row, column, page and data fields. Pure: the parts' text in;
 // the lists read are capped, so a hostile part costs at most their size.
 
-import { attributesOf } from "./xlsxDataTableImport";
+import { attributesOf, decodedXml } from "./xlsxDataTableImport";
 import { odsDateSerial } from "./odsDate";
 import { elementsOf, elementsUpTo, firstElementOf } from "./xmlElements";
 import { childTagsUpTo } from "./xmlChildTags";
@@ -82,7 +82,7 @@ const CELL_ITEM_TAGS: ReadonlyMap<string, (value: string) => PivotCacheItem> = n
  *  item holds; one of no item kind is a blank. */
 function sharedItemsOf(content: string): PivotCacheItem[] {
   return childTagsUpTo(content, MAX_PIVOT_ITEMS).map(({ name, attributes }) =>
-    (CELL_ITEM_TAGS.get(name) ?? (() => null))(attributesOf(attributes).get("v") ?? ""),
+    (CELL_ITEM_TAGS.get(name) ?? (() => null))(decodedXml(attributes.get("v") ?? "")),
   );
 }
 
