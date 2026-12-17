@@ -40,9 +40,31 @@ describe("pivotPlan", () => {
       rows: [0],
       columns: [],
       pages: [{ field: 1, kept: [1] }],
-      data: [{ field: 2, subtotal: "countNums", showDataAs: "percentOfTotal" }],
+      data: [{ field: 2, subtotal: "countNums", showDataAs: "percentOfTotal", baseField: 0, baseItem: 0 }],
       location: "B12:D16",
     });
+  });
+
+  it("writes a value shown against a base field with the field's place and the item's place among its items", () => {
+    const columns = { columns: ["Year"] };
+    const shown = [
+      { field: "Sales", showAs: "runningTotalIn", baseField: "year" },
+      { field: "Sales", showAs: "percentDifferenceFrom", baseField: "Region", baseItem: "w" },
+      { field: "Sales", showAs: "differenceFrom", baseField: "Year", baseItem: "(next)" },
+    ];
+    const plan = pivotPlan(pivotOf({ ...columns, values: shown }), "Data", GRID, SPILL);
+    assert.deepEqual(
+      plan?.data.map(({ showDataAs, baseField, baseItem }) => [showDataAs, baseField, baseItem]),
+      [
+        ["runningTotal", 1, 0],
+        ["percentDiff", 0, 1],
+        ["difference", 1, 1048829],
+      ],
+    );
+    const xml = pivotTableXml(plan ?? PLAN, 1, 1);
+    assert.match(xml, /showDataAs="runningTotal" baseField="1" baseItem="0"\/>/);
+    assert.match(xml, /showDataAs="percentDiff" baseField="0" baseItem="1"\/>/);
+    assert.match(xml, /showDataAs="difference" baseField="1" baseItem="1048829"\/>/);
   });
 
   it("gives none for MEDIAN, a date group, a field the source lacks, a pivot that drew nothing, or a blank source", () => {
@@ -53,8 +75,9 @@ describe("pivotPlan", () => {
       pivotPlan(pivotOf({}), "Data", GRID, []),
       pivotPlan(pivotOf({}), "Data", [[]], SPILL),
       pivotPlan(pivotOf({ filters: [{ field: "Year", items: [2023] }] }), "Data", GRID, SPILL),
+      pivotPlan(pivotOf({ values: [{ field: "Sales", showAs: "differenceFrom", baseField: "Region", baseItem: "N" }] }), "Data", GRID, SPILL),
     ];
-    assert.deepEqual(cases, [null, null, null, null, null, null]);
+    assert.deepEqual(cases, [null, null, null, null, null, null, null]);
     const partly = pivotPlan(pivotOf({ filters: [{ field: "Year", items: [2023, 2025] }] }), "Data", GRID, SPILL);
     assert.deepEqual(partly?.pages, [{ field: 1, kept: [1] }]);
   });
@@ -78,8 +101,8 @@ const PLAN: PivotPlan = {
   columns: [],
   pages: [{ field: 1, kept: [0, 2] }],
   data: [
-    { field: 2, subtotal: "sum", showDataAs: null },
-    { field: 2, subtotal: "average", showDataAs: "percentOfRow" },
+    { field: 2, subtotal: "sum", showDataAs: null, baseField: 0, baseItem: 0 },
+    { field: 2, subtotal: "average", showDataAs: "percentOfRow", baseField: 0, baseItem: 0 },
   ],
   location: "B5:E9",
 };
@@ -101,8 +124,8 @@ describe("the pivot parts written", () => {
       [false, true, false],
     );
     assert.deepEqual(table.data, [
-      { field: 2, subtotal: "sum", showDataAs: "normal" },
-      { field: 2, subtotal: "average", showDataAs: "percentOfRow" },
+      { field: 2, subtotal: "sum", showDataAs: "normal", baseField: 0, baseItem: 0 },
+      { field: 2, subtotal: "average", showDataAs: "percentOfRow", baseField: 0, baseItem: 0 },
     ]);
     assert.match(pivotTableXml(PLAN, 3, 3), /name="Sum of Sales".*name="Average of Sales"/);
     assert.match(pivotTableXml({ ...PLAN, pages: [{ field: 1, kept: [1] }] }, 1, 1), /<pageField fld="1" item="1" hier="-1"\/>/);
@@ -166,7 +189,7 @@ describe("a pivot's parts with characters XML cannot hold", () => {
       rows: [0],
       columns: [],
       pages: [],
-      data: [{ field: 1, subtotal: "sum", showDataAs: "normal" }],
+      data: [{ field: 1, subtotal: "sum", showDataAs: "normal", baseField: 0, baseItem: 0 }],
       location: "D1:E4",
     };
     const parts = [cacheDefinitionXml(plan), pivotTableXml(plan, 1, 1)].join("");

@@ -1,7 +1,7 @@
 // What the Download writes for one of a sheet's pivots as an Excel pivot table (xlsxPivotTables.ts): its source
 // trimmed of blank edges as the pivot reads it, the source's fields with the items of each placed field, the row,
 // column, page and data fields by place, and the location of the table it drew. Null for a pivot Excel's pivot table
-// cannot describe (MEDIAN, a date group) or one that drew nothing; it stays as its values. Pure.
+// cannot describe (MEDIAN, a date group, a base item the source lacks) or one that drew nothing; it stays as its values. Pure.
 
 import { cellIdentity } from "agentcalc/internal/functions/array-functions-math";
 import { indexToColumn } from "agentcalc/internal/parser";
@@ -9,6 +9,7 @@ import { parseRangeBounds } from "agentcalc/internal/formulaRefs";
 import type { PivotTable } from "agentcalc/internal/pivotSpec";
 import type { SpillArea } from "agentcalc/internal/spillAreas";
 import type { CellValue } from "agentcalc/internal/types";
+import { xlsxShownAs, type XlsxShownAs } from "../core/pivotBaseXlsx";
 
 export type PivotItemValue = string | number | boolean;
 
@@ -18,10 +19,9 @@ export interface PlannedField {
   items: PivotItemValue[];
 }
 
-export interface PivotDataPlan {
+export interface PivotDataPlan extends XlsxShownAs {
   field: number;
   subtotal: string;
-  showDataAs: string | null;
 }
 
 export interface PivotPlan {
@@ -49,12 +49,6 @@ const SUBTOTALS: Readonly<Record<string, string>> = {
   "STDEV.P": "stdDevp",
   "VAR.S": "var",
   "VAR.P": "varp",
-};
-
-const SHOW_DATA_AS: Readonly<Record<string, string>> = {
-  percentOfGrandTotal: "percentOfTotal",
-  percentOfColumnTotal: "percentOfCol",
-  percentOfRowTotal: "percentOfRow",
 };
 
 type Grid = readonly (readonly (CellValue | null)[])[];
@@ -138,13 +132,15 @@ function pagesOf(pivot: PivotTable, header: readonly string[], fields: readonly 
   });
 }
 
-/** Each value field with Excel's function and share for it. */
-const dataFieldsOf = (pivot: PivotTable, header: readonly string[]): PivotPlan["data"] =>
-  pivot.values.map((name, at) => ({
-    field: placeOf(header, name),
-    subtotal: SUBTOTALS[pivot.functions[at] ?? "SUM"] ?? "sum",
-    showDataAs: SHOW_DATA_AS[pivot.showAs?.[at] ?? ""] ?? null,
-  }));
+/** Each value field with Excel's function and Show Values As for it; null when a base has no place in the fields written. */
+function dataFieldsOf(pivot: PivotTable, header: readonly string[], fields: readonly PlannedField[]): PivotPlan["data"] | null {
+  const lookup = { placeOf: (field: string) => placeOf(header, field), itemsOf: (place: number) => fields[place]?.items ?? [] };
+  const data = pivot.values.map((name, at) => {
+    const shown = xlsxShownAs(pivot.showAs?.[at] ?? null, pivot.bases?.[at] ?? null, lookup);
+    return shown === null ? null : { field: placeOf(header, name), subtotal: SUBTOTALS[pivot.functions[at] ?? "SUM"] ?? "sum", ...shown };
+  });
+  return data.every((each) => each !== null) ? data.filter((each) => each !== null) : null;
+}
 
 /** The fields, each placed one with its items. */
 function fieldsOf(grid: Grid, bounds: Bounds, header: readonly string[], placed: ReadonlySet<number>): PlannedField[] {
@@ -164,6 +160,7 @@ export function pivotPlan(pivot: PivotTable, sourceSheet: string, grid: Grid, sp
   if ([...rows, ...columns, ...pageFields, ...places(pivot.values)].some((at) => at < 0)) return null;
   const fields = fieldsOf(grid, bounds, header, new Set([...rows, ...columns, ...pageFields]));
   const pages = pagesOf(pivot, header, fields);
-  if (pages.some((page) => page.kept?.length === 0)) return null;
-  return { sourceSheet, sourceRef: refOf(bounds), fields, rows, columns, pages, data: dataFieldsOf(pivot, header), location };
+  const data = dataFieldsOf(pivot, header, fields);
+  if (pages.some((page) => page.kept?.length === 0) || data === null) return null;
+  return { sourceSheet, sourceRef: refOf(bounds), fields, rows, columns, pages, data, location };
 }

@@ -45,8 +45,8 @@ describe("pivotCacheOf and pivotTablePartOf", () => {
     assert.deepEqual(table.columns, [-2]);
     assert.deepEqual(table.pages, [{ field: 1, item: 1 }]);
     assert.deepEqual(table.data, [
-      { field: 2, subtotal: "average", showDataAs: "percentOfRow" },
-      { field: 2, subtotal: "sum", showDataAs: "normal" },
+      { field: 2, subtotal: "average", showDataAs: "percentOfRow", baseField: -1, baseItem: -1 },
+      { field: 2, subtotal: "sum", showDataAs: "normal", baseField: -1, baseItem: -1 },
     ]);
   });
 
@@ -135,6 +135,38 @@ describe("readPivot", () => {
         { field: "Sales", function: "SUM" },
       ],
     });
+  });
+
+  it("reads a value shown against a base field, its item by place among the field's items", () => {
+    const data = [
+      '<dataFields><dataField fld="2" showDataAs="runningTotal" baseField="0" baseItem="0"/>',
+      '<dataField fld="2" showDataAs="difference" baseField="0" baseItem="1"/>',
+      '<dataField fld="2" showDataAs="percentDiff" baseField="0" baseItem="1048828"/></dataFields>',
+    ].join("");
+    const spec = specOf(`${FIELDS("")}${ROWS}${data}`, CACHE, "B4:D9");
+    assert.ok(isRecord(spec), String(spec));
+    assert.deepEqual(spec["values"], [
+      { field: "Sales", function: "SUM", showAs: "runningTotalIn", baseField: "Region" },
+      { field: "Sales", function: "SUM", showAs: "differenceFrom", baseField: "Region", baseItem: "W <x>" },
+      { field: "Sales", function: "SUM", showAs: "percentDifferenceFrom", baseField: "Region", baseItem: "(previous)" },
+    ]);
+    const offAxes = '<dataFields><dataField fld="2" showDataAs="runningTotal" baseField="1" baseItem="0"/></dataFields>';
+    assert.equal(specOf(`${FIELDS("")}${ROWS}${offAxes}`), 'its value "Sales" is summarised or shown in a way a pivot here lacks');
+  });
+
+  it("reads a base field among the column fields, and a base item through the field's item to its shared item", () => {
+    const reordered = FIELDS("").replace('<item x="0"/><item x="1"/>', '<item x="1"/><item x="0"/>');
+    const cols = '<colFields><field x="3"/></colFields>';
+    const data = [
+      '<dataFields><dataField fld="2" showDataAs="difference" baseField="0" baseItem="0"/>',
+      '<dataField fld="2" showDataAs="runningTotal" baseField="3" baseItem="0"/></dataFields>',
+    ].join("");
+    const spec = specOf(`${reordered}${ROWS}${cols}${data}`, CACHE, "B4:D9");
+    assert.ok(isRecord(spec), String(spec));
+    assert.deepEqual(spec["values"], [
+      { field: "Sales", function: "SUM", showAs: "differenceFrom", baseField: "Region", baseItem: "W <x>" },
+      { field: "Sales", function: "SUM", showAs: "runningTotalIn", baseField: "Ok" },
+    ]);
   });
 
   it("names each pivot a pivot here cannot hold", () => {

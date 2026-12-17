@@ -1,13 +1,14 @@
 // A pivot's fields as Excel's PivotTable Fields pane arranges them — Filters, Columns, Rows and Values — and
 // a stored `pivots` entry after a field is dragged between them, taken out, or its value function changed. A
 // field is in one of Filters, Columns and Rows; a value field may repeat. A change that would leave no row
-// or no value field is refused, as the pivot could not be drawn. Keys other than the areas are kept, and so are
-// a field's date group and a value field's Show Values As; an entry the engine cannot read has no areas. Pure.
+// or no value field, or that takes a value's base field off the rows and columns, is refused, as the pivot could not
+// be drawn. Keys other than the areas are kept, and so are a field's date group and a value field's Show Values As
+// with its base; an entry the engine cannot read has no areas. Pure.
 
 import { isRecord } from "agentcalc/internal/guards";
 import { cellIdentity } from "agentcalc/internal/functions/array-functions-math";
 import { readPivotTables } from "agentcalc/internal/pivotTables";
-import type { PivotFunction, ShowValuesAs } from "agentcalc/internal/pivotSpec";
+import type { PivotBase, PivotFunction, PivotItem, ShowValuesAs } from "agentcalc/internal/pivotSpec";
 
 export type PivotArea = "filters" | "columns" | "rows" | "values";
 /** Where a dragged field comes from or goes to: an area, or the field list (out of the pivot). */
@@ -17,6 +18,8 @@ export interface ValueField {
   field: string;
   function: PivotFunction;
   showAs?: ShowValuesAs;
+  baseField?: string;
+  baseItem?: PivotItem;
 }
 
 export interface PivotAreas {
@@ -46,10 +49,15 @@ export function pivotAreas(entry: Record<string, unknown>): PivotAreas {
   if (pivot === undefined) return NO_AREAS;
   const values = pivot.values.map((field, index) => {
     const showAs = pivot.showAs?.[index] ?? null;
-    return { field, function: pivot.functions[index] ?? ADDED_FUNCTION, ...(showAs === null ? {} : { showAs }) };
+    const shown = showAs === null ? {} : { showAs, ...baseKeys(pivot.bases?.[index] ?? null) };
+    return { field, function: pivot.functions[index] ?? ADDED_FUNCTION, ...shown };
   });
   return { filters: pivot.filters.map((filter) => filter.field), columns: pivot.columns, rows: pivot.rows, values };
 }
+
+/** A value field's base as the stored entry writes it. */
+const baseKeys = (base: PivotBase | null): Pick<ValueField, "baseField" | "baseItem"> =>
+  base === null ? {} : { baseField: base.field, ...(base.item === undefined ? {} : { baseItem: base.item }) };
 
 /** The field at `move`'s place in the area it leaves, or null when another is there now. */
 function movedFrom(areas: PivotAreas, move: FieldMove): ValueField | null {
@@ -76,7 +84,10 @@ function withPlaced(areas: PivotAreas, moved: ValueField, to: FieldPlace): Pivot
 /** Why the areas cannot make a pivot, or null. */
 function areasProblem(areas: PivotAreas): string | null {
   if (areas.rows.length === 0) return "a pivot needs at least one row field";
-  return areas.values.length === 0 ? "a pivot needs at least one value field" : null;
+  if (areas.values.length === 0) return "a pivot needs at least one value field";
+  const axes = [...areas.rows, ...areas.columns];
+  const lost = areas.values.find((value) => value.baseField !== undefined && !axes.some((name) => sameField(name, value.baseField ?? "")));
+  return lost === undefined ? null : `a value is shown against "${lost.baseField}", which must stay a row or column field`;
 }
 
 /** The stored filters for `fields`: a filter that stays keeps its entry (its items), a new one has none. */

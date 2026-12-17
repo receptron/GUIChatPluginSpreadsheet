@@ -41,6 +41,9 @@ export interface PivotDataField {
   field: number;
   subtotal: string;
   showDataAs: string;
+  /** The base field and item of a Show Values As that reads one, -1 when absent. */
+  baseField: number;
+  baseItem: number;
 }
 
 export interface PivotTablePart {
@@ -150,7 +153,14 @@ export function pivotTablePartOf(xml: string): PivotTablePart {
     }),
     data: data.map(({ attributes }) => {
       const read = attributesOf(attributes);
-      return { field: wholeOf(read.get("fld")) ?? -1, subtotal: read.get("subtotal") ?? "sum", showDataAs: read.get("showDataAs") ?? "normal" };
+      const [field, baseField, baseItem] = ["fld", "baseField", "baseItem"].map((name) => wholeOf(read.get(name)) ?? -1);
+      return {
+        field: field ?? -1,
+        subtotal: read.get("subtotal") ?? "sum",
+        showDataAs: read.get("showDataAs") ?? "normal",
+        baseField: baseField ?? -1,
+        baseItem: baseItem ?? -1,
+      };
     }),
     items: fieldItemsOf(markup),
   };

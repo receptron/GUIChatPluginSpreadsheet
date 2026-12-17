@@ -3,6 +3,7 @@
 
 import { indexToColumn } from "agentcalc/internal/parser";
 import { parseRange } from "./rangeValues";
+import { shownAsKeys } from "./pivotBaseXlsx";
 import type { PivotCache, PivotCacheItem, PivotFieldItem, PivotTablePart } from "./xlsxPivotParts";
 
 /** The cells a pivot covers, 0-based and inclusive: its report filters, the blank row under them, and its table. */
@@ -36,14 +37,6 @@ const FUNCTIONS: Readonly<Record<string, string>> = {
   varp: "VAR.P",
 };
 
-// Excel's Show Values As (ST_ShowDataAs) a pivot here draws; "normal" shows the value itself.
-const SHOWN_AS: Readonly<Record<string, string | null>> = {
-  normal: null,
-  percentOfTotal: "percentOfGrandTotal",
-  percentOfCol: "percentOfColumnTotal",
-  percentOfRow: "percentOfRowTotal",
-};
-
 /** Each field the pivot places, by its index in the cache. */
 const fieldsUsed = (table: PivotTablePart): number[] => [
   ...table.rows,
@@ -73,12 +66,15 @@ const hidesAxisItems = (table: PivotTablePart): boolean =>
 
 /** The value fields as a pivot here writes them, or why one cannot be. */
 function valuesOf(table: PivotTablePart, cache: PivotCache): Record<string, unknown>[] | string {
-  const unknown = table.data.find((data) => FUNCTIONS[data.subtotal] === undefined || SHOWN_AS[data.showDataAs] === undefined);
-  if (unknown !== undefined) return `its value ${JSON.stringify(nameOf(cache, unknown.field))} is summarised or shown in a way a pivot here lacks`;
-  return table.data.map((data) => {
-    const showAs = SHOWN_AS[data.showDataAs] ?? null;
-    return { field: nameOf(cache, data.field), function: FUNCTIONS[data.subtotal], ...(showAs === null ? {} : { showAs }) };
-  });
+  const lookup = {
+    axisFields: [...table.rows, ...table.columns].filter((index) => index !== VALUES_FIELD),
+    nameOf: (field: number) => nameOf(cache, field),
+    itemAt: (field: number, place: number) => itemsNamed((table.items[field] ?? []).slice(place, place + 1), cache.fields[field]?.items ?? [])?.[0],
+  };
+  const values = table.data.map((data) => ({ data, shown: shownAsKeys(data, lookup) }));
+  const unknown = values.find(({ data, shown }) => FUNCTIONS[data.subtotal] === undefined || shown === null);
+  if (unknown !== undefined) return `its value ${JSON.stringify(nameOf(cache, unknown.data.field))} is summarised or shown in a way a pivot here lacks`;
+  return values.map(({ data, shown }) => ({ field: nameOf(cache, data.field), function: FUNCTIONS[data.subtotal], ...shown }));
 }
 
 /** The shared items `items` name, each once; undefined when one is a blank, an error or missing. */

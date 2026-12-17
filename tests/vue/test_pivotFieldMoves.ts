@@ -149,28 +149,91 @@ function stepDrawn(random: Random, entry: Record<string, unknown>, label: string
   return typeof after === "string" ? entry : after;
 }
 
+// Values shown against a base field (Running Total In on Month, Difference From on Region), which must stay on an axis.
+const BASED = {
+  ...BASE,
+  values: [
+    { field: "Sales", showAs: "runningTotalIn", baseField: "Month" },
+    { field: "Qty", function: "average", showAs: "differenceFrom", baseField: "region", baseItem: "(previous)" },
+  ],
+};
+
+const AXIS_PLACES: readonly FieldPlace[] = ["rows", "columns"];
+const sameName = (a: string | undefined, b: string): boolean => a?.toLowerCase() === b.toLowerCase();
+
+/** Whether `move` leaves its field off both rows and columns while a value that stays is shown against it. */
+function takesOffBase(areas: PivotAreas, move: FieldMove): boolean {
+  const onAxes = [...areas.rows, ...areas.columns].some((name) => sameName(name, move.field));
+  const onAxesAfter = AXIS_PLACES.includes(move.to) || (move.to !== "filters" && onAxes && !AXIS_PLACES.includes(move.from));
+  const valueLeaves = move.from === "values" && move.to !== "values";
+  const staying = areas.values.filter((_, index) => !(valueLeaves && index === move.index));
+  return !onAxesAfter && staying.some((value) => sameName(value.baseField, move.field));
+}
+
+/** Whether `withFieldMoved` must refuse `move`: a stale place, the last row or value field, or a base field taken off the axes. */
+function refusalExpected(areas: PivotAreas, move: FieldMove): boolean {
+  const placed = move.from === "list" ? [move.field] : move.from === "values" ? areas.values.map((value) => value.field) : areas[move.from];
+  const stale = !sameName(placed[move.from === "list" ? 0 : move.index], move.field);
+  const leavesRows = move.to === "filters" || move.to === "columns" || (move.from === "rows" && (move.to === "list" || move.to === "values"));
+  const lastRowLeaves = leavesRows && areas.rows.length === 1 && sameName(areas.rows[0], move.field);
+  const lastValueLeaves = areas.values.length === 1 && move.from === "values" && move.to !== "values";
+  return stale || lastRowLeaves || lastValueLeaves || takesOffBase(areas, move);
+}
+
 describe(`generated pivot field drags (PIVOT_MOVES_SEED=${SEED})`, () => {
-  it("leave every accepted entry a pivot the engine reads, each field in one axis area, other keys kept", () => {
-    const random = seededRandom(SEED);
-    Array.from({ length: RUNS }).forEach((_run, run) => {
-      Array.from({ length: STEPS }).reduce<Record<string, unknown>>((entry, _step, step) => stepDrawn(random, entry, `run ${run} step ${step}`), BASE);
+  [BASE, BASED].forEach((start, which) => {
+    it(`leave every accepted entry a pivot the engine reads, each field in one axis area, other keys kept (start ${which})`, () => {
+      const random = seededRandom(SEED);
+      Array.from({ length: RUNS }).forEach((_run, run) => {
+        Array.from({ length: STEPS }).reduce<Record<string, unknown>>((entry, _step, step) => stepDrawn(random, entry, `run ${run} step ${step}`), start);
+      });
+    });
+    it(`refuse a drag only when the field is not at its place, it takes out the last row or value field, or a base field (start ${which})`, () => {
+      const random = seededRandom(SEED);
+      Array.from({ length: RUNS * STEPS }).reduce<Record<string, unknown>>((entry, _step, step) => {
+        const areas = pivotAreas(entry);
+        const move = moveDrawn(random, areas);
+        const after = withFieldMoved(entry, move);
+        const label = `step ${step} ${JSON.stringify(move)} on ${JSON.stringify(areas)}: ${JSON.stringify(after)}`;
+        assert.equal(typeof after === "string", refusalExpected(areas, move), label);
+        return typeof after === "string" ? entry : after;
+      }, start);
     });
   });
-  it("refuse a drag only when the field is not at its place, or it takes out the last row or value field", () => {
-    const random = seededRandom(SEED);
-    Array.from({ length: RUNS * STEPS }).reduce<Record<string, unknown>>((entry, _step, step) => {
-      const areas = pivotAreas(entry);
-      const move = moveDrawn(random, areas);
-      const after = withFieldMoved(entry, move);
-      const label = `step ${step} ${JSON.stringify(move)} on ${JSON.stringify(areas)}: ${JSON.stringify(after)}`;
-      const placed = move.from === "list" ? [move.field] : move.from === "values" ? areas.values.map((value) => value.field) : areas[move.from];
-      const stale = placed[move.from === "list" ? 0 : move.index]?.toLowerCase() !== move.field.toLowerCase();
-      const leavesRows = move.to === "filters" || move.to === "columns" || (move.from === "rows" && (move.to === "list" || move.to === "values"));
-      const lastRowLeaves = leavesRows && areas.rows.length === 1 && areas.rows[0]?.toLowerCase() === move.field.toLowerCase();
-      const lastValueLeaves = areas.values.length === 1 && move.from === "values" && move.to !== "values";
-      assert.equal(typeof after === "string", stale || lastRowLeaves || lastValueLeaves, label);
-      return typeof after === "string" ? entry : after;
-    }, BASE);
+});
+
+describe("a value field shown against a base field", () => {
+  it("reads its base, and keeps it through moves between rows and columns and a function change", () => {
+    assert.deepEqual(pivotAreas(BASED).values, [
+      { field: "Sales", function: "SUM", showAs: "runningTotalIn", baseField: "Month" },
+      { field: "Qty", function: "AVERAGE", showAs: "differenceFrom", baseField: "Region", baseItem: "(previous)" },
+    ]);
+    const swapped = moved({ field: "Month", from: "columns", index: 0, to: "rows" }, BASED);
+    assert.deepEqual(swapped["values"], pivotAreas(BASED).values);
+    const changed = withValueFunction(swapped, 1, "MAX");
+    if (typeof changed === "string") throw new Error(changed);
+    const [pivot] = readPivotTables([changed]).pivots;
+    assert.deepEqual(pivot?.bases, [{ field: "Month" }, { field: "Region", item: "(previous)" }]);
+    assert.deepEqual(pivot?.functions, ["SUM", "MAX"]);
+  });
+
+  it("keeps a base item that is a number or a logical", () => {
+    const entry = { ...BASED, values: [{ field: "Sales", showAs: "percentDifferenceFrom", baseField: "Month", baseItem: 3 }] };
+    assert.deepEqual(pivotAreas(entry).values, [{ field: "Sales", function: "SUM", showAs: "percentDifferenceFrom", baseField: "Month", baseItem: 3 }]);
+    const flagged = { ...entry, values: [{ ...entry.values[0], baseItem: false }] };
+    assert.equal(pivotAreas(flagged).values[0]?.baseItem, false);
+  });
+
+  it("refuses taking its base field to Filters or the field list, and allows it once that value is gone", () => {
+    const toFilters = withFieldMoved(BASED, { field: "Month", from: "columns", index: 0, to: "filters" });
+    assert.equal(refusalOf(toFilters), 'a value is shown against "Month", which must stay a row or column field');
+    const twoRows = { ...BASED, rows: ["Region", "Salesperson"] };
+    assert.match(refusalOf(withFieldMoved(twoRows, { field: "Region", from: "rows", index: 0, to: "list" })), /"Region"/);
+    assert.match(refusalOf(withFieldMoved(twoRows, { field: "Region", from: "rows", index: 0, to: "values" })), /"Region"/);
+    const spelledLower = moved({ field: "month", from: "list", index: -1, to: "rows" }, BASED);
+    assert.deepEqual([spelledLower["rows"], spelledLower["columns"]], [["Region", "month"], []]);
+    const salesOut = moved({ field: "Sales", from: "values", index: 0, to: "list" }, BASED);
+    assert.deepEqual(moved({ field: "Month", from: "columns", index: 0, to: "list" }, salesOut)["columns"], []);
   });
 });
 
