@@ -1,5 +1,12 @@
 # ChangeLog
 
+## Unreleased
+
+### Changed
+
+- **agentcalc 1.2.0** (pinned exactly, as before). Formulas gain, among others, scipy.special's AIRY, FRESNEL, SICI, SHICHI, DAWSON, ERFINV, ERFCINV, ERFCX, SPHBESSELJ, SPHBESSELY, HERMITE, LAGUERRE, CHEBYSHEVT, CHEBYSHEVU, JACOBIP, GEGENBAUER and GAUSSNODES (part of #1745), IMPUTE by mean, median, most frequent value or nearest neighbours (part of #1726), and MKRON, MCOND, MNULL and MORTH (part of #1744). See agentcalc's [ChangeLog](https://github.com/receptron/agentcalc/blob/main/docs/ChangeLog.md) for the rest.
+- **From agentcalc 1.2.0:** over a RESAMPLE period with no dates, or a ROLLING duration window with no points under min_periods 0, `PRODUCT` answers 1 and `COUNTBLANK` answers 0, as pandas does; both were `#N/A`.
+
 ## @gui-chat-plugin/spreadsheet@6.0.0
 
 The calculation engine is now its own package, [agentcalc](https://github.com/receptron/agentcalc), and this plugin depends on it (#1554). Formulas answer as in 5.9.x, except that binomial, Poisson and incomplete-gamma probabilities can differ in their last digits: agentcalc re-implements them from the papers (Loader 2000, Temme 1979). Engine work continues in the agentcalc repository, and the function list, the engine guide and the API report now live there.

@@ -196,6 +196,12 @@ describe("odsCellFormula", () => {
     assert.ok(written > 1000, `only ${written} generated formulas written`);
   });
 
+  it("reads a range chained after a 3-D cell back with the corners Excel stores (seed 78961)", () => {
+    ["'FALSE:My Sheet'!C2:C2:D3*D1=#NAME?", "Data:Other!C2:C2:D3", "Data:Other!C2:E5:F6", "SUM(Data:Other!C2)"].forEach((stored) =>
+      assert.equal(readBack(odsCellFormula(stored, "Sheet1")?.formula ?? ""), stored, stored),
+    );
+  });
+
   it("refuses what OpenFormula cannot say: a name of another sheet, and what Excel cannot read", () => {
     assert.equal(odsCellFormula("Other!Rate", "Data"), null);
     assert.equal(odsCellFormula("First:Last!Rate", "Data"), null);
