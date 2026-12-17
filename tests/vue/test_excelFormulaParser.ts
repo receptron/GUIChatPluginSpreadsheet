@@ -171,7 +171,13 @@ describe("parseExcelFormula and printExcelFormula: a bracket between a range's e
       ["(Data!A1):B", "(Data!A1):B"],
       ["'My Sheet'!D1:$B2", "'My Sheet'!D1:$B2"],
       ["(A1):(B2)", "A1:B2"],
+      ["Data!A:B:C", "Data!A:B:C"],
     ].forEach(([typed, printed]) => assert.equal(roundTrip(typed ?? ""), printed, typed));
+  });
+
+  it("prints a long chain of ranges set apart without overflowing the stack", () => {
+    const body = `Data!A1${":(B2)".repeat(1600)}`;
+    assert.equal(roundTrip(body), body);
   });
 });
 

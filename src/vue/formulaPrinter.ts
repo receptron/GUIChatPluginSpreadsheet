@@ -5,6 +5,7 @@
  */
 
 import { isAnchorCell, type BinaryNode, type BinaryOperator, type CellNode, type FormulaNode, type ReferenceNode } from "./excelFormulaAst";
+import { rangeBracket } from "./rangeSheets";
 
 /** How one file's formula language spells what the tree holds. A part it cannot say throws UnwritableFormula. */
 export interface FormulaDialect {
@@ -63,9 +64,7 @@ function bindingOf(node: FormulaNode): number {
 function leftChain(node: BinaryNode): { leftmost: FormulaNode; links: BinaryNode[] } {
   const links: BinaryNode[] = [node];
   const binding = BINDING[node.operator];
-  const chains = (left: FormulaNode): left is BinaryNode =>
-    left.kind === "binary" && left.operator !== "," && left.apart !== true && BINDING[left.operator] === binding;
-  for (let left = node.left; chains(left); left = left.left) links.push(left);
+  for (let left = node.left; left.kind === "binary" && left.operator !== "," && BINDING[left.operator] === binding; left = left.left) links.push(left);
   return { leftmost: links[links.length - 1]?.left ?? node.left, links: links.toReversed() };
 }
 
@@ -82,19 +81,17 @@ export function printFormula(root: FormulaNode, dialect: FormulaDialect): string
 
   function printBinary(node: BinaryNode): string {
     if (node.operator === ",") return `(${printNode(node.left)}${dialect.operator(",")}${printNode(node.right)})`;
-    if (node.apart === true) return printApart(node);
     const binding = BINDING[node.operator];
     const { leftmost, links } = leftChain(node);
-    const tail = links.map((link) => `${dialect.operator(link.operator)}${operand(link.right, binding, true)}`);
-    return `${operand(leftmost, binding)}${tail.join("")}`;
-  }
-
-  /** A range set apart, with its bracket: around the right end, or around the left when the right is a whole column or
-   *  row, which in brackets would read as a name or a number. */
-  function printApart({ left, right }: BinaryNode): string {
-    const range = dialect.operator(":");
-    if (right.kind === "column" || right.kind === "row") return `(${printNode(left)})${range}${printNode(right)}`;
-    return `${operand(left, BINDING[":"])}${range}(${printNode(right)})`;
+    return links.reduce(
+      (before, link) => {
+        const bracket = link.operator === ":" ? rangeBracket(link) : "none";
+        const left = bracket === "left" ? `(${before})` : before;
+        const right = bracket === "right" ? `(${printNode(link.right)})` : operand(link.right, binding, true);
+        return `${left}${dialect.operator(link.operator)}${right}`;
+      },
+      operand(leftmost, binding),
+    );
   }
 
   /** A range the dialect writes as one reference, or the operator chain otherwise. */

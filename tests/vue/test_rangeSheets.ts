@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { isOneSheetRange, isSetApart, sheetOf } from "../../src/vue/rangeSheets.js";
+import { isOneSheetRange, isSetApart, rangeBracket, sheetOf } from "../../src/vue/rangeSheets.js";
 import type { BinaryNode, FormulaNode, SheetPrefix } from "../../src/vue/excelFormulaAst.js";
 
 const DATA: SheetPrefix = { first: "Data" };
@@ -100,5 +100,30 @@ describe("isOneSheetRange", () => {
     assert.equal(isOneSheetRange(range(number, number)), true);
     assert.equal(isOneSheetRange(range(call, cell(DATA))), false);
     assert.equal(isOneSheetRange(range(cell(DATA), name())), true);
+  });
+
+  it("walks a long chain of ranges without overflowing the stack", () => {
+    const long = Array.from({ length: 20000 }, () => cell()).reduce<FormulaNode>((left, right) => range(left, right), cell(DATA));
+    assert.deepEqual(sheetOf(long), DATA);
+    assert.equal(isSetApart(long, cell(), true), true);
+  });
+});
+
+describe("rangeBracket", () => {
+  it("brackets the right end of a range set apart, or the left before a whole column or row", () => {
+    assert.equal(rangeBracket(range(cell(DATA), cell(), true)), "right");
+    assert.equal(rangeBracket(range(cell(DATA), range(cell(), cell()), true)), "right");
+    assert.equal(rangeBracket(range(range(column(DATA), column()), column(), true)), "left");
+    assert.equal(rangeBracket(range(cell(DATA), row(), true)), "left");
+  });
+
+  it("adds no bracket to a range not set apart, whatever its ends", () => {
+    [
+      range(cell(DATA), cell()),
+      range(cell(), cell(DATA)),
+      range(range(column(DATA), column()), column()),
+      range(name(), cell(DATA)),
+      range(number, number),
+    ].forEach((node) => assert.equal(rangeBracket(node), "none", JSON.stringify(node)));
   });
 });
