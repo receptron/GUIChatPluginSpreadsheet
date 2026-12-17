@@ -4,7 +4,7 @@
 import { indexToColumn } from "agentcalc/internal/parser";
 import { parseRange } from "./rangeValues";
 import { drawnInOrder, shownAsKeys, type XlsxPartLookup } from "./pivotBaseXlsx";
-import type { PivotCache, PivotCacheItem, PivotFieldItem, PivotTablePart } from "./xlsxPivotParts";
+import { MAX_PIVOT_ITEMS, type PivotCache, type PivotCacheItem, type PivotFieldItem, type PivotTablePart } from "./xlsxPivotParts";
 
 /** The cells a pivot covers, 0-based and inclusive: its report filters, the blank row under them, and its table. */
 export interface PivotArea {
@@ -71,7 +71,10 @@ function partLookup(table: PivotTablePart, cache: PivotCache): XlsxPartLookup {
     axisFields: [...table.rows, ...table.columns].filter((index) => index !== VALUES_FIELD),
     nameOf: (field) => nameOf(cache, field),
     itemAt: (field, place) => (place < 0 ? undefined : named(field, (table.items[field] ?? []).slice(place, place + 1))?.[0]),
-    sharedItems: (field) => (cache.fields[field]?.items ?? []).filter((item) => item !== null),
+    sharedItems: (field) => {
+      const shared = cache.fields[field]?.items ?? [];
+      return shared.length >= MAX_PIVOT_ITEMS ? undefined : shared.filter((item) => item !== null);
+    },
     drawnInOrder: (field) => {
       const items = named(field, table.items[field] ?? []);
       return items !== undefined && drawnInOrder(table.sortTypes[field] ?? "manual", items, cache.fields[field]?.items.length ?? 0);

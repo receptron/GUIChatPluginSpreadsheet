@@ -114,7 +114,7 @@ describe("shownAsKeys", () => {
       [0, 1, 2].map((place) => shownAsKeys(data("difference", 4, place), { ...IMPORT, axisFields: [4] })?.["baseItem"] ?? null),
       [null, null, 2025],
     );
-    const capped: XlsxPartLookup = { ...IMPORT, sharedItems: () => Array.from({ length: MAX_PIVOT_ITEMS }, (_, at) => at) };
+    const capped: XlsxPartLookup = { ...IMPORT, sharedItems: () => undefined };
     assert.equal(shownAsKeys(data("difference", 1, 0), capped), null);
   });
 

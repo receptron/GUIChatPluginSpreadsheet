@@ -78,7 +78,8 @@ export interface XlsxPartLookup {
   axisFields: readonly number[];
   nameOf: (field: number) => string;
   itemAt: (field: number, place: number) => PivotItem | undefined;
-  sharedItems: (field: number) => readonly PivotItem[];
+  /** A field's shared items, undefined when the reading cut them short. */
+  sharedItems: (field: number) => readonly PivotItem[] | undefined;
   drawnInOrder: (field: number) => boolean;
 }
 
@@ -106,7 +107,7 @@ function baseItemOf(data: XlsxDataFieldShown, lookup: XlsxPartLookup): PivotItem
   const item = lookup.itemAt(data.baseField, data.baseItem);
   if (item === undefined || item === "" || isRelative(item)) return undefined;
   const shared = lookup.sharedItems(data.baseField);
-  return shared.length >= MAX_PIVOT_ITEMS || isAmbiguous(item, shared) ? undefined : item;
+  return shared === undefined || isAmbiguous(item, shared) ? undefined : item;
 }
 
 /** The value field keys (`showAs`, `baseField`, `baseItem`) a data field's Show Values As writes; null when a pivot

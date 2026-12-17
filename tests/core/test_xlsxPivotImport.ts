@@ -173,6 +173,9 @@ describe("readPivot", () => {
       placeless,
       Array.from({ length: 3 }, () => 'its value "Sales" is summarised or shown in a way a pivot here lacks'),
     );
+    const cut = ["E", "W <x>", null, ...Array.from({ length: MAX_PIVOT_ITEMS - 3 }, (_, at) => at)];
+    const cutShort: PivotCache = { ...CACHE, fields: CACHE.fields.map((field, at) => (at === 0 ? { ...field, items: cut } : field)) };
+    assert.equal(specOf(`${FIELDS("")}${ROWS}${fixed}`, cutShort, "B4:D9"), 'its value "Sales" is summarised or shown in a way a pivot here lacks');
   });
 
   it("counts a t=\"data\" item among a field's items, and reads each field's sortType", () => {
