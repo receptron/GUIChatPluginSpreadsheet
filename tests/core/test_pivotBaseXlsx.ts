@@ -19,6 +19,7 @@ const IMPORT: XlsxPartLookup = {
   axisFields: [0, 1, 3],
   nameOf: (field) => HEADER[field] ?? "",
   itemAt: (field, place) => ITEMS[field]?.[place],
+  sharedItems: (field) => ITEMS[field] ?? [],
   drawnInOrder: (field) => field !== 3,
 };
 
@@ -106,6 +107,13 @@ describe("shownAsKeys", () => {
     assert.equal(shownAsKeys(data("runningTotal", 3), IMPORT), null);
     assert.equal(shownAsKeys(data("difference", 3, PREVIOUS_BASE_ITEM), IMPORT), null);
     assert.equal(shownAsKeys(data("percentDiff", 3, NEXT_BASE_ITEM), IMPORT), null);
+  });
+
+  it("gives none for a base item another shared item matches as loosely, as the engine may take either", () => {
+    assert.deepEqual(
+      [0, 1, 2].map((place) => shownAsKeys(data("difference", 4, place), { ...IMPORT, axisFields: [4] })?.["baseItem"] ?? null),
+      [null, null, 2025],
+    );
   });
 
   it("gives none for an item literally named (previous) or (next), which a pivot here reads as the relative item", () => {

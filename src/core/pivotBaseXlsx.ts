@@ -42,12 +42,15 @@ export interface XlsxFieldLookup {
 // The engine matches a base item to the same cell first, else to a number written as text (2024 is "2024"), text without case.
 const looseIdentity = (item: PivotItem): string => cellIdentity(typeof item === "number" ? String(item) : item);
 
+/** Whether more than one of `items` matches `item` as the engine matches a base item (2024 beside "2024"). */
+const isAmbiguous = (item: PivotItem, items: readonly PivotItem[]): boolean => items.filter((each) => looseIdentity(each) === looseIdentity(item)).length > 1;
+
 /** The baseItem for `item` among `items`: the previous / next constant, its index, or -1 when it is not there or when
  *  another item matches it as loosely (2024 beside "2024"), as the engine may then take either under different keys. */
 function baseItemIndex(item: PivotItem, items: readonly PivotItem[]): number {
   const relative = RELATIVE_ITEMS.find(([name]) => name === item);
   if (relative !== undefined) return relative[1];
-  if (items.filter((each) => looseIdentity(each) === looseIdentity(item)).length > 1) return -1;
+  if (isAmbiguous(item, items)) return -1;
   return items.findIndex((each) => looseIdentity(each) === looseIdentity(item));
 }
 
@@ -75,6 +78,7 @@ export interface XlsxPartLookup {
   axisFields: readonly number[];
   nameOf: (field: number) => string;
   itemAt: (field: number, place: number) => PivotItem | undefined;
+  sharedItems: (field: number) => readonly PivotItem[];
   drawnInOrder: (field: number) => boolean;
 }
 
@@ -94,12 +98,13 @@ const NEEDS_BASE_FIELD: ReadonlySet<ShowValuesAs> = new Set(BASE_SHOW_VALUES_AS)
 const NEEDS_BASE_ITEM: ReadonlySet<ShowValuesAs> = new Set(BASE_SHOW_VALUES_AS.filter((showAs) => showAs !== "runningTotalIn"));
 
 /** The base item a data field names: `(previous)`, `(next)`, or the field's item at that place; undefined when a
- *  pivot here cannot name it (blank, missing, or an item spelled as one of the relative names). */
+ *  pivot here cannot name it (blank, missing, spelled as one of the relative names, or matched by another item too). */
 function baseItemOf(data: XlsxDataFieldShown, lookup: XlsxPartLookup): PivotItem | undefined {
   const relative = RELATIVE_ITEMS.find(([, written]) => written === data.baseItem);
   if (relative !== undefined) return relative[0];
   const item = lookup.itemAt(data.baseField, data.baseItem);
-  return item === undefined || item === "" || isRelative(item) ? undefined : item;
+  if (item === undefined || item === "" || isRelative(item)) return undefined;
+  return isAmbiguous(item, lookup.sharedItems(data.baseField)) ? undefined : item;
 }
 
 /** The value field keys (`showAs`, `baseField`, `baseItem`) a data field's Show Values As writes; null when a pivot
