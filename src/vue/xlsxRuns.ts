@@ -10,6 +10,7 @@ import { readCellStyle, type CellStyle } from "../core/cellStyle";
 import { xmlText } from "../core/odsXml";
 import { CODE_LOOKAHEAD, encodedCharacters } from "../core/xmlCodedCharacters";
 import { fontPartsXml } from "./xlsxStyles";
+import { plainInlineStringXml, type PlainTextCell } from "./xlsxCodedText";
 
 const CELL = /<c r="([A-Z]+\d+)"([^>]*?)(\/>|>[\s\S]*?<\/c>)/g;
 const TYPE_ATTRIBUTE = /\s+t="[^"]*"/;
@@ -83,17 +84,27 @@ export function sheetRunsXml(data: readonly (readonly unknown[])[], writtenText?
   return new Map(entries);
 }
 
+/** A cell written as an inline string: rich text, or plain text that reads as a code (xlsxCodedText.ts). */
+export type InlineCell = RichTextCell | PlainTextCell;
+
+/** A cell's `<is>` element; null when it would pass `room` characters. */
+function inlineXml(cell: InlineCell, room: number): string | null {
+  if ("runs" in cell) return inlineStringXml(cell.runs, cell.style, room);
+  const inline = plainInlineStringXml(cell.text);
+  return inline.length <= room ? inline : null;
+}
+
 /** A cell's markup written as an inline string, its format kept and its array metadata dropped; null when that markup
  *  would pass `room` characters. */
-function inlineCellXml(ref: string, attributes: string, cell: RichTextCell, room: number): string | null {
+function inlineCellXml(ref: string, attributes: string, cell: InlineCell, room: number): string | null {
   const open = `<c r="${ref}"${attributes.replace(TYPE_ATTRIBUTE, "").replace(ARRAY_METADATA, "")} t="inlineStr">`;
-  const inline = inlineStringXml(cell.runs, cell.style, room - open.length - "</c>".length);
+  const inline = inlineXml(cell, room - open.length - "</c>".length);
   return inline === null ? null : `${open}${inline}</c>`;
 }
 
 /** `sheetXml` with each cell `cells` names written as an inline string, in sheet order while the characters they add fit
  *  in `room`; from the first that does not, the cells keep their plain text. */
-export function withRunsXml(sheetXml: string, cells: ReadonlyMap<string, RichTextCell>, room = MAX_WORKSHEET_XML_CHARACTERS - sheetXml.length): string {
+export function withRunsXml(sheetXml: string, cells: ReadonlyMap<string, InlineCell>, room = MAX_WORKSHEET_XML_CHARACTERS - sheetXml.length): string {
   if (cells.size === 0) return sheetXml;
   const budget = { left: room };
   return sheetXml.replace(CELL, (whole, ref: string, attributes: string) => {

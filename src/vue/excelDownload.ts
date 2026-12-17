@@ -12,7 +12,8 @@ import { writtenNames } from "./xlsxNames";
 import { readCellStyle, type CellStyle } from "../core/cellStyle";
 import { isRecord } from "agentcalc/internal/guards";
 import { withCellStylesXml, type SheetStyles } from "./xlsxStyles";
-import { plainTextOf, sheetRunsXml, withRunsXml, type RichTextCell } from "./xlsxRuns";
+import { plainTextOf, sheetRunsXml, withRunsXml, type InlineCell } from "./xlsxRuns";
+import { codedTextCells, readsAsCode } from "./xlsxCodedText";
 import { rewrittenPackage } from "./xlsxPackage";
 import { withMerges } from "./worksheetMerges";
 import { readConditionalFormats, type ConditionalFormat } from "../core/conditionalFormat";
@@ -262,7 +263,7 @@ interface WrittenExtras {
   tables: readonly (readonly DataTable[])[];
   filters: ExcelWorkbook["filters"];
   pivots: ExcelWorkbook["pivots"];
-  runs: readonly ReadonlyMap<string, RichTextCell>[];
+  runs: readonly ReadonlyMap<string, InlineCell>[];
 }
 
 /** The patches that write `extras` into the package, in the order each reads what the ones before it wrote. */
@@ -326,15 +327,20 @@ const writtenTextIn =
   (ref: string): string | undefined =>
     plainTextOf(worksheet?.[ref], ref);
 
-/** A sheet's rich text cells, by A1 address (xlsxRuns.ts), kept to the text its worksheet writes. */
-const runsOf = (sheet: SpreadsheetSheet, worksheet: XLSX.WorkSheet | undefined): ReadonlyMap<string, RichTextCell> =>
-  sheetRunsXml(normalizeData(sheet.data), writtenTextIn(worksheet));
+/** A sheet's cells written as inline strings, by A1 address: its rich text cells (xlsxRuns.ts), kept to the text its
+ *  worksheet writes, and its other plain text that reads as a code (xlsxCodedText.ts). */
+const runsOf = (sheet: SpreadsheetSheet, worksheet: XLSX.WorkSheet | undefined): ReadonlyMap<string, InlineCell> =>
+  new Map<string, InlineCell>([...codedTextCells(worksheet), ...sheetRunsXml(normalizeData(sheet.data), writtenTextIn(worksheet))]);
 
 /** Whether a sheet has rich text cells to write, before SheetJS has written the worksheet that runsOf checks them against. */
 const hasRichText = (sheet: SpreadsheetSheet): boolean => sheetRunsXml(normalizeData(sheet.data)).size > 0;
 
+/** Whether a sheet stores a text that may read as a code, before SheetJS has written the worksheet that runsOf reads. */
+const hasCodedText = (sheet: SpreadsheetSheet): boolean =>
+  normalizeData(sheet.data).some((row) => (Array.isArray(row) ? row : []).some((cell: unknown) => readsAsCode(isRecord(cell) ? cell["v"] : cell)));
+
 /** Each sheet part holding rich text cells, read through `read`, with those cells written as inline strings. */
-function runsPatch(read: (path: string) => string | null, runs: readonly ReadonlyMap<string, RichTextCell>[]): [string, string][] {
+function runsPatch(read: (path: string) => string | null, runs: readonly ReadonlyMap<string, InlineCell>[]): [string, string][] {
   return runs.flatMap((cells, index): [string, string][] => {
     const sheetXml = cells.size === 0 ? null : read(sheetPath(index));
     return sheetXml === null ? [] : [[sheetPath(index), withRunsXml(sheetXml, cells)]];
@@ -418,7 +424,7 @@ export function saveBytes(bytes: Uint8Array, filename: string, type = XLSX_TYPE)
   setTimeout(() => URL.revokeObjectURL(url));
 }
 
-/** Whether a sheet has what SheetJS cannot write: cell styles, rich text, conditional formats, data tables, scenarios, frozen panes, a default row or tables. */
+/** Whether a sheet has what SheetJS cannot write: cell styles, rich text, text that reads as a code, conditional formats, data tables, scenarios, frozen panes, a default row or tables. */
 const needsMarkupPatch = (sheets: SpreadsheetSheet[]): boolean =>
   sheets.some((sheet) => {
     const { formats, validations } = rulesOf(sheet);
@@ -428,6 +434,7 @@ const needsMarkupPatch = (sheets: SpreadsheetSheet[]): boolean =>
   }) ||
   drawnTables(sheets).some((tables) => tables.length > 0) ||
   sheets.some(hasRichText) ||
+  sheets.some(hasCodedText) ||
   tableSetOf(engineSheetsOf(sheets)).tables.size > 0;
 
 /** Whether the package has parts SheetJS does not write alone: styles, conditional formats, unlocked cells, data tables, frozen panes, a filter's columns or pivot tables. */
