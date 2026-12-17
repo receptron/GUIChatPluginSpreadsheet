@@ -1,8 +1,8 @@
 // Ground truth: the plugin's own .ods import (#1244). A workbook downloaded as .ods and opened again must come back
 // with the same formulas, calculated values, number formats (shown alike; a format ODS has no style for here comes
 // back as General), array formulas, hidden sheets and names. The differences are the import's own reading of any .ods
-// file: OpenFormula writes TRUE and FALSE as TRUE() and FALSE(), and a 3-D reference to one cell as a range of it
-// (`First:Last!A1:A1`); a dynamic-array formula that spills, or that implicit intersection would change, is an array
+// file: OpenFormula writes TRUE and FALSE as TRUE() and FALSE(), and a 3-D range of one cell (`First:Last!A1:A1`)
+// reads back as the cell; a dynamic-array formula that spills, or that implicit intersection would change, is an array
 // formula there, as LibreOffice writes them; and the import keeps no column or row layout. So the values compared are
 // those of the workbook without its layout (SUBTOTAL(109, …) counts hidden rows once they are not hidden) and with the
 // array formulas the file declares, each checked to be the workbook's own, a spill's area, or one formula cell. ODS

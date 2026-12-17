@@ -3,6 +3,7 @@
 // literal is never changed, and null for anything it cannot read: a link to another file, a `#REF!`.
 
 import { quotedSheetName } from "agentcalc/internal/sheetNameQuoting";
+import { CELL, isSpanCell, type ReferenceEnd } from "./odsSpanCell";
 
 // `of:=` and `ooow:=` hold OpenFormula; `msoxl:=` holds a formula in Excel's own syntax.
 const NAMESPACE = /^([A-Za-z][\w-]*):(?==)/;
@@ -22,13 +23,7 @@ const UNCLOSED = new Set(['"', "[", "]"]);
 // in either case as LibreOffice reads them.
 const END = String.raw`(?:\$?(?:'([^']*(?:''[^']*)*)'|([^.'[\]#:$][^.'[\]#:]*)))?\.(\$?[A-Za-z]+\$?\d+|\$?[A-Za-z]+|\$?\d+)`;
 const REFERENCE = new RegExp(`^${END}(?::${END})?$`);
-const CELL = /^\$?[A-Z]+\$?\d+$/;
 const COLUMN = /^\$?[A-Z]+$/;
-
-interface ReferenceEnd {
-  sheet: string | null;
-  address: string;
-}
 
 const kindOf = (address: string): string => (CELL.test(address) ? "cell" : COLUMN.test(address) ? "column" : "row");
 
@@ -56,6 +51,7 @@ export function excelReference(inside: string): string | null {
   if (lastAddress === undefined) return `${sheetPrefix(first.sheet, null)}${first.address}`;
   const last = endOf(lastQuoted, lastBare, lastAddress);
   if (kindOf(first.address) !== kindOf(last.address) || (first.sheet === null && last.sheet !== null)) return null;
+  if (isSpanCell(first, last)) return `${sheetPrefix(first.sheet, last.sheet)}${first.address}`;
   return `${sheetPrefix(first.sheet, last.sheet)}${first.address}:${last.address}`;
 }
 
