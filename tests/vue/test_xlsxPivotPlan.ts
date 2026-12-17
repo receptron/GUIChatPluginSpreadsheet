@@ -45,12 +45,17 @@ describe("pivotPlan", () => {
     });
   });
 
-  it("lists a placed field's items in the order the pivot draws them, which Excel keeps as the field's manual order", () => {
+  it("lists an axis field's items in the order the pivot draws them, which Excel keeps as the field's manual order, and a filter's in source order", () => {
     const unsorted = [[], ["", "Region", "Year", "Sales", ""], ["", "W", 2025, 10], ["", "e", 2024, 20], ["", "E", 10, 5], [], []];
     const plan = pivotPlan(pivotOf({ columns: ["Year"] }), "Data", unsorted, SPILL);
     assert.deepEqual(
       plan?.fields.map((field) => field.items),
       [["e", "W"], [10, 2024, 2025], []],
+    );
+    const filtered = pivotPlan(pivotOf({ filters: [{ field: "Year", items: [2025, 10] }] }), "Data", unsorted, SPILL);
+    assert.deepEqual(
+      filtered?.fields.map((field) => field.items),
+      [["e", "W"], [2025, 2024, 10], []],
     );
   });
 

@@ -15,7 +15,7 @@ export type PivotItemValue = string | number | boolean;
 
 export interface PlannedField {
   name: string;
-  /** The field's distinct values in the order a pivot draws them, for a field placed on an axis or as a filter; empty otherwise. */
+  /** The field's distinct values: in the order a pivot draws them on an axis, in source order as a filter; empty otherwise. */
   items: PivotItemValue[];
 }
 
@@ -76,14 +76,17 @@ function trimmed(grid: Grid, bounds: Bounds): Bounds | null {
 const itemOf = (value: CellValue | null | undefined): PivotItemValue | null =>
   typeof value === "string" || typeof value === "number" || typeof value === "boolean" ? (value === "" ? null : value) : null;
 
-/** The distinct values of column `col` below the header, compared as GROUPBY keys are, in the order a pivot draws them (Excel shows items in this listed order). */
+/** The distinct values of column `col` below the header, compared as GROUPBY keys are, in source order. */
 function distinctItems(grid: Grid, bounds: Bounds, col: number): PivotItemValue[] {
   const seen = new Map<string, PivotItemValue>();
   Array.from({ length: bounds.bottom - bounds.top }, (_, at) => itemOf(grid[bounds.top + 1 + at]?.[col])).forEach((item) => {
     if (item !== null && !seen.has(cellIdentity(item))) seen.set(cellIdentity(item), item);
   });
-  return [...seen.values()].sort((left, right) => compareForSort(left, right, 1));
+  return [...seen.values()];
 }
+
+// Excel shows an axis field's items in their listed order, so they are listed as the pivot draws them; a filter's keep source order.
+const drawnOrder = (items: PivotItemValue[]): PivotItemValue[] => items.sort((left, right) => compareForSort(left, right, 1));
 
 /** The source's header names, as the pivot matches them: without case. */
 const headerOf = (grid: Grid, bounds: Bounds): string[] =>
@@ -143,8 +146,11 @@ function dataFieldsOf(pivot: PivotTable, header: readonly string[], fields: read
 }
 
 /** The fields, each placed one with its items. */
-function fieldsOf(grid: Grid, bounds: Bounds, header: readonly string[], placed: ReadonlySet<number>): PlannedField[] {
-  return header.map((name, at) => ({ name, items: placed.has(at) ? distinctItems(grid, bounds, bounds.left + at) : [] }));
+function fieldsOf(grid: Grid, bounds: Bounds, header: readonly string[], placed: { axes: ReadonlySet<number>; pages: ReadonlySet<number> }): PlannedField[] {
+  return header.map((name, at) => {
+    const items = placed.axes.has(at) || placed.pages.has(at) ? distinctItems(grid, bounds, bounds.left + at) : [];
+    return { name, items: placed.axes.has(at) ? drawnOrder(items) : items };
+  });
 }
 
 /** `pivot` as an Excel pivot table over `grid` (its source sheet's values) on `sourceSheet`; null when it cannot be one. */
@@ -158,7 +164,7 @@ export function pivotPlan(pivot: PivotTable, sourceSheet: string, grid: Grid, sp
   const places = (names: readonly string[]): number[] => names.map((name) => placeOf(header, name));
   const [rows, columns, pageFields] = [places(pivot.rows), places(pivot.columns), places(pivot.filters.map((filter) => filter.field))];
   if ([...rows, ...columns, ...pageFields, ...places(pivot.values)].some((at) => at < 0)) return null;
-  const fields = fieldsOf(grid, bounds, header, new Set([...rows, ...columns, ...pageFields]));
+  const fields = fieldsOf(grid, bounds, header, { axes: new Set([...rows, ...columns]), pages: new Set(pageFields) });
   const pages = pagesOf(pivot, header, fields);
   const data = dataFieldsOf(pivot, header, fields);
   if (pages.some((page) => page.kept?.length === 0) || data === null) return null;
