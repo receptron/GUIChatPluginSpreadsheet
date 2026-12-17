@@ -28,6 +28,14 @@ describe("childTagsUpTo", () => {
     assert.deepEqual(namesOf(`<s v="a>b"/><s v='it"s'/><s v="it's"/>`), ['s v="a>b"', `s v='it"s'`, `s v="it's"`]);
   });
 
+  it("takes only XML's whitespace as whitespace, so a name may hold U+1680, which JavaScript's \\s matches", () => {
+    assert.deepEqual(namesOf('<s v="A" xmlns:p\u1680q="urn:t"/><s\u1680x v="B"></s\u1680x><s\tv="C"\r\n/>'), [
+      's v="A" xmlns:p\u1680q="urn:t"',
+      's\u1680x v="B"',
+      's\tv="C"',
+    ]);
+  });
+
   it("reads nothing from empty content, text alone or broken tags", () => {
     assert.deepEqual(namesOf(""), []);
     assert.deepEqual(namesOf("text &lt; only"), []);

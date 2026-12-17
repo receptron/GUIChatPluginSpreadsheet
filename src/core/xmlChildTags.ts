@@ -1,16 +1,18 @@
 // The elements directly inside an element's content (from `plainXmlMarkup`), each its opening tag read, in one pass:
 // an element nested in one of them is not one of them. Pure.
 
-import { OPENING_TAG_REST } from "./xmlElements";
-
 /** A child element's local name, its namespace prefix dropped, and its attributes' text. */
 export interface ChildTag {
   name: string;
   attributes: string;
 }
 
-const QUALIFIED_NAME = String.raw`[^\s<>/"'=!?]+`;
-const TAG = new RegExp(String.raw`<(?:\/(${QUALIFIED_NAME})\s*>|(${QUALIFIED_NAME})${OPENING_TAG_REST})`, "g");
+// XML's own whitespace, not JavaScript's `\s`: a name may hold characters `\s` matches, such as U+1680.
+const SPACE = String.raw`[ \t\r\n]`;
+const NAME = String.raw`[^ \t\r\n<>/"'=!?]+`;
+// Attributes as XML writes them, a quoted value holding no `<` but perhaps `>`; then `>` or `/>`.
+const ATTRIBUTES = String.raw`((?:${SPACE}+${NAME}${SPACE}*=${SPACE}*(?:"[^"<]*"|'[^'<]*'))*)${SPACE}*(\/?)>`;
+const TAG = new RegExp(String.raw`<(?:\/(${NAME})${SPACE}*>|(${NAME})${ATTRIBUTES})`, "g");
 
 /** The elements opened and not yet closed, innermost last, with how many of each name are open. */
 interface OpenElements {
