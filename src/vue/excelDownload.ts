@@ -12,7 +12,8 @@ import { writtenNames } from "./xlsxNames";
 import { readCellStyle, type CellStyle } from "../core/cellStyle";
 import { isRecord } from "agentcalc/internal/guards";
 import { withCellStylesXml, type SheetStyles } from "./xlsxStyles";
-import { plainTextOf, sheetRunsXml, withRunsXml, type RichTextCell } from "./xlsxRuns";
+import { plainTextOf, sheetRunsXml, withRunsXml, type InlineCell } from "./xlsxRuns";
+import { codedTextCells, holdsCodedText } from "./xlsxCodedText";
 import { rewrittenPackage } from "./xlsxPackage";
 import { withMerges } from "./worksheetMerges";
 import { readConditionalFormats, type ConditionalFormat } from "../core/conditionalFormat";
@@ -262,7 +263,7 @@ interface WrittenExtras {
   tables: readonly (readonly DataTable[])[];
   filters: ExcelWorkbook["filters"];
   pivots: ExcelWorkbook["pivots"];
-  runs: readonly ReadonlyMap<string, RichTextCell>[];
+  runs: readonly ReadonlyMap<string, InlineCell>[];
 }
 
 /** The patches that write `extras` into the package, in the order each reads what the ones before it wrote. */
@@ -326,15 +327,16 @@ const writtenTextIn =
   (ref: string): string | undefined =>
     plainTextOf(worksheet?.[ref], ref);
 
-/** A sheet's rich text cells, by A1 address (xlsxRuns.ts), kept to the text its worksheet writes. */
-const runsOf = (sheet: SpreadsheetSheet, worksheet: XLSX.WorkSheet | undefined): ReadonlyMap<string, RichTextCell> =>
-  sheetRunsXml(normalizeData(sheet.data), writtenTextIn(worksheet));
+/** A sheet's cells written as inline strings, by A1 address: its rich text cells (xlsxRuns.ts), kept to the text its
+ *  worksheet writes, and its other plain text that reads as a code (xlsxCodedText.ts). */
+const runsOf = (sheet: SpreadsheetSheet, worksheet: XLSX.WorkSheet | undefined): ReadonlyMap<string, InlineCell> =>
+  new Map<string, InlineCell>([...codedTextCells(worksheet), ...sheetRunsXml(normalizeData(sheet.data), writtenTextIn(worksheet))]);
 
 /** Whether a sheet has rich text cells to write, before SheetJS has written the worksheet that runsOf checks them against. */
 const hasRichText = (sheet: SpreadsheetSheet): boolean => sheetRunsXml(normalizeData(sheet.data)).size > 0;
 
 /** Each sheet part holding rich text cells, read through `read`, with those cells written as inline strings. */
-function runsPatch(read: (path: string) => string | null, runs: readonly ReadonlyMap<string, RichTextCell>[]): [string, string][] {
+function runsPatch(read: (path: string) => string | null, runs: readonly ReadonlyMap<string, InlineCell>[]): [string, string][] {
   return runs.flatMap((cells, index): [string, string][] => {
     const sheetXml = cells.size === 0 ? null : read(sheetPath(index));
     return sheetXml === null ? [] : [[sheetPath(index), withRunsXml(sheetXml, cells)]];
@@ -438,8 +440,10 @@ export const needsPatch = (sheets: SpreadsheetSheet[], options: DownloadOptions)
 
 /** `sheets` as the bytes of an .xlsx file: what the Excel button downloads, and what a call's `export` writes. */
 export function workbookFileBytes(sheets: SpreadsheetSheet[], options: DownloadOptions): Uint8Array {
-  // A workbook without styles, conditional formats, unlocked cells, iterative calculation, data tables, scenarios, frozen panes, data validation, tables or a filter is written by SheetJS alone, as it always was.
-  return needsPatch(sheets, options) ? xlsxBytes(sheets, options) : writtenBytes(workbookForExcel(sheets, options));
+  // A workbook without styles, conditional formats, unlocked cells, iterative calculation, data tables, scenarios, frozen panes, data validation, tables, a filter or a text cell that reads as a code is written by SheetJS alone, as it always was.
+  if (needsPatch(sheets, options)) return xlsxBytes(sheets, options);
+  const workbook = workbookForExcel(sheets, options);
+  return holdsCodedText(workbook) ? xlsxBytes(sheets, options) : writtenBytes(workbook);
 }
 
 /** Download `sheets` as an .xlsx file named after `title` (spreadsheet.xlsx without one). */
