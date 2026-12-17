@@ -16,7 +16,7 @@ export interface XmlElement {
 
 // The rest of an opening tag: attributes (a name of any name characters, XML allowing letters beyond ASCII; a value
 // holds no `<`, as XML requires), then `>` or `/>`.
-const OPENING_TAG_REST = String.raw`(?=[\s/>])((?:\s+[^\s=<>/"']+\s*=\s*(?:"[^"<]*"|'[^'<]*'))*)\s*(\/?)>`;
+export const OPENING_TAG_REST = String.raw`(?=[\s/>])((?:\s+[^\s=<>/"']+\s*=\s*(?:"[^"<]*"|'[^'<]*'))*)\s*(\/?)>`;
 
 // A namespace prefix of any name characters, then ":".
 export const PREFIX = String.raw`(?:[^\s<>/:"'=!?]+:)?`;

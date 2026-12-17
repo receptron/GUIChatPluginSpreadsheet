@@ -5,6 +5,7 @@
 import { attributesOf } from "./xlsxDataTableImport";
 import { odsDateSerial } from "./odsDate";
 import { elementsOf, elementsUpTo, firstElementOf } from "./xmlElements";
+import { childTagsUpTo } from "./xmlChildTags";
 import { plainXmlMarkup } from "./xmlLexical";
 import { decodedCharacters } from "./xmlCodedCharacters";
 
@@ -68,33 +69,21 @@ function dateItemOf(value: string): PivotCacheItem {
   return days < FIRST_SERIAL_AFTER_LEAP_BUG ? days - 1 : days;
 }
 
-const CELL_ITEM_TAGS: Readonly<Record<string, (value: string) => PivotCacheItem>> = {
-  s: decodedCharacters,
-  n: (value) => Number(value),
-  b: (value) => value === "1" || value === "true",
-  d: dateItemOf,
-  m: () => null,
-  e: () => null,
-};
+const CELL_ITEM_TAGS: ReadonlyMap<string, (value: string) => PivotCacheItem> = new Map<string, (value: string) => PivotCacheItem>([
+  ["s", decodedCharacters],
+  ["n", (value) => Number(value)],
+  ["b", (value) => value === "1" || value === "true"],
+  ["d", dateItemOf],
+  ["m", () => null],
+  ["e", () => null],
+]);
 
-const ITEM_NAME = /^<(\w+)/;
-
-/** The first `limit` tags of `content`, read no further. */
-function firstTags(content: string, limit: number): string[] {
-  const tags: string[] = [];
-  for (const [tag] of content.matchAll(/<\w+\b[^>]*>/g)) {
-    if (tags.length >= limit) break;
-    tags.push(tag);
-  }
-  return tags;
-}
-
-/** The shared items of a `<sharedItems>` body, in order. */
+/** The shared items of a `<sharedItems>` body, in order: each element directly inside it, not the `x` and `tpls` an
+ *  item holds; one of no item kind is a blank. */
 function sharedItemsOf(content: string): PivotCacheItem[] {
-  return firstTags(content, MAX_PIVOT_ITEMS).map((tag) => {
-    const kind = ITEM_NAME.exec(tag)?.[1] ?? "";
-    return (CELL_ITEM_TAGS[kind] ?? (() => null))(attributesOf(tag.replace(ITEM_NAME, "")).get("v") ?? "");
-  });
+  return childTagsUpTo(content, MAX_PIVOT_ITEMS).map(({ name, attributes }) =>
+    (CELL_ITEM_TAGS.get(name) ?? (() => null))(attributesOf(attributes).get("v") ?? ""),
+  );
 }
 
 /** One `<cacheField>`. */

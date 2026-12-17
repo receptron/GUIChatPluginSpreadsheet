@@ -3,3 +3,8 @@ over "Data"!A1:D5 (tests/core/test_xlsxPivotImport.ts lists them), opened and sa
 (soffice --headless --convert-to xlsx). LibreOffice rebuilt each pivot from the written pivot table and cache
 definitions and wrote its own parts, records included; it writes the second pivot's one-item filter as hidden items,
 and drops the share the first pivot's second value field is shown as.
+
+member_property_in_shared_item.xlsx is download_resaved_by_libreoffice.xlsx with one edit by hand: the cache's Year
+item 2024 holds a member property index, `<n v="2024"><x v="0"/></n>`, as ECMA-376's CT_Number allows; the package
+was zipped again as it was. LibreOffice 25.8 opens it with the same pivots, and its own save of it writes the original
+cache again.
