@@ -8,6 +8,7 @@
 
 ### Changed
 
+- **Model guidance** (`SYSTEM_PROMPT`) now names the edit ops, requests, import options and function families added while it was held unchanged: every sentence collected on #1274, merged by family (#1274).
 - **agentcalc 1.2.0** (pinned exactly, as before). Formulas gain, among others, scipy.special's AIRY, FRESNEL, SICI, SHICHI, DAWSON, ERFINV, ERFCINV, ERFCX, SPHBESSELJ, SPHBESSELY, HERMITE, LAGUERRE, CHEBYSHEVT, CHEBYSHEVU, JACOBIP, GEGENBAUER and GAUSSNODES (part of #1745), IMPUTE by mean, median, most frequent value or nearest neighbours (part of #1726), and MKRON, MCOND, MNULL and MORTH (part of #1744). See agentcalc's [ChangeLog](https://github.com/receptron/agentcalc/blob/main/docs/ChangeLog.md) for the rest.
 - **From agentcalc 1.2.0:** over a RESAMPLE period with no dates, or a ROLLING duration window with no points under min_periods 0, `PRODUCT` answers 1 and `COUNTBLANK` answers 0, as pandas does; both were `#N/A`.
 
