@@ -66,7 +66,16 @@ describe("pivotCacheOf and pivotTablePartOf", () => {
 
   it("read nothing from empty or broken markup, and cap a field's items", () => {
     assert.deepEqual(pivotCacheOf(""), { ref: "", sheet: "", name: "", fields: [] });
-    assert.deepEqual(pivotTablePartOf("<pivotTableDefinition"), { name: "", location: "", rows: [], columns: [], pages: [], data: [], items: [] });
+    assert.deepEqual(pivotTablePartOf("<pivotTableDefinition"), {
+      name: "",
+      location: "",
+      rows: [],
+      columns: [],
+      pages: [],
+      data: [],
+      items: [],
+      sortTypes: [],
+    });
     const many = `<cacheFields><cacheField name="N"><sharedItems>${"<n v='1'/>".repeat(MAX_PIVOT_ITEMS + 1)}</sharedItems></cacheField></cacheFields>`;
     assert.equal(pivotCacheOf(many).fields[0]?.items.length, MAX_PIVOT_ITEMS);
     const fields = pivotCacheOf(`<cacheFields>${'<cacheField name="F"/>'.repeat(MAX_PIVOT_FIELDS + 2)}</cacheFields>`);
@@ -152,6 +161,35 @@ describe("readPivot", () => {
     ]);
     const offAxes = '<dataFields><dataField fld="2" showDataAs="runningTotal" baseField="1" baseItem="0"/></dataFields>';
     assert.equal(specOf(`${FIELDS("")}${ROWS}${offAxes}`), 'its value "Sales" is summarised or shown in a way a pivot here lacks');
+  });
+
+  it("counts a t=\"data\" item among a field's items, and reads each field's sortType", () => {
+    const fields =
+      '<pivotFields><pivotField axis="axisRow" sortType="descending"><items><item t="data" x="1"/><item x="0"/><item t="sum"/><item t="default"/></items></pivotField><pivotField/></pivotFields>';
+    const table = tableOf(`${fields}${ROWS}${DATA}`);
+    assert.deepEqual(table.items[0], [
+      { shared: 1, hidden: false },
+      { shared: 0, hidden: false },
+    ]);
+    assert.deepEqual(table.sortTypes, ["descending", "manual"]);
+  });
+
+  it("keeps as values a running total or previous / next item along a field shown in another order than a pivot here draws", () => {
+    const running = '<dataFields><dataField fld="2" showDataAs="runningTotal" baseField="0" baseItem="0"/></dataFields>';
+    const previous = '<dataFields><dataField fld="2" showDataAs="difference" baseField="0" baseItem="1048828"/></dataFields>';
+    const fixed = '<dataFields><dataField fld="2" showDataAs="difference" baseField="0" baseItem="0"/></dataFields>';
+    const descending = FIELDS("").replace('<pivotField axis="axisRow">', '<pivotField axis="axisRow" sortType="descending">');
+    const reordered = FIELDS("").replace('<item x="0"/><item x="1"/>', '<item x="1"/><item x="0"/>');
+    const ascending = reordered.replace('<pivotField axis="axisRow">', '<pivotField axis="axisRow" sortType="ascending">');
+    const LACKS = 'its value "Sales" is summarised or shown in a way a pivot here lacks';
+    assert.deepEqual(
+      [descending, reordered].flatMap((fields) => [running, previous].map((data) => specOf(`${fields}${ROWS}${data}`, CACHE, "B4:D9"))),
+      [LACKS, LACKS, LACKS, LACKS],
+    );
+    const kept = [`${descending}${ROWS}${fixed}`, `${ascending}${ROWS}${running}`, `${FIELDS("")}${ROWS}${previous}`].map((inside) =>
+      specOf(inside, CACHE, "B4:D9"),
+    );
+    assert.ok(kept.every(isRecord), JSON.stringify(kept));
   });
 
   it("reads a base field among the column fields, and a base item through the field's item to its shared item", () => {

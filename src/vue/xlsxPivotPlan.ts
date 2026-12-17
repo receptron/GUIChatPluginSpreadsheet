@@ -3,7 +3,7 @@
 // column, page and data fields by place, and the location of the table it drew. Null for a pivot Excel's pivot table
 // cannot describe (MEDIAN, a date group, a base item the source lacks) or one that drew nothing; it stays as its values. Pure.
 
-import { cellIdentity } from "agentcalc/internal/functions/array-functions-math";
+import { cellIdentity, compareForSort } from "agentcalc/internal/functions/array-functions-math";
 import { indexToColumn } from "agentcalc/internal/parser";
 import { parseRangeBounds } from "agentcalc/internal/formulaRefs";
 import type { PivotTable } from "agentcalc/internal/pivotSpec";
@@ -15,7 +15,7 @@ export type PivotItemValue = string | number | boolean;
 
 export interface PlannedField {
   name: string;
-  /** The field's distinct values in source order, for a field placed on an axis or as a filter; empty otherwise. */
+  /** The field's distinct values in the order a pivot draws them, for a field placed on an axis or as a filter; empty otherwise. */
   items: PivotItemValue[];
 }
 
@@ -76,13 +76,13 @@ function trimmed(grid: Grid, bounds: Bounds): Bounds | null {
 const itemOf = (value: CellValue | null | undefined): PivotItemValue | null =>
   typeof value === "string" || typeof value === "number" || typeof value === "boolean" ? (value === "" ? null : value) : null;
 
-/** The distinct values of column `col` below the header, in first order, compared as GROUPBY keys are. */
+/** The distinct values of column `col` below the header, compared as GROUPBY keys are, in the order a pivot draws them (Excel shows items in this listed order). */
 function distinctItems(grid: Grid, bounds: Bounds, col: number): PivotItemValue[] {
   const seen = new Map<string, PivotItemValue>();
   Array.from({ length: bounds.bottom - bounds.top }, (_, at) => itemOf(grid[bounds.top + 1 + at]?.[col])).forEach((item) => {
     if (item !== null && !seen.has(cellIdentity(item))) seen.set(cellIdentity(item), item);
   });
-  return [...seen.values()];
+  return [...seen.values()].sort((left, right) => compareForSort(left, right, 1));
 }
 
 /** The source's header names, as the pivot matches them: without case. */

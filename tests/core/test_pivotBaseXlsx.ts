@@ -3,7 +3,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { NEXT_BASE_ITEM, PREVIOUS_BASE_ITEM, shownAsKeys, xlsxShownAs, type XlsxPartLookup } from "../../src/core/pivotBaseXlsx.ts";
+import { NEXT_BASE_ITEM, PREVIOUS_BASE_ITEM, drawnInOrder, shownAsKeys, xlsxShownAs, type XlsxPartLookup } from "../../src/core/pivotBaseXlsx.ts";
 import { SHOW_VALUES_AS, type PivotBase, type PivotItem, type ShowValuesAs } from "agentcalc/internal/pivotSpec";
 import { pick, seededRandom } from "./seededRandom.ts";
 
@@ -17,6 +17,7 @@ const IMPORT: XlsxPartLookup = {
   axisFields: [0, 1, 3],
   nameOf: (field) => HEADER[field] ?? "",
   itemAt: (field, place) => ITEMS[field]?.[place],
+  drawnInOrder: (field) => field !== 3,
 };
 
 describe("xlsxShownAs", () => {
@@ -37,6 +38,8 @@ describe("xlsxShownAs", () => {
     assert.deepEqual(xlsxShownAs("differenceFrom", { field: "Region", item: "west" }, EXPORT), { showDataAs: "difference", baseField: 0, baseItem: 1 });
     assert.deepEqual(xlsxShownAs("percentDifferenceFrom", { field: "Year", item: 2025 }, EXPORT), { showDataAs: "percentDiff", baseField: 1, baseItem: 1 });
     assert.deepEqual(xlsxShownAs("differenceFrom", { field: "Ok", item: false }, EXPORT)?.baseItem, 1);
+    assert.deepEqual(xlsxShownAs("differenceFrom", { field: "Year", item: "2025" }, EXPORT)?.baseItem, 1);
+    assert.deepEqual(xlsxShownAs("differenceFrom", { field: "Region", item: "WEST" }, EXPORT)?.baseItem, 1);
     assert.deepEqual(xlsxShownAs("differenceFrom", { field: "Year", item: "(previous)" }, EXPORT)?.baseItem, PREVIOUS_BASE_ITEM);
     assert.deepEqual(xlsxShownAs("differenceFrom", { field: "Year", item: "(next)" }, EXPORT)?.baseItem, NEXT_BASE_ITEM);
   });
@@ -45,7 +48,6 @@ describe("xlsxShownAs", () => {
     const cases: [ShowValuesAs, PivotBase][] = [
       ["runningTotalIn", { field: "Missing" }],
       ["differenceFrom", { field: "Region", item: "North" }],
-      ["differenceFrom", { field: "Year", item: "2024" }],
       ["percentDifferenceFrom", { field: "Year", item: "(Previous)" }],
       ["differenceFrom", { field: "Sales", item: 1 }],
     ];
@@ -94,6 +96,37 @@ describe("shownAsKeys", () => {
       cases.map(() => null),
     );
   });
+
+  it("gives none for a running total or a previous / next item along a field shown in another order than a pivot here draws", () => {
+    assert.equal(shownAsKeys(data("runningTotal", 3), IMPORT), null);
+    assert.equal(shownAsKeys(data("difference", 3, PREVIOUS_BASE_ITEM), IMPORT), null);
+    assert.equal(shownAsKeys(data("percentDiff", 3, NEXT_BASE_ITEM), IMPORT), null);
+  });
+
+  it("gives none for an item literally named (previous) or (next), which a pivot here reads as the relative item", () => {
+    const literal: XlsxPartLookup = { ...IMPORT, itemAt: (_field, place) => ["(previous)", "(next)", "x"][place] };
+    assert.deepEqual(
+      [0, 1, 2].map((place) => shownAsKeys(data("difference", 0, place), literal)?.["baseItem"] ?? null),
+      [null, null, "x"],
+    );
+  });
+});
+
+describe("drawnInOrder", () => {
+  it("holds for a field sorted ascending, or one whose listed items already run as SORT orders them", () => {
+    assert.equal(drawnInOrder("ascending", ["b", "a"]), true);
+    assert.equal(drawnInOrder("manual", [2, 10, "a", "B", "c", false, true]), true);
+    assert.equal(drawnInOrder("manual", []), true);
+    assert.equal(drawnInOrder("manual", ["x"]), true);
+  });
+
+  it("fails for a field sorted descending, an unknown sort, or listed items out of that order", () => {
+    assert.equal(drawnInOrder("descending", [1, 2]), false);
+    assert.equal(drawnInOrder("", [1, 2]), false);
+    assert.equal(drawnInOrder("manual", [10, 2]), false);
+    assert.equal(drawnInOrder("manual", ["b", "a"]), false);
+    assert.equal(drawnInOrder("manual", [true, "a"]), false);
+  });
 });
 
 const SEED = Number(process.env["PIVOT_BASE_XLSX_SEED"] ?? Date.now() % 100000);
@@ -105,7 +138,7 @@ describe(`written and read back (PIVOT_BASE_XLSX_SEED=${SEED})`, () => {
     const random = seededRandom(SEED);
     Array.from({ length: TRIALS }).forEach(() => {
       const showAs = pick(random, SHOW_VALUES_AS);
-      const field = pick(random, [0, 1, 3]);
+      const field = pick(random, [0, 1]);
       const item = pick(random, [...(ITEMS[field] ?? []).filter((each) => each !== ""), ...RELATIVE]);
       const based = showAs === "runningTotalIn" ? { field: HEADER[field] ?? "" } : { field: HEADER[field] ?? "", item };
       const base = ["runningTotalIn", "differenceFrom", "percentDifferenceFrom"].includes(showAs) ? based : null;

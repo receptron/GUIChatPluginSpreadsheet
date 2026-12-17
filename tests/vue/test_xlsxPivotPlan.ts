@@ -45,6 +45,15 @@ describe("pivotPlan", () => {
     });
   });
 
+  it("lists a placed field's items in the order the pivot draws them, which Excel keeps as the field's manual order", () => {
+    const unsorted = [[], ["", "Region", "Year", "Sales", ""], ["", "W", 2025, 10], ["", "e", 2024, 20], ["", "E", 10, 5], [], []];
+    const plan = pivotPlan(pivotOf({ columns: ["Year"] }), "Data", unsorted, SPILL);
+    assert.deepEqual(
+      plan?.fields.map((field) => field.items),
+      [["e", "W"], [10, 2024, 2025], []],
+    );
+  });
+
   it("writes a value shown against a base field with the field's place and the item's place among its items", () => {
     const columns = { columns: ["Year"] };
     const shown = [

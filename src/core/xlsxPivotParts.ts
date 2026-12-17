@@ -54,6 +54,7 @@ export interface PivotTablePart {
   pages: { field: number; item: number | null }[];
   data: PivotDataField[];
   items: PivotFieldItem[][];
+  sortTypes: string[];
 }
 
 // Excel's first serial past the 29 February 1900 it counts: before it, Excel's serial is one less than the day count.
@@ -125,16 +126,20 @@ function axisOf(markup: string, list: string): number[] {
   return elementsUpTo(content, "field", MAX_PIVOT_FIELDS).map(({ attributes }) => wholeOf(attributesOf(attributes).get("x")) ?? -1);
 }
 
-/** Each pivot field's listed items, the totals entry (`t="default"`) left out. */
+const pivotFieldsOf = (markup: string) => elementsUpTo(firstElementOf(markup, "pivotFields")?.content ?? "", "pivotField", MAX_PIVOT_FIELDS);
+
+/** Each pivot field's listed items, the totals entries (`t="default"`, `t="sum"` …) left out; a `t="data"` item is one of its items. */
 function fieldItemsOf(markup: string): PivotFieldItem[][] {
-  const fields = elementsUpTo(firstElementOf(markup, "pivotFields")?.content ?? "", "pivotField", MAX_PIVOT_FIELDS);
-  return fields.map(({ content }) =>
+  return pivotFieldsOf(markup).map(({ content }) =>
     elementsUpTo(firstElementOf(content, "items")?.content ?? "", "item", MAX_PIVOT_ITEMS)
       .map(({ attributes }) => attributesOf(attributes))
-      .filter((item) => !item.has("t"))
+      .filter((item) => (item.get("t") ?? "data") === "data")
       .map((item) => ({ shared: wholeOf(item.get("x")) ?? -1, hidden: item.get("h") === "1" || item.get("h") === "true" })),
   );
 }
+
+/** Each pivot field's sortType: "manual" (its items' listed order, the default), "ascending" or "descending". */
+const sortTypesOf = (markup: string): string[] => pivotFieldsOf(markup).map(({ attributes }) => attributesOf(attributes).get("sortType") ?? "manual");
 
 /** A pivot table definition's name, location and fields. */
 export function pivotTablePartOf(xml: string): PivotTablePart {
@@ -163,5 +168,6 @@ export function pivotTablePartOf(xml: string): PivotTablePart {
       };
     }),
     items: fieldItemsOf(markup),
+    sortTypes: sortTypesOf(markup),
   };
 }

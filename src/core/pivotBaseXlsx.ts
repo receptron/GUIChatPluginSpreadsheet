@@ -1,7 +1,7 @@
 // A value field's Show Values As as an Excel pivot table part writes it (CT_DataField's showDataAs, baseField and
 // baseItem), from a pivot here's showAs and base, and back. Fields and items are passed in as lookups. Pure.
 
-import { cellIdentity } from "agentcalc/internal/functions/array-functions-math";
+import { cellIdentity, compareForSort } from "agentcalc/internal/functions/array-functions-math";
 import { BASE_SHOW_VALUES_AS, RELATIVE_BASE_ITEMS, SHOW_VALUES_AS, type PivotBase, type PivotItem, type ShowValuesAs } from "agentcalc/internal/pivotSpec";
 
 /** The baseItem Excel writes for `(previous)` and `(next)`, past any item's index. */
@@ -38,11 +38,15 @@ export interface XlsxFieldLookup {
   itemsOf: (place: number) => readonly PivotItem[];
 }
 
+// The engine matches a base item to the same cell first, else to a number written as text (2024 is "2024"), text without case.
+const looseIdentity = (item: PivotItem): string => cellIdentity(typeof item === "number" ? String(item) : item);
+
 /** The baseItem for `item` among `items`: the previous / next constant, its index, or -1 when it is not there. */
 function baseItemIndex(item: PivotItem, items: readonly PivotItem[]): number {
   const relative = RELATIVE_ITEMS.find(([name]) => name === item);
   if (relative !== undefined) return relative[1];
-  return items.findIndex((each) => cellIdentity(each) === cellIdentity(item));
+  const same = items.findIndex((each) => cellIdentity(each) === cellIdentity(item));
+  return same >= 0 ? same : items.findIndex((each) => looseIdentity(each) === looseIdentity(item));
 }
 
 /** `showAs` and `base` as the part writes them; null when its base field or item has no index there. */
@@ -63,24 +67,40 @@ export interface XlsxDataFieldShown {
   baseItem: number;
 }
 
-/** How the import names a field (by cache index) and the item at a place among a field's items (undefined when it cannot). */
+/** How the import names a field (by cache index), the item at a place among a field's items (undefined when it cannot),
+ *  and whether a field's items run in the order the pivot here draws them. */
 export interface XlsxPartLookup {
   axisFields: readonly number[];
   nameOf: (field: number) => string;
   itemAt: (field: number, place: number) => PivotItem | undefined;
+  drawnInOrder: (field: number) => boolean;
 }
+
+/** Whether a field shows its items in the order a pivot here draws them, ascending as SORT orders them: sorted
+ *  ascending, or left in the order of its listed items (Excel's manual order) when those already are. */
+export function drawnInOrder(sortType: string, items: readonly PivotItem[]): boolean {
+  if (sortType === "ascending") return true;
+  if (sortType !== "manual") return false;
+  return items.every((item, at) => at === 0 || compareForSort(items[at - 1] ?? item, item, 1) <= 0);
+}
+
+const isRelative = (item: PivotItem): boolean => RELATIVE_ITEMS.some(([name]) => name === item);
 
 const SHOWN_AS_OF = new Map<string, ShowValuesAs>(SHOW_VALUES_AS.map((showAs) => [SHOW_DATA_AS[showAs], showAs]));
 const NEEDS_BASE_FIELD: ReadonlySet<ShowValuesAs> = new Set(BASE_SHOW_VALUES_AS);
 const NEEDS_BASE_ITEM: ReadonlySet<ShowValuesAs> = new Set(BASE_SHOW_VALUES_AS.filter((showAs) => showAs !== "runningTotalIn"));
 
-/** The base item a data field names: `(previous)`, `(next)`, or the field's item at that place. */
+/** The base item a data field names: `(previous)`, `(next)`, or the field's item at that place; undefined when a
+ *  pivot here cannot name it (blank, missing, or an item spelled as one of the relative names). */
 function baseItemOf(data: XlsxDataFieldShown, lookup: XlsxPartLookup): PivotItem | undefined {
   const relative = RELATIVE_ITEMS.find(([, written]) => written === data.baseItem);
-  return relative !== undefined ? relative[0] : lookup.itemAt(data.baseField, data.baseItem);
+  if (relative !== undefined) return relative[0];
+  const item = lookup.itemAt(data.baseField, data.baseItem);
+  return item === undefined || item === "" || isRelative(item) ? undefined : item;
 }
 
-/** The value field keys (`showAs`, `baseField`, `baseItem`) a data field's Show Values As writes; null when a pivot here lacks it. */
+/** The value field keys (`showAs`, `baseField`, `baseItem`) a data field's Show Values As writes; null when a pivot
+ *  here lacks it, or would run it along another order than the file's (a running total, or a previous / next item). */
 export function shownAsKeys(data: XlsxDataFieldShown, lookup: XlsxPartLookup): Record<string, unknown> | null {
   if (data.showDataAs === NORMAL) return {};
   const showAs = SHOWN_AS_OF.get(data.showDataAs);
@@ -88,7 +108,9 @@ export function shownAsKeys(data: XlsxDataFieldShown, lookup: XlsxPartLookup): R
   if (!NEEDS_BASE_FIELD.has(showAs)) return { showAs };
   if (!lookup.axisFields.includes(data.baseField)) return null;
   const baseField = lookup.nameOf(data.baseField);
-  if (!NEEDS_BASE_ITEM.has(showAs)) return { showAs, baseField };
+  const inOrder = lookup.drawnInOrder(data.baseField);
+  if (!NEEDS_BASE_ITEM.has(showAs)) return inOrder ? { showAs, baseField } : null;
   const baseItem = baseItemOf(data, lookup);
-  return baseItem === undefined || baseItem === "" ? null : { showAs, baseField, baseItem };
+  if (baseItem === undefined || (isRelative(baseItem) && !inOrder)) return null;
+  return { showAs, baseField, baseItem };
 }

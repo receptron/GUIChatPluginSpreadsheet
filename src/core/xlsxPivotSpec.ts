@@ -3,7 +3,7 @@
 
 import { indexToColumn } from "agentcalc/internal/parser";
 import { parseRange } from "./rangeValues";
-import { shownAsKeys } from "./pivotBaseXlsx";
+import { drawnInOrder, shownAsKeys, type XlsxPartLookup } from "./pivotBaseXlsx";
 import type { PivotCache, PivotCacheItem, PivotFieldItem, PivotTablePart } from "./xlsxPivotParts";
 
 /** The cells a pivot covers, 0-based and inclusive: its report filters, the blank row under them, and its table. */
@@ -64,13 +64,23 @@ const axisNames = (fields: readonly number[], cache: PivotCache): string[] =>
 const hidesAxisItems = (table: PivotTablePart): boolean =>
   [...table.rows, ...table.columns].some((index) => (table.items[index] ?? []).some((item) => item.hidden));
 
+/** The table's fields and items as a value's Show Values As reads them (pivotBaseXlsx.ts). */
+function partLookup(table: PivotTablePart, cache: PivotCache): XlsxPartLookup {
+  const named = (field: number, items: readonly PivotFieldItem[]) => itemsNamed(items, cache.fields[field]?.items ?? []);
+  return {
+    axisFields: [...table.rows, ...table.columns].filter((index) => index !== VALUES_FIELD),
+    nameOf: (field) => nameOf(cache, field),
+    itemAt: (field, place) => named(field, (table.items[field] ?? []).slice(place, place + 1))?.[0],
+    drawnInOrder: (field) => {
+      const items = named(field, table.items[field] ?? []);
+      return items !== undefined && drawnInOrder(table.sortTypes[field] ?? "manual", items);
+    },
+  };
+}
+
 /** The value fields as a pivot here writes them, or why one cannot be. */
 function valuesOf(table: PivotTablePart, cache: PivotCache): Record<string, unknown>[] | string {
-  const lookup = {
-    axisFields: [...table.rows, ...table.columns].filter((index) => index !== VALUES_FIELD),
-    nameOf: (field: number) => nameOf(cache, field),
-    itemAt: (field: number, place: number) => itemsNamed((table.items[field] ?? []).slice(place, place + 1), cache.fields[field]?.items ?? [])?.[0],
-  };
+  const lookup = partLookup(table, cache);
   const values = table.data.map((data) => ({ data, shown: shownAsKeys(data, lookup) }));
   const unknown = values.find(({ data, shown }) => FUNCTIONS[data.subtotal] === undefined || shown === null);
   if (unknown !== undefined) return `its value ${JSON.stringify(nameOf(cache, unknown.data.field))} is summarised or shown in a way a pivot here lacks`;
