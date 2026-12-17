@@ -60,5 +60,6 @@ describe("childTagsUpTo", () => {
     const count = 200_000;
     assert.deepEqual(namesOf(`<a>${"<b>".repeat(count)}</a><c/>`), ["a", "c"]);
     assert.deepEqual(namesOf(`<a>${"</b>".repeat(count)}</a><c/>`), ["a", "c"]);
+    assert.deepEqual(namesOf(`<a>${"<b>".repeat(count)}${"</z>".repeat(count)}</a><c/>`), ["a", "c"]);
   });
 });
