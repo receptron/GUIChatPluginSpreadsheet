@@ -104,17 +104,19 @@ function typedValue(cell: WrittenCell, valueType: OdsValueType): { attributes: s
 
 const errorText = (cell: WrittenCell): string => (typeof cell.v === "number" ? (ERROR_TEXTS[cell.v] ?? "#VALUE!") : "#VALUE!");
 
-/** The formula a cell is written with: its own in OpenFormula, an error constant's as LibreOffice writes one (but in an
- *  array formula's block, whose answer it is), or none. */
+/** The formula a cell is written with: its own in OpenFormula; else, for an error (its own value, or that of a formula
+ *  OpenFormula cannot hold), the error constant as LibreOffice writes one (but in an array formula's block, whose answer
+ *  it is); or none. */
 function formulaOf(
   cell: WrittenCell,
   sheetName: string,
   inArray: boolean,
 ): { formula: string | null; lacking: string[]; keptAsValue: boolean; intersects: boolean } {
   const none = { lacking: [], keptAsValue: false, intersects: false };
-  if (cell.f === undefined) return { ...none, formula: cell.t === "e" && !inArray ? `of:=${errorText(cell)}` : null };
+  const valueFormula = cell.t === "e" && !inArray ? `of:=${errorText(cell)}` : null;
+  if (cell.f === undefined) return { ...none, formula: valueFormula };
   const written = odsCellFormula(cell.f, sheetName);
-  return written === null ? { ...none, formula: null, keptAsValue: true } : { ...written, keptAsValue: false };
+  return written === null ? { ...none, formula: valueFormula, keptAsValue: true } : { ...written, keptAsValue: false };
 }
 
 /** `cell` on the sheet named `sheetName` as an ODS cell; `inArray` when an array formula's answer covers it. */

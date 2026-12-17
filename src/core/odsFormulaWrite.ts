@@ -54,7 +54,9 @@ function nameText(name: string, sheet: SheetPrefix | undefined, sheetName: strin
 
 function referenceText(node: ReferenceNode, sheetName: string): string {
   if (node.kind === "name") return nameText(node.name, node.sheet, sheetName);
-  if (node.kind !== "cell") throw new UnwritableFormula("a whole column or row alone");
+  // A whole column or row left alone in a range chain is written bare, as LibreOffice writes `3:8:2` (`[.3:.8]:2`).
+  if (node.kind !== "cell" && node.sheet !== undefined) throw new UnwritableFormula("a whole column or row on a sheet alone");
+  if (node.kind !== "cell") return address(node).slice(1);
   return node.sheet?.last === undefined ? `[${sheetPart(node.sheet?.first)}${address(node)}]` : `[${rangeText(node, { ...node, sheet: undefined })}]`;
 }
 

@@ -11,6 +11,7 @@ import { storedLambdaTree } from "./excelLambda";
 import type { FormulaNode } from "./excelFormulaAst";
 import { readsEverySpan } from "agentcalc/internal/threeDReferences";
 import { importedFormula } from "../core/xlsxFormulaImport";
+import { holdsSheetSpanReading } from "./rangeSheets";
 
 // Excel's specification limit on the characters of a formula.
 export const EXCEL_MAX_FORMULA_LENGTH = 8192;
@@ -45,7 +46,7 @@ function readsEverySpanAsStored(stored: string): boolean {
  * `formula` (with or without its leading `=`) as an Excel file's `<f>` holds it, without the `=`;
  * null when Excel could not parse it, when it calls a function Excel lacks, uses a name Excel would not read (LET, LAMBDA, a
  * defined name not in `definedNames`, a call of one not in `lambdaArities` or with another number of arguments), holds a 3-D reference no function reads (this
- * engine's error there is its own), or passes one of Excel's limits.
+ * engine's error there is its own) or a range whose text would read back as a 3-D one, or passes one of Excel's limits.
  */
 export function excelStoredFormula(formula: string, options: StoredFormulaOptions = {}): string | null {
   const body = formula.replace(/^=/, "");
@@ -53,7 +54,8 @@ export function excelStoredFormula(formula: string, options: StoredFormulaOption
   try {
     const parsed = parseExcelFormula(body);
     const safe = parsed === null ? null : safeTree(parsed, options);
-    const stored = safe === null ? null : printExcelFormula(options.absoluteReferences === true ? withReferencesAbsolute(safe) : safe);
+    const printed = safe === null || options.absoluteReferences !== true ? safe : withReferencesAbsolute(safe);
+    const stored = printed === null || holdsSheetSpanReading(printed) ? null : printExcelFormula(printed);
     return stored !== null && stored.length <= EXCEL_MAX_FORMULA_LENGTH && readsEverySpanAsStored(stored) ? stored : null;
   } catch (error) {
     // A tree nested deep enough to overflow the stack is far past Excel's limits.

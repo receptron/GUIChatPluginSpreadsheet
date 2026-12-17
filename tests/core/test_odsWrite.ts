@@ -16,6 +16,7 @@ import { isLibreOfficeFunction, odsFunctionName } from "../../src/core/odsFuncti
 import { odsShortfall } from "../../src/core/odsShortfall.js";
 import { xmlText } from "../../src/core/odsXml.js";
 import { odsTables } from "../../src/core/odsContent.js";
+import { odsTableXml } from "../../src/core/odsTableWrite.js";
 import { zipParts } from "../../src/core/zipParts.js";
 import { odsFile } from "../../src/vue/odsDownload.js";
 import { checkedOdsTables, openedOds } from "../../src/core/odsImport.js";
@@ -208,6 +209,34 @@ describe("odsCellFormula", () => {
     assert.deepEqual(odsNameDefinition("Data!$A$1:($B$2)", "Data"), { expression: "[$Data.$A$1]:([.$B$2])" });
   });
 
+  it("writes a chain of whole rows or columns as LibreOffice writes it, each read back as stored (#1808)", () => {
+    [
+      ["Sheet2!E6=3:8:2", "[$Sheet2.E6]=[.3:.8]:2"],
+      ["ROWS(3:4:5:6)", "ROWS([.3:.4]:[.5:.6])"],
+      ["ROWS(1:2:3:4:5)", "ROWS([.1:.2]:[.3:.4]:5)"],
+      ["COLUMNS(A:C:B)", "COLUMNS([.A:.C]:B)"],
+      ["ROWS($3:8:$2)", "ROWS([.$3:.8]:$2)"],
+      ["ROWS(Data!3:8:2)", "ROWS([$Data.3:.8]:2)"],
+      ["SUM(A:B:C:D)", "SUM([.A:.B]:[.C:.D])"],
+      ["SUM(A1:B2:C3)", "SUM([.A1]:[.B2]:[.C3])"],
+    ].forEach(([stored = "", written]) => {
+      const formula = odsCellFormula(stored, "Sheet1")?.formula;
+      assert.equal(formula, `of:=${written}`, stored);
+      assert.equal(readBack(formula ?? ""), stored, stored);
+    });
+  });
+
+  it("writes a whole row beside a cell bare, as LibreOffice does, though Excel's download never holds one", () => {
+    assert.equal(odsCellFormula("ROWS(A1:3:4)", "Sheet1")?.formula, "of:=ROWS([.A1]:[.3:.4])");
+    assert.equal(odsCellFormula("ROWS(3:A1)", "Sheet1")?.formula, "of:=ROWS(3:[.A1])");
+    assert.equal(odsCellFormula("ROWS((Data!A1):3:4)", "Sheet1")?.formula, "of:=ROWS(([$Data.A1]):[.3:.4])");
+  });
+
+  it("refuses a whole row or column left alone in a chain on a sheet: OpenFormula has no spelling for it", () => {
+    assert.equal(odsCellFormula("ROWS(Data!3:8:Data!2)", "Sheet1"), null);
+    assert.equal(odsCellFormula("ROWS(3:4:Data!5)", "Sheet1"), null);
+  });
+
   it("refuses what OpenFormula cannot say: a name of another sheet, and what Excel cannot read", () => {
     assert.equal(odsCellFormula("Other!Rate", "Data"), null);
     assert.equal(odsCellFormula("First:Last!Rate", "Data"), null);
@@ -256,6 +285,18 @@ describe("odsCell", () => {
     assert.equal(odsCell({ t: "e", v: DIV_ZERO }, "S").content, "<text:p>#DIV/0!</text:p>");
   });
 
+  it("writes the error a formula it cannot hold answers as that error's constant, still noting it kept as a value (#1808)", () => {
+    const VALUE = 15;
+    const errorCell = odsCell({ t: "e", v: VALUE, f: "ROWS(Data!3:8:Data!2)" }, "S");
+    assert.match(errorCell.attributes, /^table:formula="of:=#VALUE!"/);
+    assert.equal(errorCell.notes.keptAsValue, true);
+    assert.doesNotMatch(odsCell({ t: "e", v: VALUE, f: "ROWS(Data!3:8:Data!2)" }, "S", true).attributes, /table:formula/);
+    const numberCell = odsCell({ t: "n", v: 2, f: "ROWS(Data!3:8:Data!2)" }, "S");
+    assert.doesNotMatch(numberCell.attributes, /table:formula/);
+    assert.equal(numberCell.notes.keptAsValue, true);
+    assert.match(odsCell({ t: "e", v: VALUE, f: "1/0" }, "S").attributes, /^table:formula="of:=1\/0"/);
+  });
+
   it("writes a dated number as a date, with its shown text", () => {
     const cell = odsCell({ t: "n", v: 45301, z: "yyyy-mm-dd", w: "2024-01-10" }, "S");
     assert.equal(cell.attributes, 'office:value-type="date" office:date-value="2024-01-10"');
@@ -300,6 +341,53 @@ describe("cells spanning others", () => {
     const parts = zipParts(XLSX.CFB.read(bytes.slice(), { type: "array" }));
     const opened = workbookImport(openedOds(readBook(bytes), parts, checkedOdsTables(parts)).workbook).sheets;
     assert.deepEqual(opened[0]?.arrayFormulas, ["A1:A1", "B1:B1"]);
+  });
+
+  it("keep each answer of an array formula ODS cannot hold in its own cell, spanning no matrix (#1808)", () => {
+    const sheets = [
+      { name: "S", data: [[{ v: "=IF({1;0},ROWS(Data!3:8:Data!2),42)" }, { v: "=IF({1;0},42,ROWS(Data!3:8:Data!2))" }]] },
+      { name: "Data", data: [[{ v: 1 }]] },
+    ];
+    const { bytes } = odsFile(sheets, OPTIONS);
+    const parts = zipParts(XLSX.CFB.read(bytes.slice(), { type: "array" }));
+    const content = parts.partText("content.xml");
+    assert.doesNotMatch(content, /matrix/);
+    assert.match(content, /table:formula="of:=#VALUE!"/);
+    const opened = workbookImport(openedOds(readBook(bytes), parts, checkedOdsTables(parts)).workbook).sheets;
+    assert.deepEqual(
+      opened[0]?.data.map((row) => row.map((cell) => (isRecord(cell) ? cell["v"] : cell))),
+      [
+        ["=#VALUE!", 42],
+        [42, "=#VALUE!"],
+      ],
+    );
+  });
+
+  it("span an array formula's matrix only from an anchor holding a formula ODS can hold (#1808)", () => {
+    const STYLES = { cellStyle: () => "ce1", columnStyle: () => "co1", rowStyle: () => "ro1" };
+    const tableOf = (anchor: { t: string; v: number; f?: string }): string =>
+      odsTableXml(
+        {
+          name: "S",
+          cells: new Map([
+            ["0,0", anchor],
+            ["1,0", { t: "n", v: 2 }],
+          ]),
+          arrays: new Map([["0,0", { top: 0, left: 0, bottom: 1, right: 0 }]]),
+          merges: [],
+          columns: [],
+          rows: [],
+          hidden: false,
+          namesXml: "",
+        },
+        STYLES,
+        "ta1",
+      ).xml;
+    assert.match(tableOf({ t: "n", v: 1, f: "SEQUENCE(2)" }), /table:number-matrix-rows-spanned="2"/);
+    [
+      { t: "n", v: 1, f: "ROWS(Data!3:8:Data!2)" },
+      { t: "n", v: 1 },
+    ].forEach((anchor) => assert.doesNotMatch(tableOf(anchor), /matrix/, JSON.stringify(anchor)));
   });
 });
 

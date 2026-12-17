@@ -6,6 +6,7 @@
 
 import type { AxisSpan } from "./axisSpans";
 import { odsCell, type CellNotes, type WrittenCell } from "./odsCells";
+import { odsCellFormula } from "./odsFormulaWrite";
 import { xmlText } from "./odsXml";
 
 /** A rectangle of cells, 0-based and inclusive. */
@@ -98,9 +99,9 @@ function columnsXml(source: TableSource, columns: number, styles: StyleNames): s
 }
 
 /** The attributes spanning a merged block or an array formula's matrix from the cell at `key`. */
-function spanAttributes(source: TableSource, placement: Placement, key: string, asArray: boolean): string {
+function spanAttributes(placement: Placement, key: string, asArray: boolean): string {
   const merge = placement.mergeAnchors.get(key);
-  const array = source.arrays.get(key) ?? (asArray ? { top: 0, left: 0, bottom: 0, right: 0 } : undefined);
+  const array = placement.arrays.get(key) ?? (asArray ? { top: 0, left: 0, bottom: 0, right: 0 } : undefined);
   const merged =
     merge === undefined ? "" : ` table:number-columns-spanned="${merge.right - merge.left + 1}" table:number-rows-spanned="${merge.bottom - merge.top + 1}"`;
   const matrix =
@@ -113,6 +114,7 @@ function spanAttributes(source: TableSource, placement: Placement, key: string, 
 interface Placement {
   mergeAnchors: ReadonlyMap<string, CellBlock>;
   merged: ReadonlySet<string>;
+  arrays: ReadonlyMap<string, CellBlock>;
   inArrays: ReadonlySet<string>;
 }
 
@@ -126,10 +128,10 @@ export interface PlacedNotes extends CellNotes {
 function cellXml(source: TableSource, placement: Placement, key: string, styles: StyleNames): { xml: string; notes: CellNotes | null } {
   const name = placement.merged.has(key) ? "table:covered-table-cell" : "table:table-cell";
   const cell = source.cells.get(key);
-  if (cell === undefined) return { xml: `<${name}${spanAttributes(source, placement, key, false)}/>`, notes: null };
+  if (cell === undefined) return { xml: `<${name}${spanAttributes(placement, key, false)}/>`, notes: null };
   const written = odsCell(cell, source.name, placement.inArrays.has(key));
   const style = written.format === null ? "" : ` table:style-name="${styles.cellStyle(written.format)}"`;
-  const element = `<${name}${style} ${written.attributes}${spanAttributes(source, placement, key, written.asArray && !placement.inArrays.has(key))}`;
+  const element = `<${name}${style} ${written.attributes}${spanAttributes(placement, key, written.asArray && !placement.inArrays.has(key))}`;
   return { xml: written.content === "" ? `${element}/>` : `${element}>${written.content}</${name}>`, notes: written.notes };
 }
 
@@ -154,11 +156,22 @@ const trailingRows = (source: TableSource, from: number, to: number, styles: Sty
     repeated(`${rowStart(span, styles)}<table:table-cell/></table:table-row>`, "table:table-row", count),
   );
 
+// An array formula ODS cannot hold is kept as its values, each answer in its own cell: spanned from an anchor holding
+// only its own answer, the anchor's answer would fill the matrix.
+const heldArrays = (source: TableSource): ReadonlyMap<string, CellBlock> =>
+  new Map(
+    [...source.arrays].filter(([key]) => {
+      const formula = source.cells.get(key)?.f;
+      return formula !== undefined && odsCellFormula(formula, source.name) !== null;
+    }),
+  );
+
 /** The sheet as a `<table:table>`, with the notes of each cell written. */
 export function odsTableXml(source: TableSource, styles: StyleNames, tableStyle: string): { xml: string; notes: PlacedNotes[] } {
   const extent = extentOf(source);
   const mergeAnchors = new Map(source.merges.map((block) => [keyOf(block.top, block.left), block]));
-  const placement = { mergeAnchors, merged: coveredBy(source.merges), inArrays: coveredBy(source.arrays.values()) };
+  const arrays = heldArrays(source);
+  const placement = { mergeAnchors, merged: coveredBy(source.merges), arrays, inArrays: coveredBy(arrays.values()) };
   const notes: PlacedNotes[] = [];
   const dataRows = Array.from({ length: extent.dataRows }, (_, row) => {
     const cells = Array.from({ length: extent.dataColumns }, (__, col) => cellXml(source, placement, keyOf(row, col), styles));

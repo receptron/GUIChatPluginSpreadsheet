@@ -5,10 +5,10 @@
  * ranges in a loop, so a long one cannot overflow the stack.
  */
 
-import type { BinaryNode, FormulaNode, SheetPrefix } from "./excelFormulaAst";
+import { nodesOf, type BinaryNode, type ColumnNode, type FormulaNode, type RowNode, type SheetPrefix } from "./excelFormulaAst";
 
 const isRange = (node: FormulaNode): node is BinaryNode => node.kind === "binary" && node.operator === ":";
-const isLine = (node: FormulaNode): boolean => node.kind === "column" || node.kind === "row";
+const isLine = (node: FormulaNode): node is ColumnNode | RowNode => node.kind === "column" || node.kind === "row";
 
 /** The left end of a range, or `node` itself when it is none. */
 function leftmostEnd(node: FormulaNode): FormulaNode {
@@ -42,6 +42,18 @@ export function isOneSheetRange({ left, right, apart }: BinaryNode): boolean {
   const leftSheet = sheetOf(left);
   return rightSheet.last === undefined && leftSheet?.last === undefined && leftSheet?.first === rightSheet.first;
 }
+
+/** Whether a range, printed bare, reads back as another: a left side ending in a relative whole column naming no sheet
+ *  before a right end naming one (`(Data!A:B):Data!C` prints as `Data!A:B:Data!C`, whose `B:Data!C` reads as a 3-D span;
+ *  `$B` cannot name a sheet). */
+export function readsAsSheetSpan({ left, right }: BinaryNode): boolean {
+  const lastEnd = isRange(left) ? left.right : left;
+  const opensSpan = (right.kind === "cell" || isLine(right)) && right.sheet !== undefined;
+  return lastEnd.kind === "column" && !lastEnd.absolute && lastEnd.sheet === undefined && opensSpan;
+}
+
+/** Whether any range of `root`, printed bare, reads back as another (readsAsSheetSpan). */
+export const holdsSheetSpanReading = (root: FormulaNode): boolean => nodesOf(root).some((node) => isRange(node) && readsAsSheetSpan(node));
 
 /** Which operand of a range the printer brackets to keep it set apart: none for a range not set apart; its right end,
  *  or its left when that right end is a whole column or row, which in brackets would read as a name or a number. */
