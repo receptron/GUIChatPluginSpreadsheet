@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- **Pivot Running Total In, Difference From and % Difference From**: a pivot value takes `showAs` `runningTotalIn`, `differenceFrom` or `percentDifferenceFrom` with `baseField` (and `baseItem` for the differences), drawn by agentcalc 1.2.0. The field editor keeps them, and the Excel download and .xlsx opening carry them (#1490). See [Pivot tables](workbook-features.md#pivot-tables).
+
 ### Changed
 
 - **agentcalc 1.2.0** (pinned exactly, as before). Formulas gain, among others, scipy.special's AIRY, FRESNEL, SICI, SHICHI, DAWSON, ERFINV, ERFCINV, ERFCX, SPHBESSELJ, SPHBESSELY, HERMITE, LAGUERRE, CHEBYSHEVT, CHEBYSHEVU, JACOBIP, GEGENBAUER and GAUSSNODES (part of #1745), IMPUTE by mean, median, most frequent value or nearest neighbours (part of #1726), and MKRON, MCOND, MNULL and MORTH (part of #1744). See agentcalc's [ChangeLog](https://github.com/receptron/agentcalc/blob/main/docs/ChangeLog.md) for the rest.
