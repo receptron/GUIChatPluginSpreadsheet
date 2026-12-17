@@ -166,6 +166,13 @@ describe("readPivot", () => {
     const caseTwins: PivotCache = { ...CACHE, fields: CACHE.fields.map((field, at) => (at === 0 ? { ...field, items: ["E", "e"] } : field)) };
     const fixed = '<dataFields><dataField fld="2" showDataAs="difference" baseField="0" baseItem="0"/></dataFields>';
     assert.equal(specOf(`${FIELDS("")}${ROWS}${fixed}`, caseTwins, "B4:D9"), 'its value "Sales" is summarised or shown in a way a pivot here lacks');
+    const placeless = [' baseItem="-2"', "", ' baseItem="2"'].map((attribute) =>
+      specOf(`${FIELDS("")}${ROWS}<dataFields><dataField fld="2" showDataAs="difference" baseField="0"${attribute}/></dataFields>`, listedWhole, "B4:D9"),
+    );
+    assert.deepEqual(
+      placeless,
+      Array.from({ length: 3 }, () => 'its value "Sales" is summarised or shown in a way a pivot here lacks'),
+    );
   });
 
   it("counts a t=\"data\" item among a field's items, and reads each field's sortType", () => {

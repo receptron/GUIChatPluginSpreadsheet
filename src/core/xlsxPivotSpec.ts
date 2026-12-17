@@ -70,7 +70,7 @@ function partLookup(table: PivotTablePart, cache: PivotCache): XlsxPartLookup {
   return {
     axisFields: [...table.rows, ...table.columns].filter((index) => index !== VALUES_FIELD),
     nameOf: (field) => nameOf(cache, field),
-    itemAt: (field, place) => named(field, (table.items[field] ?? []).slice(place, place + 1))?.[0],
+    itemAt: (field, place) => (place < 0 ? undefined : named(field, (table.items[field] ?? []).slice(place, place + 1))?.[0]),
     sharedItems: (field) => (cache.fields[field]?.items ?? []).filter((item) => item !== null),
     drawnInOrder: (field) => {
       const items = named(field, table.items[field] ?? []);

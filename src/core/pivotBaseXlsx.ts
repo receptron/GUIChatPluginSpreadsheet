@@ -98,13 +98,15 @@ const NEEDS_BASE_FIELD: ReadonlySet<ShowValuesAs> = new Set(BASE_SHOW_VALUES_AS)
 const NEEDS_BASE_ITEM: ReadonlySet<ShowValuesAs> = new Set(BASE_SHOW_VALUES_AS.filter((showAs) => showAs !== "runningTotalIn"));
 
 /** The base item a data field names: `(previous)`, `(next)`, or the field's item at that place; undefined when a
- *  pivot here cannot name it (blank, missing, spelled as one of the relative names, or matched by another item too). */
+ *  pivot here cannot name it (blank, missing, spelled as one of the relative names, or matched by another item too,
+ *  or among shared items the reading cut short, where that cannot be told). */
 function baseItemOf(data: XlsxDataFieldShown, lookup: XlsxPartLookup): PivotItem | undefined {
   const relative = RELATIVE_ITEMS.find(([, written]) => written === data.baseItem);
   if (relative !== undefined) return relative[0];
   const item = lookup.itemAt(data.baseField, data.baseItem);
   if (item === undefined || item === "" || isRelative(item)) return undefined;
-  return isAmbiguous(item, lookup.sharedItems(data.baseField)) ? undefined : item;
+  const shared = lookup.sharedItems(data.baseField);
+  return shared.length >= MAX_PIVOT_ITEMS || isAmbiguous(item, shared) ? undefined : item;
 }
 
 /** The value field keys (`showAs`, `baseField`, `baseItem`) a data field's Show Values As writes; null when a pivot

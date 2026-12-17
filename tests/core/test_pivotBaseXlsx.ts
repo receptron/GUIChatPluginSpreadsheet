@@ -114,6 +114,8 @@ describe("shownAsKeys", () => {
       [0, 1, 2].map((place) => shownAsKeys(data("difference", 4, place), { ...IMPORT, axisFields: [4] })?.["baseItem"] ?? null),
       [null, null, 2025],
     );
+    const capped: XlsxPartLookup = { ...IMPORT, sharedItems: () => Array.from({ length: MAX_PIVOT_ITEMS }, (_, at) => at) };
+    assert.equal(shownAsKeys(data("difference", 1, 0), capped), null);
   });
 
   it("gives none for an item literally named (previous) or (next), which a pivot here reads as the relative item", () => {
