@@ -1,17 +1,22 @@
 # ChangeLog
 
-## Unreleased
+## @gui-chat-plugin/spreadsheet@6.1.0
 
 ### Added
 
+- **More cell styles**: a cell's `s` takes `font` (face), `size`, `underline` (`single` or `double`), `strike`, `indent` and `rotate`, and `align` takes `justify`. Each is read from an opened .xlsx, kept in the Excel download and drawn on the card (#1729). See [Cell styles](workbook-features.md#cell-styles).
+- **Rich text in a cell**: `runs` style parts of a text cell differently, as in Excel and Google Sheets, through .xlsx opening, the Excel download and the card (#1741). See [Rich text](workbook-features.md#rich-text).
 - **Pivot Running Total In, Difference From and % Difference From**: a pivot value takes `showAs` `runningTotalIn`, `differenceFrom` or `percentDifferenceFrom` with `baseField` (and `baseItem` for the differences), drawn by agentcalc 1.2.0. The field editor keeps them, and the Excel download and .xlsx opening carry them (#1490). See [Pivot tables](workbook-features.md#pivot-tables).
 
 ### Changed
 
 - **Model guidance** (`SYSTEM_PROMPT`) now names the edit ops, requests, import options and function families added while it was held unchanged: every sentence collected on #1274, merged by family (#1274).
+- **A row with a stored height keeps it on the card.** Wrapped text, a line break, a thick or double border and vertical text drew such a row taller; what does not fit is now cut, as Excel cuts it (#1785). Vertical text in such a row sits, and is cut, at the end its vertical alignment names (#1796).
+- **agentcalc 1.1.0** (pinned exactly, as before). `@gui-chat-plugin/spreadsheet/engine` gains `describeFunction`. A cell holding only spaces is text, not blank, and brackets around a whole call passed as an argument only group.
 - **agentcalc 1.2.0** (pinned exactly, as before). Formulas gain, among others, scipy.special's AIRY, FRESNEL, SICI, SHICHI, DAWSON, ERFINV, ERFCINV, ERFCX, SPHBESSELJ, SPHBESSELY, HERMITE, LAGUERRE, CHEBYSHEVT, CHEBYSHEVU, JACOBIP, GEGENBAUER and GAUSSNODES (part of #1745), IMPUTE by mean, median, most frequent value or nearest neighbours (part of #1726), and MKRON, MCOND, MNULL and MORTH (part of #1744). See agentcalc's [ChangeLog](https://github.com/receptron/agentcalc/blob/main/docs/ChangeLog.md) for the rest.
 - **agentcalc 1.3.0** (pinned exactly, as before). Formulas gain, among others, scipy.special's STRUVE (the last of #1745), QUADPROG for convex quadratic programs (part of #1727), INTEG.TEXT, NSUM, NPRODUCT, INVLAPLACE, SPECTROGRAM, CWT, DWT, IDWT, WAVEDEC, WAVEREC, RESAMPLE.POLY, DECIMATE, SURVREG, META.ANALYSIS, PARTIAL.CORREL, CORREL.CI, NGRAMS, TFIDF, POLYFEATURES, SPLINEFEATURES, KFOLD, SCALE, GRAPH.COMMUNITIES, GRAPH.CLUSTERING, GRAPH.CYCLES and GRAPH.BRIDGES. The model guidance lists STRUVE with the other special functions. See agentcalc's [ChangeLog](https://github.com/receptron/agentcalc/blob/main/docs/ChangeLog.md) for the fixes and the rest.
 - **agentcalc 1.4.0** (pinned exactly, as before). MINIMIZE and MAXIMIZE take linear constraints, A_ub·x ≤ b_ub and A_eq·x = b_eq, solved by the new method `"slsqp"` (part of #1727); as with scipy's SLSQP, a search can stop short of the minimum without an error, and agentcalc's [function list](https://github.com/receptron/agentcalc/blob/main/docs/functions.md#minimisation-on-a-lambda) names the cases. `SYSTEM_PROMPT` tells the model of the constraints. `PLS` and `CCA` answers can move in their last digits, toward scikit-learn's. A function that reads its argument as a reference, such as `ISREF` or `AGGREGATE`, calculates it once in most cases. See agentcalc's [ChangeLog](https://github.com/receptron/agentcalc/blob/main/docs/ChangeLog.md).
+- **An [API reference](https://receptron.github.io/GUIChatPluginSpreadsheet/)** documents every public export. The types `JsonSheet`, `SimulationDistributionName` and `SheetObjectField` are now exported (#1781).
 - **From agentcalc 1.2.0:** over a RESAMPLE period with no dates, or a ROLLING duration window with no points under min_periods 0, `PRODUCT` answers 1 and `COUNTBLANK` answers 0, as pandas does; both were `#N/A`.
 
 ### Fixed
@@ -20,6 +25,9 @@
 - **A chain of whole rows or columns in the .ods download.** `=Sheet2!E6=3:8:2` opened from the .ods file as `=""`: the writer had no spelling for the row left over and kept the cell as its value, and a kept value that was an error was written as empty text. Such a chain is now written as LibreOffice writes it (`[.3:.8]:2`), a formula kept as its value whose answer is an error keeps that error, and an array formula kept as its values keeps each answer in its own cell (#1808). `=(Data!A:B):Data!C`, whose stored text `Data!A:B:Data!C` reads back as a span of sheets, is written as its value in both downloads. See [Import and export](import-export.md).
 - **A range with a bracket between its ends in the Excel and .ods downloads.** `=('My Sheet'!D1):B2` was written as `'My Sheet'!D1:B2`, which reads `B2` on My Sheet; the bracket keeps it on the formula's own sheet, so the file's formula answered otherwise. Such a range, whose ends are on two sheets, is now written as its value, as `=B2:'My Sheet'!D1` already was (#1807). See [Import and export](import-export.md).
 - **Opening an .xlsx pivot table** whose cache holds a shared item with member properties or tuples inside it (`<s v="A"><x v="0"/></s>`) read each of those as another item, so every later item, and the filters and base items naming them, named the wrong item; such a pivot often opened as its saved values. A prefixed item (`<x:s>`) read as a blank, and a value holding `>` was cut short (#1806).
+- **A cell with a line break** on the card put the column letters over the wrong columns, lost its note's mark, and left an extra cell in its row when its column was hidden (#1792).
+- **Text that reads as a character code**, such as `test_x0041_`, downloads to Excel as itself; it opened as `testA` (#1801).
+- **A 3-D range of one cell in an .ods file**, `[$Data.C2:$Other.C2]`, opens as the cell `Data:Other!C2`, as LibreOffice reads it (#1784).
 
 ## @gui-chat-plugin/spreadsheet@6.0.0
 
