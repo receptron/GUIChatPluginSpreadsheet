@@ -192,6 +192,8 @@ export interface SpreadsheetArgs {
   )[];
   /** A workbook file to open. */
   xlsx?: XlsxSource;
+  /** Topics or function names whose guidance the reply gives. Alone, the call makes no workbook. */
+  help?: string[];
   /** Cells whose value the reply explains: `Summary!B4`, or `B4` on the first sheet. */
   explain?: string[];
   /** Ranges whose calculated values the reply gives as rows: `Dash!A1:C10`, or `A1:C10` on the first sheet. */

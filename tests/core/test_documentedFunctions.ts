@@ -6,10 +6,14 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { isRegisteredFunction } from "../../src/core/functionList.ts";
 import { SYSTEM_PROMPT, TOOL_DEFINITION } from "../../src/core/definition.ts";
+import { allGuidance } from "../../src/core/guidanceTopics.ts";
 import { samples } from "../../src/core/samples.ts";
 import { FUNCTION_NAME_SOURCE } from "agentcalc/internal/functionName";
 import { isSpreadsheetError } from "agentcalc/internal/spreadsheet-errors";
 import { spilledBeside } from "./formulaAnswers.ts";
+
+// The system prompt and the topics read on demand: together, all a model can be told.
+const GUIDANCE = [SYSTEM_PROMPT, ...allGuidance().map(([, text]) => text)].join(" ");
 
 // The engine upper-cases a name before looking it up, so match any case. The
 // whole text is scanned rather than just the formulas in it, so a prose word
@@ -134,12 +138,12 @@ const listedFunctions = (text: string): string[] =>
 
 /** Each name is listed in the guidance, and each example call of one answers a value over a table, not an error. */
 const assertListedAndAnswering = (names: string[]): void => {
-  const listed = new Set(listedFunctions(SYSTEM_PROMPT));
+  const listed = new Set(listedFunctions(GUIDANCE));
   assert.deepEqual(
     names.filter((name) => !listed.has(name)),
     [],
   );
-  const examples = examplesCalling(names, SYSTEM_PROMPT);
+  const examples = examplesCalling(names, GUIDANCE);
   assert.ok(examples.length > 0, "the guidance has example calls");
   examples.forEach((formula) => {
     const answer = spilledBeside(formula, EXAMPLE_TABLE).flat();
@@ -151,7 +155,7 @@ describe("documented functions match the registry", () => {
   // The `functions` field (#114) and the `names` field are where the model DEFINES a workbook's own functions and
   // names: their examples call those (a named LAMBDA such as TAX), so neither is a built-in to look up.
   it("the model guidance only calls registered functions", () => {
-    const guidance = `${SYSTEM_PROMPT}\n${JSON.stringify(TOOL_DEFINITION, (key, value: unknown) => (DEFINING_FIELDS.includes(key) ? undefined : value))}`;
+    const guidance = `${GUIDANCE}\n${JSON.stringify(TOOL_DEFINITION, (key, value: unknown) => (DEFINING_FIELDS.includes(key) ? undefined : value))}`;
     const called = [...functionsIn(guidance), ...listedFunctions(guidance)];
     assert.ok(listedFunctions(guidance).length > 0, "the guidance lists functions");
     assert.deepEqual(
@@ -161,7 +165,7 @@ describe("documented functions match the registry", () => {
   });
 
   it("the model guidance names the Google Sheets functions an agent writes from habit", () => {
-    const listed = new Set(listedFunctions(SYSTEM_PROMPT));
+    const listed = new Set(listedFunctions(GUIDANCE));
     assert.deepEqual(
       SHEETS_HABIT_FUNCTIONS.filter((name) => !listed.has(name)),
       [],
@@ -169,7 +173,7 @@ describe("documented functions match the registry", () => {
   });
 
   it("the model guidance names the pandas-style analysis functions", () => {
-    const listed = new Set(listedFunctions(SYSTEM_PROMPT));
+    const listed = new Set(listedFunctions(GUIDANCE));
     assert.deepEqual(
       ANALYSIS_FUNCTIONS.filter((name) => !listed.has(name)),
       [],
@@ -177,7 +181,7 @@ describe("documented functions match the registry", () => {
   });
 
   it("each example call of an analysis function in the model guidance spills an answer over a table, not an error", () => {
-    const examples = examplesCalling(ANALYSIS_FUNCTIONS, SYSTEM_PROMPT);
+    const examples = examplesCalling(ANALYSIS_FUNCTIONS, GUIDANCE);
     assert.ok(examples.length > 0, "the guidance has example calls");
     examples.forEach((formula) => {
       const answer = spilledBeside(formula, EXAMPLE_TABLE).flat();
@@ -218,7 +222,7 @@ describe("documented functions match the registry", () => {
   });
 
   it("each example of QUERY's expressions and of WORKDAY over HOLIDAYS answers a value over a table, not an error", () => {
-    const examples = examplesCalling(["QUERY", "WORKDAY"], SYSTEM_PROMPT);
+    const examples = examplesCalling(["QUERY", "WORKDAY"], GUIDANCE);
     assert.ok(examples.some((formula) => formula.startsWith("=QUERY(")) && examples.some((formula) => formula.startsWith("=WORKDAY(")));
     examples.forEach((formula) => {
       const answer = spilledBeside(formula, EXAMPLE_TABLE).flat();
@@ -227,12 +231,12 @@ describe("documented functions match the registry", () => {
   });
 
   it("the model guidance names the timestamp functions, and each example answers a date-time, not an error", () => {
-    const listed = new Set(listedFunctions(SYSTEM_PROMPT));
+    const listed = new Set(listedFunctions(GUIDANCE));
     assert.deepEqual(
       TIMESTAMP_FUNCTIONS.filter((name) => !listed.has(name)),
       [],
     );
-    const examples = examplesCalling(TIMESTAMP_FUNCTIONS, SYSTEM_PROMPT);
+    const examples = examplesCalling(TIMESTAMP_FUNCTIONS, GUIDANCE);
     assert.ok(examples.length > 0, "the guidance has example calls");
     examples.forEach((formula) => {
       const [answer] = spilledBeside(formula, [["time"], ["2024-03-10T12:00:00Z"]]).flat();
@@ -241,7 +245,7 @@ describe("documented functions match the registry", () => {
   });
 
   it("the model guidance shows GROUPBY with several aggregations at once, each under its function's name", () => {
-    const example = examplesCalling(ANALYSIS_FUNCTIONS, SYSTEM_PROMPT).find((formula) => formula.includes("HSTACK("));
+    const example = examplesCalling(ANALYSIS_FUNCTIONS, GUIDANCE).find((formula) => formula.includes("HSTACK("));
     assert.ok(example, "an example with a vector of functions");
     assert.deepEqual(spilledBeside(example, EXAMPLE_TABLE)[0], ["", "SUM", "AVERAGE", "COUNT"]);
   });

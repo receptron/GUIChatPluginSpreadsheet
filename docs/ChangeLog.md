@@ -1,5 +1,15 @@
 # ChangeLog
 
+## Unreleased
+
+### Added
+
+- **`help`**: a call takes topics or function names, such as `["time-series", "XLOOKUP"]`, and the reply gives their guidance. Alone it makes no workbook, and the reply has no `data`: a host that draws a card for every reply should skip one without it (#1818).
+
+### Changed
+
+- **`SYSTEM_PROMPT` is short.** It keeps what every spreadsheet needs and lists the topics; the rest, its wording unchanged, is read through `help` (#1818).
+
 ## @gui-chat-plugin/spreadsheet@6.1.0
 
 ### Added
