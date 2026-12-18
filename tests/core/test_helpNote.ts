@@ -41,7 +41,19 @@ describe("helpText", () => {
     assert.equal(helpText("SUM"), helpText(["SUM"]));
     assert.equal(helpText(["SUM", " SUM "]), helpText(["SUM"]));
     const names = ["SUM", ...TOPICS].slice(0, HELP_NAMES + 2);
-    assert.match(helpText(names), /2 more not answered/);
+    const text = helpText(names);
+    assert.match(text, /2 more not answered/);
+    names.slice(HELP_NAMES).forEach((name) => assert.ok(!text.includes(`[${name}]`)));
+  });
+
+  it("gives a name written in several cases once, so it takes one of the places", () => {
+    assert.equal(helpText(["pandas", "Pandas", "PANDAS"]), helpText(["pandas"]));
+    const cases = ["sum", "Sum", "SUm", "SUM", "sUm", "suM", "sUM", "SuM"];
+    assert.equal(helpText([...cases, "AVERAGE"]), helpText(["SUM", "AVERAGE"]));
+  });
+
+  it("cuts a long name it does not know", () => {
+    assert.ok(helpText(["x".repeat(99999)]).length < 2000);
   });
 
   it("does not read a name every object has as a topic", () => {
@@ -66,6 +78,7 @@ describe("a call with help", () => {
 
   it("leaves a call without help as it was: no sheets is an error, and the reply has no guidance", async () => {
     await assert.rejects(call({ title: "T" }), /At least one sheet is required/);
+    await assert.rejects(pluginCore.execute({}, JSON.parse('{"title":"T","help":null}')), /At least one sheet is required/);
     assert.equal((await call({ title: "T", sheets })).message, "Created spreadsheet: T");
   });
 });

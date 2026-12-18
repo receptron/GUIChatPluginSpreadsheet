@@ -275,7 +275,7 @@ const HELP_INSTRUCTIONS = "No spreadsheet was made: this is guidance for you. Us
 
 /** Whether a call asks for guidance alone, naming no workbook to make or change. */
 const isHelpOnly = (args: SpreadsheetArgs | SpreadsheetEditArgs): boolean =>
-  args.help !== undefined && !WORKBOOK_FIELDS.some((field) => Object.hasOwn(args, field));
+  args.help !== undefined && args.help !== null && !WORKBOOK_FIELDS.some((field) => Object.hasOwn(args, field));
 
 /**
  * Create a spreadsheet. With the host's `files.artifacts`, the workbook is

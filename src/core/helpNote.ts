@@ -32,7 +32,7 @@ const isName = (value: unknown): value is string => typeof value === "string" &&
 export function helpText(raw: unknown): string {
   if (raw === undefined || raw === null) return "";
   const asked: unknown[] = Array.isArray(raw) ? raw : [raw];
-  const names = [...new Set(asked.filter(isName).map((name) => name.trim()))];
+  const names = [...new Set(asked.filter(isName).map((name) => name.trim().toUpperCase()))];
   if (names.length === 0) return `help takes a list of topics or function names, e.g. ${HELP_SHAPE}. Topics: ${guidanceTopicNames()}.`;
   const answers = names.slice(0, HELP_NAMES).map(helpOn);
   const more = names.length - HELP_NAMES;

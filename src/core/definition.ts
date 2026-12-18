@@ -300,7 +300,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
       help: {
         type: "array",
         items: { type: "string" },
-        description: `Optional. Topics or function names to read the guidance on, e.g. ["time-series", "XLOOKUP"] (at most ${HELP_NAMES}): the reply gives each topic's functions with their arguments and examples, or what a function does. Alone, without sheets, xlsx or path, it makes no workbook. Topics: ${guidanceTopicNames()}.`,
+        description: `Optional. Topics or function names to read the guidance on, e.g. ["time-series", "XLOOKUP"] (at most ${HELP_NAMES}): the reply gives each topic's guidance, with examples, or what a function does and how many arguments it takes. Alone, without sheets, xlsx or path, it makes no workbook. Topics: ${guidanceTopicNames()}.`,
       },
     },
     required: ["title"],
@@ -319,8 +319,8 @@ const SYSTEM_PROMPT_SENTENCES = [
   `Standard formats: "$#,##0.00" currency, "#,##0" integer, "0.00%" percent, "0.00" decimal, "MM/DD/YYYY" date, "DD-MMM-YYYY" date, "YYYY-MM-DD" ISO date.`,
   `To report or check what a summary, a spilled table or a dashboard shows, ask for its range in "values" (e.g. ["Dash!A1:C10"]): the reply gives the calculated rows, which the saved file, holding formulas, does not.`,
   `Open a file the user gave rather than retyping it: "xlsx" for an Excel or OpenDocument workbook, a sheet's "csv", "json" or "parquet" for data.`,
-  `Excel's and Google Sheets' functions work, and so do many as pandas, numpy, scipy, statsmodels and scikit-learn compute them, the capital names below among them: call the function in a cell, so the answer follows its inputs, rather than building the method by hand or typing in a value you or the reply worked out.`,
-  `The guidance on each topic below, its functions with their arguments and examples, is read on demand: before work a topic covers, call ${TOOL_NAME} with "help" naming topics or functions, e.g. {"title": "Help", "help": ["time-series", "XLOOKUP"]}, which alone makes no workbook.`,
+  `Most of Excel's and Google Sheets' functions work, and many as pandas, numpy, scipy, statsmodels and scikit-learn compute them, the capital names below among them: call the function in a cell, so the answer follows its inputs, rather than building the method by hand or typing in a value you or the reply worked out.`,
+  `The guidance on each topic below, with arguments and examples of its main functions, is read on demand: before work a topic covers, call ${TOOL_NAME} with "help" naming topics or functions, e.g. {"title": "Help", "help": ["time-series", "XLOOKUP"]}, which alone makes no workbook.`,
   `Topics: ${guidanceTopicList()}.`,
 ];
 
