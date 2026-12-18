@@ -9,6 +9,7 @@ import { executeSpreadsheetDispatch } from "../../src/core/dispatch.js";
 import type { SpreadsheetEdit, SpreadsheetEditArgs, SpreadsheetSheet } from "../../src/core/types.js";
 import { hostContext, memoryFiles } from "./memoryFiles.js";
 import { EDIT_CHANGES_LISTED, EDITED_CELLS_LISTED } from "../../src/core/editNote.js";
+import { helpText } from "../../src/core/helpNote.js";
 import { EDITS_LIMIT } from "../../src/core/editRequests.js";
 import { EDIT_PROBLEMS_LISTED } from "../../src/core/editProblems.js";
 
@@ -49,6 +50,16 @@ describe("editing a saved workbook", () => {
     assert.deepEqual(result.data, { sheets: path });
     assert.equal(result.title, "Budget");
     assert.ok(result.message.startsWith(`Edited spreadsheet: Budget. Saved to ${path} (version ${sha256(text)}).`), result.message);
+  });
+
+  it("gives the guidance asked for after the edit's own reply", async () => {
+    const edits = [{ op: "set", cell: "Data!B2", v: 15 }];
+    const files = filesWith();
+    const plain = await pluginCore.execute(hostContext(filesWith()), editArgs(edits));
+    const result = await pluginCore.execute(hostContext(files), editArgs(edits, { help: ["SUM"] }));
+    assert.equal(result.message, `${plain.message}\n\n${helpText(["SUM"])}`);
+    assert.deepEqual(result.data, { sheets: path });
+    assert.deepEqual(stored(files)[0]?.data[1], [{ v: "A" }, { v: 15 }]);
   });
 
   it("gives the recalculated values of the cells written, and each formula cell reading them before and after", async () => {

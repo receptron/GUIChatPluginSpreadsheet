@@ -19,6 +19,7 @@ import { withHolesAsNull } from "./sheetGuards";
 import { cutText } from "./cutText";
 import { listedFew, ERROR_SAMPLES } from "./listedFew";
 import { explainCells, explainCellsNote } from "./explainCells";
+import { helpText } from "./helpNote";
 import { rangeValuesNote } from "./rangeValuesNote";
 import { precedentCells, precedentCellsNote } from "./precedentCells";
 import { askedTornadoes, type TornadoRequest } from "./askedTornado";
@@ -124,6 +125,8 @@ interface AskedCells {
   structure: SheetsRequest;
   /** Sheets whose insights to give; null for none. */
   insights: SheetsRequest;
+  /** The guidance asked for, or "" for none. */
+  help: string;
   /** A line for each part of what was asked that could not be read. */
   problems: string[];
 }
@@ -153,6 +156,7 @@ function askedOf(args: Omit<SpreadsheetArgs, "title" | "sheets">): AskedCells {
     audit: audit.request,
     structure: structure.request,
     insights: insights.request,
+    help: helpText(args.help),
     problems,
   };
 }
@@ -247,7 +251,8 @@ async function workbookNotes(sheets: SpreadsheetSheet[], asked: AskedCells): Pro
       simulations +
       profileNote(sheets, asked.profile, functions) +
       structureNote(sheets, asked.structure, functions) +
-      sheetInsightsNote(sheets, asked.insights, functions)
+      sheetInsightsNote(sheets, asked.insights, functions) +
+      (asked.help && `\n\n${asked.help}`)
     );
   } finally {
     functions.dispose();
@@ -264,12 +269,22 @@ function askedExports(raw: unknown, artifacts: FileOps | null): ExportRequest[] 
 
 const sheetNamesOf = (sheets: readonly SpreadsheetSheet[]): string[] => sheets.map((sheet) => sheet.name);
 
+const WORKBOOK_FIELDS = ["sheets", "xlsx", "path", "edits"] as const;
+
+const HELP_INSTRUCTIONS = "No spreadsheet was made: this is guidance for you. Use it to make or edit the workbook the user asked for.";
+
+/** Whether a call asks for guidance alone, naming no workbook to make or change. */
+const isHelpOnly = (args: SpreadsheetArgs | SpreadsheetEditArgs): boolean =>
+  args.help !== undefined && args.help !== null && !WORKBOOK_FIELDS.some((field) => Object.hasOwn(args, field));
+
 /**
  * Create a spreadsheet. With the host's `files.artifacts`, the workbook is
  * saved and `data.sheets` carries its path; without it, the workbook itself.
+ * A call that gives `help` and no workbook is answered with the guidance alone, without `data`.
  */
 export const executeSpreadsheet = async (context: ToolContext, args: SpreadsheetArgs): Promise<ToolResult<SpreadsheetToolData, never>> => {
   const { title } = args;
+  if (isHelpOnly(args)) return { message: helpText(args.help), instructions: HELP_INSTRUCTIONS };
   const settingsChange = givenSettingsChange(args.settings);
   const artifacts = artifactsFileOps(context);
   const exports = askedExports(args.export, artifacts);
