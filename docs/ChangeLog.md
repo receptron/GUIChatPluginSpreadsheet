@@ -1,6 +1,6 @@
 # ChangeLog
 
-## Unreleased
+## @gui-chat-plugin/spreadsheet@6.2.0
 
 ### Added
 
