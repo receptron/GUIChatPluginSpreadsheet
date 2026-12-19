@@ -65,7 +65,7 @@
     "vue": "^3.5.0"
   },
   "dependencies": {
-    "agentcalc": "1.4.0",
+    "agentcalc": "1.4.1",
     "hyparquet": "^1.35.1"
   },
   "devDependencies": {
