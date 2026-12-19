@@ -2,8 +2,8 @@
 
 ## Why
 
-agentcalc 1.4.1 is a fix release: the standard normal CDF, `SORTINO`, the `STDEV` / `VAR` family at the ends of the
-double range, and the Gaussian process fits' stopping rules. The plugin gets them by moving its pin.
+agentcalc 1.4.1 is a fix release: the standard normal CDF, `SORTINO` and `SHARPE`, and the `STDEV` / `VAR` family at
+the ends of the double range. The plugin gets them by moving its pin.
 
 ## Change
 
