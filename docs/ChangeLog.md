@@ -1,5 +1,11 @@
 # ChangeLog
 
+## Unreleased
+
+### Changed
+
+- **agentcalc 1.4.1.** It fixes accuracy in the standard normal CDF behind `NORM.S.DIST` and its relatives, in `SORTINO` and `SHARPE`, and in `STDEV` / `VAR` and their family at the ends of the double range, where some answers that were errors or zero become numbers.
+
 ## @gui-chat-plugin/spreadsheet@6.2.0
 
 ### Added
