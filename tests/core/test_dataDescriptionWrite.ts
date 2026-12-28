@@ -196,6 +196,12 @@ describe("importData: never collide, never adopt", () => {
     assert.equal(files.store.has("data/sales.csv"), false);
   });
 
+  it("treats any file at the description path as taken, not only a description", async () => {
+    const files = writableFiles({ "data/x.gcmeta.json": "{}" });
+    const { ref } = await importData(files, "artifacts/data", "x", new Uint8Array([65]), await draft({ format: "text/plain", parts: [] }));
+    assert.deepEqual([ref.path, files.store.get("data/x.gcmeta.json"), files.store.has("data/x")], ["artifacts/data/x (2)", "{}", false]);
+  });
+
   it("never adopts a leftover description on a numbered candidate either", async () => {
     const files = writableFiles();
     await importData(files, "artifacts/data", "sales.csv", BYTES, await draft());
@@ -555,6 +561,15 @@ describe("updateDescription: unknown data survives", () => {
     const extra = (await storedDescription(files, KEY))["extra"];
     assert.ok(typeof extra === "object" && extra !== null && "y" in extra && "z" in extra && "s" in extra);
     assert.deepEqual([Object.is(extra.y, -0), Object.is(extra.z, 0), extra.s], [true, true, "-0"]);
+  });
+
+  it("keeps signed zero given in a draft and in an edit", async () => {
+    const files = writableFiles();
+    const given = await draft({ extensions: { "@a/x:scale@1": { offset: -0 } } });
+    const { ref, token } = await importData(files, "artifacts/data", "sales.csv", BYTES, given);
+    await updateDescription(files, ref, token, { annotations: { "@a/x:one@1": { value: -0 } } });
+    const text = files.store.get(KEY) ?? "";
+    assert.deepEqual([text.includes('"offset":-0'), text.includes('"value":-0')], [true, true]);
   });
 
   it("keeps unknown access properties, other annotations, and stored notes", async () => {
