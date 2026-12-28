@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { confirm } from "../../src/core/dataDescription/confirm.js";
-import { applyConfirm, changeProblem, type ConfirmChange } from "../../src/core/dataDescription/confirmEdit.js";
+import { applyConfirm, changeProblem, type ConfirmChange, type FieldAnswer, type PartAnswer } from "../../src/core/dataDescription/confirmEdit.js";
 import { DataChangedError, DescriptionConflictError, DescriptionsReadOnlyError, InvalidDescriptionError } from "../../src/core/dataDescription/errors.js";
 import { isRandomUuid } from "../../src/core/dataDescription/guards.js";
 import { importData } from "../../src/core/dataDescription/importData.js";
@@ -449,6 +449,94 @@ const MALFORMED: [unknown, RegExp][] = [
   [{ parts: [{ part: PART_ID, fields: [{ column: "B1", confirm: ["unit"] }] }] }, /column letters/],
 ];
 
+const ANSWER_SEED = 1833;
+// MINSTD: the product stays below 2^53, so the arithmetic is exact.
+const LCG_MULTIPLIER = 48271;
+const LCG_MODULUS = 2147483647;
+const GENERATED_ANSWERS = 400;
+const HALF = 0.5;
+const SECOND_PART_ID = "8d0c7e1a-1b2c-4d3e-8f40-5a6b7c8d9e0f";
+const SETTINGS = ["sheet", "range", "headerRows", "exclude", "missingValues", "csv"] as const;
+const PROPERTIES = ["role", "type", "unit"] as const;
+const VALUES: Record<(typeof PROPERTIES)[number], (string | null)[]> = {
+  role: ["label", "value", "ignored"],
+  type: ["text", "number", null],
+  unit: ["JPY", "USD", null],
+};
+const MISSING: (string[] | null)[] = [["NA"], ["NA", "N/A"], null];
+
+function lcg(seed: number): () => number {
+  const state = { value: seed };
+  return () => {
+    state.value = (state.value * LCG_MULTIPLIER) % LCG_MODULUS;
+    return state.value / LCG_MODULUS;
+  };
+}
+
+const pick = <T>(random: () => number, items: readonly T[]): T => items[Math.floor(random() * items.length)] ?? items[0];
+const someOf = <T>(random: () => number, items: readonly T[]): T[] => items.filter(() => random() < HALF);
+
+/** A stored reading with something already confirmed at both levels, and missing-value texts, in two parts. */
+function twoPartDescription(base: DataDescription): DataDescription {
+  const part = base.parts?.[0];
+  assert.ok(part !== undefined);
+  const table = {
+    ...tableOf(base),
+    missingValues: ["NA"],
+    confirmed: ["csv"],
+    fields: [
+      { column: "A", role: "label", confirmed: ["role"] },
+      { column: "B", role: "value", unit: "JPY", type: "number", confirmed: ["type"] },
+    ],
+  };
+  const reading = { ...part, extensions: { "table@1": table } };
+  return { ...base, parts: [reading, { ...structuredClone(reading), id: SECOND_PART_ID }] };
+}
+
+function randomFieldAnswer(random: () => number, column: string): FieldAnswer {
+  const set = Object.fromEntries(someOf(random, PROPERTIES).map((key) => [key, pick(random, VALUES[key])]));
+  return { column: random() < HALF ? column : column.toLowerCase(), set, confirm: someOf(random, PROPERTIES) };
+}
+
+function randomPartAnswer(random: () => number, part: string): PartAnswer {
+  const missing = random() < HALF ? { set: { missingValues: pick(random, MISSING) } } : {};
+  return { part, settings: someOf(random, SETTINGS), ...missing, fields: someOf(random, ["A", "B"]).map((column) => randomFieldAnswer(random, column)) };
+}
+
+const merged = (stored: unknown, added: string[]): string[] => {
+  const list = Array.isArray(stored) ? stored.map(String) : [];
+  added.forEach((name) => (list.includes(name) ? undefined : list.push(name)));
+  return list;
+};
+
+/** What a field should become, worked out without the code under test. */
+function expectedField(field: Field, answer: FieldAnswer | undefined): { field: Field; changed: boolean } {
+  if (answer === undefined) return { field, changed: false };
+  const next: Field = { ...field };
+  const setKeys = PROPERTIES.filter((key) => answer.set?.[key] !== undefined);
+  setKeys.forEach((key) => (answer.set?.[key] === null ? delete next[key] : (next[key] = answer.set?.[key])));
+  next["confirmed"] = merged(field["confirmed"], [...setKeys, ...(answer.confirm ?? [])]);
+  return { field: next, changed: setKeys.some((key) => (field[key] ?? null) !== answer.set?.[key]) };
+}
+
+function expectedTable(table: Record<string, unknown> & { fields: Field[] }, answer: PartAnswer | undefined): { table: unknown; changed: boolean } {
+  if (answer === undefined) return { table, changed: false };
+  const fields = table.fields.map((field) =>
+    expectedField(
+      field,
+      answer.fields?.find((item) => item.column.toUpperCase() === field["column"]),
+    ),
+  );
+  const next: Record<string, unknown> = { ...table, fields: fields.map((item) => item.field) };
+  const missing = answer.set?.missingValues;
+  if (missing === null) delete next["missingValues"];
+  if (missing !== undefined && missing !== null) next["missingValues"] = missing;
+  const answered = [...(missing === undefined ? [] : ["missingValues"]), ...(answer.settings ?? [])];
+  if (answered.length > 0) next["confirmed"] = merged(table["confirmed"], answered);
+  const missingChanged = missing !== undefined && JSON.stringify(table["missingValues"] ?? null) !== JSON.stringify(missing);
+  return { table: next, changed: missingChanged || fields.some((item) => item.changed) };
+}
+
 describe("applyConfirm and changeProblem (pure)", () => {
   it("draws a new interpretation only when a value changes", async () => {
     const { files, ref } = await imported();
@@ -471,6 +559,35 @@ describe("applyConfirm and changeProblem (pure)", () => {
     const copy = structuredClone(description);
     applyConfirm(description, correctUnit, () => "8d0c7e1a-1b2c-4d3e-8f40-5a6b7c8d9e0f");
     assert.deepEqual(description, copy);
+  });
+
+  it("over generated answers, records exactly what was answered, keeps the rest, and changes the interpretation exactly when a value changes", async () => {
+    const { files, ref } = await imported();
+    const description = twoPartDescription(await stored(files, ref));
+    const random = lcg(ANSWER_SEED);
+    const outcomes = Array.from({ length: GENERATED_ANSWERS }, () => {
+      const parts = someOf(random, [PART_ID, SECOND_PART_ID]).map((part) => randomPartAnswer(random, part));
+      const change: ConfirmChange = { parts };
+      if (changeProblem(change) !== null) return "refused";
+      const result = applyConfirm(description, change, () => "new-reading");
+      assert.ok("edited" in result, JSON.stringify(change));
+      const expected = (description.parts ?? []).map((part) =>
+        expectedTable(
+          tableOf({ ...description, parts: [part] }),
+          parts.find((item) => item.part === part.id),
+        ),
+      );
+      const changed = expected.some((item) => item.changed);
+      assert.deepEqual(
+        (result.edited.parts ?? []).map((part) => part.extensions["table@1"]),
+        expected.map((item) => item.table),
+        JSON.stringify(change),
+      );
+      assert.equal(result.edited.interpretation, changed ? "new-reading" : description.interpretation, JSON.stringify(change));
+      assert.equal(result.readingChanged, changed);
+      return changed ? "changed" : "kept";
+    });
+    assert.deepEqual([...new Set(outcomes)].sort(), ["changed", "kept", "refused"]);
   });
 
   it("names what is wrong with a malformed answer", () => {
