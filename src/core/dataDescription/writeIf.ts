@@ -8,8 +8,9 @@ export type WriteExpectation = { sha256: string } | "absent";
 export type WriteIf = (rel: string, content: string | Uint8Array, expect: WriteExpectation) => Promise<{ sha256: string }>;
 
 /** `FileOps` with the optional `writeIf` the protocol is to gain. The host makes it atomic and throws `WriteConflictError`.
- *  §2: keys the host normalises to one file are one key, or rejected; that includes any alias of a `.gcmeta.json` name
- *  (trailing dots, Unicode normalisation), which the helpers cannot see. They only reserve the suffix in either case. */
+ *  §2: keys the host normalises to one file are one key, or rejected. Canonical paths stay paired with their
+ *  descriptions under NFKC, case mapping and dropped trailing dots or white space; a host normalising beyond that must
+ *  reject an alias crossing into a `.gcmeta.json` name. */
 export type DescriptionFiles = FileOps & { writeIf?: WriteIf };
 
 export function requireWriteIf(files: DescriptionFiles): WriteIf {

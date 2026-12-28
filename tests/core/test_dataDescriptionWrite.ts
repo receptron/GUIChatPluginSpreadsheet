@@ -581,6 +581,12 @@ function completeDraftFields(): Partial<ImportDraft> {
   return { format: "text/csv", title: "t", summary: "s", requires: ["table@1"], parts, inputs, notes, ...datasetWide };
 }
 
+// Maps whose keys follow an id grammar (`@ns/name:ext@1`): an arbitrary key there is invalid by construction.
+const KEYED_MAPS = new Set(["extensions", "annotations"]);
+
+/** Object nodes an unknown property may be added to: every object except the keyed maps. */
+const openObjectPaths = (node: unknown): (string | number)[][] => objectPaths(node).filter((path) => !KEYED_MAPS.has(String(path.at(-1))));
+
 /** Paths to every object node of a JSON tree, the root included. */
 function objectPaths(node: unknown, path: (string | number)[] = []): (string | number)[][] {
   if (Array.isArray(node)) return node.flatMap((item, index) => objectPaths(item, [...path, index]));
@@ -613,12 +619,11 @@ describe("updateDescription: unknown data survives", () => {
     const newNote: Note & { future: number } = { text: "new", source: "user", at: "2026-12-28T00:00:00Z", part: PART_ID, future: 1 };
     const edit: DescriptionEdit = { title: "T", summary: "S", access: { modelMayReadValues: false }, annotations: { "@a/x:new@1": 2 }, addNotes: [newNote] };
     const outcomes = await Promise.all(
-      objectPaths(base).flatMap((path) =>
+      openObjectPaths(base).flatMap((path) =>
         unknowns.map(async ([key, value]) => {
           const tree = withUnknown(base, path, key, value);
           const text = JSON.stringify(tree);
           const caseFiles = writableFiles({ [KEY]: text, "data/sales.csv": SALES_CSV });
-          if (descriptionProblem(JSON.parse(text)) !== null) return "invalid";
           await updateDescription(caseFiles, ref, await sha256Hex(new TextEncoder().encode(text)), edit);
           assert.ok(isJsonObject(tree) && isJsonObject(tree["access"]) && isJsonObject(tree["annotations"]) && Array.isArray(tree["notes"]));
           const expected = {
@@ -634,7 +639,7 @@ describe("updateDescription: unknown data survives", () => {
         }),
       ),
     );
-    assert.ok(outcomes.filter((outcome) => outcome === "kept").length > outcomes.length / 2, JSON.stringify(outcomes));
+    assert.ok(outcomes.length > 0 && outcomes.every((outcome) => outcome === "kept"));
   });
 
   it("keeps an unknown property added at any object of a draft through import", async () => {
@@ -647,12 +652,11 @@ describe("updateDescription: unknown data survives", () => {
       ["future", { n: [1, { k: null }], s: "x" }],
     ];
     const outcomes = await Promise.all(
-      objectPaths(base).flatMap((path) =>
+      openObjectPaths(base).flatMap((path) =>
         unknowns.map(async ([key, value]) => {
           const tree = withUnknown(base, path, key, value);
           const files = writableFiles();
-          const imported = await importData(files, "artifacts/data", "sales.csv", BYTES, JSON.parse(JSON.stringify(tree))).catch(() => null);
-          if (imported === null) return "invalid";
+          await importData(files, "artifacts/data", "sales.csv", BYTES, JSON.parse(JSON.stringify(tree)));
           const stored: Json = JSON.parse(files.store.get(KEY) ?? "");
           assert.ok(isJsonObject(stored));
           const kept = Object.fromEntries(Object.entries(stored).filter(([name]) => !generated.has(name)));
@@ -661,7 +665,7 @@ describe("updateDescription: unknown data survives", () => {
         }),
       ),
     );
-    assert.ok(outcomes.filter((outcome) => outcome === "kept").length > outcomes.length / 2, JSON.stringify(outcomes));
+    assert.ok(outcomes.length > 0 && outcomes.every((outcome) => outcome === "kept"));
   });
 
   it("keeps unknown properties, and removes a field set to null", async () => {
