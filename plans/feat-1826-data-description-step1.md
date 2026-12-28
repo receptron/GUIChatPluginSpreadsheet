@@ -21,7 +21,9 @@ The spreadsheet trial of receptron/gui-chat-protocol#57, Revision 25. This step 
   - One observation per key in each call, shared with the direct inputs.
   - A description that is gone, or carries another id, throws `DataMovedError`.
   - A description that is malformed gives `state: "invalid"`.
-  - Each file is classified as matches, changed, missing or oversized. An oversized file is one over `VERIFY_MAX_BYTES`; it is never read.
+  - Each file is classified as matches, changed, missing or oversized. An oversized file is one over `VERIFY_MAX_BYTES`; it is never read. A file whose `exists`, `stat` or `readBytes` fails is unverified, never missing.
+  - An oversized description is `unverified`, its path in `unverifiedLocal`, with no token. An unreadable one is `invalid`.
+  - A description whose member names the primary file itself is `invalid`.
   - Direct inputs are checked one level only. An input goes in `changedInputs` only when every one of its files was present and read. Otherwise it goes in `unverifiedInputs`.
   - The worst state wins.
 - The token is the SHA-256 of the description bytes as read. `writeIf` will compare against this in step 2.
@@ -30,6 +32,8 @@ The spreadsheet trial of receptron/gui-chat-protocol#57, Revision 25. This step 
 
 - **Where the module lives.** It goes in the plugin, not in gui-chat-protocol. Adding it to the protocol would publish an API the trial has not yet proved. It moves there after the second plugin's trial.
 - **Hashing.** `sha256Hex(bytes)` is taken out of `contentVersion`, so both use one digest helper.
+- **Host precondition.** `readBytes` must not hand out one buffer for concurrent reads, as `fs.readFile` never does. The bytes are copied before hashing, so later changes to the host's buffer do not matter. A serialising wrapper was tried in review and removed: it broke prototype-based hosts and could not cover concurrent calls.
+- **Media types.** `format` must be `type/subtype`; parameters are not parsed, because formats compare without them.
 - **Deferred to the step that wires CSV and xlsx in.** Checking `sheet` against matching workbook bytes needs the workbook reader. Step 1 checks only that `sheet` is present.
 
 ## Tests
