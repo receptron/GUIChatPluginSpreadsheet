@@ -25,7 +25,8 @@ const textEntry = (key: "title" | "summary", stored: unknown, edit: DescriptionE
 
 function annotationsEntry(stored: Record<string, unknown> | undefined, edit: Record<string, unknown> | undefined): Entry[] {
   if (edit === undefined) return stored === undefined ? [] : [["annotations", stored]];
-  const merged = Object.entries({ ...stored, ...edit }).filter(([, value]) => value !== null);
+  const removed = new Set(Object.keys(edit).filter((id) => edit[id] === null));
+  const merged = Object.entries({ ...stored, ...edit }).filter(([id]) => !removed.has(id));
   return merged.length === 0 ? [] : [["annotations", Object.fromEntries(merged)]];
 }
 

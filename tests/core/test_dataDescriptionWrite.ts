@@ -322,3 +322,106 @@ describe("review round 1 on the write path", () => {
     assert.equal((await readVerified(files, ref)).description?.title, ["A", "B"][winner]);
   });
 });
+
+describe("review round 2 on the write path", () => {
+  const KEY = "data/sales.csv.gcmeta.json";
+  const recording = (files: ReturnType<typeof writableFiles>, writes: string[]): DescriptionFiles => ({
+    ...files,
+    writeIf: async (rel, content, expect) => (writes.push(rel), files.writeIf(rel, content, expect)),
+  });
+
+  it("removes only the annotations the edit sets to null, keeping a stored null", async () => {
+    const files = writableFiles();
+    const { ref, token } = await importData(
+      files,
+      "artifacts/data",
+      "sales.csv",
+      BYTES,
+      await draft({ annotations: { "@a/x:one@1": null, "@a/x:gone@1": 1 } }),
+    );
+    await updateDescription(files, ref, token, { annotations: { "@b/y:two@1": 2, "@a/x:gone@1": null } });
+    assert.deepEqual((await storedDescription(files, KEY))["annotations"], { "@a/x:one@1": null, "@b/y:two@1": 2 });
+  });
+
+  it("writes one description per import, with one conditional create and no placeholder", async () => {
+    const files = writableFiles();
+    const writes: string[] = [];
+    await importData(recording(files, writes), "artifacts/data", "sales.csv", BYTES, await draft());
+    assert.deepEqual(writes, ["data/sales.csv", KEY]);
+  });
+
+  it("never writes a description beside a primary it lost", async () => {
+    const files = writableFiles();
+    const writes: string[] = [];
+    const racing: DescriptionFiles = {
+      ...files,
+      writeIf: async (rel, content, expect) => {
+        writes.push(rel);
+        if (rel === "data/sales.csv") files.store.set(rel, "theirs");
+        return files.writeIf(rel, content, expect);
+      },
+    };
+    await importData(racing, "artifacts/data", "sales.csv", BYTES, await draft());
+    assert.equal(files.store.has(KEY), false);
+    assert.equal(writes.includes(KEY), false);
+  });
+
+  it("leaves a competing description untouched and wraps any description failure in IncompleteImport", async () => {
+    const files = writableFiles();
+    const theirs = '{"theirs":true}';
+    const competing: DescriptionFiles = {
+      ...files,
+      writeIf: async (rel, content, expect) => {
+        if (rel === KEY) files.store.set(rel, theirs);
+        return files.writeIf(rel, content, expect);
+      },
+    };
+    await assert.rejects(importData(competing, "artifacts/data", "sales.csv", BYTES, await draft()), IncompleteImportError);
+    assert.equal(files.store.get(KEY), theirs);
+    const failing: DescriptionFiles = {
+      ...writableFiles(),
+      writeIf: async (rel) => (rel.endsWith(".gcmeta.json") ? Promise.reject(new Error("EIO")) : { sha256: "0".repeat(64) }),
+    };
+    await assert.rejects(importData(failing, "artifacts/data", "sales.csv", BYTES, await draft()), (error: unknown) => {
+      assert.ok(error instanceof IncompleteImportError && error.cause instanceof Error && error.cause.message === "EIO");
+      return true;
+    });
+  });
+
+  it("keeps parts, inputs, requires and part metadata through import and edit", async () => {
+    const files = writableFiles();
+    const { parts } = await csvDescription(SALES_ID, SALES_CSV);
+    const richParts = (parts ?? []).map((part) => ({ ...part, requires: ["table@1"], annotations: { "@a/x:p@1": { n: 1 } }, extra: [1] }));
+    const inputs = [
+      {
+        ref: { id: "3e9c5e1b-af4d-4088-823b-5d6e7f8091a2", path: "artifacts/data/up.csv" },
+        describes: { sha256: "b".repeat(64), bytes: 2 },
+        interpretation: "r",
+      },
+    ];
+    const { ref, token } = await importData(files, "artifacts/data", "sales.csv", BYTES, await draft({ parts: richParts, inputs, requires: ["table@1"] }));
+    const before = await storedDescription(files, KEY);
+    assert.deepEqual([before["parts"], before["inputs"], before["requires"]], [richParts, inputs, ["table@1"]]);
+    await updateDescription(files, ref, token, { title: "T" });
+    const after = await storedDescription(files, KEY);
+    assert.deepEqual({ ...after, title: undefined }, { ...before, title: undefined });
+  });
+
+  it("writes the primary's bytes as given, binary included", async () => {
+    const files = writableFiles();
+    const binary = Uint8Array.of(0xff, 0x00, 0x80);
+    const written: Uint8Array[] = [];
+    const capturing: DescriptionFiles = {
+      ...files,
+      writeIf: async (rel, content, expect) => {
+        if (typeof content !== "string") written.push(content);
+        return files.writeIf(rel, content, expect);
+      },
+    };
+    await importData(capturing, "artifacts/data", "blob.bin", binary, await draft({ format: "application/octet-stream", parts: [] }));
+    assert.deepEqual(
+      written.map((bytes) => [...bytes]),
+      [[0xff, 0x00, 0x80]],
+    );
+  });
+});
