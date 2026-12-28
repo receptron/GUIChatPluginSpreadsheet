@@ -1,13 +1,14 @@
 // What `confirm` may change (Revision 25, §5): the user's answers about the existing `table@1` reading. A field's
-// role, type or unit is set or confirmed as it is; a part's settings are only confirmed as they are. Pure.
+// role, type or unit and a part's missing-value texts are set or confirmed as they are; the settings that decide
+// which cells are read are only confirmed, since changing them is `accept`. Pure.
 
 import { checkList, firstProblem, isRecord, isText, optional, type Problem } from "./checks.js";
 import { descriptionProblem, isDataDescription, sameUuid } from "./guards.js";
-import { TABLE1_ID } from "./table1.js";
+import { COLUMN_LETTERS, TABLE1_ID } from "./table1.js";
 import type { DataDescription, DataPart } from "./types.js";
 
-export const PART_SETTINGS = ["sheet", "range", "headerRows", "exclude", "missingValues", "csv"] as const;
-export const FIELD_PROPERTIES = ["role", "type", "unit"] as const;
+const PART_SETTINGS = ["sheet", "range", "headerRows", "exclude", "missingValues", "csv"] as const;
+const FIELD_PROPERTIES = ["role", "type", "unit"] as const;
 export type PartSetting = (typeof PART_SETTINGS)[number];
 export type FieldProperty = (typeof FIELD_PROPERTIES)[number];
 
@@ -22,8 +23,10 @@ export interface FieldAnswer {
 
 export interface PartAnswer {
   part: string;
-  /** Settings confirmed as they are. Changing one changes which cells are read: that is `accept`. */
+  /** Settings confirmed as they are. Changing `sheet`, `range`, `headerRows`, `csv` or `exclude` is `accept`. */
   settings?: PartSetting[];
+  /** New missing-value texts; `null` removes them. Recorded as confirmed. */
+  set?: { missingValues?: string[] | null };
   fields?: FieldAnswer[];
 }
 
@@ -34,7 +37,6 @@ export interface ConfirmChange {
 const KNOWN_EXTENSIONS = new Set([TABLE1_ID]);
 const SETTING_NAMES = new Set<string>(PART_SETTINGS);
 const PROPERTY_NAMES = new Set<string>(FIELD_PROPERTIES);
-const COLUMN_LETTERS = /^[A-Z]+$/i;
 
 const checkNames = (value: unknown, at: string, names: Set<string>): Problem =>
   checkList(value, at, (item, itemAt) => (typeof item === "string" && names.has(item) ? null : `${itemAt} is not one of ${[...names].join(", ")}`));
@@ -74,11 +76,21 @@ function checkRepeat(list: unknown, key: string, fold: (text: string) => string,
   return twice === undefined ? null : `${at} answers ${key} ${twice} twice`;
 }
 
+function checkPartSet(value: unknown, at: string): Problem {
+  if (!isRecord(value)) return `${at} must be an object`;
+  const unknown = Object.keys(value).find((key) => key !== "missingValues");
+  if (unknown !== undefined) return `${at}.${unknown} cannot be set by confirm`;
+  const texts = value["missingValues"];
+  if (texts === undefined || texts === null) return null;
+  return checkList(texts, `${at}.missingValues`, (item, itemAt) => (typeof item === "string" ? null : `${itemAt} must be a string`));
+}
+
 function checkPartAnswer(value: unknown, at: string): Problem {
   if (!isRecord(value)) return `${at} must be an object`;
   if (typeof value["part"] !== "string") return `${at}.part must be a part id`;
-  if (listLength(value["settings"]) + listLength(value["fields"]) === 0) return `${at} answers nothing`;
+  if (listLength(value["settings"]) + listLength(value["fields"]) + defined(value["set"]).length === 0) return `${at} answers nothing`;
   return firstProblem(
+    () => optional(value["set"], () => checkPartSet(value["set"], `${at}.set`)),
     () => optional(value["settings"], () => checkNames(value["settings"], `${at}.settings`, SETTING_NAMES)),
     () => optional(value["fields"], () => checkList(value["fields"], `${at}.fields`, checkFieldAnswer)),
     () => checkRepeat(value["fields"], "column", (text) => text.toUpperCase(), `${at}.fields`),
@@ -125,6 +137,18 @@ function answerFields(fields: Record<string, unknown>[], answers: FieldAnswer[])
   return { fields: answered.map((field) => field.value), changed: answered.some((field) => field.changed) };
 }
 
+const sameValue = (stored: unknown, given: unknown): boolean => JSON.stringify(stored ?? null) === JSON.stringify(given);
+
+/** The part's settings with its answer applied: missing-value texts set or removed, the answered names confirmed. */
+function answerSettings(table: Record<string, unknown>, answer: PartAnswer): Answered {
+  const missing = answer.set?.missingValues;
+  const answered = [...(missing === undefined ? [] : ["missingValues"]), ...(answer.settings ?? [])];
+  const kept = Object.entries(table).filter(([key]) => !(key === "missingValues" && missing === null));
+  const replaced = missing === undefined || missing === null ? {} : { missingValues: missing };
+  const confirmed = answered.length === 0 ? {} : { confirmed: union(table["confirmed"], answered) };
+  return { value: { ...Object.fromEntries(kept), ...replaced, ...confirmed }, changed: missing !== undefined && !sameValue(table["missingValues"], missing) };
+}
+
 const isRecordList = (value: unknown): value is Record<string, unknown>[] => Array.isArray(value) && value.every(isRecord);
 
 function answerPart(part: DataPart, answer: PartAnswer): { part: DataPart; changed: boolean } | string {
@@ -134,10 +158,9 @@ function answerPart(part: DataPart, answer: PartAnswer): { part: DataPart; chang
   if (!isRecord(table) || !isRecordList(table["fields"])) return `part ${part.id} has no ${TABLE1_ID} reading`;
   const fields = answerFields(table["fields"], answer.fields ?? []);
   if (typeof fields === "string") return `part ${part.id}: ${fields}`;
-  const settings = answer.settings ?? [];
-  const confirmed = settings.length === 0 ? {} : { confirmed: union(table["confirmed"], settings) };
-  const next = { ...table, ...confirmed, fields: fields.fields };
-  return { part: { ...part, extensions: { ...part.extensions, [TABLE1_ID]: next } }, changed: fields.changed };
+  const settings = answerSettings(table, answer);
+  const next = { ...settings.value, fields: fields.fields };
+  return { part: { ...part, extensions: { ...part.extensions, [TABLE1_ID]: next } }, changed: fields.changed || settings.changed };
 }
 
 type PartsResult = { parts: DataPart[]; changed: boolean } | string;

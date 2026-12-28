@@ -5,7 +5,7 @@
 ## Files
 
 - `confirmEdit.ts` (pure):
-  - `ConfirmChange` = `{ parts: PartAnswer[] }`. A `PartAnswer` names a part id and carries `settings`, the settings confirmed as they are, and `fields`, the answers about fields.
+  - `ConfirmChange` = `{ parts: PartAnswer[] }`. A `PartAnswer` names a part id and carries `settings`, the settings confirmed as they are, `set.missingValues` (new missing-value texts; `null` removes them), and `fields`, the answers about fields.
   - A `FieldAnswer` names a column and carries `set` (new `role`, `type` or `unit`; `null` removes `type` or `unit`) and `confirm` (properties confirmed as they are).
   - `changeProblem(change)` says what is wrong with a malformed answer.
   - `applyConfirm(description, change, newInterpretation)` returns the answered description and whether the reading changed. `newInterpretation` is injected, so the rule is testable without randomness.
@@ -24,8 +24,8 @@
 
 ## Decisions
 
-- **Only `role`, `type` and `unit` can be set.** §5 names unit and role corrections, and type is read the same way. Field `header` and `description` text stay as they are, because they sit inside the extension and are not answers about the reading.
-- **Part settings are only confirmed.** These are `sheet`, `range`, `headerRows`, `exclude`, `missingValues` and `csv`. Changing `sheet`, `range`, `headerRows` or `csv` changes which cells are read, and §5 gives that to `accept` (2c). `exclude` and `missingValues` go to `accept` as well for now: changing them changes which values count, and `accept` is where a rebuilt reading is checked against the bytes.
+- **A field's `role`, `type` and `unit`, and a part's `missingValues`, can be set.** §5 names unit and role corrections. Type, and the texts that mean "no value", are read off the same cells, so they are answers about the reading too. §5 does not list `missingValues` among what only `accept` changes. Field `header` and `description` text stay as they are, because they sit inside the extension and are not answers about the reading.
+- **The other part settings are only confirmed.** These are `sheet`, `range`, `headerRows`, `csv` and `exclude`. Changing `sheet`, `range`, `headerRows` or `csv` changes which cells are read, and §5 gives that to `accept` (2c). `exclude` goes to `accept` too: its ranges choose which cells take part, and `accept` is where a reading is checked against the bytes.
 - **Every answered property is added to `confirmed`**, whether it was set or confirmed as it is. Each name is added once, in the order given, after the ones already there.
 - **`interpretation` is new only when a value changes.** Setting a value equal to the stored one is a confirmation. That way confirming as it is leaves derived data fresh (trial invariant 3).
 - **Checks in order: valid description, token, `fresh`.** A late answer is a conflict even on data that has since changed, because the question it answers is gone either way. Every state other than `fresh` is `DataChanged`, `unverified` included.

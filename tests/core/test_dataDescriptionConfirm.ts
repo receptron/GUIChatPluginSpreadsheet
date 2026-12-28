@@ -1,6 +1,6 @@
 // `confirm` (Revision 25, §5): the user's answers about the existing reading, on a fresh dataset and the
-// description the question was asked with. Trial invariants 1 (no lost decision), 3 (confirmed means confirmed
-// about these cells) and 4 (one writer wins).
+// description the question was asked with. Trial invariants 1 (no lost decisions), 2 (never wrongly fresh),
+// 3 (confirmed means confirmed about these cells; corrections keep provenance) and 4 (unknown meaning blocks).
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -91,10 +91,57 @@ describe("confirm: answers about the reading, on fresh data and the description 
     assert.deepEqual(tableOf(await stored(files, ref)).fields[1], { column: "B", role: "value", confirmed: ["unit", "type"] });
   });
 
+  it("a correction on a fresh derived dataset keeps its inputs, so it still goes stale when its source changes", async () => {
+    const { files, ref, report } = await salesAndReport();
+    const before = await stored(files, report);
+    const { token } = await readVerified(files, report);
+    await confirm(files, report, token ?? "", correctUnit);
+    assert.deepEqual((await stored(files, report)).inputs, before.inputs);
+    await confirm(files, ref, (await readVerified(files, ref)).token ?? "", correctUnit);
+    assert.equal((await readVerified(files, report)).result.state, "stale");
+  });
+
+  it("a correction to one of several parts gives a new interpretation and leaves the other parts as they were", async () => {
+    const { files, ref, report } = await salesAndReport();
+    const description = await stored(files, ref);
+    const first = description.parts?.[0];
+    assert.ok(first !== undefined);
+    const second = { ...structuredClone(first), id: "8d0c7e1a-1b2c-4d3e-8f40-5a6b7c8d9e0f" };
+    files.store.set(KEY, JSON.stringify({ ...description, parts: [first, second] }));
+    const { token } = await readVerified(files, ref);
+    const result = await confirm(files, ref, token ?? "", correctUnit);
+    const after = await stored(files, ref);
+    assert.equal(result.readingChanged, true);
+    assert.notEqual(after.interpretation, description.interpretation);
+    assert.deepEqual(after.parts?.[1], second);
+    assert.equal(tableOf(after).fields[1]?.["unit"], "USD");
+    assert.equal((await readVerified(files, report)).result.state, "stale");
+  });
+
+  it("sets, keeps or removes the missing-value texts, and records them as confirmed", async () => {
+    const base = (await draft()).parts?.[0];
+    assert.ok(base !== undefined);
+    const reading = base.extensions["table@1"];
+    assert.ok(typeof reading === "object" && reading !== null);
+    const part = { ...base, extensions: { "table@1": { ...reading, missingValues: ["NA"] } } };
+    const { files, token, ref } = await imported({ parts: [part] });
+    const set = await confirm(files, ref, token, answer({ part: PART_ID, set: { missingValues: ["NA", "N/A"] } }));
+    assert.equal(set.readingChanged, true);
+    assert.deepEqual(tableOf(await stored(files, ref))["missingValues"], ["NA", "N/A"]);
+    const same = await confirm(files, ref, set.token, answer({ part: PART_ID, set: { missingValues: ["NA", "N/A"] } }));
+    assert.equal(same.readingChanged, false);
+    const removed = await confirm(files, ref, same.token, answer({ part: PART_ID, set: { missingValues: null } }));
+    assert.equal(removed.readingChanged, true);
+    const table = tableOf(await stored(files, ref));
+    assert.equal("missingValues" in table, false);
+    assert.deepEqual(table["confirmed"], ["missingValues"]);
+  });
+
   it("adds to what was confirmed before, once each", async () => {
     const { files, token, ref } = await imported();
     const first = await confirm(files, ref, token, answer({ part: PART_ID, settings: ["range"], fields: [{ column: "B", confirm: ["unit"] }] }));
-    await confirm(files, ref, first.token, answer({ part: PART_ID, settings: ["range", "csv"], fields: [{ column: "B", confirm: ["unit", "role"] }] }));
+    const second = await confirm(files, ref, first.token, answer({ part: PART_ID, settings: ["csv"], fields: [{ column: "B", confirm: ["role"] }] }));
+    await confirm(files, ref, second.token, answer({ part: PART_ID, settings: ["range"], fields: [{ column: "B", confirm: ["unit"] }] }));
     const table = tableOf(await stored(files, ref));
     assert.deepEqual(table["confirmed"], ["range", "csv"]);
     assert.deepEqual(table.fields[1]?.["confirmed"], ["unit", "role"]);
@@ -170,34 +217,40 @@ describe("confirm: refusals write nothing", () => {
     assert.equal(files.store.get(KEY), `${before ?? ""} `);
   });
 
-  it("data that is not fresh is refused with what readVerified saw: changed, missing, or a changed input", async () => {
-    const changed = await imported();
-    changed.files.store.set("data/sales.csv", `${SALES_CSV}Mar,1\n`);
-    await refusesUnchanged(
-      changed.files,
-      () => confirm(changed.files, changed.ref, changed.token, confirmUnit),
-      (error: unknown) => {
-        assert.ok(error instanceof DataChangedError);
-        assert.equal(error.result.state, "stale");
-        return true;
-      },
-    );
-    const missing = await imported();
-    missing.files.store.delete("data/sales.csv");
-    await refusesUnchanged(missing.files, () => confirm(missing.files, missing.ref, missing.token, confirmUnit), DataChangedError);
-    const derived = await salesAndReport();
-    const salesNow = await readVerified(derived.files, derived.ref);
-    await confirm(derived.files, derived.ref, salesNow.token ?? "", correctUnit);
-    const report = await readVerified(derived.files, derived.report);
-    await refusesUnchanged(
-      derived.files,
-      () => confirm(derived.files, derived.report, report.token ?? "", confirmUnit),
-      (error: unknown) => {
-        assert.ok(error instanceof DataChangedError);
-        assert.deepEqual(error.result.changedInputs, [derived.ref.path]);
-        return true;
-      },
-    );
+  const refusedAs =
+    (state: string, check: (error: DataChangedError) => void = () => undefined) =>
+    (error: unknown): boolean => {
+      assert.ok(error instanceof DataChangedError);
+      assert.equal(error.result.state, state);
+      check(error);
+      return true;
+    };
+
+  it("changed data is refused as stale", async () => {
+    const { files, token, ref } = await imported();
+    files.store.set("data/sales.csv", `${SALES_CSV}Mar,1\n`);
+    await refusesUnchanged(files, () => confirm(files, ref, token, correctUnit), refusedAs("stale"));
+  });
+
+  it("a missing primary is refused as missing", async () => {
+    const { files, token, ref } = await imported();
+    files.store.delete("data/sales.csv");
+    await refusesUnchanged(files, () => confirm(files, ref, token, correctUnit), refusedAs("missing"));
+  });
+
+  it("a derived dataset whose input has a new reading is refused as stale", async () => {
+    const { files, ref, report } = await salesAndReport();
+    await confirm(files, ref, (await readVerified(files, ref)).token ?? "", correctUnit);
+    const { token } = await readVerified(files, report);
+    const check = (error: DataChangedError): void => assert.deepEqual(error.result.changedInputs, [ref.path]);
+    await refusesUnchanged(files, () => confirm(files, report, token ?? "", correctUnit), refusedAs("stale", check));
+  });
+
+  it("a derived dataset whose input cannot be verified is refused as unverified", async () => {
+    const { files, report } = await salesAndReport();
+    files.store.delete(KEY);
+    const { token } = await readVerified(files, report);
+    await refusesUnchanged(files, () => confirm(files, report, token ?? "", correctUnit), refusedAs("unverified"));
   });
 
   it("the token is checked before freshness, so a late answer is a conflict even on changed data", async () => {
@@ -222,22 +275,30 @@ describe("confirm: refusals write nothing", () => {
     await refusesUnchanged(files, () => confirm(files, ref, token ?? "", confirmUnit), InvalidDescriptionError);
   });
 
-  it("refuses a part, a dataset or another extension it does not know how to read", async () => {
-    const partRequires = await imported();
-    const description = await stored(partRequires.files, partRequires.ref);
-    const part = description.parts?.[0];
-    assert.ok(part !== undefined);
-    partRequires.files.store.set(KEY, JSON.stringify({ ...description, parts: [{ ...part, requires: ["@a/x:p@1"] }] }));
-    const partToken = (await readVerified(partRequires.files, partRequires.ref)).token ?? "";
-    await refusesUnchanged(partRequires.files, () => confirm(partRequires.files, partRequires.ref, partToken, confirmUnit), /requires @a\/x:p@1/);
-    const datasetRequires = await imported({ requires: ["@a/x:d@1"] });
-    await refusesUnchanged(
-      datasetRequires.files,
-      () => confirm(datasetRequires.files, datasetRequires.ref, datasetRequires.token, confirmUnit),
-      /requires @a\/x:d@1/,
-    );
-    const noTable = await imported({ parts: [{ id: PART_ID, kind: "structure", extensions: { "@a/x:s@1": {} } }] });
-    await refusesUnchanged(noTable.files, () => confirm(noTable.files, noTable.ref, noTable.token, confirmUnit), /no table@1 reading/);
+  it("refuses a correction or a confirmation on a part that requires an extension it does not know", async () => {
+    await [confirmUnit, correctUnit].reduce(async (done, change) => {
+      await done;
+      const { files, ref } = await imported();
+      const description = await stored(files, ref);
+      const part = description.parts?.[0];
+      assert.ok(part !== undefined);
+      files.store.set(KEY, JSON.stringify({ ...description, parts: [{ ...part, requires: ["@a/x:p@1"] }] }));
+      const { token } = await readVerified(files, ref);
+      await refusesUnchanged(files, () => confirm(files, ref, token ?? "", change), /requires @a\/x:p@1/);
+    }, Promise.resolve());
+  });
+
+  it("refuses a correction or a confirmation on a dataset that requires an extension it does not know", async () => {
+    await [confirmUnit, correctUnit].reduce(async (done, change) => {
+      await done;
+      const { files, token, ref } = await imported({ requires: ["@a/x:d@1"] });
+      await refusesUnchanged(files, () => confirm(files, ref, token, change), /requires @a\/x:d@1/);
+    }, Promise.resolve());
+  });
+
+  it("refuses a part without a table@1 reading", async () => {
+    const { files, token, ref } = await imported({ parts: [{ id: PART_ID, kind: "structure", extensions: { "@a/x:s@1": {} } }] });
+    await refusesUnchanged(files, () => confirm(files, ref, token, confirmUnit), /no table@1 reading/);
   });
 
   it("refuses an answer naming a part or field the reading lacks, before writing anything", async () => {
@@ -314,6 +375,9 @@ describe("applyConfirm and changeProblem (pure)", () => {
       [{ parts: [{ part: PART_ID, fields: [{ column: "B", set: { role: null } }] }] }, /role must be/],
       [{ parts: [{ part: PART_ID, fields: [{ column: "B", set: { unit: "" } }] }] }, /unit must be/],
       [{ parts: [{ part: PART_ID, settings: ["fields"] }] }, /is not one of/],
+      [{ parts: [{ part: PART_ID, set: { range: "A1:B2" } }] }, /range cannot be set/],
+      [{ parts: [{ part: PART_ID, set: { missingValues: [1] } }] }, /must be a string/],
+      [{ parts: [{ part: PART_ID, set: { missingValues: undefined } }] }, /answers nothing/],
       [{ parts: [{ part: PART_ID, fields: [{ column: "B", confirm: ["header"] }] }] }, /is not one of/],
       [{ parts: [{ part: PART_ID, fields: [{ column: "B1", confirm: ["unit"] }] }] }, /column letters/],
     ];

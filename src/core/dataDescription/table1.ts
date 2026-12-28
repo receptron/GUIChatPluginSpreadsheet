@@ -7,7 +7,7 @@ export const TABLE1_ID = "table@1";
 
 // Column letters in either case, as many as the data has (a CSV is not bound to a workbook's grid).
 const A1_RANGE = /^\$?[A-Z]+\$?([1-9][0-9]*)(?::\$?[A-Z]+\$?([1-9][0-9]*))?$/i;
-const COLUMN_LETTERS = /^[A-Z]+$/i;
+export const COLUMN_LETTERS = /^[A-Z]+$/i;
 const SOURCES = new Set(["user", "inferred"]);
 const CSV_FORMATS = new Set(["text/csv", "text/tab-separated-values"]);
 const WORKBOOK_FORMATS = new Set([
