@@ -19,7 +19,7 @@ import { importData, type ImportDraft } from "../../src/core/dataDescription/imp
 import { candidateNames, unreservedName } from "../../src/core/dataDescription/importNames.js";
 import { readVerified } from "../../src/core/dataDescription/readVerified.js";
 import { sha256Hex } from "../../src/core/contentVersion.js";
-import { DataMovedError, VERIFY_MAX_BYTES, type DataDescription, type Note } from "../../src/core/dataDescription/types.js";
+import { DataMovedError, VERIFY_MAX_BYTES, type DataDescription, type DataRef, type Note } from "../../src/core/dataDescription/types.js";
 import { updateDescription } from "../../src/core/dataDescription/updateDescription.js";
 import type { DescriptionFiles } from "../../src/core/dataDescription/writeIf.js";
 import { PART_ID, SALES_CSV, SALES_ID, SALES_REF, csvDescription, writableFiles } from "./dataDescriptions.js";
@@ -369,6 +369,21 @@ describe("importData: what is written", () => {
     moved.forEach(([key, value]) => files.store.set(key, value));
     await assert.rejects(updateDescription(files, ref, token, { title: "A" }), DataMovedError);
     assert.deepEqual(new Map(moved), files.store);
+  });
+
+  it("keeps every name byte for byte in its keys, whatever spellings a host could fold", async () => {
+    const names = ["Sales.csv", "\u00E9.csv", "e\u0301.csv", "\uFF33ales.csv", "\u017Fales.csv"];
+    const files = writableFiles();
+    const given = await draft();
+    const refs = await names.reduce<Promise<DataRef[]>>(
+      async (done, name) => [...(await done), (await importData(files, "artifacts", name, BYTES, given)).ref],
+      Promise.resolve([]),
+    );
+    assert.deepEqual(
+      refs.map((ref) => ref.path),
+      names.map((name) => `artifacts/${name}`),
+    );
+    assert.deepEqual([...files.store.keys()].sort(), names.flatMap((name) => [name, `${name}.gcmeta.json`]).sort());
   });
 
   it("changes the store only by the expected conditional writes, and on any write failure by nothing more", async () => {
