@@ -78,6 +78,13 @@ describe("import names", () => {
     ["s.csv.gcmeta.j\u017Fon", "s.csv.GCMETA.J\u017FON"].forEach((name) => assert.equal(unreservedName(name), `${name}.data`, name));
     assert.equal(isDataRefPath("artifacts/data/s.csv.gcmeta.j\u017Fon"), false);
   });
+
+  it("treat names a file system normalises onto the suffix as reserved", () => {
+    ["s.csv.gcmeta\uFF0Ejson", "s.csv.gcmeta.j\uFF53on", "s.csv.gcmeta.json.", "s.csv.gcmeta.json . "].forEach((name) =>
+      assert.equal(unreservedName(name), `${name}.data`, name),
+    );
+    ["s.csv.gcmeta.json.data", "s.gcmeta.jsonx", "gcmeta.json"].forEach((name) => assert.equal(unreservedName(name), name, name));
+  });
 });
 
 describe("importData: never collide, never adopt", () => {
@@ -449,6 +456,15 @@ describe("updateDescription: unknown data survives", () => {
     assert.deepEqual([after["title"], after["extra"], Array.isArray(after["notes"])], [undefined, { a: 1 }, true]);
   });
 
+  it("keeps signed zero, as an exact double, through an edit", async () => {
+    const { files, ref } = await imported();
+    files.store.set(KEY, files.store.get(KEY)?.replace(/\}$/, ',"extra":{"x":-1,"y":-0,"z":0,"s":"-0"}}') ?? "");
+    await updateDescription(files, ref, (await readVerified(files, ref)).token ?? "", { title: "T" });
+    const extra = (await storedDescription(files, KEY))["extra"];
+    assert.ok(typeof extra === "object" && extra !== null && "y" in extra && "z" in extra && "s" in extra);
+    assert.deepEqual([Object.is(extra.y, -0), Object.is(extra.z, 0), extra.s], [true, true, "-0"]);
+  });
+
   it("keeps unknown access properties, other annotations, and stored notes", async () => {
     const files = writableFiles();
     const { ref } = await importData(files, "artifacts/data", "sales.csv", BYTES, await draft());
@@ -554,7 +570,7 @@ describe("updateDescription: unknown data survives", () => {
     files.store.set(KEY, JSON.stringify(stored));
     await updateDescription(files, ref, (await readVerified(files, ref)).token ?? "", { title: "T" });
     const after = await storedDescription(files, KEY);
-    assert.deepEqual([after["members"], after["extensions"]], [stored.members, extensions]);
+    assert.deepEqual([after["members"], after["extensions"], after["requires"]], [stored.members, extensions, ["@a/x:scale@1"]]);
   });
 });
 

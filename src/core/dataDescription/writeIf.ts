@@ -18,9 +18,18 @@ export function requireWriteIf(files: DescriptionFiles): WriteIf {
   return writeIf.bind(files);
 }
 
+/** `JSON.stringify` writes -0 as 0; a placeholder no stored string contains carries the sign through. */
+function stringifyKeepingSignedZero(value: unknown): string {
+  const plain = JSON.stringify(value);
+  const marker = `-0:${crypto.randomUUID()}`;
+  if (plain.includes(marker)) throw new Error("signed-zero marker collision");
+  const marked = JSON.stringify(value, (_key, item: unknown) => (Object.is(item, -0) ? marker : item));
+  return marked === plain ? plain : marked.replaceAll(`"${marker}"`, "-0");
+}
+
 /** Compact JSON, refused when it would be too large to verify: a write must never turn a readable description unreadable. */
 export function serializeDescription(description: DataDescription): string {
-  const content = JSON.stringify(description);
+  const content = stringifyKeepingSignedZero(description);
   if (new TextEncoder().encode(content).length > VERIFY_MAX_BYTES) throw new RangeError(`The description would exceed ${VERIFY_MAX_BYTES} bytes`);
   return content;
 }

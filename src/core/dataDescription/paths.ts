@@ -14,10 +14,15 @@ export function isCanonicalRelPath(value: unknown): value is string {
   return !value.split("/").some((segment) => UNSAFE_SEGMENTS.has(segment));
 }
 
-/** Ends in the reserved description suffix in any case: on a case-insensitive host that is the same file. Both full
- *  case mappings are compared, since some letters only meet the suffix in one of them (`ſ` uppercases to `S`). */
-export const isReservedName = (value: string): boolean =>
-  value.toLowerCase().endsWith(DESCRIPTION_SUFFIX) || value.toUpperCase().endsWith(DESCRIPTION_SUFFIX.toUpperCase());
+// Trailing dots and spaces, which some file systems drop from a name.
+const DROPPED_TAIL = /[. ]+$/u;
+
+/** Ends in the reserved description suffix under the normalisations file systems apply (compatibility forms, trailing
+ *  dots and spaces, either full case mapping: `ſ` only meets `s` when uppercased), since there it is the same file. */
+export function isReservedName(value: string): boolean {
+  const name = value.normalize("NFKC").replace(DROPPED_TAIL, "");
+  return name.toLowerCase().endsWith(DESCRIPTION_SUFFIX) || name.toUpperCase().endsWith(DESCRIPTION_SUFFIX.toUpperCase());
+}
 
 /** A canonical workspace path inside the artifacts root, as `DataRef.path` must be; never a description's own name. */
 export const isDataRefPath = (value: unknown): value is string =>
