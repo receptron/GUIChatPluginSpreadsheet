@@ -47,9 +47,9 @@ async function imported(): Promise<{ files: ReturnType<typeof writableFiles>; to
 }
 
 const NAME_SEED = 1830;
-const LCG_MULTIPLIER = 1103515245;
-const LCG_INCREMENT = 12345;
-const LCG_MODULUS = 2147483648;
+// MINSTD: the product stays below 2^53, so the arithmetic is exact.
+const LCG_MULTIPLIER = 48271;
+const LCG_MODULUS = 2147483647;
 const GENERATED_NAMES = 5000;
 const MAX_NAME_LENGTH = 6;
 const MIN_CANONICAL_SHARE = 50;
@@ -104,6 +104,8 @@ describe("import names", () => {
       "artifacts/data/x\u0085",
       "artifacts/data/\u039F\u03A3",
       "artifacts/sub\uFF0Fx",
+      "artifacts/data/A\u03F9",
+      "artifacts/data/\u3383\u03A3",
     ].forEach((path) => assert.equal(isDataRefPath(path), false, path));
     assert.equal(isDataRefPath("artifacts/data/.x"), true);
   });
@@ -126,14 +128,22 @@ describe("import names", () => {
       "\u00DF",
       "\uFF0F",
       "\uFF3C",
+      "\u03F9",
+      "\u3383",
     ]);
     const seed = { state: NAME_SEED };
     const next = (bound: number): number => {
-      seed.state = (seed.state * LCG_MULTIPLIER + LCG_INCREMENT) % LCG_MODULUS;
+      seed.state = (seed.state * LCG_MULTIPLIER) % LCG_MODULUS;
       return seed.state % bound;
     };
     const names = Array.from({ length: GENERATED_NAMES }, () =>
       Array.from({ length: 1 + next(MAX_NAME_LENGTH) }, () => alphabet[next(alphabet.length)]).join(""),
+    );
+    alphabet.forEach((char) =>
+      assert.ok(
+        names.some((name) => name.includes(char)),
+        `seed ${NAME_SEED} never draws ${JSON.stringify(char)}`,
+      ),
     );
     const canonical = names.filter((name) => isDataRefPath(`artifacts/${name}`));
     assert.ok(canonical.length > GENERATED_NAMES / MIN_CANONICAL_SHARE, `seed ${NAME_SEED}`);
