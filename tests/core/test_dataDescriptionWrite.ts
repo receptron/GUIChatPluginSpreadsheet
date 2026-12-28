@@ -360,6 +360,42 @@ describe("importData: what is written", () => {
     assert.deepEqual([plainWrites, created], [[], [files.store.get(KEY)]]);
   });
 
+  it("changes the store only by the expected conditional writes, and on any write failure by nothing more", async () => {
+    const traced = (files: ReturnType<typeof writableFiles>, failing: string | null): { host: DescriptionFiles; calls: string[] } => {
+      const calls: string[] = [];
+      const host: DescriptionFiles = {
+        ...files,
+        write: async (rel, content) => (calls.push(`write ${rel}`), files.write(rel, content)),
+        unlink: async (rel) => (calls.push(`unlink ${rel}`), files.unlink(rel)),
+        writeIf: async (rel, content, expect) => {
+          calls.push(`writeIf ${rel} ${expect === "absent" ? "absent" : "sha256"}`);
+          if (rel === failing) throw new Error("ENOSYS");
+          return files.writeIf(rel, content, expect);
+        },
+      };
+      return { host, calls };
+    };
+    const importCase = async (failing: string | null): Promise<string[]> => {
+      const { host, calls } = traced(writableFiles(), failing);
+      await importData(host, "artifacts/data", "sales.csv", BYTES, await draft()).catch(() => undefined);
+      return calls;
+    };
+    const updateCase = async (failing: string | null): Promise<string[]> => {
+      const { files, token, ref } = await imported();
+      const { host, calls } = traced(files, failing);
+      await updateDescription(host, ref, token, { title: "A" }).catch(() => undefined);
+      return calls;
+    };
+    const both = ["writeIf data/sales.csv absent", `writeIf ${KEY} absent`];
+    assert.deepEqual(await Promise.all([importCase(null), importCase("data/sales.csv"), importCase(KEY), updateCase(null), updateCase(KEY)]), [
+      both,
+      both.slice(0, 1),
+      both,
+      [`writeIf ${KEY} sha256`],
+      [`writeIf ${KEY} sha256`],
+    ]);
+  });
+
   it("imports the bytes and draft as passed, whatever the caller changes afterwards", async () => {
     const files = writableFiles();
     const bytes = Buffer.from(SALES_CSV);
