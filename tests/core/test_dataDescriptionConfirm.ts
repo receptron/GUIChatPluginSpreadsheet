@@ -35,6 +35,15 @@ function tableOf(description: DataDescription): Record<string, unknown> & { fiel
   return { ...table, fields: table.fields };
 }
 
+/** The stored sales description with a second copy of its part; returns it and the token to answer it with. */
+async function withTwoParts(files: ReturnType<typeof writableFiles>, ref: DataRef): Promise<{ description: DataDescription; token: string }> {
+  const description = await stored(files, ref);
+  const first = description.parts?.[0];
+  assert.ok(first !== undefined);
+  files.store.set(KEY, JSON.stringify({ ...description, parts: [first, { ...structuredClone(first), id: SECOND_PART_ID }] }));
+  return { description, token: (await readVerified(files, ref)).token ?? "" };
+}
+
 /** Sales, and a report derived from its current reading. */
 async function salesAndReport(): Promise<{ files: ReturnType<typeof writableFiles>; token: string; ref: DataRef; report: DataRef }> {
   const { files, token, ref } = await imported();
@@ -130,28 +139,37 @@ describe("confirm: answers about the reading, on fresh data and the description 
     assert.equal((await readVerified(files, report)).result.state, "stale");
   });
 
-  it("answers to several parts are all recorded, and a correction in any of them gives a new interpretation", async () => {
+  it("answers to several parts, given in another order, are all recorded where they belong", async () => {
     const { files, ref, report } = await salesAndReport();
-    const description = await stored(files, ref);
-    const first = description.parts?.[0];
-    assert.ok(first !== undefined);
-    const second = { ...structuredClone(first), id: "8d0c7e1a-1b2c-4d3e-8f40-5a6b7c8d9e0f" };
-    files.store.set(KEY, JSON.stringify({ ...description, parts: [first, second] }));
-    const { token } = await readVerified(files, ref);
+    const { description, token } = await withTwoParts(files, ref);
     const change: ConfirmChange = {
       parts: [
-        { part: first.id, settings: ["headerRows"] },
-        { part: second.id, fields: [{ column: "B", set: { unit: "USD" } }] },
+        { part: SECOND_PART_ID, fields: [{ column: "B", set: { unit: "USD" } }] },
+        { part: PART_ID, settings: ["headerRows"] },
       ],
     };
-    const result = await confirm(files, ref, token ?? "", change);
+    const result = await confirm(files, ref, token, change);
     const after = await stored(files, ref);
     assert.equal(result.readingChanged, true);
     assert.notEqual(after.interpretation, description.interpretation);
     const tables = (after.parts ?? []).map((part) => tableOf({ ...after, parts: [part] }));
-    assert.deepEqual(tables[0]?.["confirmed"], ["headerRows"]);
+    assert.deepEqual([tables[0]?.["confirmed"], tables[0]?.fields[1]?.["unit"]], [["headerRows"], "JPY"]);
     assert.deepEqual(tables[1]?.fields[1], { column: "B", role: "value", unit: "USD", confirmed: ["unit"] });
     assert.equal((await readVerified(files, report)).result.state, "stale");
+  });
+
+  it("a member too large to verify is refused as unverified, though the description reads", async () => {
+    const { files, ref } = await imported();
+    const description = await stored(files, ref);
+    const members = [{ name: "big.bin", role: "attachment", describes: description.describes }];
+    files.store.set("data/big.bin", SALES_CSV);
+    files.store.set(KEY, JSON.stringify({ ...description, members }));
+    const host: DescriptionFiles = { ...files, stat: async (rel) => (rel === "data/big.bin" ? { mtimeMs: 0, size: VERIFY_MAX_BYTES + 1 } : files.stat(rel)) };
+    const { token, result } = await readVerified(host, ref);
+    assert.deepEqual([result.state, result.unverifiedLocal], ["unverified", ["artifacts/data/big.bin"]]);
+    const before = new Map(files.store);
+    await assert.rejects(confirm(host, ref, token ?? "", correctUnit), DataChangedError);
+    assert.deepEqual(files.store, before);
   });
 
   it("sets, keeps or removes the missing-value texts, and records them as confirmed", async () => {
@@ -466,6 +484,11 @@ function randomFieldAnswer(random: () => number, column: string): FieldAnswer {
   return { column: random() < HALF ? column : column.toLowerCase(), set, confirm: someOf(random, PROPERTIES) };
 }
 
+function randomParts(random: () => number): PartAnswer[] {
+  const parts = someOf(random, [PART_ID, SECOND_PART_ID]).map((part) => randomPartAnswer(random, part));
+  return random() < HALF ? parts : parts.reverse();
+}
+
 function randomPartAnswer(random: () => number, part: string): PartAnswer {
   const missing = random() < HALF ? { set: { missingValues: pick(random, MISSING) } } : {};
   const fields = someOf(random, ["A", "B"]).map((column) => randomFieldAnswer(random, column));
@@ -506,7 +529,7 @@ function expectedTable(table: Record<string, unknown> & { fields: Field[] }, ans
   return { table: next, changed: missingChanged || fields.some((item) => item.changed) };
 }
 
-const GENERATED = { removals: 0, reordered: 0 };
+const GENERATED = { removals: 0, reordered: 0, partsReordered: 0 };
 
 function countDimensions(parts: PartAnswer[]): void {
   const fieldAnswers = parts.flatMap((part) => part.fields ?? []);
@@ -514,8 +537,19 @@ function countDimensions(parts: PartAnswer[]): void {
     (item) => item === null,
   );
   GENERATED.removals += nulls.length;
+  GENERATED.partsReordered += parts.length === 2 && parts[0]?.part === SECOND_PART_ID ? 1 : 0;
   GENERATED.reordered += parts.filter((part) => part.fields?.length === 2 && part.fields[0]?.column.toUpperCase() === "B").length;
 }
+
+/** Applies one generated answer and compares it with the independent model; says what happened. */
+/** Each stored part as the independent model expects it after `parts`, and whether its reading changed. */
+const expectedParts = (description: DataDescription, parts: PartAnswer[]): { table: unknown; changed: boolean }[] =>
+  (description.parts ?? []).map((part) =>
+    expectedTable(
+      tableOf({ ...description, parts: [part] }),
+      parts.find((item) => item.part === part.id),
+    ),
+  );
 
 /** Applies one generated answer and compares it with the independent model; says what happened. */
 function checkGenerated(description: DataDescription, parts: PartAnswer[]): "refused" | "changed" | "kept" {
@@ -525,12 +559,7 @@ function checkGenerated(description: DataDescription, parts: PartAnswer[]): "ref
   const result = applyConfirm(description, change, () => "new-reading");
   const where = JSON.stringify(change);
   assert.ok("edited" in result, where);
-  const expected = (description.parts ?? []).map((part) =>
-    expectedTable(
-      tableOf({ ...description, parts: [part] }),
-      parts.find((item) => item.part === part.id),
-    ),
-  );
+  const expected = expectedParts(description, parts);
   const changed = expected.some((item) => item.changed);
   const tables = (result.edited.parts ?? []).map((part) => part.extensions["table@1"]);
   assert.deepEqual(
@@ -571,14 +600,9 @@ describe("applyConfirm and changeProblem (pure)", () => {
     const { files, ref } = await imported();
     const description = twoPartDescription(await stored(files, ref));
     const random = lcg(ANSWER_SEED);
-    const outcomes = Array.from({ length: GENERATED_ANSWERS }, () =>
-      checkGenerated(
-        description,
-        someOf(random, [PART_ID, SECOND_PART_ID]).map((part) => randomPartAnswer(random, part)),
-      ),
-    );
+    const outcomes = Array.from({ length: GENERATED_ANSWERS }, () => checkGenerated(description, randomParts(random)));
     assert.deepEqual([...new Set(outcomes)].sort(), ["changed", "kept", "refused"]);
-    assert.ok(GENERATED.removals > 0 && GENERATED.reordered > 0, JSON.stringify(GENERATED));
+    assert.ok(GENERATED.removals > 0 && GENERATED.reordered > 0 && GENERATED.partsReordered > 0, JSON.stringify(GENERATED));
   });
 
   it("names what is wrong with a malformed answer", () => {
