@@ -73,6 +73,11 @@ describe("import names", () => {
     const { ref } = await importData(writableFiles(), "artifacts/data", "sales.csv.GCMETA.JSON", BYTES, await draft());
     assert.equal(ref.path, "artifacts/data/sales.csv.GCMETA.JSON.data");
   });
+
+  it("treat Unicode case aliases of the suffix as reserved", () => {
+    ["s.csv.gcmeta.j\u017Fon", "s.csv.GCMETA.J\u017FON"].forEach((name) => assert.equal(unreservedName(name), `${name}.data`, name));
+    assert.equal(isDataRefPath("artifacts/data/s.csv.gcmeta.j\u017Fon"), false);
+  });
 });
 
 describe("importData: never collide, never adopt", () => {
@@ -468,6 +473,22 @@ describe("updateDescription: unknown data survives", () => {
     await updateDescription(files, ref, token, { title: "New" });
     const after = await storedDescription(files, KEY);
     assert.deepEqual([after["access"], after["annotations"], after["notes"]], [kept.access, kept.annotations, kept.notes]);
+  });
+
+  it("keeps title, summary, interpretation and unknown snapshot properties through an annotation or access edit", async () => {
+    const { files, ref } = await imported();
+    const stored = await storedDescription(files, KEY);
+    const describes = stored["describes"];
+    assert.ok(typeof describes === "object" && describes !== null);
+    files.store.set(KEY, JSON.stringify({ ...stored, title: "T", summary: "S", describes: { ...describes, future: "keep" } }));
+    const token = (await readVerified(files, ref)).token ?? "";
+    const next = await updateDescription(files, ref, token, { annotations: { "@a/x:one@1": 1 } });
+    await updateDescription(files, ref, next.token, { access: { modelMayReadValues: false } });
+    const after = await storedDescription(files, KEY);
+    assert.deepEqual(
+      [after["title"], after["summary"], after["interpretation"], after["describes"]],
+      ["T", "S", stored["interpretation"], { ...describes, future: "keep" }],
+    );
   });
 
   it("keeps parts, inputs, requires and part metadata through import and edit", async () => {
