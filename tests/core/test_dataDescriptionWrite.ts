@@ -320,14 +320,20 @@ describe("importData: never collide, never adopt", () => {
     };
     await assert.rejects(importData(competing, "artifacts/data", "sales.csv", BYTES, await draft()), IncompleteImportError);
     assert.equal(files.store.get(KEY), theirs);
+    const failingFiles = writableFiles();
     const failing: DescriptionFiles = {
-      ...writableFiles(),
-      writeIf: async (rel) => (rel.endsWith(".gcmeta.json") ? Promise.reject(new Error("EIO")) : { sha256: "0".repeat(64) }),
+      ...failingFiles,
+      writeIf: async (rel, content, expect) => {
+        if (rel !== KEY) return failingFiles.writeIf(rel, content, expect);
+        failingFiles.store.set("data/sales.csv", "replaced by another writer");
+        throw new Error("EIO");
+      },
     };
     await assert.rejects(importData(failing, "artifacts/data", "sales.csv", BYTES, await draft()), (error: unknown) => {
       assert.ok(error instanceof IncompleteImportError && error.cause instanceof Error && error.cause.message === "EIO");
       return true;
     });
+    assert.deepEqual([...failingFiles.store.entries()], [["data/sales.csv", "replaced by another writer"]]);
   });
 });
 
@@ -599,7 +605,13 @@ function completeDraftFields(): Partial<ImportDraft> {
     ],
   };
   const parts = [
-    { id: PART_ID, kind: "table", requires: ["table@1"], extensions: { "table@1": table, "@a/x:p@1": { n: 1 } }, annotations: { "@a/x:pa@1": { m: 1 } } },
+    {
+      id: PART_ID,
+      kind: "table",
+      requires: ["table@1", "@a/x:p@1"],
+      extensions: { "table@1": table, "@a/x:p@1": { n: 1 } },
+      annotations: { "@a/x:pa@1": { m: 1 } },
+    },
   ];
   const ref = { id: "3e9c5e1b-af4d-4088-823b-5d6e7f8091a2", path: "artifacts/data/up.csv" };
   const inputs = [{ ref, describes: { sha256: "b".repeat(64), bytes: 2 }, interpretation: "r" }];
