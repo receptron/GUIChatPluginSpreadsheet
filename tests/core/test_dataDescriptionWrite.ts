@@ -413,6 +413,27 @@ describe("updateDescription: only the decision it was given, on the description 
     await assert.rejects(updateDescription(watched, ref, token, { title: "B" }), DescriptionsReadOnlyError);
     assert.deepEqual([files.store.get(KEY) === before, plainWrites], [true, []]);
   });
+
+  it("calls the host's writeIf as a method, so a host relying on this works", async () => {
+    const backing = writableFiles();
+    class Host {
+      readonly backing = backing;
+      read = backing.read;
+      readBytes = backing.readBytes;
+      write = backing.write;
+      readDir = backing.readDir;
+      stat = backing.stat;
+      exists = backing.exists;
+      unlink = backing.unlink;
+      async writeIf(rel: string, content: string | Uint8Array, expect: { sha256: string } | "absent"): Promise<{ sha256: string }> {
+        return this.backing.writeIf(rel, content, expect);
+      }
+    }
+    const host = new Host();
+    const { ref, token } = await importData(host, "artifacts/data", "sales.csv", BYTES, await draft());
+    await updateDescription(host, ref, token, { title: "T" });
+    assert.equal((await readVerified(backing, ref)).description?.title, "T");
+  });
 });
 
 describe("updateDescription: unknown data survives", () => {
@@ -498,7 +519,7 @@ describe("updateDescription: unknown data survives", () => {
       const table = part.extensions["table@1"];
       assert.ok(typeof table === "object" && table !== null && "fields" in table && Array.isArray(table.fields));
       const fields: unknown[] = table.fields.map((field: unknown) => (typeof field === "object" ? { ...field, future: { precision: 2 } } : field));
-      return { ...part.extensions, "table@1": { ...table, fields } };
+      return { ...part.extensions, "table@1": { ...table, fields }, "@a/x:scale@1": { factor: 1000 } };
     };
     const richParts = (parts ?? []).map((part) => ({
       ...part,

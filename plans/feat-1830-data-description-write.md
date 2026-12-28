@@ -33,7 +33,8 @@ The write path of receptron/gui-chat-protocol#57, Revision 25 (§3 importing, §
 - **`updateDescription` does not require `fresh`.** It changes nothing about how values are read, and `interpretation` is never changed.
 - **Inputs are copied before the first await.** `importData` copies the bytes and the draft, and `updateDescription` the edit. What is saved is what was submitted, whatever the caller does afterwards.
 - **A write never makes a description unreadable.** Descriptions are written as compact JSON, and one whose stored form would exceed `VERIFY_MAX_BYTES` is refused with `RangeError` before anything is written.
-- **The reserved suffix is matched in any case** (`isReservedName`), since on a case-insensitive host `x.GCMETA.JSON` is the description's file. Import names, ref paths and member names all use it.
+- **The reserved suffix is matched in any case** (`isReservedName`, under both full case mappings), since on a case-insensitive host `x.GCMETA.JSON` is the description's file. Import names, ref paths and member names all use it.
+- **Other filename aliases are the host's.** A host that normalises names further (trailing dots and spaces, Unicode NFKC) must reject an alias that crosses the boundary between a primary name and a description name, as §2's host invariant requires. The helpers cannot see such normalisation, and do not try to enumerate it.
 - **Errors other than a lost race** propagate, from `exists` or from the primary's `writeIf`. Importing cannot decide safely without them. After the primary is written, any failure of the description write is `IncompleteImport`.
 
 ## Tests
