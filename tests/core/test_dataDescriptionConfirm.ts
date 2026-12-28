@@ -10,7 +10,7 @@ import { DataChangedError, DescriptionConflictError, DescriptionsReadOnlyError, 
 import { isRandomUuid } from "../../src/core/dataDescription/guards.js";
 import { importData } from "../../src/core/dataDescription/importData.js";
 import { readVerified } from "../../src/core/dataDescription/readVerified.js";
-import type { DataDescription, DataRef } from "../../src/core/dataDescription/types.js";
+import { VERIFY_MAX_BYTES, type DataDescription, type DataRef } from "../../src/core/dataDescription/types.js";
 import type { DescriptionFiles } from "../../src/core/dataDescription/writeIf.js";
 import { PART_ID, SALES_CSV, draft, imported, writableFiles } from "./dataDescriptions.js";
 
@@ -60,18 +60,53 @@ describe("confirm: answers about the reading, on fresh data and the description 
     assert.equal(result.token, (await readVerified(files, ref)).token);
   });
 
-  it("a correction gives a new interpretation and records it as confirmed, so a derived report goes stale", async () => {
-    const { files, token, ref, report } = await salesAndReport();
-    const before = await stored(files, ref);
-    const result = await confirm(files, ref, token, correctUnit);
-    const after = await stored(files, ref);
-    assert.equal(result.readingChanged, true);
-    assert.notEqual(after.interpretation, before.interpretation);
-    assert.ok(isRandomUuid(after.interpretation));
-    assert.deepEqual(tableOf(after).fields[1], { column: "B", role: "value", unit: "USD", confirmed: ["unit"] });
-    const derived = (await readVerified(files, report)).result;
-    assert.equal(derived.state, "stale");
-    assert.deepEqual(derived.changedInputs, [ref.path]);
+  const corrections: [string, ConfirmChange, Field[]][] = [
+    [
+      "a unit",
+      correctUnit,
+      [
+        { column: "A", role: "label" },
+        { column: "B", role: "value", unit: "USD", confirmed: ["unit"] },
+      ],
+    ],
+    [
+      "a role",
+      answer({ part: PART_ID, fields: [{ column: "B", set: { role: "ignored" } }] }),
+      [
+        { column: "A", role: "label" },
+        { column: "B", role: "ignored", unit: "JPY", confirmed: ["role"] },
+      ],
+    ],
+    [
+      "one field of two answered",
+      answer({
+        part: PART_ID,
+        fields: [
+          { column: "A", set: { role: "identifier" } },
+          { column: "B", confirm: ["unit"] },
+        ],
+      }),
+      [
+        { column: "A", role: "identifier", confirmed: ["role"] },
+        { column: "B", role: "value", unit: "JPY", confirmed: ["unit"] },
+      ],
+    ],
+  ];
+
+  corrections.forEach(([name, change, fields]) => {
+    it(`a correction of ${name} gives a new interpretation and records it as confirmed, so a derived report goes stale`, async () => {
+      const { files, token, ref, report } = await salesAndReport();
+      const before = await stored(files, ref);
+      const result = await confirm(files, ref, token, change);
+      const after = await stored(files, ref);
+      assert.equal(result.readingChanged, true);
+      assert.notEqual(after.interpretation, before.interpretation);
+      assert.ok(isRandomUuid(after.interpretation));
+      assert.deepEqual(tableOf(after).fields, fields);
+      const derived = (await readVerified(files, report)).result;
+      assert.equal(derived.state, "stale");
+      assert.deepEqual(derived.changedInputs, [ref.path]);
+    });
   });
 
   it("setting a value equal to the stored one is a confirmation, not a correction", async () => {
@@ -226,16 +261,26 @@ describe("confirm: refusals write nothing", () => {
       return true;
     };
 
-  it("changed data is refused as stale", async () => {
-    const { files, token, ref } = await imported();
-    files.store.set("data/sales.csv", `${SALES_CSV}Mar,1\n`);
-    await refusesUnchanged(files, () => confirm(files, ref, token, correctUnit), refusedAs("stale"));
-  });
+  [confirmUnit, correctUnit].forEach((change, index) => {
+    const kind = index === 0 ? "a confirmation" : "a correction";
 
-  it("a missing primary is refused as missing", async () => {
-    const { files, token, ref } = await imported();
-    files.store.delete("data/sales.csv");
-    await refusesUnchanged(files, () => confirm(files, ref, token, correctUnit), refusedAs("missing"));
+    it(`${kind} on changed data is refused as stale`, async () => {
+      const { files, token, ref } = await imported();
+      files.store.set("data/sales.csv", `${SALES_CSV}Mar,1\n`);
+      await refusesUnchanged(files, () => confirm(files, ref, token, change), refusedAs("stale"));
+    });
+
+    it(`${kind} with a missing primary is refused as missing`, async () => {
+      const { files, token, ref } = await imported();
+      files.store.delete("data/sales.csv");
+      await refusesUnchanged(files, () => confirm(files, ref, token, change), refusedAs("missing"));
+    });
+
+    it(`${kind} on a description too large to verify is refused as unverified, not as invalid`, async () => {
+      const { files, token, ref } = await imported();
+      files.store.set(KEY, `${files.store.get(KEY) ?? ""}${" ".repeat(VERIFY_MAX_BYTES)}`);
+      await refusesUnchanged(files, () => confirm(files, ref, token, change), refusedAs("unverified"));
+    });
   });
 
   it("a derived dataset whose input has a new reading is refused as stale", async () => {
@@ -282,7 +327,7 @@ describe("confirm: refusals write nothing", () => {
       const description = await stored(files, ref);
       const part = description.parts?.[0];
       assert.ok(part !== undefined);
-      files.store.set(KEY, JSON.stringify({ ...description, parts: [{ ...part, requires: ["@a/x:p@1"] }] }));
+      files.store.set(KEY, JSON.stringify({ ...description, parts: [{ ...part, requires: ["table@1", "@a/x:p@1"] }] }));
       const { token } = await readVerified(files, ref);
       await refusesUnchanged(files, () => confirm(files, ref, token ?? "", change), /requires @a\/x:p@1/);
     }, Promise.resolve());
@@ -291,7 +336,7 @@ describe("confirm: refusals write nothing", () => {
   it("refuses a correction or a confirmation on a dataset that requires an extension it does not know", async () => {
     await [confirmUnit, correctUnit].reduce(async (done, change) => {
       await done;
-      const { files, token, ref } = await imported({ requires: ["@a/x:d@1"] });
+      const { files, token, ref } = await imported({ requires: ["table@1", "@a/x:d@1"] });
       await refusesUnchanged(files, () => confirm(files, ref, token, change), /requires @a\/x:d@1/);
     }, Promise.resolve());
   });
@@ -329,6 +374,34 @@ describe("confirm: refusals write nothing", () => {
   });
 });
 
+const MALFORMED: [unknown, RegExp][] = [
+  [{ parts: [] }, /non-empty/],
+  [{}, /non-empty/],
+  [answer({ part: PART_ID }), /answers nothing/],
+  [answer({ part: PART_ID, fields: [{ column: "B" }] }), /answers nothing/],
+  [answer({ part: PART_ID, fields: [{ column: "B", set: {} }] }), /answers nothing/],
+  [
+    answer({
+      part: PART_ID,
+      fields: [
+        { column: "B", confirm: ["unit"] },
+        { column: "b", confirm: ["role"] },
+      ],
+    }),
+    /column B twice/,
+  ],
+  [{ parts: [answer({ part: PART_ID, settings: ["range"] }).parts[0], answer({ part: PART_ID.toUpperCase(), settings: ["csv"] }).parts[0]] }, /twice/],
+  [{ parts: [{ part: PART_ID, fields: [{ column: "B", set: { header: "Revenue" } }] }] }, /header cannot be set/],
+  [{ parts: [{ part: PART_ID, fields: [{ column: "B", set: { role: null } }] }] }, /role must be/],
+  [{ parts: [{ part: PART_ID, fields: [{ column: "B", set: { unit: "" } }] }] }, /unit must be/],
+  [{ parts: [{ part: PART_ID, settings: ["fields"] }] }, /is not one of/],
+  [{ parts: [{ part: PART_ID, set: { range: "A1:B2" } }] }, /range cannot be set/],
+  [{ parts: [{ part: PART_ID, set: { missingValues: [1] } }] }, /must be a string/],
+  [{ parts: [{ part: PART_ID, set: { missingValues: undefined } }] }, /answers nothing/],
+  [{ parts: [{ part: PART_ID, fields: [{ column: "B", confirm: ["header"] }] }] }, /is not one of/],
+  [{ parts: [{ part: PART_ID, fields: [{ column: "B1", confirm: ["unit"] }] }] }, /column letters/],
+];
+
 describe("applyConfirm and changeProblem (pure)", () => {
   it("draws a new interpretation only when a value changes", async () => {
     const { files, ref } = await imported();
@@ -354,34 +427,7 @@ describe("applyConfirm and changeProblem (pure)", () => {
   });
 
   it("names what is wrong with a malformed answer", () => {
-    const bad: [unknown, RegExp][] = [
-      [{ parts: [] }, /non-empty/],
-      [{}, /non-empty/],
-      [answer({ part: PART_ID }), /answers nothing/],
-      [answer({ part: PART_ID, fields: [{ column: "B" }] }), /answers nothing/],
-      [answer({ part: PART_ID, fields: [{ column: "B", set: {} }] }), /answers nothing/],
-      [
-        answer({
-          part: PART_ID,
-          fields: [
-            { column: "B", confirm: ["unit"] },
-            { column: "b", confirm: ["role"] },
-          ],
-        }),
-        /column B twice/,
-      ],
-      [{ parts: [answer({ part: PART_ID, settings: ["range"] }).parts[0], answer({ part: PART_ID.toUpperCase(), settings: ["csv"] }).parts[0]] }, /twice/],
-      [{ parts: [{ part: PART_ID, fields: [{ column: "B", set: { header: "Revenue" } }] }] }, /header cannot be set/],
-      [{ parts: [{ part: PART_ID, fields: [{ column: "B", set: { role: null } }] }] }, /role must be/],
-      [{ parts: [{ part: PART_ID, fields: [{ column: "B", set: { unit: "" } }] }] }, /unit must be/],
-      [{ parts: [{ part: PART_ID, settings: ["fields"] }] }, /is not one of/],
-      [{ parts: [{ part: PART_ID, set: { range: "A1:B2" } }] }, /range cannot be set/],
-      [{ parts: [{ part: PART_ID, set: { missingValues: [1] } }] }, /must be a string/],
-      [{ parts: [{ part: PART_ID, set: { missingValues: undefined } }] }, /answers nothing/],
-      [{ parts: [{ part: PART_ID, fields: [{ column: "B", confirm: ["header"] }] }] }, /is not one of/],
-      [{ parts: [{ part: PART_ID, fields: [{ column: "B1", confirm: ["unit"] }] }] }, /column letters/],
-    ];
-    bad.forEach(([change, message]) => assert.match(changeProblem(change) ?? "", message, JSON.stringify(change)));
+    MALFORMED.forEach(([change, message]) => assert.match(changeProblem(change) ?? "", message, JSON.stringify(change)));
   });
 
   it("accepts well-formed answers and ignores properties left undefined", () => {

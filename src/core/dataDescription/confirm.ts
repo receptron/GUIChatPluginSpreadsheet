@@ -8,7 +8,7 @@ import type { DataRef } from "./types.js";
 import { replaceDescription, requireWriteIf, type DescriptionFiles } from "./writeIf.js";
 
 /** Returns the new token. Throws `DescriptionConflictError` when the stored description is not the one `token` names,
- *  and `DataChangedError` when the dataset is not `fresh`. The data check and the write are not one atomic step:
+ *  and `DataChangedError` when the dataset is not `fresh`, a description too large to verify included. The data check and the write are not one atomic step:
  *  data changed in between is reported stale by the next `readVerified`, so nothing is wrongly fresh. */
 export async function confirm(files: DescriptionFiles, ref: DataRef, token: string, given: ConfirmChange): Promise<{ token: string; readingChanged: boolean }> {
   // A private copy before any await: the answer saved is the one submitted, whatever the caller does afterwards.
@@ -17,6 +17,7 @@ export async function confirm(files: DescriptionFiles, ref: DataRef, token: stri
   if (problem !== null) throw new TypeError(`Invalid answer: ${problem}`);
   const writeIf = requireWriteIf(files);
   const verified = await readVerified(files, ref);
+  if (verified.description === null && verified.result.state === "unverified") throw new DataChangedError(verified.ref, verified.result);
   if (verified.description === null) throw new InvalidDescriptionError(verified.ref, verified.problem ?? "unreadable");
   if (verified.token !== token) throw new DescriptionConflictError(verified.ref);
   if (verified.result.state !== "fresh") throw new DataChangedError(verified.ref, verified.result);
