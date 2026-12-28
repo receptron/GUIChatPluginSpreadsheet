@@ -56,8 +56,8 @@ function checkField(value: unknown, at: string): Problem {
 /** `Text/CSV; charset=utf-8` → `text/csv`: media types compare without parameters or case. */
 const mediaType = (format: string): string => (format.split(";")[0] ?? "").trim().toLowerCase();
 
-/** A CSV or TSV primary: its reading names no sheet, so nothing in it needs a workbook reader to verify. */
-export const isCsvFormat = (format: string): boolean => CSV_FORMATS.has(mediaType(format));
+/** A workbook primary: its reading names a sheet, which only a workbook reader can confirm the bytes hold. */
+export const isWorkbookFormat = (format: string): boolean => WORKBOOK_FORMATS.has(mediaType(format));
 
 /** A workbook reading must name its sheet, a CSV reading its dialect: neither has a default another plugin could guess. */
 function checkFormatSettings(value: Record<string, unknown>, at: string, format: string): Problem {

@@ -44,6 +44,18 @@ async function withTwoParts(files: ReturnType<typeof writableFiles>, ref: DataRe
   return { description, token: (await readVerified(files, ref)).token ?? "" };
 }
 
+const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+/** A rejection check: `DataChangedError` with the given state, and whatever else `check` asserts. */
+const refusedAs =
+  (state: string, check: (error: DataChangedError) => void = () => undefined) =>
+  (error: unknown): boolean => {
+    assert.ok(error instanceof DataChangedError);
+    assert.equal(error.result.state, state);
+    check(error);
+    return true;
+  };
+
 /** Asserts `run` rejects with `error` and leaves the store as it was. */
 async function refusesUnchanged(
   files: ReturnType<typeof writableFiles>,
@@ -298,15 +310,6 @@ describe("confirm: refusals write nothing", () => {
     assert.equal(files.store.get(KEY), `${before ?? ""} `);
   });
 
-  const refusedAs =
-    (state: string, check: (error: DataChangedError) => void = () => undefined) =>
-    (error: unknown): boolean => {
-      assert.ok(error instanceof DataChangedError);
-      assert.equal(error.result.state, state);
-      check(error);
-      return true;
-    };
-
   [confirmUnit, correctUnit].forEach((change, index) => {
     const kind = index === 0 ? "a confirmation" : "a correction";
 
@@ -394,20 +397,34 @@ describe("confirm: refusals write nothing", () => {
     }, Promise.resolve());
   });
 
-  it("refuses an answer about a workbook reading, whose sheet is not verified yet", async () => {
-    const { files, ref } = await imported();
+  /** Rewrites the stored sales description as a workbook reading naming `sheet`, with the same matching bytes. */
+  async function asWorkbook(files: ReturnType<typeof writableFiles>, ref: DataRef, sheet: string): Promise<DataDescription> {
     const description = await stored(files, ref);
     const part = description.parts?.[0];
     assert.ok(part !== undefined);
     const { csv, ...workbookTable } = tableOf(description);
     assert.ok(csv);
-    const workbook = { ...part, extensions: { "table@1": { ...workbookTable, sheet: "Missing" } } };
-    const xlsx = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-    files.store.set(KEY, JSON.stringify({ ...description, format: xlsx, parts: [workbook] }));
+    const workbook = { ...description, format: XLSX, parts: [{ ...part, extensions: { "table@1": { ...workbookTable, sheet } } }] };
+    files.store.set(KEY, JSON.stringify(workbook));
+    return workbook;
+  }
+
+  it("refuses an answer about a workbook reading as unverified, since its sheet is not checked yet", async () => {
+    const { files, ref } = await imported();
+    await asWorkbook(files, ref, "Missing");
     const { token, result } = await readVerified(files, ref);
-    assert.equal(result.state, "fresh");
-    const change = answer({ part: PART_ID, settings: ["sheet"] });
-    await refusesUnchanged(files, () => confirm(files, ref, token ?? "", change), /sheet verified, which is not supported yet/);
+    assert.deepEqual([result.state, result.unverifiedLocal], ["unverified", [ref.path]]);
+    await refusesUnchanged(files, () => confirm(files, ref, token ?? "", answer({ part: PART_ID, settings: ["sheet"] })), refusedAs("unverified"));
+  });
+
+  it("refuses an answer about a report made from a workbook, since the workbook's sheet is not checked yet", async () => {
+    const { files, ref } = await imported();
+    const workbook = await asWorkbook(files, ref, "Missing");
+    const inputs = [{ ref, describes: workbook.describes, interpretation: workbook.interpretation }];
+    const report = await importData(files, "artifacts/data", "report.csv", new TextEncoder().encode(REPORT_CSV), await draft({ inputs }));
+    const { result } = await readVerified(files, report.ref);
+    assert.deepEqual([result.state, result.unverifiedInputs], ["unverified", [ref.path]]);
+    await refusesUnchanged(files, () => confirm(files, report.ref, report.token, correctUnit), refusedAs("unverified"));
   });
 
   it("accepts a CSV or TSV reading whatever the case or parameters of its media type", async () => {

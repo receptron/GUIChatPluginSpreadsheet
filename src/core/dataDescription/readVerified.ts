@@ -3,10 +3,20 @@
 
 import type { FileOps } from "gui-chat-protocol";
 import { isRecord } from "./checks.js";
-import { fileVerdict, inputVerdict, unusableResult, verifyResult, type InputVerdict, type LocalFile, type VerifyResult } from "./freshness.js";
+import {
+  fileVerdict,
+  inputVerdict,
+  unusableResult,
+  verifyResult,
+  type FileVerdict,
+  type InputVerdict,
+  type LocalFile,
+  type VerifyResult,
+} from "./freshness.js";
 import { descriptionProblem, isDataDescription, isDataRef, isRandomUuid, sameUuid } from "./guards.js";
 import { observer, type Observation, type Observe } from "./observe.js";
 import { artifactKey, descriptionKey, memberKey, workspacePath } from "./paths.js";
+import { isWorkbookFormat } from "./table1.js";
 import { DataMovedError, DESCRIPTION_SCHEMA, type DataDescription, type DataRef, type Input, type Snapshot } from "./types.js";
 
 export interface VerifiedData {
@@ -71,13 +81,19 @@ function datasetFiles(path: string, description: DataDescription): { key: string
   return [{ key: artifactKey(path), expected: description.describes }, ...members];
 }
 
+/** A workbook's matching bytes are not yet checked for the sheet its reading names (§7), so they verify nothing. */
+const primaryVerdict = (description: DataDescription, verdict: FileVerdict): FileVerdict =>
+  verdict === "match" && isWorkbookFormat(description.format) ? "unverifiable" : verdict;
+
 async function checkFiles(observe: Observe, path: string, description: DataDescription, bytes?: Map<string, Uint8Array>): Promise<LocalFile[]> {
   const entries = datasetFiles(path, description);
   const observations = await Promise.all(entries.map((entry) => observe(entry.key)));
   return entries.map((entry, index) => {
     const observation = observations[index];
-    if (bytes !== undefined && observation.kind === "read") bytes.set(workspacePath(entry.key), observation.bytes);
-    return { path: workspacePath(entry.key), verdict: fileVerdict(observation, entry.expected) };
+    const matched = fileVerdict(observation, entry.expected);
+    const verdict = index === 0 ? primaryVerdict(description, matched) : matched;
+    if (bytes !== undefined && observation.kind === "read" && verdict !== "unverifiable") bytes.set(workspacePath(entry.key), observation.bytes);
+    return { path: workspacePath(entry.key), verdict };
   });
 }
 
