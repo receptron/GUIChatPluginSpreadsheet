@@ -230,20 +230,24 @@ describe("importData: never collide, never adopt", () => {
     assert.deepEqual([ref.path, files.store.get("data/sales.csv")], ["artifacts/data/sales (2).csv", "theirs"]);
   });
 
-  it("never writes a description beside a primary it lost", async () => {
-    const files = writableFiles();
-    const writes: string[] = [];
-    const racing: DescriptionFiles = {
-      ...files,
-      writeIf: async (rel, content, expect) => {
-        writes.push(rel);
-        if (rel === "data/sales.csv") files.store.set(rel, "theirs");
-        return files.writeIf(rel, content, expect);
-      },
-    };
-    await importData(racing, "artifacts/data", "sales.csv", BYTES, await draft());
-    assert.equal(files.store.has(KEY), false);
-    assert.equal(writes.includes(KEY), false);
+  it("never writes a description beside a primary it lost, even one holding the same bytes", async () => {
+    const given = await draft();
+    await Promise.all(
+      ["theirs", SALES_CSV].map(async (theirs) => {
+        const files = writableFiles();
+        const writes: string[] = [];
+        const racing: DescriptionFiles = {
+          ...files,
+          writeIf: async (rel, content, expect) => {
+            writes.push(rel);
+            if (rel === "data/sales.csv") files.store.set(rel, theirs);
+            return files.writeIf(rel, content, expect);
+          },
+        };
+        const { ref } = await importData(racing, "artifacts/data", "sales.csv", BYTES, given);
+        assert.deepEqual([ref.path, files.store.has(KEY), writes.includes(KEY)], ["artifacts/data/sales (2).csv", false, false], theirs);
+      }),
+    );
   });
 
   it("retries with intact bytes when the host clears the buffer of a lost create", async () => {
