@@ -478,6 +478,21 @@ describe("updateDescription: only the decision it was given, on the description 
     assert.equal((await readVerified(files, ref)).description?.title, "B");
   });
 
+  it("returns from import the token of its own create, not of a write that landed after it", async () => {
+    const files = writableFiles();
+    const interleaving: DescriptionFiles = {
+      ...files,
+      writeIf: async (rel, content, expect) => {
+        const receipt = await files.writeIf(rel, content, expect);
+        if (rel === KEY) files.store.set(KEY, JSON.stringify({ ...JSON.parse(String(content)), title: "B" }));
+        return receipt;
+      },
+    };
+    const { ref, token } = await importData(interleaving, "artifacts/data", "sales.csv", BYTES, await draft({ title: "A" }));
+    await assert.rejects(updateDescription(files, ref, token, { title: "A2" }), DescriptionConflictError);
+    assert.equal((await readVerified(files, ref)).description?.title, "B");
+  });
+
   it("lets one of two writers holding one token win; the other gets DescriptionConflict and the winner's bytes stay", async () => {
     const { files, token, ref } = await imported();
     const outcomes = await Promise.allSettled([updateDescription(files, ref, token, { title: "A" }), updateDescription(files, ref, token, { title: "B" })]);
