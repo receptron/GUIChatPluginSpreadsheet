@@ -22,7 +22,7 @@ import { sha256Hex } from "../../src/core/contentVersion.js";
 import { DataMovedError, VERIFY_MAX_BYTES, type DataDescription, type Note } from "../../src/core/dataDescription/types.js";
 import { updateDescription } from "../../src/core/dataDescription/updateDescription.js";
 import type { DescriptionFiles } from "../../src/core/dataDescription/writeIf.js";
-import { SALES_CSV, SALES_ID, SALES_REF, csvDescription, writableFiles } from "./dataDescriptions.js";
+import { PART_ID, SALES_CSV, SALES_ID, SALES_REF, csvDescription, writableFiles } from "./dataDescriptions.js";
 import { memoryFiles } from "./memoryFiles.js";
 
 const BYTES = new TextEncoder().encode(SALES_CSV);
@@ -433,6 +433,7 @@ describe("updateDescription: only the decision it was given, on the description 
     const { files, token, ref } = await imported();
     await updateDescription(files, ref, token, { title: "A" });
     await assert.rejects(updateDescription(files, ref, token, { summary: "late" }), DescriptionConflictError);
+    await assert.rejects(updateDescription(files, ref, token, { title: "A" }), DescriptionConflictError);
     assert.equal((await readVerified(files, ref)).description?.summary, undefined);
   });
 
@@ -565,13 +566,15 @@ function withUnknown(root: Json, path: (string | number)[], key: string, value: 
 describe("updateDescription: unknown data survives", () => {
   it("keeps an unknown property added at any object of a description through an edit of every editable field", async () => {
     const { files, ref, token } = await imported();
-    await updateDescription(files, ref, token, { access: { modelMayReadValues: true }, annotations: { "@a/x:old@1": 1 } });
+    const oldNote: Note = { text: "old", source: "user", at: "2026-12-01T00:00:00Z", part: PART_ID };
+    await updateDescription(files, ref, token, { access: { modelMayReadValues: true }, annotations: { "@a/x:old@1": 1 }, addNotes: [oldNote] });
     const base: Json = JSON.parse(files.store.get(KEY) ?? "");
     const unknowns: [string, Json][] = [
       ["__proto__", { future: 1 }],
       ["future", { n: [1, { k: null }], s: "x" }],
     ];
-    const edit: DescriptionEdit = { title: "T", summary: "S", access: { modelMayReadValues: false }, annotations: { "@a/x:new@1": 2 } };
+    const newNote: Note & { future: number } = { text: "new", source: "user", at: "2026-12-28T00:00:00Z", part: PART_ID, future: 1 };
+    const edit: DescriptionEdit = { title: "T", summary: "S", access: { modelMayReadValues: false }, annotations: { "@a/x:new@1": 2 }, addNotes: [newNote] };
     const outcomes = await Promise.all(
       objectPaths(base).flatMap((path) =>
         unknowns.map(async ([key, value]) => {
@@ -580,13 +583,14 @@ describe("updateDescription: unknown data survives", () => {
           const read = await readVerified(caseFiles, ref);
           if (read.description === null) return "invalid";
           await updateDescription(caseFiles, ref, read.token ?? "", edit);
-          assert.ok(isJsonObject(tree) && isJsonObject(tree["access"]) && isJsonObject(tree["annotations"]));
+          assert.ok(isJsonObject(tree) && isJsonObject(tree["access"]) && isJsonObject(tree["annotations"]) && Array.isArray(tree["notes"]));
           const expected = {
             ...tree,
             title: "T",
             summary: "S",
             access: { ...tree["access"], modelMayReadValues: false },
             annotations: { ...tree["annotations"], "@a/x:new@1": 2 },
+            notes: [...tree["notes"], newNote],
           };
           assert.deepStrictEqual(JSON.parse(caseFiles.store.get(KEY) ?? ""), JSON.parse(JSON.stringify(expected)), `${key} at ${JSON.stringify(path)}`);
           return "kept";
@@ -598,7 +602,8 @@ describe("updateDescription: unknown data survives", () => {
 
   it("keeps an unknown property added at any object of a draft through import", async () => {
     const generated = new Set(["schema", "id", "describes", "interpretation"]);
-    const given: Json = JSON.parse(JSON.stringify(await draft({ access: { modelMayReadValues: true }, annotations: { "@a/x:old@1": 1 } })));
+    const notes: Note[] = [{ text: "old", source: "user", at: "2026-12-01T00:00:00Z", part: PART_ID }];
+    const given: Json = JSON.parse(JSON.stringify(await draft({ access: { modelMayReadValues: true }, annotations: { "@a/x:old@1": 1 }, notes })));
     assert.ok(isJsonObject(given));
     const base: Json = Object.fromEntries(Object.entries(given).filter(([key]) => !generated.has(key)));
     const unknowns: [string, Json][] = [
