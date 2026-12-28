@@ -582,6 +582,59 @@ describe("updateDescription: only the decision it was given, on the description 
     assert.equal((await readVerified(files, ref)).description?.notes?.length, 1);
   });
 
+  it("refuses an old token for every kind of edit, whatever happened to the description and when, and writes nothing", async () => {
+    const note: Note = { text: "Reviewed", source: "user", at: "2026-12-28T00:00:00Z" };
+    const edits: DescriptionEdit[] = [
+      { title: "A" },
+      { summary: "S" },
+      { access: { modelMayReadValues: false } },
+      { annotations: { "@a/x:k@1": 1 } },
+      { addNotes: [note] },
+    ];
+    type Event = (files: ReturnType<typeof writableFiles>, ref: DataRef, token: string, edit: DescriptionEdit) => Promise<void>;
+    const events: Record<string, Event> = {
+      "the same edit": async (files, ref, token, edit) => void (await updateDescription(files, ref, token, edit)),
+      "another edit": async (files, ref, token) => void (await updateDescription(files, ref, token, { title: "other" })),
+      reformatting: async (files) => void files.store.set(KEY, `${JSON.stringify(JSON.parse(files.store.get(KEY) ?? ""), null, 2)}\n`),
+      deletion: async (files) => void files.store.delete(KEY),
+    };
+    const cases = edits.flatMap((edit) =>
+      Object.entries(events).flatMap(([name, event]) =>
+        ["before the read", "right after the read", "during the write"].map((when) => ({ edit, name, event, when })),
+      ),
+    );
+    await Promise.all(
+      cases.map(async ({ edit, name, event, when }) => {
+        const { files, token, ref } = await imported();
+        const after: { snapshot: Map<string, string | Uint8Array> | null } = { snapshot: null };
+        const happen = async (): Promise<void> => {
+          await event(files, ref, token, edit);
+          after.snapshot = new Map(files.store);
+        };
+        if (when === "before the read") await happen();
+        const host: DescriptionFiles = {
+          ...files,
+          readBytes: async (rel) => {
+            const bytes = await files.readBytes(rel);
+            if (rel === KEY && when === "right after the read" && after.snapshot === null) await happen();
+            return bytes;
+          },
+          writeIf: async (rel, content, expect) => {
+            if (after.snapshot === null) await happen();
+            return files.writeIf(rel, content, expect);
+          },
+        };
+        const where = `${JSON.stringify(edit)} with ${name} ${when}`;
+        await assert.rejects(
+          updateDescription(host, ref, token, edit),
+          (error: unknown) => [DescriptionConflictError, DataMovedError].some((refusal) => error instanceof refusal),
+          where,
+        );
+        assert.deepEqual(files.store, after.snapshot, where);
+      }),
+    );
+  });
+
   it("refuses a late edit made with an old token", async () => {
     const { files, token, ref } = await imported();
     await updateDescription(files, ref, token, { title: "A" });
