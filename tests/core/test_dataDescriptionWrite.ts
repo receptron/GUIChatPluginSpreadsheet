@@ -542,7 +542,60 @@ describe("updateDescription: only the decision it was given, on the description 
   });
 });
 
+type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+
+const isJsonObject = (value: unknown): value is { [key: string]: Json } => typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** Paths to every object node of a JSON tree, the root included. */
+function objectPaths(node: unknown, path: (string | number)[] = []): (string | number)[][] {
+  if (Array.isArray(node)) return node.flatMap((item, index) => objectPaths(item, [...path, index]));
+  if (!isJsonObject(node)) return [];
+  return [path, ...Object.entries(node).flatMap(([key, value]) => objectPaths(value, [...path, key]))];
+}
+
+/** A copy of `root` with an own `key` (even `__proto__`) added to the object at `path`. */
+function withUnknown(root: Json, path: (string | number)[], key: string, value: Json): Json {
+  const copy: Json = JSON.parse(JSON.stringify(root));
+  const node: unknown = path.reduce<unknown>((at, step) => (isJsonObject(at) || Array.isArray(at) ? Reflect.get(at, step) : undefined), copy);
+  assert.ok(isJsonObject(node));
+  Object.defineProperty(node, key, { value, enumerable: true, writable: true, configurable: true });
+  return copy;
+}
+
 describe("updateDescription: unknown data survives", () => {
+  it("keeps an unknown property added at any object of a description through an edit of every editable field", async () => {
+    const { files, ref, token } = await imported();
+    await updateDescription(files, ref, token, { access: { modelMayReadValues: true }, annotations: { "@a/x:old@1": 1 } });
+    const base: Json = JSON.parse(files.store.get(KEY) ?? "");
+    const unknowns: [string, Json][] = [
+      ["__proto__", { future: 1 }],
+      ["future", { n: [1, { k: null }], s: "x" }],
+    ];
+    const edit: DescriptionEdit = { title: "T", summary: "S", access: { modelMayReadValues: false }, annotations: { "@a/x:new@1": 2 } };
+    const outcomes = await Promise.all(
+      objectPaths(base).flatMap((path) =>
+        unknowns.map(async ([key, value]) => {
+          const tree = withUnknown(base, path, key, value);
+          const caseFiles = writableFiles({ [KEY]: JSON.stringify(tree), "data/sales.csv": SALES_CSV });
+          const read = await readVerified(caseFiles, ref);
+          if (read.description === null) return "invalid";
+          await updateDescription(caseFiles, ref, read.token ?? "", edit);
+          assert.ok(isJsonObject(tree) && isJsonObject(tree["access"]) && isJsonObject(tree["annotations"]));
+          const expected = {
+            ...tree,
+            title: "T",
+            summary: "S",
+            access: { ...tree["access"], modelMayReadValues: false },
+            annotations: { ...tree["annotations"], "@a/x:new@1": 2 },
+          };
+          assert.deepStrictEqual(JSON.parse(caseFiles.store.get(KEY) ?? ""), JSON.parse(JSON.stringify(expected)), `${key} at ${JSON.stringify(path)}`);
+          return "kept";
+        }),
+      ),
+    );
+    assert.ok(outcomes.filter((outcome) => outcome === "kept").length > outcomes.length / 2, JSON.stringify(outcomes));
+  });
+
   it("keeps unknown properties, and removes a field set to null", async () => {
     const { files, token, ref } = await imported();
     const key = "data/sales.csv.gcmeta.json";
