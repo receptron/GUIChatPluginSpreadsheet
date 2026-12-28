@@ -190,6 +190,29 @@ describe("importData: never collide, never adopt", () => {
     assert.notEqual(first.ref.id, second.ref.id);
   });
 
+  it("takes a fresh name whenever either file exists, whatever it holds, and leaves both untouched", async () => {
+    const description = JSON.stringify(await csvDescription(SALES_ID, SALES_CSV));
+    const primaries: (string | undefined)[] = [undefined, SALES_CSV, "other"];
+    const descriptions: (string | undefined)[] = [undefined, description, "{}"];
+    const states = primaries.flatMap((primary) => descriptions.map((existing) => ({ primary, existing })));
+    const taken = states.filter(({ primary, existing }) => primary !== undefined || existing !== undefined);
+    await Promise.all(
+      taken.map(async ({ primary, existing }) => {
+        const initial = Object.fromEntries(
+          [
+            ["data/sales.csv", primary],
+            [KEY, existing],
+          ].filter((entry): entry is [string, string] => entry[1] !== undefined),
+        );
+        const files = writableFiles(initial);
+        const { ref } = await importData(files, "artifacts/data", "sales.csv", BYTES, await draft());
+        const where = JSON.stringify({ primary, existing });
+        assert.deepEqual([ref.path, files.store.get("data/sales.csv"), files.store.get(KEY)], ["artifacts/data/sales (2).csv", primary, existing], where);
+        assert.equal((await readVerified(files, ref)).result.state, "fresh", where);
+      }),
+    );
+  });
+
   it("never adopts a description left behind by a deleted file", async () => {
     const files = writableFiles({ "data/sales.csv.gcmeta.json": JSON.stringify(await csvDescription(SALES_ID, SALES_CSV)) });
     const { ref } = await importData(files, "artifacts/data", "sales.csv", BYTES, await draft());
