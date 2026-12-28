@@ -2,6 +2,7 @@
 // and edits that never overwrite a decision made on another description.
 
 import assert from "node:assert/strict";
+import { Buffer } from "node:buffer";
 import { describe, it } from "node:test";
 import type { DescriptionEdit } from "../../src/core/dataDescription/descriptionEdit.js";
 import { applyEdit } from "../../src/core/dataDescription/descriptionEdit.js";
@@ -322,7 +323,7 @@ describe("importData: what is written", () => {
 
   it("imports the bytes and draft as passed, whatever the caller changes afterwards", async () => {
     const files = writableFiles();
-    const bytes = new TextEncoder().encode(SALES_CSV);
+    const bytes = Buffer.from(SALES_CSV);
     const members: NonNullable<ImportDraft["members"]> = [];
     const pending = importData(files, "artifacts/data", "sales.csv", bytes, await draft({ members }));
     bytes[0] = "X".charCodeAt(0);
