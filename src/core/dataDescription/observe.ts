@@ -21,12 +21,13 @@ async function existence(files: FileOps, key: string): Promise<boolean | null> {
 }
 
 /** Reads and hashes a file at most `VERIFY_MAX_BYTES` long; the size is checked again on the bytes actually read.
- *  `files.readBytes` returns an owned copy (`serialReads`), so the bytes returned are the bytes hashed. */
+ *  The bytes are copied before hashing, so a host changing its buffer afterwards cannot change what was verified. */
 async function readBounded(files: FileOps, key: string): Promise<Observation> {
   try {
     if ((await files.stat(key)).size > VERIFY_MAX_BYTES) return OVERSIZED;
-    const bytes = await files.readBytes(key);
-    if (bytes.length > VERIFY_MAX_BYTES) return OVERSIZED;
+    const hostBytes = await files.readBytes(key);
+    if (hostBytes.length > VERIFY_MAX_BYTES) return OVERSIZED;
+    const bytes = new Uint8Array(hostBytes);
     return { kind: "read", bytes, snapshot: { sha256: await sha256Hex(bytes), bytes: bytes.length } };
   } catch {
     return UNREADABLE;
@@ -40,23 +41,8 @@ async function observeFile(files: FileOps, key: string): Promise<Observation> {
   return exists === null ? UNREADABLE : readBounded(files, key);
 }
 
-/** One read at a time, each copied before the next starts: a host may hand out one buffer for every read. */
-function serialReads(files: FileOps): FileOps {
-  const queue = { tail: Promise.resolve() };
-  const readBytes = (key: string): Promise<Uint8Array> => {
-    const copied = queue.tail.then(async () => new Uint8Array(await files.readBytes(key)));
-    queue.tail = copied.then(
-      () => undefined,
-      () => undefined,
-    );
-    return copied;
-  };
-  return { ...files, readBytes };
-}
-
 /** An observer for one verification call: the first look at a key is the only one. */
-export function observer(host: FileOps): Observe {
-  const files = serialReads(host);
+export function observer(files: FileOps): Observe {
   const seen = new Map<string, Promise<Observation>>();
   return (key) => {
     const known = seen.get(key);

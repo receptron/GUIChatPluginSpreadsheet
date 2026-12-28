@@ -47,7 +47,7 @@ function checkCsv(value: unknown, at: string): Problem {
 function checkField(value: unknown, at: string): Problem {
   if (!isRecord(value)) return `${at} must be an object`;
   if (typeof value["column"] !== "string" || !COLUMN_LETTERS.test(value["column"])) return `${at}.column must be column letters such as "C"`;
-  if (!isText(value["role"])) return `${at}.role must be a non-empty string`;
+  if (typeof value["role"] !== "string") return `${at}.role must be a string`;
   return firstProblem(...["header", "type", "unit", "description"].map((key) => () => optionalText(value[key], `${at}.${key}`)), () =>
     optional(value["confirmed"], () => checkTexts(value["confirmed"], `${at}.confirmed`)),
   );

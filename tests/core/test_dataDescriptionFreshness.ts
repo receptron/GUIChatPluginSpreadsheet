@@ -512,31 +512,6 @@ describe("review round 3 on readVerified", () => {
 });
 
 describe("review round 4 on readVerified", () => {
-  it("never certifies a changed file when the host reuses one buffer for concurrent reads", async () => {
-    const buffer = new Uint8Array(1);
-    const contents = new Map([
-      ["data/sales.csv", "B"],
-      ["data/m", "A"],
-    ]);
-    const files = await salesHost();
-    const description = await csvDescription(SALES_ID, "A", { members: [{ name: "m", role: "r", describes: await snapshotOf("A") }] });
-    files.store.set("data/sales.csv.gcmeta.json", JSON.stringify(description));
-    const reusing: FileOps = {
-      ...files,
-      exists: async (rel) => contents.has(rel) || files.exists(rel),
-      stat: async (rel) => (contents.has(rel) ? { mtimeMs: 0, size: 1 } : files.stat(rel)),
-      readBytes: async (rel) => {
-        const text = contents.get(rel);
-        if (text === undefined) return files.readBytes(rel);
-        buffer[0] = text.charCodeAt(0);
-        await new Promise((resolve) => setTimeout(resolve, rel === "data/sales.csv" ? 5 : 0));
-        return buffer;
-      },
-    };
-    const result = (await readVerified(reusing, SALES_REF)).result;
-    assert.deepEqual([result.state, result.changedLocal], ["stale", ["artifacts/data/sales.csv"]]);
-  });
-
   it("reports two inputs separately: one changed, one with a missing primary", async () => {
     const files = await salesHost({ "data/other.csv": "x\n" });
     files.store.set("data/other.csv.gcmeta.json", JSON.stringify(await csvDescription(OTHER_ID, "x\n")));
@@ -577,5 +552,43 @@ describe("review round 4 on readVerified", () => {
     files.store.set("data/notes.txt", "x");
     const result = (await readVerified(files, SALES_REF)).result;
     assert.deepEqual([result.state, result.primaryMissing, result.changedLocal], ["stale", false, ["artifacts/data/notes.txt"]]);
+  });
+});
+
+describe("review round 5 on readVerified", () => {
+  it("is stale, not missing, for a changed primary and an oversized member", async () => {
+    const files = await salesHost();
+    await withMember(files);
+    files.store.set("data/sales.csv", "changed");
+    const result = (await readVerified(oversizing(files, "data/notes.txt"), SALES_REF)).result;
+    assert.deepEqual([result.state, result.changedLocal, result.unverifiedLocal], ["stale", ["artifacts/data/sales.csv"], ["artifacts/data/notes.txt"]]);
+  });
+
+  it("resolves a stored uppercase id through a lowercase ref", async () => {
+    const files = await salesHost();
+    files.store.set("data/sales.csv.gcmeta.json", JSON.stringify(await csvDescription(SALES_ID.toUpperCase(), SALES_CSV)));
+    assert.equal((await readVerified(files, { ...SALES_REF, id: SALES_ID.toLowerCase() })).result.state, "fresh");
+  });
+
+  it("is invalid, with the exact token, for malformed UTF-8 inside otherwise valid JSON", async () => {
+    const files = await salesHost();
+    const text = JSON.stringify(await csvDescription(SALES_ID, SALES_CSV, { title: "XX" }));
+    const bytes = new TextEncoder().encode(text);
+    const at = text.indexOf("XX");
+    bytes[at] = 0xff;
+    const broken: FileOps = { ...files, readBytes: async (rel) => (rel === "data/sales.csv.gcmeta.json" ? bytes : files.readBytes(rel)) };
+    const verified = await readVerified(
+      { ...broken, stat: async (rel) => (rel === "data/sales.csv.gcmeta.json" ? { mtimeMs: 0, size: bytes.length } : files.stat(rel)) },
+      SALES_REF,
+    );
+    assert.deepEqual([verified.result.state, verified.token], ["invalid", await sha256Hex(bytes)]);
+  });
+
+  it("refuses a member that names the primary file itself", async () => {
+    const files = await salesHost();
+    const members = [{ name: "sales.csv", role: "other", describes: await snapshotOf(SALES_CSV) }];
+    files.store.set("data/sales.csv.gcmeta.json", JSON.stringify(await csvDescription(SALES_ID, SALES_CSV, { members })));
+    const verified = await readVerified(files, SALES_REF);
+    assert.deepEqual([verified.result.state, verified.problem], ["invalid", "a member names the primary file itself"]);
   });
 });

@@ -217,11 +217,6 @@ describe("review round 2 on the guards", () => {
 });
 
 describe("review round 3 on the guards", () => {
-  it("validate media-type parameters", async () => {
-    assert.match((await problemWith((d) => (d["format"] = "text/csv; charset"))) ?? "", /media type/);
-    assert.equal(await problemWith((d) => (d["format"] = 'text/csv; charset="utf-8"; header=present')), null);
-  });
-
   it("accept absolute A1 ranges and reject rows that are not safe integers", async () => {
     assert.equal(await problemWith((d) => (tableOf(d)["range"] = "$A$1:$B$3")), null);
     assert.equal(await problemWith((d) => (tableOf(d)["exclude"] = [{ range: "A$3:$B3", reason: "total", source: "user" }])), null);
@@ -234,11 +229,14 @@ describe("review round 3 on the guards", () => {
 });
 
 describe("review round 4 on the guards", () => {
-  it("follow RFC 9110 for parameters: spaces and tabs only, quoted-string characters, empty slots", async () => {
-    const formats = ["text/csv\n", "text/csv;\ncharset=utf-8", 'text/csv; x="a\u0000b"', "text/csv; charset"];
-    const problems = await Promise.all(formats.map((format) => problemWith((d) => (d["format"] = format))));
+  it("accept any parameters but refuse control characters", async () => {
+    const problems = await Promise.all(
+      ["text/csv\n", "text/csv;\ncharset=utf-8", 'text/csv; x="a\u0000b"'].map((format) => problemWith((d) => (d["format"] = format))),
+    );
     problems.forEach((problem) => assert.match(problem ?? "", /media type/));
-    const fine = await Promise.all(["text/csv;", "text/csv ;\t; a=b", 'text/csv; q="a\\"b"'].map((format) => problemWith((d) => (d["format"] = format))));
+    const fine = await Promise.all(
+      ["text/csv;", "text/csv; charset", 'text/csv; charset="utf-8"; header=present'].map((format) => problemWith((d) => (d["format"] = format))),
+    );
     fine.forEach((problem) => assert.equal(problem, null));
   });
 
@@ -257,5 +255,17 @@ describe("review round 4 on the guards", () => {
       ),
       null,
     );
+  });
+});
+
+describe("review round 5 on the guards", () => {
+  it("leave kind and role open, empty included", async () => {
+    assert.equal(await problemWith((d) => (d["parts"] = [{ id: PART_ID, kind: "", extensions: {} }])), null);
+    assert.equal(await problemWith((d) => (tableOf(d)["fields"] = [{ column: "A", role: "" }])), null);
+  });
+
+  it("refuse negative or fractional skipRows", async () => {
+    const problems = await Promise.all([-1, 1.5, "2"].map((skipRows) => problemWith((d) => (tableOf(d)["csv"] = { delimiter: ",", skipRows }))));
+    problems.forEach((problem) => assert.match(problem ?? "", /skipRows/));
   });
 });

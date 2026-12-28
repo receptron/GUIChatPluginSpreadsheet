@@ -49,8 +49,11 @@ function classifyDescription(parsed: unknown, ref: DataRef, token: string): Load
   if (parsed["schema"] !== DESCRIPTION_SCHEMA) return invalid(`unsupported schema ${parsed["schema"]}`, token);
   if (!isRandomUuid(parsed["id"])) return invalid("id must be a random UUID", token);
   if (!sameUuid(parsed["id"], ref.id)) return { kind: "moved" };
-  if (isDataDescription(parsed)) return { kind: "valid", description: parsed, token };
-  return invalid(descriptionProblem(parsed) ?? "not a description", token);
+  if (!isDataDescription(parsed)) return invalid(descriptionProblem(parsed) ?? "not a description", token);
+  if ((parsed.members ?? []).some((member) => memberKey(ref.path, member.name) === artifactKey(ref.path))) {
+    return invalid("a member names the primary file itself", token);
+  }
+  return { kind: "valid", description: parsed, token };
 }
 
 async function loadDescription(observe: Observe, ref: DataRef): Promise<Loaded> {
@@ -104,7 +107,8 @@ async function unusableData(observe: Observe, ref: DataRef, loaded: Extract<Load
   return { ref, description: null, problem: loaded.problem, token: loaded.token, bytes: new Map(), result: unusableResult("invalid", primary) };
 }
 
-/** Throws `TypeError` for a malformed ref and `DataMovedError` when no description with `ref.id` is at `ref.path`. */
+/** Throws `TypeError` for a malformed ref and `DataMovedError` when no description with `ref.id` is at `ref.path`.
+ *  Expects `files.readBytes` to return a buffer that no concurrent read reuses, as `fs.readFile` does. */
 export async function readVerified(files: FileOps, given: DataRef): Promise<VerifiedData> {
   // A private copy: a caller changing its object during the call cannot point verification at another file.
   const ref: unknown = isRecord(given) ? { id: given.id, path: given.path } : given;

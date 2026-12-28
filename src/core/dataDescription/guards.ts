@@ -12,14 +12,10 @@ const SHA256_HEX = /^[0-9a-f]{64}$/;
 const PROTOCOL_EXTENSION_ID = /^[a-z][a-z0-9-]*@[1-9][0-9]*$/;
 const PACKAGE_EXTENSION_ID = /^@[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*:[a-z][a-z0-9-]*@[1-9][0-9]*$/;
 const NOTE_SOURCES = new Set(["user", "inferred"]);
-// RFC 9110 §8.3.1 and §5.6, exactly: media-type = type "/" subtype parameters;
-// parameters = *( OWS ";" OWS [ token "=" ( token / quoted-string ) ] ); OWS is spaces and tabs only;
-// a quoted string holds qdtext (tab, space, VCHAR but " and \, obs-text) or a backslash before tab, space, VCHAR or obs-text.
+// type/subtype as RFC 9110 tokens. Parameters are not parsed: they never change what the file is
+// (formats compare without them), so only control characters, which no media type carries, are refused.
 const TOKEN = "[!#$%&'*+.^_`|~0-9a-z-]+";
-const OWS = "[ \\t]*";
-const QUOTED_STRING = '"(?:[\\t !#-\\[\\]-~\\x80-\\xff]|\\\\[\\t -~\\x80-\\xff])*"';
-const PARAMETERS = `(?:${OWS};${OWS}(?:${TOKEN}=(?:${TOKEN}|${QUOTED_STRING}))?)*`;
-const MEDIA_TYPE = new RegExp(`^${TOKEN}/${TOKEN}${PARAMETERS}$`, "i");
+const MEDIA_TYPE = new RegExp(`^${TOKEN}/${TOKEN}(?:[ \\t]*;[^\\x00-\\x08\\x0a-\\x1f\\x7f]*)?$`, "i");
 
 export const isRandomUuid = (value: unknown): value is string => typeof value === "string" && RANDOM_UUID.test(value);
 
@@ -77,7 +73,7 @@ function checkMember(value: unknown, at: string): Problem {
   if (!isCanonicalRelPath(value["name"])) return `${at}.name must be a canonical relative path`;
   if (value["name"].endsWith(DESCRIPTION_SUFFIX)) return `${at}.name ends in the reserved ${DESCRIPTION_SUFFIX}`;
   return firstProblem(
-    () => (isText(value["role"]) ? null : `${at}.role must be a non-empty string`),
+    () => (typeof value["role"] === "string" ? null : `${at}.role must be a string`),
     () => checkSnapshot(value["describes"], `${at}.describes`),
   );
 }
@@ -91,7 +87,7 @@ function checkKnownExtensions(extensions: unknown, at: string, format: string): 
 function checkPart(value: unknown, at: string, format: string): Problem {
   if (!isRecord(value)) return `${at} must be an object`;
   if (!isRandomUuid(value["id"])) return `${at}.id must be a random UUID`;
-  if (!isText(value["kind"])) return `${at}.kind must be a non-empty string`;
+  if (typeof value["kind"] !== "string") return `${at}.kind must be a string`;
   return firstProblem(
     () => checkRequires(value["requires"], `${at}.requires`),
     () => checkExtensionMap(value["extensions"], `${at}.extensions`),
