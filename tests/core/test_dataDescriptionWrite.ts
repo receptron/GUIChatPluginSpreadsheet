@@ -596,6 +596,33 @@ describe("updateDescription: unknown data survives", () => {
     assert.ok(outcomes.filter((outcome) => outcome === "kept").length > outcomes.length / 2, JSON.stringify(outcomes));
   });
 
+  it("keeps an unknown property added at any object of a draft through import", async () => {
+    const generated = new Set(["schema", "id", "describes", "interpretation"]);
+    const given: Json = JSON.parse(JSON.stringify(await draft({ access: { modelMayReadValues: true }, annotations: { "@a/x:old@1": 1 } })));
+    assert.ok(isJsonObject(given));
+    const base: Json = Object.fromEntries(Object.entries(given).filter(([key]) => !generated.has(key)));
+    const unknowns: [string, Json][] = [
+      ["__proto__", { future: 1 }],
+      ["future", { n: [1, { k: null }], s: "x" }],
+    ];
+    const outcomes = await Promise.all(
+      objectPaths(base).flatMap((path) =>
+        unknowns.map(async ([key, value]) => {
+          const tree = withUnknown(base, path, key, value);
+          const files = writableFiles();
+          const imported = await importData(files, "artifacts/data", "sales.csv", BYTES, JSON.parse(JSON.stringify(tree))).catch(() => null);
+          if (imported === null) return "invalid";
+          const stored: Json = JSON.parse(files.store.get(KEY) ?? "");
+          assert.ok(isJsonObject(stored));
+          const kept = Object.fromEntries(Object.entries(stored).filter(([name]) => !generated.has(name)));
+          assert.deepStrictEqual(kept, JSON.parse(JSON.stringify(tree)), `${key} at ${JSON.stringify(path)}`);
+          return "kept";
+        }),
+      ),
+    );
+    assert.ok(outcomes.filter((outcome) => outcome === "kept").length > outcomes.length / 2, JSON.stringify(outcomes));
+  });
+
   it("keeps unknown properties, and removes a field set to null", async () => {
     const { files, token, ref } = await imported();
     const key = "data/sales.csv.gcmeta.json";
