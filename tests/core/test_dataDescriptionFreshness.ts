@@ -592,3 +592,24 @@ describe("review round 5 on readVerified", () => {
     assert.deepEqual([verified.result.state, verified.problem], ["invalid", "a member names the primary file itself"]);
   });
 });
+
+describe("review gaps left by round 6", () => {
+  it("is stale when an input changes at the same length and its description follows", async () => {
+    const files = await salesHost();
+    await addReport(files, REPORT_CSV);
+    const changed = SALES_CSV.replace("Jan,100", "Jan,900");
+    files.store.set("data/sales.csv", changed);
+    files.store.set("data/sales.csv.gcmeta.json", JSON.stringify(await csvDescription(SALES_ID, changed)));
+    const result = (await readVerified(files, REPORT_REF)).result;
+    assert.deepEqual([result.state, result.changedInputs, result.unverifiedInputs], ["stale", ["artifacts/data/sales.csv"], []]);
+  });
+
+  it("is not fresh when only a direct input's member is missing", async () => {
+    const files = await salesHost();
+    await withMember(files);
+    await addReport(files, REPORT_CSV);
+    files.store.delete("data/notes.txt");
+    const result = (await readVerified(files, REPORT_REF)).result;
+    assert.deepEqual([result.state, result.changedInputs, result.unverifiedInputs], ["unverified", [], ["artifacts/data/sales.csv"]]);
+  });
+});
