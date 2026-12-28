@@ -222,6 +222,17 @@ describe("importData: what is written", () => {
     assert.deepEqual([verified.result.state, files.store.get("data/sales.csv"), verified.description?.members], ["fresh", SALES_CSV, []]);
   });
 
+  it("regenerates identity and snapshot even when the draft is a whole existing description", async () => {
+    const files = writableFiles();
+    const existing: ImportDraft = await csvDescription(SALES_ID, SALES_CSV);
+    const other = new TextEncoder().encode("x,y\n1,2\n");
+    const { ref } = await importData(files, "artifacts/data", "new.csv", other, existing);
+    const verified = await readVerified(files, ref);
+    assert.notEqual(ref.id, SALES_ID);
+    assert.deepEqual([verified.result.state, verified.description?.describes], ["fresh", { sha256: await sha256Hex(other), bytes: other.length }]);
+    assert.notEqual(verified.description?.interpretation, "reading-1");
+  });
+
   it("writes the primary's bytes as given, binary included", async () => {
     const files = writableFiles();
     const binary = Uint8Array.of(0xff, 0x00, 0x80);
@@ -287,6 +298,14 @@ describe("updateDescription: only the decision it was given, on the description 
     const after = await readVerified(files, ref);
     assert.deepEqual([after.description?.title, after.token, after.result.state], ["Sales", next.token, "fresh"]);
     assert.equal(after.description?.interpretation, before.description?.interpretation);
+  });
+
+  it("takes the token as the hash of the stored bytes, not of the parsed JSON", async () => {
+    const { files, ref } = await imported();
+    files.store.set(KEY, `${JSON.stringify(JSON.parse(files.store.get(KEY) ?? ""), null, 2)}\n`);
+    const token = (await readVerified(files, ref)).token ?? "";
+    await updateDescription(files, ref, token, { title: "T" });
+    assert.equal((await readVerified(files, ref)).description?.title, "T");
   });
 
   it("lets one of two writers holding one token win; the other gets DescriptionConflict and the winner's bytes stay", async () => {
@@ -377,6 +396,17 @@ describe("updateDescription: only the decision it was given, on the description 
     await assert.rejects(updateDescription(files, ref, token, { title: "A" }), InvalidDescriptionError);
     await assert.rejects(updateDescription(files, { ...ref, path: "artifacts/data/none.csv" }, token, { title: "A" }), DataMovedError);
     await assert.rejects(updateDescription(memoryFiles(), ref, token, { title: "A" }), DescriptionsReadOnlyError);
+  });
+
+  it("never falls back to a plain write on a host without writeIf", async () => {
+    const { files, token, ref } = await imported();
+    const before = files.store.get(KEY);
+    const plainWrites: string[] = [];
+    const { writeIf, ...readOnly } = files;
+    assert.ok(writeIf);
+    const watched = { ...readOnly, write: async (rel: string, content: string | Uint8Array) => (plainWrites.push(rel), files.write(rel, content)) };
+    await assert.rejects(updateDescription(watched, ref, token, { title: "B" }), DescriptionsReadOnlyError);
+    assert.deepEqual([files.store.get(KEY) === before, plainWrites], [true, []]);
   });
 });
 
@@ -527,6 +557,12 @@ describe("applyEdit", () => {
     const { title: oldTitle, summary: oldSummary, ...oldRest } = description;
     assert.deepEqual([title, summary, oldTitle, oldSummary], ["New", undefined, "T", "S"]);
     assert.deepEqual(rest, oldRest);
+  });
+
+  it("writes an empty string as a value, not as a removal", async () => {
+    const result = applyEdit(await base(), { title: "", summary: "" });
+    assert.ok("edited" in result);
+    assert.deepEqual([result.edited.title, result.edited.summary], ["", ""]);
   });
 
   it("ignores keys that are not editable, and reports an edit that breaks the description", async () => {
