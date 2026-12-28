@@ -9,7 +9,9 @@ import type { DataRef } from "./types.js";
 import { requireWriteIf, serializeDescription, type DescriptionFiles } from "./writeIf.js";
 
 /** Returns the new token. Throws `DescriptionConflictError` when the stored description is not the one `token` names. */
-export async function updateDescription(files: DescriptionFiles, ref: DataRef, token: string, edit: DescriptionEdit): Promise<{ token: string }> {
+export async function updateDescription(files: DescriptionFiles, ref: DataRef, token: string, given: DescriptionEdit): Promise<{ token: string }> {
+  // A private copy before any await: the decision saved is the one submitted, whatever the caller does afterwards.
+  const edit = structuredClone(given);
   const writeIf = requireWriteIf(files);
   const current = await readDescription(files, ref);
   if (current.description === null) throw new InvalidDescriptionError(current.ref, current.problem ?? "unreadable");

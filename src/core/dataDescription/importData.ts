@@ -35,9 +35,15 @@ async function createPrimary(writeIf: WriteIf, path: string, bytes: Uint8Array):
   }
 }
 
-async function createDescription(writeIf: WriteIf, path: string, description: DataDescription): Promise<string> {
+/** The description as it will be stored, serialised as soon as it is validated. */
+interface Serialized {
+  id: string;
+  content: string;
+}
+
+async function createDescription(writeIf: WriteIf, path: string, description: Serialized): Promise<string> {
   try {
-    return (await writeIf(descriptionKey(path), serializeDescription(description), "absent")).sha256;
+    return (await writeIf(descriptionKey(path), description.content, "absent")).sha256;
   } catch (error) {
     throw new IncompleteImportError(path, { cause: error });
   }
@@ -54,7 +60,7 @@ async function importAs(
   writeIf: WriteIf,
   paths: string[],
   bytes: Uint8Array,
-  description: DataDescription,
+  description: Serialized,
 ): Promise<{ ref: DataRef; token: string }> {
   const [path, ...rest] = paths;
   if (path === undefined) throw new Error("importData found no free name");
@@ -68,18 +74,16 @@ export async function importData(
   files: DescriptionFiles,
   dir: string,
   name: string,
-  bytes: Uint8Array,
-  draft: ImportDraft,
+  givenBytes: Uint8Array,
+  givenDraft: ImportDraft,
 ): Promise<{ ref: DataRef; token: string }> {
+  // Private copies before any await: what is hashed, validated and written is what was passed in.
+  const bytes = new Uint8Array(givenBytes);
+  const draft = structuredClone(givenDraft);
   if (!isImportDir(dir)) throw new TypeError(`Not a folder under ${ARTIFACTS_DIR}/: ${dir}`);
   if (!isCanonicalRelPath(name) || name.includes("/")) throw new TypeError(`Not a file name: ${name}`);
   const writeIf = requireWriteIf(files);
   const description = await newDescription(bytes, draft);
-  return importAs(
-    files,
-    writeIf,
-    candidateNames(name).map((candidate) => `${dir}/${candidate}`),
-    bytes,
-    description,
-  );
+  const paths = candidateNames(name).map((candidate) => `${dir}/${candidate}`);
+  return importAs(files, writeIf, paths, bytes, { id: description.id, content: serializeDescription(description) });
 }

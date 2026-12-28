@@ -188,7 +188,7 @@ describe("updateDescription", () => {
     files.store.set(key, JSON.stringify({ ...stored, title: "Old", extra: { a: 1 } }));
     const current = (await readVerified(files, ref)).token ?? "";
     assert.notEqual(current, token);
-    await updateDescription(files, ref, current, { title: null, notes: [{ text: "n", source: "user", at: "2026-12-28T00:00:00Z" }] });
+    await updateDescription(files, ref, current, { title: null, addNotes: [{ text: "n", source: "user", at: "2026-12-28T00:00:00Z" }] });
     const after = await storedDescription(files, key);
     assert.deepEqual([after["title"], after["extra"], Array.isArray(after["notes"])], [undefined, { a: 1 }, true]);
   });
@@ -225,11 +225,100 @@ describe("applyEdit", () => {
 
   it("ignores keys that are not editable, and reports an edit that breaks the description", async () => {
     const description = await base();
-    const sneaky: DescriptionEdit & Record<string, unknown> = { interpretation: "changed", format: "x" };
+    const sneaky: DescriptionEdit & Record<string, unknown> = { interpretation: "changed", format: "x", parts: [], extensions: { "x@1": {} }, describes: null };
     const result = applyEdit(description, sneaky);
     assert.ok("edited" in result);
     assert.deepEqual(result.edited, description);
     const broken = applyEdit(description, { summary: "x".repeat(5000) });
     assert.ok("problem" in broken);
+  });
+});
+
+describe("review round 1 on the write path", () => {
+  const KEY = "data/sales.csv.gcmeta.json";
+
+  it("imports the bytes and draft as passed, whatever the caller changes afterwards", async () => {
+    const files = writableFiles();
+    const bytes = new TextEncoder().encode(SALES_CSV);
+    const members: NonNullable<ImportDraft["members"]> = [];
+    const pending = importData(files, "artifacts/data", "sales.csv", bytes, await draft({ members }));
+    bytes[0] = "X".charCodeAt(0);
+    members.push({ name: "n.txt", role: "r", describes: { sha256: "a".repeat(64), bytes: 1 } });
+    const { ref } = await pending;
+    const verified = await readVerified(files, ref);
+    assert.deepEqual([verified.result.state, files.store.get("data/sales.csv"), verified.description?.members], ["fresh", SALES_CSV, []]);
+  });
+
+  it("saves the edit as submitted, whatever the caller changes while it is pending", async () => {
+    const files = writableFiles();
+    const { ref, token } = await importData(files, "artifacts/data", "sales.csv", BYTES, await draft());
+    const edit = { access: { modelMayReadValues: false } };
+    const pending = updateDescription(files, ref, token, edit);
+    edit.access.modelMayReadValues = true;
+    await pending;
+    assert.equal((await readVerified(files, ref)).description?.access?.modelMayReadValues, false);
+  });
+
+  it("keeps unknown access properties, other annotations, and stored notes", async () => {
+    const files = writableFiles();
+    const { ref } = await importData(files, "artifacts/data", "sales.csv", BYTES, await draft());
+    const note = { text: "old", source: "user", at: "2026-12-01T00:00:00Z", future: 1 };
+    const stored = {
+      ...(await storedDescription(files, KEY)),
+      access: { modelMayReadValues: true, future: "keep" },
+      annotations: { "@a/x:one@1": 1, "@a/x:two@1": 2 },
+      notes: [note],
+    };
+    files.store.set(KEY, JSON.stringify(stored));
+    const token = (await readVerified(files, ref)).token ?? "";
+    const added = { text: "new", source: "inferred" as const, at: "2026-12-28T00:00:00Z" };
+    await updateDescription(files, ref, token, {
+      access: { modelMayReadValues: false },
+      annotations: { "@a/x:one@1": null, "@a/x:three@1": 3 },
+      addNotes: [added],
+    });
+    const after = await storedDescription(files, KEY);
+    assert.deepEqual(after["access"], { modelMayReadValues: false, future: "keep" });
+    assert.deepEqual(after["annotations"], { "@a/x:two@1": 2, "@a/x:three@1": 3 });
+    assert.deepEqual(after["notes"], [note, added]);
+  });
+
+  it("writes the description it read, even if the caller's ref changes while pending", async () => {
+    const files = writableFiles();
+    const { ref, token } = await importData(files, "artifacts/data", "a.csv", BYTES, await draft());
+    const twin = files.store.get("data/a.csv.gcmeta.json") ?? "";
+    files.store.set("data/b.csv", SALES_CSV);
+    files.store.set("data/b.csv.gcmeta.json", twin);
+    const moving = { ...ref };
+    const pending = updateDescription(files, moving, token, { title: "A" });
+    moving.path = "artifacts/data/b.csv";
+    await pending;
+    assert.deepEqual([files.store.get("data/b.csv.gcmeta.json") === twin, files.store.get("data/a.csv.gcmeta.json") === twin], [true, false]);
+  });
+
+  it("refuses when the description read is not the token's, even if the old bytes come back before the write", async () => {
+    const files = writableFiles();
+    const { ref, token } = await importData(files, "artifacts/data", "sales.csv", BYTES, await draft());
+    const original = files.store.get(KEY) ?? "";
+    const newer = await updateDescription(files, ref, token, { title: "Newer" });
+    assert.notEqual(newer.token, token);
+    const newerBytes = files.store.get(KEY);
+    const restoring: DescriptionFiles = {
+      ...files,
+      writeIf: async (rel, content, expect) => {
+        files.store.set(rel, original);
+        return files.writeIf(rel, content, expect);
+      },
+    };
+    await assert.rejects(updateDescription(restoring, ref, token, { summary: "late" }), DescriptionConflictError);
+    assert.equal(files.store.get(KEY), newerBytes);
+  });
+
+  it("leaves the winner's bytes in place when an update loses", async () => {
+    const files = writableFiles();
+    const { ref, token } = await importData(files, "artifacts/data", "sales.csv", BYTES, await draft());
+    const results = await Promise.allSettled([updateDescription(files, ref, token, { title: "A" }), updateDescription(files, ref, token, { title: "B" })]);
+    const winner = results.findIndex((outcome) => outcome.status === "fulfilled");
+    assert.equal((await readVerified(files, ref)).description?.title, ["A", "B"][winner]);
   });
 });

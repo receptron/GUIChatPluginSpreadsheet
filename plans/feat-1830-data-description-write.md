@@ -17,9 +17,11 @@ The write path of receptron/gui-chat-protocol#57, Revision 25 (§3 importing, §
   - For each candidate whose primary and description are both free, it creates the primary with `writeIf(…, "absent")`. If the primary create loses a race, it moves to the next name.
   - It then creates the description the same way. If that fails, the primary is kept and `IncompleteImport` names it.
   - It returns `{ ref, token }` only after both writes succeed.
-- `descriptionEdit.ts` (pure): `applyEdit(description, edit)`.
-  - Only `title`, `summary`, `notes`, `access` and `annotations` can be edited.
-  - A value replaces the field, `null` removes it, and a field left out is unchanged.
+- `descriptionEdit.ts` (pure): `applyEdit(description, edit)`. Only `title`, `summary`, `access`, `annotations` and `notes` can be edited, and kept objects keep what the edit does not name.
+  - `title` and `summary`: a value replaces the field, `null` removes it.
+  - `access`: merged, so unknown access properties stay.
+  - `annotations`: per extension id. A value replaces that id, `null` removes it, and other ids stay.
+  - `addNotes`: appended to the stored notes.
   - Everything else, unknown properties included, is copied as it is.
 - `updateDescription.ts`: `updateDescription(files, ref, token, edit)`. It reads only the description (`readDescription`), requires the same token and a valid description, then writes with `writeIf` expecting that token. It returns the new token.
 - `readVerified.ts` gains `readDescription(files, ref)`. It loads and classifies the description the way `readVerified` does, without reading the data files.
@@ -29,6 +31,7 @@ The write path of receptron/gui-chat-protocol#57, Revision 25 (§3 importing, §
 - **Step 2 is split.** `confirm` is 2b, and `accept` with `readFiles` is 2c. `accept` alone carries part correspondence, `dropUnknown` and `detachInputs`.
 - **Single-file imports in v1.** A draft with `members` is refused, because the same call would not write the member files. Multi-file import comes with the structure/genome trial.
 - **`updateDescription` does not require `fresh`.** It changes nothing about how values are read, and `interpretation` is never changed.
+- **Inputs are copied before the first await.** `importData` copies the bytes and the draft, and `updateDescription` the edit. What is saved is what was submitted, whatever the caller does afterwards.
 - **Errors other than a lost race** propagate, from `exists` or from the primary's `writeIf`. Importing cannot decide safely without them. After the primary is written, any failure of the description write is `IncompleteImport`.
 
 ## Tests
