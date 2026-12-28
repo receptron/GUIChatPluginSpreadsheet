@@ -360,6 +360,17 @@ describe("importData: what is written", () => {
     assert.deepEqual([plainWrites, created], [[], [files.store.get(KEY)]]);
   });
 
+  it("keeps the name's case in every key, so a renamed file on a case-sensitive host is moved, not edited", async () => {
+    const files = writableFiles();
+    const { ref, token } = await importData(files, "artifacts/Data", "Sales.csv", BYTES, await draft());
+    assert.deepEqual([ref.path, [...files.store.keys()]], ["artifacts/Data/Sales.csv", ["Data/Sales.csv", "Data/Sales.csv.gcmeta.json"]]);
+    const moved = [...files.store.entries()].map(([key, value]): [string, string] => [key.toLowerCase(), value]);
+    files.store.clear();
+    moved.forEach(([key, value]) => files.store.set(key, value));
+    await assert.rejects(updateDescription(files, ref, token, { title: "A" }), DataMovedError);
+    assert.deepEqual(new Map(moved), files.store);
+  });
+
   it("changes the store only by the expected conditional writes, and on any write failure by nothing more", async () => {
     const traced = (files: ReturnType<typeof writableFiles>, failing: string | null): { host: DescriptionFiles; calls: string[] } => {
       const calls: string[] = [];
