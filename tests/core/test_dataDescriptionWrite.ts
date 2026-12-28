@@ -290,26 +290,30 @@ describe("importData: never collide, never adopt", () => {
     assert.deepEqual([ref.path, (await readVerified(files, ref)).result.state], ["artifacts/data/x (2).csv", "fresh"]);
   });
 
-  it("keeps the primary and fails with IncompleteImport when the description create loses, whatever the winner wrote", async () => {
+  it("keeps the primary and fails with IncompleteImport naming the chosen candidate, whatever the winner wrote", async () => {
     const valid = JSON.stringify(await csvDescription(SALES_ID, SALES_CSV, { title: "Other" }));
     const given = await draft({ title: "mine" });
+    const cases = ["{}", valid].flatMap((theirs) => [false, true].map((numbered) => ({ theirs, numbered })));
     await Promise.all(
-      ["{}", valid].map(async (theirs) => {
+      cases.map(async ({ theirs, numbered }) => {
         const files = writableFiles();
+        if (numbered) await importData(files, "artifacts/data", "sales.csv", BYTES, given);
+        const existing = new Map(files.store);
+        const chosen = numbered ? "data/sales (2).csv" : "data/sales.csv";
         const racing: DescriptionFiles = {
           ...files,
           writeIf: async (rel, content, expect) => {
-            if (rel === KEY) files.store.set(rel, theirs);
+            if (rel === `${chosen}.gcmeta.json`) files.store.set(rel, theirs);
             return files.writeIf(rel, content, expect);
           },
         };
         await assert.rejects(importData(racing, "artifacts/data", "sales.csv", BYTES, given), (error: unknown) => {
           assert.ok(error instanceof IncompleteImportError);
-          assert.equal(error.path, "artifacts/data/sales.csv");
+          assert.equal(error.path, `artifacts/${chosen}`);
           assert.ok(error.cause instanceof WriteConflictError);
           return true;
         });
-        assert.deepEqual([files.store.get("data/sales.csv"), files.store.get(KEY)], [SALES_CSV, theirs]);
+        assert.deepEqual(files.store, new Map([...existing, [chosen, SALES_CSV], [`${chosen}.gcmeta.json`, theirs]]), JSON.stringify({ theirs, numbered }));
       }),
     );
   });
@@ -372,7 +376,17 @@ describe("importData: what is written", () => {
   });
 
   it("keeps every name byte for byte in its keys, whatever spellings a host could fold", async () => {
-    const names = ["Sales.csv", " Sales.csv", "\tSales.csv", "\u00E9.csv", "e\u0301.csv", "\uFF33ales.csv", "\u017Fales.csv"];
+    const names = [
+      "Sales.csv",
+      " Sales.csv",
+      "\tSales.csv",
+      "\u00E9.csv",
+      "e\u0301.csv",
+      "\uFF33ales.csv",
+      "\u017Fales.csv",
+      "sales.csv%2Egcmeta.json",
+      "a%20b.csv",
+    ];
     const files = writableFiles();
     const given = await draft();
     const refs = await names.reduce<Promise<DataRef[]>>(
