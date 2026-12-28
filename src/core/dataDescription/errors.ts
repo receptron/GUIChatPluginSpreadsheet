@@ -1,0 +1,47 @@
+// The errors of the description writers (Revision 25, §3 and §5). Nothing is merged or retried automatically.
+
+import type { DataRef } from "./types.js";
+
+/** Thrown by a host's `writeIf` when the stored bytes' hash differs, or the file exists when "absent" was expected. */
+export class WriteConflictError extends Error {
+  constructor(readonly rel: string) {
+    super(`Conditional write to ${rel} lost: the stored file is not the one expected`);
+    this.name = "WriteConflictError";
+  }
+}
+
+export class DescriptionsReadOnlyError extends Error {
+  constructor() {
+    super("This host has no writeIf: descriptions can be read but not written");
+    this.name = "DescriptionsReadOnlyError";
+  }
+}
+
+/** The description was not the one the change was decided on. */
+export class DescriptionConflictError extends Error {
+  constructor(readonly ref: DataRef) {
+    super(`The description of ${ref.path} changed since it was read`);
+    this.name = "DescriptionConflictError";
+  }
+}
+
+/** The primary file was created but its description was not; the primary is kept, since it cannot be deleted safely. */
+export class IncompleteImportError extends Error {
+  constructor(
+    readonly path: string,
+    options?: ErrorOptions,
+  ) {
+    super(`Imported ${path} but could not create its description`, options);
+    this.name = "IncompleteImportError";
+  }
+}
+
+export class InvalidDescriptionError extends Error {
+  constructor(
+    readonly ref: DataRef,
+    readonly problem: string,
+  ) {
+    super(`The description of ${ref.path} cannot be edited: ${problem}`);
+    this.name = "InvalidDescriptionError";
+  }
+}

@@ -3,6 +3,8 @@
 import { sha256Hex } from "../../src/core/contentVersion.js";
 import { DESCRIPTION_SCHEMA, type DataDescription, type DataRef, type Snapshot } from "../../src/core/dataDescription/types.js";
 import { memoryFiles } from "./memoryFiles.js";
+import { WriteConflictError } from "../../src/core/dataDescription/errors.js";
+import type { DescriptionFiles, WriteIf } from "../../src/core/dataDescription/writeIf.js";
 
 export const SALES_ID = "0b6f2b8e-7c1a-4d55-9f0e-2a3b4c5d6e7f";
 const REPORT_ID = "1c7a3c9f-8d2b-4e66-a01f-3b4c5d6e7f80";
@@ -57,4 +59,22 @@ export async function addReport(files: ReturnType<typeof memoryFiles>, reportTex
   const report = await csvDescription(REPORT_ID, reportText, { inputs, ...extra });
   files.store.set("data/report.csv", reportText);
   files.store.set("data/report.csv.gcmeta.json", JSON.stringify(report));
+}
+
+/** `memoryFiles` with a `writeIf` that compares and sets with no await in between, as a host's lock would. */
+export function writableFiles(initial: Record<string, string> = {}): DescriptionFiles & { store: Map<string, string>; writeIf: WriteIf } {
+  const files = memoryFiles(initial);
+  const writeIf: WriteIf = async (rel, content, expect) => {
+    const before = files.store.get(rel);
+    const text = typeof content === "string" ? content : new TextDecoder().decode(content);
+    const [stored, written] = await Promise.all([
+      before === undefined ? null : sha256Hex(new TextEncoder().encode(before)),
+      sha256Hex(new TextEncoder().encode(text)),
+    ]);
+    const matches = expect === "absent" ? before === undefined : stored === expect.sha256;
+    if (!matches || files.store.get(rel) !== before) throw new WriteConflictError(rel);
+    files.store.set(rel, text);
+    return { sha256: written };
+  };
+  return { ...files, writeIf };
 }

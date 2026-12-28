@@ -1,0 +1,235 @@
+// The description write path (Revision 25, §3 and §5): conditional writes, imports that never collide or adopt,
+// and edits that never overwrite a decision made on another description.
+
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import type { DescriptionEdit } from "../../src/core/dataDescription/descriptionEdit.js";
+import { applyEdit } from "../../src/core/dataDescription/descriptionEdit.js";
+import {
+  DescriptionConflictError,
+  DescriptionsReadOnlyError,
+  IncompleteImportError,
+  InvalidDescriptionError,
+  WriteConflictError,
+} from "../../src/core/dataDescription/errors.js";
+import { isRandomUuid } from "../../src/core/dataDescription/guards.js";
+import { importData, type ImportDraft } from "../../src/core/dataDescription/importData.js";
+import { candidateNames, unreservedName } from "../../src/core/dataDescription/importNames.js";
+import { readVerified } from "../../src/core/dataDescription/readVerified.js";
+import { DataMovedError, type DataDescription } from "../../src/core/dataDescription/types.js";
+import { updateDescription } from "../../src/core/dataDescription/updateDescription.js";
+import type { DescriptionFiles } from "../../src/core/dataDescription/writeIf.js";
+import { SALES_CSV, SALES_ID, SALES_REF, csvDescription, writableFiles } from "./dataDescriptions.js";
+import { memoryFiles } from "./memoryFiles.js";
+
+const BYTES = new TextEncoder().encode(SALES_CSV);
+
+async function draft(extra: Partial<ImportDraft> = {}): Promise<ImportDraft> {
+  const { schema, id, describes, interpretation, ...rest } = await csvDescription(SALES_ID, SALES_CSV);
+  assert.ok(schema && id && describes && interpretation);
+  return { ...rest, ...extra };
+}
+
+async function storedDescription(files: DescriptionFiles, key: string): Promise<Record<string, unknown>> {
+  const parsed: unknown = JSON.parse(await files.read(key));
+  assert.ok(typeof parsed === "object" && parsed !== null && !Array.isArray(parsed));
+  return { ...parsed };
+}
+
+describe("import names", () => {
+  it("number the stem and keep the extension; a leading dot belongs to the stem", () => {
+    assert.deepEqual(candidateNames("results.csv", 3), ["results.csv", "results (2).csv", "results (3).csv"]);
+    assert.deepEqual(candidateNames(".env", 2), [".env", ".env (2)"]);
+    assert.deepEqual(candidateNames("README", 2), ["README", "README (2)"]);
+    assert.deepEqual(candidateNames("a.tar.gz", 2), ["a.tar.gz", "a.tar (2).gz"]);
+  });
+
+  it("rename a name ending in the reserved suffix, and give nothing for no attempts", () => {
+    assert.equal(unreservedName("x.gcmeta.json"), "x.gcmeta.json.data");
+    assert.equal(unreservedName("x.json"), "x.json");
+    assert.deepEqual(candidateNames("x.gcmeta.json", 2), ["x.gcmeta.json.data", "x.gcmeta.json (2).data"]);
+    assert.deepEqual(candidateNames("a.csv", 0), []);
+  });
+});
+
+describe("importData", () => {
+  it("creates the primary and its description, and the ref resolves fresh", async () => {
+    const files = writableFiles();
+    const { ref, token } = await importData(files, "artifacts/data", "sales.csv", BYTES, await draft());
+    assert.equal(ref.path, "artifacts/data/sales.csv");
+    assert.ok(isRandomUuid(ref.id));
+    const verified = await readVerified(files, ref);
+    assert.deepEqual([verified.result.state, verified.token], ["fresh", token]);
+    assert.ok(isRandomUuid(verified.description?.interpretation));
+  });
+
+  it("gives the same name imported twice two datasets", async () => {
+    const files = writableFiles();
+    const first = await importData(files, "artifacts/data", "sales.csv", BYTES, await draft());
+    const second = await importData(files, "artifacts/data", "sales.csv", BYTES, await draft());
+    assert.deepEqual([first.ref.path, second.ref.path], ["artifacts/data/sales.csv", "artifacts/data/sales (2).csv"]);
+    assert.notEqual(first.ref.id, second.ref.id);
+  });
+
+  it("never adopts a description left behind by a deleted file", async () => {
+    const files = writableFiles({ "data/sales.csv.gcmeta.json": JSON.stringify(await csvDescription(SALES_ID, SALES_CSV)) });
+    const { ref } = await importData(files, "artifacts/data", "sales.csv", BYTES, await draft());
+    assert.equal(ref.path, "artifacts/data/sales (2).csv");
+    assert.equal(files.store.has("data/sales.csv"), false);
+  });
+
+  it("moves on when another writer creates the primary first", async () => {
+    const files = writableFiles();
+    const racing: DescriptionFiles = {
+      ...files,
+      writeIf: async (rel, content, expect) => {
+        if (rel === "data/sales.csv") files.store.set(rel, "theirs");
+        return files.writeIf(rel, content, expect);
+      },
+    };
+    const { ref } = await importData(racing, "artifacts/data", "sales.csv", BYTES, await draft());
+    assert.deepEqual([ref.path, files.store.get("data/sales.csv")], ["artifacts/data/sales (2).csv", "theirs"]);
+  });
+
+  it("keeps the primary and fails with IncompleteImport when the description create loses", async () => {
+    const files = writableFiles();
+    const racing: DescriptionFiles = {
+      ...files,
+      writeIf: async (rel, content, expect) => {
+        if (rel.endsWith(".gcmeta.json")) files.store.set(rel, "{}");
+        return files.writeIf(rel, content, expect);
+      },
+    };
+    await assert.rejects(importData(racing, "artifacts/data", "sales.csv", BYTES, await draft()), (error: unknown) => {
+      assert.ok(error instanceof IncompleteImportError);
+      assert.equal(error.path, "artifacts/data/sales.csv");
+      assert.ok(error.cause instanceof WriteConflictError);
+      return true;
+    });
+    assert.equal(files.store.get("data/sales.csv"), SALES_CSV);
+  });
+
+  it("renames a reserved name", async () => {
+    const { ref } = await importData(writableFiles(), "artifacts", "odd.gcmeta.json", BYTES, await draft());
+    assert.equal(ref.path, "artifacts/odd.gcmeta.json.data");
+  });
+
+  it("writes nothing on a host without writeIf, or for a bad folder, name or draft", async () => {
+    const plain = memoryFiles();
+    await assert.rejects(importData(plain, "artifacts/data", "sales.csv", BYTES, await draft()), DescriptionsReadOnlyError);
+    const files = writableFiles();
+    const bad: [string, string, Partial<ImportDraft>][] = [
+      ["data", "sales.csv", {}],
+      ["artifacts/../x", "sales.csv", {}],
+      ["artifacts/data", "a/b.csv", {}],
+      ["artifacts/data", "..", {}],
+      ["artifacts/data", "sales.csv", { format: "csv" }],
+      ["artifacts/data", "sales.csv", { members: [{ name: "n.txt", role: "r", describes: { sha256: "a".repeat(64), bytes: 1 } }] }],
+    ];
+    await Promise.all(bad.map(async ([dir, name, extra]) => assert.rejects(importData(files, dir, name, BYTES, await draft(extra)), TypeError)));
+    assert.deepEqual([plain.store.size, files.store.size], [0, 0]);
+  });
+
+  it("propagates a failing exists check instead of guessing a name is free", async () => {
+    const files = writableFiles();
+    const failing: DescriptionFiles = { ...files, exists: async () => Promise.reject(new Error("EACCES")) };
+    await assert.rejects(importData(failing, "artifacts/data", "sales.csv", BYTES, await draft()), /EACCES/);
+    assert.equal(files.store.size, 0);
+  });
+});
+
+describe("updateDescription", () => {
+  async function imported(): Promise<{ files: ReturnType<typeof writableFiles>; token: string; ref: typeof SALES_REF }> {
+    const files = writableFiles();
+    const { ref, token } = await importData(files, "artifacts/data", "sales.csv", BYTES, await draft());
+    return { files, token, ref };
+  }
+
+  it("edits the title, keeps the interpretation, and returns the stored hash as the new token", async () => {
+    const { files, token, ref } = await imported();
+    const before = await readVerified(files, ref);
+    const next = await updateDescription(files, ref, token, { title: "Sales" });
+    const after = await readVerified(files, ref);
+    assert.deepEqual([after.description?.title, after.token, after.result.state], ["Sales", next.token, "fresh"]);
+    assert.equal(after.description?.interpretation, before.description?.interpretation);
+  });
+
+  it("lets one of two writers holding one token win; the other gets DescriptionConflict", async () => {
+    const { files, token, ref } = await imported();
+    const outcomes = await Promise.allSettled([updateDescription(files, ref, token, { title: "A" }), updateDescription(files, ref, token, { title: "B" })]);
+    const rejected = outcomes.filter((outcome) => outcome.status === "rejected");
+    assert.equal(rejected.length, 1);
+    assert.ok(rejected[0]?.status === "rejected" && rejected[0].reason instanceof DescriptionConflictError);
+  });
+
+  it("refuses a late edit made with an old token", async () => {
+    const { files, token, ref } = await imported();
+    await updateDescription(files, ref, token, { title: "A" });
+    await assert.rejects(updateDescription(files, ref, token, { summary: "late" }), DescriptionConflictError);
+    assert.equal((await readVerified(files, ref)).description?.summary, undefined);
+  });
+
+  it("maps a lost writeIf to DescriptionConflict", async () => {
+    const { files, token, ref } = await imported();
+    const racing: DescriptionFiles = {
+      ...files,
+      writeIf: async (rel, content, expect) => {
+        files.store.set(rel, `${files.store.get(rel) ?? ""} `);
+        return files.writeIf(rel, content, expect);
+      },
+    };
+    await assert.rejects(updateDescription(racing, ref, token, { title: "A" }), DescriptionConflictError);
+  });
+
+  it("keeps unknown properties, and removes a field set to null", async () => {
+    const { files, token, ref } = await imported();
+    const key = "data/sales.csv.gcmeta.json";
+    const stored = await storedDescription(files, key);
+    files.store.set(key, JSON.stringify({ ...stored, title: "Old", extra: { a: 1 } }));
+    const current = (await readVerified(files, ref)).token ?? "";
+    assert.notEqual(current, token);
+    await updateDescription(files, ref, current, { title: null, notes: [{ text: "n", source: "user", at: "2026-12-28T00:00:00Z" }] });
+    const after = await storedDescription(files, key);
+    assert.deepEqual([after["title"], after["extra"], Array.isArray(after["notes"])], [undefined, { a: 1 }, true]);
+  });
+
+  it("refuses an edit that would make the description invalid, writing nothing", async () => {
+    const { files, token, ref } = await imported();
+    const before = files.store.get("data/sales.csv.gcmeta.json");
+    await assert.rejects(updateDescription(files, ref, token, { summary: "x".repeat(5000) }), TypeError);
+    assert.equal(files.store.get("data/sales.csv.gcmeta.json"), before);
+  });
+
+  it("refuses an invalid description, a moved one, and a host without writeIf", async () => {
+    const { files, token, ref } = await imported();
+    files.store.set("data/sales.csv.gcmeta.json", "{");
+    await assert.rejects(updateDescription(files, ref, token, { title: "A" }), InvalidDescriptionError);
+    await assert.rejects(updateDescription(files, { ...ref, path: "artifacts/data/none.csv" }, token, { title: "A" }), DataMovedError);
+    await assert.rejects(updateDescription(memoryFiles(), ref, token, { title: "A" }), DescriptionsReadOnlyError);
+  });
+});
+
+describe("applyEdit", () => {
+  const base = (): Promise<DataDescription> => csvDescription(SALES_ID, SALES_CSV, { title: "T", summary: "S" });
+
+  it("changes only the editable fields and copies everything else", async () => {
+    const description = await base();
+    const edit: DescriptionEdit = { title: "New", summary: null };
+    const result = applyEdit(description, edit);
+    assert.ok("edited" in result);
+    const { title, summary, ...rest } = result.edited;
+    const { title: oldTitle, summary: oldSummary, ...oldRest } = description;
+    assert.deepEqual([title, summary, oldTitle, oldSummary], ["New", undefined, "T", "S"]);
+    assert.deepEqual(rest, oldRest);
+  });
+
+  it("ignores keys that are not editable, and reports an edit that breaks the description", async () => {
+    const description = await base();
+    const sneaky: DescriptionEdit & Record<string, unknown> = { interpretation: "changed", format: "x" };
+    const result = applyEdit(description, sneaky);
+    assert.ok("edited" in result);
+    assert.deepEqual(result.edited, description);
+    const broken = applyEdit(description, { summary: "x".repeat(5000) });
+    assert.ok("problem" in broken);
+  });
+});
