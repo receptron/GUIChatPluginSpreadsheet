@@ -384,6 +384,13 @@ describe("importData: what is written", () => {
       names.map((name) => `artifacts/${name}`),
     );
     assert.deepEqual([...files.store.keys()].sort(), names.flatMap((name) => [name, `${name}.gcmeta.json`]).sort());
+    await refs.reduce(async (done, ref, index) => {
+      await done;
+      const { token } = await readVerified(files, ref);
+      await updateDescription(files, ref, token ?? "", { title: names[index] });
+    }, Promise.resolve());
+    const titles = await Promise.all(refs.map(async (ref) => (await readVerified(files, ref)).description?.title));
+    assert.deepEqual(titles, names);
   });
 
   it("changes the store only by the expected conditional writes, and on any write failure by nothing more", async () => {
