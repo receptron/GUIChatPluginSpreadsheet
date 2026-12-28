@@ -290,22 +290,28 @@ describe("importData: never collide, never adopt", () => {
     assert.deepEqual([ref.path, (await readVerified(files, ref)).result.state], ["artifacts/data/x (2).csv", "fresh"]);
   });
 
-  it("keeps the primary and fails with IncompleteImport when the description create loses", async () => {
-    const files = writableFiles();
-    const racing: DescriptionFiles = {
-      ...files,
-      writeIf: async (rel, content, expect) => {
-        if (rel.endsWith(".gcmeta.json")) files.store.set(rel, "{}");
-        return files.writeIf(rel, content, expect);
-      },
-    };
-    await assert.rejects(importData(racing, "artifacts/data", "sales.csv", BYTES, await draft()), (error: unknown) => {
-      assert.ok(error instanceof IncompleteImportError);
-      assert.equal(error.path, "artifacts/data/sales.csv");
-      assert.ok(error.cause instanceof WriteConflictError);
-      return true;
-    });
-    assert.equal(files.store.get("data/sales.csv"), SALES_CSV);
+  it("keeps the primary and fails with IncompleteImport when the description create loses, whatever the winner wrote", async () => {
+    const valid = JSON.stringify(await csvDescription(SALES_ID, SALES_CSV, { title: "Other" }));
+    const given = await draft({ title: "mine" });
+    await Promise.all(
+      ["{}", valid].map(async (theirs) => {
+        const files = writableFiles();
+        const racing: DescriptionFiles = {
+          ...files,
+          writeIf: async (rel, content, expect) => {
+            if (rel === KEY) files.store.set(rel, theirs);
+            return files.writeIf(rel, content, expect);
+          },
+        };
+        await assert.rejects(importData(racing, "artifacts/data", "sales.csv", BYTES, given), (error: unknown) => {
+          assert.ok(error instanceof IncompleteImportError);
+          assert.equal(error.path, "artifacts/data/sales.csv");
+          assert.ok(error.cause instanceof WriteConflictError);
+          return true;
+        });
+        assert.deepEqual([files.store.get("data/sales.csv"), files.store.get(KEY)], [SALES_CSV, theirs]);
+      }),
+    );
   });
 
   it("leaves a competing description untouched and wraps any description failure in IncompleteImport", async () => {
