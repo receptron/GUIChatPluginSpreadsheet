@@ -372,7 +372,7 @@ describe("importData: what is written", () => {
   });
 
   it("keeps every name byte for byte in its keys, whatever spellings a host could fold", async () => {
-    const names = ["Sales.csv", "\u00E9.csv", "e\u0301.csv", "\uFF33ales.csv", "\u017Fales.csv"];
+    const names = ["Sales.csv", " Sales.csv", "\tSales.csv", "\u00E9.csv", "e\u0301.csv", "\uFF33ales.csv", "\u017Fales.csv"];
     const files = writableFiles();
     const given = await draft();
     const refs = await names.reduce<Promise<DataRef[]>>(
@@ -621,6 +621,22 @@ describe("updateDescription: only the decision it was given, on the description 
     await assert.rejects(updateDescription(racing, ref, token, { addNotes: [note] }), DescriptionConflictError);
     const after = (await readVerified(files, ref)).description;
     assert.deepEqual([after?.title, after?.notes], ["B", undefined]);
+  });
+
+  it("still writes conditionally when the edit leaves the bytes as they are, so a decision made meanwhile is not lost", async () => {
+    const { files, token: importToken, ref } = await imported();
+    const { token } = await updateDescription(files, ref, importToken, { access: { modelMayReadValues: false } });
+    const racing: DescriptionFiles = {
+      ...files,
+      writeIf: async (rel, content, expect) => {
+        const current: unknown = JSON.parse(files.store.get(KEY) ?? "");
+        assert.ok(isJsonObject(current));
+        files.store.set(KEY, JSON.stringify({ ...current, access: { modelMayReadValues: true } }));
+        return files.writeIf(rel, content, expect);
+      },
+    };
+    await assert.rejects(updateDescription(racing, ref, token, { access: { modelMayReadValues: false } }), DescriptionConflictError);
+    assert.equal((await readVerified(files, ref)).description?.access?.modelMayReadValues, true);
   });
 
   it("refuses when the description read is not the token's, even if the old bytes come back before the write", async () => {
