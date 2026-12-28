@@ -12,10 +12,14 @@ const SHA256_HEX = /^[0-9a-f]{64}$/;
 const PROTOCOL_EXTENSION_ID = /^[a-z][a-z0-9-]*@[1-9][0-9]*$/;
 const PACKAGE_EXTENSION_ID = /^@[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*:[a-z][a-z0-9-]*@[1-9][0-9]*$/;
 const NOTE_SOURCES = new Set(["user", "inferred"]);
-// RFC 9110 §8.3.1: type/subtype, then `; name=value` parameters whose value is a token or a quoted string.
+// RFC 9110 §8.3.1 and §5.6, exactly: media-type = type "/" subtype parameters;
+// parameters = *( OWS ";" OWS [ token "=" ( token / quoted-string ) ] ); OWS is spaces and tabs only;
+// a quoted string holds qdtext (tab, space, VCHAR but " and \, obs-text) or a backslash before tab, space, VCHAR or obs-text.
 const TOKEN = "[!#$%&'*+.^_`|~0-9a-z-]+";
-const PARAMETER = `\\s*;\\s*${TOKEN}=(?:${TOKEN}|"(?:[^"\\\\]|\\\\.)*")`;
-const MEDIA_TYPE = new RegExp(`^${TOKEN}/${TOKEN}(?:${PARAMETER})*\\s*$`, "i");
+const OWS = "[ \\t]*";
+const QUOTED_STRING = '"(?:[\\t !#-\\[\\]-~\\x80-\\xff]|\\\\[\\t -~\\x80-\\xff])*"';
+const PARAMETERS = `(?:${OWS};${OWS}(?:${TOKEN}=(?:${TOKEN}|${QUOTED_STRING}))?)*`;
+const MEDIA_TYPE = new RegExp(`^${TOKEN}/${TOKEN}${PARAMETERS}$`, "i");
 
 export const isRandomUuid = (value: unknown): value is string => typeof value === "string" && RANDOM_UUID.test(value);
 

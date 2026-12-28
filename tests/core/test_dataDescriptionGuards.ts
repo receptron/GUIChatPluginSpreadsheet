@@ -107,7 +107,7 @@ describe("descriptionProblem", () => {
   it("checks table@1 ranges, header rows and fields", async () => {
     assert.match((await problemWith((d) => (tableOf(d)["range"] = "1A:B3"))) ?? "", /A1 range/);
     assert.match((await problemWith((d) => (tableOf(d)["headerRows"] = 1.5))) ?? "", /headerRows/);
-    assert.match((await problemWith((d) => (tableOf(d)["fields"] = [{ column: "a", role: "label" }]))) ?? "", /column letters/);
+    assert.match((await problemWith((d) => (tableOf(d)["fields"] = [{ column: "A1", role: "label" }]))) ?? "", /column letters/);
     assert.match((await problemWith((d) => (tableOf(d)["fields"] = [{ column: "A" }]))) ?? "", /role/);
     assert.match((await problemWith((d) => (tableOf(d)["exclude"] = [{ range: "A4", reason: "total", source: "guess" }]))) ?? "", /source/);
   });
@@ -230,5 +230,32 @@ describe("review round 3 on the guards", () => {
 
   it("require csv settings for a TSV file", async () => {
     assert.match((await problemWith((d) => ((d["format"] = "text/tab-separated-values"), delete tableOf(d)["csv"]))) ?? "", /csv is required/);
+  });
+});
+
+describe("review round 4 on the guards", () => {
+  it("follow RFC 9110 for parameters: spaces and tabs only, quoted-string characters, empty slots", async () => {
+    const formats = ["text/csv\n", "text/csv;\ncharset=utf-8", 'text/csv; x="a\u0000b"', "text/csv; charset"];
+    const problems = await Promise.all(formats.map((format) => problemWith((d) => (d["format"] = format))));
+    problems.forEach((problem) => assert.match(problem ?? "", /media type/));
+    const fine = await Promise.all(["text/csv;", "text/csv ;\t; a=b", 'text/csv; q="a\\"b"'].map((format) => problemWith((d) => (d["format"] = format))));
+    fine.forEach((problem) => assert.equal(problem, null));
+  });
+
+  it("accept lowercase A1 ranges and columns, and columns beyond three letters", async () => {
+    assert.equal(await problemWith((d) => (tableOf(d)["range"] = "a1:b3")), null);
+    assert.equal(await problemWith((d) => (tableOf(d)["exclude"] = [{ range: "a3:b3", reason: "total", source: "user" }])), null);
+    assert.equal(
+      await problemWith(
+        (d) => (
+          (tableOf(d)["range"] = "A1:AAAA2"),
+          (tableOf(d)["fields"] = [
+            { column: "AAAA", role: "value" },
+            { column: "b", role: "label" },
+          ])
+        ),
+      ),
+      null,
+    );
   });
 });

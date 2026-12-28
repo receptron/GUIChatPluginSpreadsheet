@@ -510,3 +510,72 @@ describe("review round 3 on readVerified", () => {
     assert.equal(looks.filter((rel) => rel === "data/shared.bin").length, 1);
   });
 });
+
+describe("review round 4 on readVerified", () => {
+  it("never certifies a changed file when the host reuses one buffer for concurrent reads", async () => {
+    const buffer = new Uint8Array(1);
+    const contents = new Map([
+      ["data/sales.csv", "B"],
+      ["data/m", "A"],
+    ]);
+    const files = await salesHost();
+    const description = await csvDescription(SALES_ID, "A", { members: [{ name: "m", role: "r", describes: await snapshotOf("A") }] });
+    files.store.set("data/sales.csv.gcmeta.json", JSON.stringify(description));
+    const reusing: FileOps = {
+      ...files,
+      exists: async (rel) => contents.has(rel) || files.exists(rel),
+      stat: async (rel) => (contents.has(rel) ? { mtimeMs: 0, size: 1 } : files.stat(rel)),
+      readBytes: async (rel) => {
+        const text = contents.get(rel);
+        if (text === undefined) return files.readBytes(rel);
+        buffer[0] = text.charCodeAt(0);
+        await new Promise((resolve) => setTimeout(resolve, rel === "data/sales.csv" ? 5 : 0));
+        return buffer;
+      },
+    };
+    const result = (await readVerified(reusing, SALES_REF)).result;
+    assert.deepEqual([result.state, result.changedLocal], ["stale", ["artifacts/data/sales.csv"]]);
+  });
+
+  it("reports two inputs separately: one changed, one with a missing primary", async () => {
+    const files = await salesHost({ "data/other.csv": "x\n" });
+    files.store.set("data/other.csv.gcmeta.json", JSON.stringify(await csvDescription(OTHER_ID, "x\n")));
+    const sales = await csvDescription(SALES_ID, SALES_CSV);
+    const other = await csvDescription(OTHER_ID, "x\n");
+    const otherRef = { id: OTHER_ID, path: "artifacts/data/other.csv" };
+    const inputs = [
+      { ref: SALES_REF, describes: sales.describes, interpretation: sales.interpretation },
+      { ref: otherRef, describes: other.describes, interpretation: other.interpretation },
+    ];
+    files.store.set("data/report.csv", REPORT_CSV);
+    files.store.set("data/report.csv.gcmeta.json", JSON.stringify(await csvDescription(REPORT_REF.id, REPORT_CSV, { inputs })));
+    files.store.set("data/sales.csv", SALES_CSV + "Mar,90\n");
+    files.store.delete("data/other.csv");
+    const result = (await readVerified(files, REPORT_REF)).result;
+    assert.deepEqual([result.state, result.changedInputs, result.unverifiedInputs], ["stale", ["artifacts/data/sales.csv"], ["artifacts/data/other.csv"]]);
+  });
+
+  it("never reads an oversized description, its own or an input's", async () => {
+    const files = await salesHost();
+    await addReport(files, REPORT_CSV);
+    const reads: string[] = [];
+    const watch = (host: FileOps): FileOps => ({ ...host, readBytes: async (rel) => (reads.push(rel), host.readBytes(rel)) });
+    await readVerified(watch(oversizing(files, "data/sales.csv.gcmeta.json")), SALES_REF);
+    const result = (await readVerified(watch(oversizing(files, "data/sales.csv.gcmeta.json")), REPORT_REF)).result;
+    assert.equal(reads.includes("data/sales.csv.gcmeta.json"), false);
+    assert.deepEqual(result.unverifiedInputs, ["artifacts/data/sales.csv"]);
+  });
+
+  it("ranks missing above stale", () => {
+    assert.equal(worstState(["stale", "missing"]), "missing");
+    assert.equal(worstState(["missing", "stale"]), "missing");
+  });
+
+  it("reports a changed member alone", async () => {
+    const files = await salesHost();
+    await withMember(files);
+    files.store.set("data/notes.txt", "x");
+    const result = (await readVerified(files, SALES_REF)).result;
+    assert.deepEqual([result.state, result.primaryMissing, result.changedLocal], ["stale", false, ["artifacts/data/notes.txt"]]);
+  });
+});

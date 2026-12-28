@@ -5,8 +5,9 @@ import { checkList, checkTexts, firstProblem, isRecord, isText, optional, option
 
 export const TABLE1_ID = "table@1";
 
-const A1_RANGE = /^\$?[A-Z]{1,3}\$?([1-9][0-9]*)(?::\$?[A-Z]{1,3}\$?([1-9][0-9]*))?$/;
-const COLUMN_LETTERS = /^[A-Z]{1,3}$/;
+// Column letters in either case, as many as the data has (a CSV is not bound to a workbook's grid).
+const A1_RANGE = /^\$?[A-Z]+\$?([1-9][0-9]*)(?::\$?[A-Z]+\$?([1-9][0-9]*))?$/i;
+const COLUMN_LETTERS = /^[A-Z]+$/i;
 const SOURCES = new Set(["user", "inferred"]);
 const CSV_FORMATS = new Set(["text/csv", "text/tab-separated-values"]);
 const WORKBOOK_FORMATS = new Set([
