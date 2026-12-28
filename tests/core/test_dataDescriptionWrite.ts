@@ -502,6 +502,23 @@ describe("updateDescription: only the decision it was given, on the description 
     assert.equal(attempts.length, 1);
   });
 
+  it("never merges a pending note into a title another writer changed first", async () => {
+    const { files, token, ref } = await imported();
+    const racing: DescriptionFiles = {
+      ...files,
+      writeIf: async (rel, content, expect) => {
+        const current: unknown = JSON.parse(files.store.get(KEY) ?? "");
+        assert.ok(isJsonObject(current));
+        files.store.set(KEY, JSON.stringify({ ...current, title: "B" }));
+        return files.writeIf(rel, content, expect);
+      },
+    };
+    const note: Note = { text: "A's note", source: "user", at: "2026-12-28T00:00:00Z" };
+    await assert.rejects(updateDescription(racing, ref, token, { addNotes: [note] }), DescriptionConflictError);
+    const after = (await readVerified(files, ref)).description;
+    assert.deepEqual([after?.title, after?.notes], ["B", undefined]);
+  });
+
   it("refuses when the description read is not the token's, even if the old bytes come back before the write", async () => {
     const files = writableFiles();
     const { ref, token } = await importData(files, "artifacts/data", "sales.csv", BYTES, await draft());
