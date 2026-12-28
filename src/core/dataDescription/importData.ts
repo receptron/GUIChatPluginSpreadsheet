@@ -27,7 +27,8 @@ async function newDescription(bytes: Uint8Array, draft: ImportDraft): Promise<Da
 /** Creates `path` if it is still free: false when another writer got there first. */
 async function createPrimary(writeIf: WriteIf, path: string, bytes: Uint8Array): Promise<boolean> {
   try {
-    await writeIf(artifactKey(path), bytes, "absent");
+    // A fresh copy per attempt: a host may consume or clear the buffer it was given, even on a lost race.
+    await writeIf(artifactKey(path), new Uint8Array(bytes), "absent");
     return true;
   } catch (error) {
     if (error instanceof WriteConflictError) return false;

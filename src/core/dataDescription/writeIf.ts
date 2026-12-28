@@ -16,4 +16,5 @@ export function requireWriteIf(files: DescriptionFiles): WriteIf {
   return writeIf.bind(files);
 }
 
-export const serializeDescription = (description: DataDescription): string => `${JSON.stringify(description, null, 2)}\n`;
+// Compact: formatting would make every edit grow the file, and push a description near the size limit over it.
+export const serializeDescription = (description: DataDescription): string => JSON.stringify(description);

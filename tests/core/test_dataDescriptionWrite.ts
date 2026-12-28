@@ -16,7 +16,8 @@ import { isRandomUuid } from "../../src/core/dataDescription/guards.js";
 import { importData, type ImportDraft } from "../../src/core/dataDescription/importData.js";
 import { candidateNames, unreservedName } from "../../src/core/dataDescription/importNames.js";
 import { readVerified } from "../../src/core/dataDescription/readVerified.js";
-import { DataMovedError, type DataDescription } from "../../src/core/dataDescription/types.js";
+import { sha256Hex } from "../../src/core/contentVersion.js";
+import { DataMovedError, type DataDescription, type Note } from "../../src/core/dataDescription/types.js";
 import { updateDescription } from "../../src/core/dataDescription/updateDescription.js";
 import type { DescriptionFiles } from "../../src/core/dataDescription/writeIf.js";
 import { SALES_CSV, SALES_ID, SALES_REF, csvDescription, writableFiles } from "./dataDescriptions.js";
@@ -271,7 +272,7 @@ describe("review round 1 on the write path", () => {
     };
     files.store.set(KEY, JSON.stringify(stored));
     const token = (await readVerified(files, ref)).token ?? "";
-    const added = { text: "new", source: "inferred" as const, at: "2026-12-28T00:00:00Z" };
+    const added: Note = { text: "new", source: "inferred", at: "2026-12-28T00:00:00Z" };
     await updateDescription(files, ref, token, {
       access: { modelMayReadValues: false },
       annotations: { "@a/x:one@1": null, "@a/x:three@1": 3 },
@@ -423,5 +424,69 @@ describe("review round 2 on the write path", () => {
       written.map((bytes) => [...bytes]),
       [[0xff, 0x00, 0x80]],
     );
+  });
+});
+
+describe("review round 3 on the write path", () => {
+  const KEY = "data/sales.csv.gcmeta.json";
+
+  it("never writes a description except by one conditional create of the final content", async () => {
+    const files = writableFiles();
+    const plainWrites: string[] = [];
+    const created: string[] = [];
+    const watched: DescriptionFiles = {
+      ...files,
+      write: async (rel, content) => (plainWrites.push(rel), files.write(rel, content)),
+      writeIf: async (rel, content, expect) => {
+        if (rel === KEY && typeof content === "string") created.push(content);
+        return files.writeIf(rel, content, expect);
+      },
+    };
+    await importData(watched, "artifacts/data", "sales.csv", BYTES, await draft());
+    assert.deepEqual([plainWrites, created], [[], [files.store.get(KEY)]]);
+  });
+
+  it("keeps members and dataset-wide extensions through an edit", async () => {
+    const files = writableFiles();
+    const { ref } = await importData(files, "artifacts/data", "sales.csv", BYTES, await draft());
+    files.store.set("data/notes.txt", "n");
+    const members = [{ name: "notes.txt", role: "notes", describes: { sha256: await sha256Hex(new TextEncoder().encode("n")), bytes: 1 }, extra: 1 }];
+    const stored = { ...(await storedDescription(files, KEY)), members, extensions: { "@a/x:scale@1": { factor: 1000 } } };
+    files.store.set(KEY, JSON.stringify(stored));
+    await updateDescription(files, ref, (await readVerified(files, ref)).token ?? "", { title: "T" });
+    const after = await storedDescription(files, KEY);
+    assert.deepEqual([after["members"], after["extensions"]], [stored.members, stored.extensions]);
+  });
+
+  it("records the snapshot of the binary bytes themselves", async () => {
+    const binary = Uint8Array.of(0xff, 0x00, 0x80);
+    const files = writableFiles();
+    await importData(files, "artifacts/data", "blob.bin", binary, await draft({ format: "application/octet-stream", parts: [] }));
+    const stored = await storedDescription(files, "data/blob.bin.gcmeta.json");
+    assert.deepEqual(stored["describes"], { sha256: await sha256Hex(binary), bytes: 3 });
+  });
+
+  it("propagates a primary write failure that is not a lost race, trying no other name", async () => {
+    const files = writableFiles();
+    const failing: DescriptionFiles = { ...files, writeIf: async (rel) => Promise.reject(new Error(`EIO ${rel}`)) };
+    await assert.rejects(importData(failing, "artifacts/data", "sales.csv", BYTES, await draft()), /EIO data\/sales\.csv/);
+    assert.equal(files.store.size, 0);
+  });
+
+  it("retries with intact bytes when the host clears the buffer of a lost create", async () => {
+    const files = writableFiles({ "data/x.csv": "theirs" });
+    const clearing: DescriptionFiles = {
+      ...files,
+      exists: async () => false,
+      writeIf: async (rel, content, expect) => {
+        try {
+          return await files.writeIf(rel, content, expect);
+        } finally {
+          if (typeof content !== "string") content.fill(0);
+        }
+      },
+    };
+    const { ref } = await importData(clearing, "artifacts/data", "x.csv", BYTES, await draft());
+    assert.deepEqual([ref.path, (await readVerified(files, ref)).result.state], ["artifacts/data/x (2).csv", "fresh"]);
   });
 });
