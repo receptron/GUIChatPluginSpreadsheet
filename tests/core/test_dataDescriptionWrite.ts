@@ -92,7 +92,7 @@ describe("import names", () => {
     ["s.csv.gcmeta.json.data", "s.gcmeta.jsonx", "gcmeta.json"].forEach((name) => assert.equal(unreservedName(name), name, name));
   });
 
-  it("refuse a segment ending in a dot or space, which some file systems rewrite to another name", () => {
+  it("refuse a segment a normalising host would split from its description or into two segments", () => {
     [
       "artifacts/data/x.",
       "artifacts/data/x ",
@@ -101,13 +101,32 @@ describe("import names", () => {
       "artifacts/data/x\uFF0E",
       "artifacts/data/x\u3000",
       "artifacts/data/x\u00A0",
+      "artifacts/data/x\u0085",
+      "artifacts/data/\u039F\u03A3",
+      "artifacts/sub\uFF0Fx",
     ].forEach((path) => assert.equal(isDataRefPath(path), false, path));
     assert.equal(isDataRefPath("artifacts/data/.x"), true);
   });
 
-  it("keep a canonical name and its description a pair under NFKC with trailing dots and white space dropped", () => {
-    const hostKey = (key: string): string => key.normalize("NFKC").replace(/[.\s]+$/u, "");
-    const alphabet = ["a", ".", " ", "\uFF0E", "\u3000", "\u00A0", "\u2024", "\uFE52", "\u017F", "\u0301", "\u2002"];
+  it("keep a canonical name and its description a pair, and one segment, on every normalising host", () => {
+    const dropTail = (key: string): string => key.replace(/[.\p{White_Space}]+$/u, "");
+    const hosts: ((key: string) => string)[] = [
+      (key) => dropTail(key.normalize("NFKC")),
+      (key) => dropTail(key.normalize("NFKC").toLowerCase()),
+      (key) => key.normalize("NFKC").toUpperCase(),
+      (key) => key.toLowerCase(),
+      (key) => dropTail(key.toUpperCase()),
+    ];
+    const alphabet = ["a", ".", " ", "\uFF0E", "\u3000", "\u00A0", "\u0085", "\u2024", "\uFE52", "\u017F", "\u0301", "\u2002"].concat([
+      "\u03A3",
+      "\u03C2",
+      "\u03C3",
+      "\u039F",
+      "\u0130",
+      "\u00DF",
+      "\uFF0F",
+      "\uFF3C",
+    ]);
     const seed = { state: NAME_SEED };
     const next = (bound: number): number => {
       seed.state = (seed.state * LCG_MULTIPLIER + LCG_INCREMENT) % LCG_MODULUS;
@@ -118,7 +137,13 @@ describe("import names", () => {
     );
     const canonical = names.filter((name) => isDataRefPath(`artifacts/${name}`));
     assert.ok(canonical.length > GENERATED_NAMES / MIN_CANONICAL_SHARE, `seed ${NAME_SEED}`);
-    canonical.forEach((name) => assert.equal(hostKey(name + ".gcmeta.json"), hostKey(name) + ".gcmeta.json", JSON.stringify(name)));
+    hosts.forEach((host, index) =>
+      canonical.forEach((name) => {
+        const where = `host ${index} ${JSON.stringify(name)} seed ${NAME_SEED}`;
+        assert.ok(!/[/\\]/u.test(host(name)), where);
+        assert.equal(host(name + ".gcmeta.json"), host(name) + host(".gcmeta.json"), where);
+      }),
+    );
   });
 });
 
@@ -592,7 +617,7 @@ describe("updateDescription: unknown data survives", () => {
       const table = part.extensions["table@1"];
       assert.ok(typeof table === "object" && table !== null && "fields" in table && Array.isArray(table.fields));
       const fields: unknown[] = table.fields.map((field: unknown) => (typeof field === "object" ? { ...field, future: { precision: 2 } } : field));
-      return { ...part.extensions, "table@1": { ...table, fields }, "@a/x:scale@1": { factor: 1000 } };
+      return { ...part.extensions, "table@1": { ...table, fields, future: 42 }, "@a/x:scale@1": { factor: 1000 } };
     };
     const richParts = (parts ?? []).map((part) => ({
       ...part,
@@ -609,9 +634,10 @@ describe("updateDescription: unknown data survives", () => {
         extra: 3,
       },
     ];
-    const { ref, token } = await importData(files, "artifacts/data", "sales.csv", BYTES, await draft({ parts: richParts, inputs, requires: ["table@1"] }));
+    const given = { ...(await draft({ parts: richParts, inputs, requires: ["table@1"] })), future: { precision: 2 } };
+    const { ref, token } = await importData(files, "artifacts/data", "sales.csv", BYTES, given);
     const before = await storedDescription(files, KEY);
-    assert.deepEqual([before["parts"], before["inputs"], before["requires"]], [richParts, inputs, ["table@1"]]);
+    assert.deepEqual([before["parts"], before["inputs"], before["requires"], before["future"]], [richParts, inputs, ["table@1"], { precision: 2 }]);
     await updateDescription(files, ref, token, { title: "T" });
     const after = await storedDescription(files, KEY);
     assert.deepEqual({ ...after, title: undefined }, { ...before, title: undefined });
