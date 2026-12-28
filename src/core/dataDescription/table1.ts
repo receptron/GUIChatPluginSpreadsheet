@@ -11,7 +11,7 @@ const SOURCES = new Set(["user", "inferred"]);
 const CSV_FORMATS = new Set(["text/csv", "text/tab-separated-values"]);
 const WORKBOOK_FORMATS = new Set([
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  "application/vnd.ms-excel.sheet.macroEnabled.12",
+  "application/vnd.ms-excel.sheet.macroenabled.12",
   "application/vnd.ms-excel",
   "application/vnd.oasis.opendocument.spreadsheet",
 ]);
@@ -52,10 +52,15 @@ function checkField(value: unknown, at: string): Problem {
   );
 }
 
+/** `Text/CSV; charset=utf-8` → `text/csv`: media types compare without parameters or case. */
+const mediaType = (format: string): string => (format.split(";")[0] ?? "").trim().toLowerCase();
+
 /** A workbook reading must name its sheet, a CSV reading its dialect: neither has a default another plugin could guess. */
 function checkFormatSettings(value: Record<string, unknown>, at: string, format: string): Problem {
-  if (WORKBOOK_FORMATS.has(format) && !isText(value["sheet"])) return `${at}.sheet is required for a workbook`;
-  if (CSV_FORMATS.has(format) && value["csv"] === undefined) return `${at}.csv is required for a CSV or TSV file`;
+  const type = mediaType(format);
+  if (WORKBOOK_FORMATS.has(type) && !isText(value["sheet"])) return `${at}.sheet is required for a workbook`;
+  if (WORKBOOK_FORMATS.has(type) && value["csv"] !== undefined) return `${at}.csv does not apply to a workbook`;
+  if (CSV_FORMATS.has(type) && value["csv"] === undefined) return `${at}.csv is required for a CSV or TSV file`;
   return firstProblem(
     () => optionalText(value["sheet"], `${at}.sheet`),
     () => optional(value["csv"], () => checkCsv(value["csv"], `${at}.csv`)),

@@ -6,13 +6,17 @@ import { isCanonicalRelPath, isDataRefPath } from "./paths.js";
 import { checkTable1, TABLE1_ID } from "./table1.js";
 import { DESCRIPTION_SCHEMA, DESCRIPTION_SUFFIX, SUMMARY_MAX_CHARS, type DataDescription, type DataRef } from "./types.js";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+// A random (version 4) UUID, hex digits in either case.
+const RANDOM_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SHA256_HEX = /^[0-9a-f]{64}$/;
 const PROTOCOL_EXTENSION_ID = /^[a-z][a-z0-9-]*@[1-9][0-9]*$/;
 const PACKAGE_EXTENSION_ID = /^@[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*:[a-z][a-z0-9-]*@[1-9][0-9]*$/;
 const NOTE_SOURCES = new Set(["user", "inferred"]);
 
-const isUuid = (value: unknown): value is string => typeof value === "string" && UUID.test(value);
+export const isRandomUuid = (value: unknown): value is string => typeof value === "string" && RANDOM_UUID.test(value);
+
+/** UUIDs compare without regard to the case of their hex digits. */
+export const sameUuid = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
 export const isExtensionId = (value: unknown): value is string =>
   typeof value === "string" && (PROTOCOL_EXTENSION_ID.test(value) || PACKAGE_EXTENSION_ID.test(value));
@@ -28,7 +32,7 @@ function checkSnapshot(value: unknown, at: string): Problem {
 
 function checkDataRef(value: unknown, at: string): Problem {
   if (!isRecord(value)) return `${at} must be an object`;
-  if (!isUuid(value["id"])) return `${at}.id must be a lowercase UUID`;
+  if (!isRandomUuid(value["id"])) return `${at}.id must be a random UUID`;
   return isDataRefPath(value["path"]) ? null : `${at}.path must be a canonical path under artifacts/`;
 }
 
@@ -37,14 +41,26 @@ export const isDataRef = (value: unknown): value is DataRef => checkDataRef(valu
 const checkRequires = (value: unknown, at: string): Problem =>
   optional(value, () => checkList(value, at, (item, itemAt) => (isExtensionId(item) ? null : `${itemAt} is not an extension id`)));
 
-/** Extension or annotation maps: keys are extension ids, and one major version per family. */
+/** Extension or annotation maps: keys are extension ids. */
 function checkExtensionMap(value: unknown, at: string): Problem {
   if (!isRecord(value)) return `${at} must be an object`;
-  const ids = Object.keys(value);
-  const badId = ids.find((id) => !isExtensionId(id));
-  if (badId !== undefined) return `${at} has "${badId}", which is not an extension id`;
-  const families = ids.map(extensionFamily);
-  const twice = families.find((family, index) => families.indexOf(family) !== index);
+  const badId = Object.keys(value).find((id) => !isExtensionId(id));
+  return badId === undefined ? null : `${at} has "${badId}", which is not an extension id`;
+}
+
+/** The first value seen twice, or undefined. */
+function repeated(values: string[]): string | undefined {
+  const seen = new Set<string>();
+  return values.find((value) => (seen.has(value) ? true : (seen.add(value), false)));
+}
+
+const idsOf = (map: unknown): string[] => (isRecord(map) ? Object.keys(map) : []);
+const textsOf = (list: unknown): string[] => (Array.isArray(list) ? list.filter((item): item is string => typeof item === "string") : []);
+
+/** One major version per family at a location: its extensions, annotations and `requires` together. */
+function checkOneVersion(location: Record<string, unknown>, at: string): Problem {
+  const ids = [...new Set([...idsOf(location["extensions"]), ...idsOf(location["annotations"]), ...textsOf(location["requires"])])];
+  const twice = repeated(ids.filter(isExtensionId).map(extensionFamily));
   return twice === undefined ? null : `${at} holds two major versions of ${twice}`;
 }
 
@@ -66,12 +82,13 @@ function checkKnownExtensions(extensions: unknown, at: string, format: string): 
 
 function checkPart(value: unknown, at: string, format: string): Problem {
   if (!isRecord(value)) return `${at} must be an object`;
-  if (!isUuid(value["id"])) return `${at}.id must be a lowercase UUID`;
+  if (!isRandomUuid(value["id"])) return `${at}.id must be a random UUID`;
   if (!isText(value["kind"])) return `${at}.kind must be a non-empty string`;
   return firstProblem(
     () => checkRequires(value["requires"], `${at}.requires`),
     () => checkExtensionMap(value["extensions"], `${at}.extensions`),
     () => optional(value["annotations"], () => checkExtensionMap(value["annotations"], `${at}.annotations`)),
+    () => checkOneVersion(value, at),
     () => checkKnownExtensions(value["extensions"], `${at}.extensions`, format),
   );
 }
@@ -91,17 +108,20 @@ function checkNote(value: unknown, at: string): Problem {
   if (typeof value["source"] !== "string" || !NOTE_SOURCES.has(value["source"])) return `${at}.source must be "user" or "inferred"`;
   return firstProblem(
     () => (typeof value["at"] === "string" ? null : `${at}.at must be a string`),
-    () => optional(value["part"], () => (isUuid(value["part"]) ? null : `${at}.part must be a part id`)),
+    () => optional(value["part"], () => (isRandomUuid(value["part"]) ? null : `${at}.part must be a part id`)),
   );
 }
 
-/** Values that must be unique across a list: the first one seen twice, or undefined. */
-const repeated = (values: unknown[]): unknown => values.find((value, index) => values.indexOf(value) !== index);
-
-function checkUnique(list: unknown, key: string, at: string): Problem {
+/** No two items of `list` share `key` (compared by `normalize`). */
+function checkUnique(list: unknown, key: string, at: string, normalize: (value: string) => string = (value) => value): Problem {
   if (!Array.isArray(list)) return null;
-  const twice = repeated(list.map((item) => (isRecord(item) ? item[key] : undefined)));
-  return twice === undefined ? null : `${at} lists ${key} ${JSON.stringify(twice)} twice`;
+  const twice = repeated(
+    list
+      .map((item) => (isRecord(item) ? item[key] : undefined))
+      .filter((value): value is string => typeof value === "string")
+      .map(normalize),
+  );
+  return twice === undefined ? null : `${at} lists ${key} ${twice} twice`;
 }
 
 function checkAccess(value: unknown): Problem {
@@ -111,7 +131,7 @@ function checkAccess(value: unknown): Problem {
 
 function checkIdentity(value: Record<string, unknown>): Problem {
   if (value["schema"] !== DESCRIPTION_SCHEMA) return `schema must be "${DESCRIPTION_SCHEMA}"`;
-  if (!isUuid(value["id"])) return "id must be a lowercase UUID";
+  if (!isRandomUuid(value["id"])) return "id must be a random UUID";
   if (!isText(value["format"])) return "format must be a non-empty string";
   return isText(value["interpretation"]) ? null : "interpretation must be a non-empty string";
 }
@@ -134,10 +154,12 @@ function checkStructure(value: Record<string, unknown>, format: string): Problem
     () => optional(value["members"], () => checkList(value["members"], "members", checkMember)),
     () => checkUnique(value["members"], "name", "members"),
     () => optional(value["parts"], () => checkList(value["parts"], "parts", (part, at) => checkPart(part, at, format))),
-    () => checkUnique(value["parts"], "id", "parts"),
+    () => checkUnique(value["parts"], "id", "parts", (id) => id.toLowerCase()),
     () => optional(value["inputs"], () => checkList(value["inputs"], "inputs", checkInput)),
     () => optional(value["extensions"], () => checkExtensionMap(value["extensions"], "extensions")),
     () => optional(value["annotations"], () => checkExtensionMap(value["annotations"], "annotations")),
+    () => checkOneVersion(value, "the dataset"),
+    () => checkKnownExtensions(value["extensions"], "extensions", format),
   );
 }
 

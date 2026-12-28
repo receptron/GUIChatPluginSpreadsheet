@@ -4,7 +4,7 @@ The spreadsheet trial of receptron/gui-chat-protocol#57, Revision 25. This step 
 
 ## Files
 
-- `types.ts`: the §4 types and the constants (`DESCRIPTION_SCHEMA`, `DESCRIPTION_SUFFIX`, `VERIFY_MAX_BYTES`, `SUMMARY_MAX_CHARS`).
+- `types.ts`: the §4 types and the constants (`DESCRIPTION_SCHEMA`, `DESCRIPTION_SUFFIX`, `VERIFY_MAX_BYTES`, which applies to descriptions too, and `SUMMARY_MAX_CHARS`).
 - `paths.ts`: the §2 path rules.
   - `isCanonicalRelPath`.
   - `isDataRefPath`, which requires a path under `artifacts/`.

@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import type { FileOps } from "gui-chat-protocol";
 import { inputVerdict, worstState } from "../../src/core/dataDescription/freshness.js";
 import { readVerified } from "../../src/core/dataDescription/readVerified.js";
+import { sha256Hex } from "../../src/core/contentVersion.js";
 import { DataMovedError, VERIFY_MAX_BYTES } from "../../src/core/dataDescription/types.js";
 import { addReport, csvDescription, REPORT_REF, SALES_CSV, SALES_ID, SALES_REF, salesHost, snapshotOf } from "./dataDescriptions.js";
 
@@ -21,7 +22,7 @@ describe("readVerified on a dataset alone", () => {
     const verified = await readVerified(await salesHost(), SALES_REF);
     assert.equal(verified.result.state, "fresh");
     assert.equal(new TextDecoder().decode(verified.bytes.get("artifacts/data/sales.csv")), SALES_CSV);
-    assert.match(verified.token, /^[0-9a-f]{64}$/);
+    assert.match(verified.token ?? "", /^[0-9a-f]{64}$/);
     assert.equal(verified.description?.id, SALES_ID);
   });
 
@@ -194,7 +195,163 @@ describe("the pure rules", () => {
       ),
       "unverified",
     );
-    assert.equal(inputVerdict([{ path: "p", verdict: "oversized" }], description, recorded), "unverified");
+    assert.equal(inputVerdict([{ path: "p", verdict: "unverifiable" }], description, recorded), "unverified");
     assert.equal(inputVerdict([{ path: "p", verdict: "match" }], { ...description, interpretation: "other" }, recorded), "changed");
+  });
+});
+
+const failingRead = (files: FileOps, key: string): FileOps => ({
+  ...files,
+  readBytes: async (rel) => (rel === key ? Promise.reject(new Error("EIO")) : files.readBytes(rel)),
+});
+const withMember = async (files: Awaited<ReturnType<typeof salesHost>>): Promise<void> => {
+  files.store.set("data/notes.txt", "n");
+  const description = await csvDescription(SALES_ID, SALES_CSV, { members: [{ name: "notes.txt", role: "notes", describes: await snapshotOf("n") }] });
+  files.store.set("data/sales.csv.gcmeta.json", JSON.stringify(description));
+};
+
+describe("review findings on readVerified", () => {
+  it("returns as token the hash of the exact stored description bytes", async () => {
+    const files = await salesHost();
+    const spaced = JSON.stringify(await csvDescription(SALES_ID, SALES_CSV), null, 2);
+    files.store.set("data/sales.csv.gcmeta.json", spaced);
+    const verified = await readVerified(files, SALES_REF);
+    assert.equal(verified.token, await sha256Hex(new TextEncoder().encode(spaced)));
+  });
+
+  it("refuses a malformed ref before touching any file", async () => {
+    const files = await salesHost();
+    const touched: string[] = [];
+    const watched: FileOps = { ...files, exists: async (rel) => (touched.push(rel), files.exists(rel)) };
+    await assert.rejects(readVerified(watched, { id: SALES_ID, path: "artifacts/data/../sales.csv" }), TypeError);
+    assert.deepEqual(touched, []);
+  });
+
+  it("calls a description invalid, not moved, when it cannot be read, is not JSON, has no valid id, or another version", async () => {
+    const cases: [string, (files: Awaited<ReturnType<typeof salesHost>>) => FileOps][] = [
+      ["could not be read", (files) => failingRead(files, "data/sales.csv.gcmeta.json")],
+      ["not UTF-8 JSON", (files) => (files.store.set("data/sales.csv.gcmeta.json", "{"), files)],
+      [
+        "random UUID",
+        (files) => (files.store.set("data/sales.csv.gcmeta.json", JSON.stringify({ schema: "gui-chat-protocol/data-description@1", id: null })), files),
+      ],
+      [
+        "unsupported schema",
+        (files) => (files.store.set("data/sales.csv.gcmeta.json", JSON.stringify({ schema: "gui-chat-protocol/data-description@2", id: SALES_ID })), files),
+      ],
+    ];
+    for (const [problem, breakIt] of cases) {
+      const verified = await readVerified(breakIt(await salesHost()), SALES_REF);
+      assert.equal(verified.result.state, "invalid", problem);
+      assert.match(verified.problem ?? "", new RegExp(problem));
+    }
+  });
+
+  it("still reports a missing primary under an invalid description", async () => {
+    const files = await salesHost();
+    files.store.set(
+      "data/sales.csv.gcmeta.json",
+      JSON.stringify({ ...(await csvDescription(SALES_ID, SALES_CSV)), parts: [{ id: "p", kind: "t", extensions: {} }] }),
+    );
+    files.store.delete("data/sales.csv");
+    const result = (await readVerified(files, SALES_REF)).result;
+    assert.deepEqual([result.state, result.primaryMissing, result.changedLocal], ["invalid", true, ["artifacts/data/sales.csv"]]);
+  });
+
+  it("accepts a large valid description: no limit of its own beyond the verification size", async () => {
+    const files = await salesHost();
+    files.store.set("data/sales.csv.gcmeta.json", JSON.stringify(await csvDescription(SALES_ID, SALES_CSV, { title: "t".repeat(1024 * 1024) })));
+    assert.equal((await readVerified(files, SALES_REF)).result.state, "fresh");
+  });
+
+  it("counts a file that fails to read as unverified, never as missing", async () => {
+    const files = await salesHost();
+    const result = (await readVerified(failingRead(files, "data/sales.csv"), SALES_REF)).result;
+    assert.deepEqual(
+      [result.state, result.primaryMissing, result.changedLocal, result.unverifiedLocal],
+      ["unverified", false, [], ["artifacts/data/sales.csv"]],
+    );
+  });
+
+  it("counts a file that grew past the limit between stat and read as unverified", async () => {
+    const files = await salesHost();
+    const grown = new Uint8Array(VERIFY_MAX_BYTES + 1);
+    const growing: FileOps = { ...files, readBytes: async (rel) => (rel === "data/sales.csv" ? grown : files.readBytes(rel)) };
+    assert.deepEqual((await readVerified(growing, SALES_REF)).result.unverifiedLocal, ["artifacts/data/sales.csv"]);
+  });
+
+  it("reports an oversized member next to a matching primary, without reading it", async () => {
+    const files = await salesHost();
+    await withMember(files);
+    const reads: string[] = [];
+    const watched: FileOps = { ...oversizing(files, "data/notes.txt"), readBytes: async (rel) => (reads.push(rel), files.readBytes(rel)) };
+    const result = (await readVerified(watched, SALES_REF)).result;
+    assert.deepEqual([result.state, result.primaryMissing, result.unverifiedLocal], ["unverified", false, ["artifacts/data/notes.txt"]]);
+    assert.equal(reads.includes("data/notes.txt"), false);
+  });
+
+  it("lets missing outrank stale and lists every local outcome", async () => {
+    const files = await salesHost();
+    await withMember(files);
+    files.store.set("data/sales.csv", "changed");
+    files.store.delete("data/notes.txt");
+    const result = (await readVerified(files, SALES_REF)).result;
+    assert.deepEqual([result.state, result.primaryMissing, result.changedLocal], ["missing", false, ["artifacts/data/sales.csv", "artifacts/data/notes.txt"]]);
+  });
+
+  it("is stale when the input's current snapshot differs from the recorded one, even with the same interpretation", async () => {
+    const files = await salesHost();
+    await addReport(files, REPORT_CSV);
+    const replaced = SALES_CSV + "Mar,90\n";
+    files.store.set("data/sales.csv", replaced);
+    files.store.set("data/sales.csv.gcmeta.json", JSON.stringify(await csvDescription(SALES_ID, replaced)));
+    assert.deepEqual((await readVerified(files, REPORT_REF)).result.changedInputs, ["artifacts/data/sales.csv"]);
+  });
+
+  it("puts an input with an invalid description or another id in unverifiedInputs only", async () => {
+    const cases = [async () => "{", async () => JSON.stringify(await csvDescription(OTHER_ID, SALES_CSV))];
+    for (const storedDescription of cases) {
+      const files = await salesHost();
+      await addReport(files, REPORT_CSV);
+      files.store.set("data/sales.csv.gcmeta.json", await storedDescription());
+      const result = (await readVerified(files, REPORT_REF)).result;
+      assert.deepEqual([result.changedInputs, result.unverifiedInputs], [[], ["artifacts/data/sales.csv"]]);
+    }
+  });
+
+  it("reads a description two inputs share once, so two records of it cannot both pass", async () => {
+    const files = await salesHost();
+    const sales = await csvDescription(SALES_ID, SALES_CSV);
+    const second = await csvDescription(SALES_ID, SALES_CSV, { interpretation: "reading-2" });
+    const inputs = [sales, second].map((d) => ({ ref: SALES_REF, describes: d.describes, interpretation: d.interpretation }));
+    files.store.set("data/report.csv", REPORT_CSV);
+    files.store.set("data/report.csv.gcmeta.json", JSON.stringify(await csvDescription(REPORT_REF.id, REPORT_CSV, { inputs })));
+    const reads: string[] = [];
+    const alternating: FileOps = {
+      ...files,
+      readBytes: async (rel) => {
+        reads.push(rel);
+        const bytes = await files.readBytes(rel);
+        if (rel === "data/sales.csv.gcmeta.json") files.store.set(rel, JSON.stringify(second));
+        return bytes;
+      },
+    };
+    const result = (await readVerified(alternating, REPORT_REF)).result;
+    assert.equal(reads.filter((rel) => rel === "data/sales.csv.gcmeta.json").length, 1);
+    assert.equal(result.state, "stale");
+  });
+
+  it("checks inputs one level only: an input's own missing input is not looked at", async () => {
+    const files = await salesHost();
+    const upstream = { ref: { id: OTHER_ID, path: "artifacts/data/upstream.csv" }, describes: await snapshotOf("u"), interpretation: "r" };
+    files.store.set("data/sales.csv.gcmeta.json", JSON.stringify(await csvDescription(SALES_ID, SALES_CSV, { inputs: [upstream] })));
+    await addReport(files, REPORT_CSV);
+    const touched: string[] = [];
+    const watched: FileOps = { ...files, exists: async (rel) => (touched.push(rel), files.exists(rel)) };
+    assert.equal((await readVerified(watched, REPORT_REF)).result.state, "fresh");
+    assert.equal(
+      touched.some((rel) => rel.startsWith("data/upstream")),
+      false,
+    );
   });
 });

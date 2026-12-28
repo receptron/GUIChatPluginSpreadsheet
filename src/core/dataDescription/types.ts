@@ -7,8 +7,6 @@ const BYTES_PER_MIB = 1024 * 1024;
 const VERIFY_MAX_MIB = 64;
 /** Files larger than this are not hashed on every read: they count as unverified, never as fresh. */
 export const VERIFY_MAX_BYTES = VERIFY_MAX_MIB * BYTES_PER_MIB;
-/** A description is small by construction; anything larger is not read as one. */
-export const DESCRIPTION_MAX_BYTES = BYTES_PER_MIB;
 export const SUMMARY_MAX_CHARS = 2000;
 
 export interface Snapshot {

@@ -67,7 +67,7 @@ describe("descriptionProblem", () => {
 
   it("names the identity problems", async () => {
     assert.match((await problemWith((d) => (d["schema"] = "other@1"))) ?? "", /schema must be/);
-    assert.match((await problemWith((d) => (d["id"] = "ABC"))) ?? "", /id must be a lowercase UUID/);
+    assert.match((await problemWith((d) => (d["id"] = "ABC"))) ?? "", /id must be a random UUID/);
     assert.match((await problemWith((d) => delete d["interpretation"])) ?? "", /interpretation/);
     assert.match((await problemWith((d) => (d["describes"] = { sha256: "xyz", bytes: 1 }))) ?? "", /sha256 must be 64/);
     assert.match((await problemWith((d) => (d["describes"] = { sha256: "a".repeat(64), bytes: -1 }))) ?? "", /bytes must be a non-negative integer/);
@@ -120,5 +120,68 @@ describe("descriptionProblem", () => {
     assert.match((await problemWith((d) => (d["notes"] = [{ text: "x", source: "model", at: "t" }]))) ?? "", /source/);
     assert.match((await problemWith((d) => (d["access"] = { modelMayReadValues: "no" }))) ?? "", /boolean/);
     assert.match((await problemWith((d) => (d["summary"] = "x".repeat(SUMMARY_MAX_CHARS + 1)))) ?? "", /longer than/);
+  });
+});
+
+describe("review findings on the guards", () => {
+  it("reject NUL in a path and a description's own name as a primary", () => {
+    assert.equal(isCanonicalRelPath("data/a\u0000.csv"), false);
+    assert.equal(isDataRefPath("artifacts/a.csv.gcmeta.json"), false);
+  });
+
+  it("require random (version 4) UUIDs, in either case, and compare part ids without case", async () => {
+    assert.match((await problemWith((d) => (d["id"] = "00000000-0000-0000-0000-000000000000"))) ?? "", /random UUID/);
+    assert.match((await problemWith((d) => (d["id"] = "0b6f2b8e-7c1a-1d55-9f0e-2a3b4c5d6e7f"))) ?? "", /random UUID/, "version 1");
+    assert.match((await problemWith((d) => (d["id"] = "0b6f2b8e-7c1a-4d55-cf0e-2a3b4c5d6e7f"))) ?? "", /random UUID/, "wrong variant");
+    assert.equal(await problemWith((d) => (d["id"] = SALES_ID.toUpperCase())), null);
+    const part = { id: PART_ID, kind: "table", extensions: {} };
+    assert.match((await problemWith((d) => (d["parts"] = [part, { ...part, id: PART_ID.toUpperCase() }]))) ?? "", /twice/);
+  });
+
+  it("allow one major version per family across extensions, annotations and requires at one location", async () => {
+    assert.match(
+      (await problemWith((d) => ((d["extensions"] = { "@acme/pkg:scale@1": {} }), (d["annotations"] = { "@acme/pkg:scale@2": {} })))) ?? "",
+      /two major versions of @acme\/pkg:scale/,
+    );
+    assert.match((await problemWith((d) => (d["requires"] = ["table@1", "table@2"]))) ?? "", /two major versions of table/);
+    assert.equal(await problemWith((d) => ((d["requires"] = ["@acme/pkg:scale@1"]), (d["extensions"] = { "@acme/pkg:scale@1": {} }))), null);
+  });
+
+  it("check a known extension at the dataset level too", async () => {
+    assert.match((await problemWith((d) => (d["extensions"] = { "table@1": null }))) ?? "", /table@1"\] must be an object/);
+  });
+
+  it("compare media types without parameters or case, and refuse csv settings on a workbook", async () => {
+    assert.match((await problemWith((d) => ((d["format"] = "text/csv; charset=utf-8"), delete tableOf(d)["csv"]))) ?? "", /csv is required/);
+    assert.match((await problemWith((d) => ((d["format"] = "TEXT/CSV"), delete tableOf(d)["csv"]))) ?? "", /csv is required/);
+    assert.match(
+      (await problemWith((d) => ((d["format"] = "application/vnd.ms-excel.sheet.macroEnabled.12"), delete tableOf(d)["csv"]))) ?? "",
+      /sheet is required/,
+    );
+    assert.match(
+      (await problemWith((d) => ((d["format"] = "application/vnd.ms-excel"), (tableOf(d)["sheet"] = "Sales")))) ?? "",
+      /csv does not apply to a workbook/,
+    );
+  });
+
+  it("checks a very long list without overflowing the stack", async () => {
+    const MANY = 200_000;
+    assert.equal(await problemWith((d) => (tableOf(d)["missingValues"] = Array.from({ length: MANY }, () => ""))), null);
+    assert.match(
+      (await problemWith((d) => (tableOf(d)["missingValues"] = [...Array.from({ length: MANY }, () => ""), 7]))) ?? "",
+      new RegExp(`missingValues\\[${MANY}\\]`),
+    );
+  });
+
+  it("leaves every nested unknown property in place", async () => {
+    const description = JSON.parse(JSON.stringify(await valid()));
+    description.describes.extra = 1;
+    description.parts[0].extra = { a: 1 };
+    description.parts[0].extensions["table@1"].extra = [1];
+    description.parts[0].extensions["table@1"].csv.extra = "x";
+    description.parts[0].extensions["table@1"].fields[0].extra = null;
+    const before = JSON.stringify(description);
+    assert.equal(descriptionProblem(description), null);
+    assert.equal(JSON.stringify(description), before);
   });
 });

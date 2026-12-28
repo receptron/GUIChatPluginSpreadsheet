@@ -2,13 +2,12 @@
 // applies to these exact bytes. Analysis uses the returned description and bytes, which were checked together.
 
 import type { FileOps } from "gui-chat-protocol";
-import { sha256Hex } from "../contentVersion.js";
 import { isRecord } from "./checks.js";
 import { fileVerdict, inputVerdict, invalidResult, verifyResult, type InputVerdict, type LocalFile, type VerifyResult } from "./freshness.js";
-import { descriptionProblem, isDataDescription } from "./guards.js";
+import { descriptionProblem, isDataDescription, isDataRef, isRandomUuid, sameUuid } from "./guards.js";
 import { observer, type Observe } from "./observe.js";
 import { artifactKey, descriptionKey, memberKey, workspacePath } from "./paths.js";
-import { DataMovedError, DESCRIPTION_MAX_BYTES, DESCRIPTION_SCHEMA, type DataDescription, type DataRef, type Input, type Snapshot } from "./types.js";
+import { DataMovedError, DESCRIPTION_SCHEMA, type DataDescription, type DataRef, type Input, type Snapshot } from "./types.js";
 
 export interface VerifiedData {
   ref: DataRef;
@@ -16,15 +15,16 @@ export interface VerifiedData {
   description: DataDescription | null;
   /** Why the description is invalid, when it is. */
   problem: string | null;
-  /** The SHA-256 of the description bytes as read: what a later conditional write expects. */
-  token: string;
+  /** The SHA-256 of the description bytes as read: what a later conditional write expects. Null when they could not be read. */
+  token: string | null;
   /** The bytes that were verified, by workspace path. */
   bytes: Map<string, Uint8Array>;
   result: VerifyResult;
 }
 
-type Loaded = { kind: "moved" } | { kind: "invalid"; problem: string; token: string } | { kind: "valid"; description: DataDescription; token: string };
+type Loaded = { kind: "moved" } | { kind: "invalid"; problem: string; token: string | null } | { kind: "valid"; description: DataDescription; token: string };
 
+const SCHEMA_FAMILY = DESCRIPTION_SCHEMA.slice(0, DESCRIPTION_SCHEMA.lastIndexOf("@") + 1);
 const UTF8 = new TextDecoder("utf-8", { fatal: true });
 
 function parseJson(bytes: Uint8Array): unknown {
@@ -35,24 +35,25 @@ function parseJson(bytes: Uint8Array): unknown {
   }
 }
 
-/** A file with the reserved suffix is a description only if it parses and names the schema; one with another id is not this dataset's. */
+const invalid = (problem: string, token: string | null): Loaded => ({ kind: "invalid", problem, token });
+
+/** An object naming no description schema is a user file that happens to end in the suffix: not this dataset's
+ *  description. One naming the schema is a description; with another valid id it belongs to another dataset. */
 function classifyDescription(parsed: unknown, ref: DataRef, token: string): Loaded {
-  if (!isRecord(parsed) || parsed["schema"] !== DESCRIPTION_SCHEMA || parsed["id"] !== ref.id) return { kind: "moved" };
+  if (parsed === undefined) return invalid("the description is not UTF-8 JSON", token);
+  if (!isRecord(parsed) || typeof parsed["schema"] !== "string" || !parsed["schema"].startsWith(SCHEMA_FAMILY)) return { kind: "moved" };
+  if (parsed["schema"] !== DESCRIPTION_SCHEMA) return invalid(`unsupported schema ${parsed["schema"]}`, token);
+  if (!isRandomUuid(parsed["id"])) return invalid("id must be a random UUID", token);
+  if (!sameUuid(parsed["id"], ref.id)) return { kind: "moved" };
   if (isDataDescription(parsed)) return { kind: "valid", description: parsed, token };
-  return { kind: "invalid", problem: descriptionProblem(parsed) ?? "not a description", token };
+  return invalid(descriptionProblem(parsed) ?? "not a description", token);
 }
 
-async function loadDescription(files: FileOps, ref: DataRef): Promise<Loaded> {
-  const key = descriptionKey(ref.path);
-  try {
-    if (!(await files.exists(key))) return { kind: "moved" };
-    if ((await files.stat(key)).size > DESCRIPTION_MAX_BYTES)
-      return { kind: "invalid", problem: `the description is larger than ${DESCRIPTION_MAX_BYTES} bytes`, token: "" };
-    const bytes = await files.readBytes(key);
-    return classifyDescription(parseJson(bytes), ref, await sha256Hex(bytes));
-  } catch {
-    return { kind: "moved" };
-  }
+async function loadDescription(observe: Observe, ref: DataRef): Promise<Loaded> {
+  const observation = await observe(descriptionKey(ref.path));
+  if (observation.kind === "absent") return { kind: "moved" };
+  if (observation.kind === "unverifiable") return invalid("the description could not be read", null);
+  return classifyDescription(parseJson(observation.bytes), ref, observation.snapshot.sha256);
 }
 
 /** The primary file first, then each member, with the key each is read from. */
@@ -71,21 +72,27 @@ async function checkFiles(observe: Observe, path: string, description: DataDescr
   });
 }
 
-async function checkInput(files: FileOps, observe: Observe, input: Input): Promise<{ path: string; verdict: InputVerdict }> {
-  const loaded = await loadDescription(files, input.ref);
+async function checkInput(observe: Observe, input: Input): Promise<{ path: string; verdict: InputVerdict }> {
+  const loaded = await loadDescription(observe, input.ref);
   if (loaded.kind !== "valid") return { path: input.ref.path, verdict: "unverified" };
   const local = await checkFiles(observe, input.ref.path, loaded.description);
   return { path: input.ref.path, verdict: inputVerdict(local, loaded.description, input) };
 }
 
-/** Throws `DataMovedError` when no description with `ref.id` is at `ref.path`. */
+async function invalidData(observe: Observe, ref: DataRef, loaded: { problem: string; token: string | null }): Promise<VerifiedData> {
+  const primaryMissing = (await observe(artifactKey(ref.path))).kind === "absent";
+  return { ref, description: null, problem: loaded.problem, token: loaded.token, bytes: new Map(), result: invalidResult(ref.path, primaryMissing) };
+}
+
+/** Throws `TypeError` for a malformed ref and `DataMovedError` when no description with `ref.id` is at `ref.path`. */
 export async function readVerified(files: FileOps, ref: DataRef): Promise<VerifiedData> {
-  const loaded = await loadDescription(files, ref);
-  if (loaded.kind === "moved") throw new DataMovedError(ref.id, ref.path);
-  if (loaded.kind === "invalid") return { ref, description: null, problem: loaded.problem, token: loaded.token, bytes: new Map(), result: invalidResult() };
+  if (!isDataRef(ref)) throw new TypeError(`Not a data reference: ${JSON.stringify(ref)}`);
   const observe = observer(files);
+  const loaded = await loadDescription(observe, ref);
+  if (loaded.kind === "moved") throw new DataMovedError(ref.id, ref.path);
+  if (loaded.kind === "invalid") return invalidData(observe, ref, loaded);
   const bytes = new Map<string, Uint8Array>();
   const local = await checkFiles(observe, ref.path, loaded.description, bytes);
-  const inputs = await Promise.all((loaded.description.inputs ?? []).map((input) => checkInput(files, observe, input)));
+  const inputs = await Promise.all((loaded.description.inputs ?? []).map((input) => checkInput(observe, input)));
   return { ref, description: loaded.description, problem: null, token: loaded.token, bytes, result: verifyResult(ref.path, local, inputs) };
 }

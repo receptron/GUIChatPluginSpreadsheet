@@ -4,17 +4,19 @@
 import { ARTIFACTS_ROOT } from "gui-chat-protocol";
 import { DESCRIPTION_SUFFIX } from "./types.js";
 
+const NUL = "\u0000";
+
 const UNSAFE_SEGMENTS = new Set(["", ".", ".."]);
 
 /** A POSIX relative path with `/` only and no empty, `.` or `..` segment, so one file has one spelling. */
 export function isCanonicalRelPath(value: unknown): value is string {
-  if (typeof value !== "string" || value.includes("\\")) return false;
+  if (typeof value !== "string" || value.includes("\\") || value.includes(NUL)) return false;
   return !value.split("/").some((segment) => UNSAFE_SEGMENTS.has(segment));
 }
 
-/** A canonical workspace path inside the artifacts root, as `DataRef.path` must be. */
+/** A canonical workspace path inside the artifacts root, as `DataRef.path` must be; never a description's own name. */
 export const isDataRefPath = (value: unknown): value is string =>
-  isCanonicalRelPath(value) && value.startsWith(`${ARTIFACTS_ROOT}/`) && value.length > ARTIFACTS_ROOT.length + 1;
+  isCanonicalRelPath(value) && value.startsWith(`${ARTIFACTS_ROOT}/`) && value.length > ARTIFACTS_ROOT.length + 1 && !value.endsWith(DESCRIPTION_SUFFIX);
 
 /** `artifacts/data/x.csv` → `data/x.csv`. Assumes `isDataRefPath`. */
 export const artifactKey = (path: string): string => path.slice(ARTIFACTS_ROOT.length + 1);

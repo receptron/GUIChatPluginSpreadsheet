@@ -5,7 +5,7 @@ import { sameSnapshot, type Observation } from "./observe.js";
 import type { DataDescription, Input, Snapshot } from "./types.js";
 
 export type FreshnessState = "fresh" | "stale" | "unverified" | "missing" | "invalid";
-export type FileVerdict = "match" | "changed" | "missing" | "oversized";
+export type FileVerdict = "match" | "changed" | "missing" | "unverifiable";
 export type InputVerdict = "fresh" | "changed" | "unverified";
 
 export interface VerifyResult {
@@ -13,7 +13,7 @@ export interface VerifyResult {
   primaryMissing: boolean;
   /** The dataset's own files that differ or are gone. */
   changedLocal: string[];
-  /** The dataset's own files too large to verify. */
+  /** The dataset's own files that are present but could not be verified (too large, or unreadable). */
   unverifiedLocal: string[];
   /** Direct inputs whose files were all present and read, found stale or with a new reading. */
   changedInputs: string[];
@@ -32,7 +32,7 @@ export const worstState = (states: FreshnessState[]): FreshnessState => WORST_FI
 
 export function fileVerdict(observation: Observation, expected: Snapshot): FileVerdict {
   if (observation.kind === "absent") return "missing";
-  if (observation.kind === "oversized") return "oversized";
+  if (observation.kind === "unverifiable") return "unverifiable";
   return sameSnapshot(observation.snapshot, expected) ? "match" : "changed";
 }
 
@@ -42,12 +42,12 @@ function localState(files: LocalFile[]): FreshnessState {
   const verdicts = files.map((file) => file.verdict);
   if (verdicts.includes("missing")) return "missing";
   if (verdicts.includes("changed")) return "stale";
-  return verdicts.includes("oversized") ? "unverified" : "fresh";
+  return verdicts.includes("unverifiable") ? "unverified" : "fresh";
 }
 
 /** One rule: an input is "changed" only if every one of its files was present and read; otherwise "unverified". */
 export function inputVerdict(files: LocalFile[], current: DataDescription, recorded: Input): InputVerdict {
-  if (files.some((file) => file.verdict === "missing" || file.verdict === "oversized")) return "unverified";
+  if (files.some((file) => file.verdict === "missing" || file.verdict === "unverifiable")) return "unverified";
   if (files.some((file) => file.verdict === "changed")) return "changed";
   const sameReading = sameSnapshot(current.describes, recorded.describes) && current.interpretation === recorded.interpretation;
   return sameReading ? "fresh" : "changed";
@@ -62,16 +62,17 @@ export function verifyResult(primaryPath: string, files: LocalFile[], inputs: { 
     state: worstState([localState(files), ...inputState]),
     primaryMissing: files.some((file) => file.path === primaryPath && file.verdict === "missing"),
     changedLocal: pathsWith(files, ["changed", "missing"]),
-    unverifiedLocal: pathsWith(files, ["oversized"]),
+    unverifiedLocal: pathsWith(files, ["unverifiable"]),
     changedInputs,
     unverifiedInputs,
   };
 }
 
-export const invalidResult = (): VerifyResult => ({
+/** An invalid description certifies nothing, but whether its primary file is there is still reported. */
+export const invalidResult = (primaryPath: string, primaryMissing: boolean): VerifyResult => ({
   state: "invalid",
-  primaryMissing: false,
-  changedLocal: [],
+  primaryMissing,
+  changedLocal: primaryMissing ? [primaryPath] : [],
   unverifiedLocal: [],
   changedInputs: [],
   unverifiedInputs: [],

@@ -16,7 +16,8 @@ export const optionalText = (value: unknown, at: string): Problem => optional(va
 
 export function checkList(value: unknown, at: string, checkItem: (item: unknown, itemAt: string) => Problem): Problem {
   if (!Array.isArray(value)) return `${at} must be an array`;
-  return firstProblem(...value.map((item, index) => () => checkItem(item, `${at}[${index}]`)));
+  const index = value.findIndex((item, itemIndex) => checkItem(item, `${at}[${itemIndex}]`) !== null);
+  return index < 0 ? null : checkItem(value[index], `${at}[${index}]`);
 }
 
 export const checkTexts = (value: unknown, at: string): Problem =>
