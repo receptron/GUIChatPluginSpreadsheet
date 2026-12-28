@@ -32,7 +32,7 @@ export const worstState = (states: FreshnessState[]): FreshnessState => WORST_FI
 
 export function fileVerdict(observation: Observation, expected: Snapshot): FileVerdict {
   if (observation.kind === "absent") return "missing";
-  if (observation.kind === "unverifiable") return "unverifiable";
+  if (observation.kind !== "read") return "unverifiable";
   return sameSnapshot(observation.snapshot, expected) ? "match" : "changed";
 }
 
@@ -68,12 +68,13 @@ export function verifyResult(primaryPath: string, files: LocalFile[], inputs: { 
   };
 }
 
-/** An invalid description certifies nothing, but whether its primary file is there is still reported. */
-export const invalidResult = (primaryPath: string, primaryMissing: boolean): VerifyResult => ({
-  state: "invalid",
-  primaryMissing,
-  changedLocal: primaryMissing ? [primaryPath] : [],
-  unverifiedLocal: [],
+/** A description that cannot be used certifies nothing; what is known about its own files is still reported.
+ *  `state` is `invalid` for a broken description and `unverified` for one too large to read. */
+export const unusableResult = (state: "invalid" | "unverified", primary: LocalFile, description?: LocalFile): VerifyResult => ({
+  state,
+  primaryMissing: primary.verdict === "missing",
+  changedLocal: primary.verdict === "missing" ? [primary.path] : [],
+  unverifiedLocal: [description, primary].filter((file): file is LocalFile => file?.verdict === "unverifiable").map((file) => file.path),
   changedInputs: [],
   unverifiedInputs: [],
 });

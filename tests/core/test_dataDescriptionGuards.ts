@@ -185,3 +185,35 @@ describe("review findings on the guards", () => {
     assert.equal(JSON.stringify(description), before);
   });
 });
+
+describe("review round 2 on the guards", () => {
+  it("treat XLSB as a workbook", async () => {
+    const xlsb = "application/vnd.ms-excel.sheet.binary.macroEnabled.12";
+    assert.match((await problemWith((d) => ((d["format"] = xlsb), delete tableOf(d)["csv"]))) ?? "", /sheet is required/);
+    assert.match((await problemWith((d) => ((d["format"] = xlsb), (tableOf(d)["sheet"] = "S")))) ?? "", /csv does not apply/);
+  });
+
+  it("require format to be a media type, accepting unknown ones and parameters", async () => {
+    const problems = await Promise.all(["csv", " ", "text/", "/csv", "text csv"].map((format) => problemWith((d) => (d["format"] = format))));
+    problems.forEach((problem) => assert.match(problem ?? "", /media type/));
+    assert.equal(await problemWith((d) => (d["format"] = "text/csv; charset=utf-8")), null);
+    assert.equal(await problemWith((d) => ((d["format"] = "chemical/x-pdb"), delete tableOf(d)["csv"])), null);
+  });
+
+  it("refuse more header rows than the range holds", async () => {
+    assert.match((await problemWith((d) => (tableOf(d)["headerRows"] = 4))) ?? "", /more than the 3 rows of A1:B3/);
+    assert.equal(await problemWith((d) => (tableOf(d)["headerRows"] = 3)), null);
+    assert.match((await problemWith((d) => ((tableOf(d)["range"] = "C7"), (tableOf(d)["headerRows"] = 2)))) ?? "", /more than the 1 rows/);
+  });
+
+  it("leaves unknown properties on members, snapshots, inputs and refs in place", async () => {
+    const description = JSON.parse(JSON.stringify(await valid()));
+    description.members = [{ name: "a.png", role: "r", describes: { sha256: "a".repeat(64), bytes: 1, extra: 1 }, extra: 2 }];
+    description.inputs = [
+      { ref: { id: SALES_ID, path: "artifacts/x.csv", extra: 3 }, describes: { sha256: "b".repeat(64), bytes: 2 }, interpretation: "r", extra: 4 },
+    ];
+    const before = JSON.stringify(description);
+    assert.equal(descriptionProblem(description), null);
+    assert.equal(JSON.stringify(description), before);
+  });
+});

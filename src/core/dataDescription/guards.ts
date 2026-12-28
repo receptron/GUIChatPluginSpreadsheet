@@ -12,6 +12,8 @@ const SHA256_HEX = /^[0-9a-f]{64}$/;
 const PROTOCOL_EXTENSION_ID = /^[a-z][a-z0-9-]*@[1-9][0-9]*$/;
 const PACKAGE_EXTENSION_ID = /^@[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*:[a-z][a-z0-9-]*@[1-9][0-9]*$/;
 const NOTE_SOURCES = new Set(["user", "inferred"]);
+// type/subtype (RFC 6838 restricted names), then any parameters.
+const MEDIA_TYPE = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*\s*(?:;.*)?$/i;
 
 export const isRandomUuid = (value: unknown): value is string => typeof value === "string" && RANDOM_UUID.test(value);
 
@@ -132,7 +134,7 @@ function checkAccess(value: unknown): Problem {
 function checkIdentity(value: Record<string, unknown>): Problem {
   if (value["schema"] !== DESCRIPTION_SCHEMA) return `schema must be "${DESCRIPTION_SCHEMA}"`;
   if (!isRandomUuid(value["id"])) return "id must be a random UUID";
-  if (!isText(value["format"])) return "format must be a non-empty string";
+  if (typeof value["format"] !== "string" || !MEDIA_TYPE.test(value["format"])) return "format must be a media type such as text/csv";
   return isText(value["interpretation"]) ? null : "interpretation must be a non-empty string";
 }
 

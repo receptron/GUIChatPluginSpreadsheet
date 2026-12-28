@@ -355,3 +355,84 @@ describe("review findings on readVerified", () => {
     );
   });
 });
+
+describe("review round 2 on readVerified", () => {
+  it("uses its own copy of the ref: changing the caller's object mid-call changes nothing", async () => {
+    const files = await salesHost({ "data/b.csv": SALES_CSV });
+    const ref = { ...SALES_REF };
+    const pending = readVerified(files, ref);
+    ref.path = "artifacts/data/b.csv";
+    const verified = await pending;
+    assert.equal(verified.ref.path, SALES_REF.path);
+    assert.deepEqual([...verified.bytes.keys()], ["artifacts/data/sales.csv"]);
+  });
+
+  it("returns the bytes it hashed even if the host reuses its buffer", async () => {
+    const files = await salesHost();
+    const shared = new TextEncoder().encode(SALES_CSV);
+    const reusing: FileOps = { ...files, readBytes: async (rel) => (rel === "data/sales.csv" ? shared : files.readBytes(rel)) };
+    const pending = readVerified(reusing, SALES_REF);
+    await Promise.resolve();
+    const verified = await pending;
+    shared.fill("A".charCodeAt(0));
+    assert.equal(verified.result.state, "fresh");
+    assert.equal(new TextDecoder().decode(verified.bytes.get("artifacts/data/sales.csv")), SALES_CSV);
+  });
+
+  it("reports a description too large to verify as unverified, naming it", async () => {
+    const files = await salesHost();
+    const verified = await readVerified(oversizing(files, "data/sales.csv.gcmeta.json"), SALES_REF);
+    assert.deepEqual(
+      [verified.result.state, verified.result.unverifiedLocal, verified.token, verified.description],
+      ["unverified", ["artifacts/data/sales.csv.gcmeta.json"], null, null],
+    );
+  });
+
+  it("reports an oversized primary under an invalid description", async () => {
+    const files = await salesHost();
+    files.store.set("data/sales.csv.gcmeta.json", "{");
+    const result = (await readVerified(oversizing(files, "data/sales.csv"), SALES_REF)).result;
+    assert.deepEqual([result.state, result.primaryMissing, result.unverifiedLocal], ["invalid", false, ["artifacts/data/sales.csv"]]);
+  });
+
+  it("keeps the exact hash for readable broken JSON and none for an unreadable description", async () => {
+    const files = await salesHost();
+    files.store.set("data/sales.csv.gcmeta.json", "{");
+    assert.equal((await readVerified(files, SALES_REF)).token, await sha256Hex(new TextEncoder().encode("{")));
+    assert.equal((await readVerified(failingRead(files, "data/sales.csv.gcmeta.json"), SALES_REF)).token, null);
+  });
+
+  it("verifies a file exactly VERIFY_MAX_BYTES long", async () => {
+    const files = await salesHost();
+    const exact: FileOps = { ...files, stat: async (rel) => (rel === "data/sales.csv" ? { mtimeMs: 0, size: VERIFY_MAX_BYTES } : files.stat(rel)) };
+    assert.equal((await readVerified(exact, SALES_REF)).result.state, "fresh");
+  });
+
+  it("returns a matching member's bytes beside the primary's", async () => {
+    const files = await salesHost();
+    await withMember(files);
+    const verified = await readVerified(files, SALES_REF);
+    assert.equal(new TextDecoder().decode(verified.bytes.get("artifacts/data/notes.txt")), "n");
+  });
+
+  it("puts an input with a changed primary and an oversized member in unverifiedInputs, without reading the member", async () => {
+    const files = await salesHost();
+    await withMember(files);
+    await addReport(files, REPORT_CSV);
+    files.store.set("data/sales.csv", SALES_CSV + "Mar,90\n");
+    const reads: string[] = [];
+    const watched: FileOps = { ...oversizing(files, "data/notes.txt"), readBytes: async (rel) => (reads.push(rel), files.readBytes(rel)) };
+    const result = (await readVerified(watched, REPORT_REF)).result;
+    assert.deepEqual([result.changedInputs, result.unverifiedInputs], [[], ["artifacts/data/sales.csv"]]);
+    assert.equal(reads.includes("data/notes.txt"), false);
+  });
+
+  it("is stale when only the recorded byte count of an input differs", async () => {
+    const files = await salesHost();
+    const sales = await csvDescription(SALES_ID, SALES_CSV);
+    const inputs = [{ ref: SALES_REF, describes: { ...sales.describes, bytes: sales.describes.bytes + 1 }, interpretation: sales.interpretation }];
+    files.store.set("data/report.csv", REPORT_CSV);
+    files.store.set("data/report.csv.gcmeta.json", JSON.stringify(await csvDescription(REPORT_REF.id, REPORT_CSV, { inputs })));
+    assert.deepEqual((await readVerified(files, REPORT_REF)).result.changedInputs, ["artifacts/data/sales.csv"]);
+  });
+});

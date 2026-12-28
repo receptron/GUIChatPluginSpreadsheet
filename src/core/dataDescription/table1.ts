@@ -5,13 +5,14 @@ import { checkList, checkTexts, firstProblem, isRecord, isText, optional, option
 
 export const TABLE1_ID = "table@1";
 
-const A1_RANGE = /^[A-Z]{1,3}[1-9][0-9]*(?::[A-Z]{1,3}[1-9][0-9]*)?$/;
+const A1_RANGE = /^[A-Z]{1,3}([1-9][0-9]*)(?::[A-Z]{1,3}([1-9][0-9]*))?$/;
 const COLUMN_LETTERS = /^[A-Z]{1,3}$/;
 const SOURCES = new Set(["user", "inferred"]);
 const CSV_FORMATS = new Set(["text/csv", "text/tab-separated-values"]);
 const WORKBOOK_FORMATS = new Set([
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   "application/vnd.ms-excel.sheet.macroenabled.12",
+  "application/vnd.ms-excel.sheet.binary.macroenabled.12",
   "application/vnd.ms-excel",
   "application/vnd.oasis.opendocument.spreadsheet",
 ]);
@@ -67,11 +68,25 @@ function checkFormatSettings(value: Record<string, unknown>, at: string, format:
   );
 }
 
+/** The rows `range` spans, or null when it is not an A1 range. */
+function rangeRows(range: unknown): number | null {
+  const match = typeof range === "string" ? A1_RANGE.exec(range) : null;
+  if (match === null) return null;
+  const first = Number(match[1]);
+  return Math.abs(Number(match[2] ?? match[1]) - first) + 1;
+}
+
+function checkHeaderFits(value: Record<string, unknown>, at: string): Problem {
+  const rows = rangeRows(value["range"]);
+  return rows !== null && Number(value["headerRows"]) > rows ? `${at}.headerRows is more than the ${rows} rows of ${String(value["range"])}` : null;
+}
+
 export function checkTable1(value: unknown, at: string, format: string): Problem {
   if (!isRecord(value)) return `${at} must be an object`;
   return firstProblem(
     () => checkRange(value["range"], `${at}.range`),
     () => (isNonNegativeInteger(value["headerRows"]) ? null : `${at}.headerRows must be a non-negative integer`),
+    () => checkHeaderFits(value, at),
     () => checkFormatSettings(value, at, format),
     () => optional(value["exclude"], () => checkList(value["exclude"], `${at}.exclude`, checkExclusion)),
     () =>

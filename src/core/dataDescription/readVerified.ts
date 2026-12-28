@@ -3,15 +3,15 @@
 
 import type { FileOps } from "gui-chat-protocol";
 import { isRecord } from "./checks.js";
-import { fileVerdict, inputVerdict, invalidResult, verifyResult, type InputVerdict, type LocalFile, type VerifyResult } from "./freshness.js";
+import { fileVerdict, inputVerdict, unusableResult, verifyResult, type InputVerdict, type LocalFile, type VerifyResult } from "./freshness.js";
 import { descriptionProblem, isDataDescription, isDataRef, isRandomUuid, sameUuid } from "./guards.js";
-import { observer, type Observe } from "./observe.js";
+import { observer, type Observation, type Observe } from "./observe.js";
 import { artifactKey, descriptionKey, memberKey, workspacePath } from "./paths.js";
 import { DataMovedError, DESCRIPTION_SCHEMA, type DataDescription, type DataRef, type Input, type Snapshot } from "./types.js";
 
 export interface VerifiedData {
   ref: DataRef;
-  /** Null when the stored description is invalid. */
+  /** Null when the stored description is invalid, or too large to read (`unverified`). */
   description: DataDescription | null;
   /** Why the description is invalid, when it is. */
   problem: string | null;
@@ -22,7 +22,11 @@ export interface VerifiedData {
   result: VerifyResult;
 }
 
-type Loaded = { kind: "moved" } | { kind: "invalid"; problem: string; token: string | null } | { kind: "valid"; description: DataDescription; token: string };
+type Loaded =
+  | { kind: "moved" }
+  | { kind: "oversized" }
+  | { kind: "invalid"; problem: string; token: string | null }
+  | { kind: "valid"; description: DataDescription; token: string };
 
 const SCHEMA_FAMILY = DESCRIPTION_SCHEMA.slice(0, DESCRIPTION_SCHEMA.lastIndexOf("@") + 1);
 const UTF8 = new TextDecoder("utf-8", { fatal: true });
@@ -52,7 +56,8 @@ function classifyDescription(parsed: unknown, ref: DataRef, token: string): Load
 async function loadDescription(observe: Observe, ref: DataRef): Promise<Loaded> {
   const observation = await observe(descriptionKey(ref.path));
   if (observation.kind === "absent") return { kind: "moved" };
-  if (observation.kind === "unverifiable") return invalid("the description could not be read", null);
+  if (observation.kind === "oversized") return { kind: "oversized" };
+  if (observation.kind === "unreadable") return invalid("the description could not be read", null);
   return classifyDescription(parseJson(observation.bytes), ref, observation.snapshot.sha256);
 }
 
@@ -79,18 +84,35 @@ async function checkInput(observe: Observe, input: Input): Promise<{ path: strin
   return { path: input.ref.path, verdict: inputVerdict(local, loaded.description, input) };
 }
 
-async function invalidData(observe: Observe, ref: DataRef, loaded: { problem: string; token: string | null }): Promise<VerifiedData> {
-  const primaryMissing = (await observe(artifactKey(ref.path))).kind === "absent";
-  return { ref, description: null, problem: loaded.problem, token: loaded.token, bytes: new Map(), result: invalidResult(ref.path, primaryMissing) };
+/** With no usable snapshot to compare against, a file is only present, missing, or not verifiable. */
+function presenceVerdict(observation: Observation): LocalFile["verdict"] {
+  if (observation.kind === "absent") return "missing";
+  return observation.kind === "read" ? "match" : "unverifiable";
+}
+
+const localFile = (key: string, verdict: LocalFile["verdict"]): LocalFile => ({ path: workspacePath(key), verdict });
+
+/** A description that cannot be used: nothing is certified, but what is seen of the primary is still reported. */
+async function unusableData(observe: Observe, ref: DataRef, loaded: Extract<Loaded, { kind: "invalid" | "oversized" }>): Promise<VerifiedData> {
+  const primaryKey = artifactKey(ref.path);
+  const primaryObservation = await observe(primaryKey);
+  const primary = localFile(primaryKey, presenceVerdict(primaryObservation));
+  if (loaded.kind === "oversized") {
+    const result = unusableResult("unverified", primary, localFile(descriptionKey(ref.path), "unverifiable"));
+    return { ref, description: null, problem: "the description is too large to verify", token: null, bytes: new Map(), result };
+  }
+  return { ref, description: null, problem: loaded.problem, token: loaded.token, bytes: new Map(), result: unusableResult("invalid", primary) };
 }
 
 /** Throws `TypeError` for a malformed ref and `DataMovedError` when no description with `ref.id` is at `ref.path`. */
-export async function readVerified(files: FileOps, ref: DataRef): Promise<VerifiedData> {
-  if (!isDataRef(ref)) throw new TypeError(`Not a data reference: ${JSON.stringify(ref)}`);
+export async function readVerified(files: FileOps, given: DataRef): Promise<VerifiedData> {
+  // A private copy: a caller changing its object during the call cannot point verification at another file.
+  const ref: unknown = isRecord(given) ? { id: given.id, path: given.path } : given;
+  if (!isDataRef(ref)) throw new TypeError(`Not a data reference: ${JSON.stringify(given)}`);
   const observe = observer(files);
   const loaded = await loadDescription(observe, ref);
   if (loaded.kind === "moved") throw new DataMovedError(ref.id, ref.path);
-  if (loaded.kind === "invalid") return invalidData(observe, ref, loaded);
+  if (loaded.kind !== "valid") return unusableData(observe, ref, loaded);
   const bytes = new Map<string, Uint8Array>();
   const local = await checkFiles(observe, ref.path, loaded.description, bytes);
   const inputs = await Promise.all((loaded.description.inputs ?? []).map((input) => checkInput(observe, input)));
