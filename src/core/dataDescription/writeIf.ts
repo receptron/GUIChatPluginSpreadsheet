@@ -1,8 +1,9 @@
 // The conditional write a host must offer before descriptions can be written (Revision 25, §5).
 
 import type { FileOps } from "gui-chat-protocol";
-import { DescriptionsReadOnlyError } from "./errors.js";
-import { VERIFY_MAX_BYTES, type DataDescription } from "./types.js";
+import { DescriptionConflictError, DescriptionsReadOnlyError, WriteConflictError } from "./errors.js";
+import { descriptionKey } from "./paths.js";
+import { VERIFY_MAX_BYTES, type DataDescription, type DataRef } from "./types.js";
 
 export type WriteExpectation = { sha256: string } | "absent";
 export type WriteIf = (rel: string, content: string | Uint8Array, expect: WriteExpectation) => Promise<{ sha256: string }>;
@@ -33,4 +34,14 @@ export function serializeDescription(description: DataDescription): string {
   const content = stringifyKeepingSignedZero(description);
   if (new TextEncoder().encode(content).length > VERIFY_MAX_BYTES) throw new RangeError(`The description would exceed ${VERIFY_MAX_BYTES} bytes`);
   return content;
+}
+
+/** Writes the description at `ref` only if its stored bytes are still the ones `token` names; returns the new token. */
+export async function replaceDescription(writeIf: WriteIf, ref: DataRef, description: DataDescription, token: string): Promise<{ token: string }> {
+  try {
+    return { token: (await writeIf(descriptionKey(ref.path), serializeDescription(description), { sha256: token })).sha256 };
+  } catch (error) {
+    if (error instanceof WriteConflictError) throw new DescriptionConflictError(ref);
+    throw error;
+  }
 }

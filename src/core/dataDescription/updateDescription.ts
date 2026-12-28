@@ -2,11 +2,10 @@
 // change was decided on and no other.
 
 import { applyEdit, type DescriptionEdit } from "./descriptionEdit.js";
-import { DescriptionConflictError, InvalidDescriptionError, WriteConflictError } from "./errors.js";
-import { descriptionKey } from "./paths.js";
+import { DescriptionConflictError, InvalidDescriptionError } from "./errors.js";
 import { readDescription } from "./readVerified.js";
 import type { DataRef } from "./types.js";
-import { requireWriteIf, serializeDescription, type DescriptionFiles } from "./writeIf.js";
+import { replaceDescription, requireWriteIf, type DescriptionFiles } from "./writeIf.js";
 
 /** Returns the new token. Throws `DescriptionConflictError` when the stored description is not the one `token` names. */
 export async function updateDescription(files: DescriptionFiles, ref: DataRef, token: string, given: DescriptionEdit): Promise<{ token: string }> {
@@ -18,10 +17,5 @@ export async function updateDescription(files: DescriptionFiles, ref: DataRef, t
   if (current.token !== token) throw new DescriptionConflictError(current.ref);
   const result = applyEdit(current.description, edit);
   if ("problem" in result) throw new TypeError(`Invalid edit: ${result.problem}`);
-  try {
-    return { token: (await writeIf(descriptionKey(current.ref.path), serializeDescription(result.edited), { sha256: token })).sha256 };
-  } catch (error) {
-    if (error instanceof WriteConflictError) throw new DescriptionConflictError(current.ref);
-    throw error;
-  }
+  return replaceDescription(writeIf, current.ref, result.edited, token);
 }

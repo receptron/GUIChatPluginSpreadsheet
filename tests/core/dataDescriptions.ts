@@ -1,6 +1,8 @@
 // Datasets for the data-description tests: a CSV and its description in an in-memory host.
 
+import assert from "node:assert/strict";
 import { sha256Hex } from "../../src/core/contentVersion.js";
+import { importData, type ImportDraft } from "../../src/core/dataDescription/importData.js";
 import { DESCRIPTION_SCHEMA, type DataDescription, type DataRef, type Snapshot } from "../../src/core/dataDescription/types.js";
 import { memoryFiles } from "./memoryFiles.js";
 import { WriteConflictError } from "../../src/core/dataDescription/errors.js";
@@ -77,4 +79,20 @@ export function writableFiles(initial: Record<string, string> = {}): Description
     return { sha256: written };
   };
   return { ...files, writeIf };
+}
+
+export const BYTES = new TextEncoder().encode(SALES_CSV);
+
+/** The sales description without what `importData` fills in. */
+export async function draft(extra: Partial<ImportDraft> = {}): Promise<ImportDraft> {
+  const { schema, id, describes, interpretation, ...rest } = await csvDescription(SALES_ID, SALES_CSV);
+  assert.ok(schema && id && describes && interpretation);
+  return { ...rest, ...extra };
+}
+
+/** `sales.csv` imported into `artifacts/data` of a writable host. */
+export async function imported(extra: Partial<ImportDraft> = {}): Promise<{ files: ReturnType<typeof writableFiles>; token: string; ref: DataRef }> {
+  const files = writableFiles();
+  const { ref, token } = await importData(files, "artifacts/data", "sales.csv", BYTES, await draft(extra));
+  return { files, token, ref };
 }

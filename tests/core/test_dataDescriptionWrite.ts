@@ -22,16 +22,8 @@ import { sha256Hex } from "../../src/core/contentVersion.js";
 import { DataMovedError, VERIFY_MAX_BYTES, type DataDescription, type DataRef, type Note } from "../../src/core/dataDescription/types.js";
 import { updateDescription } from "../../src/core/dataDescription/updateDescription.js";
 import type { DescriptionFiles } from "../../src/core/dataDescription/writeIf.js";
-import { PART_ID, SALES_CSV, SALES_ID, SALES_REF, csvDescription, writableFiles } from "./dataDescriptions.js";
+import { BYTES, PART_ID, SALES_CSV, SALES_ID, csvDescription, draft, imported, writableFiles } from "./dataDescriptions.js";
 import { memoryFiles } from "./memoryFiles.js";
-
-const BYTES = new TextEncoder().encode(SALES_CSV);
-
-async function draft(extra: Partial<ImportDraft> = {}): Promise<ImportDraft> {
-  const { schema, id, describes, interpretation, ...rest } = await csvDescription(SALES_ID, SALES_CSV);
-  assert.ok(schema && id && describes && interpretation);
-  return { ...rest, ...extra };
-}
 
 async function storedDescription(files: DescriptionFiles, key: string): Promise<Record<string, unknown>> {
   const parsed: unknown = JSON.parse(await files.read(key));
@@ -40,12 +32,6 @@ async function storedDescription(files: DescriptionFiles, key: string): Promise<
 }
 
 const KEY = "data/sales.csv.gcmeta.json";
-
-async function imported(): Promise<{ files: ReturnType<typeof writableFiles>; token: string; ref: typeof SALES_REF }> {
-  const files = writableFiles();
-  const { ref, token } = await importData(files, "artifacts/data", "sales.csv", BYTES, await draft());
-  return { files, token, ref };
-}
 
 const NAME_SEED = 1830;
 // MINSTD: the product stays below 2^53, so the arithmetic is exact.
