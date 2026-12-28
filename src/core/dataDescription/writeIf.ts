@@ -2,7 +2,7 @@
 
 import type { FileOps } from "gui-chat-protocol";
 import { DescriptionsReadOnlyError } from "./errors.js";
-import type { DataDescription } from "./types.js";
+import { VERIFY_MAX_BYTES, type DataDescription } from "./types.js";
 
 export type WriteExpectation = { sha256: string } | "absent";
 export type WriteIf = (rel: string, content: string | Uint8Array, expect: WriteExpectation) => Promise<{ sha256: string }>;
@@ -16,5 +16,9 @@ export function requireWriteIf(files: DescriptionFiles): WriteIf {
   return writeIf.bind(files);
 }
 
-// Compact: formatting would make every edit grow the file, and push a description near the size limit over it.
-export const serializeDescription = (description: DataDescription): string => JSON.stringify(description);
+/** Compact JSON, refused when it would be too large to verify: a write must never turn a readable description unreadable. */
+export function serializeDescription(description: DataDescription): string {
+  const content = JSON.stringify(description);
+  if (new TextEncoder().encode(content).length > VERIFY_MAX_BYTES) throw new RangeError(`The description would exceed ${VERIFY_MAX_BYTES} bytes`);
+  return content;
+}

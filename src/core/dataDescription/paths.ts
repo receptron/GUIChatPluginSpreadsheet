@@ -14,9 +14,12 @@ export function isCanonicalRelPath(value: unknown): value is string {
   return !value.split("/").some((segment) => UNSAFE_SEGMENTS.has(segment));
 }
 
+/** Ends in the reserved description suffix in any case: on a case-insensitive host that is the same file. */
+export const isReservedName = (value: string): boolean => value.toLowerCase().endsWith(DESCRIPTION_SUFFIX);
+
 /** A canonical workspace path inside the artifacts root, as `DataRef.path` must be; never a description's own name. */
 export const isDataRefPath = (value: unknown): value is string =>
-  isCanonicalRelPath(value) && value.startsWith(`${ARTIFACTS_ROOT}/`) && value.length > ARTIFACTS_ROOT.length + 1 && !value.endsWith(DESCRIPTION_SUFFIX);
+  isCanonicalRelPath(value) && value.startsWith(`${ARTIFACTS_ROOT}/`) && value.length > ARTIFACTS_ROOT.length + 1 && !isReservedName(value);
 
 /** `artifacts/data/x.csv` → `data/x.csv`. Assumes `isDataRefPath`. */
 export const artifactKey = (path: string): string => path.slice(ARTIFACTS_ROOT.length + 1);

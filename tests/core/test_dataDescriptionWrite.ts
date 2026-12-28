@@ -12,12 +12,13 @@ import {
   InvalidDescriptionError,
   WriteConflictError,
 } from "../../src/core/dataDescription/errors.js";
-import { isRandomUuid } from "../../src/core/dataDescription/guards.js";
+import { descriptionProblem, isRandomUuid } from "../../src/core/dataDescription/guards.js";
+import { isDataRefPath } from "../../src/core/dataDescription/paths.js";
 import { importData, type ImportDraft } from "../../src/core/dataDescription/importData.js";
 import { candidateNames, unreservedName } from "../../src/core/dataDescription/importNames.js";
 import { readVerified } from "../../src/core/dataDescription/readVerified.js";
 import { sha256Hex } from "../../src/core/contentVersion.js";
-import { DataMovedError, type DataDescription, type Note } from "../../src/core/dataDescription/types.js";
+import { DataMovedError, VERIFY_MAX_BYTES, type DataDescription, type Note } from "../../src/core/dataDescription/types.js";
 import { updateDescription } from "../../src/core/dataDescription/updateDescription.js";
 import type { DescriptionFiles } from "../../src/core/dataDescription/writeIf.js";
 import { SALES_CSV, SALES_ID, SALES_REF, csvDescription, writableFiles } from "./dataDescriptions.js";
@@ -488,5 +489,59 @@ describe("review round 3 on the write path", () => {
     };
     const { ref } = await importData(clearing, "artifacts/data", "x.csv", BYTES, await draft());
     assert.deepEqual([ref.path, (await readVerified(files, ref)).result.state], ["artifacts/data/x (2).csv", "fresh"]);
+  });
+});
+
+describe("review round 4 on the write path", () => {
+  const KEY = "data/sales.csv.gcmeta.json";
+
+  it("treat the reserved suffix in any case as reserved", async () => {
+    assert.deepEqual([unreservedName("s.csv.GCMETA.JSON"), unreservedName("s.Gcmeta.Json")], ["s.csv.GCMETA.JSON.data", "s.Gcmeta.Json.data"]);
+    assert.equal(isDataRefPath("artifacts/data/sales.csv.GCMETA.JSON"), false);
+    const { members, ...rest } = await csvDescription(SALES_ID, SALES_CSV);
+    assert.equal(members, undefined);
+    assert.match(
+      descriptionProblem({ ...rest, members: [{ name: "x.GcMeta.json", role: "r", describes: { sha256: "a".repeat(64), bytes: 1 } }] }) ?? "",
+      /reserved/,
+    );
+    const { ref } = await importData(writableFiles(), "artifacts/data", "sales.csv.GCMETA.JSON", BYTES, await draft());
+    assert.equal(ref.path, "artifacts/data/sales.csv.GCMETA.JSON.data");
+  });
+
+  it("keeps access, notes and annotations through a title-only edit", async () => {
+    const files = writableFiles();
+    const note: Note & { future: number } = { text: "keep", source: "user", at: "2026-12-01T00:00:00Z", future: 1 };
+    const kept = { access: { modelMayReadValues: false, future: "x" }, annotations: { "@a/x:one@1": { deep: [1] } }, notes: [note] };
+    const { ref, token } = await importData(files, "artifacts/data", "sales.csv", BYTES, await draft(kept));
+    await updateDescription(files, ref, token, { title: "New" });
+    const after = await storedDescription(files, KEY);
+    assert.deepEqual([after["access"], after["annotations"], after["notes"]], [kept.access, kept.annotations, kept.notes]);
+  });
+
+  it("refuses to write through a ref whose id is not the stored one, even with the stored token", async () => {
+    const files = writableFiles();
+    const { ref, token } = await importData(files, "artifacts/data", "sales.csv", BYTES, await draft());
+    const before = files.store.get(KEY);
+    await assert.rejects(updateDescription(files, { ...ref, id: crypto.randomUUID() }, token, { title: "X" }), DataMovedError);
+    assert.equal(files.store.get(KEY), before);
+  });
+
+  it("refuses an edit or import whose stored form would be too large to verify, writing nothing", async () => {
+    const files = writableFiles();
+    const { ref } = await importData(files, "artifacts/data", "sales.csv", BYTES, await draft());
+    const stored = await storedDescription(files, KEY);
+    const fits = JSON.stringify({ ...stored, title: "A", annotations: { "@a/x:pad@1": "" } });
+    const padded = JSON.stringify({ ...stored, title: "A", annotations: { "@a/x:pad@1": "p".repeat(VERIFY_MAX_BYTES - fits.length) } });
+    assert.equal(padded.length, VERIFY_MAX_BYTES);
+    files.store.set(KEY, padded);
+    const token = (await readVerified(files, ref)).token ?? "";
+    await updateDescription(files, ref, token, { title: "B" });
+    assert.equal(files.store.get(KEY)?.length, VERIFY_MAX_BYTES);
+    const next = (await readVerified(files, ref)).token ?? "";
+    await assert.rejects(updateDescription(files, ref, next, { title: "BB" }), RangeError);
+    assert.equal(files.store.get(KEY)?.length, VERIFY_MAX_BYTES);
+    const empty = writableFiles();
+    await assert.rejects(importData(empty, "artifacts/data", "big.csv", BYTES, await draft({ title: "t".repeat(VERIFY_MAX_BYTES) })), RangeError);
+    assert.equal(empty.store.size, 0);
   });
 });

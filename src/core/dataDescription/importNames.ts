@@ -1,6 +1,6 @@
 // The names `importData` tries, in order (Revision 25, §3). Pure.
 
-import { DESCRIPTION_SUFFIX } from "./types.js";
+import { isReservedName } from "./paths.js";
 
 /** How many names `importData` tries before giving up. */
 export const IMPORT_NAME_ATTEMPTS = 1000;
@@ -8,7 +8,7 @@ const RESERVED_RENAME = ".data";
 const FIRST_NUMBERED = 2;
 
 /** A name ending in the reserved description suffix would be read as a description: it is renamed. */
-export const unreservedName = (name: string): string => (name.endsWith(DESCRIPTION_SUFFIX) ? name + RESERVED_RENAME : name);
+export const unreservedName = (name: string): string => (isReservedName(name) ? name + RESERVED_RENAME : name);
 
 /** `results.csv`, `results (2).csv`, `results (3).csv`, …; a leading dot is part of the stem. */
 export function candidateNames(name: string, count = IMPORT_NAME_ATTEMPTS): string[] {
