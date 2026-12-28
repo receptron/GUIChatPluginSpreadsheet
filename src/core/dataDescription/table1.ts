@@ -1,0 +1,79 @@
+// The shape of the shipped `table@1` extension (§7): which cells of a sheet or CSV hold the table, and how its
+// columns are read. A workbook reading names its sheet and a CSV reading names its dialect. Pure.
+
+import { checkList, checkTexts, firstProblem, isRecord, isText, optional, optionalText, type Problem } from "./checks.js";
+
+export const TABLE1_ID = "table@1";
+
+const A1_RANGE = /^[A-Z]{1,3}[1-9][0-9]*(?::[A-Z]{1,3}[1-9][0-9]*)?$/;
+const COLUMN_LETTERS = /^[A-Z]{1,3}$/;
+const SOURCES = new Set(["user", "inferred"]);
+const CSV_FORMATS = new Set(["text/csv", "text/tab-separated-values"]);
+const WORKBOOK_FORMATS = new Set([
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.ms-excel.sheet.macroEnabled.12",
+  "application/vnd.ms-excel",
+  "application/vnd.oasis.opendocument.spreadsheet",
+]);
+
+const isNonNegativeInteger = (value: unknown): boolean => Number.isSafeInteger(value) && Number(value) >= 0;
+
+const checkRange = (value: unknown, at: string): Problem =>
+  typeof value === "string" && A1_RANGE.test(value) ? null : `${at} must be an A1 range such as "A1:F241"`;
+
+function checkExclusion(value: unknown, at: string): Problem {
+  if (!isRecord(value)) return `${at} must be an object`;
+  return firstProblem(
+    () => checkRange(value["range"], `${at}.range`),
+    () => (typeof value["reason"] === "string" ? null : `${at}.reason must be a string`),
+    () => (typeof value["source"] === "string" && SOURCES.has(value["source"]) ? null : `${at}.source must be "user" or "inferred"`),
+  );
+}
+
+function checkCsv(value: unknown, at: string): Problem {
+  if (!isRecord(value)) return `${at} must be an object`;
+  if (!isText(value["delimiter"])) return `${at}.delimiter must be a non-empty string`;
+  return firstProblem(
+    ...["quote", "encoding", "decimal", "comment"].map((key) => () => optionalText(value[key], `${at}.${key}`)),
+    () =>
+      value["thousands"] === undefined || value["thousands"] === null || typeof value["thousands"] === "string"
+        ? null
+        : `${at}.thousands must be a string or null`,
+    () => optional(value["skipRows"], () => (isNonNegativeInteger(value["skipRows"]) ? null : `${at}.skipRows must be a non-negative integer`)),
+  );
+}
+
+function checkField(value: unknown, at: string): Problem {
+  if (!isRecord(value)) return `${at} must be an object`;
+  if (typeof value["column"] !== "string" || !COLUMN_LETTERS.test(value["column"])) return `${at}.column must be column letters such as "C"`;
+  if (!isText(value["role"])) return `${at}.role must be a non-empty string`;
+  return firstProblem(...["header", "type", "unit", "description"].map((key) => () => optionalText(value[key], `${at}.${key}`)), () =>
+    optional(value["confirmed"], () => checkTexts(value["confirmed"], `${at}.confirmed`)),
+  );
+}
+
+/** A workbook reading must name its sheet, a CSV reading its dialect: neither has a default another plugin could guess. */
+function checkFormatSettings(value: Record<string, unknown>, at: string, format: string): Problem {
+  if (WORKBOOK_FORMATS.has(format) && !isText(value["sheet"])) return `${at}.sheet is required for a workbook`;
+  if (CSV_FORMATS.has(format) && value["csv"] === undefined) return `${at}.csv is required for a CSV or TSV file`;
+  return firstProblem(
+    () => optionalText(value["sheet"], `${at}.sheet`),
+    () => optional(value["csv"], () => checkCsv(value["csv"], `${at}.csv`)),
+  );
+}
+
+export function checkTable1(value: unknown, at: string, format: string): Problem {
+  if (!isRecord(value)) return `${at} must be an object`;
+  return firstProblem(
+    () => checkRange(value["range"], `${at}.range`),
+    () => (isNonNegativeInteger(value["headerRows"]) ? null : `${at}.headerRows must be a non-negative integer`),
+    () => checkFormatSettings(value, at, format),
+    () => optional(value["exclude"], () => checkList(value["exclude"], `${at}.exclude`, checkExclusion)),
+    () =>
+      optional(value["missingValues"], () =>
+        checkList(value["missingValues"], `${at}.missingValues`, (item, itemAt) => (typeof item === "string" ? null : `${itemAt} must be a string`)),
+      ),
+    () => optional(value["confirmed"], () => checkTexts(value["confirmed"], `${at}.confirmed`)),
+    () => checkList(value["fields"], `${at}.fields`, checkField),
+  );
+}
