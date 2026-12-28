@@ -429,6 +429,16 @@ describe("updateDescription: only the decision it was given, on the description 
     assert.equal((await readVerified(files, ref)).description?.title, ["A", "B"][winner]);
   });
 
+  it("lets only one of two identical concurrent appends win, so no decision is silently merged", async () => {
+    const { files, token, ref } = await imported();
+    const edit: DescriptionEdit = { addNotes: [{ text: "Reviewed", source: "user", at: "2026-12-28T00:00:00Z" }] };
+    const results = await Promise.allSettled([updateDescription(files, ref, token, edit), updateDescription(files, ref, token, edit)]);
+    const rejected = results.filter((result) => result.status === "rejected");
+    assert.deepEqual([results.length - rejected.length, rejected.length], [1, 1]);
+    assert.ok(rejected.every((result) => result.reason instanceof DescriptionConflictError));
+    assert.equal((await readVerified(files, ref)).description?.notes?.length, 1);
+  });
+
   it("refuses a late edit made with an old token", async () => {
     const { files, token, ref } = await imported();
     await updateDescription(files, ref, token, { title: "A" });
@@ -547,6 +557,30 @@ type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
 const isJsonObject = (value: unknown): value is { [key: string]: Json } => typeof value === "object" && value !== null && !Array.isArray(value);
 
+/** A draft holding every optional structure the description and `table@1` know, so generated tests reach each object. */
+function completeDraftFields(): Partial<ImportDraft> {
+  const table = {
+    range: "A1:B3",
+    headerRows: 1,
+    csv: { delimiter: ";", quote: '"', encoding: "utf-8", decimal: ",", thousands: ".", comment: "#", skipRows: 0 },
+    exclude: [{ range: "A3:B3", reason: "total", source: "user" }],
+    missingValues: ["NA"],
+    confirmed: ["range"],
+    fields: [
+      { column: "A", role: "label", header: "Name", type: "string", description: "who", confirmed: ["role"] },
+      { column: "B", role: "value", unit: "JPY" },
+    ],
+  };
+  const parts = [
+    { id: PART_ID, kind: "table", requires: ["table@1"], extensions: { "table@1": table, "@a/x:p@1": { n: 1 } }, annotations: { "@a/x:pa@1": { m: 1 } } },
+  ];
+  const ref = { id: "3e9c5e1b-af4d-4088-823b-5d6e7f8091a2", path: "artifacts/data/up.csv" };
+  const inputs = [{ ref, describes: { sha256: "b".repeat(64), bytes: 2 }, interpretation: "r" }];
+  const notes: Note[] = [{ text: "old", source: "user", at: "2026-12-01T00:00:00Z", part: PART_ID }];
+  const datasetWide = { extensions: { "@a/x:d@1": { k: 1 } }, annotations: { "@a/x:old@1": 1 }, access: { modelMayReadValues: true } };
+  return { format: "text/csv", title: "t", summary: "s", requires: ["table@1"], parts, inputs, notes, ...datasetWide };
+}
+
 /** Paths to every object node of a JSON tree, the root included. */
 function objectPaths(node: unknown, path: (string | number)[] = []): (string | number)[][] {
   if (Array.isArray(node)) return node.flatMap((item, index) => objectPaths(item, [...path, index]));
@@ -565,10 +599,13 @@ function withUnknown(root: Json, path: (string | number)[], key: string, value: 
 
 describe("updateDescription: unknown data survives", () => {
   it("keeps an unknown property added at any object of a description through an edit of every editable field", async () => {
-    const { files, ref, token } = await imported();
-    const oldNote: Note = { text: "old", source: "user", at: "2026-12-01T00:00:00Z", part: PART_ID };
-    await updateDescription(files, ref, token, { access: { modelMayReadValues: true }, annotations: { "@a/x:old@1": 1 }, addNotes: [oldNote] });
-    const base: Json = JSON.parse(files.store.get(KEY) ?? "");
+    const files = writableFiles();
+    await importData(files, "artifacts/data", "sales.csv", BYTES, await draft(completeDraftFields()));
+    const member = { name: "notes.txt", role: "notes", describes: { sha256: "c".repeat(64), bytes: 1 } };
+    const imported: Json = JSON.parse(files.store.get(KEY) ?? "");
+    assert.ok(isJsonObject(imported));
+    const base: Json = { ...imported, members: [member] };
+    const ref = { id: String(imported["id"]), path: "artifacts/data/sales.csv" };
     const unknowns: [string, Json][] = [
       ["__proto__", { future: 1 }],
       ["future", { n: [1, { k: null }], s: "x" }],
@@ -579,10 +616,10 @@ describe("updateDescription: unknown data survives", () => {
       objectPaths(base).flatMap((path) =>
         unknowns.map(async ([key, value]) => {
           const tree = withUnknown(base, path, key, value);
-          const caseFiles = writableFiles({ [KEY]: JSON.stringify(tree), "data/sales.csv": SALES_CSV });
-          const read = await readVerified(caseFiles, ref);
-          if (read.description === null) return "invalid";
-          await updateDescription(caseFiles, ref, read.token ?? "", edit);
+          const text = JSON.stringify(tree);
+          const caseFiles = writableFiles({ [KEY]: text, "data/sales.csv": SALES_CSV });
+          if (descriptionProblem(JSON.parse(text)) !== null) return "invalid";
+          await updateDescription(caseFiles, ref, await sha256Hex(new TextEncoder().encode(text)), edit);
           assert.ok(isJsonObject(tree) && isJsonObject(tree["access"]) && isJsonObject(tree["annotations"]) && Array.isArray(tree["notes"]));
           const expected = {
             ...tree,
@@ -602,8 +639,7 @@ describe("updateDescription: unknown data survives", () => {
 
   it("keeps an unknown property added at any object of a draft through import", async () => {
     const generated = new Set(["schema", "id", "describes", "interpretation"]);
-    const notes: Note[] = [{ text: "old", source: "user", at: "2026-12-01T00:00:00Z", part: PART_ID }];
-    const given: Json = JSON.parse(JSON.stringify(await draft({ access: { modelMayReadValues: true }, annotations: { "@a/x:old@1": 1 }, notes })));
+    const given: Json = JSON.parse(JSON.stringify(await draft(completeDraftFields())));
     assert.ok(isJsonObject(given));
     const base: Json = Object.fromEntries(Object.entries(given).filter(([key]) => !generated.has(key)));
     const unknowns: [string, Json][] = [
