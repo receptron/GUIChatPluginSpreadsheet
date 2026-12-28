@@ -44,6 +44,17 @@ async function withTwoParts(files: ReturnType<typeof writableFiles>, ref: DataRe
   return { description, token: (await readVerified(files, ref)).token ?? "" };
 }
 
+/** Asserts `run` rejects with `error` and leaves the store as it was. */
+async function refusesUnchanged(
+  files: ReturnType<typeof writableFiles>,
+  run: () => Promise<unknown>,
+  error: Parameters<typeof assert.rejects>[1],
+): Promise<void> {
+  const before = new Map(files.store);
+  await assert.rejects(run(), error);
+  assert.deepEqual(files.store, before);
+}
+
 /** Sales, and a report derived from its current reading. */
 async function salesAndReport(): Promise<{ files: ReturnType<typeof writableFiles>; token: string; ref: DataRef; report: DataRef }> {
   const { files, token, ref } = await imported();
@@ -158,6 +169,32 @@ describe("confirm: answers about the reading, on fresh data and the description 
     assert.equal((await readVerified(files, report)).result.state, "stale");
   });
 
+  it("each correction draws its own interpretation, so a report made from the first goes stale on the second", async () => {
+    const { files, token, ref } = await imported();
+    const first = await confirm(files, ref, token, correctUnit);
+    const sales = await stored(files, ref);
+    const inputs = [{ ref, describes: sales.describes, interpretation: sales.interpretation }];
+    const report = await importData(files, "artifacts/data", "report.csv", new TextEncoder().encode(REPORT_CSV), await draft({ inputs }));
+    await confirm(files, ref, first.token, answer({ part: PART_ID, fields: [{ column: "B", set: { unit: "EUR" } }] }));
+    assert.notEqual((await stored(files, ref)).interpretation, sales.interpretation);
+    assert.equal((await readVerified(files, report.ref)).result.state, "stale");
+  });
+
+  it("a part requiring an unknown extension refuses the whole answer, wherever it comes among the parts", async () => {
+    const { files, ref } = await imported();
+    const { description } = await withTwoParts(files, ref);
+    const parts = (await stored(files, ref)).parts ?? [];
+    files.store.set(KEY, JSON.stringify({ ...description, parts: [parts[0], { ...parts[1], requires: ["table@1", "@a/x:p@1"] }] }));
+    const { token } = await readVerified(files, ref);
+    const change: ConfirmChange = {
+      parts: [
+        { part: PART_ID, settings: ["headerRows"] },
+        { part: SECOND_PART_ID, fields: [{ column: "B", set: { unit: "USD" } }] },
+      ],
+    };
+    await refusesUnchanged(files, () => confirm(files, ref, token ?? "", change), /requires @a\/x:p@1/);
+  });
+
   it("a member too large to verify is refused as unverified, though the description reads", async () => {
     const { files, ref } = await imported();
     const description = await stored(files, ref);
@@ -232,16 +269,6 @@ describe("confirm: answers about the reading, on fresh data and the description 
 });
 
 describe("confirm: refusals write nothing", () => {
-  async function refusesUnchanged(
-    files: ReturnType<typeof writableFiles>,
-    run: () => Promise<unknown>,
-    error: Parameters<typeof assert.rejects>[1],
-  ): Promise<void> {
-    const before = new Map(files.store);
-    await assert.rejects(run(), error);
-    assert.deepEqual(files.store, before);
-  }
-
   it("an old token is refused, even for a confirmation that changes nothing", async () => {
     const { files, token, ref } = await imported();
     await confirm(files, ref, token, confirmUnit);
@@ -444,7 +471,7 @@ const VALUES: Record<(typeof PROPERTIES)[number], (string | null)[]> = {
   type: ["text", "number", null],
   unit: ["JPY", "USD", null],
 };
-const MISSING: (string[] | null)[] = [["NA"], ["NA", "N/A"], null];
+const MISSING: (string[] | null)[] = [["NA"], ["N/A"], ["", "NA"], ["NA", "N/A"], null];
 
 function lcg(seed: number): () => number {
   const state = { value: seed };
@@ -462,7 +489,7 @@ function pick<T>(random: () => number, items: readonly T[]): T {
 }
 const someOf = <T>(random: () => number, items: readonly T[]): T[] => items.filter(() => random() < HALF);
 
-/** A stored reading with something already confirmed at both levels, and missing-value texts, in two parts. */
+/** Two parts with something already confirmed at both levels; the first has missing-value texts, the second none. */
 function twoPartDescription(base: DataDescription): DataDescription {
   const part = base.parts?.[0];
   assert.ok(part !== undefined);
@@ -476,7 +503,10 @@ function twoPartDescription(base: DataDescription): DataDescription {
     ],
   };
   const reading = { ...part, extensions: { "table@1": table } };
-  return { ...base, parts: [reading, { ...structuredClone(reading), id: SECOND_PART_ID }] };
+  const { missingValues, ...withoutMissing } = table;
+  assert.ok(missingValues);
+  const second = { ...part, id: SECOND_PART_ID, extensions: { "table@1": structuredClone(withoutMissing) } };
+  return { ...base, parts: [reading, second] };
 }
 
 function randomFieldAnswer(random: () => number, column: string): FieldAnswer {
@@ -541,7 +571,6 @@ function countDimensions(parts: PartAnswer[]): void {
   GENERATED.reordered += parts.filter((part) => part.fields?.length === 2 && part.fields[0]?.column.toUpperCase() === "B").length;
 }
 
-/** Applies one generated answer and compares it with the independent model; says what happened. */
 /** Each stored part as the independent model expects it after `parts`, and whether its reading changed. */
 const expectedParts = (description: DataDescription, parts: PartAnswer[]): { table: unknown; changed: boolean }[] =>
   (description.parts ?? []).map((part) =>
