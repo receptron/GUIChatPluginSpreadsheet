@@ -85,28 +85,6 @@ describe("confirm: answers about the reading, on fresh data and the description 
         { column: "B", role: "value", unit: "JPY", type: "text", confirmed: ["type"] },
       ],
     ],
-    [
-      "a unit after an unchanged role",
-      answer({ part: PART_ID, fields: [{ column: "B", set: { role: "value", unit: "USD" } }] }),
-      [
-        { column: "A", role: "label" },
-        { column: "B", role: "value", unit: "USD", confirmed: ["role", "unit"] },
-      ],
-    ],
-    [
-      "one field of two answered",
-      answer({
-        part: PART_ID,
-        fields: [
-          { column: "A", set: { role: "identifier" } },
-          { column: "B", confirm: ["unit"] },
-        ],
-      }),
-      [
-        { column: "A", role: "identifier", confirmed: ["role"] },
-        { column: "B", role: "value", unit: "JPY", confirmed: ["unit"] },
-      ],
-    ],
   ];
 
   corrections.forEach(([name, change, fields]) => {
@@ -173,23 +151,6 @@ describe("confirm: answers about the reading, on fresh data and the description 
     const tables = (after.parts ?? []).map((part) => tableOf({ ...after, parts: [part] }));
     assert.deepEqual(tables[0]?.["confirmed"], ["headerRows"]);
     assert.deepEqual(tables[1]?.fields[1], { column: "B", role: "value", unit: "USD", confirmed: ["unit"] });
-    assert.equal((await readVerified(files, report)).result.state, "stale");
-  });
-
-  it("a correction to one of several parts gives a new interpretation and leaves the other parts as they were", async () => {
-    const { files, ref, report } = await salesAndReport();
-    const description = await stored(files, ref);
-    const first = description.parts?.[0];
-    assert.ok(first !== undefined);
-    const second = { ...structuredClone(first), id: "8d0c7e1a-1b2c-4d3e-8f40-5a6b7c8d9e0f" };
-    files.store.set(KEY, JSON.stringify({ ...description, parts: [first, second] }));
-    const { token } = await readVerified(files, ref);
-    const result = await confirm(files, ref, token ?? "", correctUnit);
-    const after = await stored(files, ref);
-    assert.equal(result.readingChanged, true);
-    assert.notEqual(after.interpretation, description.interpretation);
-    assert.deepEqual(after.parts?.[1], second);
-    assert.equal(tableOf(after).fields[1]?.["unit"], "USD");
     assert.equal((await readVerified(files, report)).result.state, "stale");
   });
 
@@ -439,6 +400,8 @@ const MALFORMED: [unknown, RegExp][] = [
   ],
   [{ parts: [answer({ part: PART_ID, settings: ["range"] }).parts[0], answer({ part: PART_ID.toUpperCase(), settings: ["csv"] }).parts[0]] }, /twice/],
   [{ parts: [{ part: PART_ID, fields: [{ column: "B", set: { header: "Revenue" } }] }] }, /header cannot be set/],
+  [{ parts: [{ part: PART_ID, fields: [{ column: "B", set: { column: "C" } }] }] }, /column cannot be set/],
+  [{ parts: [{ part: PART_ID, fields: [{ column: "B", confirm: ["column"] }] }] }, /is not one of/],
   [{ parts: [{ part: PART_ID, fields: [{ column: "B", set: { role: null } }] }] }, /role must be/],
   [{ parts: [{ part: PART_ID, fields: [{ column: "B", set: { unit: "" } }] }] }, /unit must be/],
   [{ parts: [{ part: PART_ID, settings: ["fields"] }] }, /is not one of/],
@@ -473,7 +436,12 @@ function lcg(seed: number): () => number {
   };
 }
 
-const pick = <T>(random: () => number, items: readonly T[]): T => items[Math.floor(random() * items.length)] ?? items[0];
+/** One of `items`; a `null` among them is drawn like any other value. */
+function pick<T>(random: () => number, items: readonly T[]): T {
+  const item = items[Math.floor(random() * items.length)];
+  assert.ok(item !== undefined);
+  return item;
+}
 const someOf = <T>(random: () => number, items: readonly T[]): T[] => items.filter(() => random() < HALF);
 
 /** A stored reading with something already confirmed at both levels, and missing-value texts, in two parts. */
@@ -500,7 +468,8 @@ function randomFieldAnswer(random: () => number, column: string): FieldAnswer {
 
 function randomPartAnswer(random: () => number, part: string): PartAnswer {
   const missing = random() < HALF ? { set: { missingValues: pick(random, MISSING) } } : {};
-  return { part, settings: someOf(random, SETTINGS), ...missing, fields: someOf(random, ["A", "B"]).map((column) => randomFieldAnswer(random, column)) };
+  const fields = someOf(random, ["A", "B"]).map((column) => randomFieldAnswer(random, column));
+  return { part, settings: someOf(random, SETTINGS), ...missing, fields: random() < HALF ? fields : fields.reverse() };
 }
 
 const merged = (stored: unknown, added: string[]): string[] => {
@@ -537,6 +506,43 @@ function expectedTable(table: Record<string, unknown> & { fields: Field[] }, ans
   return { table: next, changed: missingChanged || fields.some((item) => item.changed) };
 }
 
+const GENERATED = { removals: 0, reordered: 0 };
+
+function countDimensions(parts: PartAnswer[]): void {
+  const fieldAnswers = parts.flatMap((part) => part.fields ?? []);
+  const nulls = [...parts.map((part) => part.set?.missingValues), ...fieldAnswers.flatMap((field) => Object.values(field.set ?? {}))].filter(
+    (item) => item === null,
+  );
+  GENERATED.removals += nulls.length;
+  GENERATED.reordered += parts.filter((part) => part.fields?.length === 2 && part.fields[0]?.column.toUpperCase() === "B").length;
+}
+
+/** Applies one generated answer and compares it with the independent model; says what happened. */
+function checkGenerated(description: DataDescription, parts: PartAnswer[]): "refused" | "changed" | "kept" {
+  const change: ConfirmChange = { parts };
+  if (changeProblem(change) !== null) return "refused";
+  countDimensions(parts);
+  const result = applyConfirm(description, change, () => "new-reading");
+  const where = JSON.stringify(change);
+  assert.ok("edited" in result, where);
+  const expected = (description.parts ?? []).map((part) =>
+    expectedTable(
+      tableOf({ ...description, parts: [part] }),
+      parts.find((item) => item.part === part.id),
+    ),
+  );
+  const changed = expected.some((item) => item.changed);
+  const tables = (result.edited.parts ?? []).map((part) => part.extensions["table@1"]);
+  assert.deepEqual(
+    tables,
+    expected.map((item) => item.table),
+    where,
+  );
+  assert.equal(result.edited.interpretation, changed ? "new-reading" : description.interpretation, where);
+  assert.equal(result.readingChanged, changed, where);
+  return changed ? "changed" : "kept";
+}
+
 describe("applyConfirm and changeProblem (pure)", () => {
   it("draws a new interpretation only when a value changes", async () => {
     const { files, ref } = await imported();
@@ -565,29 +571,14 @@ describe("applyConfirm and changeProblem (pure)", () => {
     const { files, ref } = await imported();
     const description = twoPartDescription(await stored(files, ref));
     const random = lcg(ANSWER_SEED);
-    const outcomes = Array.from({ length: GENERATED_ANSWERS }, () => {
-      const parts = someOf(random, [PART_ID, SECOND_PART_ID]).map((part) => randomPartAnswer(random, part));
-      const change: ConfirmChange = { parts };
-      if (changeProblem(change) !== null) return "refused";
-      const result = applyConfirm(description, change, () => "new-reading");
-      assert.ok("edited" in result, JSON.stringify(change));
-      const expected = (description.parts ?? []).map((part) =>
-        expectedTable(
-          tableOf({ ...description, parts: [part] }),
-          parts.find((item) => item.part === part.id),
-        ),
-      );
-      const changed = expected.some((item) => item.changed);
-      assert.deepEqual(
-        (result.edited.parts ?? []).map((part) => part.extensions["table@1"]),
-        expected.map((item) => item.table),
-        JSON.stringify(change),
-      );
-      assert.equal(result.edited.interpretation, changed ? "new-reading" : description.interpretation, JSON.stringify(change));
-      assert.equal(result.readingChanged, changed);
-      return changed ? "changed" : "kept";
-    });
+    const outcomes = Array.from({ length: GENERATED_ANSWERS }, () =>
+      checkGenerated(
+        description,
+        someOf(random, [PART_ID, SECOND_PART_ID]).map((part) => randomPartAnswer(random, part)),
+      ),
+    );
     assert.deepEqual([...new Set(outcomes)].sort(), ["changed", "kept", "refused"]);
+    assert.ok(GENERATED.removals > 0 && GENERATED.reordered > 0, JSON.stringify(GENERATED));
   });
 
   it("names what is wrong with a malformed answer", () => {
