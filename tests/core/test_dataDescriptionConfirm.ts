@@ -78,6 +78,22 @@ describe("confirm: answers about the reading, on fresh data and the description 
       ],
     ],
     [
+      "a type",
+      answer({ part: PART_ID, fields: [{ column: "B", set: { type: "text" } }] }),
+      [
+        { column: "A", role: "label" },
+        { column: "B", role: "value", unit: "JPY", type: "text", confirmed: ["type"] },
+      ],
+    ],
+    [
+      "a unit after an unchanged role",
+      answer({ part: PART_ID, fields: [{ column: "B", set: { role: "value", unit: "USD" } }] }),
+      [
+        { column: "A", role: "label" },
+        { column: "B", role: "value", unit: "USD", confirmed: ["role", "unit"] },
+      ],
+    ],
+    [
       "one field of two answered",
       answer({
         part: PART_ID,
@@ -133,6 +149,30 @@ describe("confirm: answers about the reading, on fresh data and the description 
     await confirm(files, report, token ?? "", correctUnit);
     assert.deepEqual((await stored(files, report)).inputs, before.inputs);
     await confirm(files, ref, (await readVerified(files, ref)).token ?? "", correctUnit);
+    assert.equal((await readVerified(files, report)).result.state, "stale");
+  });
+
+  it("answers to several parts are all recorded, and a correction in any of them gives a new interpretation", async () => {
+    const { files, ref, report } = await salesAndReport();
+    const description = await stored(files, ref);
+    const first = description.parts?.[0];
+    assert.ok(first !== undefined);
+    const second = { ...structuredClone(first), id: "8d0c7e1a-1b2c-4d3e-8f40-5a6b7c8d9e0f" };
+    files.store.set(KEY, JSON.stringify({ ...description, parts: [first, second] }));
+    const { token } = await readVerified(files, ref);
+    const change: ConfirmChange = {
+      parts: [
+        { part: first.id, settings: ["headerRows"] },
+        { part: second.id, fields: [{ column: "B", set: { unit: "USD" } }] },
+      ],
+    };
+    const result = await confirm(files, ref, token ?? "", change);
+    const after = await stored(files, ref);
+    assert.equal(result.readingChanged, true);
+    assert.notEqual(after.interpretation, description.interpretation);
+    const tables = (after.parts ?? []).map((part) => tableOf({ ...after, parts: [part] }));
+    assert.deepEqual(tables[0]?.["confirmed"], ["headerRows"]);
+    assert.deepEqual(tables[1]?.fields[1], { column: "B", role: "value", unit: "USD", confirmed: ["unit"] });
     assert.equal((await readVerified(files, report)).result.state, "stale");
   });
 
@@ -280,6 +320,13 @@ describe("confirm: refusals write nothing", () => {
       const { files, token, ref } = await imported();
       files.store.set(KEY, `${files.store.get(KEY) ?? ""}${" ".repeat(VERIFY_MAX_BYTES)}`);
       await refusesUnchanged(files, () => confirm(files, ref, token, change), refusedAs("unverified"));
+    });
+
+    it(`${kind} on a description too large to verify, with its primary gone, is refused as missing`, async () => {
+      const { files, token, ref } = await imported();
+      files.store.set(KEY, `${files.store.get(KEY) ?? ""}${" ".repeat(VERIFY_MAX_BYTES)}`);
+      files.store.delete("data/sales.csv");
+      await refusesUnchanged(files, () => confirm(files, ref, token, change), refusedAs("missing"));
     });
   });
 

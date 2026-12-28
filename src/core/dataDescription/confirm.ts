@@ -17,8 +17,8 @@ export async function confirm(files: DescriptionFiles, ref: DataRef, token: stri
   if (problem !== null) throw new TypeError(`Invalid answer: ${problem}`);
   const writeIf = requireWriteIf(files);
   const verified = await readVerified(files, ref);
-  if (verified.description === null && verified.result.state === "unverified") throw new DataChangedError(verified.ref, verified.result);
-  if (verified.description === null) throw new InvalidDescriptionError(verified.ref, verified.problem ?? "unreadable");
+  if (verified.description === null && verified.result.state === "invalid") throw new InvalidDescriptionError(verified.ref, verified.problem ?? "unreadable");
+  if (verified.description === null) throw new DataChangedError(verified.ref, verified.result);
   if (verified.token !== token) throw new DescriptionConflictError(verified.ref);
   if (verified.result.state !== "fresh") throw new DataChangedError(verified.ref, verified.result);
   const result = applyConfirm(verified.description, change, () => crypto.randomUUID());
