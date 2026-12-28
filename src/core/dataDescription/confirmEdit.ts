@@ -4,7 +4,7 @@
 
 import { checkList, firstProblem, isRecord, isText, optional, type Problem } from "./checks.js";
 import { descriptionProblem, isDataDescription, sameUuid } from "./guards.js";
-import { COLUMN_LETTERS, TABLE1_ID } from "./table1.js";
+import { COLUMN_LETTERS, isCsvFormat, TABLE1_ID } from "./table1.js";
 import type { DataDescription, DataPart } from "./types.js";
 
 const PART_SETTINGS = ["sheet", "range", "headerRows", "exclude", "missingValues", "csv"] as const;
@@ -188,6 +188,8 @@ export function applyConfirm(
 ): { edited: DataDescription; readingChanged: boolean } | { problem: string } {
   const unknown = (description.requires ?? []).find((id) => !KNOWN_EXTENSIONS.has(id));
   if (unknown !== undefined) return { problem: `the dataset requires ${unknown}, which this reader does not know` };
+  // Whether a workbook's `sheet` exists is not verified yet, so an answer about a workbook reading could be about no cells.
+  if (!isCsvFormat(description.format)) return { problem: `answers about a ${description.format} reading need its sheet verified, which is not supported yet` };
   const answered = answerParts(description.parts ?? [], change.parts);
   if (typeof answered === "string") return { problem: answered };
   const interpretation = answered.changed ? newInterpretation() : description.interpretation;

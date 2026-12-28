@@ -394,6 +394,32 @@ describe("confirm: refusals write nothing", () => {
     }, Promise.resolve());
   });
 
+  it("refuses an answer about a workbook reading, whose sheet is not verified yet", async () => {
+    const { files, ref } = await imported();
+    const description = await stored(files, ref);
+    const part = description.parts?.[0];
+    assert.ok(part !== undefined);
+    const { csv, ...workbookTable } = tableOf(description);
+    assert.ok(csv);
+    const workbook = { ...part, extensions: { "table@1": { ...workbookTable, sheet: "Missing" } } };
+    const xlsx = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    files.store.set(KEY, JSON.stringify({ ...description, format: xlsx, parts: [workbook] }));
+    const { token, result } = await readVerified(files, ref);
+    assert.equal(result.state, "fresh");
+    const change = answer({ part: PART_ID, settings: ["sheet"] });
+    await refusesUnchanged(files, () => confirm(files, ref, token ?? "", change), /sheet verified, which is not supported yet/);
+  });
+
+  it("accepts a CSV or TSV reading whatever the case or parameters of its media type", async () => {
+    await ["Text/CSV; charset=utf-8", "text/tab-separated-values"].reduce(async (done, format) => {
+      await done;
+      const { files, ref } = await imported();
+      files.store.set(KEY, JSON.stringify({ ...(await stored(files, ref)), format }));
+      const { token } = await readVerified(files, ref);
+      assert.equal((await confirm(files, ref, token ?? "", confirmUnit)).readingChanged, false, format);
+    }, Promise.resolve());
+  });
+
   it("refuses a part without a table@1 reading", async () => {
     const { files, token, ref } = await imported({ parts: [{ id: PART_ID, kind: "structure", extensions: { "@a/x:s@1": {} } }] });
     await refusesUnchanged(files, () => confirm(files, ref, token, confirmUnit), /no table@1 reading/);
