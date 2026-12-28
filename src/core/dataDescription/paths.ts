@@ -8,19 +8,20 @@ const NUL = "\u0000";
 
 const UNSAFE_SEGMENTS = new Set(["", ".", ".."]);
 
-/** A POSIX relative path with `/` only and no empty, `.` or `..` segment, so one file has one spelling. */
+/** A segment some file systems rewrite (Windows drops a trailing dot or space): it would name another segment's file. */
+const isRewrittenSegment = (segment: string): boolean => segment.endsWith(".") || segment.endsWith(" ");
+
+/** A POSIX relative path with `/` only and no empty, `.` or `..` segment, and no segment a file system would rewrite,
+ *  so one file has one spelling. */
 export function isCanonicalRelPath(value: unknown): value is string {
   if (typeof value !== "string" || value.includes("\\") || value.includes(NUL)) return false;
-  return !value.split("/").some((segment) => UNSAFE_SEGMENTS.has(segment));
+  return !value.split("/").some((segment) => UNSAFE_SEGMENTS.has(segment) || isRewrittenSegment(segment));
 }
 
-// Trailing dots and spaces, which some file systems drop from a name.
-const DROPPED_TAIL = /[. ]+$/u;
-
-/** Ends in the reserved description suffix under the normalisations file systems apply (compatibility forms, trailing
- *  dots and spaces, either full case mapping: `ſ` only meets `s` when uppercased), since there it is the same file. */
+/** Ends in the reserved description suffix under the normalisations file systems apply (compatibility forms, either
+ *  full case mapping: `ſ` only meets `s` when uppercased), since there it is the same file. */
 export function isReservedName(value: string): boolean {
-  const name = value.normalize("NFKC").replace(DROPPED_TAIL, "");
+  const name = value.normalize("NFKC");
   return name.toLowerCase().endsWith(DESCRIPTION_SUFFIX) || name.toUpperCase().endsWith(DESCRIPTION_SUFFIX.toUpperCase());
 }
 

@@ -13,7 +13,7 @@ import {
   WriteConflictError,
 } from "../../src/core/dataDescription/errors.js";
 import { descriptionProblem, isRandomUuid } from "../../src/core/dataDescription/guards.js";
-import { isDataRefPath } from "../../src/core/dataDescription/paths.js";
+import { artifactKey, isDataRefPath } from "../../src/core/dataDescription/paths.js";
 import { importData, type ImportDraft } from "../../src/core/dataDescription/importData.js";
 import { candidateNames, unreservedName } from "../../src/core/dataDescription/importNames.js";
 import { readVerified } from "../../src/core/dataDescription/readVerified.js";
@@ -80,14 +80,28 @@ describe("import names", () => {
   });
 
   it("treat names a file system normalises onto the suffix as reserved", () => {
-    ["s.csv.gcmeta\uFF0Ejson", "s.csv.gcmeta.j\uFF53on", "s.csv.gcmeta.json.", "s.csv.gcmeta.json . "].forEach((name) =>
-      assert.equal(unreservedName(name), `${name}.data`, name),
-    );
+    ["s.csv.gcmeta\uFF0Ejson", "s.csv.gcmeta.j\uFF53on", "s.csv.GCMETA\uFF0EJSON"].forEach((name) => assert.equal(unreservedName(name), `${name}.data`, name));
     ["s.csv.gcmeta.json.data", "s.gcmeta.jsonx", "gcmeta.json"].forEach((name) => assert.equal(unreservedName(name), name, name));
+  });
+
+  it("refuse a segment ending in a dot or space, which some file systems rewrite to another name", () => {
+    ["artifacts/data/x.", "artifacts/data/x ", "artifacts/data./x", "artifacts/data/x.csv.gcmeta.json."].forEach((path) =>
+      assert.equal(isDataRefPath(path), false, path),
+    );
+    assert.equal(isDataRefPath("artifacts/data/.x"), true);
   });
 });
 
 describe("importData: never collide, never adopt", () => {
+  it("refuses a name ending in a dot, so it cannot alias a leftover description", async () => {
+    const files = writableFiles();
+    const { ref } = await importData(files, "artifacts/data", "sales.csv", BYTES, await draft());
+    files.store.delete(artifactKey(ref.path));
+    const given = await draft();
+    await Promise.all(["sales.csv.", "sales.csv "].map((name) => assert.rejects(importData(files, "artifacts/data", name, BYTES, given), TypeError, name)));
+    assert.deepEqual([...files.store.keys()], [KEY]);
+  });
+
   it("creates the primary and its description, and the ref resolves fresh", async () => {
     const files = writableFiles();
     const { ref, token } = await importData(files, "artifacts/data", "sales.csv", BYTES, await draft());

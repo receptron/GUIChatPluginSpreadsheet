@@ -55,17 +55,18 @@ async function bothFree(files: DescriptionFiles, path: string): Promise<boolean>
   return !primary && !description;
 }
 
-/** The first free name, tried in order: a name is free only when its primary and its description both are. */
+/** The first free name, tried in order from `index`: a name is free only when its primary and its description both are. */
 async function importAs(
   files: DescriptionFiles,
   writeIf: WriteIf,
   paths: string[],
+  index: number,
   bytes: Uint8Array,
   description: Serialized,
 ): Promise<{ ref: DataRef; token: string }> {
-  const [path, ...rest] = paths;
+  const path = paths[index];
   if (path === undefined) throw new Error("importData found no free name");
-  if (!(await bothFree(files, path)) || !(await createPrimary(writeIf, path, bytes))) return importAs(files, writeIf, rest, bytes, description);
+  if (!(await bothFree(files, path)) || !(await createPrimary(writeIf, path, bytes))) return importAs(files, writeIf, paths, index + 1, bytes, description);
   const token = await createDescription(writeIf, path, description);
   return { ref: { id: description.id, path }, token };
 }
@@ -86,5 +87,5 @@ export async function importData(
   const writeIf = requireWriteIf(files);
   const description = await newDescription(bytes, draft);
   const paths = candidateNames(name).map((candidate) => `${dir}/${candidate}`);
-  return importAs(files, writeIf, paths, bytes, { id: description.id, content: serializeDescription(description) });
+  return importAs(files, writeIf, paths, 0, bytes, { id: description.id, content: serializeDescription(description) });
 }
