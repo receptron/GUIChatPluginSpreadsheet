@@ -460,6 +460,18 @@ describe("confirm: refusals write nothing", () => {
     assert.deepEqual([result.state, result.changedInputs, result.unverifiedInputs], ["stale", [ref.path], []]);
   });
 
+  it("a CSV reading naming a sheet is unverified, since a CSV has no sheet and none is checked yet", async () => {
+    const { files, ref } = await imported();
+    const description = await stored(files, ref);
+    const part = description.parts?.[0];
+    assert.ok(part !== undefined);
+    const named = { ...part, extensions: { "table@1": { ...tableOf(description), sheet: "Missing" } } };
+    files.store.set(KEY, JSON.stringify({ ...description, parts: [named] }));
+    const { token, result } = await readVerified(files, ref);
+    assert.equal(result.state, "unverified");
+    await refusesUnchanged(files, () => confirm(files, ref, token ?? "", answer({ part: PART_ID, settings: ["sheet"] })), refusedAs("unverified"));
+  });
+
   it("keeps the bytes of a workbook reading it read, though the reading is unverified", async () => {
     const { files, ref } = await imported();
     await asWorkbook(files, ref, "Sales");
@@ -736,6 +748,7 @@ describe("applyConfirm and changeProblem (pure)", () => {
     assert.equal(readsUncheckedCells({ format: XLSX, parts: [{ extensions: { "@a/x:k@1": {} } }] }), false);
     assert.equal(readsUncheckedCells({ format: "Text/CSV; charset=utf-8", parts: [{ extensions: table }] }), false);
     assert.equal(readsUncheckedCells({ format: XLSX }), false);
+    assert.equal(readsUncheckedCells({ format: "text/csv", parts: [{ extensions: { "table@1": { ...table["table@1"], sheet: "S" } } }] }), true);
   });
 
   it("names what is wrong with a malformed answer", () => {

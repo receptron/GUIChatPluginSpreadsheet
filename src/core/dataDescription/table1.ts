@@ -100,9 +100,13 @@ export function checkTable1(value: unknown, at: string, format: string): Problem
   );
 }
 
-const hasTable = (extensions: unknown): boolean => isRecord(extensions) && isRecord(extensions[TABLE1_ID]);
+const tableOn = (extensions: unknown): Record<string, unknown> | null =>
+  isRecord(extensions) && isRecord(extensions[TABLE1_ID]) ? extensions[TABLE1_ID] : null;
 
-/** Whether a `table@1` reading, on any part or dataset-wide, reads cells of a file that is not CSV or TSV. Those cells
- *  (the sheet, and whether it exists) are not yet checked against the bytes, whatever the media type says. */
-export const readsUncheckedCells = (description: { format: string; parts?: { extensions: unknown }[]; extensions?: unknown }): boolean =>
-  !CSV_FORMATS.has(mediaType(description.format)) && (hasTable(description.extensions) || (description.parts ?? []).some((part) => hasTable(part.extensions)));
+/** Whether a `table@1` reading, on any part or dataset-wide, names cells not yet checked against the bytes: any reading
+ *  of a file that is not CSV or TSV, whatever the media type says, and any reading naming a sheet (a CSV has none). */
+export function readsUncheckedCells(description: { format: string; parts?: { extensions: unknown }[]; extensions?: unknown }): boolean {
+  const csvFile = CSV_FORMATS.has(mediaType(description.format));
+  const tables = [description.extensions, ...(description.parts ?? []).map((part) => part.extensions)].map(tableOn);
+  return tables.some((table) => table !== null && (!csvFile || table["sheet"] !== undefined));
+}
