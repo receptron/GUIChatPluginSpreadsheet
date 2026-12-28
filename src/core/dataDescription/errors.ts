@@ -57,3 +57,36 @@ export class DataChangedError extends Error {
     this.name = "DataChangedError";
   }
 }
+
+/** Files a reading is to be derived from or accepted against could not be read: absent, too large to verify, or unreadable. */
+export class FilesUnavailableError extends Error {
+  constructor(
+    readonly ref: DataRef,
+    readonly paths: string[],
+  ) {
+    super(`Could not read ${paths.join(", ")} of ${ref.path}`);
+    this.name = "FilesUnavailableError";
+  }
+}
+
+/** The files are not the ones the rebuilt reading was derived from: they changed after they were read. */
+export class FilesChangedError extends Error {
+  constructor(
+    readonly ref: DataRef,
+    readonly paths: string[],
+  ) {
+    super(`${paths.join(", ")} of ${ref.path} changed since the reading was derived from them`);
+    this.name = "FilesChangedError";
+  }
+}
+
+/** `accept` needs a user decision first: detaching inputs, dropping unknown content, or an extension it cannot handle. */
+export class AcceptRefusedError extends Error {
+  constructor(
+    readonly ref: DataRef,
+    readonly reason: string,
+  ) {
+    super(`Cannot accept the reading of ${ref.path}: ${reason}`);
+    this.name = "AcceptRefusedError";
+  }
+}

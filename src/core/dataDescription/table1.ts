@@ -110,3 +110,11 @@ export function readsUncheckedCells(description: { format: string; parts?: { ext
   const tables = [description.extensions, ...(description.parts ?? []).map((part) => part.extensions)].map(tableOn);
   return tables.some((table) => table !== null && (!csvFile || table["sheet"] !== undefined));
 }
+
+/** The properties `table@1` defines on each of its objects; anything else on them belongs to someone else. */
+export const TABLE1_KEYS = {
+  table: new Set(["sheet", "range", "headerRows", "exclude", "missingValues", "csv", "fields", "confirmed"]),
+  field: new Set(["column", "role", "header", "type", "unit", "description", "confirmed"]),
+  csv: new Set(["delimiter", "quote", "encoding", "decimal", "comment", "thousands", "skipRows"]),
+  exclusion: new Set(["range", "reason", "source"]),
+} as const;

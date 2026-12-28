@@ -13,7 +13,7 @@ import { importData } from "../../src/core/dataDescription/importData.js";
 import { readVerified } from "../../src/core/dataDescription/readVerified.js";
 import { VERIFY_MAX_BYTES, type DataDescription, type DataRef } from "../../src/core/dataDescription/types.js";
 import type { DescriptionFiles } from "../../src/core/dataDescription/writeIf.js";
-import { PART_ID, SALES_CSV, draft, imported, writableFiles } from "./dataDescriptions.js";
+import { PART_ID, SALES_CSV, draft, imported, refusesUnchanged, stored, writableFiles } from "./dataDescriptions.js";
 
 const KEY = "data/sales.csv.gcmeta.json";
 const REPORT_CSV = "total\n250\n";
@@ -21,12 +21,6 @@ const REPORT_CSV = "total\n250\n";
 const answer = (part: ConfirmChange["parts"][number]): ConfirmChange => ({ parts: [part] });
 const confirmUnit: ConfirmChange = answer({ part: PART_ID, fields: [{ column: "B", confirm: ["unit"] }] });
 const correctUnit: ConfirmChange = answer({ part: PART_ID, fields: [{ column: "B", set: { unit: "USD" } }] });
-
-async function stored(files: DescriptionFiles, ref: DataRef): Promise<DataDescription> {
-  const { description } = await readVerified(files, ref);
-  assert.ok(description !== null);
-  return description;
-}
 
 type Field = Record<string, unknown>;
 
@@ -56,17 +50,6 @@ const refusedAs =
     check(error);
     return true;
   };
-
-/** Asserts `run` rejects with `error` and leaves the store as it was. */
-async function refusesUnchanged(
-  files: ReturnType<typeof writableFiles>,
-  run: () => Promise<unknown>,
-  error: Parameters<typeof assert.rejects>[1],
-): Promise<void> {
-  const before = new Map(files.store);
-  await assert.rejects(run(), error);
-  assert.deepEqual(files.store, before);
-}
 
 /** Sales, and a report derived from its current reading. */
 async function salesAndReport(): Promise<{ files: ReturnType<typeof writableFiles>; token: string; ref: DataRef; report: DataRef }> {

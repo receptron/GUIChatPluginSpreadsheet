@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { sha256Hex } from "../../src/core/contentVersion.js";
 import { importData, type ImportDraft } from "../../src/core/dataDescription/importData.js";
+import { readVerified } from "../../src/core/dataDescription/readVerified.js";
 import { DESCRIPTION_SCHEMA, type DataDescription, type DataRef, type Snapshot } from "../../src/core/dataDescription/types.js";
 import { memoryFiles } from "./memoryFiles.js";
 import { WriteConflictError } from "../../src/core/dataDescription/errors.js";
@@ -95,4 +96,22 @@ export async function imported(extra: Partial<ImportDraft> = {}): Promise<{ file
   const files = writableFiles();
   const { ref, token } = await importData(files, "artifacts/data", "sales.csv", BYTES, await draft(extra));
   return { files, token, ref };
+}
+
+/** The description `readVerified` finds at `ref`; fails when there is none it can use. */
+export async function stored(files: DescriptionFiles, ref: DataRef): Promise<DataDescription> {
+  const { description } = await readVerified(files, ref);
+  assert.ok(description !== null);
+  return description;
+}
+
+/** Asserts `run` rejects with `error` and leaves the store as it was. */
+export async function refusesUnchanged(
+  files: ReturnType<typeof writableFiles>,
+  run: () => Promise<unknown>,
+  error: Parameters<typeof assert.rejects>[1],
+): Promise<void> {
+  const before = new Map(files.store);
+  await assert.rejects(run(), error);
+  assert.deepEqual(files.store, before);
 }
