@@ -100,9 +100,9 @@ export function checkTable1(value: unknown, at: string, format: string): Problem
   );
 }
 
-const namesSheet = (extensions: unknown): boolean => isRecord(extensions) && isRecord(extensions[TABLE1_ID]) && extensions[TABLE1_ID]["sheet"] !== undefined;
+const hasTable = (extensions: unknown): boolean => isRecord(extensions) && isRecord(extensions[TABLE1_ID]);
 
-/** Whether a `table@1` reading, on any part or dataset-wide, names a sheet: only a workbook reader can confirm the
- *  bytes hold it, whatever the media type says. */
-export const namesASheet = (description: { parts?: { extensions: unknown }[]; extensions?: unknown }): boolean =>
-  namesSheet(description.extensions) || (description.parts ?? []).some((part) => namesSheet(part.extensions));
+/** Whether a `table@1` reading, on any part or dataset-wide, reads cells of a file that is not CSV or TSV. Those cells
+ *  (the sheet, and whether it exists) are not yet checked against the bytes, whatever the media type says. */
+export const readsUncheckedCells = (description: { format: string; parts?: { extensions: unknown }[]; extensions?: unknown }): boolean =>
+  !CSV_FORMATS.has(mediaType(description.format)) && (hasTable(description.extensions) || (description.parts ?? []).some((part) => hasTable(part.extensions)));

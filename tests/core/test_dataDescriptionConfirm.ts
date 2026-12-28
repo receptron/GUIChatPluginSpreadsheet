@@ -8,7 +8,7 @@ import { confirm } from "../../src/core/dataDescription/confirm.js";
 import { applyConfirm, changeProblem, type ConfirmChange, type FieldAnswer, type PartAnswer } from "../../src/core/dataDescription/confirmEdit.js";
 import { DataChangedError, DescriptionConflictError, DescriptionsReadOnlyError, InvalidDescriptionError } from "../../src/core/dataDescription/errors.js";
 import { isRandomUuid } from "../../src/core/dataDescription/guards.js";
-import { namesASheet } from "../../src/core/dataDescription/table1.js";
+import { readsUncheckedCells } from "../../src/core/dataDescription/table1.js";
 import { importData } from "../../src/core/dataDescription/importData.js";
 import { readVerified } from "../../src/core/dataDescription/readVerified.js";
 import { VERIFY_MAX_BYTES, type DataDescription, type DataRef } from "../../src/core/dataDescription/types.js";
@@ -398,14 +398,18 @@ describe("confirm: refusals write nothing", () => {
     }, Promise.resolve());
   });
 
-  /** Rewrites the stored sales description as a workbook reading naming `sheet`, with the same matching bytes. */
-  async function asWorkbook(files: ReturnType<typeof writableFiles>, ref: DataRef, sheet: string, format = XLSX): Promise<DataDescription> {
+  /** Rewrites the stored sales description as a workbook reading naming `sheet` (none when undefined), with the same matching bytes. */
+  async function asWorkbook(files: ReturnType<typeof writableFiles>, ref: DataRef, sheet: string | undefined, format = XLSX): Promise<DataDescription> {
     const description = await stored(files, ref);
     const part = description.parts?.[0];
     assert.ok(part !== undefined);
     const { csv, ...workbookTable } = tableOf(description);
     assert.ok(csv);
-    const workbook = { ...description, format, parts: [{ ...part, extensions: { "table@1": { ...workbookTable, sheet } } }] };
+    const workbook = {
+      ...description,
+      format,
+      parts: [{ ...part, extensions: { "table@1": { ...workbookTable, ...(sheet === undefined ? {} : { sheet }) } } }],
+    };
     files.store.set(KEY, JSON.stringify(workbook));
     return workbook;
   }
@@ -428,15 +432,15 @@ describe("confirm: refusals write nothing", () => {
     await refusesUnchanged(files, () => confirm(files, report.ref, report.token, correctUnit), refusedAs("unverified"));
   });
 
-  it("a reading naming a sheet is unverified whatever its media type says, an Excel template included", async () => {
+  it("a table reading on any file but CSV is unverified, an Excel template naming no sheet included", async () => {
     const { files, ref } = await imported();
-    await asWorkbook(files, ref, "Missing", "application/vnd.openxmlformats-officedocument.spreadsheetml.template");
+    await asWorkbook(files, ref, undefined, "application/vnd.openxmlformats-officedocument.spreadsheetml.template");
     const { token, result } = await readVerified(files, ref);
     assert.equal(result.state, "unverified");
     await refusesUnchanged(files, () => confirm(files, ref, token ?? "", answer({ part: PART_ID, settings: ["sheet"] })), refusedAs("unverified"));
   });
 
-  it("a workbook whose description names no sheet is verified by its bytes, so a report made from it goes stale on a new reading", async () => {
+  it("a workbook with no table reading is verified by its bytes, so a report made from it goes stale on a new reading", async () => {
     const { files, ref } = await imported();
     const workbook = { ...(await stored(files, ref)), format: XLSX, parts: [] };
     files.store.set(KEY, JSON.stringify(workbook));
@@ -445,6 +449,21 @@ describe("confirm: refusals write nothing", () => {
     const report = await importData(files, "artifacts/data", "report.csv", new TextEncoder().encode(REPORT_CSV), await draft({ inputs }));
     const { result } = await readVerified(files, report.ref);
     assert.deepEqual([result.state, result.changedInputs, result.unverifiedInputs], ["stale", [ref.path], []]);
+  });
+
+  it("a report made from a workbook reading whose interpretation changed is stale, the change found though the sheet is unchecked", async () => {
+    const { files, ref } = await imported();
+    const workbook = await asWorkbook(files, ref, "Sales");
+    const inputs = [{ ref, describes: workbook.describes, interpretation: "an older reading" }];
+    const report = await importData(files, "artifacts/data", "report.csv", new TextEncoder().encode(REPORT_CSV), await draft({ inputs }));
+    const { result } = await readVerified(files, report.ref);
+    assert.deepEqual([result.state, result.changedInputs, result.unverifiedInputs], ["stale", [ref.path], []]);
+  });
+
+  it("keeps the bytes of a workbook reading it read, though the reading is unverified", async () => {
+    const { files, ref } = await imported();
+    await asWorkbook(files, ref, "Sales");
+    assert.deepEqual([...(await readVerified(files, ref)).bytes.keys()], [ref.path]);
   });
 
   it("a workbook naming a sheet whose bytes changed is stale, and one whose file is gone is missing, as for any file", async () => {
@@ -709,14 +728,14 @@ describe("applyConfirm and changeProblem (pure)", () => {
     assert.ok(GENERATED.removals > 0 && GENERATED.reordered > 0 && GENERATED.partsReordered > 0, JSON.stringify(GENERATED));
   });
 
-  it("namesASheet finds a sheet named by any part's reading or a dataset-wide one, and nothing else", () => {
-    const table = (sheet?: string): Record<string, unknown> => ({
-      "table@1": { range: "A1:B2", headerRows: 1, fields: [], ...(sheet === undefined ? {} : { sheet }) },
-    });
-    assert.equal(namesASheet({ parts: [{ extensions: table() }, { extensions: table("S") }] }), true);
-    assert.equal(namesASheet({ extensions: table("S"), parts: [] }), true);
-    assert.equal(namesASheet({ parts: [{ extensions: table() }], extensions: { "@a/x:k@1": { sheet: "S" } } }), false);
-    assert.equal(namesASheet({}), false);
+  it("readsUncheckedCells finds a table reading, on a part or dataset-wide, on any file but CSV or TSV", () => {
+    const table = { "table@1": { range: "A1:B2", headerRows: 1, fields: [] } };
+    const template = "application/vnd.openxmlformats-officedocument.spreadsheetml.template";
+    assert.equal(readsUncheckedCells({ format: template, parts: [{ extensions: {} }, { extensions: table }] }), true);
+    assert.equal(readsUncheckedCells({ format: "chemical/x-pdb", extensions: table, parts: [] }), true);
+    assert.equal(readsUncheckedCells({ format: XLSX, parts: [{ extensions: { "@a/x:k@1": {} } }] }), false);
+    assert.equal(readsUncheckedCells({ format: "Text/CSV; charset=utf-8", parts: [{ extensions: table }] }), false);
+    assert.equal(readsUncheckedCells({ format: XLSX }), false);
   });
 
   it("names what is wrong with a malformed answer", () => {

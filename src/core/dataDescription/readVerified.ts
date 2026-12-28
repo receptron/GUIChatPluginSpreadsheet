@@ -3,20 +3,11 @@
 
 import type { FileOps } from "gui-chat-protocol";
 import { isRecord } from "./checks.js";
-import {
-  fileVerdict,
-  inputVerdict,
-  unusableResult,
-  verifyResult,
-  type FileVerdict,
-  type InputVerdict,
-  type LocalFile,
-  type VerifyResult,
-} from "./freshness.js";
+import { fileVerdict, inputVerdict, unusableResult, verifyResult, type InputVerdict, type LocalFile, type VerifyResult } from "./freshness.js";
 import { descriptionProblem, isDataDescription, isDataRef, isRandomUuid, sameUuid } from "./guards.js";
 import { observer, type Observation, type Observe } from "./observe.js";
 import { artifactKey, descriptionKey, memberKey, workspacePath } from "./paths.js";
-import { namesASheet } from "./table1.js";
+import { readsUncheckedCells } from "./table1.js";
 import { DataMovedError, DESCRIPTION_SCHEMA, type DataDescription, type DataRef, type Input, type Snapshot } from "./types.js";
 
 export interface VerifiedData {
@@ -81,28 +72,29 @@ function datasetFiles(path: string, description: DataDescription): { key: string
   return [{ key: artifactKey(path), expected: description.describes }, ...members];
 }
 
-/** Matching bytes are not yet checked for a sheet a reading names (§7: absent, the description is invalid), so they
- *  verify nothing; changed or missing bytes say so as they are. */
-const primaryVerdict = (description: DataDescription, verdict: FileVerdict): FileVerdict =>
-  verdict === "match" && namesASheet(description) ? "unverifiable" : verdict;
-
 async function checkFiles(observe: Observe, path: string, description: DataDescription, bytes?: Map<string, Uint8Array>): Promise<LocalFile[]> {
   const entries = datasetFiles(path, description);
   const observations = await Promise.all(entries.map((entry) => observe(entry.key)));
   return entries.map((entry, index) => {
     const observation = observations[index];
-    const matched = fileVerdict(observation, entry.expected);
-    const verdict = index === 0 ? primaryVerdict(description, matched) : matched;
-    if (bytes !== undefined && observation.kind === "read" && verdict !== "unverifiable") bytes.set(workspacePath(entry.key), observation.bytes);
-    return { path: workspacePath(entry.key), verdict };
+    if (bytes !== undefined && observation.kind === "read") bytes.set(workspacePath(entry.key), observation.bytes);
+    return { path: workspacePath(entry.key), verdict: fileVerdict(observation, entry.expected) };
   });
 }
+
+// Matching bytes do not show that the cells a non-CSV reading names exist (§7: a sheet the bytes lack makes the
+// description invalid), so such a reading is at best unverified; a change found anyway is still reported as one.
+const uncheckedPrimary = (description: DataDescription, files: LocalFile[]): LocalFile[] =>
+  files.map((file, index) => (index === 0 && file.verdict === "match" && readsUncheckedCells(description) ? { ...file, verdict: "unverifiable" } : file));
+
+const uncheckedInput = (description: DataDescription, verdict: InputVerdict): InputVerdict =>
+  verdict === "fresh" && readsUncheckedCells(description) ? "unverified" : verdict;
 
 async function checkInput(observe: Observe, input: Input): Promise<{ path: string; verdict: InputVerdict }> {
   const loaded = await loadDescription(observe, input.ref);
   if (loaded.kind !== "valid") return { path: input.ref.path, verdict: "unverified" };
   const local = await checkFiles(observe, input.ref.path, loaded.description);
-  return { path: input.ref.path, verdict: inputVerdict(local, loaded.description, input) };
+  return { path: input.ref.path, verdict: uncheckedInput(loaded.description, inputVerdict(local, loaded.description, input)) };
 }
 
 /** With no usable snapshot to compare against, a file is only present, missing, or not verifiable. */
@@ -157,5 +149,12 @@ export async function readVerified(files: FileOps, given: DataRef): Promise<Veri
   const bytes = new Map<string, Uint8Array>();
   const local = await checkFiles(observe, ref.path, loaded.description, bytes);
   const inputs = await Promise.all((loaded.description.inputs ?? []).map((input) => checkInput(observe, input)));
-  return { ref, description: loaded.description, problem: null, token: loaded.token, bytes, result: verifyResult(ref.path, local, inputs) };
+  return {
+    ref,
+    description: loaded.description,
+    problem: null,
+    token: loaded.token,
+    bytes,
+    result: verifyResult(ref.path, uncheckedPrimary(loaded.description, local), inputs),
+  };
 }
