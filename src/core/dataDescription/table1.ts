@@ -56,9 +56,6 @@ function checkField(value: unknown, at: string): Problem {
 /** `Text/CSV; charset=utf-8` → `text/csv`: media types compare without parameters or case. */
 const mediaType = (format: string): string => (format.split(";")[0] ?? "").trim().toLowerCase();
 
-/** A workbook primary: its reading names a sheet, which only a workbook reader can confirm the bytes hold. */
-export const isWorkbookFormat = (format: string): boolean => WORKBOOK_FORMATS.has(mediaType(format));
-
 /** A workbook reading must name its sheet, a CSV reading its dialect: neither has a default another plugin could guess. */
 function checkFormatSettings(value: Record<string, unknown>, at: string, format: string): Problem {
   const type = mediaType(format);
@@ -102,3 +99,10 @@ export function checkTable1(value: unknown, at: string, format: string): Problem
     () => checkList(value["fields"], `${at}.fields`, checkField),
   );
 }
+
+const namesSheet = (extensions: unknown): boolean => isRecord(extensions) && isRecord(extensions[TABLE1_ID]) && extensions[TABLE1_ID]["sheet"] !== undefined;
+
+/** Whether a `table@1` reading, on any part or dataset-wide, names a sheet: only a workbook reader can confirm the
+ *  bytes hold it, whatever the media type says. */
+export const namesASheet = (description: { parts?: { extensions: unknown }[]; extensions?: unknown }): boolean =>
+  namesSheet(description.extensions) || (description.parts ?? []).some((part) => namesSheet(part.extensions));

@@ -19,7 +19,7 @@
   7. Writes with `writeIf`, expecting the token.
 
   It returns the new token and `readingChanged`.
-- `readVerified.ts`: a workbook primary's matching bytes count as unverifiable (see Decisions).
+- `readVerified.ts`: a primary whose reading names a sheet counts as unverifiable when its bytes match (see Decisions); `table1.ts` gains `namesASheet`.
 - `errors.ts` gains `DataChangedError`, which carries the `readVerified` result.
 - `writeIf.ts` gains `replaceDescription`, the conditional write that maps `WriteConflict` to `DescriptionConflict`. `updateDescription` now uses it too.
 
@@ -30,7 +30,7 @@
 - **Every answered property is added to `confirmed`**, whether it was set or confirmed as it is. Each name is added once, in the order given, after the ones already there.
 - **`interpretation` is new only when a value changes.** Setting a value equal to the stored one is a confirmation. That way confirming as it is leaves derived data fresh (trial invariant 3).
 - **Checks in order: valid description, token, `fresh`.** A late answer is a conflict even on data that has since changed, because the question it answers is gone either way. Every state other than `fresh` is `DataChanged`, `unverified` included. That holds for a description too large to verify, which is `unverified` rather than invalid, so the caller gets the verification result to recover from.
-- **A workbook verifies nothing until its sheet is checked.** §7 makes a description naming a sheet absent from matching workbook bytes invalid, but checking that needs the workbook reader, deferred since step 1. Until it lands, `readVerified` counts a workbook primary with matching bytes as unverifiable, not matched. A workbook dataset, and any dataset made from one, is then `unverified`, never `fresh`, so `confirm` refuses it with `DataChanged`. This changes `readVerified` from step 1, which nothing in the plugin calls yet.
+- **A reading naming a sheet verifies nothing until sheets are checked.** §7 makes a description naming a sheet absent from matching bytes invalid. Checking that needs the workbook reader, which has been deferred since step 1. Until it lands, `readVerified` counts a primary with matching bytes as unverifiable whenever a `table@1` reading names a sheet, on any part or dataset-wide (`namesASheet`). The rule keys on the reading, not the media type, so Excel templates and any other type are covered too. A workbook whose description names no sheet has nothing to check and stays verified by its bytes. Changed and missing bytes are reported as for any file. Such a dataset, and any dataset made from it, is `unverified`, so `confirm` refuses it with `DataChanged`. This changes `readVerified` from step 1, which nothing in the plugin calls yet.
 - **Unknown extensions in `requires` are refused** at the dataset or the part (§7 must-not-edit). So is a part without `table@1`.
 - **No guessing.** Answering a part or column the reading lacks, a column held by more than one field, or the same part or column twice is a `TypeError`, and nothing is written. Columns match in either case, and part ids match as UUIDs.
 - **Undefined is not null.** A property left `undefined` in an answer answers nothing. Only `null` removes.

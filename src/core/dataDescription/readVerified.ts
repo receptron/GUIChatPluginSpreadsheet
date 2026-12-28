@@ -16,7 +16,7 @@ import {
 import { descriptionProblem, isDataDescription, isDataRef, isRandomUuid, sameUuid } from "./guards.js";
 import { observer, type Observation, type Observe } from "./observe.js";
 import { artifactKey, descriptionKey, memberKey, workspacePath } from "./paths.js";
-import { isWorkbookFormat } from "./table1.js";
+import { namesASheet } from "./table1.js";
 import { DataMovedError, DESCRIPTION_SCHEMA, type DataDescription, type DataRef, type Input, type Snapshot } from "./types.js";
 
 export interface VerifiedData {
@@ -81,9 +81,10 @@ function datasetFiles(path: string, description: DataDescription): { key: string
   return [{ key: artifactKey(path), expected: description.describes }, ...members];
 }
 
-/** A workbook's matching bytes are not yet checked for the sheet its reading names (§7), so they verify nothing. */
+/** Matching bytes are not yet checked for a sheet a reading names (§7: absent, the description is invalid), so they
+ *  verify nothing; changed or missing bytes say so as they are. */
 const primaryVerdict = (description: DataDescription, verdict: FileVerdict): FileVerdict =>
-  verdict === "match" && isWorkbookFormat(description.format) ? "unverifiable" : verdict;
+  verdict === "match" && namesASheet(description) ? "unverifiable" : verdict;
 
 async function checkFiles(observe: Observe, path: string, description: DataDescription, bytes?: Map<string, Uint8Array>): Promise<LocalFile[]> {
   const entries = datasetFiles(path, description);
