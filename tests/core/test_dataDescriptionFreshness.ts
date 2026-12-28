@@ -436,3 +436,77 @@ describe("review round 2 on readVerified", () => {
     assert.deepEqual((await readVerified(files, REPORT_REF)).result.changedInputs, ["artifacts/data/sales.csv"]);
   });
 });
+
+describe("review round 3 on readVerified", () => {
+  it("lets a missing primary outrank an oversized description", async () => {
+    const files = await salesHost();
+    files.store.delete("data/sales.csv");
+    const result = (await readVerified(oversizing(files, "data/sales.csv.gcmeta.json"), SALES_REF)).result;
+    assert.deepEqual(
+      [result.state, result.primaryMissing, result.changedLocal, result.unverifiedLocal],
+      ["missing", true, ["artifacts/data/sales.csv"], ["artifacts/data/sales.csv.gcmeta.json"]],
+    );
+  });
+
+  it("verifies returned bytes exactly VERIFY_MAX_BYTES long", async () => {
+    const files = await salesHost();
+    const big = new Uint8Array(VERIFY_MAX_BYTES);
+    const description = { ...(await csvDescription(SALES_ID, SALES_CSV)), describes: { sha256: await sha256Hex(big), bytes: big.length } };
+    files.store.set("data/sales.csv.gcmeta.json", JSON.stringify(description));
+    const exact: FileOps = {
+      ...files,
+      stat: async (rel) => (rel === "data/sales.csv" ? { mtimeMs: 0, size: big.length } : files.stat(rel)),
+      readBytes: async (rel) => (rel === "data/sales.csv" ? big : files.readBytes(rel)),
+    };
+    assert.equal((await readVerified(exact, SALES_REF)).result.state, "fresh");
+  });
+
+  it("lists every local outcome: changed primary, missing member, oversized member", async () => {
+    const files = await salesHost({ "data/notes.txt": "n", "data/big.bin": "b" });
+    const members = [
+      { name: "notes.txt", role: "notes", describes: await snapshotOf("n") },
+      { name: "big.bin", role: "data", describes: await snapshotOf("b") },
+    ];
+    files.store.set("data/sales.csv.gcmeta.json", JSON.stringify(await csvDescription(SALES_ID, SALES_CSV, { members })));
+    files.store.set("data/sales.csv", "changed");
+    files.store.delete("data/notes.txt");
+    const result = (await readVerified(oversizing(files, "data/big.bin"), SALES_REF)).result;
+    assert.deepEqual(
+      [result.state, result.primaryMissing, result.changedLocal, result.unverifiedLocal],
+      ["missing", false, ["artifacts/data/sales.csv", "artifacts/data/notes.txt"], ["artifacts/data/big.bin"]],
+    );
+  });
+
+  it("counts a primary whose exists() or stat() fails as unverified, not missing", async () => {
+    const files = await salesHost();
+    const failing: FileOps[] = [
+      { ...files, exists: async (rel) => (rel === "data/sales.csv" ? Promise.reject(new Error("EACCES")) : files.exists(rel)) },
+      { ...files, stat: async (rel) => (rel === "data/sales.csv" ? Promise.reject(new Error("EACCES")) : files.stat(rel)) },
+    ];
+    const results = await Promise.all(failing.map(async (host) => (await readVerified(host, SALES_REF)).result));
+    results.forEach((result) =>
+      assert.deepEqual([result.state, result.primaryMissing, result.unverifiedLocal], ["unverified", false, ["artifacts/data/sales.csv"]]),
+    );
+  });
+
+  it("carries the requested id in DataMovedError", async () => {
+    const files = await salesHost();
+    files.store.delete("data/sales.csv.gcmeta.json");
+    await assert.rejects(
+      readVerified(files, SALES_REF),
+      (error: unknown) => error instanceof DataMovedError && error.id === SALES_ID && error.path === SALES_REF.path,
+    );
+  });
+
+  it("observes a shared unavailable key once", async () => {
+    const files = await salesHost({ "data/shared.bin": "s" });
+    const shared = [{ name: "shared.bin", role: "r", describes: await snapshotOf("s") }];
+    files.store.set("data/sales.csv.gcmeta.json", JSON.stringify(await csvDescription(SALES_ID, SALES_CSV, { members: shared })));
+    await addReport(files, REPORT_CSV, { members: shared });
+    files.store.delete("data/shared.bin");
+    const looks: string[] = [];
+    const watched: FileOps = { ...files, exists: async (rel) => (looks.push(rel), files.exists(rel)) };
+    await readVerified(watched, REPORT_REF);
+    assert.equal(looks.filter((rel) => rel === "data/shared.bin").length, 1);
+  });
+});

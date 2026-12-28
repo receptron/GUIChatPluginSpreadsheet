@@ -174,12 +174,10 @@ describe("review findings on the guards", () => {
   });
 
   it("leaves every nested unknown property in place", async () => {
-    const description = JSON.parse(JSON.stringify(await valid()));
-    description.describes.extra = 1;
-    description.parts[0].extra = { a: 1 };
-    description.parts[0].extensions["table@1"].extra = [1];
-    description.parts[0].extensions["table@1"].csv.extra = "x";
-    description.parts[0].extensions["table@1"].fields[0].extra = null;
+    const base = await valid();
+    const table = { range: "A1:B3", headerRows: 1, csv: { delimiter: ",", extra: "x" }, fields: [{ column: "A", role: "label", extra: null }], extra: [1] };
+    const parts = [{ id: PART_ID, kind: "table", extensions: { "table@1": table }, extra: { a: 1 } }];
+    const description: Record<string, unknown> = { ...base, describes: { ...base.describes, extra: 1 }, parts };
     const before = JSON.stringify(description);
     assert.equal(descriptionProblem(description), null);
     assert.equal(JSON.stringify(description), before);
@@ -207,13 +205,30 @@ describe("review round 2 on the guards", () => {
   });
 
   it("leaves unknown properties on members, snapshots, inputs and refs in place", async () => {
-    const description = JSON.parse(JSON.stringify(await valid()));
-    description.members = [{ name: "a.png", role: "r", describes: { sha256: "a".repeat(64), bytes: 1, extra: 1 }, extra: 2 }];
-    description.inputs = [
+    const members = [{ name: "a.png", role: "r", describes: { sha256: "a".repeat(64), bytes: 1, extra: 1 }, extra: 2 }];
+    const description: Record<string, unknown> = { ...(await valid()), members };
+    description["inputs"] = [
       { ref: { id: SALES_ID, path: "artifacts/x.csv", extra: 3 }, describes: { sha256: "b".repeat(64), bytes: 2 }, interpretation: "r", extra: 4 },
     ];
     const before = JSON.stringify(description);
     assert.equal(descriptionProblem(description), null);
     assert.equal(JSON.stringify(description), before);
+  });
+});
+
+describe("review round 3 on the guards", () => {
+  it("validate media-type parameters", async () => {
+    assert.match((await problemWith((d) => (d["format"] = "text/csv; charset"))) ?? "", /media type/);
+    assert.equal(await problemWith((d) => (d["format"] = 'text/csv; charset="utf-8"; header=present')), null);
+  });
+
+  it("accept absolute A1 ranges and reject rows that are not safe integers", async () => {
+    assert.equal(await problemWith((d) => (tableOf(d)["range"] = "$A$1:$B$3")), null);
+    assert.equal(await problemWith((d) => (tableOf(d)["exclude"] = [{ range: "A$3:$B3", reason: "total", source: "user" }])), null);
+    assert.match((await problemWith((d) => (tableOf(d)["range"] = "A9007199254740993:B9007199254740994"))) ?? "", /A1 range/);
+  });
+
+  it("require csv settings for a TSV file", async () => {
+    assert.match((await problemWith((d) => ((d["format"] = "text/tab-separated-values"), delete tableOf(d)["csv"]))) ?? "", /csv is required/);
   });
 });

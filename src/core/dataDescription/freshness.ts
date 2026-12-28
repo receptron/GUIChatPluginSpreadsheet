@@ -71,7 +71,7 @@ export function verifyResult(primaryPath: string, files: LocalFile[], inputs: { 
 /** A description that cannot be used certifies nothing; what is known about its own files is still reported.
  *  `state` is `invalid` for a broken description and `unverified` for one too large to read. */
 export const unusableResult = (state: "invalid" | "unverified", primary: LocalFile, description?: LocalFile): VerifyResult => ({
-  state,
+  state: worstState([state, localState([primary])]),
   primaryMissing: primary.verdict === "missing",
   changedLocal: primary.verdict === "missing" ? [primary.path] : [],
   unverifiedLocal: [description, primary].filter((file): file is LocalFile => file?.verdict === "unverifiable").map((file) => file.path),

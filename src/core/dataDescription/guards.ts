@@ -12,8 +12,10 @@ const SHA256_HEX = /^[0-9a-f]{64}$/;
 const PROTOCOL_EXTENSION_ID = /^[a-z][a-z0-9-]*@[1-9][0-9]*$/;
 const PACKAGE_EXTENSION_ID = /^@[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*:[a-z][a-z0-9-]*@[1-9][0-9]*$/;
 const NOTE_SOURCES = new Set(["user", "inferred"]);
-// type/subtype (RFC 6838 restricted names), then any parameters.
-const MEDIA_TYPE = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*\s*(?:;.*)?$/i;
+// RFC 9110 §8.3.1: type/subtype, then `; name=value` parameters whose value is a token or a quoted string.
+const TOKEN = "[!#$%&'*+.^_`|~0-9a-z-]+";
+const PARAMETER = `\\s*;\\s*${TOKEN}=(?:${TOKEN}|"(?:[^"\\\\]|\\\\.)*")`;
+const MEDIA_TYPE = new RegExp(`^${TOKEN}/${TOKEN}(?:${PARAMETER})*\\s*$`, "i");
 
 export const isRandomUuid = (value: unknown): value is string => typeof value === "string" && RANDOM_UUID.test(value);
 
