@@ -451,11 +451,31 @@ describe("updateDescription: only the decision it was given, on the description 
   });
 
   it("takes the token as the hash of the stored bytes, not of the parsed JSON", async () => {
-    const { files, ref } = await imported();
-    files.store.set(KEY, `${JSON.stringify(JSON.parse(files.store.get(KEY) ?? ""), null, 2)}\n`);
+    const { files, ref, token: importToken } = await imported();
+    const reformatted = `${JSON.stringify(JSON.parse(files.store.get(KEY) ?? ""), null, 2)}\n`;
+    files.store.set(KEY, reformatted);
+    await assert.rejects(updateDescription(files, ref, importToken, { title: "late" }), DescriptionConflictError);
+    assert.equal(files.store.get(KEY), reformatted);
     const token = (await readVerified(files, ref)).token ?? "";
     await updateDescription(files, ref, token, { title: "T" });
     assert.equal((await readVerified(files, ref)).description?.title, "T");
+  });
+
+  it("returns the token of its own write, not of a write that landed after it", async () => {
+    const { files, token, ref } = await imported();
+    const interleaving: DescriptionFiles = {
+      ...files,
+      writeIf: async (rel, content, expect) => {
+        const receipt = await files.writeIf(rel, content, expect);
+        const current: unknown = JSON.parse(files.store.get(KEY) ?? "");
+        assert.ok(isJsonObject(current));
+        files.store.set(KEY, JSON.stringify({ ...current, title: "B" }));
+        return receipt;
+      },
+    };
+    const mine = await updateDescription(interleaving, ref, token, { title: "A" });
+    await assert.rejects(updateDescription(files, ref, mine.token, { title: "A2" }), DescriptionConflictError);
+    assert.equal((await readVerified(files, ref)).description?.title, "B");
   });
 
   it("lets one of two writers holding one token win; the other gets DescriptionConflict and the winner's bytes stay", async () => {
