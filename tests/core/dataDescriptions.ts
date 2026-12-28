@@ -1,0 +1,60 @@
+// Datasets for the data-description tests: a CSV and its description in an in-memory host.
+
+import { sha256Hex } from "../../src/core/contentVersion.js";
+import { DESCRIPTION_SCHEMA, type DataDescription, type DataRef, type Snapshot } from "../../src/core/dataDescription/types.js";
+import { memoryFiles } from "./memoryFiles.js";
+
+export const SALES_ID = "0b6f2b8e-7c1a-4d55-9f0e-2a3b4c5d6e7f";
+const REPORT_ID = "1c7a3c9f-8d2b-4e66-a01f-3b4c5d6e7f80";
+export const PART_ID = "2d8b4d0a-9e3c-4f77-b12a-4c5d6e7f8091";
+export const SALES_CSV = "month,revenue\nJan,100\nFeb,150\n";
+export const SALES_REF: DataRef = { id: SALES_ID, path: "artifacts/data/sales.csv" };
+export const REPORT_REF: DataRef = { id: REPORT_ID, path: "artifacts/data/report.csv" };
+
+export const snapshotOf = async (text: string): Promise<Snapshot> => {
+  const bytes = new TextEncoder().encode(text);
+  return { sha256: await sha256Hex(bytes), bytes: bytes.length };
+};
+
+const tablePart = (): DataDescription["parts"] => [
+  {
+    id: PART_ID,
+    kind: "table",
+    extensions: {
+      "table@1": {
+        range: "A1:B3",
+        headerRows: 1,
+        csv: { delimiter: "," },
+        fields: [
+          { column: "A", role: "label" },
+          { column: "B", role: "value", unit: "JPY" },
+        ],
+      },
+    },
+  },
+];
+
+export const csvDescription = async (id: string, text: string, extra: Partial<DataDescription> = {}): Promise<DataDescription> => ({
+  schema: DESCRIPTION_SCHEMA,
+  id,
+  format: "text/csv",
+  interpretation: "reading-1",
+  describes: await snapshotOf(text),
+  parts: tablePart(),
+  ...extra,
+});
+
+/** A host holding `sales.csv` and its description, plus whatever else is given. */
+export async function salesHost(extra: Record<string, string> = {}): Promise<ReturnType<typeof memoryFiles>> {
+  const description = await csvDescription(SALES_ID, SALES_CSV);
+  return memoryFiles({ "data/sales.csv": SALES_CSV, "data/sales.csv.gcmeta.json": JSON.stringify(description), ...extra });
+}
+
+/** Adds `report.csv`, derived from `sales.csv` as it is now in `files`. */
+export async function addReport(files: ReturnType<typeof memoryFiles>, reportText: string, extra: Partial<DataDescription> = {}): Promise<void> {
+  const sales = await csvDescription(SALES_ID, SALES_CSV);
+  const inputs = [{ ref: SALES_REF, describes: sales.describes, interpretation: sales.interpretation }];
+  const report = await csvDescription(REPORT_ID, reportText, { inputs, ...extra });
+  files.store.set("data/report.csv", reportText);
+  files.store.set("data/report.csv.gcmeta.json", JSON.stringify(report));
+}
