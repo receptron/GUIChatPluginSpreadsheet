@@ -46,6 +46,14 @@ async function imported(): Promise<{ files: ReturnType<typeof writableFiles>; to
   return { files, token, ref };
 }
 
+const NAME_SEED = 1830;
+const LCG_MULTIPLIER = 1103515245;
+const LCG_INCREMENT = 12345;
+const LCG_MODULUS = 2147483648;
+const GENERATED_NAMES = 5000;
+const MAX_NAME_LENGTH = 6;
+const MIN_CANONICAL_SHARE = 50;
+
 describe("import names", () => {
   it("number the stem and keep the extension; a leading dot belongs to the stem", () => {
     assert.deepEqual(candidateNames("results.csv", 3), ["results.csv", "results (2).csv", "results (3).csv"]);
@@ -85,10 +93,32 @@ describe("import names", () => {
   });
 
   it("refuse a segment ending in a dot or space, which some file systems rewrite to another name", () => {
-    ["artifacts/data/x.", "artifacts/data/x ", "artifacts/data./x", "artifacts/data/x.csv.gcmeta.json."].forEach((path) =>
-      assert.equal(isDataRefPath(path), false, path),
-    );
+    [
+      "artifacts/data/x.",
+      "artifacts/data/x ",
+      "artifacts/data./x",
+      "artifacts/data/x.csv.gcmeta.json.",
+      "artifacts/data/x\uFF0E",
+      "artifacts/data/x\u3000",
+      "artifacts/data/x\u00A0",
+    ].forEach((path) => assert.equal(isDataRefPath(path), false, path));
     assert.equal(isDataRefPath("artifacts/data/.x"), true);
+  });
+
+  it("keep a canonical name and its description a pair under NFKC with trailing dots and white space dropped", () => {
+    const hostKey = (key: string): string => key.normalize("NFKC").replace(/[.\s]+$/u, "");
+    const alphabet = ["a", ".", " ", "\uFF0E", "\u3000", "\u00A0", "\u2024", "\uFE52", "\u017F", "\u0301", "\u2002"];
+    const seed = { state: NAME_SEED };
+    const next = (bound: number): number => {
+      seed.state = (seed.state * LCG_MULTIPLIER + LCG_INCREMENT) % LCG_MODULUS;
+      return seed.state % bound;
+    };
+    const names = Array.from({ length: GENERATED_NAMES }, () =>
+      Array.from({ length: 1 + next(MAX_NAME_LENGTH) }, () => alphabet[next(alphabet.length)]).join(""),
+    );
+    const canonical = names.filter((name) => isDataRefPath(`artifacts/${name}`));
+    assert.ok(canonical.length > GENERATED_NAMES / MIN_CANONICAL_SHARE, `seed ${NAME_SEED}`);
+    canonical.forEach((name) => assert.equal(hostKey(name + ".gcmeta.json"), hostKey(name) + ".gcmeta.json", JSON.stringify(name)));
   });
 });
 
@@ -98,7 +128,11 @@ describe("importData: never collide, never adopt", () => {
     const { ref } = await importData(files, "artifacts/data", "sales.csv", BYTES, await draft());
     files.store.delete(artifactKey(ref.path));
     const given = await draft();
-    await Promise.all(["sales.csv.", "sales.csv "].map((name) => assert.rejects(importData(files, "artifacts/data", name, BYTES, given), TypeError, name)));
+    await Promise.all(
+      ["sales.csv.", "sales.csv ", "sales.csv\uFF0E", "sales.csv\u3000"].map((name) =>
+        assert.rejects(importData(files, "artifacts/data", name, BYTES, given), TypeError, name),
+      ),
+    );
     assert.deepEqual([...files.store.keys()], [KEY]);
   });
 
@@ -125,6 +159,15 @@ describe("importData: never collide, never adopt", () => {
     const { ref } = await importData(files, "artifacts/data", "sales.csv", BYTES, await draft());
     assert.equal(ref.path, "artifacts/data/sales (2).csv");
     assert.equal(files.store.has("data/sales.csv"), false);
+  });
+
+  it("never adopts a leftover description on a numbered candidate either", async () => {
+    const files = writableFiles();
+    await importData(files, "artifacts/data", "sales.csv", BYTES, await draft());
+    await importData(files, "artifacts/data", "sales.csv", BYTES, await draft());
+    files.store.delete("data/sales (2).csv");
+    const { ref } = await importData(files, "artifacts/data", "sales.csv", BYTES, await draft());
+    assert.deepEqual([ref.path, files.store.has("data/sales (2).csv")], ["artifacts/data/sales (3).csv", false]);
   });
 
   it("renames a reserved name", async () => {
@@ -560,9 +603,10 @@ describe("updateDescription: unknown data survives", () => {
     }));
     const inputs = [
       {
-        ref: { id: "3e9c5e1b-af4d-4088-823b-5d6e7f8091a2", path: "artifacts/data/up.csv" },
-        describes: { sha256: "b".repeat(64), bytes: 2 },
+        ref: { id: "3e9c5e1b-af4d-4088-823b-5d6e7f8091a2", path: "artifacts/data/up.csv", future: 1 },
+        describes: { sha256: "b".repeat(64), bytes: 2, future: 2 },
         interpretation: "r",
+        extra: 3,
       },
     ];
     const { ref, token } = await importData(files, "artifacts/data", "sales.csv", BYTES, await draft({ parts: richParts, inputs, requires: ["table@1"] }));

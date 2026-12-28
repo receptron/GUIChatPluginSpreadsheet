@@ -8,8 +8,12 @@ const NUL = "\u0000";
 
 const UNSAFE_SEGMENTS = new Set(["", ".", ".."]);
 
-/** A segment some file systems rewrite (Windows drops a trailing dot or space): it would name another segment's file. */
-const isRewrittenSegment = (segment: string): boolean => segment.endsWith(".") || segment.endsWith(" ");
+// A trailing dot or white space, which some file systems drop.
+const DROPPABLE_LAST = /[.\s]$/u;
+
+/** A segment whose compatibility form ends in a dot or white space. Hosts that normalise it name a shorter file, but
+ *  appending the description suffix stops them doing so: the name and its description would then not stay a pair. */
+const isRewrittenSegment = (segment: string): boolean => DROPPABLE_LAST.test(segment.normalize("NFKC"));
 
 /** A POSIX relative path with `/` only and no empty, `.` or `..` segment, and no segment a file system would rewrite,
  *  so one file has one spelling. */
