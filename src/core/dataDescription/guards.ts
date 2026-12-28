@@ -2,7 +2,7 @@
 // parsed, so unknown properties survive. Each check returns the first problem it finds, or null. Pure.
 
 import { checkList, firstProblem, isRecord, isText, optional, optionalText, type Problem } from "./checks.js";
-import { isCanonicalRelPath, isDataRefPath } from "./paths.js";
+import { isCanonicalRelPath, isDataRefPath, isReservedName } from "./paths.js";
 import { checkTable1, TABLE1_ID } from "./table1.js";
 import { DESCRIPTION_SCHEMA, DESCRIPTION_SUFFIX, SUMMARY_MAX_CHARS, type DataDescription, type DataRef } from "./types.js";
 
@@ -71,7 +71,7 @@ function checkOneVersion(location: Record<string, unknown>, at: string): Problem
 function checkMember(value: unknown, at: string): Problem {
   if (!isRecord(value)) return `${at} must be an object`;
   if (!isCanonicalRelPath(value["name"])) return `${at}.name must be a canonical relative path`;
-  if (value["name"].endsWith(DESCRIPTION_SUFFIX)) return `${at}.name ends in the reserved ${DESCRIPTION_SUFFIX}`;
+  if (isReservedName(value["name"])) return `${at}.name ends in the reserved ${DESCRIPTION_SUFFIX}`;
   return firstProblem(
     () => (typeof value["role"] === "string" ? null : `${at}.role must be a string`),
     () => checkSnapshot(value["describes"], `${at}.describes`),

@@ -30,6 +30,7 @@ type Loaded =
 
 const SCHEMA_FAMILY = DESCRIPTION_SCHEMA.slice(0, DESCRIPTION_SCHEMA.lastIndexOf("@") + 1);
 const UTF8 = new TextDecoder("utf-8", { fatal: true });
+const OVERSIZED_PROBLEM = "the description is too large to verify";
 
 function parseJson(bytes: Uint8Array): unknown {
   try {
@@ -102,17 +103,36 @@ async function unusableData(observe: Observe, ref: DataRef, loaded: Extract<Load
   const primary = localFile(primaryKey, presenceVerdict(primaryObservation));
   if (loaded.kind === "oversized") {
     const result = unusableResult("unverified", primary, localFile(descriptionKey(ref.path), "unverifiable"));
-    return { ref, description: null, problem: "the description is too large to verify", token: null, bytes: new Map(), result };
+    return { ref, description: null, problem: OVERSIZED_PROBLEM, token: null, bytes: new Map(), result };
   }
   return { ref, description: null, problem: loaded.problem, token: loaded.token, bytes: new Map(), result: unusableResult("invalid", primary) };
+}
+
+/** The description at `ref` alone, without reading the data files: for writers that change nothing about the reading.
+ *  Throws `TypeError` for a malformed ref and `DataMovedError` as `readVerified` does. */
+export async function readDescription(
+  files: FileOps,
+  given: DataRef,
+): Promise<{ ref: DataRef; description: DataDescription | null; problem: string | null; token: string | null }> {
+  const ref = ownRef(given);
+  const loaded = await loadDescription(observer(files), ref);
+  if (loaded.kind === "moved") throw new DataMovedError(ref.id, ref.path);
+  if (loaded.kind === "valid") return { ref, description: loaded.description, problem: null, token: loaded.token };
+  if (loaded.kind === "oversized") return { ref, description: null, problem: OVERSIZED_PROBLEM, token: null };
+  return { ref, description: null, problem: loaded.problem, token: loaded.token };
+}
+
+/** A private copy: a caller changing its object during the call cannot point verification at another file. */
+function ownRef(given: DataRef): DataRef {
+  const ref: unknown = isRecord(given) ? { id: given.id, path: given.path } : given;
+  if (!isDataRef(ref)) throw new TypeError(`Not a data reference: ${JSON.stringify(given)}`);
+  return ref;
 }
 
 /** Throws `TypeError` for a malformed ref and `DataMovedError` when no description with `ref.id` is at `ref.path`.
  *  Expects `files.readBytes` to return a buffer that no concurrent read reuses, as `fs.readFile` does. */
 export async function readVerified(files: FileOps, given: DataRef): Promise<VerifiedData> {
-  // A private copy: a caller changing its object during the call cannot point verification at another file.
-  const ref: unknown = isRecord(given) ? { id: given.id, path: given.path } : given;
-  if (!isDataRef(ref)) throw new TypeError(`Not a data reference: ${JSON.stringify(given)}`);
+  const ref = ownRef(given);
   const observe = observer(files);
   const loaded = await loadDescription(observe, ref);
   if (loaded.kind === "moved") throw new DataMovedError(ref.id, ref.path);
