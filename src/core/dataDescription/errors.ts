@@ -1,5 +1,6 @@
 // The errors of the description writers (Revision 25, §3 and §5). Nothing is merged or retried automatically.
 
+import type { VerifyResult } from "./freshness.js";
 import type { DataRef } from "./types.js";
 
 /** Thrown by a host's `writeIf` when the stored bytes' hash differs, or the file exists when "absent" was expected. */
@@ -43,5 +44,16 @@ export class InvalidDescriptionError extends Error {
   ) {
     super(`The description of ${ref.path} cannot be edited: ${problem}`);
     this.name = "InvalidDescriptionError";
+  }
+}
+
+/** An answer about the reading was given on data that is not `fresh`: the reading it answers may no longer apply. */
+export class DataChangedError extends Error {
+  constructor(
+    readonly ref: DataRef,
+    readonly result: VerifyResult,
+  ) {
+    super(`${ref.path} is ${result.state}, not fresh: its reading cannot be confirmed`);
+    this.name = "DataChangedError";
   }
 }

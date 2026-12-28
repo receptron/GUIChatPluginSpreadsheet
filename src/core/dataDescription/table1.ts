@@ -7,7 +7,7 @@ export const TABLE1_ID = "table@1";
 
 // Column letters in either case, as many as the data has (a CSV is not bound to a workbook's grid).
 const A1_RANGE = /^\$?[A-Z]+\$?([1-9][0-9]*)(?::\$?[A-Z]+\$?([1-9][0-9]*))?$/i;
-const COLUMN_LETTERS = /^[A-Z]+$/i;
+export const COLUMN_LETTERS = /^[A-Z]+$/i;
 const SOURCES = new Set(["user", "inferred"]);
 const CSV_FORMATS = new Set(["text/csv", "text/tab-separated-values"]);
 const WORKBOOK_FORMATS = new Set([
@@ -98,4 +98,15 @@ export function checkTable1(value: unknown, at: string, format: string): Problem
     () => optional(value["confirmed"], () => checkTexts(value["confirmed"], `${at}.confirmed`)),
     () => checkList(value["fields"], `${at}.fields`, checkField),
   );
+}
+
+const tableOn = (extensions: unknown): Record<string, unknown> | null =>
+  isRecord(extensions) && isRecord(extensions[TABLE1_ID]) ? extensions[TABLE1_ID] : null;
+
+/** Whether a `table@1` reading, on any part or dataset-wide, names cells not yet checked against the bytes: any reading
+ *  of a file that is not CSV or TSV, whatever the media type says, and any reading naming a sheet (a CSV has none). */
+export function readsUncheckedCells(description: { format: string; parts?: { extensions: unknown }[]; extensions?: unknown }): boolean {
+  const csvFile = CSV_FORMATS.has(mediaType(description.format));
+  const tables = [description.extensions, ...(description.parts ?? []).map((part) => part.extensions)].map(tableOn);
+  return tables.some((table) => table !== null && (!csvFile || table["sheet"] !== undefined));
 }
