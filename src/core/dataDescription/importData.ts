@@ -73,7 +73,7 @@ async function importAs(
 }
 
 /** §7: an import is refused when its reading names cells the bytes lack. A check that cannot tell lets it through:
- *  `readVerified` then reports the reading unverified, as it does with no check at all. */
+ *  `readVerified` given the same check then reports the reading unverified; without one, it reports what it always has. */
 async function requireCellsNotAbsent(description: DataDescription, bytes: Uint8Array, checkCells: CheckCells | undefined): Promise<void> {
   const cells = await cellsVerdict(checkCells, description, bytes);
   if (cells.kind === "absent") throw new TypeError(`Invalid import draft: its reading ${cells.problem}`);

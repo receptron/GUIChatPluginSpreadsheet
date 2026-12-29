@@ -166,8 +166,6 @@ function answerPart(part: DataPart, answer: PartAnswer): { part: DataPart; chang
   if (unknown !== undefined) return `part ${part.id} requires ${unknown}, which this reader does not know`;
   const table = part.extensions[TABLE1_ID];
   if (!isRecord(table) || !isRecordList(table["fields"])) return `part ${part.id} has no ${TABLE1_ID} reading`;
-  const lacked = lackedSetting(table, answer.settings ?? []);
-  if (lacked !== undefined) return `part ${answer.part} has no ${lacked} to confirm`;
   const fields = answerFields(table["fields"], answer.fields ?? []);
   if (typeof fields === "string") return `part ${part.id}: ${fields}`;
   const settings = answerSettings(table, answer);

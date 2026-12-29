@@ -681,27 +681,12 @@ const expectedParts = (description: DataDescription, parts: PartAnswer[]): { tab
   );
 
 /** Applies one generated answer and compares it with the independent model; says what happened. */
-/** Settings an answer may confirm though the reading leaves them out, since leaving them out is the reading. */
-const CONFIRMABLE_WHEN_ABSENT = ["exclude", "missingValues"];
-
-/** Whether an answer confirms a setting its part's reading does not hold. */
-const confirmsLacked = (description: DataDescription, parts: PartAnswer[]): boolean =>
-  parts.some((answer) => {
-    const table = description.parts?.find((part) => part.id === answer.part)?.extensions["table@1"];
-    const held = typeof table === "object" && table !== null ? Object.keys(table) : [];
-    return (answer.settings ?? []).some((setting) => !CONFIRMABLE_WHEN_ABSENT.includes(setting) && !held.includes(setting));
-  });
-
-function checkGenerated(description: DataDescription, parts: PartAnswer[]): "refused" | "lacked" | "changed" | "kept" {
+function checkGenerated(description: DataDescription, parts: PartAnswer[]): "refused" | "changed" | "kept" {
   const change: ConfirmChange = { parts };
   if (changeProblem(change) !== null) return "refused";
   countDimensions(parts);
   const result = applyConfirm(description, change, () => "new-reading");
   const where = JSON.stringify(change);
-  if (confirmsLacked(description, parts)) {
-    assert.match("problem" in result ? result.problem : "", /has no .* to confirm/, where);
-    return "lacked";
-  }
   assert.ok("edited" in result, where);
   const expected = expectedParts(description, parts);
   const changed = expected.some((item) => item.changed);
@@ -745,7 +730,7 @@ describe("applyConfirm and changeProblem (pure)", () => {
     const description = twoPartDescription(await stored(files, ref));
     const random = lcg(ANSWER_SEED);
     const outcomes = Array.from({ length: GENERATED_ANSWERS }, () => checkGenerated(description, randomParts(random)));
-    assert.deepEqual([...new Set(outcomes)].sort(), ["changed", "kept", "lacked", "refused"]);
+    assert.deepEqual([...new Set(outcomes)].sort(), ["changed", "kept", "refused"]);
     assert.ok(GENERATED.removals > 0 && GENERATED.reordered > 0 && GENERATED.partsReordered > 0, JSON.stringify(GENERATED));
   });
 

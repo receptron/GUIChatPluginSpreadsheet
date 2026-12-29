@@ -381,7 +381,7 @@ function refusalOf(stored: DataDescription, rebuilt: Rebuilt, derivedFrom: Deriv
 }
 
 /** A setting the answer names that the accepted reading of its part does not hold, as a problem, or null. */
-function absentSetting(accepted: DataDescription, answer: ConfirmChange): string | null {
+export function absentSetting(accepted: DataDescription, answer: ConfirmChange): string | null {
   const missing = answer.parts.flatMap((item) => {
     const lacked = lackedSetting(tableOf(partById(accepted.parts, item.part)?.extensions), item.settings ?? []);
     return lacked === undefined ? [] : [`part ${item.part} has no ${lacked} to confirm`];

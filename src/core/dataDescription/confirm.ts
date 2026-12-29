@@ -2,6 +2,7 @@
 // question was asked with and only while the dataset is fresh.
 
 import type { CheckCells } from "./cellsCheck.js";
+import { absentSetting } from "./acceptEdit.js";
 import { applyConfirm, changeProblem, type ConfirmChange } from "./confirmEdit.js";
 import { DataChangedError, DescriptionConflictError, InvalidDescriptionError } from "./errors.js";
 import { readVerified } from "./readVerified.js";
@@ -28,6 +29,9 @@ export async function confirm(
   if (verified.description === null) throw new DataChangedError(verified.ref, verified.result);
   if (verified.token !== token) throw new DescriptionConflictError(verified.ref);
   if (verified.result.state !== "fresh") throw new DataChangedError(verified.ref, verified.result);
+  // Only with a check: without one, confirm keeps writing what it always has.
+  const absent = checkCells === undefined ? null : absentSetting(verified.description, change);
+  if (absent !== null) throw new TypeError(`Invalid answer: ${absent}`);
   const result = applyConfirm(verified.description, change, () => crypto.randomUUID());
   if ("problem" in result) throw new TypeError(`Invalid answer: ${result.problem}`);
   const written = await replaceDescription(writeIf, verified.ref, result.edited, token);
