@@ -90,7 +90,13 @@ function requireWellFormed(stored: DataDescription, rebuilt: Rebuilt, derivedFro
 }
 
 function acceptedOf(verified: VerifiedData, stored: DataDescription, rebuilt: Rebuilt, derivedFrom: DerivedFrom, options: AcceptOptions): DataDescription {
-  const context = { fresh: verified.result.state === "fresh", detachInputs: options.detachInputs === true, answer: options.answer };
+  const context = {
+    fresh: verified.result.state === "fresh",
+    ownChanged: verified.result.changedLocal.length > 0,
+    inputsChanged: verified.result.changedInputs.length > 0,
+    detachInputs: options.detachInputs === true,
+    answer: options.answer,
+  };
   const result = applyAccept(stored, rebuilt, derivedFrom, context, () => crypto.randomUUID());
   if ("refused" in result) throw new AcceptRefusedError(verified.ref, result.refused);
   if ("problem" in result) throw new TypeError(`Invalid rebuilt reading: ${result.problem}`);

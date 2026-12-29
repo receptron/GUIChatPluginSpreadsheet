@@ -32,6 +32,9 @@ export interface DerivedFrom {
 export interface AcceptContext {
   /** Whether `readVerified` found the stored dataset `fresh`. */
   fresh: boolean;
+  /** Whether `readVerified` found its own files changed, and its inputs changed. */
+  ownChanged: boolean;
+  inputsChanged: boolean;
   detachInputs: boolean;
   /** The settings and field properties the user answered, recorded as confirmed on the accepted reading. */
   answer?: ConfirmChange;
@@ -43,6 +46,7 @@ const KNOWN_EXTENSIONS: ReadonlySet<string> = new Set([TABLE1_ID]);
 const NOTHING_KNOWN: ReadonlySet<string> = new Set();
 const PART_KEYS: ReadonlySet<string> = new Set(["id", "kind", "requires", "extensions", "annotations"]);
 const MEMBER_KEYS: ReadonlySet<string> = new Set(["name", "role", "describes"]);
+const SNAPSHOT_KEYS: ReadonlySet<string> = new Set(["sha256", "bytes"]);
 
 const sameKeys = (a: Record<string, unknown>, b: Record<string, unknown>): boolean =>
   Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((key) => Object.hasOwn(b, key));
@@ -155,10 +159,20 @@ const storedMember = (stored: DataDescription, name: string): Member | undefined
 
 function membersRefusal(stored: DataDescription, rebuilt: RebuiltMember[]): string | null {
   const removed = (stored.members ?? []).filter((member) => !rebuilt.some((item) => item.name === member.name));
-  const carrying = removed.find((member) => unknownEntries(member, MEMBER_KEYS).length > 0);
+  const carrying = removed.find((member) => unknownEntries(member, MEMBER_KEYS).length > 0 || unknownEntries(member.describes, SNAPSHOT_KEYS).length > 0);
   if (carrying !== undefined) return `member ${carrying.name} would be removed with content this writer does not know`;
   const replacing = rebuilt.find((member) => replacesUnknown(storedMember(stored, member.name), member, MEMBER_KEYS));
   return replacing === undefined ? null : `member ${replacing.name} would have content this writer does not know replaced`;
+}
+
+/** Whether a stored snapshot holding more than the hash and size would be replaced by one for other bytes. */
+const replacesSnapshot = (stored: Snapshot | undefined, derived: Snapshot): boolean =>
+  stored !== undefined && !sameSnapshot(stored, derived) && unknownEntries(stored, SNAPSHOT_KEYS).length > 0;
+
+function snapshotsRefusal(stored: DataDescription, derivedFrom: DerivedFrom): string | null {
+  if (replacesSnapshot(stored.describes, derivedFrom.describes)) return "the primary's snapshot holds content this writer does not know, and its bytes changed";
+  const member = derivedFrom.members.find((item) => replacesSnapshot(storedMember(stored, item.name)?.describes, item.describes));
+  return member === undefined ? null : `member ${member.name}'s snapshot holds content this writer does not know, and its bytes changed`;
 }
 
 function datasetRefusal(stored: DataDescription, rebuilt: Rebuilt): string | null {
@@ -215,12 +229,12 @@ export function sameFiles(stored: DataDescription, derivedFrom: DerivedFrom): bo
   return sameSnapshot(stored.describes, derivedFrom.describes) && members.length === derivedFrom.members.length && derivedFrom.members.every(matches);
 }
 
-/** Whether the inputs stay (§5 lines 74 and 79–83): kept on a fresh dataset whose files are unchanged; detached only by
- *  the user, and only when its own files changed, since a dataset whose inputs alone changed is recomputed, not accepted. */
+/** Whether the inputs stay (§5 lines 74 and 79–83): kept on a fresh dataset whose files are unchanged; otherwise detached
+ *  only by the user. A dataset `readVerified` found changed only in its inputs is recomputed, whatever the call proposes. */
 function inputsKept(stored: DataDescription, derivedFrom: DerivedFrom, context: AcceptContext): boolean | { refused: string } {
   if ((stored.inputs ?? []).length === 0) return true;
-  const ownUnchanged = sameFiles(stored, derivedFrom);
-  if (ownUnchanged) return context.fresh ? true : { refused: "only its inputs changed: publish a recomputed result as a new dataset instead" };
+  if (context.inputsChanged && !context.ownChanged) return { refused: "only its inputs changed: publish a recomputed result as a new dataset instead" };
+  if (context.fresh && sameFiles(stored, derivedFrom)) return true;
   return context.detachInputs ? false : { refused: "it is made from inputs and its files or membership changed: detaching them needs detachInputs" };
 }
 
@@ -242,15 +256,41 @@ function assemble(stored: DataDescription, rebuilt: Rebuilt, derivedFrom: Derive
   };
 }
 
-const refusalOf = (stored: DataDescription, rebuilt: Rebuilt): string | null =>
+const refusalOf = (stored: DataDescription, rebuilt: Rebuilt, derivedFrom: DerivedFrom): string | null =>
   requiresRefusal(stored, rebuilt) ??
   partsRefusal(stored, rebuilt.parts ?? []) ??
   membersRefusal(stored, rebuilt.members ?? []) ??
-  datasetRefusal(stored, rebuilt);
+  datasetRefusal(stored, rebuilt) ??
+  snapshotsRefusal(stored, derivedFrom);
+
+/** The description as a reading: no interpretation, no confirmations. */
+function readingOf(description: DataDescription): unknown {
+  const parts = description.parts?.map((part) => ({ ...part, extensions: mergedExtensions(undefined, part.extensions) }));
+  const extensions = description.extensions === undefined ? {} : { extensions: mergedExtensions(undefined, description.extensions) };
+  return { ...withoutKey({ ...description }, "interpretation"), ...(parts === undefined ? {} : { parts }), ...extensions };
+}
+
+/** Settings whose absence is itself what the user can confirm: no exclusions, no missing-value texts. */
+const ABSENCE_IS_A_READING: ReadonlySet<string> = new Set(["exclude", "missingValues"]);
+
+/** A setting the answer names that the accepted reading of its part does not hold, as a problem, or null. */
+function absentSetting(accepted: DataDescription, answer: ConfirmChange): string | null {
+  const missing = answer.parts.flatMap((item) => {
+    const table = tableOf((accepted.parts ?? []).find((part) => sameUuid(part.id, item.part))?.extensions);
+    return (item.settings ?? [])
+      .filter((setting) => !ABSENCE_IS_A_READING.has(setting) && !(isRecord(table) && setting in table))
+      .map((setting) => `part ${item.part} has no ${setting} to confirm`);
+  });
+  return missing[0] ?? null;
+}
 
 /** The accepted reading with the user's answer recorded as confirmed, or why the answer does not fit it. */
-function withAnswer(accepted: DataDescription, answer: ConfirmChange | undefined): AcceptResult {
+function withAnswer(stored: DataDescription, accepted: DataDescription, answer: ConfirmChange | undefined): AcceptResult {
   if (answer === undefined) return { accepted };
+  // §9 line 144: an answer that leaves the reading as it was is recorded by `confirm`, which keeps the interpretation.
+  if (sameValue(readingOf(stored), readingOf(accepted))) return { problem: "the answer does not change the reading: record it with confirm" };
+  const absent = absentSetting(accepted, answer);
+  if (absent !== null) return { problem: `the answer does not fit the rebuilt reading: ${absent}` };
   const result = applyConfirm(accepted, answer, () => accepted.interpretation);
   return "problem" in result ? { problem: `the answer does not fit the rebuilt reading: ${result.problem}` } : { accepted: result.edited };
 }
@@ -264,7 +304,7 @@ export function applyAccept(
   context: AcceptContext,
   newInterpretation: () => string,
 ): AcceptResult {
-  const refusal = refusalOf(stored, rebuilt);
+  const refusal = refusalOf(stored, rebuilt, derivedFrom);
   if (refusal !== null) return { refused: refusal };
   const keepInputs = inputsKept(stored, derivedFrom, context);
   if (typeof keepInputs !== "boolean") return keepInputs;
@@ -273,5 +313,5 @@ export function applyAccept(
   // Until the workbook reader lands, a sheet cannot be shown to exist in the bytes, and §7 has accept refuse one that does not.
   if (readsUncheckedCells(accepted))
     return { refused: `its ${TABLE1_ID} reading names cells that cannot be checked yet (a sheet, or a file other than CSV or TSV)` };
-  return withAnswer(accepted, context.answer);
+  return withAnswer(stored, accepted, context.answer);
 }

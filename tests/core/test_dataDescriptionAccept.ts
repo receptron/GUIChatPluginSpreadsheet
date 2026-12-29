@@ -18,6 +18,7 @@ import {
   InvalidDescriptionError,
 } from "../../src/core/dataDescription/errors.js";
 import { isRandomUuid } from "../../src/core/dataDescription/guards.js";
+import { descriptionKey } from "../../src/core/dataDescription/paths.js";
 import { importData } from "../../src/core/dataDescription/importData.js";
 import { readFiles } from "../../src/core/dataDescription/readFiles.js";
 import { readVerified } from "../../src/core/dataDescription/readVerified.js";
@@ -75,7 +76,7 @@ const withFirstPart = (description: DataDescription, change: (part: DataPart) =>
 
 /** Stores `description` at the sales key; returns the token to accept against. */
 async function storeDescription(files: Files, ref: DataRef, description: unknown): Promise<string> {
-  files.store.set(KEY, JSON.stringify(description));
+  files.store.set(descriptionKey(ref.path), JSON.stringify(description));
   return (await readVerified(files, ref)).token ?? "";
 }
 
@@ -105,11 +106,11 @@ const refusedFor =
   };
 
 /** Asserts that accepting `rebuilt` on the changed sales is refused for `pattern`, writing nothing. */
-async function refusesRebuilt(change: (description: DataDescription) => unknown, pattern: RegExp, options?: AcceptOptions): Promise<void> {
+async function refusesRebuilt(change: (description: DataDescription) => unknown, pattern: RegExp): Promise<void> {
   const { files, ref, description } = await changedSales();
   const token = await storeDescription(files, ref, change(description));
   const rebuilt = rebuiltOf(description);
-  await refusesUnchanged(files, async () => accept(files, ref, token, rebuilt, await derivedOf(files, ref), options), refusedFor(pattern));
+  await refusesUnchanged(files, async () => accept(files, ref, token, rebuilt, await derivedOf(files, ref)), refusedFor(pattern));
 }
 
 /** Asserts that removing the first part, after `change` gave it unknown content, is refused. */
@@ -152,6 +153,10 @@ const KEEPS_CASES: [unknown, unknown, boolean][] = [
   [{ ...BASE_TABLE, x: 1 }, undefined, false],
 ];
 
+/** `description`'s reading rebuilt with no header row: a structural answer's change. */
+const correctedHeader = (description: DataDescription): Rebuilt =>
+  rebuiltOf(withFirstPart(description, (part) => withTable(part, { ...tableOf(part), headerRows: 0 })));
+
 /** Asserts that accepting `rebuiltFor(description)` on the changed sales is refused for `pattern`, writing nothing. */
 async function refusesRebuiltAs(rebuiltFor: (description: DataDescription) => Rebuilt, pattern: RegExp): Promise<void> {
   const { files, token, ref, description } = await changedSales();
@@ -192,6 +197,21 @@ describe("readFiles: the bytes a rebuilt reading is derived from", () => {
     const names = [["../x.csv"], ["sales.csv"], ["x.csv.gcmeta.json"], ["a.csv", "a.csv"], ["/abs.csv"]];
     await Promise.all(names.map((list) => assert.rejects(readFiles(files, ref, list), TypeError, JSON.stringify(list))));
     await assert.rejects(readFiles(files, { id: ref.id, path: "data/sales.csv" }, []), TypeError);
+    const untyped = async (): Promise<unknown> => Reflect.apply(readFiles, undefined, [files, ref, [undefined]]);
+    files.store.set("data/undefined", "x");
+    await assert.rejects(untyped(), TypeError);
+  });
+
+  it("gives each member its own bytes and snapshot", async () => {
+    const { files, ref } = await imported();
+    files.store.set(RATES, "rate\n1\n");
+    files.store.set("data/notes.csv", "n\n22\n");
+    const read = await readFiles(files, ref, ["rates.csv", "notes.csv"]);
+    const decoded = [...read.members].map(([name, file]) => [name, file.path, new TextDecoder().decode(file.bytes), file.snapshot.bytes]);
+    assert.deepEqual(decoded, [
+      ["rates.csv", "artifacts/data/rates.csv", "rate\n1\n", "rate\n1\n".length],
+      ["notes.csv", "artifacts/data/notes.csv", "n\n22\n", "n\n22\n".length],
+    ]);
   });
 });
 
@@ -245,8 +265,7 @@ describe("accept: a rebuilt reading replaces the stored one", () => {
   it("keeps inputs on a fresh derived dataset whose files are unchanged, as for a header-row correction", async () => {
     const { files, report } = await salesAndReport();
     const description = await stored(files, report.ref);
-    const rebuilt = rebuiltOf(withFirstPart(description, (part) => ({ ...part, extensions: { "table@1": { ...tableOf(part), headerRows: 0 } } })));
-    await accept(files, report.ref, report.token, rebuilt, await derivedOf(files, report.ref), HEADER_ANSWER);
+    await accept(files, report.ref, report.token, correctedHeader(description), await derivedOf(files, report.ref), HEADER_ANSWER);
     const after = await readVerified(files, report.ref);
     assert.deepEqual([after.result.state, after.description?.inputs], ["fresh", description.inputs]);
     assert.ok(after.description !== null);
@@ -388,15 +407,10 @@ describe("accept: refusals write nothing", () => {
     await refusesUnchanged(files, () => accept(files, ref, token, rebuilt, withGone), FilesUnavailableError);
   });
 
-  it("refuses an answer on data that is not fresh, or derived from other files than the description lists", async () => {
+  it("refuses an answer on data that is not fresh", async () => {
     const { files, token, ref, description } = await changedSales();
     const derivedFrom = await derivedOf(files, ref);
-    await refusesUnchanged(files, () => accept(files, ref, token, rebuiltOf(description), derivedFrom, HEADER_ANSWER), DataChangedError);
-    const fresh = await imported();
-    files.store.set(RATES, "x");
-    const rebuilt = { ...rebuiltOf(description), members: [{ name: "rates.csv", role: "r" }] };
-    const run = async (): Promise<unknown> => accept(fresh.files, fresh.ref, fresh.token, rebuilt, await derivedOf(files, ref, ["rates.csv"]), HEADER_ANSWER);
-    await refusesUnchanged(fresh.files, run, TypeError);
+    await refusesUnchanged(files, () => accept(files, ref, token, correctedHeader(description), derivedFrom, HEADER_ANSWER), DataChangedError);
   });
 
   it("refuses an unknown required extension, stored or rebuilt, at the dataset or a part", async () => {
@@ -542,16 +556,23 @@ describe("accept: recovery follows §5 and the files the user was shown", () => 
 });
 
 describe("accept: an answer, and what a kept object keeps", () => {
-  it("refuses an answer that sets values, names a column the rebuilt reading lacks, or brings in another file", async () => {
+  it("refuses an answer that sets values, names a column or setting the rebuilt reading lacks, or brings in another file", async () => {
     const { files, token, ref } = await imported();
     const description = await stored(files, ref);
     const derivedFrom = await derivedOf(files, ref);
     const setting: AcceptOptions = { answer: { parts: [{ part: PART_ID, fields: [{ column: "B", set: { unit: "USD" } }] }] } };
     await refusesUnchanged(files, () => accept(files, ref, token, rebuiltOf(description), derivedFrom, setting), /only names what was answered/);
-    const missing: AcceptOptions = { answer: { parts: [{ part: PART_ID, fields: [{ column: "Z", confirm: ["unit"] }] }] } };
-    await refusesUnchanged(files, () => accept(files, ref, token, rebuiltOf(description), derivedFrom, missing), /does not fit the rebuilt reading/);
+    const answers: [AcceptOptions, RegExp][] = [
+      [{ answer: { parts: [{ part: PART_ID, fields: [{ column: "Z", confirm: ["unit"] }] }] } }, /does not fit the rebuilt reading/],
+      [{ answer: { parts: [{ part: PART_ID, settings: ["sheet"] }] } }, /has no sheet to confirm/],
+    ];
+    await Promise.all(
+      answers.map(([options, pattern]) =>
+        refusesUnchanged(files, () => accept(files, ref, token, correctedHeader(description), derivedFrom, options), pattern),
+      ),
+    );
     files.store.set(RATES, "rate\n1\n");
-    const rebuilt = { ...rebuiltOf(description), members: [{ name: "rates.csv", role: "rates" }] };
+    const rebuilt = { ...correctedHeader(description), members: [{ name: "rates.csv", role: "rates" }] };
     await refusesUnchanged(files, async () => accept(files, ref, token, rebuilt, await derivedOf(files, ref, ["rates.csv"]), HEADER_ANSWER), /already lists/);
   });
 
@@ -585,7 +606,7 @@ describe("accept: an answer, and what a kept object keeps", () => {
     const { files, ref } = await imported();
     const description = await stored(files, ref);
     const token = await storeDescription(files, ref, { ...description, describes: { ...description.describes, future: 1 } });
-    await accept(files, ref, token, rebuiltOf(description), await derivedOf(files, ref), HEADER_ANSWER);
+    await accept(files, ref, token, rebuiltOf(description), await derivedOf(files, ref));
     assert.deepEqual((await stored(files, ref)).describes, { ...description.describes, future: 1 });
   });
 
@@ -634,5 +655,95 @@ describe("sameValue and keepsUnknownTable: comparing what must be kept", () => {
     assert.equal(sameValue({ a: -0 }, { a: 0 }), false);
     assert.equal(sameValue([1], { 0: 1 }), false);
     assert.equal(sameValue({ a: 1 }, { a: 1, b: undefined }), false);
+  });
+});
+
+describe("accept: round 2 — recovery decided on what readVerified saw, and nothing unknown in a snapshot lost", () => {
+  it("refuses a dataset whose inputs alone changed even when the call adds a member and detaches", async () => {
+    const { files, report } = await salesAndReport();
+    files.store.set(PRIMARY, NEW_CSV);
+    files.store.set("data/notes.csv", "n\n1\n");
+    const rebuilt = { ...rebuiltOf(await stored(files, report.ref)), members: [{ name: "notes.csv", role: "notes" }] };
+    const run = async (): Promise<unknown> =>
+      accept(files, report.ref, report.token, rebuilt, await derivedOf(files, report.ref, ["notes.csv"]), { detachInputs: true });
+    await refusesUnchanged(files, run, refusedFor(/recomputed result/));
+  });
+
+  it("detaches a derived dataset when a member of its own changed, and it is fresh", async () => {
+    const { files, report } = await salesAndReport();
+    files.store.set("data/notes.csv", "n\n1\n");
+    const notes = (await derivedOf(files, report.ref, ["notes.csv"])).members;
+    const token = await storeDescription(files, report.ref, {
+      ...(await stored(files, report.ref)),
+      members: notes.map(({ name, describes }) => ({ name, role: "notes", describes })),
+    });
+    files.store.set("data/notes.csv", "n\n2\n");
+    const rebuilt = { ...rebuiltOf(await stored(files, report.ref)), members: [{ name: "notes.csv", role: "notes" }] };
+    await accept(files, report.ref, token, rebuilt, await derivedOf(files, report.ref, ["notes.csv"]), { detachInputs: true });
+    const after = await readVerified(files, report.ref);
+    assert.deepEqual([after.result.state, after.description?.inputs], ["fresh", undefined]);
+  });
+
+  it("stops when the primary is gone, rather than report it unreadable", async () => {
+    const { files, token, ref, description } = await changedSales();
+    const derivedFrom = await derivedOf(files, ref);
+    files.store.delete(PRIMARY);
+    await refusesUnchanged(files, () => accept(files, ref, token, rebuiltOf(description), derivedFrom), DataChangedError);
+  });
+
+  it("refuses dropping a member that was present when shown and has changed since", async () => {
+    const { files, ref, description } = await changedSales();
+    const { token, rates } = await withRates(files, ref, description);
+    const shown = await derivedOf(files, ref, [], [{ name: "rates.csv", describes: rates.describes }]);
+    files.store.set(RATES, "rate\n2\n");
+    await refusesUnchanged(files, () => accept(files, ref, token, rebuiltOf(description), shown), FilesChangedError);
+  });
+
+  it("refuses replacing a snapshot that holds unknown content with one for other bytes, or removing a member whose snapshot does", async () => {
+    const { files, ref, description } = await changedSales();
+    const primary = await storeDescription(files, ref, { ...description, describes: { ...description.describes, future: 1 } });
+    await refusesUnchanged(
+      files,
+      async () => accept(files, ref, primary, rebuiltOf(description), await derivedOf(files, ref)),
+      refusedFor(/primary's snapshot/),
+    );
+    const { token, rates } = await withRates(files, ref, description);
+    const member = await storeDescription(files, ref, {
+      ...(await stored(files, ref)),
+      members: [{ name: "rates.csv", role: "rates", describes: { ...rates.describes, future: 1 } }],
+    });
+    assert.ok(token !== member);
+    const dropping = async (): Promise<unknown> =>
+      accept(files, ref, member, rebuiltOf(description), await derivedOf(files, ref, [], [{ name: "rates.csv", describes: rates.describes }]));
+    await refusesUnchanged(files, dropping, refusedFor(/member rates.csv/));
+  });
+
+  it("keeps an unchanged member snapshot with what else it holds", async () => {
+    const { files, ref, description } = await changedSales();
+    const { rates } = await withRates(files, ref, description);
+    const token = await storeDescription(files, ref, {
+      ...(await stored(files, ref)),
+      members: [{ name: "rates.csv", role: "rates", describes: { ...rates.describes, future: 1 } }],
+    });
+    await accept(files, ref, token, { ...rebuiltOf(description), members: [{ name: "rates.csv", role: "rates" }] }, await derivedOf(files, ref, ["rates.csv"]));
+    assert.deepEqual((await stored(files, ref)).members?.[0]?.describes, { ...rates.describes, future: 1 });
+  });
+
+  it("refuses a rebuilt dataset-wide extension replacing one it does not know", async () => {
+    const { files, ref, description } = await changedSales();
+    const token = await storeDescription(files, ref, { ...description, extensions: { "@a/x:k@1": { n: 1 } } });
+    const rebuilt = { ...rebuiltOf(description), extensions: { "@a/x:k@1": { n: 2 } } };
+    await refusesUnchanged(files, async () => accept(files, ref, token, rebuilt, await derivedOf(files, ref)), refusedFor(/dataset-wide extension/));
+  });
+
+  it("refuses an answer that leaves the reading as it was, and records both settings and field properties answered", async () => {
+    const { files, token, ref } = await imported();
+    const description = await stored(files, ref);
+    const derivedFrom = await derivedOf(files, ref);
+    await refusesUnchanged(files, () => accept(files, ref, token, rebuiltOf(description), derivedFrom, HEADER_ANSWER), /record it with confirm/);
+    const answer = { parts: [{ part: PART_ID, settings: ["headerRows" as const], fields: [{ column: "B", confirm: ["role" as const] }] }] };
+    await accept(files, ref, token, correctedHeader(description), derivedFrom, { answer });
+    const table = tableOf(firstPart(await stored(files, ref)));
+    assert.deepEqual([table["confirmed"], Array.isArray(table["fields"]) && table["fields"][1]?.confirmed], [["headerRows"], ["role"]]);
   });
 });

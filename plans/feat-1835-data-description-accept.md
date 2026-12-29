@@ -11,7 +11,7 @@
   2. Validates their shape.
   3. Requires `writeIf`.
   4. Reads with `readVerified`.
-  5. Requires a usable description, then the same token. With `answer: true` it also requires `fresh`.
+  5. Requires a usable description, then the same token. With an `answer` it also requires `fresh`.
   6. Rereads the files the rebuilt reading lists, with `readFiles`, and requires them to equal `derivedFrom`.
   7. Applies the pure rule.
   8. Makes one conditional write.
@@ -28,7 +28,7 @@
 - **Split into 2c-1 and 2c-2.** This step is conservative wherever the spec leaves the caller a choice, and 2c-2 relaxes it:
   - **Confirmations: `accept` clears every stored `confirmed` list it writes, then adds only what `answer` names.** That holds on the parts and on the dataset-wide table. Invariant 3 asks that only properties re-derived unchanged from the same cells stay confirmed, and clearing all of them satisfies "only". Keeping the ones that qualify is 2c-2.
   - **Losing unknown content is refused, with no `dropUnknown` yet.**
-- **A structural answer is recorded by `accept` itself (§9 line 144).** `answer` names the settings and field properties the user answered, in the shape of a `confirm` answer without `set`. The new values are in `rebuilt`. `accept` adds those names to `confirmed` on the accepted reading in the same write, and refuses an answer that does not fit it. The dataset must be `fresh` against the description the question was asked with, and `derivedFrom` must be the files it already lists (§5 line 72). Recovery calls on stale data give no `answer`.
+- **A structural answer is recorded by `accept` itself (§9 line 144).** `answer` names the settings and field properties the user answered, in the shape of a `confirm` answer without `set`. The new values are in `rebuilt`. `accept` adds those names to `confirmed` on the accepted reading in the same write, and refuses an answer that does not fit it: a column it lacks, or a setting it does not hold (absent exclusions and missing-value texts can be confirmed). An answer that leaves the reading as it was is refused, since §9 sends it through `confirm`, which keeps the interpretation. The dataset must be `fresh` against the description the question was asked with, and `derivedFrom` must be the files it already lists (§5 line 72). Recovery calls on stale data give no `answer`.
 - **Recovery follows §5 lines 79–83.**
   - `accept` stops with `DataChangedError` when the primary is gone, or anything is in `unverifiedLocal` or `unverifiedInputs`, whatever the call says.
   - A derived dataset whose own files are unchanged but whose inputs changed is refused even with `detachInputs`. It is recomputed and published, not accepted.
@@ -36,7 +36,7 @@
 - **Checks in order: the call's shape, then a usable description, the token, the recovery stop, and the files.** An invalid description gives `InvalidDescriptionError`. A description too large to verify gives `DataChangedError`. A token mismatch gives `DescriptionConflictError`. Files that differ from `derivedFrom` give `FilesChangedError`, and files that cannot be read give `FilesUnavailableError`. Files over `VERIFY_MAX_BYTES` cannot be accepted (§5 line 71).
 - **What `accept` writes.** It copies the stored description and replaces only what it owns:
   - `format`.
-  - The snapshots from `derivedFrom`. A stored snapshot that still describes the same bytes is kept as it is, with whatever else it holds.
+  - The snapshots from `derivedFrom`. A stored snapshot that still describes the same bytes is kept as it is, with whatever else it holds. One holding more than the hash and size is not replaced for other bytes, nor removed with its member: that is refused until `dropUnknown`.
   - `members`, from the rebuilt list. A member keeps the stored member's other properties when the names match.
   - `parts`, from the rebuilt list. A kept part (same id) keeps the stored part's other properties, extensions other than `table@1`, and annotations. Its `requires` and its reading come from the rebuilt part alone.
   - The dataset-wide `extensions`: the same merge.
@@ -50,7 +50,7 @@
   - A rebuilt value differs from the stored one for an unknown property of a kept part or member, an extension other than `table@1`, or an annotation. Values are compared as JSON structure regardless of key order, with numbers compared by `Object.is`, so `-0` differs from `0`.
   - On a kept part, or the dataset-wide table, an unknown property of the stored table or its CSV dialect is missing from the rebuilt one, or has another value.
   - Each stored field or exclusion with unknown properties needs a rebuilt one of its own that holds them all, so one rebuilt field cannot keep two stored fields' content. Items with the most to keep are paired first. A pairing this does not find is refused, never guessed. Which field gets the content is the caller's call.
-- **`inputs` (§5 line 74).** They are kept when the dataset is `fresh` and `derivedFrom` names the same files with the same snapshots, dropping none. When its own files or membership changed, `accept` is refused unless `detachInputs: true` is given, which removes them.
+- **`inputs` (§5 line 74).** They are kept when the dataset is `fresh` and `derivedFrom` names the same files with the same snapshots, dropping none. Otherwise `accept` is refused unless `detachInputs: true` is given, which removes them. Whether only the inputs changed is decided on what `readVerified` saw, not on the membership the call proposes, so adding a member cannot turn a recompute into a detach. A detach is not bound to the inputs' bytes: it writes nothing derived from them, and the branch of the recovery table depends only on its own files, which are bound.
 - **Refused before writing:**
   - an unknown extension in `requires`, stored or rebuilt, at the dataset or a part (§7);
   - a result whose `table@1` reading names cells not yet checked (`readsUncheckedCells`: any non-CSV reading, or one naming a sheet), until the workbook reader lands, since §7 has `accept` refuse a sheet the bytes lack;

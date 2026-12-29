@@ -23,8 +23,8 @@ export interface FilesRead {
 
 /** Why a member name cannot be read as one, or null. */
 function memberNameProblem(ref: DataRef, names: string[]): string | null {
-  const bad = names.find((name) => !isCanonicalRelPath(name) || isReservedName(name) || memberKey(ref.path, name) === artifactKey(ref.path));
-  if (bad !== undefined) return `${JSON.stringify(bad)} is not a member name`;
+  const bad = names.findIndex((name) => !isCanonicalRelPath(name) || isReservedName(name) || memberKey(ref.path, name) === artifactKey(ref.path));
+  if (bad >= 0) return `${JSON.stringify(names[bad]) ?? String(names[bad])} is not a member name`;
   const twice = names.find((name, index) => names.indexOf(name) !== index);
   return twice === undefined ? null : `${twice} is named twice`;
 }
