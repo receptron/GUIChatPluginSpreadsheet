@@ -95,6 +95,12 @@ describe("keptProblem: what the two readings can disprove", () => {
     assert.match(keptProblem([partWith(unlisted)], [partWith(unlisted)], keepOf({ settings: ["headerRows"] })) ?? "", /headerRows was not confirmed/);
   });
 
+  it("compares settings by structure, so reordered keys are unchanged", () => {
+    const stored = { ...BASE, csv: { delimiter: ",", decimal: "." } };
+    const rebuilt = { ...BASE, csv: { decimal: ".", delimiter: "," } };
+    assert.equal(keptProblem([partWith(stored)], [partWith(rebuilt)], keepOf({ settings: ["csv"] })), null);
+  });
+
   it("refuses a claim naming a part or a column twice, so no claim is silently lost", () => {
     const twiceParts = {
       parts: [
@@ -331,6 +337,22 @@ describe("accept with keepConfirmed: through the files", () => {
     const corrected = readingOf({ ...BASE, headerRows: 0 });
     await accept(files, ref, token, corrected, derived, { keepConfirmed: keepOf({ settings: ["csv"] }), answer: keepOf({ settings: ["headerRows"] }) });
     assert.deepEqual(await storedNames(files, ref), ["part csv", "part headerRows"]);
+  });
+
+  it("writes every property of a field claim, and still gives a new interpretation", async () => {
+    const { files, token, ref, derived } = await confirmedSales(false);
+    const before = (await stored(files, ref)).interpretation;
+    await accept(files, ref, token, readingOf({ ...BASE, headerRows: 0 }), derived, {
+      keepConfirmed: keepOf({ fields: [{ column: "B", confirm: ["role", "unit", "type"] }] }),
+    });
+    assert.deepEqual(await storedNames(files, ref), ["B role", "B type", "B unit"]);
+    assert.notEqual((await stored(files, ref)).interpretation, before);
+  });
+
+  it("refuses a failed claim even beside a valid answer, writing nothing", async () => {
+    const { files, token, ref, derived } = await confirmedSales(false);
+    const options = { keepConfirmed: keepOf({ settings: ["headerRows"] }), answer: keepOf({ settings: ["headerRows"] }) };
+    await refusesUnchanged(files, () => accept(files, ref, token, readingOf({ ...BASE, headerRows: 0 }), derived, options), /headerRows changed/);
   });
 
   it("still refuses a structural answer on stale data when confirmations are kept", async () => {
