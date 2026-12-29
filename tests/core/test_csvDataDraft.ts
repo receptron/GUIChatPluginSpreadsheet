@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { csvDataDraft } from "../../src/core/csvDataDraft.js";
+import { csvDataDraft, DRAFT_MAX_COLUMNS } from "../../src/core/csvDataDraft.js";
 import { descriptionProblem } from "../../src/core/dataDescription/guards.js";
 import type { ImportDraft } from "../../src/core/dataDescription/importData.js";
 import { DESCRIPTION_SCHEMA } from "../../src/core/dataDescription/types.js";
@@ -28,14 +28,9 @@ const asDescription = (draft: ImportDraft): unknown => ({
 
 const SHA256_HEX = 64;
 const LONG_RECORDS = 200_000;
-const RAGGED_WIDTH = 100_000;
+const RAGGED_ROWS = 100_000;
 /** Far above one pass over the fields, far below a pass per column over every record (billions of visits). */
 const RAGGED_MS = 3000;
-const LETTERS = 26;
-
-/** The column name of the `count`-th column, from 1: A, …, Z, AA, … */
-const columnName = (count: number): string =>
-  count <= 0 ? "" : columnName(Math.floor((count - 1) / LETTERS)) + String.fromCharCode("A".charCodeAt(0) + ((count - 1) % LETTERS));
 /** "月,売上\n1,2\n" in Shift_JIS: not UTF-8, so the reader falls back to Shift_JIS as the CSV import does. */
 const SHIFT_JIS_CSV = Uint8Array.from([0x8c, 0x8e, 0x2c, 0x94, 0x84, 0x8f, 0xe3, 0x0a, 0x31, 0x2c, 0x32, 0x0a]);
 const UTF16_BOM = [0xff, 0xfe];
@@ -117,13 +112,36 @@ describe("csvDataDraft", () => {
     ]);
   });
 
-  it("ignores one leading byte-order mark, as §7 does, and reads a second as text", () => {
+  it("ignores one leading byte-order mark, as §7 does, and reads a second as text, in the split and the detection", () => {
     const table = tableOf(draftOf("\uFEFF\uFEFF\na,b\n1,2\n"));
     assert.deepEqual([table["range"], table["headerRows"]], ["A1:B3", 0]);
+    const quoted = tableOf(draftOf('\uFEFF\uFEFF"a;b;c"\nx;y;z\n'));
+    assert.deepEqual([quoted["csv"], quoted["range"]], [{ delimiter: ";" }, "A1:C2"]);
+    assert.deepEqual(tableOf(draftOf("\uFEFF\n\na;b\n1;2\n"))["csv"], { delimiter: ";" });
+  });
+
+  it("splits a .tsv at tabs, as the CSV import does, whatever its commas", () => {
+    const table = tableOf(draftOf("Last, First\tAmount\nDoe\t42\n", "x.tsv"));
+    assert.deepEqual([table["csv"], table["range"], table["headerRows"]], [{ delimiter: "\t" }, "A1:B2", 1]);
+  });
+
+  it("refuses a file wider than a sheet, before describing its columns", () => {
+    assert.throws(() => draftOf(",".repeat(DRAFT_MAX_COLUMNS)), /16384/);
+    assert.equal(tableOf(draftOf(",".repeat(DRAFT_MAX_COLUMNS - 1)))["range"], "A1:XFD1");
   });
 
   it("takes only real calendar dates as dates", () => {
-    const types = ["2024-02-29", "2025-99-99", "2024-13-01", "2024-01-32", "2024-00-10"].map((date) => {
+    const types = [
+      "2024-02-29",
+      "2025-99-99",
+      "2024-13-01",
+      "2024-01-32",
+      "2024-00-10",
+      "2025-02-29",
+      "2024-04-31",
+      "2024-01-01 99:99",
+      "2024-01-01 23:60",
+    ].map((date) => {
       const fields = tableOf(draftOf(`d\n${date}\n`))["fields"];
       return Array.isArray(fields) ? fields[0] : null;
     });
@@ -133,14 +151,19 @@ describe("csvDataDraft", () => {
       { column: "A", role: "label", type: "text" },
       { column: "A", role: "label", type: "text" },
       { column: "A", role: "label", type: "text" },
+      { column: "A", role: "label", type: "text" },
+      { column: "A", role: "label", type: "text" },
+      { column: "A", role: "label", type: "text" },
+      { column: "A", role: "label", type: "text" },
     ]);
+    assert.deepEqual(tableOf(draftOf("d\n2000-02-29 23:59:59\n"))["fields"], [{ column: "A", header: "d", role: "time", type: "date" }]);
   });
 
   it("reads a long file without overflowing, and a ragged one in time with what it holds", () => {
     assert.equal(tableOf(draftOf("1\n".repeat(LONG_RECORDS)))["range"], `A1:A${LONG_RECORDS}`);
-    const ragged = `${",".repeat(RAGGED_WIDTH)}\n${"1\n".repeat(RAGGED_WIDTH)}`;
+    const ragged = `${",".repeat(DRAFT_MAX_COLUMNS - 1)}\n${"1\n".repeat(RAGGED_ROWS)}`;
     const started = performance.now();
-    assert.equal(tableOf(draftOf(ragged))["range"], `A1:${columnName(RAGGED_WIDTH + 1)}${RAGGED_WIDTH + 1}`);
+    assert.equal(tableOf(draftOf(ragged))["range"], `A1:XFD${RAGGED_ROWS + 1}`);
     assert.ok(performance.now() - started < RAGGED_MS, "a pass per column over every record would take far longer");
   });
 

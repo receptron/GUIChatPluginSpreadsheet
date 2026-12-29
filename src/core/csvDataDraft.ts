@@ -14,19 +14,30 @@ const TSV_FORMAT = "text/tab-separated-values";
 const DEFAULT_ENCODING = "utf-8";
 const BOM = "\uFEFF";
 const LEADING_EMPTY_LINES = /^(?:\r?\n)+/;
-const DATE_TEXT = /^\d{4}[-/](\d{1,2})[-/](\d{1,2})(?:[ T]\d{1,2}:\d{2}(?::\d{2})?)?$/;
-const MONTHS = 12;
-const LONGEST_MONTH_DAYS = 31;
+const DATE_TEXT = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/;
+const HOURS = 24;
+const MINUTES = 60;
+const TSV_NAME = /\.tsv$/i;
+/** The most columns a first reading describes: a spreadsheet's widest sheet (XFD). */
+export const DRAFT_MAX_COLUMNS = 16_384;
 
 type FieldType = "number" | "text" | "date" | "boolean";
 
 const ROLE_OF: Readonly<Record<FieldType, string>> = { number: "value", date: "time", text: "label", boolean: "label" };
 
-/** Whether a text names a calendar date (and maybe a time): year, a month 1-12, a day 1-31. */
+/** Whether year, month and day name a day of the calendar: February 29 only in a leap year, no April 31. */
+function isCalendarDay(year: number, month: number, day: number): boolean {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+/** Whether a text names a calendar date, and maybe a time of day within it. */
 function isDateText(text: string): boolean {
-  const [, month, day] = DATE_TEXT.exec(text) ?? [];
-  const inRange = (part: string | undefined, most: number): boolean => part !== undefined && Number(part) >= 1 && Number(part) <= most;
-  return inRange(month, MONTHS) && inRange(day, LONGEST_MONTH_DAYS);
+  const match = DATE_TEXT.exec(text);
+  if (match === null) return false;
+  const [year, month, day, hour, minute, second] = match.slice(1).map((part) => (part === undefined ? 0 : Number(part)));
+  const timeFits = (hour ?? 0) < HOURS && (minute ?? 0) < MINUTES && (second ?? 0) < MINUTES;
+  return timeFits && isCalendarDay(year ?? 0, month ?? 0, day ?? 0);
 }
 
 /** What one field's text reads as. */
@@ -74,23 +85,30 @@ const csvSettings = (delimiter: CsvDelimiter, encoding: string): Record<string, 
   ...(encoding === DEFAULT_ENCODING ? {} : { encoding }),
 });
 
+/** The delimiter of a text's first record, as the CSV import detects it. Empty lines before that record are not records
+ *  (§7) and would split into one field each way, so they are dropped, after the one leading byte-order mark, which the
+ *  detection itself ignores. */
+function detectedDelimiter(text: string): CsvDelimiter {
+  const mark = text.startsWith(BOM) ? BOM : "";
+  const first = mark + text.slice(mark.length).replace(LEADING_EMPTY_LINES, "");
+  return detectTakenDelimiter(first, { skipRows: 0, header: null });
+}
+
 /** A draft reading of `bytes` as one table: the whole file from A1, or null when it holds no record. `name` is the file
  *  name, used as the title and to tell a .tsv. Records are counted as §7 reads them: empty lines are not records. */
 export function csvDataDraft(bytes: Uint8Array, name: string, partId: string): ImportDraft | null {
   const decoded = decodeCsvBytes(bytes, null);
-  // The parser drops the one leading byte-order mark §7 ignores. The delimiter is detected on the first record: empty
-  // lines before it are not records (§7), and would split into one field each way.
-  const unmarked = decoded.text.startsWith(BOM) ? decoded.text.slice(BOM.length) : decoded.text;
-  const delimiter = detectTakenDelimiter(unmarked.replace(LEADING_EMPTY_LINES, ""), { skipRows: 0, header: null });
+  const delimiter = TSV_NAME.test(name) ? "\t" : detectedDelimiter(decoded.text);
   const records = parseCommentedCsv(decoded.text, delimiter, null).rows.filter((record) => record.length > 0);
   const width = records.reduce((widest, record) => Math.max(widest, record.length), 0);
   if (width === 0) return null;
+  if (width > DRAFT_MAX_COLUMNS) throw new RangeError(`${name} has ${width} columns; a first reading describes at most ${DRAFT_MAX_COLUMNS}`);
   const headerRows = hasHeader(records, width) ? 1 : 0;
   const types = columnTypes(records.slice(headerRows), width);
   const fields = types.map((type, at) => fieldAt(headerRows === 1 ? records[0]?.[at] : undefined, type, at));
   const table = { range: `A1:${indexToColumn(width - 1)}${records.length}`, headerRows, csv: csvSettings(delimiter, decoded.encoding), fields };
   return {
-    format: name.toLowerCase().endsWith(".tsv") ? TSV_FORMAT : CSV_FORMAT,
+    format: TSV_NAME.test(name) ? TSV_FORMAT : CSV_FORMAT,
     title: name,
     parts: [{ id: partId, kind: "table", extensions: { "table@1": table } }],
   };

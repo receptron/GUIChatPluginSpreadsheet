@@ -9,7 +9,11 @@ import { hostContext, listingFolders, memoryFiles } from "./memoryFiles.js";
 const UPLOAD = "uploads/sales.csv";
 const SALES = "month,revenue\nJan,100\nFeb,200\n";
 const REF_LINE = /^Dataset ref (\{.*\})$/m;
-const LONG_NAME = 190;
+const LONG_NAME = 250;
+const MAX_NAME = 255;
+const LONG_PATH = 1500;
+/** The view's budget plus the longest ref a reply may name. */
+const REPLY_BOUND = 4000 + 1200;
 
 const call = (files: Parameters<typeof hostContext>[0], data: unknown, extra: Record<string, unknown> = {}) =>
   pluginCore.execute(hostContext(files), { title: "Data", data, ...extra });
@@ -60,12 +64,28 @@ describe("the data argument", () => {
     assert.deepEqual([...files.store.keys()], before);
   });
 
-  it("names the full path of a dataset whose name the description cuts", async () => {
+  it("imports a CSV beside a user file that only shares the description's name, and refuses one beside an unusable description", async () => {
+    const files = writableFiles({ "u.csv": SALES, "u.csv.gcmeta.json": '{"owner":"me"}', "v.csv": SALES, "v.csv.gcmeta.json": "{" });
+    assert.equal(refIn((await call(files, { import: "artifacts/u.csv" })).message).path, "artifacts/data/u.csv");
+    await assert.rejects(call(files, { import: "artifacts/v.csv" }), /has a description that cannot be used/);
+  });
+
+  it("refuses names and paths so long that a reply naming them in full would be unbounded", async () => {
+    const files = writableFiles({ [`${"a".repeat(MAX_NAME + 1)}.csv`]: SALES });
+    await assert.rejects(call(files, { import: `artifacts/${"a".repeat(MAX_NAME + 1)}.csv` }), /name is longer than 255/);
+    const id = "4f1d2c3b-5a69-4788-9a0b-1c2d3e4f5a6b";
+    await assert.rejects(call(files, { show: { id, path: `artifacts/${"nested/".repeat(LONG_PATH)}x.csv` } }), /longer than 1024/);
+    assert.deepEqual([...files.store.keys()], [`${"a".repeat(MAX_NAME + 1)}.csv`]);
+  });
+
+  it("names the full path of a dataset whose name the description cuts, within a bounded reply", async () => {
     const long = `${"a".repeat(LONG_NAME)}.csv`;
     const files = writableFiles({ [`uploads/${long}`]: SALES });
     const ref = refIn((await call(files, { import: `artifacts/uploads/${long}` })).message);
     assert.equal(ref.path, `artifacts/data/${long}`);
-    assert.match((await call(files, { show: ref })).message ?? "", /fresh/);
+    const shown = (await call(files, { show: ref })).message ?? "";
+    assert.match(shown, /fresh/);
+    assert.ok(shown.length < REPLY_BOUND, `${shown.length}`);
   });
 
   it("imports the same file again under a free name, leaving the first", async () => {
