@@ -2414,3 +2414,57 @@ describeCases("accept: an exclusion's unknown content is kept when the rebuilt r
     },
   ],
 ]);
+
+describeCases("accept: what dropUnknown does not drop", [
+  [
+    "keeps, with dropUnknown, a kept input's unknown content while another part's is dropped",
+    async () => {
+      const { files, report } = await salesAndReport();
+      const description = await stored(files, report.ref);
+      const inputs = (description.inputs ?? []).map((input) => ({ ...input, future: 1 }));
+      const token = await storeDescription(
+        files,
+        report.ref,
+        withSecondPart({ ...description, inputs }, (part) => ({ ...part, annotations: { "@a/x:n@1": "x" } })),
+      );
+      await accept(files, report.ref, token, rebuiltOf(description), await derivedOf(files, report.ref), DROP);
+      assert.deepEqual((await stored(files, report.ref)).inputs, inputs);
+    },
+  ],
+  [
+    "treats a null unknown value as content: losing it needs dropUnknown, and replacing it is refused",
+    async () => {
+      const lost = await acceptItems({ fields: [field("A", { future: null }), field("B")] }, { fields: [field("A"), field("B")] }, {});
+      await refusesUnchanged(lost.files, lost.run, refusedFor(/needs dropUnknown/));
+      const replaced = await acceptItems({ fields: [field("A", { future: null }), field("B")] }, { fields: [field("A", { future: 1 }), field("B")] }, DROP);
+      await refusesUnchanged(replaced.files, replaced.run, refusedFor(/replaced/));
+    },
+  ],
+  [
+    "refuses removing a kept part's whole table holding unknown content unless dropUnknown is given",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const token = await storeDescription(
+        files,
+        ref,
+        withFirstPart(description, (part) => withTable(part, { ...tableOf(part), future: 1 })),
+      );
+      const tableless = { ...rebuiltOf(description), parts: (rebuiltOf(description).parts ?? []).map((part) => ({ ...part, extensions: {} })) };
+      const derivedFrom = await derivedOf(files, ref);
+      await refusesUnchanged(files, () => accept(files, ref, token, tableless, derivedFrom), refusedFor(/needs dropUnknown/));
+      await accept(files, ref, token, tableless, derivedFrom, DROP);
+      assert.deepEqual(firstPart(await stored(files, ref)).extensions ?? {}, {});
+    },
+  ],
+  [
+    "refuses a rebuilt reading listing a part twice, in any letter case, before comparing it",
+    async () => {
+      const { files, token, ref, description } = await changedSales();
+      const rebuilt = rebuiltOf(description);
+      const [part] = rebuilt.parts ?? [];
+      assert.ok(part !== undefined);
+      const twice = { ...rebuilt, parts: [part, { ...part, id: part.id.toUpperCase() }] };
+      await refusesUnchanged(files, async () => accept(files, ref, token, twice, await derivedOf(files, ref), DROP), /lists a part twice/);
+    },
+  ],
+]);

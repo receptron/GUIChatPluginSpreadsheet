@@ -234,8 +234,11 @@ function mergedMembers(stored: DataDescription, rebuilt: RebuiltMember[], derive
 
 const sortedNames = (items: { name: string }[]): string[] => items.map((item) => item.name).sort();
 
-/** Why `derivedFrom` does not give exactly one snapshot per rebuilt member, with discarded members kept apart, or null. */
+/** Why `derivedFrom` does not give exactly one snapshot per rebuilt member, with discarded members kept apart, or null;
+ *  also refuses a rebuilt reading listing a part twice, before any part is compared with the stored one. */
 export function derivedProblem(rebuilt: Rebuilt, derivedFrom: DerivedFrom): string | null {
+  const partIds = (rebuilt.parts ?? []).map((part) => part.id.toLowerCase());
+  if (new Set(partIds).size !== partIds.length) return "the rebuilt reading lists a part twice";
   const listed = sortedNames(rebuilt.members ?? []);
   if (new Set(listed).size !== listed.length) return "the rebuilt reading lists a member twice";
   const snapshots = [derivedFrom.describes, ...derivedFrom.members.map((item) => item.describes), ...derivedFrom.discarded.map((item) => item.describes)];
