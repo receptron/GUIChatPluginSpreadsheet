@@ -207,6 +207,13 @@ describe("keptProblem: what the two readings can disprove", () => {
     });
   });
 
+  it("keeps a confirmed column whose letters differ only in case, and refuses one never confirmed", () => {
+    const lower = withFields(field("b", { unit: "JPY", confirmed: ["column"] }));
+    const claim = keepOf({ fields: [{ column: "B", confirm: ["column"] }] });
+    assert.equal(keptProblem([partWith(lower)], [partWith(withFields(field("B", { unit: "JPY" })))], claim), null);
+    assert.match(keptProblem([partWith(BASE)], [partWith(BASE)], claim) ?? "", /column was not confirmed/);
+  });
+
   it("compares settings by structure, so reordered keys are unchanged", () => {
     const stored = { ...BASE, csv: { delimiter: ",", decimal: "." } };
     const rebuilt = { ...BASE, csv: { decimal: ".", delimiter: "," } };

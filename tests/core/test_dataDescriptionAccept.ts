@@ -1095,9 +1095,9 @@ describeCases("accept: structural answers recorded, and detaching on what change
       );
       const rebuilt = rebuiltOf(withFirstPart(description, (part) => withTable(part, { ...tableOf(part), fields: [field("B")] })));
       await accept(files, ref, token, rebuilt, await derivedOf(files, ref), {
-        answer: { parts: [{ part: PART_ID, fields: [{ column: "B", confirm: ["role"] }] }] },
+        answer: { parts: [{ part: PART_ID, fields: [{ column: "B", confirm: ["role", "column"] }] }] },
       });
-      assert.deepEqual(tableOf(firstPart(await stored(files, ref)))["fields"], [field("B", { confirmed: ["role"] })]);
+      assert.deepEqual(tableOf(firstPart(await stored(files, ref)))["fields"], [field("B", { confirmed: ["role", "column"] })]);
     },
   ],
   [

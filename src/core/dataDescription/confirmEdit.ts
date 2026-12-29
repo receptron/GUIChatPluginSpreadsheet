@@ -8,7 +8,9 @@ import { COLUMN_LETTERS, TABLE1_ID } from "./table1.js";
 import type { DataDescription, DataPart } from "./types.js";
 
 const PART_SETTINGS = ["sheet", "range", "headerRows", "exclude", "missingValues", "csv"] as const;
-const FIELD_PROPERTIES = ["role", "type", "unit"] as const;
+const SETTABLE_PROPERTIES = ["role", "type", "unit"] as const;
+// A field's column decides which cells are read, so it can be confirmed but only `accept` changes it.
+const FIELD_PROPERTIES = [...SETTABLE_PROPERTIES, "column"] as const;
 export type PartSetting = (typeof PART_SETTINGS)[number];
 export type FieldProperty = (typeof FIELD_PROPERTIES)[number];
 
@@ -37,13 +39,14 @@ export interface ConfirmChange {
 const KNOWN_EXTENSIONS = new Set([TABLE1_ID]);
 const SETTING_NAMES = new Set<string>(PART_SETTINGS);
 const PROPERTY_NAMES = new Set<string>(FIELD_PROPERTIES);
+const SETTABLE_NAMES = new Set<string>(SETTABLE_PROPERTIES);
 
 const checkNames = (value: unknown, at: string, names: Set<string>): Problem =>
   checkList(value, at, (item, itemAt) => (typeof item === "string" && names.has(item) ? null : `${itemAt} is not one of ${[...names].join(", ")}`));
 
 function checkSet(value: unknown, at: string): Problem {
   if (!isRecord(value)) return `${at} must be an object`;
-  const unknown = Object.keys(value).find((key) => !PROPERTY_NAMES.has(key));
+  const unknown = Object.keys(value).find((key) => !SETTABLE_NAMES.has(key));
   if (unknown !== undefined) return `${at}.${unknown} cannot be set by confirm`;
   if (value["role"] !== undefined && !isText(value["role"])) return `${at}.role must be a non-empty string`;
   const bad = ["type", "unit"].find((key) => value[key] !== undefined && value[key] !== null && !isText(value[key]));
