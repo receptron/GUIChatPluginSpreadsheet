@@ -18,6 +18,7 @@ import { DEFAULT_CSV_NUMBER_FORMAT, type CsvNumberFormat } from "./csvNumbers";
 import { isArtifactsCsvPath, toArtifactsRelative } from "./paths";
 import { withHolesAsNull } from "./sheetGuards";
 import { cutText } from "./cutText";
+import { oneLineJson } from "./oneLineJson";
 import { sheetSentences } from "./listedFew";
 import { IMPORT_LIMITS, importLimitsText } from "./importCellBudget";
 import { isOneStringSource } from "./sourceFields";
@@ -82,14 +83,15 @@ const tooLarge = (what: string, bytes: number): Error => new Error(`${what} is $
 
 /** The bytes of a CSV file under artifacts/, within the size a CSV import reads; `label` names the argument in errors. */
 export async function fileBytes(file: string, artifacts: FileOps | null, label = "csv.file"): Promise<Uint8Array> {
-  if (!isArtifactsCsvPath(file)) throw new Error(`${label} "${cutText(file)}" must be a .csv, .tsv or .txt file under artifacts/ in the workspace`);
-  if (!artifacts) throw new Error(`This host does not provide files.artifacts, so ${label} "${cutText(file)}" cannot be read; give csv.text instead`);
+  if (!isArtifactsCsvPath(file)) throw new Error(`${label} ${oneLineJson(cutText(file))} must be a .csv, .tsv or .txt file under artifacts/ in the workspace`);
+  if (!artifacts)
+    throw new Error(`This host does not provide files.artifacts, so ${label} ${oneLineJson(cutText(file))} cannot be read; give csv.text instead`);
   const relPath = toArtifactsRelative(file);
-  if (!(await artifacts.exists(relPath))) throw new Error(`${label} "${cutText(file)}" does not exist`);
+  if (!(await artifacts.exists(relPath))) throw new Error(`${label} ${oneLineJson(cutText(file))} does not exist`);
   const { size } = await artifacts.stat(relPath);
-  if (size > MAX_CSV_BYTES) throw tooLarge(cutText(file), size);
+  if (size > MAX_CSV_BYTES) throw tooLarge(oneLineJson(cutText(file)), size);
   const bytes = await artifacts.readBytes(relPath);
-  if (bytes.length > MAX_CSV_BYTES) throw tooLarge(cutText(file), bytes.length);
+  if (bytes.length > MAX_CSV_BYTES) throw tooLarge(oneLineJson(cutText(file)), bytes.length);
   // A copy before anything else runs: a host may hand out a view into a buffer its next read, by any caller, reuses.
   return new Uint8Array(bytes);
 }

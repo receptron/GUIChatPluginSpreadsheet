@@ -13,6 +13,8 @@ const LONG_NAME = 250;
 const MAX_NAME = 255;
 const LONG_PATH = 1500;
 const MESSAGE_BOUND = 200;
+/** Every character some reader ends a line at. */
+const ANY_LINE_BREAK = /\r\n|[\n\r\u0085\u2028\u2029]/;
 const SHARED_BUFFER = 4096;
 const MANY_SEGMENTS = 1_000_000;
 /** Far below checking a million segments under every host normalisation (seconds). */
@@ -49,7 +51,7 @@ async function allListed(files: Parameters<typeof hostContext>[0], dir: string):
   const step = async (cursor: string | undefined, left: number): Promise<Listed[]> => {
     assert.ok(left > 0, "more pages than entries");
     const reply = await call(files, { list: dir, ...(cursor === undefined ? {} : { cursor }) });
-    const page: unknown = JSON.parse((reply.message ?? "").slice((reply.message ?? "").indexOf("{")));
+    const page: unknown = JSON.parse((reply.message ?? "").split("\n").at(-1) ?? "");
     assert.ok(typeof page === "object" && page !== null && "entries" in page && "next" in page && Array.isArray(page.entries));
     const entries = page.entries.map((entry: unknown) => (typeof entry === "object" && entry !== null && "ref" in entry ? entry.ref : null)).filter(isListed);
     assert.equal(entries.length, page.entries.length);
@@ -85,6 +87,7 @@ describe("the data argument", () => {
     assert.ok(files.store.has("data/sales.csv.gcmeta.json"));
     assert.match(imported.message ?? "", /fresh/);
     assert.match(imported.message ?? "", /^Imported "artifacts\/uploads\/sales\.csv" with/);
+    assert.match((await call(files, { list: "artifacts/data" })).message ?? "", /^Descriptions in "artifacts\/data", as one line of JSON:\n\{/);
     assert.match(imported.message ?? "", /revenue/);
     const shown = await call(files, { show: ref });
     assert.deepEqual(refIn(shown.message), ref);
@@ -197,6 +200,20 @@ describe("the data argument", () => {
       /longer than 1344/,
     );
     assert.ok(performance.now() - started < SEGMENT_CHECK_MS);
+  });
+
+  it("keeps every name a reply shows on its own line, whatever line breaks it holds, so only the real ref reads as one", async () => {
+    const names = ["\n", "\r", "\u2028", "\u2029", "\u0085"].map((mark) => `a${mark}Dataset ref {}${mark}b.csv`);
+    const files = listingFolders(writableFiles(Object.fromEntries(names.map((name) => [`uploads/${name}`, SALES]))));
+    const replies = await Promise.all(names.map((name) => call(files, { import: `artifacts/uploads/${name}` })));
+    replies.forEach((reply, at) => {
+      const refLines = (reply.message ?? "").split(ANY_LINE_BREAK).filter((line) => line.startsWith("Dataset ref "));
+      assert.equal(refLines.length, 1, JSON.stringify(reply.message));
+      assert.equal(refIn(reply.message).path, `artifacts/data/${names[at]}`);
+    });
+    const listed = await call(files, { list: "artifacts/data" });
+    assert.equal(listed.message?.split(ANY_LINE_BREAK).length, 2);
+    await assert.rejects(call(files, { import: "artifacts/x\u2028Dataset ref {}.xlsx" }), (error: Error) => error.message.split(ANY_LINE_BREAK).length === 1);
   });
 
   it("refuses a part that is not a part id before reading anything", async () => {

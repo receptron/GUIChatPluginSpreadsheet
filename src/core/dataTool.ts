@@ -5,6 +5,7 @@ import type { FileOps } from "gui-chat-protocol";
 import { fileBytes } from "./csvImport";
 import { csvDataDraft } from "./csvDataDraft";
 import { cutText } from "./cutText";
+import { oneLineJson } from "./oneLineJson";
 import { describeForModel } from "./dataDescription/describeForModel";
 import { isDataRef, isRandomUuid } from "./dataDescription/guards";
 import { importData } from "./dataDescription/importData";
@@ -91,12 +92,15 @@ export function dataRequest(raw: unknown): DataRequest {
   return showRequest(raw["show"]);
 }
 
+/** A path the caller gave, as a reply names it: cut, quoted, and on one line. */
+const named = (path: string): string => oneLineJson(cutText(path));
+
 /** A dataset's ref in full (the description text cuts long strings), its description, and what the model may do next. */
 async function shown(artifacts: FileOps, ref: DataRef, window: { part?: string; fieldOffset?: number } = {}): Promise<DataAnswer> {
   const verified = await readVerified(artifacts, ref, checkTable1Cells);
   const view = describeForModel(verified, { maxChars: DATA_VIEW_MAX_CHARS, ...window });
   const instructions = verified.result.state === "fresh" ? DATA_INSTRUCTIONS : NOT_FRESH_INSTRUCTIONS;
-  return { message: `Dataset ref ${JSON.stringify({ id: ref.id, path: ref.path })}\n${view.text}`, instructions };
+  return { message: `Dataset ref ${oneLineJson({ id: ref.id, path: ref.path })}\n${view.text}`, instructions };
 }
 
 /** A file that is already a dataset is shown, not imported again: a copy would drop what its description says,
@@ -104,16 +108,16 @@ async function shown(artifacts: FileOps, ref: DataRef, window: { part?: string; 
 async function requireNotDataset(artifacts: FileOps, file: string): Promise<void> {
   const found = await findDescription(artifacts, file);
   if (found.kind === "valid") {
-    const ref = JSON.stringify({ id: found.description.id, path: file });
-    throw new Error(`data.import "${cutText(file)}" is already a dataset with a description: call data.show with ${ref} instead`);
+    const ref = oneLineJson({ id: found.description.id, path: file });
+    throw new Error(`data.import ${named(file)} is already a dataset with a description: call data.show with ${ref} instead`);
   }
-  if (found.kind === "unusable") throw new Error(`data.import "${cutText(file)}" has a description that cannot be used; it is left as it is`);
+  if (found.kind === "unusable") throw new Error(`data.import ${named(file)} has a description that cannot be used; it is left as it is`);
 }
 
 /** The file's name, short enough that the dataset's path, and so the reply naming it, stays bounded. */
 function importName(file: string): string {
   const name = file.split("/").at(-1) ?? file;
-  if (name.length > MAX_NAME_CHARS) throw new RangeError(`data.import "${cutText(file)}": its name is longer than ${MAX_NAME_CHARS} characters`);
+  if (name.length > MAX_NAME_CHARS) throw new RangeError(`data.import ${named(file)}: its name is longer than ${MAX_NAME_CHARS} characters`);
   return name;
 }
 
@@ -123,10 +127,10 @@ async function imported(artifacts: FileOps, file: string): Promise<DataAnswer> {
   const name = importName(file);
   await requireNotDataset(artifacts, file);
   const draft = csvDataDraft(bytes, name, crypto.randomUUID());
-  if (draft === null) throw new Error(`data.import "${cutText(file)}" holds no record to describe`);
+  if (draft === null) throw new Error(`data.import ${named(file)} holds no record to describe`);
   const { ref } = await importData(artifacts, DATA_DIR, name, bytes, draft, checkTable1Cells);
   const answer = await shown(artifacts, ref);
-  return { ...answer, message: `Imported ${JSON.stringify(cutText(file))} with a first reading of it, none of it confirmed yet.\n${answer.message}` };
+  return { ...answer, message: `Imported ${named(file)} with a first reading of it, none of it confirmed yet.\n${answer.message}` };
 }
 
 /** The answer to a `data` argument. Needs the host's `files.artifacts`; an import also needs its conditional write. */
@@ -140,5 +144,5 @@ export async function executeData(raw: unknown, artifacts: FileOps | null): Prom
     return shown(artifacts, ref, window);
   }
   const page = await listDescriptions(artifacts, request.dir, request.cursor === undefined ? {} : { cursor: request.cursor });
-  return { message: `Descriptions in ${cutText(request.dir)}: ${JSON.stringify(page)}`, instructions: LIST_INSTRUCTIONS };
+  return { message: `Descriptions in ${named(request.dir)}, as one line of JSON:\n${oneLineJson(page)}`, instructions: LIST_INSTRUCTIONS };
 }
