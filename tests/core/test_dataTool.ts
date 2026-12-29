@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { DescriptionsReadOnlyError } from "../../src/core/dataDescription/errors.js";
 import { dataRequest } from "../../src/core/dataTool.js";
-import { pluginCore } from "../../src/core/plugin.ts";
+import { executeSpreadsheet, executeSpreadsheetEditCall, pluginCore } from "../../src/core/plugin.ts";
 import { writableFiles } from "./dataDescriptions.js";
 import { hostContext, listingFolders, memoryFiles } from "./memoryFiles.js";
 
@@ -18,7 +18,9 @@ const ESCAPED_NAMES = 20;
 const ESCAPED_MARKS = 60;
 const PAGE_BUDGET = 8000;
 /** Every character some reader ends a line at. */
-const ANY_LINE_BREAK = /\r\n|[\n\r\u0085\u2028\u2029]/;
+const ANY_LINE_BREAK = /[\n\r\u000b\u000c\u001c-\u001e\u0085\u2028\u2029]/;
+/** Every character some reader ends a line at: JavaScript's, Unicode's and Python's splitlines. */
+const LINE_MARKS = ["\n", "\r", "\u000b", "\u000c", "\u001c", "\u001d", "\u001e", "\u0085", "\u2028", "\u2029"];
 const SHARED_BUFFER = 4096;
 const MANY_SEGMENTS = 1_000_000;
 /** Far below checking a million segments under every host normalisation (seconds). */
@@ -207,7 +209,7 @@ describe("the data argument", () => {
   });
 
   it("keeps every name a reply shows on its own line, whatever line breaks it holds, so only the real ref reads as one", async () => {
-    const names = ["\n", "\r", "\u2028", "\u2029", "\u0085"].map((mark) => `a${mark}Dataset ref {}${mark}b.csv`);
+    const names = LINE_MARKS.map((mark) => `a${mark}Dataset ref {}${mark}b.csv`);
     const files = listingFolders(writableFiles(Object.fromEntries(names.map((name) => [`uploads/${name}`, SALES]))));
     const replies = await Promise.all(names.map((name) => call(files, { import: `artifacts/uploads/${name}` })));
     replies.forEach((reply, at) => {
@@ -225,9 +227,13 @@ describe("the data argument", () => {
       (error: Error) => oneLine(error) && /16385 columns/.test(error.message),
     );
     const failing = { ...files, readDir: async (): Promise<string[]> => Promise.reject(new Error("gone")) };
-    await assert.rejects(
-      call(failing, { list: "artifacts/a\nDataset ref {}\nb" }),
-      (error: Error) => oneLine(error) && /Cannot list the folder/.test(error.message),
+    await Promise.all(
+      LINE_MARKS.map((mark) =>
+        assert.rejects(
+          call(failing, { list: `artifacts/a${mark}Dataset ref {}${mark}b` }),
+          (error: Error) => oneLine(error) && /Cannot list the folder/.test(error.message),
+        ),
+      ),
     );
   });
 
@@ -264,6 +270,21 @@ describe("the data argument", () => {
       pluginCore.execute(hostContext(files), { title: "Data", data: { list: "artifacts/data" }, ...save }),
       /answered alone: call again without sheets, path, kind/,
     );
+    assert.equal(files.store.get("spreadsheets/a.json"), "[]");
+  });
+
+  it("answers data alone through every public entry point, so none of them makes or edits a workbook", async () => {
+    const files = writableFiles({ "spreadsheets/a.json": "[]" });
+    const context = hostContext(files);
+    const data = { list: "artifacts/data" };
+    await assert.rejects(
+      executeSpreadsheet(context, { title: "D", data, sheets: [{ name: "S", data: [[{ v: 1 }]] }] }),
+      /answered alone: call again without sheets/,
+    );
+    const edit = { title: "D", data, path: "artifacts/spreadsheets/a.json", edits: [{ op: "set" as const, cell: "S!A1", v: 2 }] };
+    await assert.rejects(executeSpreadsheetEditCall(context, edit), /answered alone: call again without path, edits/);
+    assert.match((await executeSpreadsheet(context, { title: "D", data })).message ?? "", /^Descriptions in/);
+    assert.deepEqual([...files.store.keys()], ["spreadsheets/a.json"]);
     assert.equal(files.store.get("spreadsheets/a.json"), "[]");
   });
 
