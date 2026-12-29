@@ -2,6 +2,7 @@
 // while everything the rebuilt reading does not own is kept, and nothing unknown is lost without a decision. Pure.
 
 import { isRecord } from "./checks.js";
+import { applyConfirm, type ConfirmChange } from "./confirmEdit.js";
 import { descriptionProblem, isDataDescription, sameUuid } from "./guards.js";
 import { sameSnapshot } from "./observe.js";
 import { readsUncheckedCells, TABLE1_ID, TABLE1_KEYS } from "./table1.js";
@@ -19,51 +20,80 @@ export interface Rebuilt {
   requires?: string[];
 }
 
-/** The snapshots of the files the reading was derived from, as `readFiles` returned them. */
+/** What the files were when the reading was derived and the user was shown the operation (§5 line 68). */
 export interface DerivedFrom {
   describes: Snapshot;
+  /** Each member the rebuilt reading lists, as `readFiles` read it. */
   members: { name: string; describes: Snapshot }[];
+  /** Each stored member the rebuilt reading drops, as it was observed: `null` when it was absent. */
+  discarded: { name: string; describes: Snapshot | null }[];
 }
 
 export interface AcceptContext {
   /** Whether `readVerified` found the stored dataset `fresh`. */
   fresh: boolean;
   detachInputs: boolean;
+  /** The settings and field properties the user answered, recorded as confirmed on the accepted reading. */
+  answer?: ConfirmChange;
 }
 
 export type AcceptResult = { accepted: DataDescription } | { refused: string } | { problem: string };
 
-const KNOWN_EXTENSIONS = new Set([TABLE1_ID]);
-const PART_KEYS = new Set(["id", "kind", "requires", "extensions", "annotations"]);
-const MEMBER_KEYS = new Set(["name", "role", "describes"]);
+const KNOWN_EXTENSIONS: ReadonlySet<string> = new Set([TABLE1_ID]);
+const NOTHING_KNOWN: ReadonlySet<string> = new Set();
+const PART_KEYS: ReadonlySet<string> = new Set(["id", "kind", "requires", "extensions", "annotations"]);
+const MEMBER_KEYS: ReadonlySet<string> = new Set(["name", "role", "describes"]);
+
+const sameKeys = (a: Record<string, unknown>, b: Record<string, unknown>): boolean =>
+  Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((key) => Object.hasOwn(b, key));
+
+/** JSON values compared by structure, key order aside; numbers by `Object.is`, so `-0` is not `0`. */
+export function sameValue(a: unknown, b: unknown): boolean {
+  if (Array.isArray(a) || Array.isArray(b))
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((item, index) => sameValue(item, b[index]));
+  if (isRecord(a) || isRecord(b)) return isRecord(a) && isRecord(b) && sameKeys(a, b) && Object.keys(a).every((key) => sameValue(a[key], b[key]));
+  return Object.is(a, b);
+}
 
 const unknownEntries = (value: unknown, known: ReadonlySet<string>): [string, unknown][] =>
   isRecord(value) ? Object.entries(value).filter(([key]) => !known.has(key)) : [];
 
-const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
-
 /** Whether `candidate` holds every one of `entries` with an equal value. */
 const holdsAll = (candidate: unknown, entries: [string, unknown][]): boolean =>
-  isRecord(candidate) && entries.every(([key, value]) => key in candidate && sameJson(candidate[key], value));
+  isRecord(candidate) && entries.every(([key, value]) => Object.hasOwn(candidate, key) && sameValue(candidate[key], value));
 
-/** Whether each stored item's unknown properties appear together on some rebuilt item. */
-const keepsItems = (stored: unknown, rebuilt: unknown, known: ReadonlySet<string>): boolean =>
-  (Array.isArray(stored) ? stored : []).every((item) => {
-    const entries = unknownEntries(item, known);
-    return entries.length === 0 || (Array.isArray(rebuilt) && rebuilt.some((candidate) => holdsAll(candidate, entries)));
-  });
+/** Whether each stored item carrying unknown properties has a rebuilt item of its own holding them all. Items with the
+ *  most to keep are paired first; a pairing this does not find is refused, never guessed. */
+function keepsItems(stored: unknown, rebuilt: unknown, known: ReadonlySet<string>): boolean {
+  const needs = (Array.isArray(stored) ? stored : []).map((item) => unknownEntries(item, known)).filter((entries) => entries.length > 0);
+  const candidates: unknown[] = Array.isArray(rebuilt) ? rebuilt : [];
+  const taken = new Set<number>();
+  return [...needs]
+    .sort((a, b) => b.length - a.length)
+    .every((entries) => {
+      const index = candidates.findIndex((candidate, at) => !taken.has(at) && holdsAll(candidate, entries));
+      if (index < 0) return false;
+      taken.add(index);
+      return true;
+    });
+}
 
 /** Whether everything the stored `table@1` holds that `table@1` does not define is still in the rebuilt one. */
 export function keepsUnknownTable(stored: unknown, rebuilt: unknown): boolean {
   if (!isRecord(stored)) return true;
   const target = isRecord(rebuilt) ? rebuilt : {};
+  const csvEntries = unknownEntries(stored["csv"], TABLE1_KEYS.csv);
   return (
     holdsAll(target, unknownEntries(stored, TABLE1_KEYS.table)) &&
-    (unknownEntries(stored["csv"], TABLE1_KEYS.csv).length === 0 || holdsAll(target["csv"], unknownEntries(stored["csv"], TABLE1_KEYS.csv))) &&
+    (csvEntries.length === 0 || holdsAll(target["csv"], csvEntries)) &&
     keepsItems(stored["fields"], target["fields"], TABLE1_KEYS.field) &&
     keepsItems(stored["exclude"], target["exclude"], TABLE1_KEYS.exclusion)
   );
 }
+
+/** Whether `rebuilt` gives another value for something `stored` holds outside `known`: content this writer does not know. */
+const replacesUnknown = (stored: unknown, rebuilt: unknown, known: ReadonlySet<string>): boolean =>
+  isRecord(rebuilt) && unknownEntries(stored, known).some(([key, value]) => Object.hasOwn(rebuilt, key) && !sameValue(rebuilt[key], value));
 
 const tableOf = (extensions: unknown): unknown => (isRecord(extensions) ? extensions[TABLE1_ID] : undefined);
 
@@ -73,6 +103,13 @@ function carriesUnknown(part: DataPart): boolean {
   const annotated = part.annotations !== undefined && Object.keys(part.annotations).length > 0;
   return others.length > 0 || annotated || unknownEntries(part, PART_KEYS).length > 0 || !keepsUnknownTable(tableOf(part.extensions), undefined);
 }
+
+/** Whether keeping `stored` as `rebuilt` would replace or lose content this writer does not know. */
+const losesFromKeptPart = (stored: DataPart, rebuilt: DataPart): boolean =>
+  replacesUnknown(stored, rebuilt, PART_KEYS) ||
+  replacesUnknown(stored.extensions, rebuilt.extensions, KNOWN_EXTENSIONS) ||
+  replacesUnknown(stored.annotations, rebuilt.annotations, NOTHING_KNOWN) ||
+  !keepsUnknownTable(tableOf(stored.extensions), tableOf(rebuilt.extensions));
 
 const withoutKey = (value: Record<string, unknown>, key: string): Record<string, unknown> =>
   Object.fromEntries(Object.entries(value).filter(([name]) => name !== key));
@@ -86,15 +123,17 @@ function unconfirmed(table: unknown): unknown {
   return Array.isArray(rest["fields"]) ? { ...rest, fields: rest["fields"].map((field) => (isRecord(field) ? withoutKey(field, "confirmed") : field)) } : rest;
 }
 
-/** Extensions with the rebuilt `table@1` (unconfirmed) and the stored others, unless the rebuilt ones replace them. */
+/** The stored extensions other than `table@1`, then the rebuilt ones (equal where both hold one), with `table@1` unconfirmed. */
 function mergedExtensions(stored: unknown, rebuilt: Record<string, unknown> | undefined): Record<string, unknown> {
   const merged = { ...withoutTable(stored), ...rebuilt };
   return TABLE1_ID in merged ? { ...merged, [TABLE1_ID]: unconfirmed(merged[TABLE1_ID]) } : merged;
 }
 
-function mergedPart(stored: DataPart | undefined, rebuilt: DataPart): DataPart {
+/** A kept part keeps what it held; `requires` and the reading come from the rebuilt part alone. */
+function mergedPart(stored: DataPart | undefined, rebuilt: DataPart): Record<string, unknown> {
+  const base = stored === undefined ? {} : withoutKey({ ...stored }, "requires");
   const annotations = { ...stored?.annotations, ...rebuilt.annotations };
-  const part = { ...stored, ...rebuilt, extensions: mergedExtensions(stored?.extensions, rebuilt.extensions) };
+  const part = { ...base, ...rebuilt, extensions: mergedExtensions(stored?.extensions, rebuilt.extensions) };
   return Object.keys(annotations).length > 0 ? { ...part, annotations } : part;
 }
 
@@ -105,31 +144,59 @@ function partsRefusal(stored: DataDescription, rebuilt: DataPart[]): string | nu
   const removed = (stored.parts ?? []).filter((part) => !rebuilt.some((item) => sameUuid(item.id, part.id)));
   const carrying = removed.find(carriesUnknown);
   if (carrying !== undefined) return `part ${carrying.id} would be removed with content this writer does not know`;
-  const losing = rebuilt.find((part) => !keepsUnknownTable(tableOf(storedPart(stored, part.id)?.extensions), tableOf(part.extensions)));
-  return losing === undefined ? null : `part ${losing.id} would lose ${TABLE1_ID} content this writer does not know`;
+  const losing = rebuilt.find((part) => {
+    const kept = storedPart(stored, part.id);
+    return kept !== undefined && losesFromKeptPart(kept, part);
+  });
+  return losing === undefined ? null : `part ${losing.id} would lose or replace content this writer does not know`;
 }
+
+const storedMember = (stored: DataDescription, name: string): Member | undefined => (stored.members ?? []).find((member) => member.name === name);
 
 function membersRefusal(stored: DataDescription, rebuilt: RebuiltMember[]): string | null {
   const removed = (stored.members ?? []).filter((member) => !rebuilt.some((item) => item.name === member.name));
   const carrying = removed.find((member) => unknownEntries(member, MEMBER_KEYS).length > 0);
-  return carrying === undefined ? null : `member ${carrying.name} would be removed with content this writer does not know`;
+  if (carrying !== undefined) return `member ${carrying.name} would be removed with content this writer does not know`;
+  const replacing = rebuilt.find((member) => replacesUnknown(storedMember(stored, member.name), member, MEMBER_KEYS));
+  return replacing === undefined ? null : `member ${replacing.name} would have content this writer does not know replaced`;
 }
+
+function datasetRefusal(stored: DataDescription, rebuilt: Rebuilt): string | null {
+  if (replacesUnknown(stored.extensions, rebuilt.extensions, KNOWN_EXTENSIONS)) return "a dataset-wide extension this writer does not know would be replaced";
+  return keepsUnknownTable(tableOf(stored.extensions), tableOf(rebuilt.extensions))
+    ? null
+    : `the dataset-wide reading would lose ${TABLE1_ID} content this writer does not know`;
+}
+
+/** The stored snapshot when it still describes these bytes (keeping what else it holds), otherwise the derived one. */
+const keptSnapshot = (stored: Snapshot | undefined, derived: Snapshot): Snapshot => (stored !== undefined && sameSnapshot(stored, derived) ? stored : derived);
 
 function mergedMembers(stored: DataDescription, rebuilt: RebuiltMember[], derivedFrom: DerivedFrom): Member[] {
   return rebuilt.map((member) => {
-    const describes = derivedFrom.members.find((item) => item.name === member.name)?.describes;
-    if (describes === undefined) throw new Error(`no snapshot for member ${member.name}`);
-    return { ...(stored.members ?? []).find((item) => item.name === member.name), ...member, describes };
+    const derived = derivedFrom.members.find((item) => item.name === member.name)?.describes;
+    if (derived === undefined) throw new Error(`no snapshot for member ${member.name}`);
+    const kept = storedMember(stored, member.name);
+    return { ...kept, ...member, describes: keptSnapshot(kept?.describes, derived) };
   });
 }
 
-const namesOf = (items: { name: string }[]): string[] => items.map((item) => item.name).sort();
+const sortedNames = (items: { name: string }[]): string[] => items.map((item) => item.name).sort();
 
-/** Why `derivedFrom` does not describe exactly the files `rebuilt` lists, or null. */
+/** Why `derivedFrom` does not give exactly one snapshot per rebuilt member, with discarded members kept apart, or null. */
 export function derivedProblem(rebuilt: Rebuilt, derivedFrom: DerivedFrom): string | null {
-  const listed = namesOf(rebuilt.members ?? []);
+  const listed = sortedNames(rebuilt.members ?? []);
   if (new Set(listed).size !== listed.length) return "the rebuilt reading lists a member twice";
-  return sameJson(listed, namesOf(derivedFrom.members)) ? null : "derivedFrom must give a snapshot for exactly the members the rebuilt reading lists";
+  if (!sameValue(listed, sortedNames(derivedFrom.members))) return "derivedFrom must give a snapshot for exactly the members the rebuilt reading lists";
+  const discarded = sortedNames(derivedFrom.discarded);
+  return new Set([...listed, ...discarded]).size === listed.length + discarded.length ? null : "derivedFrom names a member as both kept and discarded";
+}
+
+/** Why `derivedFrom.discarded` is not exactly the stored members the rebuilt reading drops, or null. */
+export function discardedProblem(stored: DataDescription, rebuilt: Rebuilt, derivedFrom: DerivedFrom): string | null {
+  const dropped = (stored.members ?? []).filter((member) => !(rebuilt.members ?? []).some((item) => item.name === member.name));
+  return sameValue(sortedNames(dropped), sortedNames(derivedFrom.discarded))
+    ? null
+    : "derivedFrom.discarded must name exactly the stored members the rebuilt reading drops";
 }
 
 const requiredIds = (stored: DataDescription, rebuilt: Rebuilt): string[] =>
@@ -140,7 +207,7 @@ function requiresRefusal(stored: DataDescription, rebuilt: Rebuilt): string | nu
   return unknown === undefined ? null : `it requires ${unknown}, which this writer does not know`;
 }
 
-/** Whether `derivedFrom` names the stored files, with the stored snapshots. */
+/** Whether `derivedFrom` names the stored files, with the stored snapshots, and drops none. */
 export function sameFiles(stored: DataDescription, derivedFrom: DerivedFrom): boolean {
   const members = stored.members ?? [];
   const matches = (item: { name: string; describes: Snapshot }): boolean =>
@@ -148,9 +215,12 @@ export function sameFiles(stored: DataDescription, derivedFrom: DerivedFrom): bo
   return sameSnapshot(stored.describes, derivedFrom.describes) && members.length === derivedFrom.members.length && derivedFrom.members.every(matches);
 }
 
-/** Whether the inputs stay: only on a fresh dataset whose files are unchanged (§5 line 74); otherwise a user decision. */
+/** Whether the inputs stay (§5 lines 74 and 79–83): kept on a fresh dataset whose files are unchanged; detached only by
+ *  the user, and only when its own files changed, since a dataset whose inputs alone changed is recomputed, not accepted. */
 function inputsKept(stored: DataDescription, derivedFrom: DerivedFrom, context: AcceptContext): boolean | { refused: string } {
-  if ((stored.inputs ?? []).length === 0 || (context.fresh && sameFiles(stored, derivedFrom))) return true;
+  if ((stored.inputs ?? []).length === 0) return true;
+  const ownUnchanged = sameFiles(stored, derivedFrom);
+  if (ownUnchanged) return context.fresh ? true : { refused: "only its inputs changed: publish a recomputed result as a new dataset instead" };
   return context.detachInputs ? false : { refused: "it is made from inputs and its files or membership changed: detaching them needs detachInputs" };
 }
 
@@ -162,7 +232,7 @@ function assemble(stored: DataDescription, rebuilt: Rebuilt, derivedFrom: Derive
   return {
     ...Object.fromEntries(Object.entries(stored).filter(([key]) => !OWNED_KEYS.has(key))),
     format: rebuilt.format,
-    describes: derivedFrom.describes,
+    describes: keptSnapshot(stored.describes, derivedFrom.describes),
     interpretation,
     ...(members.length > 0 ? { members } : {}),
     ...(rebuilt.parts === undefined ? {} : { parts: rebuilt.parts.map((part) => mergedPart(storedPart(stored, part.id), part)) }),
@@ -172,14 +242,21 @@ function assemble(stored: DataDescription, rebuilt: Rebuilt, derivedFrom: Derive
   };
 }
 
-function refusalOf(stored: DataDescription, rebuilt: Rebuilt): string | null {
-  const datasetTable = keepsUnknownTable(tableOf(stored.extensions), tableOf(rebuilt.extensions))
-    ? null
-    : `the dataset-wide reading would lose ${TABLE1_ID} content this writer does not know`;
-  return requiresRefusal(stored, rebuilt) ?? partsRefusal(stored, rebuilt.parts ?? []) ?? membersRefusal(stored, rebuilt.members ?? []) ?? datasetTable;
+const refusalOf = (stored: DataDescription, rebuilt: Rebuilt): string | null =>
+  requiresRefusal(stored, rebuilt) ??
+  partsRefusal(stored, rebuilt.parts ?? []) ??
+  membersRefusal(stored, rebuilt.members ?? []) ??
+  datasetRefusal(stored, rebuilt);
+
+/** The accepted reading with the user's answer recorded as confirmed, or why the answer does not fit it. */
+function withAnswer(accepted: DataDescription, answer: ConfirmChange | undefined): AcceptResult {
+  if (answer === undefined) return { accepted };
+  const result = applyConfirm(accepted, answer, () => accepted.interpretation);
+  return "problem" in result ? { problem: `the answer does not fit the rebuilt reading: ${result.problem}` } : { accepted: result.edited };
 }
 
-/** The accepted description, a refusal needing a user decision, or a problem with the call. Nothing is guessed. */
+/** The accepted description, a refusal needing a user decision, or a problem with the call. Nothing is guessed.
+ *  Expects `derivedProblem` and `discardedProblem` to have found nothing. */
 export function applyAccept(
   stored: DataDescription,
   rebuilt: Rebuilt,
@@ -187,8 +264,6 @@ export function applyAccept(
   context: AcceptContext,
   newInterpretation: () => string,
 ): AcceptResult {
-  const problem = derivedProblem(rebuilt, derivedFrom);
-  if (problem !== null) return { problem };
   const refusal = refusalOf(stored, rebuilt);
   if (refusal !== null) return { refused: refusal };
   const keepInputs = inputsKept(stored, derivedFrom, context);
@@ -196,7 +271,7 @@ export function applyAccept(
   const accepted = assemble(stored, rebuilt, derivedFrom, keepInputs, newInterpretation());
   if (!isDataDescription(accepted)) return { problem: descriptionProblem(accepted) ?? "not a description" };
   // Until the workbook reader lands, a sheet cannot be shown to exist in the bytes, and §7 has accept refuse one that does not.
-  return readsUncheckedCells(accepted)
-    ? { refused: `its ${TABLE1_ID} reading names cells that cannot be checked yet (a sheet, or a file other than CSV or TSV)` }
-    : { accepted };
+  if (readsUncheckedCells(accepted))
+    return { refused: `its ${TABLE1_ID} reading names cells that cannot be checked yet (a sheet, or a file other than CSV or TSV)` };
+  return withAnswer(accepted, context.answer);
 }

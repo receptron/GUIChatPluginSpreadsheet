@@ -1,28 +1,44 @@
-// `accept` (Revision 25, §5 lines 71–74): the one writer that changes the snapshots, membership, `format` or what a
-// part refers to. The rebuilt reading is accepted only against the files it was derived from and the description
-// it was decided on.
+// `accept` (Revision 25, §5 lines 68–83): the one writer that changes the snapshots, membership, `format` or what a
+// part refers to. The rebuilt reading is accepted only against the description it was decided on and the files as
+// they were when it was derived, the ones it drops included.
 
-import { applyAccept, derivedProblem, sameFiles, type DerivedFrom, type Rebuilt } from "./acceptEdit.js";
-import { AcceptRefusedError, DataChangedError, DescriptionConflictError, FilesChangedError, InvalidDescriptionError } from "./errors.js";
-import { sameSnapshot } from "./observe.js";
+import { applyAccept, derivedProblem, discardedProblem, sameFiles, type DerivedFrom, type Rebuilt } from "./acceptEdit.js";
+import { changeProblem, type ConfirmChange } from "./confirmEdit.js";
+import { AcceptRefusedError, DataChangedError, DescriptionConflictError, FilesChangedError, FilesUnavailableError, InvalidDescriptionError } from "./errors.js";
+import { observer, sameSnapshot, type Observation } from "./observe.js";
+import { memberKey, workspacePath } from "./paths.js";
 import { readFiles, type FilesRead } from "./readFiles.js";
 import { readVerified, type VerifiedData } from "./readVerified.js";
-import type { DataDescription, DataRef } from "./types.js";
+import type { DataDescription, DataRef, Snapshot } from "./types.js";
 import { replaceDescription, requireWriteIf, type DescriptionFiles } from "./writeIf.js";
 
 export interface AcceptOptions {
-  /** A user's structural answer (§5 line 72): the dataset must be fresh, and `derivedFrom` the files it already lists. */
-  answer?: boolean;
+  /** A user's structural answer (§5 line 72), naming the settings and field properties answered, which are recorded as
+   *  confirmed. The dataset must be fresh, and `derivedFrom` the files it already lists. */
+  answer?: ConfirmChange;
   /** The user chose to make this ordinary data: its `inputs` are removed (§5 line 74). */
   detachInputs?: boolean;
 }
 
-/** The stored description, if it is usable and still the one `token` names. */
+/** Why `answer` cannot be recorded by `accept`, or null: it names what was answered, and the new values are in `rebuilt`. */
+function answerProblem(answer: ConfirmChange | undefined): string | null {
+  if (answer === undefined) return null;
+  const problem = changeProblem(answer);
+  if (problem !== null) return problem;
+  const sets = answer.parts.some((part) => part.set !== undefined || (part.fields ?? []).some((field) => field.set !== undefined));
+  return sets ? "an answer to accept only names what was answered; the new values are in the rebuilt reading" : null;
+}
+
+/** Recovery stops when a file or input could not be verified, or the primary is gone (§5 line 79). */
+const mustStop = (verified: VerifiedData): boolean =>
+  verified.result.primaryMissing || verified.result.unverifiedLocal.length > 0 || verified.result.unverifiedInputs.length > 0;
+
+/** The stored description, if it is usable, still the one `token` names, and in a state `accept` may act on. */
 function decidedOn(verified: VerifiedData, token: string, options: AcceptOptions): DataDescription {
   if (verified.description === null && verified.result.state === "invalid") throw new InvalidDescriptionError(verified.ref, verified.problem ?? "unreadable");
   if (verified.description === null) throw new DataChangedError(verified.ref, verified.result);
   if (verified.token !== token) throw new DescriptionConflictError(verified.ref);
-  if (options.answer === true && verified.result.state !== "fresh") throw new DataChangedError(verified.ref, verified.result);
+  if (mustStop(verified) || (options.answer !== undefined && verified.result.state !== "fresh")) throw new DataChangedError(verified.ref, verified.result);
   return verified.description;
 }
 
@@ -36,8 +52,25 @@ function changedPaths(read: FilesRead, derivedFrom: DerivedFrom): string[] {
   return [...primary, ...members.map((member) => read.members.get(member.name)?.path ?? member.name)];
 }
 
-/** Rereads the files the rebuilt reading lists; throws `FilesChangedError` unless they are the ones `derivedFrom` records. */
-async function requireDerivedFiles(files: DescriptionFiles, ref: DataRef, rebuilt: Rebuilt, derivedFrom: DerivedFrom): Promise<void> {
+/** A discarded member as observed now: its snapshot, `null` when absent, or `undefined` when it could not be read. */
+const observedState = (observation: Observation): Snapshot | null | undefined =>
+  observation.kind === "read" ? observation.snapshot : observation.kind === "absent" ? null : undefined;
+
+const sameState = (a: Snapshot | null, b: Snapshot | null): boolean => (a === null || b === null ? a === b : sameSnapshot(a, b));
+
+/** Throws unless each discarded member is still as the user was shown it: absent, or with the same bytes. */
+async function requireDiscardedAsShown(files: DescriptionFiles, ref: DataRef, derivedFrom: DerivedFrom): Promise<void> {
+  const observe = observer(files);
+  const states = await Promise.all(derivedFrom.discarded.map(async (member) => observedState(await observe(memberKey(ref.path, member.name)))));
+  const path = (name: string): string => workspacePath(memberKey(ref.path, name));
+  const unread = derivedFrom.discarded.filter((_member, index) => states[index] === undefined).map((member) => path(member.name));
+  if (unread.length > 0) throw new FilesUnavailableError(ref, unread);
+  const changed = derivedFrom.discarded.filter((member, index) => !sameState(states[index] ?? null, member.describes)).map((member) => path(member.name));
+  if (changed.length > 0) throw new FilesChangedError(ref, changed);
+}
+
+/** Rereads every file the operation relies on or discards; throws unless each is as `derivedFrom` records it. */
+async function requireFilesAsDerived(files: DescriptionFiles, ref: DataRef, rebuilt: Rebuilt, derivedFrom: DerivedFrom): Promise<void> {
   const read = await readFiles(
     files,
     ref,
@@ -45,10 +78,19 @@ async function requireDerivedFiles(files: DescriptionFiles, ref: DataRef, rebuil
   );
   const changed = changedPaths(read, derivedFrom);
   if (changed.length > 0) throw new FilesChangedError(ref, changed);
+  await requireDiscardedAsShown(files, ref, derivedFrom);
+}
+
+/** Throws `TypeError` unless the arguments describe one operation `accept` can check. */
+function requireWellFormed(stored: DataDescription, rebuilt: Rebuilt, derivedFrom: DerivedFrom, options: AcceptOptions): void {
+  const problem = discardedProblem(stored, rebuilt, derivedFrom);
+  if (problem !== null) throw new TypeError(`Invalid rebuilt reading: ${problem}`);
+  if (options.answer !== undefined && !sameFiles(stored, derivedFrom))
+    throw new TypeError("An answer must be derived from the files the description already lists");
 }
 
 function acceptedOf(verified: VerifiedData, stored: DataDescription, rebuilt: Rebuilt, derivedFrom: DerivedFrom, options: AcceptOptions): DataDescription {
-  const context = { fresh: verified.result.state === "fresh", detachInputs: options.detachInputs === true };
+  const context = { fresh: verified.result.state === "fresh", detachInputs: options.detachInputs === true, answer: options.answer };
   const result = applyAccept(stored, rebuilt, derivedFrom, context, () => crypto.randomUUID());
   if ("refused" in result) throw new AcceptRefusedError(verified.ref, result.refused);
   if ("problem" in result) throw new TypeError(`Invalid rebuilt reading: ${result.problem}`);
@@ -67,12 +109,12 @@ export async function accept(
 ): Promise<{ token: string }> {
   // Private copies before any await: what is checked and written is what was passed in.
   const [rebuilt, derivedFrom, options] = structuredClone([givenRebuilt, givenDerivedFrom, givenOptions] as const);
-  const problem = derivedProblem(rebuilt, derivedFrom);
+  const problem = derivedProblem(rebuilt, derivedFrom) ?? answerProblem(options.answer);
   if (problem !== null) throw new TypeError(`Invalid rebuilt reading: ${problem}`);
   const writeIf = requireWriteIf(files);
   const verified = await readVerified(files, ref);
   const stored = decidedOn(verified, token, options);
-  if (options.answer === true && !sameFiles(stored, derivedFrom)) throw new TypeError("An answer must be derived from the files the description already lists");
-  await requireDerivedFiles(files, verified.ref, rebuilt, derivedFrom);
+  requireWellFormed(stored, rebuilt, derivedFrom, options);
+  await requireFilesAsDerived(files, verified.ref, rebuilt, derivedFrom);
   return replaceDescription(writeIf, verified.ref, acceptedOf(verified, stored, rebuilt, derivedFrom, options), token);
 }

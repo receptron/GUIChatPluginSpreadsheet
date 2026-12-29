@@ -47,13 +47,13 @@ export class InvalidDescriptionError extends Error {
   }
 }
 
-/** An answer about the reading was given on data that is not `fresh`: the reading it answers may no longer apply. */
+/** The dataset is not in a state the write may act on: an answer needs it `fresh`, and recovery stops on what could not be verified. */
 export class DataChangedError extends Error {
   constructor(
     readonly ref: DataRef,
     readonly result: VerifyResult,
   ) {
-    super(`${ref.path} is ${result.state}, not fresh: its reading cannot be confirmed`);
+    super(`${ref.path} is ${result.state}: its reading cannot be written until it is fresh, or recovered`);
     this.name = "DataChangedError";
   }
 }
