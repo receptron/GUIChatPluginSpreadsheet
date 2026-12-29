@@ -108,13 +108,23 @@ function requireArguments(rebuilt: Rebuilt, derivedFrom: DerivedFrom, options: A
   if (problem !== null) throw new TypeError(`Invalid rebuilt reading: ${problem}`);
 }
 
+/** A cycle has no JSON form; `isJsonValue` meets it as unbounded recursion. */
+function isAcyclicJson(given: unknown): boolean {
+  try {
+    return isJsonValue(given);
+  } catch (error) {
+    if (error instanceof RangeError) return false;
+    throw error;
+  }
+}
+
 const copiedAs = <T>(copy: unknown, given: T): copy is T => sameValue(copy, given);
 
 /** The private copy, made before any await, as the JSON that is checked and written: read once, through JSON itself, so no
  *  getter, prototype or hidden property can make what is checked differ from what is written. Throws `TypeError` unless
  *  `given` is plain JSON and its copy compares equal to it. */
 function jsonCopy<T>(given: T): T {
-  const copy: unknown = isJsonValue(given) ? JSON.parse(JSON.stringify(given)) : undefined;
+  const copy: unknown = isAcyclicJson(given) ? JSON.parse(JSON.stringify(given)) : undefined;
   if (!copiedAs(copy, given)) throw new TypeError("Invalid rebuilt reading: the arguments must be plain JSON values");
   return copy;
 }

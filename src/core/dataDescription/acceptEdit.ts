@@ -3,7 +3,7 @@
 
 import { isRecord } from "./checks.js";
 import { applyConfirm, type ConfirmChange } from "./confirmEdit.js";
-import { descriptionProblem, isDataDescription, sameUuid } from "./guards.js";
+import { descriptionProblem, extensionFamily, isDataDescription, sameUuid } from "./guards.js";
 import { sameSnapshot } from "./observe.js";
 import { readsUncheckedCells, TABLE1_ID, TABLE1_KEYS } from "./table1.js";
 import type { DataDescription, DataPart, Member, Snapshot } from "./types.js";
@@ -211,8 +211,7 @@ export function discardedProblem(stored: DataDescription, rebuilt: Rebuilt, deri
 const requiredIds = (stored: DataDescription, rebuilt: Rebuilt): string[] =>
   [stored, rebuilt, ...(stored.parts ?? []), ...(rebuilt.parts ?? [])].flatMap((location) => location.requires ?? []);
 
-const extensionName = (id: string): string => id.slice(0, id.lastIndexOf("@"));
-const KNOWN_NAMES: ReadonlySet<string> = new Set([...KNOWN_EXTENSIONS].map(extensionName));
+const KNOWN_NAMES: ReadonlySet<string> = new Set([...KNOWN_EXTENSIONS].map(extensionFamily));
 
 /** An extension, stored (and so kept) or rebuilt, that is another version of one this writer knows (§7: a move to `table@2` replaces
  *  `table@1`): reading it needs that version, whether or not `requires` says so. */
@@ -220,7 +219,7 @@ const otherVersion = (stored: DataDescription, rebuilt: Rebuilt): string | undef
   [stored, rebuilt, ...(stored.parts ?? []), ...(rebuilt.parts ?? [])]
     .map((location) => location.extensions)
     .flatMap((extensions) => Object.keys(extensions ?? {}))
-    .find((id) => KNOWN_NAMES.has(extensionName(id)) && !KNOWN_EXTENSIONS.has(id));
+    .find((id) => KNOWN_NAMES.has(extensionFamily(id)) && !KNOWN_EXTENSIONS.has(id));
 
 function requiresRefusal(stored: DataDescription, rebuilt: Rebuilt): string | null {
   const unknown = requiredIds(stored, rebuilt).find((id) => !KNOWN_EXTENSIONS.has(id)) ?? otherVersion(stored, rebuilt);

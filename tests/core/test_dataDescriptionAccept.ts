@@ -1749,3 +1749,101 @@ describeCases("accept: another table version anywhere, members kept, and what is
     },
   ],
 ]);
+
+/** A report derived from sales and from a second imported dataset, the second input changed by `change`. */
+async function reportOfTwo(change: (input: Input) => Input): Promise<{ files: Files; report: DataRef; token: string; description: DataDescription }> {
+  const { files, ref } = await imported();
+  const other = await importData(files, "artifacts/data", "other.csv", new TextEncoder().encode("k\n1\n"), await draft());
+  const inputs = await Promise.all(
+    [ref, other.ref].map(async (input) => {
+      const description = await stored(files, input);
+      return { ref: input, describes: description.describes, interpretation: description.interpretation };
+    }),
+  );
+  const report = await importData(files, "artifacts/data", "report.csv", new TextEncoder().encode(REPORT_CSV), await draft({ inputs }));
+  const description = await stored(files, report.ref);
+  const [first, second] = description.inputs ?? [];
+  assert.ok(first !== undefined && second !== undefined);
+  const token = await storeDescription(files, report.ref, { ...description, inputs: [first, change(second)] });
+  return { files, report: report.ref, token, description: await stored(files, report.ref) };
+}
+
+const CYCLE: Record<string, unknown> = {};
+CYCLE["self"] = CYCLE;
+
+describeCases("accept: every input, exclusion, part and member is checked, not only the first", [
+  [
+    "refuses to detach when only the second input holds content this writer does not know",
+    async () => {
+      const { files, report, token, description } = await reportOfTwo((input) => ({ ...input, describes: { ...input.describes, future: 1 } }));
+      files.store.set("data/report.csv", "total\n300\n");
+      const run = async (): Promise<unknown> => accept(files, report, token, rebuiltOf(description), await derivedOf(files, report), { detachInputs: true });
+      await refusesUnchanged(files, run, refusedFor(/an input holds content/));
+    },
+  ],
+  [
+    "accepts a corrected exclusion range",
+    async () => {
+      const { files, ref } = await imported();
+      const excluding =
+        (range: string) =>
+        (part: DataPart): DataPart =>
+          withTable(part, { ...tableOf(part), exclude: [{ range, reason: "total", source: "user" }] });
+      const description = await stored(files, ref);
+      const token = await storeDescription(files, ref, withFirstPart(description, excluding("A3:B3")));
+      await accept(files, ref, token, rebuiltOf(withFirstPart(description, excluding("A4:B4"))), await derivedOf(files, ref), {
+        answer: settingAnswer("exclude"),
+      });
+      assert.deepEqual(tableOf(firstPart(await stored(files, ref)))["exclude"], [{ range: "A4:B4", reason: "total", source: "user" }]);
+    },
+  ],
+  [
+    "names the primary and a member when both are absent",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      await withRates(files, ref, description);
+      files.store.delete(PRIMARY);
+      files.store.delete(RATES);
+      await assert.rejects(readFiles(files, ref, ["rates.csv"]), (error: unknown) => error instanceof FilesUnavailableError && error.paths.length === 2);
+    },
+  ],
+  [
+    "detaches a report whose input and second member changed, its first member unchanged",
+    async () => {
+      const { files, report } = await salesAndReport();
+      files.store.set("data/notes.csv", "n\n1\n");
+      files.store.set("data/extra.csv", "e\n1\n");
+      const read = await derivedOf(files, report.ref, ["notes.csv", "extra.csv"]);
+      const description = { ...(await stored(files, report.ref)), members: read.members.map(({ name, describes }) => ({ name, role: "notes", describes })) };
+      const token = await storeDescription(files, report.ref, description);
+      files.store.set(PRIMARY, NEW_CSV);
+      files.store.set("data/extra.csv", "e\n2\n");
+      await accept(files, report.ref, token, rebuiltOf(description), await derivedOf(files, report.ref, ["notes.csv", "extra.csv"]), { detachInputs: true });
+      const after = await readVerified(files, report.ref);
+      assert.deepEqual([after.result.state, after.description?.inputs], ["fresh", undefined]);
+    },
+  ],
+  [
+    "refuses an answer naming a setting absent from the second part",
+    async () => {
+      const { files, ref } = await imported();
+      const description = withSecondPart(await stored(files, ref));
+      const token = await storeDescription(files, ref, description);
+      const answer: ConfirmChange = {
+        parts: [
+          { part: PART_ID, settings: ["headerRows"] },
+          { part: SECOND_PART_ID, settings: ["sheet"] },
+        ],
+      };
+      await refusesUnchanged(files, async () => accept(files, ref, token, rebuiltOf(description), await derivedOf(files, ref), { answer }), /sheet/);
+    },
+  ],
+  [
+    "refuses a cyclic argument as invalid, writing nothing",
+    async () => {
+      const { files, token, ref, description } = await changedSales();
+      const rebuilt = { ...rebuiltOf(description), extensions: { "@a/x:k@1": CYCLE } };
+      await refusesUnchanged(files, async () => accept(files, ref, token, rebuilt, await derivedOf(files, ref)), /plain JSON/);
+    },
+  ],
+]);
