@@ -50,6 +50,8 @@ const ZIP_SIGNATURE_BYTES = 4;
 const SHA256_HEX = 64;
 /** Deeper than copying an object can go, though reading it as JSON can. */
 const DEEP_NESTING = 4000;
+/** Stands in the description's JSON for the deep data, written in afterwards. */
+const DEEP_MARK = "deep data goes here";
 /** A compound file's header alone: it starts as an .xls does, and opens as nothing. */
 const BIFF8_HEADER = 512;
 const CSV_BYTES = new TextEncoder().encode("month,revenue\nJan,100\n");
@@ -450,14 +452,15 @@ describe("readVerified with a cells check", () => {
   });
 
   it("checks the sheet however deep the data it does not read is nested", async () => {
-    const deep = Array.from({ length: DEEP_NESTING }).reduce<unknown>((inner) => [inner], []);
+    // Written as text: building it as an object and stringifying it would overflow this test's own stack first.
+    const deepText = `${"[".repeat(DEEP_NESTING)}${"]".repeat(DEEP_NESTING)}`;
     const description = await bookDescription("Ghost");
     const parts = (description.parts ?? []).map((part) => ({
       ...part,
-      extensions: { ...part.extensions, "table@1": { ...table("Ghost"), extra: deep }, "@a/x:deep@1": deep },
+      extensions: { ...part.extensions, "table@1": { ...table("Ghost"), extra: DEEP_MARK }, "@a/x:deep@1": DEEP_MARK },
     }));
-    const deepBook = { ...description, parts };
-    const files = writableBytes({ [BOOK_KEY]: BOOK, [DESCRIPTION_KEY]: new TextEncoder().encode(JSON.stringify(deepBook)) });
+    const deepBook = JSON.stringify({ ...description, parts }).replaceAll(JSON.stringify(DEEP_MARK), deepText);
+    const files = writableBytes({ [BOOK_KEY]: BOOK, [DESCRIPTION_KEY]: new TextEncoder().encode(deepBook) });
     const verified = await readVerified(files, REF, checkTable1Cells);
     assert.deepEqual([verified.result.state, verified.problem], ["invalid", 'its reading names the sheet "Ghost", which the workbook lacks']);
     const reportText = new TextEncoder().encode("month\nJan\n");
