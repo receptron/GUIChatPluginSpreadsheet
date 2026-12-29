@@ -8,6 +8,7 @@ import { cutText } from "./cutText";
 import { describeForModel } from "./dataDescription/describeForModel";
 import { isDataRef } from "./dataDescription/guards";
 import { importData } from "./dataDescription/importData";
+import { requireWriteIf } from "./dataDescription/writeIf";
 import { listDescriptions } from "./dataDescription/listDescriptions";
 import { findDescription, readVerified } from "./dataDescription/readVerified";
 import type { DataRef } from "./dataDescription/types";
@@ -53,7 +54,7 @@ const optionalText = (value: unknown, at: string): string | undefined => {
 function showRequest(show: Record<string, unknown>): DataRequest {
   const ref = { id: show["id"], path: show["path"] };
   if (!isDataRef(ref)) throw new TypeError('data.show needs the dataset\'s "id" and "path", as an import or a list gave them');
-  if (ref.path.length > MAX_REF_PATH_CHARS) throw new RangeError(`data.show.path is longer than ${MAX_REF_PATH_CHARS} characters`);
+  boundedPath(ref.path, "show.path");
   const offset = show["fieldOffset"];
   if (offset !== undefined && !(typeof offset === "number" && Number.isSafeInteger(offset) && offset >= 0))
     throw new TypeError("data.show.fieldOffset must be a whole number from 0");
@@ -61,12 +62,18 @@ function showRequest(show: Record<string, unknown>): DataRequest {
   return { kind: "show", ref, ...(part === undefined ? {} : { part }), ...(offset === undefined ? {} : { fieldOffset: offset }) };
 }
 
+/** `path`, refused when longer than a dataset's path may be, so every reply naming it in full stays bounded. */
+function boundedPath(path: string, label: string): string {
+  if (path.length > MAX_REF_PATH_CHARS) throw new RangeError(`data.${label} is longer than ${MAX_REF_PATH_CHARS} characters`);
+  return path;
+}
+
 /** The one action a `data` argument asks for, or why it is not one. */
 export function dataRequest(raw: unknown): DataRequest {
   if (!isRecord(raw)) throw new TypeError('data must be an object such as {"import": "artifacts/uploads/sales.csv"}');
   const asked = ACTIONS.filter((action) => raw[action] !== undefined);
   if (asked.length !== 1) throw new TypeError(`data must ask for exactly one of ${ACTIONS.join(", ")}`);
-  if (raw["import"] !== undefined) return { kind: "import", file: optionalText(raw["import"], "import") ?? "" };
+  if (raw["import"] !== undefined) return { kind: "import", file: boundedPath(optionalText(raw["import"], "import") ?? "", "import") };
   if (raw["list"] !== undefined) {
     const cursor = optionalText(raw["cursor"], "cursor");
     return { kind: "list", dir: optionalText(raw["list"], "list") ?? "", ...(cursor === undefined ? {} : { cursor }) };
@@ -102,6 +109,7 @@ function importName(file: string): string {
 }
 
 async function imported(artifacts: FileOps, file: string): Promise<DataAnswer> {
+  requireWriteIf(artifacts);
   const bytes = await fileBytes(file, artifacts, "data.import");
   const name = importName(file);
   await requireNotDataset(artifacts, file);

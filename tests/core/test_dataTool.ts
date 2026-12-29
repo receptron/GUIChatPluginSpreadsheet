@@ -75,6 +75,7 @@ describe("the data argument", () => {
     await assert.rejects(call(files, { import: `artifacts/${"a".repeat(MAX_NAME + 1)}.csv` }), /name is longer than 255/);
     const id = "4f1d2c3b-5a69-4788-9a0b-1c2d3e4f5a6b";
     await assert.rejects(call(files, { show: { id, path: `artifacts/${"nested/".repeat(LONG_PATH)}x.csv` } }), /longer than 1024/);
+    await assert.rejects(call(files, { import: `artifacts/${"nested/".repeat(LONG_PATH)}x.csv` }), /data\.import is longer than 1024/);
     assert.deepEqual([...files.store.keys()], [`${"a".repeat(MAX_NAME + 1)}.csv`]);
   });
 
@@ -99,6 +100,7 @@ describe("the data argument", () => {
   it("on a host that cannot write conditionally, refuses an import and writes nothing, and still lists", async () => {
     const files = memoryFiles({ [UPLOAD]: SALES });
     await assert.rejects(call(files, { import: `artifacts/${UPLOAD}` }), DescriptionsReadOnlyError);
+    await assert.rejects(call(files, { import: "artifacts/uploads/none.csv" }), DescriptionsReadOnlyError, "refused before reading the file");
     assert.deepEqual([...files.store.keys()], [UPLOAD]);
     assert.match((await call(files, { list: "artifacts/data" })).message ?? "", /"entries":\[\]/);
   });

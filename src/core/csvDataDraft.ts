@@ -16,6 +16,7 @@ const BOM = "\uFEFF";
 const LEADING_EMPTY_LINES = /^(?:\r?\n)+/;
 const DATE_TEXT = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/;
 const HOURS = 24;
+const MAX_TYPED_FIELD_CHARS = 64;
 const MINUTES = 60;
 const TSV_NAME = /\.tsv$/i;
 /** The most columns a first reading describes: a spreadsheet's widest sheet (XFD). */
@@ -40,8 +41,10 @@ function isDateText(text: string): boolean {
   return timeFits && isCalendarDay(year ?? 0, month ?? 0, day ?? 0);
 }
 
-/** What one field's text reads as. */
+/** What one field's text reads as. A long field is text: no number, date or logical value is written so long, and the
+ *  number reading takes time growing with the square of a field's length. */
 function fieldType(field: string): FieldType {
+  if (field.length > MAX_TYPED_FIELD_CHARS) return "text";
   const value = csvFieldValue(field);
   if (typeof value === "number") return "number";
   if (typeof value === "boolean") return "boolean";
@@ -86,12 +89,12 @@ const csvSettings = (delimiter: CsvDelimiter, encoding: string): Record<string, 
 });
 
 /** The delimiter of a text's first record, as the CSV import detects it. Empty lines before that record are not records
- *  (§7) and would split into one field each way, so they are dropped, after the one leading byte-order mark, which the
- *  detection itself ignores. */
+ *  (§7) and would split into one field each way, so they are skipped where they stand: the text is not changed, so the
+ *  detection and the split agree on what is at its start. */
 function detectedDelimiter(text: string): CsvDelimiter {
-  const mark = text.startsWith(BOM) ? BOM : "";
-  const first = mark + text.slice(mark.length).replace(LEADING_EMPTY_LINES, "");
-  return detectTakenDelimiter(first, { skipRows: 0, header: null });
+  const afterMark = text.startsWith(BOM) ? text.slice(BOM.length) : text;
+  const emptyLines = LEADING_EMPTY_LINES.exec(afterMark)?.[0].split("\n").length ?? 1;
+  return detectTakenDelimiter(text, { skipRows: emptyLines - 1, header: null });
 }
 
 /** A draft reading of `bytes` as one table: the whole file from A1, or null when it holds no record. `name` is the file

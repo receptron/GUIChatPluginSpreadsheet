@@ -29,6 +29,8 @@ const asDescription = (draft: ImportDraft): unknown => ({
 const SHA256_HEX = 64;
 const LONG_RECORDS = 200_000;
 const RAGGED_ROWS = 100_000;
+const LONG_FIELD = 40_000;
+const MAX_TYPED = 64;
 /** Far above one pass over the fields, far below a pass per column over every record (billions of visits). */
 const RAGGED_MS = 3000;
 /** "月,売上\n1,2\n" in Shift_JIS: not UTF-8, so the reader falls back to Shift_JIS as the CSV import does. */
@@ -118,6 +120,8 @@ describe("csvDataDraft", () => {
     const quoted = tableOf(draftOf('\uFEFF\uFEFF"a;b;c"\nx;y;z\n'));
     assert.deepEqual([quoted["csv"], quoted["range"]], [{ delimiter: ";" }, "A1:C2"]);
     assert.deepEqual(tableOf(draftOf("\uFEFF\n\na;b\n1;2\n"))["csv"], { delimiter: ";" });
+    const inner = tableOf(draftOf('\n\uFEFF"a;b;c"\nx;y;z\n'));
+    assert.deepEqual([inner["csv"], inner["range"]], [{ delimiter: ";" }, "A1:C2"]);
   });
 
   it("splits a .tsv at tabs, as the CSV import does, whatever its commas", () => {
@@ -165,6 +169,15 @@ describe("csvDataDraft", () => {
     const started = performance.now();
     assert.equal(tableOf(draftOf(ragged))["range"], `A1:XFD${RAGGED_ROWS + 1}`);
     assert.ok(performance.now() - started < RAGGED_MS, "a pass per column over every record would take far longer");
+  });
+
+  it("reads a long field as text without the number reading's quadratic time", () => {
+    const long = `${"1".repeat(LONG_FIELD)}x`;
+    const started = performance.now();
+    const fields = tableOf(draftOf(`a\n${long}\n`))["fields"];
+    assert.ok(performance.now() - started < RAGGED_MS);
+    assert.deepEqual(fields, [{ column: "A", role: "label", type: "text" }]);
+    assert.deepEqual(tableOf(draftOf(`n\n1.${"0".repeat(MAX_TYPED - 2)}\n`))["fields"], [{ column: "A", header: "n", role: "value", type: "number" }]);
   });
 
   it("gives null for a file with no record", () => {
