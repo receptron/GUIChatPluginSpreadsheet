@@ -14,6 +14,12 @@ const ROOT = /^[^/]*\//;
 const contentBytes = (content: unknown): Uint8Array | null =>
   content instanceof Uint8Array ? content : Array.isArray(content) ? Uint8Array.from(content) : null;
 
+/** Every entry name the reader gives, its root entry's name dropped, in order: duplicates and folders kept. */
+export const zipEntryNames = (container: unknown): string[] =>
+  isRecord(container) && Array.isArray(container["FullPaths"])
+    ? container["FullPaths"].flatMap((path): string[] => (typeof path === "string" ? [path.replace(ROOT, "")] : []))
+    : [];
+
 /** The parts of `container` by name (folders left out), and each part's text; none when it is not a zip reader's result. */
 export function zipParts(container: unknown): PackageParts {
   const paths = isRecord(container) && Array.isArray(container["FullPaths"]) ? container["FullPaths"] : [];

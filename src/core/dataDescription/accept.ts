@@ -2,7 +2,8 @@
 // part refers to. The rebuilt reading is accepted only against the description it was decided on and the files as
 // they were when it was derived, the ones it drops included.
 
-import { applyAccept, derivedProblem, discardedProblem, sameFiles, type DerivedFrom, type Rebuilt } from "./acceptEdit.js";
+import { applyAccept, derivedProblem, discardedProblem, sameFiles, UNCHECKED_CELLS, type DerivedFrom, type Rebuilt } from "./acceptEdit.js";
+import { cellsVerdict, type CheckCells } from "./cellsCheck.js";
 import { isJsonValue, sameValue } from "./checks.js";
 import { changeProblem, type ConfirmChange } from "./confirmEdit.js";
 import { setsValues } from "./keepConfirmed.js";
@@ -11,6 +12,7 @@ import { observer, sameSnapshot, type Observation } from "./observe.js";
 import { memberKey, workspacePath } from "./paths.js";
 import { readFiles, type FilesRead } from "./readFiles.js";
 import { readVerified, type VerifiedData } from "./readVerified.js";
+import { TABLE1_ID } from "./table1.js";
 import type { DataDescription, DataRef, Snapshot } from "./types.js";
 import { replaceDescription, requireWriteIf, type DescriptionFiles } from "./writeIf.js";
 
@@ -77,7 +79,7 @@ async function requireDiscardedAsShown(files: DescriptionFiles, ref: DataRef, de
 }
 
 /** Rereads every file the operation relies on or discards; throws unless each is as `derivedFrom` records it. */
-async function requireFilesAsDerived(files: DescriptionFiles, ref: DataRef, rebuilt: Rebuilt, derivedFrom: DerivedFrom): Promise<void> {
+async function requireFilesAsDerived(files: DescriptionFiles, ref: DataRef, rebuilt: Rebuilt, derivedFrom: DerivedFrom): Promise<FilesRead> {
   const read = await readFiles(
     files,
     ref,
@@ -86,6 +88,14 @@ async function requireFilesAsDerived(files: DescriptionFiles, ref: DataRef, rebu
   const changed = changedPaths(read, derivedFrom);
   if (changed.length > 0) throw new FilesChangedError(ref, changed);
   await requireDiscardedAsShown(files, ref, derivedFrom);
+  return read;
+}
+
+/** §7: accept refuses a reading whose cells are absent from the bytes it verified, and one its check cannot tell. */
+async function requireCellsPresent(ref: DataRef, accepted: DataDescription, primary: Uint8Array, checkCells: CheckCells): Promise<void> {
+  const cells = await cellsVerdict(checkCells, accepted, primary);
+  if (cells.kind === "absent") throw new AcceptRefusedError(ref, `its ${TABLE1_ID} reading ${cells.problem}`);
+  if (cells.kind === "unknown") throw new AcceptRefusedError(ref, UNCHECKED_CELLS);
 }
 
 /** Throws `TypeError` unless the arguments describe one operation `accept` can check. */
@@ -96,13 +106,21 @@ function requireWellFormed(stored: DataDescription, rebuilt: Rebuilt, derivedFro
     throw new TypeError("An answer must be derived from the files the description already lists");
 }
 
-function acceptedOf(verified: VerifiedData, stored: DataDescription, rebuilt: Rebuilt, derivedFrom: DerivedFrom, options: AcceptOptions): DataDescription {
+function acceptedOf(
+  verified: VerifiedData,
+  stored: DataDescription,
+  rebuilt: Rebuilt,
+  derivedFrom: DerivedFrom,
+  options: AcceptOptions,
+  cellsChecked: boolean,
+): DataDescription {
   const context = {
     inputsChanged: verified.result.changedInputs.length > 0,
     detachInputs: options.detachInputs === true,
     dropUnknown: options.dropUnknown === true,
     answer: options.answer,
     keepConfirmed: options.keepConfirmed,
+    cellsChecked,
   };
   const result = applyAccept(stored, rebuilt, derivedFrom, context, () => crypto.randomUUID());
   if ("refused" in result) throw new AcceptRefusedError(verified.ref, result.refused);
@@ -139,13 +157,16 @@ export async function accept(
   givenRebuilt: Rebuilt,
   givenDerivedFrom: DerivedFrom,
   givenOptions: AcceptOptions = {},
+  checkCells?: CheckCells,
 ): Promise<{ token: string }> {
   const [rebuilt, derivedFrom, options] = [jsonCopy(givenRebuilt), jsonCopy(givenDerivedFrom), jsonCopy(givenOptions)] as const;
   requireArguments(rebuilt, derivedFrom, options);
   const writeIf = requireWriteIf(files);
-  const verified = await readVerified(files, ref);
+  const verified = await readVerified(files, ref, checkCells);
   const stored = decidedOn(verified, token, options);
   requireWellFormed(stored, rebuilt, derivedFrom, options);
-  await requireFilesAsDerived(files, verified.ref, rebuilt, derivedFrom);
-  return replaceDescription(writeIf, verified.ref, acceptedOf(verified, stored, rebuilt, derivedFrom, options), token);
+  const read = await requireFilesAsDerived(files, verified.ref, rebuilt, derivedFrom);
+  const accepted = acceptedOf(verified, stored, rebuilt, derivedFrom, options, checkCells !== undefined);
+  if (checkCells !== undefined) await requireCellsPresent(verified.ref, accepted, read.primary.bytes, checkCells);
+  return replaceDescription(writeIf, verified.ref, accepted, token);
 }

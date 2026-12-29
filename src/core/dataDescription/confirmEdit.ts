@@ -154,6 +154,13 @@ function answerSettings(table: Record<string, unknown>, answer: PartAnswer): Ans
 
 const isRecordList = (value: unknown): value is Record<string, unknown>[] => Array.isArray(value) && value.every(isRecord);
 
+/** Settings whose absence is itself what the user can confirm: no exclusions, no missing-value texts. */
+const ABSENCE_IS_A_READING: ReadonlySet<string> = new Set(["exclude", "missingValues"]);
+
+/** The first of `settings` that `table` does not hold and whose absence is no reading, so cannot be confirmed. */
+export const lackedSetting = (table: unknown, settings: readonly string[]): string | undefined =>
+  settings.find((setting) => !ABSENCE_IS_A_READING.has(setting) && !(isRecord(table) && table[setting] !== undefined));
+
 function answerPart(part: DataPart, answer: PartAnswer): { part: DataPart; changed: boolean } | string {
   const unknown = (part.requires ?? []).find((id) => !KNOWN_EXTENSIONS.has(id));
   if (unknown !== undefined) return `part ${part.id} requires ${unknown}, which this reader does not know`;

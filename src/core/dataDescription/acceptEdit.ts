@@ -2,13 +2,16 @@
 // while everything the rebuilt reading does not own is kept, and nothing unknown is lost without a decision. Pure.
 
 import { isRecord, sameValue } from "./checks.js";
-import { applyConfirm, changeProblem, type ConfirmChange } from "./confirmEdit.js";
+import { applyConfirm, changeProblem, lackedSetting, type ConfirmChange } from "./confirmEdit.js";
 import { descriptionProblem, extensionFamily, isDataDescription, uuidKey } from "./guards.js";
 import { matchesEach, TooManyToMatchError } from "./itemMatching.js";
 import { keptProblem, setsValues } from "./keepConfirmed.js";
 import { sameSnapshot } from "./observe.js";
 import { readsUncheckedCells, TABLE1_ID, TABLE1_KEYS } from "./table1.js";
 import type { DataDescription, DataPart, Member, Snapshot } from "./types.js";
+
+/** Why accept refuses a reading naming cells nothing checked: §7 has it refuse one whose cells the bytes lack. */
+export const UNCHECKED_CELLS = `its ${TABLE1_ID} reading names cells that cannot be checked yet (a sheet, or a file other than CSV or TSV)`;
 
 /** A member of the rebuilt reading: its snapshot comes from `derivedFrom`. */
 export type RebuiltMember = Omit<Member, "describes"> & Record<string, unknown>;
@@ -41,6 +44,9 @@ export interface AcceptContext {
   answer?: ConfirmChange;
   /** The confirmations the caller established are re-derived unchanged from the same cells, kept on the accepted reading. */
   keepConfirmed?: ConfirmChange;
+  /** Whether the caller checks the accepted reading's cells against the bytes; without that, one naming cells only a
+   *  check could show is refused here, in its place among the other reasons. */
+  cellsChecked?: boolean;
 }
 
 export type AcceptResult = { accepted: DataDescription } | { refused: string } | { problem: string };
@@ -374,16 +380,11 @@ function refusalOf(stored: DataDescription, rebuilt: Rebuilt, derivedFrom: Deriv
   return loss === null ? null : `${loss}: ${NEEDS_DROP}`;
 }
 
-/** Settings whose absence is itself what the user can confirm: no exclusions, no missing-value texts. */
-const ABSENCE_IS_A_READING: ReadonlySet<string> = new Set(["exclude", "missingValues"]);
-
 /** A setting the answer names that the accepted reading of its part does not hold, as a problem, or null. */
-function absentSetting(accepted: DataDescription, answer: ConfirmChange): string | null {
+export function absentSetting(accepted: DataDescription, answer: ConfirmChange): string | null {
   const missing = answer.parts.flatMap((item) => {
-    const table = tableOf(partById(accepted.parts, item.part)?.extensions);
-    return (item.settings ?? [])
-      .filter((setting) => !ABSENCE_IS_A_READING.has(setting) && !(isRecord(table) && table[setting] !== undefined))
-      .map((setting) => `part ${item.part} has no ${setting} to confirm`);
+    const lacked = lackedSetting(tableOf(partById(accepted.parts, item.part)?.extensions), item.settings ?? []);
+    return lacked === undefined ? [] : [`part ${item.part} has no ${lacked} to confirm`];
   });
   return missing[0] ?? null;
 }
@@ -432,9 +433,7 @@ function decideAccept(
   if (typeof keepInputs !== "boolean") return keepInputs;
   const accepted = assemble(stored, rebuilt, derivedFrom, keepInputs, newInterpretation());
   if (!isDataDescription(accepted)) return { problem: descriptionProblem(accepted) ?? "not a description" };
-  // Until the workbook reader lands, a sheet cannot be shown to exist in the bytes, and §7 has accept refuse one that does not.
-  if (readsUncheckedCells(accepted))
-    return { refused: `its ${TABLE1_ID} reading names cells that cannot be checked yet (a sheet, or a file other than CSV or TSV)` };
+  if (context.cellsChecked !== true && readsUncheckedCells(accepted)) return { refused: UNCHECKED_CELLS };
   return withKept(stored, rebuilt, accepted, context);
 }
 

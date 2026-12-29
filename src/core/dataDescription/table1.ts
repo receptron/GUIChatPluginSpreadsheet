@@ -103,6 +103,22 @@ export function checkTable1(value: unknown, at: string, format: string): Problem
 const tableOn = (extensions: unknown): Record<string, unknown> | null =>
   isRecord(extensions) && isRecord(extensions[TABLE1_ID]) ? extensions[TABLE1_ID] : null;
 
+/** Whether `format` is CSV or TSV by its media type. */
+export const isCsvFormat = (format: string): boolean => CSV_FORMATS.has(mediaType(format));
+
+/** Where each `table@1` reading, on a part or dataset-wide, says its cells are: its `sheet` (undefined for none), and
+ *  whether it has CSV settings. */
+export interface CellsPlace {
+  sheet: string | undefined;
+  csv: boolean;
+}
+
+export const readingPlaces = (description: { parts?: { extensions: unknown }[]; extensions?: unknown }): CellsPlace[] =>
+  [description.extensions, ...(description.parts ?? []).map((part) => part.extensions)]
+    .map(tableOn)
+    .filter((table) => table !== null)
+    .map((table) => ({ sheet: typeof table["sheet"] === "string" ? table["sheet"] : undefined, csv: table["csv"] !== undefined }));
+
 /** Whether a `table@1` reading, on any part or dataset-wide, names cells not yet checked against the bytes: any reading
  *  of a file that is not CSV or TSV, whatever the media type says, and any reading naming a sheet (a CSV has none). */
 export function readsUncheckedCells(description: { format: string; parts?: { extensions: unknown }[]; extensions?: unknown }): boolean {
