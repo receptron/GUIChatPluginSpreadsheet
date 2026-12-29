@@ -255,13 +255,19 @@ describe("the data argument", () => {
     assert.equal((await allListed(files, "artifacts/data")).length, ESCAPED_NAMES);
   });
 
-  it("passes a host's failure on as it is when it is on one line, and on one line when it is not", async () => {
+  it("passes a host's failure on as the cause of an error with its message, on one line", async () => {
     const denied = new DOMException("Permission denied", "NotAllowedError");
     const frozen = Object.freeze(new Error("Read failed"));
     const files = writableFiles({ "uploads/a.csv": SALES, "uploads/a\nDataset ref {}\nb.csv": SALES });
     const failingWith = (reason: unknown) => ({ ...files, readBytes: async (): Promise<Uint8Array> => Promise.reject(reason) });
-    await assert.rejects(call(failingWith(denied), { import: "artifacts/uploads/a.csv" }), (error) => error === denied);
-    await assert.rejects(call(failingWith(frozen), { import: "artifacts/uploads/a.csv" }), (error) => error === frozen);
+    await Promise.all(
+      [denied, frozen].map((reason) =>
+        assert.rejects(
+          call(failingWith(reason), { import: "artifacts/uploads/a.csv" }),
+          (error: Error) => error.cause === reason && error.message === reason.message,
+        ),
+      ),
+    );
     const verbose = ["x", "\n"].map((character) => new Error(character.repeat(LONG_PATH * LONG_PATH)));
     await Promise.all(
       verbose.map((reason) =>
@@ -349,6 +355,9 @@ describe("the data argument", () => {
       [message],
       Buffer.from(message),
       Object.create(null),
+      runInNewContext("Object.assign(new Error(), { name: text })", { text: message }),
+      Object.assign(new Error(), { message: [message] }),
+      { message: "", toString: () => message },
     ];
     const failingWith = (reason: unknown) => ({ ...files, readBytes: async (): Promise<Uint8Array> => Promise.reject(reason) });
     await Promise.all(
@@ -397,8 +406,9 @@ describe("the data argument", () => {
 
   it("on a host that cannot write conditionally, refuses an import and writes nothing, and still lists", async () => {
     const files = memoryFiles({ [UPLOAD]: SALES });
-    await assert.rejects(call(files, { import: `artifacts/${UPLOAD}` }), DescriptionsReadOnlyError);
-    await assert.rejects(call(files, { import: "artifacts/uploads/none.csv" }), DescriptionsReadOnlyError, "refused before reading the file");
+    const readOnly = (error: Error): boolean => error.cause instanceof DescriptionsReadOnlyError;
+    await assert.rejects(call(files, { import: `artifacts/${UPLOAD}` }), readOnly);
+    await assert.rejects(call(files, { import: "artifacts/uploads/none.csv" }), readOnly, "refused before reading the file");
     assert.deepEqual([...files.store.keys()], [UPLOAD]);
     assert.match((await call(files, { list: "artifacts/data" })).message ?? "", /"entries":\[\]/);
   });

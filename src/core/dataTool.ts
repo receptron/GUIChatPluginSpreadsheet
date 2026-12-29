@@ -179,26 +179,23 @@ export async function executeData(raw: unknown, artifacts: FileOps | null): Prom
   }
 }
 
-const isShortLine = (text: unknown): boolean => typeof text !== "string" || (text.length <= MAX_ERROR_CHARS && oneLineText(text) === text);
+const UNREADABLE = "the call failed without a readable message";
 
-/** Whether `error` may pass as it is: an error (of any realm) with a string `message`, and that and any gRPC-style
- *  `details` (which `errorMessage` reads first) short and on one line. Anything else is wrapped. */
-const passesAsItIs = (error: unknown): boolean =>
-  isRecord(error) && typeof error["message"] === "string" && isShortLine(error["message"]) && isShortLine(error["details"]);
-
-/** The text `errorMessage` renders for `error`, or none when even its string form throws. */
+/** The text `errorMessage` renders for `error`, as a string: a host may reject with anything, an error whose message
+ *  is not a string or whose string form throws among it. */
 function renderedText(error: unknown): string {
   try {
-    return typeof error === "string" ? error : errorMessage(error);
+    return String(typeof error === "string" ? error : errorMessage(error)) || UNREADABLE;
   } catch {
-    return "the host failed without a readable message";
+    return UNREADABLE;
   }
 }
 
-/** `error` as the caller should see it: as it is when it passes (its kind and any read-only message kept), otherwise
- *  a new Error with its rendered text cut and escaped, and `error` as its cause. */
-function onOneLine(error: unknown): unknown {
-  return passesAsItIs(error) ? error : new Error(oneLineText(cutText(renderedText(error), MAX_ERROR_CHARS)), { cause: error });
+/** Every failure of a data call, whatever made it and whatever its shape, reaches the caller as a new Error whose
+ *  message is the text it rendered, cut and escaped; the failure itself is its cause. Checking shapes to let some
+ *  pass as they are was tried, and each round found another shape a caller renders unbounded. */
+function onOneLine(error: unknown): Error {
+  return new Error(oneLineText(cutText(renderedText(error), MAX_ERROR_CHARS)), { cause: error });
 }
 
 async function answeredRequest(raw: unknown, artifacts: FileOps | null): Promise<DataAnswer> {
