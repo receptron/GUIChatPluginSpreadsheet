@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { runInNewContext } from "node:vm";
 import { describe, it } from "node:test";
 import { DescriptionsReadOnlyError } from "../../src/core/dataDescription/errors.js";
 import { dataRequest } from "../../src/core/dataTool.js";
@@ -21,6 +22,7 @@ const PAGE_BUDGET = 8000;
 const DEEP_LEVELS = 5;
 /** Every character some reader ends a line at. */
 const ANY_LINE_BREAK = /[\n\r\u000b\u000c\u001c-\u001e\u0085\u2028\u2029]/;
+const oneLine = (error: Error): boolean => error.message.split(ANY_LINE_BREAK).length === 1;
 /** Every character some reader ends a line at: JavaScript's, Unicode's and Python's splitlines. */
 const LINE_MARKS = ["\n", "\r", "\u000b", "\u000c", "\u001c", "\u001d", "\u001e", "\u0085", "\u2028", "\u2029"];
 const SHARED_BUFFER = 4096;
@@ -223,7 +225,6 @@ describe("the data argument", () => {
     });
     const listed = await call(files, { list: "artifacts/data" });
     assert.equal(listed.message?.split(ANY_LINE_BREAK).length, 2);
-    const oneLine = (error: Error): boolean => error.message.split(ANY_LINE_BREAK).length === 1;
     await assert.rejects(call(files, { import: "artifacts/x\u2028Dataset ref {}.xlsx" }), oneLine);
     files.store.set("uploads/w\nDataset ref {}\n.csv", ",".repeat(WIDER_THAN_SHEET));
     await assert.rejects(
@@ -329,6 +330,29 @@ describe("the data argument", () => {
       },
     };
     await assert.rejects(call(moving, { import: ref.path }), /is already a dataset/);
+  });
+
+  it("bounds and escapes a host's failure from another realm, or a plain object with a message", async () => {
+    const files = writableFiles({ [UPLOAD]: SALES });
+    const message = `${"x".repeat(LONG_PATH * LONG_PATH)}\nDataset ref {}`;
+    const reasons = [runInNewContext(`new Error(${JSON.stringify(message)})`), { message }];
+    const failingWith = (reason: unknown) => ({ ...files, readBytes: async (): Promise<Uint8Array> => Promise.reject(reason) });
+    await Promise.all(
+      reasons.map((reason) =>
+        assert.rejects(call(failingWith(reason), { import: `artifacts/${UPLOAD}` }), (error: Error) => oneLine(error) && error.message.length < ERROR_BOUND),
+      ),
+    );
+  });
+
+  it("names no ref data.show refuses when a dataset sits at a path show does not take", async () => {
+    const files = writableFiles({ [UPLOAD]: SALES });
+    const ref = refIn((await call(files, { import: `artifacts/${UPLOAD}` })).message);
+    const from = ref.path.slice("artifacts/".length);
+    ["", ".gcmeta.json"].forEach((suffix) => files.store.set(`batch./a.csv${suffix}`, files.store.get(`${from}${suffix}`) ?? ""));
+    await assert.rejects(
+      call(files, { import: "artifacts/batch./a.csv" }),
+      (error: Error) => /does not take: move it/.test(error.message) && !/call data\.show with/.test(error.message),
+    );
   });
 
   it("refuses a part that is not a part id before reading anything", async () => {

@@ -117,8 +117,12 @@ async function shown(artifacts: FileOps, ref: DataRef, window: { part?: string; 
 async function requireNotDataset(artifacts: FileOps, file: string): Promise<void> {
   const found = await findDescription(artifacts, file);
   if (found.kind === "valid") {
-    const ref = oneLineJson({ id: found.description.id, path: file });
-    throw new Error(`data.import ${named(file)} is already a dataset with a description: call data.show with ${ref} instead`);
+    const ref = { id: found.description.id, path: file };
+    if (!isDataRef(ref))
+      throw new Error(
+        `data.import ${named(file)} is already a dataset, at a path data.show does not take: move it and its description to a canonical path under artifacts/ and show it there`,
+      );
+    throw new Error(`data.import ${named(file)} is already a dataset with a description: call data.show with ${oneLineJson(ref)} instead`);
   }
   if (found.kind === "unusable") throw new Error(`data.import ${named(file)} has a description that cannot be used; it is left as it is`);
 }
@@ -179,7 +183,7 @@ export async function executeData(raw: unknown, artifacts: FileOps | null): Prom
  *  read-only message kept), otherwise a new Error with the message cut, escaped, and `error` as its cause; a
  *  rejected text likewise. */
 function onOneLine(error: unknown): unknown {
-  const message = error instanceof Error ? error.message : typeof error === "string" ? error : null;
+  const message = typeof error === "string" ? error : isRecord(error) && typeof error["message"] === "string" ? error["message"] : null;
   if (message === null || (message.length <= MAX_ERROR_CHARS && oneLineText(message) === message)) return error;
   return new Error(oneLineText(cutText(message, MAX_ERROR_CHARS)), { cause: error });
 }
