@@ -6,6 +6,9 @@ export type Entries = [string, unknown][];
  *  slow or large, and refusing is the safe answer for a writer. */
 export const MAX_MATCH_STEPS = 4_000_000;
 
+/** Characters one step pays for when two strings are compared: equal strings are compared character by character. */
+export const STRING_CHARS_PER_STEP = 64;
+
 /** Thrown when a matching would take more than `MAX_MATCH_STEPS`. */
 export class TooManyToMatchError extends Error {
   constructor() {
@@ -59,7 +62,7 @@ function signatureOf(entries: Entries): string | undefined {
   return texts.every((text) => text !== undefined) ? texts.sort().join("&") : undefined;
 }
 
-/** The candidates holding each key and value, so a need is compared only with candidates holding its first entry. */
+/** The candidates holding each key and value, so a need is compared only with the candidates one of its entries selects. */
 function indexByEntry(candidates: unknown[], budget: Budget): Map<string, number[]> {
   const index = new Map<string, number[]>();
   candidates.forEach((candidate, at) => {
@@ -84,14 +87,14 @@ function poolOf(entries: Entries, index: Map<string, number[]>, candidates: unkn
   );
 }
 
-/** The JSON values `entries` hold, counted without recursion and at most `MAX_MATCH_STEPS + 1`: comparing two values
- *  can walk every value on both sides, each object's keys included. */
+/** The JSON values `entries` hold, a string by its length, counted without recursion and at most `MAX_MATCH_STEPS + 1`:
+ *  comparing two values can walk every value on both sides, each object's keys and each string's characters included. */
 function weightOf(entries: Entries): number {
   const pending: unknown[] = entries.map(([, value]) => value);
   let count = 0;
   while (pending.length > 0 && count <= MAX_MATCH_STEPS) {
     const value = pending.pop();
-    count += 1;
+    count += typeof value === "string" ? 1 + Math.ceil(value.length / STRING_CHARS_PER_STEP) : 1;
     // Pushed one by one: spreading a long array into push would pass more arguments than a call can take.
     if (Array.isArray(value)) value.forEach((item) => pending.push(item));
     else if (isRecord(value)) Object.values(value).forEach((item) => pending.push(item));

@@ -4,14 +4,14 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { sameValue } from "../../src/core/dataDescription/acceptEdit.js";
 import { isRecord } from "../../src/core/dataDescription/checks.js";
-import { MAX_MATCH_STEPS, matchesEach, TooManyToMatchError, type Entries } from "../../src/core/dataDescription/itemMatching.js";
+import { MAX_MATCH_STEPS, matchesEach, STRING_CHARS_PER_STEP, TooManyToMatchError, type Entries } from "../../src/core/dataDescription/itemMatching.js";
 import { forTrials, pick, type Random } from "./seededRandom.js";
 
 const SEEDS = [1, 2, 3];
 const TRIALS_PER_SEED = 3000;
 const MAX_ITEMS = 5;
 const KEYS = ["a", "b", "c"];
-const VALUES: unknown[] = [1, 2, -0, 0, { n: 1, m: 2 }, { m: 2, n: 1 }, [1]];
+const VALUES: unknown[] = [1, 2, -0, 0, { n: 1, m: 2 }, { m: 2, n: 1 }, [1], { "0": 1 }, "1"];
 const LONG_LIST = 5000;
 const DEEP_NESTING = 20000;
 const CRAFTED = 2000;
@@ -21,6 +21,8 @@ const BOUNDARY_STEPS = 4;
 const HEAVY_VALUE = 1000;
 const WIDE_KEYS = 10000;
 const TAGGED_ITEMS = 1000;
+const LONG_STRING = 65536;
+const STRING_ITEMS = 10;
 
 const holdsAll = (candidate: unknown, entries: Entries): boolean =>
   isRecord(candidate) && entries.every(([key, value]) => Object.hasOwn(candidate, key) && sameValue(candidate[key], value));
@@ -120,5 +122,16 @@ describe("matchesEach", () => {
       { wide: {}, ...Object.fromEntries(Array.from({ length: CRAFTED }, (_, at) => [`k${at}`, 1])) },
     ];
     assert.throws(() => matchesEach(needs, candidates, holdsAll), TooManyToMatchError);
+  });
+
+  it("charges a string comparison by the string's length", () => {
+    const text = "x".repeat(LONG_STRING);
+    const needs: Entries[] = Array.from({ length: STRING_ITEMS }, (_, at) => [
+      ["s", text],
+      [`k${at}`, 1],
+    ]);
+    const candidates = Array.from({ length: STRING_ITEMS }, (_, at) => ({ s: `${text}`, [`k${at}`]: 1 }));
+    assert.equal(matchesEach(needs, candidates, holdsAll), true);
+    assert.throws(() => matchesEach(needs, candidates, holdsAll, STRING_ITEMS * (LONG_STRING / STRING_CHARS_PER_STEP)), TooManyToMatchError);
   });
 });

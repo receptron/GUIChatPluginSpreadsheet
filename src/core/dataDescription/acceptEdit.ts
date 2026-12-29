@@ -3,7 +3,7 @@
 
 import { isRecord } from "./checks.js";
 import { applyConfirm, type ConfirmChange } from "./confirmEdit.js";
-import { descriptionProblem, extensionFamily, isDataDescription, sameUuid } from "./guards.js";
+import { descriptionProblem, extensionFamily, isDataDescription, uuidKey } from "./guards.js";
 import { matchesEach, TooManyToMatchError } from "./itemMatching.js";
 import { sameSnapshot } from "./observe.js";
 import { readsUncheckedCells, TABLE1_ID, TABLE1_KEYS } from "./table1.js";
@@ -164,7 +164,28 @@ function mergedPart(stored: DataPart | undefined, rebuilt: DataPart): Record<str
   return Object.keys(annotations).length > 0 ? { ...part, annotations } : part;
 }
 
-const storedPart = (stored: DataDescription, id: string): DataPart | undefined => (stored.parts ?? []).find((part) => sameUuid(part.id, id));
+/** Each item of `items` under its key, the first kept when two share one; built once per list, which is never changed,
+ *  so a lookup per rebuilt part or member does not scan the whole list again. */
+function indexedBy<T>(cache: WeakMap<readonly T[], Map<string, T>>, items: readonly T[], keyOf: (item: T) => string): Map<string, T> {
+  const known = cache.get(items);
+  if (known !== undefined) return known;
+  const index = new Map<string, T>();
+  items.forEach((item) => {
+    const key = keyOf(item);
+    if (!index.has(key)) index.set(key, item);
+  });
+  cache.set(items, index);
+  return index;
+}
+
+const PARTS_BY_ID = new WeakMap<readonly DataPart[], Map<string, DataPart>>();
+const MEMBERS_BY_NAME = new WeakMap<readonly Member[], Map<string, Member>>();
+const SNAPSHOTS_BY_NAME = new WeakMap<readonly DerivedFrom["members"][number][], Map<string, DerivedFrom["members"][number]>>();
+
+const partById = (parts: readonly DataPart[] | undefined, id: string): DataPart | undefined =>
+  indexedBy(PARTS_BY_ID, parts ?? [], (part) => uuidKey(part.id)).get(uuidKey(id));
+
+const storedPart = (stored: DataDescription, id: string): DataPart | undefined => partById(stored.parts, id);
 
 const keptPart = (stored: DataDescription, rebuilt: DataPart[], test: (kept: DataPart, part: DataPart) => boolean): DataPart | undefined =>
   rebuilt.find((part) => {
@@ -174,7 +195,8 @@ const keptPart = (stored: DataDescription, rebuilt: DataPart[], test: (kept: Dat
 
 /** What removing or rebuilding the parts would lose that this writer does not know, or null. */
 function partsLoss(stored: DataDescription, rebuilt: DataPart[]): string | null {
-  const removed = (stored.parts ?? []).filter((part) => !rebuilt.some((item) => sameUuid(item.id, part.id)));
+  const rebuiltIds = new Set(rebuilt.map((item) => uuidKey(item.id)));
+  const removed = (stored.parts ?? []).filter((part) => !rebuiltIds.has(uuidKey(part.id)));
   const carrying = removed.find(carriesUnknown);
   if (carrying !== undefined) return `part ${carrying.id} would be removed with content this writer does not know`;
   const losing = keptPart(stored, rebuilt, (kept, part) => !keepsUnknownTable(tableOf(kept.extensions), tableOf(part.extensions)));
@@ -186,10 +208,12 @@ function partsReplacement(stored: DataDescription, rebuilt: DataPart[]): string 
   return replacing === undefined ? null : `part ${replacing.id} would have content this writer does not know replaced`;
 }
 
-const storedMember = (stored: DataDescription, name: string): Member | undefined => (stored.members ?? []).find((member) => member.name === name);
+const storedMember = (stored: DataDescription, name: string): Member | undefined =>
+  indexedBy(MEMBERS_BY_NAME, stored.members ?? [], (member) => member.name).get(name);
 
 function membersLoss(stored: DataDescription, rebuilt: RebuiltMember[]): string | null {
-  const removed = (stored.members ?? []).filter((member) => !rebuilt.some((item) => item.name === member.name));
+  const rebuiltNames = new Set(rebuilt.map((item) => item.name));
+  const removed = (stored.members ?? []).filter((member) => !rebuiltNames.has(member.name));
   const carrying = removed.find((member) => unknownEntries(member, MEMBER_KEYS).length > 0 || unknownEntries(member.describes, SNAPSHOT_KEYS).length > 0);
   return carrying === undefined ? null : `member ${carrying.name} would be removed with content this writer does not know`;
 }
@@ -225,7 +249,7 @@ const keptSnapshot = (stored: Snapshot | undefined, derived: Snapshot): Snapshot
 
 function mergedMembers(stored: DataDescription, rebuilt: RebuiltMember[], derivedFrom: DerivedFrom): Member[] {
   return rebuilt.map((member) => {
-    const derived = derivedFrom.members.find((item) => item.name === member.name)?.describes;
+    const derived = indexedBy(SNAPSHOTS_BY_NAME, derivedFrom.members, (item) => item.name).get(member.name)?.describes;
     if (derived === undefined) throw new Error(`no snapshot for member ${member.name}`);
     const kept = storedMember(stored, member.name);
     return { ...kept, ...member, describes: keptSnapshot(kept?.describes, derived) };
@@ -237,7 +261,7 @@ const sortedNames = (items: { name: string }[]): string[] => items.map((item) =>
 /** Why `derivedFrom` does not give exactly one snapshot per rebuilt member, with discarded members kept apart, or null;
  *  also refuses a rebuilt reading listing a part twice, before any part is compared with the stored one. */
 export function derivedProblem(rebuilt: Rebuilt, derivedFrom: DerivedFrom): string | null {
-  const partIds = (rebuilt.parts ?? []).map((part) => part.id.toLowerCase());
+  const partIds = (rebuilt.parts ?? []).map((part) => uuidKey(part.id));
   if (new Set(partIds).size !== partIds.length) return "the rebuilt reading lists a part twice";
   const listed = sortedNames(rebuilt.members ?? []);
   if (new Set(listed).size !== listed.length) return "the rebuilt reading lists a member twice";
@@ -359,7 +383,7 @@ const ABSENCE_IS_A_READING: ReadonlySet<string> = new Set(["exclude", "missingVa
 /** A setting the answer names that the accepted reading of its part does not hold, as a problem, or null. */
 function absentSetting(accepted: DataDescription, answer: ConfirmChange): string | null {
   const missing = answer.parts.flatMap((item) => {
-    const table = tableOf((accepted.parts ?? []).find((part) => sameUuid(part.id, item.part))?.extensions);
+    const table = tableOf(partById(accepted.parts, item.part)?.extensions);
     return (item.settings ?? [])
       .filter((setting) => !ABSENCE_IS_A_READING.has(setting) && !(isRecord(table) && table[setting] !== undefined))
       .map((setting) => `part ${item.part} has no ${setting} to confirm`);
@@ -376,9 +400,8 @@ function withAnswer(accepted: DataDescription, answer: ConfirmChange | undefined
   return "problem" in result ? { problem: `the answer does not fit the rebuilt reading: ${result.problem}` } : { accepted: result.edited };
 }
 
-/** The accepted description, a refusal needing a user decision, or a problem with the call. Nothing is guessed.
- *  Expects `derivedProblem` and `discardedProblem` to have found nothing. */
-/** `decideAccept`, refusing when fields or exclusions are too many to compare: nothing is written rather than guessed. */
+/** The accepted description, a refusal needing a user decision, or a problem with the call. Nothing is guessed: fields or
+ *  exclusions too many to compare are refused. Expects `derivedProblem` and `discardedProblem` to have found nothing. */
 export function applyAccept(
   stored: DataDescription,
   rebuilt: Rebuilt,
