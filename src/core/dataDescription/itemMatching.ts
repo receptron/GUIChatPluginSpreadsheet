@@ -84,8 +84,8 @@ function poolOf(entries: Entries, index: Map<string, number[]>, candidates: unkn
   );
 }
 
-/** Steps one comparison against `entries` may take: the JSON values they hold, counted without recursion and at most
- *  `MAX_MATCH_STEPS + 1`, since comparing a candidate can walk each of them. */
+/** The JSON values `entries` hold, counted without recursion and at most `MAX_MATCH_STEPS + 1`: comparing two values
+ *  can walk every value on both sides, each object's keys included. */
 function weightOf(entries: Entries): number {
   const pending: unknown[] = entries.map(([, value]) => value);
   let count = 0;
@@ -102,13 +102,18 @@ function weightOf(entries: Entries): number {
 /** For each need, the candidates that `holds` it all; needs with the same signature share one list, worked out once. */
 function fittingCandidates(needs: Entries[], candidates: unknown[], holds: Holds, budget: Budget): number[][] {
   const index = indexByEntry(candidates, budget);
+  const candidateWeights = candidates.map((candidate) => (isRecord(candidate) ? weightOf(Object.entries(candidate)) : 1));
   const bySignature = new Map<string, number[]>();
   return needs.map((entries) => {
     const signature = signatureOf(entries);
     const known = signature === undefined ? undefined : bySignature.get(signature);
     if (known !== undefined) return known;
     const pool = poolOf(entries, index, candidates);
-    spend(budget, pool.length * weightOf(entries) + 1);
+    const needWeight = weightOf(entries);
+    spend(
+      budget,
+      pool.reduce((steps, at) => steps + needWeight + (candidateWeights[at] ?? 1), 1),
+    );
     const fitting = pool.filter((at) => holds(candidates[at], entries));
     if (signature !== undefined) bySignature.set(signature, fitting);
     return fitting;

@@ -1961,6 +1961,35 @@ describeCases("accept: dropUnknown drops lost content, and nothing else", [
     },
   ],
   [
+    "refuses, with dropUnknown, a token another writer has moved on from, so nothing the user was not shown is dropped",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const shown = withSecondPart(description, (part) => ({ ...part, annotations: { "@a/x:n@1": "x" } }));
+      const token = await storeDescription(files, ref, shown);
+      await storeDescription(
+        files,
+        ref,
+        withSecondPart(description, (part) => ({ ...part, annotations: { "@a/x:n@1": "x", "@a/x:m@1": "y" } })),
+      );
+      await refusesUnchanged(files, async () => accept(files, ref, token, rebuiltOf(description), await derivedOf(files, ref), DROP), DescriptionConflictError);
+    },
+  ],
+  [
+    "keeps, with dropUnknown, the unknown content of a primary snapshot whose bytes did not change",
+    async () => {
+      const { files, ref } = await imported();
+      const current = await stored(files, ref);
+      const keptSnapshot = { ...current.describes, future: 1 };
+      const token = await storeDescription(
+        files,
+        ref,
+        withSecondPart({ ...current, describes: keptSnapshot }, (part) => ({ ...part, annotations: { "@a/x:n@1": "x" } })),
+      );
+      await accept(files, ref, token, rebuiltOf(current), await derivedOf(files, ref), DROP);
+      assert.deepEqual((await stored(files, ref)).describes, keptSnapshot);
+    },
+  ],
+  [
     "replaces a primary snapshot holding unknown content when its bytes changed",
     async () => {
       const { files, ref, description } = await changedSales();
@@ -2351,6 +2380,20 @@ describeCases("accept: an exclusion's own settings are corrected while its unkno
       );
       await run();
       assert.deepEqual((await storedTableOf(files, ref))["exclude"], [{ range: "A3:B3", reason: "subtotal", source: "user" }]);
+    },
+  ],
+]);
+
+describeCases("accept: the replacement check is held to the matching budget too", [
+  [
+    "refuses, with dropUnknown, exclusions whose replacement check would take too long, and writes nothing",
+    async () => {
+      const repeat = (count: number, extra: Record<string, unknown>): Record<string, unknown>[] =>
+        Array.from({ length: count }, () => exclusion("A3:B3", extra));
+      const storedItems = { exclude: [...repeat(CRAFTED_ITEMS, { a: 1, b: 1, lost: 1 }), ...repeat(CRAFTED_ITEMS, { a: 1, lost: 1 })] };
+      const rebuiltItems = { exclude: [...repeat(CRAFTED_ITEMS, { a: 1 }), ...repeat(CRAFTED_ITEMS, { b: 1 })] };
+      const { files, run } = await acceptItems(storedItems, rebuiltItems, DROP);
+      await refusesUnchanged(files, run, refusedFor(/too many to compare/));
     },
   ],
 ]);

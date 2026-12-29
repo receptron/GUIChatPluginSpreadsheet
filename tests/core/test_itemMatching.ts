@@ -16,8 +16,11 @@ const LONG_LIST = 5000;
 const DEEP_NESTING = 20000;
 const CRAFTED = 2000;
 const SUBSET_KEYS = 16;
-const BOUNDARY_STEPS = 3;
+// One to index the candidate, then one for the need, one for each side of its single comparison.
+const BOUNDARY_STEPS = 4;
 const HEAVY_VALUE = 1000;
+const WIDE_KEYS = 10000;
+const TAGGED_ITEMS = 1000;
 
 const holdsAll = (candidate: unknown, entries: Entries): boolean =>
   isRecord(candidate) && entries.every(([key, value]) => Object.hasOwn(candidate, key) && sameValue(candidate[key], value));
@@ -94,7 +97,7 @@ describe("matchesEach", () => {
     const heavy: Entries = [["a", Array.from({ length: HEAVY_VALUE }, () => 0)]];
     assert.throws(() => matchesEach([heavy], [{ a: Array.from({ length: HEAVY_VALUE }, () => 0) }], holdsAll, HEAVY_VALUE), TooManyToMatchError);
     const shared = Array.from({ length: HEAVY_VALUE }, () => 0);
-    const tagged = Array.from({ length: CRAFTED }, (_, at) => ({ future: shared, tag: at }));
+    const tagged = Array.from({ length: TAGGED_ITEMS }, (_, at) => ({ future: shared, tag: at }));
     assert.equal(
       matchesEach(
         tagged.map((item) => Object.entries(item)),
@@ -103,5 +106,19 @@ describe("matchesEach", () => {
       ),
       true,
     );
+  });
+
+  it("charges what each comparison walks on the candidate's side too", () => {
+    const wide = Object.fromEntries(Array.from({ length: WIDE_KEYS }, (_, at) => [`w${at}`, 1]));
+    const needs: Entries[] = Array.from({ length: CRAFTED }, (_, at) => [
+      ["anchor", 1],
+      ["wide", {}],
+      [`k${at}`, 1],
+    ]);
+    const candidates = [
+      { anchor: 1, wide },
+      { wide: {}, ...Object.fromEntries(Array.from({ length: CRAFTED }, (_, at) => [`k${at}`, 1])) },
+    ];
+    assert.throws(() => matchesEach(needs, candidates, holdsAll), TooManyToMatchError);
   });
 });
