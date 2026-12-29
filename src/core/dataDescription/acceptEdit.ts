@@ -4,6 +4,7 @@
 import { isRecord } from "./checks.js";
 import { applyConfirm, type ConfirmChange } from "./confirmEdit.js";
 import { descriptionProblem, extensionFamily, isDataDescription, sameUuid } from "./guards.js";
+import { matchesEach } from "./itemMatching.js";
 import { sameSnapshot } from "./observe.js";
 import { readsUncheckedCells, TABLE1_ID, TABLE1_KEYS } from "./table1.js";
 import type { DataDescription, DataPart, Member, Snapshot } from "./types.js";
@@ -65,22 +66,6 @@ const unknownEntries = (value: unknown, known: ReadonlySet<string>): [string, un
 const holdsAll = (candidate: unknown, entries: [string, unknown][]): boolean =>
   isRecord(candidate) && entries.every(([key, value]) => Object.hasOwn(candidate, key) && sameValue(candidate[key], value));
 
-/** Whether every left item can have a right item of its own that `fits` it: a bipartite matching, found by augmenting
- *  paths, so the order of either list does not change the answer. */
-function matchesEach<L, R>(lefts: L[], rights: R[], fits: (left: L, right: R) => boolean): boolean {
-  const owner = new Map<number, L>();
-  const assign = (left: L, seen: Set<number>): boolean =>
-    rights.some((right, at) => {
-      if (seen.has(at) || !fits(left, right)) return false;
-      seen.add(at);
-      const current = owner.get(at);
-      if (current !== undefined && !assign(current, seen)) return false;
-      owner.set(at, left);
-      return true;
-    });
-  return lefts.every((left) => assign(left, new Set()));
-}
-
 const itemsOf = (items: unknown): unknown[] => (Array.isArray(items) ? items : []);
 
 const unknownOfItems = (items: unknown, known: ReadonlySet<string>): [string, unknown][][] =>
@@ -90,7 +75,7 @@ const unknownOfItems = (items: unknown, known: ReadonlySet<string>): [string, un
 
 /** Whether each stored item carrying unknown properties has a rebuilt item of its own holding them all. */
 const keepsItems = (stored: unknown, rebuilt: unknown, known: ReadonlySet<string>): boolean =>
-  matchesEach(unknownOfItems(stored, known), itemsOf(rebuilt), (entries, candidate) => holdsAll(candidate, entries));
+  matchesEach(unknownOfItems(stored, known), itemsOf(rebuilt), holdsAll);
 
 /** Whether, with item content lost, some rebuilt item holds content under the stored items' unknown keys that is not part
  *  of one stored item of its own: what is not dropped must be what one stored item held, not values recombined or reused.
@@ -102,7 +87,11 @@ function replacesItems(stored: unknown, rebuilt: unknown, known: ReadonlySet<str
   const carried = unknownOfItems(rebuilt, known)
     .map((entries) => entries.filter(([key]) => keys.has(key)))
     .filter((entries) => entries.length > 0);
-  return !matchesEach(carried, held, (entries, whole) => holdsAll(Object.fromEntries(whole), entries));
+  return !matchesEach(
+    carried,
+    held.map((entries) => Object.fromEntries(entries)),
+    holdsAll,
+  );
 }
 
 /** Whether everything the stored `table@1` holds that `table@1` does not define is still in the rebuilt one. */

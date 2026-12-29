@@ -2135,7 +2135,7 @@ async function acceptItems(
 
 const storedTableOf = async (files: Files, ref: DataRef): Promise<Record<string, unknown>> => tableOf(firstPart(await stored(files, ref)));
 
-describeCases("accept: item content counted per key, whatever item holds it", [
+describeCases("accept: a replacement hidden among items is found, and a partial drop is not one", [
   [
     "refuses, with dropUnknown, a value hidden on an item that keeps another item's content",
     async () => {
@@ -2251,6 +2251,25 @@ describeCases("accept: items matched exactly, whatever their order, and compared
         DROP,
       );
       await refusesUnchanged(other.files, other.run, refusedFor(/replaced/));
+    },
+  ],
+]);
+
+describeCases("accept: a partial drop whose remaining content matches only in another order", [
+  [
+    "keeps, with dropUnknown, what each rebuilt field holds of one stored field, in either order",
+    async () => {
+      const storedFields = [field("A", { x: 1, y: 1 }), field("B", { x: 1, z: 1 })];
+      const rebuiltFields = [field("A", { x: 1 }), field("B", { y: 1 })];
+      await [
+        [storedFields, rebuiltFields],
+        [[...storedFields].reverse(), [...rebuiltFields].reverse()],
+      ].reduce(async (done, [storedItems, fields]) => {
+        await done;
+        const { files, ref, run } = await acceptItems({ fields: storedItems }, { fields }, DROP);
+        await run();
+        assert.deepEqual((await storedTableOf(files, ref))["fields"], fields);
+      }, Promise.resolve());
     },
   ],
 ]);

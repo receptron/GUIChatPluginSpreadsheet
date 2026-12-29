@@ -1,0 +1,54 @@
+// matchesEach against an exhaustive search, over generated items, and on lists too long for recursion. Pure.
+
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { sameValue } from "../../src/core/dataDescription/acceptEdit.js";
+import { isRecord } from "../../src/core/dataDescription/checks.js";
+import { matchesEach, type Entries } from "../../src/core/dataDescription/itemMatching.js";
+import { forTrials, pick, type Random } from "./seededRandom.js";
+
+const SEEDS = [1, 2, 3];
+const TRIALS_PER_SEED = 3000;
+const MAX_ITEMS = 5;
+const KEYS = ["a", "b", "c"];
+const VALUES: unknown[] = [1, 2, -0, 0, { n: 1, m: 2 }, { m: 2, n: 1 }, [1]];
+const LONG_LIST = 5000;
+
+const holdsAll = (candidate: unknown, entries: Entries): boolean =>
+  isRecord(candidate) && entries.every(([key, value]) => Object.hasOwn(candidate, key) && sameValue(candidate[key], value));
+
+/** Every injective choice of candidates, tried in turn. */
+function exhaustive(needs: Entries[], candidates: unknown[], taken: ReadonlySet<number> = new Set()): boolean {
+  const [need, ...rest] = needs;
+  if (need === undefined) return true;
+  return candidates.some((candidate, at) => !taken.has(at) && holdsAll(candidate, need) && exhaustive(rest, candidates, new Set([...taken, at])));
+}
+
+const itemOf = (random: Random): Record<string, unknown> => Object.fromEntries(KEYS.filter(() => random() < 0.5).map((key) => [key, pick(random, VALUES)]));
+
+const listOf = (random: Random): Record<string, unknown>[] => Array.from({ length: Math.floor(random() * (MAX_ITEMS + 1)) }, () => itemOf(random));
+
+describe("matchesEach", () => {
+  it("agrees with an exhaustive search, in any order of either list", () => {
+    SEEDS.forEach((seed) =>
+      forTrials(seed, TRIALS_PER_SEED, (random) => {
+        const needs = listOf(random).map((item) => Object.entries(item));
+        const candidates = listOf(random);
+        const expected = exhaustive(needs, candidates);
+        assert.equal(matchesEach(needs, candidates, holdsAll), expected, `seed ${seed}: ${JSON.stringify([needs, candidates])}`);
+        assert.equal(matchesEach([...needs].reverse(), [...candidates].reverse(), holdsAll), expected, `seed ${seed}, reversed`);
+      }),
+    );
+  });
+
+  it("finds a matching along a path as long as the lists, without recursion", () => {
+    const keyOf = (at: number): string => `k${at}`;
+    const needs: Entries[] = Array.from({ length: LONG_LIST }, (_, at) => [[keyOf(at), 1]]);
+    const candidates = Array.from({ length: LONG_LIST }, (_, at) => ({
+      [keyOf((at + LONG_LIST - 1) % LONG_LIST)]: 1,
+      ...(at === LONG_LIST - 1 ? {} : { [keyOf(at)]: 1 }),
+    }));
+    assert.equal(matchesEach(needs, candidates, holdsAll), true);
+    assert.equal(matchesEach(needs, candidates.slice(1), holdsAll), false);
+  });
+});
