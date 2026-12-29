@@ -1,7 +1,7 @@
 // The tool's `data` argument (Revision 25): import a CSV with a first reading of it, show a dataset's description, or
 // list the descriptions in a folder. Answered before any workbook is made, as `help` is; it makes none.
 
-import type { FileOps, DataRef } from "gui-chat-protocol";
+import type { FileOps, DataRef, DataRefUse } from "gui-chat-protocol";
 import { fileBytes } from "./csvImport";
 import { csvDataDraft } from "./csvDataDraft";
 import { cutText } from "./cutText";
@@ -51,10 +51,11 @@ const NOT_FRESH_INSTRUCTIONS =
 const LIST_INSTRUCTIONS =
   'No spreadsheet was made. To read one, call with data {"show": {"id": …, "path": …}} using an entry\'s ref; "next", when not null, is the cursor of the next page.';
 
-/** What a `data` call answers: the text for the model, and how to use it. */
+/** What a `data` call answers: the text for the model, how to use it, and the datasets it read or produced. */
 export interface DataAnswer {
   message: string;
   instructions: string;
+  dataRefs?: DataRefUse[];
 }
 
 type DataRequest =
@@ -109,7 +110,7 @@ async function shown(artifacts: FileOps, ref: DataRef, window: { part?: string; 
   const verified = await readVerified(artifacts, ref, checkTable1Cells);
   const view = describeForModel(verified, { maxChars: DATA_VIEW_MAX_CHARS, ...window });
   const instructions = verified.result.state === "fresh" ? DATA_INSTRUCTIONS : NOT_FRESH_INSTRUCTIONS;
-  return { message: `Dataset ref ${oneLineJson({ id: ref.id, path: ref.path })}\n${view.text}`, instructions };
+  return { message: `Dataset ref ${oneLineJson({ id: ref.id, path: ref.path })}\n${view.text}`, instructions, dataRefs: [{ ref, use: "input" }] };
 }
 
 /** A file that is already a dataset is shown, not imported again: a copy would drop what its description says,
@@ -145,7 +146,8 @@ async function imported(artifacts: FileOps, file: string): Promise<DataAnswer> {
   if (draft === null) throw new Error(`data.import ${named(file)} holds no record to describe`);
   const { ref } = await importData(artifacts, DATA_DIR, name, bytes, draft, checkTable1Cells);
   const answer = await shown(artifacts, ref);
-  return { ...answer, message: `Imported ${named(file)} with a first reading of it, none of it confirmed yet.\n${answer.message}` };
+  const message = `Imported ${named(file)} with a first reading of it, none of it confirmed yet.\n${answer.message}`;
+  return { ...answer, message, dataRefs: [{ ref, use: "output" }] };
 }
 
 /** One page of `dir` as the reply shows it: one line of JSON within the page budget. Escaping a name's line breaks

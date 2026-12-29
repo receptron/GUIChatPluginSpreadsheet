@@ -109,6 +109,15 @@ describe("the data argument", () => {
     assert.match(listed.message ?? "", new RegExp(ref.id));
   });
 
+  it("reports the dataset an import produced and a show read in dataRefs, and none for a listing", async () => {
+    const files = listingFolders(writableFiles({ [UPLOAD]: SALES }));
+    const imported = await call(files, { import: `artifacts/${UPLOAD}` });
+    const ref = refIn(imported.message);
+    assert.deepEqual(imported.dataRefs, [{ ref, use: "output" }]);
+    assert.deepEqual((await call(files, { show: ref })).dataRefs, [{ ref, use: "input" }]);
+    assert.equal((await call(files, { list: "artifacts/data" })).dataRefs, undefined);
+  });
+
   it("asks for confirmation only while the data matches its description", async () => {
     const files = writableFiles({ [UPLOAD]: SALES });
     const imported = await call(files, { import: `artifacts/${UPLOAD}` });
