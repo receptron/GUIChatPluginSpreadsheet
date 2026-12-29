@@ -214,3 +214,34 @@ describe("describeForModel: review round 1", () => {
     assert.ok(!text.includes("before the change"));
   });
 });
+
+const OTHER_PART = "8d6f1c2a-3b4e-4f5a-9c6d-7e8f9a0b1c2d";
+
+describe("describeForModel: review round 2", () => {
+  it("keeps a part's note with its part, and leaves out another part's note when one part is asked for", async () => {
+    const { verified } = await verifiedWith((description) => ({
+      ...description,
+      notes: [
+        { text: "about the other part", source: "user", at: "2026-01-01T00:00:00Z", part: OTHER_PART },
+        { text: "about this part", source: "user", at: "2026-01-01T00:00:00Z", part: PART_ID },
+        { text: "about all", source: "user", at: "2026-01-01T00:00:00Z" },
+      ],
+      parts: [...(description.parts ?? []), { id: OTHER_PART, kind: "table", extensions: {} }],
+    }));
+    assert.equal(verified.result.state, "fresh");
+    assert.match(view(verified), new RegExp(`note \\(user, part ${OTHER_PART}\\): "about the other part"`));
+    const one = view(verified, { part: PART_ID });
+    assert.ok(!one.includes("about the other part"), one);
+    assert.match(one, new RegExp(`note \\(user, part ${PART_ID}\\): "about this part"`));
+    assert.match(one, /note \(user\): "about all"/);
+  });
+
+  it("reports as needed the least budget that works", async () => {
+    const { verified } = await verifiedWith((description) => ({ ...description, parts: [] }));
+    const full = view(verified);
+    assert.throws(
+      () => describeForModel(verified, { maxChars: full.length - 1 }),
+      (error: unknown) => error instanceof BudgetTooSmallError && error.needed === full.length,
+    );
+  });
+});

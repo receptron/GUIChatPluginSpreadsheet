@@ -8,7 +8,7 @@ import type { FreshnessState } from "./freshness.js";
 import { uuidKey } from "./guards.js";
 import type { VerifiedData } from "./readVerified.js";
 import { TABLE1_ID, TABLE1_KEYS } from "./table1.js";
-import type { DataDescription, DataPart } from "./types.js";
+import type { DataDescription, DataPart, Note } from "./types.js";
 
 export interface DescribeOptions {
   maxChars: number;
@@ -105,8 +105,15 @@ interface View {
   options: DescribeOptions;
 }
 
+/** The latest notes that apply to what is shown: dataset-wide ones, and when one part is asked for, only that part's. */
+const shownNotes = (notes: Note[], part: string | undefined): Note[] =>
+  notes.filter((note) => part === undefined || note.part === undefined || uuidKey(note.part) === uuidKey(part)).slice(-MAX_LISTED);
+
+const noteLabel = (note: Note): string => (note.part === undefined ? `note (${note.source})` : `note (${note.source}, part ${note.part})`);
+
 /** The dataset-wide lines: what it is, its files and its notes; only counts and file names when restricted. */
-function datasetLines(description: DataDescription, restricted: boolean): string[] {
+function datasetLines(description: DataDescription, view: View): string[] {
+  const { restricted } = view;
   const members = (description.members ?? []).map((member) => member.name);
   const counts = [...listed("members", members), `inputs: ${description.inputs?.length ?? 0}`, `notes: ${description.notes?.length ?? 0}`];
   if (restricted) return ["values are restricted: only structure is shown", ...counts];
@@ -115,7 +122,7 @@ function datasetLines(description: DataDescription, restricted: boolean): string
     ...(description.title === undefined ? [] : [`title: ${quoted(description.title)}`]),
     ...(description.summary === undefined ? [] : [`summary: ${quoted(description.summary)}`]),
   ];
-  const notes = (description.notes ?? []).slice(-MAX_LISTED).map((note) => `note (${note.source}): ${quoted(note.text)}`);
+  const notes = shownNotes(description.notes ?? [], view.options.part).map((note) => `${noteLabel(note)}: ${quoted(note.text)}`);
   return [...texts, ...counts, ...notes];
 }
 
@@ -180,7 +187,7 @@ function bodyLines(description: DataDescription, view: View): string[] {
   const missing = selected !== undefined && parts.length === 0 ? [`no part ${quoted(selected)}`] : [];
   const wide = selected === undefined ? datasetWideLines(description, view) : [];
   return [
-    ...datasetLines(description, view.restricted),
+    ...datasetLines(description, view),
     ...wide,
     `parts: ${description.parts?.length ?? 0}`,
     ...missing,
@@ -219,7 +226,7 @@ export function describeForModel(verified: VerifiedData, options: DescribeOption
   const view: View = { restricted: verified.description?.access?.modelMayReadValues === false, state: verified.result.state, options };
   const body = verified.description === null ? [] : bodyLines(verified.description, view);
   const whole = [head, ...body].join("\n").length;
-  const needed = whole <= options.maxChars ? whole : head.length + 1 + STOP_MARKER.length;
+  const needed = Math.min(whole, head.length + 1 + STOP_MARKER.length);
   if (needed > options.maxChars) throw new BudgetTooSmallError(options.maxChars, needed);
   return { text: fitted(head, body, options.maxChars), token: verified.token };
 }
