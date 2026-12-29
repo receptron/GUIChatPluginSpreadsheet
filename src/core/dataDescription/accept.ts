@@ -2,8 +2,8 @@
 // part refers to. The rebuilt reading is accepted only against the description it was decided on and the files as
 // they were when it was derived, the ones it drops included.
 
-import { applyAccept, derivedProblem, discardedProblem, sameFiles, sameValue, type DerivedFrom, type Rebuilt } from "./acceptEdit.js";
-import { isJsonValue } from "./checks.js";
+import { applyAccept, derivedProblem, discardedProblem, sameFiles, type DerivedFrom, type Rebuilt } from "./acceptEdit.js";
+import { isJsonValue, sameValue } from "./checks.js";
 import { changeProblem, type ConfirmChange } from "./confirmEdit.js";
 import { AcceptRefusedError, DataChangedError, DescriptionConflictError, FilesChangedError, FilesUnavailableError, InvalidDescriptionError } from "./errors.js";
 import { observer, sameSnapshot, type Observation } from "./observe.js";
@@ -22,15 +22,18 @@ export interface AcceptOptions {
   /** The user chose to drop content this writer does not know that the rebuilt reading would lose (§5 line 85). The
    *  rebuilt reading is the operation the user was shown: the caller keeps it with the question and passes it unchanged. */
   dropUnknown?: boolean;
+  /** Per kept part, the settings and field properties the caller established are re-derived unchanged from the same cells
+   *  (§5 line 71): they stay confirmed. Only names, like `answer`; a claim the two readings disprove is refused. */
+  keepConfirmed?: ConfirmChange;
 }
 
-/** Why `answer` cannot be recorded by `accept`, or null: it names what was answered, and the new values are in `rebuilt`. */
-function answerProblem(answer: ConfirmChange | undefined): string | null {
-  if (answer === undefined) return null;
-  const problem = changeProblem(answer);
-  if (problem !== null) return problem;
-  const sets = answer.parts.some((part) => part.set !== undefined || (part.fields ?? []).some((field) => field.set !== undefined));
-  return sets ? "an answer to accept only names what was answered; the new values are in the rebuilt reading" : null;
+/** Why `names` cannot be given to `accept`, or null: it only names properties, and the values are in `rebuilt`. */
+function namesProblem(names: ConfirmChange | undefined, what: string, named: string): string | null {
+  if (names === undefined) return null;
+  const problem = changeProblem(names);
+  if (problem !== null) return `${what}: ${problem}`;
+  const sets = names.parts.some((part) => part.set !== undefined || (part.fields ?? []).some((field) => field.set !== undefined));
+  return sets ? `${what} to accept only names ${named}; the new values are in the rebuilt reading` : null;
 }
 
 /** Recovery stops when a file or input could not be verified, or the primary is gone (§5 line 79). */
@@ -99,6 +102,7 @@ function acceptedOf(verified: VerifiedData, stored: DataDescription, rebuilt: Re
     detachInputs: options.detachInputs === true,
     dropUnknown: options.dropUnknown === true,
     answer: options.answer,
+    keepConfirmed: options.keepConfirmed,
   };
   const result = applyAccept(stored, rebuilt, derivedFrom, context, () => crypto.randomUUID());
   if ("refused" in result) throw new AcceptRefusedError(verified.ref, result.refused);
@@ -108,7 +112,10 @@ function acceptedOf(verified: VerifiedData, stored: DataDescription, rebuilt: Re
 
 /** Throws `TypeError` unless the arguments give one snapshot per rebuilt member and the answer only names. */
 function requireArguments(rebuilt: Rebuilt, derivedFrom: DerivedFrom, options: AcceptOptions): void {
-  const problem = derivedProblem(rebuilt, derivedFrom) ?? answerProblem(options.answer);
+  const problem =
+    derivedProblem(rebuilt, derivedFrom) ??
+    namesProblem(options.answer, "an answer", "what was answered") ??
+    namesProblem(options.keepConfirmed, "keepConfirmed", "what stays confirmed");
   if (problem !== null) throw new TypeError(`Invalid rebuilt reading: ${problem}`);
 }
 

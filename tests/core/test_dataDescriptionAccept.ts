@@ -6,8 +6,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { accept, type AcceptOptions } from "../../src/core/dataDescription/accept.js";
-import { keepsUnknownTable, sameValue, type DerivedFrom, type Rebuilt } from "../../src/core/dataDescription/acceptEdit.js";
-import { isRecord, MAX_JSON_DEPTH } from "../../src/core/dataDescription/checks.js";
+import { keepsUnknownTable, type DerivedFrom, type Rebuilt } from "../../src/core/dataDescription/acceptEdit.js";
+import { isRecord, MAX_JSON_DEPTH, sameValue } from "../../src/core/dataDescription/checks.js";
 import { confirm } from "../../src/core/dataDescription/confirm.js";
 import type { ConfirmChange, PartSetting } from "../../src/core/dataDescription/confirmEdit.js";
 import {

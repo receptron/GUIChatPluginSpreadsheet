@@ -63,3 +63,14 @@ export function isJsonValue(value: unknown, depth = 0): boolean {
   if (Array.isArray(value) !== (Object.getPrototypeOf(value) === Array.prototype)) return false;
   return holdsJsonProperties(value) && Object.values(value).every((item) => isJsonValue(item, depth + 1));
 }
+
+const sameKeys = (a: Record<string, unknown>, b: Record<string, unknown>): boolean =>
+  Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((key) => Object.hasOwn(b, key));
+
+/** JSON values compared by structure, key order aside; numbers by `Object.is`, so `-0` is not `0`. */
+export function sameValue(a: unknown, b: unknown): boolean {
+  if (Array.isArray(a) || Array.isArray(b))
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((item, index) => sameValue(item, b[index]));
+  if (isRecord(a) || isRecord(b)) return isRecord(a) && isRecord(b) && sameKeys(a, b) && Object.keys(a).every((key) => sameValue(a[key], b[key]));
+  return Object.is(a, b);
+}
