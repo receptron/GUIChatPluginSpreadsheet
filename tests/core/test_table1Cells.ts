@@ -109,6 +109,14 @@ function sameNamedTwice(bytes: Uint8Array): Uint8Array {
   return copy;
 }
 
+/** A real .xlsx larger than opening one reads. */
+function bigBook(): Uint8Array {
+  const cells = Array.from({ length: BIG_CELLS }, (_, at) => [`${at}`.padEnd(BIG_CELL_CHARS, "w")]);
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(cells), "Sales");
+  return new Uint8Array(XLSX.write(book, { type: "array", bookType: "xlsx", compression: false }));
+}
+
 type PackageContainer = ReturnType<typeof XLSX.CFB.read>;
 
 /** `container` given the parts that make SheetJS read a package as an .xlsx, so only an .ods marker can win. */
@@ -304,12 +312,10 @@ describe("checkTable1Cells", () => {
   });
 
   it("cannot tell for a real workbook larger than opening one reads", async () => {
-    const cells = Array.from({ length: BIG_CELLS }, (_, at) => [`${at}`.padEnd(BIG_CELL_CHARS, "w")]);
-    const book = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(cells), "Sales");
-    const big = new Uint8Array(XLSX.write(book, { type: "array", bookType: "xlsx", compression: false }));
+    const big = bigBook();
     assert.ok(big.length > OVER_WORKBOOK_LIMIT, String(big.length));
     assert.deepEqual(await checkTable1Cells(reading(XLSX_FORMAT, "Sales"), big), { kind: "unknown" });
+    assert.deepEqual(await checkTable1Cells(reading("text/csv", undefined), big), { kind: "unknown" }, "nor as CSV");
   });
 
   it("cannot tell for bytes that are not a workbook, or past the limits opening one keeps", async () => {
@@ -539,6 +545,19 @@ describe("importData, confirm and accept with a cells check", () => {
     const answer: ConfirmChange = { parts: [{ part: PART_ID, settings: ["csv"] }] };
     const refused = (error: unknown): boolean => error instanceof AcceptRefusedError && /is read as CSV, and the file is a workbook/.test(error.reason);
     await assert.rejects(accept(files, REF, token, rebuilt, derivedFrom, { answer }, checkTable1Cells), refused);
+    assert.equal(files.store.get(DESCRIPTION_KEY), before);
+  });
+
+  it("accept refuses reading a workbook too large to open as CSV, and writes nothing", async () => {
+    const files = await bookFiles("Sales");
+    files.store.set(BOOK_KEY, bigBook());
+    const { token } = await readVerified(files, REF, checkTable1Cells);
+    assert.ok(token !== null);
+    const before = files.store.get(DESCRIPTION_KEY);
+    const derivedFrom = { describes: (await readFiles(files, REF, [])).primary.snapshot, members: [], discarded: [] };
+    const rebuilt = { format: "text/csv", parts: reading("text/csv", undefined).parts };
+    const refused = (error: unknown): boolean => error instanceof AcceptRefusedError && /cannot be checked yet/.test(error.reason);
+    await assert.rejects(accept(files, REF, token, rebuilt, derivedFrom, {}, checkTable1Cells), refused);
     assert.equal(files.store.get(DESCRIPTION_KEY), before);
   });
 

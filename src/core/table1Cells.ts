@@ -71,11 +71,16 @@ async function workbookSheetNames(bytes: Uint8Array): Promise<string[] | null> {
   }
 }
 
-/** A CSV reading's verdict: a CSV has no sheets, and bytes that open as a workbook are no CSV. Bytes that only start
- *  like a package (a UTF-16 CSV can) are taken as the CSV they are said to be, as without a check. */
+/** Whether `bytes` are a package a workbook could be: a zip whose directory reads, or a compound file. A text that only
+ *  starts with a zip signature (a UTF-16 CSV can) has no zip directory. */
+const isPackage = (bytes: Uint8Array): boolean => (isZip(bytes) && zipUnpackedBytes(bytes) !== null) || xlsContainerProblem(bytes) === null;
+
+/** A CSV reading's verdict: a CSV has no sheets, and bytes that open as a workbook are no CSV; a package the opener
+ *  refuses (too large, damaged) cannot be told apart from a workbook, so it is unknown. */
 async function csvVerdict(sheets: readonly (string | undefined)[], primary: Uint8Array): Promise<CellsVerdict> {
   if (sheets.some((sheet) => sheet !== undefined)) return absent("names a sheet, and a CSV file has none");
-  return (await workbookSheetNames(primary)) === null ? presentCells() : absent("is read as CSV, and the file is a workbook");
+  if ((await workbookSheetNames(primary)) !== null) return absent("is read as CSV, and the file is a workbook");
+  return isPackage(primary) ? unknownCells() : presentCells();
 }
 
 export const checkTable1Cells: CheckCells = async (reading, primary) => {
