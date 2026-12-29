@@ -32,8 +32,7 @@ export interface DerivedFrom {
 export interface AcceptContext {
   /** Whether `readVerified` found the stored dataset `fresh`. */
   fresh: boolean;
-  /** Whether `readVerified` found its own files changed, and its inputs changed. */
-  ownChanged: boolean;
+  /** Whether `readVerified` found its inputs changed. */
   inputsChanged: boolean;
   detachInputs: boolean;
   /** The settings and field properties the user answered, recorded as confirmed on the accepted reading. */
@@ -200,9 +199,7 @@ const sortedNames = (items: { name: string }[]): string[] => items.map((item) =>
 export function derivedProblem(rebuilt: Rebuilt, derivedFrom: DerivedFrom): string | null {
   const listed = sortedNames(rebuilt.members ?? []);
   if (new Set(listed).size !== listed.length) return "the rebuilt reading lists a member twice";
-  if (!sameValue(listed, sortedNames(derivedFrom.members))) return "derivedFrom must give a snapshot for exactly the members the rebuilt reading lists";
-  const discarded = sortedNames(derivedFrom.discarded);
-  return new Set([...listed, ...discarded]).size === listed.length + discarded.length ? null : "derivedFrom names a member as both kept and discarded";
+  return sameValue(listed, sortedNames(derivedFrom.members)) ? null : "derivedFrom must give a snapshot for exactly the members the rebuilt reading lists";
 }
 
 /** Why `derivedFrom.discarded` is not exactly the stored members the rebuilt reading drops, or null. */
@@ -229,13 +226,41 @@ export function sameFiles(stored: DataDescription, derivedFrom: DerivedFrom): bo
   return sameSnapshot(stored.describes, derivedFrom.describes) && members.length === derivedFrom.members.length && derivedFrom.members.every(matches);
 }
 
+/** Whether a file the stored description lists is no longer as it records: the primary, a kept member, or a dropped one.
+ *  Decided on `derivedFrom`, which the final check holds the files to, so it agrees with what is written. */
+function ownFilesChanged(stored: DataDescription, derivedFrom: DerivedFrom): boolean {
+  const observed = (name: string): Snapshot | null | undefined =>
+    derivedFrom.members.find((item) => item.name === name)?.describes ?? derivedFrom.discarded.find((item) => item.name === name)?.describes;
+  return (
+    !sameSnapshot(stored.describes, derivedFrom.describes) ||
+    (stored.members ?? []).some((member) => {
+      const now = observed(member.name);
+      return now === null || now === undefined || !sameSnapshot(member.describes, now);
+    })
+  );
+}
+
+const INPUT_KEYS: ReadonlySet<string> = new Set(["ref", "describes", "interpretation"]);
+const REF_KEYS: ReadonlySet<string> = new Set(["id", "path"]);
+
+const inputCarriesUnknown = (input: unknown): boolean =>
+  isRecord(input) &&
+  (unknownEntries(input, INPUT_KEYS).length > 0 ||
+    unknownEntries(input["ref"], REF_KEYS).length > 0 ||
+    unknownEntries(input["describes"], SNAPSHOT_KEYS).length > 0);
+
 /** Whether the inputs stay (§5 lines 74 and 79–83): kept on a fresh dataset whose files are unchanged; otherwise detached
- *  only by the user. A dataset `readVerified` found changed only in its inputs is recomputed, whatever the call proposes. */
+ *  only by the user, and never with content this writer does not know. One whose own files are unchanged but whose inputs
+ *  changed is recomputed, whatever the call proposes. */
 function inputsKept(stored: DataDescription, derivedFrom: DerivedFrom, context: AcceptContext): boolean | { refused: string } {
   if ((stored.inputs ?? []).length === 0) return true;
-  if (context.inputsChanged && !context.ownChanged) return { refused: "only its inputs changed: publish a recomputed result as a new dataset instead" };
+  if (context.inputsChanged && !ownFilesChanged(stored, derivedFrom))
+    return { refused: "only its inputs changed: publish a recomputed result as a new dataset instead" };
   if (context.fresh && sameFiles(stored, derivedFrom)) return true;
-  return context.detachInputs ? false : { refused: "it is made from inputs and its files or membership changed: detaching them needs detachInputs" };
+  if (!context.detachInputs) return { refused: "it is made from inputs and its files or membership changed: detaching them needs detachInputs" };
+  return (stored.inputs ?? []).some(inputCarriesUnknown)
+    ? { refused: "an input holds content this writer does not know, which detaching would remove" }
+    : false;
 }
 
 const OWNED_KEYS = new Set(["format", "describes", "interpretation", "members", "parts", "extensions", "requires", "inputs"]);
@@ -263,12 +288,21 @@ const refusalOf = (stored: DataDescription, rebuilt: Rebuilt, derivedFrom: Deriv
   datasetRefusal(stored, rebuilt) ??
   snapshotsRefusal(stored, derivedFrom);
 
-/** The description as a reading: no interpretation, no confirmations. */
-function readingOf(description: DataDescription): unknown {
-  const parts = description.parts?.map((part) => ({ ...part, extensions: mergedExtensions(undefined, part.extensions) }));
-  const extensions = description.extensions === undefined ? {} : { extensions: mergedExtensions(undefined, description.extensions) };
-  return { ...withoutKey({ ...description }, "interpretation"), ...(parts === undefined ? {} : { parts }), ...extensions };
-}
+/** The settings of a table that decide which cells are read; the rest describe what the cells mean. */
+const STRUCTURAL_SETTINGS = ["sheet", "range", "headerRows", "exclude", "csv"] as const;
+
+const tableStructure = (extensions: unknown): unknown => {
+  const table = tableOf(extensions);
+  return isRecord(table) ? STRUCTURAL_SETTINGS.map((setting) => table[setting]) : null;
+};
+
+/** Which bytes are read and how they are cut into cells (§9 line 144): what a structural answer must change. */
+const structureOf = (description: DataDescription): unknown => [
+  description.format,
+  sortedNames(description.members ?? []),
+  tableStructure(description.extensions),
+  (description.parts ?? []).map((part) => [part.id.toLowerCase(), tableStructure(part.extensions)]),
+];
 
 /** Settings whose absence is itself what the user can confirm: no exclusions, no missing-value texts. */
 const ABSENCE_IS_A_READING: ReadonlySet<string> = new Set(["exclude", "missingValues"]);
@@ -278,7 +312,7 @@ function absentSetting(accepted: DataDescription, answer: ConfirmChange): string
   const missing = answer.parts.flatMap((item) => {
     const table = tableOf((accepted.parts ?? []).find((part) => sameUuid(part.id, item.part))?.extensions);
     return (item.settings ?? [])
-      .filter((setting) => !ABSENCE_IS_A_READING.has(setting) && !(isRecord(table) && setting in table))
+      .filter((setting) => !ABSENCE_IS_A_READING.has(setting) && !(isRecord(table) && table[setting] !== undefined))
       .map((setting) => `part ${item.part} has no ${setting} to confirm`);
   });
   return missing[0] ?? null;
@@ -287,8 +321,8 @@ function absentSetting(accepted: DataDescription, answer: ConfirmChange): string
 /** The accepted reading with the user's answer recorded as confirmed, or why the answer does not fit it. */
 function withAnswer(stored: DataDescription, accepted: DataDescription, answer: ConfirmChange | undefined): AcceptResult {
   if (answer === undefined) return { accepted };
-  // §9 line 144: an answer that leaves the reading as it was is recorded by `confirm`, which keeps the interpretation.
-  if (sameValue(readingOf(stored), readingOf(accepted))) return { problem: "the answer does not change the reading: record it with confirm" };
+  // §9 line 144: an answer that leaves the structure as it was is recorded by `confirm`, which keeps the interpretation.
+  if (sameValue(structureOf(stored), structureOf(accepted))) return { problem: "the answer does not change which cells are read: record it with confirm" };
   const absent = absentSetting(accepted, answer);
   if (absent !== null) return { problem: `the answer does not fit the rebuilt reading: ${absent}` };
   const result = applyConfirm(accepted, answer, () => accepted.interpretation);
