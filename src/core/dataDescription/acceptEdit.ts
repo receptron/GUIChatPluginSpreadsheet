@@ -4,7 +4,7 @@
 import { isRecord } from "./checks.js";
 import { applyConfirm, type ConfirmChange } from "./confirmEdit.js";
 import { descriptionProblem, extensionFamily, isDataDescription, sameUuid } from "./guards.js";
-import { matchesEach } from "./itemMatching.js";
+import { matchesEach, TooManyToMatchError } from "./itemMatching.js";
 import { sameSnapshot } from "./observe.js";
 import { readsUncheckedCells, TABLE1_ID, TABLE1_KEYS } from "./table1.js";
 import type { DataDescription, DataPart, Member, Snapshot } from "./types.js";
@@ -375,7 +375,24 @@ function withAnswer(accepted: DataDescription, answer: ConfirmChange | undefined
 
 /** The accepted description, a refusal needing a user decision, or a problem with the call. Nothing is guessed.
  *  Expects `derivedProblem` and `discardedProblem` to have found nothing. */
+/** `decideAccept`, refusing when fields or exclusions are too many to compare: nothing is written rather than guessed. */
 export function applyAccept(
+  stored: DataDescription,
+  rebuilt: Rebuilt,
+  derivedFrom: DerivedFrom,
+  context: AcceptContext,
+  newInterpretation: () => string,
+): AcceptResult {
+  try {
+    return decideAccept(stored, rebuilt, derivedFrom, context, newInterpretation);
+  } catch (error) {
+    if (error instanceof TooManyToMatchError)
+      return { refused: `its fields or exclusions are too many to compare for content this writer does not know (${error.message})` };
+    throw error;
+  }
+}
+
+function decideAccept(
   stored: DataDescription,
   rebuilt: Rebuilt,
   derivedFrom: DerivedFrom,

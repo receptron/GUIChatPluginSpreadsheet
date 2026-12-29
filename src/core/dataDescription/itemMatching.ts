@@ -2,6 +2,29 @@ import { isRecord, MAX_JSON_DEPTH } from "./checks.js";
 
 export type Entries = [string, unknown][];
 
+/** Candidate visits one matching may make. Past it the answer is not worked out: a crafted list can make exact matching
+ *  slow or large, and refusing is the safe answer for a writer. */
+export const MAX_MATCH_STEPS = 4_000_000;
+
+/** Thrown when a matching would take more than `MAX_MATCH_STEPS`. */
+export class TooManyToMatchError extends Error {
+  constructor() {
+    super(`matching these items would take more than ${MAX_MATCH_STEPS} steps`);
+    this.name = "TooManyToMatchError";
+  }
+}
+
+type Holds = (candidate: unknown, entries: Entries) => boolean;
+
+interface Budget {
+  left: number;
+}
+
+const spend = (budget: Budget, steps: number): void => {
+  budget.left -= steps;
+  if (budget.left < 0) throw new TooManyToMatchError();
+};
+
 /** A primitive's exact text, `-0` apart from `0`. */
 function primitiveText(value: unknown): string | undefined {
   if (typeof value === "number") return Object.is(value, -0) ? "n-0" : `n${value}`;
@@ -37,11 +60,12 @@ function signatureOf(entries: Entries): string | undefined {
 }
 
 /** The candidates holding each key and value, so a need is compared only with candidates holding its first entry. */
-function indexByEntry(candidates: unknown[]): Map<string, number[]> {
+function indexByEntry(candidates: unknown[], budget: Budget): Map<string, number[]> {
   const index = new Map<string, number[]>();
   candidates.forEach((candidate, at) => {
     if (!isRecord(candidate)) return;
     Object.entries(candidate).forEach(([key, value]) => {
+      spend(budget, 1);
       const text = entryKey(key, value);
       const list = index.get(text);
       if (list === undefined) index.set(text, [at]);
@@ -52,8 +76,8 @@ function indexByEntry(candidates: unknown[]): Map<string, number[]> {
 }
 
 /** For each need, the candidates that `holds` it all; needs with the same signature share one list, worked out once. */
-function fittingCandidates(needs: Entries[], candidates: unknown[], holds: (candidate: unknown, entries: Entries) => boolean): number[][] {
-  const index = indexByEntry(candidates);
+function fittingCandidates(needs: Entries[], candidates: unknown[], holds: Holds, budget: Budget): number[][] {
+  const index = indexByEntry(candidates, budget);
   const bySignature = new Map<string, number[]>();
   return needs.map((entries) => {
     const signature = signatureOf(entries);
@@ -61,6 +85,7 @@ function fittingCandidates(needs: Entries[], candidates: unknown[], holds: (cand
     if (known !== undefined) return known;
     const [first] = entries;
     const pool = first === undefined ? candidates.map((_, at) => at) : (index.get(entryKey(...first)) ?? []);
+    spend(budget, pool.length + 1);
     const fitting = pool.filter((at) => holds(candidates[at], entries));
     if (signature !== undefined) bySignature.set(signature, fitting);
     return fitting;
@@ -69,11 +94,14 @@ function fittingCandidates(needs: Entries[], candidates: unknown[], holds: (cand
 
 /** Gives each need the first free candidate it fits, a cursor per shared list so equal needs do not rescan it; the
  *  needs left over are the ones augmenting paths must place. */
-function greedyPass(fitting: number[][], ownerOf: Map<number, number>, chosen: Map<number, number>): number[] {
+function greedyPass(fitting: number[][], ownerOf: Map<number, number>, chosen: Map<number, number>, budget: Budget): number[] {
   const cursors = new Map<number[], number>();
   return fitting.flatMap((list, need) => {
     let position = cursors.get(list) ?? 0;
-    while (position < list.length && ownerOf.has(list[position] ?? -1)) position += 1;
+    while (position < list.length && ownerOf.has(list[position] ?? -1)) {
+      spend(budget, 1);
+      position += 1;
+    }
     const at = list[position];
     cursors.set(list, position + 1);
     if (at === undefined) return [need];
@@ -84,12 +112,13 @@ function greedyPass(fitting: number[][], ownerOf: Map<number, number>, chosen: M
 }
 
 /** Gives `need` a candidate of its own along one augmenting path, found breadth first without recursion. */
-function augment(need: number, fitting: number[][], ownerOf: Map<number, number>, chosen: Map<number, number>): boolean {
+function augment(need: number, fitting: number[][], ownerOf: Map<number, number>, chosen: Map<number, number>, budget: Budget): boolean {
   const reachedFrom = new Map<number, number>();
   const queue = [need];
   // An array iterator also visits what is pushed while iterating, so this walks the queue breadth first.
   for (const current of queue) {
     const free = (fitting[current] ?? []).find((at) => {
+      spend(budget, 1);
       if (reachedFrom.has(at)) return false;
       reachedFrom.set(at, current);
       const owner = ownerOf.get(at);
@@ -116,10 +145,11 @@ function flipPath(free: number, reachedFrom: Map<number, number>, ownerOf: Map<n
 }
 
 /** Whether every need can have a candidate of its own that `holds` it: a bipartite matching by augmenting paths, so the
- *  order of either list does not change the answer. */
-export function matchesEach(needs: Entries[], candidates: unknown[], holds: (candidate: unknown, entries: Entries) => boolean): boolean {
-  const fitting = fittingCandidates(needs, candidates, holds);
+ *  order of either list does not change the answer. Throws `TooManyToMatchError` past `MAX_MATCH_STEPS`. */
+export function matchesEach(needs: Entries[], candidates: unknown[], holds: Holds, steps = MAX_MATCH_STEPS): boolean {
+  const budget: Budget = { left: steps };
+  const fitting = fittingCandidates(needs, candidates, holds, budget);
   const ownerOf = new Map<number, number>();
   const chosen = new Map<number, number>();
-  return greedyPass(fitting, ownerOf, chosen).every((need) => augment(need, fitting, ownerOf, chosen));
+  return greedyPass(fitting, ownerOf, chosen, budget).every((need) => augment(need, fitting, ownerOf, chosen, budget));
 }

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { sameValue } from "../../src/core/dataDescription/acceptEdit.js";
 import { isRecord } from "../../src/core/dataDescription/checks.js";
-import { matchesEach, type Entries } from "../../src/core/dataDescription/itemMatching.js";
+import { MAX_MATCH_STEPS, matchesEach, TooManyToMatchError, type Entries } from "../../src/core/dataDescription/itemMatching.js";
 import { forTrials, pick, type Random } from "./seededRandom.js";
 
 const SEEDS = [1, 2, 3];
@@ -14,6 +14,8 @@ const KEYS = ["a", "b", "c"];
 const VALUES: unknown[] = [1, 2, -0, 0, { n: 1, m: 2 }, { m: 2, n: 1 }, [1]];
 const LONG_LIST = 5000;
 const DEEP_NESTING = 20000;
+const CRAFTED = 2000;
+const SUBSET_KEYS = 16;
 
 const holdsAll = (candidate: unknown, entries: Entries): boolean =>
   isRecord(candidate) && entries.every(([key, value]) => Object.hasOwn(candidate, key) && sameValue(candidate[key], value));
@@ -59,5 +61,28 @@ describe("matchesEach", () => {
     }));
     assert.equal(matchesEach(needs, candidates, holdsAll), true);
     assert.equal(matchesEach(needs, candidates.slice(1), holdsAll), false);
+  });
+
+  it("stops past its step budget on lists crafted to make exact matching slow or large, and not before", () => {
+    const repeat = (count: number, item: Record<string, unknown>): Record<string, unknown>[] => Array.from({ length: count }, () => ({ ...item }));
+    const entriesOf = (items: Record<string, unknown>[]): Entries[] => items.map((item) => Object.entries(item));
+    const slow = {
+      needs: entriesOf([...repeat(CRAFTED, { a: 1 }), ...repeat(CRAFTED, { b: 1 })]),
+      candidates: [...repeat(CRAFTED, { a: 1, b: 1 }), ...repeat(CRAFTED, { a: 1 })],
+    };
+    const subsets = Array.from({ length: 2 ** SUBSET_KEYS - 1 }, (_, mask) =>
+      Object.fromEntries(
+        Array.from({ length: SUBSET_KEYS }, (_, bit) => bit)
+          .filter((bit) => ((mask + 1) >> bit) & 1)
+          .map((bit) => [`k${bit}`, 1]),
+      ),
+    );
+    const large = {
+      needs: entriesOf(subsets),
+      candidates: repeat(subsets.length, Object.fromEntries(Array.from({ length: SUBSET_KEYS }, (_, bit) => [`k${bit}`, 1]))),
+    };
+    [slow, large].forEach(({ needs, candidates }) => assert.throws(() => matchesEach(needs, candidates, holdsAll), TooManyToMatchError));
+    assert.equal(matchesEach(slow.needs.slice(0, 2), slow.candidates.slice(0, 2), holdsAll, MAX_MATCH_STEPS), true);
+    assert.throws(() => matchesEach([[["a", 1]]], [{ a: 1 }], holdsAll, 1), TooManyToMatchError);
   });
 });

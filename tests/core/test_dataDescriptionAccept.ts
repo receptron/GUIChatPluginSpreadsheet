@@ -1897,6 +1897,7 @@ describeCases("accept: the nesting limit, and CSV settings table@1 defines", [
 ]);
 
 const DROP: AcceptOptions = { dropUnknown: true };
+const CRAFTED_ITEMS = 2000;
 
 describeCases("accept: dropUnknown drops lost content, and nothing else", [
   [
@@ -1936,6 +1937,27 @@ describeCases("accept: dropUnknown drops lost content, and nothing else", [
       const { token, rates } = await withRates(files, ref, description, { future: 1 });
       await accept(files, ref, token, rebuiltOf(description), await derivedOf(files, ref, [], [{ name: "rates.csv", describes: rates.describes }]), DROP);
       assert.equal((await stored(files, ref)).members, undefined);
+    },
+  ],
+  [
+    "refuses, with dropUnknown, to drop a member with unknown content that is no longer as the user was shown it",
+    async () => {
+      const changedPath = (error: unknown): boolean => error instanceof FilesChangedError && error.paths[0] === "artifacts/data/rates.csv";
+      const absent = await changedSales();
+      const { token } = await withRates(absent.files, absent.ref, absent.description, { future: 1 });
+      absent.files.store.delete(RATES);
+      const shownAbsent = await derivedOf(absent.files, absent.ref, [], [{ name: "rates.csv", describes: null }]);
+      absent.files.store.set(RATES, "rate\n2\n");
+      await refusesUnchanged(absent.files, () => accept(absent.files, absent.ref, token, rebuiltOf(absent.description), shownAbsent, DROP), changedPath);
+      const present = await changedSales();
+      const kept = await withRates(present.files, present.ref, present.description, { future: 1 });
+      const shownPresent = await derivedOf(present.files, present.ref, [], [{ name: "rates.csv", describes: kept.rates.describes }]);
+      present.files.store.set(RATES, "rate\n3\n");
+      await refusesUnchanged(
+        present.files,
+        () => accept(present.files, present.ref, kept.token, rebuiltOf(present.description), shownPresent, DROP),
+        changedPath,
+      );
     },
   ],
   [
@@ -2288,6 +2310,23 @@ describeCases("accept: a partial drop whose remaining content matches only in an
         const { files, ref, run } = await acceptItems({ fields: storedItems }, { fields }, DROP);
         await run();
         assert.deepEqual((await storedTableOf(files, ref))["fields"], fields);
+      }, Promise.resolve());
+    },
+  ],
+]);
+
+describeCases("accept: exclusions too many to compare are refused, not guessed", [
+  [
+    "refuses, with or without dropUnknown, exclusions crafted so matching them would be slow, and writes nothing",
+    async () => {
+      const repeat = (count: number, extra: Record<string, unknown>): Record<string, unknown>[] =>
+        Array.from({ length: count }, () => exclusion("A3:B3", extra));
+      const storedItems = { exclude: [...repeat(CRAFTED_ITEMS, { a: 1 }), ...repeat(CRAFTED_ITEMS, { b: 1 })] };
+      const rebuiltItems = { exclude: [...repeat(CRAFTED_ITEMS, { a: 1, b: 1 }), ...repeat(CRAFTED_ITEMS, { a: 1 })] };
+      await [{}, DROP].reduce(async (done, options) => {
+        await done;
+        const { files, run } = await acceptItems(storedItems, rebuiltItems, options);
+        await refusesUnchanged(files, run, refusedFor(/too many to compare/));
       }, Promise.resolve());
     },
   ],
