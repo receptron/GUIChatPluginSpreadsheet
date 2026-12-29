@@ -5,6 +5,7 @@ import type { FileOps } from "gui-chat-protocol";
 import { fileBytes } from "./csvImport";
 import { csvDataDraft } from "./csvDataDraft";
 import { cutText } from "./cutText";
+import { isArtifactsCsvPath } from "./paths";
 import { oneLineJson, oneLineText } from "./oneLineJson";
 import { describeForModel } from "./dataDescription/describeForModel";
 import { isDataRef, isRandomUuid } from "./dataDescription/guards";
@@ -36,8 +37,9 @@ const NAME_ROOM_CHARS = 64;
  *  longest cursor a listing gives. */
 const MAX_REF_PATH_CHARS = MAX_FOLDER_CHARS + 1 + MAX_NAME_CHARS + NAME_ROOM_CHARS;
 
-/** The longest error message passed on as it is; longer ones are cut. */
-const MAX_ERROR_CHARS = 2000;
+/** The longest error message passed on as it is; longer ones are cut. Above the longest the tool itself writes (a ref
+ *  at the path bound, every character escaped, so a refusal's ref stays whole). */
+const MAX_ERROR_CHARS = 12_000;
 
 /** A listing page's entries at most, and its characters as one line: the library's own defaults. */
 const LIST_LIMIT = 20;
@@ -130,8 +132,10 @@ function importName(file: string): string {
 
 async function imported(artifacts: FileOps, file: string): Promise<DataAnswer> {
   requireWriteIf(artifacts);
-  const bytes = await fileBytes(file, artifacts, "data.import");
   const name = importName(file);
+  // Checked before the read as well as after: a dataset moved away while it is read is still refused.
+  if (isArtifactsCsvPath(file)) await requireNotDataset(artifacts, file);
+  const bytes = await fileBytes(file, artifacts, "data.import");
   await requireNotDataset(artifacts, file);
   const draft = csvDataDraft(bytes, name, crypto.randomUUID());
   if (draft === null) throw new Error(`data.import ${named(file)} holds no record to describe`);

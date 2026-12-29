@@ -18,6 +18,7 @@ const WIDER_THAN_SHEET = 16_384;
 const ESCAPED_NAMES = 20;
 const ESCAPED_MARKS = 60;
 const PAGE_BUDGET = 8000;
+const DEEP_LEVELS = 5;
 /** Every character some reader ends a line at. */
 const ANY_LINE_BREAK = /[\n\r\u000b\u000c\u001c-\u001e\u0085\u2028\u2029]/;
 /** Every character some reader ends a line at: JavaScript's, Unicode's and Python's splitlines. */
@@ -71,7 +72,7 @@ const PAGE_FROM = 50;
 /** The view's budget plus the longest ref a reply may name, every character of it escaped (six characters each). */
 const REPLY_BOUND = 4000 + 6 * 1344 + 100;
 /** The longest error a data call raises: its cut message, every character escaped. */
-const ERROR_BOUND = 6 * 2001 + 100;
+const ERROR_BOUND = 6 * 12_001 + 100;
 
 const call = (files: Parameters<typeof hostContext>[0], data: unknown, extra: Record<string, unknown> = {}) =>
   pluginCore.execute(hostContext(files), { title: "Data", data, ...extra });
@@ -302,6 +303,32 @@ describe("the data argument", () => {
     assert.equal(isSpreadsheetDispatchArgs(save), false);
     await assert.rejects(executeSpreadsheetDispatch(files, save), /data is answered alone/);
     assert.equal(files.store.get("spreadsheets/a.json"), "[]");
+  });
+
+  it("refuses a dataset moved away while it is read, and names a ref that shows it, however its path escapes", async () => {
+    const deep = `${("\u2028".repeat(ESCAPED_MARKS) + "x/").repeat(DEEP_LEVELS)}a.csv`;
+    const files = writableFiles({ [UPLOAD]: SALES });
+    const ref = refIn((await call(files, { import: `artifacts/${UPLOAD}` })).message);
+    const from = ref.path.slice("artifacts/".length);
+    [from, `${from}.gcmeta.json`].forEach((key, at) => files.store.set(at === 0 ? deep : `${deep}.gcmeta.json`, files.store.get(key) ?? ""));
+    const refused = await call(files, { import: `artifacts/${deep}` }).then(
+      () => "",
+      (error: Error) => error.message,
+    );
+    const named = /call data\.show with (\{.*\}) instead/.exec(refused)?.[1];
+    assert.ok(named !== undefined, refused);
+    const shown = await call(files, { show: JSON.parse(named) });
+    assert.match(shown.message ?? "", /fresh/);
+    const moving = {
+      ...files,
+      readBytes: async (rel: string): Promise<Uint8Array> => {
+        const bytes = await files.readBytes(rel);
+        files.store.delete(rel);
+        files.store.delete(`${rel}.gcmeta.json`);
+        return bytes;
+      },
+    };
+    await assert.rejects(call(moving, { import: ref.path }), /is already a dataset/);
   });
 
   it("refuses a part that is not a part id before reading anything", async () => {
