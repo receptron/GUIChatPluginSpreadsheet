@@ -5,7 +5,7 @@ import type { FileOps } from "gui-chat-protocol";
 import { fileBytes } from "./csvImport";
 import { csvDataDraft } from "./csvDataDraft";
 import { cutText } from "./cutText";
-import { oneLineJson } from "./oneLineJson";
+import { oneLineJson, oneLineText } from "./oneLineJson";
 import { describeForModel } from "./dataDescription/describeForModel";
 import { isDataRef, isRandomUuid } from "./dataDescription/guards";
 import { importData } from "./dataDescription/importData";
@@ -35,6 +35,10 @@ const NAME_ROOM_CHARS = 64;
 /** The longest path a dataset in an accepted folder has, so any ref a listing or an import gives can be shown, and the
  *  longest cursor a listing gives. */
 const MAX_REF_PATH_CHARS = MAX_FOLDER_CHARS + 1 + MAX_NAME_CHARS + NAME_ROOM_CHARS;
+
+/** A listing page's entries at most, and its characters as one line: the library's own defaults. */
+const LIST_LIMIT = 20;
+const LIST_MAX_CHARS = 8000;
 
 const NOT_FRESH_INSTRUCTIONS =
   "No spreadsheet was made. The data no longer matches its description, or cannot be checked: tell the user what the state line says, and do not ask them about the reading or rely on it until the data is described again.";
@@ -133,16 +137,40 @@ async function imported(artifacts: FileOps, file: string): Promise<DataAnswer> {
   return { ...answer, message: `Imported ${named(file)} with a first reading of it, none of it confirmed yet.\n${answer.message}` };
 }
 
-/** The answer to a `data` argument. Needs the host's `files.artifacts`; an import also needs its conditional write. */
-export async function executeData(raw: unknown, artifacts: FileOps | null): Promise<DataAnswer> {
-  const request = dataRequest(raw);
-  if (artifacts === null) throw new Error("This host does not provide files.artifacts, so data cannot read or describe files");
+/** One page of `dir` as the reply shows it: one line of JSON within the page budget. Escaping a name's line breaks
+ *  lengthens it after the library fitted the page, so a page that grew past the budget is asked for again with fewer
+ *  entries, down to the one entry a page always holds. */
+async function listedPage(artifacts: FileOps, dir: string, cursor: string | undefined, limit = LIST_LIMIT): Promise<string> {
+  const page = await listDescriptions(artifacts, dir, { limit, ...(cursor === undefined ? {} : { cursor }) });
+  const line = oneLineJson(page);
+  if (line.length <= LIST_MAX_CHARS || page.entries.length <= 1) return line;
+  return listedPage(artifacts, dir, cursor, Math.floor(page.entries.length / 2));
+}
+
+async function answered(request: DataRequest, artifacts: FileOps): Promise<DataAnswer> {
   if (request.kind === "import") return imported(artifacts, request.file);
   if (request.kind === "show") {
     const { ref, part, fieldOffset } = request;
     const window = { ...(part === undefined ? {} : { part }), ...(fieldOffset === undefined ? {} : { fieldOffset }) };
     return shown(artifacts, ref, window);
   }
-  const page = await listDescriptions(artifacts, request.dir, request.cursor === undefined ? {} : { cursor: request.cursor });
-  return { message: `Descriptions in ${named(request.dir)}, as one line of JSON:\n${oneLineJson(page)}`, instructions: LIST_INSTRUCTIONS };
+  const page = await listedPage(artifacts, request.dir, request.cursor);
+  return { message: `Descriptions in ${named(request.dir)}, as one line of JSON:\n${page}`, instructions: LIST_INSTRUCTIONS };
+}
+
+/** The answer to a `data` argument. Needs the host's `files.artifacts`; an import also needs its conditional write. Its
+ *  errors, the library's among them, are on one line, so no name they repeat reads as a line of its own. */
+export async function executeData(raw: unknown, artifacts: FileOps | null): Promise<DataAnswer> {
+  try {
+    return await answeredRequest(raw, artifacts);
+  } catch (error) {
+    if (error instanceof Error) error.message = oneLineText(error.message);
+    throw error;
+  }
+}
+
+async function answeredRequest(raw: unknown, artifacts: FileOps | null): Promise<DataAnswer> {
+  const request = dataRequest(raw);
+  if (artifacts === null) throw new Error("This host does not provide files.artifacts, so data cannot read or describe files");
+  return answered(request, artifacts);
 }

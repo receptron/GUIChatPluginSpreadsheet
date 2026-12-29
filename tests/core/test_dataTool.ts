@@ -13,6 +13,10 @@ const LONG_NAME = 250;
 const MAX_NAME = 255;
 const LONG_PATH = 1500;
 const MESSAGE_BOUND = 200;
+const WIDER_THAN_SHEET = 16_384;
+const ESCAPED_NAMES = 20;
+const ESCAPED_MARKS = 60;
+const PAGE_BUDGET = 8000;
 /** Every character some reader ends a line at. */
 const ANY_LINE_BREAK = /\r\n|[\n\r\u0085\u2028\u2029]/;
 const SHARED_BUFFER = 4096;
@@ -213,7 +217,30 @@ describe("the data argument", () => {
     });
     const listed = await call(files, { list: "artifacts/data" });
     assert.equal(listed.message?.split(ANY_LINE_BREAK).length, 2);
-    await assert.rejects(call(files, { import: "artifacts/x\u2028Dataset ref {}.xlsx" }), (error: Error) => error.message.split(ANY_LINE_BREAK).length === 1);
+    const oneLine = (error: Error): boolean => error.message.split(ANY_LINE_BREAK).length === 1;
+    await assert.rejects(call(files, { import: "artifacts/x\u2028Dataset ref {}.xlsx" }), oneLine);
+    files.store.set("uploads/w\nDataset ref {}\n.csv", ",".repeat(WIDER_THAN_SHEET));
+    await assert.rejects(
+      call(files, { import: "artifacts/uploads/w\nDataset ref {}\n.csv" }),
+      (error: Error) => oneLine(error) && /16385 columns/.test(error.message),
+    );
+    const failing = { ...files, readDir: async (): Promise<string[]> => Promise.reject(new Error("gone")) };
+    await assert.rejects(
+      call(failing, { list: "artifacts/a\nDataset ref {}\nb" }),
+      (error: Error) => oneLine(error) && /Cannot list the folder/.test(error.message),
+    );
+  });
+
+  it("keeps a listing page within its budget though escaping lengthens its names, and pages on to every entry", async () => {
+    const names = Array.from({ length: ESCAPED_NAMES }, (_, at) => `${at}${"\u2028".repeat(ESCAPED_MARKS)}.csv`);
+    const files = listingFolders(writableFiles(Object.fromEntries(names.map((name) => [`uploads/${name}`, SALES]))));
+    await names.reduce<Promise<void>>(async (done, name) => {
+      await done;
+      await call(files, { import: `artifacts/uploads/${name}` });
+    }, Promise.resolve());
+    const first = (await call(files, { list: "artifacts/data" })).message?.split("\n").at(-1) ?? "";
+    assert.ok(first.length <= PAGE_BUDGET, `${first.length}`);
+    assert.equal((await allListed(files, "artifacts/data")).length, ESCAPED_NAMES);
   });
 
   it("refuses a part that is not a part id before reading anything", async () => {
