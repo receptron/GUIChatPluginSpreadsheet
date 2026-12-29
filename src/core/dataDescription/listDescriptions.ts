@@ -25,16 +25,18 @@ export interface DescriptionPage {
 
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;
-/** The most characters a page's entries take as JSON; the first entry is always given, so paging moves on. */
+/** The most characters a page takes as JSON, `next` included. Only a page holding a single entry, or none and a
+ *  `next` alone, may be longer, so paging always moves on. */
 const MAX_PAGE_CHARS = 8000;
 
-function requireListing(dir: unknown, options: ListOptions): void {
+/** The options as read once, before anything is awaited, so a caller changing its object cannot change the page. */
+function ownOptions(dir: unknown, options: ListOptions): { cursor: string | undefined; limit: number } {
   if (!isCanonicalRelPath(dir) || (dir !== ARTIFACTS_ROOT && !dir.startsWith(`${ARTIFACTS_ROOT}/`)))
     throw new TypeError(`Not a folder in the artifacts root: ${JSON.stringify(dir)}`);
-  const { cursor, limit } = options;
+  const { cursor, limit = DEFAULT_LIMIT } = options;
   if (cursor !== undefined && typeof cursor !== "string") throw new TypeError("cursor must be the next of the page before");
-  if (limit !== undefined && (!Number.isSafeInteger(limit) || limit <= 0 || limit > MAX_LIMIT))
-    throw new TypeError(`limit must be an integer from 1 to ${MAX_LIMIT}`);
+  if (!Number.isSafeInteger(limit) || limit <= 0 || limit > MAX_LIMIT) throw new TypeError(`limit must be an integer from 1 to ${MAX_LIMIT}`);
+  return { cursor, limit };
 }
 
 async function namesIn(files: FileOps, dir: string): Promise<string[]> {
@@ -64,25 +66,38 @@ async function entryAt(files: FileOps, path: string): Promise<ListedDescription 
   return { ref, ...title, format: cut(description.format), state: "unchecked" };
 }
 
-/** The leading entries that fit the page budget, at least one. */
-function withinBudget(entries: ListedDescription[]): ListedDescription[] {
-  const sizes = entries.map((entry) => JSON.stringify(entry).length);
-  const ends = sizes.map((_, index) => sizes.slice(0, index + 1).reduce((sum, size) => sum + size, 0));
-  return entries.filter((_, index) => index === 0 || ends[index] <= MAX_PAGE_CHARS);
+const entryPath = (entry: ListedDescription): string => ("ref" in entry ? entry.ref.path : entry.path);
+
+interface Looked {
+  /** The entries found among the paths looked at, in order. */
+  found: ListedDescription[];
+  /** The last path looked at, and the last path there is. */
+  lastLooked: string | undefined;
+  lastPath: string | undefined;
 }
 
-const entryPath = (entry: ListedDescription): string => ("ref" in entry ? entry.ref.path : entry.path);
+/** The page holding the first `count` entries found; `next` is the last of them when some are left out. */
+function pageOf(looked: Looked, count: number): DescriptionPage {
+  const kept = looked.found.slice(0, count);
+  const cutAt = count < looked.found.length ? kept.at(-1) : undefined;
+  const last = cutAt === undefined ? looked.lastLooked : entryPath(cutAt);
+  return { entries: kept, next: last !== undefined && last !== looked.lastPath ? last : null };
+}
+
+/** The page with the most entries that fits the budget, or the first entry alone. */
+function fittedPage(looked: Looked): DescriptionPage {
+  const counts = looked.found.map((_, index) => looked.found.length - index);
+  const count = counts.find((candidate) => JSON.stringify(pageOf(looked, candidate)).length <= MAX_PAGE_CHARS);
+  return pageOf(looked, count ?? Math.min(1, looked.found.length));
+}
 
 /** One page of the descriptions in `dir` (a workspace folder under the artifacts root), after `cursor`. A file that
  *  only shares the suffix is passed over. Throws `TypeError` for bad arguments, and an error naming `dir` when it
  *  cannot be listed. */
 export async function listDescriptions(files: FileOps, dir: string, options: ListOptions = {}): Promise<DescriptionPage> {
-  requireListing(dir, options);
-  const { cursor } = options;
+  const { cursor, limit } = ownOptions(dir, options);
   const paths = describedPaths(dir, await namesIn(files, dir)).filter((path) => cursor === undefined || path > cursor);
-  const window = paths.slice(0, options.limit ?? DEFAULT_LIMIT);
+  const window = paths.slice(0, limit);
   const found = (await Promise.all(window.map((path) => entryAt(files, path)))).filter((entry) => entry !== null);
-  const entries = withinBudget(found);
-  const last = entries.length < found.length ? entryPath(entries[entries.length - 1]) : window.at(-1);
-  return { entries, next: last !== undefined && last !== paths.at(-1) ? last : null };
+  return fittedPage({ found, lastLooked: window.at(-1), lastPath: paths.at(-1) });
 }

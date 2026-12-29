@@ -10,10 +10,11 @@
 
 ## Decisions
 
+- **Options are read once**, before anything is awaited, so a caller changing its object during the call cannot change the page.
 - **`dir` is a workspace folder under the artifacts root**, the root itself included. Anything else is a `TypeError`. A folder that cannot be listed is an error naming it.
 - **Which files count.** Names ending in the description suffix, each once, whose data path is a valid data path. A file that only shares the suffix (not naming the schema family) is passed over, as `readVerified` treats it.
 - **Entries.** `{ ref, title?, format, state: "unchecked" }`. A restricted description gives `{ ref, state }` only. A description that cannot be used (unreadable, too large, not JSON, invalid) gives `{ path, state: "unusable" }`, so the user can still see it is there.
-- **Paging.** Data paths are sorted by code unit. `cursor` is the `next` of the page before, and a page holds the paths after it. A page looks at most `limit` paths (default and maximum are constants), then keeps the leading entries whose JSON fits the page budget. The first entry is always kept, so paging always moves on. `next` is the last path looked at, or null after the last.
+- **Paging.** Data paths are sorted by code unit. `cursor` is the `next` of the page before, and a page holds the paths after it. A page looks at most `limit` paths (default and maximum are constants), then keeps the most leading entries for which the whole page, written as JSON with its `next`, fits the page budget. Only a page of one entry, or of none and a `next` alone, may be longer, so paging always moves on. `next` is the last path looked at, or null after the last.
 - **Bounded text.** Titles and formats are cut as in `describeForModel`; the budget bounds a page.
 
 ## Tests

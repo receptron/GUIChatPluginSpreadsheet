@@ -20,6 +20,10 @@ const TRIALS = 40;
 const MAX_FILES = 30;
 const MAX_LIMIT = 100;
 const LONG_TEXT = 1000;
+/** Descriptions whose entries add up to just under the budget, so only the JSON around them goes over. */
+const CLOSE_COUNT = 25;
+const CLOSE_FIRST = 10;
+const CLOSE_TITLE = 184;
 /** More pages than any folder here needs: one entry a page at the least. */
 const MAX_PAGES = MAX_FILES + 1;
 
@@ -55,8 +59,29 @@ async function allPages(files: FileOps, options: ListOptions = {}): Promise<Desc
   return pages;
 }
 
-/** The page's entries as the budget counts them: each entry's JSON, added up. */
-const pageChars = (page: DescriptionPage): number => page.entries.reduce((sum, entry) => sum + JSON.stringify(entry).length, 0);
+/** The page as a caller writes it out: the whole object, `next` included. */
+const pageChars = (page: DescriptionPage): number => JSON.stringify(page).length;
+
+/** Within the budget, unless the page holds one entry, or none and a `next` alone. */
+const fitsBudget = (page: DescriptionPage): boolean => page.entries.length <= 1 || pageChars(page) <= MAX_PAGE_CHARS;
+
+const LISTED_KINDS: readonly string[] = ["valid", "restricted", "broken"];
+
+/** One generated file of a folder: a description of some kind, a file only sharing the suffix, or data. */
+async function generatedFile(random: Random, at: number): Promise<{ kind: string; file: [string, string]; path: string }> {
+  const kind = pick(random, ["valid", "restricted", "broken", "foreign", "data"] as const);
+  const name = `data/n${at}-${uuidFrom(random).slice(0, 4)}.csv`;
+  const id = uuidFrom(random);
+  const title = "y".repeat(Math.floor(random() * LONG_TEXT));
+  const content: Record<typeof kind, () => Promise<string>> = {
+    valid: () => describe1(id, { title }),
+    restricted: () => describe1(id, { access: { modelMayReadValues: false } }),
+    broken: async () => "{",
+    foreign: async () => "{}",
+    data: async () => SALES_CSV,
+  };
+  return { kind, file: [kind === "data" ? name : `${name}.gcmeta.json`, await content[kind]()], path: `artifacts/${name}` };
+}
 
 const pathOf = (entry: ListedDescription): string => ("ref" in entry ? entry.ref.path : entry.path);
 
@@ -99,6 +124,14 @@ describe("listDescriptions: entries", () => {
     assert.ok(entry !== undefined && "title" in entry && entry.title !== undefined);
     assert.equal(entry.title, `${"t".repeat(SHOWN_CHARS)}…`);
   });
+
+  it("cuts a long format", async () => {
+    const format = `text/csv; note=${"f".repeat(LONG_TEXT)}`;
+    const files = folderFiles({ "data/s.csv.gcmeta.json": await describe1(uuidFrom(seededRandom(SEED)), { format }) });
+    const [entry] = (await listDescriptions(files, DIR)).entries;
+    assert.ok(entry !== undefined && "format" in entry);
+    assert.equal(entry.format, `${format.slice(0, SHOWN_CHARS)}…`);
+  });
 });
 
 describe("listDescriptions: paging and budget", () => {
@@ -117,37 +150,49 @@ describe("listDescriptions: paging and budget", () => {
     assert.equal(paths.length, MAX_FILES);
     assert.deepEqual(paths, [...paths].sort());
     assert.ok(pages.length > 1, "the budget splits the folder");
-    pages.forEach((page) => assert.ok(pageChars(page) <= MAX_PAGE_CHARS));
+    pages.forEach((page) => assert.ok(pageChars(page) <= MAX_PAGE_CHARS, String(pageChars(page))));
   });
 
   it("for generated folders and limits, the pages hold exactly the descriptions, each once", async () => {
     const random = seededRandom(SEED);
     const trial = async (): Promise<void> => {
-      const count = Math.floor(random() * MAX_FILES);
-      const kinds = await Promise.all(
-        Array.from({ length: count }, async (_, at) => {
-          const kind = pick(random, ["valid", "restricted", "broken", "foreign", "data"] as const);
-          const name = `data/n${at}-${uuidFrom(random).slice(0, 4)}.csv`;
-          const id = uuidFrom(random);
-          const title = "y".repeat(Math.floor(random() * LONG_TEXT));
-          const text: Record<typeof kind, () => Promise<[string, string]>> = {
-            valid: async () => [`${name}.gcmeta.json`, await describe1(id, { title })],
-            restricted: async () => [`${name}.gcmeta.json`, await describe1(id, { access: { modelMayReadValues: false } })],
-            broken: async () => [`${name}.gcmeta.json`, "{"],
-            foreign: async () => [`${name}.gcmeta.json`, "{}"],
-            data: async () => [name, SALES_CSV],
-          };
-          return { kind, entry: await text[kind](), path: `artifacts/${name}` };
-        }),
-      );
-      const listed = kinds.filter((item) => item.kind === "valid" || item.kind === "restricted" || item.kind === "broken").map((item) => item.path);
+      const items = await Promise.all(Array.from({ length: Math.floor(random() * MAX_FILES) }, (_, at) => generatedFile(random, at)));
+      const listed = items.filter((item) => LISTED_KINDS.includes(item.kind)).map((item) => item.path);
       const limit = 1 + Math.floor(random() * MAX_LIMIT);
-      const pages = await allPages(folderFiles(Object.fromEntries(kinds.map((item) => item.entry))), { limit });
-      const paths = pages.flatMap((page) => page.entries.map(pathOf));
-      assert.deepEqual(paths, [...listed].sort(), `limit ${limit}`);
-      pages.forEach((page) => assert.ok(page.entries.length <= limit && (page.entries.length <= 1 || pageChars(page) <= MAX_PAGE_CHARS)));
+      const pages = await allPages(folderFiles(Object.fromEntries(items.map((item) => item.file))), { limit });
+      assert.deepEqual(
+        pages.flatMap((page) => page.entries.map(pathOf)),
+        [...listed].sort(),
+        `limit ${limit}`,
+      );
+      pages.forEach((page) => assert.ok(page.entries.length <= limit && fitsBudget(page)));
     };
     await Array.from({ length: TRIALS }).reduce<Promise<void>>((done) => done.then(trial), Promise.resolve());
+  });
+
+  it("counts the JSON around the entries and next against the budget", async () => {
+    const store = Object.fromEntries(
+      await Promise.all(
+        Array.from({ length: CLOSE_COUNT }, async (_, at) => [
+          `data/f${at + CLOSE_FIRST}.csv.gcmeta.json`,
+          await describe1(uuidFrom(seededRandom(at)), { title: "t".repeat(CLOSE_TITLE) }),
+        ]),
+      ),
+    );
+    const pages = await allPages(folderFiles(store), { limit: CLOSE_COUNT });
+    assert.equal(pages.flatMap((page) => page.entries).length, CLOSE_COUNT);
+    pages.forEach((page) => assert.ok(pageChars(page) <= MAX_PAGE_CHARS, String(pageChars(page))));
+  });
+
+  it("reads its options once, so changing them during the call changes nothing", async () => {
+    const random = seededRandom(SEED);
+    const files = folderFiles({ "data/a.csv.gcmeta.json": await describe1(uuidFrom(random)), "data/b.csv.gcmeta.json": await describe1(uuidFrom(random)) });
+    const options: ListOptions = { limit: 1 };
+    const pending = listDescriptions(files, DIR, options);
+    options.limit = 0;
+    options.cursor = "artifacts/data/z";
+    const page = await pending;
+    assert.deepEqual([page.entries.map(pathOf), page.next], [["artifacts/data/a.csv"], "artifacts/data/a.csv"]);
   });
 });
 
