@@ -2,7 +2,7 @@
 // part refers to. The rebuilt reading is accepted only against the description it was decided on and the files as
 // they were when it was derived, the ones it drops included.
 
-import { applyAccept, derivedProblem, discardedProblem, sameFiles, type DerivedFrom, type Rebuilt } from "./acceptEdit.js";
+import { applyAccept, derivedProblem, discardedProblem, sameFiles, UNCHECKED_CELLS, type DerivedFrom, type Rebuilt } from "./acceptEdit.js";
 import { cellsVerdict, type CheckCells } from "./cellsCheck.js";
 import { isJsonValue, sameValue } from "./checks.js";
 import { changeProblem, type ConfirmChange } from "./confirmEdit.js";
@@ -91,12 +91,11 @@ async function requireFilesAsDerived(files: DescriptionFiles, ref: DataRef, rebu
   return read;
 }
 
-/** §7: accept refuses a reading whose cells are absent from the bytes it verified, and one it cannot check. */
-async function requireCellsPresent(ref: DataRef, accepted: DataDescription, primary: Uint8Array, checkCells: CheckCells | undefined): Promise<void> {
+/** §7: accept refuses a reading whose cells are absent from the bytes it verified, and one its check cannot tell. */
+async function requireCellsPresent(ref: DataRef, accepted: DataDescription, primary: Uint8Array, checkCells: CheckCells): Promise<void> {
   const cells = await cellsVerdict(checkCells, accepted, primary);
   if (cells.kind === "absent") throw new AcceptRefusedError(ref, `its ${TABLE1_ID} reading ${cells.problem}`);
-  if (cells.kind === "unknown")
-    throw new AcceptRefusedError(ref, `its ${TABLE1_ID} reading names cells that cannot be checked yet (a sheet, or a file other than CSV or TSV)`);
+  if (cells.kind === "unknown") throw new AcceptRefusedError(ref, UNCHECKED_CELLS);
 }
 
 /** Throws `TypeError` unless the arguments describe one operation `accept` can check. */
@@ -107,13 +106,21 @@ function requireWellFormed(stored: DataDescription, rebuilt: Rebuilt, derivedFro
     throw new TypeError("An answer must be derived from the files the description already lists");
 }
 
-function acceptedOf(verified: VerifiedData, stored: DataDescription, rebuilt: Rebuilt, derivedFrom: DerivedFrom, options: AcceptOptions): DataDescription {
+function acceptedOf(
+  verified: VerifiedData,
+  stored: DataDescription,
+  rebuilt: Rebuilt,
+  derivedFrom: DerivedFrom,
+  options: AcceptOptions,
+  cellsChecked: boolean,
+): DataDescription {
   const context = {
     inputsChanged: verified.result.changedInputs.length > 0,
     detachInputs: options.detachInputs === true,
     dropUnknown: options.dropUnknown === true,
     answer: options.answer,
     keepConfirmed: options.keepConfirmed,
+    cellsChecked,
   };
   const result = applyAccept(stored, rebuilt, derivedFrom, context, () => crypto.randomUUID());
   if ("refused" in result) throw new AcceptRefusedError(verified.ref, result.refused);
@@ -159,7 +166,7 @@ export async function accept(
   const stored = decidedOn(verified, token, options);
   requireWellFormed(stored, rebuilt, derivedFrom, options);
   const read = await requireFilesAsDerived(files, verified.ref, rebuilt, derivedFrom);
-  const accepted = acceptedOf(verified, stored, rebuilt, derivedFrom, options);
-  await requireCellsPresent(verified.ref, accepted, read.primary.bytes, checkCells);
+  const accepted = acceptedOf(verified, stored, rebuilt, derivedFrom, options, checkCells !== undefined);
+  if (checkCells !== undefined) await requireCellsPresent(verified.ref, accepted, read.primary.bytes, checkCells);
   return replaceDescription(writeIf, verified.ref, accepted, token);
 }

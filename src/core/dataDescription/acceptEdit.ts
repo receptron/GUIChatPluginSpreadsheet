@@ -7,8 +7,11 @@ import { descriptionProblem, extensionFamily, isDataDescription, uuidKey } from 
 import { matchesEach, TooManyToMatchError } from "./itemMatching.js";
 import { keptProblem, setsValues } from "./keepConfirmed.js";
 import { sameSnapshot } from "./observe.js";
-import { TABLE1_ID, TABLE1_KEYS } from "./table1.js";
+import { readsUncheckedCells, TABLE1_ID, TABLE1_KEYS } from "./table1.js";
 import type { DataDescription, DataPart, Member, Snapshot } from "./types.js";
+
+/** Why accept refuses a reading naming cells nothing checked: §7 has it refuse one whose cells the bytes lack. */
+export const UNCHECKED_CELLS = `its ${TABLE1_ID} reading names cells that cannot be checked yet (a sheet, or a file other than CSV or TSV)`;
 
 /** A member of the rebuilt reading: its snapshot comes from `derivedFrom`. */
 export type RebuiltMember = Omit<Member, "describes"> & Record<string, unknown>;
@@ -41,6 +44,9 @@ export interface AcceptContext {
   answer?: ConfirmChange;
   /** The confirmations the caller established are re-derived unchanged from the same cells, kept on the accepted reading. */
   keepConfirmed?: ConfirmChange;
+  /** Whether the caller checks the accepted reading's cells against the bytes; without that, one naming cells only a
+   *  check could show is refused here, in its place among the other reasons. */
+  cellsChecked?: boolean;
 }
 
 export type AcceptResult = { accepted: DataDescription } | { refused: string } | { problem: string };
@@ -432,6 +438,7 @@ function decideAccept(
   if (typeof keepInputs !== "boolean") return keepInputs;
   const accepted = assemble(stored, rebuilt, derivedFrom, keepInputs, newInterpretation());
   if (!isDataDescription(accepted)) return { problem: descriptionProblem(accepted) ?? "not a description" };
+  if (context.cellsChecked !== true && readsUncheckedCells(accepted)) return { refused: UNCHECKED_CELLS };
   return withKept(stored, rebuilt, accepted, context);
 }
 

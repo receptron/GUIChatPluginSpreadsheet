@@ -17,11 +17,12 @@ const ZIP_SIGNATURE = [0x50, 0x4b, 0x03, 0x04];
 const XLS_NAME = "workbook.xls";
 const XLSX_NAME = "workbook.xlsx";
 const ODS_NAME = "workbook.ods";
-const XLSX_WORKBOOK = "xl/workbook.xml";
+// SheetJS finds a package's parts ignoring case, and reads one holding a manifest as an .ods, or one holding the others
+// as formats the opener does not check. The opener's .ods checks read `content.xml` by its exact name, so an .ods is
+// opened only when that is the one content part SheetJS can find.
+const ODS_MANIFEST = "meta-inf/manifest.xml";
 const ODS_CONTENT = "content.xml";
-// SheetJS reads any package holding the first as an .ods, and the others as formats the opener does not check.
-const ODS_MANIFEST = "META-INF/manifest.xml";
-const OTHER_PACKAGES = ["objectdata.xml", "Index/Document.iwa"];
+const OTHER_PACKAGES = ["objectdata.xml", "index/document.iwa"];
 const BYTES_PER_MB = 1024 * 1024;
 const MAX_WORKBOOK_BYTES = MAX_XLSX_MB * BYTES_PER_MB;
 const MAX_UNPACKED_BYTES = MAX_XLSX_UNPACKED_MB * BYTES_PER_MB;
@@ -32,11 +33,14 @@ const absent = (problem: string): CellsVerdict => ({ kind: "absent", problem });
 
 const isZip = (bytes: Uint8Array): boolean => ZIP_SIGNATURE.every((byte, index) => bytes[index] === byte);
 
-/** The name a package holding `parts` is opened under, as SheetJS would take it, or null when that is not one kind. */
+/** The name a package holding `parts` is opened under, as SheetJS would take it, or null when the opener's checks
+ *  would not cover it. Anything else SheetJS reads as an .xlsx, finding its workbook part as it does. */
 function packageKind(parts: readonly string[]): string | null {
-  if (OTHER_PACKAGES.some((part) => parts.includes(part))) return null;
-  if (parts.includes(ODS_MANIFEST)) return parts.includes(ODS_CONTENT) ? ODS_NAME : null;
-  return parts.includes(XLSX_WORKBOOK) ? XLSX_NAME : null;
+  const lower = parts.map((part) => part.toLowerCase());
+  if (OTHER_PACKAGES.some((part) => lower.includes(part))) return null;
+  if (!lower.includes(ODS_MANIFEST)) return XLSX_NAME;
+  const contents = parts.filter((part) => part.toLowerCase() === ODS_CONTENT);
+  return contents.length === 1 && contents[0] === ODS_CONTENT ? ODS_NAME : null;
 }
 
 /** The name the opener reads a zip package's bytes under, or null; its parts are listed only within the opener's limits. */

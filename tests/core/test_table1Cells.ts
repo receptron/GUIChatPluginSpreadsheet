@@ -16,7 +16,7 @@ import { readVerified } from "../../src/core/dataDescription/readVerified.js";
 import { DESCRIPTION_SCHEMA, type DataDescription, type DataRef } from "../../src/core/dataDescription/types.js";
 import type { DescriptionFiles, WriteIf } from "../../src/core/dataDescription/writeIf.js";
 import { checkTable1Cells } from "../../src/core/table1Cells.js";
-import { openedSheetNames } from "../../src/core/xlsxImport.js";
+import { openedWorkbook } from "../../src/core/xlsxImport.js";
 import { PART_ID, SALES_ID } from "./dataDescriptions.js";
 import { bytesFiles, withDeclaredSize, xlsxBytes } from "./xlsxBooks.js";
 
@@ -40,6 +40,9 @@ const SPREADSHEET_END = "</office:spreadsheet>";
 const NAMED_RANGE =
   '<table:named-expressions><table:named-range table:name="Ghost" table:base-cell-address="$Sales.$A$1" table:cell-range-address="$Sales.$A$1"/></table:named-expressions>';
 const BIG_CELL_CHARS = 30_000;
+const REPEATED_INPUTS = 8;
+/** Long enough that another check started meanwhile would be seen running. */
+const CHECK_HOLD_MS = 20;
 const OTHER_TABLE = '<other:table xmlns:other="urn:example" other:name="Other"/>';
 const EXTENSION_SHEET =
   '<extLst><ext uri="urn:example"><x:sheet xmlns:x="urn:example" name="Ghost" sheetId="9" r:id="rId1" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/></ext></extLst>';
@@ -61,6 +64,26 @@ const reading = (format: string, ...sheets: (string | undefined)[]): Pick<DataDe
 
 const bookOf = (book: XLSX.WorkBook, bookType: XLSX.BookType): Uint8Array => new Uint8Array(XLSX.write(book, { type: "array", bookType }));
 const ODS_BOOK = bookOf(XLSX.read(BOOK, { type: "array" }), "ods");
+
+/** The sheets opening `bytes` as an .xlsx shows, through the opener a call uses. */
+const openedNames = async (bytes: Uint8Array): Promise<string[]> =>
+  (await openedWorkbook({ file: "artifacts/data/opened.xlsx" }, bytesFiles({ "data/opened.xlsx": bytes }))).sheets.map((sheet) => sheet.name);
+
+/** `bytes` with the part `from` moved to `to`. */
+const renamedPart = (bytes: Uint8Array, from: string, to: string): Uint8Array =>
+  repacked(bytes, (container) => {
+    const entry = XLSX.CFB.find(container, `/${from}`);
+    assert.ok(entry !== null && entry.content !== undefined, from);
+    const content = new Uint8Array(entry.content);
+    XLSX.CFB.utils.cfb_del(container, `/${from}`);
+    XLSX.CFB.utils.cfb_add(container, `/${to}`, content);
+  });
+
+/** An .ods's content with its first row and every cell repeated far past what opening reads. */
+const repeatedHugely = (text: string): string =>
+  text
+    .replace("<table:table-row", `<table:table-row table:number-rows-repeated="${HUGE_REPEAT}"`)
+    .replaceAll("<table:table-cell", `<table:table-cell table:number-columns-repeated="${HUGE_REPEAT}"`);
 
 type PackageContainer = ReturnType<typeof XLSX.CFB.read>;
 
@@ -146,14 +169,20 @@ describe("checkTable1Cells", () => {
   });
 
   it("cannot tell for an .ods whose repeated cells opening refuses, without expanding them", async () => {
-    const hostile = withPart(ODS_BOOK, "content.xml", (text) =>
-      text
-        .replace("<table:table-row", `<table:table-row table:number-rows-repeated="${HUGE_REPEAT}"`)
-        .replaceAll("<table:table-cell", `<table:table-cell table:number-columns-repeated="${HUGE_REPEAT}"`),
-    );
+    const hostile = withPart(ODS_BOOK, "content.xml", repeatedHugely);
     assert.deepEqual(await checkTable1Cells(reading(XLSX_FORMAT, "Sales"), hostile), { kind: "unknown" });
     const asXlsx = repacked(hostile, (container) => XLSX.CFB.utils.cfb_add(container, "xl/workbook.xml", new TextEncoder().encode("<workbook/>")));
     assert.deepEqual(await checkTable1Cells(reading(XLSX_FORMAT, "Sales"), asXlsx), { kind: "unknown" }, "read as the .ods SheetJS takes it for");
+  });
+
+  it("cannot tell for an .ods package SheetJS finds by another case, whose checks would not hold", async () => {
+    const hostile = withPart(ODS_BOOK, "content.xml", repeatedHugely);
+    const lowerManifest = repacked(renamedPart(hostile, "META-INF/manifest.xml", "meta-inf/manifest.xml"), (container) =>
+      XLSX.CFB.utils.cfb_add(container, "/xl/workbook.xml", new TextEncoder().encode("<workbook/>")),
+    );
+    const otherContent = renamedPart(hostile, "content.xml", "Content.xml");
+    const verdicts = await Promise.all([lowerManifest, otherContent].map((bytes) => checkTable1Cells(reading(XLSX_FORMAT, "Sales"), bytes)));
+    assert.deepEqual(verdicts, [{ kind: "unknown" }, { kind: "unknown" }]);
   });
 
   it("counts only an .ods's sheets: not a named range, another namespace's table, or a name cut at a quoted >", async () => {
@@ -172,8 +201,8 @@ describe("checkTable1Cells", () => {
     );
     const extended = withPart(BOOK, "xl/workbook.xml", (text) => text.replace("</workbook>", `${EXTENSION_SHEET}</workbook>`));
     await Promise.all(
-      [themed, extended].map(async (bytes) => {
-        const opened = await openedSheetNames("book.xlsx", bytes);
+      [themed, extended, renamedPart(BOOK, "xl/workbook.xml", "xl/Workbook.xml")].map(async (bytes) => {
+        const opened = await openedNames(bytes);
         const verdicts = await Promise.all(["Sales", "Ghost"].map((sheet) => checkTable1Cells(reading(XLSX_FORMAT, sheet), bytes)));
         assert.deepEqual(
           verdicts.map((verdict) => verdict.kind),
@@ -272,6 +301,40 @@ describe("readVerified with a cells check", () => {
     const result = (await readVerified(files, reportRef, checkTable1Cells)).result;
     assert.deepEqual([result.changedInputs, result.unverifiedInputs], [[], [REF.path]]);
   });
+
+  it("checks a workbook named by many inputs once, never two checks at a time", async () => {
+    const files = await bookFiles("Sales");
+    const description = await bookDescription("Sales");
+    const other: DataDescription = { ...(await bookDescription("Other", OTHER_BOOK)), id: crypto.randomUUID() };
+    files.store.set("data/other.xlsx", OTHER_BOOK);
+    files.store.set("data/other.xlsx.gcmeta.json", new TextEncoder().encode(JSON.stringify(other)));
+    const otherInput = { ref: { id: other.id, path: "artifacts/data/other.xlsx" }, describes: other.describes, interpretation: other.interpretation };
+    const reportText = new TextEncoder().encode("month\nJan\n");
+    const input = { ref: REF, describes: description.describes, interpretation: description.interpretation };
+    const report: DataDescription = {
+      schema: DESCRIPTION_SCHEMA,
+      id: crypto.randomUUID(),
+      format: "text/csv",
+      interpretation: crypto.randomUUID(),
+      describes: { sha256: await sha256Hex(reportText), bytes: reportText.length },
+      inputs: [...Array.from({ length: REPEATED_INPUTS }, () => input), otherInput],
+    };
+    files.store.set("data/report.csv", reportText);
+    files.store.set("data/report.csv.gcmeta.json", new TextEncoder().encode(JSON.stringify(report)));
+    files.store.set(DESCRIPTION_KEY, new TextEncoder().encode(JSON.stringify(description)));
+    const seen = { calls: 0, running: 0, most: 0 };
+    const counting: CheckCells = async (checked, primary) => {
+      seen.calls += 1;
+      seen.running += 1;
+      seen.most = Math.max(seen.most, seen.running);
+      const verdict = await checkTable1Cells(checked, primary);
+      await new Promise((resolve) => setTimeout(resolve, CHECK_HOLD_MS));
+      seen.running -= 1;
+      return verdict;
+    };
+    assert.equal((await readVerified(files, { id: report.id, path: "artifacts/data/report.csv" }, counting)).result.state, "fresh");
+    assert.deepEqual([seen.calls, seen.most], [2, 1]);
+  });
 });
 
 describe("importData, confirm and accept with a cells check", () => {
@@ -320,5 +383,17 @@ describe("importData, confirm and accept with a cells check", () => {
     await assert.rejects(accept(files, REF, token, rebuilt("Sales"), derivedFrom, {}, checkTable1Cells), refused);
     await accept(files, REF, token, rebuilt("Other"), derivedFrom, {}, checkTable1Cells);
     assert.equal((await readVerified(files, REF, checkTable1Cells)).result.state, "fresh");
+  });
+
+  it("accept without a check refuses unchecked cells before judging what the caller keeps, as it did", async () => {
+    const files = await bookFiles("Sales");
+    files.store.set(BOOK_KEY, OTHER_BOOK);
+    const { token } = await readVerified(files, REF);
+    assert.ok(token !== null);
+    const derivedFrom = { describes: (await readFiles(files, REF, [])).primary.snapshot, members: [], discarded: [] };
+    const rebuilt = { format: XLSX_FORMAT, parts: reading(XLSX_FORMAT, "Ghost").parts };
+    const keepConfirmed: ConfirmChange = { parts: [{ part: PART_ID, settings: ["sheet"] }] };
+    const refused = (error: unknown): boolean => error instanceof AcceptRefusedError && /cannot be checked yet/.test(error.reason);
+    await assert.rejects(accept(files, REF, token, rebuilt, derivedFrom, { keepConfirmed }), refused);
   });
 });

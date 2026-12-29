@@ -117,17 +117,37 @@ async function primaryCells(
 const checkedPrimary = (files: LocalFile[], cells: CellsVerdict): LocalFile[] =>
   files.map((file, index) => (index === 0 && cells.kind !== "present" ? { ...file, verdict: "unverifiable" } : file));
 
-async function checkInput(observe: Observe, input: Input, check: CheckCells | undefined): Promise<{ path: string; verdict: InputVerdict }> {
-  const loaded = await loadDescription(observe, input.ref);
-  if (loaded.kind !== "valid") return { path: input.ref.path, verdict: "unverified" };
+/** What one input's own description and bytes show, whatever an input records of it. */
+type InputState = { kind: "unusable" } | { kind: "loaded"; description: DataDescription; local: LocalFile[]; cells: CellsVerdict };
+
+async function inputState(observe: Observe, ref: DataRef, check: CheckCells | undefined): Promise<InputState> {
+  const loaded = await loadDescription(observe, ref);
+  if (loaded.kind !== "valid") return { kind: "unusable" };
   const bytes = new Map<string, Uint8Array>();
-  const local = await checkFiles(observe, input.ref.path, loaded.description, bytes);
-  // Asked before the input's verdict: an input whose description names cells its matching bytes lack is invalid, so
-  // it is unverified and recovery stops (§6), whether or not its reading also changed.
-  const cells = await primaryCells(check, loaded.description, input.ref.path, local, bytes);
-  if (cells.kind === "absent") return { path: input.ref.path, verdict: "unverified" };
-  const verdict = inputVerdict(local, loaded.description, input);
-  return { path: input.ref.path, verdict: verdict === "fresh" && cells.kind !== "present" ? "unverified" : verdict };
+  const local = await checkFiles(observe, ref.path, loaded.description, bytes);
+  return { kind: "loaded", description: loaded.description, local, cells: await primaryCells(check, loaded.description, ref.path, local, bytes) };
+}
+
+const refKey = (ref: DataRef): string => JSON.stringify([ref.id, ref.path]);
+
+/** Each distinct input's state, one at a time, so inputs naming one workbook many times check it once and checks
+ *  never run side by side. */
+async function inputStates(observe: Observe, inputs: readonly Input[], check: CheckCells | undefined): Promise<Map<string, InputState>> {
+  const states = new Map<string, InputState>();
+  const refs = new Map(inputs.map((input) => [refKey(input.ref), input.ref]));
+  await [...refs].reduce(async (previous, [key, ref]) => {
+    await previous;
+    states.set(key, await inputState(observe, ref, check));
+  }, Promise.resolve());
+  return states;
+}
+
+/** An input's verdict. Cells its matching bytes lack make its description invalid, so it is unverified and recovery
+ *  stops (§6), whether or not its reading also changed. */
+function inputResult(input: Input, state: InputState | undefined): { path: string; verdict: InputVerdict } {
+  if (state?.kind !== "loaded" || state.cells.kind === "absent") return { path: input.ref.path, verdict: "unverified" };
+  const verdict = inputVerdict(state.local, state.description, input);
+  return { path: input.ref.path, verdict: verdict === "fresh" && state.cells.kind !== "present" ? "unverified" : verdict };
 }
 
 /** With no usable snapshot to compare against, a file is only present, missing, or not verifiable. */
@@ -185,7 +205,9 @@ export async function readVerified(files: FileOps, given: DataRef, checkCells?: 
   const local = await checkFiles(observe, ref.path, loaded.description, bytes);
   const cells = await primaryCells(checkCells, loaded.description, ref.path, local, bytes);
   if (cells.kind === "absent") return unusableData(observe, ref, { kind: "invalid", problem: `its reading ${cells.problem}`, token: loaded.token });
-  const inputs = await Promise.all((loaded.description.inputs ?? []).map((input) => checkInput(observe, input, checkCells)));
+  const recorded = loaded.description.inputs ?? [];
+  const states = await inputStates(observe, recorded, checkCells);
+  const inputs = recorded.map((input) => inputResult(input, states.get(refKey(input.ref))));
   const result = verifyResult(ref.path, checkedPrimary(local, cells), inputs);
   return { ref, description: loaded.description, problem: null, token: loaded.token, bytes, result };
 }
