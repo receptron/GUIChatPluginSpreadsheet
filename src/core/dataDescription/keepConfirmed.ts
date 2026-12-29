@@ -3,7 +3,7 @@
 // claim; what the two readings show is checked here. Pure.
 
 import { isRecord, sameValue } from "./checks.js";
-import type { ConfirmChange, FieldAnswer, PartAnswer } from "./confirmEdit.js";
+import { changeProblem, type ConfirmChange, type FieldAnswer, type PartAnswer } from "./confirmEdit.js";
 import { uuidKey } from "./guards.js";
 import { TABLE1_ID } from "./table1.js";
 import type { DataPart } from "./types.js";
@@ -56,6 +56,8 @@ function partProblem(stored: Table | undefined, rebuilt: Table | undefined, clai
 
 /** Why a confirmation the caller claims to keep does not hold between the stored and the rebuilt parts, or null. */
 export function keptProblem(stored: readonly DataPart[] | undefined, rebuilt: readonly DataPart[] | undefined, keep: ConfirmChange): string | null {
+  const malformed = changeProblem(keep);
+  if (malformed !== null) return malformed;
   const [storedParts, rebuiltParts] = [byId(stored), byId(rebuilt)];
   const problems = keep.parts.map((claim) => partProblem(tableIn(storedParts.get(uuidKey(claim.part))), tableIn(rebuiltParts.get(uuidKey(claim.part))), claim));
   return problems.find((problem) => problem !== null) ?? null;

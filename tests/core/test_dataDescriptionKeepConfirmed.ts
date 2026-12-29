@@ -12,7 +12,7 @@ import { readFiles } from "../../src/core/dataDescription/readFiles.js";
 import { readVerified } from "../../src/core/dataDescription/readVerified.js";
 import { descriptionKey } from "../../src/core/dataDescription/paths.js";
 import type { DataDescription, DataPart, DataRef } from "../../src/core/dataDescription/types.js";
-import { FilesChangedError } from "../../src/core/dataDescription/errors.js";
+import { DataChangedError, FilesChangedError } from "../../src/core/dataDescription/errors.js";
 import { PART_ID, SALES_CSV, SALES_ID, imported, refusesUnchanged, stored } from "./dataDescriptions.js";
 import { forTrials, pick, type Random } from "./seededRandom.js";
 
@@ -93,6 +93,29 @@ describe("keptProblem: what the two readings can disprove", () => {
       /unit was not confirmed/,
     );
     assert.match(keptProblem([partWith(unlisted)], [partWith(unlisted)], keepOf({ settings: ["headerRows"] })) ?? "", /headerRows was not confirmed/);
+  });
+
+  it("refuses a claim naming a part or a column twice, so no claim is silently lost", () => {
+    const twiceParts = {
+      parts: [
+        { part: PART_ID, settings: ["headerRows" as const] },
+        { part: PART_ID, settings: ["csv" as const] },
+      ],
+    };
+    assert.match(keptProblem([partWith(BASE)], [partWith(BASE)], twiceParts) ?? "", /twice/);
+    const twiceColumns = keepOf({
+      fields: [
+        { column: "B", confirm: ["role"] },
+        { column: "b", confirm: ["unit"] },
+      ],
+    });
+    assert.match(keptProblem([partWith(BASE)], [partWith(BASE)], twiceColumns) ?? "", /twice/);
+  });
+
+  it("refuses a claim on a new part, even one reading what a stored part confirmed", () => {
+    const fresh = "8d6f1c2a-3b4e-4f5a-9c6d-7e8f9a0b1c2d";
+    const claim = keepOf({ fields: [{ column: "B", confirm: ["unit"] }] }, fresh);
+    assert.match(keptProblem([partWith(BASE)], [partWith(BASE), partWith(BASE, fresh)], claim) ?? "", /not a table@1 part of both/);
   });
 
   it("refuses a part that is not kept, not a table, or not stored, and checks every claim", () => {
@@ -301,6 +324,19 @@ describe("accept with keepConfirmed: through the files", () => {
       return confirmedNames(table).sort();
     });
     assert.deepEqual(names, [["part headerRows"], ["B role", "B unit"]]);
+  });
+
+  it("records a kept and an answered setting of one table together", async () => {
+    const { files, token, ref, derived } = await confirmedSales(false);
+    const corrected = readingOf({ ...BASE, headerRows: 0 });
+    await accept(files, ref, token, corrected, derived, { keepConfirmed: keepOf({ settings: ["csv"] }), answer: keepOf({ settings: ["headerRows"] }) });
+    assert.deepEqual(await storedNames(files, ref), ["part csv", "part headerRows"]);
+  });
+
+  it("still refuses a structural answer on stale data when confirmations are kept", async () => {
+    const { files, token, ref, derived } = await confirmedSales(true);
+    const options = { keepConfirmed: keepOf({ settings: ["headerRows"] }), answer: keepOf({ settings: ["range"] }) };
+    await refusesUnchanged(files, () => accept(files, ref, token, GROWN, derived, options), DataChangedError);
   });
 
   it("refuses a claim the readings disprove, one that sets values, or an empty one, writing nothing", async () => {
