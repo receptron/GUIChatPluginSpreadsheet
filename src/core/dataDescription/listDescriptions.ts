@@ -25,8 +25,8 @@ export interface DescriptionPage {
 
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;
-/** The most characters a page takes as JSON, `next` included. Only a page holding a single entry, or none and a
- *  `next` alone, may be longer, so paging always moves on. */
+/** The most characters a page takes as JSON, `next` included. Only a page holding a single entry may be longer, so
+ *  paging always moves on. */
 const MAX_PAGE_CHARS = 8000;
 
 /** The options as read once, before anything is awaited, so a caller changing its object cannot change the page. */
@@ -68,27 +68,27 @@ async function entryAt(files: FileOps, path: string): Promise<ListedDescription 
 
 const entryPath = (entry: ListedDescription): string => ("ref" in entry ? entry.ref.path : entry.path);
 
-interface Looked {
-  /** The entries found among the paths looked at, in order. */
-  found: ListedDescription[];
-  /** The last path looked at, and the last path there is. */
-  lastLooked: string | undefined;
-  lastPath: string | undefined;
+/** The entries among `paths` from `start`, a window of `limit` at a time, until a window holds one; so a page is
+ *  empty only at the end of the folder, and `next` is never a path that was passed over. */
+async function entriesFrom(files: FileOps, paths: string[], start: number, limit: number): Promise<ListedDescription[]> {
+  const window = paths.slice(start, start + limit);
+  const found = (await Promise.all(window.map((path) => entryAt(files, path)))).filter((entry) => entry !== null);
+  return found.length > 0 || start + limit >= paths.length ? found : entriesFrom(files, paths, start + limit, limit);
 }
 
-/** The page holding the first `count` entries found; `next` is the last of them when some are left out. */
-function pageOf(looked: Looked, count: number): DescriptionPage {
-  const kept = looked.found.slice(0, count);
-  const cutAt = count < looked.found.length ? kept.at(-1) : undefined;
-  const last = cutAt === undefined ? looked.lastLooked : entryPath(cutAt);
-  return { entries: kept, next: last !== undefined && last !== looked.lastPath ? last : null };
+/** The page holding the first `count` entries; `next` is the last of them, unless no path comes after it. */
+function pageOf(found: ListedDescription[], count: number, lastPath: string | undefined): DescriptionPage {
+  const kept = found.slice(0, count);
+  const last = kept.at(-1);
+  const next = last === undefined ? null : entryPath(last);
+  return { entries: kept, next: next !== lastPath ? next : null };
 }
 
 /** The page with the most entries that fits the budget, or the first entry alone. */
-function fittedPage(looked: Looked): DescriptionPage {
-  const counts = looked.found.map((_, index) => looked.found.length - index);
-  const count = counts.find((candidate) => JSON.stringify(pageOf(looked, candidate)).length <= MAX_PAGE_CHARS);
-  return pageOf(looked, count ?? Math.min(1, looked.found.length));
+function fittedPage(found: ListedDescription[], lastPath: string | undefined): DescriptionPage {
+  const counts = found.map((_, index) => found.length - index);
+  const count = counts.find((candidate) => JSON.stringify(pageOf(found, candidate, lastPath)).length <= MAX_PAGE_CHARS);
+  return pageOf(found, count ?? Math.min(1, found.length), lastPath);
 }
 
 /** One page of the descriptions in `dir` (a workspace folder under the artifacts root), after `cursor`. A file that
@@ -97,7 +97,5 @@ function fittedPage(looked: Looked): DescriptionPage {
 export async function listDescriptions(files: FileOps, dir: string, options: ListOptions = {}): Promise<DescriptionPage> {
   const { cursor, limit } = ownOptions(dir, options);
   const paths = describedPaths(dir, await namesIn(files, dir)).filter((path) => cursor === undefined || path > cursor);
-  const window = paths.slice(0, limit);
-  const found = (await Promise.all(window.map((path) => entryAt(files, path)))).filter((entry) => entry !== null);
-  return fittedPage({ found, lastLooked: window.at(-1), lastPath: paths.at(-1) });
+  return fittedPage(await entriesFrom(files, paths, 0, limit), paths.at(-1));
 }

@@ -62,8 +62,8 @@ async function allPages(files: FileOps, options: ListOptions = {}): Promise<Desc
 /** The page as a caller writes it out: the whole object, `next` included. */
 const pageChars = (page: DescriptionPage): number => JSON.stringify(page).length;
 
-/** Within the budget, unless the page holds one entry, or none and a `next` alone. */
-const fitsBudget = (page: DescriptionPage): boolean => page.entries.length <= 1 || pageChars(page) <= MAX_PAGE_CHARS;
+/** Within the budget, unless the page holds exactly one entry. */
+const fitsBudget = (page: DescriptionPage): boolean => page.entries.length === 1 || pageChars(page) <= MAX_PAGE_CHARS;
 
 const LISTED_KINDS: readonly string[] = ["valid", "restricted", "broken"];
 
@@ -219,6 +219,32 @@ describe("listDescriptions: one entry over the budget", () => {
       pages.map((page) => page.entries.map(pathOf)),
       [[`artifacts/${long}`], ["artifacts/data/z.csv"]],
     );
+  });
+});
+
+describe("listDescriptions: review round 2", () => {
+  it("never makes a passed-over path the next, so a page with no entry stays small", async () => {
+    const files = folderFiles({ [`data/${"n".repeat(MAX_PAGE_CHARS)}.gcmeta.json`]: "{}", "data/z.gcmeta.json": "{" });
+    const pages = await allPages(files, { limit: 1 });
+    pages.forEach((page) => assert.ok(fitsBudget(page), String(pageChars(page))));
+    assert.deepEqual(
+      pages.flatMap((page) => page.entries.map(pathOf)),
+      ["artifacts/data/z"],
+    );
+  });
+
+  it("reads only description files, never the data", async () => {
+    const files = folderFiles({ "data/sales.csv": SALES_CSV, "data/sales.csv.gcmeta.json": await describe1(uuidFrom(seededRandom(SEED))) });
+    const touched: string[] = [];
+    const record =
+      <T>(read: (rel: string) => Promise<T>) =>
+      (rel: string): Promise<T> => {
+        touched.push(rel);
+        return read(rel);
+      };
+    const watched: FileOps = { ...files, read: record(files.read), readBytes: record(files.readBytes), stat: record(files.stat), exists: record(files.exists) };
+    assert.equal((await listDescriptions(watched, DIR)).entries.length, 1);
+    assert.ok(touched.length > 0 && touched.every((rel) => rel.endsWith(".gcmeta.json")), touched.join(", "));
   });
 });
 
