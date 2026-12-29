@@ -4,7 +4,7 @@
 
 ## Files
 
-- `readFiles.ts`: `readFiles(files, ref, names)` first checks identity, as every read does (§5 line 66): it throws `DataMovedError` unless a description with `ref.id` is at `ref.path`. It then reads the primary and the named members once each, and returns their bytes and snapshots. It throws `FilesUnavailableError` listing every file that is absent, too large to verify, or unreadable, and `TypeError` for a name that is not a canonical member name or is given twice.
+- `readFiles.ts`: `readFiles(files, ref, names)` first checks identity, as every read does (§5 line 66): it throws `DataMovedError` unless a description with `ref.id` is at `ref.path`, and `InvalidDescriptionError` when that description cannot be used (malformed, another schema, unreadable, oversized). It then reads the primary and the named members once each, and returns their bytes and snapshots. It throws `FilesUnavailableError` listing every file that is absent, too large to verify, or unreadable, and `TypeError` for a name that is not a canonical member name or is given twice.
 - `acceptEdit.ts` (pure): `applyAccept(stored, rebuilt, derivedFrom, context, newInterpretation)`. It returns the accepted description, a refusal that needs a user decision, or a problem with the call.
 - `accept.ts` runs these steps in order:
   1. Copies the arguments.
@@ -55,7 +55,7 @@
   - an unknown extension in `requires`, stored or rebuilt, at the dataset or a part (§7);
   - a result whose `table@1` reading names cells not yet checked (`readsUncheckedCells`: any non-CSV reading, or one naming a sheet), until the workbook reader lands, since §7 has `accept` refuse a sheet the bytes lack;
   - a result that is not a valid description.
-- **Arguments are plain JSON, checked as given before the copy.** The rule is stated whole rather than case by case: plain objects (or no prototype) and plain arrays only; every own key a string, enumerable, and a value rather than a getter; an array holding exactly its indices and `length`; numbers finite and not `-0`. Anything else (a Date, a class, `undefined`, a hole, a hidden property) is copied, compared or written as something other than what was passed, so `accept` refuses it before comparing anything.
+- **Arguments are plain JSON, checked as given before the copy.** The rule is stated whole rather than case by case: plain objects (or no prototype) and plain arrays only; every own key a string, enumerable, and a value rather than a getter; an array holding exactly its canonical indices (non-negative integers below its length) and `length`, the only property that may be hidden; numbers finite and not `-0`. Anything else (a Date, a class, `undefined`, a hole, a hidden property) is copied, compared or written as something other than what was passed, so `accept` refuses it before comparing anything.
 
 ## Tests
 

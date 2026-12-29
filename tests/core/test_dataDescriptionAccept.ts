@@ -806,7 +806,7 @@ describeCases("sameValue and keepsUnknownTable: comparing what must be kept", [
   ],
 ]);
 
-describeCases("accept: round 2 — recovery decided on what readVerified saw, and nothing unknown in a snapshot lost", [
+describeCases("accept: recovery stops and snapshots keep what they hold", [
   [
     "refuses a dataset whose inputs alone changed even when the call adds a member and detaches",
     async () => {
@@ -931,7 +931,7 @@ async function staleReport(): Promise<Awaited<ReturnType<typeof salesAndReport>>
   return both;
 }
 
-describeCases("accept: round 3 — recovery on the final observation, inputs and answers", [
+describeCases("accept: recovery decided on the final observation; inputs and answers", [
   [
     "refuses to detach when the report only looked changed to readVerified and is back by the final check",
     async () => {
@@ -1060,13 +1060,14 @@ async function refusesDetachWithInput(change: (input: Input) => unknown): Promis
   await refusesUnchanged(files, run, refusedFor(/an input holds content/));
 }
 
-describeCases("accept: round 4 — what a structural answer changes, and recovery edges", [
+describeCases("accept: structural answers recorded, and detaching on what changed", [
   [
     "accepts an answer changing the range, the exclusions or the CSV dialect, and records it",
     async () => {
       await STRUCTURAL_CHANGES.reduce(async (done, [setting, change]) => {
         await done;
-        assert.deepEqual((await answered(change, settingAnswer(setting)))["confirmed"], [setting], setting);
+        const table = await answered(change, settingAnswer(setting));
+        assert.deepEqual([table[setting], table["confirmed"]], [change({})[setting], [setting]], setting);
       }, Promise.resolve());
     },
   ],
@@ -1085,6 +1086,20 @@ describeCases("accept: round 4 — what a structural answer changes, and recover
         answer: { parts: [{ part: PART_ID, fields: [{ column: "B", confirm: ["role"] }] }] },
       });
       assert.deepEqual(tableOf(firstPart(await stored(files, ref)))["fields"], [field("B", { confirmed: ["role"] })]);
+    },
+  ],
+  [
+    "accepts an answer correcting a CSV setting table@1 defines, such as skipRows",
+    async () => {
+      const { files, ref } = await imported();
+      const description = await stored(files, ref);
+      const skipping =
+        (skipRows: number) =>
+        (part: DataPart): DataPart =>
+          withTable(part, { ...tableOf(part), csv: { delimiter: ",", skipRows } });
+      const token = await storeDescription(files, ref, withFirstPart(description, skipping(1)));
+      await accept(files, ref, token, rebuiltOf(withFirstPart(description, skipping(2))), await derivedOf(files, ref), { answer: settingAnswer("csv") });
+      assert.deepEqual(tableOf(firstPart(await stored(files, ref)))["csv"], { delimiter: ",", skipRows: 2 });
     },
   ],
   [
@@ -1189,7 +1204,7 @@ describeCases("accept: round 4 — what a structural answer changes, and recover
   ],
 ]);
 
-describeCases("accept: round 5 — copies, kept part properties, member identity, absence", [
+describeCases("accept: argument copies, kept part properties, member identity, absence confirmed", [
   [
     "decides on the options as passed, not as they are changed while it runs",
     async () => {
@@ -1244,7 +1259,7 @@ const withSecondPart = (description: DataDescription, change: (part: DataPart) =
   parts: [firstPart(description), change({ ...firstPart(description), id: SECOND_PART_ID })],
 });
 
-describeCases("accept: round 6 — sparse arrays, answers written, and more than one part", [
+describeCases("accept: plain JSON, answers written, and more than one part", [
   [
     "refuses a sparse array, which compares equal to stored content and is written as null",
     async () => {
@@ -1335,7 +1350,7 @@ async function withTwoMembers(files: Files, ref: DataRef): Promise<{ description
   return { description, token: await storeDescription(files, ref, description), read };
 }
 
-describeCases("accept: round 7 — arrays with other keys, late answers, members by name", [
+describeCases("accept: late answers, members by name, access and empty answers", [
   [
     "refuses an array with a hole made up for by a named property",
     async () => {
@@ -1435,7 +1450,7 @@ class OptionsWithGetter {
   }
 }
 
-describeCases("accept: round 8 — arguments as given, new parts, values written, more than one part", [
+describeCases("accept: arguments as given, new parts, values written", [
   [
     "refuses options that are a class with a getter, or numbers JSON cannot hold",
     async () => {
@@ -1470,14 +1485,6 @@ describeCases("accept: round 8 — arguments as given, new parts, values written
         (await stored(files, ref)).parts?.map((part) => part.id),
         [PART_ID, SECOND_PART_ID],
       );
-    },
-  ],
-  [
-    "writes the exclusions an answer confirms",
-    async () => {
-      const exclusion = { range: "A3:B3", reason: "total", source: "user" };
-      const table = await answered((value) => ({ ...value, exclude: [exclusion] }), settingAnswer("exclude"));
-      assert.deepEqual([table["exclude"], table["confirmed"]], [[exclusion], ["exclude"]]);
     },
   ],
   [
@@ -1519,14 +1526,21 @@ describeCases("accept: round 8 — arguments as given, new parts, values written
 
 /** `[42]` and `{ answer }` in shapes JSON would write differently from how they compare or copy. */
 const HIDDEN_ANSWER: AcceptOptions = Object.defineProperty({}, "answer", { value: HEADER_ANSWER.answer });
-const hiddenIndex = (): unknown[] => Object.assign(Object.defineProperty([42], "0", { enumerable: false }), { extra: true });
+const hiddenIndex = (): unknown[] => Object.defineProperty([42], "0", { enumerable: false });
 
-describeCases("accept: round 9 — identity, JSON as written, and files as shown", [
+describeCases("readFiles and accept: identity, JSON as written, and files as shown", [
   [
-    "refuses to read files for a reference whose id is not the stored dataset's",
+    "refuses to read files for a reference whose id is not the stored dataset's, or whose description cannot be used",
     async () => {
       const { files, ref } = await imported();
       await assert.rejects(readFiles(files, { ...ref, id: "1e2d3c4b-5a69-4788-9a0b-c1d2e3f4a5b6" }, []), DataMovedError);
+      const description = await stored(files, ref);
+      await Promise.all(
+        ["{", JSON.stringify({ ...description, schema: "gui-chat-protocol/data-description@2" })].map(async (sidecar) => {
+          files.store.set(KEY, sidecar);
+          await assert.rejects(readFiles(files, ref, []), InvalidDescriptionError, sidecar.slice(0, 1));
+        }),
+      );
     },
   ],
   [
@@ -1536,7 +1550,8 @@ describeCases("accept: round 9 — identity, JSON as written, and files as shown
       const derivedFrom = await derivedOf(files, ref);
       await refusesUnchanged(files, () => accept(files, ref, token, correctedHeader(description), derivedFrom, HIDDEN_ANSWER), /plain JSON/);
       const part = firstPart(description);
-      const hidden = rebuiltOf({ ...description, parts: [{ ...part, extensions: { ...part.extensions, "@a/x:k@1": hiddenIndex() } }] });
+      const hidden = rebuiltOf(description);
+      hidden.parts = [{ ...part, extensions: { ...part.extensions, "@a/x:k@1": hiddenIndex() } }];
       await refusesUnchanged(files, () => accept(files, ref, token, hidden, derivedFrom), /plain JSON/);
     },
   ],

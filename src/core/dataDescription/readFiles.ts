@@ -2,7 +2,7 @@
 // snapshots `accept` then checks the files against.
 
 import type { FileOps } from "gui-chat-protocol";
-import { FilesUnavailableError } from "./errors.js";
+import { FilesUnavailableError, InvalidDescriptionError } from "./errors.js";
 import { isDataRef } from "./guards.js";
 import { readDescription } from "./readVerified.js";
 import { observer, type Observe } from "./observe.js";
@@ -46,11 +46,12 @@ async function readOne(observe: Observe, key: string): Promise<{ path: string; r
 }
 
 /** Reads the primary of `ref` and each named member. Throws `DataMovedError` when no description with `ref.id` is at
- *  `ref.path`, and `FilesUnavailableError` naming every file it could not read. */
+ *  `ref.path`, `InvalidDescriptionError` when the one there cannot be used, and `FilesUnavailableError` naming every file it could not read. */
 export async function readFiles(files: FileOps, given: DataRef, givenNames: string[]): Promise<FilesRead> {
   const { ref, names } = ownArguments(given, givenNames);
   // §5 line 66: every read checks identity, so a reading is never derived from another dataset's files.
-  await readDescription(files, ref);
+  const loaded = await readDescription(files, ref);
+  if (loaded.description === null) throw new InvalidDescriptionError(ref, loaded.problem ?? "unreadable");
   const observe = observer(files);
   const [primary, ...members] = await Promise.all(
     [artifactKey(ref.path), ...names.map((name) => memberKey(ref.path, name))].map((key) => readOne(observe, key)),

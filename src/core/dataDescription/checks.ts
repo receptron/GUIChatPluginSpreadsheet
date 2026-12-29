@@ -24,8 +24,10 @@ export const checkTexts = (value: unknown, at: string): Problem =>
   checkList(value, at, (item, itemAt) => (isText(item) ? null : `${itemAt} must be a non-empty string`));
 
 /** The own keys a JSON object of this kind has: an array its indices and `length`, an object any string. */
+const ARRAY_INDEX = /^(?:0|[1-9]\d*)$/;
+
 const expectedKey = (value: object, key: string | symbol): boolean =>
-  Array.isArray(value) ? key === "length" || (typeof key === "string" && String(Number(key)) === key && Number(key) < value.length) : typeof key === "string";
+  Array.isArray(value) ? key === "length" || (typeof key === "string" && ARRAY_INDEX.test(key) && Number(key) < value.length) : typeof key === "string";
 
 /** Whether every own property of `value` is one JSON writes: a string-keyed, enumerable value (not a getter, not hidden),
  *  and for an array exactly one per index, so a hole cannot be made up for by another key. */
@@ -36,7 +38,12 @@ function holdsJsonProperties(value: object): boolean {
     keys.length === count &&
     keys.every((key) => {
       const descriptor = Reflect.getOwnPropertyDescriptor(value, key);
-      return expectedKey(value, key) && descriptor !== undefined && "value" in descriptor && (key === "length" || descriptor.enumerable === true);
+      return (
+        expectedKey(value, key) &&
+        descriptor !== undefined &&
+        "value" in descriptor &&
+        ((Array.isArray(value) && key === "length") || descriptor.enumerable === true)
+      );
     })
   );
 }

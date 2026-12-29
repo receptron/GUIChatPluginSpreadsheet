@@ -43,7 +43,11 @@ const REFUSED: [string, unknown][] = [
   ["a sparse array", sparse()],
   ["an array with a named property", Object.assign([1], { extra: true })],
   ["a hole made up for by a named property", Object.assign(sparse(), { extra: true })],
-  ["a hidden index", Object.assign(Object.defineProperty([42], "0", { enumerable: false }), { extra: true })],
+  ["a hidden index", Object.defineProperty([42], "0", { enumerable: false })],
+  ["a hole made up for by a negative key", Object.assign(sparse(), { "-1": 42 })],
+  ["a hole made up for by a fractional key", Object.assign(sparse(), { "0.5": 42 })],
+  ["a hole made up for by a padded index", Object.assign(sparse(), { "00": 42 })],
+  ["an object with a hidden length", Object.defineProperty({}, "length", { value: 1 })],
   ["an index getter", Object.defineProperty([0], "0", { get: () => 1, enumerable: true })],
   ["a refused value nested deep", { a: [{ b: undefined }] }],
 ];
