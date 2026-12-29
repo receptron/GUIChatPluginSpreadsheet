@@ -2,7 +2,7 @@
 // while everything the rebuilt reading does not own is kept, and nothing unknown is lost without a decision. Pure.
 
 import { isRecord, sameValue } from "./checks.js";
-import { applyConfirm, changeProblem, type ConfirmChange } from "./confirmEdit.js";
+import { applyConfirm, changeProblem, lackedSetting, type ConfirmChange } from "./confirmEdit.js";
 import { descriptionProblem, extensionFamily, isDataDescription, uuidKey } from "./guards.js";
 import { matchesEach, TooManyToMatchError } from "./itemMatching.js";
 import { keptProblem, setsValues } from "./keepConfirmed.js";
@@ -380,16 +380,11 @@ function refusalOf(stored: DataDescription, rebuilt: Rebuilt, derivedFrom: Deriv
   return loss === null ? null : `${loss}: ${NEEDS_DROP}`;
 }
 
-/** Settings whose absence is itself what the user can confirm: no exclusions, no missing-value texts. */
-const ABSENCE_IS_A_READING: ReadonlySet<string> = new Set(["exclude", "missingValues"]);
-
 /** A setting the answer names that the accepted reading of its part does not hold, as a problem, or null. */
 function absentSetting(accepted: DataDescription, answer: ConfirmChange): string | null {
   const missing = answer.parts.flatMap((item) => {
-    const table = tableOf(partById(accepted.parts, item.part)?.extensions);
-    return (item.settings ?? [])
-      .filter((setting) => !ABSENCE_IS_A_READING.has(setting) && !(isRecord(table) && table[setting] !== undefined))
-      .map((setting) => `part ${item.part} has no ${setting} to confirm`);
+    const lacked = lackedSetting(tableOf(partById(accepted.parts, item.part)?.extensions), item.settings ?? []);
+    return lacked === undefined ? [] : [`part ${item.part} has no ${lacked} to confirm`];
   });
   return missing[0] ?? null;
 }

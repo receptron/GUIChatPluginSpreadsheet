@@ -46,6 +46,8 @@ const REPEATED_INPUTS = 8;
 const UTF16_CSV = "\u4b50\u0403,value\nA,1\n";
 const ZIP_SIGNATURE_BYTES = 4;
 const SHA256_HEX = 64;
+/** Deeper than copying an object can go, though reading it as JSON can. */
+const DEEP_NESTING = 4000;
 /** A compound file's header alone: it starts as an .xls does, and opens as nothing. */
 const BIFF8_HEADER = 512;
 const CSV_BYTES = new TextEncoder().encode("month,revenue\nJan,100\n");
@@ -441,6 +443,15 @@ describe("readVerified with a cells check", () => {
     assert.deepEqual([verified.result.state, verified.result.unverifiedInputs], ["invalid", ["artifacts/data/gone.csv"]]);
   });
 
+  it("checks the sheet however deep the data it does not read is nested", async () => {
+    const deep = Array.from({ length: DEEP_NESTING }).reduce<unknown>((inner) => [inner], []);
+    const description = await bookDescription("Ghost");
+    const parts = (description.parts ?? []).map((part) => ({ ...part, extensions: { ...part.extensions, "@a/x:deep@1": deep } }));
+    const files = writableBytes({ [BOOK_KEY]: BOOK, [DESCRIPTION_KEY]: new TextEncoder().encode(JSON.stringify({ ...description, parts })) });
+    const verified = await readVerified(files, REF, checkTable1Cells);
+    assert.deepEqual([verified.result.state, verified.problem], ["invalid", 'its reading names the sheet "Ghost", which the workbook lacks']);
+  });
+
   it("keeps each input's verdict when a check hands back one object it reuses", async () => {
     const files = await bookFiles("Sales");
     const missing: DataDescription = { ...(await bookDescription("Missing")), id: crypto.randomUUID() };
@@ -532,7 +543,11 @@ describe("importData, confirm and accept with a cells check", () => {
     assert.ok(token !== null);
     const answer: ConfirmChange = { parts: [{ part: PART_ID, settings: ["headerRows"] }] };
     await assert.rejects(confirm(files, REF, token, answer));
-    await confirm(files, REF, token, answer, checkTable1Cells);
+    const { token: next } = await confirm(files, REF, token, answer, checkTable1Cells);
+    const lacked: ConfirmChange = { parts: [{ part: PART_ID, settings: ["csv"] }] };
+    const before = files.store.get(DESCRIPTION_KEY);
+    await assert.rejects(confirm(files, REF, next, lacked, checkTable1Cells), /has no csv to confirm/);
+    assert.equal(files.store.get(DESCRIPTION_KEY), before, "a workbook's reading has no CSV settings to confirm");
   });
 
   it("accept checks the sheet when it verifies, so an answer on an unchanged workbook is taken", async () => {
