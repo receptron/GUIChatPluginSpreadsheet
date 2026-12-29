@@ -11,6 +11,16 @@ interface GuidanceTopic {
 
 const GUIDANCE_TOPICS: ReadonlyMap<string, GuidanceTopic> = new Map(
   Object.entries<GuidanceTopic>({
+    data: {
+      about: "keep a CSV as a dataset with a description of it, show and list descriptions",
+      sentences: [
+        `To keep a CSV or TSV the user gave as a dataset another tool can rely on, call with "data": {"import": "artifacts/uploads/sales.csv"}: the file is copied into artifacts/data beside a description (a .gcmeta.json file) of how it reads, its delimiter and encoding, its header row and each column's header, type and role, all inferred and none confirmed; the reply shows the description and the dataset's id and path.`,
+        `Show the user what the description infers and ask them to confirm or correct the header row and each column's role, type and unit before analysis relies on it; their answers cannot be recorded in the description yet, so say which parts are still inferred.`,
+        `To see a dataset's description again, and whether its files still match it, call with "data": {"show": {"id": "…", "path": "artifacts/data/sales.csv"}}; a wide table is shown a window of fields at a time, the next from "fieldOffset" on, and "part" names one table of several.`,
+        `To find the datasets kept in a folder, call with "data": {"list": "artifacts/data"}; the reply gives each one's id, path, title and format, and "next", the "cursor" of the next page when there is one.`,
+        `A host that cannot write files conditionally keeps descriptions read-only: "import" then fails, and "show" and "list" still work.`,
+      ],
+    },
     editing: {
       about: "change a saved workbook: insert rows, fill, sort, move, find and replace, setSheet",
       sentences: [

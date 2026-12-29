@@ -1,0 +1,23 @@
+# Data descriptions from the tool: import, show and list (#1850)
+
+Step 6 of the data description trial (receptron/gui-chat-protocol#57, Revision 25). Until now nothing in the plugin called the library; this wires its read side and the import into the existing tool.
+
+## Decisions
+
+- **One optional `data` argument on `presentSpreadsheet`**, not a new tool (the owner's choice): `{"import": file}`, `{"show": {id, path, part?, fieldOffset?}}` or `{"list": dir, cursor?}`, exactly one. It is answered alone, before any workbook is made, as `help` is; with `sheets`, `xlsx`, `path` or `edits` beside it the call is refused, naming them.
+- **Import copies the file into `artifacts/data`** with `importData` (a free name when taken; the source is left as it is), checked with `checkTable1Cells`, and the reply is `describeForModel` of the new dataset, which names its id and path.
+- **The first reading is built by a pure function** (`csvDataDraft`): decoded and split as the CSV import reads files (its encoding detection and delimiter choice, the delimiter taken from the first record, since empty lines before it are not records); records counted as §7 counts them; a header row only when every field of the first record is text and some column below holds another type; each column's header, a type its values share (number, text, date, boolean) and the role that type suggests (value, label, time); nothing confirmed. `.tsv` files are `text/tab-separated-values`.
+- **Show and list read only**: `readVerified` with the check then `describeForModel`, and one page of `listDescriptions`, both bounded by the library.
+- **No unsafe fallback** (§5): on a host whose `files.artifacts` has no `writeIf`, `import` fails with `DescriptionsReadOnlyError` and writes nothing; `show` and `list` work there. The README says what a host must provide.
+- **Prompt**: one short `SYSTEM_PROMPT` sentence and a new help topic `data`; the always-shown prompt stays within its cap.
+- **Honest about what is missing**: recording the user's answers is not wired yet, so the reply's instructions and the topic say the reading stays inferred.
+
+## Not in this step
+
+- `confirm`, `accept` and `updateDescription` from the tool: the token has to travel with the pending question outside the model's text (§5).
+- `ToolResult.dataRefs` and `FileOps.writeIf` in gui-chat-protocol, and a host's `writeIf`.
+
+## Verification
+
+- `tests/core/test_csvDataDraft.ts`: readings in both directions (headers, types, roles, delimiters, encodings, byte-order marks, empty lines, ragged rows, no record) and generated tables whose draft the description guards accept.
+- `tests/core/test_dataTool.ts`: import, show and list through `pluginCore.execute` on an in-memory host with `writeIf`; a second import under a free name; a host without `writeIf` (refused, nothing written, list still works); no `files.artifacts`; `data` beside a workbook; bad files and malformed requests.

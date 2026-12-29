@@ -1,0 +1,142 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { csvDataDraft } from "../../src/core/csvDataDraft.js";
+import { descriptionProblem } from "../../src/core/dataDescription/guards.js";
+import type { ImportDraft } from "../../src/core/dataDescription/importData.js";
+import { DESCRIPTION_SCHEMA } from "../../src/core/dataDescription/types.js";
+import { pick, seededRandom, type Random } from "./seededRandom.js";
+
+const PART = "0b7c2d4e-5f60-4a71-8b92-a3b4c5d6e7f8";
+const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text);
+const draftOf = (text: string, name = "sales.csv"): ImportDraft | null => csvDataDraft(bytesOf(text), name, PART);
+
+/** The one table reading of a draft. */
+function tableOf(draft: ImportDraft | null): Record<string, unknown> {
+  const table = draft?.parts?.[0]?.extensions["table@1"];
+  assert.ok(typeof table === "object" && table !== null && !Array.isArray(table), JSON.stringify(draft));
+  return Object.fromEntries(Object.entries(table));
+}
+
+/** A draft as the description `importData` would store, for the guards to judge. */
+const asDescription = (draft: ImportDraft): unknown => ({
+  schema: DESCRIPTION_SCHEMA,
+  id: "4f1d2c3b-5a69-4788-9a0b-1c2d3e4f5a6b",
+  interpretation: "6e5d4c3b-2a19-4087-b6a5-948372615041",
+  describes: { sha256: "0".repeat(SHA256_HEX), bytes: 1 },
+  ...draft,
+});
+
+const SHA256_HEX = 64;
+/** "月,売上\n1,2\n" in Shift_JIS: not UTF-8, so the reader falls back to Shift_JIS as the CSV import does. */
+const SHIFT_JIS_CSV = Uint8Array.from([0x8c, 0x8e, 0x2c, 0x94, 0x84, 0x8f, 0xe3, 0x0a, 0x31, 0x2c, 0x32, 0x0a]);
+const UTF16_BOM = [0xff, 0xfe];
+
+describe("csvDataDraft", () => {
+  it("reads a header row and each column's header, type and role, none confirmed", () => {
+    const draft = draftOf("month,revenue,date\nJan,100,2024-01-31\nFeb,200.5,2024-02-29\n");
+    assert.equal(draft?.format, "text/csv");
+    assert.equal(draft?.title, "sales.csv");
+    assert.deepEqual(tableOf(draft), {
+      range: "A1:C3",
+      headerRows: 1,
+      csv: { delimiter: "," },
+      fields: [
+        { column: "A", header: "month", role: "label", type: "text" },
+        { column: "B", header: "revenue", role: "value", type: "number" },
+        { column: "C", header: "date", role: "time", type: "date" },
+      ],
+    });
+  });
+
+  it("takes the delimiter the CSV import would, and a .tsv as tab-separated", () => {
+    assert.deepEqual(tableOf(draftOf("a;b\n1;2\n"))["csv"], { delimiter: ";" });
+    const tsv = draftOf("a\tb\n1\t2\n", "log.TSV");
+    assert.deepEqual([tsv?.format, tableOf(tsv)["csv"]], ["text/tab-separated-values", { delimiter: "\t" }]);
+  });
+
+  it("records an encoding other than UTF-8, and reads past a UTF-8 byte-order mark", () => {
+    assert.deepEqual(tableOf(csvDataDraft(SHIFT_JIS_CSV, "jp.csv", PART))["csv"], { delimiter: ",", encoding: "shift_jis" });
+    const utf16 = Uint8Array.from([...UTF16_BOM, ...new Uint8Array(new Uint16Array([..."a,b\n1,2\n"].map((character) => character.charCodeAt(0))).buffer)]);
+    assert.deepEqual(tableOf(csvDataDraft(utf16, "w.csv", PART))["csv"], { delimiter: ",", encoding: "utf-16le" });
+    const marked = tableOf(draftOf("\uFEFFname,n\nx,1\n"));
+    assert.deepEqual(
+      [marked["csv"], marked["fields"]],
+      [
+        { delimiter: "," },
+        [
+          { column: "A", header: "name", role: "label", type: "text" },
+          { column: "B", header: "n", role: "value", type: "number" },
+        ],
+      ],
+    );
+  });
+
+  it("takes no header when the first row is not all names over values", () => {
+    const cases = ["1,2\n3,4\n", "name,city\nAnn,Oslo\n", "name,\nx,1\n", "a,b\n", "TRUE,1\nFALSE,2\n"];
+    assert.deepEqual(
+      cases.map((text) => tableOf(draftOf(text))["headerRows"]),
+      cases.map(() => 0),
+    );
+    assert.deepEqual(tableOf(draftOf("1,2\n3,4\n"))["fields"], [
+      { column: "A", role: "value", type: "number" },
+      { column: "B", role: "value", type: "number" },
+    ]);
+  });
+
+  it("gives a column of mixed or no values a label role and no type", () => {
+    const fields = tableOf(draftOf("id,a,b,c\n1,1,x,\n2,hello,2,\n3,9,3,\n"))["fields"];
+    assert.deepEqual(fields, [
+      { column: "A", header: "id", role: "value", type: "number" },
+      { column: "B", header: "a", role: "label" },
+      { column: "C", header: "b", role: "label" },
+      { column: "D", header: "c", role: "label" },
+    ]);
+  });
+
+  it("counts records as §7 does: empty lines are not records, a short record does not narrow the table", () => {
+    assert.equal(tableOf(draftOf("a,b\n\n1,2\n\n\n3\n"))["range"], "A1:B3");
+    assert.equal(tableOf(draftOf('a,b\n"x\n\ny",2\n'))["range"], "A1:B2");
+    assert.equal(tableOf(draftOf("a\n1,2,3\n"))["range"], "A1:C2");
+    assert.deepEqual(tableOf(draftOf("\n\nx;1\ny;2\n"))["csv"], { delimiter: ";" }, "empty lines before the first record do not decide the delimiter");
+  });
+
+  it("gives null for a file with no record", () => {
+    assert.deepEqual(
+      ["", "\n\n", "\r\n"].map((text) => draftOf(text)),
+      [null, null, null],
+    );
+  });
+
+  it("over generated tables, gives a draft the description guards accept, with one field per column", () => {
+    const random = seededRandom(SEED);
+    Array.from({ length: TRIALS }).forEach(() => checkGenerated(random));
+  });
+});
+
+const SEED = Number(process.env["CSV_DRAFT_SEED"] ?? Date.now() % 1_000_000);
+const TRIALS = 300;
+const MAX_ROWS = 6;
+const MAX_COLUMNS = 5;
+const EMPTY_LINE_CHANCE = 0.2;
+const DELIMITERS = [",", ";", "\t", "|"] as const;
+const TOKENS = ["12", "-3.5", "Tokyo", "2024-01-02", "TRUE", "", "x y"] as const;
+
+function generatedText(random: Random, width: number, rows: number): string {
+  const tokens = width === 1 ? TOKENS.filter((token) => token !== "") : TOKENS;
+  const delimiter = pick(random, DELIMITERS);
+  const lines = Array.from({ length: rows }, () => Array.from({ length: width }, () => pick(random, tokens)).join(delimiter));
+  return lines.flatMap((line) => (random() < EMPTY_LINE_CHANCE ? ["", line] : [line])).join("\n");
+}
+
+function checkGenerated(random: Random): void {
+  const width = 1 + Math.floor(random() * MAX_COLUMNS);
+  const rows = 1 + Math.floor(random() * MAX_ROWS);
+  const text = generatedText(random, width, rows);
+  const draft = draftOf(text);
+  const where = `seed ${SEED}: ${JSON.stringify(text)}`;
+  assert.ok(draft !== null, where);
+  const table = tableOf(draft);
+  assert.equal(table["range"], `A1:${String.fromCharCode("A".charCodeAt(0) + width - 1)}${rows}`, where);
+  assert.equal(Array.isArray(table["fields"]) ? table["fields"].length : -1, width, where);
+  assert.equal(descriptionProblem(asDescription(draft)), null, where);
+}

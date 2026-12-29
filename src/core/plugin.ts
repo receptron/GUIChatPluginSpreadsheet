@@ -34,6 +34,7 @@ import { askedCells, askedGoalSeeks, askedProblemsNote, askedRanges, askedScenar
 import { scenarioSummaries, scenarioSummariesNote, type ScenarioSummaryRequest } from "./scenarioSummary";
 import { scenarioProblems, scenarioProblemsNote } from "./scenarioProblems";
 import { askedProfile, type ProfileRequest } from "./profileRequest";
+import { executeData } from "./dataTool";
 import { askedStructure } from "./structureRequest";
 import { askedInsights } from "./insightsRequest";
 import { insightsNote } from "./insightsNote";
@@ -343,12 +344,20 @@ export const executeSpreadsheetEditCall = async (context: ToolContext, args: Spr
   });
 };
 
+/** A `data` call: answered alone, as `help` is, so it names no workbook to make or change. */
+async function executeDataCall(context: ToolContext, args: SpreadsheetArgs): Promise<ToolResult<SpreadsheetToolData, never>> {
+  const workbook = WORKBOOK_FIELDS.filter((field) => Object.hasOwn(args, field));
+  if (workbook.length > 0) throw new Error(`data is answered alone: call again without ${workbook.join(", ")}`);
+  return executeData(args.data, artifactsFileOps(context));
+}
+
 /** The tool call creates or edits; the View's `dispatch` (which some hosts route to
  *  this same `execute`) loads and saves. */
 async function execute(
   context: ToolContext,
   args: SpreadsheetArgs | SpreadsheetEditArgs | SpreadsheetDispatchArgs,
 ): Promise<ToolResult<SpreadsheetToolData, never>> {
+  if (!("kind" in args) && "data" in args && args.data !== undefined) return executeDataCall(context, args);
   if (!("kind" in args)) return isEditArgs(args) ? executeSpreadsheetEditCall(context, args) : executeSpreadsheet(context, args);
   const artifacts = artifactsFileOps(context);
   if (!artifacts) throw new Error("This host does not provide files.artifacts, so spreadsheets cannot be loaded or saved");

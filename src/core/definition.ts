@@ -297,6 +297,21 @@ export const TOOL_DEFINITION: ToolDefinition = {
         description:
           "Optional. true, or a list of sheet names: the reply then tests the relationships in each sheet's table (a header row naming its columns, as profile reads it), as Excel's Analyze Data suggests them but with their statistics: the strongest Pearson correlations between number columns, with Spearman's beside them; each number column's least-squares trend per day over the first date column, with its r²; and, for each text column with a few levels, the number columns whose means differ across them (one-way ANOVA, with the group means). Each gives its p and n, and every p is adjusted by Holm's method for how many tests the sheet ran, so a pattern found by chance is not reported as significant. Constant columns, id-like text columns and pairs where one column's formulas read the other are left out and named. Use it to find what to report from data, then check a finding with CORREL.TEST or ANOVA.TEST in the sheet. The workbook is not changed.",
       },
+      data: {
+        type: "object",
+        description:
+          'Optional, alone (no sheets, xlsx, path or edits). Exactly one of: "import", a .csv or .tsv file under artifacts/ to keep as a dataset in artifacts/data with a description of what it holds (a first reading, none of it confirmed); "show", {"id", "path", "part"?, "fieldOffset"?} of a dataset, for its description and whether its files still match it; "list", a folder such as "artifacts/data", with "cursor" for the next page. See the "data" topic.',
+        properties: {
+          import: { type: "string" },
+          show: {
+            type: "object",
+            properties: { id: { type: "string" }, path: { type: "string" }, part: { type: "string" }, fieldOffset: { type: "integer", minimum: 0 } },
+            required: ["id", "path"],
+          },
+          list: { type: "string" },
+          cursor: { type: "string" },
+        },
+      },
       help: {
         type: "array",
         items: { type: "string" },
@@ -321,6 +336,7 @@ const SYSTEM_PROMPT_SENTENCES = [
   `Open a file the user gave rather than retyping it: "xlsx" for an Excel or OpenDocument workbook, a sheet's "csv", "json" or "parquet" for data.`,
   `Most of Excel's and Google Sheets' functions work, and many as pandas, numpy, scipy, statsmodels and scikit-learn compute them, the capital names below among them: call the function in a cell, so the answer follows its inputs, rather than building the method by hand or typing in a value you or the reply worked out.`,
   `The guidance on each topic below, with arguments and examples of its main functions, is read on demand: before work a topic covers, call ${TOOL_NAME} with "help" naming topics or functions, e.g. {"title": "Help", "help": ["time-series", "XLOOKUP"]}, which alone makes no workbook.`,
+  `To keep a CSV the user gave as a dataset with a description of what it holds, to show one or to list them, call ${TOOL_NAME} with "data" (the "data" topic), which alone makes no workbook.`,
   `Topics: ${guidanceTopicList()}.`,
 ];
 

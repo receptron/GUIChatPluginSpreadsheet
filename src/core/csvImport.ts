@@ -81,11 +81,12 @@ function csvRequestOf(sheet: Record<string, unknown>, name: string, fallback: Cs
 const tooLarge = (what: string, bytes: number): Error => new Error(`${what} is ${bytes} bytes; a CSV import reads at most ${MAX_CSV_BYTES}`);
 
 /** The bytes of a requested CSV file, read through `files.artifacts` within the size limit. */
-async function fileBytes(file: string, artifacts: FileOps | null): Promise<Uint8Array> {
-  if (!isArtifactsCsvPath(file)) throw new Error(`csv.file "${cutText(file)}" must be a .csv, .tsv or .txt file under artifacts/ in the workspace`);
-  if (!artifacts) throw new Error(`This host does not provide files.artifacts, so csv.file "${cutText(file)}" cannot be read; give csv.text instead`);
+/** The bytes of a CSV file under artifacts/, within the size a CSV import reads; `label` names the argument in errors. */
+export async function fileBytes(file: string, artifacts: FileOps | null, label = "csv.file"): Promise<Uint8Array> {
+  if (!isArtifactsCsvPath(file)) throw new Error(`${label} "${cutText(file)}" must be a .csv, .tsv or .txt file under artifacts/ in the workspace`);
+  if (!artifacts) throw new Error(`This host does not provide files.artifacts, so ${label} "${cutText(file)}" cannot be read; give csv.text instead`);
   const relPath = toArtifactsRelative(file);
-  if (!(await artifacts.exists(relPath))) throw new Error(`csv.file "${cutText(file)}" does not exist`);
+  if (!(await artifacts.exists(relPath))) throw new Error(`${label} "${cutText(file)}" does not exist`);
   const { size } = await artifacts.stat(relPath);
   if (size > MAX_CSV_BYTES) throw tooLarge(cutText(file), size);
   const bytes = await artifacts.readBytes(relPath);
