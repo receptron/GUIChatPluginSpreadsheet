@@ -1,0 +1,229 @@
+// A workbook reading checked against its bytes (Revision 25, §7): the spreadsheet's `table@1` check, and the optional
+// check `readVerified`, `confirm`, `accept` and `importData` take. Without a check, nothing changes.
+
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import * as XLSX from "xlsx";
+import { sha256Hex } from "../../src/core/contentVersion.js";
+import { accept } from "../../src/core/dataDescription/accept.js";
+import type { CheckCells } from "../../src/core/dataDescription/cellsCheck.js";
+import { confirm } from "../../src/core/dataDescription/confirm.js";
+import type { ConfirmChange } from "../../src/core/dataDescription/confirmEdit.js";
+import { AcceptRefusedError, WriteConflictError } from "../../src/core/dataDescription/errors.js";
+import { importData } from "../../src/core/dataDescription/importData.js";
+import { readFiles } from "../../src/core/dataDescription/readFiles.js";
+import { readVerified } from "../../src/core/dataDescription/readVerified.js";
+import { DESCRIPTION_SCHEMA, type DataDescription, type DataRef } from "../../src/core/dataDescription/types.js";
+import type { DescriptionFiles, WriteIf } from "../../src/core/dataDescription/writeIf.js";
+import { checkTable1Cells } from "../../src/core/table1Cells.js";
+import { PART_ID, SALES_ID } from "./dataDescriptions.js";
+import { bytesFiles, withDeclaredSize, xlsxBytes } from "./xlsxBooks.js";
+
+const XLSX_FORMAT = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+const REF: DataRef = { id: SALES_ID, path: "artifacts/data/book.xlsx" };
+const BOOK_KEY = "data/book.xlsx";
+const DESCRIPTION_KEY = "data/book.xlsx.gcmeta.json";
+const BOOK = xlsxBytes([
+  ["Sales", { "!ref": "A1:B3", A1: "month", B1: "revenue", A2: "Jan", B2: { t: "n", v: 100 }, A3: "Feb", B3: { t: "n", v: 150 } }],
+  ["Notes", { "!ref": "A1", A1: "n" }],
+]);
+const OTHER_BOOK = xlsxBytes([["Other", { "!ref": "A1", A1: "x" }]]);
+const BYTES_PER_MB = 1024 * 1024;
+const OVER_WORKBOOK_LIMIT = 16 * BYTES_PER_MB + 1;
+const OVER_UNPACKED_LIMIT = 256 * BYTES_PER_MB + 1;
+/** Enough long cells that the stored workbook passes the size opening one reads. */
+const BIG_CELLS = 600;
+const BIG_CELL_CHARS = 30_000;
+
+const table = (sheet: string | undefined): Record<string, unknown> => ({
+  ...(sheet === undefined ? {} : { sheet }),
+  range: "A1:B3",
+  headerRows: 1,
+  fields: [
+    { column: "A", role: "label" },
+    { column: "B", role: "value" },
+  ],
+});
+
+const reading = (format: string, ...sheets: (string | undefined)[]): Pick<DataDescription, "format" | "parts"> => ({
+  format,
+  parts: sheets.map((sheet, at) => ({ id: at === 0 ? PART_ID : crypto.randomUUID(), kind: "table", extensions: { "table@1": table(sheet) } })),
+});
+
+const bookOf = (book: XLSX.WorkBook, bookType: XLSX.BookType): Uint8Array => new Uint8Array(XLSX.write(book, { type: "array", bookType }));
+
+async function bookDescription(sheet: string | undefined, bytes: Uint8Array = BOOK): Promise<DataDescription> {
+  return {
+    schema: DESCRIPTION_SCHEMA,
+    id: SALES_ID,
+    format: XLSX_FORMAT,
+    interpretation: crypto.randomUUID(),
+    describes: { sha256: await sha256Hex(bytes), bytes: bytes.length },
+    parts: [{ id: PART_ID, kind: "table", extensions: { "table@1": table(sheet) } }],
+  };
+}
+
+/** Binary in-memory files with a `writeIf` that compares and sets with no await in between. */
+function writableBytes(initial: Record<string, Uint8Array>): DescriptionFiles & { store: Map<string, Uint8Array>; writeIf: WriteIf } {
+  const files = bytesFiles(initial);
+  const writeIf: WriteIf = async (rel, content, expect) => {
+    const before = files.store.get(rel);
+    const bytes = typeof content === "string" ? new TextEncoder().encode(content) : new Uint8Array(content);
+    const [stored, written] = await Promise.all([before === undefined ? null : sha256Hex(before), sha256Hex(bytes)]);
+    const matches = expect === "absent" ? before === undefined : stored === expect.sha256;
+    if (!matches || files.store.get(rel) !== before) throw new WriteConflictError(rel);
+    files.store.set(rel, bytes);
+    return { sha256: written };
+  };
+  return { ...files, writeIf };
+}
+
+async function bookFiles(sheet: string | undefined, bytes: Uint8Array = BOOK): Promise<ReturnType<typeof writableBytes>> {
+  return writableBytes({ [BOOK_KEY]: bytes, [DESCRIPTION_KEY]: new TextEncoder().encode(JSON.stringify(await bookDescription(sheet, bytes))) });
+}
+
+describe("checkTable1Cells", () => {
+  it("finds each named sheet in an .xlsx, .xls or .ods, by its exact name", async () => {
+    const book = XLSX.read(BOOK, { type: "array" });
+    const books = [BOOK, bookOf(book, "biff8"), bookOf(book, "ods")];
+    const verdicts = await Promise.all(books.map((bytes) => checkTable1Cells(reading(XLSX_FORMAT, "Sales", "Notes"), bytes)));
+    assert.deepEqual(verdicts, [{ kind: "present" }, { kind: "present" }, { kind: "present" }]);
+    const missing = await checkTable1Cells(reading(XLSX_FORMAT, "Sales", "sales"), BOOK);
+    assert.deepEqual(missing, { kind: "absent", problem: 'names the sheet "sales", which the workbook lacks' });
+  });
+
+  it("refuses a workbook reading naming no sheet, and a CSV reading naming one", async () => {
+    assert.deepEqual(await checkTable1Cells(reading(XLSX_FORMAT, undefined), BOOK), {
+      kind: "absent",
+      problem: "names no sheet, and a workbook has no default sheet",
+    });
+    assert.deepEqual(await checkTable1Cells(reading("text/csv", "Sales"), BOOK), { kind: "absent", problem: "names a sheet, and a CSV file has none" });
+    assert.deepEqual(await checkTable1Cells(reading("text/csv", undefined), BOOK), { kind: "present" });
+  });
+
+  it("cannot tell for a real workbook larger than opening one reads", async () => {
+    const cells = Array.from({ length: BIG_CELLS }, (_, at) => [`${at}`.padEnd(BIG_CELL_CHARS, "w")]);
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(cells), "Sales");
+    const big = new Uint8Array(XLSX.write(book, { type: "array", bookType: "xlsx", compression: false }));
+    assert.ok(big.length > OVER_WORKBOOK_LIMIT, String(big.length));
+    assert.deepEqual(await checkTable1Cells(reading(XLSX_FORMAT, "Sales"), big), { kind: "unknown" });
+  });
+
+  it("cannot tell for bytes that are not a workbook, or past the limits opening one keeps", async () => {
+    const oversized = new Uint8Array(OVER_WORKBOOK_LIMIT);
+    oversized.set(BOOK);
+    const cases = [new TextEncoder().encode("a,b\n1,2\n"), oversized, withDeclaredSize(BOOK, OVER_UNPACKED_LIMIT), BOOK.slice(0, BOOK.length / 2)];
+    const verdicts = await Promise.all(cases.map((bytes) => checkTable1Cells(reading(XLSX_FORMAT, "Sales"), bytes)));
+    assert.deepEqual(
+      verdicts,
+      cases.map(() => ({ kind: "unknown" })),
+    );
+    assert.deepEqual(await checkTable1Cells(reading("chemical/x-pdb", undefined), new TextEncoder().encode("ATOM")), { kind: "unknown" });
+  });
+});
+
+describe("readVerified with a cells check", () => {
+  it("makes a workbook reading fresh only with a check that finds its sheet", async () => {
+    const files = await bookFiles("Sales");
+    assert.equal((await readVerified(files, REF)).result.state, "unverified");
+    assert.equal((await readVerified(files, REF, checkTable1Cells)).result.state, "fresh");
+  });
+
+  it("makes the description invalid when the matching bytes lack the sheet", async () => {
+    const verified = await readVerified(await bookFiles("Missing"), REF, checkTable1Cells);
+    assert.equal(verified.result.state, "invalid");
+    assert.equal(verified.description, null);
+    assert.match(verified.problem ?? "", /names the sheet "Missing", which the workbook lacks/);
+  });
+
+  it("is not asked when the bytes changed: the dataset is stale", async () => {
+    const files = await bookFiles("Missing");
+    files.store.set(BOOK_KEY, OTHER_BOOK);
+    const asked: string[] = [];
+    const check: CheckCells = async (given, bytes) => (asked.push(String(bytes.length)), checkTable1Cells(given, bytes));
+    assert.equal((await readVerified(files, REF, check)).result.state, "stale");
+    assert.deepEqual(asked, []);
+  });
+
+  it("treats a check that throws or answers something else as unable to tell, and gives it a copy of the bytes", async () => {
+    const files = await bookFiles("Sales");
+    const throwing: CheckCells = async () => Promise.reject(new Error("broken"));
+    const odd: CheckCells = async () => JSON.parse('{"kind":"absent"}');
+    const scribbling: CheckCells = async (_, bytes) => (bytes.fill(0), { kind: "present" });
+    assert.equal((await readVerified(files, REF, throwing)).result.state, "unverified");
+    assert.equal((await readVerified(files, REF, odd)).result.state, "unverified");
+    const verified = await readVerified(files, REF, scribbling);
+    assert.equal(verified.result.state, "fresh");
+    assert.deepEqual(verified.bytes.get(REF.path), new Uint8Array(BOOK));
+  });
+
+  it("checks a workbook input's sheet too", async () => {
+    const files = await bookFiles("Sales");
+    const description = await bookDescription("Sales");
+    const reportText = new TextEncoder().encode("month\nJan\n");
+    const report: DataDescription = {
+      schema: DESCRIPTION_SCHEMA,
+      id: crypto.randomUUID(),
+      format: "text/csv",
+      interpretation: crypto.randomUUID(),
+      describes: { sha256: await sha256Hex(reportText), bytes: reportText.length },
+      inputs: [{ ref: REF, describes: description.describes, interpretation: description.interpretation }],
+    };
+    files.store.set("data/report.csv", reportText);
+    files.store.set("data/report.csv.gcmeta.json", new TextEncoder().encode(JSON.stringify(report)));
+    files.store.set(DESCRIPTION_KEY, new TextEncoder().encode(JSON.stringify(description)));
+    const reportRef = { id: report.id, path: "artifacts/data/report.csv" };
+    assert.equal((await readVerified(files, reportRef)).result.state, "unverified");
+    assert.equal((await readVerified(files, reportRef, checkTable1Cells)).result.state, "fresh");
+  });
+});
+
+describe("importData, confirm and accept with a cells check", () => {
+  it("importData refuses a reading naming a sheet the bytes lack, and imports one naming a sheet they have", async () => {
+    const files = writableBytes({});
+    const { schema, id, describes, interpretation, ...draft } = await bookDescription("Missing");
+    assert.ok(schema && id && describes && interpretation);
+    await assert.rejects(
+      importData(files, "artifacts/data", "book.xlsx", BOOK, draft, checkTable1Cells),
+      /names the sheet "Missing", which the workbook lacks/,
+    );
+    assert.equal(files.store.size, 0);
+    const { ref } = await importData(files, "artifacts/data", "book.xlsx", BOOK, { ...draft, parts: reading(XLSX_FORMAT, "Sales").parts }, checkTable1Cells);
+    assert.equal((await readVerified(files, ref, checkTable1Cells)).result.state, "fresh");
+    await importData(files, "artifacts/data", "book.xlsx", BOOK, draft);
+  });
+
+  it("confirm works on a workbook reading once its sheet is checked", async () => {
+    const files = await bookFiles("Sales");
+    const { token } = await readVerified(files, REF, checkTable1Cells);
+    assert.ok(token !== null);
+    const answer: ConfirmChange = { parts: [{ part: PART_ID, settings: ["headerRows"] }] };
+    await assert.rejects(confirm(files, REF, token, answer));
+    await confirm(files, REF, token, answer, checkTable1Cells);
+  });
+
+  it("accept checks the sheet when it verifies, so an answer on an unchanged workbook is taken", async () => {
+    const files = await bookFiles("Sales");
+    const { token } = await readVerified(files, REF, checkTable1Cells);
+    assert.ok(token !== null);
+    const derivedFrom = { describes: (await readFiles(files, REF, [])).primary.snapshot, members: [], discarded: [] };
+    const rebuilt = { format: XLSX_FORMAT, parts: (await bookDescription("Sales")).parts };
+    const answer: ConfirmChange = { parts: [{ part: PART_ID, settings: ["headerRows"] }] };
+    await accept(files, REF, token, rebuilt, derivedFrom, { answer }, checkTable1Cells);
+    assert.equal((await readVerified(files, REF, checkTable1Cells)).result.state, "fresh");
+  });
+
+  it("accept takes a rebuilt reading whose sheet the new bytes have, and refuses one naming a sheet they lack", async () => {
+    const files = await bookFiles("Sales");
+    files.store.set(BOOK_KEY, OTHER_BOOK);
+    const { token } = await readVerified(files, REF, checkTable1Cells);
+    assert.ok(token !== null);
+    const derivedFrom = { describes: (await readFiles(files, REF, [])).primary.snapshot, members: [], discarded: [] };
+    const rebuilt = (sheet: string) => ({ format: XLSX_FORMAT, parts: reading(XLSX_FORMAT, sheet).parts });
+    const refused = (error: unknown): boolean => error instanceof AcceptRefusedError && /names the sheet "Sales", which the workbook lacks/.test(error.reason);
+    await assert.rejects(accept(files, REF, token, rebuilt("Sales"), derivedFrom, {}, checkTable1Cells), refused);
+    await accept(files, REF, token, rebuilt("Other"), derivedFrom, {}, checkTable1Cells);
+    assert.equal((await readVerified(files, REF, checkTable1Cells)).result.state, "fresh");
+  });
+});

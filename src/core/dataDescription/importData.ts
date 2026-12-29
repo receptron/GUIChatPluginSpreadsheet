@@ -2,6 +2,7 @@
 // an existing file and never adopting a description left behind by a deleted one.
 
 import { sha256Hex } from "../contentVersion.js";
+import { cellsVerdict, type CheckCells } from "./cellsCheck.js";
 import { candidateNames } from "./importNames.js";
 import { IncompleteImportError, WriteConflictError } from "./errors.js";
 import { descriptionProblem, isDataDescription } from "./guards.js";
@@ -71,13 +72,22 @@ async function importAs(
   return { ref: { id: description.id, path }, token };
 }
 
-/** `dir` is a workspace folder (`artifacts/data`); `name` one path segment. The ref exists only once both files do. */
+/** §7: an import is refused when its reading names cells the bytes lack. A check that cannot tell lets it through:
+ *  `readVerified` then reports the reading unverified, as it does with no check at all. */
+async function requireCellsNotAbsent(description: DataDescription, bytes: Uint8Array, checkCells: CheckCells | undefined): Promise<void> {
+  const cells = await cellsVerdict(checkCells, description, bytes);
+  if (cells.kind === "absent") throw new TypeError(`Invalid import draft: its reading ${cells.problem}`);
+}
+
+/** `dir` is a workspace folder (`artifacts/data`); `name` one path segment. The ref exists only once both files do.
+ *  `checkCells`, from the plugin that knows the reading, refuses one naming cells the bytes lack. */
 export async function importData(
   files: DescriptionFiles,
   dir: string,
   name: string,
   givenBytes: Uint8Array,
   givenDraft: ImportDraft,
+  checkCells?: CheckCells,
 ): Promise<{ ref: DataRef; token: string }> {
   // Private copies before any await: what is hashed, validated and written is what was passed in.
   const bytes = new Uint8Array(givenBytes);
@@ -86,6 +96,7 @@ export async function importData(
   if (!isCanonicalRelPath(name) || name.includes("/")) throw new TypeError(`Not a file name: ${name}`);
   const writeIf = requireWriteIf(files);
   const description = await newDescription(bytes, draft);
+  await requireCellsNotAbsent(description, bytes, checkCells);
   const paths = candidateNames(name).map((candidate) => `${dir}/${candidate}`);
   return importAs(files, writeIf, paths, 0, bytes, { id: description.id, content: serializeDescription(description) });
 }

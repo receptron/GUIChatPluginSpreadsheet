@@ -7,7 +7,7 @@ import { fileVerdict, inputVerdict, unusableResult, verifyResult, type InputVerd
 import { descriptionProblem, isDataDescription, isDataRef, isRandomUuid, sameUuid } from "./guards.js";
 import { observer, type Observation, type Observe } from "./observe.js";
 import { artifactKey, descriptionKey, memberKey, workspacePath } from "./paths.js";
-import { readsUncheckedCells } from "./table1.js";
+import { cellsVerdict, type CellsVerdict, type CheckCells } from "./cellsCheck.js";
 import { DataMovedError, DESCRIPTION_SCHEMA, type DataDescription, type DataRef, type Input, type Snapshot } from "./types.js";
 
 export interface VerifiedData {
@@ -99,19 +99,33 @@ async function checkFiles(observe: Observe, path: string, description: DataDescr
   });
 }
 
-// Matching bytes do not show that the cells a non-CSV reading names exist (§7: a sheet the bytes lack makes the
-// description invalid), so such a reading is at best unverified; a change found anyway is still reported as one.
-const uncheckedPrimary = (description: DataDescription, files: LocalFile[]): LocalFile[] =>
-  files.map((file, index) => (index === 0 && file.verdict === "match" && readsUncheckedCells(description) ? { ...file, verdict: "unverifiable" } : file));
+/** What matching bytes show about the cells the reading names: a change found anyway is reported as one, and without
+ *  matching bytes nothing is asked. */
+async function primaryCells(
+  check: CheckCells | undefined,
+  description: DataDescription,
+  path: string,
+  files: LocalFile[],
+  bytes: Map<string, Uint8Array>,
+): Promise<CellsVerdict> {
+  const primary = bytes.get(path);
+  return files[0]?.verdict === "match" && primary !== undefined ? cellsVerdict(check, description, primary) : { kind: "present" };
+}
 
-const uncheckedInput = (description: DataDescription, verdict: InputVerdict): InputVerdict =>
-  verdict === "fresh" && readsUncheckedCells(description) ? "unverified" : verdict;
+// Matching bytes alone do not show that the cells a reading names exist (§7), so only a check saying they are present
+// lets the primary match; one that cannot tell leaves it unverifiable.
+const checkedPrimary = (files: LocalFile[], cells: CellsVerdict): LocalFile[] =>
+  files.map((file, index) => (index === 0 && cells.kind !== "present" ? { ...file, verdict: "unverifiable" } : file));
 
-async function checkInput(observe: Observe, input: Input): Promise<{ path: string; verdict: InputVerdict }> {
+async function checkInput(observe: Observe, input: Input, check: CheckCells | undefined): Promise<{ path: string; verdict: InputVerdict }> {
   const loaded = await loadDescription(observe, input.ref);
   if (loaded.kind !== "valid") return { path: input.ref.path, verdict: "unverified" };
-  const local = await checkFiles(observe, input.ref.path, loaded.description);
-  return { path: input.ref.path, verdict: uncheckedInput(loaded.description, inputVerdict(local, loaded.description, input)) };
+  const bytes = new Map<string, Uint8Array>();
+  const local = await checkFiles(observe, input.ref.path, loaded.description, bytes);
+  const verdict = inputVerdict(local, loaded.description, input);
+  if (verdict !== "fresh") return { path: input.ref.path, verdict };
+  const cells = await primaryCells(check, loaded.description, input.ref.path, local, bytes);
+  return { path: input.ref.path, verdict: cells.kind === "present" ? "fresh" : "unverified" };
 }
 
 /** With no usable snapshot to compare against, a file is only present, missing, or not verifiable. */
@@ -156,8 +170,10 @@ function ownRef(given: DataRef): DataRef {
 }
 
 /** Throws `TypeError` for a malformed ref and `DataMovedError` when no description with `ref.id` is at `ref.path`.
+ *  `checkCells`, from the plugin that knows the reading, says whether the cells it names exist in matching bytes: absent
+ *  makes the description invalid, and without a check, or when it cannot tell, the primary is unverifiable.
  *  Expects `files.readBytes` to return a buffer that no concurrent read reuses, as `fs.readFile` does. */
-export async function readVerified(files: FileOps, given: DataRef): Promise<VerifiedData> {
+export async function readVerified(files: FileOps, given: DataRef, checkCells?: CheckCells): Promise<VerifiedData> {
   const ref = ownRef(given);
   const observe = observer(files);
   const loaded = await loadDescription(observe, ref);
@@ -165,13 +181,9 @@ export async function readVerified(files: FileOps, given: DataRef): Promise<Veri
   if (loaded.kind !== "valid") return unusableData(observe, ref, loaded);
   const bytes = new Map<string, Uint8Array>();
   const local = await checkFiles(observe, ref.path, loaded.description, bytes);
-  const inputs = await Promise.all((loaded.description.inputs ?? []).map((input) => checkInput(observe, input)));
-  return {
-    ref,
-    description: loaded.description,
-    problem: null,
-    token: loaded.token,
-    bytes,
-    result: verifyResult(ref.path, uncheckedPrimary(loaded.description, local), inputs),
-  };
+  const cells = await primaryCells(checkCells, loaded.description, ref.path, local, bytes);
+  if (cells.kind === "absent") return unusableData(observe, ref, { kind: "invalid", problem: `its reading ${cells.problem}`, token: loaded.token });
+  const inputs = await Promise.all((loaded.description.inputs ?? []).map((input) => checkInput(observe, input, checkCells)));
+  const result = verifyResult(ref.path, checkedPrimary(local, cells), inputs);
+  return { ref, description: loaded.description, problem: null, token: loaded.token, bytes, result };
 }

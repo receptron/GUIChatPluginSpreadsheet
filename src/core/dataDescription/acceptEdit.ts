@@ -7,7 +7,7 @@ import { descriptionProblem, extensionFamily, isDataDescription, uuidKey } from 
 import { matchesEach, TooManyToMatchError } from "./itemMatching.js";
 import { keptProblem, setsValues } from "./keepConfirmed.js";
 import { sameSnapshot } from "./observe.js";
-import { readsUncheckedCells, TABLE1_ID, TABLE1_KEYS } from "./table1.js";
+import { TABLE1_ID, TABLE1_KEYS } from "./table1.js";
 import type { DataDescription, DataPart, Member, Snapshot } from "./types.js";
 
 /** A member of the rebuilt reading: its snapshot comes from `derivedFrom`. */
@@ -432,9 +432,6 @@ function decideAccept(
   if (typeof keepInputs !== "boolean") return keepInputs;
   const accepted = assemble(stored, rebuilt, derivedFrom, keepInputs, newInterpretation());
   if (!isDataDescription(accepted)) return { problem: descriptionProblem(accepted) ?? "not a description" };
-  // Until the workbook reader lands, a sheet cannot be shown to exist in the bytes, and §7 has accept refuse one that does not.
-  if (readsUncheckedCells(accepted))
-    return { refused: `its ${TABLE1_ID} reading names cells that cannot be checked yet (a sheet, or a file other than CSV or TSV)` };
   return withKept(stored, rebuilt, accepted, context);
 }
 
