@@ -42,6 +42,10 @@ const NAMED_RANGE =
   '<table:named-expressions><table:named-range table:name="Ghost" table:base-cell-address="$Sales.$A$1" table:cell-range-address="$Sales.$A$1"/></table:named-expressions>';
 const BIG_CELL_CHARS = 30_000;
 const REPEATED_INPUTS = 8;
+/** A UTF-16LE CSV whose first two characters are written as the bytes a zip package starts with. */
+const UTF16_CSV = "\u4b50\u0403,value\nA,1\n";
+const ZIP_SIGNATURE_BYTES = 4;
+const SHA256_HEX = 64;
 const CSV_BYTES = new TextEncoder().encode("month,revenue\nJan,100\n");
 /** As long as `content.xml`, so renaming it in place keeps the package's offsets. */
 const SECOND_CONTENT = "contentXxml";
@@ -63,7 +67,11 @@ const table = (sheet: string | undefined): Record<string, unknown> => ({
 
 const reading = (format: string, ...sheets: (string | undefined)[]): Pick<DataDescription, "format" | "parts"> => ({
   format,
-  parts: sheets.map((sheet, at) => ({ id: at === 0 ? PART_ID : crypto.randomUUID(), kind: "table", extensions: { "table@1": table(sheet) } })),
+  parts: sheets.map((sheet, at) => ({
+    id: at === 0 ? PART_ID : crypto.randomUUID(),
+    kind: "table",
+    extensions: { "table@1": format === "text/csv" ? { ...table(sheet), csv: { delimiter: "," } } : table(sheet) },
+  })),
 });
 
 const bookOf = (book: XLSX.WorkBook, bookType: XLSX.BookType): Uint8Array => new Uint8Array(XLSX.write(book, { type: "array", bookType }));
@@ -290,6 +298,9 @@ describe("checkTable1Cells", () => {
     );
     const workbook = { kind: "absent", problem: "is read as CSV, and the file is a workbook" };
     assert.deepEqual(asCsv, [workbook, workbook, workbook]);
+    const utf16 = new Uint8Array(new Uint16Array([...UTF16_CSV].map((character) => character.charCodeAt(0))).buffer);
+    assert.deepEqual([...utf16.slice(0, ZIP_SIGNATURE_BYTES)], [0x50, 0x4b, 0x03, 0x04], "starts like a zip package");
+    assert.deepEqual(await checkTable1Cells(reading("text/csv", undefined), utf16), { kind: "present" });
   });
 
   it("cannot tell for a real workbook larger than opening one reads", async () => {
@@ -398,6 +409,18 @@ describe("readVerified with a cells check", () => {
     const verified = await readVerified(files, REF, checkTable1Cells);
     assert.equal(verified.result.state, "invalid");
     assert.deepEqual(verified.result.changedLocal, ["artifacts/data/notes.txt", "artifacts/data/gone.txt"]);
+  });
+
+  it("keeps what it found of each input when the reading's sheet is absent", async () => {
+    const gone: Input = {
+      ref: { id: crypto.randomUUID(), path: "artifacts/data/gone.csv" },
+      describes: { sha256: "0".repeat(SHA256_HEX), bytes: 1 },
+      interpretation: crypto.randomUUID(),
+    };
+    const description: DataDescription = { ...(await bookDescription("Ghost")), inputs: [gone] };
+    const files = writableBytes({ [BOOK_KEY]: BOOK, [DESCRIPTION_KEY]: new TextEncoder().encode(JSON.stringify(description)) });
+    const verified = await readVerified(files, REF, checkTable1Cells);
+    assert.deepEqual([verified.result.state, verified.result.unverifiedInputs], ["invalid", ["artifacts/data/gone.csv"]]);
   });
 
   it("keeps each input's verdict when a check hands back one object it reuses", async () => {

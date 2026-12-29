@@ -71,11 +71,11 @@ async function workbookSheetNames(bytes: Uint8Array): Promise<string[] | null> {
   }
 }
 
-/** A CSV reading's verdict: a CSV has no sheets, and bytes packed as a workbook are no CSV. */
-function csvVerdict(sheets: readonly (string | undefined)[], primary: Uint8Array): CellsVerdict {
+/** A CSV reading's verdict: a CSV has no sheets, and bytes that open as a workbook are no CSV. Bytes that only start
+ *  like a package (a UTF-16 CSV can) are taken as the CSV they are said to be, as without a check. */
+async function csvVerdict(sheets: readonly (string | undefined)[], primary: Uint8Array): Promise<CellsVerdict> {
   if (sheets.some((sheet) => sheet !== undefined)) return absent("names a sheet, and a CSV file has none");
-  const packed = isZip(primary) || xlsContainerProblem(primary) === null;
-  return packed ? absent("is read as CSV, and the file is a workbook") : presentCells();
+  return (await workbookSheetNames(primary)) === null ? presentCells() : absent("is read as CSV, and the file is a workbook");
 }
 
 export const checkTable1Cells: CheckCells = async (reading, primary) => {
