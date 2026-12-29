@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { sameValue } from "../../src/core/dataDescription/acceptEdit.js";
-import { isJsonValue } from "../../src/core/dataDescription/checks.js";
+import { isJsonValue, MAX_JSON_DEPTH } from "../../src/core/dataDescription/checks.js";
 
 class Point {
   x = 1;
@@ -15,7 +15,12 @@ const sparse = (): unknown[] => {
   return list;
 };
 
+const nested = (depth: number): unknown => Array.from({ length: depth }).reduce<unknown>((inner) => ({ a: inner }), 0);
+const cycle: Record<string, unknown> = {};
+cycle["self"] = cycle;
+
 const ACCEPTED: [string, unknown][] = [
+  ["objects nested to the deepest allowed", nested(MAX_JSON_DEPTH)],
   ["null", null],
   ["text and booleans", ["", "a", true, false]],
   ["finite numbers", [0, 1.5, -2]],
@@ -51,6 +56,9 @@ const REFUSED: [string, unknown][] = [
   ["a hole made up for by a key past the largest index", Object.assign(sparse(), { "4294967295": 42 })],
   ["an index getter", Object.defineProperty([0], "0", { get: () => 1, enumerable: true })],
   ["a refused value nested deep", { a: [{ b: undefined }] }],
+  ["objects nested past the deepest allowed", nested(MAX_JSON_DEPTH + 1)],
+  ["valid JSON nested far deeper than the stack allows a comparison", JSON.parse(`${'{"a":'.repeat(2900)}0${"}".repeat(2900)}`)],
+  ["a cycle", cycle],
 ];
 
 describe("isJsonValue", () => {

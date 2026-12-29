@@ -50,13 +50,16 @@ function holdsJsonProperties(value: object): boolean {
 
 const JSON_PROTOTYPES: readonly unknown[] = [Object.prototype, Array.prototype, null];
 
+/** Comparing, copying and checking recurse, so a deeper value (a cycle included) would overflow the stack. */
+export const MAX_JSON_DEPTH = 64;
+
 /** Whether `value` is what JSON can hold, so it is checked, copied and written as one thing: plain objects and arrays,
- *  strings, finite numbers, booleans and null, with nothing JSON would drop or change. */
-export function isJsonValue(value: unknown): boolean {
+ *  strings, finite numbers, booleans and null, with nothing JSON would drop or change, nested at most `MAX_JSON_DEPTH`. */
+export function isJsonValue(value: unknown, depth = 0): boolean {
   if (value === null || typeof value === "string" || typeof value === "boolean") return true;
   // JSON writes -0 as 0.
   if (typeof value === "number") return Number.isFinite(value) && !Object.is(value, -0);
-  if (typeof value !== "object" || !JSON_PROTOTYPES.includes(Object.getPrototypeOf(value))) return false;
+  if (depth >= MAX_JSON_DEPTH || typeof value !== "object" || !JSON_PROTOTYPES.includes(Object.getPrototypeOf(value))) return false;
   if (Array.isArray(value) !== (Object.getPrototypeOf(value) === Array.prototype)) return false;
-  return holdsJsonProperties(value) && Object.values(value).every(isJsonValue);
+  return holdsJsonProperties(value) && Object.values(value).every((item) => isJsonValue(item, depth + 1));
 }
