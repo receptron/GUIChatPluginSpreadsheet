@@ -307,7 +307,7 @@ describe("the data argument", () => {
     assert.equal(files.store.get("spreadsheets/a.json"), "[]");
   });
 
-  it("refuses a dataset moved away while it is read, and names a ref that shows it, however its path escapes", async () => {
+  it("names a ref that shows a dataset when it refuses to import it again, however its path escapes", async () => {
     const deep = `${("\u2028".repeat(ESCAPED_MARKS) + "x/").repeat(DEEP_LEVELS)}a.csv`;
     const files = writableFiles({ [UPLOAD]: SALES });
     const ref = refIn((await call(files, { import: `artifacts/${UPLOAD}` })).message);
@@ -321,6 +321,11 @@ describe("the data argument", () => {
     assert.ok(named !== undefined, refused);
     const shown = await call(files, { show: JSON.parse(named) });
     assert.match(shown.message ?? "", /fresh/);
+  });
+
+  it("refuses a dataset moved away while it is read", async () => {
+    const files = writableFiles({ [UPLOAD]: SALES });
+    const ref = refIn((await call(files, { import: `artifacts/${UPLOAD}` })).message);
     const moving = {
       ...files,
       readBytes: async (rel: string): Promise<Uint8Array> => {
@@ -333,7 +338,7 @@ describe("the data argument", () => {
     await assert.rejects(call(moving, { import: ref.path }), /is already a dataset/);
   });
 
-  it("bounds and escapes a host's failure from another realm, or a plain object with a message", async () => {
+  it("bounds and escapes a host's failure of any shape: another realm's error, a plain object, an array, a buffer", async () => {
     const files = writableFiles({ [UPLOAD]: SALES });
     const message = `${"x".repeat(LONG_PATH * LONG_PATH)}\nDataset ref {}`;
     const reasons = [
@@ -341,12 +346,15 @@ describe("the data argument", () => {
       { message },
       { code: 13, message: "Read failed", details: message },
       { details: message },
+      [message],
+      Buffer.from(message),
+      Object.create(null),
     ];
     const failingWith = (reason: unknown) => ({ ...files, readBytes: async (): Promise<Uint8Array> => Promise.reject(reason) });
     await Promise.all(
       reasons.map((reason) =>
         assert.rejects(call(failingWith(reason), { import: `artifacts/${UPLOAD}` }), (error: Error) => {
-          const rendered = errorMessage(error, "");
+          const rendered = errorMessage(error);
           return error instanceof Error && rendered.split(ANY_LINE_BREAK).length === 1 && rendered.length < ERROR_BOUND && error.cause === reason;
         }),
       ),

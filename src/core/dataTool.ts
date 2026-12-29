@@ -179,22 +179,26 @@ export async function executeData(raw: unknown, artifacts: FileOps | null): Prom
   }
 }
 
-/** The texts a caller may render from a failure: a rejected text, or an error's `message` and `details` (the
- *  gRPC-style field `errorMessage` reads first), whatever realm made it. */
-const renderedTexts = (error: unknown): string[] => {
-  if (typeof error === "string") return [error];
-  if (!isRecord(error)) return [];
-  return [error["message"], error["details"]].filter((text): text is string => typeof text === "string");
-};
+const isShortLine = (text: unknown): boolean => typeof text !== "string" || (text.length <= MAX_ERROR_CHARS && oneLineText(text) === text);
 
-const isShortLine = (text: string): boolean => text.length <= MAX_ERROR_CHARS && oneLineText(text) === text;
+/** Whether `error` may pass as it is: an error (of any realm) with a string `message`, and that and any gRPC-style
+ *  `details` (which `errorMessage` reads first) short and on one line. Anything else is wrapped. */
+const passesAsItIs = (error: unknown): boolean =>
+  isRecord(error) && typeof error["message"] === "string" && isShortLine(error["message"]) && isShortLine(error["details"]);
 
-/** `error` as the caller should see it: as it is when every text it may render is short and on one line (its kind
- *  and any read-only message kept), otherwise a new Error with the rendered message cut, escaped, and `error` as
- *  its cause. */
+/** The text `errorMessage` renders for `error`, or none when even its string form throws. */
+function renderedText(error: unknown): string {
+  try {
+    return typeof error === "string" ? error : errorMessage(error);
+  } catch {
+    return "the host failed without a readable message";
+  }
+}
+
+/** `error` as the caller should see it: as it is when it passes (its kind and any read-only message kept), otherwise
+ *  a new Error with its rendered text cut and escaped, and `error` as its cause. */
 function onOneLine(error: unknown): unknown {
-  if (renderedTexts(error).every(isShortLine)) return error;
-  return new Error(oneLineText(cutText(typeof error === "string" ? error : errorMessage(error, ""), MAX_ERROR_CHARS)), { cause: error });
+  return passesAsItIs(error) ? error : new Error(oneLineText(cutText(renderedText(error), MAX_ERROR_CHARS)), { cause: error });
 }
 
 async function answeredRequest(raw: unknown, artifacts: FileOps | null): Promise<DataAnswer> {
