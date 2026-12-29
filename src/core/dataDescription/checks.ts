@@ -28,12 +28,15 @@ export const checkTexts = (value: unknown, at: string): Problem =>
 const isDenseList = (list: unknown[]): boolean =>
   Object.keys(list).length === list.length && Array.from(list.keys()).every((index) => Object.hasOwn(list, index));
 
+/** Whether every own property holds a value rather than a getter, which could answer differently each time it is read. */
+const holdsDataOnly = (value: object): boolean => Object.values(Object.getOwnPropertyDescriptors(value)).every((descriptor) => "value" in descriptor);
+
 /** Whether `value` is what JSON can hold, so it is written as it compares: plain objects and arrays, strings, finite numbers,
  *  booleans and null. A Date, a Map or an `undefined` would compare as one thing and be written as another. */
 export function isJsonValue(value: unknown): boolean {
   if (value === null || typeof value === "string" || typeof value === "boolean") return true;
   if (typeof value === "number") return Number.isFinite(value);
-  if (Array.isArray(value)) return isDenseList(value) && value.every(isJsonValue);
+  if (Array.isArray(value)) return isDenseList(value) && holdsDataOnly(value) && value.every(isJsonValue);
   const plain = typeof value === "object" && [Object.prototype, null].includes(Object.getPrototypeOf(value));
-  return plain && Object.values(value).every(isJsonValue);
+  return plain && holdsDataOnly(value) && Object.values(value).every(isJsonValue);
 }

@@ -102,10 +102,9 @@ function acceptedOf(verified: VerifiedData, stored: DataDescription, rebuilt: Re
   return result.accepted;
 }
 
-/** Throws `TypeError` unless the arguments are plain JSON, give one snapshot per rebuilt member, and the answer only names. */
+/** Throws `TypeError` unless the arguments give one snapshot per rebuilt member and the answer only names. */
 function requireArguments(rebuilt: Rebuilt, derivedFrom: DerivedFrom, options: AcceptOptions): void {
-  const plain = isJsonValue([rebuilt, derivedFrom, options.answer ?? null]) ? null : "the arguments must be plain JSON values";
-  const problem = plain ?? derivedProblem(rebuilt, derivedFrom) ?? answerProblem(options.answer);
+  const problem = derivedProblem(rebuilt, derivedFrom) ?? answerProblem(options.answer);
   if (problem !== null) throw new TypeError(`Invalid rebuilt reading: ${problem}`);
 }
 
@@ -119,7 +118,8 @@ export async function accept(
   givenDerivedFrom: DerivedFrom,
   givenOptions: AcceptOptions = {},
 ): Promise<{ token: string }> {
-  // Private copies before any await: what is checked and written is what was passed in.
+  // Checked as given, then copied before any await: a copy of a class or a getter is not what was passed in.
+  if (!isJsonValue([givenRebuilt, givenDerivedFrom, givenOptions])) throw new TypeError("Invalid rebuilt reading: the arguments must be plain JSON values");
   const [rebuilt, derivedFrom, options] = structuredClone([givenRebuilt, givenDerivedFrom, givenOptions] as const);
   requireArguments(rebuilt, derivedFrom, options);
   const writeIf = requireWriteIf(files);
