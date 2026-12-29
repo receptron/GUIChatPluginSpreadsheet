@@ -2,8 +2,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { sameValue } from "../../src/core/dataDescription/acceptEdit.js";
-import { isJsonValue, MAX_JSON_DEPTH } from "../../src/core/dataDescription/checks.js";
+import { isJsonValue, MAX_JSON_DEPTH, sameValue } from "../../src/core/dataDescription/checks.js";
 
 class Point {
   x = 1;

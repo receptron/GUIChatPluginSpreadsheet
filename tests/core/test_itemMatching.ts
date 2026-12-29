@@ -2,8 +2,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { sameValue } from "../../src/core/dataDescription/acceptEdit.js";
-import { isRecord } from "../../src/core/dataDescription/checks.js";
+import { isRecord, sameValue } from "../../src/core/dataDescription/checks.js";
 import { MAX_MATCH_STEPS, matchesEach, STRING_CHARS_PER_STEP, TooManyToMatchError, type Entries } from "../../src/core/dataDescription/itemMatching.js";
 import { forTrials, pick, type Random } from "./seededRandom.js";
 

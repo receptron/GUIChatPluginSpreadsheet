@@ -1,10 +1,11 @@
 // What `accept` writes (Revision 25, §5 lines 71–74 and 85): a reading rebuilt from the bytes replaces the stored one,
 // while everything the rebuilt reading does not own is kept, and nothing unknown is lost without a decision. Pure.
 
-import { isRecord } from "./checks.js";
-import { applyConfirm, type ConfirmChange } from "./confirmEdit.js";
+import { isRecord, sameValue } from "./checks.js";
+import { applyConfirm, changeProblem, type ConfirmChange } from "./confirmEdit.js";
 import { descriptionProblem, extensionFamily, isDataDescription, uuidKey } from "./guards.js";
 import { matchesEach, TooManyToMatchError } from "./itemMatching.js";
+import { keptProblem, setsValues } from "./keepConfirmed.js";
 import { sameSnapshot } from "./observe.js";
 import { readsUncheckedCells, TABLE1_ID, TABLE1_KEYS } from "./table1.js";
 import type { DataDescription, DataPart, Member, Snapshot } from "./types.js";
@@ -38,6 +39,8 @@ export interface AcceptContext {
   dropUnknown: boolean;
   /** The settings and field properties the user answered, recorded as confirmed on the accepted reading. */
   answer?: ConfirmChange;
+  /** The confirmations the caller established are re-derived unchanged from the same cells, kept on the accepted reading. */
+  keepConfirmed?: ConfirmChange;
 }
 
 export type AcceptResult = { accepted: DataDescription } | { refused: string } | { problem: string };
@@ -47,17 +50,6 @@ const NOTHING_KNOWN: ReadonlySet<string> = new Set();
 const PART_KEYS: ReadonlySet<string> = new Set(["id", "kind", "requires", "extensions", "annotations"]);
 const MEMBER_KEYS: ReadonlySet<string> = new Set(["name", "role", "describes"]);
 const SNAPSHOT_KEYS: ReadonlySet<string> = new Set(["sha256", "bytes"]);
-
-const sameKeys = (a: Record<string, unknown>, b: Record<string, unknown>): boolean =>
-  Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((key) => Object.hasOwn(b, key));
-
-/** JSON values compared by structure, key order aside; numbers by `Object.is`, so `-0` is not `0`. */
-export function sameValue(a: unknown, b: unknown): boolean {
-  if (Array.isArray(a) || Array.isArray(b))
-    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((item, index) => sameValue(item, b[index]));
-  if (isRecord(a) || isRecord(b)) return isRecord(a) && isRecord(b) && sameKeys(a, b) && Object.keys(a).every((key) => sameValue(a[key], b[key]));
-  return Object.is(a, b);
-}
 
 const unknownEntries = (value: unknown, known: ReadonlySet<string>): [string, unknown][] =>
   isRecord(value) ? Object.entries(value).filter(([key]) => !known.has(key)) : [];
@@ -399,6 +391,10 @@ function absentSetting(accepted: DataDescription, answer: ConfirmChange): string
 /** The accepted reading with the user's answer recorded as confirmed, or why the answer does not fit it. */
 function withAnswer(accepted: DataDescription, answer: ConfirmChange | undefined): AcceptResult {
   if (answer === undefined) return { accepted };
+  const malformed = changeProblem(answer);
+  if (malformed !== null) return { problem: `the answer does not fit the rebuilt reading: ${malformed}` };
+  // The rebuilt reading holds the new values; an answer that set one would write a value the reading was not derived with.
+  if (answer.parts.some(setsValues)) return { problem: "the answer does not fit the rebuilt reading: it sets values; an answer to accept only names" };
   const absent = absentSetting(accepted, answer);
   if (absent !== null) return { problem: `the answer does not fit the rebuilt reading: ${absent}` };
   const result = applyConfirm(accepted, answer, () => accepted.interpretation);
@@ -439,5 +435,15 @@ function decideAccept(
   // Until the workbook reader lands, a sheet cannot be shown to exist in the bytes, and §7 has accept refuse one that does not.
   if (readsUncheckedCells(accepted))
     return { refused: `its ${TABLE1_ID} reading names cells that cannot be checked yet (a sheet, or a file other than CSV or TSV)` };
-  return withAnswer(accepted, context.answer);
+  return withKept(stored, rebuilt, accepted, context);
+}
+
+/** The accepted reading with the kept confirmations and then the answer recorded, or why a claim does not hold. */
+function withKept(stored: DataDescription, rebuilt: Rebuilt, accepted: DataDescription, context: AcceptContext): AcceptResult {
+  const keep = context.keepConfirmed;
+  if (keep === undefined) return withAnswer(accepted, context.answer);
+  const problem = keptProblem(stored.parts, rebuilt.parts, keep);
+  if (problem !== null) return { problem: `a kept confirmation does not hold: ${problem}` };
+  const kept = applyConfirm(accepted, keep, () => accepted.interpretation);
+  return "problem" in kept ? { problem: `a kept confirmation does not hold: ${kept.problem}` } : withAnswer(kept.edited, context.answer);
 }
