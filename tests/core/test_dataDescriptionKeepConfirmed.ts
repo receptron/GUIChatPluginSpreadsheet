@@ -95,6 +95,27 @@ describe("keptProblem: what the two readings can disprove", () => {
     assert.match(keptProblem([partWith(unlisted)], [partWith(unlisted)], keepOf({ settings: ["headerRows"] })) ?? "", /headerRows was not confirmed/);
   });
 
+  it("refuses a switch between two named sheets, and a changed field type", () => {
+    const claim = keepOf({ settings: ["headerRows"] });
+    assert.match(keptProblem([partWith({ ...BASE, sheet: "Sales" })], [partWith({ ...BASE, sheet: "Costs" })], claim) ?? "", /reads another sheet/);
+    const typed = (type: string): Table => withFields(field("B", { type, confirmed: ["type"] }));
+    assert.match(
+      keptProblem([partWith(typed("number"))], [partWith(typed("date"))], keepOf({ fields: [{ column: "B", confirm: ["type"] }] })) ?? "",
+      /type changed/,
+    );
+  });
+
+  it("finds the claimed part by id, letter case aside, and never another part's confirmations", () => {
+    assert.equal(keptProblem([partWith(BASE)], [partWith(BASE)], keepOf({ settings: ["headerRows"] }, PART_ID.toUpperCase())), null);
+    const second = "8d6f1c2a-3b4e-4f5a-9c6d-7e8f9a0b1c2d";
+    const unconfirmed = withFields(field("B", { unit: "JPY" }));
+    const claim = keepOf({ fields: [{ column: "B", confirm: ["unit"] }] }, second);
+    assert.match(
+      keptProblem([partWith(BASE), partWith(unconfirmed, second)], [partWith(BASE), partWith(unconfirmed, second)], claim) ?? "",
+      /unit was not confirmed/,
+    );
+  });
+
   it("compares settings by structure, so reordered keys are unchanged", () => {
     const stored = { ...BASE, csv: { delimiter: ",", decimal: "." } };
     const rebuilt = { ...BASE, csv: { decimal: ".", delimiter: "," } };
@@ -353,6 +374,12 @@ describe("accept with keepConfirmed: through the files", () => {
     const { files, token, ref, derived } = await confirmedSales(false);
     const options = { keepConfirmed: keepOf({ settings: ["headerRows"] }), answer: keepOf({ settings: ["headerRows"] }) };
     await refusesUnchanged(files, () => accept(files, ref, token, readingOf({ ...BASE, headerRows: 0 }), derived, options), /headerRows changed/);
+  });
+
+  it("refuses an answer that does not fit beside a valid claim, writing nothing", async () => {
+    const { files, token, ref, derived } = await confirmedSales(false);
+    const options = { keepConfirmed: keepOf({ settings: ["headerRows"] }), answer: keepOf({ fields: [{ column: "C", confirm: ["unit"] }] }) };
+    await refusesUnchanged(files, () => accept(files, ref, token, readingOf(BASE), derived, options), /does not fit/);
   });
 
   it("still refuses a structural answer on stale data when confirmations are kept", async () => {
