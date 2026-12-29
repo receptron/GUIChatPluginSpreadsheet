@@ -55,8 +55,10 @@ const partPlaces = (part: number): Place[] => [
 ];
 
 /** Field places are scattered on but compared as a whole: unknown field content may move to another field. */
+const FIELD_KEYS = ["future", "tag"];
+
 const fieldPlaces = (part: number): Place[] =>
-  [0, 1].map((field) => ({ path: ["parts", part, "extensions", "table@1", "fields", field], key: "future", survives: false }));
+  [0, 1].flatMap((field) => FIELD_KEYS.map((key) => ({ path: ["parts", part, "extensions", "table@1", "fields", field], key, survives: false })));
 
 const DATASET_PLACES: Place[] = [
   { path: ["members", 0], key: "future", survives: true },
@@ -69,21 +71,24 @@ const DATASET_PLACES: Place[] = [
 
 const placesIn = (part: number): Place[] => [...partPlaces(part), ...fieldPlaces(part), ...DATASET_PLACES];
 
-const fieldValues = (description: DataDescription, part: number): string[] =>
+const fieldValues = (description: DataDescription, part: number, key: string): string[] =>
   fieldPlaces(part)
-    .map(({ path, key }) => recordAt(description, path)?.[key])
+    .filter((place) => place.key === key)
+    .map(({ path }) => recordAt(description, path)?.[key])
     .filter((value) => value !== undefined)
     .map((value) => JSON.stringify(value));
 
 const count = (values: string[], value: string): number => values.filter((item) => item === value).length;
 const within = (inner: string[], outer: string[]): boolean => inner.every((value) => count(inner, value) <= count(outer, value));
 
-/** Once a stored field value is lost, the written fields hold no value of that property beyond those stored: what is
- *  dropped is not also given another value elsewhere. */
+/** Once any stored field value is lost, the written fields hold no value of any property the stored fields held more
+ *  often than they did: what is dropped is not also given another value elsewhere. */
 function assertFieldsNotReplaced(stored: DataDescription, accepted: DataDescription, from: number, to: number): void {
-  const before = fieldValues(stored, from);
-  const after = fieldValues(accepted, to);
-  if (!within(before, after)) assert.ok(within(after, before), `fields of part ${to}: ${JSON.stringify([before, after])}`);
+  const pairs = FIELD_KEYS.map((key) => [fieldValues(stored, from, key), fieldValues(accepted, to, key)]);
+  if (pairs.every(([before = [], after = []]) => within(before, after))) return;
+  pairs.forEach(([before = [], after = []]) => {
+    if (before.length > 0) assert.ok(within(after, before), `fields of part ${to}: ${JSON.stringify(pairs)}`);
+  });
 }
 
 /** Sets unknown content, rarely and with one of two values, in each place of `root`. */
@@ -100,7 +105,7 @@ function scatterUnknown(root: unknown, random: Random): void {
 function forgetUnknown(root: unknown, random: Random): void {
   [0, 1].forEach((part) =>
     placesIn(part)
-      .filter((place) => place.survives)
+      .filter((place) => place.survives || place.path.includes("fields"))
       .forEach(({ path, key }) => {
         const target = recordAt(root, path);
         if (target !== undefined && chance(random, 0.5)) delete target[key];

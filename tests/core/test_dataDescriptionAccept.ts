@@ -2115,3 +2115,85 @@ describeCases("accept: an item's unknown content given another item's value is r
     },
   ],
 ]);
+
+/** Stores the first part's table with `storedItems`, then accepts it rebuilt with `rebuiltItems`. */
+async function acceptItems(
+  storedItems: Record<string, unknown>,
+  rebuiltItems: Record<string, unknown>,
+  options: AcceptOptions,
+): Promise<{ files: Files; ref: DataRef; run: () => Promise<unknown> }> {
+  const { files, ref, description } = await changedSales();
+  const token = await storeDescription(
+    files,
+    ref,
+    withFirstPart(description, (part) => withTable(part, { ...tableOf(part), ...storedItems })),
+  );
+  const rebuilt = rebuiltOf(withFirstPart(description, (part) => withTable(part, { ...tableOf(part), ...rebuiltItems })));
+  const derivedFrom = await derivedOf(files, ref);
+  return { files, ref, run: () => accept(files, ref, token, rebuilt, derivedFrom, options) };
+}
+
+const storedTableOf = async (files: Files, ref: DataRef): Promise<Record<string, unknown>> => tableOf(firstPart(await stored(files, ref)));
+
+describeCases("accept: item content counted per key, whatever item holds it", [
+  [
+    "refuses, with dropUnknown, a value hidden on an item that keeps another item's content",
+    async () => {
+      const cases: [Record<string, unknown>, Record<string, unknown>][] = [
+        [{ fields: [field("A", { future: 1 }), field("B", { tag: 1 })] }, { fields: [field("A", { future: 2, tag: 1 }), field("B", { tag: 1 })] }],
+        [
+          { exclude: [exclusion("A3:B3", { future: 1 }), exclusion("A4:B4", { tag: 1 })] },
+          { exclude: [exclusion("A3:B3", { future: 2, tag: 1 }), exclusion("A4:B4", { tag: 1 })] },
+        ],
+      ];
+      await cases.reduce(async (done, [storedItems, rebuiltItems]) => {
+        await done;
+        const { files, run } = await acceptItems(storedItems, rebuiltItems, DROP);
+        await refusesUnchanged(files, run, refusedFor(/replaced/));
+      }, Promise.resolve());
+    },
+  ],
+  [
+    "drops, with dropUnknown, one field's content while another keeps its own, or one property of a field",
+    async () => {
+      const partial = await acceptItems(
+        { fields: [field("A", { future: 1 }), field("B", { future: 2 })] },
+        { fields: [field("A"), field("B", { future: 2 })] },
+        DROP,
+      );
+      await partial.run();
+      assert.deepEqual((await storedTableOf(partial.files, partial.ref))["fields"], [field("A"), field("B", { future: 2 })]);
+      const oneProperty = await acceptItems(
+        { fields: [field("A", { future: 1, extra: 2 }), field("B")] },
+        { fields: [field("A", { future: 1 }), field("B")] },
+        DROP,
+      );
+      await oneProperty.run();
+      assert.deepEqual((await storedTableOf(oneProperty.files, oneProperty.ref))["fields"], [field("A", { future: 1 }), field("B")]);
+    },
+  ],
+  [
+    "accepts, without dropUnknown, rebuilt items giving a stored key a value again when nothing is lost",
+    async () => {
+      const { files, ref, run } = await acceptItems(
+        { fields: [field("A", { future: 1 }), field("B")] },
+        { fields: [field("A", { future: 1 }), field("B", { future: 1 })] },
+        {},
+      );
+      await run();
+      assert.deepEqual((await storedTableOf(files, ref))["fields"], [field("A", { future: 1 }), field("B", { future: 1 })]);
+    },
+  ],
+  [
+    "refuses, with dropUnknown, a dataset that requires an extension this writer does not know",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const token = await storeDescription(files, ref, { ...description, requires: ["@a/x:p@1"] });
+      await refusesUnchanged(
+        files,
+        async () => accept(files, ref, token, rebuiltOf(description), await derivedOf(files, ref), DROP),
+        refusedFor(/requires @a\/x:p@1/),
+      );
+    },
+  ],
+]);

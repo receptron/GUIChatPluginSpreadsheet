@@ -65,25 +65,21 @@ const unknownEntries = (value: unknown, known: ReadonlySet<string>): [string, un
 const holdsAll = (candidate: unknown, entries: [string, unknown][]): boolean =>
   isRecord(candidate) && entries.every(([key, value]) => Object.hasOwn(candidate, key) && sameValue(candidate[key], value));
 
-/** Each stored item carrying unknown properties paired with a rebuilt item of its own holding them all, items with the
- *  most to keep first: the unknown entries of the stored items left unpaired (lost), and the rebuilt items left over. */
-function pairItems(stored: unknown, rebuilt: unknown, known: ReadonlySet<string>): { lost: [string, unknown][][]; free: unknown[] } {
+/** Whether each stored item carrying unknown properties has a rebuilt item of its own holding them all. Items with the
+ *  most to keep are paired first; a pairing this does not find is refused, never guessed. */
+function keepsItems(stored: unknown, rebuilt: unknown, known: ReadonlySet<string>): boolean {
   const needs = (Array.isArray(stored) ? stored : []).map((item) => unknownEntries(item, known)).filter((entries) => entries.length > 0);
   const candidates: unknown[] = Array.isArray(rebuilt) ? rebuilt : [];
   const taken = new Set<number>();
-  const lost = [...needs]
+  return [...needs]
     .sort((a, b) => b.length - a.length)
-    .filter((entries) => {
+    .every((entries) => {
       const index = candidates.findIndex((candidate, at) => !taken.has(at) && holdsAll(candidate, entries));
-      if (index >= 0) taken.add(index);
-      return index < 0;
+      if (index < 0) return false;
+      taken.add(index);
+      return true;
     });
-  return { lost, free: candidates.filter((_, at) => !taken.has(at)) };
 }
-
-/** Whether every stored item's unknown properties are kept by a rebuilt item; a pairing this does not find is refused,
- *  never guessed. */
-const keepsItems = (stored: unknown, rebuilt: unknown, known: ReadonlySet<string>): boolean => pairItems(stored, rebuilt, known).lost.length === 0;
 
 /** Whether everything the stored `table@1` holds that `table@1` does not define is still in the rebuilt one. */
 export function keepsUnknownTable(stored: unknown, rebuilt: unknown): boolean {
@@ -102,12 +98,25 @@ export function keepsUnknownTable(stored: unknown, rebuilt: unknown): boolean {
 const replacesUnknown = (stored: unknown, rebuilt: unknown, known: ReadonlySet<string>): boolean =>
   isRecord(rebuilt) && unknownEntries(stored, known).some(([key, value]) => Object.hasOwn(rebuilt, key) && !sameValue(rebuilt[key], value));
 
-/** Whether a rebuilt item paired with no stored one holds an unknown key that a stored item whose content is lost held:
- *  it may be that item given new values, which is replacing, not dropping. */
+const valuesOf = (items: unknown, known: ReadonlySet<string>, key: string): unknown[] =>
+  (Array.isArray(items) ? items : []).flatMap((item) =>
+    unknownEntries(item, known)
+      .filter(([name]) => name === key)
+      .map(([, value]) => value),
+  );
+
+/** Whether each value occurs in `inner` no more often than in `outer`. */
+const occursWithin = (inner: unknown[], outer: unknown[]): boolean => {
+  const count = (list: unknown[], value: unknown): number => list.filter((item) => sameValue(item, value)).length;
+  return inner.every((value) => count(inner, value) <= count(outer, value));
+};
+
+/** Whether, with item content lost, the rebuilt items give an unknown key the stored items held a value more often than
+ *  they did. Items have no identity to match them by, so with nothing lost the rebuilt items are kept as given. */
 function replacesItems(stored: unknown, rebuilt: unknown, known: ReadonlySet<string>): boolean {
-  const { lost, free } = pairItems(stored, rebuilt, known);
-  const lostKeys = new Set(lost.flatMap((entries) => entries.map(([key]) => key)));
-  return free.some((item) => unknownEntries(item, known).some(([key]) => lostKeys.has(key)));
+  if (keepsItems(stored, rebuilt, known)) return false;
+  const keys = new Set((Array.isArray(stored) ? stored : []).flatMap((item) => unknownEntries(item, known).map(([key]) => key)));
+  return [...keys].some((key) => !occursWithin(valuesOf(rebuilt, known, key), valuesOf(stored, known, key)));
 }
 
 /** Whether the rebuilt `table@1` gives content the stored one holds and `table@1` does not define a different value. */
