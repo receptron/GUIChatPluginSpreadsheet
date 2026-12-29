@@ -90,3 +90,14 @@ export class AcceptRefusedError extends Error {
     this.name = "AcceptRefusedError";
   }
 }
+
+/** `describeForModel` could not fit even the freshness status into the budget it was given. */
+export class BudgetTooSmallError extends Error {
+  constructor(
+    readonly maxChars: number,
+    readonly needed: number,
+  ) {
+    super(`The freshness status needs ${needed} characters; the budget is ${maxChars}`);
+    this.name = "BudgetTooSmallError";
+  }
+}
