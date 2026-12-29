@@ -18,7 +18,7 @@ import type { SpreadsheetDispatchArgs, SpreadsheetFileData, SpreadsheetSheet } f
  * @returns True for a {@link SpreadsheetDispatchArgs} shape: a `path` and a `kind`, and for a save `sheets` each with a name and cell rows (their other fields are not checked) and an optional string `baseVersion`.
  */
 export function isSpreadsheetDispatchArgs(value: unknown): value is SpreadsheetDispatchArgs {
-  if (!isRecord(value) || typeof value["path"] !== "string") return false;
+  if (!isRecord(value) || typeof value["path"] !== "string" || value["data"] !== undefined) return false;
   if (value["kind"] === "loadSpreadsheet") return true;
   const baseVersion = value["baseVersion"];
   return value["kind"] === "saveSpreadsheet" && readSheets(value["sheets"]) !== null && (baseVersion === undefined || typeof baseVersion === "string");
@@ -97,6 +97,8 @@ async function saveSheets(
  * @throws When the path is not a .json file under `artifacts/spreadsheets/`.
  */
 export async function executeSpreadsheetDispatch(artifacts: FileOps, args: SpreadsheetDispatchArgs): Promise<ToolResult<SpreadsheetFileData, never>> {
+  // A `data` call is answered alone by the tool, never by loading or saving a workbook.
+  if ("data" in args && args.data !== undefined) throw new Error("data is answered alone: call again without kind, path and sheets");
   if (!isSpreadsheetArtifactPath(args.path)) {
     throw new Error("path must be a .json file under artifacts/spreadsheets/");
   }

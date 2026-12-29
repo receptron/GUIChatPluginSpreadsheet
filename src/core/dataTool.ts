@@ -36,6 +36,9 @@ const NAME_ROOM_CHARS = 64;
  *  longest cursor a listing gives. */
 const MAX_REF_PATH_CHARS = MAX_FOLDER_CHARS + 1 + MAX_NAME_CHARS + NAME_ROOM_CHARS;
 
+/** The longest error message passed on as it is; longer ones are cut. */
+const MAX_ERROR_CHARS = 2000;
+
 /** A listing page's entries at most, and its characters as one line: the library's own defaults. */
 const LIST_LIMIT = 20;
 const LIST_MAX_CHARS = 8000;
@@ -168,12 +171,13 @@ export async function executeData(raw: unknown, artifacts: FileOps | null): Prom
   }
 }
 
-/** `error` as the caller should see it: as it is when its message is already on one line (its kind and any read-only
- *  message kept), otherwise a new Error with the message escaped and `error` as its cause; a rejected text likewise. */
+/** `error` as the caller should see it: as it is when its message is short and on one line (its kind and any
+ *  read-only message kept), otherwise a new Error with the message cut, escaped, and `error` as its cause; a
+ *  rejected text likewise. */
 function onOneLine(error: unknown): unknown {
   const message = error instanceof Error ? error.message : typeof error === "string" ? error : null;
-  if (message === null || oneLineText(message) === message) return error;
-  return new Error(oneLineText(message), { cause: error });
+  if (message === null || (message.length <= MAX_ERROR_CHARS && oneLineText(message) === message)) return error;
+  return new Error(oneLineText(cutText(message, MAX_ERROR_CHARS)), { cause: error });
 }
 
 async function answeredRequest(raw: unknown, artifacts: FileOps | null): Promise<DataAnswer> {

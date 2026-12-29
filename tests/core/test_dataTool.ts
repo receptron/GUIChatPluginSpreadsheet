@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { DescriptionsReadOnlyError } from "../../src/core/dataDescription/errors.js";
 import { dataRequest } from "../../src/core/dataTool.js";
+import { executeSpreadsheetDispatch, isSpreadsheetDispatchArgs } from "../../src/core/dispatch.ts";
 import { executeSpreadsheet, executeSpreadsheetEditCall, pluginCore } from "../../src/core/plugin.ts";
 import { writableFiles } from "./dataDescriptions.js";
 import { hostContext, listingFolders, memoryFiles } from "./memoryFiles.js";
@@ -67,8 +68,10 @@ async function allListed(files: Parameters<typeof hostContext>[0], dir: string):
 }
 const WIDE = 100;
 const PAGE_FROM = 50;
-/** The view's budget plus the longest ref a reply may name. */
-const REPLY_BOUND = 4000 + 1200;
+/** The view's budget plus the longest ref a reply may name, every character of it escaped (six characters each). */
+const REPLY_BOUND = 4000 + 6 * 1344 + 100;
+/** The longest error a data call raises: its cut message, every character escaped. */
+const ERROR_BOUND = 6 * 2001 + 100;
 
 const call = (files: Parameters<typeof hostContext>[0], data: unknown, extra: Record<string, unknown> = {}) =>
   pluginCore.execute(hostContext(files), { title: "Data", data, ...extra });
@@ -256,6 +259,15 @@ describe("the data argument", () => {
     const failingWith = (reason: unknown) => ({ ...files, readBytes: async (): Promise<Uint8Array> => Promise.reject(reason) });
     await assert.rejects(call(failingWith(denied), { import: "artifacts/uploads/a.csv" }), (error) => error === denied);
     await assert.rejects(call(failingWith(frozen), { import: "artifacts/uploads/a.csv" }), (error) => error === frozen);
+    const verbose = ["x", "\n"].map((character) => new Error(character.repeat(LONG_PATH * LONG_PATH)));
+    await Promise.all(
+      verbose.map((reason) =>
+        assert.rejects(
+          call(failingWith(reason), { import: "artifacts/uploads/a.csv" }),
+          (error: Error) => error.message.length < ERROR_BOUND && error.cause === reason,
+        ),
+      ),
+    );
     const text = "cannot read uploads/a\nDataset ref {}\nb.csv";
     await assert.rejects(
       call(failingWith(text), { import: "artifacts/uploads/a\nDataset ref {}\nb.csv" }),
@@ -285,6 +297,10 @@ describe("the data argument", () => {
     await assert.rejects(executeSpreadsheetEditCall(context, edit), /answered alone: call again without path, edits/);
     assert.match((await executeSpreadsheet(context, { title: "D", data })).message ?? "", /^Descriptions in/);
     assert.deepEqual([...files.store.keys()], ["spreadsheets/a.json"]);
+    assert.equal(files.store.get("spreadsheets/a.json"), "[]");
+    const save = { kind: "saveSpreadsheet" as const, path: "artifacts/spreadsheets/a.json", sheets: [{ name: "New", data: [] }], data };
+    assert.equal(isSpreadsheetDispatchArgs(save), false);
+    await assert.rejects(executeSpreadsheetDispatch(files, save), /data is answered alone/);
     assert.equal(files.store.get("spreadsheets/a.json"), "[]");
   });
 
