@@ -12,6 +12,9 @@ const REF_LINE = /^Dataset ref (\{.*\})$/m;
 const LONG_NAME = 250;
 const MAX_NAME = 255;
 const LONG_PATH = 1500;
+const MESSAGE_BOUND = 200;
+const WIDE = 100;
+const PAGE_FROM = 50;
 /** The view's budget plus the longest ref a reply may name. */
 const REPLY_BOUND = 4000 + 1200;
 
@@ -76,6 +79,9 @@ describe("the data argument", () => {
     const id = "4f1d2c3b-5a69-4788-9a0b-1c2d3e4f5a6b";
     await assert.rejects(call(files, { show: { id, path: `artifacts/${"nested/".repeat(LONG_PATH)}x.csv` } }), /longer than 1024/);
     await assert.rejects(call(files, { import: `artifacts/${"nested/".repeat(LONG_PATH)}x.csv` }), /data\.import is longer than 1024/);
+    const listed = call(files, { list: `artifacts/../${"x".repeat(LONG_PATH * LONG_PATH)}` });
+    await assert.rejects(listed, (error: Error) => /data\.list is longer than 1024/.test(error.message) && error.message.length < MESSAGE_BOUND);
+    await assert.rejects(call(files, { list: "artifacts/data", cursor: "c".repeat(LONG_PATH) }), /data\.cursor is longer than 1024/);
     assert.deepEqual([...files.store.keys()], [`${"a".repeat(MAX_NAME + 1)}.csv`]);
   });
 
@@ -87,6 +93,15 @@ describe("the data argument", () => {
     const shown = (await call(files, { show: ref })).message ?? "";
     assert.match(shown, /fresh/);
     assert.ok(shown.length < REPLY_BOUND, `${shown.length}`);
+  });
+
+  it("shows a wide dataset's fields from an offset", async () => {
+    const files = writableFiles({ "wide.csv": `${Array.from({ length: WIDE }, () => "1").join(",")}\n` });
+    const ref = refIn((await call(files, { import: "artifacts/wide.csv" })).message);
+    const shown = (await call(files, { show: { ...ref, fieldOffset: PAGE_FROM } })).message ?? "";
+    assert.match(shown, /fields 51-/);
+    assert.match(shown, /field "AY"/);
+    assert.doesNotMatch(shown, /field "A":/);
   });
 
   it("imports the same file again under a free name, leaving the first", async () => {

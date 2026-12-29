@@ -13,7 +13,8 @@ const CSV_FORMAT = "text/csv";
 const TSV_FORMAT = "text/tab-separated-values";
 const DEFAULT_ENCODING = "utf-8";
 const BOM = "\uFEFF";
-const LEADING_EMPTY_LINES = /^(?:\r?\n)+/;
+/** The first character that is not part of an empty line's break: anything but a line feed or a carriage return before one. */
+const NOT_LINE_BREAK = /[^\r\n]|\r(?!\n)/;
 const DATE_TEXT = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/;
 const HOURS = 24;
 const MAX_TYPED_FIELD_CHARS = 64;
@@ -88,13 +89,19 @@ const csvSettings = (delimiter: CsvDelimiter, encoding: string): Record<string, 
   ...(encoding === DEFAULT_ENCODING ? {} : { encoding }),
 });
 
+/** How many empty lines a text starts with, found by a scan whose stack does not grow with their number. */
+function leadingEmptyLines(text: string): number {
+  const end = text.search(NOT_LINE_BREAK);
+  const breaks = end === -1 ? text : text.slice(0, end);
+  return breaks.length - breaks.replaceAll("\n", "").length;
+}
+
 /** The delimiter of a text's first record, as the CSV import detects it. Empty lines before that record are not records
  *  (§7) and would split into one field each way, so they are skipped where they stand: the text is not changed, so the
  *  detection and the split agree on what is at its start. */
 function detectedDelimiter(text: string): CsvDelimiter {
   const afterMark = text.startsWith(BOM) ? text.slice(BOM.length) : text;
-  const emptyLines = LEADING_EMPTY_LINES.exec(afterMark)?.[0].split("\n").length ?? 1;
-  return detectTakenDelimiter(text, { skipRows: emptyLines - 1, header: null });
+  return detectTakenDelimiter(text, { skipRows: leadingEmptyLines(afterMark), header: null });
 }
 
 /** A draft reading of `bytes` as one table: the whole file from A1, or null when it holds no record. `name` is the file

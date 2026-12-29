@@ -76,7 +76,8 @@ export function dataRequest(raw: unknown): DataRequest {
   if (raw["import"] !== undefined) return { kind: "import", file: boundedPath(optionalText(raw["import"], "import") ?? "", "import") };
   if (raw["list"] !== undefined) {
     const cursor = optionalText(raw["cursor"], "cursor");
-    return { kind: "list", dir: optionalText(raw["list"], "list") ?? "", ...(cursor === undefined ? {} : { cursor }) };
+    const dir = boundedPath(optionalText(raw["list"], "list") ?? "", "list");
+    return { kind: "list", dir, ...(cursor === undefined ? {} : { cursor: boundedPath(cursor, "cursor") }) };
   }
   if (!isRecord(raw["show"])) throw new TypeError("data.show must be an object");
   return showRequest(raw["show"]);

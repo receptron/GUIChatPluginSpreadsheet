@@ -30,6 +30,8 @@ const SHA256_HEX = 64;
 const LONG_RECORDS = 200_000;
 const RAGGED_ROWS = 100_000;
 const LONG_FIELD = 40_000;
+/** Enough empty lines to overflow a regular expression's backtracking stack. */
+const MANY_EMPTY_LINES = 9_000_000;
 const MAX_TYPED = 64;
 /** Far above one pass over the fields, far below a pass per column over every record (billions of visits). */
 const RAGGED_MS = 3000;
@@ -120,6 +122,8 @@ describe("csvDataDraft", () => {
     const quoted = tableOf(draftOf('\uFEFF\uFEFF"a;b;c"\nx;y;z\n'));
     assert.deepEqual([quoted["csv"], quoted["range"]], [{ delimiter: ";" }, "A1:C2"]);
     assert.deepEqual(tableOf(draftOf("\uFEFF\n\na;b\n1;2\n"))["csv"], { delimiter: ";" });
+    const many = tableOf(draftOf(`${"\n".repeat(MANY_EMPTY_LINES)}\r\n\na;b\n1;2\n`));
+    assert.deepEqual([many["csv"], many["range"]], [{ delimiter: ";" }, "A1:B2"]);
     const inner = tableOf(draftOf('\n\uFEFF"a;b;c"\nx;y;z\n'));
     assert.deepEqual([inner["csv"], inner["range"]], [{ delimiter: ";" }, "A1:C2"]);
   });
