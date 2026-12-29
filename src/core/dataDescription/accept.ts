@@ -19,6 +19,8 @@ export interface AcceptOptions {
   answer?: ConfirmChange;
   /** The user chose to make this ordinary data: its `inputs` are removed (§5 line 74). */
   detachInputs?: boolean;
+  /** The user chose to drop content this writer does not know that the rebuilt reading would lose (§5 line 85). */
+  dropUnknown?: boolean;
 }
 
 /** Why `answer` cannot be recorded by `accept`, or null: it names what was answered, and the new values are in `rebuilt`. */
@@ -94,6 +96,7 @@ function acceptedOf(verified: VerifiedData, stored: DataDescription, rebuilt: Re
   const context = {
     inputsChanged: verified.result.changedInputs.length > 0,
     detachInputs: options.detachInputs === true,
+    dropUnknown: options.dropUnknown === true,
     answer: options.answer,
   };
   const result = applyAccept(stored, rebuilt, derivedFrom, context, () => crypto.randomUUID());
