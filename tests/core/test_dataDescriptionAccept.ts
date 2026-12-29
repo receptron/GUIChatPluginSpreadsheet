@@ -23,7 +23,7 @@ import { descriptionKey } from "../../src/core/dataDescription/paths.js";
 import { importData } from "../../src/core/dataDescription/importData.js";
 import { readFiles } from "../../src/core/dataDescription/readFiles.js";
 import { readVerified } from "../../src/core/dataDescription/readVerified.js";
-import { VERIFY_MAX_BYTES, type DataDescription, type DataPart, type DataRef, type Input } from "../../src/core/dataDescription/types.js";
+import { DataMovedError, VERIFY_MAX_BYTES, type DataDescription, type DataPart, type DataRef, type Input } from "../../src/core/dataDescription/types.js";
 import type { WriteIf } from "../../src/core/dataDescription/writeIf.js";
 import { PART_ID, SALES_CSV, draft, imported, refusesUnchanged, stored, writableFiles } from "./dataDescriptions.js";
 
@@ -174,7 +174,7 @@ const describeCases = (title: string, cases: TestCase[]): void => {
 
 describeCases("readFiles: the bytes a rebuilt reading is derived from", [
   [
-    "returns the primary and each named member with their snapshots, reading each file once",
+    "checks the description, then returns the primary and each named member with their snapshots, reading each file once",
     async () => {
       const { files, ref } = await imported();
       files.store.set(RATES, "rate\n1\n");
@@ -185,7 +185,7 @@ describeCases("readFiles: the bytes a rebuilt reading is derived from", [
       assert.deepEqual([read.primary.path, read.primary.snapshot], [ref.path, (await stored(files, ref)).describes]);
       assert.deepEqual([...read.members.keys()], ["rates.csv"]);
       assert.equal(new TextDecoder().decode(read.members.get("rates.csv")?.bytes), "rate\n1\n");
-      assert.deepEqual(reads.sort(), [RATES, PRIMARY]);
+      assert.deepEqual(reads.sort(), [RATES, PRIMARY, KEY]);
     },
   ],
 
@@ -1513,6 +1513,96 @@ describeCases("accept: round 8 — arguments as given, new parts, values written
       const token = await storeDescription(files, ref, { ...description, annotations: { "@a/x:note@1": "retain" } });
       await accept(files, ref, token, rebuiltOf(description), await derivedOf(files, ref));
       assert.deepEqual((await stored(files, ref)).annotations, { "@a/x:note@1": "retain" });
+    },
+  ],
+]);
+
+/** `[42]` and `{ answer }` in shapes JSON would write differently from how they compare or copy. */
+const HIDDEN_ANSWER: AcceptOptions = Object.defineProperty({}, "answer", { value: HEADER_ANSWER.answer });
+const hiddenIndex = (): unknown[] => Object.assign(Object.defineProperty([42], "0", { enumerable: false }), { extra: true });
+
+describeCases("accept: round 9 — identity, JSON as written, and files as shown", [
+  [
+    "refuses to read files for a reference whose id is not the stored dataset's",
+    async () => {
+      const { files, ref } = await imported();
+      await assert.rejects(readFiles(files, { ...ref, id: "1e2d3c4b-5a69-4788-9a0b-c1d2e3f4a5b6" }, []), DataMovedError);
+    },
+  ],
+  [
+    "refuses an answer hidden in a non-enumerable property, and an array whose index is hidden",
+    async () => {
+      const { files, token, ref, description } = await changedSales();
+      const derivedFrom = await derivedOf(files, ref);
+      await refusesUnchanged(files, () => accept(files, ref, token, correctedHeader(description), derivedFrom, HIDDEN_ANSWER), /plain JSON/);
+      const part = firstPart(description);
+      const hidden = rebuiltOf({ ...description, parts: [{ ...part, extensions: { ...part.extensions, "@a/x:k@1": hiddenIndex() } }] });
+      await refusesUnchanged(files, () => accept(files, ref, token, hidden, derivedFrom), /plain JSON/);
+    },
+  ],
+  [
+    "refuses when the primary changed to bytes of the same length",
+    async () => {
+      const { files, token, ref, description } = await changedSales();
+      const derivedFrom = await derivedOf(files, ref);
+      files.store.set(PRIMARY, NEW_CSV.replace("200", "900"));
+      await refusesUnchanged(files, () => accept(files, ref, token, rebuiltOf(description), derivedFrom), FilesChangedError);
+    },
+  ],
+  [
+    "refuses when a dropped member present when shown is deleted since",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const { token, rates } = await withRates(files, ref, description);
+      const shown = await derivedOf(files, ref, [], [{ name: "rates.csv", describes: rates.describes }]);
+      files.store.delete(RATES);
+      await refusesUnchanged(files, () => accept(files, ref, token, rebuiltOf(description), shown), FilesChangedError);
+    },
+  ],
+  [
+    "matches a kept part by id whatever the case of its letters",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const token = await storeDescription(
+        files,
+        ref,
+        withFirstPart(description, (part) => ({ ...part, annotations: { "@a/x:note@1": "kept" } })),
+      );
+      await accept(files, ref, token, rebuiltOf(withFirstPart(description, (part) => ({ ...part, id: part.id.toUpperCase() }))), await derivedOf(files, ref));
+      assert.equal(firstPart(await stored(files, ref)).annotations?.["@a/x:note@1"], "kept");
+    },
+  ],
+  [
+    "refuses when only the second rebuilt part requires an extension this writer does not know",
+    async () => {
+      await refusesRebuiltAs((description) => rebuiltOf(withSecondPart(description, (part) => ({ ...part, requires: ["@a/x:p@1"] }))), /requires @a\/x:p@1/);
+    },
+  ],
+  [
+    "detaches a report whose kept member and input both changed",
+    async () => {
+      const { files, report } = await salesAndReport();
+      const token = await reportWithNotes(files, report);
+      files.store.set(PRIMARY, NEW_CSV);
+      files.store.set("data/notes.csv", "n\n2\n");
+      const rebuilt = { ...rebuiltOf(await stored(files, report.ref)), members: [{ name: "notes.csv", role: "notes" }] };
+      await accept(files, report.ref, token, rebuilt, await derivedOf(files, report.ref, ["notes.csv"]), { detachInputs: true });
+      const after = await readVerified(files, report.ref);
+      assert.deepEqual([after.result.state, after.description?.inputs], ["fresh", undefined]);
+    },
+  ],
+  [
+    "writes an extension the rebuilt reading adds, on the dataset and on a part",
+    async () => {
+      const { files, token, ref, description } = await changedSales();
+      const part = firstPart(description);
+      const rebuilt = {
+        ...rebuiltOf({ ...description, parts: [{ ...part, extensions: { ...part.extensions, "@a/x:k@1": { n: 1 } } }] }),
+        extensions: { "@a/x:k@1": { n: 2 } },
+      };
+      await accept(files, ref, token, rebuilt, await derivedOf(files, ref));
+      const after = await stored(files, ref);
+      assert.deepEqual([firstPart(after).extensions["@a/x:k@1"], after.extensions?.["@a/x:k@1"]], [{ n: 1 }, { n: 2 }]);
     },
   ],
 ]);

@@ -23,20 +23,33 @@ export function checkList(value: unknown, at: string, checkItem: (item: unknown,
 export const checkTexts = (value: unknown, at: string): Problem =>
   checkList(value, at, (item, itemAt) => (isText(item) ? null : `${itemAt} must be a non-empty string`));
 
-/** Whether every index of `list` is its own property and it has no other: `every` skips holes, and JSON writes them as null
- *  and drops named properties. */
-const isDenseList = (list: unknown[]): boolean =>
-  Object.keys(list).length === list.length && Array.from(list.keys()).every((index) => Object.hasOwn(list, index));
+/** The own keys a JSON object of this kind has: an array its indices and `length`, an object any string. */
+const expectedKey = (value: object, key: string | symbol): boolean =>
+  Array.isArray(value) ? key === "length" || (typeof key === "string" && String(Number(key)) === key && Number(key) < value.length) : typeof key === "string";
 
-/** Whether every own property holds a value rather than a getter, which could answer differently each time it is read. */
-const holdsDataOnly = (value: object): boolean => Object.values(Object.getOwnPropertyDescriptors(value)).every((descriptor) => "value" in descriptor);
+/** Whether every own property of `value` is one JSON writes: a string-keyed, enumerable value (not a getter, not hidden),
+ *  and for an array exactly one per index, so a hole cannot be made up for by another key. */
+function holdsJsonProperties(value: object): boolean {
+  const keys = Reflect.ownKeys(value);
+  const count = Array.isArray(value) ? value.length + 1 : keys.length;
+  return (
+    keys.length === count &&
+    keys.every((key) => {
+      const descriptor = Reflect.getOwnPropertyDescriptor(value, key);
+      return expectedKey(value, key) && descriptor !== undefined && "value" in descriptor && (key === "length" || descriptor.enumerable === true);
+    })
+  );
+}
 
-/** Whether `value` is what JSON can hold, so it is written as it compares: plain objects and arrays, strings, finite numbers,
- *  booleans and null. A Date, a Map or an `undefined` would compare as one thing and be written as another. */
+const JSON_PROTOTYPES: readonly unknown[] = [Object.prototype, Array.prototype, null];
+
+/** Whether `value` is what JSON can hold, so it is checked, copied and written as one thing: plain objects and arrays,
+ *  strings, finite numbers, booleans and null, with nothing JSON would drop or change. */
 export function isJsonValue(value: unknown): boolean {
   if (value === null || typeof value === "string" || typeof value === "boolean") return true;
-  if (typeof value === "number") return Number.isFinite(value);
-  if (Array.isArray(value)) return isDenseList(value) && holdsDataOnly(value) && value.every(isJsonValue);
-  const plain = typeof value === "object" && [Object.prototype, null].includes(Object.getPrototypeOf(value));
-  return plain && holdsDataOnly(value) && Object.values(value).every(isJsonValue);
+  // JSON writes -0 as 0.
+  if (typeof value === "number") return Number.isFinite(value) && !Object.is(value, -0);
+  if (typeof value !== "object" || !JSON_PROTOTYPES.includes(Object.getPrototypeOf(value))) return false;
+  if (Array.isArray(value) !== (Object.getPrototypeOf(value) === Array.prototype)) return false;
+  return holdsJsonProperties(value) && Object.values(value).every(isJsonValue);
 }
