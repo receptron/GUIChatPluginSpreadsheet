@@ -74,17 +74,25 @@ function canonicalText(value: unknown, budget: TextBudget = { left: MAX_INDEX_TE
   return Array.isArray(value) || isRecord(value) ? compoundText(value, budget, depth) : charged(primitiveText(value), budget);
 }
 
-/** Index text for an entry, or undefined when its key or value is too long to index. */
-function entryKey(key: string, value: unknown): string | undefined {
-  const text = key.length > MAX_INDEX_TEXT ? undefined : canonicalText(value);
-  return text === undefined ? undefined : `${JSON.stringify(key)}=${text}`;
+/** Index text for an entry, or undefined when its key and value together are too long to index. */
+function entryKey(key: string, value: unknown, budget: TextBudget = { left: MAX_INDEX_TEXT }): string | undefined {
+  const keyText = charged(`${JSON.stringify(key)}=`, budget);
+  const text = keyText === undefined ? undefined : canonicalText(value, budget);
+  return text === undefined ? undefined : `${keyText ?? ""}${text}`;
 }
 
-/** Text equal only for needs with the same keys and equal values; a need holding an entry too long to index has none, so it
- *  never shares a list with another. */
+/** Text equal only for needs with the same keys and equal values, all of them within one `MAX_INDEX_TEXT`; a need past it
+ *  has none, so it never shares a list with another. */
 function signatureOf(entries: Entries): string | undefined {
-  const texts = entries.map(([key, value]) => entryKey(key, value));
-  return texts.every((text) => text !== undefined) ? texts.sort().join("&") : undefined;
+  const budget: TextBudget = { left: MAX_INDEX_TEXT };
+  if (entries.length > budget.left) return undefined;
+  const texts: string[] = [];
+  const complete = entries.every(([key, value]) => {
+    const text = entryKey(key, value, budget);
+    if (text !== undefined) texts.push(text);
+    return text !== undefined;
+  });
+  return complete ? texts.sort().join("&") : undefined;
 }
 
 /** The candidates holding each key and value, so a need is compared only with the candidates one of its entries selects. */

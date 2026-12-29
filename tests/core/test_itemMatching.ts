@@ -14,6 +14,7 @@ const KEYS = ["a", "b", "c"];
 const TOO_LONG_TO_INDEX = 1100;
 // Each key of a wide object takes several characters of index text, so a fraction of the limit in keys is past it.
 const WIDE_DIVISOR = 4;
+const SPLIT_ENTRIES = 4;
 const longText = (tail: string): string => `${"y".repeat(TOO_LONG_TO_INDEX)}${tail}`;
 const wideObject = (tail: number): Record<string, number> =>
   Object.fromEntries(Array.from({ length: TOO_LONG_TO_INDEX / WIDE_DIVISOR }, (_, at) => [`w${at}`, at === 0 ? tail : 0]));
@@ -140,5 +141,17 @@ describe("matchesEach", () => {
     const candidates = Array.from({ length: STRING_ITEMS }, (_, at) => ({ s: `${text}`, [`k${at}`]: 1 }));
     assert.equal(matchesEach(needs, candidates, holdsAll), true);
     assert.throws(() => matchesEach(needs, candidates, holdsAll, STRING_ITEMS * (LONG_STRING / STRING_CHARS_PER_STEP)), TooManyToMatchError);
+  });
+
+  it("matches needs whose entries each fit the index but together do not, in either order", () => {
+    const part = "z".repeat(TOO_LONG_TO_INDEX / SPLIT_ENTRIES);
+    const entriesOf = (tail: string): Entries =>
+      Array.from({ length: SPLIT_ENTRIES }, (_, at) => [`p${at}`, at === SPLIT_ENTRIES - 1 ? `${part}${tail}` : part]);
+    const needs = [entriesOf("a"), entriesOf("b"), entriesOf("a")];
+    const holder = (tail: string): Record<string, unknown> => Object.fromEntries(entriesOf(tail));
+    [needs, [...needs].reverse()].forEach((ordered) => {
+      assert.equal(matchesEach(ordered, [holder("a"), holder("b"), holder("a")], holdsAll), true);
+      assert.equal(matchesEach(ordered, [holder("a"), holder("b"), holder("b")], holdsAll), false);
+    });
   });
 });
