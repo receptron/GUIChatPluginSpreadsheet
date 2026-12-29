@@ -1,14 +1,15 @@
 // `importData` (Revision 25, §3): a new dataset from real bytes and an initial description, never colliding with
 // an existing file and never adopting a description left behind by a deleted one.
 
+import { isWriteConflictError, type DataRef, type FileOps } from "gui-chat-protocol";
 import { sha256Hex } from "../contentVersion.js";
 import { cellsVerdict, type CheckCells } from "./cellsCheck.js";
 import { candidateNames } from "./importNames.js";
-import { IncompleteImportError, WriteConflictError } from "./errors.js";
+import { IncompleteImportError } from "./errors.js";
 import { descriptionProblem, isDataDescription } from "./guards.js";
 import { artifactKey, descriptionKey, isCanonicalRelPath } from "./paths.js";
-import { DESCRIPTION_SCHEMA, type DataDescription, type DataRef } from "./types.js";
-import { requireWriteIf, serializeDescription, type DescriptionFiles, type WriteIf } from "./writeIf.js";
+import { DESCRIPTION_SCHEMA, type DataDescription } from "./types.js";
+import { requireWriteIf, serializeDescription, type WriteIf } from "./writeIf.js";
 
 /** What the caller decides; `importData` adds what only the bytes and a new identity give. */
 export type ImportDraft = Omit<DataDescription, "schema" | "id" | "describes" | "interpretation">;
@@ -32,7 +33,7 @@ async function createPrimary(writeIf: WriteIf, path: string, bytes: Uint8Array):
     await writeIf(artifactKey(path), new Uint8Array(bytes), "absent");
     return true;
   } catch (error) {
-    if (error instanceof WriteConflictError) return false;
+    if (isWriteConflictError(error)) return false;
     throw error;
   }
 }
@@ -51,14 +52,14 @@ async function createDescription(writeIf: WriteIf, path: string, description: Se
   }
 }
 
-async function bothFree(files: DescriptionFiles, path: string): Promise<boolean> {
+async function bothFree(files: FileOps, path: string): Promise<boolean> {
   const [primary, description] = await Promise.all([files.exists(artifactKey(path)), files.exists(descriptionKey(path))]);
   return !primary && !description;
 }
 
 /** The first free name, tried in order from `index`: a name is free only when its primary and its description both are. */
 async function importAs(
-  files: DescriptionFiles,
+  files: FileOps,
   writeIf: WriteIf,
   paths: string[],
   index: number,
@@ -82,7 +83,7 @@ async function requireCellsNotAbsent(description: DataDescription, bytes: Uint8A
 /** `dir` is a workspace folder (`artifacts/data`); `name` one path segment. The ref exists only once both files do.
  *  `checkCells`, from the plugin that knows the reading, refuses one naming cells the bytes lack. */
 export async function importData(
-  files: DescriptionFiles,
+  files: FileOps,
   dir: string,
   name: string,
   givenBytes: Uint8Array,

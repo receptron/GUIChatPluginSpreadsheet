@@ -1,14 +1,14 @@
 // `updateDescription` (Revision 25, §5): edits what does not change how values are read, on the description the
 // change was decided on and no other.
 
+import type { DataRef, FileOps } from "gui-chat-protocol";
 import { applyEdit, type DescriptionEdit } from "./descriptionEdit.js";
 import { DescriptionConflictError, InvalidDescriptionError } from "./errors.js";
 import { readDescription } from "./readVerified.js";
-import type { DataRef } from "./types.js";
-import { replaceDescription, requireWriteIf, type DescriptionFiles } from "./writeIf.js";
+import { replaceDescription, requireWriteIf } from "./writeIf.js";
 
 /** Returns the new token. Throws `DescriptionConflictError` when the stored description is not the one `token` names. */
-export async function updateDescription(files: DescriptionFiles, ref: DataRef, token: string, given: DescriptionEdit): Promise<{ token: string }> {
+export async function updateDescription(files: FileOps, ref: DataRef, token: string, given: DescriptionEdit): Promise<{ token: string }> {
   // A private copy before any await: the decision saved is the one submitted, whatever the caller does afterwards.
   const edit = structuredClone(given);
   const writeIf = requireWriteIf(files);

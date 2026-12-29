@@ -1,13 +1,13 @@
 // `readFiles` (Revision 25, §5): the bytes a rebuilt reading is derived from, each file read once, with the
 // snapshots `accept` then checks the files against.
 
-import type { FileOps } from "gui-chat-protocol";
+import type { FileOps, DataRef } from "gui-chat-protocol";
 import { FilesUnavailableError, InvalidDescriptionError } from "./errors.js";
 import { isDataRef } from "./guards.js";
 import { readDescription } from "./readVerified.js";
 import { observer, type Observe } from "./observe.js";
 import { artifactKey, isCanonicalRelPath, isReservedName, memberKey, workspacePath } from "./paths.js";
-import type { DataRef, Snapshot } from "./types.js";
+import type { Snapshot } from "./types.js";
 
 export interface FileRead {
   /** Workspace path, e.g. `artifacts/data/sales.csv`. */

@@ -2,6 +2,7 @@
 // description the question was asked with. Trial invariants 1 (no lost decisions), 2 (never wrongly fresh),
 // 3 (confirmed means confirmed about these cells; corrections keep provenance) and 4 (unknown meaning blocks).
 
+import type { DataRef, FileOps } from "gui-chat-protocol";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { confirm } from "../../src/core/dataDescription/confirm.js";
@@ -11,8 +12,7 @@ import { isRandomUuid } from "../../src/core/dataDescription/guards.js";
 import { readsUncheckedCells } from "../../src/core/dataDescription/table1.js";
 import { importData } from "../../src/core/dataDescription/importData.js";
 import { readVerified } from "../../src/core/dataDescription/readVerified.js";
-import { VERIFY_MAX_BYTES, type DataDescription, type DataRef } from "../../src/core/dataDescription/types.js";
-import type { DescriptionFiles } from "../../src/core/dataDescription/writeIf.js";
+import { VERIFY_MAX_BYTES, type DataDescription } from "../../src/core/dataDescription/types.js";
 import { PART_ID, SALES_CSV, draft, imported, refusesUnchanged, stored, writableFiles } from "./dataDescriptions.js";
 
 const KEY = "data/sales.csv.gcmeta.json";
@@ -197,7 +197,7 @@ describe("confirm: answers about the reading, on fresh data and the description 
     const members = [{ name: "big.bin", role: "attachment", describes: description.describes }];
     files.store.set("data/big.bin", SALES_CSV);
     files.store.set(KEY, JSON.stringify({ ...description, members }));
-    const host: DescriptionFiles = { ...files, stat: async (rel) => (rel === "data/big.bin" ? { mtimeMs: 0, size: VERIFY_MAX_BYTES + 1 } : files.stat(rel)) };
+    const host: FileOps = { ...files, stat: async (rel) => (rel === "data/big.bin" ? { mtimeMs: 0, size: VERIFY_MAX_BYTES + 1 } : files.stat(rel)) };
     const { token, result } = await readVerified(host, ref);
     assert.deepEqual([result.state, result.unverifiedLocal], ["unverified", ["artifacts/data/big.bin"]]);
     const before = new Map(files.store);
@@ -294,7 +294,7 @@ describe("confirm: refusals write nothing", () => {
 
   it("a description changed between the read and the write is a conflict", async () => {
     const { files, token, ref } = await imported();
-    const racing: DescriptionFiles = {
+    const racing: FileOps = {
       ...files,
       writeIf: async (rel, content, expect) => {
         files.store.set(KEY, `${files.store.get(KEY) ?? ""} `);

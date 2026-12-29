@@ -1,6 +1,7 @@
 // Keeping confirmations through `accept` (Revision 25, §5 line 71, invariant 3): only properties the caller established
 // are re-derived unchanged from the same cells stay confirmed, and a claim the two readings disprove is refused.
 
+import type { DataRef } from "gui-chat-protocol";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { accept } from "../../src/core/dataDescription/accept.js";
@@ -11,7 +12,7 @@ import { keptProblem } from "../../src/core/dataDescription/keepConfirmed.js";
 import { readFiles } from "../../src/core/dataDescription/readFiles.js";
 import { readVerified } from "../../src/core/dataDescription/readVerified.js";
 import { descriptionKey } from "../../src/core/dataDescription/paths.js";
-import type { DataDescription, DataPart, DataRef } from "../../src/core/dataDescription/types.js";
+import type { DataDescription, DataPart } from "../../src/core/dataDescription/types.js";
 import { DataChangedError, FilesChangedError } from "../../src/core/dataDescription/errors.js";
 import { PART_ID, SALES_CSV, SALES_ID, imported, refusesUnchanged, stored } from "./dataDescriptions.js";
 import { forTrials, pick, type Random } from "./seededRandom.js";

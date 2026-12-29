@@ -2,11 +2,11 @@
 // Titles and formats are cut and a page has a total budget, so no folder gives the model unbounded text. Each entry is
 // `unchecked`: `readVerified` checks a dataset when it is used.
 
-import { ARTIFACTS_ROOT, type FileOps } from "gui-chat-protocol";
+import { ARTIFACTS_ROOT, type FileOps, type DataRef } from "gui-chat-protocol";
 import { cut } from "./describeForModel.js";
 import { artifactKey, isCanonicalRelPath, isDataRefPath } from "./paths.js";
 import { findDescription } from "./readVerified.js";
-import { DESCRIPTION_SUFFIX, type DataRef } from "./types.js";
+import { DESCRIPTION_SUFFIX } from "./types.js";
 
 export interface ListOptions {
   /** The `next` of the page before; absent for the first page. */

@@ -1,13 +1,13 @@
 // Datasets for the data-description tests: a CSV and its description in an in-memory host.
 
+import { WriteConflictError, type DataRef, type FileOps } from "gui-chat-protocol";
 import assert from "node:assert/strict";
 import { sha256Hex } from "../../src/core/contentVersion.js";
 import { importData, type ImportDraft } from "../../src/core/dataDescription/importData.js";
 import { readVerified } from "../../src/core/dataDescription/readVerified.js";
-import { DESCRIPTION_SCHEMA, type DataDescription, type DataRef, type Snapshot } from "../../src/core/dataDescription/types.js";
+import { DESCRIPTION_SCHEMA, type DataDescription, type Snapshot } from "../../src/core/dataDescription/types.js";
 import { memoryFiles } from "./memoryFiles.js";
-import { WriteConflictError } from "../../src/core/dataDescription/errors.js";
-import type { DescriptionFiles, WriteIf } from "../../src/core/dataDescription/writeIf.js";
+import type { WriteIf } from "../../src/core/dataDescription/writeIf.js";
 
 export const SALES_ID = "0b6f2b8e-7c1a-4d55-9f0e-2a3b4c5d6e7f";
 const REPORT_ID = "1c7a3c9f-8d2b-4e66-a01f-3b4c5d6e7f80";
@@ -65,7 +65,7 @@ export async function addReport(files: ReturnType<typeof memoryFiles>, reportTex
 }
 
 /** `memoryFiles` with a `writeIf` that compares and sets with no await in between, as a host's lock would. */
-export function writableFiles(initial: Record<string, string> = {}): DescriptionFiles & { store: Map<string, string>; writeIf: WriteIf } {
+export function writableFiles(initial: Record<string, string> = {}): FileOps & { store: Map<string, string>; writeIf: WriteIf } {
   const files = memoryFiles(initial);
   const writeIf: WriteIf = async (rel, content, expect) => {
     const before = files.store.get(rel);
@@ -99,7 +99,7 @@ export async function imported(extra: Partial<ImportDraft> = {}): Promise<{ file
 }
 
 /** The description `readVerified` finds at `ref`; fails when there is none it can use. */
-export async function stored(files: DescriptionFiles, ref: DataRef): Promise<DataDescription> {
+export async function stored(files: FileOps, ref: DataRef): Promise<DataDescription> {
   const { description } = await readVerified(files, ref);
   assert.ok(description !== null);
   return description;

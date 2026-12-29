@@ -47,7 +47,7 @@ Excel and Google Sheets are made for a person at the grid. This plugin is made f
 yarn add @gui-chat-plugin/spreadsheet gui-chat-protocol
 ```
 
-> `gui-chat-protocol` is a peer dependency — install it alongside the plugin; the host application provides the runtime and this plugin only declares the compatible range.
+> `gui-chat-protocol` is a peer dependency (`^2.4.0`) — install it alongside the plugin; the host application provides the runtime and this plugin only declares the compatible range.
 
 > The package runs on an ES2023 runtime: Node 22 or later, Chrome 110, Safari 16, Firefox 115 or later. It uses ES2023's array methods (`toSorted`, `toReversed`) as they are, with no polyfill.
 
@@ -104,7 +104,7 @@ With `files.artifacts`, an agent changes a saved workbook in place with edit ops
 
 The tool's `data` argument keeps a CSV or TSV file the user gave as a dataset: `{"import": "artifacts/uploads/sales.csv"}` copies it into `artifacts/data` beside a description (`sales.csv.gcmeta.json`, receptron/gui-chat-protocol#57) of how it reads, inferred and not yet confirmed. `{"show": {"id": "…", "path": "artifacts/data/sales.csv"}}`, with the id and path an import or a list gave, gives a dataset's description and whether its files still match it, and `{"list": "artifacts/data"}` lists the descriptions in a folder. A `data` call makes no workbook.
 
-Writing a description needs the host's `files.artifacts` to have a `writeIf(rel, content, expect)`: a conditional write the host makes atomic, which writes only when the stored file's SHA-256 is the one expected (or the file is absent, for `"absent"`) and otherwise rejects. Without it, `import` fails and `show` and `list` still work. Paths are bounded so replies stay bounded: a listed folder of at most 1024 characters, and file names of at most 255, as common file systems keep them. Like every reader of `files.artifacts`, it assumes the bytes `readBytes` returns stay as they are once returned, not a view into a buffer the host reuses for later reads.
+Writing a description needs the host's `files.artifacts` to have gui-chat-protocol's `FileOps.writeIf(rel, content, expect)`: a conditional write the host makes atomic, which writes only when the stored file's SHA-256 is the one expected (or the file is absent, for `"absent"`) and otherwise rejects with an error named `WriteConflictError` (the protocol's class, or the host's own with that name). Any other rejection stops an import instead of trying the next free name. Without `writeIf`, `import` fails and `show` and `list` still work. Paths are bounded so replies stay bounded: a listed folder of at most 1024 characters, and file names of at most 255, as common file systems keep them. Like every reader of `files.artifacts`, it assumes the bytes `readBytes` returns stay as they are once returned, not a view into a buffer the host reuses for later reads.
 
 ## Upgrading from 2.x
 

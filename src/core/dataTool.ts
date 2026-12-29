@@ -1,7 +1,7 @@
 // The tool's `data` argument (Revision 25): import a CSV with a first reading of it, show a dataset's description, or
 // list the descriptions in a folder. Answered before any workbook is made, as `help` is; it makes none.
 
-import type { FileOps } from "gui-chat-protocol";
+import type { FileOps, DataRef } from "gui-chat-protocol";
 import { fileBytes } from "./csvImport";
 import { csvDataDraft } from "./csvDataDraft";
 import { cutText } from "./cutText";
@@ -13,7 +13,6 @@ import { importData } from "./dataDescription/importData";
 import { requireWriteIf } from "./dataDescription/writeIf";
 import { listDescriptions } from "./dataDescription/listDescriptions";
 import { findDescription, readVerified } from "./dataDescription/readVerified";
-import type { DataRef } from "./dataDescription/types";
 import { errorMessage, isRecord } from "agentcalc/internal/guards";
 import { checkTable1Cells } from "./table1Cells";
 
