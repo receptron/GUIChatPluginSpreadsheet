@@ -14,7 +14,7 @@ import { xlsWorkbookStream } from "./xlsImport";
 import { zipParts } from "./zipParts";
 import { zipUnpackedBytes } from "./zipSize";
 import { xlsxImportNote } from "./xlsxImportNote";
-import type { StoredXlsxWorkbook } from "./xlsxWorkbook";
+import { worksheetNames, type StoredXlsxWorkbook } from "./xlsxWorkbook";
 import { withImportedDataTables } from "./xlsxDataTableImport";
 import { importedWithTables } from "./xlsxTableImport";
 import { withImportedProtection } from "./xlsxProtectionImport";
@@ -147,6 +147,13 @@ async function parsedPackage(file: string, bytes: Uint8Array): Promise<ParsedPac
   } catch (error) {
     throw new Error(`${cutText(file)} could not be read as an ${formatOf(file)} workbook: ${errorMessage(error, "unknown error")}`, { cause: error });
   }
+}
+
+/** The worksheets opening `bytes` as `file` would give, by name, within the same limits and checks; or throws the
+ *  sentence opening would. */
+export async function openedSheetNames(file: string, bytes: Uint8Array): Promise<string[]> {
+  if (bytes.length > MAX_XLSX_BYTES) throw tooLarge(file, bytes.length);
+  return worksheetNames((await parsedPackage(file, bytes)).workbook);
 }
 
 /** The workbook a call's `xlsx` names, opened as sheets, with the reply's sentences; no sheets and no note without one. */
