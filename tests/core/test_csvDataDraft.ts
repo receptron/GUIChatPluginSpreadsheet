@@ -184,6 +184,8 @@ describe("csvDataDraft", () => {
     assert.ok(performance.now() - started < RAGGED_MS);
     assert.deepEqual(fields, [{ column: "A", role: "label", type: "text" }]);
     assert.deepEqual(tableOf(draftOf(`n\n1.${"0".repeat(MAX_TYPED - 2)}\n`))["fields"], [{ column: "A", header: "n", role: "value", type: "number" }]);
+    const padded = tableOf(draftOf(`${" ".repeat(MAX_TYPED)}1\n2\n`));
+    assert.deepEqual([padded["headerRows"], padded["fields"]], [0, [{ column: "A", role: "value", type: "number" }]]);
   });
 
   it("gives null for a file with no record", () => {

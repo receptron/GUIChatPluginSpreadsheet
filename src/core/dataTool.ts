@@ -23,6 +23,8 @@ export const DATA_VIEW_MAX_CHARS = 4000;
 const DATA_INSTRUCTIONS =
   "No spreadsheet was made. Tell the user what the description says and ask them to confirm what is inferred (the header row, each column's role, type and unit) before relying on it. Their answers cannot be recorded in the description yet: keep them in mind for this work, and say which parts are still inferred.";
 
+// The bounds assume file names of at most 255 characters, as common file systems keep them; then every ref and cursor a
+// listing of an accepted folder gives is within the path bound, and can be used again.
 /** Longer folders are refused, so a reply naming one, or a path in it, stays bounded. */
 const MAX_FOLDER_CHARS = 1024;
 /** A file name's usual limit on disk. */
@@ -57,9 +59,9 @@ const optionalText = (value: unknown, at: string): string | undefined => {
 };
 
 function showRequest(show: Record<string, unknown>): DataRequest {
+  if (typeof show["path"] === "string") boundedPath(show["path"], "show.path");
   const ref = { id: show["id"], path: show["path"] };
   if (!isDataRef(ref)) throw new TypeError('data.show needs the dataset\'s "id" and "path", as an import or a list gave them');
-  boundedPath(ref.path, "show.path");
   const offset = show["fieldOffset"];
   if (offset !== undefined && !(typeof offset === "number" && Number.isSafeInteger(offset) && offset >= 0))
     throw new TypeError("data.show.fieldOffset must be a whole number from 0");
@@ -117,7 +119,8 @@ function importName(file: string): string {
 
 async function imported(artifacts: FileOps, file: string): Promise<DataAnswer> {
   requireWriteIf(artifacts);
-  const bytes = await fileBytes(file, artifacts, "data.import");
+  // A copy: a host may hand out a view into a buffer its next read reuses, and more reads come before the import.
+  const bytes = (await fileBytes(file, artifacts, "data.import")).slice();
   const name = importName(file);
   await requireNotDataset(artifacts, file);
   const draft = csvDataDraft(bytes, name, crypto.randomUUID());

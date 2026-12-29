@@ -45,7 +45,7 @@ function isDateText(text: string): boolean {
 /** What one field's text reads as. A long field is text: no number, date or logical value is written so long, and the
  *  number reading takes time growing with the square of a field's length. */
 function fieldType(field: string): FieldType {
-  if (field.length > MAX_TYPED_FIELD_CHARS) return "text";
+  if (field.trim().length > MAX_TYPED_FIELD_CHARS) return "text";
   const value = csvFieldValue(field);
   if (typeof value === "number") return "number";
   if (typeof value === "boolean") return "boolean";

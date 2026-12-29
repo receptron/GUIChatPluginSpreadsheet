@@ -13,6 +13,10 @@ const LONG_NAME = 250;
 const MAX_NAME = 255;
 const LONG_PATH = 1500;
 const MESSAGE_BOUND = 200;
+const SHARED_BUFFER = 4096;
+const MANY_SEGMENTS = 1_000_000;
+/** Far below checking a million segments under every host normalisation (seconds). */
+const SEGMENT_CHECK_MS = 500;
 /** A folder as long as a listing accepts, with "artifacts/data/" before it. */
 const LONG_FOLDER = 1024 - "artifacts/data/".length;
 const MAX_PAGES = 20;
@@ -140,6 +144,30 @@ describe("the data argument", () => {
     assert.deepEqual(pages.map((entry) => entry.path).sort(), [...imported].sort());
     const shown = await call(files, { show: pages[pages.length - 1] });
     assert.match(shown.message ?? "", /fresh/);
+  });
+
+  it("imports the bytes it read, though the host reuses its read buffer", async () => {
+    const files = writableFiles({ "u.csv": SALES, "u.csv.gcmeta.json": '{"owner":"me"}' });
+    const shared = new Uint8Array(SHARED_BUFFER);
+    const reusing = {
+      ...files,
+      readBytes: async (rel: string): Promise<Uint8Array> => {
+        const bytes = await files.readBytes(rel);
+        shared.set(bytes);
+        return shared.subarray(0, bytes.length);
+      },
+    };
+    const ref = refIn((await call(reusing, { import: "artifacts/u.csv" })).message);
+    assert.equal(files.store.get(ref.path.slice("artifacts/".length)), SALES);
+  });
+
+  it("refuses an overlong show path by its length, before checking its segments", () => {
+    const started = performance.now();
+    assert.throws(
+      () => dataRequest({ show: { id: "4f1d2c3b-5a69-4788-9a0b-1c2d3e4f5a6b", path: `artifacts/${"a/".repeat(MANY_SEGMENTS)}x.csv` } }),
+      /longer than 1344/,
+    );
+    assert.ok(performance.now() - started < SEGMENT_CHECK_MS);
   });
 
   it("refuses a part that is not a part id before reading anything", async () => {

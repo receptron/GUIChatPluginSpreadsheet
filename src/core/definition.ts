@@ -300,7 +300,7 @@ export const TOOL_DEFINITION: ToolDefinition = {
       data: {
         type: "object",
         description:
-          'Optional, alone (no sheets, xlsx, path or edits). Exactly one of: "import", a .csv or .tsv file under artifacts/ to keep as a dataset in artifacts/data with a description of what it holds (a first reading, none of it confirmed); "show", {"id", "path", "part"?, "fieldOffset"?} of a dataset, for its description and whether its files still match it; "list", a folder such as "artifacts/data", with "cursor" for the next page. See the "data" topic.',
+          'Optional, alone (no sheets, xlsx, path or edits). Exactly one of: "import", a .csv, .tsv or .txt file under artifacts/ to keep as a dataset in artifacts/data with a description of what it holds (a first reading, none of it confirmed); "show", {"id", "path", "part"?, "fieldOffset"?} of a dataset, for its description and whether its files still match it; "list", a folder such as "artifacts/data", with "cursor" for the next page. See the "data" topic.',
         properties: {
           import: { type: "string" },
           show: {

@@ -104,7 +104,7 @@ With `files.artifacts`, an agent changes a saved workbook in place with edit ops
 
 The tool's `data` argument keeps a CSV or TSV file the user gave as a dataset: `{"import": "artifacts/uploads/sales.csv"}` copies it into `artifacts/data` beside a description (`sales.csv.gcmeta.json`, receptron/gui-chat-protocol#57) of how it reads, inferred and not yet confirmed. `{"show": {"id", "path"}}` gives a dataset's description and whether its files still match it, and `{"list": "artifacts/data"}` lists the descriptions in a folder. A `data` call makes no workbook.
 
-Writing a description needs the host's `files.artifacts` to have a `writeIf(rel, content, expect)`: a conditional write the host makes atomic, which writes only when the stored file's SHA-256 is the one expected (or the file is absent, for `"absent"`) and otherwise rejects. Without it, `import` fails and `show` and `list` still work.
+Writing a description needs the host's `files.artifacts` to have a `writeIf(rel, content, expect)`: a conditional write the host makes atomic, which writes only when the stored file's SHA-256 is the one expected (or the file is absent, for `"absent"`) and otherwise rejects. Without it, `import` fails and `show` and `list` still work. Paths are bounded so replies stay bounded: a listed folder of at most 1024 characters, and file names of at most 255, as common file systems keep them.
 
 ## Upgrading from 2.x
 
