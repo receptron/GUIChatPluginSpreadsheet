@@ -19,8 +19,9 @@ const MEDIA_TYPE = new RegExp(`^${TOKEN}/${TOKEN}(?:[ \\t]*;[^\\x00-\\x08\\x0a-\
 
 export const isRandomUuid = (value: unknown): value is string => typeof value === "string" && RANDOM_UUID.test(value);
 
-/** UUIDs compare without regard to the case of their hex digits. */
-export const sameUuid = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
+/** A UUID as compared: without regard to the case of its hex digits. */
+export const uuidKey = (id: string): string => id.toLowerCase();
+export const sameUuid = (a: string, b: string): boolean => uuidKey(a) === uuidKey(b);
 
 export const isExtensionId = (value: unknown): value is string =>
   typeof value === "string" && (PROTOCOL_EXTENSION_ID.test(value) || PACKAGE_EXTENSION_ID.test(value));

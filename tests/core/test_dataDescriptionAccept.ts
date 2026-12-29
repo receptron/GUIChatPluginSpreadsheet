@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { accept, type AcceptOptions } from "../../src/core/dataDescription/accept.js";
 import { keepsUnknownTable, sameValue, type DerivedFrom, type Rebuilt } from "../../src/core/dataDescription/acceptEdit.js";
+import { isRecord, MAX_JSON_DEPTH } from "../../src/core/dataDescription/checks.js";
 import { confirm } from "../../src/core/dataDescription/confirm.js";
 import type { ConfirmChange, PartSetting } from "../../src/core/dataDescription/confirmEdit.js";
 import {
@@ -23,7 +24,6 @@ import { descriptionKey } from "../../src/core/dataDescription/paths.js";
 import { importData } from "../../src/core/dataDescription/importData.js";
 import { readFiles } from "../../src/core/dataDescription/readFiles.js";
 import { readVerified } from "../../src/core/dataDescription/readVerified.js";
-import { MAX_JSON_DEPTH } from "../../src/core/dataDescription/checks.js";
 import { DataMovedError, VERIFY_MAX_BYTES, type DataDescription, type DataPart, type DataRef, type Input } from "../../src/core/dataDescription/types.js";
 import type { WriteIf } from "../../src/core/dataDescription/writeIf.js";
 import { PART_ID, SALES_CSV, draft, imported, refusesUnchanged, stored, writableFiles } from "./dataDescriptions.js";
@@ -427,7 +427,10 @@ describeCases("accept: unknown content is not lost without a decision", [
     async () => {
       await LOSING_TABLES.reduce(async (done, change) => {
         await done;
-        await refusesRebuilt((description) => withFirstPart(description, (part) => withTable(part, change(tableOf(part)))), /would lose or replace content/);
+        await refusesRebuilt(
+          (description) => withFirstPart(description, (part) => withTable(part, change(tableOf(part)))),
+          /would lose table@1 content this writer does not know: dropping it needs dropUnknown/,
+        );
       }, Promise.resolve());
     },
   ],
@@ -727,11 +730,15 @@ describeCases("accept: an answer, and what a kept object keeps", [
       const replacing = (extensions: Record<string, unknown>, annotations: Record<string, unknown>): Rebuilt =>
         rebuiltOf({ ...description, parts: [{ ...part, extensions: { ...part.extensions, ...extensions }, annotations }] });
       const derivedFrom = await derivedOf(files, ref);
-      await refusesUnchanged(files, () => accept(files, ref, token, replacing({ "@a/x:k@1": { n: 3 } }, {}), derivedFrom), refusedFor(/would lose or replace/));
+      await refusesUnchanged(
+        files,
+        () => accept(files, ref, token, replacing({ "@a/x:k@1": { n: 3 } }, {}), derivedFrom),
+        refusedFor(/content this writer does not know replaced/),
+      );
       await refusesUnchanged(
         files,
         () => accept(files, ref, token, replacing({}, { "@a/x:note@1": { a: 2 } }), derivedFrom),
-        refusedFor(/would lose or replace/),
+        refusedFor(/content this writer does not know replaced/),
       );
       await accept(files, ref, token, replacing({ "@a/x:k@1": { future: 2, n: 1 } }, { "@a/x:note@1": { a: 1 } }), derivedFrom);
     },
@@ -907,7 +914,11 @@ describeCases("accept: recovery stops and snapshots keep what they hold", [
       const { files, ref, description } = await changedSales();
       const token = await storeDescription(files, ref, { ...description, extensions: { "@a/x:k@1": { n: 1 } } });
       const rebuilt = { ...rebuiltOf(description), extensions: { "@a/x:k@1": { n: 2 } } };
-      await refusesUnchanged(files, async () => accept(files, ref, token, rebuilt, await derivedOf(files, ref)), refusedFor(/dataset-wide extension/));
+      await refusesUnchanged(
+        files,
+        async () => accept(files, ref, token, rebuilt, await derivedOf(files, ref)),
+        refusedFor(/dataset-wide content this writer does not know would be replaced/),
+      );
     },
   ],
 
@@ -1227,7 +1238,11 @@ describeCases("accept: argument copies, kept part properties, member identity, a
         withFirstPart(description, (part) => ({ ...part, future: 1 })),
       );
       const rebuilt = rebuiltOf(withFirstPart(description, (part) => ({ ...part, future: 2 })));
-      await refusesUnchanged(files, async () => accept(files, ref, token, rebuilt, await derivedOf(files, ref)), refusedFor(/would lose or replace/));
+      await refusesUnchanged(
+        files,
+        async () => accept(files, ref, token, rebuilt, await derivedOf(files, ref)),
+        refusedFor(/content this writer does not know replaced/),
+      );
     },
   ],
   [
@@ -1877,6 +1892,579 @@ describeCases("accept: the nesting limit, and CSV settings table@1 defines", [
       const token = await storeDescription(files, ref, withFirstPart(description, separating(",")));
       await accept(files, ref, token, rebuiltOf(withFirstPart(description, separating(null))), await derivedOf(files, ref), { answer: settingAnswer("csv") });
       assert.deepEqual(tableOf(firstPart(await stored(files, ref)))["csv"], { delimiter: ",", thousands: null });
+    },
+  ],
+]);
+
+const DROP: AcceptOptions = { dropUnknown: true };
+const CRAFTED_ITEMS = 2000;
+
+describeCases("accept: dropUnknown drops lost content, and nothing else", [
+  [
+    "removes a part carrying unknown content, and the dataset is fresh",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const token = await storeDescription(
+        files,
+        ref,
+        withSecondPart(description, (part) => ({ ...part, annotations: { "@a/x:n@1": "x" } })),
+      );
+      await accept(files, ref, token, rebuiltOf(description), await derivedOf(files, ref), DROP);
+      const after = await readVerified(files, ref);
+      assert.deepEqual([after.result.state, after.description?.parts?.map((part) => part.id)], ["fresh", [PART_ID]]);
+    },
+  ],
+  [
+    "writes the rebuilt table in place of one whose unknown table, dialect, field or exclusion content it loses",
+    async () => {
+      await LOSING_TABLES.reduce(async (done, change) => {
+        await done;
+        const { files, ref, description } = await changedSales();
+        const token = await storeDescription(
+          files,
+          ref,
+          withFirstPart(description, (part) => withTable(part, change(tableOf(part)))),
+        );
+        await accept(files, ref, token, rebuiltOf(description), await derivedOf(files, ref), DROP);
+        assert.deepEqual(tableOf(firstPart(await stored(files, ref))), tableOf(firstPart(description)));
+      }, Promise.resolve());
+    },
+  ],
+  [
+    "removes a member carrying unknown content",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const { token, rates } = await withRates(files, ref, description, { future: 1 });
+      await accept(files, ref, token, rebuiltOf(description), await derivedOf(files, ref, [], [{ name: "rates.csv", describes: rates.describes }]), DROP);
+      assert.equal((await stored(files, ref)).members, undefined);
+    },
+  ],
+  [
+    "refuses, with dropUnknown, to drop a member with unknown content that is no longer as the user was shown it",
+    async () => {
+      const changedPath = (error: unknown): boolean => error instanceof FilesChangedError && error.paths[0] === "artifacts/data/rates.csv";
+      const absent = await changedSales();
+      const { token } = await withRates(absent.files, absent.ref, absent.description, { future: 1 });
+      absent.files.store.delete(RATES);
+      const shownAbsent = await derivedOf(absent.files, absent.ref, [], [{ name: "rates.csv", describes: null }]);
+      absent.files.store.set(RATES, "rate\n2\n");
+      await refusesUnchanged(absent.files, () => accept(absent.files, absent.ref, token, rebuiltOf(absent.description), shownAbsent, DROP), changedPath);
+      const present = await changedSales();
+      const kept = await withRates(present.files, present.ref, present.description, { future: 1 });
+      const shownPresent = await derivedOf(present.files, present.ref, [], [{ name: "rates.csv", describes: kept.rates.describes }]);
+      present.files.store.set(RATES, "rate\n3\n");
+      await refusesUnchanged(
+        present.files,
+        () => accept(present.files, present.ref, kept.token, rebuiltOf(present.description), shownPresent, DROP),
+        changedPath,
+      );
+    },
+  ],
+  [
+    "refuses, with dropUnknown, a token another writer has moved on from, so nothing the user was not shown is dropped",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const shown = withSecondPart(description, (part) => ({ ...part, annotations: { "@a/x:n@1": "x" } }));
+      const token = await storeDescription(files, ref, shown);
+      await storeDescription(
+        files,
+        ref,
+        withSecondPart(description, (part) => ({ ...part, annotations: { "@a/x:n@1": "x", "@a/x:m@1": "y" } })),
+      );
+      await refusesUnchanged(files, async () => accept(files, ref, token, rebuiltOf(description), await derivedOf(files, ref), DROP), DescriptionConflictError);
+    },
+  ],
+  [
+    "keeps, with dropUnknown, the unknown content of a primary snapshot whose bytes did not change",
+    async () => {
+      const { files, ref } = await imported();
+      const current = await stored(files, ref);
+      const keptSnapshot = { ...current.describes, future: 1 };
+      const token = await storeDescription(
+        files,
+        ref,
+        withSecondPart({ ...current, describes: keptSnapshot }, (part) => ({ ...part, annotations: { "@a/x:n@1": "x" } })),
+      );
+      await accept(files, ref, token, rebuiltOf(current), await derivedOf(files, ref), DROP);
+      assert.deepEqual((await stored(files, ref)).describes, keptSnapshot);
+    },
+  ],
+  [
+    "replaces a primary snapshot holding unknown content when its bytes changed",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const token = await storeDescription(files, ref, { ...description, describes: { ...description.describes, future: 1 } });
+      const derivedFrom = await derivedOf(files, ref);
+      await refusesUnchanged(files, () => accept(files, ref, token, rebuiltOf(description), derivedFrom), refusedFor(/needs dropUnknown/));
+      await accept(files, ref, token, rebuiltOf(description), derivedFrom, DROP);
+      assert.deepEqual((await stored(files, ref)).describes, derivedFrom.describes);
+    },
+  ],
+  [
+    "detaches an input holding unknown content only with both detachInputs and dropUnknown",
+    async () => {
+      const carriers: ((input: Record<string, unknown>) => Record<string, unknown>)[] = [
+        (input) => ({ ...input, future: 1 }),
+        (input) => ({ ...input, ref: { ...(isRecord(input["ref"]) ? input["ref"] : {}), future: 1 } }),
+        (input) => ({ ...input, describes: { ...(isRecord(input["describes"]) ? input["describes"] : {}), future: 1 } }),
+      ];
+      await carriers.reduce(async (done, carry) => {
+        await done;
+        const { files, report } = await salesAndReport();
+        const description = await stored(files, report.ref);
+        const token = await storeDescription(files, report.ref, { ...description, inputs: (description.inputs ?? []).map((input) => carry({ ...input })) });
+        files.store.set("data/report.csv", "total\n300\n");
+        const derivedFrom = await derivedOf(files, report.ref);
+        await refusesUnchanged(files, () => accept(files, report.ref, token, rebuiltOf(description), derivedFrom, DROP), refusedFor(/needs detachInputs/));
+        await accept(files, report.ref, token, rebuiltOf(description), derivedFrom, { ...DROP, detachInputs: true });
+        assert.equal((await stored(files, report.ref)).inputs, undefined);
+      }, Promise.resolve());
+    },
+  ],
+  [
+    "still refuses replaced content and unknown meaning",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const part = firstPart(description);
+      const token = await storeDescription(
+        files,
+        ref,
+        withFirstPart(description, (kept) => ({ ...kept, annotations: { "@a/x:n@1": "x" } })),
+      );
+      const derivedFrom = await derivedOf(files, ref);
+      const replacing = rebuiltOf(withFirstPart(description, (kept) => ({ ...kept, annotations: { "@a/x:n@1": "y" } })));
+      await refusesUnchanged(files, () => accept(files, ref, token, replacing, derivedFrom, DROP), refusedFor(/replaced/));
+      const requiring = rebuiltOf({ ...description, parts: [{ ...part, requires: ["@a/x:p@1"] }] });
+      await refusesUnchanged(files, () => accept(files, ref, token, requiring, derivedFrom, DROP), refusedFor(/requires @a\/x:p@1/));
+      const upgrading = rebuiltOf({ ...description, parts: [{ ...part, extensions: TABLE2_EXTENSIONS }] });
+      await refusesUnchanged(files, () => accept(files, ref, token, upgrading, derivedFrom, DROP), refusedFor(/table@2/));
+    },
+  ],
+]);
+
+/** A stored table holding unknown content, and a rebuilt one giving it a different value. */
+const REPLACING_TABLES: [(table: Record<string, unknown>) => Record<string, unknown>, (table: Record<string, unknown>) => Record<string, unknown>][] = [
+  [(table) => ({ ...table, future: 1 }), (table) => ({ ...table, future: 2 })],
+  [(table) => ({ ...table, csv: { delimiter: ",", future: 1 } }), (table) => ({ ...table, csv: { delimiter: ",", future: 2 } })],
+  [(table) => ({ ...table, fields: [field("A", { future: 1 }), field("B")] }), (table) => ({ ...table, fields: [field("A", { future: 2 }), field("B")] })],
+  [
+    (table) => ({ ...table, exclude: [{ range: "A3:B3", reason: "total", source: "user", future: 1 }] }),
+    (table) => ({ ...table, exclude: [{ range: "A3:B3", reason: "total", source: "user", future: 2 }] }),
+  ],
+];
+
+describeCases("accept: dropUnknown never replaces, never drops meaning, and takes snapshots as read", [
+  [
+    "refuses, with dropUnknown, a rebuilt table giving unknown table, dialect, field or exclusion content another value",
+    async () => {
+      await REPLACING_TABLES.reduce(async (done, [storedTable, rebuiltTable]) => {
+        await done;
+        const { files, ref, description } = await changedSales();
+        const token = await storeDescription(
+          files,
+          ref,
+          withFirstPart(description, (part) => withTable(part, storedTable(tableOf(part)))),
+        );
+        const rebuilt = rebuiltOf(withFirstPart(description, (part) => withTable(part, rebuiltTable(tableOf(part)))));
+        await refusesUnchanged(files, async () => accept(files, ref, token, rebuilt, await derivedOf(files, ref), DROP), refusedFor(/replaced/));
+      }, Promise.resolve());
+    },
+  ],
+  [
+    "refuses, with dropUnknown, a dataset-wide extension or table given another value; drops a dataset-wide table's unknown content",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const table = tableOf(firstPart(description));
+      const derivedFrom = await derivedOf(files, ref);
+      const extended = await storeDescription(files, ref, { ...description, extensions: { "@a/x:k@1": { n: 1 }, "table@1": { ...table, future: 1 } } });
+      const replacing = (extensions: Record<string, unknown>) => ({ ...rebuiltOf(description), extensions });
+      await refusesUnchanged(files, () => accept(files, ref, extended, replacing({ "@a/x:k@1": { n: 2 } }), derivedFrom, DROP), refusedFor(/replaced/));
+      await refusesUnchanged(
+        files,
+        () => accept(files, ref, extended, replacing({ "table@1": { ...table, future: 2 } }), derivedFrom, DROP),
+        refusedFor(/replaced/),
+      );
+      await refusesUnchanged(
+        files,
+        () => accept(files, ref, extended, replacing({ "@a/x:k@1": { n: 1 }, "table@1": table }), derivedFrom),
+        refusedFor(/needs dropUnknown/),
+      );
+      await accept(files, ref, extended, replacing({ "table@1": table }), derivedFrom, DROP);
+      assert.deepEqual((await stored(files, ref)).extensions, { "@a/x:k@1": { n: 1 }, "table@1": table });
+    },
+  ],
+  [
+    "replaces, with dropUnknown, a kept member's snapshot holding unknown content when its bytes changed",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      files.store.set(RATES, "rate\n1\n");
+      const shown = (await derivedOf(files, ref, ["rates.csv"])).members[0];
+      assert.ok(shown !== undefined);
+      const member = { name: "rates.csv", role: "rates", describes: { ...shown.describes, future: 1 } };
+      const token = await storeDescription(files, ref, { ...description, members: [member] });
+      files.store.set(RATES, "rate\n2\n");
+      const derivedFrom = await derivedOf(files, ref, ["rates.csv"]);
+      await accept(files, ref, token, rebuiltOf(await stored(files, ref)), derivedFrom, DROP);
+      assert.deepEqual((await stored(files, ref)).members?.[0]?.describes, derivedFrom.members[0]?.describes);
+    },
+  ],
+  [
+    "refuses, with dropUnknown, removing a part whose meaning it does not know",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const derivedFrom = await derivedOf(files, ref);
+      await [{ requires: ["@a/x:p@1"] }, { extensions: TABLE2_EXTENSIONS }].reduce(async (done, meaning) => {
+        await done;
+        const token = await storeDescription(
+          files,
+          ref,
+          withSecondPart(description, (part) => ({ ...part, ...meaning })),
+        );
+        await refusesUnchanged(files, () => accept(files, ref, token, rebuiltOf(description), derivedFrom, DROP), refusedFor(/requires|table@2/));
+      }, Promise.resolve());
+    },
+  ],
+  [
+    "refuses a derivedFrom snapshot holding more than readFiles gives, so it cannot carry content into the write",
+    async () => {
+      const { files, token, ref, description } = await changedSales();
+      const derivedFrom = await derivedOf(files, ref);
+      const carrying = { ...derivedFrom, describes: { ...derivedFrom.describes, future: 2 } };
+      await [{}, { dropUnknown: false }, DROP].reduce(async (done, options) => {
+        await done;
+        await refusesUnchanged(files, () => accept(files, ref, token, rebuiltOf(description), carrying, options), /holds only sha256 and bytes/);
+      }, Promise.resolve());
+    },
+  ],
+  [
+    "refuses with dropUnknown false, as when it is left out, a part removal that loses unknown content",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const token = await storeDescription(
+        files,
+        ref,
+        withSecondPart(description, (part) => ({ ...part, annotations: { "@a/x:n@1": "x" } })),
+      );
+      await refusesUnchanged(
+        files,
+        async () => accept(files, ref, token, rebuiltOf(description), await derivedOf(files, ref), { dropUnknown: false }),
+        refusedFor(/needs dropUnknown/),
+      );
+    },
+  ],
+]);
+
+const exclusion = (range: string, extra: Record<string, unknown>): Record<string, unknown> => ({ range, reason: "total", source: "user", ...extra });
+
+describeCases("accept: an item's unknown content given another item's value is replaced, and derived snapshots are as read", [
+  [
+    "refuses, with dropUnknown, a field or exclusion given the value another one held",
+    async () => {
+      const pairs: [Record<string, unknown>, Record<string, unknown>][] = [
+        [{ fields: [field("A", { future: 1 }), field("B", { future: 2 })] }, { fields: [field("A", { future: 2 }), field("B", { future: 2 })] }],
+        [
+          { exclude: [exclusion("A3:B3", { future: 1 }), exclusion("A4:B4", { future: 2 })] },
+          { exclude: [exclusion("A3:B3", { future: 2 }), exclusion("A4:B4", { future: 2 })] },
+        ],
+      ];
+      await pairs.reduce(async (done, [storedItems, rebuiltItems]) => {
+        await done;
+        const { files, ref, description } = await changedSales();
+        const token = await storeDescription(
+          files,
+          ref,
+          withFirstPart(description, (part) => withTable(part, { ...tableOf(part), ...storedItems })),
+        );
+        const rebuilt = rebuiltOf(withFirstPart(description, (part) => withTable(part, { ...tableOf(part), ...rebuiltItems })));
+        await refusesUnchanged(files, async () => accept(files, ref, token, rebuilt, await derivedOf(files, ref), DROP), refusedFor(/replaced/));
+      }, Promise.resolve());
+    },
+  ],
+  [
+    "refuses a kept or dropped member's derivedFrom snapshot holding more than readFiles gives, with or without dropUnknown",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const { token, rates } = await withRates(files, ref, description);
+      const carrying = { ...rates.describes, future: 2 };
+      const kept = await derivedOf(files, ref, ["rates.csv"]);
+      const keptCarrying = { ...kept, members: [{ name: "rates.csv", describes: carrying }] };
+      const dropped = await derivedOf(files, ref, [], [{ name: "rates.csv", describes: carrying }]);
+      const keeping = rebuiltOf(await stored(files, ref));
+      await [{}, DROP].reduce(async (done, options) => {
+        await done;
+        await refusesUnchanged(files, () => accept(files, ref, token, keeping, keptCarrying, options), /holds only sha256 and bytes/);
+        await refusesUnchanged(files, () => accept(files, ref, token, rebuiltOf(description), dropped, options), /holds only sha256 and bytes/);
+      }, Promise.resolve());
+    },
+  ],
+]);
+
+/** Stores the first part's table with `storedItems`, then accepts it rebuilt with `rebuiltItems`. */
+async function acceptItems(
+  storedItems: Record<string, unknown>,
+  rebuiltItems: Record<string, unknown>,
+  options: AcceptOptions,
+): Promise<{ files: Files; ref: DataRef; run: () => Promise<unknown> }> {
+  const { files, ref, description } = await changedSales();
+  const token = await storeDescription(
+    files,
+    ref,
+    withFirstPart(description, (part) => withTable(part, { ...tableOf(part), ...storedItems })),
+  );
+  const rebuilt = rebuiltOf(withFirstPart(description, (part) => withTable(part, { ...tableOf(part), ...rebuiltItems })));
+  const derivedFrom = await derivedOf(files, ref);
+  return { files, ref, run: () => accept(files, ref, token, rebuilt, derivedFrom, options) };
+}
+
+const storedTableOf = async (files: Files, ref: DataRef): Promise<Record<string, unknown>> => tableOf(firstPart(await stored(files, ref)));
+
+describeCases("accept: a replacement hidden among items is found, and a partial drop is not one", [
+  [
+    "refuses, with dropUnknown, a value hidden on an item that keeps another item's content",
+    async () => {
+      const cases: [Record<string, unknown>, Record<string, unknown>][] = [
+        [{ fields: [field("A", { future: 1 }), field("B", { tag: 1 })] }, { fields: [field("A", { future: 2, tag: 1 }), field("B", { tag: 1 })] }],
+        [
+          { exclude: [exclusion("A3:B3", { future: 1 }), exclusion("A4:B4", { tag: 1 })] },
+          { exclude: [exclusion("A3:B3", { future: 2, tag: 1 }), exclusion("A4:B4", { tag: 1 })] },
+        ],
+      ];
+      await cases.reduce(async (done, [storedItems, rebuiltItems]) => {
+        await done;
+        const { files, run } = await acceptItems(storedItems, rebuiltItems, DROP);
+        await refusesUnchanged(files, run, refusedFor(/replaced/));
+      }, Promise.resolve());
+    },
+  ],
+  [
+    "drops, with dropUnknown, one field's content while another keeps its own, or one property of a field",
+    async () => {
+      const partial = await acceptItems(
+        { fields: [field("A", { future: 1 }), field("B", { future: 2 })] },
+        { fields: [field("A"), field("B", { future: 2 })] },
+        DROP,
+      );
+      await partial.run();
+      assert.deepEqual((await storedTableOf(partial.files, partial.ref))["fields"], [field("A"), field("B", { future: 2 })]);
+      const oneProperty = await acceptItems(
+        { fields: [field("A", { future: 1, extra: 2 }), field("B")] },
+        { fields: [field("A", { future: 1 }), field("B")] },
+        DROP,
+      );
+      await oneProperty.run();
+      assert.deepEqual((await storedTableOf(oneProperty.files, oneProperty.ref))["fields"], [field("A", { future: 1 }), field("B")]);
+    },
+  ],
+  [
+    "accepts, without dropUnknown, rebuilt items giving a stored key a value again when nothing is lost",
+    async () => {
+      const { files, ref, run } = await acceptItems(
+        { fields: [field("A", { future: 1 }), field("B")] },
+        { fields: [field("A", { future: 1 }), field("B", { future: 1 })] },
+        {},
+      );
+      await run();
+      assert.deepEqual((await storedTableOf(files, ref))["fields"], [field("A", { future: 1 }), field("B", { future: 1 })]);
+    },
+  ],
+  [
+    "refuses, with dropUnknown, a dataset that requires an extension this writer does not know",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const token = await storeDescription(files, ref, { ...description, requires: ["@a/x:p@1"] });
+      await refusesUnchanged(
+        files,
+        async () => accept(files, ref, token, rebuiltOf(description), await derivedOf(files, ref), DROP),
+        refusedFor(/requires @a\/x:p@1/),
+      );
+    },
+  ],
+]);
+
+describeCases("accept: items matched exactly, whatever their order, and compared by structure", [
+  [
+    "keeps, without dropUnknown, items whose content another order would pair, in either order",
+    async () => {
+      const storedItems = { fields: [field("A", { future: 1 }), field("B", { tag: 1 })] };
+      const rebuiltFields = [field("A", { future: 1, tag: 1 }), field("B", { future: 1 })];
+      await [rebuiltFields, [...rebuiltFields].reverse()].reduce(async (done, fields) => {
+        await done;
+        const { files, ref, run } = await acceptItems(storedItems, { fields }, {});
+        await run();
+        assert.deepEqual((await storedTableOf(files, ref))["fields"], fields);
+      }, Promise.resolve());
+    },
+  ],
+  [
+    "accepts, with dropUnknown, a rebuilt field adding a key no stored field held while another's content is dropped",
+    async () => {
+      const { files, ref, run } = await acceptItems(
+        { fields: [field("A", { future: 1 }), field("B")] },
+        { fields: [field("A", { added: 5 }), field("B")] },
+        DROP,
+      );
+      await run();
+      assert.deepEqual((await storedTableOf(files, ref))["fields"], [field("A", { added: 5 }), field("B")]);
+    },
+  ],
+  [
+    "refuses, with dropUnknown, two fields whose unknown values are crossed",
+    async () => {
+      const { files, run } = await acceptItems(
+        { fields: [field("A", { future: 1, tag: 1 }), field("B", { future: 2, tag: 2 })] },
+        { fields: [field("A", { future: 1, tag: 2 }), field("B", { future: 2, tag: 1 })] },
+        DROP,
+      );
+      await refusesUnchanged(files, run, refusedFor(/replaced/));
+    },
+  ],
+  [
+    "compares nested unknown values by structure: a partial drop keeps an equal object, another object is a replacement",
+    async () => {
+      const kept = await acceptItems(
+        { fields: [field("A", { future: { n: 1, m: 2 }, extra: 2 }), field("B")] },
+        { fields: [field("A", { future: { m: 2, n: 1 } }), field("B")] },
+        DROP,
+      );
+      await kept.run();
+      assert.deepEqual((await storedTableOf(kept.files, kept.ref))["fields"], [field("A", { future: { m: 2, n: 1 } }), field("B")]);
+      const other = await acceptItems(
+        { fields: [field("A", { future: { n: 1 }, extra: 2 }), field("B")] },
+        { fields: [field("A", { future: { n: 2 } }), field("B")] },
+        DROP,
+      );
+      await refusesUnchanged(other.files, other.run, refusedFor(/replaced/));
+    },
+  ],
+]);
+
+describeCases("accept: a partial drop whose remaining content matches only in another order", [
+  [
+    "keeps, with dropUnknown, what each rebuilt field holds of one stored field, in either order",
+    async () => {
+      const storedFields = [field("A", { x: 1, y: 1 }), field("B", { x: 1, z: 1 })];
+      const rebuiltFields = [field("A", { x: 1 }), field("B", { y: 1 })];
+      await [
+        [storedFields, rebuiltFields],
+        [[...storedFields].reverse(), [...rebuiltFields].reverse()],
+      ].reduce(async (done, [storedItems, fields]) => {
+        await done;
+        const { files, ref, run } = await acceptItems({ fields: storedItems }, { fields }, DROP);
+        await run();
+        assert.deepEqual((await storedTableOf(files, ref))["fields"], fields);
+      }, Promise.resolve());
+    },
+  ],
+]);
+
+describeCases("accept: exclusions too many to compare are refused, not guessed", [
+  [
+    "refuses, with or without dropUnknown, exclusions crafted so matching them would be slow, and writes nothing",
+    async () => {
+      const repeat = (count: number, extra: Record<string, unknown>): Record<string, unknown>[] =>
+        Array.from({ length: count }, () => exclusion("A3:B3", extra));
+      const storedItems = { exclude: [...repeat(CRAFTED_ITEMS, { a: 1 }), ...repeat(CRAFTED_ITEMS, { b: 1 })] };
+      const rebuiltItems = { exclude: [...repeat(CRAFTED_ITEMS, { a: 1, b: 1 }), ...repeat(CRAFTED_ITEMS, { a: 1 })] };
+      await [{}, DROP].reduce(async (done, options) => {
+        await done;
+        const { files, run } = await acceptItems(storedItems, rebuiltItems, options);
+        await refusesUnchanged(files, run, refusedFor(/too many to compare/));
+      }, Promise.resolve());
+    },
+  ],
+]);
+
+describeCases("accept: an exclusion's own settings are corrected while its unknown content is dropped", [
+  [
+    "accepts, with dropUnknown, a rebuilt exclusion giving another reason and losing unknown content",
+    async () => {
+      const { files, ref, run } = await acceptItems(
+        { exclude: [exclusion("A3:B3", { future: 1 })] },
+        { exclude: [{ range: "A3:B3", reason: "subtotal", source: "user" }] },
+        DROP,
+      );
+      await run();
+      assert.deepEqual((await storedTableOf(files, ref))["exclude"], [{ range: "A3:B3", reason: "subtotal", source: "user" }]);
+    },
+  ],
+]);
+
+describeCases("accept: the replacement check is held to the matching budget too", [
+  [
+    "refuses, with dropUnknown, exclusions whose replacement check would take too long, and writes nothing",
+    async () => {
+      const repeat = (count: number, extra: Record<string, unknown>): Record<string, unknown>[] =>
+        Array.from({ length: count }, () => exclusion("A3:B3", extra));
+      const storedItems = { exclude: [...repeat(CRAFTED_ITEMS, { a: 1, b: 1, lost: 1 }), ...repeat(CRAFTED_ITEMS, { a: 1, lost: 1 })] };
+      const rebuiltItems = { exclude: [...repeat(CRAFTED_ITEMS, { a: 1 }), ...repeat(CRAFTED_ITEMS, { b: 1 })] };
+      const { files, run } = await acceptItems(storedItems, rebuiltItems, DROP);
+      await refusesUnchanged(files, run, refusedFor(/too many to compare/));
+    },
+  ],
+]);
+
+describeCases("accept: an exclusion's unknown content is kept when the rebuilt reading keeps it", [
+  [
+    "accepts, without dropUnknown, a rebuilt exclusion holding the stored unknown content, and writes it",
+    async () => {
+      const kept = exclusion("A3:B3", { future: 1 });
+      const { files, ref, run } = await acceptItems({ exclude: [kept] }, { exclude: [kept] }, {});
+      await run();
+      assert.deepEqual((await storedTableOf(files, ref))["exclude"], [kept]);
+    },
+  ],
+]);
+
+describeCases("accept: what dropUnknown does not drop", [
+  [
+    "keeps, with dropUnknown, a kept input's unknown content while another part's is dropped",
+    async () => {
+      const { files, report } = await salesAndReport();
+      const description = await stored(files, report.ref);
+      const inputs = (description.inputs ?? []).map((input) => ({ ...input, future: 1 }));
+      const token = await storeDescription(
+        files,
+        report.ref,
+        withSecondPart({ ...description, inputs }, (part) => ({ ...part, annotations: { "@a/x:n@1": "x" } })),
+      );
+      await accept(files, report.ref, token, rebuiltOf(description), await derivedOf(files, report.ref), DROP);
+      assert.deepEqual((await stored(files, report.ref)).inputs, inputs);
+    },
+  ],
+  [
+    "treats a null unknown value as content: losing it needs dropUnknown, and replacing it is refused",
+    async () => {
+      const lost = await acceptItems({ fields: [field("A", { future: null }), field("B")] }, { fields: [field("A"), field("B")] }, {});
+      await refusesUnchanged(lost.files, lost.run, refusedFor(/needs dropUnknown/));
+      const replaced = await acceptItems({ fields: [field("A", { future: null }), field("B")] }, { fields: [field("A", { future: 1 }), field("B")] }, DROP);
+      await refusesUnchanged(replaced.files, replaced.run, refusedFor(/replaced/));
+    },
+  ],
+  [
+    "refuses removing a kept part's whole table holding unknown content unless dropUnknown is given",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const token = await storeDescription(
+        files,
+        ref,
+        withFirstPart(description, (part) => withTable(part, { ...tableOf(part), future: 1 })),
+      );
+      const tableless = { ...rebuiltOf(description), parts: (rebuiltOf(description).parts ?? []).map((part) => ({ ...part, extensions: {} })) };
+      const derivedFrom = await derivedOf(files, ref);
+      await refusesUnchanged(files, () => accept(files, ref, token, tableless, derivedFrom), refusedFor(/needs dropUnknown/));
+      await accept(files, ref, token, tableless, derivedFrom, DROP);
+      assert.deepEqual(firstPart(await stored(files, ref)).extensions ?? {}, {});
+    },
+  ],
+  [
+    "refuses a rebuilt reading listing a part twice, in any letter case, before comparing it",
+    async () => {
+      const { files, token, ref, description } = await changedSales();
+      const rebuilt = rebuiltOf(description);
+      const [part] = rebuilt.parts ?? [];
+      assert.ok(part !== undefined);
+      const twice = { ...rebuilt, parts: [part, { ...part, id: part.id.toUpperCase() }] };
+      await refusesUnchanged(files, async () => accept(files, ref, token, twice, await derivedOf(files, ref), DROP), /lists a part twice/);
     },
   ],
 ]);

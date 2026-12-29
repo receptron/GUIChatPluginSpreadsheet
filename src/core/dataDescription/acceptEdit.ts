@@ -3,7 +3,8 @@
 
 import { isRecord } from "./checks.js";
 import { applyConfirm, type ConfirmChange } from "./confirmEdit.js";
-import { descriptionProblem, extensionFamily, isDataDescription, sameUuid } from "./guards.js";
+import { descriptionProblem, extensionFamily, isDataDescription, uuidKey } from "./guards.js";
+import { matchesEach, TooManyToMatchError } from "./itemMatching.js";
 import { sameSnapshot } from "./observe.js";
 import { readsUncheckedCells, TABLE1_ID, TABLE1_KEYS } from "./table1.js";
 import type { DataDescription, DataPart, Member, Snapshot } from "./types.js";
@@ -33,6 +34,8 @@ export interface AcceptContext {
   /** Whether `readVerified` found its inputs changed. */
   inputsChanged: boolean;
   detachInputs: boolean;
+  /** Whether the user agreed to lose content this writer does not know; replacing it, or unknown meaning, still blocks. */
+  dropUnknown: boolean;
   /** The settings and field properties the user answered, recorded as confirmed on the accepted reading. */
   answer?: ConfirmChange;
 }
@@ -63,20 +66,32 @@ const unknownEntries = (value: unknown, known: ReadonlySet<string>): [string, un
 const holdsAll = (candidate: unknown, entries: [string, unknown][]): boolean =>
   isRecord(candidate) && entries.every(([key, value]) => Object.hasOwn(candidate, key) && sameValue(candidate[key], value));
 
-/** Whether each stored item carrying unknown properties has a rebuilt item of its own holding them all. Items with the
- *  most to keep are paired first; a pairing this does not find is refused, never guessed. */
-function keepsItems(stored: unknown, rebuilt: unknown, known: ReadonlySet<string>): boolean {
-  const needs = (Array.isArray(stored) ? stored : []).map((item) => unknownEntries(item, known)).filter((entries) => entries.length > 0);
-  const candidates: unknown[] = Array.isArray(rebuilt) ? rebuilt : [];
-  const taken = new Set<number>();
-  return [...needs]
-    .sort((a, b) => b.length - a.length)
-    .every((entries) => {
-      const index = candidates.findIndex((candidate, at) => !taken.has(at) && holdsAll(candidate, entries));
-      if (index < 0) return false;
-      taken.add(index);
-      return true;
-    });
+const itemsOf = (items: unknown): unknown[] => (Array.isArray(items) ? items : []);
+
+const unknownOfItems = (items: unknown, known: ReadonlySet<string>): [string, unknown][][] =>
+  itemsOf(items)
+    .map((item) => unknownEntries(item, known))
+    .filter((entries) => entries.length > 0);
+
+/** Whether each stored item carrying unknown properties has a rebuilt item of its own holding them all. */
+const keepsItems = (stored: unknown, rebuilt: unknown, known: ReadonlySet<string>): boolean =>
+  matchesEach(unknownOfItems(stored, known), itemsOf(rebuilt), holdsAll);
+
+/** Whether, with item content lost, some rebuilt item holds content under the stored items' unknown keys that is not part
+ *  of one stored item of its own: what is not dropped must be what one stored item held, not values recombined or reused.
+ *  With nothing lost, the rebuilt items are kept as given. */
+function replacesItems(stored: unknown, rebuilt: unknown, known: ReadonlySet<string>): boolean {
+  if (keepsItems(stored, rebuilt, known)) return false;
+  const held = unknownOfItems(stored, known);
+  const keys = new Set(held.flatMap((entries) => entries.map(([key]) => key)));
+  const carried = unknownOfItems(rebuilt, known)
+    .map((entries) => entries.filter(([key]) => keys.has(key)))
+    .filter((entries) => entries.length > 0);
+  return !matchesEach(
+    carried,
+    held.map((entries) => Object.fromEntries(entries)),
+    holdsAll,
+  );
 }
 
 /** Whether everything the stored `table@1` holds that `table@1` does not define is still in the rebuilt one. */
@@ -96,6 +111,17 @@ export function keepsUnknownTable(stored: unknown, rebuilt: unknown): boolean {
 const replacesUnknown = (stored: unknown, rebuilt: unknown, known: ReadonlySet<string>): boolean =>
   isRecord(rebuilt) && unknownEntries(stored, known).some(([key, value]) => Object.hasOwn(rebuilt, key) && !sameValue(rebuilt[key], value));
 
+/** Whether the rebuilt `table@1` gives content the stored one holds and `table@1` does not define a different value. */
+function replacesUnknownTable(stored: unknown, rebuilt: unknown): boolean {
+  if (!isRecord(stored) || !isRecord(rebuilt)) return false;
+  return (
+    replacesUnknown(stored, rebuilt, TABLE1_KEYS.table) ||
+    replacesUnknown(stored["csv"], rebuilt["csv"], TABLE1_KEYS.csv) ||
+    replacesItems(stored["fields"], rebuilt["fields"], TABLE1_KEYS.field) ||
+    replacesItems(stored["exclude"], rebuilt["exclude"], TABLE1_KEYS.exclusion)
+  );
+}
+
 const tableOf = (extensions: unknown): unknown => (isRecord(extensions) ? extensions[TABLE1_ID] : undefined);
 
 /** Whether a stored part holds anything `accept` would lose by removing it. */
@@ -105,12 +131,12 @@ function carriesUnknown(part: DataPart): boolean {
   return others.length > 0 || annotated || unknownEntries(part, PART_KEYS).length > 0 || !keepsUnknownTable(tableOf(part.extensions), undefined);
 }
 
-/** Whether keeping `stored` as `rebuilt` would replace or lose content this writer does not know. */
-const losesFromKeptPart = (stored: DataPart, rebuilt: DataPart): boolean =>
+/** Whether keeping `stored` as `rebuilt` would give content this writer does not know a different value. */
+const replacesInKeptPart = (stored: DataPart, rebuilt: DataPart): boolean =>
   replacesUnknown(stored, rebuilt, PART_KEYS) ||
   replacesUnknown(stored.extensions, rebuilt.extensions, KNOWN_EXTENSIONS) ||
   replacesUnknown(stored.annotations, rebuilt.annotations, NOTHING_KNOWN) ||
-  !keepsUnknownTable(tableOf(stored.extensions), tableOf(rebuilt.extensions));
+  replacesUnknownTable(tableOf(stored.extensions), tableOf(rebuilt.extensions));
 
 const withoutKey = (value: Record<string, unknown>, key: string): Record<string, unknown> =>
   Object.fromEntries(Object.entries(value).filter(([name]) => name !== key));
@@ -138,26 +164,62 @@ function mergedPart(stored: DataPart | undefined, rebuilt: DataPart): Record<str
   return Object.keys(annotations).length > 0 ? { ...part, annotations } : part;
 }
 
-const storedPart = (stored: DataDescription, id: string): DataPart | undefined => (stored.parts ?? []).find((part) => sameUuid(part.id, id));
-
-/** Why the parts cannot be accepted without a user decision, or null. */
-function partsRefusal(stored: DataDescription, rebuilt: DataPart[]): string | null {
-  const removed = (stored.parts ?? []).filter((part) => !rebuilt.some((item) => sameUuid(item.id, part.id)));
-  const carrying = removed.find(carriesUnknown);
-  if (carrying !== undefined) return `part ${carrying.id} would be removed with content this writer does not know`;
-  const losing = rebuilt.find((part) => {
-    const kept = storedPart(stored, part.id);
-    return kept !== undefined && losesFromKeptPart(kept, part);
+/** Each item of `items` under its key, the first kept when two share one; built once per list, which is never changed,
+ *  so a lookup per rebuilt part or member does not scan the whole list again. */
+function indexedBy<T>(cache: WeakMap<readonly T[], Map<string, T>>, items: readonly T[], keyOf: (item: T) => string): Map<string, T> {
+  const known = cache.get(items);
+  if (known !== undefined) return known;
+  const index = new Map<string, T>();
+  items.forEach((item) => {
+    const key = keyOf(item);
+    if (!index.has(key)) index.set(key, item);
   });
-  return losing === undefined ? null : `part ${losing.id} would lose or replace content this writer does not know`;
+  cache.set(items, index);
+  return index;
 }
 
-const storedMember = (stored: DataDescription, name: string): Member | undefined => (stored.members ?? []).find((member) => member.name === name);
+const PARTS_BY_ID = new WeakMap<readonly DataPart[], Map<string, DataPart>>();
+const MEMBERS_BY_NAME = new WeakMap<readonly Member[], Map<string, Member>>();
+const DISCARDED_BY_NAME = new WeakMap<readonly DerivedFrom["discarded"][number][], Map<string, DerivedFrom["discarded"][number]>>();
+const SNAPSHOTS_BY_NAME = new WeakMap<readonly DerivedFrom["members"][number][], Map<string, DerivedFrom["members"][number]>>();
 
-function membersRefusal(stored: DataDescription, rebuilt: RebuiltMember[]): string | null {
-  const removed = (stored.members ?? []).filter((member) => !rebuilt.some((item) => item.name === member.name));
+const partById = (parts: readonly DataPart[] | undefined, id: string): DataPart | undefined =>
+  indexedBy(PARTS_BY_ID, parts ?? [], (part) => uuidKey(part.id)).get(uuidKey(id));
+
+const storedPart = (stored: DataDescription, id: string): DataPart | undefined => partById(stored.parts, id);
+
+const keptPart = (stored: DataDescription, rebuilt: DataPart[], test: (kept: DataPart, part: DataPart) => boolean): DataPart | undefined =>
+  rebuilt.find((part) => {
+    const kept = storedPart(stored, part.id);
+    return kept !== undefined && test(kept, part);
+  });
+
+/** What removing or rebuilding the parts would lose that this writer does not know, or null. */
+function partsLoss(stored: DataDescription, rebuilt: DataPart[]): string | null {
+  const rebuiltIds = new Set(rebuilt.map((item) => uuidKey(item.id)));
+  const removed = (stored.parts ?? []).filter((part) => !rebuiltIds.has(uuidKey(part.id)));
+  const carrying = removed.find(carriesUnknown);
+  if (carrying !== undefined) return `part ${carrying.id} would be removed with content this writer does not know`;
+  const losing = keptPart(stored, rebuilt, (kept, part) => !keepsUnknownTable(tableOf(kept.extensions), tableOf(part.extensions)));
+  return losing === undefined ? null : `part ${losing.id} would lose ${TABLE1_ID} content this writer does not know`;
+}
+
+function partsReplacement(stored: DataDescription, rebuilt: DataPart[]): string | null {
+  const replacing = keptPart(stored, rebuilt, replacesInKeptPart);
+  return replacing === undefined ? null : `part ${replacing.id} would have content this writer does not know replaced`;
+}
+
+const storedMember = (stored: DataDescription, name: string): Member | undefined =>
+  indexedBy(MEMBERS_BY_NAME, stored.members ?? [], (member) => member.name).get(name);
+
+function membersLoss(stored: DataDescription, rebuilt: RebuiltMember[]): string | null {
+  const rebuiltNames = new Set(rebuilt.map((item) => item.name));
+  const removed = (stored.members ?? []).filter((member) => !rebuiltNames.has(member.name));
   const carrying = removed.find((member) => unknownEntries(member, MEMBER_KEYS).length > 0 || unknownEntries(member.describes, SNAPSHOT_KEYS).length > 0);
-  if (carrying !== undefined) return `member ${carrying.name} would be removed with content this writer does not know`;
+  return carrying === undefined ? null : `member ${carrying.name} would be removed with content this writer does not know`;
+}
+
+function membersReplacement(stored: DataDescription, rebuilt: RebuiltMember[]): string | null {
   const replacing = rebuilt.find((member) => replacesUnknown(storedMember(stored, member.name), member, MEMBER_KEYS));
   return replacing === undefined ? null : `member ${replacing.name} would have content this writer does not know replaced`;
 }
@@ -166,14 +228,18 @@ function membersRefusal(stored: DataDescription, rebuilt: RebuiltMember[]): stri
 const replacesSnapshot = (stored: Snapshot | undefined, derived: Snapshot): boolean =>
   stored !== undefined && !sameSnapshot(stored, derived) && unknownEntries(stored, SNAPSHOT_KEYS).length > 0;
 
-function snapshotsRefusal(stored: DataDescription, derivedFrom: DerivedFrom): string | null {
+function snapshotsLoss(stored: DataDescription, derivedFrom: DerivedFrom): string | null {
   if (replacesSnapshot(stored.describes, derivedFrom.describes)) return "the primary's snapshot holds content this writer does not know, and its bytes changed";
   const member = derivedFrom.members.find((item) => replacesSnapshot(storedMember(stored, item.name)?.describes, item.describes));
   return member === undefined ? null : `member ${member.name}'s snapshot holds content this writer does not know, and its bytes changed`;
 }
 
-function datasetRefusal(stored: DataDescription, rebuilt: Rebuilt): string | null {
-  if (replacesUnknown(stored.extensions, rebuilt.extensions, KNOWN_EXTENSIONS)) return "a dataset-wide extension this writer does not know would be replaced";
+const datasetReplacement = (stored: DataDescription, rebuilt: Rebuilt): string | null =>
+  replacesUnknown(stored.extensions, rebuilt.extensions, KNOWN_EXTENSIONS) || replacesUnknownTable(tableOf(stored.extensions), tableOf(rebuilt.extensions))
+    ? "dataset-wide content this writer does not know would be replaced"
+    : null;
+
+function datasetLoss(stored: DataDescription, rebuilt: Rebuilt): string | null {
   return keepsUnknownTable(tableOf(stored.extensions), tableOf(rebuilt.extensions))
     ? null
     : `the dataset-wide reading would lose ${TABLE1_ID} content this writer does not know`;
@@ -184,7 +250,7 @@ const keptSnapshot = (stored: Snapshot | undefined, derived: Snapshot): Snapshot
 
 function mergedMembers(stored: DataDescription, rebuilt: RebuiltMember[], derivedFrom: DerivedFrom): Member[] {
   return rebuilt.map((member) => {
-    const derived = derivedFrom.members.find((item) => item.name === member.name)?.describes;
+    const derived = indexedBy(SNAPSHOTS_BY_NAME, derivedFrom.members, (item) => item.name).get(member.name)?.describes;
     if (derived === undefined) throw new Error(`no snapshot for member ${member.name}`);
     const kept = storedMember(stored, member.name);
     return { ...kept, ...member, describes: keptSnapshot(kept?.describes, derived) };
@@ -193,16 +259,23 @@ function mergedMembers(stored: DataDescription, rebuilt: RebuiltMember[], derive
 
 const sortedNames = (items: { name: string }[]): string[] => items.map((item) => item.name).sort();
 
-/** Why `derivedFrom` does not give exactly one snapshot per rebuilt member, with discarded members kept apart, or null. */
+/** Why `derivedFrom` does not give exactly one snapshot per rebuilt member, with discarded members kept apart, or null;
+ *  also refuses a rebuilt reading listing a part twice, before any part is compared with the stored one. */
 export function derivedProblem(rebuilt: Rebuilt, derivedFrom: DerivedFrom): string | null {
+  const partIds = (rebuilt.parts ?? []).map((part) => uuidKey(part.id));
+  if (new Set(partIds).size !== partIds.length) return "the rebuilt reading lists a part twice";
   const listed = sortedNames(rebuilt.members ?? []);
   if (new Set(listed).size !== listed.length) return "the rebuilt reading lists a member twice";
+  const snapshots = [derivedFrom.describes, ...derivedFrom.members.map((item) => item.describes), ...derivedFrom.discarded.map((item) => item.describes)];
+  if (snapshots.some((snapshot) => unknownEntries(snapshot, SNAPSHOT_KEYS).length > 0))
+    return "a derivedFrom snapshot holds only sha256 and bytes, as readFiles gives";
   return sameValue(listed, sortedNames(derivedFrom.members)) ? null : "derivedFrom must give a snapshot for exactly the members the rebuilt reading lists";
 }
 
 /** Why `derivedFrom.discarded` is not exactly the stored members the rebuilt reading drops, or null. */
 export function discardedProblem(stored: DataDescription, rebuilt: Rebuilt, derivedFrom: DerivedFrom): string | null {
-  const dropped = (stored.members ?? []).filter((member) => !(rebuilt.members ?? []).some((item) => item.name === member.name));
+  const kept = new Set((rebuilt.members ?? []).map((item) => item.name));
+  const dropped = (stored.members ?? []).filter((member) => !kept.has(member.name));
   return sameValue(sortedNames(dropped), sortedNames(derivedFrom.discarded))
     ? null
     : "derivedFrom.discarded must name exactly the stored members the rebuilt reading drops";
@@ -229,8 +302,10 @@ function requiresRefusal(stored: DataDescription, rebuilt: Rebuilt): string | nu
 /** Whether `derivedFrom` names the stored files, with the stored snapshots, and drops none. */
 export function sameFiles(stored: DataDescription, derivedFrom: DerivedFrom): boolean {
   const members = stored.members ?? [];
-  const matches = (item: { name: string; describes: Snapshot }): boolean =>
-    members.some((member) => member.name === item.name && sameSnapshot(member.describes, item.describes));
+  const matches = (item: { name: string; describes: Snapshot }): boolean => {
+    const member = storedMember(stored, item.name);
+    return member !== undefined && sameSnapshot(member.describes, item.describes);
+  };
   return sameSnapshot(stored.describes, derivedFrom.describes) && members.length === derivedFrom.members.length && derivedFrom.members.every(matches);
 }
 
@@ -238,7 +313,8 @@ export function sameFiles(stored: DataDescription, derivedFrom: DerivedFrom): bo
  *  Decided on `derivedFrom`, which the final check holds the files to, so it agrees with what is written. */
 function ownFilesChanged(stored: DataDescription, derivedFrom: DerivedFrom): boolean {
   const observed = (name: string): Snapshot | null | undefined =>
-    derivedFrom.members.find((item) => item.name === name)?.describes ?? derivedFrom.discarded.find((item) => item.name === name)?.describes;
+    indexedBy(SNAPSHOTS_BY_NAME, derivedFrom.members, (item) => item.name).get(name)?.describes ??
+    indexedBy(DISCARDED_BY_NAME, derivedFrom.discarded, (item) => item.name).get(name)?.describes;
   return (
     !sameSnapshot(stored.describes, derivedFrom.describes) ||
     (stored.members ?? []).some((member) => {
@@ -247,6 +323,8 @@ function ownFilesChanged(stored: DataDescription, derivedFrom: DerivedFrom): boo
     })
   );
 }
+
+const NEEDS_DROP = "dropping it needs dropUnknown";
 
 const INPUT_KEYS: ReadonlySet<string> = new Set(["ref", "describes", "interpretation"]);
 const REF_KEYS: ReadonlySet<string> = new Set(["id", "path"]);
@@ -258,7 +336,7 @@ const inputCarriesUnknown = (input: unknown): boolean =>
     unknownEntries(input["describes"], SNAPSHOT_KEYS).length > 0);
 
 /** Whether the inputs stay (§5 lines 74 and 79–83): kept on a fresh dataset whose files are unchanged; otherwise detached
- *  only by the user, and never with content this writer does not know. One whose own files are unchanged but whose inputs
+ *  only by the user, and with content this writer does not know only when the user also agreed to drop it. One whose own files are unchanged but whose inputs
  *  changed is recomputed, whatever the call proposes. */
 function inputsKept(stored: DataDescription, derivedFrom: DerivedFrom, context: AcceptContext): boolean | { refused: string } {
   if ((stored.inputs ?? []).length === 0) return true;
@@ -266,8 +344,8 @@ function inputsKept(stored: DataDescription, derivedFrom: DerivedFrom, context: 
     return { refused: "only its inputs changed: publish a recomputed result as a new dataset instead" };
   if (sameFiles(stored, derivedFrom)) return true;
   if (!context.detachInputs) return { refused: "it is made from inputs and its files or membership changed: detaching them needs detachInputs" };
-  return (stored.inputs ?? []).some(inputCarriesUnknown)
-    ? { refused: "an input holds content this writer does not know, which detaching would remove" }
+  return !context.dropUnknown && (stored.inputs ?? []).some(inputCarriesUnknown)
+    ? { refused: `an input holds content this writer does not know, which detaching would remove: ${NEEDS_DROP}` }
     : false;
 }
 
@@ -289,12 +367,20 @@ function assemble(stored: DataDescription, rebuilt: Rebuilt, derivedFrom: Derive
   };
 }
 
-const refusalOf = (stored: DataDescription, rebuilt: Rebuilt, derivedFrom: DerivedFrom): string | null =>
-  requiresRefusal(stored, rebuilt) ??
-  partsRefusal(stored, rebuilt.parts ?? []) ??
-  membersRefusal(stored, rebuilt.members ?? []) ??
-  datasetRefusal(stored, rebuilt) ??
-  snapshotsRefusal(stored, derivedFrom);
+const lossOf = (stored: DataDescription, rebuilt: Rebuilt, derivedFrom: DerivedFrom): string | null =>
+  partsLoss(stored, rebuilt.parts ?? []) ?? membersLoss(stored, rebuilt.members ?? []) ?? datasetLoss(stored, rebuilt) ?? snapshotsLoss(stored, derivedFrom);
+
+/** Unknown meaning and replaced content always block; lost content blocks unless the user agreed to drop it. */
+function refusalOf(stored: DataDescription, rebuilt: Rebuilt, derivedFrom: DerivedFrom, dropUnknown: boolean): string | null {
+  const blocking =
+    requiresRefusal(stored, rebuilt) ??
+    partsReplacement(stored, rebuilt.parts ?? []) ??
+    membersReplacement(stored, rebuilt.members ?? []) ??
+    datasetReplacement(stored, rebuilt);
+  if (blocking !== null || dropUnknown) return blocking;
+  const loss = lossOf(stored, rebuilt, derivedFrom);
+  return loss === null ? null : `${loss}: ${NEEDS_DROP}`;
+}
 
 /** Settings whose absence is itself what the user can confirm: no exclusions, no missing-value texts. */
 const ABSENCE_IS_A_READING: ReadonlySet<string> = new Set(["exclude", "missingValues"]);
@@ -302,7 +388,7 @@ const ABSENCE_IS_A_READING: ReadonlySet<string> = new Set(["exclude", "missingVa
 /** A setting the answer names that the accepted reading of its part does not hold, as a problem, or null. */
 function absentSetting(accepted: DataDescription, answer: ConfirmChange): string | null {
   const missing = answer.parts.flatMap((item) => {
-    const table = tableOf((accepted.parts ?? []).find((part) => sameUuid(part.id, item.part))?.extensions);
+    const table = tableOf(partById(accepted.parts, item.part)?.extensions);
     return (item.settings ?? [])
       .filter((setting) => !ABSENCE_IS_A_READING.has(setting) && !(isRecord(table) && table[setting] !== undefined))
       .map((setting) => `part ${item.part} has no ${setting} to confirm`);
@@ -319,8 +405,8 @@ function withAnswer(accepted: DataDescription, answer: ConfirmChange | undefined
   return "problem" in result ? { problem: `the answer does not fit the rebuilt reading: ${result.problem}` } : { accepted: result.edited };
 }
 
-/** The accepted description, a refusal needing a user decision, or a problem with the call. Nothing is guessed.
- *  Expects `derivedProblem` and `discardedProblem` to have found nothing. */
+/** The accepted description, a refusal needing a user decision, or a problem with the call. Nothing is guessed: fields or
+ *  exclusions too many to compare are refused. Expects `derivedProblem` and `discardedProblem` to have found nothing. */
 export function applyAccept(
   stored: DataDescription,
   rebuilt: Rebuilt,
@@ -328,7 +414,23 @@ export function applyAccept(
   context: AcceptContext,
   newInterpretation: () => string,
 ): AcceptResult {
-  const refusal = refusalOf(stored, rebuilt, derivedFrom);
+  try {
+    return decideAccept(stored, rebuilt, derivedFrom, context, newInterpretation);
+  } catch (error) {
+    if (error instanceof TooManyToMatchError)
+      return { refused: `its fields or exclusions are too many to compare for content this writer does not know (${error.message})` };
+    throw error;
+  }
+}
+
+function decideAccept(
+  stored: DataDescription,
+  rebuilt: Rebuilt,
+  derivedFrom: DerivedFrom,
+  context: AcceptContext,
+  newInterpretation: () => string,
+): AcceptResult {
+  const refusal = refusalOf(stored, rebuilt, derivedFrom, context.dropUnknown);
   if (refusal !== null) return { refused: refusal };
   const keepInputs = inputsKept(stored, derivedFrom, context);
   if (typeof keepInputs !== "boolean") return keepInputs;
