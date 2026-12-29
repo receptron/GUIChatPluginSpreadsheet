@@ -30,8 +30,6 @@ export interface DerivedFrom {
 }
 
 export interface AcceptContext {
-  /** Whether `readVerified` found the stored dataset `fresh`. */
-  fresh: boolean;
   /** Whether `readVerified` found its inputs changed. */
   inputsChanged: boolean;
   detachInputs: boolean;
@@ -256,7 +254,7 @@ function inputsKept(stored: DataDescription, derivedFrom: DerivedFrom, context: 
   if ((stored.inputs ?? []).length === 0) return true;
   if (context.inputsChanged && !ownFilesChanged(stored, derivedFrom))
     return { refused: "only its inputs changed: publish a recomputed result as a new dataset instead" };
-  if (context.fresh && sameFiles(stored, derivedFrom)) return true;
+  if (sameFiles(stored, derivedFrom)) return true;
   if (!context.detachInputs) return { refused: "it is made from inputs and its files or membership changed: detaching them needs detachInputs" };
   return (stored.inputs ?? []).some(inputCarriesUnknown)
     ? { refused: "an input holds content this writer does not know, which detaching would remove" }
@@ -288,13 +286,29 @@ const refusalOf = (stored: DataDescription, rebuilt: Rebuilt, derivedFrom: Deriv
   datasetRefusal(stored, rebuilt) ??
   snapshotsRefusal(stored, derivedFrom);
 
-/** The settings of a table that decide which cells are read; the rest describe what the cells mean. */
-const STRUCTURAL_SETTINGS = ["sheet", "range", "headerRows", "exclude", "csv"] as const;
+/** §7: the CSV dialect a reader assumes for what a writer leaves out. */
+const CSV_DEFAULTS = { quote: '"', encoding: "utf-8", decimal: ".", thousands: null, skipRows: 0 };
 
-const tableStructure = (extensions: unknown): unknown => {
+const knownOnly = (value: Record<string, unknown>, known: ReadonlySet<string>): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(value).filter(([key]) => known.has(key)));
+
+const upper = (value: unknown): unknown => (typeof value === "string" ? value.toUpperCase() : value);
+
+/** What a table refers to (§5 line 71): its sheet, range, header rows, exclusions, CSV dialect, and the columns of its fields,
+ *  with defaults filled in and content `table@1` does not define left out. Roles, types, units and missing values are `confirm`. */
+function tableStructure(extensions: unknown): unknown {
   const table = tableOf(extensions);
-  return isRecord(table) ? STRUCTURAL_SETTINGS.map((setting) => table[setting]) : null;
-};
+  if (!isRecord(table)) return null;
+  const csv = isRecord(table["csv"]) ? { ...CSV_DEFAULTS, ...knownOnly(table["csv"], TABLE1_KEYS.csv) } : null;
+  const exclude = (Array.isArray(table["exclude"]) ? table["exclude"] : []).map((item: unknown) =>
+    isRecord(item) ? knownOnly(item, TABLE1_KEYS.exclusion) : item,
+  );
+  const columns = (Array.isArray(table["fields"]) ? table["fields"] : [])
+    .map((field: unknown) => upper(isRecord(field) ? field["column"] : field))
+    .map(String)
+    .sort();
+  return [table["sheet"], upper(table["range"]), table["headerRows"], exclude, csv, columns];
+}
 
 /** Which bytes are read and how they are cut into cells (§9 line 144): what a structural answer must change. */
 const structureOf = (description: DataDescription): unknown => [

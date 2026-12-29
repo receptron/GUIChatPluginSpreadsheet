@@ -8,6 +8,7 @@ import { describe, it } from "node:test";
 import { accept, type AcceptOptions } from "../../src/core/dataDescription/accept.js";
 import { keepsUnknownTable, sameValue, type DerivedFrom, type Rebuilt } from "../../src/core/dataDescription/acceptEdit.js";
 import { confirm } from "../../src/core/dataDescription/confirm.js";
+import type { ConfirmChange, PartSetting } from "../../src/core/dataDescription/confirmEdit.js";
 import {
   AcceptRefusedError,
   DataChangedError,
@@ -22,7 +23,7 @@ import { descriptionKey } from "../../src/core/dataDescription/paths.js";
 import { importData } from "../../src/core/dataDescription/importData.js";
 import { readFiles } from "../../src/core/dataDescription/readFiles.js";
 import { readVerified } from "../../src/core/dataDescription/readVerified.js";
-import { VERIFY_MAX_BYTES, type DataDescription, type DataPart, type DataRef } from "../../src/core/dataDescription/types.js";
+import { VERIFY_MAX_BYTES, type DataDescription, type DataPart, type DataRef, type Input } from "../../src/core/dataDescription/types.js";
 import type { WriteIf } from "../../src/core/dataDescription/writeIf.js";
 import { PART_ID, SALES_CSV, draft, imported, refusesUnchanged, stored, writableFiles } from "./dataDescriptions.js";
 
@@ -1042,6 +1043,179 @@ describeCases("accept: round 3 — recovery on the final observation, inputs and
         () => accept(files, ref, token, rebuiltOf(description), shown),
         (error: unknown) => error instanceof FilesChangedError && error.paths.join() === "artifacts/data/notes.csv",
       );
+    },
+  ],
+]);
+
+type TableChange = (table: Record<string, unknown>) => Record<string, unknown>;
+
+/** Accepts the fresh sales reading with its table changed by `change`, carrying `answer`; returns the stored table. */
+async function answered(change: TableChange, answer: ConfirmChange): Promise<Record<string, unknown>> {
+  const { files, token, ref } = await imported();
+  const description = await stored(files, ref);
+  const rebuilt = rebuiltOf(withFirstPart(description, (part) => withTable(part, change(tableOf(part)))));
+  await accept(files, ref, token, rebuilt, await derivedOf(files, ref), { answer });
+  return tableOf(firstPart(await stored(files, ref)));
+}
+
+const settingAnswer = (setting: PartSetting): ConfirmChange => ({ parts: [{ part: PART_ID, settings: [setting] }] });
+
+const STRUCTURAL_CHANGES: [PartSetting, TableChange][] = [
+  ["range", (table) => ({ ...table, range: "A1:B2" })],
+  ["exclude", (table) => ({ ...table, exclude: [{ range: "A3:B3", reason: "total", source: "user" }] })],
+  ["csv", (table) => ({ ...table, csv: { delimiter: ";" } })],
+];
+
+const UNCHANGED_SPELLINGS: TableChange[] = [
+  (table) => ({ ...table, csv: { delimiter: ",", skipRows: 0, quote: '"' } }),
+  (table) => ({ ...table, exclude: [] }),
+  (table) => ({ ...table, csv: { delimiter: ",", future: 1 } }),
+  (table) => ({ ...table, range: "a1:b3" }),
+];
+
+/** A derived report that also lists `notes.csv` as a member, stored; returns its token. */
+async function reportWithNotes(files: Files, report: { ref: DataRef }): Promise<string> {
+  files.store.set("data/notes.csv", "n\n1\n");
+  const notes = (await derivedOf(files, report.ref, ["notes.csv"])).members.map(({ name, describes }) => ({ name, role: "notes", describes }));
+  return storeDescription(files, report.ref, { ...(await stored(files, report.ref)), members: notes });
+}
+
+/** Stores the report with its first input changed by `change`, alters the report's bytes, and expects a detach refused. */
+async function refusesDetachWithInput(change: (input: Input) => unknown): Promise<void> {
+  const { files, report } = await salesAndReport();
+  const description = await stored(files, report.ref);
+  const token = await storeDescription(files, report.ref, { ...description, inputs: (description.inputs ?? []).map(change) });
+  files.store.set("data/report.csv", "total\n300\n");
+  const run = async (): Promise<unknown> =>
+    accept(files, report.ref, token, rebuiltOf(description), await derivedOf(files, report.ref), { detachInputs: true });
+  await refusesUnchanged(files, run, refusedFor(/an input holds content/));
+}
+
+describeCases("accept: round 4 — what a structural answer changes, and recovery edges", [
+  [
+    "accepts an answer changing the range, the exclusions or the CSV dialect, and records it",
+    async () => {
+      await STRUCTURAL_CHANGES.reduce(async (done, [setting, change]) => {
+        await done;
+        assert.deepEqual((await answered(change, settingAnswer(setting)))["confirmed"], [setting], setting);
+      }, Promise.resolve());
+    },
+  ],
+  [
+    "accepts an answer moving a field to another column within the same range",
+    async () => {
+      const moved: TableChange = (table) => ({ ...table, fields: [field("A", { role: "value" })] });
+      const table = await answered(moved, { parts: [{ part: PART_ID, fields: [{ column: "A", confirm: ["role"] }] }] });
+      assert.deepEqual(Array.isArray(table["fields"]) && table["fields"][0], { column: "A", role: "value", confirmed: ["role"] });
+    },
+  ],
+  [
+    "refuses an answer whose rebuilt reading only spells out defaults, an empty exclusion list, unknown dialect content or another case",
+    async () => {
+      await UNCHANGED_SPELLINGS.reduce(async (done, change) => {
+        await done;
+        await assert.rejects(answered(change, settingAnswer("headerRows")), /does not change which cells/);
+      }, Promise.resolve());
+    },
+  ],
+  [
+    "refuses an answer that sets missing values",
+    async () => {
+      const answer: ConfirmChange = { parts: [{ part: PART_ID, settings: ["headerRows"], set: { missingValues: ["NA"] } }] };
+      await assert.rejects(
+        answered((table) => ({ ...table, headerRows: 0 }), answer),
+        /only names what was answered/,
+      );
+    },
+  ],
+  [
+    "refuses to detach an input whose own properties or reference hold content this writer does not know",
+    async () => {
+      await refusesDetachWithInput((input) => ({ ...input, future: 1 }));
+      await refusesDetachWithInput((input) => ({ ...input, ref: { ...input.ref, future: 1 } }));
+    },
+  ],
+  [
+    "keeps the inputs when the report only looked changed to readVerified and its inputs are unchanged",
+    async () => {
+      const { files, report } = await salesAndReport();
+      const description = await stored(files, report.ref);
+      const derivedFrom = await derivedOf(files, report.ref);
+      const seen = new Set<string>();
+      const flicker = {
+        ...files,
+        readBytes: async (key: string) =>
+          key === "data/report.csv" && !seen.has(key) ? (seen.add(key), new TextEncoder().encode("total\n251\n")) : files.readBytes(key),
+      };
+      await accept(flicker, report.ref, report.token, rebuiltOf(description), derivedFrom, { detachInputs: true });
+      assert.deepEqual((await stored(files, report.ref)).inputs, description.inputs);
+    },
+  ],
+  [
+    "detaches a report whose input changed and whose own member was deleted",
+    async () => {
+      const { files, report } = await salesAndReport();
+      const token = await reportWithNotes(files, report);
+      files.store.set(PRIMARY, NEW_CSV);
+      files.store.delete("data/notes.csv");
+      const derivedFrom = await derivedOf(files, report.ref, [], [{ name: "notes.csv", describes: null }]);
+      await accept(files, report.ref, token, { ...rebuiltOf(await stored(files, report.ref)), members: [] }, derivedFrom, { detachInputs: true });
+      assert.deepEqual((await readVerified(files, report.ref)).result.state, "fresh");
+    },
+  ],
+  [
+    "refuses to detach when only the input changed and the member it drops is unchanged",
+    async () => {
+      const { files, report } = await salesAndReport();
+      const token = await reportWithNotes(files, report);
+      files.store.set(PRIMARY, NEW_CSV);
+      const notes = (await derivedOf(files, report.ref, ["notes.csv"])).members;
+      const derivedFrom = await derivedOf(files, report.ref, [], notes);
+      const run = async (): Promise<unknown> =>
+        accept(files, report.ref, token, { ...rebuiltOf(await stored(files, report.ref)), members: [] }, derivedFrom, { detachInputs: true });
+      await refusesUnchanged(files, run, refusedFor(/recomputed result/));
+    },
+  ],
+  [
+    "refuses when a dropped member cannot be read at the final check",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const { token } = await withRates(files, ref, description);
+      files.store.delete(RATES);
+      const calls = new Map<string, number>();
+      const failing = {
+        ...files,
+        exists: async (key: string) =>
+          key === RATES && (calls.set(key, (calls.get(key) ?? 0) + 1).get(key) ?? 0) > 1 ? Promise.reject(new Error("EIO")) : files.exists(key),
+      };
+      const derivedFrom = await derivedOf(files, ref, [], [{ name: "rates.csv", describes: null }]);
+      await refusesUnchanged(files, () => accept(failing, ref, token, rebuiltOf(description), derivedFrom), FilesUnavailableError);
+    },
+  ],
+  [
+    "writes a requires a rebuilt part adds",
+    async () => {
+      const { files, token, ref, description } = await changedSales();
+      await accept(files, ref, token, rebuiltOf(withFirstPart(description, (part) => ({ ...part, requires: ["table@1"] }))), await derivedOf(files, ref));
+      assert.deepEqual(firstPart(await stored(files, ref)).requires, ["table@1"]);
+    },
+  ],
+  [
+    "refuses when the second of two kept members changed after the reading was derived",
+    async () => {
+      const { files, token, ref, description } = await changedSales();
+      files.store.set(RATES, "rate\n1\n");
+      files.store.set("data/notes.csv", "n\n1\n");
+      const derivedFrom = await derivedOf(files, ref, ["rates.csv", "notes.csv"]);
+      files.store.set("data/notes.csv", "n\n2\n");
+      const rebuilt = {
+        ...rebuiltOf(description),
+        members: [
+          { name: "rates.csv", role: "r" },
+          { name: "notes.csv", role: "r" },
+        ],
+      };
+      await refusesUnchanged(files, () => accept(files, ref, token, rebuilt, derivedFrom), FilesChangedError);
     },
   ],
 ]);
