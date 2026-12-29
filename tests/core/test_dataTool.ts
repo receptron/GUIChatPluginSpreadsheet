@@ -13,6 +13,31 @@ const LONG_NAME = 250;
 const MAX_NAME = 255;
 const LONG_PATH = 1500;
 const MESSAGE_BOUND = 200;
+/** A folder as long as a listing accepts, with "artifacts/data/" before it. */
+const LONG_FOLDER = 1024 - "artifacts/data/".length;
+const MAX_PAGES = 20;
+
+interface Listed {
+  id: string;
+  path: string;
+}
+
+const isListed = (value: unknown): value is Listed =>
+  typeof value === "object" && value !== null && "id" in value && "path" in value && typeof value.id === "string" && typeof value.path === "string";
+
+/** Every ref a folder lists, page by page through the cursors the tool gives. */
+async function allListed(files: Parameters<typeof hostContext>[0], dir: string): Promise<Listed[]> {
+  const step = async (cursor: string | undefined, left: number): Promise<Listed[]> => {
+    assert.ok(left > 0, "more pages than entries");
+    const reply = await call(files, { list: dir, ...(cursor === undefined ? {} : { cursor }) });
+    const page: unknown = JSON.parse((reply.message ?? "").slice((reply.message ?? "").indexOf("{")));
+    assert.ok(typeof page === "object" && page !== null && "entries" in page && "next" in page && Array.isArray(page.entries));
+    const entries = page.entries.map((entry: unknown) => (typeof entry === "object" && entry !== null && "ref" in entry ? entry.ref : null)).filter(isListed);
+    assert.equal(entries.length, page.entries.length);
+    return typeof page.next === "string" ? [...entries, ...(await step(page.next, left - 1))] : entries;
+  };
+  return step(undefined, MAX_PAGES);
+}
 const WIDE = 100;
 const PAGE_FROM = 50;
 /** The view's budget plus the longest ref a reply may name. */
@@ -77,11 +102,11 @@ describe("the data argument", () => {
     const files = writableFiles({ [`${"a".repeat(MAX_NAME + 1)}.csv`]: SALES });
     await assert.rejects(call(files, { import: `artifacts/${"a".repeat(MAX_NAME + 1)}.csv` }), /name is longer than 255/);
     const id = "4f1d2c3b-5a69-4788-9a0b-1c2d3e4f5a6b";
-    await assert.rejects(call(files, { show: { id, path: `artifacts/${"nested/".repeat(LONG_PATH)}x.csv` } }), /longer than 1024/);
-    await assert.rejects(call(files, { import: `artifacts/${"nested/".repeat(LONG_PATH)}x.csv` }), /data\.import is longer than 1024/);
+    await assert.rejects(call(files, { show: { id, path: `artifacts/${"nested/".repeat(LONG_PATH)}x.csv` } }), /longer than 1344/);
+    await assert.rejects(call(files, { import: `artifacts/${"nested/".repeat(LONG_PATH)}x.csv` }), /data\.import is longer than 1344/);
     const listed = call(files, { list: `artifacts/../${"x".repeat(LONG_PATH * LONG_PATH)}` });
     await assert.rejects(listed, (error: Error) => /data\.list is longer than 1024/.test(error.message) && error.message.length < MESSAGE_BOUND);
-    await assert.rejects(call(files, { list: "artifacts/data", cursor: "c".repeat(LONG_PATH) }), /data\.cursor is longer than 1024/);
+    await assert.rejects(call(files, { list: "artifacts/data", cursor: "c".repeat(LONG_PATH) }), /data\.cursor is longer than 1344/);
     assert.deepEqual([...files.store.keys()], [`${"a".repeat(MAX_NAME + 1)}.csv`]);
   });
 
@@ -93,6 +118,34 @@ describe("the data argument", () => {
     const shown = (await call(files, { show: ref })).message ?? "";
     assert.match(shown, /fresh/);
     assert.ok(shown.length < REPLY_BOUND, `${shown.length}`);
+  });
+
+  it("pages a folder as long as accepted to its end, each cursor and ref it gives usable again", async () => {
+    const folder = `data/${"f".repeat(LONG_FOLDER)}`;
+    const names = ["a", "b", "c", "d", "e", "f".repeat(MAX_NAME - ".csv".length), "g", "h"].map((name) => `${name}.csv`);
+    const files = listingFolders(writableFiles(Object.fromEntries(names.map((name) => [`uploads/${name}`, SALES]))));
+    const imported = await names.reduce<Promise<string[]>>(async (done, name) => {
+      const paths = await done;
+      const reply = await pluginCore.execute(hostContext(files), { title: "Data", data: { import: `artifacts/uploads/${name}` } });
+      const ref = refIn(reply.message);
+      const moved = ref.path.replace("artifacts/data/", `artifacts/${folder}/`);
+      [ref.path, `${ref.path}.gcmeta.json`].forEach((path, at) => {
+        const key = path.slice("artifacts/".length);
+        files.store.set(at === 0 ? moved.slice("artifacts/".length) : `${moved.slice("artifacts/".length)}.gcmeta.json`, files.store.get(key) ?? "");
+        files.store.delete(key);
+      });
+      return [...paths, moved];
+    }, Promise.resolve([]));
+    const pages = await allListed(files, `artifacts/${folder}`);
+    assert.deepEqual(pages.map((entry) => entry.path).sort(), [...imported].sort());
+    const shown = await call(files, { show: pages[pages.length - 1] });
+    assert.match(shown.message ?? "", /fresh/);
+  });
+
+  it("refuses a part that is not a part id before reading anything", async () => {
+    const files = writableFiles({ [UPLOAD]: SALES });
+    const ref = refIn((await call(files, { import: `artifacts/${UPLOAD}` })).message);
+    await assert.rejects(call(files, { show: { ...ref, part: "İ".repeat(LONG_PATH) } }), /data\.show\.part must be a part id/);
   });
 
   it("shows a wide dataset's fields from an offset", async () => {
@@ -162,7 +215,8 @@ describe("dataRequest", () => {
       [{ show: { id: "not-a-uuid", path: "artifacts/data/a.csv" } }, /needs the dataset's "id" and "path"/],
       [{ show: { id, path: "artifacts/data/a.csv", fieldOffset: -1 } }, /fieldOffset must be a whole number/],
       [{ show: { id, path: "artifacts/data/a.csv", fieldOffset: 1.5 } }, /fieldOffset must be a whole number/],
-      [{ show: { id, path: "artifacts/data/a.csv", part: 2 } }, /data\.show\.part must be a string/],
+      [{ show: { id, path: "artifacts/data/a.csv", part: 2 } }, /data\.show\.part must be a part id/],
+      [{ show: { id, path: "artifacts/data/a.csv", part: "A" } }, /data\.show\.part must be a part id/],
     ];
     cases.forEach(([raw, message]) => assert.throws(() => dataRequest(raw), message, JSON.stringify(raw)));
   });

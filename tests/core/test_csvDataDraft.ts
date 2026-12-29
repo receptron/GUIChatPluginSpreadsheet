@@ -124,6 +124,8 @@ describe("csvDataDraft", () => {
     assert.deepEqual(tableOf(draftOf("\uFEFF\n\na;b\n1;2\n"))["csv"], { delimiter: ";" });
     const many = tableOf(draftOf(`${"\n".repeat(MANY_EMPTY_LINES)}\r\n\na;b\n1;2\n`));
     assert.deepEqual([many["csv"], many["range"]], [{ delimiter: ";" }, "A1:B2"]);
+    const carriage = tableOf(draftOf("\r\rname;count\rA;1\r"));
+    assert.deepEqual([carriage["csv"], carriage["range"], carriage["headerRows"]], [{ delimiter: ";" }, "A1:B2", 1]);
     const inner = tableOf(draftOf('\n\uFEFF"a;b;c"\nx;y;z\n'));
     assert.deepEqual([inner["csv"], inner["range"]], [{ delimiter: ";" }, "A1:C2"]);
   });

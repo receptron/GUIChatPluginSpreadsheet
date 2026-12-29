@@ -13,8 +13,8 @@ const CSV_FORMAT = "text/csv";
 const TSV_FORMAT = "text/tab-separated-values";
 const DEFAULT_ENCODING = "utf-8";
 const BOM = "\uFEFF";
-/** The first character that is not part of an empty line's break: anything but a line feed or a carriage return before one. */
-const NOT_LINE_BREAK = /[^\r\n]|\r(?!\n)/;
+/** The first character that is not a line break (a line feed, a carriage return, or both, as the parser reads them). */
+const NOT_LINE_BREAK = /[^\r\n]/;
 const DATE_TEXT = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/;
 const HOURS = 24;
 const MAX_TYPED_FIELD_CHARS = 64;
@@ -93,7 +93,7 @@ const csvSettings = (delimiter: CsvDelimiter, encoding: string): Record<string, 
 function leadingEmptyLines(text: string): number {
   const end = text.search(NOT_LINE_BREAK);
   const breaks = end === -1 ? text : text.slice(0, end);
-  return breaks.length - breaks.replaceAll("\n", "").length;
+  return breaks.replaceAll("\r\n", "\n").length;
 }
 
 /** The delimiter of a text's first record, as the CSV import detects it. Empty lines before that record are not records

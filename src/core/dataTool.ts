@@ -6,7 +6,7 @@ import { fileBytes } from "./csvImport";
 import { csvDataDraft } from "./csvDataDraft";
 import { cutText } from "./cutText";
 import { describeForModel } from "./dataDescription/describeForModel";
-import { isDataRef } from "./dataDescription/guards";
+import { isDataRef, isRandomUuid } from "./dataDescription/guards";
 import { importData } from "./dataDescription/importData";
 import { requireWriteIf } from "./dataDescription/writeIf";
 import { listDescriptions } from "./dataDescription/listDescriptions";
@@ -23,10 +23,15 @@ export const DATA_VIEW_MAX_CHARS = 4000;
 const DATA_INSTRUCTIONS =
   "No spreadsheet was made. Tell the user what the description says and ask them to confirm what is inferred (the header row, each column's role, type and unit) before relying on it. Their answers cannot be recorded in the description yet: keep them in mind for this work, and say which parts are still inferred.";
 
-/** Longer paths are refused, so a reply that names a dataset's path in full stays bounded. */
-const MAX_REF_PATH_CHARS = 1024;
+/** Longer folders are refused, so a reply naming one, or a path in it, stays bounded. */
+const MAX_FOLDER_CHARS = 1024;
 /** A file name's usual limit on disk. */
 const MAX_NAME_CHARS = 255;
+/** Room after a name: a free name's " (n)", a description's suffix. */
+const NAME_ROOM_CHARS = 64;
+/** The longest path a dataset in an accepted folder has, so any ref a listing or an import gives can be shown, and the
+ *  longest cursor a listing gives. */
+const MAX_REF_PATH_CHARS = MAX_FOLDER_CHARS + 1 + MAX_NAME_CHARS + NAME_ROOM_CHARS;
 
 const NOT_FRESH_INSTRUCTIONS =
   "No spreadsheet was made. The data no longer matches its description, or cannot be checked: tell the user what the state line says, and do not ask them about the reading or rely on it until the data is described again.";
@@ -58,13 +63,14 @@ function showRequest(show: Record<string, unknown>): DataRequest {
   const offset = show["fieldOffset"];
   if (offset !== undefined && !(typeof offset === "number" && Number.isSafeInteger(offset) && offset >= 0))
     throw new TypeError("data.show.fieldOffset must be a whole number from 0");
-  const part = optionalText(show["part"], "show.part");
+  const part = show["part"];
+  if (part !== undefined && !isRandomUuid(part)) throw new TypeError("data.show.part must be a part id, as the description gives it");
   return { kind: "show", ref, ...(part === undefined ? {} : { part }), ...(offset === undefined ? {} : { fieldOffset: offset }) };
 }
 
-/** `path`, refused when longer than a dataset's path may be, so every reply naming it in full stays bounded. */
-function boundedPath(path: string, label: string): string {
-  if (path.length > MAX_REF_PATH_CHARS) throw new RangeError(`data.${label} is longer than ${MAX_REF_PATH_CHARS} characters`);
+/** `path`, refused when longer than `most`, so every reply naming it in full stays bounded. */
+function boundedPath(path: string, label: string, most = MAX_REF_PATH_CHARS): string {
+  if (path.length > most) throw new RangeError(`data.${label} is longer than ${most} characters`);
   return path;
 }
 
@@ -76,7 +82,7 @@ export function dataRequest(raw: unknown): DataRequest {
   if (raw["import"] !== undefined) return { kind: "import", file: boundedPath(optionalText(raw["import"], "import") ?? "", "import") };
   if (raw["list"] !== undefined) {
     const cursor = optionalText(raw["cursor"], "cursor");
-    const dir = boundedPath(optionalText(raw["list"], "list") ?? "", "list");
+    const dir = boundedPath(optionalText(raw["list"], "list") ?? "", "list", MAX_FOLDER_CHARS);
     return { kind: "list", dir, ...(cursor === undefined ? {} : { cursor: boundedPath(cursor, "cursor") }) };
   }
   if (!isRecord(raw["show"])) throw new TypeError("data.show must be an object");
