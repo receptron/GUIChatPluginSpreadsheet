@@ -17,12 +17,12 @@ const ZIP_SIGNATURE = [0x50, 0x4b, 0x03, 0x04];
 const XLS_NAME = "workbook.xls";
 const XLSX_NAME = "workbook.xlsx";
 const ODS_NAME = "workbook.ods";
-// SheetJS finds a package's parts ignoring case, and reads one holding a manifest as an .ods, or one holding the others
-// as formats the opener does not check. The opener's .ods checks read `content.xml` by its exact name, so an .ods is
-// opened only when that is the one content part SheetJS can find.
-const ODS_MANIFEST = "meta-inf/manifest.xml";
+// SheetJS finds a package's part by its name in any letter case, written with `/` or with `\`, and reads one holding
+// a manifest as an .ods, or one holding the others as formats the opener does not check. The opener's .ods checks read
+// `content.xml` by its exact name, so an .ods is opened only when that is the one content part SheetJS can find.
+const ODS_MANIFEST = "META-INF/manifest.xml";
 const ODS_CONTENT = "content.xml";
-const OTHER_PACKAGES = ["objectdata.xml", "index/document.iwa"];
+const OTHER_PACKAGES = ["objectdata.xml", "Index/Document.iwa"];
 const BYTES_PER_MB = 1024 * 1024;
 const MAX_WORKBOOK_BYTES = MAX_XLSX_MB * BYTES_PER_MB;
 const MAX_UNPACKED_BYTES = MAX_XLSX_UNPACKED_MB * BYTES_PER_MB;
@@ -33,13 +33,19 @@ const absent = (problem: string): CellsVerdict => ({ kind: "absent", problem });
 
 const isZip = (bytes: Uint8Array): boolean => ZIP_SIGNATURE.every((byte, index) => bytes[index] === byte);
 
+/** The parts SheetJS could take for `name`: the same name ignoring case, with either separator throughout. */
+function partsFound(parts: readonly string[], name: string): string[] {
+  const slashed = name.toLowerCase();
+  const backslashed = slashed.replaceAll("/", "\\");
+  return parts.filter((part) => [slashed, backslashed].includes(part.toLowerCase()));
+}
+
 /** The name a package holding `parts` is opened under, as SheetJS would take it, or null when the opener's checks
  *  would not cover it. Anything else SheetJS reads as an .xlsx, finding its workbook part as it does. */
 function packageKind(parts: readonly string[]): string | null {
-  const lower = parts.map((part) => part.toLowerCase());
-  if (OTHER_PACKAGES.some((part) => lower.includes(part))) return null;
-  if (!lower.includes(ODS_MANIFEST)) return XLSX_NAME;
-  const contents = parts.filter((part) => part.toLowerCase() === ODS_CONTENT);
+  if (OTHER_PACKAGES.some((name) => partsFound(parts, name).length > 0)) return null;
+  if (partsFound(parts, ODS_MANIFEST).length === 0) return XLSX_NAME;
+  const contents = partsFound(parts, ODS_CONTENT);
   return contents.length === 1 && contents[0] === ODS_CONTENT ? ODS_NAME : null;
 }
 

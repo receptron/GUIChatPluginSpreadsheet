@@ -180,9 +180,21 @@ describe("checkTable1Cells", () => {
     const lowerManifest = repacked(renamedPart(hostile, "META-INF/manifest.xml", "meta-inf/manifest.xml"), (container) =>
       XLSX.CFB.utils.cfb_add(container, "/xl/workbook.xml", new TextEncoder().encode("<workbook/>")),
     );
+    const backslashManifest = repacked(renamedPart(hostile, "META-INF/manifest.xml", "META-INF\\manifest.xml"), (container) =>
+      XLSX.CFB.utils.cfb_add(container, "/xl/workbook.xml", new TextEncoder().encode("<workbook/>")),
+    );
     const otherContent = renamedPart(hostile, "content.xml", "Content.xml");
-    const verdicts = await Promise.all([lowerManifest, otherContent].map((bytes) => checkTable1Cells(reading(XLSX_FORMAT, "Sales"), bytes)));
-    assert.deepEqual(verdicts, [{ kind: "unknown" }, { kind: "unknown" }]);
+    const packages = [lowerManifest, backslashManifest, otherContent];
+    const verdicts = await Promise.all(packages.map((bytes) => checkTable1Cells(reading(XLSX_FORMAT, "Sales"), bytes)));
+    assert.deepEqual(verdicts, [{ kind: "unknown" }, { kind: "unknown" }, { kind: "unknown" }]);
+  });
+
+  it("reads an .ods whose manifest is written with a backslash as the .ods it is", async () => {
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([["x"]]), "R&D");
+    const bytes = renamedPart(bookOf(book, "ods"), "META-INF/manifest.xml", "META-INF\\manifest.xml");
+    assert.deepEqual(await checkTable1Cells(reading(XLSX_FORMAT, "R&D"), bytes), { kind: "present" });
+    assert.equal((await checkTable1Cells(reading(XLSX_FORMAT, "R&amp;D"), bytes)).kind, "absent");
   });
 
   it("counts only an .ods's sheets: not a named range, another namespace's table, or a name cut at a quoted >", async () => {
@@ -317,7 +329,10 @@ describe("readVerified with a cells check", () => {
       format: "text/csv",
       interpretation: crypto.randomUUID(),
       describes: { sha256: await sha256Hex(reportText), bytes: reportText.length },
-      inputs: [...Array.from({ length: REPEATED_INPUTS }, () => input), otherInput],
+      inputs: [
+        ...Array.from({ length: REPEATED_INPUTS }, (_, at) => ({ ...input, ref: { ...REF, id: at % 2 === 0 ? REF.id : REF.id.toUpperCase() } })),
+        otherInput,
+      ],
     };
     files.store.set("data/report.csv", reportText);
     files.store.set("data/report.csv.gcmeta.json", new TextEncoder().encode(JSON.stringify(report)));

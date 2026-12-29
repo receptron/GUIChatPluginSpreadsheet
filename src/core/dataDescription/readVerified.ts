@@ -4,7 +4,7 @@
 import type { FileOps } from "gui-chat-protocol";
 import { isRecord } from "./checks.js";
 import { fileVerdict, inputVerdict, unusableResult, verifyResult, type InputVerdict, type LocalFile, type VerifyResult } from "./freshness.js";
-import { descriptionProblem, isDataDescription, isDataRef, isRandomUuid, sameUuid } from "./guards.js";
+import { descriptionProblem, isDataDescription, isDataRef, isRandomUuid, sameUuid, uuidKey } from "./guards.js";
 import { observer, type Observation, type Observe } from "./observe.js";
 import { artifactKey, descriptionKey, memberKey, workspacePath } from "./paths.js";
 import { cellsVerdict, type CellsVerdict, type CheckCells } from "./cellsCheck.js";
@@ -128,7 +128,8 @@ async function inputState(observe: Observe, ref: DataRef, check: CheckCells | un
   return { kind: "loaded", description: loaded.description, local, cells: await primaryCells(check, loaded.description, ref.path, local, bytes) };
 }
 
-const refKey = (ref: DataRef): string => JSON.stringify([ref.id, ref.path]);
+// Keyed as the description and its bytes are found: an id in any letter case, and the key the observer reads.
+const refKey = (ref: DataRef): string => JSON.stringify([uuidKey(ref.id), artifactKey(ref.path)]);
 
 /** Each distinct input's state, one at a time, so inputs naming one workbook many times check it once and checks
  *  never run side by side. */
