@@ -2066,7 +2066,26 @@ describeCases("accept: dropUnknown never replaces, never drops meaning, and take
       const { files, token, ref, description } = await changedSales();
       const derivedFrom = await derivedOf(files, ref);
       const carrying = { ...derivedFrom, describes: { ...derivedFrom.describes, future: 2 } };
-      await refusesUnchanged(files, () => accept(files, ref, token, rebuiltOf(description), carrying, DROP), /holds only sha256 and bytes/);
+      await [{}, { dropUnknown: false }, DROP].reduce(async (done, options) => {
+        await done;
+        await refusesUnchanged(files, () => accept(files, ref, token, rebuiltOf(description), carrying, options), /holds only sha256 and bytes/);
+      }, Promise.resolve());
+    },
+  ],
+  [
+    "refuses with dropUnknown false, as when it is left out, a part removal that loses unknown content",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const token = await storeDescription(
+        files,
+        ref,
+        withSecondPart(description, (part) => ({ ...part, annotations: { "@a/x:n@1": "x" } })),
+      );
+      await refusesUnchanged(
+        files,
+        async () => accept(files, ref, token, rebuiltOf(description), await derivedOf(files, ref), { dropUnknown: false }),
+        refusedFor(/needs dropUnknown/),
+      );
     },
   ],
 ]);

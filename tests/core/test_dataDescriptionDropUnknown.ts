@@ -7,25 +7,13 @@ import { isRecord } from "../../src/core/dataDescription/checks.js";
 import { isDataDescription } from "../../src/core/dataDescription/guards.js";
 import type { DataDescription, Snapshot } from "../../src/core/dataDescription/types.js";
 import { csvDescription, snapshotOf } from "./dataDescriptions.js";
+import { lcgRandom, type Random } from "./seededRandom.js";
 
 const SEEDS = [1, 2, 3, 4];
 const CASES_PER_SEED = 1500;
 const SECOND_PART = "9f1e2d3c-4b5a-4987-8a6b-5c4d3e2f1a0b";
-const LCG_MULTIPLIER = 1103515245;
-const LCG_INCREMENT = 12345;
-const LCG_MODULUS = 2147483648;
 const NEEDS_DROP = /needs dropUnknown/;
 const UNKNOWN = /does not know/;
-
-type Random = () => number;
-
-const randomFrom = (seed: number): Random => {
-  const state = { value: seed };
-  return () => {
-    state.value = (state.value * LCG_MULTIPLIER + LCG_INCREMENT) % LCG_MODULUS;
-    return state.value / LCG_MODULUS;
-  };
-};
 
 const chance = (random: Random, probability: number): boolean => random() < probability;
 const copyOf = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
@@ -219,7 +207,7 @@ describe("applyAccept: dropUnknown lets through only a loss that needed it", () 
   it("changes nothing else, and never leaves a refusal that asks for dropUnknown", async () => {
     const fixture = await fixtureOf();
     SEEDS.forEach((seed) => {
-      const random = randomFrom(seed);
+      const random = lcgRandom(seed);
       const counts = Array.from({ length: CASES_PER_SEED }, () => caseOutcome(fixture, random)).reduce<Record<Outcome, number>>(
         (tally, outcome) => ({ ...tally, [outcome]: tally[outcome] + 1 }),
         { same: 0, dropped: 0, invalid: 0 },

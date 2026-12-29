@@ -1,19 +1,40 @@
-import { isRecord } from "./checks.js";
+import { isRecord, MAX_JSON_DEPTH } from "./checks.js";
 
 export type Entries = [string, unknown][];
 
-/** JSON with object keys sorted: equal under structural comparison gives equal text, so it can index candidates. */
-function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
-  if (isRecord(value))
-    return `{${Object.keys(value)
-      .sort()
-      .map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`)
-      .join(",")}}`;
-  return JSON.stringify(value) ?? "undefined";
+/** A primitive's exact text, `-0` apart from `0`. */
+function primitiveText(value: unknown): string | undefined {
+  if (typeof value === "number") return Object.is(value, -0) ? "n-0" : `n${value}`;
+  if (typeof value === "string") return `s${JSON.stringify(value)}`;
+  if (typeof value === "boolean" || value === null) return `p${String(value)}`;
+  return undefined;
 }
 
-const entryKey = (key: string, value: unknown): string => `${JSON.stringify(key)}=${canonicalJson(value)}`;
+/** A value's text with object keys sorted, equal for values equal under structural comparison; `undefined` past
+ *  `MAX_JSON_DEPTH`, which is not read into, so a stored value of any depth cannot exhaust the stack. */
+function canonicalText(value: unknown, depth = 0): string | undefined {
+  if (!Array.isArray(value) && !isRecord(value)) return primitiveText(value);
+  if (depth >= MAX_JSON_DEPTH) return undefined;
+  const entries = Array.isArray(value)
+    ? value.map((item, at): [string, unknown] => [String(at), item])
+    : Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1));
+  const texts = entries.map(([key, item]) => {
+    const text = canonicalText(item, depth + 1);
+    return text === undefined ? undefined : `${JSON.stringify(key)}:${text}`;
+  });
+  if (!texts.every((text) => text !== undefined)) return undefined;
+  return Array.isArray(value) ? `[${texts.join(",")}]` : `{${texts.join(",")}}`;
+}
+
+/** Index text for an entry: the key with its value's text, or with only whether it is an array or object when too deep. */
+const entryKey = (key: string, value: unknown): string => `${JSON.stringify(key)}=${canonicalText(value) ?? (Array.isArray(value) ? "array" : "object")}`;
+
+/** Text equal only for needs with the same keys and equal values; a need holding a value too deep to read has none, so it
+ *  never shares a list with another. */
+function signatureOf(entries: Entries): string | undefined {
+  const texts = entries.map(([key, value]) => (canonicalText(value) === undefined ? undefined : entryKey(key, value)));
+  return texts.every((text) => text !== undefined) ? texts.sort().join("&") : undefined;
+}
 
 /** The candidates holding each key and value, so a need is compared only with candidates holding its first entry. */
 function indexByEntry(candidates: unknown[]): Map<string, number[]> {
@@ -30,21 +51,18 @@ function indexByEntry(candidates: unknown[]): Map<string, number[]> {
   return index;
 }
 
-/** For each need, the candidates that `holds` it all; needs with equal entries share one list, worked out once. */
+/** For each need, the candidates that `holds` it all; needs with the same signature share one list, worked out once. */
 function fittingCandidates(needs: Entries[], candidates: unknown[], holds: (candidate: unknown, entries: Entries) => boolean): number[][] {
   const index = indexByEntry(candidates);
   const bySignature = new Map<string, number[]>();
   return needs.map((entries) => {
-    const signature = entries
-      .map(([key, value]) => entryKey(key, value))
-      .sort()
-      .join("&");
-    const known = bySignature.get(signature);
+    const signature = signatureOf(entries);
+    const known = signature === undefined ? undefined : bySignature.get(signature);
     if (known !== undefined) return known;
     const [first] = entries;
     const pool = first === undefined ? candidates.map((_, at) => at) : (index.get(entryKey(...first)) ?? []);
     const fitting = pool.filter((at) => holds(candidates[at], entries));
-    bySignature.set(signature, fitting);
+    if (signature !== undefined) bySignature.set(signature, fitting);
     return fitting;
   });
 }

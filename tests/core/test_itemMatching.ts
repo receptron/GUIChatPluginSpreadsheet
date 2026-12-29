@@ -13,6 +13,7 @@ const MAX_ITEMS = 5;
 const KEYS = ["a", "b", "c"];
 const VALUES: unknown[] = [1, 2, -0, 0, { n: 1, m: 2 }, { m: 2, n: 1 }, [1]];
 const LONG_LIST = 5000;
+const DEEP_NESTING = 20000;
 
 const holdsAll = (candidate: unknown, entries: Entries): boolean =>
   isRecord(candidate) && entries.every(([key, value]) => Object.hasOwn(candidate, key) && sameValue(candidate[key], value));
@@ -39,6 +40,14 @@ describe("matchesEach", () => {
         assert.equal(matchesEach([...needs].reverse(), [...candidates].reverse(), holdsAll), expected, `seed ${seed}, reversed`);
       }),
     );
+  });
+
+  it("keeps -0 apart from 0 whatever the order, and never reads into a deeply nested value", () => {
+    const signed: Entries[] = [[["a", 0]], [["a", -0]]];
+    [signed, [...signed].reverse()].forEach((needs) => assert.equal(matchesEach(needs, [{ a: 0 }, { a: 0 }], holdsAll), false));
+    assert.equal(matchesEach(signed, [{ a: -0 }, { a: 0 }], holdsAll), true);
+    const deep = Array.from({ length: DEEP_NESTING }).reduce<unknown>((inner) => [inner], 1);
+    assert.equal(matchesEach([[["a", deep]], [["b", 1]]], [{ b: 1 }, { a: [2] }], holdsAll), false);
   });
 
   it("finds a matching along a path as long as the lists, without recursion", () => {
