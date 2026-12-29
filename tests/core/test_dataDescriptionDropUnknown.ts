@@ -16,8 +16,6 @@ const LCG_INCREMENT = 12345;
 const LCG_MODULUS = 2147483648;
 const NEEDS_DROP = /needs dropUnknown/;
 const UNKNOWN = /does not know/;
-/** How many of `placesIn`'s places are inside a part; the rest are on the dataset. */
-const PART_PLACES = 5;
 
 type Random = () => number;
 
@@ -41,28 +39,72 @@ function recordAt(root: unknown, path: (string | number)[]): Record<string, unkn
   return isRecord(found) ? found : undefined;
 }
 
-/** Where unknown content can sit, as the record path and the key it is set under. */
-const placesIn = (part: number): [(string | number)[], string][] => [
-  [["parts", part], "future"],
-  [["parts", part, "extensions"], "@a/x:k@1"],
-  [["parts", part, "extensions", "table@1"], "future"],
-  [["parts", part, "extensions", "table@1", "csv"], "future"],
-  [["parts", part, "extensions", "table@1", "fields", 0], "future"],
-  [["members", 0], "future"],
-  [["members", 0, "describes"], "future"],
-  [["describes"], "future"],
-  [["inputs", 0], "future"],
-  [["extensions"], "@a/x:k@1"],
-  [["extensions", "table@1"], "future"],
+/** Where unknown content can sit: the record path, the key, and whether a kept object must keep it even with
+ *  dropUnknown (true outside `table@1`, whose reading comes from the rebuilt one alone). */
+interface Place {
+  path: (string | number)[];
+  key: string;
+  survives: boolean;
+}
+
+const partPlaces = (part: number): Place[] => [
+  { path: ["parts", part], key: "future", survives: true },
+  { path: ["parts", part, "extensions"], key: "@a/x:k@1", survives: true },
+  { path: ["parts", part, "extensions", "table@1"], key: "future", survives: false },
+  { path: ["parts", part, "extensions", "table@1", "csv"], key: "future", survives: false },
 ];
+
+/** Field places are scattered on but compared as a whole: unknown field content may move to another field. */
+const fieldPlaces = (part: number): Place[] =>
+  [0, 1].map((field) => ({ path: ["parts", part, "extensions", "table@1", "fields", field], key: "future", survives: false }));
+
+const DATASET_PLACES: Place[] = [
+  { path: ["members", 0], key: "future", survives: true },
+  { path: ["members", 0, "describes"], key: "future", survives: false },
+  { path: ["describes"], key: "future", survives: false },
+  { path: ["inputs", 0], key: "future", survives: false },
+  { path: ["extensions"], key: "@a/x:k@1", survives: true },
+  { path: ["extensions", "table@1"], key: "future", survives: false },
+];
+
+const placesIn = (part: number): Place[] => [...partPlaces(part), ...fieldPlaces(part), ...DATASET_PLACES];
+
+const fieldValues = (description: DataDescription, part: number): string[] =>
+  fieldPlaces(part)
+    .map(({ path, key }) => recordAt(description, path)?.[key])
+    .filter((value) => value !== undefined)
+    .map((value) => JSON.stringify(value));
+
+const count = (values: string[], value: string): number => values.filter((item) => item === value).length;
+const within = (inner: string[], outer: string[]): boolean => inner.every((value) => count(inner, value) <= count(outer, value));
+
+/** Once a stored field value is lost, the written fields hold no value of that property beyond those stored: what is
+ *  dropped is not also given another value elsewhere. */
+function assertFieldsNotReplaced(stored: DataDescription, accepted: DataDescription, from: number, to: number): void {
+  const before = fieldValues(stored, from);
+  const after = fieldValues(accepted, to);
+  if (!within(before, after)) assert.ok(within(after, before), `fields of part ${to}: ${JSON.stringify([before, after])}`);
+}
 
 /** Sets unknown content, rarely and with one of two values, in each place of `root`. */
 function scatterUnknown(root: unknown, random: Random): void {
   [0, 1].forEach((part) =>
-    placesIn(part).forEach(([path, key]) => {
+    placesIn(part).forEach(({ path, key }) => {
       const target = recordAt(root, path);
       if (target !== undefined && chance(random, 0.1)) target[key] = chance(random, 0.5) ? 1 : 2;
     }),
+  );
+}
+
+/** Removes, often, the unknown content a kept object must keep: as a writer that does not know it would rebuild. */
+function forgetUnknown(root: unknown, random: Random): void {
+  [0, 1].forEach((part) =>
+    placesIn(part)
+      .filter((place) => place.survives)
+      .forEach(({ path, key }) => {
+        const target = recordAt(root, path);
+        if (target !== undefined && chance(random, 0.5)) delete target[key];
+      }),
   );
 }
 
@@ -90,6 +132,7 @@ function storedOf(fixture: Fixture, random: Random): unknown {
 /** A rebuilt reading from `stored`: some parts kept, the member kept or dropped, unknown content scattered anew. */
 function rebuiltOf(stored: DataDescription, random: Random): Rebuilt {
   const draft = copyOf({ ...stored, parts: (stored.parts ?? []).filter(() => chance(random, 0.8)).map(({ requires, ...part }) => part) });
+  forgetUnknown(draft, random);
   scatterUnknown(draft, random);
   const parsed = isDataDescription(draft) ? draft : stored;
   const members = (parsed.members ?? []).filter(() => chance(random, 0.7)).map(({ describes, ...member }) => member);
@@ -98,38 +141,40 @@ function rebuiltOf(stored: DataDescription, random: Random): Rebuilt {
 }
 
 function derivedFromOf(stored: DataDescription, rebuilt: Rebuilt, fixture: Fixture, random: Random): DerivedFrom {
-  const snapshot = (kept: Snapshot): Snapshot => (chance(random, 0.5) ? kept : fixture.other);
+  const read = ({ sha256, bytes }: Snapshot): Snapshot => ({ sha256, bytes });
+  const snapshot = (kept: Snapshot): Snapshot => read(chance(random, 0.5) ? kept : fixture.other);
   const members = (rebuilt.members ?? []).map((member) => ({ name: member.name, describes: snapshot(fixture.member) }));
   const discarded = (stored.members ?? []).filter((member) => !members.some((item) => item.name === member.name));
-  return { describes: snapshot(stored.describes), members, discarded: discarded.map(({ name, describes }) => ({ name, describes })) };
+  return { describes: snapshot(stored.describes), members, discarded: discarded.map(({ name, describes }) => ({ name, describes: read(describes) })) };
 }
 
 type Outcome = "same" | "dropped" | "invalid";
 
-const valueAt = (root: unknown, [path, key]: [(string | number)[], string]): unknown => recordAt(root, path)?.[key];
-
-/** The place pairs to compare: each stored part with the accepted part of the same id, and the dataset-level places. */
-function pairedPlaces(stored: DataDescription, accepted: DataDescription): [[(string | number)[], string], [(string | number)[], string]][] {
+/** Each stored part's places with the accepted part of the same id, then the dataset's places. */
+function pairedPlaces(stored: DataDescription, accepted: DataDescription): [Place, Place][] {
   const ids = (description: DataDescription): string[] => (description.parts ?? []).map((part) => part.id);
   const partPairs = ids(stored).flatMap((id, from) => {
     const to = ids(accepted).indexOf(id);
-    if (to < 0) return [];
-    return placesIn(from)
-      .slice(0, PART_PLACES)
-      .map((place, at): [[(string | number)[], string], [(string | number)[], string]] => [place, placesIn(to)[at] ?? place]);
+    const targets = partPlaces(to);
+    return to < 0 ? [] : partPlaces(from).map((place, at): [Place, Place] => [place, targets[at] ?? place]);
   });
-  const datasetPlaces = placesIn(0)
-    .slice(PART_PLACES)
-    .map((place): [[(string | number)[], string], [(string | number)[], string]] => [place, place]);
-  return [...partPairs, ...datasetPlaces];
+  return [...partPairs, ...DATASET_PLACES.map((place): [Place, Place] => [place, place])];
 }
 
-/** Whatever unknown content the accepted description still holds has the value it had when stored: nothing replaced. */
-function assertNothingReplaced(stored: DataDescription, accepted: DataDescription): void {
+/** Unknown content is never written with another value, and outside `table@1` a kept object keeps it. */
+function assertKeptAsStored(stored: DataDescription, accepted: DataDescription): void {
+  const ids = (description: DataDescription): string[] => (description.parts ?? []).map((part) => part.id);
+  ids(stored).forEach((id, from) => {
+    const to = ids(accepted).indexOf(id);
+    if (to >= 0) assertFieldsNotReplaced(stored, accepted, from, to);
+  });
   pairedPlaces(stored, accepted).forEach(([from, to]) => {
-    const before = valueAt(stored, from);
-    const after = valueAt(accepted, to);
-    if (before !== undefined && after !== undefined) assert.deepEqual(after, before, `${to[0].join(".")}.${to[1]}`);
+    const before = recordAt(stored, from.path)?.[from.key];
+    const container = recordAt(accepted, to.path);
+    const after = container?.[to.key];
+    const label = `${to.path.join(".")}.${to.key}`;
+    if (before !== undefined && after !== undefined) assert.deepEqual(after, before, label);
+    if (before !== undefined && container !== undefined && from.survives) assert.deepEqual(after, before, label);
   });
 }
 
@@ -153,7 +198,7 @@ function caseOutcome(fixture: Fixture, random: Random): Outcome {
   const context = { inputsChanged: chance(random, 0.3), detachInputs: chance(random, 0.5) };
   const run = (dropUnknown: boolean): AcceptResult => applyAccept(stored, rebuilt, derivedFrom, { ...context, dropUnknown }, () => "next");
   const withDrop = run(true);
-  if ("accepted" in withDrop) assertNothingReplaced(stored, withDrop.accepted);
+  if ("accepted" in withDrop) assertKeptAsStored(stored, withDrop.accepted);
   return outcomeOf(run(false), withDrop);
 }
 

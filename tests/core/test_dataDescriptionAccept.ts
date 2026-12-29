@@ -2070,3 +2070,48 @@ describeCases("accept: dropUnknown never replaces, never drops meaning, and take
     },
   ],
 ]);
+
+const exclusion = (range: string, extra: Record<string, unknown>): Record<string, unknown> => ({ range, reason: "total", source: "user", ...extra });
+
+describeCases("accept: an item's unknown content given another item's value is replaced, and derived snapshots are as read", [
+  [
+    "refuses, with dropUnknown, a field or exclusion given the value another one held",
+    async () => {
+      const pairs: [Record<string, unknown>, Record<string, unknown>][] = [
+        [{ fields: [field("A", { future: 1 }), field("B", { future: 2 })] }, { fields: [field("A", { future: 2 }), field("B", { future: 2 })] }],
+        [
+          { exclude: [exclusion("A3:B3", { future: 1 }), exclusion("A4:B4", { future: 2 })] },
+          { exclude: [exclusion("A3:B3", { future: 2 }), exclusion("A4:B4", { future: 2 })] },
+        ],
+      ];
+      await pairs.reduce(async (done, [storedItems, rebuiltItems]) => {
+        await done;
+        const { files, ref, description } = await changedSales();
+        const token = await storeDescription(
+          files,
+          ref,
+          withFirstPart(description, (part) => withTable(part, { ...tableOf(part), ...storedItems })),
+        );
+        const rebuilt = rebuiltOf(withFirstPart(description, (part) => withTable(part, { ...tableOf(part), ...rebuiltItems })));
+        await refusesUnchanged(files, async () => accept(files, ref, token, rebuilt, await derivedOf(files, ref), DROP), refusedFor(/replaced/));
+      }, Promise.resolve());
+    },
+  ],
+  [
+    "refuses a kept or dropped member's derivedFrom snapshot holding more than readFiles gives, with or without dropUnknown",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const { token, rates } = await withRates(files, ref, description);
+      const carrying = { ...rates.describes, future: 2 };
+      const kept = await derivedOf(files, ref, ["rates.csv"]);
+      const keptCarrying = { ...kept, members: [{ name: "rates.csv", describes: carrying }] };
+      const dropped = await derivedOf(files, ref, [], [{ name: "rates.csv", describes: carrying }]);
+      const keeping = rebuiltOf(await stored(files, ref));
+      await [{}, DROP].reduce(async (done, options) => {
+        await done;
+        await refusesUnchanged(files, () => accept(files, ref, token, keeping, keptCarrying, options), /holds only sha256 and bytes/);
+        await refusesUnchanged(files, () => accept(files, ref, token, rebuiltOf(description), dropped, options), /holds only sha256 and bytes/);
+      }, Promise.resolve());
+    },
+  ],
+]);

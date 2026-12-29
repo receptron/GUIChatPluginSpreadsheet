@@ -65,21 +65,25 @@ const unknownEntries = (value: unknown, known: ReadonlySet<string>): [string, un
 const holdsAll = (candidate: unknown, entries: [string, unknown][]): boolean =>
   isRecord(candidate) && entries.every(([key, value]) => Object.hasOwn(candidate, key) && sameValue(candidate[key], value));
 
-/** Whether each stored item carrying unknown properties has a rebuilt item of its own holding them all. Items with the
- *  most to keep are paired first; a pairing this does not find is refused, never guessed. */
-function keepsItems(stored: unknown, rebuilt: unknown, known: ReadonlySet<string>): boolean {
+/** Each stored item carrying unknown properties paired with a rebuilt item of its own holding them all, items with the
+ *  most to keep first: the unknown entries of the stored items left unpaired (lost), and the rebuilt items left over. */
+function pairItems(stored: unknown, rebuilt: unknown, known: ReadonlySet<string>): { lost: [string, unknown][][]; free: unknown[] } {
   const needs = (Array.isArray(stored) ? stored : []).map((item) => unknownEntries(item, known)).filter((entries) => entries.length > 0);
   const candidates: unknown[] = Array.isArray(rebuilt) ? rebuilt : [];
   const taken = new Set<number>();
-  return [...needs]
+  const lost = [...needs]
     .sort((a, b) => b.length - a.length)
-    .every((entries) => {
+    .filter((entries) => {
       const index = candidates.findIndex((candidate, at) => !taken.has(at) && holdsAll(candidate, entries));
-      if (index < 0) return false;
-      taken.add(index);
-      return true;
+      if (index >= 0) taken.add(index);
+      return index < 0;
     });
+  return { lost, free: candidates.filter((_, at) => !taken.has(at)) };
 }
+
+/** Whether every stored item's unknown properties are kept by a rebuilt item; a pairing this does not find is refused,
+ *  never guessed. */
+const keepsItems = (stored: unknown, rebuilt: unknown, known: ReadonlySet<string>): boolean => pairItems(stored, rebuilt, known).lost.length === 0;
 
 /** Whether everything the stored `table@1` holds that `table@1` does not define is still in the rebuilt one. */
 export function keepsUnknownTable(stored: unknown, rebuilt: unknown): boolean {
@@ -98,13 +102,12 @@ export function keepsUnknownTable(stored: unknown, rebuilt: unknown): boolean {
 const replacesUnknown = (stored: unknown, rebuilt: unknown, known: ReadonlySet<string>): boolean =>
   isRecord(rebuilt) && unknownEntries(stored, known).some(([key, value]) => Object.hasOwn(rebuilt, key) && !sameValue(rebuilt[key], value));
 
-/** Whether, where unknown item content is lost, a rebuilt item gives a key some stored item holds a value none of them has. */
+/** Whether a rebuilt item paired with no stored one holds an unknown key that a stored item whose content is lost held:
+ *  it may be that item given new values, which is replacing, not dropping. */
 function replacesItems(stored: unknown, rebuilt: unknown, known: ReadonlySet<string>): boolean {
-  if (keepsItems(stored, rebuilt, known)) return false;
-  const held = (Array.isArray(stored) ? stored : []).flatMap((item) => unknownEntries(item, known));
-  const isNew = ([key, value]: [string, unknown]): boolean =>
-    held.some(([name]) => name === key) && !held.some(([name, kept]) => name === key && sameValue(kept, value));
-  return (Array.isArray(rebuilt) ? rebuilt : []).some((item) => unknownEntries(item, known).some(isNew));
+  const { lost, free } = pairItems(stored, rebuilt, known);
+  const lostKeys = new Set(lost.flatMap((entries) => entries.map(([key]) => key)));
+  return free.some((item) => unknownEntries(item, known).some(([key]) => lostKeys.has(key)));
 }
 
 /** Whether the rebuilt `table@1` gives content the stored one holds and `table@1` does not define a different value. */

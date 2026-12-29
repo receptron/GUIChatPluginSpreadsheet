@@ -11,7 +11,7 @@ Spec: receptron/gui-chat-protocol#57, Revision 25, §5 line 85 (preservation) an
     - a kept or dataset-wide table whose unknown content no rebuilt one keeps (fields and exclusions included);
     - a stored snapshot holding more than the hash and size, when its bytes changed;
     - an input holding unknown content, when inputs are detached.
-  - **Replacement**: an unknown property, extension or annotation given a different value by the rebuilt reading, inside `table@1` too (its dialect, and a field or exclusion whose unknown content is lost while a rebuilt one gives the same key another value). Always refused.
+  - **Replacement**: an unknown property, extension or annotation given a different value by the rebuilt reading, inside `table@1` too (its dialect, and fields and exclusions: each stored item with unknown content is paired with a rebuilt item holding it all, and a rebuilt item left unpaired that holds a key of an item whose content is lost may be that item given new values). Always refused.
   - **Meaning**: an unknown `requires`, or another version of a known extension, stored or rebuilt. Always refused.
   - A loss refusal says that dropping needs `dropUnknown`.
 
@@ -28,4 +28,4 @@ Spec: receptron/gui-chat-protocol#57, Revision 25, §5 line 85 (preservation) an
 
 `tests/core/test_dataDescriptionAccept.ts`: each loss refused without `dropUnknown` and written with it, the result checked; replacement and meaning refused with it, on kept and removed parts and dataset-wide; refusals write nothing.
 
-`tests/core/test_dataDescriptionDropUnknown.ts`, over generated descriptions: `dropUnknown` changes only a refusal that asked for it, what it lets through is refused for nothing unknown, and the written description holds no unknown content with a value other than the stored one.
+`tests/core/test_dataDescriptionDropUnknown.ts`, over generated descriptions: `dropUnknown` changes only a refusal that asked for it, what it lets through is refused for nothing unknown, and the written description holds no unknown content with a value other than the stored one, a kept object keeps its unknown content outside `table@1`, and once a field value is lost no other field takes on a value beyond those stored.
