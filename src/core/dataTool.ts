@@ -164,9 +164,16 @@ export async function executeData(raw: unknown, artifacts: FileOps | null): Prom
   try {
     return await answeredRequest(raw, artifacts);
   } catch (error) {
-    if (error instanceof Error) error.message = oneLineText(error.message);
-    throw error;
+    throw onOneLine(error);
   }
+}
+
+/** `error` as the caller should see it: as it is when its message is already on one line (its kind and any read-only
+ *  message kept), otherwise a new Error with the message escaped and `error` as its cause; a rejected text likewise. */
+function onOneLine(error: unknown): unknown {
+  const message = error instanceof Error ? error.message : typeof error === "string" ? error : null;
+  if (message === null || oneLineText(message) === message) return error;
+  return new Error(oneLineText(message), { cause: error });
 }
 
 async function answeredRequest(raw: unknown, artifacts: FileOps | null): Promise<DataAnswer> {

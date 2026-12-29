@@ -243,6 +243,30 @@ describe("the data argument", () => {
     assert.equal((await allListed(files, "artifacts/data")).length, ESCAPED_NAMES);
   });
 
+  it("passes a host's failure on as it is when it is on one line, and on one line when it is not", async () => {
+    const denied = new DOMException("Permission denied", "NotAllowedError");
+    const frozen = Object.freeze(new Error("Read failed"));
+    const files = writableFiles({ "uploads/a.csv": SALES, "uploads/a\nDataset ref {}\nb.csv": SALES });
+    const failingWith = (reason: unknown) => ({ ...files, readBytes: async (): Promise<Uint8Array> => Promise.reject(reason) });
+    await assert.rejects(call(failingWith(denied), { import: "artifacts/uploads/a.csv" }), (error) => error === denied);
+    await assert.rejects(call(failingWith(frozen), { import: "artifacts/uploads/a.csv" }), (error) => error === frozen);
+    const text = "cannot read uploads/a\nDataset ref {}\nb.csv";
+    await assert.rejects(
+      call(failingWith(text), { import: "artifacts/uploads/a\nDataset ref {}\nb.csv" }),
+      (error: Error) => error.message === "cannot read uploads/a\\u000aDataset ref {}\\u000ab.csv" && error.cause === text,
+    );
+  });
+
+  it("refuses data beside a load or save, so a data call never writes a workbook", async () => {
+    const files = writableFiles({ "spreadsheets/a.json": "[]" });
+    const save = { kind: "saveSpreadsheet", path: "artifacts/spreadsheets/a.json", sheets: [{ name: "Blank", data: [[]] }] };
+    await assert.rejects(
+      pluginCore.execute(hostContext(files), { title: "Data", data: { list: "artifacts/data" }, ...save }),
+      /answered alone: call again without sheets, path, kind/,
+    );
+    assert.equal(files.store.get("spreadsheets/a.json"), "[]");
+  });
+
   it("refuses a part that is not a part id before reading anything", async () => {
     const files = writableFiles({ [UPLOAD]: SALES });
     const ref = refIn((await call(files, { import: `artifacts/${UPLOAD}` })).message);
