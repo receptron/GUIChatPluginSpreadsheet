@@ -26,7 +26,7 @@ export const isExtensionId = (value: unknown): value is string =>
   typeof value === "string" && (PROTOCOL_EXTENSION_ID.test(value) || PACKAGE_EXTENSION_ID.test(value));
 
 /** The family of an extension id: everything before its major version. */
-const extensionFamily = (id: string): string => id.slice(0, id.lastIndexOf("@"));
+export const extensionFamily = (id: string): string => id.slice(0, id.lastIndexOf("@"));
 
 function checkSnapshot(value: unknown, at: string): Problem {
   if (!isRecord(value)) return `${at} must be an object`;

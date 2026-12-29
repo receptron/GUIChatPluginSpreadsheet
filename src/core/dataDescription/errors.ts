@@ -47,13 +47,46 @@ export class InvalidDescriptionError extends Error {
   }
 }
 
-/** An answer about the reading was given on data that is not `fresh`: the reading it answers may no longer apply. */
+/** The dataset is not in a state the write may act on: an answer needs it `fresh`, and recovery stops on what could not be verified. */
 export class DataChangedError extends Error {
   constructor(
     readonly ref: DataRef,
     readonly result: VerifyResult,
   ) {
-    super(`${ref.path} is ${result.state}, not fresh: its reading cannot be confirmed`);
+    super(`${ref.path} is ${result.state}: its reading cannot be written until it is fresh, or recovered`);
     this.name = "DataChangedError";
+  }
+}
+
+/** Files a reading is to be derived from or accepted against could not be read: absent, too large to verify, or unreadable. */
+export class FilesUnavailableError extends Error {
+  constructor(
+    readonly ref: DataRef,
+    readonly paths: string[],
+  ) {
+    super(`Could not read ${paths.join(", ")} of ${ref.path}`);
+    this.name = "FilesUnavailableError";
+  }
+}
+
+/** The files are not the ones the rebuilt reading was derived from: they changed after they were read. */
+export class FilesChangedError extends Error {
+  constructor(
+    readonly ref: DataRef,
+    readonly paths: string[],
+  ) {
+    super(`${paths.join(", ")} of ${ref.path} changed since the reading was derived from them`);
+    this.name = "FilesChangedError";
+  }
+}
+
+/** `accept` needs a user decision first: detaching inputs, dropping unknown content, or an extension it cannot handle. */
+export class AcceptRefusedError extends Error {
+  constructor(
+    readonly ref: DataRef,
+    readonly reason: string,
+  ) {
+    super(`Cannot accept the reading of ${ref.path}: ${reason}`);
+    this.name = "AcceptRefusedError";
   }
 }
