@@ -82,6 +82,19 @@ describe("keptProblem: what the two readings can disprove", () => {
     });
   });
 
+  it("refuses a claim that sets a value, and a property whose stored object has no confirmed list", () => {
+    const setting = keepOf({ fields: [{ column: "B", set: { unit: "USD" } }] });
+    assert.match(keptProblem([partWith(BASE)], [partWith(BASE)], setting) ?? "", /sets values/);
+    assert.match(keptProblem([partWith(BASE)], [partWith(BASE)], keepOf({ set: { missingValues: ["NA"] } })) ?? "", /sets values/);
+    const inferred = withFields(field("B", { unit: "JPY" }));
+    const { confirmed: _dropped, ...unlisted } = inferred;
+    assert.match(
+      keptProblem([partWith(inferred)], [partWith(inferred)], keepOf({ fields: [{ column: "B", confirm: ["unit"] }] })) ?? "",
+      /unit was not confirmed/,
+    );
+    assert.match(keptProblem([partWith(unlisted)], [partWith(unlisted)], keepOf({ settings: ["headerRows"] })) ?? "", /headerRows was not confirmed/);
+  });
+
   it("refuses a part that is not kept, not a table, or not stored, and checks every claim", () => {
     const other = "8d6f1c2a-3b4e-4f5a-9c6d-7e8f9a0b1c2d";
     assert.match(keptProblem([partWith(BASE)], [partWith(BASE, other)], keepOf({ settings: ["csv"] })) ?? "", /not a table@1 part of both/);
@@ -255,6 +268,39 @@ describe("accept with keepConfirmed: through the files", () => {
       answer: keepOf({ settings: ["headerRows"], fields: [{ column: "A", confirm: ["role"] }] }),
     });
     assert.deepEqual(await storedNames(files, ref), ["A role", "B unit", "part headerRows"]);
+  });
+
+  it("keeps claims on more than one part, and a kept and an answered property of one field", async () => {
+    const { files, ref, derived } = await confirmedSales(false);
+    const second = "8d6f1c2a-3b4e-4f5a-9c6d-7e8f9a0b1c2d";
+    const stored2 = await stored(files, ref);
+    files.store.set(descriptionKey(ref.path), JSON.stringify({ ...stored2, parts: [partWith(BASE), partWith(BASE, second)] }));
+    const twoToken = (await readVerified(files, ref)).token ?? "";
+    const reading = readingOf({
+      ...BASE,
+      fields: [
+        { column: "A", role: "label" },
+        { column: "B", role: "value", unit: "JPY" },
+      ],
+    });
+    const rebuilt: Rebuilt = { ...reading, parts: [...(reading.parts ?? []), ...(reading.parts ?? []).map((part) => ({ ...part, id: second }))] };
+    const keepConfirmed: ConfirmChange = {
+      parts: [
+        { part: PART_ID, settings: ["headerRows"] },
+        { part: second, fields: [{ column: "B", confirm: ["unit"] }] },
+      ],
+    };
+    await accept(files, ref, twoToken, rebuilt, derived, {
+      keepConfirmed,
+      answer: { parts: [{ part: second, fields: [{ column: "B", confirm: ["role"] }] }] },
+    });
+    const parts = (await stored(files, ref)).parts ?? [];
+    const names = parts.map((part) => {
+      const table = part.extensions["table@1"];
+      assert.ok(isRecord(table));
+      return confirmedNames(table).sort();
+    });
+    assert.deepEqual(names, [["part headerRows"], ["B role", "B unit"]]);
   });
 
   it("refuses a claim the readings disprove, one that sets values, or an empty one, writing nothing", async () => {

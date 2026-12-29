@@ -44,6 +44,7 @@ function fieldProblem(stored: Table, rebuilt: Table, claim: FieldAnswer, at: str
 
 function partProblem(stored: Table | undefined, rebuilt: Table | undefined, claim: PartAnswer): string | null {
   const at = `part ${claim.part}`;
+  if (claim.set !== undefined || (claim.fields ?? []).some((item) => item.set !== undefined)) return `${at} sets values; a kept confirmation only names`;
   if (stored === undefined || rebuilt === undefined) return `${at} is not a ${TABLE1_ID} part of both readings`;
   if (!sameValue(stored["sheet"], rebuilt["sheet"])) return `${at} reads another sheet`;
   const problems = [
