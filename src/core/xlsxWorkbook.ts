@@ -176,11 +176,11 @@ function blockedSummary(blocked: readonly ImportedCell[]): { keptAsValues: Recor
   return { keptAsValues: { external: count("external"), table: count("table"), name: count("name") }, namesRead };
 }
 
-/** `workbook` as sheets in its order, chart sheets left out, with the report of what changed on the way; a structured
- *  reference to one of `kept.tables` is kept, and a formula naming one of `kept.refused` keeps its saved value. */
 /** The names of the sheets that open as worksheets: listed, with cells of their own, and not chart sheets. */
 export const worksheetNames = (workbook: StoredXlsxWorkbook): string[] => workbook.SheetNames.filter((name) => isWorksheet(workbook.Sheets[name]));
 
+/** `workbook` as sheets in its order, chart sheets left out, with the report of what changed on the way; a structured
+ *  reference to one of `kept.tables` is kept, and a formula naming one of `kept.refused` keeps its saved value. */
 export function workbookImport(workbook: StoredXlsxWorkbook, kept = NO_TABLES): WorkbookImport {
   const worksheets = worksheetNames(workbook);
   const names = importedNames(workbook.Workbook?.Names, { workbook: workbook.SheetNames, opened: worksheets }, isRegisteredFunction);
