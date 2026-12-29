@@ -11,7 +11,8 @@ export type CellsVerdict = { kind: "present" } | { kind: "absent"; problem: stri
 /** What a reading needs checked: its format and where its readings are. */
 export type CheckedReading = Pick<DataDescription, "format" | "parts" | "extensions">;
 
-/** Supplied by the plugin that knows the reading: what `primary` shows about the cells `reading` names. */
+/** Supplied by the plugin that knows the reading: what `primary` shows about the cells `reading` names. The answer is
+ *  the check's to give, not to change: one changed after it is returned may be read changed. */
 export type CheckCells = (reading: CheckedReading, primary: Uint8Array) => Promise<CellsVerdict>;
 
 // Built afresh for each answer: a caller may change the verdict it was given.

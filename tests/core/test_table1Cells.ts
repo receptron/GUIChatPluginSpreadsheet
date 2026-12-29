@@ -102,6 +102,12 @@ function sameNamedTwice(bytes: Uint8Array): Uint8Array {
 
 type PackageContainer = ReturnType<typeof XLSX.CFB.read>;
 
+/** `container` given the parts that make SheetJS read a package as an .xlsx, so only an .ods marker can win. */
+const withXlsxParts = (container: PackageContainer): void => {
+  XLSX.CFB.utils.cfb_add(container, "/[Content_Types].xml", new TextEncoder().encode("<Types/>"));
+  XLSX.CFB.utils.cfb_add(container, "/xl/workbook.xml", new TextEncoder().encode("<workbook/>"));
+};
+
 /** `bytes` repacked with `edit` applied to the package's container: parts changed, added or removed. */
 function repacked(bytes: Uint8Array, edit: (container: PackageContainer) => void): Uint8Array {
   const container = XLSX.CFB.read(bytes, { type: "array" });
@@ -186,18 +192,14 @@ describe("checkTable1Cells", () => {
   it("cannot tell for an .ods whose repeated cells opening refuses, without expanding them", async () => {
     const hostile = withPart(ODS_BOOK, "content.xml", repeatedHugely);
     assert.deepEqual(await checkTable1Cells(reading(XLSX_FORMAT, "Sales"), hostile), { kind: "unknown" });
-    const asXlsx = repacked(hostile, (container) => XLSX.CFB.utils.cfb_add(container, "xl/workbook.xml", new TextEncoder().encode("<workbook/>")));
+    const asXlsx = repacked(hostile, withXlsxParts);
     assert.deepEqual(await checkTable1Cells(reading(XLSX_FORMAT, "Sales"), asXlsx), { kind: "unknown" }, "read as the .ods SheetJS takes it for");
   });
 
   it("cannot tell for an .ods package SheetJS finds by another case, whose checks would not hold", async () => {
     const hostile = withPart(ODS_BOOK, "content.xml", repeatedHugely);
-    const lowerManifest = repacked(renamedPart(hostile, "META-INF/manifest.xml", "meta-inf/manifest.xml"), (container) =>
-      XLSX.CFB.utils.cfb_add(container, "/xl/workbook.xml", new TextEncoder().encode("<workbook/>")),
-    );
-    const backslashManifest = repacked(renamedPart(hostile, "META-INF/manifest.xml", "META-INF\\manifest.xml"), (container) =>
-      XLSX.CFB.utils.cfb_add(container, "/xl/workbook.xml", new TextEncoder().encode("<workbook/>")),
-    );
+    const lowerManifest = repacked(renamedPart(hostile, "META-INF/manifest.xml", "meta-inf/manifest.xml"), (container) => withXlsxParts(container));
+    const backslashManifest = repacked(renamedPart(hostile, "META-INF/manifest.xml", "META-INF\\manifest.xml"), (container) => withXlsxParts(container));
     const otherContent = renamedPart(hostile, "content.xml", "Content.xml");
     const packages = [lowerManifest, backslashManifest, otherContent];
     const verdicts = await Promise.all(packages.map((bytes) => checkTable1Cells(reading(XLSX_FORMAT, "Sales"), bytes)));

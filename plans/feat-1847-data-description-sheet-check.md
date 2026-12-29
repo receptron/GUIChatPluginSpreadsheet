@@ -6,7 +6,7 @@ Checking a workbook reading's sheet against the bytes (receptron/gui-chat-protoc
 
 - `dataDescription/cellsCheck.ts`: the `CheckCells` type and `cellsVerdict`, which asks a check only for a reading that names cells to check, and treats no check, a throwing check or an answer of another shape as unknown. The check gets copies, and its answer is copied out, so a check reusing one answer object cannot change an earlier verdict.
 - `dataDescription/readVerified.ts`, `confirm.ts`, `accept.ts`, `importData.ts`: an optional last `checkCells` argument.
-- `dataDescription/table1.ts`: `isCsvFormat` and `namedSheets`.
+- `dataDescription/table1.ts`: `isCsvFormat` and `readingPlaces`.
 - `table1Cells.ts` (outside the description module, as it needs SheetJS): `checkTable1Cells`, the spreadsheet's check for `table@1`.
 
 ## Decisions
