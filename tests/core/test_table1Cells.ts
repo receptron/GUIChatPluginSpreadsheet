@@ -17,6 +17,7 @@ import { DESCRIPTION_SCHEMA, type DataDescription, type DataRef } from "../../sr
 import type { DescriptionFiles, WriteIf } from "../../src/core/dataDescription/writeIf.js";
 import { checkTable1Cells } from "../../src/core/table1Cells.js";
 import { openedWorkbook } from "../../src/core/xlsxImport.js";
+import { zipEntryNames } from "../../src/core/zipParts.js";
 import { PART_ID, SALES_ID } from "./dataDescriptions.js";
 import { bytesFiles, withDeclaredSize, xlsxBytes } from "./xlsxBooks.js";
 
@@ -41,6 +42,8 @@ const NAMED_RANGE =
   '<table:named-expressions><table:named-range table:name="Ghost" table:base-cell-address="$Sales.$A$1" table:cell-range-address="$Sales.$A$1"/></table:named-expressions>';
 const BIG_CELL_CHARS = 30_000;
 const REPEATED_INPUTS = 8;
+/** As long as `content.xml`, so renaming it in place keeps the package's offsets. */
+const SECOND_CONTENT = "contentXxml";
 /** Long enough that another check started meanwhile would be seen running. */
 const CHECK_HOLD_MS = 20;
 const OTHER_TABLE = '<other:table xmlns:other="urn:example" other:name="Other"/>';
@@ -84,6 +87,18 @@ const repeatedHugely = (text: string): string =>
   text
     .replace("<table:table-row", `<table:table-row table:number-rows-repeated="${HUGE_REPEAT}"`)
     .replaceAll("<table:table-cell", `<table:table-cell table:number-columns-repeated="${HUGE_REPEAT}"`);
+
+/** `bytes` with every entry named {@link SECOND_CONTENT} renamed, in its headers, to `content.xml`, which a package
+ *  writer would not let through twice. */
+function sameNamedTwice(bytes: Uint8Array): Uint8Array {
+  const from = new TextEncoder().encode(SECOND_CONTENT);
+  const to = new TextEncoder().encode("content.xml");
+  const copy = new Uint8Array(bytes);
+  const starts = Array.from({ length: copy.length - from.length + 1 }, (_, at) => at).filter((at) => from.every((byte, k) => copy[at + k] === byte));
+  assert.ok(starts.length >= 2, "local and directory names");
+  starts.forEach((at) => copy.set(to, at));
+  return copy;
+}
 
 type PackageContainer = ReturnType<typeof XLSX.CFB.read>;
 
@@ -187,6 +202,30 @@ describe("checkTable1Cells", () => {
     const packages = [lowerManifest, backslashManifest, otherContent];
     const verdicts = await Promise.all(packages.map((bytes) => checkTable1Cells(reading(XLSX_FORMAT, "Sales"), bytes)));
     assert.deepEqual(verdicts, [{ kind: "unknown" }, { kind: "unknown" }, { kind: "unknown" }]);
+  });
+
+  it("takes a package as SheetJS's dispatch does: a manifest first, a nested package unknown, a duplicate content part unknown", async () => {
+    const withExtra = (name: string): Uint8Array =>
+      repacked(ODS_BOOK, (container) => XLSX.CFB.utils.cfb_add(container, `/${name}`, new TextEncoder().encode("x")));
+    const extras = await Promise.all(
+      ["objectdata.xml", "Index/Document.iwa"].map(async (name) => [
+        await checkTable1Cells(reading(XLSX_FORMAT, "Sales"), withExtra(name)),
+        (await checkTable1Cells(reading(XLSX_FORMAT, "Ghost"), withExtra(name))).kind,
+      ]),
+    );
+    assert.deepEqual(extras, [
+      [{ kind: "present" }, "absent"],
+      [{ kind: "present" }, "absent"],
+    ]);
+    const uofOnly = repacked(withExtra("objectdata.xml"), (container) => XLSX.CFB.utils.cfb_del(container, "/META-INF/manifest.xml"));
+    assert.deepEqual(await checkTable1Cells(reading(XLSX_FORMAT, "Sales"), uofOnly), { kind: "present" });
+    const nested = XLSX.CFB.utils.cfb_new();
+    XLSX.CFB.utils.cfb_add(nested, "/folder/Index.zip", ODS_BOOK);
+    const outer = new Uint8Array(XLSX.CFB.write(nested, { fileType: "zip", type: "array" }));
+    assert.deepEqual(await checkTable1Cells(reading(XLSX_FORMAT, "Sales"), outer), { kind: "unknown" });
+    const twice = sameNamedTwice(repacked(ODS_BOOK, (container) => XLSX.CFB.utils.cfb_add(container, `/${SECOND_CONTENT}`, new TextEncoder().encode("<x/>"))));
+    assert.equal(zipEntryNames(XLSX.CFB.read(twice, { type: "array" })).filter((name) => name === "content.xml").length, 2);
+    assert.deepEqual(await checkTable1Cells(reading(XLSX_FORMAT, "Sales"), twice), { kind: "unknown" });
   });
 
   it("reads an .ods whose manifest is written with a backslash as the .ods it is", async () => {
