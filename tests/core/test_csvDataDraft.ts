@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { csvFieldValue } from "../../src/core/csvCells.js";
 import { csvDataDraft, DRAFT_MAX_COLUMNS } from "../../src/core/csvDataDraft.js";
 import { descriptionProblem } from "../../src/core/dataDescription/guards.js";
 import type { ImportDraft } from "../../src/core/dataDescription/importData.js";
@@ -33,6 +34,17 @@ const LONG_FIELD = 40_000;
 /** Enough empty lines to overflow a regular expression's backtracking stack. */
 const MANY_EMPTY_LINES = 9_000_000;
 const MAX_TYPED = 64;
+const LONG_TRIALS = 2000;
+const LONG_SPREAD = 40;
+const LONG_PIECES = ["1", "0", "9", ".", "e", "E", "-", "+", " ", "x", "'", "="];
+
+/** A field longer than the typed-field cut: digits with a sign and a tail that may or may not end a number, or noise. */
+function longField(random: Random): string {
+  const length = MAX_TYPED + 1 + Math.floor(random() * LONG_SPREAD);
+  if (random() < 0.5) return Array.from({ length }, () => pick(random, LONG_PIECES)).join("");
+  const sign = pick(random, ["", "-", "+", " "]);
+  return `${sign}${"1".repeat(length)}${pick(random, ["", ".5", "e3", "e", ".", "x", " ", ".1.1"])}`;
+}
 /** Far above one pass over the fields, far below a pass per column over every record (billions of visits). */
 const RAGGED_MS = 3000;
 /** "月,売上\n1,2\n" in Shift_JIS: not UTF-8, so the reader falls back to Shift_JIS as the CSV import does. */
@@ -167,6 +179,8 @@ describe("csvDataDraft", () => {
       { column: "A", role: "label", type: "text" },
     ]);
     assert.deepEqual(tableOf(draftOf("d\n2000-02-29 23:59:59\n"))["fields"], [{ column: "A", header: "d", role: "time", type: "date" }]);
+    const early = tableOf(draftOf("0099-12-31\n0000-01-01\n0100-01-01\n"));
+    assert.deepEqual([early["headerRows"], early["fields"]], [0, [{ column: "A", role: "time", type: "date" }]]);
   });
 
   it("reads a long file without overflowing, and a ragged one in time with what it holds", () => {
@@ -184,8 +198,20 @@ describe("csvDataDraft", () => {
     assert.ok(performance.now() - started < RAGGED_MS);
     assert.deepEqual(fields, [{ column: "A", role: "label", type: "text" }]);
     assert.deepEqual(tableOf(draftOf(`n\n1.${"0".repeat(MAX_TYPED - 2)}\n`))["fields"], [{ column: "A", header: "n", role: "value", type: "number" }]);
+    const longNumber = tableOf(draftOf(`1.${"0".repeat(MAX_TYPED)}\n2\n`));
+    assert.deepEqual([longNumber["headerRows"], longNumber["fields"]], [0, [{ column: "A", role: "value", type: "number" }]]);
     const padded = tableOf(draftOf(`${" ".repeat(MAX_TYPED)}1\n2\n`));
     assert.deepEqual([padded["headerRows"], padded["fields"]], [0, [{ column: "A", role: "value", type: "number" }]]);
+  });
+
+  it("over generated long fields, reads a number exactly where the CSV import reads one", () => {
+    const random = seededRandom(SEED);
+    const misread = Array.from({ length: LONG_TRIALS }, () => longField(random)).filter((field) => {
+      const fields = tableOf(draftOf(`h\n"${field.replaceAll('"', '""')}"\n`))["fields"];
+      const drafted = Array.isArray(fields) && JSON.stringify(fields[0]).includes('"number"');
+      return drafted !== (typeof csvFieldValue(field) === "number");
+    });
+    assert.deepEqual(misread, [], `seed ${SEED}`);
   });
 
   it("gives null for a file with no record", () => {

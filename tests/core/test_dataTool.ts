@@ -146,19 +146,23 @@ describe("the data argument", () => {
     assert.match(shown.message ?? "", /fresh/);
   });
 
-  it("imports the bytes it read, though the host reuses its read buffer", async () => {
-    const files = writableFiles({ "u.csv": SALES, "u.csv.gcmeta.json": '{"owner":"me"}' });
-    const shared = new Uint8Array(SHARED_BUFFER);
-    const reusing = {
-      ...files,
-      readBytes: async (rel: string): Promise<Uint8Array> => {
-        const bytes = await files.readBytes(rel);
-        shared.set(bytes);
-        return shared.subarray(0, bytes.length);
-      },
-    };
-    const ref = refIn((await call(reusing, { import: "artifacts/u.csv" })).message);
-    assert.equal(files.store.get(ref.path.slice("artifacts/".length)), SALES);
+  it("imports the bytes it read, though the host reuses its read buffer, a Uint8Array or a Buffer", async () => {
+    const stored = await Promise.all(
+      [new Uint8Array(SHARED_BUFFER), Buffer.alloc(SHARED_BUFFER)].map(async (shared) => {
+        const files = writableFiles({ "u.csv": SALES, "u.csv.gcmeta.json": '{"owner":"me"}' });
+        const reusing = {
+          ...files,
+          readBytes: async (rel: string): Promise<Uint8Array> => {
+            const bytes = await files.readBytes(rel);
+            shared.set(bytes);
+            return shared.subarray(0, bytes.length);
+          },
+        };
+        const ref = refIn((await call(reusing, { import: "artifacts/u.csv" })).message);
+        return files.store.get(ref.path.slice("artifacts/".length));
+      }),
+    );
+    assert.deepEqual(stored, [SALES, SALES]);
   });
 
   it("refuses an overlong show path by its length, before checking its segments", () => {

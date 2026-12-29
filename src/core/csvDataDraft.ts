@@ -18,6 +18,8 @@ const NOT_LINE_BREAK = /[^\r\n]/;
 const DATE_TEXT = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/;
 const HOURS = 24;
 const MAX_TYPED_FIELD_CHARS = 64;
+/** The plain number the CSV import reads (`csvCells`), written so that a failing match backtracks in linear time. */
+const LINEAR_PLAIN_NUMBER = /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?$/;
 const MINUTES = 60;
 const TSV_NAME = /\.tsv$/i;
 /** The most columns a first reading describes: a spreadsheet's widest sheet (XFD). */
@@ -29,7 +31,8 @@ const ROLE_OF: Readonly<Record<FieldType, string>> = { number: "value", date: "t
 
 /** Whether year, month and day name a day of the calendar: February 29 only in a leap year, no April 31. */
 function isCalendarDay(year: number, month: number, day: number): boolean {
-  const date = new Date(Date.UTC(year, month - 1, day));
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
@@ -42,10 +45,12 @@ function isDateText(text: string): boolean {
   return timeFits && isCalendarDay(year ?? 0, month ?? 0, day ?? 0);
 }
 
-/** What one field's text reads as. A long field is text: no number, date or logical value is written so long, and the
- *  number reading takes time growing with the square of a field's length. */
+/** What one field's text reads as. The number reading takes time growing with the square of a field's length when it
+ *  fails, so a long field is read only when it is spelled as a plain number, checked first in linear time; no date or
+ *  logical value is written so long. */
 function fieldType(field: string): FieldType {
-  if (field.trim().length > MAX_TYPED_FIELD_CHARS) return "text";
+  const trimmed = field.trim();
+  if (trimmed.length > MAX_TYPED_FIELD_CHARS && !LINEAR_PLAIN_NUMBER.test(trimmed)) return "text";
   const value = csvFieldValue(field);
   if (typeof value === "number") return "number";
   if (typeof value === "boolean") return "boolean";
