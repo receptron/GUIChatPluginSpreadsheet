@@ -90,7 +90,8 @@ export async function fileBytes(file: string, artifacts: FileOps | null, label =
   if (size > MAX_CSV_BYTES) throw tooLarge(cutText(file), size);
   const bytes = await artifacts.readBytes(relPath);
   if (bytes.length > MAX_CSV_BYTES) throw tooLarge(cutText(file), bytes.length);
-  return bytes;
+  // A copy before anything else runs: a host may hand out a view into a buffer its next read, by any caller, reuses.
+  return new Uint8Array(bytes);
 }
 
 /** A request's text split into rows, the rows the options take, and how it was split. */

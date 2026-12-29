@@ -200,6 +200,8 @@ describe("csvDataDraft", () => {
     assert.deepEqual(tableOf(draftOf(`n\n1.${"0".repeat(MAX_TYPED - 2)}\n`))["fields"], [{ column: "A", header: "n", role: "value", type: "number" }]);
     const longNumber = tableOf(draftOf(`1.${"0".repeat(MAX_TYPED)}\n2\n`));
     assert.deepEqual([longNumber["headerRows"], longNumber["fields"]], [0, [{ column: "A", role: "value", type: "number" }]]);
+    const blank = tableOf(draftOf('id,amount\n1,10\n2,"\n\n"\n3," "\n'))["fields"];
+    assert.deepEqual(Array.isArray(blank) ? blank[1] : null, { column: "B", header: "amount", role: "label" }, "a quoted blank is a value, not a gap");
     const padded = tableOf(draftOf(`${" ".repeat(MAX_TYPED)}1\n2\n`));
     assert.deepEqual([padded["headerRows"], padded["fields"]], [0, [{ column: "A", role: "value", type: "number" }]]);
   });

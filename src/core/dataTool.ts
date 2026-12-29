@@ -119,9 +119,7 @@ function importName(file: string): string {
 
 async function imported(artifacts: FileOps, file: string): Promise<DataAnswer> {
   requireWriteIf(artifacts);
-  // A copy (a Buffer's slice is a view): a host may hand out a view into a buffer its next read reuses, and more reads
-  // come before the import.
-  const bytes = new Uint8Array(await fileBytes(file, artifacts, "data.import"));
+  const bytes = await fileBytes(file, artifacts, "data.import");
   const name = importName(file);
   await requireNotDataset(artifacts, file);
   const draft = csvDataDraft(bytes, name, crypto.randomUUID());

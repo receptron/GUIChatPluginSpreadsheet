@@ -62,7 +62,7 @@ function fieldType(field: string): FieldType {
 function columnTypes(records: readonly string[][], width: number): (FieldType | undefined)[] {
   const seen = records.reduce<Set<FieldType>[]>(
     (sets, record) => {
-      record.forEach((field, at) => (field.trim() === "" ? undefined : sets[at]?.add(fieldType(field))));
+      record.forEach((field, at) => (field === "" ? undefined : sets[at]?.add(fieldType(field))));
       return sets;
     },
     Array.from({ length: width }, () => new Set<FieldType>()),

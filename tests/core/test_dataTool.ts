@@ -29,6 +29,21 @@ interface Listed {
 const isListed = (value: unknown): value is Listed =>
   typeof value === "object" && value !== null && "id" in value && "path" in value && typeof value.id === "string" && typeof value.path === "string";
 
+/** Imports `uploads/<name>` and moves the dataset, data and description together, into `folder`; its new path. */
+async function importedInto(files: ReturnType<typeof writableFiles>, name: string, folder: string): Promise<string> {
+  const ref = refIn((await call(files, { import: `artifacts/uploads/${name}` })).message);
+  const from = ref.path.slice("artifacts/".length);
+  const to = `${folder}/${name}`;
+  [
+    ["", ""],
+    [".gcmeta.json", ".gcmeta.json"],
+  ].forEach(([fromSuffix, toSuffix]) => {
+    files.store.set(`${to}${toSuffix}`, files.store.get(`${from}${fromSuffix}`) ?? "");
+    files.store.delete(`${from}${fromSuffix}`);
+  });
+  return `artifacts/${to}`;
+}
+
 /** Every ref a folder lists, page by page through the cursors the tool gives. */
 async function allListed(files: Parameters<typeof hostContext>[0], dir: string): Promise<Listed[]> {
   const step = async (cursor: string | undefined, left: number): Promise<Listed[]> => {
@@ -128,22 +143,31 @@ describe("the data argument", () => {
     const folder = `data/${"f".repeat(LONG_FOLDER)}`;
     const names = ["a", "b", "c", "d", "e", "f".repeat(MAX_NAME - ".csv".length), "g", "h"].map((name) => `${name}.csv`);
     const files = listingFolders(writableFiles(Object.fromEntries(names.map((name) => [`uploads/${name}`, SALES]))));
-    const imported = await names.reduce<Promise<string[]>>(async (done, name) => {
-      const paths = await done;
-      const reply = await pluginCore.execute(hostContext(files), { title: "Data", data: { import: `artifacts/uploads/${name}` } });
-      const ref = refIn(reply.message);
-      const moved = ref.path.replace("artifacts/data/", `artifacts/${folder}/`);
-      [ref.path, `${ref.path}.gcmeta.json`].forEach((path, at) => {
-        const key = path.slice("artifacts/".length);
-        files.store.set(at === 0 ? moved.slice("artifacts/".length) : `${moved.slice("artifacts/".length)}.gcmeta.json`, files.store.get(key) ?? "");
-        files.store.delete(key);
-      });
-      return [...paths, moved];
-    }, Promise.resolve([]));
+    const imported = await names.reduce<Promise<string[]>>(
+      async (done, name) => [...(await done), await importedInto(files, name, folder)],
+      Promise.resolve([]),
+    );
     const pages = await allListed(files, `artifacts/${folder}`);
     assert.deepEqual(pages.map((entry) => entry.path).sort(), [...imported].sort());
     const shown = await call(files, { show: pages[pages.length - 1] });
     assert.match(shown.message ?? "", /fresh/);
+  });
+
+  it("imports each file's own bytes when imports run at once on a host reusing one read buffer", async () => {
+    const files = writableFiles({ "a.csv": "A\n1\n", "b.csv": "B\n2\n" });
+    const shared = Buffer.alloc(SHARED_BUFFER);
+    const host = {
+      ...files,
+      readBytes: async (rel: string): Promise<Uint8Array> => {
+        const bytes = await files.readBytes(rel);
+        if (rel === "b.csv") await Promise.resolve();
+        shared.set(bytes);
+        return shared.subarray(0, bytes.length);
+      },
+    };
+    const replies = await Promise.all(["a.csv", "b.csv"].map((name) => call(host, { import: `artifacts/${name}` })));
+    const stored = replies.map((reply) => files.store.get(refIn(reply.message).path.slice("artifacts/".length)));
+    assert.deepEqual(stored, ["A\n1\n", "B\n2\n"]);
   });
 
   it("imports the bytes it read, though the host reuses its read buffer, a Uint8Array or a Buffer", async () => {
