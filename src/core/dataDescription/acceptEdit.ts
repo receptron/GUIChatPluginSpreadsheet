@@ -214,15 +214,16 @@ const requiredIds = (stored: DataDescription, rebuilt: Rebuilt): string[] =>
 const extensionName = (id: string): string => id.slice(0, id.lastIndexOf("@"));
 const KNOWN_NAMES: ReadonlySet<string> = new Set([...KNOWN_EXTENSIONS].map(extensionName));
 
-/** An extension in the rebuilt reading that is another version of one this writer knows (§7: a move to `table@2` replaces
+/** An extension, stored (and so kept) or rebuilt, that is another version of one this writer knows (§7: a move to `table@2` replaces
  *  `table@1`): reading it needs that version, whether or not `requires` says so. */
-const otherVersion = (rebuilt: Rebuilt): string | undefined =>
-  [rebuilt.extensions, ...(rebuilt.parts ?? []).map((part) => part.extensions)]
+const otherVersion = (stored: DataDescription, rebuilt: Rebuilt): string | undefined =>
+  [stored, rebuilt, ...(stored.parts ?? []), ...(rebuilt.parts ?? [])]
+    .map((location) => location.extensions)
     .flatMap((extensions) => Object.keys(extensions ?? {}))
     .find((id) => KNOWN_NAMES.has(extensionName(id)) && !KNOWN_EXTENSIONS.has(id));
 
 function requiresRefusal(stored: DataDescription, rebuilt: Rebuilt): string | null {
-  const unknown = requiredIds(stored, rebuilt).find((id) => !KNOWN_EXTENSIONS.has(id)) ?? otherVersion(rebuilt);
+  const unknown = requiredIds(stored, rebuilt).find((id) => !KNOWN_EXTENSIONS.has(id)) ?? otherVersion(stored, rebuilt);
   return unknown === undefined ? null : `it requires ${unknown}, which this writer does not know`;
 }
 

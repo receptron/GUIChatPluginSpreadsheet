@@ -1685,3 +1685,67 @@ describeCases("accept: versions, copies as JSON, and what an answer is bound to"
     },
   ],
 ]);
+
+const TABLE2_EXTENSIONS = { "table@2": { scale: 1000 } };
+
+describeCases("accept: another table version anywhere, members kept, and what is read and reported", [
+  [
+    "refuses a stored part or dataset carrying another table version, though the rebuilt reading omits it",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const onPart = withFirstPart(description, (part) => ({ ...part, extensions: TABLE2_EXTENSIONS }));
+      await [onPart, { ...description, extensions: TABLE2_EXTENSIONS }].reduce(async (done, storedOne) => {
+        await done;
+        const token = await storeDescription(files, ref, storedOne);
+        await refusesUnchanged(files, async () => accept(files, ref, token, rebuiltOf(description), await derivedOf(files, ref)), refusedFor(/table@2/));
+      }, Promise.resolve());
+    },
+  ],
+  [
+    "refuses a rebuilt dataset-wide reading in another table version",
+    async () => {
+      await refusesRebuiltAs((description) => ({ ...rebuiltOf(description), extensions: TABLE2_EXTENSIONS }), /table@2/);
+    },
+  ],
+  [
+    "keeps inputs and both members of a fresh derived dataset whose files are unchanged",
+    async () => {
+      const { files, report } = await salesAndReport();
+      files.store.set("data/notes.csv", "n\n1\n");
+      files.store.set("data/extra.csv", "e\n1\n");
+      const read = await derivedOf(files, report.ref, ["notes.csv", "extra.csv"]);
+      const description = { ...(await stored(files, report.ref)), members: read.members.map(({ name, describes }) => ({ name, role: "notes", describes })) };
+      const token = await storeDescription(files, report.ref, description);
+      await accept(files, report.ref, token, correctedHeader(description), read, HEADER_ANSWER);
+      const after = await readVerified(files, report.ref);
+      assert.deepEqual([after.result.state, after.description?.inputs, after.description?.members], ["fresh", description.inputs, description.members]);
+    },
+  ],
+  [
+    "reads only the description when it cannot be used",
+    async () => {
+      const { files, ref } = await imported();
+      files.store.set(KEY, "{");
+      const reads: string[] = [];
+      const counting = { ...files, readBytes: async (key: string) => (reads.push(key), files.readBytes(key)) };
+      await assert.rejects(readFiles(counting, ref, []), InvalidDescriptionError);
+      assert.deepEqual(reads, [KEY]);
+    },
+  ],
+  [
+    "names every file that changed since the reading was derived",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const { token } = await withRates(files, ref, description);
+      const derivedFrom = await derivedOf(files, ref, ["rates.csv"]);
+      const rebuilt = rebuiltOf(await stored(files, ref));
+      files.store.set(PRIMARY, NEW_CSV.replace("200", "900"));
+      files.store.set(RATES, "rate\n2\n");
+      await refusesUnchanged(
+        files,
+        () => accept(files, ref, token, rebuilt, derivedFrom),
+        (error: unknown) => error instanceof FilesChangedError && error.paths.length === 2,
+      );
+    },
+  ],
+]);
