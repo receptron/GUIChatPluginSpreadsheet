@@ -129,7 +129,7 @@ export async function accept(
   givenDerivedFrom: DerivedFrom,
   givenOptions: AcceptOptions = {},
 ): Promise<{ token: string }> {
-  const [rebuilt, derivedFrom, options] = jsonCopy([givenRebuilt, givenDerivedFrom, givenOptions] as const);
+  const [rebuilt, derivedFrom, options] = [jsonCopy(givenRebuilt), jsonCopy(givenDerivedFrom), jsonCopy(givenOptions)] as const;
   requireArguments(rebuilt, derivedFrom, options);
   const writeIf = requireWriteIf(files);
   const verified = await readVerified(files, ref);

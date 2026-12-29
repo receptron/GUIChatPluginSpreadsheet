@@ -23,6 +23,7 @@ import { descriptionKey } from "../../src/core/dataDescription/paths.js";
 import { importData } from "../../src/core/dataDescription/importData.js";
 import { readFiles } from "../../src/core/dataDescription/readFiles.js";
 import { readVerified } from "../../src/core/dataDescription/readVerified.js";
+import { MAX_JSON_DEPTH } from "../../src/core/dataDescription/checks.js";
 import { DataMovedError, VERIFY_MAX_BYTES, type DataDescription, type DataPart, type DataRef, type Input } from "../../src/core/dataDescription/types.js";
 import type { WriteIf } from "../../src/core/dataDescription/writeIf.js";
 import { PART_ID, SALES_CSV, draft, imported, refusesUnchanged, stored, writableFiles } from "./dataDescriptions.js";
@@ -1844,6 +1845,38 @@ describeCases("accept: every input, exclusion, part and member is checked, not o
       const { files, token, ref, description } = await changedSales();
       const rebuilt = { ...rebuiltOf(description), extensions: { "@a/x:k@1": CYCLE } };
       await refusesUnchanged(files, async () => accept(files, ref, token, rebuilt, await derivedOf(files, ref)), /plain JSON/);
+    },
+  ],
+]);
+
+/** `depth` nested objects around a 0: a dataset-wide extension holding it puts its innermost object at `depth + 1`. */
+const nestedObjects = (depth: number): unknown => Array.from({ length: depth }).reduce<unknown>((inner) => ({ a: inner }), 0);
+const DEEPEST_EXTENSION = MAX_JSON_DEPTH - 2;
+
+describeCases("accept: the nesting limit, and CSV settings table@1 defines", [
+  [
+    "accepts an argument nested to the limit, and refuses one level more",
+    async () => {
+      const { files, token, ref, description } = await changedSales();
+      const derivedFrom = await derivedOf(files, ref);
+      const nestedTo = (depth: number) => ({ ...rebuiltOf(description), extensions: { "@a/x:k@1": nestedObjects(depth) } });
+      await refusesUnchanged(files, () => accept(files, ref, token, nestedTo(DEEPEST_EXTENSION + 1), derivedFrom), /plain JSON/);
+      await accept(files, ref, token, nestedTo(DEEPEST_EXTENSION), derivedFrom);
+      assert.deepEqual((await stored(files, ref)).extensions?.["@a/x:k@1"], nestedObjects(DEEPEST_EXTENSION));
+    },
+  ],
+  [
+    "accepts an answer correcting thousands, which table@1 defines",
+    async () => {
+      const { files, ref } = await imported();
+      const description = await stored(files, ref);
+      const separating =
+        (thousands: string | null) =>
+        (part: DataPart): DataPart =>
+          withTable(part, { ...tableOf(part), csv: { delimiter: ",", thousands } });
+      const token = await storeDescription(files, ref, withFirstPart(description, separating(",")));
+      await accept(files, ref, token, rebuiltOf(withFirstPart(description, separating(null))), await derivedOf(files, ref), { answer: settingAnswer("csv") });
+      assert.deepEqual(tableOf(firstPart(await stored(files, ref)))["csv"], { delimiter: ",", thousands: null });
     },
   ],
 ]);

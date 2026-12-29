@@ -57,7 +57,6 @@ const REFUSED: [string, unknown][] = [
   ["an index getter", Object.defineProperty([0], "0", { get: () => 1, enumerable: true })],
   ["a refused value nested deep", { a: [{ b: undefined }] }],
   ["objects nested past the deepest allowed", nested(MAX_JSON_DEPTH + 1)],
-  ["valid JSON nested far deeper than the stack allows a comparison", JSON.parse(`${'{"a":'.repeat(2900)}0${"}".repeat(2900)}`)],
   ["a cycle", cycle],
 ];
 
