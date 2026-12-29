@@ -175,6 +175,7 @@ function flipPath(free: number, reachedFrom: Map<number, number>, ownerOf: Map<n
 /** Whether every need can have a candidate of its own that `holds` it: a bipartite matching by augmenting paths, so the
  *  order of either list does not change the answer. Throws `TooManyToMatchError` past `MAX_MATCH_STEPS`. */
 export function matchesEach(needs: Entries[], candidates: unknown[], holds: Holds, steps = MAX_MATCH_STEPS): boolean {
+  if (needs.length === 0) return true;
   const budget: Budget = { left: steps };
   const fitting = fittingCandidates(needs, candidates, holds, budget);
   const ownerOf = new Map<number, number>();

@@ -2084,6 +2084,11 @@ describeCases("accept: dropUnknown never replaces, never drops meaning, and take
         () => accept(files, ref, extended, replacing({ "table@1": { ...table, future: 2 } }), derivedFrom, DROP),
         refusedFor(/replaced/),
       );
+      await refusesUnchanged(
+        files,
+        () => accept(files, ref, extended, replacing({ "@a/x:k@1": { n: 1 }, "table@1": table }), derivedFrom),
+        refusedFor(/needs dropUnknown/),
+      );
       await accept(files, ref, extended, replacing({ "table@1": table }), derivedFrom, DROP);
       assert.deepEqual((await stored(files, ref)).extensions, { "@a/x:k@1": { n: 1 }, "table@1": table });
     },
@@ -2394,6 +2399,18 @@ describeCases("accept: the replacement check is held to the matching budget too"
       const rebuiltItems = { exclude: [...repeat(CRAFTED_ITEMS, { a: 1 }), ...repeat(CRAFTED_ITEMS, { b: 1 })] };
       const { files, run } = await acceptItems(storedItems, rebuiltItems, DROP);
       await refusesUnchanged(files, run, refusedFor(/too many to compare/));
+    },
+  ],
+]);
+
+describeCases("accept: an exclusion's unknown content is kept when the rebuilt reading keeps it", [
+  [
+    "accepts, without dropUnknown, a rebuilt exclusion holding the stored unknown content, and writes it",
+    async () => {
+      const kept = exclusion("A3:B3", { future: 1 });
+      const { files, ref, run } = await acceptItems({ exclude: [kept] }, { exclude: [kept] }, {});
+      await run();
+      assert.deepEqual((await storedTableOf(files, ref))["exclude"], [kept]);
     },
   ],
 ]);
