@@ -14,8 +14,9 @@ export type CheckedReading = Pick<DataDescription, "format" | "parts" | "extensi
 /** Supplied by the plugin that knows the reading: what `primary` shows about the cells `reading` names. */
 export type CheckCells = (reading: CheckedReading, primary: Uint8Array) => Promise<CellsVerdict>;
 
-const UNKNOWN: CellsVerdict = { kind: "unknown" };
-const PRESENT: CellsVerdict = { kind: "present" };
+// Built afresh for each answer: a caller may change the verdict it was given.
+export const presentCells = (): CellsVerdict => ({ kind: "present" });
+export const unknownCells = (): CellsVerdict => ({ kind: "unknown" });
 
 const isVerdict = (value: unknown): value is CellsVerdict =>
   isRecord(value) && (value["kind"] === "present" || value["kind"] === "unknown" || (value["kind"] === "absent" && typeof value["problem"] === "string"));
@@ -23,14 +24,14 @@ const isVerdict = (value: unknown): value is CellsVerdict =>
 /** Present when the reading names nothing to check; otherwise the check's verdict on a private copy of the bytes, and
  *  unknown with no check, a check that throws, or one that answers something else. */
 export async function cellsVerdict(check: CheckCells | undefined, reading: CheckedReading, primary: Uint8Array): Promise<CellsVerdict> {
-  if (!readsUncheckedCells(reading)) return PRESENT;
-  if (check === undefined) return UNKNOWN;
+  if (!readsUncheckedCells(reading)) return presentCells();
+  if (check === undefined) return unknownCells();
   try {
     const verdict: unknown = await check(structuredClone(reading), new Uint8Array(primary));
     // Copied out: a check may hand back one object it changes on its next call.
-    if (!isVerdict(verdict)) return UNKNOWN;
+    if (!isVerdict(verdict)) return unknownCells();
     return verdict.kind === "absent" ? { kind: "absent", problem: verdict.problem } : { kind: verdict.kind };
   } catch {
-    return UNKNOWN;
+    return unknownCells();
   }
 }

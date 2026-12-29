@@ -6,7 +6,7 @@ import { describe, it } from "node:test";
 import * as XLSX from "xlsx";
 import { sha256Hex } from "../../src/core/contentVersion.js";
 import { accept } from "../../src/core/dataDescription/accept.js";
-import type { CheckCells } from "../../src/core/dataDescription/cellsCheck.js";
+import { cellsVerdict, type CheckCells } from "../../src/core/dataDescription/cellsCheck.js";
 import { confirm } from "../../src/core/dataDescription/confirm.js";
 import type { ConfirmChange } from "../../src/core/dataDescription/confirmEdit.js";
 import { AcceptRefusedError, WriteConflictError } from "../../src/core/dataDescription/errors.js";
@@ -363,6 +363,18 @@ describe("readVerified with a cells check", () => {
     files.store.set(DESCRIPTION_KEY, new TextEncoder().encode(JSON.stringify(renamed)));
     const result = (await readVerified(files, reportRef, checkTable1Cells)).result;
     assert.deepEqual([result.changedInputs, result.unverifiedInputs], [[], [REF.path]]);
+  });
+
+  it("hands out verdicts a caller may change without changing any later one", async () => {
+    const ghost = reading(XLSX_FORMAT, "Ghost");
+    Object.assign(await cellsVerdict(undefined, ghost, BOOK), { kind: "present" });
+    Object.assign(await checkTable1Cells(reading("text/csv", undefined), BOOK), { kind: "unknown" });
+    assert.deepEqual(await cellsVerdict(undefined, ghost, BOOK), { kind: "unknown" });
+    assert.deepEqual(await cellsVerdict(undefined, reading("text/csv", undefined), BOOK), { kind: "present" });
+    assert.deepEqual(await checkTable1Cells(ghost, new TextEncoder().encode("x")), { kind: "unknown" });
+    assert.deepEqual(await checkTable1Cells(reading("text/csv", undefined), BOOK), { kind: "present" });
+    const files = await bookFiles("Ghost");
+    assert.equal((await readVerified(files, REF)).result.state, "unverified");
   });
 
   it("keeps each input's verdict when a check hands back one object it reuses", async () => {

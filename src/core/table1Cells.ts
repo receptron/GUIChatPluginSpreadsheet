@@ -3,7 +3,7 @@
 // opener itself answers, so its limits and checks hold, and a sheet is present exactly when opening would show it;
 // bytes the opener refuses are unknown, never present.
 
-import type { CellsVerdict, CheckCells } from "./dataDescription/cellsCheck.js";
+import { presentCells, unknownCells, type CellsVerdict, type CheckCells } from "./dataDescription/cellsCheck.js";
 import { isCsvFormat, readingPlaces } from "./dataDescription/table1.js";
 import { cutText } from "./cutText";
 import { xlsContainerProblem } from "./xlsContainer";
@@ -30,8 +30,6 @@ const BYTES_PER_MB = 1024 * 1024;
 const MAX_WORKBOOK_BYTES = MAX_XLSX_MB * BYTES_PER_MB;
 const MAX_UNPACKED_BYTES = MAX_XLSX_UNPACKED_MB * BYTES_PER_MB;
 
-const PRESENT: CellsVerdict = { kind: "present" };
-const UNKNOWN: CellsVerdict = { kind: "unknown" };
 const absent = (problem: string): CellsVerdict => ({ kind: "absent", problem });
 
 const isZip = (bytes: Uint8Array): boolean => ZIP_SIGNATURE.every((byte, index) => bytes[index] === byte);
@@ -76,11 +74,11 @@ async function workbookSheetNames(bytes: Uint8Array): Promise<string[] | null> {
 export const checkTable1Cells: CheckCells = async (reading, primary) => {
   const places = readingPlaces(reading);
   const sheets = places.map((place) => place.sheet);
-  if (isCsvFormat(reading.format)) return sheets.some((sheet) => sheet !== undefined) ? absent("names a sheet, and a CSV file has none") : PRESENT;
+  if (isCsvFormat(reading.format)) return sheets.some((sheet) => sheet !== undefined) ? absent("names a sheet, and a CSV file has none") : presentCells();
   const names = await workbookSheetNames(primary);
-  if (names === null) return UNKNOWN;
+  if (names === null) return unknownCells();
   if (places.some((place) => place.csv)) return absent("has CSV settings, and the file is a workbook");
   if (sheets.some((sheet) => sheet === undefined)) return absent("names no sheet, and a workbook has no default sheet");
   const missing = sheets.find((sheet) => sheet !== undefined && !names.includes(sheet));
-  return missing === undefined ? PRESENT : absent(`names the sheet ${JSON.stringify(cutText(missing))}, which the workbook lacks`);
+  return missing === undefined ? presentCells() : absent(`names the sheet ${JSON.stringify(cutText(missing))}, which the workbook lacks`);
 };
