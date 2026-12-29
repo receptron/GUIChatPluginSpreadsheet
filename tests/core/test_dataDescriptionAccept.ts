@@ -703,13 +703,15 @@ describeCases("accept: an answer, and what a kept object keeps", [
   ],
 
   [
-    "refuses confirming a sheet the rebuilt CSV reading sets to undefined",
+    "refuses a rebuilt reading that is not plain JSON: an undefined sheet, or a Date",
     async () => {
       const { files, token, ref } = await imported();
       const description = await stored(files, ref);
       const undefinedSheet = rebuiltOf(withFirstPart(description, (part) => withTable(part, { ...tableOf(part), headerRows: 0, sheet: undefined })));
       const sheetAnswer: AcceptOptions = { answer: { parts: [{ part: PART_ID, settings: ["sheet"] }] } };
-      await refusesUnchanged(files, async () => accept(files, ref, token, undefinedSheet, await derivedOf(files, ref), sheetAnswer), /has no sheet to confirm/);
+      await refusesUnchanged(files, async () => accept(files, ref, token, undefinedSheet, await derivedOf(files, ref), sheetAnswer), /plain JSON/);
+      const dated = rebuiltOf(withFirstPart(description, (part) => ({ ...part, extensions: { ...part.extensions, "@a/x:k@1": new Date(0) } })));
+      await refusesUnchanged(files, async () => accept(files, ref, token, dated, await derivedOf(files, ref)), /plain JSON/);
     },
   ],
   [
@@ -909,12 +911,11 @@ describeCases("accept: round 2 — recovery decided on what readVerified saw, an
   ],
 
   [
-    "refuses an answer that leaves the reading as it was, and records both settings and field properties answered",
+    "records both the settings and the field properties an answer names",
     async () => {
       const { files, token, ref } = await imported();
       const description = await stored(files, ref);
       const derivedFrom = await derivedOf(files, ref);
-      await refusesUnchanged(files, () => accept(files, ref, token, rebuiltOf(description), derivedFrom, HEADER_ANSWER), /record it with confirm/);
       const answer = { parts: [{ part: PART_ID, settings: ["headerRows" as const], fields: [{ column: "B", confirm: ["role" as const] }] }] };
       await accept(files, ref, token, correctedHeader(description), derivedFrom, { answer });
       const table = tableOf(firstPart(await stored(files, ref)));
@@ -985,20 +986,6 @@ describeCases("accept: round 3 — recovery on the final observation, inputs and
   ],
 
   [
-    "refuses an answer whose rebuilt reading changes only annotations or a unit: those go through confirm",
-    async () => {
-      const { files, token, ref } = await imported();
-      const description = await stored(files, ref);
-      const derivedFrom = await derivedOf(files, ref);
-      const annotated = rebuiltOf(withFirstPart(description, (part) => ({ ...part, annotations: { "@a/x:note@1": "new" } })));
-      await refusesUnchanged(files, () => accept(files, ref, token, annotated, derivedFrom, HEADER_ANSWER), /does not change which cells/);
-      const unit = rebuiltOf(withFirstPart(description, (part) => withTable(part, { ...tableOf(part), fields: [field("A"), field("B", { unit: "USD" })] })));
-      const unitAnswer: AcceptOptions = { answer: { parts: [{ part: PART_ID, fields: [{ column: "B", confirm: ["unit"] }] }] } };
-      await refusesUnchanged(files, () => accept(files, ref, token, unit, derivedFrom, unitAnswer), /does not change which cells/);
-    },
-  ],
-
-  [
     "refuses a kept member whose snapshot holds unknown content when its bytes changed",
     async () => {
       const { files, ref, description } = await changedSales();
@@ -1014,17 +1001,6 @@ describeCases("accept: round 3 — recovery on the final observation, inputs and
     },
   ],
 
-  [
-    "accepts an answer when the change that makes it structural is in the dataset-wide reading",
-    async () => {
-      const { files, ref } = await imported();
-      const description = await stored(files, ref);
-      const token = await storeDescription(files, ref, { ...description, extensions: { "table@1": WIDE_TABLE } });
-      const rebuilt = { ...rebuiltOf(description), extensions: { "table@1": { ...WIDE_TABLE, headerRows: 0 } } };
-      await accept(files, ref, token, rebuilt, await derivedOf(files, ref), HEADER_ANSWER);
-      assert.deepEqual(tableOf(firstPart(await stored(files, ref)))["confirmed"], ["headerRows"]);
-    },
-  ],
   [
     "checks every dropped member, not only the first",
     async () => {
@@ -1066,13 +1042,6 @@ const STRUCTURAL_CHANGES: [PartSetting, TableChange][] = [
   ["csv", (table) => ({ ...table, csv: { delimiter: ";" } })],
 ];
 
-const UNCHANGED_SPELLINGS: TableChange[] = [
-  (table) => ({ ...table, csv: { delimiter: ",", skipRows: 0, quote: '"' } }),
-  (table) => ({ ...table, exclude: [] }),
-  (table) => ({ ...table, csv: { delimiter: ",", future: 1 } }),
-  (table) => ({ ...table, range: "a1:b3" }),
-];
-
 /** A derived report that also lists `notes.csv` as a member, stored; returns its token. */
 async function reportWithNotes(files: Files, report: { ref: DataRef }): Promise<string> {
   files.store.set("data/notes.csv", "n\n1\n");
@@ -1104,18 +1073,18 @@ describeCases("accept: round 4 — what a structural answer changes, and recover
   [
     "accepts an answer moving a field to another column within the same range",
     async () => {
-      const moved: TableChange = (table) => ({ ...table, fields: [field("A", { role: "value" })] });
-      const table = await answered(moved, { parts: [{ part: PART_ID, fields: [{ column: "A", confirm: ["role"] }] }] });
-      assert.deepEqual(Array.isArray(table["fields"]) && table["fields"][0], { column: "A", role: "value", confirmed: ["role"] });
-    },
-  ],
-  [
-    "refuses an answer whose rebuilt reading only spells out defaults, an empty exclusion list, unknown dialect content or another case",
-    async () => {
-      await UNCHANGED_SPELLINGS.reduce(async (done, change) => {
-        await done;
-        await assert.rejects(answered(change, settingAnswer("headerRows")), /does not change which cells/);
-      }, Promise.resolve());
+      const { files, ref } = await imported();
+      const description = await stored(files, ref);
+      const token = await storeDescription(
+        files,
+        ref,
+        withFirstPart(description, (part) => withTable(part, { ...tableOf(part), fields: [field("A")] })),
+      );
+      const rebuilt = rebuiltOf(withFirstPart(description, (part) => withTable(part, { ...tableOf(part), fields: [field("B")] })));
+      await accept(files, ref, token, rebuilt, await derivedOf(files, ref), {
+        answer: { parts: [{ part: PART_ID, fields: [{ column: "B", confirm: ["role"] }] }] },
+      });
+      assert.deepEqual(tableOf(firstPart(await stored(files, ref)))["fields"], [field("B", { confirmed: ["role"] })]);
     },
   ],
   [
@@ -1216,6 +1185,53 @@ describeCases("accept: round 4 — what a structural answer changes, and recover
         ],
       };
       await refusesUnchanged(files, () => accept(files, ref, token, rebuilt, derivedFrom), FilesChangedError);
+    },
+  ],
+]);
+
+describeCases("accept: round 5 — copies, kept part properties, member identity, absence", [
+  [
+    "decides on the options as passed, not as they are changed while it runs",
+    async () => {
+      const { files, report } = await salesAndReport();
+      files.store.set("data/report.csv", "total\n300\n");
+      const options: AcceptOptions = { detachInputs: false };
+      const running = accept(files, report.ref, report.token, rebuiltOf(await stored(files, report.ref)), await derivedOf(files, report.ref), options);
+      options.detachInputs = true;
+      await assert.rejects(running, refusedFor(/needs detachInputs/));
+    },
+  ],
+  [
+    "refuses a rebuilt part replacing a property of the stored part it does not know",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const token = await storeDescription(
+        files,
+        ref,
+        withFirstPart(description, (part) => ({ ...part, future: 1 })),
+      );
+      const rebuilt = rebuiltOf(withFirstPart(description, (part) => ({ ...part, future: 2 })));
+      await refusesUnchanged(files, async () => accept(files, ref, token, rebuilt, await derivedOf(files, ref)), refusedFor(/would lose or replace/));
+    },
+  ],
+  [
+    "refuses an answer that swaps a member for another file with the same bytes",
+    async () => {
+      const { files, ref } = await imported();
+      const description = await stored(files, ref);
+      const { token, rates } = await withRates(files, ref, description);
+      files.store.set("data/copy.csv", "rate\n1\n");
+      const rebuilt = { ...correctedHeader(description), members: [{ name: "copy.csv", role: "rates" }] };
+      const derivedFrom = await derivedOf(files, ref, ["copy.csv"], [{ name: "rates.csv", describes: rates.describes }]);
+      await refusesUnchanged(files, () => accept(files, ref, token, rebuilt, derivedFrom, HEADER_ANSWER), /already lists/);
+    },
+  ],
+  [
+    "lets an answer confirm that there are no exclusions and no missing-value texts",
+    async () => {
+      const answer: ConfirmChange = { parts: [{ part: PART_ID, settings: ["headerRows", "exclude", "missingValues"] }] };
+      const table = await answered((value) => ({ ...value, headerRows: 0 }), answer);
+      assert.deepEqual(table["confirmed"], ["headerRows", "exclude", "missingValues"]);
     },
   ],
 ]);

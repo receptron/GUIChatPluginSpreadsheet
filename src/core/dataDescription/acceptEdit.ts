@@ -286,38 +286,6 @@ const refusalOf = (stored: DataDescription, rebuilt: Rebuilt, derivedFrom: Deriv
   datasetRefusal(stored, rebuilt) ??
   snapshotsRefusal(stored, derivedFrom);
 
-/** §7: the CSV dialect a reader assumes for what a writer leaves out. */
-const CSV_DEFAULTS = { quote: '"', encoding: "utf-8", decimal: ".", thousands: null, skipRows: 0 };
-
-const knownOnly = (value: Record<string, unknown>, known: ReadonlySet<string>): Record<string, unknown> =>
-  Object.fromEntries(Object.entries(value).filter(([key]) => known.has(key)));
-
-const upper = (value: unknown): unknown => (typeof value === "string" ? value.toUpperCase() : value);
-
-/** What a table refers to (§5 line 71): its sheet, range, header rows, exclusions, CSV dialect, and the columns of its fields,
- *  with defaults filled in and content `table@1` does not define left out. Roles, types, units and missing values are `confirm`. */
-function tableStructure(extensions: unknown): unknown {
-  const table = tableOf(extensions);
-  if (!isRecord(table)) return null;
-  const csv = isRecord(table["csv"]) ? { ...CSV_DEFAULTS, ...knownOnly(table["csv"], TABLE1_KEYS.csv) } : null;
-  const exclude = (Array.isArray(table["exclude"]) ? table["exclude"] : []).map((item: unknown) =>
-    isRecord(item) ? knownOnly(item, TABLE1_KEYS.exclusion) : item,
-  );
-  const columns = (Array.isArray(table["fields"]) ? table["fields"] : [])
-    .map((field: unknown) => upper(isRecord(field) ? field["column"] : field))
-    .map(String)
-    .sort();
-  return [table["sheet"], upper(table["range"]), table["headerRows"], exclude, csv, columns];
-}
-
-/** Which bytes are read and how they are cut into cells (§9 line 144): what a structural answer must change. */
-const structureOf = (description: DataDescription): unknown => [
-  description.format,
-  sortedNames(description.members ?? []),
-  tableStructure(description.extensions),
-  (description.parts ?? []).map((part) => [part.id.toLowerCase(), tableStructure(part.extensions)]),
-];
-
 /** Settings whose absence is itself what the user can confirm: no exclusions, no missing-value texts. */
 const ABSENCE_IS_A_READING: ReadonlySet<string> = new Set(["exclude", "missingValues"]);
 
@@ -333,10 +301,8 @@ function absentSetting(accepted: DataDescription, answer: ConfirmChange): string
 }
 
 /** The accepted reading with the user's answer recorded as confirmed, or why the answer does not fit it. */
-function withAnswer(stored: DataDescription, accepted: DataDescription, answer: ConfirmChange | undefined): AcceptResult {
+function withAnswer(accepted: DataDescription, answer: ConfirmChange | undefined): AcceptResult {
   if (answer === undefined) return { accepted };
-  // §9 line 144: an answer that leaves the structure as it was is recorded by `confirm`, which keeps the interpretation.
-  if (sameValue(structureOf(stored), structureOf(accepted))) return { problem: "the answer does not change which cells are read: record it with confirm" };
   const absent = absentSetting(accepted, answer);
   if (absent !== null) return { problem: `the answer does not fit the rebuilt reading: ${absent}` };
   const result = applyConfirm(accepted, answer, () => accepted.interpretation);
@@ -361,5 +327,5 @@ export function applyAccept(
   // Until the workbook reader lands, a sheet cannot be shown to exist in the bytes, and §7 has accept refuse one that does not.
   if (readsUncheckedCells(accepted))
     return { refused: `its ${TABLE1_ID} reading names cells that cannot be checked yet (a sheet, or a file other than CSV or TSV)` };
-  return withAnswer(stored, accepted, context.answer);
+  return withAnswer(accepted, context.answer);
 }

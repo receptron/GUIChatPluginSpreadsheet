@@ -22,3 +22,13 @@ export function checkList(value: unknown, at: string, checkItem: (item: unknown,
 
 export const checkTexts = (value: unknown, at: string): Problem =>
   checkList(value, at, (item, itemAt) => (isText(item) ? null : `${itemAt} must be a non-empty string`));
+
+/** Whether `value` is what JSON can hold, so it is written as it compares: plain objects and arrays, strings, finite numbers,
+ *  booleans and null. A Date, a Map or an `undefined` would compare as one thing and be written as another. */
+export function isJsonValue(value: unknown): boolean {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return true;
+  if (typeof value === "number") return Number.isFinite(value);
+  if (Array.isArray(value)) return value.every(isJsonValue);
+  const plain = typeof value === "object" && [Object.prototype, null].includes(Object.getPrototypeOf(value));
+  return plain && Object.values(value).every(isJsonValue);
+}

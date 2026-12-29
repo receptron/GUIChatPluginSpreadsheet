@@ -28,7 +28,7 @@
 - **Split into 2c-1 and 2c-2.** This step is conservative wherever the spec leaves the caller a choice, and 2c-2 relaxes it:
   - **Confirmations: `accept` clears every stored `confirmed` list it writes, then adds only what `answer` names.** That holds on the parts and on the dataset-wide table. Invariant 3 asks that only properties re-derived unchanged from the same cells stay confirmed, and clearing all of them satisfies "only". Keeping the ones that qualify is 2c-2.
   - **Losing unknown content is refused, with no `dropUnknown` yet.**
-- **A structural answer is recorded by `accept` itself (§9 line 144).** `answer` names the settings and field properties the user answered, in the shape of a `confirm` answer without `set`. The new values are in `rebuilt`. `accept` adds those names to `confirmed` on the accepted reading in the same write, and refuses an answer that does not fit it: a column it lacks, or a setting it does not hold (absent exclusions and missing-value texts can be confirmed). An answer is accepted only when what a part refers to changes (§5 line 71): the format, the members, or a table's sheet, range, header rows, exclusions, CSV dialect, or the columns its fields read. The comparison fills in the §7 CSV defaults, counts absent exclusions as none, ignores case in ranges and columns, and leaves out content `table@1` does not define, so spelling the same reading another way is no change. Anything else is a `confirm`: confirming a value as it is keeps the interpretation, and correcting a role, type, unit or missing values gives a new one there (§5 line 70). Annotations belong to `updateDescription`. A setting counts as held only when its value is defined. The dataset must be `fresh` against the description the question was asked with, and `derivedFrom` must be the files it already lists (§5 line 72). Recovery calls on stale data give no `answer`.
+- **A structural answer is recorded by `accept` itself (§9 line 144).** `answer` names the settings and field properties the user answered, in the shape of a `confirm` answer without `set`. The new values are in `rebuilt`. `accept` adds those names to `confirmed` on the accepted reading in the same write, and refuses an answer that does not fit it: a column it lacks, or a setting it does not hold (absent exclusions and missing-value texts can be confirmed). `accept` does not judge whether the rebuilt reading differs from the stored one: telling two spellings of the same reading apart (`$A$1` and `A1`, defaults written out, parts in another order) needs the reader, and each attempt to normalise by hand left another spelling. The caller sends an answer that leaves the reading as it was to `confirm` (§5 line 70, §9 line 144). One sent to `accept` anyway costs a new interpretation, as every `accept` gives (§5 line 71): derived data goes stale, never wrongly fresh. Recording a field's column as confirmed is not possible yet, since `table@1` confirms only role, type and unit; that is 2c-2. A setting counts as held only when its value is defined. The dataset must be `fresh` against the description the question was asked with, and `derivedFrom` must be the files it already lists (§5 line 72). Recovery calls on stale data give no `answer`.
 - **Recovery follows §5 lines 79–83.**
   - `accept` stops with `DataChangedError` when the primary is gone, or anything is in `unverifiedLocal` or `unverifiedInputs`, whatever the call says.
   - A derived dataset whose own files are unchanged but whose inputs changed is refused even with `detachInputs`. It is recomputed and published, not accepted.
@@ -55,6 +55,7 @@
   - an unknown extension in `requires`, stored or rebuilt, at the dataset or a part (§7);
   - a result whose `table@1` reading names cells not yet checked (`readsUncheckedCells`: any non-CSV reading, or one naming a sheet), until the workbook reader lands, since §7 has `accept` refuse a sheet the bytes lack;
   - a result that is not a valid description.
+- **Arguments are plain JSON.** A Date, a Map or an `undefined` compares as one thing and is written as another, so `accept` refuses them before comparing anything.
 
 ## Tests
 
@@ -77,4 +78,4 @@
   - invalid and oversized descriptions;
   - a read-only host.
 - Confirmations cleared.
-- Arguments copied before any await.
+- Arguments copied before any await, and refused unless plain JSON.

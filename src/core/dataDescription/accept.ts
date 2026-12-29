@@ -3,6 +3,7 @@
 // they were when it was derived, the ones it drops included.
 
 import { applyAccept, derivedProblem, discardedProblem, sameFiles, type DerivedFrom, type Rebuilt } from "./acceptEdit.js";
+import { isJsonValue } from "./checks.js";
 import { changeProblem, type ConfirmChange } from "./confirmEdit.js";
 import { AcceptRefusedError, DataChangedError, DescriptionConflictError, FilesChangedError, FilesUnavailableError, InvalidDescriptionError } from "./errors.js";
 import { observer, sameSnapshot, type Observation } from "./observe.js";
@@ -113,7 +114,8 @@ export async function accept(
 ): Promise<{ token: string }> {
   // Private copies before any await: what is checked and written is what was passed in.
   const [rebuilt, derivedFrom, options] = structuredClone([givenRebuilt, givenDerivedFrom, givenOptions] as const);
-  const problem = derivedProblem(rebuilt, derivedFrom) ?? answerProblem(options.answer);
+  const plain = isJsonValue([rebuilt, derivedFrom, options.answer ?? null]) ? null : "the arguments must be plain JSON values";
+  const problem = plain ?? derivedProblem(rebuilt, derivedFrom) ?? answerProblem(options.answer);
   if (problem !== null) throw new TypeError(`Invalid rebuilt reading: ${problem}`);
   const writeIf = requireWriteIf(files);
   const verified = await readVerified(files, ref);
