@@ -30,12 +30,15 @@ function fieldAt(table: Table, column: string): Table | undefined {
 /** Whether an answer about `claim`'s part sets values rather than only naming what was answered. */
 export const setsValues = (claim: PartAnswer): boolean => claim.set !== undefined || (claim.fields ?? []).some((item) => item.set !== undefined);
 
+/** Column letters compare without regard to case, as fields are matched. */
+const comparable = (name: string, value: unknown): unknown => (name === "column" && typeof value === "string" ? value.toUpperCase() : value);
+
 /** Why `name` on `stored` cannot be kept onto `rebuilt`, or null. */
 function heldProblem(stored: Table, rebuilt: Table, name: string, at: string): string | null {
   const confirmed: unknown[] = Array.isArray(stored["confirmed"]) ? stored["confirmed"] : [];
   if (!confirmed.includes(name)) return `${at} was not confirmed`;
   if (stored[name] === undefined && rebuilt[name] === undefined) return ABSENCE_IS_A_READING.has(name) ? null : `${at} is not held`;
-  return sameValue(stored[name], rebuilt[name]) ? null : `${at} changed`;
+  return sameValue(comparable(name, stored[name]), comparable(name, rebuilt[name])) ? null : `${at} changed`;
 }
 
 function fieldProblem(stored: Table, rebuilt: Table, claim: FieldAnswer, at: string): string | null {

@@ -264,6 +264,18 @@ describe("confirm: answers about the reading, on fresh data and the description 
   });
 });
 
+describe("confirm: a field's column can be confirmed", () => {
+  it("records the column as confirmed and keeps the interpretation", async () => {
+    const { files, token, ref } = await imported();
+    const before = await stored(files, ref);
+    const result = await confirm(files, ref, token, answer({ part: PART_ID, fields: [{ column: "b", confirm: ["column"] }] }));
+    const after = await stored(files, ref);
+    assert.equal(result.readingChanged, false);
+    assert.equal(after.interpretation, before.interpretation);
+    assert.deepEqual(tableOf(after).fields[1], { column: "B", role: "value", unit: "JPY", confirmed: ["column"] });
+  });
+});
+
 describe("confirm: refusals write nothing", () => {
   it("an old token is refused, even for a confirmation that changes nothing", async () => {
     const { files, token, ref } = await imported();
@@ -535,7 +547,6 @@ const MALFORMED: [unknown, RegExp][] = [
   [{ parts: [answer({ part: PART_ID, settings: ["range"] }).parts[0], answer({ part: PART_ID.toUpperCase(), settings: ["csv"] }).parts[0]] }, /twice/],
   [{ parts: [{ part: PART_ID, fields: [{ column: "B", set: { header: "Revenue" } }] }] }, /header cannot be set/],
   [{ parts: [{ part: PART_ID, fields: [{ column: "B", set: { column: "C" } }] }] }, /column cannot be set/],
-  [{ parts: [{ part: PART_ID, fields: [{ column: "B", confirm: ["column"] }] }] }, /is not one of/],
   [{ parts: [{ part: PART_ID, fields: [{ column: "B", set: { role: null } }] }] }, /role must be/],
   [{ parts: [{ part: PART_ID, fields: [{ column: "B", set: { unit: "" } }] }] }, /unit must be/],
   [{ parts: [{ part: PART_ID, settings: ["fields"] }] }, /is not one of/],
