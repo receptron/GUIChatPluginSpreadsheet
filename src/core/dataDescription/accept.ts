@@ -28,10 +28,10 @@ export interface AcceptOptions {
 }
 
 /** Why `names` cannot be given to `accept`, or null: it only names properties, and the values are in `rebuilt`. */
-function namesProblem(names: ConfirmChange | undefined, what: string, named: string): string | null {
+function namesProblem(names: ConfirmChange | undefined, what: string, named: string, label = ""): string | null {
   if (names === undefined) return null;
   const problem = changeProblem(names);
-  if (problem !== null) return `${what}: ${problem}`;
+  if (problem !== null) return `${label}${problem}`;
   const sets = names.parts.some((part) => part.set !== undefined || (part.fields ?? []).some((field) => field.set !== undefined));
   return sets ? `${what} to accept only names ${named}; the new values are in the rebuilt reading` : null;
 }
@@ -115,7 +115,7 @@ function requireArguments(rebuilt: Rebuilt, derivedFrom: DerivedFrom, options: A
   const problem =
     derivedProblem(rebuilt, derivedFrom) ??
     namesProblem(options.answer, "an answer", "what was answered") ??
-    namesProblem(options.keepConfirmed, "keepConfirmed", "what stays confirmed");
+    namesProblem(options.keepConfirmed, "keepConfirmed", "what stays confirmed", "keepConfirmed: ");
   if (problem !== null) throw new TypeError(`Invalid rebuilt reading: ${problem}`);
 }
 

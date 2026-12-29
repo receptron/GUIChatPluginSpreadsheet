@@ -20,10 +20,11 @@ const tableIn = (part: DataPart | undefined): Table | undefined => {
 
 const byId = (parts: readonly DataPart[] | undefined): Map<string, DataPart> => new Map((parts ?? []).map((part) => [uuidKey(part.id), part]));
 
-/** The field reading `column`, letter case aside. */
+/** The one field reading `column`, letter case aside; undefined when none does or several do, so order never decides. */
 function fieldAt(table: Table, column: string): Table | undefined {
   const fields: unknown[] = Array.isArray(table["fields"]) ? table["fields"] : [];
-  return fields.filter(isRecord).find((item) => typeof item["column"] === "string" && item["column"].toUpperCase() === column.toUpperCase());
+  const matching = fields.filter(isRecord).filter((item) => typeof item["column"] === "string" && item["column"].toUpperCase() === column.toUpperCase());
+  return matching.length === 1 ? matching[0] : undefined;
 }
 
 /** Why `name` on `stored` cannot be kept onto `rebuilt`, or null. */
@@ -36,7 +37,7 @@ function heldProblem(stored: Table, rebuilt: Table, name: string, at: string): s
 
 function fieldProblem(stored: Table, rebuilt: Table, claim: FieldAnswer, at: string): string | null {
   const [storedField, rebuiltField] = [fieldAt(stored, claim.column), fieldAt(rebuilt, claim.column)];
-  if (storedField === undefined || rebuiltField === undefined) return `${at} column ${claim.column} is not a field of both readings`;
+  if (storedField === undefined || rebuiltField === undefined) return `${at} column ${claim.column} is not exactly one field of each reading`;
   const problems = (claim.confirm ?? []).map((name) => heldProblem(storedField, rebuiltField, name, `${at} column ${claim.column} ${name}`));
   return problems.find((problem) => problem !== null) ?? null;
 }

@@ -4,14 +4,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { accept } from "../../src/core/dataDescription/accept.js";
-import { applyAccept, type Rebuilt } from "../../src/core/dataDescription/acceptEdit.js";
+import { applyAccept, type DerivedFrom, type Rebuilt } from "../../src/core/dataDescription/acceptEdit.js";
 import { isRecord } from "../../src/core/dataDescription/checks.js";
 import type { ConfirmChange, FieldAnswer, PartAnswer } from "../../src/core/dataDescription/confirmEdit.js";
 import { keptProblem } from "../../src/core/dataDescription/keepConfirmed.js";
 import { readFiles } from "../../src/core/dataDescription/readFiles.js";
 import { readVerified } from "../../src/core/dataDescription/readVerified.js";
 import { descriptionKey } from "../../src/core/dataDescription/paths.js";
-import type { DataDescription, DataPart } from "../../src/core/dataDescription/types.js";
+import type { DataDescription, DataPart, DataRef } from "../../src/core/dataDescription/types.js";
+import { FilesChangedError } from "../../src/core/dataDescription/errors.js";
 import { PART_ID, SALES_CSV, SALES_ID, imported, refusesUnchanged, stored } from "./dataDescriptions.js";
 import { forTrials, pick, type Random } from "./seededRandom.js";
 
@@ -32,6 +33,7 @@ const partWith = (table: Table, id = PART_ID): DataPart => ({ id, kind: "table",
 const keepOf = (claim: Omit<PartAnswer, "part">, part = PART_ID): ConfirmChange => ({ parts: [{ part, ...claim }] });
 const problemFor = (rebuilt: Table, claim: Omit<PartAnswer, "part">): string | null => keptProblem([partWith(BASE)], [partWith(rebuilt)], keepOf(claim));
 const withFields = (...fields: Table[]): Table => ({ ...BASE, fields });
+const field = (column: string, extra: Table = {}): Table => ({ column, role: "value", ...extra });
 
 describe("keptProblem: what the two readings can disprove", () => {
   it("lets through settings and field properties that were confirmed and are unchanged, absence included", () => {
@@ -48,7 +50,7 @@ describe("keptProblem: what the two readings can disprove", () => {
     ["a changed setting", { ...BASE, headerRows: 2 }, { settings: ["headerRows"] }, /headerRows changed/],
     ["a setting gained", { ...BASE, exclude: [{ range: "A3:B3", reason: "total", source: "user" }] }, { settings: ["exclude"] }, /exclude changed/],
     ["a sheet switch", { ...BASE, sheet: "Other" }, { settings: ["headerRows"] }, /reads another sheet/],
-    ["a field moved column", withFields({ column: "C", role: "label" }), { fields: [{ column: "A", confirm: ["role"] }] }, /column A is not a field/],
+    ["a field moved column", withFields({ column: "C", role: "label" }), { fields: [{ column: "A", confirm: ["role"] }] }, /column A is not exactly one field/],
     ["a changed role", withFields({ column: "A", role: "id" }), { fields: [{ column: "A", confirm: ["role"] }] }, /role changed/],
     ["a unit removed", withFields({ column: "B", role: "value" }), { fields: [{ column: "B", confirm: ["unit"] }] }, /unit changed/],
     ["a field property not confirmed", BASE, { fields: [{ column: "A", confirm: ["type"] }] }, /type was not confirmed/],
@@ -63,6 +65,21 @@ describe("keptProblem: what the two readings can disprove", () => {
     const stored = { ...BASE, confirmed: ["sheet", "missingValues"] };
     assert.match(keptProblem([partWith(stored)], [partWith(stored)], keepOf({ settings: ["sheet"] })) ?? "", /sheet is not held/);
     assert.equal(keptProblem([partWith(stored)], [partWith(stored)], keepOf({ settings: ["missingValues"] })), null);
+  });
+
+  it("refuses a column more than one field reads, in either order, on either reading", () => {
+    const twins = [field("B", { unit: "JPY", confirmed: ["unit"] }), field("b", { unit: "USD", confirmed: ["unit"] })];
+    const claim = { fields: [{ column: "B", confirm: ["unit" as const] }] };
+    [twins, [...twins].reverse()].forEach((fields) => {
+      assert.match(
+        keptProblem([partWith(withFields(...fields))], [partWith(withFields(field("B", { unit: "JPY" })))], keepOf(claim)) ?? "",
+        /not exactly one field/,
+      );
+      assert.match(
+        keptProblem([partWith(withFields(field("B", { unit: "JPY", confirmed: ["unit"] })))], [partWith(withFields(...fields))], keepOf(claim)) ?? "",
+        /not exactly one field/,
+      );
+    });
   });
 
   it("refuses a part that is not kept, not a table, or not stored, and checks every claim", () => {
@@ -186,67 +203,93 @@ describe("applyAccept with keepConfirmed: generated readings and claims", () => 
   );
 });
 
+const GROWN_CSV = `${SALES_CSV}Mar,200\n`;
+
+/** Sales stored with `BASE`'s confirmations; with `grown`, its bytes then gained a row. Returns the token and the files as read. */
+async function confirmedSales(
+  grown: boolean,
+): Promise<{ files: Awaited<ReturnType<typeof imported>>["files"]; token: string; ref: DataRef; derived: DerivedFrom }> {
+  const { files, ref } = await imported();
+  files.store.set(descriptionKey(ref.path), JSON.stringify({ ...(await stored(files, ref)), parts: [partWith(BASE)] }));
+  if (grown) files.store.set("data/sales.csv", GROWN_CSV);
+  const token = (await readVerified(files, ref)).token ?? "";
+  return { files, token, ref, derived: { describes: (await readFiles(files, ref, [])).primary.snapshot, members: [], discarded: [] } };
+}
+
+const readingOf = (table: Table): Rebuilt => ({ format: "text/csv", parts: [partWith({ ...table, confirmed: [] })] });
+const GROWN = readingOf({
+  ...BASE,
+  range: "A1:B4",
+  fields: [
+    { column: "A", role: "label" },
+    { column: "B", role: "value", unit: "JPY" },
+  ],
+});
+
+async function storedNames(files: Awaited<ReturnType<typeof imported>>["files"], ref: DataRef): Promise<string[]> {
+  const table = (await stored(files, ref)).parts?.[0]?.extensions["table@1"];
+  assert.ok(isRecord(table));
+  return confirmedNames(table).sort();
+}
+
 describe("accept with keepConfirmed: through the files", () => {
-  /** Sales with confirmed header and roles, whose bytes then gained a row; returns what accept needs. */
-  async function confirmedThenGrown(): Promise<{
-    files: Awaited<ReturnType<typeof imported>>["files"];
-    token: string;
-    ref: Awaited<ReturnType<typeof imported>>["ref"];
-    description: DataDescription;
-  }> {
-    const { files, ref } = await imported();
-    const description = await stored(files, ref);
-    const confirmedTable = {
+  it("keeps what the caller claims on stale data, and clears the rest", async () => {
+    const { files, token, ref, derived } = await confirmedSales(true);
+    await accept(files, ref, token, GROWN, derived, { keepConfirmed: keepOf({ settings: ["headerRows"], fields: [{ column: "B", confirm: ["unit"] }] }) });
+    assert.deepEqual(await storedNames(files, ref), ["B unit", "part headerRows"]);
+  });
+
+  it("records kept and answered names together on fresh data", async () => {
+    const { files, token, ref, derived } = await confirmedSales(false);
+    const corrected = readingOf({
+      ...BASE,
+      headerRows: 0,
+      fields: [
+        { column: "A", role: "label" },
+        { column: "B", role: "value", unit: "JPY" },
+      ],
+    });
+    const keepConfirmed = keepOf({ fields: [{ column: "B", confirm: ["unit"] }] });
+    await accept(files, ref, token, corrected, derived, {
+      keepConfirmed,
+      answer: keepOf({ settings: ["headerRows"], fields: [{ column: "A", confirm: ["role"] }] }),
+    });
+    assert.deepEqual(await storedNames(files, ref), ["A role", "B unit", "part headerRows"]);
+  });
+
+  it("refuses a claim the readings disprove, one that sets values, or an empty one, writing nothing", async () => {
+    const { files, token, ref, derived } = await confirmedSales(true);
+    const run = (keepConfirmed: ConfirmChange) => () => accept(files, ref, token, GROWN, derived, { keepConfirmed });
+    await refusesUnchanged(files, run(keepOf({ settings: ["range"] })), /a kept confirmation does not hold: part .* range was not confirmed/);
+    const unitChanged = readingOf({
       ...BASE,
       fields: [
-        { column: "A", role: "label", confirmed: ["role"] },
-        { column: "B", role: "value", unit: "JPY", confirmed: ["role", "unit"] },
+        { column: "A", role: "label" },
+        { column: "B", role: "value", unit: "USD" },
       ],
-    };
-    files.store.set(descriptionKey(ref.path), JSON.stringify({ ...description, parts: [partWith(confirmedTable)] }));
-    files.store.set("data/sales.csv", `${SALES_CSV}Mar,200\n`);
-    const token = (await readVerified(files, ref)).token ?? "";
-    return { files, token, ref, description: await stored(files, ref) };
-  }
-  const grownReading = (): Rebuilt => ({
-    format: "text/csv",
-    parts: [
-      partWith({
-        ...BASE,
-        range: "A1:B4",
-        confirmed: [],
-        fields: [
-          { column: "A", role: "label" },
-          { column: "B", role: "value", unit: "JPY" },
-        ],
-      }),
-    ],
-  });
-
-  it("keeps what the caller claims on stale data, and clears the rest", async () => {
-    const { files, token, ref } = await confirmedThenGrown();
-    const derived = { describes: (await readFiles(files, ref, [])).primary.snapshot, members: [], discarded: [] };
-    const keepConfirmed = keepOf({ settings: ["headerRows"], fields: [{ column: "B", confirm: ["unit"] }] });
-    await accept(files, ref, token, grownReading(), derived, { keepConfirmed });
-    const table = (await stored(files, ref)).parts?.[0]?.extensions["table@1"];
-    assert.ok(isRecord(table));
-    assert.deepEqual(confirmedNames(table).sort(), ["B unit", "part headerRows"]);
-  });
-
-  it("refuses a claim the readings disprove, or one that sets values, writing nothing", async () => {
-    const { files, token, ref } = await confirmedThenGrown();
-    const derived = { describes: (await readFiles(files, ref, [])).primary.snapshot, members: [], discarded: [] };
+    });
+    const both = keepOf({ fields: [{ column: "B", confirm: ["role", "unit"] }] });
+    await refusesUnchanged(files, () => accept(files, ref, token, unitChanged, derived, { keepConfirmed: both }), /column B unit changed/);
     await refusesUnchanged(
       files,
-      () => accept(files, ref, token, grownReading(), derived, { keepConfirmed: keepOf({ settings: ["range"] }) }),
-      /a kept confirmation does not hold: part .* range was not confirmed/,
-    );
-    const setting = { parts: [{ part: PART_ID, settings: ["headerRows" as const], set: { missingValues: ["NA"] } }] };
-    await refusesUnchanged(
-      files,
-      () => accept(files, ref, token, grownReading(), derived, { keepConfirmed: setting }),
+      run({ parts: [{ part: PART_ID, settings: ["headerRows"], set: { missingValues: ["NA"] } }] }),
       /keepConfirmed to accept only names what stays confirmed/,
     );
-    await refusesUnchanged(files, () => accept(files, ref, token, grownReading(), derived, { keepConfirmed: { parts: [] } }), /keepConfirmed/);
+    await refusesUnchanged(files, run({ parts: [] }), /keepConfirmed: /);
+  });
+
+  it("refuses when the files are no longer the ones the claim was made on", async () => {
+    const { files, token, ref, derived } = await confirmedSales(true);
+    files.store.set("data/sales.csv", `${GROWN_CSV}Apr,250\n`);
+    await refusesUnchanged(files, () => accept(files, ref, token, GROWN, derived, { keepConfirmed: keepOf({ settings: ["headerRows"] }) }), FilesChangedError);
+  });
+
+  it("keeps the answer's own diagnostics", async () => {
+    const { files, token, ref, derived } = await confirmedSales(false);
+    await refusesUnchanged(
+      files,
+      () => accept(files, ref, token, GROWN, derived, { answer: { parts: [] } }),
+      /^TypeError: Invalid rebuilt reading: change\.parts/,
+    );
   });
 });

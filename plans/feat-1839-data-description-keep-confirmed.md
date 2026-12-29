@@ -14,7 +14,7 @@ Keeping confirmations through `accept` (receptron/gui-chat-protocol#57, Revision
   - the property is in the stored `confirmed` list;
   - its stored and rebuilt values are equal. Both absent counts as equal only for settings whose absence is itself a reading (`exclude`, `missingValues`) and for a field's `type` and `unit`;
   - the part's `sheet` is the same on both sides (invariant 3's sheet switch);
-  - a field is matched by column on both sides, so a field that moved column is not kept.
+  - a field is matched by column on both sides, and exactly one field must read that column on each, so neither a field that moved column nor array order decides.
 - **What is kept is added after clearing.** `accept` clears every `confirmed` list it writes, as in 2c-1, then adds the kept names and the `answer` names.
 - **The dataset-wide table stays cleared.** No answer addresses it, so nothing can be named to keep.
 - **Binding is unchanged** (§5 line 68): the token fixes the stored confirmations, and `derivedFrom` fixes the files the caller compared.
