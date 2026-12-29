@@ -2,7 +2,7 @@
 // while everything the rebuilt reading does not own is kept, and nothing unknown is lost without a decision. Pure.
 
 import { isRecord, sameValue } from "./checks.js";
-import { applyConfirm, type ConfirmChange } from "./confirmEdit.js";
+import { applyConfirm, changeProblem, type ConfirmChange } from "./confirmEdit.js";
 import { descriptionProblem, extensionFamily, isDataDescription, uuidKey } from "./guards.js";
 import { matchesEach, TooManyToMatchError } from "./itemMatching.js";
 import { keptProblem, setsValues } from "./keepConfirmed.js";
@@ -391,6 +391,8 @@ function absentSetting(accepted: DataDescription, answer: ConfirmChange): string
 /** The accepted reading with the user's answer recorded as confirmed, or why the answer does not fit it. */
 function withAnswer(accepted: DataDescription, answer: ConfirmChange | undefined): AcceptResult {
   if (answer === undefined) return { accepted };
+  const malformed = changeProblem(answer);
+  if (malformed !== null) return { problem: `the answer does not fit the rebuilt reading: ${malformed}` };
   // The rebuilt reading holds the new values; an answer that set one would write a value the reading was not derived with.
   if (answer.parts.some(setsValues)) return { problem: "the answer does not fit the rebuilt reading: it sets values; an answer to accept only names" };
   const absent = absentSetting(accepted, answer);

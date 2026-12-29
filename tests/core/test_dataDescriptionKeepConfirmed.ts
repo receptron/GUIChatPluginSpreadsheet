@@ -166,6 +166,47 @@ describe("keptProblem: what the two readings can disprove", () => {
     assert.match("problem" in result ? result.problem : "", /sets values/);
   });
 
+  it("keeps present exclusions and missing-value texts that are unchanged", () => {
+    const table = { ...BASE, exclude: [{ range: "A3:B3", reason: "total", source: "user" }], missingValues: ["NA"], confirmed: ["exclude", "missingValues"] };
+    assert.equal(keptProblem([partWith(table)], [partWith(structuredClone(table))], keepOf({ settings: ["exclude", "missingValues"] })), null);
+  });
+
+  it("applyAccept refuses an answer naming a part or a column twice beside a kept claim", () => {
+    const description: DataDescription = {
+      schema: "gui-chat-protocol/data-description@1",
+      id: SALES_ID,
+      format: "text/csv",
+      interpretation: "r",
+      describes: SNAPSHOT,
+      parts: [partWith(BASE)],
+    };
+    const answers: ConfirmChange[] = [
+      {
+        parts: [
+          { part: PART_ID, settings: ["headerRows"] },
+          { part: PART_ID, fields: [{ column: "B", confirm: ["unit"] }] },
+        ],
+      },
+      keepOf({
+        fields: [
+          { column: "B", confirm: ["role"] },
+          { column: "b", confirm: ["unit"] },
+        ],
+      }),
+    ];
+    answers.forEach((answer) => {
+      const context = { inputsChanged: false, detachInputs: false, dropUnknown: false, keepConfirmed: keepOf({ settings: ["csv"] }), answer };
+      const result = applyAccept(
+        description,
+        { format: "text/csv", parts: [partWith(BASE)] },
+        { describes: SNAPSHOT, members: [], discarded: [] },
+        context,
+        () => "next",
+      );
+      assert.match("problem" in result ? result.problem : "", /twice/);
+    });
+  });
+
   it("compares settings by structure, so reordered keys are unchanged", () => {
     const stored = { ...BASE, csv: { delimiter: ",", decimal: "." } };
     const rebuilt = { ...BASE, csv: { decimal: ".", delimiter: "," } };

@@ -5,6 +5,7 @@
 import { applyAccept, derivedProblem, discardedProblem, sameFiles, type DerivedFrom, type Rebuilt } from "./acceptEdit.js";
 import { isJsonValue, sameValue } from "./checks.js";
 import { changeProblem, type ConfirmChange } from "./confirmEdit.js";
+import { setsValues } from "./keepConfirmed.js";
 import { AcceptRefusedError, DataChangedError, DescriptionConflictError, FilesChangedError, FilesUnavailableError, InvalidDescriptionError } from "./errors.js";
 import { observer, sameSnapshot, type Observation } from "./observe.js";
 import { memberKey, workspacePath } from "./paths.js";
@@ -32,8 +33,7 @@ function namesProblem(names: ConfirmChange | undefined, what: string, named: str
   if (names === undefined) return null;
   const problem = changeProblem(names);
   if (problem !== null) return `${label}${problem}`;
-  const sets = names.parts.some((part) => part.set !== undefined || (part.fields ?? []).some((field) => field.set !== undefined));
-  return sets ? `${what} to accept only names ${named}; the new values are in the rebuilt reading` : null;
+  return names.parts.some(setsValues) ? `${what} to accept only names ${named}; the new values are in the rebuilt reading` : null;
 }
 
 /** Recovery stops when a file or input could not be verified, or the primary is gone (§5 line 79). */
