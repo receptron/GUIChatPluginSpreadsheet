@@ -2,7 +2,7 @@
 // part refers to. The rebuilt reading is accepted only against the description it was decided on and the files as
 // they were when it was derived, the ones it drops included.
 
-import { applyAccept, derivedProblem, discardedProblem, sameFiles, type DerivedFrom, type Rebuilt } from "./acceptEdit.js";
+import { applyAccept, derivedProblem, discardedProblem, sameFiles, sameValue, type DerivedFrom, type Rebuilt } from "./acceptEdit.js";
 import { isJsonValue } from "./checks.js";
 import { changeProblem, type ConfirmChange } from "./confirmEdit.js";
 import { AcceptRefusedError, DataChangedError, DescriptionConflictError, FilesChangedError, FilesUnavailableError, InvalidDescriptionError } from "./errors.js";
@@ -108,6 +108,17 @@ function requireArguments(rebuilt: Rebuilt, derivedFrom: DerivedFrom, options: A
   if (problem !== null) throw new TypeError(`Invalid rebuilt reading: ${problem}`);
 }
 
+const copiedAs = <T>(copy: unknown, given: T): copy is T => sameValue(copy, given);
+
+/** The private copy, made before any await, as the JSON that is checked and written: read once, through JSON itself, so no
+ *  getter, prototype or hidden property can make what is checked differ from what is written. Throws `TypeError` unless
+ *  `given` is plain JSON and its copy compares equal to it. */
+function jsonCopy<T>(given: T): T {
+  const copy: unknown = isJsonValue(given) ? JSON.parse(JSON.stringify(given)) : undefined;
+  if (!copiedAs(copy, given)) throw new TypeError("Invalid rebuilt reading: the arguments must be plain JSON values");
+  return copy;
+}
+
 /** Returns the new token. Throws `DescriptionConflictError`, `DataChangedError`, `FilesChangedError`,
  *  `FilesUnavailableError`, `AcceptRefusedError` or `InvalidDescriptionError`, writing nothing. */
 export async function accept(
@@ -118,9 +129,7 @@ export async function accept(
   givenDerivedFrom: DerivedFrom,
   givenOptions: AcceptOptions = {},
 ): Promise<{ token: string }> {
-  // Checked as given, then copied before any await: a copy of a class or a getter is not what was passed in.
-  if (!isJsonValue([givenRebuilt, givenDerivedFrom, givenOptions])) throw new TypeError("Invalid rebuilt reading: the arguments must be plain JSON values");
-  const [rebuilt, derivedFrom, options] = structuredClone([givenRebuilt, givenDerivedFrom, givenOptions] as const);
+  const [rebuilt, derivedFrom, options] = jsonCopy([givenRebuilt, givenDerivedFrom, givenOptions] as const);
   requireArguments(rebuilt, derivedFrom, options);
   const writeIf = requireWriteIf(files);
   const verified = await readVerified(files, ref);

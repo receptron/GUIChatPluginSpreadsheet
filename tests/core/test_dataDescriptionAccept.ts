@@ -1535,12 +1535,11 @@ describeCases("readFiles and accept: identity, JSON as written, and files as sho
       const { files, ref } = await imported();
       await assert.rejects(readFiles(files, { ...ref, id: "1e2d3c4b-5a69-4788-9a0b-c1d2e3f4a5b6" }, []), DataMovedError);
       const description = await stored(files, ref);
-      await Promise.all(
-        ["{", JSON.stringify({ ...description, schema: "gui-chat-protocol/data-description@2" })].map(async (sidecar) => {
-          files.store.set(KEY, sidecar);
-          await assert.rejects(readFiles(files, ref, []), InvalidDescriptionError, sidecar.slice(0, 1));
-        }),
-      );
+      await ["{", JSON.stringify({ ...description, schema: "gui-chat-protocol/data-description@2" })].reduce(async (done, sidecar) => {
+        await done;
+        files.store.set(KEY, sidecar);
+        await assert.rejects(readFiles(files, ref, []), InvalidDescriptionError, sidecar.slice(0, 1));
+      }, Promise.resolve());
     },
   ],
   [
@@ -1618,6 +1617,71 @@ describeCases("readFiles and accept: identity, JSON as written, and files as sho
       await accept(files, ref, token, rebuilt, await derivedOf(files, ref));
       const after = await stored(files, ref);
       assert.deepEqual([firstPart(after).extensions["@a/x:k@1"], after.extensions?.["@a/x:k@1"]], [{ n: 1 }, { n: 2 }]);
+    },
+  ],
+]);
+
+describeCases("accept: versions, copies as JSON, and what an answer is bound to", [
+  [
+    "refuses a rebuilt part moving to another version of table, with or without requires",
+    async () => {
+      await refusesRebuiltAs(
+        (description) => rebuiltOf(withFirstPart(description, (part) => ({ ...part, extensions: { ...part.extensions, "table@2": { scale: 1000 } } }))),
+        /table@2/,
+      );
+    },
+  ],
+  [
+    "compares and writes a built-in object without its prototype as the JSON it is",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const part = firstPart(description);
+      const token = await storeDescription(
+        files,
+        ref,
+        withFirstPart(description, (kept) => ({ ...kept, extensions: { ...kept.extensions, "@a/x:k@1": {} } })),
+      );
+      const rebuilt = rebuiltOf(description);
+      rebuilt.parts = [{ ...part, extensions: { ...part.extensions, "@a/x:k@1": Object.setPrototypeOf(new Date(0), null) } }];
+      await accept(files, ref, token, rebuilt, await derivedOf(files, ref));
+      assert.deepEqual(firstPart(await stored(files, ref)).extensions["@a/x:k@1"], {});
+    },
+  ],
+  [
+    "applies an answer given on a built-in object without its prototype, so a stale answer is still refused",
+    async () => {
+      const { files, token, ref, description } = await changedSales();
+      const options = Object.assign(Object.setPrototypeOf(new Map(), null), HEADER_ANSWER);
+      await refusesUnchanged(
+        files,
+        async () => accept(files, ref, token, correctedHeader(description), await derivedOf(files, ref), options),
+        DataChangedError,
+      );
+    },
+  ],
+  [
+    "refuses a dataset-wide reading naming a sheet, whose cells cannot be checked yet",
+    async () => {
+      const { files, token, ref, description } = await changedSales();
+      const rebuilt = { ...rebuiltOf(description), extensions: { "table@1": { ...tableOf(firstPart(description)), sheet: "Sales" } } };
+      await refusesUnchanged(files, async () => accept(files, ref, token, rebuilt, await derivedOf(files, ref)), refusedFor(/cannot be checked yet/));
+    },
+  ],
+  [
+    "refuses an answer derived from bytes other than the fresh ones it was verified on",
+    async () => {
+      const { files, ref } = await imported();
+      const token = await storeDescription(files, ref, await stored(files, ref));
+      const shown = await files.readBytes(PRIMARY);
+      files.store.set(PRIMARY, NEW_CSV);
+      const derivedFrom = await derivedOf(files, ref);
+      const seen = new Set<string>();
+      const switching = {
+        ...files,
+        readBytes: async (key: string) => (key === PRIMARY && !seen.has(key) ? (seen.add(key), shown) : files.readBytes(key)),
+      };
+      const rebuilt = correctedHeader(await stored(files, ref));
+      await refusesUnchanged(files, () => accept(switching, ref, token, rebuilt, derivedFrom, HEADER_ANSWER), TypeError);
     },
   ],
 ]);
