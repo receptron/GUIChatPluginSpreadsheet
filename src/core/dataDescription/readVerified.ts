@@ -122,10 +122,12 @@ async function checkInput(observe: Observe, input: Input, check: CheckCells | un
   if (loaded.kind !== "valid") return { path: input.ref.path, verdict: "unverified" };
   const bytes = new Map<string, Uint8Array>();
   const local = await checkFiles(observe, input.ref.path, loaded.description, bytes);
-  const verdict = inputVerdict(local, loaded.description, input);
-  if (verdict !== "fresh") return { path: input.ref.path, verdict };
+  // Asked before the input's verdict: an input whose description names cells its matching bytes lack is invalid, so
+  // it is unverified and recovery stops (§6), whether or not its reading also changed.
   const cells = await primaryCells(check, loaded.description, input.ref.path, local, bytes);
-  return { path: input.ref.path, verdict: cells.kind === "present" ? "fresh" : "unverified" };
+  if (cells.kind === "absent") return { path: input.ref.path, verdict: "unverified" };
+  const verdict = inputVerdict(local, loaded.description, input);
+  return { path: input.ref.path, verdict: verdict === "fresh" && cells.kind !== "present" ? "unverified" : verdict };
 }
 
 /** With no usable snapshot to compare against, a file is only present, missing, or not verifiable. */

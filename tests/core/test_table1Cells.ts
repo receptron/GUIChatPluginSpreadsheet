@@ -33,6 +33,11 @@ const OVER_WORKBOOK_LIMIT = 16 * BYTES_PER_MB + 1;
 const OVER_UNPACKED_LIMIT = 256 * BYTES_PER_MB + 1;
 /** Enough long cells that the stored workbook passes the size opening one reads. */
 const BIG_CELLS = 600;
+/** Far more rows and columns than any workbook holds: expanding them would never finish. */
+const HUGE_REPEAT = 100_000_000;
+const SPREADSHEET_END = "</office:spreadsheet>";
+const NAMED_RANGE =
+  '<table:named-expressions><table:named-range table:name="Ghost" table:base-cell-address="$Sales.$A$1" table:cell-range-address="$Sales.$A$1"/></table:named-expressions>';
 const BIG_CELL_CHARS = 30_000;
 
 const table = (sheet: string | undefined): Record<string, unknown> => ({
@@ -83,13 +88,49 @@ async function bookFiles(sheet: string | undefined, bytes: Uint8Array = BOOK): P
 }
 
 describe("checkTable1Cells", () => {
-  it("finds each named sheet in an .xlsx, .xls or .ods, by its exact name", async () => {
+  it("finds each named sheet in an .xlsx or .ods, by its exact name; cannot tell for an .xls", async () => {
     const book = XLSX.read(BOOK, { type: "array" });
-    const books = [BOOK, bookOf(book, "biff8"), bookOf(book, "ods")];
-    const verdicts = await Promise.all(books.map((bytes) => checkTable1Cells(reading(XLSX_FORMAT, "Sales", "Notes"), bytes)));
-    assert.deepEqual(verdicts, [{ kind: "present" }, { kind: "present" }, { kind: "present" }]);
+    const both = await Promise.all([BOOK, bookOf(book, "ods")].map((bytes) => checkTable1Cells(reading(XLSX_FORMAT, "Sales", "Notes"), bytes)));
+    assert.deepEqual(both, [{ kind: "present" }, { kind: "present" }]);
     const missing = await checkTable1Cells(reading(XLSX_FORMAT, "Sales", "sales"), BOOK);
     assert.deepEqual(missing, { kind: "absent", problem: 'names the sheet "sales", which the workbook lacks' });
+    assert.deepEqual(await checkTable1Cells(reading(XLSX_FORMAT, "Sales"), bookOf(book, "biff8")), { kind: "unknown" });
+  });
+
+  it("compares sheet names as written, not as XML escapes them", async () => {
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([["x"]]), "R&D");
+    await Promise.all(
+      (["xlsx", "ods"] as const).map(async (bookType) => {
+        const bytes = bookOf(book, bookType);
+        assert.deepEqual(await checkTable1Cells(reading(XLSX_FORMAT, "R&D"), bytes), { kind: "present" }, bookType);
+        assert.equal((await checkTable1Cells(reading(XLSX_FORMAT, "R&amp;D"), bytes)).kind, "absent", bookType);
+      }),
+    );
+  });
+
+  it("finds an .xlsx sheet only when the package holds its part", async () => {
+    const container = XLSX.CFB.read(BOOK, { type: "array" });
+    XLSX.CFB.utils.cfb_del(container, "/xl/worksheets/sheet1.xml");
+    const broken = new Uint8Array(XLSX.CFB.write(container, { fileType: "zip", type: "array" }));
+    assert.equal((await checkTable1Cells(reading(XLSX_FORMAT, "Sales"), broken)).kind, "absent");
+    assert.deepEqual(await checkTable1Cells(reading(XLSX_FORMAT, "Notes"), broken), { kind: "present" });
+  });
+
+  it("reads an .ods's table names only, without expanding repeated rows and columns", async () => {
+    const container = XLSX.CFB.read(bookOf(XLSX.read(BOOK, { type: "array" }), "ods"), { type: "array" });
+    const content = XLSX.CFB.find(container, "content.xml");
+    assert.ok(content !== null && content.content !== undefined);
+    const text = new TextDecoder().decode(new Uint8Array(content.content));
+    assert.ok(text.includes(SPREADSHEET_END));
+    const repeated = text
+      .replace(SPREADSHEET_END, `${NAMED_RANGE}${SPREADSHEET_END}`)
+      .replace("<table:table-row", `<table:table-row table:number-rows-repeated="${HUGE_REPEAT}"`)
+      .replaceAll("<table:table-cell", `<table:table-cell table:number-columns-repeated="${HUGE_REPEAT}"`);
+    XLSX.CFB.utils.cfb_add(container, "content.xml", new TextEncoder().encode(repeated));
+    const hostile = new Uint8Array(XLSX.CFB.write(container, { fileType: "zip", type: "array" }));
+    assert.deepEqual(await checkTable1Cells(reading(XLSX_FORMAT, "Sales"), hostile), { kind: "present" });
+    assert.equal((await checkTable1Cells(reading(XLSX_FORMAT, "Ghost"), hostile)).kind, "absent", "a named range is not a sheet");
   });
 
   it("refuses a workbook reading naming no sheet, and a CSV reading naming one", async () => {
@@ -176,6 +217,10 @@ describe("readVerified with a cells check", () => {
     const reportRef = { id: report.id, path: "artifacts/data/report.csv" };
     assert.equal((await readVerified(files, reportRef)).result.state, "unverified");
     assert.equal((await readVerified(files, reportRef, checkTable1Cells)).result.state, "fresh");
+    const renamed = { ...description, interpretation: crypto.randomUUID(), parts: reading(XLSX_FORMAT, "Missing").parts };
+    files.store.set(DESCRIPTION_KEY, new TextEncoder().encode(JSON.stringify(renamed)));
+    const result = (await readVerified(files, reportRef, checkTable1Cells)).result;
+    assert.deepEqual([result.changedInputs, result.unverifiedInputs], [[], [REF.path]]);
   });
 });
 
