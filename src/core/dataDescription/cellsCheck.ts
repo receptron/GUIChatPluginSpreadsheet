@@ -3,7 +3,7 @@
 // a check in; without one, such a reading stays unverified, as it always has. Pure apart from the check it is given.
 
 import { isRecord } from "./checks.js";
-import { readsUncheckedCells } from "./table1.js";
+import { readingPlaces, readsUncheckedCells } from "./table1.js";
 import type { DataDescription } from "./types.js";
 
 export type CellsVerdict = { kind: "present" } | { kind: "absent"; problem: string } | { kind: "unknown" };
@@ -22,11 +22,12 @@ export const unknownCells = (): CellsVerdict => ({ kind: "unknown" });
 const isVerdict = (value: unknown): value is CellsVerdict =>
   isRecord(value) && (value["kind"] === "present" || value["kind"] === "unknown" || (value["kind"] === "absent" && typeof value["problem"] === "string"));
 
-/** Present when the reading names nothing to check; otherwise the check's verdict on a private copy of the bytes, and
- *  unknown with no check, a check that throws, or one that answers something else. */
+/** Without a check: unknown for a reading naming cells only a check could show, else present. With one: its verdict on
+ *  a private copy of the bytes for every `table@1` reading (a CSV reading too, as the bytes may be no CSV), and unknown
+ *  when it throws or answers something else. */
 export async function cellsVerdict(check: CheckCells | undefined, reading: CheckedReading, primary: Uint8Array): Promise<CellsVerdict> {
-  if (!readsUncheckedCells(reading)) return presentCells();
-  if (check === undefined) return unknownCells();
+  if (check === undefined) return readsUncheckedCells(reading) ? unknownCells() : presentCells();
+  if (readingPlaces(reading).length === 0) return presentCells();
   try {
     const verdict: unknown = await check(structuredClone(reading), new Uint8Array(primary));
     // Copied out: a check may hand back one object it changes on its next call.

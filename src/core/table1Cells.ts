@@ -71,14 +71,22 @@ async function workbookSheetNames(bytes: Uint8Array): Promise<string[] | null> {
   }
 }
 
+/** A CSV reading's verdict: a CSV has no sheets, and bytes packed as a workbook are no CSV. */
+function csvVerdict(sheets: readonly (string | undefined)[], primary: Uint8Array): CellsVerdict {
+  if (sheets.some((sheet) => sheet !== undefined)) return absent("names a sheet, and a CSV file has none");
+  const packed = isZip(primary) || xlsContainerProblem(primary) === null;
+  return packed ? absent("is read as CSV, and the file is a workbook") : presentCells();
+}
+
 export const checkTable1Cells: CheckCells = async (reading, primary) => {
   const places = readingPlaces(reading);
   const sheets = places.map((place) => place.sheet);
-  if (isCsvFormat(reading.format)) return sheets.some((sheet) => sheet !== undefined) ? absent("names a sheet, and a CSV file has none") : presentCells();
+  if (isCsvFormat(reading.format)) return csvVerdict(sheets, primary);
   const names = await workbookSheetNames(primary);
   if (names === null) return unknownCells();
   if (places.some((place) => place.csv)) return absent("has CSV settings, and the file is a workbook");
   if (sheets.some((sheet) => sheet === undefined)) return absent("names no sheet, and a workbook has no default sheet");
-  const missing = sheets.find((sheet) => sheet !== undefined && !names.includes(sheet));
+  const opened = new Set(names);
+  const missing = sheets.find((sheet) => sheet !== undefined && !opened.has(sheet));
   return missing === undefined ? presentCells() : absent(`names the sheet ${JSON.stringify(cutText(missing))}, which the workbook lacks`);
 };

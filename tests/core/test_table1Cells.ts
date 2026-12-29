@@ -42,6 +42,7 @@ const NAMED_RANGE =
   '<table:named-expressions><table:named-range table:name="Ghost" table:base-cell-address="$Sales.$A$1" table:cell-range-address="$Sales.$A$1"/></table:named-expressions>';
 const BIG_CELL_CHARS = 30_000;
 const REPEATED_INPUTS = 8;
+const CSV_BYTES = new TextEncoder().encode("month,revenue\nJan,100\n");
 /** As long as `content.xml`, so renaming it in place keeps the package's offsets. */
 const SECOND_CONTENT = "contentXxml";
 /** Long enough that another check started meanwhile would be seen running. */
@@ -283,7 +284,12 @@ describe("checkTable1Cells", () => {
       problem: "names no sheet, and a workbook has no default sheet",
     });
     assert.deepEqual(await checkTable1Cells(reading("text/csv", "Sales"), BOOK), { kind: "absent", problem: "names a sheet, and a CSV file has none" });
-    assert.deepEqual(await checkTable1Cells(reading("text/csv", undefined), BOOK), { kind: "present" });
+    assert.deepEqual(await checkTable1Cells(reading("text/csv", undefined), CSV_BYTES), { kind: "present" });
+    const asCsv = await Promise.all(
+      [BOOK, ODS_BOOK, bookOf(XLSX.read(BOOK, { type: "array" }), "biff8")].map((bytes) => checkTable1Cells(reading("text/csv", undefined), bytes)),
+    );
+    const workbook = { kind: "absent", problem: "is read as CSV, and the file is a workbook" };
+    assert.deepEqual(asCsv, [workbook, workbook, workbook]);
   });
 
   it("cannot tell for a real workbook larger than opening one reads", async () => {
@@ -370,13 +376,28 @@ describe("readVerified with a cells check", () => {
   it("hands out verdicts a caller may change without changing any later one", async () => {
     const ghost = reading(XLSX_FORMAT, "Ghost");
     Object.assign(await cellsVerdict(undefined, ghost, BOOK), { kind: "present" });
-    Object.assign(await checkTable1Cells(reading("text/csv", undefined), BOOK), { kind: "unknown" });
+    Object.assign(await checkTable1Cells(reading("text/csv", undefined), CSV_BYTES), { kind: "unknown" });
     assert.deepEqual(await cellsVerdict(undefined, ghost, BOOK), { kind: "unknown" });
-    assert.deepEqual(await cellsVerdict(undefined, reading("text/csv", undefined), BOOK), { kind: "present" });
+    assert.deepEqual(await cellsVerdict(undefined, reading("text/csv", undefined), CSV_BYTES), { kind: "present" });
     assert.deepEqual(await checkTable1Cells(ghost, new TextEncoder().encode("x")), { kind: "unknown" });
-    assert.deepEqual(await checkTable1Cells(reading("text/csv", undefined), BOOK), { kind: "present" });
+    assert.deepEqual(await checkTable1Cells(reading("text/csv", undefined), CSV_BYTES), { kind: "present" });
     const files = await bookFiles("Ghost");
     assert.equal((await readVerified(files, REF)).result.state, "unverified");
+  });
+
+  it("keeps what it found of each member file when the reading's sheet is absent", async () => {
+    const notes = new TextEncoder().encode("notes");
+    const description: DataDescription = {
+      ...(await bookDescription("Ghost")),
+      members: [
+        { name: "notes.txt", role: "notes", describes: { sha256: await sha256Hex(notes), bytes: notes.length } },
+        { name: "gone.txt", role: "notes", describes: { sha256: await sha256Hex(notes), bytes: notes.length } },
+      ],
+    };
+    const files = writableBytes({ [BOOK_KEY]: BOOK, [DESCRIPTION_KEY]: new TextEncoder().encode(JSON.stringify(description)), "data/notes.txt": CSV_BYTES });
+    const verified = await readVerified(files, REF, checkTable1Cells);
+    assert.equal(verified.result.state, "invalid");
+    assert.deepEqual(verified.result.changedLocal, ["artifacts/data/notes.txt", "artifacts/data/gone.txt"]);
   });
 
   it("keeps each input's verdict when a check hands back one object it reuses", async () => {
@@ -482,6 +503,20 @@ describe("importData, confirm and accept with a cells check", () => {
     const answer: ConfirmChange = { parts: [{ part: PART_ID, settings: ["headerRows"] }] };
     await accept(files, REF, token, rebuilt, derivedFrom, { answer }, checkTable1Cells);
     assert.equal((await readVerified(files, REF, checkTable1Cells)).result.state, "fresh");
+  });
+
+  it("accept refuses rebuilding a workbook's reading as CSV, and writes nothing", async () => {
+    const files = await bookFiles("Sales");
+    const { token } = await readVerified(files, REF, checkTable1Cells);
+    assert.ok(token !== null);
+    const before = files.store.get(DESCRIPTION_KEY);
+    const derivedFrom = { describes: (await readFiles(files, REF, [])).primary.snapshot, members: [], discarded: [] };
+    const csvTable = { range: "A1:B3", headerRows: 1, csv: { delimiter: "," }, fields: [{ column: "A", role: "label" }] };
+    const rebuilt = { format: "text/csv", parts: [{ id: PART_ID, kind: "table", extensions: { "table@1": csvTable } }] };
+    const answer: ConfirmChange = { parts: [{ part: PART_ID, settings: ["csv"] }] };
+    const refused = (error: unknown): boolean => error instanceof AcceptRefusedError && /is read as CSV, and the file is a workbook/.test(error.reason);
+    await assert.rejects(accept(files, REF, token, rebuilt, derivedFrom, { answer }, checkTable1Cells), refused);
+    assert.equal(files.store.get(DESCRIPTION_KEY), before);
   });
 
   it("accept takes a rebuilt reading whose sheet the new bytes have, and refuses one naming a sheet they lack", async () => {

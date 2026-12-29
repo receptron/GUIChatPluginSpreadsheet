@@ -171,6 +171,16 @@ async function unusableData(observe: Observe, ref: DataRef, loaded: Extract<Load
   return { ref, description: null, problem: loaded.problem, token: loaded.token, bytes: new Map(), result: unusableResult("invalid", primary) };
 }
 
+/** A description whose reading its matching bytes contradict: invalid, with what was found of each of its files kept. */
+const invalidReading = (ref: DataRef, problem: string, token: string, local: LocalFile[]): VerifiedData => ({
+  ref,
+  description: null,
+  problem,
+  token,
+  bytes: new Map(),
+  result: { ...verifyResult(ref.path, local, []), state: "invalid" },
+});
+
 /** The description at `ref` alone, without reading the data files: for writers that change nothing about the reading.
  *  Throws `TypeError` for a malformed ref and `DataMovedError` as `readVerified` does. */
 export async function readDescription(
@@ -205,7 +215,7 @@ export async function readVerified(files: FileOps, given: DataRef, checkCells?: 
   const bytes = new Map<string, Uint8Array>();
   const local = await checkFiles(observe, ref.path, loaded.description, bytes);
   const cells = await primaryCells(checkCells, loaded.description, ref.path, local, bytes);
-  if (cells.kind === "absent") return unusableData(observe, ref, { kind: "invalid", problem: `its reading ${cells.problem}`, token: loaded.token });
+  if (cells.kind === "absent") return invalidReading(ref, `its reading ${cells.problem}`, loaded.token, local);
   const recorded = loaded.description.inputs ?? [];
   const states = await inputStates(observe, recorded, checkCells);
   const inputs = recorded.map((input) => inputResult(input, states.get(refKey(input.ref))));
