@@ -84,6 +84,7 @@ describe("the data argument", () => {
     assert.equal(files.store.get("data/sales.csv"), SALES);
     assert.ok(files.store.has("data/sales.csv.gcmeta.json"));
     assert.match(imported.message ?? "", /fresh/);
+    assert.match(imported.message ?? "", /^Imported "artifacts\/uploads\/sales\.csv" with/);
     assert.match(imported.message ?? "", /revenue/);
     const shown = await call(files, { show: ref });
     assert.deepEqual(refIn(shown.message), ref);

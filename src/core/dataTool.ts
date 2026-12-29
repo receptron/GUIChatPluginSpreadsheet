@@ -126,7 +126,7 @@ async function imported(artifacts: FileOps, file: string): Promise<DataAnswer> {
   if (draft === null) throw new Error(`data.import "${cutText(file)}" holds no record to describe`);
   const { ref } = await importData(artifacts, DATA_DIR, name, bytes, draft, checkTable1Cells);
   const answer = await shown(artifacts, ref);
-  return { ...answer, message: `Imported ${cutText(file)} with a first reading of it, none of it confirmed yet.\n${answer.message}` };
+  return { ...answer, message: `Imported ${JSON.stringify(cutText(file))} with a first reading of it, none of it confirmed yet.\n${answer.message}` };
 }
 
 /** The answer to a `data` argument. Needs the host's `files.artifacts`; an import also needs its conditional write. */
