@@ -1,31 +1,25 @@
 // The description write path (Revision 25, §3 and §5): conditional writes, imports that never collide or adopt,
 // and edits that never overwrite a decision made on another description.
 
+import { isWriteConflictError, type DataRef, type FileOps } from "gui-chat-protocol";
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { describe, it } from "node:test";
 import type { DescriptionEdit } from "../../src/core/dataDescription/descriptionEdit.js";
 import { applyEdit } from "../../src/core/dataDescription/descriptionEdit.js";
-import {
-  DescriptionConflictError,
-  DescriptionsReadOnlyError,
-  IncompleteImportError,
-  InvalidDescriptionError,
-  WriteConflictError,
-} from "../../src/core/dataDescription/errors.js";
+import { DescriptionConflictError, DescriptionsReadOnlyError, IncompleteImportError, InvalidDescriptionError } from "../../src/core/dataDescription/errors.js";
 import { descriptionProblem, isRandomUuid } from "../../src/core/dataDescription/guards.js";
 import { artifactKey, isDataRefPath } from "../../src/core/dataDescription/paths.js";
 import { importData, type ImportDraft } from "../../src/core/dataDescription/importData.js";
 import { candidateNames, unreservedName } from "../../src/core/dataDescription/importNames.js";
 import { readVerified } from "../../src/core/dataDescription/readVerified.js";
 import { sha256Hex } from "../../src/core/contentVersion.js";
-import { DataMovedError, VERIFY_MAX_BYTES, type DataDescription, type DataRef, type Note } from "../../src/core/dataDescription/types.js";
+import { DataMovedError, VERIFY_MAX_BYTES, type DataDescription, type Note } from "../../src/core/dataDescription/types.js";
 import { updateDescription } from "../../src/core/dataDescription/updateDescription.js";
-import type { DescriptionFiles } from "../../src/core/dataDescription/writeIf.js";
 import { BYTES, PART_ID, SALES_CSV, SALES_ID, csvDescription, draft, imported, writableFiles } from "./dataDescriptions.js";
 import { memoryFiles } from "./memoryFiles.js";
 
-async function storedDescription(files: DescriptionFiles, key: string): Promise<Record<string, unknown>> {
+async function storedDescription(files: FileOps, key: string): Promise<Record<string, unknown>> {
   const parsed: unknown = JSON.parse(await files.read(key));
   assert.ok(typeof parsed === "object" && parsed !== null && !Array.isArray(parsed));
   return { ...parsed };
@@ -228,7 +222,7 @@ describe("importData: never collide, never adopt", () => {
 
   it("moves on when another writer creates the primary first", async () => {
     const files = writableFiles();
-    const racing: DescriptionFiles = {
+    const racing: FileOps = {
       ...files,
       writeIf: async (rel, content, expect) => {
         if (rel === "data/sales.csv") files.store.set(rel, "theirs");
@@ -245,7 +239,7 @@ describe("importData: never collide, never adopt", () => {
       ["theirs", SALES_CSV].map(async (theirs) => {
         const files = writableFiles();
         const writes: string[] = [];
-        const racing: DescriptionFiles = {
+        const racing: FileOps = {
           ...files,
           writeIf: async (rel, content, expect) => {
             writes.push(rel);
@@ -261,7 +255,7 @@ describe("importData: never collide, never adopt", () => {
 
   it("retries with intact bytes when the host clears the buffer of a lost create", async () => {
     const files = writableFiles({ "data/x.csv": "theirs" });
-    const clearing: DescriptionFiles = {
+    const clearing: FileOps = {
       ...files,
       exists: async () => false,
       writeIf: async (rel, content, expect) => {
@@ -286,7 +280,7 @@ describe("importData: never collide, never adopt", () => {
         if (numbered) await importData(files, "artifacts/data", "sales.csv", BYTES, given);
         const existing = new Map(files.store);
         const chosen = numbered ? "data/sales (2).csv" : "data/sales.csv";
-        const racing: DescriptionFiles = {
+        const racing: FileOps = {
           ...files,
           writeIf: async (rel, content, expect) => {
             if (rel === `${chosen}.gcmeta.json`) files.store.set(rel, theirs);
@@ -296,7 +290,7 @@ describe("importData: never collide, never adopt", () => {
         await assert.rejects(importData(racing, "artifacts/data", "sales.csv", BYTES, given), (error: unknown) => {
           assert.ok(error instanceof IncompleteImportError);
           assert.equal(error.path, `artifacts/${chosen}`);
-          assert.ok(error.cause instanceof WriteConflictError);
+          assert.ok(isWriteConflictError(error.cause));
           return true;
         });
         assert.deepEqual(files.store, new Map([...existing, [chosen, SALES_CSV], [`${chosen}.gcmeta.json`, theirs]]), JSON.stringify({ theirs, numbered }));
@@ -307,7 +301,7 @@ describe("importData: never collide, never adopt", () => {
   it("leaves a competing description untouched and wraps any description failure in IncompleteImport", async () => {
     const files = writableFiles();
     const theirs = '{"theirs":true}';
-    const competing: DescriptionFiles = {
+    const competing: FileOps = {
       ...files,
       writeIf: async (rel, content, expect) => {
         if (rel === KEY) files.store.set(rel, theirs);
@@ -317,7 +311,7 @@ describe("importData: never collide, never adopt", () => {
     await assert.rejects(importData(competing, "artifacts/data", "sales.csv", BYTES, await draft()), IncompleteImportError);
     assert.equal(files.store.get(KEY), theirs);
     const failingFiles = writableFiles();
-    const failing: DescriptionFiles = {
+    const failing: FileOps = {
       ...failingFiles,
       writeIf: async (rel, content, expect) => {
         if (rel !== KEY) return failingFiles.writeIf(rel, content, expect);
@@ -338,7 +332,7 @@ describe("importData: what is written", () => {
     const files = writableFiles();
     const plainWrites: string[] = [];
     const created: string[] = [];
-    const watched: DescriptionFiles = {
+    const watched: FileOps = {
       ...files,
       write: async (rel, content) => (plainWrites.push(rel), files.write(rel, content)),
       writeIf: async (rel, content, expect) => {
@@ -394,9 +388,9 @@ describe("importData: what is written", () => {
   });
 
   it("changes the store only by the expected conditional writes, and on any write failure by nothing more", async () => {
-    const traced = (files: ReturnType<typeof writableFiles>, failing: string | null): { host: DescriptionFiles; calls: string[] } => {
+    const traced = (files: ReturnType<typeof writableFiles>, failing: string | null): { host: FileOps; calls: string[] } => {
       const calls: string[] = [];
-      const host: DescriptionFiles = {
+      const host: FileOps = {
         ...files,
         write: async (rel, content) => (calls.push(`write ${rel}`), files.write(rel, content)),
         unlink: async (rel) => (calls.push(`unlink ${rel}`), files.unlink(rel)),
@@ -456,7 +450,7 @@ describe("importData: what is written", () => {
     const files = writableFiles();
     const binary = Uint8Array.of(0xff, 0x00, 0x80);
     const written: Uint8Array[] = [];
-    const capturing: DescriptionFiles = {
+    const capturing: FileOps = {
       ...files,
       writeIf: async (rel, content, expect) => {
         if (typeof content !== "string") written.push(content);
@@ -496,14 +490,14 @@ describe("importData: what is written", () => {
 
   it("propagates a failing exists check instead of guessing a name is free", async () => {
     const files = writableFiles();
-    const failing: DescriptionFiles = { ...files, exists: async () => Promise.reject(new Error("EACCES")) };
+    const failing: FileOps = { ...files, exists: async () => Promise.reject(new Error("EACCES")) };
     await assert.rejects(importData(failing, "artifacts/data", "sales.csv", BYTES, await draft()), /EACCES/);
     assert.equal(files.store.size, 0);
   });
 
   it("propagates a primary write failure that is not a lost race, trying no other name", async () => {
     const files = writableFiles();
-    const failing: DescriptionFiles = { ...files, writeIf: async (rel) => Promise.reject(new Error(`EIO ${rel}`)) };
+    const failing: FileOps = { ...files, writeIf: async (rel) => Promise.reject(new Error(`EIO ${rel}`)) };
     await assert.rejects(importData(failing, "artifacts/data", "sales.csv", BYTES, await draft()), /EIO data\/sales\.csv/);
     assert.equal(files.store.size, 0);
   });
@@ -532,7 +526,7 @@ describe("updateDescription: only the decision it was given, on the description 
 
   it("returns the token of its own write, not of a write that landed after it", async () => {
     const { files, token, ref } = await imported();
-    const interleaving: DescriptionFiles = {
+    const interleaving: FileOps = {
       ...files,
       writeIf: async (rel, content, expect) => {
         const receipt = await files.writeIf(rel, content, expect);
@@ -549,7 +543,7 @@ describe("updateDescription: only the decision it was given, on the description 
 
   it("returns from import the token of its own create, not of a write that landed after it", async () => {
     const files = writableFiles();
-    const interleaving: DescriptionFiles = {
+    const interleaving: FileOps = {
       ...files,
       writeIf: async (rel, content, expect) => {
         const receipt = await files.writeIf(rel, content, expect);
@@ -612,7 +606,7 @@ describe("updateDescription: only the decision it was given, on the description 
           after.snapshot = new Map(files.store);
         };
         if (when === "before the read") await happen();
-        const host: DescriptionFiles = {
+        const host: FileOps = {
           ...files,
           readBytes: async (rel) => {
             const bytes = await files.readBytes(rel);
@@ -647,7 +641,7 @@ describe("updateDescription: only the decision it was given, on the description 
     const { files, token, ref } = await imported();
     const attempts: string[] = [];
     const original = files.store.get(KEY) ?? "";
-    const racing: DescriptionFiles = {
+    const racing: FileOps = {
       ...files,
       writeIf: async (rel, content, expect) => {
         attempts.push(rel);
@@ -661,7 +655,7 @@ describe("updateDescription: only the decision it was given, on the description 
 
   it("never merges a pending note into a title another writer changed first", async () => {
     const { files, token, ref } = await imported();
-    const racing: DescriptionFiles = {
+    const racing: FileOps = {
       ...files,
       writeIf: async (rel, content, expect) => {
         const current: unknown = JSON.parse(files.store.get(KEY) ?? "");
@@ -679,7 +673,7 @@ describe("updateDescription: only the decision it was given, on the description 
   it("still writes conditionally when the edit leaves the bytes as they are, so a decision made meanwhile is not lost", async () => {
     const { files, token: importToken, ref } = await imported();
     const { token } = await updateDescription(files, ref, importToken, { access: { modelMayReadValues: false } });
-    const racing: DescriptionFiles = {
+    const racing: FileOps = {
       ...files,
       writeIf: async (rel, content, expect) => {
         const current: unknown = JSON.parse(files.store.get(KEY) ?? "");
@@ -699,7 +693,7 @@ describe("updateDescription: only the decision it was given, on the description 
     const newer = await updateDescription(files, ref, token, { title: "Newer" });
     assert.notEqual(newer.token, token);
     const newerBytes = files.store.get(KEY);
-    const restoring: DescriptionFiles = {
+    const restoring: FileOps = {
       ...files,
       writeIf: async (rel, content, expect) => {
         files.store.set(rel, original);
@@ -1101,5 +1095,54 @@ describe("applyEdit", () => {
     assert.deepEqual(result.edited, description);
     const broken = applyEdit(description, { summary: "x".repeat(5000) });
     assert.ok("problem" in broken);
+  });
+});
+
+/** A host's own conflict class: not the protocol's, so only its name says what it is. */
+class HostConflict extends Error {
+  override name = "WriteConflictError";
+}
+
+/** Rethrows the host's lost writes as `replace(rel)`, as a host with its own error class would. With `raceOn`,
+ *  another writer changes that file between the plugin's read and its conditional write. */
+function rethrowingConflicts(files: ReturnType<typeof writableFiles>, replace: (rel: string) => Error, raceOn?: string): FileOps {
+  return {
+    ...files,
+    writeIf: async (rel, content, expect) => {
+      if (rel === raceOn) files.store.set(rel, `${files.store.get(rel) ?? ""} `);
+      try {
+        return await files.writeIf(rel, content, expect);
+      } catch (error) {
+        throw isWriteConflictError(error) ? replace(rel) : error;
+      }
+    },
+  };
+}
+
+const hostConflict = (rel: string): Error => new HostConflict(rel);
+const otherError = (rel: string): Error => new Error(`EEXIST ${rel}`);
+
+describe("a host's own conflict error", () => {
+  it("is recognised by name: an import takes the next free name", async () => {
+    const files = writableFiles({ "data/sales.csv": "theirs" });
+    const host: FileOps = { ...rethrowingConflicts(files, hostConflict), exists: async () => false };
+    const { ref } = await importData(host, "artifacts/data", "sales.csv", BYTES, await draft());
+    assert.deepEqual([ref.path, files.store.get("data/sales.csv")], ["artifacts/data/sales (2).csv", "theirs"]);
+  });
+
+  it("is recognised by name: an update that lost a race is a DescriptionConflict", async () => {
+    const { files, ref, token } = await imported();
+    const host = rethrowingConflicts(files, hostConflict, KEY);
+    await assert.rejects(updateDescription(host, ref, token, { title: "late" }), DescriptionConflictError);
+  });
+
+  it("an error with another name still stops the import and the update", async () => {
+    const files = writableFiles({ "data/sales.csv": "theirs" });
+    const host: FileOps = { ...rethrowingConflicts(files, otherError), exists: async () => false };
+    await assert.rejects(importData(host, "artifacts/data", "sales.csv", BYTES, await draft()), /EEXIST data\/sales\.csv/);
+    assert.deepEqual([...files.store.keys()], ["data/sales.csv"]);
+    const { files: racing, ref, token } = await imported();
+    const failing = rethrowingConflicts(racing, otherError, KEY);
+    await assert.rejects(updateDescription(failing, ref, token, { title: "late" }), /EEXIST data\/sales\.csv\.gcmeta\.json/);
   });
 });

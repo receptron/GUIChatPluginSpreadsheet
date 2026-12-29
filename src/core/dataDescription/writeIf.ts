@@ -1,20 +1,16 @@
 // The conditional write a host must offer before descriptions can be written (Revision 25, §5).
 
-import type { FileOps } from "gui-chat-protocol";
-import { DescriptionConflictError, DescriptionsReadOnlyError, WriteConflictError } from "./errors.js";
+import { isWriteConflictError, type DataRef, type FileOps } from "gui-chat-protocol";
+import { DescriptionConflictError, DescriptionsReadOnlyError } from "./errors.js";
 import { descriptionKey } from "./paths.js";
-import { VERIFY_MAX_BYTES, type DataDescription, type DataRef } from "./types.js";
+import { VERIFY_MAX_BYTES, type DataDescription } from "./types.js";
 
-export type WriteExpectation = { sha256: string } | "absent";
-export type WriteIf = (rel: string, content: string | Uint8Array, expect: WriteExpectation) => Promise<{ sha256: string }>;
+/** The host's `FileOps.writeIf` once it is known to exist. §2: canonical paths stay paired with their descriptions
+ *  under NFKC, case mapping and dropped trailing dots or white space; a host normalising beyond that must reject an
+ *  alias crossing into a `.gcmeta.json` name. */
+export type WriteIf = NonNullable<FileOps["writeIf"]>;
 
-/** `FileOps` with the optional `writeIf` the protocol is to gain. The host makes it atomic and throws `WriteConflictError`.
- *  §2: keys the host normalises to one file are one key, or rejected. Canonical paths stay paired with their
- *  descriptions under NFKC, case mapping and dropped trailing dots or white space; a host normalising beyond that must
- *  reject an alias crossing into a `.gcmeta.json` name. */
-export type DescriptionFiles = FileOps & { writeIf?: WriteIf };
-
-export function requireWriteIf(files: DescriptionFiles): WriteIf {
+export function requireWriteIf(files: FileOps): WriteIf {
   const { writeIf } = files;
   if (writeIf === undefined) throw new DescriptionsReadOnlyError();
   return writeIf.bind(files);
@@ -41,7 +37,7 @@ export async function replaceDescription(writeIf: WriteIf, ref: DataRef, descrip
   try {
     return { token: (await writeIf(descriptionKey(ref.path), serializeDescription(description), { sha256: token })).sha256 };
   } catch (error) {
-    if (error instanceof WriteConflictError) throw new DescriptionConflictError(ref);
+    if (isWriteConflictError(error)) throw new DescriptionConflictError(ref);
     throw error;
   }
 }

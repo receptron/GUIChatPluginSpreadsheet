@@ -1,10 +1,11 @@
 // Guards for a parsed data description (§2, §4, §7). They validate without stripping: what passes is used as
 // parsed, so unknown properties survive. Each check returns the first problem it finds, or null. Pure.
 
+import type { DataRef } from "gui-chat-protocol";
 import { checkList, firstProblem, isRecord, isText, optional, optionalText, type Problem } from "./checks.js";
 import { isCanonicalRelPath, isDataRefPath, isReservedName } from "./paths.js";
 import { checkTable1, TABLE1_ID } from "./table1.js";
-import { DESCRIPTION_SCHEMA, DESCRIPTION_SUFFIX, SUMMARY_MAX_CHARS, type DataDescription, type DataRef } from "./types.js";
+import { DESCRIPTION_SCHEMA, DESCRIPTION_SUFFIX, SUMMARY_MAX_CHARS, type DataDescription } from "./types.js";
 
 // A random (version 4) UUID, hex digits in either case.
 const RANDOM_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;

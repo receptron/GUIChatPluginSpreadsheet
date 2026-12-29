@@ -1,6 +1,8 @@
 // The data description of receptron/gui-chat-protocol#57 (Revision 25, §4): what a dataset's files are and how
 // its values are read, stored beside the primary file. Trialled here before it moves into the protocol.
 
+import type { DataRef } from "gui-chat-protocol";
+
 export const DESCRIPTION_SCHEMA = "gui-chat-protocol/data-description@1";
 export const DESCRIPTION_SUFFIX = ".gcmeta.json";
 const BYTES_PER_MIB = 1024 * 1024;
@@ -12,12 +14,6 @@ export const SUMMARY_MAX_CHARS = 2000;
 export interface Snapshot {
   sha256: string;
   bytes: number;
-}
-
-export interface DataRef {
-  id: string;
-  /** Workspace-relative path of the primary file, e.g. `artifacts/data/sales.csv`. */
-  path: string;
 }
 
 export interface Member {

@@ -1,6 +1,7 @@
 // A workbook reading checked against its bytes (Revision 25, §7): the spreadsheet's `table@1` check, and the optional
 // check `readVerified`, `confirm`, `accept` and `importData` take. Without a check, nothing changes.
 
+import { WriteConflictError, type DataRef, type FileOps } from "gui-chat-protocol";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import * as XLSX from "xlsx";
@@ -10,12 +11,12 @@ import { cellsVerdict, type CellsVerdict, type CheckCells } from "../../src/core
 import { readingPlaces } from "../../src/core/dataDescription/table1.js";
 import { confirm } from "../../src/core/dataDescription/confirm.js";
 import type { ConfirmChange } from "../../src/core/dataDescription/confirmEdit.js";
-import { AcceptRefusedError, WriteConflictError } from "../../src/core/dataDescription/errors.js";
+import { AcceptRefusedError } from "../../src/core/dataDescription/errors.js";
 import { importData } from "../../src/core/dataDescription/importData.js";
 import { readFiles } from "../../src/core/dataDescription/readFiles.js";
 import { readVerified } from "../../src/core/dataDescription/readVerified.js";
-import { DESCRIPTION_SCHEMA, type DataDescription, type DataRef, type Input } from "../../src/core/dataDescription/types.js";
-import type { DescriptionFiles, WriteIf } from "../../src/core/dataDescription/writeIf.js";
+import { DESCRIPTION_SCHEMA, type DataDescription, type Input } from "../../src/core/dataDescription/types.js";
+import type { WriteIf } from "../../src/core/dataDescription/writeIf.js";
 import { checkTable1Cells } from "../../src/core/table1Cells.js";
 import { openedWorkbook } from "../../src/core/xlsxImport.js";
 import { zipEntryNames } from "../../src/core/zipParts.js";
@@ -171,7 +172,7 @@ async function bookDescription(sheet: string | undefined, bytes: Uint8Array = BO
 }
 
 /** Binary in-memory files with a `writeIf` that compares and sets with no await in between. */
-function writableBytes(initial: Record<string, Uint8Array>): DescriptionFiles & { store: Map<string, Uint8Array>; writeIf: WriteIf } {
+function writableBytes(initial: Record<string, Uint8Array>): FileOps & { store: Map<string, Uint8Array>; writeIf: WriteIf } {
   const files = bytesFiles(initial);
   const writeIf: WriteIf = async (rel, content, expect) => {
     const before = files.store.get(rel);

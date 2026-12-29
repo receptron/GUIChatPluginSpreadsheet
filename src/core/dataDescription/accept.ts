@@ -2,6 +2,7 @@
 // part refers to. The rebuilt reading is accepted only against the description it was decided on and the files as
 // they were when it was derived, the ones it drops included.
 
+import type { DataRef, FileOps } from "gui-chat-protocol";
 import { applyAccept, derivedProblem, discardedProblem, sameFiles, UNCHECKED_CELLS, type DerivedFrom, type Rebuilt } from "./acceptEdit.js";
 import { cellsVerdict, type CheckCells } from "./cellsCheck.js";
 import { isJsonValue, sameValue } from "./checks.js";
@@ -13,8 +14,8 @@ import { memberKey, workspacePath } from "./paths.js";
 import { readFiles, type FilesRead } from "./readFiles.js";
 import { readVerified, type VerifiedData } from "./readVerified.js";
 import { TABLE1_ID } from "./table1.js";
-import type { DataDescription, DataRef, Snapshot } from "./types.js";
-import { replaceDescription, requireWriteIf, type DescriptionFiles } from "./writeIf.js";
+import type { DataDescription, Snapshot } from "./types.js";
+import { replaceDescription, requireWriteIf } from "./writeIf.js";
 
 export interface AcceptOptions {
   /** A user's structural answer (§5 line 72), naming the settings and field properties answered, which are recorded as
@@ -68,7 +69,7 @@ const observedState = (observation: Observation): Snapshot | null | undefined =>
 const sameState = (a: Snapshot | null, b: Snapshot | null): boolean => (a === null || b === null ? a === b : sameSnapshot(a, b));
 
 /** Throws unless each discarded member is still as the user was shown it: absent, or with the same bytes. */
-async function requireDiscardedAsShown(files: DescriptionFiles, ref: DataRef, derivedFrom: DerivedFrom): Promise<void> {
+async function requireDiscardedAsShown(files: FileOps, ref: DataRef, derivedFrom: DerivedFrom): Promise<void> {
   const observe = observer(files);
   const states = await Promise.all(derivedFrom.discarded.map(async (member) => observedState(await observe(memberKey(ref.path, member.name)))));
   const path = (name: string): string => workspacePath(memberKey(ref.path, name));
@@ -79,7 +80,7 @@ async function requireDiscardedAsShown(files: DescriptionFiles, ref: DataRef, de
 }
 
 /** Rereads every file the operation relies on or discards; throws unless each is as `derivedFrom` records it. */
-async function requireFilesAsDerived(files: DescriptionFiles, ref: DataRef, rebuilt: Rebuilt, derivedFrom: DerivedFrom): Promise<FilesRead> {
+async function requireFilesAsDerived(files: FileOps, ref: DataRef, rebuilt: Rebuilt, derivedFrom: DerivedFrom): Promise<FilesRead> {
   const read = await readFiles(
     files,
     ref,
@@ -151,7 +152,7 @@ function jsonCopy<T>(given: T): T {
 /** Returns the new token. Throws `DescriptionConflictError`, `DataChangedError`, `FilesChangedError`,
  *  `FilesUnavailableError`, `AcceptRefusedError` or `InvalidDescriptionError`, writing nothing. */
 export async function accept(
-  files: DescriptionFiles,
+  files: FileOps,
   ref: DataRef,
   token: string,
   givenRebuilt: Rebuilt,

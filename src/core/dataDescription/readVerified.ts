@@ -1,14 +1,14 @@
 // `readVerified` (§6): read a dataset's description and files once, and say whether the stored reading still
 // applies to these exact bytes. Analysis uses the returned description and bytes, which were checked together.
 
-import type { FileOps } from "gui-chat-protocol";
+import type { FileOps, DataRef } from "gui-chat-protocol";
 import { isRecord } from "./checks.js";
 import { fileVerdict, inputVerdict, unusableResult, verifyResult, type InputVerdict, type LocalFile, type VerifyResult } from "./freshness.js";
 import { descriptionProblem, isDataDescription, isDataRef, isRandomUuid, sameUuid, uuidKey } from "./guards.js";
 import { observer, type Observation, type Observe } from "./observe.js";
 import { artifactKey, descriptionKey, memberKey, workspacePath } from "./paths.js";
 import { cellsVerdict, type CellsVerdict, type CheckCells } from "./cellsCheck.js";
-import { DataMovedError, DESCRIPTION_SCHEMA, type DataDescription, type DataRef, type Input, type Snapshot } from "./types.js";
+import { DataMovedError, DESCRIPTION_SCHEMA, type DataDescription, type Input, type Snapshot } from "./types.js";
 
 export interface VerifiedData {
   ref: DataRef;

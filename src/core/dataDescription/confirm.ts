@@ -1,19 +1,19 @@
 // `confirm` (Revision 25, §5): records the user's answers about the existing reading, on the description the
 // question was asked with and only while the dataset is fresh.
 
+import type { DataRef, FileOps } from "gui-chat-protocol";
 import type { CheckCells } from "./cellsCheck.js";
 import { absentSetting } from "./acceptEdit.js";
 import { applyConfirm, changeProblem, type ConfirmChange } from "./confirmEdit.js";
 import { DataChangedError, DescriptionConflictError, InvalidDescriptionError } from "./errors.js";
 import { readVerified } from "./readVerified.js";
-import type { DataRef } from "./types.js";
-import { replaceDescription, requireWriteIf, type DescriptionFiles } from "./writeIf.js";
+import { replaceDescription, requireWriteIf } from "./writeIf.js";
 
 /** Returns the new token. Throws `DescriptionConflictError` when the stored description is not the one `token` names,
  *  and `DataChangedError` when the dataset is not `fresh`, a description too large to verify included. The data check and the write are not one atomic step:
  *  data changed in between is reported stale by the next `readVerified`, so nothing is wrongly fresh. */
 export async function confirm(
-  files: DescriptionFiles,
+  files: FileOps,
   ref: DataRef,
   token: string,
   given: ConfirmChange,

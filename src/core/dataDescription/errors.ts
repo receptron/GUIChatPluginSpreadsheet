@@ -1,15 +1,7 @@
 // The errors of the description writers (Revision 25, §3 and §5). Nothing is merged or retried automatically.
 
 import type { VerifyResult } from "./freshness.js";
-import type { DataRef } from "./types.js";
-
-/** Thrown by a host's `writeIf` when the stored bytes' hash differs, or the file exists when "absent" was expected. */
-export class WriteConflictError extends Error {
-  constructor(readonly rel: string) {
-    super(`Conditional write to ${rel} lost: the stored file is not the one expected`);
-    this.name = "WriteConflictError";
-  }
-}
+import type { DataRef } from "gui-chat-protocol";
 
 export class DescriptionsReadOnlyError extends Error {
   constructor() {

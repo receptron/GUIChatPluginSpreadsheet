@@ -3,6 +3,7 @@
 // 1 (no lost decisions), 2 (never wrongly fresh, never silently detached), 3 (confirmed means confirmed about these
 // cells) and 4 (unknown data survives, unknown meaning blocks).
 
+import type { DataRef } from "gui-chat-protocol";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { accept, type AcceptOptions } from "../../src/core/dataDescription/accept.js";
@@ -24,7 +25,7 @@ import { descriptionKey } from "../../src/core/dataDescription/paths.js";
 import { importData } from "../../src/core/dataDescription/importData.js";
 import { readFiles } from "../../src/core/dataDescription/readFiles.js";
 import { readVerified } from "../../src/core/dataDescription/readVerified.js";
-import { DataMovedError, VERIFY_MAX_BYTES, type DataDescription, type DataPart, type DataRef, type Input } from "../../src/core/dataDescription/types.js";
+import { DataMovedError, VERIFY_MAX_BYTES, type DataDescription, type DataPart, type Input } from "../../src/core/dataDescription/types.js";
 import type { WriteIf } from "../../src/core/dataDescription/writeIf.js";
 import { PART_ID, SALES_CSV, draft, imported, refusesUnchanged, stored, writableFiles } from "./dataDescriptions.js";
 
