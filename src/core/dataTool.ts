@@ -37,9 +37,10 @@ const NAME_ROOM_CHARS = 64;
  *  longest cursor a listing gives. */
 const MAX_REF_PATH_CHARS = MAX_FOLDER_CHARS + 1 + MAX_NAME_CHARS + NAME_ROOM_CHARS;
 
-/** The longest error message passed on as it is; longer ones are cut. Above the longest the tool itself writes (a ref
- *  at the path bound, every character escaped, so a refusal's ref stays whole). */
-const MAX_ERROR_CHARS = 12_000;
+/** The most UTF-16 units of a failure's text an error passes on; the rest is cut. Above the longest the tool itself
+ *  writes (a ref at the path bound), so a refusal's ref stays whole. */
+const MAX_ERROR_UNITS = 12_000;
+const HIGH_SURROGATE = /[\uD800-\uDBFF]$/;
 
 /** A listing page's entries at most, and its characters as one line: the library's own defaults. */
 const LIST_LIMIT = 20;
@@ -181,21 +182,29 @@ export async function executeData(raw: unknown, artifacts: FileOps | null): Prom
 
 const UNREADABLE = "the call failed without a readable message";
 
-/** The text `errorMessage` renders for `error`, as a string: a host may reject with anything, an error whose message
- *  is not a string or whose string form throws among it. */
-function renderedText(error: unknown): string {
+/** The string text of a failure: itself, or the `message` or `details` `errorMessage` reads; anything else (an array,
+ *  a buffer, an object without either) is not stringified, since a host may reject with something of any size. */
+function failureText(error: unknown): string {
   try {
-    return String(typeof error === "string" ? error : errorMessage(error)) || UNREADABLE;
+    const text: unknown = typeof error === "string" ? error : errorMessage(error, UNREADABLE);
+    return typeof text === "string" && text !== "" ? text : UNREADABLE;
   } catch {
     return UNREADABLE;
   }
 }
 
+/** `text` up to the error bound, by a slice that never reads past it, no surrogate pair split. */
+function boundedText(text: string): string {
+  if (text.length <= MAX_ERROR_UNITS) return text;
+  const kept = text.slice(0, MAX_ERROR_UNITS).replace(HIGH_SURROGATE, "");
+  return `${kept}… [${text.length - kept.length} more UTF-16 units]`;
+}
+
 /** Every failure of a data call, whatever made it and whatever its shape, reaches the caller as a new Error whose
- *  message is the text it rendered, cut and escaped; the failure itself is its cause. Checking shapes to let some
- *  pass as they are was tried, and each round found another shape a caller renders unbounded. */
+ *  message is its text, cut and escaped; the failure itself is its cause. Checking shapes to let some pass as they
+ *  are was tried, and each round found another shape a caller renders unbounded. */
 function onOneLine(error: unknown): Error {
-  return new Error(oneLineText(cutText(renderedText(error), MAX_ERROR_CHARS)), { cause: error });
+  return new Error(oneLineText(boundedText(failureText(error))), { cause: error });
 }
 
 async function answeredRequest(raw: unknown, artifacts: FileOps | null): Promise<DataAnswer> {

@@ -370,6 +370,25 @@ describe("the data argument", () => {
     );
   });
 
+  it("cuts a huge failure by a slice, splits no surrogate pair, and does not stringify what has no message", async () => {
+    const files = writableFiles({ [UPLOAD]: SALES });
+    const failingWith = (reason: unknown) => ({ ...files, readBytes: async (): Promise<Uint8Array> => Promise.reject(reason) });
+    const huge = new Error("\u{1F600}".repeat(LONG_PATH * LONG_PATH));
+    await assert.rejects(call(failingWith(huge), { import: `artifacts/${UPLOAD}` }), (error: Error) => {
+      const kept = error.message.split("…")[0] ?? "";
+      return error.message.length < ERROR_BOUND && !/[\uD800-\uDBFF]$/.test(kept) && /more UTF-16 units\]$/.test(error.message);
+    });
+    const shapes = [["x".repeat(LONG_PATH)], Buffer.from("x".repeat(LONG_PATH)), { code: 1 }];
+    await Promise.all(
+      shapes.map((reason) =>
+        assert.rejects(
+          call(failingWith(reason), { import: `artifacts/${UPLOAD}` }),
+          (error: Error) => error.message === "the call failed without a readable message",
+        ),
+      ),
+    );
+  });
+
   it("names no ref data.show refuses when a dataset sits at a path show does not take", async () => {
     const files = writableFiles({ [UPLOAD]: SALES });
     const ref = refIn((await call(files, { import: `artifacts/${UPLOAD}` })).message);
