@@ -14,7 +14,7 @@ import { requireWriteIf } from "./dataDescription/writeIf";
 import { listDescriptions } from "./dataDescription/listDescriptions";
 import { findDescription, readVerified } from "./dataDescription/readVerified";
 import type { DataRef } from "./dataDescription/types";
-import { isRecord } from "agentcalc/internal/guards";
+import { errorMessage, isRecord } from "agentcalc/internal/guards";
 import { checkTable1Cells } from "./table1Cells";
 
 /** Where an imported file and its description are made. */
@@ -179,13 +179,22 @@ export async function executeData(raw: unknown, artifacts: FileOps | null): Prom
   }
 }
 
-/** `error` as the caller should see it: as it is when its message is short and on one line (its kind and any
- *  read-only message kept), otherwise a new Error with the message cut, escaped, and `error` as its cause; a
- *  rejected text likewise. */
+/** The texts a caller may render from a failure: a rejected text, or an error's `message` and `details` (the
+ *  gRPC-style field `errorMessage` reads first), whatever realm made it. */
+const renderedTexts = (error: unknown): string[] => {
+  if (typeof error === "string") return [error];
+  if (!isRecord(error)) return [];
+  return [error["message"], error["details"]].filter((text): text is string => typeof text === "string");
+};
+
+const isShortLine = (text: string): boolean => text.length <= MAX_ERROR_CHARS && oneLineText(text) === text;
+
+/** `error` as the caller should see it: as it is when every text it may render is short and on one line (its kind
+ *  and any read-only message kept), otherwise a new Error with the rendered message cut, escaped, and `error` as
+ *  its cause. */
 function onOneLine(error: unknown): unknown {
-  const message = typeof error === "string" ? error : isRecord(error) && typeof error["message"] === "string" ? error["message"] : null;
-  if (message === null || (message.length <= MAX_ERROR_CHARS && oneLineText(message) === message)) return error;
-  return new Error(oneLineText(cutText(message, MAX_ERROR_CHARS)), { cause: error });
+  if (renderedTexts(error).every(isShortLine)) return error;
+  return new Error(oneLineText(cutText(typeof error === "string" ? error : errorMessage(error, ""), MAX_ERROR_CHARS)), { cause: error });
 }
 
 async function answeredRequest(raw: unknown, artifacts: FileOps | null): Promise<DataAnswer> {

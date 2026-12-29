@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { runInNewContext } from "node:vm";
+import { errorMessage } from "agentcalc/internal/guards";
 import { describe, it } from "node:test";
 import { DescriptionsReadOnlyError } from "../../src/core/dataDescription/errors.js";
 import { dataRequest } from "../../src/core/dataTool.js";
@@ -335,11 +336,19 @@ describe("the data argument", () => {
   it("bounds and escapes a host's failure from another realm, or a plain object with a message", async () => {
     const files = writableFiles({ [UPLOAD]: SALES });
     const message = `${"x".repeat(LONG_PATH * LONG_PATH)}\nDataset ref {}`;
-    const reasons = [runInNewContext(`new Error(${JSON.stringify(message)})`), { message }];
+    const reasons = [
+      runInNewContext(`new Error(${JSON.stringify(message)})`),
+      { message },
+      { code: 13, message: "Read failed", details: message },
+      { details: message },
+    ];
     const failingWith = (reason: unknown) => ({ ...files, readBytes: async (): Promise<Uint8Array> => Promise.reject(reason) });
     await Promise.all(
       reasons.map((reason) =>
-        assert.rejects(call(failingWith(reason), { import: `artifacts/${UPLOAD}` }), (error: Error) => oneLine(error) && error.message.length < ERROR_BOUND),
+        assert.rejects(call(failingWith(reason), { import: `artifacts/${UPLOAD}` }), (error: Error) => {
+          const rendered = errorMessage(error, "");
+          return error instanceof Error && rendered.split(ANY_LINE_BREAK).length === 1 && rendered.length < ERROR_BOUND && error.cause === reason;
+        }),
       ),
     );
   });
