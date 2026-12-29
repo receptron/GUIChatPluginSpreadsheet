@@ -12,6 +12,7 @@ import { zipEntryNames } from "./zipParts";
 import { zipUnpackedBytes } from "./zipSize";
 
 const ZIP_SIGNATURE = [0x50, 0x4b, 0x03, 0x04];
+const CFB_SIGNATURE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
 // The opener picks a workbook's format by its file name; these name the bytes by what they hold, never by what a
 // description claims, so an .ods package is always read with the .ods checks.
 const XLS_NAME = "workbook.xls";
@@ -71,16 +72,16 @@ async function workbookSheetNames(bytes: Uint8Array): Promise<string[] | null> {
   }
 }
 
-/** Whether `bytes` are a package a workbook could be: a zip whose directory reads, or a compound file. A text that only
- *  starts with a zip signature (a UTF-16 CSV can) has no zip directory. */
-const isPackage = (bytes: Uint8Array): boolean => (isZip(bytes) && zipUnpackedBytes(bytes) !== null) || xlsContainerProblem(bytes) === null;
+/** Whether `bytes` start as a workbook package does: a zip, or a compound file (an .xls). */
+const startsLikePackage = (bytes: Uint8Array): boolean => isZip(bytes) || CFB_SIGNATURE.every((byte, index) => bytes[index] === byte);
 
-/** A CSV reading's verdict: a CSV has no sheets, and bytes that open as a workbook are no CSV; a package the opener
- *  refuses (too large, damaged) cannot be told apart from a workbook, so it is unknown. */
+/** A CSV reading's verdict: a CSV has no sheets, and bytes that open as a workbook are no CSV. Bytes that start as a
+ *  package but do not open (too large, damaged, zip64) cannot be told apart from a workbook, so they are unknown: a text
+ *  whose first characters happen to spell a package signature (a UTF-16 CSV can) is not confirmed. */
 async function csvVerdict(sheets: readonly (string | undefined)[], primary: Uint8Array): Promise<CellsVerdict> {
   if (sheets.some((sheet) => sheet !== undefined)) return absent("names a sheet, and a CSV file has none");
   if ((await workbookSheetNames(primary)) !== null) return absent("is read as CSV, and the file is a workbook");
-  return isPackage(primary) ? unknownCells() : presentCells();
+  return startsLikePackage(primary) ? unknownCells() : presentCells();
 }
 
 export const checkTable1Cells: CheckCells = async (reading, primary) => {

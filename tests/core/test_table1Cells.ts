@@ -46,6 +46,8 @@ const REPEATED_INPUTS = 8;
 const UTF16_CSV = "\u4b50\u0403,value\nA,1\n";
 const ZIP_SIGNATURE_BYTES = 4;
 const SHA256_HEX = 64;
+/** A compound file's header alone: it starts as an .xls does, and opens as nothing. */
+const BIFF8_HEADER = 512;
 const CSV_BYTES = new TextEncoder().encode("month,revenue\nJan,100\n");
 /** As long as `content.xml`, so renaming it in place keeps the package's offsets. */
 const SECOND_CONTENT = "contentXxml";
@@ -308,7 +310,17 @@ describe("checkTable1Cells", () => {
     assert.deepEqual(asCsv, [workbook, workbook, workbook]);
     const utf16 = new Uint8Array(new Uint16Array([...UTF16_CSV].map((character) => character.charCodeAt(0))).buffer);
     assert.deepEqual([...utf16.slice(0, ZIP_SIGNATURE_BYTES)], [0x50, 0x4b, 0x03, 0x04], "starts like a zip package");
-    assert.deepEqual(await checkTable1Cells(reading("text/csv", undefined), utf16), { kind: "present" });
+    const utf16Reading = {
+      format: "text/csv",
+      parts: [{ id: PART_ID, kind: "table", extensions: { "table@1": { ...table(undefined), csv: { delimiter: ",", encoding: "utf-16le" } } } }],
+    };
+    assert.deepEqual(await checkTable1Cells(utf16Reading, utf16), { kind: "unknown" }, "not told apart from a damaged package");
+    const damaged = await Promise.all(
+      [BOOK.slice(0, -1), bookOf(XLSX.read(BOOK, { type: "array" }), "biff8").slice(0, BIFF8_HEADER)].map((bytes) =>
+        checkTable1Cells(reading("text/csv", undefined), bytes),
+      ),
+    );
+    assert.deepEqual(damaged, [{ kind: "unknown" }, { kind: "unknown" }]);
   });
 
   it("cannot tell for a real workbook larger than opening one reads", async () => {
