@@ -27,6 +27,9 @@ function fieldAt(table: Table, column: string): Table | undefined {
   return matching.length === 1 ? matching[0] : undefined;
 }
 
+/** Whether an answer about `claim`'s part sets values rather than only naming what was answered. */
+export const setsValues = (claim: PartAnswer): boolean => claim.set !== undefined || (claim.fields ?? []).some((item) => item.set !== undefined);
+
 /** Why `name` on `stored` cannot be kept onto `rebuilt`, or null. */
 function heldProblem(stored: Table, rebuilt: Table, name: string, at: string): string | null {
   const confirmed: unknown[] = Array.isArray(stored["confirmed"]) ? stored["confirmed"] : [];
@@ -44,7 +47,7 @@ function fieldProblem(stored: Table, rebuilt: Table, claim: FieldAnswer, at: str
 
 function partProblem(stored: Table | undefined, rebuilt: Table | undefined, claim: PartAnswer): string | null {
   const at = `part ${claim.part}`;
-  if (claim.set !== undefined || (claim.fields ?? []).some((item) => item.set !== undefined)) return `${at} sets values; a kept confirmation only names`;
+  if (setsValues(claim)) return `${at} sets values; a kept confirmation only names`;
   if (stored === undefined || rebuilt === undefined) return `${at} is not a ${TABLE1_ID} part of both readings`;
   if (!sameValue(stored["sheet"], rebuilt["sheet"])) return `${at} reads another sheet`;
   const problems = [

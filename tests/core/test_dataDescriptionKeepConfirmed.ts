@@ -116,6 +116,56 @@ describe("keptProblem: what the two readings can disprove", () => {
     );
   });
 
+  it("refuses changed missing-value texts and a changed confirmed range, and reads each rebuilt part by its own id", () => {
+    const missing = (texts: string[]): Table => ({ ...BASE, missingValues: texts, confirmed: ["missingValues", "range"] });
+    assert.match(
+      keptProblem([partWith(missing(["NA"]))], [partWith(missing(["N/A"]))], keepOf({ settings: ["missingValues"] })) ?? "",
+      /missingValues changed/,
+    );
+    assert.match(
+      keptProblem([partWith(missing(["NA"]))], [partWith({ ...missing(["NA"]), range: "A1:B4" })], keepOf({ settings: ["range"] })) ?? "",
+      /range changed/,
+    );
+    const second = "8d6f1c2a-3b4e-4f5a-9c6d-7e8f9a0b1c2d";
+    const usd = withFields(field("B", { unit: "USD" }));
+    const claim = keepOf({ fields: [{ column: "B", confirm: ["unit"] }] }, second);
+    assert.match(keptProblem([partWith(BASE), partWith(BASE, second)], [partWith(BASE), partWith(usd, second)], claim) ?? "", /unit changed/);
+  });
+
+  it("matches a stored lower-case column to the claim", () => {
+    const lower = withFields(field("b", { unit: "JPY", confirmed: ["unit"] }));
+    assert.equal(
+      keptProblem([partWith(lower)], [partWith(withFields(field("B", { unit: "JPY" })))], keepOf({ fields: [{ column: "B", confirm: ["unit"] }] })),
+      null,
+    );
+  });
+
+  it("applyAccept refuses an answer that sets a value beside a kept claim", () => {
+    const description: DataDescription = {
+      schema: "gui-chat-protocol/data-description@1",
+      id: SALES_ID,
+      format: "text/csv",
+      interpretation: "r",
+      describes: SNAPSHOT,
+      parts: [partWith(BASE)],
+    };
+    const context = {
+      inputsChanged: false,
+      detachInputs: false,
+      dropUnknown: false,
+      keepConfirmed: keepOf({ fields: [{ column: "B", confirm: ["unit"] }] }),
+      answer: keepOf({ fields: [{ column: "B", set: { unit: "USD" } }] }),
+    };
+    const result = applyAccept(
+      description,
+      { format: "text/csv", parts: [partWith(BASE)] },
+      { describes: SNAPSHOT, members: [], discarded: [] },
+      context,
+      () => "next",
+    );
+    assert.match("problem" in result ? result.problem : "", /sets values/);
+  });
+
   it("compares settings by structure, so reordered keys are unchanged", () => {
     const stored = { ...BASE, csv: { delimiter: ",", decimal: "." } };
     const rebuilt = { ...BASE, csv: { decimal: ".", delimiter: "," } };
