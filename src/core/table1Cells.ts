@@ -4,7 +4,7 @@
 // bytes the opener refuses are unknown, never present.
 
 import { presentCells, unknownCells, type CellsVerdict, type CheckCells } from "./dataDescription/cellsCheck.js";
-import { isCsvFormat, readingPlaces } from "./dataDescription/table1.js";
+import { isCsvFormat } from "./dataDescription/table1.js";
 import { cutText } from "./cutText";
 import { xlsContainerProblem } from "./xlsContainer";
 import { MAX_XLSX_MB, MAX_XLSX_UNPACKED_MB, openedSheetNames } from "./xlsxImport";
@@ -85,7 +85,7 @@ async function csvVerdict(sheets: readonly (string | undefined)[], primary: Uint
 }
 
 export const checkTable1Cells: CheckCells = async (reading, primary) => {
-  const places = readingPlaces(reading);
+  const places = reading.places;
   const sheets = places.map((place) => place.sheet);
   if (isCsvFormat(reading.format)) return csvVerdict(sheets, primary);
   const names = await workbookSheetNames(primary);

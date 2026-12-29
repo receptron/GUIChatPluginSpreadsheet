@@ -108,7 +108,12 @@ export const isCsvFormat = (format: string): boolean => CSV_FORMATS.has(mediaTyp
 
 /** Where each `table@1` reading, on a part or dataset-wide, says its cells are: its `sheet` (undefined for none), and
  *  whether it has CSV settings. */
-export const readingPlaces = (description: { parts?: { extensions: unknown }[]; extensions?: unknown }): { sheet: string | undefined; csv: boolean }[] =>
+export interface CellsPlace {
+  sheet: string | undefined;
+  csv: boolean;
+}
+
+export const readingPlaces = (description: { parts?: { extensions: unknown }[]; extensions?: unknown }): CellsPlace[] =>
   [description.extensions, ...(description.parts ?? []).map((part) => part.extensions)]
     .map(tableOn)
     .filter((table) => table !== null)

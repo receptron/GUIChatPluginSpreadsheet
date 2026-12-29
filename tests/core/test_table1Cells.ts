@@ -6,7 +6,8 @@ import { describe, it } from "node:test";
 import * as XLSX from "xlsx";
 import { sha256Hex } from "../../src/core/contentVersion.js";
 import { accept } from "../../src/core/dataDescription/accept.js";
-import { cellsVerdict, type CheckCells } from "../../src/core/dataDescription/cellsCheck.js";
+import { cellsVerdict, type CellsVerdict, type CheckCells } from "../../src/core/dataDescription/cellsCheck.js";
+import { readingPlaces } from "../../src/core/dataDescription/table1.js";
 import { confirm } from "../../src/core/dataDescription/confirm.js";
 import type { ConfirmChange } from "../../src/core/dataDescription/confirmEdit.js";
 import { AcceptRefusedError, WriteConflictError } from "../../src/core/dataDescription/errors.js";
@@ -68,6 +69,10 @@ const table = (sheet: string | undefined): Record<string, unknown> => ({
     { column: "B", role: "value" },
   ],
 });
+
+/** The check run on a description, shown what `cellsVerdict` shows it. */
+const checkReading = (description: Pick<DataDescription, "format" | "parts" | "extensions">, bytes: Uint8Array): Promise<CellsVerdict> =>
+  checkTable1Cells({ format: description.format, places: readingPlaces(description) }, bytes);
 
 const reading = (format: string, ...sheets: (string | undefined)[]): Pick<DataDescription, "format" | "parts"> => ({
   format,
@@ -184,9 +189,9 @@ async function bookFiles(sheet: string | undefined, bytes: Uint8Array = BOOK): P
 describe("checkTable1Cells", () => {
   it("finds each named sheet in an .xlsx, .xls or .ods, by its exact name", async () => {
     const books = [BOOK, bookOf(XLSX.read(BOOK, { type: "array" }), "biff8"), ODS_BOOK];
-    const found = await Promise.all(books.map((bytes) => checkTable1Cells(reading(XLSX_FORMAT, "Sales", "Notes"), bytes)));
+    const found = await Promise.all(books.map((bytes) => checkReading(reading(XLSX_FORMAT, "Sales", "Notes"), bytes)));
     assert.deepEqual(found, [{ kind: "present" }, { kind: "present" }, { kind: "present" }]);
-    const missing = await checkTable1Cells(reading(XLSX_FORMAT, "Sales", "sales"), BOOK);
+    const missing = await checkReading(reading(XLSX_FORMAT, "Sales", "sales"), BOOK);
     assert.deepEqual(missing, { kind: "absent", problem: 'names the sheet "sales", which the workbook lacks' });
   });
 
@@ -196,8 +201,8 @@ describe("checkTable1Cells", () => {
     await Promise.all(
       (["xlsx", "ods"] as const).map(async (bookType) => {
         const bytes = bookOf(book, bookType);
-        assert.deepEqual(await checkTable1Cells(reading(XLSX_FORMAT, "R&D"), bytes), { kind: "present" }, bookType);
-        assert.equal((await checkTable1Cells(reading(XLSX_FORMAT, "R&amp;D"), bytes)).kind, "absent", bookType);
+        assert.deepEqual(await checkReading(reading(XLSX_FORMAT, "R&D"), bytes), { kind: "present" }, bookType);
+        assert.equal((await checkReading(reading(XLSX_FORMAT, "R&amp;D"), bytes)).kind, "absent", bookType);
       }),
     );
   });
@@ -206,15 +211,15 @@ describe("checkTable1Cells", () => {
     const container = XLSX.CFB.read(BOOK, { type: "array" });
     XLSX.CFB.utils.cfb_del(container, "/xl/worksheets/sheet1.xml");
     const broken = new Uint8Array(XLSX.CFB.write(container, { fileType: "zip", type: "array" }));
-    assert.equal((await checkTable1Cells(reading(XLSX_FORMAT, "Sales"), broken)).kind, "absent");
-    assert.deepEqual(await checkTable1Cells(reading(XLSX_FORMAT, "Notes"), broken), { kind: "present" });
+    assert.equal((await checkReading(reading(XLSX_FORMAT, "Sales"), broken)).kind, "absent");
+    assert.deepEqual(await checkReading(reading(XLSX_FORMAT, "Notes"), broken), { kind: "present" });
   });
 
   it("cannot tell for an .ods whose repeated cells opening refuses, without expanding them", async () => {
     const hostile = withPart(ODS_BOOK, "content.xml", repeatedHugely);
-    assert.deepEqual(await checkTable1Cells(reading(XLSX_FORMAT, "Sales"), hostile), { kind: "unknown" });
+    assert.deepEqual(await checkReading(reading(XLSX_FORMAT, "Sales"), hostile), { kind: "unknown" });
     const asXlsx = repacked(hostile, withXlsxParts);
-    assert.deepEqual(await checkTable1Cells(reading(XLSX_FORMAT, "Sales"), asXlsx), { kind: "unknown" }, "read as the .ods SheetJS takes it for");
+    assert.deepEqual(await checkReading(reading(XLSX_FORMAT, "Sales"), asXlsx), { kind: "unknown" }, "read as the .ods SheetJS takes it for");
   });
 
   it("cannot tell for an .ods package SheetJS finds by another case, whose checks would not hold", async () => {
@@ -223,7 +228,7 @@ describe("checkTable1Cells", () => {
     const backslashManifest = repacked(renamedPart(hostile, "META-INF/manifest.xml", "META-INF\\manifest.xml"), (container) => withXlsxParts(container));
     const otherContent = renamedPart(hostile, "content.xml", "Content.xml");
     const packages = [lowerManifest, backslashManifest, otherContent];
-    const verdicts = await Promise.all(packages.map((bytes) => checkTable1Cells(reading(XLSX_FORMAT, "Sales"), bytes)));
+    const verdicts = await Promise.all(packages.map((bytes) => checkReading(reading(XLSX_FORMAT, "Sales"), bytes)));
     assert.deepEqual(verdicts, [{ kind: "unknown" }, { kind: "unknown" }, { kind: "unknown" }]);
   });
 
@@ -232,8 +237,8 @@ describe("checkTable1Cells", () => {
       repacked(ODS_BOOK, (container) => XLSX.CFB.utils.cfb_add(container, `/${name}`, new TextEncoder().encode("x")));
     const extras = await Promise.all(
       ["objectdata.xml", "Index/Document.iwa"].map(async (name) => [
-        await checkTable1Cells(reading(XLSX_FORMAT, "Sales"), withExtra(name)),
-        (await checkTable1Cells(reading(XLSX_FORMAT, "Ghost"), withExtra(name))).kind,
+        await checkReading(reading(XLSX_FORMAT, "Sales"), withExtra(name)),
+        (await checkReading(reading(XLSX_FORMAT, "Ghost"), withExtra(name))).kind,
       ]),
     );
     assert.deepEqual(extras, [
@@ -241,31 +246,31 @@ describe("checkTable1Cells", () => {
       [{ kind: "present" }, "absent"],
     ]);
     const uofOnly = repacked(withExtra("objectdata.xml"), (container) => XLSX.CFB.utils.cfb_del(container, "/META-INF/manifest.xml"));
-    assert.deepEqual(await checkTable1Cells(reading(XLSX_FORMAT, "Sales"), uofOnly), { kind: "present" });
+    assert.deepEqual(await checkReading(reading(XLSX_FORMAT, "Sales"), uofOnly), { kind: "present" });
     const nested = XLSX.CFB.utils.cfb_new();
     XLSX.CFB.utils.cfb_add(nested, "/folder/Index.zip", ODS_BOOK);
     const outer = new Uint8Array(XLSX.CFB.write(nested, { fileType: "zip", type: "array" }));
-    assert.deepEqual(await checkTable1Cells(reading(XLSX_FORMAT, "Sales"), outer), { kind: "unknown" });
+    assert.deepEqual(await checkReading(reading(XLSX_FORMAT, "Sales"), outer), { kind: "unknown" });
     const twice = sameNamedTwice(repacked(ODS_BOOK, (container) => XLSX.CFB.utils.cfb_add(container, `/${SECOND_CONTENT}`, new TextEncoder().encode("<x/>"))));
     assert.equal(zipEntryNames(XLSX.CFB.read(twice, { type: "array" })).filter((name) => name === "content.xml").length, 2);
-    assert.deepEqual(await checkTable1Cells(reading(XLSX_FORMAT, "Sales"), twice), { kind: "unknown" });
+    assert.deepEqual(await checkReading(reading(XLSX_FORMAT, "Sales"), twice), { kind: "unknown" });
   });
 
   it("reads an .ods whose manifest is written with a backslash as the .ods it is", async () => {
     const book = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([["x"]]), "R&D");
     const bytes = renamedPart(bookOf(book, "ods"), "META-INF/manifest.xml", "META-INF\\manifest.xml");
-    assert.deepEqual(await checkTable1Cells(reading(XLSX_FORMAT, "R&D"), bytes), { kind: "present" });
-    assert.equal((await checkTable1Cells(reading(XLSX_FORMAT, "R&amp;D"), bytes)).kind, "absent");
+    assert.deepEqual(await checkReading(reading(XLSX_FORMAT, "R&D"), bytes), { kind: "present" });
+    assert.equal((await checkReading(reading(XLSX_FORMAT, "R&amp;D"), bytes)).kind, "absent");
   });
 
   it("counts only an .ods's sheets: not a named range, another namespace's table, or a name cut at a quoted >", async () => {
     const named = withPart(ODS_BOOK, "content.xml", (text) => text.replace(SPREADSHEET_END, `${NAMED_RANGE}${OTHER_TABLE}${SPREADSHEET_END}`));
-    assert.deepEqual(await checkTable1Cells(reading(XLSX_FORMAT, "Sales"), named), { kind: "present" });
-    assert.equal((await checkTable1Cells(reading(XLSX_FORMAT, "Ghost"), named)).kind, "absent");
-    assert.equal((await checkTable1Cells(reading(XLSX_FORMAT, "Other"), named)).kind, "absent");
+    assert.deepEqual(await checkReading(reading(XLSX_FORMAT, "Sales"), named), { kind: "present" });
+    assert.equal((await checkReading(reading(XLSX_FORMAT, "Ghost"), named)).kind, "absent");
+    assert.equal((await checkReading(reading(XLSX_FORMAT, "Other"), named)).kind, "absent");
     const quoted = withPart(ODS_BOOK, "content.xml", (text) => text.replace('table:name="Notes"', 'table:name="A>B"'));
-    assert.deepEqual(await checkTable1Cells(reading(XLSX_FORMAT, "A>B"), quoted), { kind: "present" });
+    assert.deepEqual(await checkReading(reading(XLSX_FORMAT, "A>B"), quoted), { kind: "present" });
   });
 
   it("agrees with opening on an .xlsx whose sheet points at another part, or that has an extension's sheet element", async () => {
@@ -277,7 +282,7 @@ describe("checkTable1Cells", () => {
     await Promise.all(
       [themed, extended, renamedPart(BOOK, "xl/workbook.xml", "xl/Workbook.xml")].map(async (bytes) => {
         const opened = await openedNames(bytes);
-        const verdicts = await Promise.all(["Sales", "Ghost"].map((sheet) => checkTable1Cells(reading(XLSX_FORMAT, sheet), bytes)));
+        const verdicts = await Promise.all(["Sales", "Ghost"].map((sheet) => checkReading(reading(XLSX_FORMAT, sheet), bytes)));
         assert.deepEqual(
           verdicts.map((verdict) => verdict.kind),
           ["Sales", "Ghost"].map((sheet) => (opened.includes(sheet) ? "present" : "absent")),
@@ -293,20 +298,20 @@ describe("checkTable1Cells", () => {
         ? { format: "application/octet-stream", parts: [{ id: PART_ID, kind: "table", extensions: { "table@1": table1 } }] }
         : { format: "application/octet-stream", parts: [], extensions: { "table@1": table1 } };
     };
-    const verdicts = await Promise.all([true, false].map((onPart) => checkTable1Cells(withCsv(onPart), BOOK)));
+    const verdicts = await Promise.all([true, false].map((onPart) => checkReading(withCsv(onPart), BOOK)));
     const refused = { kind: "absent", problem: "has CSV settings, and the file is a workbook" };
     assert.deepEqual(verdicts, [refused, refused]);
   });
 
   it("refuses a workbook reading naming no sheet, and a CSV reading naming one", async () => {
-    assert.deepEqual(await checkTable1Cells(reading(XLSX_FORMAT, undefined), BOOK), {
+    assert.deepEqual(await checkReading(reading(XLSX_FORMAT, undefined), BOOK), {
       kind: "absent",
       problem: "names no sheet, and a workbook has no default sheet",
     });
-    assert.deepEqual(await checkTable1Cells(reading("text/csv", "Sales"), BOOK), { kind: "absent", problem: "names a sheet, and a CSV file has none" });
-    assert.deepEqual(await checkTable1Cells(reading("text/csv", undefined), CSV_BYTES), { kind: "present" });
+    assert.deepEqual(await checkReading(reading("text/csv", "Sales"), BOOK), { kind: "absent", problem: "names a sheet, and a CSV file has none" });
+    assert.deepEqual(await checkReading(reading("text/csv", undefined), CSV_BYTES), { kind: "present" });
     const asCsv = await Promise.all(
-      [BOOK, ODS_BOOK, bookOf(XLSX.read(BOOK, { type: "array" }), "biff8")].map((bytes) => checkTable1Cells(reading("text/csv", undefined), bytes)),
+      [BOOK, ODS_BOOK, bookOf(XLSX.read(BOOK, { type: "array" }), "biff8")].map((bytes) => checkReading(reading("text/csv", undefined), bytes)),
     );
     const workbook = { kind: "absent", problem: "is read as CSV, and the file is a workbook" };
     assert.deepEqual(asCsv, [workbook, workbook, workbook]);
@@ -316,10 +321,10 @@ describe("checkTable1Cells", () => {
       format: "text/csv",
       parts: [{ id: PART_ID, kind: "table", extensions: { "table@1": { ...table(undefined), csv: { delimiter: ",", encoding: "utf-16le" } } } }],
     };
-    assert.deepEqual(await checkTable1Cells(utf16Reading, utf16), { kind: "unknown" }, "not told apart from a damaged package");
+    assert.deepEqual(await checkReading(utf16Reading, utf16), { kind: "unknown" }, "not told apart from a damaged package");
     const damaged = await Promise.all(
       [BOOK.slice(0, -1), bookOf(XLSX.read(BOOK, { type: "array" }), "biff8").slice(0, BIFF8_HEADER)].map((bytes) =>
-        checkTable1Cells(reading("text/csv", undefined), bytes),
+        checkReading(reading("text/csv", undefined), bytes),
       ),
     );
     assert.deepEqual(damaged, [{ kind: "unknown" }, { kind: "unknown" }]);
@@ -328,20 +333,20 @@ describe("checkTable1Cells", () => {
   it("cannot tell for a real workbook larger than opening one reads", async () => {
     const big = bigBook();
     assert.ok(big.length > OVER_WORKBOOK_LIMIT, String(big.length));
-    assert.deepEqual(await checkTable1Cells(reading(XLSX_FORMAT, "Sales"), big), { kind: "unknown" });
-    assert.deepEqual(await checkTable1Cells(reading("text/csv", undefined), big), { kind: "unknown" }, "nor as CSV");
+    assert.deepEqual(await checkReading(reading(XLSX_FORMAT, "Sales"), big), { kind: "unknown" });
+    assert.deepEqual(await checkReading(reading("text/csv", undefined), big), { kind: "unknown" }, "nor as CSV");
   });
 
   it("cannot tell for bytes that are not a workbook, or past the limits opening one keeps", async () => {
     const oversized = new Uint8Array(OVER_WORKBOOK_LIMIT);
     oversized.set(BOOK);
     const cases = [new TextEncoder().encode("a,b\n1,2\n"), oversized, withDeclaredSize(BOOK, OVER_UNPACKED_LIMIT), BOOK.slice(0, BOOK.length / 2)];
-    const verdicts = await Promise.all(cases.map((bytes) => checkTable1Cells(reading(XLSX_FORMAT, "Sales"), bytes)));
+    const verdicts = await Promise.all(cases.map((bytes) => checkReading(reading(XLSX_FORMAT, "Sales"), bytes)));
     assert.deepEqual(
       verdicts,
       cases.map(() => ({ kind: "unknown" })),
     );
-    assert.deepEqual(await checkTable1Cells(reading("chemical/x-pdb", undefined), new TextEncoder().encode("ATOM")), { kind: "unknown" });
+    assert.deepEqual(await checkReading(reading("chemical/x-pdb", undefined), new TextEncoder().encode("ATOM")), { kind: "unknown" });
   });
 });
 
@@ -407,11 +412,11 @@ describe("readVerified with a cells check", () => {
   it("hands out verdicts a caller may change without changing any later one", async () => {
     const ghost = reading(XLSX_FORMAT, "Ghost");
     Object.assign(await cellsVerdict(undefined, ghost, BOOK), { kind: "present" });
-    Object.assign(await checkTable1Cells(reading("text/csv", undefined), CSV_BYTES), { kind: "unknown" });
+    Object.assign(await checkReading(reading("text/csv", undefined), CSV_BYTES), { kind: "unknown" });
     assert.deepEqual(await cellsVerdict(undefined, ghost, BOOK), { kind: "unknown" });
     assert.deepEqual(await cellsVerdict(undefined, reading("text/csv", undefined), CSV_BYTES), { kind: "present" });
-    assert.deepEqual(await checkTable1Cells(ghost, new TextEncoder().encode("x")), { kind: "unknown" });
-    assert.deepEqual(await checkTable1Cells(reading("text/csv", undefined), CSV_BYTES), { kind: "present" });
+    assert.deepEqual(await checkReading(ghost, new TextEncoder().encode("x")), { kind: "unknown" });
+    assert.deepEqual(await checkReading(reading("text/csv", undefined), CSV_BYTES), { kind: "present" });
     const files = await bookFiles("Ghost");
     assert.equal((await readVerified(files, REF)).result.state, "unverified");
   });
@@ -446,10 +451,27 @@ describe("readVerified with a cells check", () => {
   it("checks the sheet however deep the data it does not read is nested", async () => {
     const deep = Array.from({ length: DEEP_NESTING }).reduce<unknown>((inner) => [inner], []);
     const description = await bookDescription("Ghost");
-    const parts = (description.parts ?? []).map((part) => ({ ...part, extensions: { ...part.extensions, "@a/x:deep@1": deep } }));
-    const files = writableBytes({ [BOOK_KEY]: BOOK, [DESCRIPTION_KEY]: new TextEncoder().encode(JSON.stringify({ ...description, parts })) });
+    const parts = (description.parts ?? []).map((part) => ({
+      ...part,
+      extensions: { ...part.extensions, "table@1": { ...table("Ghost"), extra: deep }, "@a/x:deep@1": deep },
+    }));
+    const deepBook = { ...description, parts };
+    const files = writableBytes({ [BOOK_KEY]: BOOK, [DESCRIPTION_KEY]: new TextEncoder().encode(JSON.stringify(deepBook)) });
     const verified = await readVerified(files, REF, checkTable1Cells);
     assert.deepEqual([verified.result.state, verified.problem], ["invalid", 'its reading names the sheet "Ghost", which the workbook lacks']);
+    const reportText = new TextEncoder().encode("month\nJan\n");
+    const report: DataDescription = {
+      schema: DESCRIPTION_SCHEMA,
+      id: crypto.randomUUID(),
+      format: "text/csv",
+      interpretation: crypto.randomUUID(),
+      describes: { sha256: await sha256Hex(reportText), bytes: reportText.length },
+      inputs: [{ ref: REF, describes: description.describes, interpretation: crypto.randomUUID() }],
+    };
+    files.store.set("data/report.csv", reportText);
+    files.store.set("data/report.csv.gcmeta.json", new TextEncoder().encode(JSON.stringify(report)));
+    const derived = (await readVerified(files, { id: report.id, path: "artifacts/data/report.csv" }, checkTable1Cells)).result;
+    assert.deepEqual([derived.unverifiedInputs, derived.changedInputs], [["artifacts/data/book.xlsx"], []], "an invalid input is unverified, not changed");
   });
 
   it("keeps each input's verdict when a check hands back one object it reuses", async () => {
