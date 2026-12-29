@@ -100,6 +100,12 @@ The View must be rendered inside the host's `PLUGIN_RUNTIME_KEY` provider to loa
 
 With `files.artifacts`, an agent changes a saved workbook in place with edit ops (`set`, `sort`, `fill`, `move`, `insertRows`, `replace`, `removeDuplicates` and more), applied whole or not at all, and the reply says what changed. Every op, its fields and the reply are in [Edit ops](https://github.com/receptron/GUIChatPluginSpreadsheet/blob/main/docs/edit-ops.md).
 
+### Datasets with a description
+
+The tool's `data` argument keeps a CSV or TSV file the user gave as a dataset: `{"import": "artifacts/uploads/sales.csv"}` copies it into `artifacts/data` beside a description (`sales.csv.gcmeta.json`, receptron/gui-chat-protocol#57) of how it reads, inferred and not yet confirmed. `{"show": {"id": "…", "path": "artifacts/data/sales.csv"}}`, with the id and path an import or a list gave, gives a dataset's description and whether its files still match it, and `{"list": "artifacts/data"}` lists the descriptions in a folder. A `data` call makes no workbook.
+
+Writing a description needs the host's `files.artifacts` to have a `writeIf(rel, content, expect)`: a conditional write the host makes atomic, which writes only when the stored file's SHA-256 is the one expected (or the file is absent, for `"absent"`) and otherwise rejects. Without it, `import` fails and `show` and `list` still work. Paths are bounded so replies stay bounded: a listed folder of at most 1024 characters, and file names of at most 255, as common file systems keep them. Like every reader of `files.artifacts`, it assumes the bytes `readBytes` returns stay as they are once returned, not a view into a buffer the host reuses for later reads.
+
 ## Upgrading from 2.x
 
 3.0.0 changes what a host receives, so it is a major release:

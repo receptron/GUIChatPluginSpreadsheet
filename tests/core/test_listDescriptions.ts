@@ -6,7 +6,7 @@ import { describe, it } from "node:test";
 import type { FileOps } from "gui-chat-protocol";
 import { listDescriptions, type DescriptionPage, type ListedDescription, type ListOptions } from "../../src/core/dataDescription/listDescriptions.js";
 import { csvDescription, SALES_CSV } from "./dataDescriptions.js";
-import { memoryFiles } from "./memoryFiles.js";
+import { listingFolders, memoryFiles } from "./memoryFiles.js";
 import { pick, seededRandom, type Random } from "./seededRandom.js";
 
 const DIR = "artifacts/data";
@@ -35,15 +35,7 @@ function uuidFrom(random: Random): string {
   return groups.join("-");
 }
 
-/** In-memory files whose `readDir` lists the base names directly in a folder. */
-function folderFiles(initial: Record<string, string> = {}): FileOps & { store: Map<string, string> } {
-  const files = memoryFiles(initial);
-  const readDir = async (rel: string): Promise<string[]> => {
-    const prefix = rel === "" ? "" : `${rel}/`;
-    return [...files.store.keys()].filter((key) => key.startsWith(prefix) && !key.slice(prefix.length).includes("/")).map((key) => key.slice(prefix.length));
-  };
-  return { ...files, readDir };
-}
+const folderFiles = (initial: Record<string, string> = {}): FileOps & { store: Map<string, string> } => listingFolders(memoryFiles(initial));
 
 const describe1 = async (id: string, extra = {}): Promise<string> => JSON.stringify(await csvDescription(id, SALES_CSV, extra));
 

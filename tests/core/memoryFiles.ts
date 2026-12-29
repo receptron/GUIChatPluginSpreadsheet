@@ -26,6 +26,15 @@ export function memoryFiles(initial: Record<string, string> = {}): FileOps & { s
   };
 }
 
+/** `files` whose `readDir` lists the base names directly in a folder. */
+export function listingFolders<T extends FileOps & { store: Map<string, unknown> }>(files: T): T {
+  const readDir = async (rel: string): Promise<string[]> => {
+    const prefix = rel === "" ? "" : `${rel}/`;
+    return [...files.store.keys()].filter((key) => key.startsWith(prefix) && !key.slice(prefix.length).includes("/")).map((key) => key.slice(prefix.length));
+  };
+  return { ...files, readDir };
+}
+
 export const hostContext = (artifacts: FileOps): ToolContext => {
   const context: ToolContext & { files: { artifacts: FileOps } } = { files: { artifacts } };
   return context;

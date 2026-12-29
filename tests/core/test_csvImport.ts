@@ -120,7 +120,7 @@ describe("sheetsFromCsv refuses", () => {
     await refused({ name: "S", csv: { file: "artifacts/d/x.json" } }, /\.csv, \.tsv or \.txt/);
     await refused({ name: "S", csv: { file: "artifacts/d/y.csv" } }, /does not exist/);
     const huge = { ...memoryFiles({ "d/x.csv": "a" }), stat: async () => ({ mtimeMs: 0, size: MAX_CSV_MB * 1024 * 1024 + 1 }) };
-    await refused({ name: "S", csv: { file: "artifacts/d/x.csv" } }, /a CSV import reads at most/, huge);
+    await refused({ name: "S", csv: { file: "artifacts/d/x.csv" } }, /: artifacts\/d\/x\.csv is \d+ bytes; a CSV import reads at most/, huge);
   });
   it("a file when the host has no files.artifacts", async () => {
     await assert.rejects(sheetsFromCsv([{ name: "S", csv: { file: "artifacts/d/x.csv" } }], null), /give csv\.text instead/);

@@ -34,6 +34,7 @@ import { askedCells, askedGoalSeeks, askedProblemsNote, askedRanges, askedScenar
 import { scenarioSummaries, scenarioSummariesNote, type ScenarioSummaryRequest } from "./scenarioSummary";
 import { scenarioProblems, scenarioProblemsNote } from "./scenarioProblems";
 import { askedProfile, type ProfileRequest } from "./profileRequest";
+import { executeData } from "./dataTool";
 import { askedStructure } from "./structureRequest";
 import { askedInsights } from "./insightsRequest";
 import { insightsNote } from "./insightsNote";
@@ -277,12 +278,16 @@ const HELP_INSTRUCTIONS = "No spreadsheet was made: this is guidance for you. Us
 const isHelpOnly = (args: SpreadsheetArgs | SpreadsheetEditArgs): boolean =>
   args.help !== undefined && args.help !== null && !WORKBOOK_FIELDS.some((field) => Object.hasOwn(args, field));
 
+/** Whether a call asks for `data`: every entry point answers it alone, before anything else. */
+const hasData = (args: object): args is { data: unknown } => "data" in args && args.data !== undefined;
+
 /**
  * Create a spreadsheet. With the host's `files.artifacts`, the workbook is
  * saved and `data.sheets` carries its path; without it, the workbook itself.
  * A call that gives `help` and no workbook is answered with the guidance alone, without `data`.
  */
 export const executeSpreadsheet = async (context: ToolContext, args: SpreadsheetArgs): Promise<ToolResult<SpreadsheetToolData, never>> => {
+  if (hasData(args)) return executeDataCall(context, args);
   const { title } = args;
   if (isHelpOnly(args)) return { message: helpText(args.help), instructions: HELP_INSTRUCTIONS };
   const settingsChange = givenSettingsChange(args.settings);
@@ -323,6 +328,7 @@ const isEditArgs = (args: SpreadsheetArgs | SpreadsheetEditArgs): args is Spread
  * as a create is and recalculated, the reply saying what changed and what it moved.
  */
 export const executeSpreadsheetEditCall = async (context: ToolContext, args: SpreadsheetEditArgs): Promise<ToolResult<SpreadsheetToolData, never>> => {
+  if (hasData(args)) return executeDataCall(context, args);
   if (Object.hasOwn(args, "sheets") || Object.hasOwn(args, "xlsx"))
     throw new Error("Give either sheets or xlsx, for a new workbook, or path and edits, to change a saved one; not both.");
   const artifacts = artifactsFileOps(context);
@@ -343,12 +349,20 @@ export const executeSpreadsheetEditCall = async (context: ToolContext, args: Spr
   });
 };
 
+/** A `data` call: answered alone, as `help` is, so it names no workbook to make, change, load or save. */
+async function executeDataCall(context: ToolContext, args: object & { data?: unknown }): Promise<ToolResult<SpreadsheetToolData, never>> {
+  const workbook = [...WORKBOOK_FIELDS, "kind"].filter((field) => Object.hasOwn(args, field));
+  if (workbook.length > 0) throw new Error(`data is answered alone: call again without ${workbook.join(", ")}`);
+  return executeData(args.data, artifactsFileOps(context));
+}
+
 /** The tool call creates or edits; the View's `dispatch` (which some hosts route to
  *  this same `execute`) loads and saves. */
 async function execute(
   context: ToolContext,
   args: SpreadsheetArgs | SpreadsheetEditArgs | SpreadsheetDispatchArgs,
 ): Promise<ToolResult<SpreadsheetToolData, never>> {
+  if (hasData(args)) return executeDataCall(context, args);
   if (!("kind" in args)) return isEditArgs(args) ? executeSpreadsheetEditCall(context, args) : executeSpreadsheet(context, args);
   const artifacts = artifactsFileOps(context);
   if (!artifacts) throw new Error("This host does not provide files.artifacts, so spreadsheets cannot be loaded or saved");
