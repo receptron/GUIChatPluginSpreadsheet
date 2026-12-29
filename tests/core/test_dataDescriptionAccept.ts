@@ -1235,3 +1235,93 @@ describeCases("accept: round 5 — copies, kept part properties, member identity
     },
   ],
 ]);
+
+const SECOND_PART_ID = "8d6f1c2a-3b4e-4f5a-9c6d-7e8f9a0b1c2d";
+
+/** `description` with a second part, a copy of the first under another id, changed by `change`. */
+const withSecondPart = (description: DataDescription, change: (part: DataPart) => DataPart = (part) => part): DataDescription => ({
+  ...description,
+  parts: [firstPart(description), change({ ...firstPart(description), id: SECOND_PART_ID })],
+});
+
+describeCases("accept: round 6 — sparse arrays, answers written, and more than one part", [
+  [
+    "refuses a sparse array, which compares equal to stored content and is written as null",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const part = firstPart(description);
+      const token = await storeDescription(files, ref, { ...description, parts: [{ ...part, extensions: { ...part.extensions, "@a/x:k@1": [42] } }] });
+      const holes: unknown[] = [];
+      holes.length = 1;
+      const rebuilt = rebuiltOf({ ...description, parts: [{ ...part, extensions: { ...part.extensions, "@a/x:k@1": holes } }] });
+      await refusesUnchanged(files, async () => accept(files, ref, token, rebuilt, await derivedOf(files, ref)), /plain JSON/);
+    },
+  ],
+  [
+    "writes the answered value with its confirmation, gives a new interpretation, and stales a report made from the old one",
+    async () => {
+      const { files, token, ref, report } = await salesAndReport();
+      const description = await stored(files, ref);
+      await accept(files, ref, token, correctedHeader(description), await derivedOf(files, ref), HEADER_ANSWER);
+      const after = await stored(files, ref);
+      assert.deepEqual([tableOf(firstPart(after))["headerRows"], tableOf(firstPart(after))["confirmed"]], [0, ["headerRows"]]);
+      assert.notEqual(after.interpretation, description.interpretation);
+      assert.deepEqual((await readVerified(files, report.ref)).result.changedInputs, [ref.path]);
+    },
+  ],
+  [
+    "refuses when only the second stored part requires an extension this writer does not know",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const token = await storeDescription(
+        files,
+        ref,
+        withSecondPart(description, (part) => ({ ...part, requires: ["@a/x:p@1"] })),
+      );
+      const run = async (): Promise<unknown> => accept(files, ref, token, rebuiltOf(withSecondPart(description)), await derivedOf(files, ref));
+      await refusesUnchanged(files, run, refusedFor(/requires @a\/x:p@1/));
+    },
+  ],
+  [
+    "keeps each part's annotations on that part when the rebuilt reading lists them in another order",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const annotated =
+        (note: string) =>
+        (part: DataPart): DataPart => ({ ...part, annotations: { "@a/x:note@1": note } });
+      const both = withSecondPart(withFirstPart(description, annotated("first")), annotated("second"));
+      const token = await storeDescription(files, ref, both);
+      const reversed = rebuiltOf({ ...description, parts: [...(withSecondPart(description).parts ?? [])].reverse() });
+      await accept(files, ref, token, reversed, await derivedOf(files, ref));
+      const notes = (await stored(files, ref)).parts?.map((part) => [part.id, part.annotations?.["@a/x:note@1"]]);
+      assert.deepEqual(notes, [
+        [SECOND_PART_ID, "second"],
+        [PART_ID, "first"],
+      ]);
+    },
+  ],
+  [
+    "takes a kept member's role from the rebuilt reading",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const { token } = await withRates(files, ref, description);
+      await accept(
+        files,
+        ref,
+        token,
+        { ...rebuiltOf(description), members: [{ name: "rates.csv", role: "lookup" }] },
+        await derivedOf(files, ref, ["rates.csv"]),
+      );
+      assert.equal((await stored(files, ref)).members?.[0]?.role, "lookup");
+    },
+  ],
+  [
+    "drops a dataset-wide requires the rebuilt reading no longer gives",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const token = await storeDescription(files, ref, { ...description, requires: ["table@1"] });
+      await accept(files, ref, token, rebuiltOf(description), await derivedOf(files, ref));
+      assert.equal((await stored(files, ref)).requires, undefined);
+    },
+  ],
+]);

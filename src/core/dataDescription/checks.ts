@@ -28,7 +28,8 @@ export const checkTexts = (value: unknown, at: string): Problem =>
 export function isJsonValue(value: unknown): boolean {
   if (value === null || typeof value === "string" || typeof value === "boolean") return true;
   if (typeof value === "number") return Number.isFinite(value);
-  if (Array.isArray(value)) return value.every(isJsonValue);
+  // `every` skips the holes of a sparse array, which JSON writes as null.
+  if (Array.isArray(value)) return Object.keys(value).length === value.length && value.every(isJsonValue);
   const plain = typeof value === "object" && [Object.prototype, null].includes(Object.getPrototypeOf(value));
   return plain && Object.values(value).every(isJsonValue);
 }

@@ -102,6 +102,13 @@ function acceptedOf(verified: VerifiedData, stored: DataDescription, rebuilt: Re
   return result.accepted;
 }
 
+/** Throws `TypeError` unless the arguments are plain JSON, give one snapshot per rebuilt member, and the answer only names. */
+function requireArguments(rebuilt: Rebuilt, derivedFrom: DerivedFrom, options: AcceptOptions): void {
+  const plain = isJsonValue([rebuilt, derivedFrom, options.answer ?? null]) ? null : "the arguments must be plain JSON values";
+  const problem = plain ?? derivedProblem(rebuilt, derivedFrom) ?? answerProblem(options.answer);
+  if (problem !== null) throw new TypeError(`Invalid rebuilt reading: ${problem}`);
+}
+
 /** Returns the new token. Throws `DescriptionConflictError`, `DataChangedError`, `FilesChangedError`,
  *  `FilesUnavailableError`, `AcceptRefusedError` or `InvalidDescriptionError`, writing nothing. */
 export async function accept(
@@ -114,9 +121,7 @@ export async function accept(
 ): Promise<{ token: string }> {
   // Private copies before any await: what is checked and written is what was passed in.
   const [rebuilt, derivedFrom, options] = structuredClone([givenRebuilt, givenDerivedFrom, givenOptions] as const);
-  const plain = isJsonValue([rebuilt, derivedFrom, options.answer ?? null]) ? null : "the arguments must be plain JSON values";
-  const problem = plain ?? derivedProblem(rebuilt, derivedFrom) ?? answerProblem(options.answer);
-  if (problem !== null) throw new TypeError(`Invalid rebuilt reading: ${problem}`);
+  requireArguments(rebuilt, derivedFrom, options);
   const writeIf = requireWriteIf(files);
   const verified = await readVerified(files, ref);
   const stored = decidedOn(verified, token, options);
