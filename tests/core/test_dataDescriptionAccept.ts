@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { accept, type AcceptOptions } from "../../src/core/dataDescription/accept.js";
 import { keepsUnknownTable, sameValue, type DerivedFrom, type Rebuilt } from "../../src/core/dataDescription/acceptEdit.js";
+import { isRecord, MAX_JSON_DEPTH } from "../../src/core/dataDescription/checks.js";
 import { confirm } from "../../src/core/dataDescription/confirm.js";
 import type { ConfirmChange, PartSetting } from "../../src/core/dataDescription/confirmEdit.js";
 import {
@@ -23,7 +24,6 @@ import { descriptionKey } from "../../src/core/dataDescription/paths.js";
 import { importData } from "../../src/core/dataDescription/importData.js";
 import { readFiles } from "../../src/core/dataDescription/readFiles.js";
 import { readVerified } from "../../src/core/dataDescription/readVerified.js";
-import { MAX_JSON_DEPTH } from "../../src/core/dataDescription/checks.js";
 import { DataMovedError, VERIFY_MAX_BYTES, type DataDescription, type DataPart, type DataRef, type Input } from "../../src/core/dataDescription/types.js";
 import type { WriteIf } from "../../src/core/dataDescription/writeIf.js";
 import { PART_ID, SALES_CSV, draft, imported, refusesUnchanged, stored, writableFiles } from "./dataDescriptions.js";
@@ -1974,14 +1974,22 @@ describeCases("accept: dropUnknown drops lost content, and nothing else", [
   [
     "detaches an input holding unknown content only with both detachInputs and dropUnknown",
     async () => {
-      const { files, report } = await salesAndReport();
-      const description = await stored(files, report.ref);
-      const token = await storeDescription(files, report.ref, { ...description, inputs: (description.inputs ?? []).map((input) => ({ ...input, future: 1 })) });
-      files.store.set("data/report.csv", "total\n300\n");
-      const derivedFrom = await derivedOf(files, report.ref);
-      await refusesUnchanged(files, () => accept(files, report.ref, token, rebuiltOf(description), derivedFrom, DROP), refusedFor(/needs detachInputs/));
-      await accept(files, report.ref, token, rebuiltOf(description), derivedFrom, { ...DROP, detachInputs: true });
-      assert.equal((await stored(files, report.ref)).inputs, undefined);
+      const carriers: ((input: Record<string, unknown>) => Record<string, unknown>)[] = [
+        (input) => ({ ...input, future: 1 }),
+        (input) => ({ ...input, ref: { ...(isRecord(input["ref"]) ? input["ref"] : {}), future: 1 } }),
+        (input) => ({ ...input, describes: { ...(isRecord(input["describes"]) ? input["describes"] : {}), future: 1 } }),
+      ];
+      await carriers.reduce(async (done, carry) => {
+        await done;
+        const { files, report } = await salesAndReport();
+        const description = await stored(files, report.ref);
+        const token = await storeDescription(files, report.ref, { ...description, inputs: (description.inputs ?? []).map((input) => carry({ ...input })) });
+        files.store.set("data/report.csv", "total\n300\n");
+        const derivedFrom = await derivedOf(files, report.ref);
+        await refusesUnchanged(files, () => accept(files, report.ref, token, rebuiltOf(description), derivedFrom, DROP), refusedFor(/needs detachInputs/));
+        await accept(files, report.ref, token, rebuiltOf(description), derivedFrom, { ...DROP, detachInputs: true });
+        assert.equal((await stored(files, report.ref)).inputs, undefined);
+      }, Promise.resolve());
     },
   ],
   [
@@ -2328,6 +2336,21 @@ describeCases("accept: exclusions too many to compare are refused, not guessed",
         const { files, run } = await acceptItems(storedItems, rebuiltItems, options);
         await refusesUnchanged(files, run, refusedFor(/too many to compare/));
       }, Promise.resolve());
+    },
+  ],
+]);
+
+describeCases("accept: an exclusion's own settings are corrected while its unknown content is dropped", [
+  [
+    "accepts, with dropUnknown, a rebuilt exclusion giving another reason and losing unknown content",
+    async () => {
+      const { files, ref, run } = await acceptItems(
+        { exclude: [exclusion("A3:B3", { future: 1 })] },
+        { exclude: [{ range: "A3:B3", reason: "subtotal", source: "user" }] },
+        DROP,
+      );
+      await run();
+      assert.deepEqual((await storedTableOf(files, ref))["exclude"], [{ range: "A3:B3", reason: "subtotal", source: "user" }]);
     },
   ],
 ]);

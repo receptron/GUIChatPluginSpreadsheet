@@ -16,6 +16,8 @@ const LONG_LIST = 5000;
 const DEEP_NESTING = 20000;
 const CRAFTED = 2000;
 const SUBSET_KEYS = 16;
+const BOUNDARY_STEPS = 3;
+const HEAVY_VALUE = 1000;
 
 const holdsAll = (candidate: unknown, entries: Entries): boolean =>
   isRecord(candidate) && entries.every(([key, value]) => Object.hasOwn(candidate, key) && sameValue(candidate[key], value));
@@ -84,5 +86,22 @@ describe("matchesEach", () => {
     [slow, large].forEach(({ needs, candidates }) => assert.throws(() => matchesEach(needs, candidates, holdsAll), TooManyToMatchError));
     assert.equal(matchesEach(slow.needs.slice(0, 2), slow.candidates.slice(0, 2), holdsAll, MAX_MATCH_STEPS), true);
     assert.throws(() => matchesEach([[["a", 1]]], [{ a: 1 }], holdsAll, 1), TooManyToMatchError);
+  });
+
+  it("counts the size of what each comparison walks, picks the fewest candidates to compare, and stops only past the budget", () => {
+    assert.equal(matchesEach([[["a", 1]]], [{ a: 1 }], holdsAll, BOUNDARY_STEPS), true);
+    assert.throws(() => matchesEach([[["a", 1]]], [{ a: 1 }], holdsAll, BOUNDARY_STEPS - 1), TooManyToMatchError);
+    const heavy: Entries = [["a", Array.from({ length: HEAVY_VALUE }, () => 0)]];
+    assert.throws(() => matchesEach([heavy], [{ a: Array.from({ length: HEAVY_VALUE }, () => 0) }], holdsAll, HEAVY_VALUE), TooManyToMatchError);
+    const shared = Array.from({ length: HEAVY_VALUE }, () => 0);
+    const tagged = Array.from({ length: CRAFTED }, (_, at) => ({ future: shared, tag: at }));
+    assert.equal(
+      matchesEach(
+        tagged.map((item) => Object.entries(item)),
+        [...tagged].reverse(),
+        holdsAll,
+      ),
+      true,
+    );
   });
 });

@@ -75,6 +75,30 @@ function indexByEntry(candidates: unknown[], budget: Budget): Map<string, number
   return index;
 }
 
+/** The fewest candidates holding one of `entries` as indexed: any candidate holding them all is among them. */
+function poolOf(entries: Entries, index: Map<string, number[]>, candidates: unknown[]): number[] {
+  const lists = entries.map(([key, value]) => index.get(entryKey(key, value)) ?? []);
+  return (
+    lists.reduce<number[] | undefined>((fewest, list) => (fewest === undefined || list.length < fewest.length ? list : fewest), undefined) ??
+    candidates.map((_, at) => at)
+  );
+}
+
+/** Steps one comparison against `entries` may take: the JSON values they hold, counted without recursion and at most
+ *  `MAX_MATCH_STEPS + 1`, since comparing a candidate can walk each of them. */
+function weightOf(entries: Entries): number {
+  const pending: unknown[] = entries.map(([, value]) => value);
+  let count = 0;
+  while (pending.length > 0 && count <= MAX_MATCH_STEPS) {
+    const value = pending.pop();
+    count += 1;
+    // Pushed one by one: spreading a long array into push would pass more arguments than a call can take.
+    if (Array.isArray(value)) value.forEach((item) => pending.push(item));
+    else if (isRecord(value)) Object.values(value).forEach((item) => pending.push(item));
+  }
+  return Math.max(count, 1);
+}
+
 /** For each need, the candidates that `holds` it all; needs with the same signature share one list, worked out once. */
 function fittingCandidates(needs: Entries[], candidates: unknown[], holds: Holds, budget: Budget): number[][] {
   const index = indexByEntry(candidates, budget);
@@ -83,9 +107,8 @@ function fittingCandidates(needs: Entries[], candidates: unknown[], holds: Holds
     const signature = signatureOf(entries);
     const known = signature === undefined ? undefined : bySignature.get(signature);
     if (known !== undefined) return known;
-    const [first] = entries;
-    const pool = first === undefined ? candidates.map((_, at) => at) : (index.get(entryKey(...first)) ?? []);
-    spend(budget, pool.length + 1);
+    const pool = poolOf(entries, index, candidates);
+    spend(budget, pool.length * weightOf(entries) + 1);
     const fitting = pool.filter((at) => holds(candidates[at], entries));
     if (signature !== undefined) bySignature.set(signature, fitting);
     return fitting;
