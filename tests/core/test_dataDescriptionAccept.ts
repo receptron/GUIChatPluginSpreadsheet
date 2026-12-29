@@ -2197,3 +2197,60 @@ describeCases("accept: item content counted per key, whatever item holds it", [
     },
   ],
 ]);
+
+describeCases("accept: items matched exactly, whatever their order, and compared by structure", [
+  [
+    "keeps, without dropUnknown, items whose content another order would pair, in either order",
+    async () => {
+      const storedItems = { fields: [field("A", { future: 1 }), field("B", { tag: 1 })] };
+      const rebuiltFields = [field("A", { future: 1, tag: 1 }), field("B", { future: 1 })];
+      await [rebuiltFields, [...rebuiltFields].reverse()].reduce(async (done, fields) => {
+        await done;
+        const { files, ref, run } = await acceptItems(storedItems, { fields }, {});
+        await run();
+        assert.deepEqual((await storedTableOf(files, ref))["fields"], fields);
+      }, Promise.resolve());
+    },
+  ],
+  [
+    "accepts, with dropUnknown, a rebuilt field adding a key no stored field held while another's content is dropped",
+    async () => {
+      const { files, ref, run } = await acceptItems(
+        { fields: [field("A", { future: 1 }), field("B")] },
+        { fields: [field("A", { added: 5 }), field("B")] },
+        DROP,
+      );
+      await run();
+      assert.deepEqual((await storedTableOf(files, ref))["fields"], [field("A", { added: 5 }), field("B")]);
+    },
+  ],
+  [
+    "refuses, with dropUnknown, two fields whose unknown values are crossed",
+    async () => {
+      const { files, run } = await acceptItems(
+        { fields: [field("A", { future: 1, tag: 1 }), field("B", { future: 2, tag: 2 })] },
+        { fields: [field("A", { future: 1, tag: 2 }), field("B", { future: 2, tag: 1 })] },
+        DROP,
+      );
+      await refusesUnchanged(files, run, refusedFor(/replaced/));
+    },
+  ],
+  [
+    "compares nested unknown values by structure: a partial drop keeps an equal object, another object is a replacement",
+    async () => {
+      const kept = await acceptItems(
+        { fields: [field("A", { future: { n: 1, m: 2 }, extra: 2 }), field("B")] },
+        { fields: [field("A", { future: { m: 2, n: 1 } }), field("B")] },
+        DROP,
+      );
+      await kept.run();
+      assert.deepEqual((await storedTableOf(kept.files, kept.ref))["fields"], [field("A", { future: { m: 2, n: 1 } }), field("B")]);
+      const other = await acceptItems(
+        { fields: [field("A", { future: { n: 1 }, extra: 2 }), field("B")] },
+        { fields: [field("A", { future: { n: 2 } }), field("B")] },
+        DROP,
+      );
+      await refusesUnchanged(other.files, other.run, refusedFor(/replaced/));
+    },
+  ],
+]);

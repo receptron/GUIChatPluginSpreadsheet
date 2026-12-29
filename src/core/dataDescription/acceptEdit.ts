@@ -65,20 +65,44 @@ const unknownEntries = (value: unknown, known: ReadonlySet<string>): [string, un
 const holdsAll = (candidate: unknown, entries: [string, unknown][]): boolean =>
   isRecord(candidate) && entries.every(([key, value]) => Object.hasOwn(candidate, key) && sameValue(candidate[key], value));
 
-/** Whether each stored item carrying unknown properties has a rebuilt item of its own holding them all. Items with the
- *  most to keep are paired first; a pairing this does not find is refused, never guessed. */
-function keepsItems(stored: unknown, rebuilt: unknown, known: ReadonlySet<string>): boolean {
-  const needs = (Array.isArray(stored) ? stored : []).map((item) => unknownEntries(item, known)).filter((entries) => entries.length > 0);
-  const candidates: unknown[] = Array.isArray(rebuilt) ? rebuilt : [];
-  const taken = new Set<number>();
-  return [...needs]
-    .sort((a, b) => b.length - a.length)
-    .every((entries) => {
-      const index = candidates.findIndex((candidate, at) => !taken.has(at) && holdsAll(candidate, entries));
-      if (index < 0) return false;
-      taken.add(index);
+/** Whether every left item can have a right item of its own that `fits` it: a bipartite matching, found by augmenting
+ *  paths, so the order of either list does not change the answer. */
+function matchesEach<L, R>(lefts: L[], rights: R[], fits: (left: L, right: R) => boolean): boolean {
+  const owner = new Map<number, L>();
+  const assign = (left: L, seen: Set<number>): boolean =>
+    rights.some((right, at) => {
+      if (seen.has(at) || !fits(left, right)) return false;
+      seen.add(at);
+      const current = owner.get(at);
+      if (current !== undefined && !assign(current, seen)) return false;
+      owner.set(at, left);
       return true;
     });
+  return lefts.every((left) => assign(left, new Set()));
+}
+
+const itemsOf = (items: unknown): unknown[] => (Array.isArray(items) ? items : []);
+
+const unknownOfItems = (items: unknown, known: ReadonlySet<string>): [string, unknown][][] =>
+  itemsOf(items)
+    .map((item) => unknownEntries(item, known))
+    .filter((entries) => entries.length > 0);
+
+/** Whether each stored item carrying unknown properties has a rebuilt item of its own holding them all. */
+const keepsItems = (stored: unknown, rebuilt: unknown, known: ReadonlySet<string>): boolean =>
+  matchesEach(unknownOfItems(stored, known), itemsOf(rebuilt), (entries, candidate) => holdsAll(candidate, entries));
+
+/** Whether, with item content lost, some rebuilt item holds content under the stored items' unknown keys that is not part
+ *  of one stored item of its own: what is not dropped must be what one stored item held, not values recombined or reused.
+ *  With nothing lost, the rebuilt items are kept as given. */
+function replacesItems(stored: unknown, rebuilt: unknown, known: ReadonlySet<string>): boolean {
+  if (keepsItems(stored, rebuilt, known)) return false;
+  const held = unknownOfItems(stored, known);
+  const keys = new Set(held.flatMap((entries) => entries.map(([key]) => key)));
+  const carried = unknownOfItems(rebuilt, known)
+    .map((entries) => entries.filter(([key]) => keys.has(key)))
+    .filter((entries) => entries.length > 0);
+  return !matchesEach(carried, held, (entries, whole) => holdsAll(Object.fromEntries(whole), entries));
 }
 
 /** Whether everything the stored `table@1` holds that `table@1` does not define is still in the rebuilt one. */
@@ -98,29 +122,8 @@ export function keepsUnknownTable(stored: unknown, rebuilt: unknown): boolean {
 const replacesUnknown = (stored: unknown, rebuilt: unknown, known: ReadonlySet<string>): boolean =>
   isRecord(rebuilt) && unknownEntries(stored, known).some(([key, value]) => Object.hasOwn(rebuilt, key) && !sameValue(rebuilt[key], value));
 
-const valuesOf = (items: unknown, known: ReadonlySet<string>, key: string): unknown[] =>
-  (Array.isArray(items) ? items : []).flatMap((item) =>
-    unknownEntries(item, known)
-      .filter(([name]) => name === key)
-      .map(([, value]) => value),
-  );
-
-/** Whether each value occurs in `inner` no more often than in `outer`. */
-const occursWithin = (inner: unknown[], outer: unknown[]): boolean => {
-  const count = (list: unknown[], value: unknown): number => list.filter((item) => sameValue(item, value)).length;
-  return inner.every((value) => count(inner, value) <= count(outer, value));
-};
-
-/** Whether, with item content lost, the rebuilt items give an unknown key the stored items held a value more often than
- *  they did. Items have no identity to match them by, so with nothing lost the rebuilt items are kept as given. */
-function replacesItems(stored: unknown, rebuilt: unknown, known: ReadonlySet<string>): boolean {
-  if (keepsItems(stored, rebuilt, known)) return false;
-  const keys = new Set((Array.isArray(stored) ? stored : []).flatMap((item) => unknownEntries(item, known).map(([key]) => key)));
-  return [...keys].some((key) => !occursWithin(valuesOf(rebuilt, known, key), valuesOf(stored, known, key)));
-}
-
 /** Whether the rebuilt `table@1` gives content the stored one holds and `table@1` does not define a different value. */
-export function replacesUnknownTable(stored: unknown, rebuilt: unknown): boolean {
+function replacesUnknownTable(stored: unknown, rebuilt: unknown): boolean {
   if (!isRecord(stored) || !isRecord(rebuilt)) return false;
   return (
     replacesUnknown(stored, rebuilt, TABLE1_KEYS.table) ||

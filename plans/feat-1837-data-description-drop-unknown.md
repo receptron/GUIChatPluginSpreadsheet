@@ -11,7 +11,7 @@ Spec: receptron/gui-chat-protocol#57, Revision 25, §5 line 85 (preservation) an
     - a kept or dataset-wide table whose unknown content no rebuilt one keeps (fields and exclusions included);
     - a stored snapshot holding more than the hash and size, when its bytes changed;
     - an input holding unknown content, when inputs are detached.
-  - **Replacement**: an unknown property, extension or annotation given a different value by the rebuilt reading, inside `table@1` too (its dialect, and fields and exclusions: items have no identity to match them by, so when some stored item's unknown content is lost, the rebuilt items may give an unknown key the stored items held each value at most as often as they did; with nothing lost the rebuilt items are kept as given). Always refused.
+  - **Replacement**: an unknown property, extension or annotation given a different value by the rebuilt reading, inside `table@1` too (its dialect, and fields and exclusions. Items have no identity, so they are matched exactly (a bipartite matching, whatever the order): nothing is lost when every stored item carrying unknown content has a rebuilt item of its own holding it all, and then the rebuilt items are kept as given. When something is lost, each rebuilt item's content under the stored items' unknown keys must be part of one stored item of its own; values recombined across items, reused, or changed are a replacement. Keys no stored item held are the rebuilt reading's own). Always refused.
   - **Meaning**: an unknown `requires`, or another version of a known extension, stored or rebuilt. Always refused.
   - A loss refusal says that dropping needs `dropUnknown`.
 
