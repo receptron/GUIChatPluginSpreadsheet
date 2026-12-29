@@ -19,7 +19,8 @@ export interface AcceptOptions {
   answer?: ConfirmChange;
   /** The user chose to make this ordinary data: its `inputs` are removed (§5 line 74). */
   detachInputs?: boolean;
-  /** The user chose to drop content this writer does not know that the rebuilt reading would lose (§5 line 85). */
+  /** The user chose to drop content this writer does not know that the rebuilt reading would lose (§5 line 85). The
+   *  rebuilt reading is the operation the user was shown: the caller keeps it with the question and passes it unchanged. */
   dropUnknown?: boolean;
 }
 

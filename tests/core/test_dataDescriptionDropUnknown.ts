@@ -15,6 +15,9 @@ const LCG_MULTIPLIER = 1103515245;
 const LCG_INCREMENT = 12345;
 const LCG_MODULUS = 2147483648;
 const NEEDS_DROP = /needs dropUnknown/;
+const UNKNOWN = /does not know/;
+/** How many of `placesIn`'s places are inside a part; the rest are on the dataset. */
+const PART_PLACES = 5;
 
 type Random = () => number;
 
@@ -49,6 +52,8 @@ const placesIn = (part: number): [(string | number)[], string][] => [
   [["members", 0, "describes"], "future"],
   [["describes"], "future"],
   [["inputs", 0], "future"],
+  [["extensions"], "@a/x:k@1"],
+  [["extensions", "table@1"], "future"],
 ];
 
 /** Sets unknown content, rarely and with one of two values, in each place of `root`. */
@@ -71,9 +76,10 @@ interface Fixture {
 function storedOf(fixture: Fixture, random: Random): unknown {
   const stored = copyOf(fixture.base);
   const parts = recordAt({ stored }, ["stored"])?.["parts"];
-  if (Array.isArray(parts) && chance(random, 0.5)) parts.push({ ...recordAt(parts, [0]), id: SECOND_PART });
+  if (Array.isArray(parts) && chance(random, 0.5)) parts.push({ ...recordAt(copyOf(parts), [0]), id: SECOND_PART });
   const record = recordAt({ stored }, ["stored"]);
   if (record === undefined) return stored;
+  if (chance(random, 0.3)) record["extensions"] = { "table@1": copyOf(recordAt(parts, [0, "extensions", "table@1"])) };
   if (chance(random, 0.5)) record["members"] = [{ name: "m.csv", role: "r", describes: copyOf(fixture.member) }];
   if (chance(random, 0.3))
     record["inputs"] = [{ ref: { id: SECOND_PART, path: "artifacts/data/o.csv" }, describes: copyOf(fixture.member), interpretation: "i" }];
@@ -87,7 +93,8 @@ function rebuiltOf(stored: DataDescription, random: Random): Rebuilt {
   scatterUnknown(draft, random);
   const parsed = isDataDescription(draft) ? draft : stored;
   const members = (parsed.members ?? []).filter(() => chance(random, 0.7)).map(({ describes, ...member }) => member);
-  return { format: parsed.format, ...(parsed.parts ? { parts: parsed.parts } : {}), ...(members.length > 0 ? { members } : {}) };
+  const extensions = parsed.extensions === undefined ? {} : { extensions: parsed.extensions };
+  return { format: parsed.format, ...(parsed.parts ? { parts: parsed.parts } : {}), ...(members.length > 0 ? { members } : {}), ...extensions };
 }
 
 function derivedFromOf(stored: DataDescription, rebuilt: Rebuilt, fixture: Fixture, random: Random): DerivedFrom {
@@ -99,9 +106,38 @@ function derivedFromOf(stored: DataDescription, rebuilt: Rebuilt, fixture: Fixtu
 
 type Outcome = "same" | "dropped" | "invalid";
 
-/** How `dropUnknown` changed the result, checking the property along the way. */
+const valueAt = (root: unknown, [path, key]: [(string | number)[], string]): unknown => recordAt(root, path)?.[key];
+
+/** The place pairs to compare: each stored part with the accepted part of the same id, and the dataset-level places. */
+function pairedPlaces(stored: DataDescription, accepted: DataDescription): [[(string | number)[], string], [(string | number)[], string]][] {
+  const ids = (description: DataDescription): string[] => (description.parts ?? []).map((part) => part.id);
+  const partPairs = ids(stored).flatMap((id, from) => {
+    const to = ids(accepted).indexOf(id);
+    if (to < 0) return [];
+    return placesIn(from)
+      .slice(0, PART_PLACES)
+      .map((place, at): [[(string | number)[], string], [(string | number)[], string]] => [place, placesIn(to)[at] ?? place]);
+  });
+  const datasetPlaces = placesIn(0)
+    .slice(PART_PLACES)
+    .map((place): [[(string | number)[], string], [(string | number)[], string]] => [place, place]);
+  return [...partPairs, ...datasetPlaces];
+}
+
+/** Whatever unknown content the accepted description still holds has the value it had when stored: nothing replaced. */
+function assertNothingReplaced(stored: DataDescription, accepted: DataDescription): void {
+  pairedPlaces(stored, accepted).forEach(([from, to]) => {
+    const before = valueAt(stored, from);
+    const after = valueAt(accepted, to);
+    if (before !== undefined && after !== undefined) assert.deepEqual(after, before, `${to[0].join(".")}.${to[1]}`);
+  });
+}
+
+/** How `dropUnknown` changed the result, checking the property along the way: what it lets through is no longer refused
+ *  for unknown content at all, and anything else is exactly as without it. */
 function outcomeOf(withoutDrop: AcceptResult, withDrop: AcceptResult): Outcome {
   if ("refused" in withDrop) assert.doesNotMatch(withDrop.refused, NEEDS_DROP);
+  if ("refused" in withDrop && "refused" in withoutDrop && NEEDS_DROP.test(withoutDrop.refused)) assert.doesNotMatch(withDrop.refused, UNKNOWN);
   if (!("refused" in withoutDrop) || !NEEDS_DROP.test(withoutDrop.refused)) {
     assert.deepEqual(withDrop, withoutDrop);
     return "same";
@@ -116,7 +152,9 @@ function caseOutcome(fixture: Fixture, random: Random): Outcome {
   const derivedFrom = derivedFromOf(stored, rebuilt, fixture, random);
   const context = { inputsChanged: chance(random, 0.3), detachInputs: chance(random, 0.5) };
   const run = (dropUnknown: boolean): AcceptResult => applyAccept(stored, rebuilt, derivedFrom, { ...context, dropUnknown }, () => "next");
-  return outcomeOf(run(false), run(true));
+  const withDrop = run(true);
+  if ("accepted" in withDrop) assertNothingReplaced(stored, withDrop.accepted);
+  return outcomeOf(run(false), withDrop);
 }
 
 async function fixtureOf(): Promise<Fixture> {

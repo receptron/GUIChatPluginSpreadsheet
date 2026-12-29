@@ -914,7 +914,11 @@ describeCases("accept: recovery stops and snapshots keep what they hold", [
       const { files, ref, description } = await changedSales();
       const token = await storeDescription(files, ref, { ...description, extensions: { "@a/x:k@1": { n: 1 } } });
       const rebuilt = { ...rebuiltOf(description), extensions: { "@a/x:k@1": { n: 2 } } };
-      await refusesUnchanged(files, async () => accept(files, ref, token, rebuilt, await derivedOf(files, ref)), refusedFor(/dataset-wide extension/));
+      await refusesUnchanged(
+        files,
+        async () => accept(files, ref, token, rebuilt, await derivedOf(files, ref)),
+        refusedFor(/dataset-wide content this writer does not know would be replaced/),
+      );
     },
   ],
 
@@ -1975,6 +1979,94 @@ describeCases("accept: dropUnknown drops lost content, and nothing else", [
       await refusesUnchanged(files, () => accept(files, ref, token, requiring, derivedFrom, DROP), refusedFor(/requires @a\/x:p@1/));
       const upgrading = rebuiltOf({ ...description, parts: [{ ...part, extensions: TABLE2_EXTENSIONS }] });
       await refusesUnchanged(files, () => accept(files, ref, token, upgrading, derivedFrom, DROP), refusedFor(/table@2/));
+    },
+  ],
+]);
+
+/** A stored table holding unknown content, and a rebuilt one giving it a different value. */
+const REPLACING_TABLES: [(table: Record<string, unknown>) => Record<string, unknown>, (table: Record<string, unknown>) => Record<string, unknown>][] = [
+  [(table) => ({ ...table, future: 1 }), (table) => ({ ...table, future: 2 })],
+  [(table) => ({ ...table, csv: { delimiter: ",", future: 1 } }), (table) => ({ ...table, csv: { delimiter: ",", future: 2 } })],
+  [(table) => ({ ...table, fields: [field("A", { future: 1 }), field("B")] }), (table) => ({ ...table, fields: [field("A", { future: 2 }), field("B")] })],
+  [
+    (table) => ({ ...table, exclude: [{ range: "A3:B3", reason: "total", source: "user", future: 1 }] }),
+    (table) => ({ ...table, exclude: [{ range: "A3:B3", reason: "total", source: "user", future: 2 }] }),
+  ],
+];
+
+describeCases("accept: dropUnknown never replaces, never drops meaning, and takes snapshots as read", [
+  [
+    "refuses, with dropUnknown, a rebuilt table giving unknown table, dialect, field or exclusion content another value",
+    async () => {
+      await REPLACING_TABLES.reduce(async (done, [storedTable, rebuiltTable]) => {
+        await done;
+        const { files, ref, description } = await changedSales();
+        const token = await storeDescription(
+          files,
+          ref,
+          withFirstPart(description, (part) => withTable(part, storedTable(tableOf(part)))),
+        );
+        const rebuilt = rebuiltOf(withFirstPart(description, (part) => withTable(part, rebuiltTable(tableOf(part)))));
+        await refusesUnchanged(files, async () => accept(files, ref, token, rebuilt, await derivedOf(files, ref), DROP), refusedFor(/replaced/));
+      }, Promise.resolve());
+    },
+  ],
+  [
+    "refuses, with dropUnknown, a dataset-wide extension or table given another value; drops a dataset-wide table's unknown content",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const table = tableOf(firstPart(description));
+      const derivedFrom = await derivedOf(files, ref);
+      const extended = await storeDescription(files, ref, { ...description, extensions: { "@a/x:k@1": { n: 1 }, "table@1": { ...table, future: 1 } } });
+      const replacing = (extensions: Record<string, unknown>) => ({ ...rebuiltOf(description), extensions });
+      await refusesUnchanged(files, () => accept(files, ref, extended, replacing({ "@a/x:k@1": { n: 2 } }), derivedFrom, DROP), refusedFor(/replaced/));
+      await refusesUnchanged(
+        files,
+        () => accept(files, ref, extended, replacing({ "table@1": { ...table, future: 2 } }), derivedFrom, DROP),
+        refusedFor(/replaced/),
+      );
+      await accept(files, ref, extended, replacing({ "table@1": table }), derivedFrom, DROP);
+      assert.deepEqual((await stored(files, ref)).extensions, { "@a/x:k@1": { n: 1 }, "table@1": table });
+    },
+  ],
+  [
+    "replaces, with dropUnknown, a kept member's snapshot holding unknown content when its bytes changed",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      files.store.set(RATES, "rate\n1\n");
+      const shown = (await derivedOf(files, ref, ["rates.csv"])).members[0];
+      assert.ok(shown !== undefined);
+      const member = { name: "rates.csv", role: "rates", describes: { ...shown.describes, future: 1 } };
+      const token = await storeDescription(files, ref, { ...description, members: [member] });
+      files.store.set(RATES, "rate\n2\n");
+      const derivedFrom = await derivedOf(files, ref, ["rates.csv"]);
+      await accept(files, ref, token, rebuiltOf(await stored(files, ref)), derivedFrom, DROP);
+      assert.deepEqual((await stored(files, ref)).members?.[0]?.describes, derivedFrom.members[0]?.describes);
+    },
+  ],
+  [
+    "refuses, with dropUnknown, removing a part whose meaning it does not know",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const derivedFrom = await derivedOf(files, ref);
+      await [{ requires: ["@a/x:p@1"] }, { extensions: TABLE2_EXTENSIONS }].reduce(async (done, meaning) => {
+        await done;
+        const token = await storeDescription(
+          files,
+          ref,
+          withSecondPart(description, (part) => ({ ...part, ...meaning })),
+        );
+        await refusesUnchanged(files, () => accept(files, ref, token, rebuiltOf(description), derivedFrom, DROP), refusedFor(/requires|table@2/));
+      }, Promise.resolve());
+    },
+  ],
+  [
+    "refuses a derivedFrom snapshot holding more than readFiles gives, so it cannot carry content into the write",
+    async () => {
+      const { files, token, ref, description } = await changedSales();
+      const derivedFrom = await derivedOf(files, ref);
+      const carrying = { ...derivedFrom, describes: { ...derivedFrom.describes, future: 2 } };
+      await refusesUnchanged(files, () => accept(files, ref, token, rebuiltOf(description), carrying, DROP), /holds only sha256 and bytes/);
     },
   ],
 ]);

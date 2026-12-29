@@ -11,7 +11,7 @@ Spec: receptron/gui-chat-protocol#57, Revision 25, §5 line 85 (preservation) an
     - a kept or dataset-wide table whose unknown content no rebuilt one keeps (fields and exclusions included);
     - a stored snapshot holding more than the hash and size, when its bytes changed;
     - an input holding unknown content, when inputs are detached.
-  - **Replacement**: an unknown property, extension or annotation given a different value by the rebuilt reading. Always refused.
+  - **Replacement**: an unknown property, extension or annotation given a different value by the rebuilt reading, inside `table@1` too (its dialect, and a field or exclusion whose unknown content is lost while a rebuilt one gives the same key another value). Always refused.
   - **Meaning**: an unknown `requires`, or another version of a known extension, stored or rebuilt. Always refused.
   - A loss refusal says that dropping needs `dropUnknown`.
 
@@ -20,9 +20,12 @@ Spec: receptron/gui-chat-protocol#57, Revision 25, §5 line 85 (preservation) an
 - **`dropUnknown` drops; it never replaces.** A value the rebuilt reading gives for a key this writer does not know is not a loss the user agreed to, so it stays refused.
 - **Unknown meaning still blocks.** Invariant 4 separates data (may be dropped) from meaning (blocks), so `requires` and `table@2` are refused with or without `dropUnknown`, even on a part being removed.
 - **No new merge code.** The merge already writes the rebuilt reading in place of what is lost; only the refusals are gated.
-- **Bound like other recovery decisions (§5 line 68).** The token fixes the stored description, and so exactly which objects are dropped; `derivedFrom` fixes the files.
+- **Bound like other recovery decisions (§5 line 68).** The rebuilt reading is the operation the user was shown: the caller keeps it with the pending question and passes it unchanged, and `accept` writes exactly it. The token fixes the stored description it applies to, and `derivedFrom` fixes the files.
+- **`derivedFrom` snapshots hold only `sha256` and `bytes`**, as `readFiles` gives them, so a caller cannot carry content into the write through them (true with or without `dropUnknown`).
 - **Detaching an input with unknown content** is a loss of that content, so it needs `dropUnknown` together with `detachInputs`.
 
 ## Tests
 
-`tests/core/test_dataDescriptionAccept.ts`: each loss refused without `dropUnknown` and written with it, the result checked; replacement and meaning refused with it; refusals write nothing.
+`tests/core/test_dataDescriptionAccept.ts`: each loss refused without `dropUnknown` and written with it, the result checked; replacement and meaning refused with it, on kept and removed parts and dataset-wide; refusals write nothing.
+
+`tests/core/test_dataDescriptionDropUnknown.ts`, over generated descriptions: `dropUnknown` changes only a refusal that asked for it, what it lets through is refused for nothing unknown, and the written description holds no unknown content with a value other than the stored one.

@@ -98,6 +98,26 @@ export function keepsUnknownTable(stored: unknown, rebuilt: unknown): boolean {
 const replacesUnknown = (stored: unknown, rebuilt: unknown, known: ReadonlySet<string>): boolean =>
   isRecord(rebuilt) && unknownEntries(stored, known).some(([key, value]) => Object.hasOwn(rebuilt, key) && !sameValue(rebuilt[key], value));
 
+/** Whether, where unknown item content is lost, a rebuilt item gives a key some stored item holds a value none of them has. */
+function replacesItems(stored: unknown, rebuilt: unknown, known: ReadonlySet<string>): boolean {
+  if (keepsItems(stored, rebuilt, known)) return false;
+  const held = (Array.isArray(stored) ? stored : []).flatMap((item) => unknownEntries(item, known));
+  const isNew = ([key, value]: [string, unknown]): boolean =>
+    held.some(([name]) => name === key) && !held.some(([name, kept]) => name === key && sameValue(kept, value));
+  return (Array.isArray(rebuilt) ? rebuilt : []).some((item) => unknownEntries(item, known).some(isNew));
+}
+
+/** Whether the rebuilt `table@1` gives content the stored one holds and `table@1` does not define a different value. */
+export function replacesUnknownTable(stored: unknown, rebuilt: unknown): boolean {
+  if (!isRecord(stored) || !isRecord(rebuilt)) return false;
+  return (
+    replacesUnknown(stored, rebuilt, TABLE1_KEYS.table) ||
+    replacesUnknown(stored["csv"], rebuilt["csv"], TABLE1_KEYS.csv) ||
+    replacesItems(stored["fields"], rebuilt["fields"], TABLE1_KEYS.field) ||
+    replacesItems(stored["exclude"], rebuilt["exclude"], TABLE1_KEYS.exclusion)
+  );
+}
+
 const tableOf = (extensions: unknown): unknown => (isRecord(extensions) ? extensions[TABLE1_ID] : undefined);
 
 /** Whether a stored part holds anything `accept` would lose by removing it. */
@@ -111,7 +131,8 @@ function carriesUnknown(part: DataPart): boolean {
 const replacesInKeptPart = (stored: DataPart, rebuilt: DataPart): boolean =>
   replacesUnknown(stored, rebuilt, PART_KEYS) ||
   replacesUnknown(stored.extensions, rebuilt.extensions, KNOWN_EXTENSIONS) ||
-  replacesUnknown(stored.annotations, rebuilt.annotations, NOTHING_KNOWN);
+  replacesUnknown(stored.annotations, rebuilt.annotations, NOTHING_KNOWN) ||
+  replacesUnknownTable(tableOf(stored.extensions), tableOf(rebuilt.extensions));
 
 const withoutKey = (value: Record<string, unknown>, key: string): Record<string, unknown> =>
   Object.fromEntries(Object.entries(value).filter(([name]) => name !== key));
@@ -185,7 +206,9 @@ function snapshotsLoss(stored: DataDescription, derivedFrom: DerivedFrom): strin
 }
 
 const datasetReplacement = (stored: DataDescription, rebuilt: Rebuilt): string | null =>
-  replacesUnknown(stored.extensions, rebuilt.extensions, KNOWN_EXTENSIONS) ? "a dataset-wide extension this writer does not know would be replaced" : null;
+  replacesUnknown(stored.extensions, rebuilt.extensions, KNOWN_EXTENSIONS) || replacesUnknownTable(tableOf(stored.extensions), tableOf(rebuilt.extensions))
+    ? "dataset-wide content this writer does not know would be replaced"
+    : null;
 
 function datasetLoss(stored: DataDescription, rebuilt: Rebuilt): string | null {
   return keepsUnknownTable(tableOf(stored.extensions), tableOf(rebuilt.extensions))
@@ -211,6 +234,9 @@ const sortedNames = (items: { name: string }[]): string[] => items.map((item) =>
 export function derivedProblem(rebuilt: Rebuilt, derivedFrom: DerivedFrom): string | null {
   const listed = sortedNames(rebuilt.members ?? []);
   if (new Set(listed).size !== listed.length) return "the rebuilt reading lists a member twice";
+  const snapshots = [derivedFrom.describes, ...derivedFrom.members.map((item) => item.describes), ...derivedFrom.discarded.map((item) => item.describes)];
+  if (snapshots.some((snapshot) => unknownEntries(snapshot, SNAPSHOT_KEYS).length > 0))
+    return "a derivedFrom snapshot holds only sha256 and bytes, as readFiles gives";
   return sameValue(listed, sortedNames(derivedFrom.members)) ? null : "derivedFrom must give a snapshot for exactly the members the rebuilt reading lists";
 }
 
@@ -274,7 +300,7 @@ const inputCarriesUnknown = (input: unknown): boolean =>
     unknownEntries(input["describes"], SNAPSHOT_KEYS).length > 0);
 
 /** Whether the inputs stay (§5 lines 74 and 79–83): kept on a fresh dataset whose files are unchanged; otherwise detached
- *  only by the user, and never with content this writer does not know. One whose own files are unchanged but whose inputs
+ *  only by the user, and with content this writer does not know only when the user also agreed to drop it. One whose own files are unchanged but whose inputs
  *  changed is recomputed, whatever the call proposes. */
 function inputsKept(stored: DataDescription, derivedFrom: DerivedFrom, context: AcceptContext): boolean | { refused: string } {
   if ((stored.inputs ?? []).length === 0) return true;
