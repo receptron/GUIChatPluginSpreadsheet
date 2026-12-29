@@ -8,16 +8,19 @@ import { hostContext, listingFolders, memoryFiles } from "./memoryFiles.js";
 
 const UPLOAD = "uploads/sales.csv";
 const SALES = "month,revenue\nJan,100\nFeb,200\n";
-const REF_LINE = /dataset "([^"]+)" at "([^"]+)"/;
+const REF_LINE = /^Dataset ref (\{.*\})$/m;
+const LONG_NAME = 190;
 
 const call = (files: Parameters<typeof hostContext>[0], data: unknown, extra: Record<string, unknown> = {}) =>
   pluginCore.execute(hostContext(files), { title: "Data", data, ...extra });
 
 /** The dataset ref a reply names. */
 function refIn(message: string | undefined): { id: string; path: string } {
-  const [, id, path] = REF_LINE.exec(message ?? "") ?? [];
-  assert.ok(id !== undefined && path !== undefined, message);
-  return { id, path };
+  const json = REF_LINE.exec(message ?? "")?.[1];
+  assert.ok(json !== undefined, message);
+  const ref: unknown = JSON.parse(json);
+  assert.ok(typeof ref === "object" && ref !== null && "id" in ref && "path" in ref && typeof ref.id === "string" && typeof ref.path === "string", json);
+  return { id: ref.id, path: ref.path };
 }
 
 describe("the data argument", () => {
@@ -36,6 +39,33 @@ describe("the data argument", () => {
     assert.match(shown.message ?? "", /fresh/);
     const listed = await call(files, { list: "artifacts/data" });
     assert.match(listed.message ?? "", new RegExp(ref.id));
+  });
+
+  it("asks for confirmation only while the data matches its description", async () => {
+    const files = writableFiles({ [UPLOAD]: SALES });
+    const imported = await call(files, { import: `artifacts/${UPLOAD}` });
+    assert.match(imported.instructions ?? "", /ask them to confirm/);
+    files.store.set("data/sales.csv", "changed\n");
+    const stale = await call(files, { show: refIn(imported.message) });
+    assert.match(stale.message ?? "", /stale/);
+    assert.doesNotMatch(stale.instructions ?? "", /ask them to confirm/);
+    assert.match(stale.instructions ?? "", /do not ask them about the reading/);
+  });
+
+  it("refuses to import a file that is already a dataset, so its description and restrictions are not dropped", async () => {
+    const files = writableFiles({ [UPLOAD]: SALES });
+    const ref = refIn((await call(files, { import: `artifacts/${UPLOAD}` })).message);
+    const before = [...files.store.keys()];
+    await assert.rejects(call(files, { import: ref.path }), /is already a dataset with a description: call data\.show/);
+    assert.deepEqual([...files.store.keys()], before);
+  });
+
+  it("names the full path of a dataset whose name the description cuts", async () => {
+    const long = `${"a".repeat(LONG_NAME)}.csv`;
+    const files = writableFiles({ [`uploads/${long}`]: SALES });
+    const ref = refIn((await call(files, { import: `artifacts/uploads/${long}` })).message);
+    assert.equal(ref.path, `artifacts/data/${long}`);
+    assert.match((await call(files, { show: ref })).message ?? "", /fresh/);
   });
 
   it("imports the same file again under a free name, leaving the first", async () => {

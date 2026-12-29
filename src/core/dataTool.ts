@@ -7,6 +7,7 @@ import { csvDataDraft } from "./csvDataDraft";
 import { cutText } from "./cutText";
 import { describeForModel } from "./dataDescription/describeForModel";
 import { isDataRef } from "./dataDescription/guards";
+import { descriptionKey } from "./dataDescription/paths";
 import { importData } from "./dataDescription/importData";
 import { listDescriptions } from "./dataDescription/listDescriptions";
 import { readVerified } from "./dataDescription/readVerified";
@@ -21,6 +22,9 @@ export const DATA_VIEW_MAX_CHARS = 4000;
 
 const DATA_INSTRUCTIONS =
   "No spreadsheet was made. Tell the user what the description says and ask them to confirm what is inferred (the header row, each column's role, type and unit) before relying on it. Their answers cannot be recorded in the description yet: keep them in mind for this work, and say which parts are still inferred.";
+
+const NOT_FRESH_INSTRUCTIONS =
+  "No spreadsheet was made. The data no longer matches its description, or cannot be checked: tell the user what the state line says, and do not ask them about the reading or rely on it until the data is described again.";
 
 const LIST_INSTRUCTIONS =
   'No spreadsheet was made. To read one, call with data {"show": {"id": …, "path": …}} using an entry\'s ref; "next", when not null, is the cursor of the next page.';
@@ -66,29 +70,42 @@ export function dataRequest(raw: unknown): DataRequest {
   return showRequest(raw["show"]);
 }
 
-async function shown(artifacts: FileOps, ref: DataRef, window: { part?: string; fieldOffset?: number } = {}): Promise<string> {
+/** A dataset's ref in full (the description text cuts long strings), its description, and what the model may do next. */
+async function shown(artifacts: FileOps, ref: DataRef, window: { part?: string; fieldOffset?: number } = {}): Promise<DataAnswer> {
   const verified = await readVerified(artifacts, ref, checkTable1Cells);
-  return describeForModel(verified, { maxChars: DATA_VIEW_MAX_CHARS, ...window }).text;
+  const view = describeForModel(verified, { maxChars: DATA_VIEW_MAX_CHARS, ...window });
+  const instructions = verified.result.state === "fresh" ? DATA_INSTRUCTIONS : NOT_FRESH_INSTRUCTIONS;
+  return { message: `Dataset ref ${JSON.stringify({ id: ref.id, path: ref.path })}\n${view.text}`, instructions };
 }
 
-async function imported(artifacts: FileOps, file: string): Promise<string> {
+/** A file that is already a dataset is shown, not imported again: a copy would drop what its description says,
+ *  its restrictions among it. */
+async function requireNotDataset(artifacts: FileOps, file: string): Promise<void> {
+  if (await artifacts.exists(descriptionKey(file))) {
+    throw new Error(`data.import "${cutText(file)}" is already a dataset with a description: call data.show with its id and path instead`);
+  }
+}
+
+async function imported(artifacts: FileOps, file: string): Promise<DataAnswer> {
   const bytes = await fileBytes(file, artifacts, "data.import");
+  await requireNotDataset(artifacts, file);
   const name = file.split("/").at(-1) ?? file;
   const draft = csvDataDraft(bytes, name, crypto.randomUUID());
   if (draft === null) throw new Error(`data.import "${cutText(file)}" holds no record to describe`);
   const { ref } = await importData(artifacts, DATA_DIR, name, bytes, draft, checkTable1Cells);
-  return `Imported ${cutText(file)} with a first reading of it, none of it confirmed yet.\n${await shown(artifacts, ref)}`;
+  const answer = await shown(artifacts, ref);
+  return { ...answer, message: `Imported ${cutText(file)} with a first reading of it, none of it confirmed yet.\n${answer.message}` };
 }
 
 /** The answer to a `data` argument. Needs the host's `files.artifacts`; an import also needs its conditional write. */
 export async function executeData(raw: unknown, artifacts: FileOps | null): Promise<DataAnswer> {
   const request = dataRequest(raw);
   if (artifacts === null) throw new Error("This host does not provide files.artifacts, so data cannot read or describe files");
-  if (request.kind === "import") return { message: await imported(artifacts, request.file), instructions: DATA_INSTRUCTIONS };
+  if (request.kind === "import") return imported(artifacts, request.file);
   if (request.kind === "show") {
     const { ref, part, fieldOffset } = request;
     const window = { ...(part === undefined ? {} : { part }), ...(fieldOffset === undefined ? {} : { fieldOffset }) };
-    return { message: await shown(artifacts, ref, window), instructions: DATA_INSTRUCTIONS };
+    return shown(artifacts, ref, window);
   }
   const page = await listDescriptions(artifacts, request.dir, request.cursor === undefined ? {} : { cursor: request.cursor });
   return { message: `Descriptions in ${cutText(request.dir)}: ${JSON.stringify(page)}`, instructions: LIST_INSTRUCTIONS };

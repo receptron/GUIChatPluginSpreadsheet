@@ -80,7 +80,6 @@ function csvRequestOf(sheet: Record<string, unknown>, name: string, fallback: Cs
 
 const tooLarge = (what: string, bytes: number): Error => new Error(`${what} is ${bytes} bytes; a CSV import reads at most ${MAX_CSV_BYTES}`);
 
-/** The bytes of a requested CSV file, read through `files.artifacts` within the size limit. */
 /** The bytes of a CSV file under artifacts/, within the size a CSV import reads; `label` names the argument in errors. */
 export async function fileBytes(file: string, artifacts: FileOps | null, label = "csv.file"): Promise<Uint8Array> {
   if (!isArtifactsCsvPath(file)) throw new Error(`${label} "${cutText(file)}" must be a .csv, .tsv or .txt file under artifacts/ in the workspace`);

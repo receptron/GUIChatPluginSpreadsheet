@@ -27,6 +27,15 @@ const asDescription = (draft: ImportDraft): unknown => ({
 });
 
 const SHA256_HEX = 64;
+const LONG_RECORDS = 200_000;
+const RAGGED_WIDTH = 100_000;
+/** Far above one pass over the fields, far below a pass per column over every record (billions of visits). */
+const RAGGED_MS = 3000;
+const LETTERS = 26;
+
+/** The column name of the `count`-th column, from 1: A, …, Z, AA, … */
+const columnName = (count: number): string =>
+  count <= 0 ? "" : columnName(Math.floor((count - 1) / LETTERS)) + String.fromCharCode("A".charCodeAt(0) + ((count - 1) % LETTERS));
 /** "月,売上\n1,2\n" in Shift_JIS: not UTF-8, so the reader falls back to Shift_JIS as the CSV import does. */
 const SHIFT_JIS_CSV = Uint8Array.from([0x8c, 0x8e, 0x2c, 0x94, 0x84, 0x8f, 0xe3, 0x0a, 0x31, 0x2c, 0x32, 0x0a]);
 const UTF16_BOM = [0xff, 0xfe];
@@ -98,6 +107,41 @@ describe("csvDataDraft", () => {
     assert.equal(tableOf(draftOf('a,b\n"x\n\ny",2\n'))["range"], "A1:B2");
     assert.equal(tableOf(draftOf("a\n1,2,3\n"))["range"], "A1:C2");
     assert.deepEqual(tableOf(draftOf("\n\nx;1\ny;2\n"))["csv"], { delimiter: ";" }, "empty lines before the first record do not decide the delimiter");
+  });
+
+  it("keeps a header as written, its spaces included, and a field it only classifies trimmed", () => {
+    const fields = tableOf(draftOf(" a ,a\n1,2\n"))["fields"];
+    assert.deepEqual(fields, [
+      { column: "A", header: " a ", role: "value", type: "number" },
+      { column: "B", header: "a", role: "value", type: "number" },
+    ]);
+  });
+
+  it("ignores one leading byte-order mark, as §7 does, and reads a second as text", () => {
+    const table = tableOf(draftOf("\uFEFF\uFEFF\na,b\n1,2\n"));
+    assert.deepEqual([table["range"], table["headerRows"]], ["A1:B3", 0]);
+  });
+
+  it("takes only real calendar dates as dates", () => {
+    const types = ["2024-02-29", "2025-99-99", "2024-13-01", "2024-01-32", "2024-00-10"].map((date) => {
+      const fields = tableOf(draftOf(`d\n${date}\n`))["fields"];
+      return Array.isArray(fields) ? fields[0] : null;
+    });
+    assert.deepEqual(types, [
+      { column: "A", header: "d", role: "time", type: "date" },
+      { column: "A", role: "label", type: "text" },
+      { column: "A", role: "label", type: "text" },
+      { column: "A", role: "label", type: "text" },
+      { column: "A", role: "label", type: "text" },
+    ]);
+  });
+
+  it("reads a long file without overflowing, and a ragged one in time with what it holds", () => {
+    assert.equal(tableOf(draftOf("1\n".repeat(LONG_RECORDS)))["range"], `A1:A${LONG_RECORDS}`);
+    const ragged = `${",".repeat(RAGGED_WIDTH)}\n${"1\n".repeat(RAGGED_WIDTH)}`;
+    const started = performance.now();
+    assert.equal(tableOf(draftOf(ragged))["range"], `A1:${columnName(RAGGED_WIDTH + 1)}${RAGGED_WIDTH + 1}`);
+    assert.ok(performance.now() - started < RAGGED_MS, "a pass per column over every record would take far longer");
   });
 
   it("gives null for a file with no record", () => {
