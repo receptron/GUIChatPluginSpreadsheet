@@ -66,6 +66,23 @@ async function loadDescription(observe: Observe, ref: DataRef): Promise<Loaded> 
   return classifyDescription(parseJson(observation.bytes), ref, observation.snapshot.sha256);
 }
 
+/** What is at `path`'s description file when its id is not known yet: nothing (or a user file that only shares the
+ *  suffix), a description that cannot be used, or a valid one. Reads the description only, never the data. */
+export async function findDescription(
+  files: FileOps,
+  path: string,
+): Promise<{ kind: "none" } | { kind: "unusable" } | { kind: "valid"; description: DataDescription }> {
+  const observation = await observer(files)(descriptionKey(path));
+  if (observation.kind === "absent") return { kind: "none" };
+  if (observation.kind !== "read") return { kind: "unusable" };
+  const parsed = parseJson(observation.bytes);
+  if (parsed === undefined) return { kind: "unusable" };
+  if (!isRecord(parsed) || typeof parsed["schema"] !== "string" || !parsed["schema"].startsWith(SCHEMA_FAMILY)) return { kind: "none" };
+  if (!isRandomUuid(parsed["id"])) return { kind: "unusable" };
+  const loaded = classifyDescription(parsed, { id: parsed["id"], path }, observation.snapshot.sha256);
+  return loaded.kind === "valid" ? { kind: "valid", description: loaded.description } : { kind: "unusable" };
+}
+
 /** The primary file first, then each member, with the key each is read from. */
 function datasetFiles(path: string, description: DataDescription): { key: string; expected: Snapshot }[] {
   const members = (description.members ?? []).map((member) => ({ key: memberKey(path, member.name), expected: member.describes }));
