@@ -13,7 +13,7 @@ import { AcceptRefusedError, WriteConflictError } from "../../src/core/dataDescr
 import { importData } from "../../src/core/dataDescription/importData.js";
 import { readFiles } from "../../src/core/dataDescription/readFiles.js";
 import { readVerified } from "../../src/core/dataDescription/readVerified.js";
-import { DESCRIPTION_SCHEMA, type DataDescription, type DataRef } from "../../src/core/dataDescription/types.js";
+import { DESCRIPTION_SCHEMA, type DataDescription, type DataRef, type Input } from "../../src/core/dataDescription/types.js";
 import type { DescriptionFiles, WriteIf } from "../../src/core/dataDescription/writeIf.js";
 import { checkTable1Cells } from "../../src/core/table1Cells.js";
 import { openedWorkbook } from "../../src/core/xlsxImport.js";
@@ -263,6 +263,18 @@ describe("checkTable1Cells", () => {
     );
   });
 
+  it("refuses CSV settings on a workbook, whatever its media type says, on a part or dataset-wide", async () => {
+    const withCsv = (onPart: boolean): Pick<DataDescription, "format" | "parts" | "extensions"> => {
+      const table1 = { ...table("Sales"), csv: { delimiter: "," } };
+      return onPart
+        ? { format: "application/octet-stream", parts: [{ id: PART_ID, kind: "table", extensions: { "table@1": table1 } }] }
+        : { format: "application/octet-stream", parts: [], extensions: { "table@1": table1 } };
+    };
+    const verdicts = await Promise.all([true, false].map((onPart) => checkTable1Cells(withCsv(onPart), BOOK)));
+    const refused = { kind: "absent", problem: "has CSV settings, and the file is a workbook" };
+    assert.deepEqual(verdicts, [refused, refused]);
+  });
+
   it("refuses a workbook reading naming no sheet, and a CSV reading naming one", async () => {
     assert.deepEqual(await checkTable1Cells(reading(XLSX_FORMAT, undefined), BOOK), {
       kind: "absent",
@@ -351,6 +363,38 @@ describe("readVerified with a cells check", () => {
     files.store.set(DESCRIPTION_KEY, new TextEncoder().encode(JSON.stringify(renamed)));
     const result = (await readVerified(files, reportRef, checkTable1Cells)).result;
     assert.deepEqual([result.changedInputs, result.unverifiedInputs], [[], [REF.path]]);
+  });
+
+  it("keeps each input's verdict when a check hands back one object it reuses", async () => {
+    const files = await bookFiles("Sales");
+    const missing: DataDescription = { ...(await bookDescription("Missing")), id: crypto.randomUUID() };
+    files.store.set("data/missing.xlsx", BOOK);
+    files.store.set("data/missing.xlsx.gcmeta.json", new TextEncoder().encode(JSON.stringify(missing)));
+    const present = await bookDescription("Sales");
+    files.store.set(DESCRIPTION_KEY, new TextEncoder().encode(JSON.stringify(present)));
+    const inputOf = (description: DataDescription, path: string): Input => ({
+      ref: { id: description.id, path },
+      describes: description.describes,
+      interpretation: description.interpretation,
+    });
+    const reportText = new TextEncoder().encode("month\nJan\n");
+    const report: DataDescription = {
+      schema: DESCRIPTION_SCHEMA,
+      id: crypto.randomUUID(),
+      format: "text/csv",
+      interpretation: crypto.randomUUID(),
+      describes: { sha256: await sha256Hex(reportText), bytes: reportText.length },
+      inputs: [inputOf(missing, "artifacts/data/missing.xlsx"), inputOf(present, REF.path)],
+    };
+    files.store.set("data/report.csv", reportText);
+    files.store.set("data/report.csv.gcmeta.json", new TextEncoder().encode(JSON.stringify(report)));
+    const scratch: Record<string, unknown> = {};
+    const reusing: CheckCells = async (checked, primary) => {
+      Object.keys(scratch).forEach((key) => delete scratch[key]);
+      return Object.assign(scratch, await checkTable1Cells(checked, primary));
+    };
+    const result = (await readVerified(files, { id: report.id, path: "artifacts/data/report.csv" }, reusing)).result;
+    assert.deepEqual([result.state, result.unverifiedInputs], ["unverified", ["artifacts/data/missing.xlsx"]]);
   });
 
   it("checks a workbook named by many inputs once, never two checks at a time", async () => {

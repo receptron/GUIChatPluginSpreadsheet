@@ -27,7 +27,9 @@ export async function cellsVerdict(check: CheckCells | undefined, reading: Check
   if (check === undefined) return UNKNOWN;
   try {
     const verdict: unknown = await check(structuredClone(reading), new Uint8Array(primary));
-    return isVerdict(verdict) ? verdict : UNKNOWN;
+    // Copied out: a check may hand back one object it changes on its next call.
+    if (!isVerdict(verdict)) return UNKNOWN;
+    return verdict.kind === "absent" ? { kind: "absent", problem: verdict.problem } : { kind: verdict.kind };
   } catch {
     return UNKNOWN;
   }

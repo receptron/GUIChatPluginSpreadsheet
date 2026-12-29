@@ -4,7 +4,7 @@
 // bytes the opener refuses are unknown, never present.
 
 import type { CellsVerdict, CheckCells } from "./dataDescription/cellsCheck.js";
-import { isCsvFormat, namedSheets } from "./dataDescription/table1.js";
+import { isCsvFormat, readingPlaces } from "./dataDescription/table1.js";
 import { cutText } from "./cutText";
 import { xlsContainerProblem } from "./xlsContainer";
 import { MAX_XLSX_MB, MAX_XLSX_UNPACKED_MB, openedSheetNames } from "./xlsxImport";
@@ -74,10 +74,12 @@ async function workbookSheetNames(bytes: Uint8Array): Promise<string[] | null> {
 }
 
 export const checkTable1Cells: CheckCells = async (reading, primary) => {
-  const sheets = namedSheets(reading);
+  const places = readingPlaces(reading);
+  const sheets = places.map((place) => place.sheet);
   if (isCsvFormat(reading.format)) return sheets.some((sheet) => sheet !== undefined) ? absent("names a sheet, and a CSV file has none") : PRESENT;
   const names = await workbookSheetNames(primary);
   if (names === null) return UNKNOWN;
+  if (places.some((place) => place.csv)) return absent("has CSV settings, and the file is a workbook");
   if (sheets.some((sheet) => sheet === undefined)) return absent("names no sheet, and a workbook has no default sheet");
   const missing = sheets.find((sheet) => sheet !== undefined && !names.includes(sheet));
   return missing === undefined ? PRESENT : absent(`names the sheet ${JSON.stringify(cutText(missing))}, which the workbook lacks`);

@@ -106,12 +106,13 @@ const tableOn = (extensions: unknown): Record<string, unknown> | null =>
 /** Whether `format` is CSV or TSV by its media type. */
 export const isCsvFormat = (format: string): boolean => CSV_FORMATS.has(mediaType(format));
 
-/** The `sheet` of every `table@1` reading, on a part or dataset-wide; undefined for a reading naming none. */
-export const namedSheets = (description: { parts?: { extensions: unknown }[]; extensions?: unknown }): (string | undefined)[] =>
+/** Where each `table@1` reading, on a part or dataset-wide, says its cells are: its `sheet` (undefined for none), and
+ *  whether it has CSV settings. */
+export const readingPlaces = (description: { parts?: { extensions: unknown }[]; extensions?: unknown }): { sheet: string | undefined; csv: boolean }[] =>
   [description.extensions, ...(description.parts ?? []).map((part) => part.extensions)]
     .map(tableOn)
     .filter((table) => table !== null)
-    .map((table) => (typeof table["sheet"] === "string" ? table["sheet"] : undefined));
+    .map((table) => ({ sheet: typeof table["sheet"] === "string" ? table["sheet"] : undefined, csv: table["csv"] !== undefined }));
 
 /** Whether a `table@1` reading, on any part or dataset-wide, names cells not yet checked against the bytes: any reading
  *  of a file that is not CSV or TSV, whatever the media type says, and any reading naming a sheet (a CSV has none). */
