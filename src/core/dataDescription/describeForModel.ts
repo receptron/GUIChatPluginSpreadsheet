@@ -38,7 +38,8 @@ const STRUCTURE_SETTINGS = ["range", "headerRows"] as const;
 /** Characters that end a line for some reader but that `JSON.stringify` leaves as they are. */
 const LINE_BREAKS = /[\u0085\u2028\u2029]/g;
 
-const cut = (text: string): string => (text.length > MAX_VALUE_CHARS ? `${text.slice(0, MAX_VALUE_CHARS)}…` : text);
+/** `text`, cut to the length a string from a description is shown at. */
+export const cut = (text: string): string => (text.length > MAX_VALUE_CHARS ? `${text.slice(0, MAX_VALUE_CHARS)}…` : text);
 
 /** A string from outside this module as shown: cut, quoted, and with every line break escaped, so it stays on its line. */
 const quoted = (text: string): string =>
