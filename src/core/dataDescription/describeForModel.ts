@@ -4,9 +4,10 @@
 
 import { isRecord } from "./checks.js";
 import { BudgetTooSmallError } from "./errors.js";
+import type { FreshnessState } from "./freshness.js";
 import { uuidKey } from "./guards.js";
 import type { VerifiedData } from "./readVerified.js";
-import { TABLE1_ID } from "./table1.js";
+import { TABLE1_ID, TABLE1_KEYS } from "./table1.js";
 import type { DataDescription, DataPart } from "./types.js";
 
 export interface DescribeOptions {
@@ -31,14 +32,26 @@ const MAX_VALUE_CHARS = 200;
 const MAX_LISTED = 3;
 const STOP_MARKER = "[stopped: more not shown; ask for a part or a later fieldOffset]";
 const SETTINGS = ["sheet", "range", "headerRows", "csv", "exclude", "missingValues"] as const;
-const FIELD_PROPERTIES = ["role", "type", "unit", "column"] as const;
+const FIELD_PROPERTIES = ["column", "role", "type", "unit", "header", "description"] as const;
 const FIELD_TEXTS = ["role", "type", "unit", "header", "description"] as const;
+const STRUCTURE_SETTINGS = ["range", "headerRows"] as const;
+/** Characters that end a line for some reader but that `JSON.stringify` leaves as they are. */
+const LINE_BREAKS = /[\u0085\u2028\u2029]/g;
 
 const cut = (text: string): string => (text.length > MAX_VALUE_CHARS ? `${text.slice(0, MAX_VALUE_CHARS)}…` : text);
 
-/** A value from the description as shown: a string cut and quoted, anything else as cut JSON. Either way line breaks and
- *  quotes inside strings are escaped, so it stays on its line. */
-const quoted = (value: unknown): string => (typeof value === "string" ? JSON.stringify(cut(value)) : cut(JSON.stringify(value) ?? "null"));
+/** A string from outside this module as shown: cut, quoted, and with every line break escaped, so it stays on its line. */
+const quoted = (text: string): string =>
+  JSON.stringify(cut(text)).replace(LINE_BREAKS, (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`);
+
+/** A setting's value: text quoted, numbers and booleans as they are, a list of texts item by item; nothing else is walked. */
+function shown(value: unknown): string {
+  if (typeof value === "string") return quoted(value);
+  if (typeof value === "number" || typeof value === "boolean" || value === null) return String(value);
+  if (Array.isArray(value) && value.every((item) => typeof item === "string"))
+    return `[${value.slice(0, MAX_LISTED).map(quoted).join(", ")}${value.length > MAX_LISTED ? `, +${value.length - MAX_LISTED} more` : ""}]`;
+  return "(not shown)";
+}
 
 const listed = (label: string, paths: string[]): string[] => {
   if (paths.length === 0) return [];
@@ -46,30 +59,50 @@ const listed = (label: string, paths: string[]): string[] => {
   return [`${label} (${paths.length}): ${paths.slice(0, MAX_LISTED).map(quoted).join(", ")}${more}`];
 };
 
-/** The status every view starts with: which dataset, its state, why, and whether questions may be asked. */
+/** What may be done now, in each state: only a fresh reading is asked about (§9 step 3). */
+const NEXT_STEP: Record<FreshnessState, string> = {
+  fresh: "questions may be asked",
+  stale: "no questions until it is recovered; confirmations shown were made before the change",
+  missing: "no questions until it is recovered; confirmations shown were made before the change",
+  unverified: "no questions until it is verified; confirmations shown could not be checked against the files",
+  invalid: "no questions: the description cannot be used",
+};
+
+/** The status every view starts with: which dataset, its state, why, and what may be done now. */
 function statusLines(verified: VerifiedData): string[] {
   const { result } = verified;
-  const lines = [
-    `dataset ${verified.ref.id} at ${quoted(verified.ref.path)}: ${result.state}`,
+  return [
+    `dataset ${quoted(verified.ref.id)} at ${quoted(verified.ref.path)}: ${result.state}`,
     ...(result.primaryMissing ? ["the primary file is missing"] : []),
     ...listed("own files changed", result.changedLocal),
     ...listed("own files not verified", result.unverifiedLocal),
     ...listed("inputs changed", result.changedInputs),
     ...listed("inputs not verified", result.unverifiedInputs),
+    verified.description === null ? "the description cannot be used" : NEXT_STEP[result.state],
   ];
-  if (verified.description === null) return [...lines, "the description cannot be used"];
-  const questions = result.state === "fresh" ? "questions may be asked" : "no questions until it is recovered; confirmations shown were made before the change";
-  return [...lines, questions];
 }
+
+const CONFIRMED_LABEL: Record<FreshnessState, string> = {
+  fresh: "confirmed",
+  stale: "confirmed before the change",
+  missing: "confirmed before the change",
+  unverified: "confirmed, not checked now",
+  invalid: "confirmed",
+};
 
 const stringList = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
 
-/** Which of `names` the holder has and confirmed, and which it has without confirmation. */
-function provenance(holder: Record<string, unknown>, names: readonly string[], fresh: boolean): string {
+/** Which of `names` the holder confirmed, and which it holds without confirmation. */
+function provenance(holder: Record<string, unknown>, names: readonly string[], state: FreshnessState): string {
   const confirmed = stringList(holder["confirmed"]).filter((name) => names.includes(name));
   const inferred = names.filter((name) => holder[name] !== undefined && !confirmed.includes(name));
-  const label = fresh ? "confirmed" : "confirmed before the change";
-  return `${label}: ${confirmed.join(", ") || "none"}; inferred: ${inferred.join(", ") || "none"}`;
+  return `${CONFIRMED_LABEL[state]}: ${confirmed.join(", ") || "none"}; inferred: ${inferred.join(", ") || "none"}`;
+}
+
+interface View {
+  restricted: boolean;
+  state: FreshnessState;
+  options: DescribeOptions;
 }
 
 /** The dataset-wide lines: what it is, its files and its notes; only counts and file names when restricted. */
@@ -86,63 +119,88 @@ function datasetLines(description: DataDescription, restricted: boolean): string
   return [...texts, ...counts, ...notes];
 }
 
-/** The settings of a `table@1` reading; when restricted, only its range and header rows. */
-function settingLines(table: Record<string, unknown>, restricted: boolean, fresh: boolean): string[] {
-  const shown = restricted ? (["range", "headerRows"] as const) : SETTINGS.filter((name) => name !== "exclude");
-  const values = shown
+/** The CSV dialect, one setting `table@1` defines at a time, so nothing else in it is walked. */
+function csvText(csv: unknown): string {
+  if (!isRecord(csv)) return "(not shown)";
+  return [...TABLE1_KEYS.csv]
+    .filter((key) => csv[key] !== undefined)
+    .map((key) => `${key} ${shown(csv[key])}`)
+    .join(" ");
+}
+
+function settingLines(table: Record<string, unknown>, view: View): string[] {
+  const names = view.restricted ? STRUCTURE_SETTINGS : SETTINGS.filter((name) => name !== "exclude");
+  const values = names
     .filter((name) => table[name] !== undefined)
-    .map((name) => `${name} ${name === "range" || name === "headerRows" ? String(table[name]) : quoted(table[name])}`);
+    .map((name) => `${name} ${name === "csv" ? `{ ${csvText(table[name])} }` : shown(table[name])}`);
   const exclusions = (Array.isArray(table["exclude"]) ? table["exclude"].filter(isRecord) : []).map((item) =>
-    restricted ? `exclude ${String(item["range"])}` : `exclude ${String(item["range"])} ${quoted(item["reason"])} (${String(item["source"])})`,
+    view.restricted ? `exclude ${shown(item["range"])}` : `exclude ${shown(item["range"])} ${shown(item["reason"])} (${shown(item["source"])})`,
   );
-  return [`reading: ${values.join(", ") || "none"}`, `settings ${provenance(table, SETTINGS, fresh)}`, ...exclusions];
+  return [`reading: ${values.join(", ") || "none"}`, `settings ${provenance(table, SETTINGS, view.state)}`, ...exclusions];
 }
 
-function fieldLine(field: Record<string, unknown>, restricted: boolean, fresh: boolean): string {
-  const texts = restricted ? [] : FIELD_TEXTS.filter((name) => field[name] !== undefined).map((name) => `${name} ${quoted(field[name])}`);
-  return `field ${String(field["column"])}: ${texts.join(", ") || "-"} | ${provenance(field, FIELD_PROPERTIES, fresh)}`;
+function fieldLine(field: Record<string, unknown>, view: View): string {
+  const texts = view.restricted ? [] : FIELD_TEXTS.filter((name) => field[name] !== undefined).map((name) => `${name} ${shown(field[name])}`);
+  return `field ${shown(field["column"])}: ${texts.join(", ") || "-"} | ${provenance(field, FIELD_PROPERTIES, view.state)}`;
 }
 
-function fieldLines(table: Record<string, unknown>, options: DescribeOptions, restricted: boolean, fresh: boolean): string[] {
+function fieldLines(table: Record<string, unknown>, view: View): string[] {
   const fields = Array.isArray(table["fields"]) ? table["fields"].filter(isRecord) : [];
-  const offset = options.fieldOffset ?? 0;
-  const window = fields.slice(offset, options.fieldLimit === undefined ? undefined : offset + options.fieldLimit);
+  const offset = view.options.fieldOffset ?? 0;
+  const limit = view.options.fieldLimit;
+  const window = fields.slice(offset, limit === undefined ? undefined : offset + limit);
   const head = `fields ${window.length === 0 ? "none" : `${offset + 1}-${offset + window.length}`} of ${fields.length}`;
-  return [head, ...window.map((field) => fieldLine(field, restricted, fresh))];
+  return [head, ...window.map((field) => fieldLine(field, view))];
 }
 
-function partLines(part: DataPart, options: DescribeOptions, restricted: boolean, fresh: boolean): string[] {
-  const others = Object.keys(part.extensions).filter((id) => id !== TABLE1_ID);
-  const head = restricted ? `part ${part.id}` : `part ${part.id} kind ${quoted(part.kind)}`;
-  const extensions = others.length === 0 ? [] : [restricted ? `other extensions: ${others.length}` : `other extensions: ${others.map(quoted).join(", ")}`];
-  const table = part.extensions[TABLE1_ID];
-  if (!isRecord(table)) return [head, "no table@1 reading", ...extensions];
-  return [head, ...settingLines(table, restricted, fresh), ...fieldLines(table, options, restricted, fresh), ...extensions];
+/** A `table@1` reading and the other extensions beside it. */
+function extensionLines(extensions: Record<string, unknown>, view: View): string[] {
+  const others = Object.keys(extensions).filter((id) => id !== TABLE1_ID);
+  const listedOthers =
+    others.length === 0 ? [] : [view.restricted ? `other extensions: ${others.length}` : `other extensions: ${others.map(quoted).join(", ")}`];
+  const table = extensions[TABLE1_ID];
+  if (!isRecord(table)) return [`no ${TABLE1_ID} reading`, ...listedOthers];
+  return [...settingLines(table, view), ...fieldLines(table, view), ...listedOthers];
 }
 
-function bodyLines(description: DataDescription, options: DescribeOptions, fresh: boolean): string[] {
-  const restricted = description.access?.modelMayReadValues === false;
-  const parts = (description.parts ?? []).filter((part) => options.part === undefined || uuidKey(part.id) === uuidKey(options.part));
-  const missing = options.part !== undefined && parts.length === 0 ? [`no part ${options.part}`] : [];
+const partLines = (part: DataPart, view: View): string[] => [
+  view.restricted ? `part ${part.id}` : `part ${part.id} kind ${quoted(part.kind)}`,
+  ...extensionLines(part.extensions, view),
+];
+
+/** The dataset-wide reading, when the description has one (§4: a table read across the whole dataset). */
+const datasetWideLines = (description: DataDescription, view: View): string[] =>
+  description.extensions === undefined || Object.keys(description.extensions).length === 0
+    ? []
+    : ["dataset-wide", ...extensionLines(description.extensions, view)];
+
+function bodyLines(description: DataDescription, view: View): string[] {
+  const selected = view.options.part;
+  const parts = (description.parts ?? []).filter((part) => selected === undefined || uuidKey(part.id) === uuidKey(selected));
+  const missing = selected !== undefined && parts.length === 0 ? [`no part ${quoted(selected)}`] : [];
+  const wide = selected === undefined ? datasetWideLines(description, view) : [];
   return [
-    ...datasetLines(description, restricted),
+    ...datasetLines(description, view.restricted),
+    ...wide,
     `parts: ${description.parts?.length ?? 0}`,
     ...missing,
-    ...parts.flatMap((part) => partLines(part, options, restricted, fresh)),
+    ...parts.flatMap((part) => partLines(part, view)),
   ];
 }
 
-/** `lines` after `head`, as many as fit in `maxChars`, then the stop marker if any were left out. */
+/** All of `lines` after `head` when they fit `maxChars`; otherwise as many as fit with room left for the stop marker. */
 function fitted(head: string, lines: string[], maxChars: number): string {
-  return lines.reduce(
-    (done, line, index) => {
-      if (done.stopped) return done;
+  const whole = [head, ...lines].join("\n");
+  if (whole.length <= maxChars) return whole;
+  const room = maxChars - STOP_MARKER.length - 1;
+  const kept = lines.reduce(
+    (done, line) => {
       const next = `${done.text}\n${line}`;
-      const room = index === lines.length - 1 ? maxChars : maxChars - STOP_MARKER.length - 1;
-      return next.length <= room ? { text: next, stopped: false } : { text: `${done.text}\n${STOP_MARKER}`, stopped: true };
+      return done.full || next.length > room ? { text: done.text, full: true } : { text: next, full: false };
     },
-    { text: head, stopped: false },
-  ).text;
+    { text: head, full: false },
+  );
+  return `${kept.text}\n${STOP_MARKER}`;
 }
 
 const isCount = (value: unknown): boolean => value === undefined || (Number.isSafeInteger(value) && Number(value) >= 0);
@@ -150,15 +208,18 @@ const isCount = (value: unknown): boolean => value === undefined || (Number.isSa
 function requireOptions(options: DescribeOptions): void {
   if (!Number.isSafeInteger(options.maxChars) || options.maxChars <= 0) throw new TypeError("maxChars must be a positive integer");
   if (!isCount(options.fieldOffset) || !isCount(options.fieldLimit)) throw new TypeError("fieldOffset and fieldLimit must be non-negative integers");
+  if (options.part !== undefined && typeof options.part !== "string") throw new TypeError("part must be a part id");
 }
 
-/** Bounded text about `verified` for the model, with the token beside it. Throws `BudgetTooSmallError` when the status,
- *  with room for the stop marker, does not fit. */
+/** Bounded text about `verified` for the model, with the token beside it. Throws `BudgetTooSmallError` when the status
+ *  does not fit, or the view is cut and the status with the stop marker does not fit. */
 export function describeForModel(verified: VerifiedData, options: DescribeOptions): ModelView {
   requireOptions(options);
   const head = statusLines(verified).join("\n");
-  const body = verified.description === null ? [] : bodyLines(verified.description, options, verified.result.state === "fresh");
-  const needed = body.length === 0 ? head.length : head.length + 1 + STOP_MARKER.length;
+  const view: View = { restricted: verified.description?.access?.modelMayReadValues === false, state: verified.result.state, options };
+  const body = verified.description === null ? [] : bodyLines(verified.description, view);
+  const whole = [head, ...body].join("\n").length;
+  const needed = whole <= options.maxChars ? whole : head.length + 1 + STOP_MARKER.length;
   if (needed > options.maxChars) throw new BudgetTooSmallError(options.maxChars, needed);
   return { text: fitted(head, body, options.maxChars), token: verified.token };
 }
