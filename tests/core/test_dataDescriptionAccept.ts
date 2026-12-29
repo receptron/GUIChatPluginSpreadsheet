@@ -1325,3 +1325,101 @@ describeCases("accept: round 6 — sparse arrays, answers written, and more than
     },
   ],
 ]);
+
+describeCases("accept: round 7 — arrays with other keys, late answers, members by name", [
+  [
+    "refuses an array with a hole made up for by a named property",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const part = firstPart(description);
+      const token = await storeDescription(files, ref, { ...description, parts: [{ ...part, extensions: { ...part.extensions, "@a/x:k@1": [42] } }] });
+      const holes: unknown[] = Object.assign([], { label: "x" });
+      holes.length = 1;
+      const rebuilt = rebuiltOf({ ...description, parts: [{ ...part, extensions: { ...part.extensions, "@a/x:k@1": holes } }] });
+      await refusesUnchanged(files, async () => accept(files, ref, token, rebuilt, await derivedOf(files, ref)), /plain JSON/);
+    },
+  ],
+  [
+    "refuses a structural answer given with the token it was asked under after a confirm moved on",
+    async () => {
+      const { files, token, ref } = await imported();
+      const description = await stored(files, ref);
+      const derivedFrom = await derivedOf(files, ref);
+      await confirm(files, ref, token, { parts: [{ part: PART_ID, fields: [{ column: "B", set: { unit: "USD" } }] }] });
+      await refusesUnchanged(files, () => accept(files, ref, token, correctedHeader(description), derivedFrom, HEADER_ANSWER), DescriptionConflictError);
+      assert.match(JSON.stringify(tableOf(firstPart(await stored(files, ref)))["fields"]), /"unit":"USD"/);
+    },
+  ],
+  [
+    "gives each member its own snapshot when the rebuilt reading lists them in another order",
+    async () => {
+      const { files, token, ref, description } = await changedSales();
+      files.store.set(RATES, "rate\n1\n");
+      files.store.set("data/notes.csv", "n\n22\n");
+      const rebuilt = {
+        ...rebuiltOf(description),
+        members: [
+          { name: "notes.csv", role: "r" },
+          { name: "rates.csv", role: "r" },
+        ],
+      };
+      await accept(files, ref, token, rebuilt, await derivedOf(files, ref, ["rates.csv", "notes.csv"]));
+      assert.equal((await readVerified(files, ref)).result.state, "fresh");
+    },
+  ],
+  [
+    "clears the confirmations a structural answer does not name",
+    async () => {
+      const { files, token, ref } = await imported();
+      const confirmed = await confirm(files, ref, token, { parts: [{ part: PART_ID, settings: ["range"], fields: [{ column: "B", confirm: ["unit"] }] }] });
+      const description = await stored(files, ref);
+      await accept(files, ref, confirmed.token, correctedHeader(description), await derivedOf(files, ref), HEADER_ANSWER);
+      const table = tableOf(firstPart(await stored(files, ref)));
+      assert.deepEqual([table["confirmed"], Array.isArray(table["fields"]) && table["fields"].some((item) => "confirmed" in item)], [["headerRows"], false]);
+    },
+  ],
+  [
+    "refuses an answer that keeps one member and swaps the other for a same-bytes file",
+    async () => {
+      const { files, ref } = await imported();
+      files.store.set(RATES, "rate\n1\n");
+      files.store.set("data/notes.csv", "n\n1\n");
+      const read = await derivedOf(files, ref, ["rates.csv", "notes.csv"]);
+      const description = { ...(await stored(files, ref)), members: read.members.map(({ name, describes }) => ({ name, role: "r", describes })) };
+      const token = await storeDescription(files, ref, description);
+      files.store.set("data/copy.csv", "n\n1\n");
+      const rebuilt = {
+        ...correctedHeader(description),
+        members: [
+          { name: "rates.csv", role: "r" },
+          { name: "copy.csv", role: "r" },
+        ],
+      };
+      const derivedFrom = await derivedOf(
+        files,
+        ref,
+        ["rates.csv", "copy.csv"],
+        read.members.filter((member) => member.name === "notes.csv"),
+      );
+      await refusesUnchanged(files, () => accept(files, ref, token, rebuilt, derivedFrom, HEADER_ANSWER), /already lists/);
+    },
+  ],
+  [
+    "keeps the stored access restrictions",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const token = await storeDescription(files, ref, { ...description, access: { modelMayReadValues: false } });
+      await accept(files, ref, token, rebuiltOf(description), await derivedOf(files, ref));
+      assert.deepEqual((await stored(files, ref)).access, { modelMayReadValues: false });
+    },
+  ],
+  [
+    "refuses an answer naming no part",
+    async () => {
+      const { files, token, ref } = await imported();
+      const run = async (): Promise<unknown> =>
+        accept(files, ref, token, correctedHeader(await stored(files, ref)), await derivedOf(files, ref), { answer: { parts: [] } });
+      await refusesUnchanged(files, run, TypeError);
+    },
+  ],
+]);
