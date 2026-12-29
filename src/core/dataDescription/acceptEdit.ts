@@ -180,6 +180,7 @@ function indexedBy<T>(cache: WeakMap<readonly T[], Map<string, T>>, items: reado
 
 const PARTS_BY_ID = new WeakMap<readonly DataPart[], Map<string, DataPart>>();
 const MEMBERS_BY_NAME = new WeakMap<readonly Member[], Map<string, Member>>();
+const DISCARDED_BY_NAME = new WeakMap<readonly DerivedFrom["discarded"][number][], Map<string, DerivedFrom["discarded"][number]>>();
 const SNAPSHOTS_BY_NAME = new WeakMap<readonly DerivedFrom["members"][number][], Map<string, DerivedFrom["members"][number]>>();
 
 const partById = (parts: readonly DataPart[] | undefined, id: string): DataPart | undefined =>
@@ -273,7 +274,8 @@ export function derivedProblem(rebuilt: Rebuilt, derivedFrom: DerivedFrom): stri
 
 /** Why `derivedFrom.discarded` is not exactly the stored members the rebuilt reading drops, or null. */
 export function discardedProblem(stored: DataDescription, rebuilt: Rebuilt, derivedFrom: DerivedFrom): string | null {
-  const dropped = (stored.members ?? []).filter((member) => !(rebuilt.members ?? []).some((item) => item.name === member.name));
+  const kept = new Set((rebuilt.members ?? []).map((item) => item.name));
+  const dropped = (stored.members ?? []).filter((member) => !kept.has(member.name));
   return sameValue(sortedNames(dropped), sortedNames(derivedFrom.discarded))
     ? null
     : "derivedFrom.discarded must name exactly the stored members the rebuilt reading drops";
@@ -300,8 +302,10 @@ function requiresRefusal(stored: DataDescription, rebuilt: Rebuilt): string | nu
 /** Whether `derivedFrom` names the stored files, with the stored snapshots, and drops none. */
 export function sameFiles(stored: DataDescription, derivedFrom: DerivedFrom): boolean {
   const members = stored.members ?? [];
-  const matches = (item: { name: string; describes: Snapshot }): boolean =>
-    members.some((member) => member.name === item.name && sameSnapshot(member.describes, item.describes));
+  const matches = (item: { name: string; describes: Snapshot }): boolean => {
+    const member = storedMember(stored, item.name);
+    return member !== undefined && sameSnapshot(member.describes, item.describes);
+  };
   return sameSnapshot(stored.describes, derivedFrom.describes) && members.length === derivedFrom.members.length && derivedFrom.members.every(matches);
 }
 
@@ -309,7 +313,8 @@ export function sameFiles(stored: DataDescription, derivedFrom: DerivedFrom): bo
  *  Decided on `derivedFrom`, which the final check holds the files to, so it agrees with what is written. */
 function ownFilesChanged(stored: DataDescription, derivedFrom: DerivedFrom): boolean {
   const observed = (name: string): Snapshot | null | undefined =>
-    derivedFrom.members.find((item) => item.name === name)?.describes ?? derivedFrom.discarded.find((item) => item.name === name)?.describes;
+    indexedBy(SNAPSHOTS_BY_NAME, derivedFrom.members, (item) => item.name).get(name)?.describes ??
+    indexedBy(DISCARDED_BY_NAME, derivedFrom.discarded, (item) => item.name).get(name)?.describes;
   return (
     !sameSnapshot(stored.describes, derivedFrom.describes) ||
     (stored.members ?? []).some((member) => {

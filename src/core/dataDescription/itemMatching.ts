@@ -9,6 +9,10 @@ export const MAX_MATCH_STEPS = 4_000_000;
 /** Characters one step pays for when two strings are compared: equal strings are compared character by character. */
 export const STRING_CHARS_PER_STEP = 64;
 
+/** Longest text a value is indexed by. Kept short because V8 hashes a long string by its length alone, so long keys of one
+ *  length all collide in a `Map` and indexing them turns quadratic. */
+const MAX_INDEX_TEXT = 1024;
+
 /** Thrown when a matching would take more than `MAX_MATCH_STEPS`. */
 export class TooManyToMatchError extends Error {
   constructor() {
@@ -36,29 +40,50 @@ function primitiveText(value: unknown): string | undefined {
   return undefined;
 }
 
-/** A value's text with object keys sorted, equal for values equal under structural comparison; `undefined` past
- *  `MAX_JSON_DEPTH`, which is not read into, so a stored value of any depth cannot exhaust the stack. */
-function canonicalText(value: unknown, depth = 0): string | undefined {
-  if (!Array.isArray(value) && !isRecord(value)) return primitiveText(value);
-  if (depth >= MAX_JSON_DEPTH) return undefined;
+interface TextBudget {
+  left: number;
+}
+
+/** Takes `text` from `budget`, or undefined when it does not fit. */
+function charged(text: string | undefined, budget: TextBudget): string | undefined {
+  if (text === undefined || text.length > budget.left) return undefined;
+  budget.left -= text.length;
+  return text;
+}
+
+/** The text of an array or object, keys sorted, or undefined once `budget` runs out. Each key counts at least one
+ *  character, so the sort is over at most `MAX_INDEX_TEXT` keys. */
+function compoundText(value: unknown[] | Record<string, unknown>, budget: TextBudget, depth: number): string | undefined {
+  if (depth >= MAX_JSON_DEPTH || Object.keys(value).length > budget.left) return undefined;
   const entries = Array.isArray(value)
     ? value.map((item, at): [string, unknown] => [String(at), item])
     : Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1));
-  const texts = entries.map(([key, item]) => {
-    const text = canonicalText(item, depth + 1);
-    return text === undefined ? undefined : `${JSON.stringify(key)}:${text}`;
+  const texts: string[] = [];
+  const complete = entries.every(([key, item]) => {
+    const keyText = charged(`${JSON.stringify(key)}:`, budget);
+    const text = keyText === undefined ? undefined : canonicalText(item, budget, depth + 1);
+    if (text !== undefined) texts.push(`${keyText ?? ""}${text}`);
+    return text !== undefined;
   });
-  if (!texts.every((text) => text !== undefined)) return undefined;
-  return Array.isArray(value) ? `[${texts.join(",")}]` : `{${texts.join(",")}}`;
+  return complete ? (Array.isArray(value) ? `[${texts.join(",")}]` : `{${texts.join(",")}}`) : undefined;
 }
 
-/** Index text for an entry: the key with its value's text, or with only whether it is an array or object when too deep. */
-const entryKey = (key: string, value: unknown): string => `${JSON.stringify(key)}=${canonicalText(value) ?? (Array.isArray(value) ? "array" : "object")}`;
+/** A value's text, equal for values equal under structural comparison, or undefined past `MAX_INDEX_TEXT` characters or
+ *  `MAX_JSON_DEPTH` levels: such a value is not indexed, and is compared directly, charged by its size. */
+function canonicalText(value: unknown, budget: TextBudget = { left: MAX_INDEX_TEXT }, depth = 0): string | undefined {
+  return Array.isArray(value) || isRecord(value) ? compoundText(value, budget, depth) : charged(primitiveText(value), budget);
+}
 
-/** Text equal only for needs with the same keys and equal values; a need holding a value too deep to read has none, so it
+/** Index text for an entry, or undefined when its key or value is too long to index. */
+function entryKey(key: string, value: unknown): string | undefined {
+  const text = key.length > MAX_INDEX_TEXT ? undefined : canonicalText(value);
+  return text === undefined ? undefined : `${JSON.stringify(key)}=${text}`;
+}
+
+/** Text equal only for needs with the same keys and equal values; a need holding an entry too long to index has none, so it
  *  never shares a list with another. */
 function signatureOf(entries: Entries): string | undefined {
-  const texts = entries.map(([key, value]) => (canonicalText(value) === undefined ? undefined : entryKey(key, value)));
+  const texts = entries.map(([key, value]) => entryKey(key, value));
   return texts.every((text) => text !== undefined) ? texts.sort().join("&") : undefined;
 }
 
@@ -70,6 +95,7 @@ function indexByEntry(candidates: unknown[], budget: Budget): Map<string, number
     Object.entries(candidate).forEach(([key, value]) => {
       spend(budget, 1);
       const text = entryKey(key, value);
+      if (text === undefined) return;
       const list = index.get(text);
       if (list === undefined) index.set(text, [at]);
       else list.push(at);
@@ -80,7 +106,10 @@ function indexByEntry(candidates: unknown[], budget: Budget): Map<string, number
 
 /** The fewest candidates holding one of `entries` as indexed: any candidate holding them all is among them. */
 function poolOf(entries: Entries, index: Map<string, number[]>, candidates: unknown[]): number[] {
-  const lists = entries.map(([key, value]) => index.get(entryKey(key, value)) ?? []);
+  const lists = entries.flatMap(([key, value]) => {
+    const text = entryKey(key, value);
+    return text === undefined ? [] : [index.get(text) ?? []];
+  });
   return (
     lists.reduce<number[] | undefined>((fewest, list) => (fewest === undefined || list.length < fewest.length ? list : fewest), undefined) ??
     candidates.map((_, at) => at)

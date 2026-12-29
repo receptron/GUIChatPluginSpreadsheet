@@ -11,7 +11,14 @@ const SEEDS = [1, 2, 3];
 const TRIALS_PER_SEED = 3000;
 const MAX_ITEMS = 5;
 const KEYS = ["a", "b", "c"];
-const VALUES: unknown[] = [1, 2, -0, 0, { n: 1, m: 2 }, { m: 2, n: 1 }, [1], { "0": 1 }, "1"];
+const TOO_LONG_TO_INDEX = 1100;
+// Each key of a wide object takes several characters of index text, so a fraction of the limit in keys is past it.
+const WIDE_DIVISOR = 4;
+const longText = (tail: string): string => `${"y".repeat(TOO_LONG_TO_INDEX)}${tail}`;
+const wideObject = (tail: number): Record<string, number> =>
+  Object.fromEntries(Array.from({ length: TOO_LONG_TO_INDEX / WIDE_DIVISOR }, (_, at) => [`w${at}`, at === 0 ? tail : 0]));
+// Long texts and wide objects are too large to index, so they take the path that compares values directly.
+const VALUES: unknown[] = [1, 2, -0, 0, { n: 1, m: 2 }, { m: 2, n: 1 }, [1], { "0": 1 }, "1", longText("a"), longText("b"), wideObject(1), wideObject(2)];
 const LONG_LIST = 5000;
 const DEEP_NESTING = 20000;
 const CRAFTED = 2000;
