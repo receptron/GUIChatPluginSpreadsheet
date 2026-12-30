@@ -6,6 +6,7 @@
 import type { DataRef } from "gui-chat-protocol";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { isDeepStrictEqual } from "node:util";
 import { accept, type AcceptOptions } from "../../src/core/dataDescription/accept.js";
 import { keepsUnknownTable, type DerivedFrom, type Rebuilt } from "../../src/core/dataDescription/acceptEdit.js";
 import { isRecord, MAX_JSON_DEPTH, sameValue } from "../../src/core/dataDescription/checks.js";
@@ -2472,6 +2473,18 @@ describeCases("accept: what dropUnknown does not drop", [
 
 const NOTES_CSV = "data/notes.csv";
 const UNKNOWN_KEYS_JSON = '{"__proto__":{"a":1},"constructor":2,"hasOwnProperty":3}';
+/** Refuses, writing nothing, a rebuilt reading giving the unknown keys the `replaced` values. */
+async function refusesReplacingUnknownKeys(replaced: string): Promise<void> {
+  const { files, ref, description } = await changedSales();
+  const token = await storeDescription(files, ref, withUnknownKeys(description, UNKNOWN_KEYS_JSON));
+  const rebuilt = rebuiltOf(withUnknownKeys(description, replaced));
+  await refusesUnchanged(
+    files,
+    async () => accept(files, ref, token, rebuilt, await derivedOf(files, ref)),
+    refusedFor(/would have content this writer does not know replaced/),
+  );
+}
+
 /** The same keys with one value replaced at a time. */
 const REPLACED_KEYS_JSON = [
   '{"__proto__":{"a":2},"constructor":2,"hasOwnProperty":3}',
@@ -2512,7 +2525,8 @@ describeCases("accept: cases left from the reviews of its options", [
       await refusesUnchanged(
         files,
         () => accept(files, ref, token, rebuiltOf(description), shown),
-        (error: unknown) => error instanceof FilesChangedError && error.paths.join() === "artifacts/data/rates.csv,artifacts/data/notes.csv",
+        (error: unknown) =>
+          error instanceof FilesChangedError && isDeepStrictEqual([...error.paths].sort(), ["artifacts/data/notes.csv", "artifacts/data/rates.csv"]),
       );
     },
   ],
@@ -2605,21 +2619,14 @@ describeCases("accept: cases left from the reviews of its options", [
       const { files, ref, description } = await changedSales();
       const token = await storeDescription(files, ref, withUnknownKeys(description, UNKNOWN_KEYS_JSON));
       await accept(files, ref, token, rebuiltOf(withUnknownKeys(description, UNKNOWN_KEYS_JSON)), await derivedOf(files, ref));
-      const written = JSON.parse(files.store.get(KEY) ?? "").parts[0].extensions["table@1"];
+      const written = await storedTableOf(files, ref);
       assert.deepEqual(
         ["__proto__", "constructor", "hasOwnProperty"].map((key) => Object.hasOwn(written, key) && JSON.stringify(written[key])),
         ['{"a":1}', "2", "3"],
       );
       await REPLACED_KEYS_JSON.reduce(async (done, replaced) => {
         await done;
-        const changed = await changedSales();
-        const stored = await storeDescription(changed.files, changed.ref, withUnknownKeys(changed.description, UNKNOWN_KEYS_JSON));
-        const rebuilt = rebuiltOf(withUnknownKeys(changed.description, replaced));
-        await refusesUnchanged(
-          changed.files,
-          async () => accept(changed.files, changed.ref, stored, rebuilt, await derivedOf(changed.files, changed.ref)),
-          refusedFor(/would have content this writer does not know replaced/),
-        );
+        await refusesReplacingUnknownKeys(replaced);
       }, Promise.resolve());
     },
   ],
