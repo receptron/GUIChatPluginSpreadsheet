@@ -851,6 +851,7 @@ describe("confirm: what an answer keeps and how it compares", () => {
     await confirm(files, ref, token, correctUnit);
     const after = await stored(files, ref);
     assert.deepEqual([after.parts?.[0]?.annotations, after.members, after.extensions], [annotations, members, { "@a/x:scale@1": { factor: 1000 } }]);
+    assert.equal(tableOf(after).fields[1]?.["unit"], "USD");
     files.store.set(NOTES_KEY, "changed");
     assert.equal((await readVerified(files, ref)).result.state, "stale");
   });
@@ -935,15 +936,18 @@ describe("confirm: refusals of answers that change nothing, and unchecked readin
   it("a repeated confirmation still writes conditionally, so another writer's change is a conflict", async () => {
     const { files, token, ref } = await imported();
     const first = await confirm(files, ref, token, confirmUnit);
+    const expected: unknown[] = [];
     const racing: FileOps = {
       ...files,
       writeIf: async (rel, content, expect) => {
+        expected.push(expect);
         files.store.set(KEY, `${files.store.get(KEY) ?? ""} `);
         return files.writeIf(rel, content, expect);
       },
     };
     const before = files.store.get(KEY);
     await assert.rejects(confirm(racing, ref, first.token, confirmUnit), DescriptionConflictError);
+    assert.deepEqual(expected, [{ sha256: first.token }], "the race, not a wrong token, makes the conflict");
     assert.equal(files.store.get(KEY), `${before ?? ""} `);
   });
 

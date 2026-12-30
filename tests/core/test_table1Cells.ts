@@ -670,14 +670,20 @@ describe("cells check: cases left from its review", () => {
     const files = writableBytes({});
     const { schema, id, describes, interpretation, ...draft } = await bookDescription("Sales");
     assert.ok(schema && id && describes && interpretation);
-    const { ref } = await importData(files, "artifacts/data", "book.xlsx", BOOK, draft, cannotTell);
-    assert.equal((await readVerified(files, ref, cannotTell)).result.state, "unverified");
+    const asked = mock.fn(cannotTell);
+    const { ref } = await importData(files, "artifacts/data", "book.xlsx", BOOK, draft, asked);
+    assert.equal(asked.mock.callCount(), 1, "importData asked the check");
+    assert.equal((await readVerified(files, ref, asked)).result.state, "unverified");
+    assert.equal(asked.mock.callCount(), 2, "readVerified asked the check");
     assert.equal((await readVerified(files, ref, checkTable1Cells)).result.state, "fresh");
   });
 
   it("finds a dataset-wide reading's sheet absent beside a part reading whose sheet is present", async () => {
+    const absent = { kind: "absent", problem: 'names the sheet "Missing", which the workbook lacks' };
     const description = { ...reading(XLSX_FORMAT, "Sales"), extensions: { "table@1": table("Missing") } };
-    assert.deepEqual(await checkReading(description, BOOK), { kind: "absent", problem: 'names the sheet "Missing", which the workbook lacks' });
+    assert.deepEqual(await checkReading(description, BOOK), absent);
+    const reversed = { ...reading(XLSX_FORMAT, "Missing"), extensions: { "table@1": table("Sales") } };
+    assert.deepEqual(await checkReading(reversed, BOOK), absent, "a part's sheet absent beside a dataset-wide one present");
     const files = await bookFiles("Sales");
     const stored = { ...(await bookDescription("Sales")), extensions: { "table@1": table("Missing") } };
     files.store.set(DESCRIPTION_KEY, new TextEncoder().encode(JSON.stringify(stored)));
