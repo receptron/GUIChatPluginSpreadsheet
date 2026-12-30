@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { FileOps } from "gui-chat-protocol";
 import { listDescriptions, type DescriptionPage, type ListedDescription, type ListOptions } from "../../src/core/dataDescription/listDescriptions.js";
+import { VERIFY_MAX_BYTES } from "../../src/core/dataDescription/types.js";
 import { csvDescription, SALES_CSV } from "./dataDescriptions.js";
 import { listingFolders, memoryFiles } from "./memoryFiles.js";
 import { pick, seededRandom, type Random } from "./seededRandom.js";
@@ -256,5 +257,24 @@ describe("listDescriptions: arguments", () => {
   it("lists the artifacts root itself", async () => {
     const files = folderFiles({ "top.csv.gcmeta.json": "{" });
     assert.deepEqual((await listDescriptions(files, "artifacts")).entries, [{ path: "artifacts/top.csv", state: "unusable" }]);
+  });
+});
+
+describe("listDescriptions: descriptions it cannot read", () => {
+  it("lists one it cannot read, or one too large to verify, as unusable", async () => {
+    const files = folderFiles({
+      "data/a.csv.gcmeta.json": await describe1(uuidFrom(seededRandom(SEED))),
+      "data/b.csv.gcmeta.json": await describe1(uuidFrom(seededRandom(SEED + 1))),
+    });
+    const host: FileOps = {
+      ...files,
+      read: async (rel) => (rel === "data/a.csv.gcmeta.json" ? Promise.reject(new Error("EIO")) : files.read(rel)),
+      readBytes: async (rel) => (rel === "data/a.csv.gcmeta.json" ? Promise.reject(new Error("EIO")) : files.readBytes(rel)),
+      stat: async (rel) => (rel === "data/b.csv.gcmeta.json" ? { mtimeMs: 0, size: VERIFY_MAX_BYTES + 1 } : files.stat(rel)),
+    };
+    assert.deepEqual((await listDescriptions(host, DIR)).entries, [
+      { path: "artifacts/data/a.csv", state: "unusable" },
+      { path: "artifacts/data/b.csv", state: "unusable" },
+    ]);
   });
 });

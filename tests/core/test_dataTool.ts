@@ -118,6 +118,15 @@ describe("the data argument", () => {
     assert.equal((await call(files, { list: "artifacts/data" })).dataRefs, undefined);
   });
 
+  it("reports only the id and path of a shown dataset, whatever window was asked for", async () => {
+    const files = writableFiles({ [UPLOAD]: SALES });
+    const ref = refIn((await call(files, { import: `artifacts/${UPLOAD}` })).message);
+    const part: unknown = JSON.parse(files.store.get("data/sales.csv.gcmeta.json") ?? "{}").parts?.[0]?.id;
+    assert.ok(typeof part === "string");
+    const shown = await call(files, { show: { ...ref, fieldOffset: 0, part } });
+    assert.deepEqual(shown.dataRefs, [{ ref: { id: ref.id, path: ref.path }, use: "input" }]);
+  });
+
   it("asks for confirmation only while the data matches its description", async () => {
     const files = writableFiles({ [UPLOAD]: SALES });
     const imported = await call(files, { import: `artifacts/${UPLOAD}` });

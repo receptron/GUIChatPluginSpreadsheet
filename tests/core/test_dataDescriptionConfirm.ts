@@ -748,6 +748,7 @@ describe("applyConfirm and changeProblem (pure)", () => {
     const template = "application/vnd.openxmlformats-officedocument.spreadsheetml.template";
     assert.equal(readsUncheckedCells({ format: template, parts: [{ extensions: {} }, { extensions: table }] }), true);
     assert.equal(readsUncheckedCells({ format: "chemical/x-pdb", extensions: table, parts: [] }), true);
+    assert.equal(readsUncheckedCells({ format: "application/octet-stream", parts: [{ extensions: table }] }), true);
     assert.equal(readsUncheckedCells({ format: XLSX, parts: [{ extensions: { "@a/x:k@1": {} } }] }), false);
     assert.equal(readsUncheckedCells({ format: "Text/CSV; charset=utf-8", parts: [{ extensions: table }] }), false);
     assert.equal(readsUncheckedCells({ format: XLSX }), false);
