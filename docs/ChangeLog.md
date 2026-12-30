@@ -1,5 +1,21 @@
 # ChangeLog
 
+## @gui-chat-plugin/spreadsheet@6.3.0
+
+### Added
+
+- **Datasets with a description** (receptron/gui-chat-protocol#57): the tool takes an optional `data` argument, answered alone like `help`. `{"import": "artifacts/uploads/sales.csv"}` copies a CSV or TSV file into `artifacts/data` beside a description of how it reads (`sales.csv.gcmeta.json`), inferred and not yet confirmed; `{"show": {"id", "path"}}` gives a dataset's description and whether its files still match it; `{"list": "artifacts/data"}` lists one folder's descriptions by page. The reply's text for the model is bounded. `SYSTEM_PROMPT` gains one sentence, and the help topic `data` has the rest (#1851). See the README's [Datasets with a description](https://github.com/receptron/GUIChatPluginSpreadsheet#datasets-with-a-description).
+- **`ToolResult.dataRefs`** names the dataset a `data` call read (`"input"`, for a show) or produced (`"output"`, for an import), as gui-chat-protocol 2.4.0 defines it (#1856).
+
+### Changed
+
+- **`gui-chat-protocol` `^2.4.0`** as a peer dependency (was `^2.3.0`). Writing a description needs the host's `files.artifacts` to have the protocol's `FileOps.writeIf`, a conditional write the host makes atomic; without it `import` fails and `show` and `list` still work (#1854).
+- **agentcalc 1.5.0** (pinned exactly, as before). Among others, `INTEG.TEXT` integrates more forms and `MCD` gives a robust covariance; chains of cells each reading the next reach at least as far as in 1.4.1 again. See agentcalc's [ChangeLog](https://github.com/receptron/agentcalc/blob/main/docs/ChangeLog.md) (#1852).
+
+### Fixed
+
+- **Opening a workbook could unpack far past the unpacked limit.** A small .xlsx or .ods whose zip parts' local headers give no size took memory to gigabytes. Each deflated part is now unpacked up to the size the zip's directory declares before the workbook is read, and a package whose parts do not unpack to exactly that size, or whose headers disagree, is refused (#1858). Where `DecompressionStream` with `deflate-raw` is missing, a workbook with a deflated part is refused.
+
 ## @gui-chat-plugin/spreadsheet@6.2.1
 
 ### Changed
