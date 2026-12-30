@@ -148,14 +148,16 @@ async function withDecompressor<T>(replacement: unknown, run: () => Promise<T>):
   }
 }
 
-/** A decompressor whose output never ends, counting the reads asked of it and whether it was cancelled. */
-function endlessDecompressor(): { stand: unknown; reads: () => number; cancelled: () => boolean } {
+/** A decompressor whose output runs on until `maxReads` reads, then fails, so code reading to the end fails rather than
+ *  hangs; it counts the reads asked of it and whether it was cancelled. */
+function endlessDecompressor(maxReads: number): { stand: unknown; reads: () => number; cancelled: () => boolean } {
   const seen = { reads: 0, cancelled: false };
   class Endless {
     readonly writable = new WritableStream<Uint8Array>();
     readonly readable = new ReadableStream<Uint8Array>({
       pull: (controller) => {
         seen.reads += 1;
+        if (seen.reads > maxReads) return controller.error(new Error("read past the reads allowed"));
         controller.enqueue(new Uint8Array(STAND_IN_CHUNK));
       },
       cancel: () => {
@@ -189,11 +191,12 @@ const PARTS = 3;
 
 describe("zipInflateProblem: cases left from its review", () => {
   it("cancels a part's stream once it passes the declared size, reading at most a chunk or two more", async () => {
-    const endless = endlessDecompressor();
+    const allowedReads = Math.ceil(TEXT.length / STAND_IN_CHUNK) + READ_AHEAD;
+    const endless = endlessDecompressor(allowedReads);
     const problem = await withDecompressor(endless.stand, () => zipInflateProblem(onePart({})));
     assert.match(problem ?? "", new RegExp(`unpacks past the ${TEXT.length} bytes its directory declares`));
     assert.ok(endless.cancelled());
-    assert.ok(endless.reads() <= Math.ceil(TEXT.length / STAND_IN_CHUNK) + READ_AHEAD, String(endless.reads()));
+    assert.ok(endless.reads() <= allowedReads, String(endless.reads()));
   });
 
   it("unpacks the parts one at a time", async () => {

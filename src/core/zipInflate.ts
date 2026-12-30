@@ -1,5 +1,5 @@
-// Each deflated part of a zip package unpacked before SheetJS reads it, stopping once past the size the package's
-// directory declares (by at most one chunk); stored parts are not unpacked. SheetJS sizes what it unpacks from the part's local header, where LibreOffice and Google Sheets write 0
+// Each deflated part of a zip package unpacked before SheetJS reads it, its output read until it passes the size the
+// package's directory declares (by at most one chunk); stored parts are not unpacked. SheetJS sizes what it unpacks from the part's local header, where LibreOffice and Google Sheets write 0
 // (the size follows the data), and then grows its buffer for as long as the stream runs; only unpacking the stream
 // shows how far that is.
 
