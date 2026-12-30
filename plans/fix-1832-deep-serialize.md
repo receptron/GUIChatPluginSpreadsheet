@@ -6,7 +6,7 @@
 
 ## Change
 
-- `holdsNegativeZero` (`src/core/dataDescription/negativeZero.ts`, pure): whether a value holds -0 anywhere, found with an explicit stack, not recursion.
+- `holdsNegativeZero` (`src/core/dataDescription/negativeZero.ts`, pure): whether a value holds -0 where `JSON.stringify` writes it, found with an explicit stack, not recursion. Arrays are walked by index only, as `JSON.stringify` writes them, and each object once: a description is a `structuredClone`, which keeps an array's other properties and shared or cyclic references, and following those could repeat or never end.
 - The serialiser returns the plain `JSON.stringify` output when the value holds no -0, and runs the replacer only when it does.
 
 A value both deeper than the replacer can go and holding -0 still throws `RangeError`, as before; nothing is written.
@@ -14,6 +14,6 @@ A value both deeper than the replacer can go and holding -0 still throws `RangeE
 ## Verification
 
 - The old and new serialiser were run side by side on generated JSON values, many holding -0: the output was identical for every one.
-- Kept from that run: the generator, and the property that `holdsNegativeZero` agrees with the rule written recursively (`tests/core/test_negativeZero.ts`, seeded, `NEGATIVE_ZERO_SEED` to replay).
+- Kept from that run: the generator (with arrays carrying a property pointing back at themselves, and shared halves), and the property that `holdsNegativeZero` agrees with what `JSON.stringify`'s own replacer meets (`tests/core/test_negativeZero.ts`, seeded, `NEGATIVE_ZERO_SEED` to replay).
 - `tests/core/test_dataDescriptionWrite.ts`: an edit to a description holding data nested deeper than the replacer can go is written, the data kept.
 - Each test was checked by putting its defect into the code: the fix removed, the replacer never run (signed zero lost), only the first child walked.
