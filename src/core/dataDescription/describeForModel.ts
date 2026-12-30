@@ -30,7 +30,7 @@ export interface ModelView {
 const MAX_VALUE_CHARS = 200;
 /** Paths listed for each kind of warning before the rest are counted. */
 const MAX_LISTED = 3;
-const STOP_MARKER = "[stopped: more not shown; ask for a part or a later fieldOffset]";
+const STOP_MARKER = "[stopped: more not shown; ask for a part, or for fieldOffset set to the number of the last field shown]";
 const SETTINGS = ["sheet", "range", "headerRows", "csv", "exclude", "missingValues"] as const;
 const FIELD_PROPERTIES = ["column", "role", "type", "unit", "header", "description"] as const;
 const FIELD_TEXTS = ["role", "type", "unit", "header", "description"] as const;
@@ -141,15 +141,21 @@ function settingLines(table: Record<string, unknown>, view: View): string[] {
   const values = names
     .filter((name) => table[name] !== undefined)
     .map((name) => `${name} ${name === "csv" ? `{ ${csvText(table[name])} }` : shown(table[name])}`);
-  const exclusions = (Array.isArray(table["exclude"]) ? table["exclude"].filter(isRecord) : []).map((item) =>
-    view.restricted ? `exclude ${shown(item["range"])}` : `exclude ${shown(item["range"])} ${shown(item["reason"])} (${shown(item["source"])})`,
-  );
-  return [`reading: ${values.join(", ") || "none"}`, `settings ${provenance(table, SETTINGS, view.state)}`, ...exclusions];
+  const exclusions = Array.isArray(table["exclude"]) ? table["exclude"].filter(isRecord) : [];
+  const exclusionLines = exclusions
+    .slice(0, MAX_LISTED)
+    .map((item) =>
+      view.restricted ? `exclude ${shown(item["range"])}` : `exclude ${shown(item["range"])} ${shown(item["reason"])} (${shown(item["source"])})`,
+    );
+  // Listed like paths, so long reasons cannot fill a page before any field.
+  const more = exclusions.length > MAX_LISTED ? [`exclude: +${exclusions.length - MAX_LISTED} more`] : [];
+  return [`reading: ${values.join(", ") || "none"}`, `settings ${provenance(table, SETTINGS, view.state)}`, ...exclusionLines, ...more];
 }
 
-function fieldLine(field: Record<string, unknown>, view: View): string {
+/** A field, numbered from 1 as the heading counts, so the number of the last one shown is the next `fieldOffset`. */
+function fieldLine(field: Record<string, unknown>, number: number, view: View): string {
   const texts = view.restricted ? [] : FIELD_TEXTS.filter((name) => field[name] !== undefined).map((name) => `${name} ${shown(field[name])}`);
-  return `field ${shown(field["column"])}: ${texts.join(", ") || "-"} | ${provenance(field, FIELD_PROPERTIES, view.state)}`;
+  return `field ${number} ${shown(field["column"])}: ${texts.join(", ") || "-"} | ${provenance(field, FIELD_PROPERTIES, view.state)}`;
 }
 
 function fieldLines(table: Record<string, unknown>, view: View): string[] {
@@ -158,7 +164,7 @@ function fieldLines(table: Record<string, unknown>, view: View): string[] {
   const limit = view.options.fieldLimit;
   const window = fields.slice(offset, limit === undefined ? undefined : offset + limit);
   const head = `fields ${window.length === 0 ? "none" : `${offset + 1}-${offset + window.length}`} of ${fields.length}`;
-  return [head, ...window.map((field) => fieldLine(field, view))];
+  return [head, ...window.map((field, index) => fieldLine(field, offset + index + 1, view))];
 }
 
 /** A `table@1` reading and the other extensions beside it. */

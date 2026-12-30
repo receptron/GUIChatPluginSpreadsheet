@@ -420,8 +420,8 @@ describe("the data argument", () => {
     const ref = refIn((await call(files, { import: "artifacts/wide.csv" })).message);
     const shown = (await call(files, { show: { ...ref, fieldOffset: PAGE_FROM } })).message ?? "";
     assert.match(shown, /fields 51-/);
-    assert.match(shown, /field "AY"/);
-    assert.doesNotMatch(shown, /field "A":/);
+    assert.match(shown, /field 51 "AY"/);
+    assert.doesNotMatch(shown, /field \d+ "A":/);
   });
 
   it("imports the same file again under a free name, leaving the first", async () => {

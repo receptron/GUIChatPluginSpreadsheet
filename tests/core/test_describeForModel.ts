@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { describeForModel, type DescribeOptions } from "../../src/core/dataDescription/describeForModel.js";
+import { DATA_VIEW_MAX_CHARS } from "../../src/core/dataTool.js";
 import { BudgetTooSmallError } from "../../src/core/dataDescription/errors.js";
 import { descriptionKey } from "../../src/core/dataDescription/paths.js";
 import { readVerified, type VerifiedData } from "../../src/core/dataDescription/readVerified.js";
@@ -15,7 +16,7 @@ const LETTER_A = 65;
 const LETTERS = 26;
 /** Longer than a cut value with its quotes and label, shorter than the uncut one. */
 const CUT_LINE_BOUND = 300;
-const STOP = "[stopped: more not shown; ask for a part or a later fieldOffset]";
+const STOP = "[stopped: more not shown; ask for a part, or for fieldOffset set to the number of the last field shown]";
 const SECRET = "SECRET-VALUE";
 
 type Files = Awaited<ReturnType<typeof imported>>["files"];
@@ -48,7 +49,7 @@ describe("describeForModel: status first, then the reading", () => {
     assert.ok(lines.includes("questions may be asked"));
     assert.equal(result.token, verified.token);
     assert.ok(verified.token !== null && !result.text.includes(verified.token));
-    assert.ok(lines.includes('field "B": role "value", unit "JPY" | confirmed: none; inferred: column, role, unit'), result.text);
+    assert.ok(lines.includes('field 2 "B": role "value", unit "JPY" | confirmed: none; inferred: column, role, unit'), result.text);
   });
 
   it("shows confirmations as made before the change when the data is stale, and names what changed", async () => {
@@ -61,7 +62,7 @@ describe("describeForModel: status first, then the reading", () => {
     assert.match(text, /own files changed \(1\): "artifacts\/data\/sales.csv"/);
     assert.match(text, /no questions until it is recovered/);
     assert.match(text, /settings confirmed before the change: headerRows; inferred: range, csv/);
-    assert.match(text, /field "A": role "label" \| confirmed before the change: role; inferred: column/);
+    assert.match(text, /field 1 "A": role "label" \| confirmed before the change: role; inferred: column/);
   });
 
   it("counts warnings past the first few, and shows no reading for a description that cannot be used", () => {
@@ -114,7 +115,7 @@ describe("describeForModel: strings from the description", () => {
     }));
     const text = view(verified);
     assert.ok(!text.includes(SECRET) && !text.includes("text/csv") && !text.includes('table"'), text);
-    [PART_ID, 'range "A1:B3"', "headerRows 1", 'exclude "A3:B3"', 'field "B": - | confirmed: role', "notes: 1"].forEach((kept) =>
+    [PART_ID, 'range "A1:B3"', "headerRows 1", 'exclude "A3:B3"', 'field 1 "B": - | confirmed: role', "notes: 1"].forEach((kept) =>
       assert.ok(text.includes(kept), kept),
     );
   });
@@ -183,8 +184,9 @@ describe("describeForModel: review round 1", () => {
     const shortest = view(tiny);
     assert.ok(shortest.length < shortest.split("\n").slice(0, 2).join("\n").length + 1 + STOP.length, "shorter than status and marker");
     assert.equal(view(tiny, { maxChars: shortest.length }), shortest);
-    const { verified } = await verifiedWith((description) => ({ ...description, parts: [], title: "Sales revenue in JPY" }));
+    const { verified } = await verifiedWith((description) => ({ ...description, parts: [], title: "Sales revenue in JPY, by month, for the first quarter" }));
     const full = view(verified);
+    assert.ok(full.length > full.split("\n").slice(0, 2).join("\n").length + 1 + STOP.length, "longer than status and marker");
     assert.equal(view(verified, { maxChars: full.length }), full);
     const head = full.split("\n").slice(0, 2).join("\n");
     assert.equal(view(verified, { maxChars: Math.max(full.length - 1, head.length + 1 + STOP.length) }).endsWith(STOP), true);
@@ -243,5 +245,80 @@ describe("describeForModel: review round 2", () => {
       () => describeForModel(verified, { maxChars: full.length - 1 }),
       (error: unknown) => error instanceof BudgetTooSmallError && error.needed === full.length,
     );
+  });
+});
+
+/** A budget that cuts a view of `fieldsOf(PAGED_FIELDS)` several times. */
+const PAGE_BUDGET = 700;
+const PAGED_FIELDS = 40;
+const EXCLUSIONS = 50;
+const LONG_REASON = "r".repeat(1000);
+const LATER_OFFSET = 20;
+const OTHER_EXTENSION = "acme-hidden@1";
+const FIELD_NUMBER = /^field (\d+) "([A-Z]+)"/;
+
+/** Every field number and column shown, following the stop marker from fieldOffset 0 until a view is not cut. */
+function pagedColumns(verified: VerifiedData, maxChars: number): string[] {
+  const page = (offset: number, seen: string[]): string[] => {
+    const text = view(verified, { maxChars, fieldOffset: offset });
+    const shown = text.split("\n").flatMap((line) => {
+      const match = FIELD_NUMBER.exec(line);
+      return match === null ? [] : [{ number: Number(match[1]), column: match[2] ?? "" }];
+    });
+    const last = shown.at(-1);
+    const columns = [...seen, ...shown.map((field) => `${field.number} ${field.column}`)];
+    return text.endsWith(STOP) && last !== undefined ? page(last.number, columns) : columns;
+  };
+  return page(0, []);
+}
+
+describe("describeForModel: cases left from its reviews", () => {
+  it("numbers each field so the number of the last one shown is the next fieldOffset, skipping and repeating none", async () => {
+    const { verified } = await verifiedWith((description) => withTable(description, { fields: fieldsOf(PAGED_FIELDS) }));
+    assert.ok(view(verified, { maxChars: PAGE_BUDGET }).endsWith(STOP));
+    const expected = fieldsOf(PAGED_FIELDS).map((field, at) => `${at + 1} ${String(field["column"])}`);
+    assert.deepEqual(pagedColumns(verified, PAGE_BUDGET), expected);
+  });
+
+  it("lists a few exclusions and counts the rest, so a later fieldOffset still shows fields", async () => {
+    const exclude = Array.from({ length: EXCLUSIONS }, () => ({ range: "A3:B3", reason: LONG_REASON, source: "user" }));
+    const { verified } = await verifiedWith((description) => withTable(description, { exclude, fields: fieldsOf(PAGED_FIELDS) }));
+    assert.equal(verified.result.state, "fresh");
+    const text = view(verified, { maxChars: DATA_VIEW_MAX_CHARS, fieldOffset: LATER_OFFSET });
+    assert.match(text, new RegExp(`^field ${LATER_OFFSET + 1} `, "m"));
+    assert.match(text, new RegExp(`^exclude: \\+${EXCLUSIONS - 3} more$`, "m"));
+  });
+
+  it("says the stop marker is part of what the budget must hold", async () => {
+    const { verified } = await verifiedWith((description) => withTable(description, { fields: fieldsOf(PAGED_FIELDS) }));
+    const head = view(verified).split("\n").slice(0, 2).join("\n");
+    assert.throws(
+      () => describeForModel(verified, { maxChars: head.length + 1 }),
+      (error: unknown) => error instanceof BudgetTooSmallError && /stop marker/.test(error.message) && error.needed === head.length + 1 + STOP.length,
+    );
+  });
+
+  it("leaves out CSV settings, field types and other extension ids when values are restricted", async () => {
+    const { verified } = await verifiedWith((description) => ({
+      ...withTable(description, {
+        csv: { delimiter: ",", quote: "'" },
+        fields: [
+          { column: "A", role: "label" },
+          { column: "B", role: "value", type: "number", unit: "JPY" },
+        ],
+      }),
+      access: { modelMayReadValues: false },
+    }));
+    const withOther: DataDescription | null =
+      verified.description === null
+        ? null
+        : {
+            ...verified.description,
+            parts: (verified.description.parts ?? []).map((part) => ({ ...part, extensions: { ...part.extensions, [OTHER_EXTENSION]: {} } })),
+          };
+    assert.equal(verified.result.state, "fresh");
+    const text = view({ ...verified, description: withOther });
+    assert.match(text, /^other extensions: 1$/m);
+    ["csv {", "delimiter", "number", "JPY", OTHER_EXTENSION].forEach((hidden) => assert.ok(!text.includes(hidden), `${hidden}\n${text}`));
   });
 });
