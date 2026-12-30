@@ -13,7 +13,18 @@ import { readsUncheckedCells } from "../../src/core/dataDescription/table1.js";
 import { importData } from "../../src/core/dataDescription/importData.js";
 import { readVerified } from "../../src/core/dataDescription/readVerified.js";
 import { VERIFY_MAX_BYTES, type DataDescription } from "../../src/core/dataDescription/types.js";
-import { PART_ID, SALES_CSV, draft, imported, refusesUnchanged, snapshotOf, stored, writableFiles } from "./dataDescriptions.js";
+import {
+  PART_ID,
+  SALES_CSV,
+  draft,
+  imported,
+  importedWithOverflow,
+  refusedAsNonFinite,
+  refusesUnchanged,
+  snapshotOf,
+  stored,
+  writableFiles,
+} from "./dataDescriptions.js";
 
 const KEY = "data/sales.csv.gcmeta.json";
 const REPORT_CSV = "total\n250\n";
@@ -363,6 +374,13 @@ describe("confirm: refusals write nothing", () => {
     await confirm(files, ref, token, confirmUnit);
     files.store.set("data/sales.csv", `${SALES_CSV}Mar,1\n`);
     await refusesUnchanged(files, () => confirm(files, ref, token, confirmUnit), DescriptionConflictError);
+  });
+
+  it("a stored number JSON cannot hold is refused with a RangeError, for a confirmation and a correction", async () => {
+    const { files, token, ref } = await importedWithOverflow();
+    const refused = refusedAsNonFinite(/holds Infinity at "big"/);
+    await refusesUnchanged(files, () => confirm(files, ref, token, confirmUnit), refused);
+    await refusesUnchanged(files, () => confirm(files, ref, token, correctUnit), refused);
   });
 
   it("a host without writeIf is refused and nothing is written", async () => {

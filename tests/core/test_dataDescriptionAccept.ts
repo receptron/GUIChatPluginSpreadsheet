@@ -28,7 +28,7 @@ import { readFiles } from "../../src/core/dataDescription/readFiles.js";
 import { readVerified } from "../../src/core/dataDescription/readVerified.js";
 import { DataMovedError, VERIFY_MAX_BYTES, type DataDescription, type DataPart, type Input } from "../../src/core/dataDescription/types.js";
 import type { WriteIf } from "../../src/core/dataDescription/writeIf.js";
-import { PART_ID, SALES_CSV, draft, imported, refusesUnchanged, stored, writableFiles } from "./dataDescriptions.js";
+import { PART_ID, SALES_CSV, draft, imported, importedWithOverflow, refusedAsNonFinite, refusesUnchanged, stored, writableFiles } from "./dataDescriptions.js";
 
 type Files = ReturnType<typeof writableFiles>;
 
@@ -2638,6 +2638,15 @@ describeCases("accept: cases left from the reviews of its options", [
       const keepConfirmed: ConfirmChange = { parts: [{ part: PART_ID, settings: ["range"] }] };
       const run = async (): Promise<unknown> => accept(files, ref, token, rebuiltOf(await stored(files, ref)), await derivedOf(files, ref), { keepConfirmed });
       await refusesUnchanged(files, run, DescriptionConflictError);
+    },
+  ],
+  [
+    "refuses with a RangeError a stored number JSON cannot hold, which it would write as null, writing nothing",
+    async () => {
+      const { files, token, ref } = await importedWithOverflow();
+      files.store.set(PRIMARY, NEW_CSV);
+      const run = async (): Promise<unknown> => accept(files, ref, token, rebuiltOf(await stored(files, ref)), await derivedOf(files, ref));
+      await refusesUnchanged(files, run, refusedAsNonFinite(/holds Infinity at "big"/));
     },
   ],
 ]);
