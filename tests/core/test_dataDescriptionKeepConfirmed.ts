@@ -36,6 +36,19 @@ const problemFor = (rebuilt: Table, claim: Omit<PartAnswer, "part">): string | n
 const withFields = (...fields: Table[]): Table => ({ ...BASE, fields });
 const field = (column: string, extra: Table = {}): Table => ({ column, role: "value", ...extra });
 
+const SHA256_HEX_CHARS = 64;
+const SNAPSHOT = { sha256: "0".repeat(SHA256_HEX_CHARS), bytes: 0 };
+/** The stored description the pure applyAccept cases start from. */
+const STORED: DataDescription = {
+  schema: "gui-chat-protocol/data-description@1",
+  id: SALES_ID,
+  format: "text/csv",
+  interpretation: "r",
+  describes: SNAPSHOT,
+  parts: [partWith(BASE)],
+};
+const SAME_FILES = { describes: SNAPSHOT, members: [], discarded: [] };
+
 describe("keptProblem: what the two readings can disprove", () => {
   it("lets through settings and field properties that were confirmed and are unchanged, absence included", () => {
     const fields: FieldAnswer[] = [
@@ -142,14 +155,6 @@ describe("keptProblem: what the two readings can disprove", () => {
   });
 
   it("applyAccept refuses an answer that sets a value beside a kept claim", () => {
-    const description: DataDescription = {
-      schema: "gui-chat-protocol/data-description@1",
-      id: SALES_ID,
-      format: "text/csv",
-      interpretation: "r",
-      describes: SNAPSHOT,
-      parts: [partWith(BASE)],
-    };
     const context = {
       inputsChanged: false,
       detachInputs: false,
@@ -158,7 +163,7 @@ describe("keptProblem: what the two readings can disprove", () => {
       answer: keepOf({ fields: [{ column: "B", set: { unit: "USD" } }] }),
     };
     const result = applyAccept(
-      description,
+      STORED,
       { format: "text/csv", parts: [partWith(BASE)] },
       { describes: SNAPSHOT, members: [], discarded: [] },
       context,
@@ -173,14 +178,6 @@ describe("keptProblem: what the two readings can disprove", () => {
   });
 
   it("applyAccept refuses an answer naming a part or a column twice beside a kept claim", () => {
-    const description: DataDescription = {
-      schema: "gui-chat-protocol/data-description@1",
-      id: SALES_ID,
-      format: "text/csv",
-      interpretation: "r",
-      describes: SNAPSHOT,
-      parts: [partWith(BASE)],
-    };
     const answers: ConfirmChange[] = [
       {
         parts: [
@@ -198,7 +195,7 @@ describe("keptProblem: what the two readings can disprove", () => {
     answers.forEach((answer) => {
       const context = { inputsChanged: false, detachInputs: false, dropUnknown: false, keepConfirmed: keepOf({ settings: ["csv"] }), answer };
       const result = applyAccept(
-        description,
+        STORED,
         { format: "text/csv", parts: [partWith(BASE)] },
         { describes: SNAPSHOT, members: [], discarded: [] },
         context,
@@ -264,7 +261,7 @@ describe("keptProblem: what the two readings can disprove", () => {
 // them confirmed before and unchanged, and clears the rest.
 const HALF = 0.5;
 const SETTINGS = ["headerRows", "csv", "exclude", "range"] as const;
-const PROPERTIES = ["role", "type", "unit"] as const;
+const PROPERTIES = ["role", "type", "unit", "column"] as const;
 const someOf = <T>(random: Random, items: readonly T[]): T[] => items.filter(() => random() < HALF);
 
 function randomTable(random: Random): Table {
@@ -325,8 +322,6 @@ function claimHolds(storedTable: Table, rebuiltTable: Table, keep: ConfirmChange
   );
 }
 
-const SHA256_HEX_CHARS = 64;
-const SNAPSHOT = { sha256: "0".repeat(SHA256_HEX_CHARS), bytes: 0 };
 const SEEDS = [1, 2, 3];
 const SHEET_SHARE = 0.2;
 const TRIALS = 2000;
@@ -523,3 +518,62 @@ describe("accept with keepConfirmed: through the files", () => {
     );
   });
 });
+
+function refusesSameLengthChanges(): void {
+  const excluding = (range: string): Table => ({ ...BASE, exclude: [{ range, reason: "total", source: "user" }] });
+  assert.match(keptProblem([partWith(excluding("A3:B3"))], [partWith(excluding("A2:B2"))], keepOf({ settings: ["exclude"] })) ?? "", /exclude changed/);
+  const dialect = (decimal: string): Table => ({ ...BASE, csv: { delimiter: ",", decimal } });
+  assert.match(keptProblem([partWith(dialect("."))], [partWith(dialect(","))], keepOf({ settings: ["csv"] })) ?? "", /csv changed/);
+}
+
+function keepsPresentType(): void {
+  const typed = withFields(field("B", { type: "number", confirmed: ["type"] }));
+  assert.equal(
+    keptProblem([partWith(typed)], [partWith(withFields(field("B", { type: "number" })))], keepOf({ fields: [{ column: "B", confirm: ["type"] }] })),
+    null,
+  );
+}
+
+function writesKeepAndAnswer(): void {
+  const rebuilt = { ...BASE, headerRows: 0, fields: [field("A", { role: "label" }), field("B", { unit: "JPY", type: "number" })] };
+  const context = {
+    inputsChanged: false,
+    detachInputs: false,
+    dropUnknown: false,
+    keepConfirmed: keepOf({ fields: [{ column: "B", confirm: ["unit"] }] }),
+    answer: keepOf({ settings: ["headerRows"] }),
+  };
+  const result = applyAccept(STORED, { format: "text/csv", parts: [partWith(rebuilt)] }, SAME_FILES, context, () => "next");
+  assert.ok("accepted" in result);
+  assert.deepEqual(result.accepted.parts?.[0]?.extensions["table@1"], {
+    ...rebuilt,
+    confirmed: ["headerRows"],
+    fields: [field("A", { role: "label" }), field("B", { unit: "JPY", type: "number", confirmed: ["unit"] })],
+  });
+}
+
+function recordsSharedNameOnce(): void {
+  const context = {
+    inputsChanged: false,
+    detachInputs: false,
+    dropUnknown: false,
+    keepConfirmed: keepOf({ settings: ["headerRows"] }),
+    answer: keepOf({ settings: ["headerRows"] }),
+  };
+  const result = applyAccept(STORED, { format: "text/csv", parts: [partWith(BASE)] }, SAME_FILES, context, () => "next");
+  assert.ok("accepted" in result);
+  assert.deepEqual(result.accepted.parts?.[0]?.extensions["table@1"], {
+    ...BASE,
+    confirmed: ["headerRows"],
+    fields: [field("A", { role: "label" }), field("B", { unit: "JPY" })],
+  });
+}
+
+const LEFT_FROM_REVIEW: [string, () => void][] = [
+  ["refuses a changed exclusion of the same length and a changed CSV setting other than the delimiter", refusesSameLengthChanges],
+  ["keeps a confirmed field type that is present and unchanged", keepsPresentType],
+  ["writes the rebuilt values, with the kept and the answered names confirmed, when a keep and an answer combine", writesKeepAndAnswer],
+  ["records a setting named by both a keep and an answer once", recordsSharedNameOnce],
+];
+
+describe("keepConfirmed: cases left from the review of its first version", () => LEFT_FROM_REVIEW.forEach(([title, run]) => it(title, run)));
