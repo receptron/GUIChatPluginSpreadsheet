@@ -6,6 +6,7 @@ import { parseRangeBounds } from "agentcalc/internal/formulaRefs";
 import { blockText } from "agentcalc/internal/dataTables";
 import { isRecord } from "agentcalc/internal/guards";
 import { elementsOf } from "./xmlElements";
+import { declaredSheetElements } from "./declaredSheets";
 import { plainXmlMarkup } from "./xmlLexical";
 import { unmetered, type WorkMeter } from "agentcalc/internal/workMeter";
 import type { SpreadsheetSheet, StorableCell } from "./types";
@@ -73,7 +74,7 @@ export function worksheetParts(workbookXml: string, relationshipsXml: string, me
       return [attributes.get("Id") ?? "", partName(attributes.get("Target") ?? "")];
     }),
   );
-  const sheets = elementsOf(plainXmlMarkup(workbookXml, meter), "sheet", meter).map(({ attributes }) => attributesOf(attributes));
+  const sheets = declaredSheetElements(plainXmlMarkup(workbookXml, meter), meter).map(({ attributes }) => attributesOf(attributes));
   return new Map(
     sheets.flatMap((sheet): [string, string][] => {
       const part = targets.get(sheet.get("id") ?? "");

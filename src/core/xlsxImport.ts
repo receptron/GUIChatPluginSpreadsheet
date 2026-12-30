@@ -14,6 +14,9 @@ import { xlsWorkbookStream } from "./xlsImport";
 import { zipParts } from "./zipParts";
 import { zipUnpackedBytes } from "./zipSize";
 import { zipInflateProblem } from "./zipInflate";
+import { declaredSheetElements, onlyDeclaredSheets } from "./declaredSheets";
+import { attributesOf } from "./xlsxDataTableImport";
+import { plainXmlMarkup } from "./xmlLexical";
 import { xlsxImportNote } from "./xlsxImportNote";
 import { worksheetNames, type StoredXlsxWorkbook } from "./xlsxWorkbook";
 import { withImportedDataTables } from "./xlsxDataTableImport";
@@ -126,6 +129,12 @@ async function checkUnpacking(file: string, bytes: Uint8Array): Promise<void> {
 
 type SheetJs = typeof import("xlsx");
 
+const WORKBOOK_PART = "xl/workbook.xml";
+
+/** The sheet names `workbookXml`'s sheet list declares, in order. */
+const declaredSheetNames = (workbookXml: string): string[] =>
+  declaredSheetElements(plainXmlMarkup(workbookXml)).flatMap(({ attributes }) => attributesOf(attributes).get("name") ?? []);
+
 /** `bytes` read by SheetJS, with the parts, dropped features and reply sentences of the file's format. */
 function readPackage(XLSX: SheetJs, file: string, bytes: Uint8Array): ParsedPackage {
   const read = (content: Uint8Array = bytes): StoredXlsxWorkbook =>
@@ -135,8 +144,10 @@ function readPackage(XLSX: SheetJs, file: string, bytes: Uint8Array): ParsedPack
     return { workbook: read(xls.readable), parts: [], partText: () => "", dropped: xls.dropped, formatNote: "" };
   }
   if (!ODS_FILE.test(file)) {
-    const workbook = read();
-    const parts = packageParts(workbook);
+    const parsed = read();
+    const parts = packageParts(parsed);
+    const workbook = onlyDeclaredSheets(parsed, declaredSheetNames(parts.partText(WORKBOOK_PART)));
+    if (typeof workbook === "string") throw new Error(workbook);
     return { workbook, ...parts, dropped: droppedFeatures(parts.parts, parts.partText), formatNote: "" };
   }
   // SheetJS keeps no parts of an .ods, so the package is read for them, and checked before SheetJS builds its cells.
