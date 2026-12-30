@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { runInNewContext } from "node:vm";
 import { errorMessage } from "agentcalc/internal/guards";
 import { describe, it } from "node:test";
+import { isRecord } from "../../src/core/dataDescription/checks.js";
 import { DescriptionsReadOnlyError } from "../../src/core/dataDescription/errors.js";
 import { dataRequest } from "../../src/core/dataTool.js";
 import { executeSpreadsheetDispatch, isSpreadsheetDispatchArgs } from "../../src/core/dispatch.ts";
@@ -121,9 +122,12 @@ describe("the data argument", () => {
   it("reports only the id and path of a shown dataset, whatever window was asked for", async () => {
     const files = writableFiles({ [UPLOAD]: SALES });
     const ref = refIn((await call(files, { import: `artifacts/${UPLOAD}` })).message);
-    const part: unknown = JSON.parse(files.store.get("data/sales.csv.gcmeta.json") ?? "{}").parts?.[0]?.id;
+    const description: unknown = JSON.parse(files.store.get("data/sales.csv.gcmeta.json") ?? "{}");
+    const parts = isRecord(description) && Array.isArray(description["parts"]) ? description["parts"] : [];
+    const first: unknown = parts[0];
+    const part = isRecord(first) ? first["id"] : undefined;
     assert.ok(typeof part === "string");
-    const shown = await call(files, { show: { ...ref, fieldOffset: 0, part } });
+    const shown = await call(files, { show: { ...ref, fieldOffset: 1, part } });
     assert.deepEqual(shown.dataRefs, [{ ref: { id: ref.id, path: ref.path }, use: "input" }]);
   });
 
