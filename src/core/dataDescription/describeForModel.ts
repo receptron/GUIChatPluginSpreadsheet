@@ -26,11 +26,12 @@ export interface ModelView {
   token: string | null;
 }
 
-/** Longest a string from the description is shown, before it is cut. */
+/** Longest a string from the description is shown, before it is cut; also the most characters its escaped form takes. */
 const MAX_VALUE_CHARS = 200;
+const ELLIPSIS = "…";
 /** Paths listed for each kind of warning before the rest are counted. */
 const MAX_LISTED = 3;
-const STOP_MARKER = "[stopped: more not shown; ask for a part, or for fieldOffset set to the number of the last field shown]";
+const STOP_MARKER = "[stopped: more not shown; ask for a part or a later fieldOffset]";
 const SETTINGS = ["sheet", "range", "headerRows", "csv", "exclude", "missingValues"] as const;
 const FIELD_PROPERTIES = ["column", "role", "type", "unit", "header", "description"] as const;
 const FIELD_TEXTS = ["role", "type", "unit", "header", "description"] as const;
@@ -41,9 +42,27 @@ const LINE_BREAKS = /[\u0085\u2028\u2029]/g;
 /** `text`, cut to the length a string from a description is shown at. */
 export const cut = (text: string): string => (text.length > MAX_VALUE_CHARS ? `${text.slice(0, MAX_VALUE_CHARS)}…` : text);
 
-/** A string from outside this module as shown: cut, quoted, and with every line break escaped, so it stays on its line. */
-const quoted = (text: string): string =>
-  JSON.stringify(cut(text)).replace(LINE_BREAKS, (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`);
+const escaped = (character: string): string =>
+  JSON.stringify(character)
+    .slice(1, -1)
+    .replace(LINE_BREAKS, (lineBreak) => `\\u${lineBreak.charCodeAt(0).toString(16).padStart(4, "0")}`);
+
+/** A string from outside this module as shown: quoted, every line break escaped so it stays on its line, and cut where
+ *  its escaped form reaches `MAX_VALUE_CHARS`, since escaping can make each character several. */
+function quoted(text: string): string {
+  const pieces: string[] = [];
+  const shownUnits = Array.from(text.slice(0, MAX_VALUE_CHARS)).reduce(
+    (done, character) => {
+      if (done.full) return done;
+      const piece = escaped(character);
+      if (done.chars + piece.length > MAX_VALUE_CHARS) return { ...done, full: true };
+      pieces.push(piece);
+      return { chars: done.chars + piece.length, units: done.units + character.length, full: false };
+    },
+    { chars: 0, units: 0, full: false },
+  ).units;
+  return `"${pieces.join("")}${shownUnits < text.length ? ELLIPSIS : ""}"`;
+}
 
 /** A setting's value: text quoted, numbers and booleans as they are, a list of texts item by item; nothing else is walked. */
 function shown(value: unknown): string {
@@ -141,21 +160,15 @@ function settingLines(table: Record<string, unknown>, view: View): string[] {
   const values = names
     .filter((name) => table[name] !== undefined)
     .map((name) => `${name} ${name === "csv" ? `{ ${csvText(table[name])} }` : shown(table[name])}`);
-  const exclusions = Array.isArray(table["exclude"]) ? table["exclude"].filter(isRecord) : [];
-  const exclusionLines = exclusions
-    .slice(0, MAX_LISTED)
-    .map((item) =>
-      view.restricted ? `exclude ${shown(item["range"])}` : `exclude ${shown(item["range"])} ${shown(item["reason"])} (${shown(item["source"])})`,
-    );
-  // Listed like paths, so long reasons cannot fill a page before any field.
-  const more = exclusions.length > MAX_LISTED ? [`exclude: +${exclusions.length - MAX_LISTED} more`] : [];
-  return [`reading: ${values.join(", ") || "none"}`, `settings ${provenance(table, SETTINGS, view.state)}`, ...exclusionLines, ...more];
+  const exclusions = (Array.isArray(table["exclude"]) ? table["exclude"].filter(isRecord) : []).map((item) =>
+    view.restricted ? `exclude ${shown(item["range"])}` : `exclude ${shown(item["range"])} ${shown(item["reason"])} (${shown(item["source"])})`,
+  );
+  return [`reading: ${values.join(", ") || "none"}`, `settings ${provenance(table, SETTINGS, view.state)}`, ...exclusions];
 }
 
-/** A field, numbered from 1 as the heading counts, so the number of the last one shown is the next `fieldOffset`. */
-function fieldLine(field: Record<string, unknown>, number: number, view: View): string {
+function fieldLine(field: Record<string, unknown>, view: View): string {
   const texts = view.restricted ? [] : FIELD_TEXTS.filter((name) => field[name] !== undefined).map((name) => `${name} ${shown(field[name])}`);
-  return `field ${number} ${shown(field["column"])}: ${texts.join(", ") || "-"} | ${provenance(field, FIELD_PROPERTIES, view.state)}`;
+  return `field ${shown(field["column"])}: ${texts.join(", ") || "-"} | ${provenance(field, FIELD_PROPERTIES, view.state)}`;
 }
 
 function fieldLines(table: Record<string, unknown>, view: View): string[] {
@@ -164,7 +177,7 @@ function fieldLines(table: Record<string, unknown>, view: View): string[] {
   const limit = view.options.fieldLimit;
   const window = fields.slice(offset, limit === undefined ? undefined : offset + limit);
   const head = `fields ${window.length === 0 ? "none" : `${offset + 1}-${offset + window.length}`} of ${fields.length}`;
-  return [head, ...window.map((field, index) => fieldLine(field, offset + index + 1, view))];
+  return [head, ...window.map((field) => fieldLine(field, view))];
 }
 
 /** A `table@1` reading and the other extensions beside it. */
