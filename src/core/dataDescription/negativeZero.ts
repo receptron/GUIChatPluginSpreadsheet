@@ -1,21 +1,26 @@
-// Whether a JSON value holds -0 anywhere, found without recursion: a description may nest deeper than a recursive walk
-// (or a `JSON.stringify` replacer) can go, though `JSON.parse` reads it and a plain `JSON.stringify` writes it. Pure.
+// Whether a value is surely free of -0 where `JSON.stringify` writes it, found without recursion: a description may
+// nest deeper than a recursive walk (or a `JSON.stringify` replacer) can go, though a plain `JSON.stringify` writes it. Pure.
 
-/** What `JSON.stringify` writes of `item`: an array's elements by index (other properties it leaves out), an object's
- *  own enumerable values. */
-const writtenChildren = (item: object): unknown[] => (Array.isArray(item) ? Array.from(item) : Object.values(item));
+/** What `JSON.stringify` writes of `item`, if the walk can tell: an array's elements by index (other properties it
+ *  leaves out), an object's own enumerable values; `undefined` for an object with `toJSON`, whose output it cannot see. */
+function writtenChildren(item: object): unknown[] | undefined {
+  if (Array.isArray(item)) return Array.from(item);
+  return "toJSON" in item && typeof item.toJSON === "function" ? undefined : Object.values(item);
+}
 
-/** Whether `value` holds -0 where `JSON.stringify` writes it, at any depth. Each object is visited once, so a value
- *  shared or reached again (structuredClone keeps both) cannot make the walk repeat or run forever. */
-export function holdsNegativeZero(value: unknown): boolean {
+/** True only when `value` surely holds no -0 that `JSON.stringify` would write; false when it does, or the walk cannot
+ *  tell (a `toJSON` object). Each object is visited once, so shared or cyclic references cannot repeat the walk. */
+export function surelyFreeOfNegativeZero(value: unknown): boolean {
   const pending: unknown[] = [value];
   const visited = new Set<object>();
   while (pending.length > 0) {
     const item = pending.pop();
-    if (Object.is(item, -0)) return true;
+    if (Object.is(item, -0)) return false;
     if (typeof item !== "object" || item === null || visited.has(item)) continue;
     visited.add(item);
-    writtenChildren(item).forEach((child) => pending.push(child));
+    const children = writtenChildren(item);
+    if (children === undefined) return false;
+    children.forEach((child) => pending.push(child));
   }
-  return false;
+  return true;
 }

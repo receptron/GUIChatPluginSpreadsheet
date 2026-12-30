@@ -17,6 +17,7 @@ import { readVerified } from "../../src/core/dataDescription/readVerified.js";
 import { sha256Hex } from "../../src/core/contentVersion.js";
 import { DataMovedError, VERIFY_MAX_BYTES, type DataDescription, type Note } from "../../src/core/dataDescription/types.js";
 import { updateDescription } from "../../src/core/dataDescription/updateDescription.js";
+import { serializeDescription } from "../../src/core/dataDescription/writeIf.js";
 import { BYTES, PART_ID, SALES_CSV, SALES_ID, csvDescription, draft, imported, writableFiles } from "./dataDescriptions.js";
 import { memoryFiles } from "./memoryFiles.js";
 
@@ -928,6 +929,20 @@ describe("updateDescription: unknown data survives", () => {
     await updateDescription(files, ref, (await readVerified(files, ref)).token ?? "", { title: "T" });
     const text = files.store.get(KEY) ?? "";
     assert.ok(text.includes(`"extra":${deep}`) && text.includes('"title":"T"'));
+  });
+
+  it("writes data too deep for the replacer as plain JSON only when it surely holds no -0, and otherwise refuses as before", async () => {
+    const base = await csvDescription(SALES_ID, SALES_CSV);
+    const withData = (data: unknown): DataDescription => ({ ...base, extensions: { "@a/x:deep@1": data } });
+    const deep = (inner: unknown): unknown => Array.from({ length: DEEP_NESTING }).reduce<unknown>((item) => [item], inner);
+    assert.equal(serializeDescription(withData(deep(0))), JSON.stringify(withData(deep(0))));
+    [deep(-0), deep(new Date(0)), deep({ toJSON: () => 0 })].forEach((data) => assert.throws(() => serializeDescription(withData(data)), RangeError));
+  });
+
+  it("keeps -0 that toJSON returns, as the replacer always did", async () => {
+    const base = await csvDescription(SALES_ID, SALES_CSV);
+    const text = serializeDescription({ ...base, extensions: { "@a/x:point@1": { toJSON: () => ({ x: -0 }) } } });
+    assert.ok(text.includes('"@a/x:point@1":{"x":-0}'));
   });
 
   it("keeps signed zero given in a draft and in an edit", async () => {
