@@ -5,6 +5,7 @@ import { isWriteConflictError, type DataRef, type FileOps } from "gui-chat-proto
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { describe, it } from "node:test";
+import { isRecord } from "../../src/core/dataDescription/checks.js";
 import type { DescriptionEdit } from "../../src/core/dataDescription/descriptionEdit.js";
 import { applyEdit } from "../../src/core/dataDescription/descriptionEdit.js";
 import { DescriptionConflictError, DescriptionsReadOnlyError, IncompleteImportError, InvalidDescriptionError } from "../../src/core/dataDescription/errors.js";
@@ -1146,3 +1147,46 @@ describe("a host's own conflict error", () => {
     await assert.rejects(updateDescription(failing, ref, token, { title: "late" }), /EEXIST data\/sales\.csv\.gcmeta\.json/);
   });
 });
+
+const BOM_CSV = [239, 187, 191, 65, 10];
+
+async function writesBytesAsGiven(): Promise<void> {
+  const files = writableFiles();
+  const written = new Map<string, Uint8Array>();
+  const capturing: FileOps = {
+    ...files,
+    writeIf: async (rel, content, expect) => {
+      written.set(rel, typeof content === "string" ? new TextEncoder().encode(content) : new Uint8Array(content));
+      return files.writeIf(rel, content, expect);
+    },
+  };
+  const bytes = new Uint8Array(BOM_CSV);
+  const { ref } = await importData(capturing, "artifacts/data", "bom.csv", bytes, await draft());
+  assert.deepEqual([...(written.get(artifactKey(ref.path)) ?? [])], BOM_CSV);
+  const description: unknown = JSON.parse(new TextDecoder().decode(written.get(`${artifactKey(ref.path)}.gcmeta.json`)));
+  assert.ok(isRecord(description));
+  assert.deepEqual(description["describes"], { sha256: await sha256Hex(bytes), bytes: BOM_CSV.length });
+}
+
+async function passesOverLeftoverAfterLostCreate(): Promise<void> {
+  const files = writableFiles({ "data/sales (2).csv.gcmeta.json": "{}" });
+  const racing: FileOps = {
+    ...files,
+    writeIf: async (rel, content, expect) => {
+      if (rel === "data/sales.csv") files.store.set(rel, "theirs");
+      return files.writeIf(rel, content, expect);
+    },
+  };
+  const { ref } = await importData(racing, "artifacts/data", "sales.csv", BYTES, await draft());
+  assert.deepEqual(
+    [ref.path, files.store.get("data/sales.csv"), files.store.has("data/sales (2).csv"), files.store.get("data/sales (2).csv.gcmeta.json")],
+    ["artifacts/data/sales (3).csv", "theirs", false, "{}"],
+  );
+}
+
+const LEFT_FROM_REVIEW: [string, () => Promise<void>][] = [
+  ["writes a CSV's bytes as given, a byte-order mark included, and describes those bytes", writesBytesAsGiven],
+  ["after losing the primary's create, passes over a candidate holding only a leftover description", passesOverLeftoverAfterLostCreate],
+];
+
+describe("importData: cases left from the review of the write path", () => LEFT_FROM_REVIEW.forEach(([title, run]) => it(title, run)));
