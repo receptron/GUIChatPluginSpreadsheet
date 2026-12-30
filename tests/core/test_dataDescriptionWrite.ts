@@ -26,6 +26,8 @@ async function storedDescription(files: FileOps, key: string): Promise<Record<st
   return { ...parsed };
 }
 
+/** Deeper than a `JSON.stringify` replacer recurses, though `JSON.parse` and a plain stringify go further. */
+const DEEP_NESTING = 4000;
 const KEY = "data/sales.csv.gcmeta.json";
 
 const NAME_SEED = 1830;
@@ -917,6 +919,15 @@ describe("updateDescription: unknown data survives", () => {
     const extra = (await storedDescription(files, KEY))["extra"];
     assert.ok(typeof extra === "object" && extra !== null && "y" in extra && "z" in extra && "s" in extra);
     assert.deepEqual([Object.is(extra.y, -0), Object.is(extra.z, 0), extra.s], [true, true, "-0"]);
+  });
+
+  it("writes an edit to a description holding data nested deeper than a JSON.stringify replacer can go", async () => {
+    const { files, ref } = await imported();
+    const deep = `${"[".repeat(DEEP_NESTING)}0${"]".repeat(DEEP_NESTING)}`;
+    files.store.set(KEY, files.store.get(KEY)?.replace(/\}$/, `,"extra":${deep}}`) ?? "");
+    await updateDescription(files, ref, (await readVerified(files, ref)).token ?? "", { title: "T" });
+    const text = files.store.get(KEY) ?? "";
+    assert.ok(text.includes(`"extra":${deep}`) && text.includes('"title":"T"'));
   });
 
   it("keeps signed zero given in a draft and in an edit", async () => {

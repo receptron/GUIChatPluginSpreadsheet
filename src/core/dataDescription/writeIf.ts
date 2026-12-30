@@ -2,6 +2,7 @@
 
 import { isWriteConflictError, type DataRef, type FileOps } from "gui-chat-protocol";
 import { DescriptionConflictError, DescriptionsReadOnlyError } from "./errors.js";
+import { holdsNegativeZero } from "./negativeZero.js";
 import { descriptionKey } from "./paths.js";
 import { VERIFY_MAX_BYTES, type DataDescription } from "./types.js";
 
@@ -19,6 +20,8 @@ export function requireWriteIf(files: FileOps): WriteIf {
 /** `JSON.stringify` writes -0 as 0; a placeholder no stored string contains carries the sign through. */
 function stringifyKeepingSignedZero(value: unknown): string {
   const plain = JSON.stringify(value);
+  // The replacer below recurses in script and overflows long before a plain stringify does, so it runs only when needed.
+  if (!holdsNegativeZero(value)) return plain;
   const marker = `-0:${crypto.randomUUID()}`;
   if (plain.includes(marker)) throw new Error("signed-zero marker collision");
   const marked = JSON.stringify(value, (_key, item: unknown) => (Object.is(item, -0) ? marker : item));
