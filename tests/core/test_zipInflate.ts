@@ -88,6 +88,30 @@ describe("zipInflateProblem", () => {
     assert.equal(await zipInflateProblem(onePart({ directoryExtra: huge, method: STORED })), "part xl/part.xml carries a zip64 size record");
   });
 
+  it("refuses a deflated part where the environment cannot unpack it, and passes stored parts there", async () => {
+    const original: unknown = Reflect.get(globalThis, "DecompressionStream");
+    const rejecting = class {
+      constructor() {
+        throw new TypeError("unsupported format");
+      }
+    };
+    try {
+      const verdicts = await Promise.all(
+        [undefined, rejecting].map(async (replacement) => {
+          Reflect.set(globalThis, "DecompressionStream", replacement);
+          return [await zipInflateProblem(onePart({})), await zipInflateProblem(onePart({ method: STORED }))];
+        }),
+      );
+      const refused = "this environment cannot unpack its parts to check them";
+      assert.deepEqual(verdicts, [
+        [refused, null],
+        [refused, null],
+      ]);
+    } finally {
+      Reflect.set(globalThis, "DecompressionStream", original);
+    }
+  });
+
   it("refuses a directory pointing nowhere, a part cut short, and no directory", async () => {
     assert.equal(await zipInflateProblem(onePart({ localOffset: 1 })), "part xl/part.xml has no local header");
     assert.equal(await zipInflateProblem(onePart({ localOffset: PAST_ANY_FILE })), "part xl/part.xml has no local header");

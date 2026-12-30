@@ -19,10 +19,13 @@ const ZIP64_EXTRA_ID = 0x0001;
 const EXTRA_HEADER_BYTES = 4;
 const EXTRA_SIZE = 2;
 
-/** A deflated part's compressed bytes and the size its directory declares. */
+const UNAVAILABLE = "this environment cannot unpack its parts to check them";
+
+/** Where a deflated part's compressed bytes are, and the size its directory declares. */
 interface DeflatedPart {
   name: string;
-  data: Uint8Array<ArrayBuffer>;
+  start: number;
+  end: number;
   unpackedBytes: number;
 }
 
@@ -60,7 +63,7 @@ function deflatedPart(bytes: Uint8Array, entry: ZipDirectoryEntry): DeflatedPart
   const local = entry.localOffset;
   const start = local + LOCAL_HEADER_BYTES + view.getUint16(local + LOCAL_NAME_LENGTH, true) + view.getUint16(local + LOCAL_EXTRA_LENGTH, true);
   if (start + entry.compressedBytes > bytes.byteLength) return `part ${name} runs past the end of the file`;
-  return { name, data: bytes.slice(start, start + entry.compressedBytes), unpackedBytes: entry.unpackedBytes };
+  return { name, start, end: start + entry.compressedBytes, unpackedBytes: entry.unpackedBytes };
 }
 
 /** How many bytes `reader` gives, stopping once past `cap`. */
@@ -73,9 +76,20 @@ async function bytesUpTo(reader: ReadableStreamDefaultReader<Uint8Array>, cap: n
   return next;
 }
 
-/** Why `part` does not unpack to exactly the size its directory declares, or null when it does. */
-async function inflatedProblem(part: DeflatedPart): Promise<string | null> {
-  const stream = new Blob([part.data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+/** A raw-deflate decompressor, or null where the environment has none or does not take that format. */
+function rawInflater(): DecompressionStream | null {
+  try {
+    return new DecompressionStream("deflate-raw");
+  } catch {
+    return null;
+  }
+}
+
+/** Why `part` of `bytes` does not unpack to exactly the size its directory declares, or null when it does. */
+async function inflatedProblem(bytes: Uint8Array, part: DeflatedPart): Promise<string | null> {
+  const inflater = rawInflater();
+  if (inflater === null) return UNAVAILABLE;
+  const stream = new Blob([bytes.slice(part.start, part.end)]).stream().pipeThrough(inflater);
   try {
     const unpacked = await bytesUpTo(stream.getReader(), part.unpackedBytes);
     if (unpacked > part.unpackedBytes) return `part ${part.name} unpacks past the ${part.unpackedBytes} bytes its directory declares`;
@@ -93,7 +107,6 @@ export async function zipInflateProblem(bytes: Uint8Array): Promise<string | nul
   const parts = entries.map((entry) => deflatedPart(bytes, entry));
   const refused = parts.find((part): part is string => typeof part === "string");
   if (refused !== undefined) return refused;
-  if (typeof DecompressionStream === "undefined") return "this environment cannot unpack its parts to check them";
   const deflated = parts.filter((part): part is DeflatedPart => part !== null && typeof part !== "string");
-  return deflated.reduce<Promise<string | null>>(async (previous, part) => (await previous) ?? inflatedProblem(part), Promise.resolve(null));
+  return deflated.reduce<Promise<string | null>>(async (previous, part) => (await previous) ?? inflatedProblem(bytes, part), Promise.resolve(null));
 }

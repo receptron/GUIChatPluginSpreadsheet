@@ -13,7 +13,7 @@ A header check cannot close this: LibreOffice and Google Sheets write every defl
 - For each directory entry, the local header must exist, agree with the directory on the compression method, declare either 0 or the directory's unpacked size, and neither header may carry a zip64 record (SheetJS takes sizes from one).
 - Each deflated part's compressed bytes (exactly the directory's compressed size, from where SheetJS starts reading) are unpacked with `DecompressionStream("deflate-raw")`, stopping as soon as the output passes the directory's size. The part must unpack to exactly that size, as one whole stream: a stream that ends early or late inside those bytes is refused, so SheetJS reads the same stream that was measured.
 - Parts are checked one at a time; at most the declared total (already within the unpacked limit) is unpacked.
-- Where `DecompressionStream` is missing the package is refused (fails closed).
+- Where `DecompressionStream` is missing or does not take `deflate-raw`, a package with a deflated part is refused (fails closed); one whose parts are all stored needs no decompressor. Each part's bytes are copied only when it is checked.
 
 `zipSize.ts` now exposes the directory entries (`zipDirectory`); `zipUnpackedBytes` sums them as before.
 
