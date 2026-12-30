@@ -2469,3 +2469,154 @@ describeCases("accept: what dropUnknown does not drop", [
     },
   ],
 ]);
+
+const NOTES_CSV = "data/notes.csv";
+const UNKNOWN_KEYS_JSON = '{"__proto__":{"a":1},"constructor":2,"hasOwnProperty":3}';
+const CSV_SETTINGS: [string, unknown, unknown][] = [
+  ["comment", "#", ";"],
+  ["decimal", ".", ","],
+  ["quote", '"', "'"],
+  ["encoding", "utf-8", "shift_jis"],
+];
+
+/** The sales table holding unknown keys an object literal could not create as its own, valued from `json`. */
+const withUnknownKeys = (description: DataDescription, json: string): DataDescription =>
+  withFirstPart(description, (part) => withTable(part, { ...tableOf(part), ...JSON.parse(json) }));
+
+describeCases("accept: cases left from the reviews of its options", [
+  [
+    "readFiles reads the member names as given, whatever the caller does to the list afterwards",
+    async () => {
+      const { files, ref } = await imported();
+      files.store.set(RATES, "rate\n1\n");
+      const names = ["rates.csv"];
+      const pending = readFiles(files, ref, names);
+      names.splice(0, 1, "missing.csv");
+      assert.deepEqual([...(await pending).members.keys()], ["rates.csv"]);
+    },
+  ],
+  [
+    "names every dropped member that changed since it was shown",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const { token, read } = await withTwoMembers(files, ref);
+      const shown = { ...(await derivedOf(files, ref)), discarded: read.members };
+      files.store.set(RATES, "rate\n2\n");
+      files.store.set(NOTES_CSV, "n\n2\n");
+      await refusesUnchanged(
+        files,
+        () => accept(files, ref, token, rebuiltOf(description), shown),
+        (error: unknown) => error instanceof FilesChangedError && error.paths.join() === "artifacts/data/rates.csv,artifacts/data/notes.csv",
+      );
+    },
+  ],
+  [
+    "matches the members it was derived from by name, whatever order they are given in",
+    async () => {
+      const { files, ref } = await changedSales();
+      const { token, read } = await withTwoMembers(files, ref);
+      const derivedFrom = { ...read, members: [...read.members].reverse() };
+      await accept(files, ref, token, rebuiltOf(await stored(files, ref)), derivedFrom);
+      assert.equal((await readVerified(files, ref)).result.state, "fresh");
+    },
+  ],
+  [
+    "refuses a rebuilt part moving to a major of table other than 2",
+    async () => {
+      await refusesRebuiltAs(
+        (description) => rebuiltOf(withFirstPart(description, (part) => ({ ...part, extensions: { ...part.extensions, "table@3": {} } }))),
+        /table@3/,
+      );
+    },
+  ],
+  [
+    "writes the kind the rebuilt reading gives a kept part",
+    async () => {
+      const { files, token, ref, description } = await changedSales();
+      await accept(files, ref, token, rebuiltOf(withFirstPart(description, (part) => ({ ...part, kind: "grid" }))), await derivedOf(files, ref));
+      assert.equal(firstPart(await stored(files, ref)).kind, "grid");
+    },
+  ],
+  [
+    "refuses removing a part whose only unknown meaning is a requires",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const token = await storeDescription(
+        files,
+        ref,
+        withFirstPart(description, (part) => ({ ...part, requires: ["table@1", "@a/x:p@1"] })),
+      );
+      const removed = { ...rebuiltOf(description), parts: [] };
+      await refusesUnchanged(files, async () => accept(files, ref, token, removed, await derivedOf(files, ref)), refusedFor(/requires @a\/x:p@1/));
+    },
+  ],
+  [
+    "accepts an answer correcting the comment, decimal, quote or encoding setting",
+    async () => {
+      await CSV_SETTINGS.reduce(async (done, [setting, before, after]) => {
+        await done;
+        const { files, ref } = await imported();
+        const description = await stored(files, ref);
+        const dialect =
+          (value: unknown) =>
+          (part: DataPart): DataPart =>
+            withTable(part, { ...tableOf(part), csv: { delimiter: ",", [setting]: value } });
+        const token = await storeDescription(files, ref, withFirstPart(description, dialect(before)));
+        await accept(files, ref, token, rebuiltOf(withFirstPart(description, dialect(after))), await derivedOf(files, ref), { answer: settingAnswer("csv") });
+        assert.deepEqual(tableOf(firstPart(await stored(files, ref)))["csv"], { delimiter: ",", [setting]: after }, setting);
+      }, Promise.resolve());
+    },
+  ],
+  [
+    "refuses an answer setting a value on a field after the first",
+    async () => {
+      const { files, token, ref } = await imported();
+      const answer: ConfirmChange = {
+        parts: [
+          {
+            part: PART_ID,
+            fields: [
+              { column: "A", confirm: ["role"] },
+              { column: "B", set: { unit: "USD" } },
+            ],
+          },
+        ],
+      };
+      const run = async (): Promise<unknown> => accept(files, ref, token, rebuiltOf(await stored(files, ref)), await derivedOf(files, ref), { answer });
+      await refusesUnchanged(files, run, /only names what was answered/);
+    },
+  ],
+  [
+    "refuses a structural answer with dropUnknown on changed data, writing nothing",
+    async () => {
+      const { files, token, ref, description } = await changedSales();
+      const run = async (): Promise<unknown> =>
+        accept(files, ref, token, correctedHeader(description), await derivedOf(files, ref), { ...HEADER_ANSWER, ...DROP });
+      await refusesUnchanged(files, run, DataChangedError);
+    },
+  ],
+  [
+    "keeps unknown keys named __proto__, constructor and hasOwnProperty, and refuses giving one another value",
+    async () => {
+      const { files, ref, description } = await changedSales();
+      const token = await storeDescription(files, ref, withUnknownKeys(description, UNKNOWN_KEYS_JSON));
+      await accept(files, ref, token, rebuiltOf(withUnknownKeys(description, UNKNOWN_KEYS_JSON)), await derivedOf(files, ref));
+      const written = JSON.parse(files.store.get(KEY) ?? "").parts[0].extensions["table@1"];
+      assert.deepEqual(
+        ["__proto__", "constructor", "hasOwnProperty"].map((key) => Object.hasOwn(written, key) && JSON.stringify(written[key])),
+        ['{"a":1}', "2", "3"],
+      );
+      await refusesRebuilt((stale) => withUnknownKeys(stale, UNKNOWN_KEYS_JSON), /would lose table@1 content this writer does not know/);
+    },
+  ],
+  [
+    "refuses a late token alongside a valid keepConfirmed claim, writing nothing",
+    async () => {
+      const { files, token, ref } = await imported();
+      await confirm(files, ref, token, { parts: [{ part: PART_ID, settings: ["range"] }] });
+      const keepConfirmed: ConfirmChange = { parts: [{ part: PART_ID, settings: ["range"] }] };
+      const run = async (): Promise<unknown> => accept(files, ref, token, rebuiltOf(await stored(files, ref)), await derivedOf(files, ref), { keepConfirmed });
+      await refusesUnchanged(files, run, DescriptionConflictError);
+    },
+  ],
+]);
