@@ -278,7 +278,7 @@ describe("checkTable1Cells", () => {
     assert.deepEqual(await checkReading(reading(XLSX_FORMAT, "A>B"), quoted), { kind: "present" });
   });
 
-  it("agrees with opening on an .xlsx whose sheet points at another part, or that has an extension's sheet element", async () => {
+  it("agrees with opening on an .xlsx whose sheet points at another part, or that has an extension's sheet element (refused)", async () => {
     const themed = repacked(
       withPart(BOOK, "xl/_rels/workbook.xml.rels", (text) => text.replace('Target="worksheets/sheet1.xml"', 'Target="theme/theme1.xml"')),
       (container) => XLSX.CFB.utils.cfb_del(container, "/xl/worksheets/sheet1.xml"),
@@ -286,11 +286,12 @@ describe("checkTable1Cells", () => {
     const extended = withPart(BOOK, "xl/workbook.xml", (text) => text.replace("</workbook>", `${EXTENSION_SHEET}</workbook>`));
     await Promise.all(
       [themed, extended, renamedPart(BOOK, "xl/workbook.xml", "xl/Workbook.xml")].map(async (bytes) => {
-        const opened = await openedNames(bytes);
+        // Opening refuses a workbook naming a sheet outside its list; the check then cannot tell.
+        const opened = await openedNames(bytes).catch(() => null);
         const verdicts = await Promise.all(["Sales", "Ghost"].map((sheet) => checkReading(reading(XLSX_FORMAT, sheet), bytes)));
         assert.deepEqual(
           verdicts.map((verdict) => verdict.kind),
-          ["Sales", "Ghost"].map((sheet) => (opened.includes(sheet) ? "present" : "absent")),
+          ["Sales", "Ghost"].map((sheet) => (opened === null ? "unknown" : opened.includes(sheet) ? "present" : "absent")),
         );
       }),
     );
