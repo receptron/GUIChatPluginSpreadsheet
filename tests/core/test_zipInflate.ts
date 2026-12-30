@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { deflateRawSync } from "node:zlib";
 import * as XLSX from "xlsx";
 import { zipInflateProblem } from "../../src/core/zipInflate.js";
+import { zipEndRecordAt } from "../../src/core/zipSize.js";
 import { DATA_DESCRIPTOR_FLAG, DEFLATED, STORED, zip64Extra, zipPackage, type WrittenPart } from "./zipPackages.js";
 
 const FIXTURES = new URL("./fixtures/", import.meta.url);
@@ -13,6 +14,11 @@ const DECLARED_BYTES = 1000;
 const ZEROS_BYTES = 4 * 1024 * 1024;
 const HUGE_BYTES = 0xfffffff0;
 const PAST_ANY_FILE = 0xfffffff0;
+const END_SIGNATURE = 0x06054b50;
+const END_COMMENT_LENGTH = 20;
+const END_DISK_ENTRIES = 8;
+/** A comment whose last bytes begin an end record: SheetJS searches from four bytes before the end of the file. */
+const END_SIGNATURE_TAIL = 21;
 const TEXT = new TextEncoder().encode("<sheet>a cell</sheet>".repeat(50));
 
 /** Every workbook under the fixtures, by path. */
@@ -96,12 +102,12 @@ describe("zipInflateProblem", () => {
       }
     };
     try {
-      const verdicts = await Promise.all(
-        [undefined, rejecting].map(async (replacement) => {
-          Reflect.set(globalThis, "DecompressionStream", replacement);
-          return [await zipInflateProblem(onePart({})), await zipInflateProblem(onePart({ method: STORED }))];
-        }),
-      );
+      // One replacement at a time: the check reads the global only when it reaches a deflated part.
+      const verdicts = await [undefined, rejecting].reduce<Promise<(string | null)[][]>>(async (earlier, replacement) => {
+        const done = await earlier;
+        Reflect.set(globalThis, "DecompressionStream", replacement);
+        return [...done, [await zipInflateProblem(onePart({})), await zipInflateProblem(onePart({ method: STORED }))]];
+      }, Promise.resolve([]));
       const refused = "this environment cannot unpack its parts to check them";
       assert.deepEqual(verdicts, [
         [refused, null],
@@ -110,6 +116,19 @@ describe("zipInflateProblem", () => {
     } finally {
       Reflect.set(globalThis, "DecompressionStream", original);
     }
+  });
+
+  it("refuses an end record SheetJS would find or count otherwise", async () => {
+    const book = onePart({});
+    const end = zipEndRecordAt(book);
+    const fake = new Uint8Array(END_SIGNATURE_TAIL);
+    new DataView(fake.buffer).setUint32(fake.length - END_SIGNATURE_TAIL, END_SIGNATURE, true);
+    const commented = new Uint8Array([...book, ...fake]);
+    new DataView(commented.buffer).setUint16(end + END_COMMENT_LENGTH, fake.length, true);
+    assert.equal(await zipInflateProblem(commented), "it has a second end-of-directory record in its last bytes");
+    const recounted = book.slice();
+    new DataView(recounted.buffer).setUint16(end + END_DISK_ENTRIES, 2, true);
+    assert.equal(await zipInflateProblem(recounted), "its end-of-directory record counts its parts two ways");
   });
 
   it("refuses a directory pointing nowhere, a part cut short, and no directory", async () => {

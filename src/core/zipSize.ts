@@ -72,6 +72,9 @@ function entriesFrom(view: DataView, start: number, count: number): ZipDirectory
   return entries;
 }
 
+/** Where the package's end-of-directory record starts, or -1 when it has none. */
+export const zipEndRecordAt = (bytes: Uint8Array): number => endRecordAt(new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+
 /** The parts the package's directory declares, or null when it has no readable directory. */
 export function zipDirectory(bytes: Uint8Array): ZipDirectoryEntry[] | null {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
