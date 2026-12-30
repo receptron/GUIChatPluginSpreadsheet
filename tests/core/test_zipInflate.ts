@@ -40,6 +40,24 @@ const zeros = (): WrittenPart => ({
   declaredBytes: DECLARED_BYTES,
 });
 
+/** A decompressor that takes no format, as an environment without `deflate-raw` gives. */
+class RejectingDecompressor {
+  constructor() {
+    throw new TypeError("unsupported format");
+  }
+}
+
+/** The verdicts on a deflated and a stored part while `replacement` stands in for `DecompressionStream`. */
+async function verdictsWith(replacement: unknown): Promise<(string | null)[]> {
+  const original: unknown = Reflect.get(globalThis, "DecompressionStream");
+  Reflect.set(globalThis, "DecompressionStream", replacement);
+  try {
+    return [await zipInflateProblem(onePart({})), await zipInflateProblem(onePart({ method: STORED }))];
+  } finally {
+    Reflect.set(globalThis, "DecompressionStream", original);
+  }
+}
+
 describe("zipInflateProblem", () => {
   it("passes every workbook in the fixtures, those whose sizes follow their data included", async () => {
     const paths = workbookFixtures();
@@ -95,27 +113,9 @@ describe("zipInflateProblem", () => {
   });
 
   it("refuses a deflated part where the environment cannot unpack it, and passes stored parts there", async () => {
-    const original: unknown = Reflect.get(globalThis, "DecompressionStream");
-    const rejecting = class {
-      constructor() {
-        throw new TypeError("unsupported format");
-      }
-    };
-    try {
-      // One replacement at a time: the check reads the global only when it reaches a deflated part.
-      const verdicts = await [undefined, rejecting].reduce<Promise<(string | null)[][]>>(async (earlier, replacement) => {
-        const done = await earlier;
-        Reflect.set(globalThis, "DecompressionStream", replacement);
-        return [...done, [await zipInflateProblem(onePart({})), await zipInflateProblem(onePart({ method: STORED }))]];
-      }, Promise.resolve([]));
-      const refused = "this environment cannot unpack its parts to check them";
-      assert.deepEqual(verdicts, [
-        [refused, null],
-        [refused, null],
-      ]);
-    } finally {
-      Reflect.set(globalThis, "DecompressionStream", original);
-    }
+    const refused = "this environment cannot unpack its parts to check them";
+    assert.deepEqual(await verdictsWith(undefined), [refused, null], "no decompressor");
+    assert.deepEqual(await verdictsWith(RejectingDecompressor), [refused, null], "one that rejects the format");
   });
 
   it("refuses an end record SheetJS would find or count otherwise", async () => {
