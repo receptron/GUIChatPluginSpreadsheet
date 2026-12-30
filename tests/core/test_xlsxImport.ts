@@ -7,6 +7,7 @@ import { executeSpreadsheet } from "../../src/core/plugin.js";
 import { MAX_XLSX_MB, MAX_XLSX_UNPACKED_MB, withOpenedSheets } from "../../src/core/xlsxImport.js";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { bytesFiles, filesContext, withDeclaredSize, xlsxBytes } from "./xlsxBooks.js";
+import { withZerosPart } from "./zipPackages.js";
 
 const FILE = "artifacts/uploads/budget.xlsx";
 const REL = "uploads/budget.xlsx";
@@ -142,6 +143,14 @@ describe("executeSpreadsheet with xlsx: opening an Excel file", () => {
     await assert.rejects(
       open({ xlsx: { file: "artifacts/bomb.xlsx" } }, context),
       /artifacts\/bomb\.xlsx unpacks to \d+ bytes; opening a workbook unpacks at most \d+/,
+    );
+  });
+
+  it("refuses a workbook with a part that unpacks past what its directory declares, before SheetJS unpacks it", async () => {
+    const context = filesContext(bytesFiles({ "bomb.xlsx": withZerosPart(budget) }));
+    await assert.rejects(
+      open({ xlsx: { file: "artifacts/bomb.xlsx" } }, context),
+      /artifacts\/bomb\.xlsx could not be read as an \.xlsx workbook: part xl\/media\/zeros\.bin unpacks past the \d+ bytes its directory declares/,
     );
   });
 

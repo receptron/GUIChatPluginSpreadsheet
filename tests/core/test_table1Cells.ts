@@ -3,7 +3,7 @@
 
 import { WriteConflictError, type DataRef, type FileOps } from "gui-chat-protocol";
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it, mock } from "node:test";
 import * as XLSX from "xlsx";
 import { sha256Hex } from "../../src/core/contentVersion.js";
 import { accept } from "../../src/core/dataDescription/accept.js";
@@ -23,6 +23,7 @@ import { zipEntryNames } from "../../src/core/zipParts.js";
 import { PART_ID, SALES_ID, imported, stored } from "./dataDescriptions.js";
 import { isRecord } from "../../src/core/dataDescription/checks.js";
 import { bytesFiles, withDeclaredSize, xlsxBytes } from "./xlsxBooks.js";
+import { withZerosPart } from "./zipPackages.js";
 
 const XLSX_FORMAT = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const REF: DataRef = { id: SALES_ID, path: "artifacts/data/book.xlsx" };
@@ -339,6 +340,16 @@ describe("checkTable1Cells", () => {
     assert.ok(big.length > OVER_WORKBOOK_LIMIT, String(big.length));
     assert.deepEqual(await checkReading(reading(XLSX_FORMAT, "Sales"), big), { kind: "unknown" });
     assert.deepEqual(await checkReading(reading("text/csv", undefined), big), { kind: "unknown" }, "nor as CSV");
+  });
+
+  it("cannot tell for a workbook with a part unpacking past its declared size, and never has SheetJS unpack it", async () => {
+    const warnings = mock.method(console, "error", () => undefined);
+    try {
+      assert.deepEqual(await checkReading(reading(XLSX_FORMAT, "Sales"), withZerosPart(BOOK)), { kind: "unknown" });
+      assert.deepEqual(warnings.mock.calls, [], "SheetJS warns of a size mismatch only once it has unpacked the part");
+    } finally {
+      warnings.mock.restore();
+    }
   });
 
   it("cannot tell for bytes that are not a workbook, or past the limits opening one keeps", async () => {
