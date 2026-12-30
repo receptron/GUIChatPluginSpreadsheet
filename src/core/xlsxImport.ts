@@ -13,6 +13,7 @@ import { xlsContainerProblem } from "./xlsContainer";
 import { xlsWorkbookStream } from "./xlsImport";
 import { zipParts } from "./zipParts";
 import { zipUnpackedBytes } from "./zipSize";
+import { zipInflateProblem } from "./zipInflate";
 import { xlsxImportNote } from "./xlsxImportNote";
 import { worksheetNames, type StoredXlsxWorkbook } from "./xlsxWorkbook";
 import { withImportedDataTables } from "./xlsxDataTableImport";
@@ -116,6 +117,13 @@ function checkPackage(file: string, bytes: Uint8Array): void {
     throw new Error(`${cutText(file)} unpacks to ${unpacked} bytes; opening a workbook unpacks at most ${MAX_XLSX_UNPACKED_BYTES}`);
 }
 
+/** Throws the sentence naming `file` unless each part of the zip package `bytes` unpacks to exactly its declared size. */
+async function checkUnpacking(file: string, bytes: Uint8Array): Promise<void> {
+  if (XLS_FILE.test(file)) return;
+  const problem = await zipInflateProblem(bytes);
+  if (problem !== null) throw new Error(`${cutText(file)} could not be read as an ${formatOf(file)} workbook: ${problem}`);
+}
+
 type SheetJs = typeof import("xlsx");
 
 /** `bytes` read by SheetJS, with the parts, dropped features and reply sentences of the file's format. */
@@ -141,6 +149,7 @@ function readPackage(XLSX: SheetJs, file: string, bytes: Uint8Array): ParsedPack
 /** `bytes` parsed as an .xlsx, .xls or .ods workbook, or throws a sentence naming `file`. SheetJS is loaded only when a call opens a file. */
 async function parsedPackage(file: string, bytes: Uint8Array): Promise<ParsedPackage> {
   checkPackage(file, bytes);
+  await checkUnpacking(file, bytes);
   const XLSX = await import("xlsx");
   try {
     return readPackage(XLSX, file, bytes);

@@ -10,6 +10,7 @@ import { xlsContainerProblem } from "./xlsContainer";
 import { MAX_XLSX_MB, MAX_XLSX_UNPACKED_MB, openedSheetNames } from "./xlsxImport";
 import { zipEntryNames } from "./zipParts";
 import { zipUnpackedBytes } from "./zipSize";
+import { zipInflateProblem } from "./zipInflate";
 
 const ZIP_SIGNATURE = [0x50, 0x4b, 0x03, 0x04];
 const CFB_SIGNATURE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
@@ -58,6 +59,7 @@ function packageKind(entries: readonly string[]): string | null {
 async function packageName(bytes: Uint8Array): Promise<string | null> {
   const unpacked = zipUnpackedBytes(bytes);
   if (bytes.length > MAX_WORKBOOK_BYTES || unpacked === null || unpacked > MAX_UNPACKED_BYTES) return null;
+  if ((await zipInflateProblem(bytes)) !== null) return null;
   const XLSX = await import("xlsx");
   return packageKind(zipEntryNames(XLSX.CFB.read(bytes, { type: "array" })));
 }
