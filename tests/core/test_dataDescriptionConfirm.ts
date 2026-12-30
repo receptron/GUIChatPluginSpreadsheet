@@ -13,7 +13,7 @@ import { readsUncheckedCells } from "../../src/core/dataDescription/table1.js";
 import { importData } from "../../src/core/dataDescription/importData.js";
 import { readVerified } from "../../src/core/dataDescription/readVerified.js";
 import { VERIFY_MAX_BYTES, type DataDescription } from "../../src/core/dataDescription/types.js";
-import { PART_ID, SALES_CSV, draft, imported, refusesUnchanged, stored, writableFiles } from "./dataDescriptions.js";
+import { PART_ID, SALES_CSV, draft, imported, refusesUnchanged, snapshotOf, stored, writableFiles } from "./dataDescriptions.js";
 
 const KEY = "data/sales.csv.gcmeta.json";
 const REPORT_CSV = "total\n250\n";
@@ -276,6 +276,37 @@ describe("confirm: a field's column can be confirmed", () => {
   });
 });
 
+/** Registers the refusals of `change` on data changed or gone since the description was read. */
+function refusedOnChangedData(change: ConfirmChange, kind: string): void {
+  it(`${kind} on changed data is refused as stale`, async () => {
+    const { files, token, ref } = await imported();
+    files.store.set("data/sales.csv", `${SALES_CSV}Mar,1\n`);
+    await refusesUnchanged(files, () => confirm(files, ref, token, change), refusedAs("stale"));
+  });
+
+  it(`${kind} with a missing primary is refused as missing`, async () => {
+    const { files, token, ref } = await imported();
+    files.store.delete("data/sales.csv");
+    await refusesUnchanged(files, () => confirm(files, ref, token, change), refusedAs("missing"));
+  });
+}
+
+/** Registers the refusals of `change` on a description too large to verify. */
+function refusedOnUnverifiableDescription(change: ConfirmChange, kind: string): void {
+  it(`${kind} on a description too large to verify is refused as unverified, not as invalid`, async () => {
+    const { files, token, ref } = await imported();
+    files.store.set(KEY, `${files.store.get(KEY) ?? ""}${" ".repeat(VERIFY_MAX_BYTES)}`);
+    await refusesUnchanged(files, () => confirm(files, ref, token, change), refusedAs("unverified"));
+  });
+
+  it(`${kind} on a description too large to verify, with its primary gone, is refused as missing`, async () => {
+    const { files, token, ref } = await imported();
+    files.store.set(KEY, `${files.store.get(KEY) ?? ""}${" ".repeat(VERIFY_MAX_BYTES)}`);
+    files.store.delete("data/sales.csv");
+    await refusesUnchanged(files, () => confirm(files, ref, token, change), refusedAs("missing"));
+  });
+}
+
 describe("confirm: refusals write nothing", () => {
   it("an old token is refused, even for a confirmation that changes nothing", async () => {
     const { files, token, ref } = await imported();
@@ -308,31 +339,8 @@ describe("confirm: refusals write nothing", () => {
 
   [confirmUnit, correctUnit].forEach((change, index) => {
     const kind = index === 0 ? "a confirmation" : "a correction";
-
-    it(`${kind} on changed data is refused as stale`, async () => {
-      const { files, token, ref } = await imported();
-      files.store.set("data/sales.csv", `${SALES_CSV}Mar,1\n`);
-      await refusesUnchanged(files, () => confirm(files, ref, token, change), refusedAs("stale"));
-    });
-
-    it(`${kind} with a missing primary is refused as missing`, async () => {
-      const { files, token, ref } = await imported();
-      files.store.delete("data/sales.csv");
-      await refusesUnchanged(files, () => confirm(files, ref, token, change), refusedAs("missing"));
-    });
-
-    it(`${kind} on a description too large to verify is refused as unverified, not as invalid`, async () => {
-      const { files, token, ref } = await imported();
-      files.store.set(KEY, `${files.store.get(KEY) ?? ""}${" ".repeat(VERIFY_MAX_BYTES)}`);
-      await refusesUnchanged(files, () => confirm(files, ref, token, change), refusedAs("unverified"));
-    });
-
-    it(`${kind} on a description too large to verify, with its primary gone, is refused as missing`, async () => {
-      const { files, token, ref } = await imported();
-      files.store.set(KEY, `${files.store.get(KEY) ?? ""}${" ".repeat(VERIFY_MAX_BYTES)}`);
-      files.store.delete("data/sales.csv");
-      await refusesUnchanged(files, () => confirm(files, ref, token, change), refusedAs("missing"));
-    });
+    refusedOnChangedData(change, kind);
+    refusedOnUnverifiableDescription(change, kind);
   });
 
   it("a derived dataset whose input has a new reading is refused as stale", async () => {
@@ -551,6 +559,7 @@ const MALFORMED: [unknown, RegExp][] = [
   [{ parts: [{ part: PART_ID, fields: [{ column: "B", set: { unit: "" } }] }] }, /unit must be/],
   [{ parts: [{ part: PART_ID, settings: ["fields"] }] }, /is not one of/],
   [{ parts: [{ part: PART_ID, set: { range: "A1:B2" } }] }, /range cannot be set/],
+  [{ parts: [{ part: PART_ID, set: { headerRows: 2 } }] }, /headerRows cannot be set/],
   [{ parts: [{ part: PART_ID, set: { missingValues: [1] } }] }, /must be a string/],
   [{ parts: [{ part: PART_ID, set: { missingValues: undefined } }] }, /answers nothing/],
   [{ parts: [{ part: PART_ID, fields: [{ column: "B", confirm: ["header"] }] }] }, /is not one of/],
@@ -762,5 +771,230 @@ describe("applyConfirm and changeProblem (pure)", () => {
     const { files, token, ref } = await imported();
     await confirm(files, ref, token, answer({ part: PART_ID, fields: [{ column: "B", set: { unit: undefined, role: "value" } }] }));
     assert.deepEqual(tableOf(await stored(files, ref)).fields[1], { column: "B", role: "value", unit: "JPY", confirmed: ["role"] });
+  });
+});
+
+const REPORT_KEY = "data/report.csv.gcmeta.json";
+const NOTES = "notes.txt";
+const NOTES_KEY = "data/notes.txt";
+const COPY_KEY = "data/copy.csv.gcmeta.json";
+
+/** Rewrites the description stored under `key` with `edit`; returns the token to answer it with. */
+async function rewritten(
+  files: ReturnType<typeof writableFiles>,
+  ref: DataRef,
+  edit: (description: DataDescription) => DataDescription,
+  key = KEY,
+): Promise<string> {
+  files.store.set(key, JSON.stringify(edit(await stored(files, ref))));
+  return (await readVerified(files, ref)).token ?? "";
+}
+
+/** `description` with its first part's `table@1` reading passed through `edit` and the part given `extra`. */
+function withTable(
+  description: DataDescription,
+  edit: (table: Record<string, unknown> & { fields: Field[] }) => Record<string, unknown>,
+  extra: object = {},
+): DataDescription {
+  const part = description.parts?.[0];
+  assert.ok(part !== undefined);
+  return { ...description, parts: [{ ...part, ...extra, extensions: { ...part.extensions, "table@1": edit(tableOf(description)) } }] };
+}
+
+/** The same reading as a workbook's, naming `sheet`. */
+const asSheet =
+  (sheet: string) =>
+  (description: DataDescription): DataDescription => {
+    const { csv, ...table } = tableOf(description);
+    assert.ok(csv);
+    return withTable({ ...description, format: XLSX }, () => ({ ...table, sheet }));
+  };
+
+describe("confirm: what an answer keeps and how it compares", () => {
+  it("refuses a dataset requiring a major of table it does not know, though a part holds table@1", async () => {
+    const { files, token, ref } = await imported({ requires: ["table@2"] });
+    await refusesUnchanged(files, () => confirm(files, ref, token, correctUnit), /requires table@2/);
+  });
+
+  it("refuses an unknown required extension even when its payload is present", async () => {
+    const { files, ref } = await imported();
+    const token = await rewritten(files, ref, (description) => ({
+      ...description,
+      requires: ["table@1", "@a/x:scale@1"],
+      extensions: { "@a/x:scale@1": { factor: 1000 } },
+    }));
+    await refusesUnchanged(files, () => confirm(files, ref, token, correctUnit), /requires @a\/x:scale@1/);
+  });
+
+  it("keeps a part's annotations, dataset-wide optional extensions and members through a correction", async () => {
+    const { files, ref } = await imported();
+    files.store.set(NOTES_KEY, "n");
+    const members = [{ name: NOTES, role: "attachment", describes: await snapshotOf("n") }];
+    const annotations = { "@a/x:review@1": { approved: true } };
+    const token = await rewritten(files, ref, (description) => ({
+      ...withTable(description, (table) => table, { annotations }),
+      members,
+      extensions: { "@a/x:scale@1": { factor: 1000 } },
+    }));
+    await confirm(files, ref, token, correctUnit);
+    const after = await stored(files, ref);
+    assert.deepEqual([after.parts?.[0]?.annotations, after.members, after.extensions], [annotations, members, { "@a/x:scale@1": { factor: 1000 } }]);
+    files.store.set(NOTES_KEY, "changed");
+    assert.equal((await readVerified(files, ref)).result.state, "stale");
+  });
+
+  it("keeps unknown names already confirmed, and an unknown setting inside csv when confirming csv", async () => {
+    const { files, ref } = await imported();
+    const future = { nested: { deep: [1] } };
+    const token = await rewritten(files, ref, (description) =>
+      withTable(description, (table) => ({
+        ...table,
+        csv: { delimiter: ",", future },
+        fields: [table.fields[0], { ...table.fields[1], futureScale: 1000, confirmed: ["futureScale"] }],
+      })),
+    );
+    await confirm(files, ref, token, answer({ part: PART_ID, settings: ["csv"], fields: [{ column: "B", set: { unit: "USD" } }] }));
+    const table = tableOf(await stored(files, ref));
+    assert.deepEqual(table["csv"], { delimiter: ",", future });
+    assert.deepEqual(table.fields[1], { column: "B", role: "value", unit: "USD", futureScale: 1000, confirmed: ["futureScale", "unit"] });
+  });
+
+  it("compares answers exactly: a unit differing only in case, missing values split differently, and an empty list are changes", async () => {
+    const changes: [Record<string, unknown>, ConfirmChange][] = [
+      [{}, answer({ part: PART_ID, fields: [{ column: "B", set: { unit: "jpy" } }] })],
+      [{ missingValues: ["NA,N/A"] }, answer({ part: PART_ID, set: { missingValues: ["NA", "N/A"] } })],
+      [{ missingValues: ["NA"] }, answer({ part: PART_ID, set: { missingValues: [] } })],
+    ];
+    await changes.reduce(async (done, [extra, change]) => {
+      await done;
+      const { files, ref } = await imported();
+      const token = await rewritten(files, ref, (description) => withTable(description, (table) => ({ ...table, ...extra })));
+      assert.equal((await confirm(files, ref, token, change)).readingChanged, true, JSON.stringify(change));
+    }, Promise.resolve());
+  });
+
+  it("lands an answer for column AA on AA, beside A", async () => {
+    const { files, ref } = await imported();
+    const token = await rewritten(files, ref, (description) =>
+      withTable(description, (table) => ({ ...table, fields: [table.fields[0], { column: "AA", role: "value", unit: "JPY" }] })),
+    );
+    await confirm(files, ref, token, answer({ part: PART_ID, fields: [{ column: "aa", set: { unit: "USD" } }] }));
+    assert.deepEqual(tableOf(await stored(files, ref)).fields, [
+      { column: "A", role: "label" },
+      { column: "AA", role: "value", unit: "USD", confirmed: ["unit"] },
+    ]);
+  });
+
+  it("writes to the description it verified, whatever the caller does to its ref afterwards", async () => {
+    const { files, token, ref } = await imported();
+    files.store.set("data/copy.csv", SALES_CSV);
+    files.store.set(COPY_KEY, files.store.get(KEY) ?? "");
+    const copy = files.store.get(COPY_KEY);
+    const given = { ...ref };
+    const pending = confirm(files, given, token, correctUnit);
+    given.path = "artifacts/data/copy.csv";
+    await pending;
+    assert.equal(files.store.get(COPY_KEY), copy);
+    assert.equal(tableOf(await stored(files, ref)).fields[1]?.["unit"], "USD");
+  });
+
+  it("returns the token of what it wrote, not of a description another writer stores right after", async () => {
+    const { files, token, ref } = await imported();
+    const racing: FileOps = {
+      ...files,
+      writeIf: async (rel, content, expect) => {
+        const written = await files.writeIf(rel, content, expect);
+        files.store.set(KEY, `${files.store.get(KEY) ?? ""} `);
+        return written;
+      },
+    };
+    const result = await confirm(racing, ref, token, correctUnit);
+    assert.notEqual(result.token, (await readVerified(files, ref)).token);
+  });
+});
+
+describe("confirm: refusals of answers that change nothing, and unchecked readings", () => {
+  it("a repeated confirmation still writes conditionally, so another writer's change is a conflict", async () => {
+    const { files, token, ref } = await imported();
+    const first = await confirm(files, ref, token, confirmUnit);
+    const racing: FileOps = {
+      ...files,
+      writeIf: async (rel, content, expect) => {
+        files.store.set(KEY, `${files.store.get(KEY) ?? ""} `);
+        return files.writeIf(rel, content, expect);
+      },
+    };
+    const before = files.store.get(KEY);
+    await assert.rejects(confirm(racing, ref, first.token, confirmUnit), DescriptionConflictError);
+    assert.equal(files.store.get(KEY), `${before ?? ""} `);
+  });
+
+  it("a confirmation on a derived dataset whose input has a new reading is refused as stale", async () => {
+    const { files, ref, report } = await salesAndReport();
+    await confirm(files, ref, (await readVerified(files, ref)).token ?? "", correctUnit);
+    const { token } = await readVerified(files, report);
+    await refusesUnchanged(files, () => confirm(files, report, token ?? "", confirmUnit), refusedAs("stale"));
+  });
+
+  it("refuses a malformed answer itself, before reading or writing", async () => {
+    const { files, token, ref } = await imported();
+    // Held in a variable, so the property the type leaves out reaches confirm as a caller's untyped value would.
+    const set = { column: "C", role: undefined };
+    const change = answer({ part: PART_ID, fields: [{ column: "B", set }] });
+    await refusesUnchanged(files, () => confirm(files, ref, token, change), /column cannot be set/);
+  });
+
+  it("a CSV reading naming an empty sheet, or a later part naming one, is unverified", async () => {
+    const empty = (description: DataDescription): DataDescription => withTable(description, (table) => ({ ...table, sheet: "" }));
+    const later = (description: DataDescription): DataDescription => {
+      const part = description.parts?.[0];
+      assert.ok(part !== undefined);
+      const named = { ...part, id: SECOND_PART_ID, extensions: { "table@1": { ...tableOf(description), sheet: "S" } } };
+      return { ...description, parts: [part, named] };
+    };
+    await [empty, later].reduce(async (done, edit) => {
+      await done;
+      const { files, ref } = await imported();
+      const token = await rewritten(files, ref, edit);
+      assert.equal((await readVerified(files, ref)).result.state, "unverified");
+      await refusesUnchanged(files, () => confirm(files, ref, token, confirmUnit), refusedAs("unverified"));
+    }, Promise.resolve());
+  });
+
+  it("a report made from a dataset-wide workbook reading is unverified", async () => {
+    const { files, ref } = await imported();
+    await rewritten(files, ref, (description) => {
+      const { csv, ...table } = tableOf(description);
+      assert.ok(csv);
+      return { ...description, format: XLSX, parts: [], extensions: { "table@1": { ...table, sheet: "Sales" } } };
+    });
+    const workbook = await stored(files, ref);
+    const inputs = [{ ref, describes: workbook.describes, interpretation: workbook.interpretation }];
+    const report = await importData(files, "artifacts/data", "report.csv", new TextEncoder().encode(REPORT_CSV), await draft({ inputs }));
+    const { result } = await readVerified(files, report.ref);
+    assert.deepEqual([result.state, result.unverifiedInputs], ["unverified", [ref.path]]);
+  });
+
+  it("an unchecked reading whose member changed is stale, itself still unverified, and stale as an input", async () => {
+    const { files, ref } = await imported();
+    files.store.set(NOTES_KEY, "n");
+    const members = [{ name: NOTES, role: "attachment", describes: await snapshotOf("n") }];
+    await rewritten(files, ref, (description) => ({ ...asSheet("Sales")(description), members }));
+    const workbook = await stored(files, ref);
+    const inputs = [{ ref, describes: workbook.describes, interpretation: workbook.interpretation }];
+    const report = await importData(files, "artifacts/data", "report.csv", new TextEncoder().encode(REPORT_CSV), await draft({ inputs }));
+    files.store.set(NOTES_KEY, "changed");
+    const local = (await readVerified(files, ref)).result;
+    assert.deepEqual([local.state, local.unverifiedLocal], ["stale", [ref.path]]);
+    const derived = (await readVerified(files, report.ref)).result;
+    assert.deepEqual([derived.state, derived.changedInputs], ["stale", [ref.path]]);
+  });
+
+  it("an unchecked report whose input has a new reading is stale, and lists itself as unverified", async () => {
+    const { files, ref, report } = await salesAndReport();
+    await rewritten(files, report, asSheet("Report"), REPORT_KEY);
+    await confirm(files, ref, (await readVerified(files, ref)).token ?? "", correctUnit);
+    const { result } = await readVerified(files, report);
+    assert.deepEqual([result.state, result.unverifiedLocal, result.changedInputs], ["stale", [report.path], [ref.path]]);
   });
 });
