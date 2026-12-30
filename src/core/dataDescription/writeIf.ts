@@ -16,12 +16,22 @@ export function requireWriteIf(files: FileOps): WriteIf {
   return writeIf.bind(files);
 }
 
+/** `JSON.stringify` writes NaN and ±Infinity (boxed too) as null; a write must not change a value the edit did not touch. */
+function refuseNonFinite(key: string, item: unknown): void {
+  const number = item instanceof Number ? item.valueOf() : item;
+  if (typeof number === "number" && !Number.isFinite(number))
+    throw new RangeError(`The description holds ${number} at "${key}", which JSON would write as null`);
+}
+
 /** `JSON.stringify` writes -0 as 0; a placeholder no stored string contains carries the sign through. */
 function stringifyKeepingSignedZero(value: unknown): string {
   const plain = JSON.stringify(value);
   const marker = `-0:${crypto.randomUUID()}`;
   if (plain.includes(marker)) throw new Error("signed-zero marker collision");
-  const marked = JSON.stringify(value, (_key, item: unknown) => (Object.is(item, -0) ? marker : item));
+  const marked = JSON.stringify(value, (key, item: unknown) => {
+    refuseNonFinite(key, item);
+    return Object.is(item, -0) ? marker : item;
+  });
   return marked === plain ? plain : marked.replaceAll(`"${marker}"`, "-0");
 }
 
