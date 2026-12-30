@@ -17,7 +17,7 @@ import { readVerified } from "../../src/core/dataDescription/readVerified.js";
 import { sha256Hex } from "../../src/core/contentVersion.js";
 import { DataMovedError, VERIFY_MAX_BYTES, type DataDescription, type Note } from "../../src/core/dataDescription/types.js";
 import { updateDescription } from "../../src/core/dataDescription/updateDescription.js";
-import { BYTES, PART_ID, SALES_CSV, SALES_ID, csvDescription, draft, imported, writableFiles } from "./dataDescriptions.js";
+import { BYTES, PART_ID, SALES_CSV, SALES_ID, csvDescription, draft, imported, refusedAsNonFinite, writableFiles } from "./dataDescriptions.js";
 import { memoryFiles } from "./memoryFiles.js";
 
 async function storedDescription(files: FileOps, key: string): Promise<Record<string, unknown>> {
@@ -29,6 +29,7 @@ async function storedDescription(files: FileOps, key: string): Promise<Record<st
 /** A Number object, as `structuredClone` keeps one; `JSON.stringify` writes it as its value. */
 const boxed = (value: number): object => new Object(value);
 const KEY = "data/sales.csv.gcmeta.json";
+const FINITE_BOXED = 2.5;
 
 const NAME_SEED = 1830;
 // MINSTD: the product stays below 2^53, so the arithmetic is exact.
@@ -928,7 +929,10 @@ describe("updateDescription: unknown data survives", () => {
         files.store.set(KEY, files.store.get(KEY)?.replace(/\}$/, `,"extra":{"big":${big}}}`) ?? "");
         const before = files.store.get(KEY);
         const { token } = await readVerified(files, ref);
-        await assert.rejects(updateDescription(files, ref, token ?? "", { title: "T" }), /holds -?Infinity at "(big|1)", which JSON would write as null/);
+        await assert.rejects(
+          updateDescription(files, ref, token ?? "", { title: "T" }),
+          refusedAsNonFinite(/holds -?Infinity at "(big|1)", which JSON would write as null/),
+        );
         assert.equal(files.store.get(KEY), before);
       }),
     );
@@ -948,6 +952,13 @@ describe("updateDescription: unknown data survives", () => {
     const given = await draft({ extensions: { "@a/x:scale@1": { factor: Number.POSITIVE_INFINITY } } });
     await assert.rejects(importData(fresh, "artifacts/data", "sales.csv", BYTES, given), /Infinity at "factor"/);
     assert.equal(fresh.store.size, 0);
+  });
+
+  it("writes a boxed finite number as its value, as before", async () => {
+    const { files, ref, token } = await imported();
+    await updateDescription(files, ref, token, { annotations: { "@a/x:one@1": { value: boxed(FINITE_BOXED) } } });
+    const annotations = (await storedDescription(files, KEY))["annotations"];
+    assert.deepEqual(annotations, { "@a/x:one@1": { value: FINITE_BOXED } });
   });
 
   it("keeps signed zero given in a draft and in an edit", async () => {

@@ -115,3 +115,20 @@ export async function refusesUnchanged(
   await assert.rejects(run(), error);
   assert.deepEqual(files.store, before);
 }
+
+/** The imported sales description with an unknown property holding `1e400`, which `JSON.parse` reads as Infinity; returns a token for it. */
+export async function importedWithOverflow(): Promise<{ files: ReturnType<typeof writableFiles>; token: string; ref: DataRef }> {
+  const { files, ref } = await imported();
+  const key = "data/sales.csv.gcmeta.json";
+  files.store.set(key, files.store.get(key)?.replace(/\}$/, ',"extra":{"big":1e400}}') ?? "");
+  return { files, ref, token: (await readVerified(files, ref)).token ?? "" };
+}
+
+/** A rejection check: the write's refusal of a number JSON would write as null. */
+export const refusedAsNonFinite =
+  (pattern: RegExp) =>
+  (error: unknown): boolean => {
+    assert.ok(error instanceof RangeError);
+    assert.match(error.message, pattern);
+    return true;
+  };
