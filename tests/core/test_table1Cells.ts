@@ -7,7 +7,7 @@ import { describe, it, mock } from "node:test";
 import * as XLSX from "xlsx";
 import { sha256Hex } from "../../src/core/contentVersion.js";
 import { accept } from "../../src/core/dataDescription/accept.js";
-import { cellsVerdict, type CellsVerdict, type CheckCells } from "../../src/core/dataDescription/cellsCheck.js";
+import { cellsVerdict, unknownCells, type CellsVerdict, type CheckCells } from "../../src/core/dataDescription/cellsCheck.js";
 import { readingPlaces } from "../../src/core/dataDescription/table1.js";
 import { confirm } from "../../src/core/dataDescription/confirm.js";
 import type { ConfirmChange } from "../../src/core/dataDescription/confirmEdit.js";
@@ -631,7 +631,8 @@ describe("importData, confirm and accept with a cells check", () => {
     const before = files.store.get(DESCRIPTION_KEY);
     const derivedFrom = { describes: (await readFiles(files, REF, [])).primary.snapshot, members: [], discarded: [] };
     const rebuilt = { format: "text/csv", parts: reading("text/csv", undefined).parts };
-    const refused = (error: unknown): boolean => error instanceof AcceptRefusedError && /cannot be checked yet/.test(error.reason);
+    const refused = (error: unknown): boolean =>
+      error instanceof AcceptRefusedError && /could not be checked against the file's bytes/.test(error.reason) && !/sheet/.test(error.reason);
     await assert.rejects(accept(files, REF, token, rebuilt, derivedFrom, {}, checkTable1Cells), refused);
     assert.equal(files.store.get(DESCRIPTION_KEY), before);
   });
@@ -659,5 +660,36 @@ describe("importData, confirm and accept with a cells check", () => {
     const keepConfirmed: ConfirmChange = { parts: [{ part: PART_ID, settings: ["sheet"] }] };
     const refused = (error: unknown): boolean => error instanceof AcceptRefusedError && /cannot be checked yet/.test(error.reason);
     await assert.rejects(accept(files, REF, token, rebuilt, derivedFrom, { keepConfirmed }), refused);
+  });
+});
+
+const cannotTell: CheckCells = async () => unknownCells();
+
+describe("cells check: cases left from its review", () => {
+  it("importData takes a reading its check cannot tell about, and readVerified with that check reports it unverified", async () => {
+    const files = writableBytes({});
+    const { schema, id, describes, interpretation, ...draft } = await bookDescription("Sales");
+    assert.ok(schema && id && describes && interpretation);
+    const { ref } = await importData(files, "artifacts/data", "book.xlsx", BOOK, draft, cannotTell);
+    assert.equal((await readVerified(files, ref, cannotTell)).result.state, "unverified");
+    assert.equal((await readVerified(files, ref, checkTable1Cells)).result.state, "fresh");
+  });
+
+  it("finds a dataset-wide reading's sheet absent beside a part reading whose sheet is present", async () => {
+    const description = { ...reading(XLSX_FORMAT, "Sales"), extensions: { "table@1": table("Missing") } };
+    assert.deepEqual(await checkReading(description, BOOK), { kind: "absent", problem: 'names the sheet "Missing", which the workbook lacks' });
+    const files = await bookFiles("Sales");
+    const stored = { ...(await bookDescription("Sales")), extensions: { "table@1": table("Missing") } };
+    files.store.set(DESCRIPTION_KEY, new TextEncoder().encode(JSON.stringify(stored)));
+    assert.equal((await readVerified(files, REF, checkTable1Cells)).result.state, "invalid");
+  });
+
+  it("makes workbook bytes described as text/csv, with CSV settings and no sheet, invalid with a check", async () => {
+    const asCsv = { ...(await bookDescription(undefined)), format: "text/csv", parts: reading("text/csv", undefined).parts };
+    const files = writableBytes({ [BOOK_KEY]: BOOK, [DESCRIPTION_KEY]: new TextEncoder().encode(JSON.stringify(asCsv)) });
+    assert.equal((await readVerified(files, REF)).result.state, "fresh", "without a check, as it always was");
+    const verified = await readVerified(files, REF, checkTable1Cells);
+    assert.equal(verified.result.state, "invalid");
+    assert.match(verified.problem ?? "", /is read as CSV, and the file is a workbook/);
   });
 });
