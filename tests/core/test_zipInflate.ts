@@ -48,15 +48,8 @@ class RejectingDecompressor {
 }
 
 /** The verdicts on a deflated and a stored part while `replacement` stands in for `DecompressionStream`. */
-async function verdictsWith(replacement: unknown): Promise<(string | null)[]> {
-  const original: unknown = Reflect.get(globalThis, "DecompressionStream");
-  Reflect.set(globalThis, "DecompressionStream", replacement);
-  try {
-    return [await zipInflateProblem(onePart({})), await zipInflateProblem(onePart({ method: STORED }))];
-  } finally {
-    Reflect.set(globalThis, "DecompressionStream", original);
-  }
-}
+const verdictsWith = (replacement: unknown): Promise<(string | null)[]> =>
+  withDecompressor(replacement, async () => [await zipInflateProblem(onePart({})), await zipInflateProblem(onePart({ method: STORED }))]);
 
 describe("zipInflateProblem", () => {
   it("passes every workbook in the fixtures, those whose sizes follow their data included", async () => {
@@ -136,5 +129,77 @@ describe("zipInflateProblem", () => {
     assert.equal(await zipInflateProblem(onePart({ localOffset: PAST_ANY_FILE })), "part xl/part.xml has no local header");
     assert.equal(await zipInflateProblem(onePart({ declaredCompressedBytes: TEXT.length * 2 })), "part xl/part.xml runs past the end of the file");
     assert.equal(await zipInflateProblem(TEXT), "its zip directory is missing or damaged");
+  });
+});
+
+/** Bytes a stand-in decompressor gives per read. */
+const STAND_IN_CHUNK = 256;
+/** Reads a stream may be asked for ahead of the one that passes the size. */
+const READ_AHEAD = 2;
+
+/** `run` while `replacement` stands in for `DecompressionStream`. */
+async function withDecompressor<T>(replacement: unknown, run: () => Promise<T>): Promise<T> {
+  const original: unknown = Reflect.get(globalThis, "DecompressionStream");
+  Reflect.set(globalThis, "DecompressionStream", replacement);
+  try {
+    return await run();
+  } finally {
+    Reflect.set(globalThis, "DecompressionStream", original);
+  }
+}
+
+/** A decompressor whose output never ends, counting the reads asked of it and whether it was cancelled. */
+function endlessDecompressor(): { stand: unknown; reads: () => number; cancelled: () => boolean } {
+  const seen = { reads: 0, cancelled: false };
+  class Endless {
+    readonly writable = new WritableStream<Uint8Array>();
+    readonly readable = new ReadableStream<Uint8Array>({
+      pull: (controller) => {
+        seen.reads += 1;
+        controller.enqueue(new Uint8Array(STAND_IN_CHUNK));
+      },
+      cancel: () => {
+        seen.cancelled = true;
+      },
+    });
+  }
+  return { stand: Endless, reads: () => seen.reads, cancelled: () => seen.cancelled };
+}
+
+/** The real decompressor, counting the streams open at once. */
+function countingDecompressor(): { stand: unknown; opened: () => number; mostOpen: () => number } {
+  // Taken before the stand-in replaces it.
+  const Real = DecompressionStream;
+  const seen = { opened: 0, open: 0, mostOpen: 0 };
+  class Counting {
+    readonly writable: WritableStream<BufferSource>;
+    readonly readable: ReadableStream<Uint8Array>;
+    constructor(format: CompressionFormat) {
+      const real = new Real(format);
+      Object.assign(seen, { opened: seen.opened + 1, open: seen.open + 1, mostOpen: Math.max(seen.mostOpen, seen.open + 1) });
+      const closed = (): void => void (seen.open -= 1);
+      this.writable = real.writable;
+      this.readable = real.readable.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({ flush: closed }));
+    }
+  }
+  return { stand: Counting, opened: () => seen.opened, mostOpen: () => seen.mostOpen };
+}
+
+const PARTS = 3;
+
+describe("zipInflateProblem: cases left from its review", () => {
+  it("cancels a part's stream once it passes the declared size, reading at most a chunk or two more", async () => {
+    const endless = endlessDecompressor();
+    const problem = await withDecompressor(endless.stand, () => zipInflateProblem(onePart({})));
+    assert.match(problem ?? "", new RegExp(`unpacks past the ${TEXT.length} bytes its directory declares`));
+    assert.ok(endless.cancelled());
+    assert.ok(endless.reads() <= Math.ceil(TEXT.length / STAND_IN_CHUNK) + READ_AHEAD, String(endless.reads()));
+  });
+
+  it("unpacks the parts one at a time", async () => {
+    const counting = countingDecompressor();
+    const parts = Array.from({ length: PARTS }, (_, at) => ({ name: `xl/part${at}.xml`, content: TEXT }));
+    assert.equal(await withDecompressor(counting.stand, () => zipInflateProblem(zipPackage(parts))), null);
+    assert.deepEqual([counting.opened(), counting.mostOpen()], [PARTS, 1]);
   });
 });

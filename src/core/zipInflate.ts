@@ -1,5 +1,5 @@
-// Each deflated part of a zip package unpacked before SheetJS reads it, stopping at the size the package's directory
-// declares. SheetJS sizes what it unpacks from the part's local header, where LibreOffice and Google Sheets write 0
+// Each deflated part of a zip package unpacked before SheetJS reads it, stopping once past the size the package's
+// directory declares (by at most one chunk); stored parts are not unpacked. SheetJS sizes what it unpacks from the part's local header, where LibreOffice and Google Sheets write 0
 // (the size follows the data), and then grows its buffer for as long as the stream runs; only unpacking the stream
 // shows how far that is.
 
@@ -117,8 +117,8 @@ async function inflatedProblem(bytes: Uint8Array, part: DeflatedPart): Promise<s
   }
 }
 
-/** Why opening the zip package `bytes` could unpack past what its directory declares, or null when every part unpacks
- *  to exactly its declared size. Parts are checked one at a time, so at most one part's stream is open. */
+/** Why opening the zip package `bytes` could unpack past what its directory declares, or null when every deflated part
+ *  unpacks to exactly its declared size. Parts are checked one at a time, so at most one part's stream is open. */
 export async function zipInflateProblem(bytes: Uint8Array): Promise<string | null> {
   const entries = zipDirectory(bytes);
   if (entries === null) return DAMAGED;
