@@ -26,8 +26,9 @@ export interface ModelView {
   token: string | null;
 }
 
-/** Longest a string from the description is shown, before it is cut. */
+/** Longest a string from the description is shown, before it is cut; also the most characters its escaped form takes. */
 const MAX_VALUE_CHARS = 200;
+const ELLIPSIS = "…";
 /** Paths listed for each kind of warning before the rest are counted. */
 const MAX_LISTED = 3;
 const STOP_MARKER = "[stopped: more not shown; ask for a part or a later fieldOffset]";
@@ -41,9 +42,27 @@ const LINE_BREAKS = /[\u0085\u2028\u2029]/g;
 /** `text`, cut to the length a string from a description is shown at. */
 export const cut = (text: string): string => (text.length > MAX_VALUE_CHARS ? `${text.slice(0, MAX_VALUE_CHARS)}…` : text);
 
-/** A string from outside this module as shown: cut, quoted, and with every line break escaped, so it stays on its line. */
-const quoted = (text: string): string =>
-  JSON.stringify(cut(text)).replace(LINE_BREAKS, (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`);
+const escaped = (character: string): string =>
+  JSON.stringify(character)
+    .slice(1, -1)
+    .replace(LINE_BREAKS, (lineBreak) => `\\u${lineBreak.charCodeAt(0).toString(16).padStart(4, "0")}`);
+
+/** A string from outside this module as shown: quoted, every line break escaped so it stays on its line, and cut where
+ *  its escaped form reaches `MAX_VALUE_CHARS`, since escaping can make each character several. */
+function quoted(text: string): string {
+  const pieces: string[] = [];
+  const shownUnits = Array.from(text.slice(0, MAX_VALUE_CHARS)).reduce(
+    (done, character) => {
+      if (done.full) return done;
+      const piece = escaped(character);
+      if (done.chars + piece.length > MAX_VALUE_CHARS) return { ...done, full: true };
+      pieces.push(piece);
+      return { chars: done.chars + piece.length, units: done.units + character.length, full: false };
+    },
+    { chars: 0, units: 0, full: false },
+  ).units;
+  return `"${pieces.join("")}${shownUnits < text.length ? ELLIPSIS : ""}"`;
+}
 
 /** A setting's value: text quoted, numbers and booleans as they are, a list of texts item by item; nothing else is walked. */
 function shown(value: unknown): string {

@@ -245,3 +245,57 @@ describe("describeForModel: review round 2", () => {
     );
   });
 });
+
+const FIELDS = 40;
+const OTHER_EXTENSION = "acme-hidden@1";
+/** Characters shown of a string before it is cut, and so the longest its escaped form may be. */
+const SHOWN_CHARS = 200;
+/** Escapes to `ESCAPED_LENGTH` characters each: `\\u2028`. */
+const ESCAPED_LENGTH = 6;
+const LINE_SEPARATORS = "\u2028".repeat(SHOWN_CHARS);
+
+/** A restricted description with CSV settings, a typed field with a unit, and another extension beside `table@1`. */
+async function restrictedWithOtherExtension(): Promise<VerifiedData> {
+  const { verified } = await verifiedWith((description) => ({
+    ...withTable(description, {
+      csv: { delimiter: ",", quote: "'" },
+      fields: [
+        { column: "A", role: "label" },
+        { column: "B", role: "value", type: "number", unit: "JPY" },
+      ],
+    }),
+    access: { modelMayReadValues: false },
+  }));
+  const { description } = verified;
+  if (description === null) return verified;
+  const parts = (description.parts ?? []).map((part) => ({ ...part, extensions: { ...part.extensions, [OTHER_EXTENSION]: {} } }));
+  return { ...verified, description: { ...description, parts } };
+}
+
+describe("describeForModel: cases left from its reviews", () => {
+  it("cuts a string where its escaped form reaches the limit, not only where the string does", async () => {
+    const { verified } = await verifiedWith((description) => ({ ...description, title: LINE_SEPARATORS }));
+    const line =
+      view(verified)
+        .split("\n")
+        .find((item) => item.startsWith("title: ")) ?? "";
+    assert.equal(line, `title: "${"\\u2028".repeat(Math.floor(SHOWN_CHARS / ESCAPED_LENGTH))}…"`);
+  });
+
+  it("says the stop marker is part of what the budget must hold", async () => {
+    const { verified } = await verifiedWith((description) => withTable(description, { fields: fieldsOf(FIELDS) }));
+    const head = view(verified).split("\n").slice(0, 2).join("\n");
+    assert.throws(
+      () => describeForModel(verified, { maxChars: head.length + 1 }),
+      (error: unknown) => error instanceof BudgetTooSmallError && /stop marker/.test(error.message) && error.needed === head.length + 1 + STOP.length,
+    );
+  });
+
+  it("leaves out CSV settings, field types and other extension ids when values are restricted", async () => {
+    const verified = await restrictedWithOtherExtension();
+    assert.equal(verified.result.state, "fresh");
+    const text = view(verified);
+    assert.match(text, /^other extensions: 1$/m);
+    ["csv {", "delimiter", "quote", "number", "JPY", OTHER_EXTENSION].forEach((hidden) => assert.ok(!text.includes(hidden), `${hidden}\n${text}`));
+  });
+});

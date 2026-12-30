@@ -83,13 +83,13 @@ export class AcceptRefusedError extends Error {
   }
 }
 
-/** `describeForModel` could not fit even the freshness status into the budget it was given. */
+/** `describeForModel` could not fit the freshness status, and the stop marker when the view is cut, into its budget. */
 export class BudgetTooSmallError extends Error {
   constructor(
     readonly maxChars: number,
     readonly needed: number,
   ) {
-    super(`The freshness status needs ${needed} characters; the budget is ${maxChars}`);
+    super(`The view needs at least ${needed} characters (its freshness status, and the stop marker when it is cut); the budget is ${maxChars}`);
     this.name = "BudgetTooSmallError";
   }
 }
