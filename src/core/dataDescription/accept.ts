@@ -3,7 +3,7 @@
 // they were when it was derived, the ones it drops included.
 
 import type { DataRef, FileOps } from "gui-chat-protocol";
-import { applyAccept, derivedProblem, discardedProblem, sameFiles, UNCHECKED_CELLS, type DerivedFrom, type Rebuilt } from "./acceptEdit.js";
+import { applyAccept, derivedProblem, discardedProblem, sameFiles, type DerivedFrom, type Rebuilt } from "./acceptEdit.js";
 import { cellsVerdict, type CheckCells } from "./cellsCheck.js";
 import { isJsonValue, sameValue } from "./checks.js";
 import { changeProblem, type ConfirmChange } from "./confirmEdit.js";
@@ -92,11 +92,14 @@ async function requireFilesAsDerived(files: FileOps, ref: DataRef, rebuilt: Rebu
   return read;
 }
 
+// Not the refusal used without a check, which names why none could run: one did run here, on a CSV reading too.
+const CELLS_NOT_TOLD = `its ${TABLE1_ID} reading could not be checked against the file's bytes`;
+
 /** §7: accept refuses a reading whose cells are absent from the bytes it verified, and one its check cannot tell. */
 async function requireCellsPresent(ref: DataRef, accepted: DataDescription, primary: Uint8Array, checkCells: CheckCells): Promise<void> {
   const cells = await cellsVerdict(checkCells, accepted, primary);
   if (cells.kind === "absent") throw new AcceptRefusedError(ref, `its ${TABLE1_ID} reading ${cells.problem}`);
-  if (cells.kind === "unknown") throw new AcceptRefusedError(ref, UNCHECKED_CELLS);
+  if (cells.kind === "unknown") throw new AcceptRefusedError(ref, CELLS_NOT_TOLD);
 }
 
 /** Throws `TypeError` unless the arguments describe one operation `accept` can check. */
