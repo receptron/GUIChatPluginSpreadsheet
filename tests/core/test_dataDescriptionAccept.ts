@@ -2472,6 +2472,12 @@ describeCases("accept: what dropUnknown does not drop", [
 
 const NOTES_CSV = "data/notes.csv";
 const UNKNOWN_KEYS_JSON = '{"__proto__":{"a":1},"constructor":2,"hasOwnProperty":3}';
+/** The same keys with one value replaced at a time. */
+const REPLACED_KEYS_JSON = [
+  '{"__proto__":{"a":2},"constructor":2,"hasOwnProperty":3}',
+  '{"__proto__":{"a":1},"constructor":5,"hasOwnProperty":3}',
+  '{"__proto__":{"a":1},"constructor":2,"hasOwnProperty":6}',
+];
 const CSV_SETTINGS: [string, unknown, unknown][] = [
   ["comment", "#", ";"],
   ["decimal", ".", ","],
@@ -2523,10 +2529,7 @@ describeCases("accept: cases left from the reviews of its options", [
   [
     "refuses a rebuilt part moving to a major of table other than 2",
     async () => {
-      await refusesRebuiltAs(
-        (description) => rebuiltOf(withFirstPart(description, (part) => ({ ...part, extensions: { ...part.extensions, "table@3": {} } }))),
-        /table@3/,
-      );
+      await refusesRebuiltAs((description) => rebuiltOf(withFirstPart(description, (part) => ({ ...part, extensions: { "table@3": {} } }))), /table@3/);
     },
   ],
   [
@@ -2563,7 +2566,8 @@ describeCases("accept: cases left from the reviews of its options", [
             withTable(part, { ...tableOf(part), csv: { delimiter: ",", [setting]: value } });
         const token = await storeDescription(files, ref, withFirstPart(description, dialect(before)));
         await accept(files, ref, token, rebuiltOf(withFirstPart(description, dialect(after))), await derivedOf(files, ref), { answer: settingAnswer("csv") });
-        assert.deepEqual(tableOf(firstPart(await stored(files, ref)))["csv"], { delimiter: ",", [setting]: after }, setting);
+        const table = tableOf(firstPart(await stored(files, ref)));
+        assert.deepEqual([table["csv"], table["confirmed"]], [{ delimiter: ",", [setting]: after }, ["csv"]], setting);
       }, Promise.resolve());
     },
   ],
@@ -2606,7 +2610,17 @@ describeCases("accept: cases left from the reviews of its options", [
         ["__proto__", "constructor", "hasOwnProperty"].map((key) => Object.hasOwn(written, key) && JSON.stringify(written[key])),
         ['{"a":1}', "2", "3"],
       );
-      await refusesRebuilt((stale) => withUnknownKeys(stale, UNKNOWN_KEYS_JSON), /would lose table@1 content this writer does not know/);
+      await REPLACED_KEYS_JSON.reduce(async (done, replaced) => {
+        await done;
+        const changed = await changedSales();
+        const stored = await storeDescription(changed.files, changed.ref, withUnknownKeys(changed.description, UNKNOWN_KEYS_JSON));
+        const rebuilt = rebuiltOf(withUnknownKeys(changed.description, replaced));
+        await refusesUnchanged(
+          changed.files,
+          async () => accept(changed.files, changed.ref, stored, rebuilt, await derivedOf(changed.files, changed.ref)),
+          refusedFor(/would have content this writer does not know replaced/),
+        );
+      }, Promise.resolve());
     },
   ],
   [
