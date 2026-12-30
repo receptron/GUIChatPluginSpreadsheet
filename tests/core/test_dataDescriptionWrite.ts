@@ -26,6 +26,8 @@ async function storedDescription(files: FileOps, key: string): Promise<Record<st
   return { ...parsed };
 }
 
+/** A Number object, as `structuredClone` keeps one; `JSON.stringify` writes it as its value. */
+const boxed = (value: number): object => new Object(value);
 const KEY = "data/sales.csv.gcmeta.json";
 
 const NAME_SEED = 1830;
@@ -917,6 +919,35 @@ describe("updateDescription: unknown data survives", () => {
     const extra = (await storedDescription(files, KEY))["extra"];
     assert.ok(typeof extra === "object" && extra !== null && "y" in extra && "z" in extra && "s" in extra);
     assert.deepEqual([Object.is(extra.y, -0), Object.is(extra.z, 0), extra.s], [true, true, "-0"]);
+  });
+
+  it("refuses an edit that would write a stored number JSON cannot hold, and writes nothing", async () => {
+    await Promise.all(
+      ["1e400", "-1e400", "[1,1e400]"].map(async (big) => {
+        const { files, ref } = await imported();
+        files.store.set(KEY, files.store.get(KEY)?.replace(/\}$/, `,"extra":{"big":${big}}}`) ?? "");
+        const before = files.store.get(KEY);
+        const { token } = await readVerified(files, ref);
+        await assert.rejects(updateDescription(files, ref, token ?? "", { title: "T" }), /holds -?Infinity at "(big|1)", which JSON would write as null/);
+        assert.equal(files.store.get(KEY), before);
+      }),
+    );
+  });
+
+  it("refuses NaN and infinities, boxed too, given in an edit or a draft, and writes nothing", async () => {
+    const { files, ref, token } = await imported();
+    const before = files.store.get(KEY);
+    const values = [Number.NaN, Number.POSITIVE_INFINITY, boxed(Number.NEGATIVE_INFINITY)];
+    await Promise.all(
+      values.map((value) =>
+        assert.rejects(updateDescription(files, ref, token, { annotations: { "@a/x:one@1": { value } } }), /which JSON would write as null/),
+      ),
+    );
+    assert.equal(files.store.get(KEY), before);
+    const fresh = writableFiles();
+    const given = await draft({ extensions: { "@a/x:scale@1": { factor: Number.POSITIVE_INFINITY } } });
+    await assert.rejects(importData(fresh, "artifacts/data", "sales.csv", BYTES, given), /Infinity at "factor"/);
+    assert.equal(fresh.store.size, 0);
   });
 
   it("keeps signed zero given in a draft and in an edit", async () => {
