@@ -775,6 +775,17 @@ describe("applyConfirm and changeProblem (pure)", () => {
 });
 
 const REPORT_KEY = "data/report.csv.gcmeta.json";
+/** A host that records each operation asked of it and fails it, for a call that must use none. */
+function recordingHost(): { host: FileOps; used: string[] } {
+  const used: string[] = [];
+  const refuse = (name: string) => async (): Promise<never> => {
+    used.push(name);
+    throw new Error(`${name} was used`);
+  };
+  const names = ["read", "readBytes", "write", "readDir", "stat", "exists", "unlink", "writeIf"] as const;
+  const [read, readBytes, write, readDir, stat, exists, unlink, writeIf] = names.map(refuse);
+  return { host: { read, readBytes, write, readDir, stat, exists, unlink, writeIf }, used };
+}
 const NOTES = "notes.txt";
 const NOTES_KEY = "data/notes.txt";
 const COPY_KEY = "data/copy.csv.gcmeta.json";
@@ -870,6 +881,9 @@ describe("confirm: what an answer keeps and how it compares", () => {
       const { files, ref } = await imported();
       const token = await rewritten(files, ref, (description) => withTable(description, (table) => ({ ...table, ...extra })));
       assert.equal((await confirm(files, ref, token, change)).readingChanged, true, JSON.stringify(change));
+      const table = tableOf(await stored(files, ref));
+      const given = change.parts[0]?.set?.missingValues;
+      if (given !== undefined) assert.deepEqual([table["missingValues"], table["confirmed"]], [given, ["missingValues"]]);
     }, Promise.resolve());
   });
 
@@ -900,15 +914,18 @@ describe("confirm: what an answer keeps and how it compares", () => {
 
   it("returns the token of what it wrote, not of a description another writer stores right after", async () => {
     const { files, token, ref } = await imported();
+    const writes: string[] = [];
     const racing: FileOps = {
       ...files,
       writeIf: async (rel, content, expect) => {
         const written = await files.writeIf(rel, content, expect);
+        writes.push(written.sha256);
         files.store.set(KEY, `${files.store.get(KEY) ?? ""} `);
         return written;
       },
     };
     const result = await confirm(racing, ref, token, correctUnit);
+    assert.deepEqual(writes, [result.token]);
     assert.notEqual(result.token, (await readVerified(files, ref)).token);
   });
 });
@@ -938,10 +955,12 @@ describe("confirm: refusals of answers that change nothing, and unchecked readin
 
   it("refuses a malformed answer itself, before reading or writing", async () => {
     const { files, token, ref } = await imported();
+    const { host, used } = recordingHost();
     // Held in a variable, so the property the type leaves out reaches confirm as a caller's untyped value would.
     const set = { column: "C", role: undefined };
     const change = answer({ part: PART_ID, fields: [{ column: "B", set }] });
-    await refusesUnchanged(files, () => confirm(files, ref, token, change), /column cannot be set/);
+    await refusesUnchanged(files, () => confirm(host, ref, token, change), /column cannot be set/);
+    assert.deepEqual(used, []);
   });
 
   it("a CSV reading naming an empty sheet, or a later part naming one, is unverified", async () => {
