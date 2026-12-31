@@ -73,6 +73,10 @@ async function allListed(files: Parameters<typeof hostContext>[0], dir: string):
 }
 const WIDE = 100;
 const PAGE_FROM = 50;
+const DESCRIPTION_KEY = "data/sales.csv.gcmeta.json";
+const EXCLUSIONS = 40;
+/** Longer than a reason is shown, so each exclusion line is as long as one can be. */
+const LONG_REASON = "r".repeat(300);
 /** The view's budget plus the longest ref a reply may name, every character of it escaped (six characters each). */
 const REPLY_BOUND = 4000 + 6 * 1344 + 100;
 /** The longest error a data call raises: its cut message, every character escaped. */
@@ -437,6 +441,37 @@ describe("the data argument", () => {
     assert.doesNotMatch(shown, /field "A":/);
   });
 
+  it("takes the request a cut view ends with as the next show, going on from the first field not shown", async () => {
+    const files = writableFiles({ "wide.csv": `${Array.from({ length: WIDE }, () => "1").join(",")}\n` });
+    const ref = refIn((await call(files, { import: "artifacts/wide.csv" })).message);
+    const first = (await call(files, { show: ref })).message ?? "";
+    const asked: unknown = JSON.parse(/to go on, ask for (\{[^}]*\})/.exec(first)?.[1] ?? "null");
+    assert.ok(isRecord(asked) && typeof asked["fieldOffset"] === "number", first);
+    const shownFields = first.split("\n").filter((line) => line.startsWith("field ")).length;
+    assert.equal(asked["fieldOffset"], shownFields);
+    const next = (await call(files, { show: { ...ref, ...asked } })).message ?? "";
+    assert.match(next, new RegExp(`\nfields ${shownFields + 1}-`));
+  });
+
+  it("takes excludeOffset from a cut view's request, going on from the first exclusion not shown", async () => {
+    const files = writableFiles({ [UPLOAD]: SALES });
+    const ref = refIn((await call(files, { import: `artifacts/${UPLOAD}` })).message);
+    const description: unknown = JSON.parse(files.store.get(DESCRIPTION_KEY) ?? "{}");
+    const parts = isRecord(description) && Array.isArray(description["parts"]) ? description["parts"] : [];
+    const part: unknown = parts[0];
+    const extensions = isRecord(part) ? part["extensions"] : undefined;
+    const table = isRecord(extensions) ? extensions["table@1"] : undefined;
+    assert.ok(isRecord(table));
+    table["exclude"] = Array.from({ length: EXCLUSIONS }, (_, at) => ({ range: `A${at + 2}:B${at + 2}`, reason: LONG_REASON, source: "user" }));
+    files.store.set(DESCRIPTION_KEY, JSON.stringify(description));
+    const first = (await call(files, { show: ref })).message ?? "";
+    const asked: unknown = JSON.parse(/to go on, ask for (\{[^}]*\})/.exec(first)?.[1] ?? "null");
+    const shownExclusions = first.split("\n").filter((line) => line.startsWith("exclude ")).length;
+    assert.ok(isRecord(asked) && asked["excludeOffset"] === shownExclusions && shownExclusions > 0, first);
+    const next = (await call(files, { show: { ...ref, ...asked } })).message ?? "";
+    assert.match(next, new RegExp(`\nexclusions ${shownExclusions + 1}-${EXCLUSIONS} of ${EXCLUSIONS}\n`));
+  });
+
   it("imports the same file again under a free name, leaving the first", async () => {
     const files = writableFiles({ [UPLOAD]: SALES });
     const first = refIn((await call(files, { import: `artifacts/${UPLOAD}` })).message);
@@ -480,6 +515,11 @@ describe("dataRequest", () => {
       ref: { id, path: "artifacts/data/a.csv" },
       fieldOffset: 0,
     });
+    assert.deepEqual(dataRequest({ show: { id, path: "artifacts/data/a.csv", excludeOffset: 3 } }), {
+      kind: "show",
+      ref: { id, path: "artifacts/data/a.csv" },
+      excludeOffset: 3,
+    });
   });
 
   it("names what is wrong with a malformed request", () => {
@@ -496,6 +536,8 @@ describe("dataRequest", () => {
       [{ show: { id: "not-a-uuid", path: "artifacts/data/a.csv" } }, /needs the dataset's "id" and "path"/],
       [{ show: { id, path: "artifacts/data/a.csv", fieldOffset: -1 } }, /fieldOffset must be a whole number/],
       [{ show: { id, path: "artifacts/data/a.csv", fieldOffset: 1.5 } }, /fieldOffset must be a whole number/],
+      [{ show: { id, path: "artifacts/data/a.csv", excludeOffset: -1 } }, /data\.show\.excludeOffset must be a whole number/],
+      [{ show: { id, path: "artifacts/data/a.csv", excludeOffset: "2" } }, /data\.show\.excludeOffset must be a whole number/],
       [{ show: { id, path: "artifacts/data/a.csv", part: 2 } }, /data\.show\.part must be a part id/],
       [{ show: { id, path: "artifacts/data/a.csv", part: "A" } }, /data\.show\.part must be a part id/],
     ];

@@ -14,10 +14,12 @@ export interface DescribeOptions {
   maxChars: number;
   /** Only this part. */
   part?: string;
-  /** The first field shown of each part, from 0. */
+  /** The first field shown of the first reading shown, from 0; the readings after it start from their first. */
   fieldOffset?: number;
   /** At most this many fields of each part. */
   fieldLimit?: number;
+  /** The first exclusion shown of the first reading shown, from 0. */
+  excludeOffset?: number;
 }
 
 export interface ModelView {
@@ -31,7 +33,6 @@ const MAX_VALUE_CHARS = 200;
 const ELLIPSIS = "…";
 /** Paths listed for each kind of warning before the rest are counted. */
 const MAX_LISTED = 3;
-const STOP_MARKER = "[stopped: more not shown; ask for a part or a later fieldOffset]";
 const SETTINGS = ["sheet", "range", "headerRows", "csv", "exclude", "missingValues"] as const;
 const FIELD_PROPERTIES = ["column", "role", "type", "unit", "header", "description"] as const;
 const FIELD_TEXTS = ["role", "type", "unit", "header", "description"] as const;
@@ -155,86 +156,191 @@ function csvText(csv: unknown): string {
     .join(" ");
 }
 
+/** The request that continues a view cut before a line, and the parts after the reading it continues. */
+interface Resume {
+  part: string | undefined;
+  fieldOffset: number;
+  excludeOffset: number;
+  later: string[];
+}
+
+interface BodyLine {
+  text: string;
+  resume: Resume;
+}
+
+/** One reading shown: the dataset-wide one (no part) or a part's. */
+interface Reading {
+  part: string | undefined;
+  heading: string;
+  extensions: Record<string, unknown>;
+  later: string[];
+}
+
+interface Start {
+  field: number;
+  exclude: number;
+}
+
+const FROM_FIRST: Start = { field: 0, exclude: 0 };
+
+/** Where a cut view goes on: the exact request to make next, and the ids of the parts after it. */
+function stopMarker(resume: Resume): string {
+  const next = { ...(resume.part === undefined ? {} : { part: resume.part }), fieldOffset: resume.fieldOffset, excludeOffset: resume.excludeOffset };
+  return `[${["stopped: more not shown", `to go on, ask for ${JSON.stringify(next)}`, ...listed("later parts", resume.later)].join("; ")}]`;
+}
+
+const resumeAt = (reading: Reading, start: Start): Resume => ({
+  part: reading.part,
+  fieldOffset: start.field,
+  excludeOffset: start.exclude,
+  later: reading.later,
+});
+
+const resumingAt = (texts: string[], resume: Resume): BodyLine[] => texts.map((text) => ({ text, resume }));
+
+const recordsIn = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? value.filter(isRecord) : []);
+
+const windowHead = (label: string, offset: number, count: number, total: number): string =>
+  `${label} ${count === 0 ? "none" : `${offset + 1}-${offset + count}`} of ${total}`;
+
 function settingLines(table: Record<string, unknown>, view: View): string[] {
   const names = view.restricted ? STRUCTURE_SETTINGS : SETTINGS.filter((name) => name !== "exclude");
   const values = names
     .filter((name) => table[name] !== undefined)
     .map((name) => `${name} ${name === "csv" ? `{ ${csvText(table[name])} }` : shown(table[name])}`);
-  const exclusions = (Array.isArray(table["exclude"]) ? table["exclude"].filter(isRecord) : []).map((item) =>
-    view.restricted ? `exclude ${shown(item["range"])}` : `exclude ${shown(item["range"])} ${shown(item["reason"])} (${shown(item["source"])})`,
-  );
-  return [`reading: ${values.join(", ") || "none"}`, `settings ${provenance(table, SETTINGS, view.state)}`, ...exclusions];
+  return [`reading: ${values.join(", ") || "none"}`, `settings ${provenance(table, SETTINGS, view.state)}`];
 }
+
+const exclusionText = (item: Record<string, unknown>, view: View): string =>
+  view.restricted ? `exclude ${shown(item["range"])}` : `exclude ${shown(item["range"])} ${shown(item["reason"])} (${shown(item["source"])})`;
 
 function fieldLine(field: Record<string, unknown>, view: View): string {
   const texts = view.restricted ? [] : FIELD_TEXTS.filter((name) => field[name] !== undefined).map((name) => `${name} ${shown(field[name])}`);
   return `field ${shown(field["column"])}: ${texts.join(", ") || "-"} | ${provenance(field, FIELD_PROPERTIES, view.state)}`;
 }
 
-function fieldLines(table: Record<string, unknown>, view: View): string[] {
-  const fields = Array.isArray(table["fields"]) ? table["fields"].filter(isRecord) : [];
-  const offset = view.options.fieldOffset ?? 0;
-  const limit = view.options.fieldLimit;
-  const window = fields.slice(offset, limit === undefined ? undefined : offset + limit);
-  const head = `fields ${window.length === 0 ? "none" : `${offset + 1}-${offset + window.length}`} of ${fields.length}`;
-  return [head, ...window.map((field) => fieldLine(field, view))];
-}
+const fieldWindow = (fields: Record<string, unknown>[], view: View, start: Start): Record<string, unknown>[] =>
+  fields.slice(start.field, view.options.fieldLimit === undefined ? undefined : start.field + view.options.fieldLimit);
 
-/** A `table@1` reading and the other extensions beside it. */
-function extensionLines(extensions: Record<string, unknown>, view: View): string[] {
-  const others = Object.keys(extensions).filter((id) => id !== TABLE1_ID);
-  const listedOthers =
-    others.length === 0 ? [] : [view.restricted ? `other extensions: ${others.length}` : `other extensions: ${others.map(quoted).join(", ")}`];
-  const table = extensions[TABLE1_ID];
-  if (!isRecord(table)) return [`no ${TABLE1_ID} reading`, ...listedOthers];
-  return [...settingLines(table, view), ...fieldLines(table, view), ...listedOthers];
-}
-
-const partLines = (part: DataPart, view: View): string[] => [
-  view.restricted ? `part ${part.id}` : `part ${part.id} kind ${quoted(part.kind)}`,
-  ...extensionLines(part.extensions, view),
-];
-
-/** The dataset-wide reading, when the description has one (§4: a table read across the whole dataset). */
-const datasetWideLines = (description: DataDescription, view: View): string[] =>
-  description.extensions === undefined || Object.keys(description.extensions).length === 0
-    ? []
-    : ["dataset-wide", ...extensionLines(description.extensions, view)];
-
-function bodyLines(description: DataDescription, view: View): string[] {
-  const selected = view.options.part;
-  const parts = (description.parts ?? []).filter((part) => selected === undefined || uuidKey(part.id) === uuidKey(selected));
-  const missing = selected !== undefined && parts.length === 0 ? [`no part ${quoted(selected)}`] : [];
-  const wide = selected === undefined ? datasetWideLines(description, view) : [];
+/** The fields from `start`, each line continuing at itself. */
+function fieldLines(table: Record<string, unknown>, reading: Reading, view: View, start: Start): BodyLine[] {
+  const fields = recordsIn(table["fields"]);
+  const window = fieldWindow(fields, view, start);
   return [
-    ...datasetLines(description, view),
-    ...wide,
-    `parts: ${description.parts?.length ?? 0}`,
-    ...missing,
-    ...parts.flatMap((part) => partLines(part, view)),
+    { text: windowHead("fields", start.field, window.length, fields.length), resume: resumeAt(reading, start) },
+    ...window.map((field, index) => ({ text: fieldLine(field, view), resume: resumeAt(reading, { ...start, field: start.field + index }) })),
   ];
 }
 
-/** All of `lines` after `head` when they fit `maxChars`; otherwise as many as fit with room left for the stop marker. */
-function fitted(head: string, lines: string[], maxChars: number): string {
-  const whole = [head, ...lines].join("\n");
-  if (whole.length <= maxChars) return whole;
-  const room = maxChars - STOP_MARKER.length - 1;
-  const kept = lines.reduce(
-    (done, line) => {
-      const next = `${done.text}\n${line}`;
-      return done.full || next.length > room ? { text: done.text, full: true } : { text: next, full: false };
-    },
-    { text: head, full: false },
+/** The exclusions from `start`, after the fields so a long list cannot hide them. */
+function exclusionLines(table: Record<string, unknown>, reading: Reading, view: View, start: Start): BodyLine[] {
+  const exclusions = recordsIn(table["exclude"]);
+  if (exclusions.length === 0) return [];
+  const window = exclusions.slice(start.exclude);
+  return [
+    { text: windowHead("exclusions", start.exclude, window.length, exclusions.length), resume: resumeAt(reading, start) },
+    ...window.map((item, index) => ({ text: exclusionText(item, view), resume: resumeAt(reading, { ...start, exclude: start.exclude + index }) })),
+  ];
+}
+
+/** Where a reading's fields and exclusions end, from `start`. */
+const endOf = (table: Record<string, unknown>, view: View, start: Start): Start => ({
+  field: start.field + fieldWindow(recordsIn(table["fields"]), view, start).length,
+  exclude: Math.max(start.exclude, recordsIn(table["exclude"]).length),
+});
+
+/** A `table@1` reading and the other extensions beside it. */
+function extensionLines(reading: Reading, view: View, start: Start): BodyLine[] {
+  const others = Object.keys(reading.extensions).filter((id) => id !== TABLE1_ID);
+  const listedOthers =
+    others.length === 0 ? [] : [view.restricted ? `other extensions: ${others.length}` : `other extensions: ${others.map(quoted).join(", ")}`];
+  const table = reading.extensions[TABLE1_ID];
+  if (!isRecord(table)) return resumingAt([`no ${TABLE1_ID} reading`, ...listedOthers], resumeAt(reading, start));
+  const end = endOf(table, view, start);
+  return [
+    ...resumingAt(settingLines(table, view), resumeAt(reading, start)),
+    ...fieldLines(table, reading, view, start),
+    ...exclusionLines(table, reading, view, { ...start, field: end.field }),
+    ...resumingAt(listedOthers, resumeAt(reading, end)),
+  ];
+}
+
+const readingLines = (reading: Reading, view: View, start: Start): BodyLine[] => [
+  { text: reading.heading, resume: resumeAt(reading, start) },
+  ...extensionLines(reading, view, start),
+];
+
+const isAsked = (part: DataPart, selected: string | undefined): boolean => selected === undefined || uuidKey(part.id) === uuidKey(selected);
+
+/** The readings shown, in order: the dataset-wide one when no part is asked for (§4: a table read across the whole
+ *  dataset), then each part asked for. */
+function readingsOf(description: DataDescription, view: View): Reading[] {
+  const parts = description.parts ?? [];
+  const ids = parts.map((part) => part.id);
+  const selected = view.options.part;
+  const extensions = description.extensions ?? {};
+  const wide = selected === undefined && Object.keys(extensions).length > 0 ? [{ part: undefined, heading: "dataset-wide", extensions, later: ids }] : [];
+  const asked = parts.flatMap((part, index) =>
+    isAsked(part, selected)
+      ? [
+          {
+            part: part.id,
+            heading: view.restricted ? `part ${part.id}` : `part ${part.id} kind ${quoted(part.kind)}`,
+            extensions: part.extensions,
+            later: ids.slice(index + 1),
+          },
+        ]
+      : [],
   );
-  return `${kept.text}\n${STOP_MARKER}`;
+  return [...wide, ...asked];
+}
+
+/** How many parts there are, and when one is asked for, the one after it, so a part shown whole still leads on. */
+function partsLine(parts: DataPart[], selected: string | undefined): string {
+  const index = selected === undefined ? -1 : parts.findLastIndex((part) => isAsked(part, selected));
+  const next = index < 0 ? undefined : parts[index + 1];
+  return next === undefined ? `parts: ${parts.length}` : `parts: ${parts.length}, next after this one: ${next.id}`;
+}
+
+function bodyLines(description: DataDescription, view: View): BodyLine[] {
+  const { part, fieldOffset, excludeOffset } = view.options;
+  const start: Start = { field: fieldOffset ?? 0, exclude: excludeOffset ?? 0 };
+  const readings = readingsOf(description, view);
+  const first = readings[0];
+  const asked = first === undefined ? { part, fieldOffset: start.field, excludeOffset: start.exclude, later: [] } : resumeAt(first, start);
+  const missing = part !== undefined && readings.length === 0 ? [`no part ${quoted(part)}`] : [];
+  return [
+    ...resumingAt([...datasetLines(description, view), partsLine(description.parts ?? [], part), ...missing], asked),
+    ...readings.flatMap((reading, index) => readingLines(reading, view, index === 0 ? start : FROM_FIRST)),
+  ];
+}
+
+/** How many of `lines` are kept when cut: the most whose text, with the marker naming the line after them, fits. */
+const keptBeforeCut = (headLength: number, lines: BodyLine[], maxChars: number): number =>
+  lines.reduce(
+    (done, line, index) => ({
+      length: done.length + 1 + line.text.length,
+      kept: done.length + 1 + stopMarker(line.resume).length <= maxChars ? index : done.kept,
+    }),
+    { length: headLength, kept: 0 },
+  ).kept;
+
+/** All of `lines` after `head` when they fit `maxChars`; otherwise as many as fit with the stop marker after them. */
+function fitted(head: string, lines: BodyLine[], maxChars: number): string {
+  const texts = lines.map((line) => line.text);
+  const whole = [head, ...texts].join("\n");
+  const cutAt = whole.length <= maxChars ? undefined : keptBeforeCut(head.length, lines, maxChars);
+  const next = cutAt === undefined ? undefined : lines[cutAt];
+  return next === undefined ? whole : [head, ...texts.slice(0, cutAt), stopMarker(next.resume)].join("\n");
 }
 
 const isCount = (value: unknown): boolean => value === undefined || (Number.isSafeInteger(value) && Number(value) >= 0);
 
 function requireOptions(options: DescribeOptions): void {
   if (!Number.isSafeInteger(options.maxChars) || options.maxChars <= 0) throw new TypeError("maxChars must be a positive integer");
-  if (!isCount(options.fieldOffset) || !isCount(options.fieldLimit)) throw new TypeError("fieldOffset and fieldLimit must be non-negative integers");
+  if (![options.fieldOffset, options.fieldLimit, options.excludeOffset].every(isCount))
+    throw new TypeError("fieldOffset, fieldLimit and excludeOffset must be non-negative integers");
   if (options.part !== undefined && typeof options.part !== "string") throw new TypeError("part must be a part id");
 }
 
@@ -245,8 +351,9 @@ export function describeForModel(verified: VerifiedData, options: DescribeOption
   const head = statusLines(verified).join("\n");
   const view: View = { restricted: verified.description?.access?.modelMayReadValues === false, state: verified.result.state, options };
   const body = verified.description === null ? [] : bodyLines(verified.description, view);
-  const whole = [head, ...body].join("\n").length;
-  const needed = Math.min(whole, head.length + 1 + STOP_MARKER.length);
+  const whole = [head, ...body.map((line) => line.text)].join("\n").length;
+  const first = body[0];
+  const needed = first === undefined ? whole : Math.min(whole, head.length + 1 + stopMarker(first.resume).length);
   if (needed > options.maxChars) throw new BudgetTooSmallError(options.maxChars, needed);
   return { text: fitted(head, body, options.maxChars), token: verified.token };
 }

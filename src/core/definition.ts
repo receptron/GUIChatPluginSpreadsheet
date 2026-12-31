@@ -300,12 +300,18 @@ export const TOOL_DEFINITION: ToolDefinition = {
       data: {
         type: "object",
         description:
-          'Optional, alone (no sheets, xlsx, path or edits). Exactly one of: "import", a .csv, .tsv or .txt file under artifacts/ to keep as a dataset in artifacts/data with a description of what it holds (a first reading, none of it confirmed); "show", {"id", "path", "part"?, "fieldOffset"?} of a dataset, for its description and whether its files still match it; "list", a folder such as "artifacts/data", with "cursor" for the next page. See the "data" topic.',
+          'Optional, alone (no sheets, xlsx, path or edits). Exactly one of: "import", a .csv, .tsv or .txt file under artifacts/ to keep as a dataset in artifacts/data with a description of what it holds (a first reading, none of it confirmed); "show", {"id", "path", "part"?, "fieldOffset"?, "excludeOffset"?} of a dataset, for its description and whether its files still match it (a cut view ends with the request that goes on); "list", a folder such as "artifacts/data", with "cursor" for the next page. See the "data" topic.',
         properties: {
           import: { type: "string" },
           show: {
             type: "object",
-            properties: { id: { type: "string" }, path: { type: "string" }, part: { type: "string" }, fieldOffset: { type: "integer", minimum: 0 } },
+            properties: {
+              id: { type: "string" },
+              path: { type: "string" },
+              part: { type: "string" },
+              fieldOffset: { type: "integer", minimum: 0 },
+              excludeOffset: { type: "integer", minimum: 0 },
+            },
             required: ["id", "path"],
           },
           list: { type: "string" },
