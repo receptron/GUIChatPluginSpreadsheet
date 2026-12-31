@@ -130,7 +130,8 @@ const stringList = (value: unknown): string[] => (Array.isArray(value) ? value.f
 
 /** Which of `names` the holder confirmed, and which it holds without confirmation. */
 function provenance(holder: Record<string, unknown>, names: readonly string[], state: FreshnessState): string {
-  const confirmed = stringList(holder["confirmed"]).filter((name) => names.includes(name));
+  // Once each: a stored list may repeat a name, and a field's line must stay bounded so paging moves on.
+  const confirmed = [...new Set(stringList(holder["confirmed"]))].filter((name) => names.includes(name));
   const inferred = names.filter((name) => holder[name] !== undefined && !confirmed.includes(name));
   return `${CONFIRMED_LABEL[state]}: ${confirmed.join(", ") || "none"}; inferred: ${inferred.join(", ") || "none"}`;
 }

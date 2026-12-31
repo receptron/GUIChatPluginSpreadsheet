@@ -85,6 +85,15 @@ const LISTED = 3;
 const LONG_SEGMENT = "s".repeat(LONG_CHARS / LISTED);
 /** More than enough pages for two fields, so a view that makes no progress fails rather than loops. */
 const HEAVY_PAGES = 5;
+/** Columns of a wide upload: more long fields than one page of the tool's budget holds. */
+const WIDE_COLUMN_COUNT = 12;
+const WIDE_COLUMNS = Array.from({ length: WIDE_COLUMN_COUNT }, (_, at) => String.fromCharCode("A".charCodeAt(0) + at));
+const WIDE_UPLOAD = `${WIDE_COLUMNS.map((column) => `c${column}`).join(",")}\n${WIDE_COLUMNS.map(() => "1").join(",")}\n`;
+/** A stored confirmation list repeating one name, as a valid description may. */
+const REPEATED_CONFIRMATIONS = 300;
+/** Enough pages for the wide upload's fields, so a view that makes no progress fails rather than loops. */
+const WIDE_PAGES = WIDE_COLUMNS.length + 1;
+const EXCLUDE_OFFSET = 3;
 const FIRST_DATA_ROW = 2;
 const SHA256_HEX_DIGITS = 64;
 const SNAPSHOT = { sha256: "0".repeat(SHA256_HEX_DIGITS), bytes: 1 };
@@ -563,15 +572,32 @@ describe("the data argument", () => {
   });
 
   it("goes on past heavy metadata at the tool's budget: each page a marker leads to shows an item not shown before", async () => {
-    const files = writableFiles({ [UPLOAD]: SALES });
+    const files = writableFiles({ [UPLOAD]: WIDE_UPLOAD });
     const ref = refIn((await call(files, { import: `artifacts/${UPLOAD}` })).message);
     editStored(files, (description, table) => {
       Object.assign(description, heavyMetadata());
-      table["fields"] = ["A", "B"].map((column) => ({ column, role: "value", type: "number", unit: LONG_TEXT, header: LONG_TEXT, description: LONG_TEXT }));
+      table["fields"] = WIDE_COLUMNS.map((column) => ({ column, role: "value", type: "number", unit: LONG_TEXT, header: LONG_TEXT, description: LONG_TEXT }));
+    });
+    const pages = await repliesFrom(files, ref, {}, WIDE_PAGES);
+    assert.match(pages[0] ?? "", /: (stale|missing|unverified)\n/);
+    assert.ok(pages.length > 1, String(pages.length));
+    pages.forEach((page) => assert.ok(itemLines(page).length > 0, page));
+    assert.deepEqual(
+      pages.flatMap(itemLines).map((line) => line.slice(0, line.indexOf(":"))),
+      WIDE_COLUMNS.map((column) => `field "${column}"`),
+    );
+  });
+
+  it("goes on past a field whose stored confirmations repeat a name", async () => {
+    const files = writableFiles({ [UPLOAD]: SALES });
+    const ref = refIn((await call(files, { import: `artifacts/${UPLOAD}` })).message);
+    editStored(files, (_, table) => {
+      const fields = Array.isArray(table["fields"]) ? table["fields"].filter(isRecord) : [];
+      table["fields"] = fields.map((field, at) =>
+        at === 0 ? { ...field, confirmed: Array.from({ length: REPEATED_CONFIRMATIONS }, () => "description") } : field,
+      );
     });
     const pages = await repliesFrom(files, ref, {}, HEAVY_PAGES);
-    assert.match(pages[0] ?? "", /: (stale|missing|unverified)\n/);
-    pages.forEach((page) => assert.ok(itemLines(page).length > 0, page));
     assert.deepEqual(
       pages.flatMap(itemLines).map((line) => line.slice(0, line.indexOf(":"))),
       ['field "A"', 'field "B"'],
@@ -621,10 +647,10 @@ describe("dataRequest", () => {
       ref: { id, path: "artifacts/data/a.csv" },
       fieldOffset: 0,
     });
-    assert.deepEqual(dataRequest({ show: { id, path: "artifacts/data/a.csv", excludeOffset: 3 } }), {
+    assert.deepEqual(dataRequest({ show: { id, path: "artifacts/data/a.csv", excludeOffset: EXCLUDE_OFFSET } }), {
       kind: "show",
       ref: { id, path: "artifacts/data/a.csv" },
-      excludeOffset: 3,
+      excludeOffset: EXCLUDE_OFFSET,
     });
   });
 
