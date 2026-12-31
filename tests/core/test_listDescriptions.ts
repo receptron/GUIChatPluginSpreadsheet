@@ -27,6 +27,13 @@ const CLOSE_FIRST = 10;
 const CLOSE_TITLE = 184;
 /** More pages than any folder here needs: one entry a page at the least. */
 const MAX_PAGES = MAX_FILES + 1;
+/** The most description files one page reads, as the library bounds it. */
+const MAX_READS_PER_PAGE = 200;
+/** Files giving no entry: more than one page reads, so the reads run out before the description after them. */
+const FOREIGN_COUNT = MAX_READS_PER_PAGE * 2 + 1;
+/** A limit the bound is not a multiple of, so the last window before it must be cut short. */
+const ODD_LIMIT = 30;
+const FOREIGN_NAME_DIGITS = 4;
 
 /** A random (version 4) UUID drawn from `random`, so generated folders replay from the seed. */
 function uuidFrom(random: Random): string {
@@ -77,6 +84,29 @@ async function generatedFile(random: Random, at: number): Promise<{ kind: string
 }
 
 const pathOf = (entry: ListedDescription): string => ("ref" in entry ? entry.ref.path : entry.path);
+
+const foreignName = (at: number): string => `f${String(at).padStart(FOREIGN_NAME_DIGITS, "0")}.csv`;
+const foreignPath = (at: number): string => `artifacts/data/${foreignName(at)}`;
+
+/** `count` files only sharing the suffix, named in order. */
+const foreignFiles = (count: number): Record<string, string> =>
+  Object.fromEntries(Array.from({ length: count }, (_, at) => [`data/${foreignName(at)}.gcmeta.json`, "{}"]));
+
+/** Every page of `files` at `limit`, and the description files each call read. */
+async function countedPages(files: FileOps & { store: Map<string, string> }, limit: number): Promise<{ pages: DescriptionPage[]; reads: number[] }> {
+  const reads: number[] = [];
+  const counted: FileOps = { ...files, readBytes: async (rel) => ((reads[reads.length - 1] += 1), files.readBytes(rel)) };
+  const pages: DescriptionPage[] = [];
+  const step = async (cursor: string | undefined): Promise<void> => {
+    reads.push(0);
+    pages.push(await listDescriptions(counted, DIR, { limit, ...(cursor === undefined ? {} : { cursor }) }));
+    assert.ok(pages.length <= MAX_PAGES, "paging does not end");
+    const next = pages.at(-1)?.next ?? null;
+    if (next !== null) await step(next);
+  };
+  await step(undefined);
+  return { pages, reads };
+}
 
 describe("listDescriptions: entries", () => {
   it("gives ref, title, format and unchecked for a description, without reading the data", async () => {
@@ -216,13 +246,52 @@ describe("listDescriptions: one entry over the budget", () => {
 });
 
 describe("listDescriptions: review round 2", () => {
-  it("never makes a passed-over path the next, so a page with no entry stays small", async () => {
-    const files = folderFiles({ [`data/${"n".repeat(MAX_PAGE_CHARS)}.gcmeta.json`]: "{}", "data/z.gcmeta.json": "{" });
+  it("never makes a passed-over path the next of a page with an entry, so a page stays small", async () => {
+    const files = folderFiles({ [`data/${"n".repeat(MAX_PAGE_CHARS)}.gcmeta.json`]: "{}", "data/z.gcmeta.json": "{", "data/zz.gcmeta.json": "{" });
     const pages = await allPages(files, { limit: 1 });
     pages.forEach((page) => assert.ok(fitsBudget(page), String(pageChars(page))));
     assert.deepEqual(
+      pages.map((page) => [page.entries.map(pathOf), page.next]),
+      [
+        [["artifacts/data/z"], "artifacts/data/z"],
+        [["artifacts/data/zz"], null],
+      ],
+    );
+  });
+
+  it("ends with one empty page when the folder's files giving no entry run out exactly at the bound", async () => {
+    const { pages, reads } = await countedPages(folderFiles(foreignFiles(MAX_READS_PER_PAGE)), ODD_LIMIT);
+    assert.deepEqual(pages, [{ entries: [], next: null }]);
+    assert.deepEqual(reads, [MAX_READS_PER_PAGE]);
+  });
+
+  it("reads a bounded number of descriptions a page, so many files giving no entry take empty pages that go on", async () => {
+    const files = folderFiles({ ...foreignFiles(FOREIGN_COUNT), "data/z.csv.gcmeta.json": await describe1(uuidFrom(seededRandom(SEED))) });
+    const { pages, reads } = await countedPages(files, ODD_LIMIT);
+    reads.forEach((count) => assert.ok(count <= MAX_READS_PER_PAGE, String(count)));
+    assert.deepEqual(
+      pages.map((page) => [page.entries.map(pathOf), page.next]),
+      [
+        [[], foreignPath(MAX_READS_PER_PAGE - 1)],
+        [[], foreignPath(MAX_READS_PER_PAGE * 2 - 1)],
+        [["artifacts/data/z.csv"], null],
+      ],
+    );
+  });
+
+  it("goes on from the latest path read that keeps an empty page within the budget", async () => {
+    const long = `data/f${"9".repeat(MAX_PAGE_CHARS)}.csv.gcmeta.json`;
+    const files = folderFiles({
+      ...foreignFiles(MAX_READS_PER_PAGE - 1),
+      [long]: "{}",
+      "data/z.csv.gcmeta.json": await describe1(uuidFrom(seededRandom(SEED))),
+    });
+    const { pages } = await countedPages(files, ODD_LIMIT);
+    pages.forEach((page) => assert.ok(fitsBudget(page), String(pageChars(page))));
+    assert.equal(pages[0]?.next, foreignPath(MAX_READS_PER_PAGE - 2));
+    assert.deepEqual(
       pages.flatMap((page) => page.entries.map(pathOf)),
-      ["artifacts/data/z"],
+      ["artifacts/data/z.csv"],
     );
   });
 
