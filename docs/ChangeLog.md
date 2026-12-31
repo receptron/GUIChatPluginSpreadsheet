@@ -1,5 +1,16 @@
 # ChangeLog
 
+## @gui-chat-plugin/spreadsheet@6.4.0
+
+### Changed
+
+- **A dataset's description is shown by pages that always go on.** When `data.show` cuts a view, its last line gives the arguments that continue it, `{"part"?, "fieldOffset", "excludeOffset"}` (no `part` for a dataset-wide reading), to send with the same `id` and `path`; it names the next few parts and counts the rest. Exclusions are listed after the fields and paged on their own with the new optional `excludeOffset`, so a long list of either no longer hides the other. `fieldOffset` and `excludeOffset` now apply to the first reading shown only; the readings after it start from their beginning (before, `fieldOffset` applied to every reading). A view of one part names the part after it. To make room so every page at the tool's budget moves on, a page may count paths and member names instead of listing them, leave out the title, summary, notes or a reading's settings (saying so), and list only a few other extension ids with a count. A name a stored description lists as confirmed more than once is shown once (#1880).
+- **`data.list` reads a bounded number of description files per page.** A page can come back with no entries and a `next` cursor, meaning the folder goes on past what that page read (#1879).
+
+### Fixed
+
+- **An import could keep the data without its description.** A file name near the length limit left room for the data file but not for `<name>.gcmeta.json`, so the description's write failed after the data was written. `data.import` now refuses, writing nothing, a name whose longest stored form is over 255 UTF-8 bytes (#1883).
+
 ## @gui-chat-plugin/spreadsheet@6.3.0
 
 ### Added
