@@ -1249,7 +1249,7 @@ const THREE_BYTE_CHAR = "\u3042";
 const UTF8_BYTES_OF_THREE_BYTE_CHAR = 3;
 const MULTIBYTE_STEM_AT_LIMIT = Math.floor(ASCII_STEM_AT_LIMIT / UTF8_BYTES_OF_THREE_BYTE_CHAR);
 
-/** Three UTF-8 bytes, six (two three-byte letters) under NFKC. */
+/** Three UTF-8 bytes; under NFKC four three-byte letters. */
 const SQUARE_KK = "\u337F";
 const SQUARE_KK_COUNT = 70;
 /** Two UTF-8 bytes, upper-cased to a three-byte letter. */
