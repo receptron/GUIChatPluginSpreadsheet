@@ -1249,6 +1249,13 @@ const THREE_BYTE_CHAR = "\u3042";
 const UTF8_BYTES_OF_THREE_BYTE_CHAR = 3;
 const MULTIBYTE_STEM_AT_LIMIT = Math.floor(ASCII_STEM_AT_LIMIT / UTF8_BYTES_OF_THREE_BYTE_CHAR);
 
+/** Three UTF-8 bytes, six (two three-byte letters) under NFKC. */
+const SQUARE_KK = "\u337F";
+const SQUARE_KK_COUNT = 70;
+/** Two UTF-8 bytes, upper-cased to a three-byte letter. */
+const SWASH_S = "\u023F";
+const SWASH_S_COUNT = 116;
+
 const csvNamed = (stem: string): string => `${stem}${CSV_EXTENSION}`;
 
 describe("names too long to keep beside a description", () => {
@@ -1265,6 +1272,15 @@ describe("names too long to keep beside a description", () => {
   it("count UTF-8 bytes, not characters", () => {
     assert.equal(isNameTooLongToStore(csvNamed(THREE_BYTE_CHAR.repeat(MULTIBYTE_STEM_AT_LIMIT))), false);
     assert.equal(isNameTooLongToStore(csvNamed(THREE_BYTE_CHAR.repeat(MULTIBYTE_STEM_AT_LIMIT + 1))), true);
+  });
+
+  it("count the bytes of every spelling a host may store: compatibility and case mapping lengthen a name", () => {
+    const fitsAsGiven = csvNamed(SQUARE_KK.repeat(SQUARE_KK_COUNT));
+    assert.ok(new TextEncoder().encode(longestStoredName(fitsAsGiven)).length <= MAX_STORED_NAME_BYTES);
+    assert.equal(isNameTooLongToStore(fitsAsGiven), true);
+    const swashS = csvNamed(SWASH_S.repeat(SWASH_S_COUNT));
+    assert.ok(new TextEncoder().encode(longestStoredName(swashS)).length <= MAX_STORED_NAME_BYTES);
+    assert.equal(isNameTooLongToStore(swashS), true);
   });
 
   it("refuse the import before writing anything", async () => {

@@ -11,7 +11,8 @@ non-ASCII name hits this at far fewer characters.
 
 The owner chose to refuse before writing anything (on #1832). The longest name an import may store is the description
 beside the last free name it tries: the name after the reserved-suffix rename, numbered as the last attempt, plus
-`.gcmeta.json`. When that is over 255 UTF-8 bytes, `importData` throws a `RangeError` asking for a shorter name.
+`.gcmeta.json`. When that, in any spelling a host may store it under (the host normalisations `paths.ts` already
+knows: compatibility and case mapping can lengthen a name), is over 255 UTF-8 bytes, `importData` throws a `RangeError` asking for a shorter name.
 
 ## Changes
 
