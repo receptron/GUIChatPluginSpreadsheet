@@ -51,6 +51,8 @@ yarn add @gui-chat-plugin/spreadsheet gui-chat-protocol
 
 > The package runs on an ES2023 runtime: Node 22 or later, Chrome 110, Safari 16, Firefox 115 or later. It uses ES2023's array methods (`toSorted`, `toReversed`) as they are, with no polyfill.
 
+> Before reading a workbook, each compressed part is unpacked with the runtime's `DecompressionStream` up to the size its zip directory declares. Where that decompressor does not reject bytes after a part's compressed stream (Node 22 and early Node 24 releases do not; later releases do), such a part passes this check; the unpacked size is bounded either way.
+
 ## Usage
 
 ### Vue Implementation (for MulmoChat)
