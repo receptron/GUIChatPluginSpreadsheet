@@ -12,7 +12,14 @@ import { DescriptionConflictError, DescriptionsReadOnlyError, IncompleteImportEr
 import { descriptionProblem, isRandomUuid } from "../../src/core/dataDescription/guards.js";
 import { artifactKey, isDataRefPath } from "../../src/core/dataDescription/paths.js";
 import { importData, type ImportDraft } from "../../src/core/dataDescription/importData.js";
-import { candidateNames, unreservedName } from "../../src/core/dataDescription/importNames.js";
+import {
+  candidateNames,
+  IMPORT_NAME_ATTEMPTS,
+  isNameTooLongToStore,
+  longestStoredName,
+  MAX_STORED_NAME_BYTES,
+  unreservedName,
+} from "../../src/core/dataDescription/importNames.js";
 import { readVerified } from "../../src/core/dataDescription/readVerified.js";
 import { sha256Hex } from "../../src/core/contentVersion.js";
 import { DataMovedError, VERIFY_MAX_BYTES, type DataDescription, type Note } from "../../src/core/dataDescription/types.js";
@@ -1232,3 +1239,48 @@ const LEFT_FROM_REVIEW: [string, () => Promise<void>][] = [
 ];
 
 describe("importData: cases left from the review of the write path", () => LEFT_FROM_REVIEW.forEach(([title, run]) => it(title, run)));
+
+// The longest name an import writes: the stem numbered as the last attempt, the extension, then the description suffix.
+const CSV_EXTENSION = ".csv";
+const NUMBERED_ROOM = ` (${IMPORT_NAME_ATTEMPTS})`;
+const DESCRIPTION_SUFFIX_TEXT = ".gcmeta.json";
+const ASCII_STEM_AT_LIMIT = MAX_STORED_NAME_BYTES - NUMBERED_ROOM.length - CSV_EXTENSION.length - DESCRIPTION_SUFFIX_TEXT.length;
+const THREE_BYTE_CHAR = "\u3042";
+const UTF8_BYTES_OF_THREE_BYTE_CHAR = 3;
+const MULTIBYTE_STEM_AT_LIMIT = Math.floor(ASCII_STEM_AT_LIMIT / UTF8_BYTES_OF_THREE_BYTE_CHAR);
+
+const csvNamed = (stem: string): string => `${stem}${CSV_EXTENSION}`;
+
+describe("names too long to keep beside a description", () => {
+  it("count the last numbered name with the description suffix", () => {
+    assert.equal(longestStoredName("a.csv"), `a${NUMBERED_ROOM}${CSV_EXTENSION}${DESCRIPTION_SUFFIX_TEXT}`);
+    assert.equal(longestStoredName("x.gcmeta.json"), `x.gcmeta.json${NUMBERED_ROOM}.data${DESCRIPTION_SUFFIX_TEXT}`);
+  });
+
+  it("take a name whose longest stored name is exactly at the limit, and refuse one byte more", () => {
+    assert.equal(isNameTooLongToStore(csvNamed("a".repeat(ASCII_STEM_AT_LIMIT))), false);
+    assert.equal(isNameTooLongToStore(csvNamed("a".repeat(ASCII_STEM_AT_LIMIT + 1))), true);
+  });
+
+  it("count UTF-8 bytes, not characters", () => {
+    assert.equal(isNameTooLongToStore(csvNamed(THREE_BYTE_CHAR.repeat(MULTIBYTE_STEM_AT_LIMIT))), false);
+    assert.equal(isNameTooLongToStore(csvNamed(THREE_BYTE_CHAR.repeat(MULTIBYTE_STEM_AT_LIMIT + 1))), true);
+  });
+
+  it("refuse the import before writing anything", async () => {
+    const files = writableFiles();
+    const name = csvNamed(THREE_BYTE_CHAR.repeat(MULTIBYTE_STEM_AT_LIMIT + 1));
+    await assert.rejects(importData(files, "artifacts/data", name, BYTES, await draft()), (error: unknown) => {
+      assert.ok(error instanceof RangeError);
+      assert.match(error.message, /too long to keep beside its description/);
+      return true;
+    });
+    assert.equal(files.store.size, 0);
+  });
+
+  it("import a name at the limit with its description", async () => {
+    const files = writableFiles();
+    const { ref } = await importData(files, "artifacts/data", csvNamed("a".repeat(ASCII_STEM_AT_LIMIT)), BYTES, await draft());
+    assert.ok(files.store.has(artifactKey(ref.path)) && files.store.has(`${artifactKey(ref.path)}${DESCRIPTION_SUFFIX_TEXT}`));
+  });
+});
