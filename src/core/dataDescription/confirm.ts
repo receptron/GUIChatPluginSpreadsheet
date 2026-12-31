@@ -29,11 +29,11 @@ export async function confirm(
   if (verified.description === null) throw new DataChangedError(verified.ref, verified.result);
   if (verified.token !== token) throw new DescriptionConflictError(verified.ref);
   if (verified.result.state !== "fresh") throw new DataChangedError(verified.ref, verified.result);
-  // Only with a check: without one, confirm keeps writing what it always has.
-  const absent = checkCells === undefined ? null : absentSetting(verified.description, change);
-  if (absent !== null) throw new TypeError(`Invalid answer: ${absent}`);
   const result = applyConfirm(verified.description, change, () => crypto.randomUUID());
   if ("problem" in result) throw new TypeError(`Invalid answer: ${result.problem}`);
+  // After applyConfirm, so an unknown part is reported as such rather than as lacking the setting.
+  const absent = absentSetting(verified.description, change);
+  if (absent !== null) throw new TypeError(`Invalid answer: ${absent}`);
   const written = await replaceDescription(writeIf, verified.ref, result.edited, token);
   return { token: written.token, readingChanged: result.readingChanged };
 }
