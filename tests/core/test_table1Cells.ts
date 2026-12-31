@@ -20,8 +20,7 @@ import type { WriteIf } from "../../src/core/dataDescription/writeIf.js";
 import { checkTable1Cells } from "../../src/core/table1Cells.js";
 import { openedWorkbook } from "../../src/core/xlsxImport.js";
 import { zipEntryNames } from "../../src/core/zipParts.js";
-import { PART_ID, SALES_ID, imported, stored } from "./dataDescriptions.js";
-import { isRecord } from "../../src/core/dataDescription/checks.js";
+import { PART_ID, SALES_ID, imported, refusesUnchanged } from "./dataDescriptions.js";
 import { bytesFiles, withDeclaredSize, xlsxBytes } from "./xlsxBooks.js";
 import { withZerosPart } from "./zipPackages.js";
 
@@ -588,14 +587,12 @@ describe("importData, confirm and accept with a cells check", () => {
     assert.equal(files.store.get(DESCRIPTION_KEY), before, "a workbook's reading has no CSV settings to confirm");
   });
 
-  it("without a check, confirm records a setting a CSV reading leaves out, as it always has; with one, it refuses", async () => {
-    const lacking = (part: string): ConfirmChange => ({ parts: [{ part, settings: ["headerRows", "sheet"] }] });
+  it("confirm refuses a setting a CSV reading leaves out, with a check or without one, and writes nothing", async () => {
+    const lacking: ConfirmChange = { parts: [{ part: PART_ID, settings: ["headerRows", "sheet"] }] };
     const unchecked = await imported();
-    await confirm(unchecked.files, unchecked.ref, unchecked.token, lacking(PART_ID));
-    const table = (await stored(unchecked.files, unchecked.ref)).parts?.[0]?.extensions["table@1"];
-    assert.deepEqual(isRecord(table) ? table["confirmed"] : null, ["headerRows", "sheet"]);
+    await refusesUnchanged(unchecked.files, () => confirm(unchecked.files, unchecked.ref, unchecked.token, lacking), /has no sheet to confirm/);
     const checked = await imported();
-    await assert.rejects(confirm(checked.files, checked.ref, checked.token, lacking(PART_ID), checkTable1Cells), /has no sheet to confirm/);
+    await refusesUnchanged(checked.files, () => confirm(checked.files, checked.ref, checked.token, lacking, checkTable1Cells), /has no sheet to confirm/);
   });
 
   it("accept checks the sheet when it verifies, so an answer on an unchanged workbook is taken", async () => {
