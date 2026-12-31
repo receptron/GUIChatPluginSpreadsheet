@@ -100,7 +100,9 @@ const SNAPSHOT = { sha256: "0".repeat(SHA256_HEX_DIGITS), bytes: 1 };
 const LETTER_A = 65;
 const LETTERS = 26;
 const INPUT_IDS = ["6a1b2c3d-4e5f-4a6b-8c7d-8e9f0a1b2c3d", "7b2c3d4e-5f6a-4b7c-9d8e-9f0a1b2c3d4e", "8c3d4e5f-6a7b-4c8d-ae9f-0a1b2c3d4e5f"];
-const NEXT_ASKED = /to go on, ask for (\{[^}]*\})/;
+const NEXT_ASKED = /^\[stopped: more not shown; to go on, ask for (\{[^}]*\})/;
+/** A title reading like a marker's request, so only a parser reading the final line finds the real one. */
+const MARKER_DECOY = "to go on, ask for {}";
 
 const exclusionRange = (at: number): string => `A${at + FIRST_DATA_ROW}:B${at + FIRST_DATA_ROW}`;
 
@@ -111,9 +113,11 @@ const columnName = (index: number): string =>
 /** A reply's field and exclusion lines. */
 const itemLines = (message: string): string[] => message.split("\n").filter((line) => line.startsWith('field "') || line.startsWith('exclude "'));
 
-/** The request a cut reply ends with, or undefined when it was not cut. */
+const exclusionLinesIn = (message: string): string[] => itemLines(message).filter((line) => line.startsWith("exclude "));
+
+/** The request a cut reply ends with, read from its final line only, or undefined when it was not cut. */
 function askedIn(message: string): Record<string, unknown> | undefined {
-  const json = NEXT_ASKED.exec(message)?.[1];
+  const json = NEXT_ASKED.exec(message.split("\n").at(-1) ?? "")?.[1];
   if (json === undefined) return undefined;
   const asked: unknown = JSON.parse(json);
   assert.ok(isRecord(asked), message);
@@ -553,22 +557,18 @@ describe("the data argument", () => {
   it("takes excludeOffset from a cut view's request, going on from the first exclusion not shown", async () => {
     const files = writableFiles({ [UPLOAD]: SALES });
     const ref = refIn((await call(files, { import: `artifacts/${UPLOAD}` })).message);
-    editStored(files, (_, table) => {
+    editStored(files, (description, table) => {
+      description["title"] = MARKER_DECOY;
       table["exclude"] = Array.from({ length: EXCLUSIONS }, (_unused, at) => ({ range: exclusionRange(at), reason: LONG_REASON, source: "user" }));
     });
     const first = (await call(files, { show: ref })).message ?? "";
-    const shownExclusions = itemLines(first).filter((line) => line.startsWith("exclude ")).length;
+    assert.ok(first.includes(MARKER_DECOY), first);
+    const shownExclusions = exclusionLinesIn(first).length;
     assert.ok(shownExclusions > 0, first);
     assert.equal(askedIn(first)?.["excludeOffset"], shownExclusions);
     const next = (await call(files, { show: { ...ref, ...askedIn(first) } })).message ?? "";
     assert.match(next, new RegExp(`\nexclusions ${shownExclusions + 1}-${EXCLUSIONS} of ${EXCLUSIONS}\n`));
-    assert.equal(
-      itemLines(next)
-        .find((line) => line.startsWith("exclude "))
-        ?.startsWith(`exclude "${exclusionRange(shownExclusions)}"`),
-      true,
-      next,
-    );
+    assert.equal(exclusionLinesIn(next)[0]?.startsWith(`exclude "${exclusionRange(shownExclusions)}"`), true, next);
   });
 
   it("goes on past heavy metadata at the tool's budget: each page a marker leads to shows an item not shown before", async () => {
@@ -602,6 +602,7 @@ describe("the data argument", () => {
       pages.flatMap(itemLines).map((line) => line.slice(0, line.indexOf(":"))),
       ['field "A"', 'field "B"'],
     );
+    assert.match(pages.flatMap(itemLines)[0] ?? "", / \| confirmed: description; inferred: /, "the confirmed name shown once");
   });
 
   it("imports the same file again under a free name, leaving the first", async () => {

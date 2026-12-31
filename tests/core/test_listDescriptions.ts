@@ -34,6 +34,11 @@ const FOREIGN_COUNT = MAX_READS_PER_PAGE * 2 + 1;
 /** A limit the bound is not a multiple of, so the last window before it must be cut short. */
 const ODD_LIMIT = 30;
 const FOREIGN_NAME_DIGITS = 4;
+/** The last path one page reads, inside the window the bound cuts short at `ODD_LIMIT`, and the first it cannot read. */
+const LAST_READ_AT = MAX_READS_PER_PAGE - 1;
+const FIRST_UNREAD_AT = MAX_READS_PER_PAGE;
+/** Files around the two descriptions: past the bound, and more after the second. */
+const AROUND_BOUND_COUNT = MAX_READS_PER_PAGE + ODD_LIMIT;
 
 /** A random (version 4) UUID drawn from `random`, so generated folders replay from the seed. */
 function uuidFrom(random: Random): string {
@@ -292,6 +297,41 @@ describe("listDescriptions: review round 2", () => {
     assert.deepEqual(
       pages.flatMap((page) => page.entries.map(pathOf)),
       ["artifacts/data/z.csv"],
+    );
+  });
+
+  it("lists a description in the window the bound cuts short on its page, and one past the bound on a later page", async () => {
+    const random = seededRandom(SEED);
+    const files = folderFiles({
+      ...foreignFiles(AROUND_BOUND_COUNT),
+      [`data/${foreignName(LAST_READ_AT)}.gcmeta.json`]: await describe1(uuidFrom(random)),
+      [`data/${foreignName(FIRST_UNREAD_AT)}.gcmeta.json`]: await describe1(uuidFrom(random)),
+    });
+    const { pages, reads } = await countedPages(files, ODD_LIMIT);
+    reads.forEach((count) => assert.ok(count <= MAX_READS_PER_PAGE, String(count)));
+    assert.deepEqual(
+      pages.map((page) => [page.entries.map(pathOf), page.next]),
+      [
+        [[foreignPath(LAST_READ_AT)], foreignPath(LAST_READ_AT)],
+        [[foreignPath(FIRST_UNREAD_AT)], foreignPath(FIRST_UNREAD_AT)],
+        [[], null],
+      ],
+    );
+  });
+
+  it("goes on from the last path read when every path read is too long for an empty page's budget", async () => {
+    const longName = (at: number): string => `f${String(at).padStart(FOREIGN_NAME_DIGITS, "0")}${"9".repeat(MAX_PAGE_CHARS)}.csv`;
+    const longFiles = Object.fromEntries(Array.from({ length: MAX_READS_PER_PAGE }, (_, at) => [`data/${longName(at)}.gcmeta.json`, "{}"]));
+    const files = folderFiles({ ...longFiles, "data/z.csv.gcmeta.json": await describe1(uuidFrom(seededRandom(SEED))) });
+    const { pages, reads } = await countedPages(files, ODD_LIMIT);
+    assert.deepEqual(reads, [MAX_READS_PER_PAGE, 1]);
+    assert.ok(pages[0] !== undefined && pageChars(pages[0]) > MAX_PAGE_CHARS, "no path read fits the budget");
+    assert.deepEqual(
+      pages.map((page) => [page.entries.map(pathOf), page.next]),
+      [
+        [[], `artifacts/data/${longName(LAST_READ_AT)}`],
+        [["artifacts/data/z.csv"], null],
+      ],
     );
   });
 
