@@ -73,8 +73,8 @@ const MAX_READS_PER_PAGE = 200;
 
 interface Found {
   entries: ListedDescription[];
-  /** The last path read when the reads ran out with no entry found, so the next page starts after it. */
-  readUpTo: string | null;
+  /** How many paths were read when the reads ran out with no entry found, so the next page goes on after them. */
+  readCount: number | null;
 }
 
 /** The entries among `paths` from `start`, a window of `limit` at a time, until a window holds one or the page's
@@ -83,9 +83,16 @@ async function entriesFrom(files: FileOps, paths: string[], start: number, limit
   const end = Math.min(start + limit, MAX_READS_PER_PAGE);
   const window = paths.slice(start, end);
   const entries = (await Promise.all(window.map((path) => entryAt(files, path)))).filter((entry) => entry !== null);
-  if (entries.length > 0 || end >= paths.length) return { entries, readUpTo: null };
-  if (end >= MAX_READS_PER_PAGE) return { entries, readUpTo: paths[end - 1] ?? null };
+  if (entries.length > 0 || end >= paths.length) return { entries, readCount: null };
+  if (end >= MAX_READS_PER_PAGE) return { entries, readCount: end };
   return entriesFrom(files, paths, end, limit);
+}
+
+/** An empty page going on after the latest of the `read` paths that keeps it within the budget; the last read, past
+ *  the budget, only when none does. A path before the last is read again, never passed over. */
+function continuationPage(read: string[]): DescriptionPage {
+  const fitting = read.findLast((path) => JSON.stringify({ entries: [], next: path }).length <= MAX_PAGE_CHARS);
+  return { entries: [], next: fitting ?? read.at(-1) ?? null };
 }
 
 /** The page holding the first `count` entries; `next` is the last of them, unless no path comes after it. */
@@ -110,5 +117,5 @@ export async function listDescriptions(files: FileOps, dir: string, options: Lis
   const { cursor, limit } = ownOptions(dir, options);
   const paths = describedPaths(dir, await namesIn(files, dir)).filter((path) => cursor === undefined || path > cursor);
   const found = await entriesFrom(files, paths, 0, limit);
-  return found.readUpTo === null ? fittedPage(found.entries, paths.at(-1)) : { entries: [], next: found.readUpTo };
+  return found.readCount === null ? fittedPage(found.entries, paths.at(-1)) : continuationPage(paths.slice(0, found.readCount));
 }
