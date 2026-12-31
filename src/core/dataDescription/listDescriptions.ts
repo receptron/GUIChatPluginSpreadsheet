@@ -19,7 +19,7 @@ export type ListedDescription = { ref: DataRef; title?: string; format?: string;
 
 export interface DescriptionPage {
   entries: ListedDescription[];
-  /** Where the next page starts, or null after the last. */
+  /** Where the next page starts, or null after the last. A page can be empty and still have one. */
   next: string | null;
 }
 
@@ -68,12 +68,24 @@ async function entryAt(files: FileOps, path: string): Promise<ListedDescription 
 
 const entryPath = (entry: ListedDescription): string => ("ref" in entry ? entry.ref.path : entry.path);
 
-/** The entries among `paths` from `start`, a window of `limit` at a time, until a window holds one; so a page is
- *  empty only at the end of the folder, and `next` is never a path that was passed over. */
-async function entriesFrom(files: FileOps, paths: string[], start: number, limit: number): Promise<ListedDescription[]> {
-  const window = paths.slice(start, start + limit);
-  const found = (await Promise.all(window.map((path) => entryAt(files, path)))).filter((entry) => entry !== null);
-  return found.length > 0 || start + limit >= paths.length ? found : entriesFrom(files, paths, start + limit, limit);
+/** The most description files one page reads, so a folder of files that give no entry cannot make one call read it all. */
+const MAX_READS_PER_PAGE = 200;
+
+interface Found {
+  entries: ListedDescription[];
+  /** The last path read when the reads ran out with no entry found, so the next page starts after it. */
+  readUpTo: string | null;
+}
+
+/** The entries among `paths` from `start`, a window of `limit` at a time, until a window holds one or the page's
+ *  reads run out; so a page is empty only at the end of the folder or with `next` naming where to go on. */
+async function entriesFrom(files: FileOps, paths: string[], start: number, limit: number): Promise<Found> {
+  const end = Math.min(start + limit, MAX_READS_PER_PAGE);
+  const window = paths.slice(start, end);
+  const entries = (await Promise.all(window.map((path) => entryAt(files, path)))).filter((entry) => entry !== null);
+  if (entries.length > 0 || end >= paths.length) return { entries, readUpTo: null };
+  if (end >= MAX_READS_PER_PAGE) return { entries, readUpTo: paths[end - 1] ?? null };
+  return entriesFrom(files, paths, end, limit);
 }
 
 /** The page holding the first `count` entries; `next` is the last of them, unless no path comes after it. */
@@ -97,5 +109,6 @@ function fittedPage(found: ListedDescription[], lastPath: string | undefined): D
 export async function listDescriptions(files: FileOps, dir: string, options: ListOptions = {}): Promise<DescriptionPage> {
   const { cursor, limit } = ownOptions(dir, options);
   const paths = describedPaths(dir, await namesIn(files, dir)).filter((path) => cursor === undefined || path > cursor);
-  return fittedPage(await entriesFrom(files, paths, 0, limit), paths.at(-1));
+  const found = await entriesFrom(files, paths, 0, limit);
+  return found.readUpTo === null ? fittedPage(found.entries, paths.at(-1)) : { entries: [], next: found.readUpTo };
 }

@@ -27,6 +27,10 @@ const CLOSE_FIRST = 10;
 const CLOSE_TITLE = 184;
 /** More pages than any folder here needs: one entry a page at the least. */
 const MAX_PAGES = MAX_FILES + 1;
+/** The most description files one page reads, as the library bounds it. */
+const MAX_READS_PER_PAGE = 200;
+/** Files giving no entry: more than one page reads, so the reads run out before the description after them. */
+const FOREIGN_COUNT = MAX_READS_PER_PAGE * 2 + 1;
 
 /** A random (version 4) UUID drawn from `random`, so generated folders replay from the seed. */
 function uuidFrom(random: Random): string {
@@ -223,6 +227,31 @@ describe("listDescriptions: review round 2", () => {
     assert.deepEqual(
       pages.flatMap((page) => page.entries.map(pathOf)),
       ["artifacts/data/z"],
+    );
+  });
+
+  it("reads a bounded number of descriptions a page, so many files giving no entry take empty pages that go on", async () => {
+    const foreign = Object.fromEntries(Array.from({ length: FOREIGN_COUNT }, (_, at) => [`data/f${String(at).padStart(4, "0")}.csv.gcmeta.json`, "{}"]));
+    const files = folderFiles({ ...foreign, "data/z.csv.gcmeta.json": await describe1(uuidFrom(seededRandom(SEED))) });
+    const readPerCall: number[] = [];
+    const counted: FileOps = { ...files, readBytes: async (rel) => ((readPerCall[readPerCall.length - 1] += 1), files.readBytes(rel)) };
+    const pages: DescriptionPage[] = [];
+    const step = async (cursor: string | undefined): Promise<void> => {
+      readPerCall.push(0);
+      const page = await listDescriptions(counted, DIR, { limit: MAX_LIMIT, ...(cursor === undefined ? {} : { cursor }) });
+      pages.push(page);
+      if (page.next !== null) await step(page.next);
+    };
+    await step(undefined);
+    readPerCall.forEach((count) => assert.ok(count <= MAX_READS_PER_PAGE, String(count)));
+    assert.deepEqual(
+      pages.slice(0, -1).map((page) => page.entries.length),
+      [0, 0],
+    );
+    assert.ok(pages.slice(0, -1).every((page) => page.next !== null));
+    assert.deepEqual(
+      pages.flatMap((page) => page.entries.map(pathOf)),
+      ["artifacts/data/z.csv"],
     );
   });
 
