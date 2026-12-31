@@ -65,7 +65,23 @@ interface ShowWindow {
   excludeOffset?: number;
 }
 
-type DataRequest = { kind: "import"; file: string } | ({ kind: "show"; ref: DataRef } & ShowWindow) | { kind: "list"; dir: string; cursor?: string };
+interface ImportRequest {
+  kind: "import";
+  file: string;
+}
+
+interface ShowRequest extends ShowWindow {
+  kind: "show";
+  ref: DataRef;
+}
+
+interface ListRequest {
+  kind: "list";
+  dir: string;
+  cursor?: string;
+}
+
+type DataRequest = ImportRequest | ShowRequest | ListRequest;
 
 const ACTIONS = ["import", "show", "list"] as const;
 

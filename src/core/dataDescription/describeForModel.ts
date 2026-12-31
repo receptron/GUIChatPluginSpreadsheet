@@ -69,16 +69,29 @@ function quoted(text: string): string {
 function shown(value: unknown): string {
   if (typeof value === "string") return quoted(value);
   if (typeof value === "number" || typeof value === "boolean" || value === null) return String(value);
-  if (Array.isArray(value) && value.every((item) => typeof item === "string"))
-    return `[${value.slice(0, MAX_LISTED).map(quoted).join(", ")}${value.length > MAX_LISTED ? `, +${value.length - MAX_LISTED} more` : ""}]`;
+  if (Array.isArray(value) && value.every((item) => typeof item === "string")) return `[${firstFew(value, 0)}]`;
   return "(not shown)";
 }
 
-const listed = (label: string, paths: string[]): string[] => {
-  if (paths.length === 0) return [];
-  const more = paths.length > MAX_LISTED ? `, +${paths.length - MAX_LISTED} more` : "";
-  return [`${label} (${paths.length}): ${paths.slice(0, MAX_LISTED).map(quoted).join(", ")}${more}`];
-};
+/** The first few of `items` from `from`, quoted, and how many more there are. */
+function firstFew(items: readonly string[], from: number): string {
+  const rest = items.length - from - MAX_LISTED;
+  return `${items
+    .slice(from, from + MAX_LISTED)
+    .map(quoted)
+    .join(", ")}${rest > 0 ? `, +${rest} more` : ""}`;
+}
+
+/** `items` from `from` on, counted with the first few named. */
+const listedFrom = (label: string, items: readonly string[], from: number): string[] =>
+  items.length <= from ? [] : [`${label} (${items.length - from}): ${firstFew(items, from)}`];
+
+const listed = (label: string, paths: string[]): string[] => listedFrom(label, paths, 0);
+
+/** Only how many there are: what a page that needs the room shows of a list. */
+const counted = (label: string, paths: string[]): string[] => (paths.length === 0 ? [] : [`${label} (${paths.length})`]);
+
+const LEFT_OUT = "left out for room";
 
 /** What may be done now, in each state: only a fresh reading is asked about (§9 step 3). */
 const NEXT_STEP: Record<FreshnessState, string> = {
@@ -89,16 +102,18 @@ const NEXT_STEP: Record<FreshnessState, string> = {
   invalid: "no questions: the description cannot be used",
 };
 
-/** The status every view starts with: which dataset, its state, why, and what may be done now. */
-function statusLines(verified: VerifiedData): string[] {
+/** The status every view starts with: which dataset, its state, why, and what may be done now; the paths only counted
+ *  when `compact`. */
+function statusLines(verified: VerifiedData, compact: Compactness): string[] {
   const { result } = verified;
+  const paths = compact.dataset ? counted : listed;
   return [
     `dataset ${quoted(verified.ref.id)} at ${quoted(verified.ref.path)}: ${result.state}`,
     ...(result.primaryMissing ? ["the primary file is missing"] : []),
-    ...listed("own files changed", result.changedLocal),
-    ...listed("own files not verified", result.unverifiedLocal),
-    ...listed("inputs changed", result.changedInputs),
-    ...listed("inputs not verified", result.unverifiedInputs),
+    ...paths("own files changed", result.changedLocal),
+    ...paths("own files not verified", result.unverifiedLocal),
+    ...paths("inputs changed", result.changedInputs),
+    ...paths("inputs not verified", result.unverifiedInputs),
     verified.description === null ? "the description cannot be used" : NEXT_STEP[result.state],
   ];
 }
@@ -120,10 +135,27 @@ function provenance(holder: Record<string, unknown>, names: readonly string[], s
   return `${CONFIRMED_LABEL[state]}: ${confirmed.join(", ") || "none"}; inferred: ${inferred.join(", ") || "none"}`;
 }
 
+/** What of the metadata every page repeats is left out to leave room for a field or an exclusion. */
+interface Compactness {
+  /** The status's paths and the dataset's title, summary, member names and notes. */
+  dataset: boolean;
+  /** Each reading's settings. */
+  reading: boolean;
+}
+
+const FULL: Compactness = { dataset: false, reading: false };
+/** Tried in order after the full view: a page takes the first that shows something new, so following a marker never
+ *  gives the same page again. */
+const COMPACT_STEPS: readonly Compactness[] = [
+  { dataset: true, reading: false },
+  { dataset: true, reading: true },
+];
+
 interface View {
   restricted: boolean;
   state: FreshnessState;
   options: DescribeOptions;
+  compact: Compactness;
 }
 
 /** The latest notes that apply to what is shown: dataset-wide ones, and when one part is asked for, only that part's. */
@@ -132,19 +164,34 @@ const shownNotes = (notes: Note[], part: string | undefined): Note[] =>
 
 const noteLabel = (note: Note): string => (note.part === undefined ? `note (${note.source})` : `note (${note.source}, part ${note.part})`);
 
-/** The dataset-wide lines: what it is, its files and its notes; only counts and file names when restricted. */
+/** The title, summary and notes shown, and the names of those there are. */
+interface Prose {
+  texts: string[];
+  notes: string[];
+  names: string[];
+}
+
+function proseOf(description: DataDescription, view: View): Prose {
+  const { title, summary } = description;
+  const notes = shownNotes(description.notes ?? [], view.options.part);
+  return {
+    texts: [...(title === undefined ? [] : [`title: ${quoted(title)}`]), ...(summary === undefined ? [] : [`summary: ${quoted(summary)}`])],
+    notes: notes.map((note) => `${noteLabel(note)}: ${quoted(note.text)}`),
+    names: [...(title === undefined ? [] : ["title"]), ...(summary === undefined ? [] : ["summary"]), ...(notes.length === 0 ? [] : ["notes"])],
+  };
+}
+
+/** The dataset-wide lines: what it is, its files and its notes; only counts and file names when restricted, and when
+ *  compact, the member names counted and the title, summary and notes named as left out. */
 function datasetLines(description: DataDescription, view: View): string[] {
-  const { restricted } = view;
   const members = (description.members ?? []).map((member) => member.name);
-  const counts = [...listed("members", members), `inputs: ${description.inputs?.length ?? 0}`, `notes: ${description.notes?.length ?? 0}`];
-  if (restricted) return ["values are restricted: only structure is shown", ...counts];
-  const texts = [
-    `format: ${quoted(description.format)}`,
-    ...(description.title === undefined ? [] : [`title: ${quoted(description.title)}`]),
-    ...(description.summary === undefined ? [] : [`summary: ${quoted(description.summary)}`]),
-  ];
-  const notes = shownNotes(description.notes ?? [], view.options.part).map((note) => `${noteLabel(note)}: ${quoted(note.text)}`);
-  return [...texts, ...counts, ...notes];
+  const memberLines = (view.compact.dataset ? counted : listed)("members", members);
+  const counts = [...memberLines, `inputs: ${description.inputs?.length ?? 0}`, `notes: ${description.notes?.length ?? 0}`];
+  if (view.restricted) return ["values are restricted: only structure is shown", ...counts];
+  const format = `format: ${quoted(description.format)}`;
+  const prose = proseOf(description, view);
+  if (!view.compact.dataset) return [format, ...prose.texts, ...counts, ...prose.notes];
+  return [format, ...counts, ...(prose.names.length === 0 ? [] : [`${LEFT_OUT}: ${prose.names.join(", ")}`])];
 }
 
 /** The CSV dialect, one setting `table@1` defines at a time, so nothing else in it is walked. */
@@ -161,7 +208,13 @@ interface Resume {
   part: string | undefined;
   fieldOffset: number;
   excludeOffset: number;
-  later: string[];
+  later: Later;
+}
+
+/** The parts after a reading: every part id, shared by all readings, and where its later ones start. */
+interface Later {
+  ids: readonly string[];
+  from: number;
 }
 
 interface BodyLine {
@@ -174,7 +227,7 @@ interface Reading {
   part: string | undefined;
   heading: string;
   extensions: Record<string, unknown>;
-  later: string[];
+  later: Later;
 }
 
 interface Start {
@@ -183,11 +236,12 @@ interface Start {
 }
 
 const FROM_FIRST: Start = { field: 0, exclude: 0 };
+const NO_LATER: Later = { ids: [], from: 0 };
 
 /** Where a cut view goes on: the exact request to make next, and the ids of the parts after it. */
 function stopMarker(resume: Resume): string {
   const next = { ...(resume.part === undefined ? {} : { part: resume.part }), fieldOffset: resume.fieldOffset, excludeOffset: resume.excludeOffset };
-  return `[${["stopped: more not shown", `to go on, ask for ${JSON.stringify(next)}`, ...listed("later parts", resume.later)].join("; ")}]`;
+  return `[${["stopped: more not shown", `to go on, ask for ${JSON.stringify(next)}`, ...listedFrom("later parts", resume.later.ids, resume.later.from)].join("; ")}]`;
 }
 
 const resumeAt = (reading: Reading, start: Start): Resume => ({
@@ -205,6 +259,7 @@ const windowHead = (label: string, offset: number, count: number, total: number)
   `${label} ${count === 0 ? "none" : `${offset + 1}-${offset + count}`} of ${total}`;
 
 function settingLines(table: Record<string, unknown>, view: View): string[] {
+  if (view.compact.reading) return [`reading: ${LEFT_OUT}`];
   const names = view.restricted ? STRUCTURE_SETTINGS : SETTINGS.filter((name) => name !== "exclude");
   const values = names
     .filter((name) => table[name] !== undefined)
@@ -253,8 +308,7 @@ const endOf = (table: Record<string, unknown>, view: View, start: Start): Start 
 /** A `table@1` reading and the other extensions beside it. */
 function extensionLines(reading: Reading, view: View, start: Start): BodyLine[] {
   const others = Object.keys(reading.extensions).filter((id) => id !== TABLE1_ID);
-  const listedOthers =
-    others.length === 0 ? [] : [view.restricted ? `other extensions: ${others.length}` : `other extensions: ${others.map(quoted).join(", ")}`];
+  const listedOthers = others.length === 0 ? [] : [view.restricted ? `other extensions: ${others.length}` : `other extensions: ${firstFew(others, 0)}`];
   const table = reading.extensions[TABLE1_ID];
   if (!isRecord(table)) return resumingAt([`no ${TABLE1_ID} reading`, ...listedOthers], resumeAt(reading, start));
   const end = endOf(table, view, start);
@@ -273,6 +327,13 @@ const readingLines = (reading: Reading, view: View, start: Start): BodyLine[] =>
 
 const isAsked = (part: DataPart, selected: string | undefined): boolean => selected === undefined || uuidKey(part.id) === uuidKey(selected);
 
+const partReading = (part: DataPart, view: View, later: Later): Reading => ({
+  part: part.id,
+  heading: view.restricted ? `part ${part.id}` : `part ${part.id} kind ${quoted(part.kind)}`,
+  extensions: part.extensions,
+  later,
+});
+
 /** The readings shown, in order: the dataset-wide one when no part is asked for (§4: a table read across the whole
  *  dataset), then each part asked for. */
 function readingsOf(description: DataDescription, view: View): Reading[] {
@@ -280,19 +341,9 @@ function readingsOf(description: DataDescription, view: View): Reading[] {
   const ids = parts.map((part) => part.id);
   const selected = view.options.part;
   const extensions = description.extensions ?? {};
-  const wide = selected === undefined && Object.keys(extensions).length > 0 ? [{ part: undefined, heading: "dataset-wide", extensions, later: ids }] : [];
-  const asked = parts.flatMap((part, index) =>
-    isAsked(part, selected)
-      ? [
-          {
-            part: part.id,
-            heading: view.restricted ? `part ${part.id}` : `part ${part.id} kind ${quoted(part.kind)}`,
-            extensions: part.extensions,
-            later: ids.slice(index + 1),
-          },
-        ]
-      : [],
-  );
+  const wide =
+    selected === undefined && Object.keys(extensions).length > 0 ? [{ part: undefined, heading: "dataset-wide", extensions, later: { ids, from: 0 } }] : [];
+  const asked = parts.flatMap((part, index) => (isAsked(part, selected) ? [partReading(part, view, { ids, from: index + 1 })] : []));
   return [...wide, ...asked];
 }
 
@@ -308,7 +359,7 @@ function bodyLines(description: DataDescription, view: View): BodyLine[] {
   const start: Start = { field: fieldOffset ?? 0, exclude: excludeOffset ?? 0 };
   const readings = readingsOf(description, view);
   const first = readings[0];
-  const asked = first === undefined ? { part, fieldOffset: start.field, excludeOffset: start.exclude, later: [] } : resumeAt(first, start);
+  const asked = first === undefined ? { part, fieldOffset: start.field, excludeOffset: start.exclude, later: NO_LATER } : resumeAt(first, start);
   const missing = part !== undefined && readings.length === 0 ? [`no part ${quoted(part)}`] : [];
   return [
     ...resumingAt([...datasetLines(description, view), partsLine(description.parts ?? [], part), ...missing], asked),
@@ -321,18 +372,48 @@ const keptBeforeCut = (headLength: number, lines: BodyLine[], maxChars: number):
   lines.reduce(
     (done, line, index) => ({
       length: done.length + 1 + line.text.length,
-      kept: done.length + 1 + stopMarker(line.resume).length <= maxChars ? index : done.kept,
+      kept: done.length < maxChars && done.length + 1 + stopMarker(line.resume).length <= maxChars ? index : done.kept,
     }),
     { length: headLength, kept: 0 },
   ).kept;
 
-/** All of `lines` after `head` when they fit `maxChars`; otherwise as many as fit with the stop marker after them. */
-function fitted(head: string, lines: BodyLine[], maxChars: number): string {
-  const texts = lines.map((line) => line.text);
-  const whole = [head, ...texts].join("\n");
-  const cutAt = whole.length <= maxChars ? undefined : keptBeforeCut(head.length, lines, maxChars);
-  const next = cutAt === undefined ? undefined : lines[cutAt];
-  return next === undefined ? whole : [head, ...texts.slice(0, cutAt), stopMarker(next.resume)].join("\n");
+/** A view laid out at one compactness: its status, its body lines, and all of it. */
+interface Layout {
+  head: string;
+  body: BodyLine[];
+  whole: string;
+}
+
+function laidOut(verified: VerifiedData, view: View): Layout {
+  const head = statusLines(verified, view.compact).join("\n");
+  const body = verified.description === null ? [] : bodyLines(verified.description, view);
+  return { head, body, whole: [head, ...body.map((line) => line.text)].join("\n") };
+}
+
+/** The least budget `layout` is shown in: whole, or its status with the marker for a cut before its first line. */
+function leastBudget(layout: Layout): number {
+  const first = layout.body[0];
+  return first === undefined ? layout.whole.length : Math.min(layout.whole.length, layout.head.length + 1 + stopMarker(first.resume).length);
+}
+
+const sameResume = (a: Resume, b: Resume): boolean => a.part === b.part && a.fieldOffset === b.fieldOffset && a.excludeOffset === b.excludeOffset;
+
+/** Whether `layout` fits `maxChars` whole, or cut where its marker asks for more than this request did. */
+function goesOn(layout: Layout, maxChars: number): boolean {
+  if (layout.whole.length <= maxChars) return true;
+  const first = layout.body[0];
+  if (first === undefined || leastBudget(layout) > maxChars) return false;
+  const next = layout.body[keptBeforeCut(layout.head.length, layout.body, maxChars)];
+  return next !== undefined && !sameResume(next.resume, first.resume);
+}
+
+/** `layout` whole when it fits `maxChars`; otherwise as many lines as fit with the stop marker after them. */
+function fitted(layout: Layout, maxChars: number): string {
+  if (layout.whole.length <= maxChars) return layout.whole;
+  const kept = keptBeforeCut(layout.head.length, layout.body, maxChars);
+  const next = layout.body[kept];
+  if (next === undefined) return layout.whole;
+  return [layout.head, ...layout.body.slice(0, kept).map((line) => line.text), stopMarker(next.resume)].join("\n");
 }
 
 const isCount = (value: unknown): boolean => value === undefined || (Number.isSafeInteger(value) && Number(value) >= 0);
@@ -344,16 +425,18 @@ function requireOptions(options: DescribeOptions): void {
   if (options.part !== undefined && typeof options.part !== "string") throw new TypeError("part must be a part id");
 }
 
-/** Bounded text about `verified` for the model, with the token beside it. Throws `BudgetTooSmallError` when the status
- *  does not fit, or the view is cut and the status with the stop marker does not fit. */
+/** Bounded text about `verified` for the model, with the token beside it. The view is shown in full when that fits or
+ *  goes on past where it was asked to start; otherwise with less of the metadata every page repeats. Throws
+ *  `BudgetTooSmallError` when no layout fits: `needed` is the least of them, whole or cut before its first body line. */
 export function describeForModel(verified: VerifiedData, options: DescribeOptions): ModelView {
   requireOptions(options);
-  const head = statusLines(verified).join("\n");
-  const view: View = { restricted: verified.description?.access?.modelMayReadValues === false, state: verified.result.state, options };
-  const body = verified.description === null ? [] : bodyLines(verified.description, view);
-  const whole = [head, ...body.map((line) => line.text)].join("\n").length;
-  const first = body[0];
-  const needed = first === undefined ? whole : Math.min(whole, head.length + 1 + stopMarker(first.resume).length);
+  const base = { restricted: verified.description?.access?.modelMayReadValues === false, state: verified.result.state, options };
+  const layoutAt = (compact: Compactness): Layout => laidOut(verified, { ...base, compact });
+  const full = layoutAt(FULL);
+  if (goesOn(full, options.maxChars)) return { text: fitted(full, options.maxChars), token: verified.token };
+  const layouts = [full, ...COMPACT_STEPS.map(layoutAt)];
+  const needed = Math.min(...layouts.map(leastBudget));
   if (needed > options.maxChars) throw new BudgetTooSmallError(options.maxChars, needed);
-  return { text: fitted(head, body, options.maxChars), token: verified.token };
+  const chosen = layouts.find((layout) => goesOn(layout, options.maxChars)) ?? layouts.find((layout) => leastBudget(layout) <= options.maxChars) ?? full;
+  return { text: fitted(chosen, options.maxChars), token: verified.token };
 }
