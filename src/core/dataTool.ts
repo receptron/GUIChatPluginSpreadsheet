@@ -58,8 +58,30 @@ export interface DataAnswer {
   dataRefs?: DataRefUse[];
 }
 
-type DataRequest =
-  { kind: "import"; file: string } | { kind: "show"; ref: DataRef; part?: string; fieldOffset?: number } | { kind: "list"; dir: string; cursor?: string };
+/** Which part of a description a `show` asks for, and where in its first reading it starts. */
+interface ShowWindow {
+  part?: string;
+  fieldOffset?: number;
+  excludeOffset?: number;
+}
+
+interface ImportRequest {
+  kind: "import";
+  file: string;
+}
+
+interface ShowRequest extends ShowWindow {
+  kind: "show";
+  ref: DataRef;
+}
+
+interface ListRequest {
+  kind: "list";
+  dir: string;
+  cursor?: string;
+}
+
+type DataRequest = ImportRequest | ShowRequest | ListRequest;
 
 const ACTIONS = ["import", "show", "list"] as const;
 
@@ -69,16 +91,22 @@ const optionalText = (value: unknown, at: string): string | undefined => {
   return value;
 };
 
+/** `show[name]` when it is a whole number from 0, or absent. */
+function showOffset(show: Record<string, unknown>, name: "fieldOffset" | "excludeOffset"): ShowWindow {
+  const offset = show[name];
+  if (offset === undefined) return {};
+  if (!(typeof offset === "number" && Number.isSafeInteger(offset) && offset >= 0)) throw new TypeError(`data.show.${name} must be a whole number from 0`);
+  return { [name]: offset };
+}
+
 function showRequest(show: Record<string, unknown>): DataRequest {
   if (typeof show["path"] === "string") boundedPath(show["path"], "show.path");
   const ref = { id: show["id"], path: show["path"] };
   if (!isDataRef(ref)) throw new TypeError('data.show needs the dataset\'s "id" and "path", as an import or a list gave them');
-  const offset = show["fieldOffset"];
-  if (offset !== undefined && !(typeof offset === "number" && Number.isSafeInteger(offset) && offset >= 0))
-    throw new TypeError("data.show.fieldOffset must be a whole number from 0");
+  const offsets = { ...showOffset(show, "fieldOffset"), ...showOffset(show, "excludeOffset") };
   const part = show["part"];
   if (part !== undefined && !isRandomUuid(part)) throw new TypeError("data.show.part must be a part id, as the description gives it");
-  return { kind: "show", ref, ...(part === undefined ? {} : { part }), ...(offset === undefined ? {} : { fieldOffset: offset }) };
+  return { kind: "show", ref, ...(part === undefined ? {} : { part }), ...offsets };
 }
 
 /** `path`, refused when longer than `most`, so every reply naming it in full stays bounded. */
@@ -105,8 +133,14 @@ export function dataRequest(raw: unknown): DataRequest {
 /** A path the caller gave, as a reply names it: cut, quoted, and on one line. */
 const named = (path: string): string => oneLineJson(cutText(path));
 
+const windowOf = ({ part, fieldOffset, excludeOffset }: ShowWindow): ShowWindow => ({
+  ...(part === undefined ? {} : { part }),
+  ...(fieldOffset === undefined ? {} : { fieldOffset }),
+  ...(excludeOffset === undefined ? {} : { excludeOffset }),
+});
+
 /** A dataset's ref in full (the description text cuts long strings), its description, and what the model may do next. */
-async function shown(artifacts: FileOps, ref: DataRef, window: { part?: string; fieldOffset?: number } = {}): Promise<DataAnswer> {
+async function shown(artifacts: FileOps, ref: DataRef, window: ShowWindow = {}): Promise<DataAnswer> {
   const verified = await readVerified(artifacts, ref, checkTable1Cells);
   const view = describeForModel(verified, { maxChars: DATA_VIEW_MAX_CHARS, ...window });
   const instructions = verified.result.state === "fresh" ? DATA_INSTRUCTIONS : NOT_FRESH_INSTRUCTIONS;
@@ -163,9 +197,7 @@ async function listedPage(artifacts: FileOps, dir: string, cursor: string | unde
 async function answered(request: DataRequest, artifacts: FileOps): Promise<DataAnswer> {
   if (request.kind === "import") return imported(artifacts, request.file);
   if (request.kind === "show") {
-    const { ref, part, fieldOffset } = request;
-    const window = { ...(part === undefined ? {} : { part }), ...(fieldOffset === undefined ? {} : { fieldOffset }) };
-    return shown(artifacts, ref, window);
+    return shown(artifacts, request.ref, windowOf(request));
   }
   const page = await listedPage(artifacts, request.dir, request.cursor);
   return { message: `Descriptions in ${named(request.dir)}, as one line of JSON:\n${page}`, instructions: LIST_INSTRUCTIONS };

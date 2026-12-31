@@ -73,6 +73,108 @@ async function allListed(files: Parameters<typeof hostContext>[0], dir: string):
 }
 const WIDE = 100;
 const PAGE_FROM = 50;
+const DESCRIPTION_KEY = "data/sales.csv.gcmeta.json";
+const EXCLUSIONS = 40;
+/** Longer than a string from a description is shown, so each line holding one is as long as it can be. */
+const LONG_CHARS = 300;
+const LONG_REASON = "r".repeat(LONG_CHARS);
+const LONG_TEXT = "t".repeat(LONG_CHARS);
+/** Members, inputs and notes each listed with the most a view names. */
+const LISTED = 3;
+/** A path segment long enough that each listed path is cut. */
+const LONG_SEGMENT = "s".repeat(LONG_CHARS / LISTED);
+/** More than enough pages for two fields, so a view that makes no progress fails rather than loops. */
+const HEAVY_PAGES = 5;
+/** Columns of a wide upload: more long fields than one page of the tool's budget holds. */
+const WIDE_COLUMN_COUNT = 12;
+const WIDE_COLUMNS = Array.from({ length: WIDE_COLUMN_COUNT }, (_, at) => String.fromCharCode("A".charCodeAt(0) + at));
+const WIDE_UPLOAD = `${WIDE_COLUMNS.map((column) => `c${column}`).join(",")}\n${WIDE_COLUMNS.map(() => "1").join(",")}\n`;
+/** A stored confirmation list repeating one name, as a valid description may. */
+const REPEATED_CONFIRMATIONS = 300;
+/** Enough pages for the wide upload's fields, so a view that makes no progress fails rather than loops. */
+const WIDE_PAGES = WIDE_COLUMNS.length + 1;
+const EXCLUDE_OFFSET = 3;
+const FIRST_DATA_ROW = 2;
+const SHA256_HEX_DIGITS = 64;
+const SNAPSHOT = { sha256: "0".repeat(SHA256_HEX_DIGITS), bytes: 1 };
+const LETTER_A = 65;
+const LETTERS = 26;
+const INPUT_IDS = ["6a1b2c3d-4e5f-4a6b-8c7d-8e9f0a1b2c3d", "7b2c3d4e-5f6a-4b7c-9d8e-9f0a1b2c3d4e", "8c3d4e5f-6a7b-4c8d-ae9f-0a1b2c3d4e5f"];
+const NEXT_ASKED = /to go on, ask for (\{[^}]*\})/;
+
+const exclusionRange = (at: number): string => `A${at + FIRST_DATA_ROW}:B${at + FIRST_DATA_ROW}`;
+
+/** The column letters of the field at `index`, from 0, as an import names them. */
+const columnName = (index: number): string =>
+  index < LETTERS ? String.fromCharCode(LETTER_A + index) : columnName(Math.floor(index / LETTERS) - 1) + columnName(index % LETTERS);
+
+/** A reply's field and exclusion lines. */
+const itemLines = (message: string): string[] => message.split("\n").filter((line) => line.startsWith('field "') || line.startsWith('exclude "'));
+
+/** The request a cut reply ends with, or undefined when it was not cut. */
+function askedIn(message: string): Record<string, unknown> | undefined {
+  const json = NEXT_ASKED.exec(message)?.[1];
+  if (json === undefined) return undefined;
+  const asked: unknown = JSON.parse(json);
+  assert.ok(isRecord(asked), message);
+  return asked;
+}
+
+interface StoredPart {
+  description: Record<string, unknown>;
+  part: Record<string, unknown>;
+  table: Record<string, unknown>;
+}
+
+interface Stored {
+  store: Map<string, string>;
+}
+
+/** The first part of the description stored at `key`, and its `table@1` reading. */
+function firstPart(files: Stored, key: string): StoredPart {
+  const description: unknown = JSON.parse(files.store.get(key) ?? "{}");
+  const parts = isRecord(description) && Array.isArray(description["parts"]) ? description["parts"] : [];
+  const part: unknown = parts[0];
+  const extensions = isRecord(part) ? part["extensions"] : undefined;
+  const table = isRecord(extensions) ? extensions["table@1"] : undefined;
+  assert.ok(isRecord(description) && isRecord(part) && isRecord(table));
+  return { description, part, table };
+}
+
+const partIdIn = (files: Stored, key: string): unknown => firstPart(files, key).part["id"];
+
+/** Changes the imported sales description in place. */
+function editStored(files: Stored, change: (description: Record<string, unknown>, table: Record<string, unknown>) => void): void {
+  const { description, table } = firstPart(files, DESCRIPTION_KEY);
+  change(description, table);
+  files.store.set(DESCRIPTION_KEY, JSON.stringify(description));
+}
+
+/** Long strings everywhere the dataset lines and the status show them: missing members, inputs not found, notes. */
+const heavyMetadata = (): Record<string, unknown> => ({
+  title: LONG_TEXT,
+  summary: LONG_TEXT,
+  notes: Array.from({ length: LISTED }, () => ({ text: LONG_TEXT, source: "user", at: "2026-01-01T00:00:00Z" })),
+  members: Array.from({ length: LISTED }, (_, at) => ({ name: `${LONG_SEGMENT}/${LONG_SEGMENT}/m${at}.csv`, role: "part", describes: SNAPSHOT })),
+  inputs: Array.from({ length: LISTED }, (_, at) => ({
+    ref: { id: INPUT_IDS[at], path: `artifacts/${LONG_SEGMENT}/${LONG_SEGMENT}/i${at}.csv` },
+    describes: SNAPSHOT,
+    interpretation: "rows",
+  })),
+});
+
+/** The replies from `window` on, each shown as the one before it asks. */
+async function repliesFrom(
+  files: Parameters<typeof hostContext>[0],
+  ref: object,
+  window: Record<string, unknown> | undefined,
+  left: number,
+): Promise<string[]> {
+  if (window === undefined) return [];
+  assert.ok(left > 0, "paging did not end");
+  const message = (await call(files, { show: { ...ref, ...window } })).message ?? "";
+  return [message, ...(await repliesFrom(files, ref, askedIn(message), left - 1))];
+}
 /** The view's budget plus the longest ref a reply may name, every character of it escaped (six characters each). */
 const REPLY_BOUND = 4000 + 6 * 1344 + 100;
 /** The longest error a data call raises: its cut message, every character escaped. */
@@ -437,6 +539,71 @@ describe("the data argument", () => {
     assert.doesNotMatch(shown, /field "A":/);
   });
 
+  it("takes the request a cut view ends with as the next show, going on from the first field not shown", async () => {
+    const files = writableFiles({ "wide.csv": `${Array.from({ length: WIDE }, () => "1").join(",")}\n` });
+    const ref = refIn((await call(files, { import: "artifacts/wide.csv" })).message);
+    const first = (await call(files, { show: ref })).message ?? "";
+    const shownFields = itemLines(first).length;
+    assert.deepEqual(askedIn(first), { part: partIdIn(files, "data/wide.csv.gcmeta.json"), fieldOffset: shownFields, excludeOffset: 0 });
+    const next = (await call(files, { show: { ...ref, ...askedIn(first) } })).message ?? "";
+    assert.match(next, new RegExp(`\nfields ${shownFields + 1}-`));
+    assert.equal(itemLines(next)[0]?.startsWith(`field "${columnName(shownFields)}":`), true, next);
+  });
+
+  it("takes excludeOffset from a cut view's request, going on from the first exclusion not shown", async () => {
+    const files = writableFiles({ [UPLOAD]: SALES });
+    const ref = refIn((await call(files, { import: `artifacts/${UPLOAD}` })).message);
+    editStored(files, (_, table) => {
+      table["exclude"] = Array.from({ length: EXCLUSIONS }, (_unused, at) => ({ range: exclusionRange(at), reason: LONG_REASON, source: "user" }));
+    });
+    const first = (await call(files, { show: ref })).message ?? "";
+    const shownExclusions = itemLines(first).filter((line) => line.startsWith("exclude ")).length;
+    assert.ok(shownExclusions > 0, first);
+    assert.equal(askedIn(first)?.["excludeOffset"], shownExclusions);
+    const next = (await call(files, { show: { ...ref, ...askedIn(first) } })).message ?? "";
+    assert.match(next, new RegExp(`\nexclusions ${shownExclusions + 1}-${EXCLUSIONS} of ${EXCLUSIONS}\n`));
+    assert.equal(
+      itemLines(next)
+        .find((line) => line.startsWith("exclude "))
+        ?.startsWith(`exclude "${exclusionRange(shownExclusions)}"`),
+      true,
+      next,
+    );
+  });
+
+  it("goes on past heavy metadata at the tool's budget: each page a marker leads to shows an item not shown before", async () => {
+    const files = writableFiles({ [UPLOAD]: WIDE_UPLOAD });
+    const ref = refIn((await call(files, { import: `artifacts/${UPLOAD}` })).message);
+    editStored(files, (description, table) => {
+      Object.assign(description, heavyMetadata());
+      table["fields"] = WIDE_COLUMNS.map((column) => ({ column, role: "value", type: "number", unit: LONG_TEXT, header: LONG_TEXT, description: LONG_TEXT }));
+    });
+    const pages = await repliesFrom(files, ref, {}, WIDE_PAGES);
+    assert.match(pages[0] ?? "", /: (stale|missing|unverified)\n/);
+    assert.ok(pages.length > 1, String(pages.length));
+    pages.forEach((page) => assert.ok(itemLines(page).length > 0, page));
+    assert.deepEqual(
+      pages.flatMap(itemLines).map((line) => line.slice(0, line.indexOf(":"))),
+      WIDE_COLUMNS.map((column) => `field "${column}"`),
+    );
+  });
+
+  it("goes on past a field whose stored confirmations repeat a name", async () => {
+    const files = writableFiles({ [UPLOAD]: SALES });
+    const ref = refIn((await call(files, { import: `artifacts/${UPLOAD}` })).message);
+    editStored(files, (_, table) => {
+      const fields = Array.isArray(table["fields"]) ? table["fields"].filter(isRecord) : [];
+      table["fields"] = fields.map((field, at) =>
+        at === 0 ? { ...field, confirmed: Array.from({ length: REPEATED_CONFIRMATIONS }, () => "description") } : field,
+      );
+    });
+    const pages = await repliesFrom(files, ref, {}, HEAVY_PAGES);
+    assert.deepEqual(
+      pages.flatMap(itemLines).map((line) => line.slice(0, line.indexOf(":"))),
+      ['field "A"', 'field "B"'],
+    );
+  });
+
   it("imports the same file again under a free name, leaving the first", async () => {
     const files = writableFiles({ [UPLOAD]: SALES });
     const first = refIn((await call(files, { import: `artifacts/${UPLOAD}` })).message);
@@ -480,6 +647,11 @@ describe("dataRequest", () => {
       ref: { id, path: "artifacts/data/a.csv" },
       fieldOffset: 0,
     });
+    assert.deepEqual(dataRequest({ show: { id, path: "artifacts/data/a.csv", excludeOffset: EXCLUDE_OFFSET } }), {
+      kind: "show",
+      ref: { id, path: "artifacts/data/a.csv" },
+      excludeOffset: EXCLUDE_OFFSET,
+    });
   });
 
   it("names what is wrong with a malformed request", () => {
@@ -496,6 +668,8 @@ describe("dataRequest", () => {
       [{ show: { id: "not-a-uuid", path: "artifacts/data/a.csv" } }, /needs the dataset's "id" and "path"/],
       [{ show: { id, path: "artifacts/data/a.csv", fieldOffset: -1 } }, /fieldOffset must be a whole number/],
       [{ show: { id, path: "artifacts/data/a.csv", fieldOffset: 1.5 } }, /fieldOffset must be a whole number/],
+      [{ show: { id, path: "artifacts/data/a.csv", excludeOffset: -1 } }, /data\.show\.excludeOffset must be a whole number/],
+      [{ show: { id, path: "artifacts/data/a.csv", excludeOffset: "2" } }, /data\.show\.excludeOffset must be a whole number/],
       [{ show: { id, path: "artifacts/data/a.csv", part: 2 } }, /data\.show\.part must be a part id/],
       [{ show: { id, path: "artifacts/data/a.csv", part: "A" } }, /data\.show\.part must be a part id/],
     ];
