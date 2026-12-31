@@ -57,7 +57,7 @@ const TRAILING_BYTES = 3;
 
 const withTrailingBytes = (stream: Uint8Array): Uint8Array => new Uint8Array([...stream, ...Array.from({ length: TRAILING_BYTES }, () => 0)]);
 
-/** Whether this runtime's `DecompressionStream` rejects bytes after the stream's end: Node 22 does not, Node 24 does. */
+/** Whether this runtime's `DecompressionStream` rejects bytes after the stream's end: Node 22 and early Node 24 releases do not. */
 async function rejectsTrailingBytes(compressed: Uint8Array): Promise<boolean> {
   try {
     await new Response(new Blob([new Uint8Array(compressed)]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer();
@@ -110,7 +110,7 @@ describe("zipInflateProblem", () => {
     problems.forEach((problem) => assert.equal(problem, NOT_WHOLE));
   });
 
-  it("refuses bytes after the end of the stream where the runtime's decompressor rejects them, as Node 24 and later do", async () => {
+  it("refuses bytes after the end of the stream where the runtime's decompressor rejects them, as later Node releases do", async () => {
     const trailing = withTrailingBytes(new Uint8Array(deflateRawSync(TEXT)));
     const expected = (await rejectsTrailingBytes(trailing)) ? NOT_WHOLE : null;
     assert.equal(await zipInflateProblem(onePart({ compressed: trailing })), expected);

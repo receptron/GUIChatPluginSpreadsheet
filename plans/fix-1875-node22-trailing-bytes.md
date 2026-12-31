@@ -4,7 +4,7 @@
 
 The daily wide CI failed on Node 22: `tests/core/test_zipInflate.ts` "refuses compressed bytes that are not one whole
 stream" expected a part with bytes after its deflate stream to be refused. Node 22's `DecompressionStream("deflate-raw")`
-does not reject such bytes; Node 24 and later throw `ERR_TRAILING_JUNK_AFTER_STREAM_END`. PR CI runs Node 24 only.
+does not reject such bytes, nor do early Node 24 releases; later releases throw `ERR_TRAILING_JUNK_AFTER_STREAM_END`. PR CI runs Node 24 only.
 
 The unpacked-size bound holds on both runtimes, so this is a difference in strictness, not a safety hole.
 
