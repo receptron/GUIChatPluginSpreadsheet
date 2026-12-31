@@ -4,6 +4,8 @@ import { errorMessage } from "agentcalc/internal/guards";
 import { describe, it } from "node:test";
 import { isRecord } from "../../src/core/dataDescription/checks.js";
 import { DescriptionsReadOnlyError } from "../../src/core/dataDescription/errors.js";
+import { IMPORT_NAME_ATTEMPTS, MAX_STORED_NAME_BYTES } from "../../src/core/dataDescription/importNames.js";
+import { DESCRIPTION_SUFFIX } from "../../src/core/dataDescription/types.js";
 import { dataRequest } from "../../src/core/dataTool.js";
 import { executeSpreadsheetDispatch, isSpreadsheetDispatchArgs } from "../../src/core/dispatch.ts";
 import { executeSpreadsheet, executeSpreadsheetEditCall, pluginCore } from "../../src/core/plugin.ts";
@@ -13,8 +15,9 @@ import { hostContext, listingFolders, memoryFiles } from "./memoryFiles.js";
 const UPLOAD = "uploads/sales.csv";
 const SALES = "month,revenue\nJan,100\nFeb,200\n";
 const REF_LINE = /^Dataset ref (\{.*\})$/m;
-const LONG_NAME = 250;
 const MAX_NAME = 255;
+/** The longest stem a `.csv` import keeps: numbered as the last attempt and beside its description, it is at the limit. */
+const LONGEST_IMPORTABLE_STEM = MAX_STORED_NAME_BYTES - ` (${IMPORT_NAME_ATTEMPTS})`.length - ".csv".length - DESCRIPTION_SUFFIX.length;
 const LONG_PATH = 1500;
 const MESSAGE_BOUND = 200;
 const WIDER_THAN_SHEET = 16_384;
@@ -274,8 +277,15 @@ describe("the data argument", () => {
     assert.deepEqual([...files.store.keys()], [`${"a".repeat(MAX_NAME + 1)}.csv`]);
   });
 
+  it("refuses a name too long to keep beside its description, writing nothing", async () => {
+    const upload = `uploads/${"a".repeat(LONGEST_IMPORTABLE_STEM + 1)}.csv`;
+    const files = writableFiles({ [upload]: SALES });
+    await assert.rejects(call(files, { import: `artifacts/${upload}` }), /too long to keep beside its description/);
+    assert.deepEqual([...files.store.keys()], [upload]);
+  });
+
   it("names the full path of a dataset whose name the description cuts, within a bounded reply", async () => {
-    const long = `${"a".repeat(LONG_NAME)}.csv`;
+    const long = `${"a".repeat(LONGEST_IMPORTABLE_STEM)}.csv`;
     const files = writableFiles({ [`uploads/${long}`]: SALES });
     const ref = refIn((await call(files, { import: `artifacts/uploads/${long}` })).message);
     assert.equal(ref.path, `artifacts/data/${long}`);
@@ -286,7 +296,7 @@ describe("the data argument", () => {
 
   it("pages a folder as long as accepted to its end, each cursor and ref it gives usable again", async () => {
     const folder = `data/${"f".repeat(LONG_FOLDER)}`;
-    const names = ["a", "b", "c", "d", "e", "f".repeat(MAX_NAME - ".csv".length), "g", "h"].map((name) => `${name}.csv`);
+    const names = ["a", "b", "c", "d", "e", "f".repeat(LONGEST_IMPORTABLE_STEM), "g", "h"].map((name) => `${name}.csv`);
     const files = listingFolders(writableFiles(Object.fromEntries(names.map((name) => [`uploads/${name}`, SALES]))));
     const imported = await names.reduce<Promise<string[]>>(
       async (done, name) => [...(await done), await importedInto(files, name, folder)],

@@ -33,6 +33,9 @@ const HOST_NORMALISATIONS: Normalise[] = COMPATIBILITY.flatMap((compat) =>
   ),
 );
 
+/** Each spelling a host may store `name` under. */
+export const hostSpellings = (name: string): string[] => HOST_NORMALISATIONS.map((normalise) => normalise(name));
+
 /** Under every host normalisation the segment stays one segment, and appending the description suffix commutes with
  *  it, so a name and its description stay a pair. Context-sensitive rewrites (final sigma, a dropped tail) fail this. */
 function isStableSegment(segment: string): boolean {

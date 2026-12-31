@@ -1,6 +1,7 @@
 // The names `importData` tries, in order (Revision 25, §3). Pure.
 
-import { isReservedName } from "./paths.js";
+import { hostSpellings, isReservedName } from "./paths.js";
+import { DESCRIPTION_SUFFIX } from "./types.js";
 
 /** How many names `importData` tries before giving up. */
 export const IMPORT_NAME_ATTEMPTS = 1000;
@@ -18,3 +19,16 @@ export function candidateNames(name: string, count = IMPORT_NAME_ATTEMPTS): stri
   const numbered = Array.from({ length: Math.max(count - 1, 0) }, (_, index) => `${stem} (${index + FIRST_NUMBERED})${extension}`);
   return count > 0 ? [base, ...numbered] : [];
 }
+
+/** A file name's limit on common file systems, in UTF-8 bytes: Linux counts bytes, so this is the strictest. */
+export const MAX_STORED_NAME_BYTES = 255;
+
+/** The longest name importing `name` may write: the description beside the last name it tries. */
+export const longestStoredName = (name: string): string => `${candidateNames(name).at(-1) ?? unreservedName(name)}${DESCRIPTION_SUFFIX}`;
+
+const utf8Bytes = (text: string): number => new TextEncoder().encode(text).length;
+
+/** Whether some name importing `name` may write, in some spelling a host stores, is over the file systems' limit, so the
+ *  data could be kept without its description. Compatibility and case mapping can lengthen a name. */
+export const isNameTooLongToStore = (name: string): boolean =>
+  hostSpellings(longestStoredName(name)).some((spelling) => utf8Bytes(spelling) > MAX_STORED_NAME_BYTES);
