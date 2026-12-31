@@ -12,7 +12,7 @@ import type { FreshnessState } from "../../src/core/dataDescription/freshness.js
 import type { DataDescription } from "../../src/core/dataDescription/types.js";
 import { DATA_VIEW_MAX_CHARS } from "../../src/core/dataTool.js";
 import { PART_ID, SALES_CSV, imported, stored } from "./dataDescriptions.js";
-import { forTrials, pick, type Random } from "./seededRandom.js";
+import { forTrials, pick, seededRandom, type Random } from "./seededRandom.js";
 
 const WIDE = 100_000;
 const LETTER_A = 65;
@@ -359,6 +359,8 @@ interface Shapes {
   /** Long title, summary, notes, members and inputs, and a status listing long paths. */
   heavy: boolean;
   state: FreshnessState;
+  /** Values restricted, so only structure is shown. */
+  restricted: boolean;
 }
 
 const uuidFrom = (random: Random): string =>
@@ -402,6 +404,7 @@ const HEAVY_METADATA: Pick<DataDescription, "title" | "summary" | "notes" | "mem
 const withShapes = (description: DataDescription, shapes: Shapes): DataDescription => ({
   ...description,
   ...(shapes.heavy ? HEAVY_METADATA : {}),
+  ...(shapes.restricted ? { access: { modelMayReadValues: false } } : {}),
   ...(shapes.wide === undefined ? {} : { extensions: extensionsOf(shapes.wide) }),
   parts: shapes.parts.map(({ id, shape }) => ({ id, kind: shape.heavy ? LONG : "table", extensions: extensionsOf(shape) })),
 });
@@ -457,6 +460,54 @@ const walked = (text: string): PageWalk =>
 
 const itemsShown = (text: string): string[] => walked(text).items;
 
+/** A reading a page shows, and the lines under it. */
+interface ShownReading {
+  id: string;
+  lines: string[];
+}
+
+const shownReadings = (text: string): ShownReading[] =>
+  text.split("\n").reduce<ShownReading[]>((done, line) => {
+    const reading = line === WIDE_ID ? WIDE_ID : READING_LINE.exec(line)?.[1];
+    if (reading !== undefined) return [...done, { id: reading, lines: [] }];
+    const last = done.at(-1);
+    return last === undefined ? done : [...done.slice(0, -1), { ...last, lines: [...last.lines, line] }];
+  }, []);
+
+/** Whether `line` is the last a reading of `shape` shows: its other extensions, else its last exclusion, else its last
+ *  field, else the count of its fields when it has none. */
+function isLastLineOf(shape: ReadingShape, line: string): boolean {
+  if (shape.heavy) return line.startsWith("other extensions: ");
+  if (shape.exclusions > 0) return line.startsWith(`exclude "${exclusionRange(shape.exclusions - 1)}"`);
+  const lastField = fieldsOf(shape.fields).at(-1);
+  return lastField === undefined ? line === "fields none of 0" : line.startsWith(`field "${String(lastField["column"])}":`);
+}
+
+const shapesById = (shapes: Shapes): Map<string, ReadingShape> =>
+  new Map([...(shapes.wide === undefined ? [] : [[WIDE_ID, shapes.wide] as const]), ...shapes.parts.map(({ id, shape }) => [id, shape] as const)]);
+
+/** The readings `pages` show, in order; a page's first is not counted again only when the page before stopped inside
+ *  it, before its last line, so a reading shown whole and then again is counted twice. */
+function readingsInOrder(pages: string[], shapes: Shapes): string[] {
+  const byId = shapesById(shapes);
+  const perPage = pages.map(shownReadings);
+  return perPage.flatMap((readings, index) => {
+    const before = perPage[index - 1]?.at(-1);
+    const shape = before === undefined ? undefined : byId.get(before.id);
+    const stoppedInside = shape !== undefined && before?.lines.every((line) => !isLastLineOf(shape, line)) === true;
+    return (stoppedInside && readings[0]?.id === before?.id ? readings.slice(1) : readings).map(({ id }) => id);
+  });
+}
+
+/** The readings whose last line no page shows: one a page stopped inside and no later page finished. */
+function unfinishedReadings(pages: string[], shapes: Shapes): string[] {
+  const byId = shapesById(shapes);
+  const shown = pages.flatMap(shownReadings);
+  return [...byId]
+    .filter(([id, shape]) => !shown.some((reading) => reading.id === id && reading.lines.some((line) => isLastLineOf(shape, line))))
+    .map(([id]) => id);
+}
+
 const NEXT_REQUEST = /^\[stopped: more not shown; to go on, ask for (\{[^}]*\})/;
 const NEXT_PART = /^parts: \d+, next after this one: (\S+)$/m;
 
@@ -484,18 +535,15 @@ function pagesFrom(verified: VerifiedData, maxChars: number, request: Partial<De
 }
 
 /** Follows the pages from the first and checks each fits, each after the first goes on past the one before, every
- *  reading is reached in order, and every item is shown once, in order. */
+ *  reading is reached once in order (a page going on inside one shows it again) and shown to its last line, and every
+ *  item is shown once, in order. */
 function assertPagesCoverOnce(verified: VerifiedData, shapes: Shapes, maxChars: number, context: string): string[] {
   const items = itemsOf(shapes);
   const pages = pagesFrom(verified, maxChars, {}, items.length + shapes.parts.length + 2);
   pages.forEach((page) => assert.ok(page.length <= maxChars, `${context}: a page of ${page.length}`));
-  const walks = pages.map(walked);
-  assert.deepEqual(
-    walks.flatMap((walk) => walk.items),
-    items,
-    context,
-  );
-  assert.deepEqual([...new Set(walks.flatMap((walk) => walk.readings))], readingIds(shapes), context);
+  assert.deepEqual(pages.flatMap(itemsShown), items, context);
+  assert.deepEqual(readingsInOrder(pages, shapes), readingIds(shapes), context);
+  assert.deepEqual(unfinishedReadings(pages, shapes), [], context);
   return pages;
 }
 
@@ -509,8 +557,13 @@ const LISTED_IDS = 3;
 const EVEN_CHANCE = 0.5;
 /** Room for the status, the dataset and reading lines, the longest item line and the longest marker. */
 const LEAST_BUDGET = 1500;
+/** Readings with no field and no exclusion, and budgets one apart across more than one of them takes, so some page
+ *  stops just after one. */
+const EMPTY_READINGS = 12;
+const EMPTY_SEED = 1880;
+const BUDGET_SWEEP = 300;
 const shapeOf = (fields: number, exclusions = 0, reason = SHORT_REASON, heavy = false): ReadingShape => ({ fields, exclusions, reason, heavy });
-const lightShapes = (wide: ReadingShape | undefined, parts: PartShape[]): Shapes => ({ wide, parts, heavy: false, state: "fresh" });
+const lightShapes = (wide: ReadingShape | undefined, parts: PartShape[]): Shapes => ({ wide, parts, heavy: false, state: "fresh", restricted: false });
 
 describe("describeForModel: paging across readings", () => {
   it("ends a cut view with the exact request that goes on, and following it shows every field of every part once", async () => {
@@ -550,6 +603,18 @@ describe("describeForModel: paging across readings", () => {
     assert.match(pages[1] ?? "", new RegExp(`\nfields none of ${LETTERS}\nexclusions ${excluded + 1}-${exclusions} of ${exclusions}\n`));
   });
 
+  it("never shows a reading with no field again on the page after one that showed it whole", async () => {
+    const random = seededRandom(EMPTY_SEED);
+    const shapes = lightShapes(
+      undefined,
+      Array.from({ length: EMPTY_READINGS }, () => ({ id: uuidFrom(random), shape: shapeOf(0) })),
+    );
+    const verified = await verifiedShapes(shapes);
+    Array.from({ length: BUDGET_SWEEP }, (_, at) => LEAST_BUDGET + at).forEach((maxChars) =>
+      assertPagesCoverOnce(verified, shapes, maxChars, `empty readings, budget ${maxChars}`),
+    );
+  });
+
   it("names the parts after a cut, a few by id and the rest counted, and a part shown alone names the one after it", async () => {
     const ids = [PART_ID, OTHER_PART, ...OTHER_PARTS];
     const verified = await verifiedShapes(
@@ -574,8 +639,11 @@ const MOST_EXCLUSIONS = 15;
 /** Fewer in a heavy reading: each of its lines is long, so a few already fill several pages. */
 const MOST_HEAVY_ITEMS = 6;
 const STATES: FreshnessState[] = ["fresh", ...NOT_FRESH];
+/** How often a reading has no field and no exclusion, so pages also stop just after one. */
+const EMPTY_CHANCE = 0.25;
 
 function randomShape(random: Random, heavy: boolean): ReadingShape {
+  if (random() < EMPTY_CHANCE) return shapeOf(0, 0, SHORT_REASON, heavy);
   const fields = Math.floor(random() * (heavy ? MOST_HEAVY_ITEMS : MOST_FIELDS));
   const exclusions = Math.floor(random() * (heavy ? MOST_HEAVY_ITEMS : MOST_EXCLUSIONS));
   return shapeOf(fields, exclusions, random() < EVEN_CHANCE ? SHORT_REASON : LONG_REASON, heavy);
@@ -588,10 +656,12 @@ function randomShapes(random: Random): Shapes {
     parts: Array.from({ length: Math.floor(random() * MOST_PARTS) + 1 }, () => ({ id: uuidFrom(random), shape: randomShape(random, heavy) })),
     heavy,
     state: pick(random, STATES),
+    restricted: random() < EVEN_CHANCE,
   };
 }
 
-/** A case: its readings and metadata, and its budget, the tool's for a heavy one, where every page must go on. */
+/** A case: its readings and metadata, and its budget, the tool's for a heavy one showing values, where every page must
+ *  go on; a restricted one, whose lines are short, takes any budget so a heavy one is compacted. */
 interface PagingCase {
   shapes: Shapes;
   maxChars: number;
@@ -599,7 +669,8 @@ interface PagingCase {
 
 const randomCase = (random: Random): PagingCase => {
   const shapes = randomShapes(random);
-  return { shapes, maxChars: shapes.heavy ? DATA_VIEW_MAX_CHARS : LEAST_BUDGET + Math.floor(random() * (DATA_VIEW_MAX_CHARS - LEAST_BUDGET)) };
+  const anyBudget = LEAST_BUDGET + Math.floor(random() * (DATA_VIEW_MAX_CHARS - LEAST_BUDGET));
+  return { shapes, maxChars: shapes.heavy && !shapes.restricted ? DATA_VIEW_MAX_CHARS : anyBudget };
 };
 
 /** The least budget the view takes, as the error for a budget of one reports it. */
@@ -613,35 +684,62 @@ function neededFor(verified: VerifiedData): number {
   }
 }
 
+/** The least budget is the length of the page given at it, so no page shorter exists, and one less is refused. */
+function assertNeededIsLeast(verified: VerifiedData, context: string): void {
+  const needed = neededFor(verified);
+  assert.equal(describeForModel(verified, { maxChars: needed }).text.length, needed, context);
+  assert.throws(() => describeForModel(verified, { maxChars: needed - 1 }), BudgetTooSmallError, context);
+}
+
+/** A list of the status or the members only counted, or a reading's settings left out: what a page needing room shows. */
+const COMPACTED_LINE = new RegExp(`^((own files|inputs) (changed|not verified)|members) \\(\\d+\\)$|^${READING_LEFT_OUT}$`, "m");
+const isCompacted = (page: string): boolean => COMPACTED_LINE.test(page);
+
 describe("describeForModel: paging, generated", () => {
   it(`visits every reading, and every field and exclusion once in order, by following the pages, each within its budget (seed ${PAGING_SEED})`, async () => {
     const cases: PagingCase[] = [];
+    const restrictedCompacted: number[] = [];
     forTrials(PAGING_SEED, PAGING_TRIALS, (random) => cases.push(randomCase(random)));
     const verifieds = await Promise.all(cases.map(({ shapes }) => verifiedShapes(shapes)));
     cases.forEach(({ shapes, maxChars }, index) => {
       const verified = verifieds[index];
       assert.ok(verified !== undefined);
       const context = `seed ${PAGING_SEED}, case ${index}, budget ${maxChars}`;
-      assertPagesCoverOnce(verified, shapes, maxChars, context);
-      const needed = neededFor(verified);
-      assert.doesNotThrow(() => describeForModel(verified, { maxChars: needed }), context);
-      assert.throws(() => describeForModel(verified, { maxChars: needed - 1 }), BudgetTooSmallError, context);
+      const pages = assertPagesCoverOnce(verified, shapes, maxChars, context);
+      if (shapes.restricted && pages.some(isCompacted)) restrictedCompacted.push(index);
+      assertNeededIsLeast(verified, context);
     });
+    assert.ok(restrictedCompacted.length > 0, "some restricted case is compacted");
   });
 });
 
-const MANY_PARTS = 40_000;
-/** Far above what the view takes, far below what copying the later ids for every part takes. */
-const MANY_PARTS_TIMEOUT_MS = 4000;
+const MANY_PARTS = 2000;
+/** Items copied into arrays derived from the parts, per part: a few for each layout tried, far below the half of all
+ *  ids that copying the later ids for every part takes. */
+const MOST_COPIED_PER_PART = 10;
 const PART_ID_DIGITS = 12;
 
+/** How many items the arrays made from a `CopyCounted` one were created to hold. */
+const copies = { items: 0 };
+
+/** An array whose `map`, `slice` and other copies, and theirs in turn, are made as this class and counted. */
+class CopyCounted<T> extends Array<T> {
+  constructor(length = 0) {
+    super(length);
+    copies.items += length;
+  }
+}
+
 describe("describeForModel: many parts", () => {
-  it("names the later parts of a view of many without copying them for every part", { timeout: MANY_PARTS_TIMEOUT_MS }, async () => {
+  it("names the later parts of a view of many without copying them for every part", async () => {
     const { verified } = await verifiedWith();
     assert.ok(verified.description !== null);
     const ids = Array.from({ length: MANY_PARTS }, (_, at) => `00000000-0000-4000-8000-${at.toString(HEX_DIGITS).padStart(PART_ID_DIGITS, "0")}`);
-    const parts = ids.map((id) => ({ id, kind: "table", extensions: {} }));
+    const parts = CopyCounted.from(ids.map((id) => ({ id, kind: "table", extensions: {} })));
+    assert.ok(parts instanceof CopyCounted);
+    copies.items = 0;
     const text = view({ ...verified, description: { ...verified.description, parts } }, { maxChars: DATA_VIEW_MAX_CHARS });
+    assert.ok(copies.items <= MOST_COPIED_PER_PART * MANY_PARTS, `copied ${copies.items} items for ${MANY_PARTS} parts`);
     const next = requestIn(NEXT_REQUEST.exec(text.split("\n").at(-1) ?? "")?.[1] ?? "{}");
     const at = ids.indexOf(String(next.part));
     assert.ok(at > 0, text);
