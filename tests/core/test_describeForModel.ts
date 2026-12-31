@@ -499,6 +499,15 @@ function readingsInOrder(pages: string[], shapes: Shapes): string[] {
   });
 }
 
+/** The readings whose last line no page shows: one a page stopped inside and no later page finished. */
+function unfinishedReadings(pages: string[], shapes: Shapes): string[] {
+  const byId = shapesById(shapes);
+  const shown = pages.flatMap(shownReadings);
+  return [...byId]
+    .filter(([id, shape]) => !shown.some((reading) => reading.id === id && reading.lines.some((line) => isLastLineOf(shape, line))))
+    .map(([id]) => id);
+}
+
 const NEXT_REQUEST = /^\[stopped: more not shown; to go on, ask for (\{[^}]*\})/;
 const NEXT_PART = /^parts: \d+, next after this one: (\S+)$/m;
 
@@ -526,13 +535,15 @@ function pagesFrom(verified: VerifiedData, maxChars: number, request: Partial<De
 }
 
 /** Follows the pages from the first and checks each fits, each after the first goes on past the one before, every
- *  reading is reached once in order (a page going on inside one shows it again), and every item is shown once, in order. */
+ *  reading is reached once in order (a page going on inside one shows it again) and shown to its last line, and every
+ *  item is shown once, in order. */
 function assertPagesCoverOnce(verified: VerifiedData, shapes: Shapes, maxChars: number, context: string): string[] {
   const items = itemsOf(shapes);
   const pages = pagesFrom(verified, maxChars, {}, items.length + shapes.parts.length + 2);
   pages.forEach((page) => assert.ok(page.length <= maxChars, `${context}: a page of ${page.length}`));
   assert.deepEqual(pages.flatMap(itemsShown), items, context);
   assert.deepEqual(readingsInOrder(pages, shapes), readingIds(shapes), context);
+  assert.deepEqual(unfinishedReadings(pages, shapes), [], context);
   return pages;
 }
 
