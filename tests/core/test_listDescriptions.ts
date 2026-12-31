@@ -247,13 +247,22 @@ describe("listDescriptions: one entry over the budget", () => {
 
 describe("listDescriptions: review round 2", () => {
   it("never makes a passed-over path the next of a page with an entry, so a page stays small", async () => {
-    const files = folderFiles({ [`data/${"n".repeat(MAX_PAGE_CHARS)}.gcmeta.json`]: "{}", "data/z.gcmeta.json": "{" });
+    const files = folderFiles({ [`data/${"n".repeat(MAX_PAGE_CHARS)}.gcmeta.json`]: "{}", "data/z.gcmeta.json": "{", "data/zz.gcmeta.json": "{" });
     const pages = await allPages(files, { limit: 1 });
     pages.forEach((page) => assert.ok(fitsBudget(page), String(pageChars(page))));
     assert.deepEqual(
-      pages.flatMap((page) => page.entries.map(pathOf)),
-      ["artifacts/data/z"],
+      pages.map((page) => [page.entries.map(pathOf), page.next]),
+      [
+        [["artifacts/data/z"], "artifacts/data/z"],
+        [["artifacts/data/zz"], null],
+      ],
     );
+  });
+
+  it("ends with one empty page when the folder's files giving no entry run out exactly at the bound", async () => {
+    const { pages, reads } = await countedPages(folderFiles(foreignFiles(MAX_READS_PER_PAGE)), ODD_LIMIT);
+    assert.deepEqual(pages, [{ entries: [], next: null }]);
+    assert.deepEqual(reads, [MAX_READS_PER_PAGE]);
   });
 
   it("reads a bounded number of descriptions a page, so many files giving no entry take empty pages that go on", async () => {

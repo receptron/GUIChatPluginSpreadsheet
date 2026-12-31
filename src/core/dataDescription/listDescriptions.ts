@@ -25,8 +25,8 @@ export interface DescriptionPage {
 
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;
-/** The most characters a page takes as JSON, `next` included. Only a page holding a single entry may be longer, so
- *  paging always moves on. */
+/** The most characters a page takes as JSON, `next` included. Only a page holding a single entry, or an empty one
+ *  whose read paths are all too long for it, may be longer, so paging always moves on. */
 const MAX_PAGE_CHARS = 8000;
 
 /** The options as read once, before anything is awaited, so a caller changing its object cannot change the page. */
