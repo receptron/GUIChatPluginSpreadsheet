@@ -4,11 +4,11 @@
 import { isWriteConflictError, type DataRef, type FileOps } from "gui-chat-protocol";
 import { sha256Hex } from "../contentVersion.js";
 import { cellsVerdict, type CheckCells } from "./cellsCheck.js";
-import { candidateNames } from "./importNames.js";
+import { candidateNames, isNameTooLongToStore, MAX_STORED_NAME_BYTES } from "./importNames.js";
 import { IncompleteImportError } from "./errors.js";
 import { descriptionProblem, isDataDescription } from "./guards.js";
 import { artifactKey, descriptionKey, isCanonicalRelPath } from "./paths.js";
-import { DESCRIPTION_SCHEMA, type DataDescription } from "./types.js";
+import { DESCRIPTION_SCHEMA, DESCRIPTION_SUFFIX, type DataDescription } from "./types.js";
 import { requireWriteIf, serializeDescription, type WriteIf } from "./writeIf.js";
 
 /** What the caller decides; `importData` adds what only the bytes and a new identity give. */
@@ -80,6 +80,16 @@ async function requireCellsNotAbsent(description: DataDescription, bytes: Uint8A
   if (cells.kind === "absent") throw new TypeError(`Invalid import draft: its reading ${cells.problem}`);
 }
 
+/** Refuses a folder outside artifacts/ and a name that is not one segment or too long to keep beside its description. */
+function requireImportPlace(dir: string, name: string): void {
+  if (!isImportDir(dir)) throw new TypeError(`Not a folder under ${ARTIFACTS_DIR}/: ${dir}`);
+  if (!isCanonicalRelPath(name) || name.includes("/")) throw new TypeError(`Not a file name: ${name}`);
+  if (isNameTooLongToStore(name))
+    throw new RangeError(
+      `File name too long to keep beside its description (over ${MAX_STORED_NAME_BYTES} UTF-8 bytes with ${DESCRIPTION_SUFFIX}): use a shorter name`,
+    );
+}
+
 /** `dir` is a workspace folder (`artifacts/data`); `name` one path segment. The ref exists only once both files do.
  *  `checkCells`, from the plugin that knows the reading, refuses one naming cells the bytes lack. */
 export async function importData(
@@ -93,8 +103,7 @@ export async function importData(
   // Private copies before any await: what is hashed, validated and written is what was passed in.
   const bytes = new Uint8Array(givenBytes);
   const draft = structuredClone(givenDraft);
-  if (!isImportDir(dir)) throw new TypeError(`Not a folder under ${ARTIFACTS_DIR}/: ${dir}`);
-  if (!isCanonicalRelPath(name) || name.includes("/")) throw new TypeError(`Not a file name: ${name}`);
+  requireImportPlace(dir, name);
   const writeIf = requireWriteIf(files);
   const description = await newDescription(bytes, draft);
   await requireCellsNotAbsent(description, bytes, checkCells);
