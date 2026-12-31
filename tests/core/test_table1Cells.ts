@@ -1,5 +1,5 @@
 // A workbook reading checked against its bytes (Revision 25, §7): the spreadsheet's `table@1` check, and the optional
-// check `readVerified`, `confirm`, `accept` and `importData` take. Without a check, nothing changes.
+// check `readVerified`, `confirm`, `accept` and `importData` take.
 
 import { WriteConflictError, type DataRef, type FileOps } from "gui-chat-protocol";
 import assert from "node:assert/strict";
@@ -20,11 +20,11 @@ import type { WriteIf } from "../../src/core/dataDescription/writeIf.js";
 import { checkTable1Cells } from "../../src/core/table1Cells.js";
 import { openedWorkbook } from "../../src/core/xlsxImport.js";
 import { zipEntryNames } from "../../src/core/zipParts.js";
-import { PART_ID, SALES_ID, imported, stored } from "./dataDescriptions.js";
-import { isRecord } from "../../src/core/dataDescription/checks.js";
+import { PART_ID, SALES_ID, imported, refusesUnchanged } from "./dataDescriptions.js";
 import { bytesFiles, withDeclaredSize, xlsxBytes } from "./xlsxBooks.js";
 import { withZerosPart } from "./zipPackages.js";
 
+const UNKNOWN_PART_ID = "8d0c7e1a-1b2c-4d3e-8f40-5a6b7c8d9e0f";
 const XLSX_FORMAT = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const REF: DataRef = { id: SALES_ID, path: "artifacts/data/book.xlsx" };
 const BOOK_KEY = "data/book.xlsx";
@@ -588,14 +588,18 @@ describe("importData, confirm and accept with a cells check", () => {
     assert.equal(files.store.get(DESCRIPTION_KEY), before, "a workbook's reading has no CSV settings to confirm");
   });
 
-  it("without a check, confirm records a setting a CSV reading leaves out, as it always has; with one, it refuses", async () => {
-    const lacking = (part: string): ConfirmChange => ({ parts: [{ part, settings: ["headerRows", "sheet"] }] });
+  it("confirm refuses a setting a CSV reading leaves out, with a check or without one, and writes nothing", async () => {
+    const lacking: ConfirmChange = { parts: [{ part: PART_ID, settings: ["headerRows", "sheet"] }] };
     const unchecked = await imported();
-    await confirm(unchecked.files, unchecked.ref, unchecked.token, lacking(PART_ID));
-    const table = (await stored(unchecked.files, unchecked.ref)).parts?.[0]?.extensions["table@1"];
-    assert.deepEqual(isRecord(table) ? table["confirmed"] : null, ["headerRows", "sheet"]);
+    await refusesUnchanged(unchecked.files, () => confirm(unchecked.files, unchecked.ref, unchecked.token, lacking), /has no sheet to confirm/);
     const checked = await imported();
-    await assert.rejects(confirm(checked.files, checked.ref, checked.token, lacking(PART_ID), checkTable1Cells), /has no sheet to confirm/);
+    await refusesUnchanged(checked.files, () => confirm(checked.files, checked.ref, checked.token, lacking, checkTable1Cells), /has no sheet to confirm/);
+  });
+
+  it("confirm with a check reports an unknown part as such, not as lacking the setting", async () => {
+    const { files, ref, token } = await imported();
+    const unknownPart: ConfirmChange = { parts: [{ part: UNKNOWN_PART_ID, settings: ["sheet"] }] };
+    await refusesUnchanged(files, () => confirm(files, ref, token, unknownPart, checkTable1Cells), /no part/);
   });
 
   it("accept checks the sheet when it verifies, so an answer on an unchanged workbook is taken", async () => {
