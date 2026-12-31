@@ -51,6 +51,22 @@ class RejectingDecompressor {
 const verdictsWith = (replacement: unknown): Promise<(string | null)[]> =>
   withDecompressor(replacement, async () => [await zipInflateProblem(onePart({})), await zipInflateProblem(onePart({ method: STORED }))]);
 
+const NOT_WHOLE = "part xl/part.xml is not one whole compressed stream";
+const CUT_BYTES = 2;
+const TRAILING_BYTES = 3;
+
+const withTrailingBytes = (stream: Uint8Array): Uint8Array => new Uint8Array([...stream, ...Array.from({ length: TRAILING_BYTES }, () => 0)]);
+
+/** Whether this runtime's `DecompressionStream` rejects bytes after the stream's end: Node 22 does not, Node 24 does. */
+async function rejectsTrailingBytes(compressed: Uint8Array): Promise<boolean> {
+  try {
+    await new Response(new Blob([new Uint8Array(compressed)]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer();
+    return false;
+  } catch {
+    return true;
+  }
+}
+
 describe("zipInflateProblem", () => {
   it("passes every workbook in the fixtures, those whose sizes follow their data included", async () => {
     const paths = workbookFixtures();
@@ -89,9 +105,15 @@ describe("zipInflateProblem", () => {
 
   it("refuses compressed bytes that are not one whole stream", async () => {
     const stream = new Uint8Array(deflateRawSync(TEXT));
-    const cases = [stream.subarray(0, stream.length - 2), new Uint8Array([...stream, 0, 0, 0]), TEXT];
+    const cases = [stream.subarray(0, stream.length - CUT_BYTES), TEXT];
     const problems = await Promise.all(cases.map((compressed) => zipInflateProblem(onePart({ compressed }))));
-    problems.forEach((problem) => assert.equal(problem, "part xl/part.xml is not one whole compressed stream"));
+    problems.forEach((problem) => assert.equal(problem, NOT_WHOLE));
+  });
+
+  it("refuses bytes after the end of the stream where the runtime's decompressor rejects them, as Node 24 and later do", async () => {
+    const trailing = withTrailingBytes(new Uint8Array(deflateRawSync(TEXT)));
+    const expected = (await rejectsTrailingBytes(trailing)) ? NOT_WHOLE : null;
+    assert.equal(await zipInflateProblem(onePart({ compressed: trailing })), expected);
   });
 
   it("refuses a local header that disagrees with its directory", async () => {
