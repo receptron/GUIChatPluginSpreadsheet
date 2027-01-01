@@ -24,7 +24,7 @@ import { isRecord } from "agentcalc/internal/guards";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { seededRandom } from "./seededRandom.js";
 import { readBook } from "./xlsxBooks.js";
-import { generatedWorkbook, handMadeWorkbook } from "./odsWorkbooks.js";
+import { GENERATED_TEXTS, generatedWorkbook, handMadeWorkbook, reprinted } from "./odsWorkbooks.js";
 import { assertSameValues, calculatedValues, cellAt, comparable, eachSampleWorkbook, formulaOf, isFormatOnly } from "./roundTripValues.js";
 
 const OPTIONS = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false };
@@ -123,6 +123,18 @@ function assertRoundTrips(sheets: SpreadsheetSheet[], label: string): void {
   before.forEach((values, index) => assertSameValues(after[index] ?? [], values, `${label} ${sheets[index]?.name}`));
 }
 
+const BRACKETED_CORNER = '=($A4):IF(ROWS(Sheet2!D1:D4),INDIRECT("E5"),6)';
+const UNBRACKETED_CORNER = '=$A4:IF(ROWS(Sheet2!D1:D4),INDIRECT("E5"),6)';
+
+/** Every formula of `workbook` reprints to itself, so the writer drops no brackets and the round trip compares like with like. */
+function assertInStoredSpelling(workbook: readonly SpreadsheetSheet[], label: string): void {
+  const formulas = workbook
+    .flatMap((sheet) => sheet.data.flatMap((row) => row.map(formulaOf)))
+    .filter((formula): formula is string => formula !== null && !GENERATED_TEXTS.includes(formula));
+  assert.ok(formulas.length > 0, label);
+  formulas.forEach((formula) => assert.equal(reprinted(formula), formula, `${label}: ${formula}`));
+}
+
 describe("round trip: download as .ods, then open the file", () => {
   it("brings the hand-made workbook back with the same cells, names and hidden sheet", () => {
     assertRoundTrips(handMadeWorkbook(), "hand-made");
@@ -135,8 +147,16 @@ describe("round trip: download as .ods, then open the file", () => {
   const seed = Number(process.env["ODS_ROUND_TRIP_SEED"] ?? Date.now() % 1_000_000);
   const WORKBOOKS = 30;
   const random = seededRandom(seed);
-  it(`brings generated workbooks back with the same cells (seed ${seed})`, () => {
-    Array.from({ length: WORKBOOKS }, (_, index) => assertRoundTrips(generatedWorkbook(random), `seed ${seed} workbook ${index}`));
+  it(`brings generated workbooks back with the same cells, each formula already in its stored spelling (seed ${seed})`, () => {
+    Array.from({ length: WORKBOOKS }, (_, index) => {
+      const workbook = generatedWorkbook(random);
+      assertInStoredSpelling(workbook, `seed ${seed} workbook ${index}`);
+      assertRoundTrips(workbook, `seed ${seed} workbook ${index}`);
+    });
+  });
+
+  it("reprints a bracketed range corner without its brackets, the form the engine answers differently (agentcalc#265)", () => {
+    assert.equal(reprinted(BRACKETED_CORNER), UNBRACKETED_CORNER);
   });
 
   it("writes a formula whose spill is blocked as a one-cell array formula, which opens showing its first value", () => {
