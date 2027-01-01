@@ -102,6 +102,6 @@
   "license": "MIT",
   "resolutions": {
     "**/test-exclude/minimatch": "^11.0.5",
-    "glob": "^14.0.4"
+    "glob": "^15.0.21"
   }
 }
