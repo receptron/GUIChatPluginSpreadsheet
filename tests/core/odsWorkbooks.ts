@@ -2,6 +2,7 @@
 // of numbers in the formats ODS has, logicals, texts and formulas on three sheets (formulaGenerator.ts).
 
 import type { SpreadsheetSheet } from "../../src/core/types.js";
+import { importedFormula } from "../../src/core/xlsxFormulaImport.js";
 import { excelStoredFormula } from "../../src/vue/xlsxFormula.js";
 import { expression } from "./formulaGenerator.js";
 import { pick, type Random } from "./seededRandom.js";
@@ -128,7 +129,7 @@ const FORMATS = [
   "0.0#",
   "[Red]0",
 ];
-const TEXTS = ["Region", "007", "1,200", "TRUE", 'a"b', "=not a formula", "東京", "a  b", " lead", "x\ny", "\tt", "  "];
+export const GENERATED_TEXTS = ["Region", "007", "1,200", "TRUE", 'a"b', "=not a formula", "東京", "a  b", " lead", "x\ny", "\tt", "  "];
 const ROWS = 6;
 const COLUMNS = 6;
 const MAX_TRIES = 50;
@@ -139,22 +140,30 @@ const LARGEST_CENTS = 1e7;
 // (#REF!), the engine as a range from the logical (#VALUE!).
 const LOGICAL_SHEET_SPAN = /\b(TRUE|FALSE):[A-Za-z_']/;
 
-/** A generated formula Excel can store as it is, so it is written as a formula rather than its value. */
+const NO_NAMES: ReadonlySet<string> = new Set();
+
+/** `formula` as a cell holds it once the .ods writer has stored it; null when Excel could not store it. */
+export function reprinted(formula: string): string | null {
+  const stored = excelStoredFormula(formula);
+  const read = stored === null ? null : importedFormula(stored, NO_NAMES);
+  return read !== null && "formula" in read ? read.formula : null;
+}
+
+/**
+ * A generated formula Excel can store, as the .ods writer reprints it. The writer drops redundant brackets, and the
+ * engine can answer differently with and without them (receptron/agentcalc#265, closed as not to be fixed).
+ */
 function storableFormula(random: Random): string {
   const tries = Array.from({ length: MAX_TRIES }, () => `=${expression(random)}`);
-  return (
-    tries.find((formula) => {
-      const stored = excelStoredFormula(formula);
-      return stored !== null && !LOGICAL_SHEET_SPAN.test(formula);
-    }) ?? "=1"
-  );
+  const forms = tries.map(reprinted);
+  return forms.find((form): form is string => form !== null && !LOGICAL_SHEET_SPAN.test(form)) ?? "=1";
 }
 
 const generatedCell = (random: Random): SpreadsheetSheet["data"][number][number] =>
   pick(random, [
     () => ({ v: Math.round(random() * LARGEST_CENTS) / MONEY_CENTS, f: pick(random, FORMATS) }),
     () => ({ v: random() < 0.5 }),
-    () => ({ v: pick(random, TEXTS) }),
+    () => ({ v: pick(random, GENERATED_TEXTS) }),
     () => ({ v: storableFormula(random), f: pick(random, FORMATS) }),
     () => ({ v: storableFormula(random) }),
     () => null,

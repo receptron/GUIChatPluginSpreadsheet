@@ -24,7 +24,7 @@ import { isRecord } from "agentcalc/internal/guards";
 import type { SpreadsheetSheet } from "../../src/core/types.js";
 import { seededRandom } from "./seededRandom.js";
 import { readBook } from "./xlsxBooks.js";
-import { generatedWorkbook, handMadeWorkbook } from "./odsWorkbooks.js";
+import { GENERATED_TEXTS, generatedWorkbook, handMadeWorkbook, reprinted } from "./odsWorkbooks.js";
 import { assertSameValues, calculatedValues, cellAt, comparable, eachSampleWorkbook, formulaOf, isFormatOnly } from "./roundTripValues.js";
 
 const OPTIONS = { customFunctions: NO_CUSTOM_FUNCTIONS, preferDDMMYYYY: false };
@@ -123,6 +123,9 @@ function assertRoundTrips(sheets: SpreadsheetSheet[], label: string): void {
   before.forEach((values, index) => assertSameValues(after[index] ?? [], values, `${label} ${sheets[index]?.name}`));
 }
 
+const BRACKETED_CORNER = '=($A4):IF(ROWS(Sheet2!D1:D4),INDIRECT("E5"),6)';
+const UNBRACKETED_CORNER = '=$A4:IF(ROWS(Sheet2!D1:D4),INDIRECT("E5"),6)';
+
 describe("round trip: download as .ods, then open the file", () => {
   it("brings the hand-made workbook back with the same cells, names and hidden sheet", () => {
     assertRoundTrips(handMadeWorkbook(), "hand-made");
@@ -137,6 +140,18 @@ describe("round trip: download as .ods, then open the file", () => {
   const random = seededRandom(seed);
   it(`brings generated workbooks back with the same cells (seed ${seed})`, () => {
     Array.from({ length: WORKBOOKS }, (_, index) => assertRoundTrips(generatedWorkbook(random), `seed ${seed} workbook ${index}`));
+  });
+
+  it(`generates each formula as the writer reprints it, so reopening cannot drop brackets (seed ${seed})`, () => {
+    const formulas = generatedWorkbook(seededRandom(seed))
+      .flatMap((sheet) => sheet.data.flatMap((row) => row.map(formulaOf)))
+      .filter((formula): formula is string => formula !== null && !GENERATED_TEXTS.includes(formula));
+    assert.ok(formulas.length > 0);
+    formulas.forEach((formula) => assert.equal(reprinted(formula), formula, formula));
+  });
+
+  it("reprints a bracketed range corner without its brackets, the form the engine answers differently (agentcalc#265)", () => {
+    assert.equal(reprinted(BRACKETED_CORNER), UNBRACKETED_CORNER);
   });
 
   it("writes a formula whose spill is blocked as a one-cell array formula, which opens showing its first value", () => {
