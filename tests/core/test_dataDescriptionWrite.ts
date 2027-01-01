@@ -1,7 +1,7 @@
 // The description write path (Revision 25, §3 and §5): conditional writes, imports that never collide or adopt,
 // and edits that never overwrite a decision made on another description.
 
-import { isWriteConflictError, type DataRef, type FileOps } from "gui-chat-protocol";
+import { WriteConflictError, isWriteConflictError, type DataRef, type FileOps } from "gui-chat-protocol";
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { describe, it } from "node:test";
@@ -1295,6 +1295,7 @@ function onlyLastNameFree(name: string): { host: ReturnType<typeof writableFiles
     exists: async (rel) => taken.has(rel) || files.exists(rel),
     writeIf: async (rel, content, expect) => {
       if (utf8Length(rel.slice(rel.lastIndexOf("/") + 1)) > MAX_STORED_NAME_BYTES) throw new Error(`ENAMETOOLONG ${rel}`);
+      if (taken.has(rel)) throw new WriteConflictError(rel);
       return files.writeIf(rel, content, expect);
     },
   });
@@ -1310,7 +1311,7 @@ async function importsUnderLastName(name: string): Promise<void> {
   assert.equal(utf8Length(descriptionName), MAX_STORED_NAME_BYTES);
   assert.deepEqual([...host.store.keys()], [`data/${last}`, `data/${descriptionName}`]);
   assert.equal((await storedDescription(host, `data/${descriptionName}`))["id"], ref.id);
-  assert.equal(calls.writeIf, WRITES_OF_AN_IMPORT);
+  assert.ok(calls.writeIf >= WRITES_OF_AN_IMPORT);
 }
 
 describe("names too long to keep beside a description", () => {

@@ -9,7 +9,7 @@ import { DESCRIPTION_SUFFIX } from "../../src/core/dataDescription/types.js";
 import { dataRequest } from "../../src/core/dataTool.js";
 import { executeSpreadsheetDispatch, isSpreadsheetDispatchArgs } from "../../src/core/dispatch.ts";
 import { executeSpreadsheet, executeSpreadsheetEditCall, pluginCore } from "../../src/core/plugin.ts";
-import { NO_CALLS, countingCalls, writableFiles } from "./dataDescriptions.js";
+import { countingCalls, writableFiles } from "./dataDescriptions.js";
 import { hostContext, listingFolders, memoryFiles } from "./memoryFiles.js";
 
 const UPLOAD = "uploads/sales.csv";
@@ -287,7 +287,7 @@ describe("the data argument", () => {
     await assert.rejects(call(host, { import: `artifacts/${upload}` }), /too long to keep beside its description/);
     assert.deepEqual([...host.store.keys()], [upload]);
     // The tool reads the upload before the library refuses the name; it changes nothing, nor tries to.
-    assert.deepEqual({ ...calls, exists: 0, readBytes: 0 }, NO_CALLS);
+    assert.deepEqual({ write: calls.write, writeIf: calls.writeIf, unlink: calls.unlink }, { write: 0, writeIf: 0, unlink: 0 });
   });
 
   it("names the full path of a dataset whose name the description cuts, within a bounded reply", async () => {

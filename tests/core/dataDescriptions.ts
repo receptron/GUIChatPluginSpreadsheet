@@ -84,6 +84,9 @@ export function writableFiles(initial: Record<string, string> = {}): FileOps & {
 
 /** How many times a host was asked to look, read or change something. */
 export interface HostCalls {
+  read: number;
+  readDir: number;
+  stat: number;
   exists: number;
   readBytes: number;
   write: number;
@@ -91,13 +94,16 @@ export interface HostCalls {
   unlink: number;
 }
 
-export const NO_CALLS: HostCalls = { exists: 0, readBytes: 0, write: 0, writeIf: 0, unlink: 0 };
+export const NO_CALLS: HostCalls = { read: 0, readDir: 0, stat: 0, exists: 0, readBytes: 0, write: 0, writeIf: 0, unlink: 0 };
 
 /** `files` with every look, read and change counted in `calls`, attempts that fail included. */
 export function countingCalls(files: ReturnType<typeof writableFiles>): { host: ReturnType<typeof writableFiles>; calls: HostCalls } {
   const calls: HostCalls = { ...NO_CALLS };
   const host: ReturnType<typeof writableFiles> = {
     ...files,
+    read: async (...args: Parameters<FileOps["read"]>) => ((calls.read += 1), files.read(...args)),
+    readDir: async (...args: Parameters<FileOps["readDir"]>) => ((calls.readDir += 1), files.readDir(...args)),
+    stat: async (...args: Parameters<FileOps["stat"]>) => ((calls.stat += 1), files.stat(...args)),
     exists: async (...args: Parameters<FileOps["exists"]>) => ((calls.exists += 1), files.exists(...args)),
     readBytes: async (...args: Parameters<FileOps["readBytes"]>) => ((calls.readBytes += 1), files.readBytes(...args)),
     write: async (...args: Parameters<FileOps["write"]>) => ((calls.write += 1), files.write(...args)),
