@@ -108,7 +108,7 @@ const NEXT_ASKED = /^\[stopped: more not shown; to go on, ask for (\{[^}]*\})/;
 const MARKER_DECOY = "to go on, ask for {}";
 
 /** A complete stop marker, as the view writes one, asking for a request no real page asks for. */
-const DECOY_REQUEST = { part: "decoy", fieldOffset: 0, excludeOffset: 0 };
+const DECOY_REQUEST = { part: "00000000-0000-4000-8000-000000000000", fieldOffset: 0, excludeOffset: 0 };
 const DECOY_MARKER_LINE = `[stopped: more not shown; to go on, ask for ${JSON.stringify(DECOY_REQUEST)}]`;
 
 const exclusionRange = (at: number): string => `A${at + FIRST_DATA_ROW}:B${at + FIRST_DATA_ROW}`;
@@ -579,6 +579,7 @@ describe("the data argument", () => {
     assert.ok(NEXT_ASKED.test(DECOY_MARKER_LINE));
     assert.deepEqual(askedIn(withDecoy), askedIn(first));
     assert.equal(askedIn(first)?.["fieldOffset"], itemLines(first).length);
+    assert.equal(askedIn(`${DECOY_MARKER_LINE}\nan ordinary last line`), undefined);
   });
 
   it("takes excludeOffset from a cut view's request, going on from the first exclusion not shown", async () => {
