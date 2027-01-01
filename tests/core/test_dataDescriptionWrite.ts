@@ -24,7 +24,20 @@ import { readVerified } from "../../src/core/dataDescription/readVerified.js";
 import { sha256Hex } from "../../src/core/contentVersion.js";
 import { DataMovedError, VERIFY_MAX_BYTES, type DataDescription, type Note } from "../../src/core/dataDescription/types.js";
 import { updateDescription } from "../../src/core/dataDescription/updateDescription.js";
-import { BYTES, PART_ID, SALES_CSV, SALES_ID, csvDescription, draft, imported, refusedAsNonFinite, writableFiles } from "./dataDescriptions.js";
+import {
+  BYTES,
+  NO_CALLS,
+  PART_ID,
+  SALES_CSV,
+  SALES_ID,
+  countingCalls,
+  csvDescription,
+  draft,
+  imported,
+  refusedAsNonFinite,
+  writableFiles,
+  type HostCalls,
+} from "./dataDescriptions.js";
 import { memoryFiles } from "./memoryFiles.js";
 
 async function storedDescription(files: FileOps, key: string): Promise<Record<string, unknown>> {
@@ -1257,6 +1270,48 @@ const SWASH_S = "\u023F";
 const SWASH_S_COUNT = 116;
 
 const csvNamed = (stem: string): string => `${stem}${CSV_EXTENSION}`;
+const utf8Length = (text: string): number => new TextEncoder().encode(text).length;
+
+/** Two UTF-8 bytes, and two in every spelling a host stores. */
+const TWO_BYTE_CHAR = "\u0434";
+const MIXED_TWO_BYTE_COUNT = 10;
+const MIXED_THREE_BYTE_COUNT = 40;
+const MIXED_MULTIBYTE = `${TWO_BYTE_CHAR.repeat(MIXED_TWO_BYTE_COUNT)}${THREE_BYTE_CHAR.repeat(MIXED_THREE_BYTE_COUNT)}`;
+/** ASCII letters around multibyte ones, filling the longest stored name to exactly the limit. */
+const MIXED_STEM_AT_LIMIT = `a${MIXED_MULTIBYTE}${"b".repeat(ASCII_STEM_AT_LIMIT - utf8Length(MIXED_MULTIBYTE) - 1)}`;
+/** The data file, then its description. */
+const WRITES_OF_AN_IMPORT = 2;
+
+/** A host where every name importing `name` tries but the last is taken, and whose file system refuses a longer name. */
+function onlyLastNameFree(name: string): { host: ReturnType<typeof writableFiles>; calls: HostCalls } {
+  const files = writableFiles();
+  const taken = new Set(
+    candidateNames(name)
+      .slice(0, -1)
+      .map((candidate) => `data/${candidate}`),
+  );
+  return countingCalls({
+    ...files,
+    exists: async (rel) => taken.has(rel) || files.exists(rel),
+    writeIf: async (rel, content, expect) => {
+      if (utf8Length(rel.slice(rel.lastIndexOf("/") + 1)) > MAX_STORED_NAME_BYTES) throw new Error(`ENAMETOOLONG ${rel}`);
+      return files.writeIf(rel, content, expect);
+    },
+  });
+}
+
+/** Imports `name` with only its last name free: the data and a description of exactly the limit are written there. */
+async function importsUnderLastName(name: string): Promise<void> {
+  const { host, calls } = onlyLastNameFree(name);
+  const { ref } = await importData(host, "artifacts/data", name, BYTES, await draft());
+  const last = candidateNames(name).at(-1) ?? "";
+  const descriptionName = `${last}${DESCRIPTION_SUFFIX_TEXT}`;
+  assert.equal(ref.path, `artifacts/data/${last}`);
+  assert.equal(utf8Length(descriptionName), MAX_STORED_NAME_BYTES);
+  assert.deepEqual([...host.store.keys()], [`data/${last}`, `data/${descriptionName}`]);
+  assert.equal((await storedDescription(host, `data/${descriptionName}`))["id"], ref.id);
+  assert.equal(calls.writeIf, WRITES_OF_AN_IMPORT);
+}
 
 describe("names too long to keep beside a description", () => {
   it("count the last numbered name with the description suffix", () => {
@@ -1274,6 +1329,18 @@ describe("names too long to keep beside a description", () => {
     assert.equal(isNameTooLongToStore(csvNamed(THREE_BYTE_CHAR.repeat(MULTIBYTE_STEM_AT_LIMIT + 1))), true);
   });
 
+  it("take a name mixing ASCII and multibyte letters at exactly the limit, and refuse one byte more", () => {
+    const atLimit = csvNamed(MIXED_STEM_AT_LIMIT);
+    const oneMore = csvNamed(`${MIXED_STEM_AT_LIMIT}c`);
+    assert.deepEqual(
+      [atLimit, oneMore].map((name) => [utf8Length(longestStoredName(name)), isNameTooLongToStore(name)]),
+      [
+        [MAX_STORED_NAME_BYTES, false],
+        [MAX_STORED_NAME_BYTES + 1, true],
+      ],
+    );
+  });
+
   it("count the bytes of every spelling a host may store: compatibility and case mapping lengthen a name", () => {
     const fitsAsGiven = csvNamed(SQUARE_KK.repeat(SQUARE_KK_COUNT));
     assert.ok(new TextEncoder().encode(longestStoredName(fitsAsGiven)).length <= MAX_STORED_NAME_BYTES);
@@ -1283,20 +1350,29 @@ describe("names too long to keep beside a description", () => {
     assert.equal(isNameTooLongToStore(swashS), true);
   });
 
-  it("refuse the import before writing anything", async () => {
-    const files = writableFiles();
-    const name = csvNamed(THREE_BYTE_CHAR.repeat(MULTIBYTE_STEM_AT_LIMIT + 1));
-    await assert.rejects(importData(files, "artifacts/data", name, BYTES, await draft()), (error: unknown) => {
-      assert.ok(error instanceof RangeError);
-      assert.match(error.message, /too long to keep beside its description/);
-      return true;
-    });
-    assert.equal(files.store.size, 0);
+  it("refuse the import before looking at, reading or writing anything", async () => {
+    const names = [csvNamed(THREE_BYTE_CHAR.repeat(MULTIBYTE_STEM_AT_LIMIT + 1)), csvNamed(`${MIXED_STEM_AT_LIMIT}c`)];
+    await Promise.all(
+      names.map(async (name) => {
+        const { host, calls } = countingCalls(writableFiles());
+        await assert.rejects(importData(host, "artifacts/data", name, BYTES, await draft()), (error: unknown) => {
+          assert.ok(error instanceof RangeError);
+          assert.match(error.message, /too long to keep beside its description/);
+          return true;
+        });
+        assert.equal(host.store.size, 0);
+        assert.deepEqual(calls, NO_CALLS, name);
+      }),
+    );
   });
 
   it("import a name at the limit with its description", async () => {
     const files = writableFiles();
     const { ref } = await importData(files, "artifacts/data", csvNamed("a".repeat(ASCII_STEM_AT_LIMIT)), BYTES, await draft());
     assert.ok(files.store.has(artifactKey(ref.path)) && files.store.has(`${artifactKey(ref.path)}${DESCRIPTION_SUFFIX_TEXT}`));
+  });
+
+  it("write a name at the limit and its description under the last name tried, when every other is taken", async () => {
+    await Promise.all([csvNamed("a".repeat(ASCII_STEM_AT_LIMIT)), csvNamed(MIXED_STEM_AT_LIMIT)].map(importsUnderLastName));
   });
 });

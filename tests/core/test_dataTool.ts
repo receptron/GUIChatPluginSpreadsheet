@@ -9,7 +9,7 @@ import { DESCRIPTION_SUFFIX } from "../../src/core/dataDescription/types.js";
 import { dataRequest } from "../../src/core/dataTool.js";
 import { executeSpreadsheetDispatch, isSpreadsheetDispatchArgs } from "../../src/core/dispatch.ts";
 import { executeSpreadsheet, executeSpreadsheetEditCall, pluginCore } from "../../src/core/plugin.ts";
-import { writableFiles } from "./dataDescriptions.js";
+import { NO_CALLS, countingCalls, writableFiles } from "./dataDescriptions.js";
 import { hostContext, listingFolders, memoryFiles } from "./memoryFiles.js";
 
 const UPLOAD = "uploads/sales.csv";
@@ -106,6 +106,10 @@ const INPUT_IDS = ["6a1b2c3d-4e5f-4a6b-8c7d-8e9f0a1b2c3d", "7b2c3d4e-5f6a-4b7c-9
 const NEXT_ASKED = /^\[stopped: more not shown; to go on, ask for (\{[^}]*\})/;
 /** A title reading like a marker's request, so only a parser reading the final line finds the real one. */
 const MARKER_DECOY = "to go on, ask for {}";
+
+/** A complete stop marker, as the view writes one, asking for a request no real page asks for. */
+const DECOY_REQUEST = { part: "decoy", fieldOffset: 0, excludeOffset: 0 };
+const DECOY_MARKER_LINE = `[stopped: more not shown; to go on, ask for ${JSON.stringify(DECOY_REQUEST)}]`;
 
 const exclusionRange = (at: number): string => `A${at + FIRST_DATA_ROW}:B${at + FIRST_DATA_ROW}`;
 
@@ -279,9 +283,11 @@ describe("the data argument", () => {
 
   it("refuses a name too long to keep beside its description, writing nothing", async () => {
     const upload = `uploads/${"a".repeat(LONGEST_IMPORTABLE_STEM + 1)}.csv`;
-    const files = writableFiles({ [upload]: SALES });
-    await assert.rejects(call(files, { import: `artifacts/${upload}` }), /too long to keep beside its description/);
-    assert.deepEqual([...files.store.keys()], [upload]);
+    const { host, calls } = countingCalls(writableFiles({ [upload]: SALES }));
+    await assert.rejects(call(host, { import: `artifacts/${upload}` }), /too long to keep beside its description/);
+    assert.deepEqual([...host.store.keys()], [upload]);
+    // The tool reads the upload before the library refuses the name; it changes nothing, nor tries to.
+    assert.deepEqual({ ...calls, exists: 0, readBytes: 0 }, NO_CALLS);
   });
 
   it("names the full path of a dataset whose name the description cuts, within a bounded reply", async () => {
@@ -562,6 +568,17 @@ describe("the data argument", () => {
     const next = (await call(files, { show: { ...ref, ...askedIn(first) } })).message ?? "";
     assert.match(next, new RegExp(`\nfields ${shownFields + 1}-`));
     assert.equal(itemLines(next)[0]?.startsWith(`field "${columnName(shownFields)}":`), true, next);
+  });
+
+  it("reads the request from the final line only, past a complete marker line earlier in the reply", async () => {
+    const files = writableFiles({ "wide.csv": `${Array.from({ length: WIDE }, () => "1").join(",")}\n` });
+    const ref = refIn((await call(files, { import: "artifacts/wide.csv" })).message);
+    const first = (await call(files, { show: ref })).message ?? "";
+    const [heading, ...rest] = first.split("\n");
+    const withDecoy = [heading, DECOY_MARKER_LINE, ...rest].join("\n");
+    assert.ok(NEXT_ASKED.test(DECOY_MARKER_LINE));
+    assert.deepEqual(askedIn(withDecoy), askedIn(first));
+    assert.equal(askedIn(first)?.["fieldOffset"], itemLines(first).length);
   });
 
   it("takes excludeOffset from a cut view's request, going on from the first exclusion not shown", async () => {

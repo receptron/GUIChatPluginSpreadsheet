@@ -694,6 +694,16 @@ function assertNeededIsLeast(verified: VerifiedData, context: string): void {
 /** A list of the status or the members only counted, or a reading's settings left out: what a page needing room shows. */
 const COMPACTED_LINE = new RegExp(`^((own files|inputs) (changed|not verified)|members) \\(\\d+\\)$|^${READING_LEFT_OUT}$`, "m");
 const isCompacted = (page: string): boolean => COMPACTED_LINE.test(page);
+/** The line a restricted view carries in place of the dataset's texts. */
+const RESTRICTION_NOTICE = "\nvalues are restricted: only structure is shown\n";
+
+/** Whether a restricted case has a compacted page; each such page must carry the restriction notice, so a case
+ *  rendered unrestricted by mistake cannot count. */
+function hasRestrictedCompactedPage(shapes: Shapes, pages: string[], context: string): boolean {
+  const compacted = shapes.restricted ? pages.filter(isCompacted) : [];
+  compacted.forEach((page) => assert.ok(page.includes(RESTRICTION_NOTICE), `${context}: compacted without the restriction notice\n${page}`));
+  return compacted.length > 0;
+}
 
 describe("describeForModel: paging, generated", () => {
   it(`visits every reading, and every field and exclusion once in order, by following the pages, each within its budget (seed ${PAGING_SEED})`, async () => {
@@ -706,7 +716,7 @@ describe("describeForModel: paging, generated", () => {
       assert.ok(verified !== undefined);
       const context = `seed ${PAGING_SEED}, case ${index}, budget ${maxChars}`;
       const pages = assertPagesCoverOnce(verified, shapes, maxChars, context);
-      if (shapes.restricted && pages.some(isCompacted)) restrictedCompacted.push(index);
+      if (hasRestrictedCompactedPage(shapes, pages, context)) restrictedCompacted.push(index);
       assertNeededIsLeast(verified, context);
     });
     assert.ok(restrictedCompacted.length > 0, "some restricted case is compacted");

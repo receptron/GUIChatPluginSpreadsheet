@@ -82,6 +82,31 @@ export function writableFiles(initial: Record<string, string> = {}): FileOps & {
   return { ...files, writeIf };
 }
 
+/** How many times a host was asked to look, read or change something. */
+export interface HostCalls {
+  exists: number;
+  readBytes: number;
+  write: number;
+  writeIf: number;
+  unlink: number;
+}
+
+export const NO_CALLS: HostCalls = { exists: 0, readBytes: 0, write: 0, writeIf: 0, unlink: 0 };
+
+/** `files` with every look, read and change counted in `calls`, attempts that fail included. */
+export function countingCalls(files: ReturnType<typeof writableFiles>): { host: ReturnType<typeof writableFiles>; calls: HostCalls } {
+  const calls: HostCalls = { ...NO_CALLS };
+  const host: ReturnType<typeof writableFiles> = {
+    ...files,
+    exists: async (...args: Parameters<FileOps["exists"]>) => ((calls.exists += 1), files.exists(...args)),
+    readBytes: async (...args: Parameters<FileOps["readBytes"]>) => ((calls.readBytes += 1), files.readBytes(...args)),
+    write: async (...args: Parameters<FileOps["write"]>) => ((calls.write += 1), files.write(...args)),
+    writeIf: async (...args: Parameters<WriteIf>) => ((calls.writeIf += 1), files.writeIf(...args)),
+    unlink: async (...args: Parameters<FileOps["unlink"]>) => ((calls.unlink += 1), files.unlink(...args)),
+  };
+  return { host, calls };
+}
+
 export const BYTES = new TextEncoder().encode(SALES_CSV);
 
 /** The sales description without what `importData` fills in. */
