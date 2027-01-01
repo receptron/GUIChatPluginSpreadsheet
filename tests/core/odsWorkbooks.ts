@@ -142,21 +142,24 @@ const LOGICAL_SHEET_SPAN = /\b(TRUE|FALSE):[A-Za-z_']/;
 
 const NO_NAMES: ReadonlySet<string> = new Set();
 
-/** `formula` as a cell holds it once the .ods writer has stored it; null when Excel could not store it. */
+/** `formula` in Excel's stored spelling, which the .ods writer starts from, as a cell holds it; null when Excel could not store it. */
 export function reprinted(formula: string): string | null {
   const stored = excelStoredFormula(formula);
   const read = stored === null ? null : importedFormula(stored, NO_NAMES);
   return read !== null && "formula" in read ? read.formula : null;
 }
 
+const isKept = (form: string | null): form is string => form !== null && !LOGICAL_SHEET_SPAN.test(form);
+
 /**
- * A generated formula Excel can store, as the .ods writer reprints it. The writer drops redundant brackets, and the
+ * A generated formula Excel can store, already in its stored spelling. That spelling drops redundant brackets, and the
  * engine can answer differently with and without them (receptron/agentcalc#265, closed as not to be fixed).
  */
 function storableFormula(random: Random): string {
   const tries = Array.from({ length: MAX_TRIES }, () => `=${expression(random)}`);
-  const forms = tries.map(reprinted);
-  return forms.find((form): form is string => form !== null && !LOGICAL_SHEET_SPAN.test(form)) ?? "=1";
+  const kept = tries.find((formula) => isKept(reprinted(formula)));
+  const form = kept === undefined ? null : reprinted(kept);
+  return isKept(form) ? form : "=1";
 }
 
 const generatedCell = (random: Random): SpreadsheetSheet["data"][number][number] =>

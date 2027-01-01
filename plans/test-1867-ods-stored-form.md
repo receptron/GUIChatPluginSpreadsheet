@@ -13,10 +13,11 @@ Avoid the form in the .ods round-trip test only; other tests' formulas are uncha
 
 ## Change
 
-- `tests/core/odsWorkbooks.ts`: `reprinted(formula)` is the formula as a cell holds it after the writer stores it
-  (`excelStoredFormula`, read back with `importedFormula`). Generated workbooks use that form, so the file reopens with
-  the same formula text. The logical-before-sheet-span filter now looks at that form too.
-- `tests/core/test_odsRoundTrip.ts`: every generated formula reprints to itself; a bracketed range corner reprints
+- `tests/core/odsWorkbooks.ts`: `reprinted(formula)` is the formula in Excel's stored spelling (`excelStoredFormula`,
+  read back with `importedFormula`), which the .ods writer starts from. Generated workbooks use that spelling, so the
+  writer drops no brackets; the reader's own differences (`TRUE()`, shortened ranges) are the ones the round trip already
+  normalises. The logical-before-sheet-span filter now looks at that spelling too.
+- `tests/core/test_odsRoundTrip.ts`: every formula of every generated workbook reprints to itself, checked before its round trip; a bracketed range corner reprints
   without its brackets.
 
 ## Verification
